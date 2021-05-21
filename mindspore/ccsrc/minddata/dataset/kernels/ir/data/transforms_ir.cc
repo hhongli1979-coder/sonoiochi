@@ -39,8 +39,10 @@
 #include "minddata/dataset/kernels/data/slice_op.h"
 #endif
 #include "minddata/dataset/kernels/data/type_cast_op.h"
+
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/kernels/data/unique_op.h"
+#include "minddata/dataset/kernels/plugin_op.h"
 #endif
 
 #include "minddata/dataset/kernels/ir/validators.h"
@@ -139,7 +141,14 @@ Status FillOperation::to_json(nlohmann::json *out_json) {
 MaskOperation::MaskOperation(RelationalOp op, const std::shared_ptr<Tensor> &constant, DataType dtype)
     : op_(op), constant_(constant), dtype_(dtype) {}
 
-Status MaskOperation::ValidateParams() { return Status::OK(); }
+Status MaskOperation::ValidateParams() {
+  if (!dtype_.IsBool() && !dtype_.IsFloat() && !dtype_.IsInt()) {
+    std::string err_msg = "Mask: Only supports bool or numeric datatype for generated mask type.";
+    MS_LOG(ERROR) << err_msg;
+    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
+  return Status::OK();
+}
 
 std::shared_ptr<TensorOp> MaskOperation::Build() { return std::make_shared<MaskOp>(op_, constant_, dtype_); }
 #endif
@@ -271,6 +280,18 @@ Status TypeCastOperation::to_json(nlohmann::json *out_json) {
 Status UniqueOperation::ValidateParams() { return Status::OK(); }
 
 std::shared_ptr<TensorOp> UniqueOperation::Build() { return std::make_shared<UniqueOp>(); }
+Status PluginOperation::ValidateParams() {
+  std::string err_msg;
+  err_msg += lib_path_.empty() ? "lib_path is empty, please specify a path to .so file. " : "";
+  err_msg += func_name_.empty() ? "func_name_ is empty, please specify function name to load." : "";
+  if (!err_msg.empty()) {
+    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
+  return Status::OK();
+}
+std::shared_ptr<TensorOp> PluginOperation::Build() {
+  return std::make_shared<PluginOp>(lib_path_, func_name_, user_args_);
+}
 #endif
 }  // namespace transforms
 }  // namespace dataset

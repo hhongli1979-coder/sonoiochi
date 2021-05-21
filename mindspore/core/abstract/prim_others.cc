@@ -498,7 +498,13 @@ AbstractBasePtr InferImplCast(const AnalysisEnginePtr &, const PrimitivePtr &pri
   auto input_x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(input_x);
   MS_EXCEPTION_IF_NULL(input_x->shape());
-  auto input_type = primitive->GetAttr("dst_type")->cast<TypePtr>();
+  auto attr = primitive->GetAttr("dst_type");
+  if (attr == nullptr) {
+    attr = args_spec_list[1]->BuildValue();
+    MS_EXCEPTION_IF_NULL(attr);
+    primitive->set_attr("dst_type", attr);
+  }
+  auto input_type = attr->cast<TypePtr>();
   auto ret = std::make_shared<AbstractTensor>(input_type, input_x->shape()->shape());
   return ret;
 }
@@ -513,7 +519,7 @@ AbstractBasePtr InferImplExpandDims(const AnalysisEnginePtr &, const PrimitivePt
 
   std::vector<int64_t> shape;
   std::vector<int64_t> x_shape = x->shape()->shape();
-  shape.insert(shape.end(), x_shape.begin(), x_shape.end());
+  (void)shape.insert(shape.end(), x_shape.begin(), x_shape.end());
   auto axis = primitive->GetAttr("axis");
   auto value = GetValue<int64_t>(axis);
   if (value < -(SizeToInt(x_shape.size()) + 1) || value > SizeToInt(x_shape.size())) {
@@ -523,7 +529,7 @@ AbstractBasePtr InferImplExpandDims(const AnalysisEnginePtr &, const PrimitivePt
   if (value < 0) {
     value = value + SizeToInt(x_shape.size()) + 1;
   }
-  shape.insert(shape.begin() + value, 1);
+  (void)shape.insert(shape.begin() + value, 1);
 
   auto ret = std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(shape));
   return ret;

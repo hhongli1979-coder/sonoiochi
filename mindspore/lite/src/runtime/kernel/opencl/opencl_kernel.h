@@ -22,7 +22,7 @@
 #include <set>
 #include <map>
 #include <string>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "include/errorcode.h"
 #include "src/runtime/gpu/opencl/opencl_runtime.h"
 #include "mindspore/lite/src/weight_decoder.h"
@@ -168,11 +168,11 @@ struct BaseTuningParameter {
     return ostrm;
   }
 };
-class OpenCLKernel : public LiteKernel {
+class OpenCLKernel : public InnerKernel {
  public:
   OpenCLKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx) {
+      : InnerKernel(parameter, inputs, outputs, ctx) {
     ocl_runtime_ = ocl_runtime_wrap_.GetInstance();
   }
   ~OpenCLKernel() override = default;
@@ -180,7 +180,6 @@ class OpenCLKernel : public LiteKernel {
 
   int Prepare() override { return RET_OK; }
   int PreProcess() override;
-  int PostProcess() override;
   int ReSize() override;
   int Run() override { return RET_ERROR; }
 
@@ -195,6 +194,7 @@ class OpenCLKernel : public LiteKernel {
   virtual std::vector<BaseTuningParameter> GenerateTuningParam();
   virtual int AssignTuningParam(const BaseTuningParameter &param);
   virtual int Tune();
+  virtual int StoreConstData() { return RET_OK; }
 
   int GetImageSize(size_t idx, lite::opencl::ImageSize *img_size);
   void PrintOutput(int print_num = 10, const std::string &out_file = "");
@@ -208,7 +208,7 @@ class OpenCLKernel : public LiteKernel {
   static std::set<size_t> GenerateLocalByGlobal(size_t global_i);
 
   virtual std::string Key() {
-    std::string key = type_str();
+    std::string key = schema::EnumNamePrimitiveType(type());
     key += "_global";
     for (auto i : global_size_) {
       key += "_" + std::to_string(i);
@@ -233,9 +233,9 @@ class OpenCLKernel : public LiteKernel {
   static inline std::map<std::string, BaseTuningParameter> tuned_param_cache_;
 };
 template <class T>
-kernel::LiteKernel *OpenCLKernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                        const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                        const lite::Context *ctx, const kernel::KernelKey &desc) {
+kernel::InnerKernel *OpenCLKernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                         const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                         const lite::Context *ctx, const kernel::KernelKey &desc) {
   auto *kernel = new (std::nothrow)
     T(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
   if (kernel == nullptr) {
@@ -243,8 +243,9 @@ kernel::LiteKernel *OpenCLKernelCreator(const std::vector<lite::Tensor *> &input
     free(opParameter);
     return nullptr;
   }
-  if (!opParameter->infer_flag_) {
-    MS_LOG(WARNING) << "kernel don't infer shape yet!";
+  auto shape = outputs.front()->shape();
+  if (std::find(shape.begin(), shape.end(), -1) != shape.end()) {
+    MS_LOG(WARNING) << "kernel " << opParameter->name_ << "don't infer shape yet!";
     return kernel;
   }
   auto ret = kernel->CheckSpecs();
@@ -256,6 +257,12 @@ kernel::LiteKernel *OpenCLKernelCreator(const std::vector<lite::Tensor *> &input
   ret = kernel->OpenCLKernel::CheckSpecs();
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "Check " << opParameter->name_ << " specification failed!";
+    delete kernel;
+    return nullptr;
+  }
+  ret = reinterpret_cast<OpenCLKernel *>(kernel)->StoreConstData();
+  if (ret != mindspore::lite::RET_OK) {
+    MS_LOG(ERROR) << "Store " << opParameter->name_ << " const data failed!";
     delete kernel;
     return nullptr;
   }

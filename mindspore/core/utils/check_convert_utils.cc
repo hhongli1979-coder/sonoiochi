@@ -384,18 +384,6 @@ int64_t CheckAndConvertUtils::CheckInteger(const std::string &arg_name, int64_t 
   MS_EXCEPTION(ValueError) << buffer.str();
 }
 
-std::vector<int64_t> CheckAndConvertUtils::ConvertShapePtrToShape(const std::string &arg_name,
-                                                                  const BaseShapePtr &shape,
-                                                                  const std::string &prim_name) {
-  MS_EXCEPTION_IF_NULL(shape);
-  if (!shape->isa<abstract::Shape>()) {
-    return std::vector<int64_t>();
-  }
-  auto shape_element = shape->cast<abstract::ShapePtr>();
-  MS_EXCEPTION_IF_NULL(shape_element);
-  return shape_element->shape();
-}
-
 ShapeMap CheckAndConvertUtils::ConvertShapePtrToShapeMap(const BaseShapePtr &shape) {
   MS_EXCEPTION_IF_NULL(shape);
   if (!shape->isa<abstract::Shape>()) {
@@ -408,6 +396,25 @@ ShapeMap CheckAndConvertUtils::ConvertShapePtrToShapeMap(const BaseShapePtr &sha
   shape_map[kMinShape] = shape_element->min_shape();
   shape_map[kMaxShape] = shape_element->max_shape();
   return shape_map;
+}
+
+abstract::ShapePtr CheckAndConvertUtils::GetInputShapePtr(const std::vector<AbstractBasePtr> &input_args, int64_t index,
+                                                          const std::string &prim_name) {
+  int64_t input_size = input_args.size();
+  if (input_size < index + 1) {
+    MS_EXCEPTION(ValueError) << prim_name << " input args index out of bound, size " << input_args.size() << ", index "
+                             << index;
+  }
+  auto input = input_args[index];
+  MS_EXCEPTION_IF_NULL(input);
+  auto base_shape = input->BuildShape();
+  MS_EXCEPTION_IF_NULL(base_shape);
+  if (!base_shape->isa<abstract::Shape>()) {
+    MS_EXCEPTION(ValueError) << prim_name << " can not get shape for input " << index;
+  }
+  auto shape = base_shape->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(shape);
+  return shape;
 }
 
 void CheckAndConvertUtils::Check(const string &arg_name, int64_t arg_value, CompareEnum compare_type,
@@ -445,7 +452,7 @@ TypePtr CheckAndConvertUtils::CheckTensorTypeSame(const std::map<std::string, Ty
     MS_EXCEPTION(TypeError) << "The " << prim_name << "'s " << types.begin()->first
                             << " input must be a tensor but got " << type->ToString();
   }
-  TypePtr check_type = _CheckTypeSame(types, prim_name, false);
+  auto check_type = _CheckTypeSame(types, prim_name, false);
   return CheckTypeValid(types.begin()->first, check_type, check_list, prim_name);
 }
 
@@ -621,5 +628,19 @@ std::vector<int64_t> CheckAndConvertUtils::CheckAttrIntOrTupleInt(const std::str
     result.push_back(attr_val);
   }
   return result;
+}
+
+void CheckAndConvertUtils::CheckMinMaxShape(const ShapeVector &shape, ShapeVector *min_shape, ShapeVector *max_shape) {
+  *min_shape = (*min_shape).empty() ? shape : *min_shape;
+  *max_shape = (*max_shape).empty() ? shape : *max_shape;
+}
+
+int64_t CheckAndConvertUtils::GetAndCheckFormat(const ValuePtr &value) {
+  int64_t data_format;
+  bool result = CheckAndConvertUtils::GetDataFormatEnumValue(value, &data_format);
+  if (!result || (data_format != Format::NHWC && data_format != Format::NCHW && data_format != Format::NCDHW)) {
+    MS_LOG(EXCEPTION) << "data format is invalid, only support NCHW, NHWC and NCDHW";
+  }
+  return data_format;
 }
 }  // namespace mindspore

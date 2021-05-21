@@ -23,16 +23,23 @@ using kernel::KERNEL_ARCH::kNPU;
 
 std::set<mindspore::schema::PrimitiveType> npu_trans_nodes = {
   schema::PrimitiveType_Conv2DFusion,  schema::PrimitiveType_Conv2dTransposeFusion, schema::PrimitiveType_Resize,
-  schema::PrimitiveType_MaxPoolFusion, schema::PrimitiveType_AvgPoolFusion,         schema::PrimitiveType_ScaleFusion};
+  schema::PrimitiveType_MaxPoolFusion, schema::PrimitiveType_AvgPoolFusion,         schema::PrimitiveType_ScaleFusion,
+  schema::PrimitiveType_CropAndResize};
 
 int NPUTransformPass::InsertPreNodes(kernel::LiteKernel *kernel, std::vector<kernel::LiteKernel *> *trans_kernels) {
   bool is_input_kernel = kernel->in_kernels().empty();
-  // single input
-  if (is_input_kernel || kernel->in_kernels()[0]->desc().arch != kNPU ||
-      npu_trans_nodes.find(kernel->in_kernels()[0]->Type()) == npu_trans_nodes.end()) {
+  // not always single input (like CropAndResize), but we care about the input with 4d.
+  auto it = std::find_if(kernel->in_kernels().begin(), kernel->in_kernels().end(), [](const kernel::LiteKernel *k) {
+    return k->out_tensors().size() > 0 && k->out_tensors()[0]->shape().size() == 4;
+  });
+  if (!is_input_kernel && it == kernel->in_kernels().end()) {
+    MS_LOG(ERROR) << "NPU Transform pass does not find in kernel with 4d output";
+    return RET_ERROR;
+  }
+  if (is_input_kernel || (*it)->desc().arch != kNPU || npu_trans_nodes.find((*it)->type()) == npu_trans_nodes.end()) {
     kernel::LiteKernel *pre_kernel = nullptr;
     if (!is_input_kernel) {
-      pre_kernel = kernel->in_kernels()[0];
+      pre_kernel = *it;
     }
 
     // Create pre transform kernel's out tensor.
@@ -88,7 +95,7 @@ int NPUTransformPass::InsertPostNodes(kernel::LiteKernel *kernel, std::vector<ke
   std::vector<kernel::LiteKernel *> post_non_insert_kernels;
   for (int i = 0; i < kernel->out_kernels().size(); i++) {
     auto post_kernel = kernel->out_kernels()[i];
-    if (post_kernel->desc().arch != kNPU || npu_trans_nodes.find(post_kernel->Type()) == npu_trans_nodes.end()) {
+    if (post_kernel->desc().arch != kNPU || npu_trans_nodes.find(post_kernel->type()) == npu_trans_nodes.end()) {
       post_insert_kernels.push_back(post_kernel);
     } else {
       post_non_insert_kernels.push_back(post_kernel);
@@ -179,15 +186,15 @@ int NPUTransformPass::InsertPostNodes(kernel::LiteKernel *kernel, std::vector<ke
 int NPUTransformPass::Run() {
   for (size_t i = 0; i < all_kernels_->size();) {
     auto kernel = (*all_kernels_)[i];
-    if (kernel->desc().arch != kNPU || npu_trans_nodes.find(kernel->Type()) == npu_trans_nodes.end()) {
+    if (kernel->desc().arch != kNPU || npu_trans_nodes.find(kernel->type()) == npu_trans_nodes.end()) {
       i++;
       continue;
     }
-    if (kernel->Type() == schema::PrimitiveType_ScaleFusion && !NPUPassUtils::Scale4dCase(kernel)) {
+    if (kernel->type() == schema::PrimitiveType_ScaleFusion && !NPUPassUtils::Scale4dCase(kernel)) {
       i++;
       continue;
     }
-    if (kernel->Type() == schema::PrimitiveType_Resize &&
+    if (kernel->type() == schema::PrimitiveType_Resize &&
         kernel->in_tensors()[0]->Height() > kernel->out_tensors()[0]->Height()) {
       i++;
       continue;

@@ -129,6 +129,11 @@ def check_uint32(value, arg_name=""):
     check_value(value, [UINT32_MIN, UINT32_MAX])
 
 
+def check_pos_uint32(value, arg_name=""):
+    type_check(value, (int,), arg_name)
+    check_value(value, [POS_INT_MIN, UINT32_MAX])
+
+
 def check_pos_int32(value, arg_name=""):
     type_check(value, (int,), arg_name)
     check_value(value, [POS_INT_MIN, INT32_MAX], arg_name)
@@ -265,9 +270,11 @@ def type_check(arg, types, arg_name):
 
     if int in types and bool not in types:
         if isinstance(arg, bool):
-            raise TypeError("Argument {0} with value {1} is not of type {2}.".format(arg_name, print_value, types))
+            raise TypeError("Argument {0} with value {1} is not of type {2}, but got {3}.".format(arg_name, print_value,
+                                                                                                  types, type(arg)))
     if not isinstance(arg, types):
-        raise TypeError("Argument {0} with value {1} is not of type {2}.".format(arg_name, print_value, list(types)))
+        raise TypeError("Argument {0} with value {1} is not of type {2}, but got {3}.".format(arg_name, print_value,
+                                                                                              list(types), type(arg)))
 
 
 def check_filename(path):
@@ -299,8 +306,9 @@ def check_filename(path):
 
 
 def check_dir(dataset_dir):
+    type_check(dataset_dir, (str,), "dataset_dir")
     if not os.path.isdir(dataset_dir) or not os.access(dataset_dir, os.R_OK):
-        raise ValueError("The folder {} does not exist or permission denied!".format(dataset_dir))
+        raise ValueError("The folder {} does not exist or is not a directory or permission denied!".format(dataset_dir))
 
 
 def check_file(dataset_file):
@@ -331,7 +339,7 @@ def check_sampler_shuffle_shard_options(param_dict):
             raise RuntimeError("sampler and num_samples cannot be specified at the same time.")
 
     if num_shards is not None:
-        check_pos_int32(num_shards)
+        check_pos_int32(num_shards, "num_shards")
         if shard_id is None:
             raise RuntimeError("num_shards is specified and currently requires shard_id as well.")
         check_value(shard_id, [0, num_shards - 1], "shard_id")

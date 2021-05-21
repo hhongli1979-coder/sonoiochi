@@ -23,6 +23,7 @@
 #include <unordered_map>
 #include <memory>
 #include "src/common/prim_util.h"
+#include "src/common/graph_util.h"
 #ifdef ENABLE_V0
 #include "src/ops/compat/compat_register.h"
 #endif
@@ -219,6 +220,12 @@ int LiteModel::SubGraphVerify() const {
   auto tensor_size = this->all_tensors_.size();
   auto node_size = this->all_nodes_.size();
 
+  if (sub_graphs_[0]->input_indices_.size() == 0 || GetGraphInputNodes(this).size() == 0 ||
+      sub_graphs_[0]->output_indices_.size() == 0 || GetGraphOutputNodes(this).size() == 0) {
+    MS_LOG(ERROR) << "The model has invalid input and output, please check";
+    return RET_ERROR;
+  }
+
   for (auto &graph : this->sub_graphs_) {
     if (graph == nullptr) {
       MS_LOG(ERROR) << "graph is null.";
@@ -248,7 +255,29 @@ int LiteModel::SubGraphVerify() const {
   return RET_OK;
 }
 
-bool LiteModel::ModelVerify() const { return NodeVerify() == RET_OK && SubGraphVerify() == RET_OK; }
+bool LiteModel::ModelVerify() const {
+  if (this->sub_graphs_.empty()) {
+    MS_LOG(ERROR) << "Model does not have a main graph.";
+    return false;
+  }
+  auto main_graph = this->sub_graphs_.front();
+  for (auto input_index : main_graph->input_indices_) {
+    if (input_index >= this->all_tensors_.size()) {
+      MS_LOG(ERROR) << "Graph indices is beyond tensor_size.";
+      return false;
+    }
+    auto *tensor = this->all_tensors_.at(input_index);
+    if (tensor == nullptr) {
+      MS_LOG(ERROR) << "Tensor in all tensors is nullptr.";
+      return false;
+    }
+    if (tensor->format() != schema::Format_NHWC) {
+      MS_LOG(ERROR) << "Graph input tensor should be NHWC";
+      return false;
+    }
+  }
+  return NodeVerify() == RET_OK && SubGraphVerify() == RET_OK;
+}
 
 const void *LiteModel::GetMetaGraphByVerison() {
   MS_ASSERT(this->buf != nullptr);
@@ -354,7 +383,7 @@ Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf) {
 }
 
 std::unique_ptr<char[]> ReadFileToBuf(const std::string &filename, size_t *size) {
-  std::ifstream ifs(filename);
+  std::ifstream ifs(filename, std::ifstream::in | std::ifstream::binary);
   if (!ifs.good()) {
     MS_LOG(ERROR) << "File: " << filename << " does not exist";
     return std::unique_ptr<char[]>(nullptr);

@@ -32,14 +32,14 @@ int MatmulInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
 
   SetDataTypeFormat(output, input0);
   MatMulParameter *param = (MatMulParameter *)parameter;
-  if (!parameter->infer_flag_) {
+  if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;
   }
 
-  int a_shape[MAX_SHAPE_SIZE];
+  int a_shape[MAX_SHAPE_SIZE] = {0};
   size_t a_shape_size = 0;
   ShapeSet(a_shape, &a_shape_size, input0->shape_, input0->shape_size_);
-  int b_shape[MAX_SHAPE_SIZE];
+  int b_shape[MAX_SHAPE_SIZE] = {0};
   size_t b_shape_size = 0;
   ShapeSet(b_shape, &b_shape_size, input1->shape_, input1->shape_size_);
 
@@ -61,20 +61,29 @@ int MatmulInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
     del_end = true;
   }
   for (size_t i = 0; i < (a_shape_size - 2) && i < (b_shape_size - 2); ++i) {
-    if (a_shape[a_shape_size - 3 - i] != b_shape[b_shape_size - 3 - i]) {
+    if (a_shape[i] != b_shape[i]) {
       return NNACL_INPUT_TENSOR_ERROR;
     }
   }
 
   if (param->a_transpose_) {
+    if (a_shape_size < 2) {
+      return NNACL_ERR;
+    }
     iswap(&a_shape[a_shape_size - 1], &a_shape[a_shape_size - 2]);
   }
   if (param->b_transpose_) {
+    if (b_shape_size < 2) {
+      return NNACL_ERR;
+    }
     iswap(&b_shape[b_shape_size - 1], &b_shape[b_shape_size - 2]);
   }
   int c_shape[MAX_SHAPE_SIZE];
   size_t c_shape_size = 0;
   ShapeSet(c_shape, &c_shape_size, a_shape, a_shape_size);
+  if (c_shape_size < 1 || b_shape_size < 1) {
+    return NNACL_ERR;
+  }
   c_shape[c_shape_size - 1] = b_shape[b_shape_size - 1];
   if (del_start) {
     ShapeErase(c_shape, &c_shape_size, 0);

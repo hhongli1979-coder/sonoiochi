@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,6 +29,7 @@
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "frontend/operator/ops.h"
 #include "frontend/operator/composite/composite.h"
+#include "utils/utils.h"
 #include "utils/symbolic.h"
 #include "utils/primitive_utils.h"
 #include "utils/ms_context.h"
@@ -37,7 +38,6 @@
 
 namespace mindspore {
 namespace ad {
-using PatternListType = std::initializer_list<BaseRef>;
 KPrim g_k_prims;
 
 FuncGraphPtr KPrim::GetBprop(const PrimitivePtr &prim) {
@@ -73,6 +73,23 @@ FuncGraphPtr KPrim::GetBprop(const PrimitivePtr &prim) {
   }
 
   return func_graph;
+}
+
+FuncGraphPtr KPrim::GetPossibleBprop(const PrimitivePtr &prim) {
+  FuncGraphPtr bprop_fg = nullptr;
+  auto iter = bprop_registry_.find(prim);
+  if (iter != bprop_registry_.end()) {
+    bprop_fg = iter->second;
+  }
+
+  if (bprop_fg == nullptr) {
+    bprop_fg = GetBprop(prim);
+    if (bprop_fg != nullptr) {
+      // Set bprop_g graph cache
+      bprop_registry_[prim] = bprop_fg;
+    }
+  }
+  return bprop_fg;
 }
 
 FuncGraphPtr KPrim::GetFprop(const PrimitivePtr &prim) {
@@ -178,6 +195,17 @@ FuncGraphPtr KPrim::KPrimitive(const CNodePtr &cnode, const ValueNodePtr &value_
       }
     }
   }
+
+  if (cnode != nullptr) {
+    Manage({cnode->func_graph(), bprop_fg}, false);
+    const auto &bprop_fg_cnodes = bprop_fg->GetOrderedCnodes();
+    const auto forward_node_primal_attr = prim->name() + "_" + cnode->UniqueId();
+    for (auto &bprop_fg_cnode : bprop_fg_cnodes) {
+      bprop_fg_cnode->set_primal_attrs(cnode->primal_attrs());
+      bprop_fg_cnode->AddPrimalAttr(kPrimalAttrForwardNodeName, MakeValue(forward_node_primal_attr));
+    }
+  }
+
   AdjustForAutoMonad(prim, bprop_fg);
   auto expanded_fg = BpropToK(prim, bprop_fg, nullptr, cnode);
   if (expanded_fg == nullptr) {
@@ -366,8 +394,7 @@ FuncGraphPtr KPrim::BpropCut(const ValueNodePtr &value_node, const pipeline::Res
 
   auto func_graph = std::make_shared<FuncGraph>();
   std::vector<AnfNodePtr> outputs;
-
-  auto bprop_cut = std::make_shared<PrimitivePy>("bprop_cut", py::object());
+  auto bprop_cut = std::make_shared<PrimitivePy>("bprop_cut");
   bprop_cut->CopyHookFunction(prim);
 
   auto cell_id = GetValue<std::string>(prim->GetAttr("cell_id"));

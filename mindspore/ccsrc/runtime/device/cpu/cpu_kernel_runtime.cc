@@ -39,6 +39,9 @@
 #ifdef MEM_REUSE_DEBUG
 #include "backend/optimizer/mem_reuse/mem_reuse_checker.h"
 #endif
+#ifdef ENABLE_DUMP_IR
+#include "debug/rdr/running_data_recorder.h"
+#endif
 
 namespace mindspore {
 namespace device {
@@ -186,16 +189,19 @@ tensor::TensorPtr CPUKernelRuntime::CreatTensorForOutput(
   MS_EXCEPTION_IF_NULL(address);
   TypeId infer_type_id = AnfAlgo::GetOutputInferDataType(node, index);
   TypeId device_type_id = AnfAlgo::GetOutputDeviceDataType(node, index);
-  tensor::TensorPtr tensor = kernel_graph->GetInternalOutputTensor(node, index);
-  if (tensor == nullptr) {
-    auto shape = AnfAlgo::GetOutputInferShape(node, index);
-    ShapeVector temp_shape;
-    (void)temp_shape.insert(temp_shape.end(), shape.begin(), shape.end());
-    tensor = std::make_shared<tensor::Tensor>(infer_type_id, temp_shape);
-    bool is_internal_output = kernel_graph->IsInternalOutput(node, index);
-    if (is_internal_output) {
-      kernel_graph->AddInternalOutputTensor(node, index, tensor);
+  auto shape = AnfAlgo::GetOutputInferShape(node, index);
+  ShapeVector temp_shape;
+  tensor::TensorPtr tensor;
+  bool is_internal_output = kernel_graph->IsInternalOutput(node, index);
+  (void)temp_shape.insert(temp_shape.end(), shape.begin(), shape.end());
+  if (is_internal_output) {
+    tensor = kernel_graph->GetInternalOutputTensor(node, index);
+    if (tensor == nullptr) {
+      tensor = std::make_shared<tensor::Tensor>(infer_type_id, temp_shape);
     }
+    kernel_graph->AddInternalOutputTensor(node, index, tensor);
+  } else {
+    tensor = std::make_shared<tensor::Tensor>(infer_type_id, temp_shape);
   }
   tensor->set_device_address(address);
   if (bound_addresses_.find(address) == bound_addresses_.end()) {
@@ -377,6 +383,7 @@ bool CPUKernelRuntime::Run(session::KernelGraph *kernel_graph, bool is_task_sink
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   dump_json_parser.UpdateDumpIter();
   bool iter_dump_flag = dump_json_parser.GetIterDumpFlag();
+  uint32_t graph_id = kernel_graph->graph_id();
 
   for (const auto &kernel : kernels) {
 #ifdef ENABLE_PROFILE
@@ -418,12 +425,15 @@ bool CPUKernelRuntime::Run(session::KernelGraph *kernel_graph, bool is_task_sink
       MS_LOG(EXCEPTION) << e.what() << "\nTrace:" << trace::DumpSourceLines(kernel);
     }
     if (iter_dump_flag) {
-      CPUE2eDump::DumpCNodeData(kernel);
+      CPUE2eDump::DumpCNodeData(kernel, graph_id);
     }
     if (profiler_inst->GetEnableFlag()) {
       profiler_inst->OpDataProducerEnd();
     }
     if (!ret) {
+#ifdef ENABLE_DUMP_IR
+      mindspore::RDR::TriggerAll();
+#endif
       MS_LOG(EXCEPTION) << "Launch kernel failed. Trace:" << trace::DumpSourceLines(kernel);
     }
     static_cast<CPUMemoryManager *>(mem_manager_.get())->DecreaseAddressRefCount(kernel);
@@ -433,7 +443,7 @@ bool CPUKernelRuntime::Run(session::KernelGraph *kernel_graph, bool is_task_sink
 #endif
   }
   if (iter_dump_flag) {
-    CPUE2eDump::DumpParametersAndConst(kernel_graph);
+    CPUE2eDump::DumpParametersAndConst(kernel_graph, graph_id);
   }
   return true;
 }

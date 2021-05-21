@@ -23,6 +23,9 @@ namespace mindspore::lite {
 int Executor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                   const std::vector<kernel::LiteKernel *> &kernels, mindspore::Allocator *allocator,
                   const KernelCallBack &before, const KernelCallBack &after) {
+  CpuBindMode cpu_bind_mode = ctx_->device_list_.front().device_info_.cpu_device_info_.cpu_bind_mode_;
+  BindThreads(ctx_->thread_pool_, true, cpu_bind_mode);
+
   MS_ASSERT(nullptr != allocator);
   auto ret = CheckTensorsInvalid(in_tensors);
   if (RET_OK != ret) {
@@ -45,19 +48,9 @@ int Executor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<Ten
     auto cur_kernel = kernel_queue.front();
     kernel_queue.pop();
     MS_ASSERT(nullptr != cur_kernel);
-    ret = cur_kernel->PreProcess();
-    if (RET_OK != ret) {
-      MS_LOG(ERROR) << "PreProcess kernel failed, name: " << cur_kernel->name();
-      return ret;
-    }
-    ret = cur_kernel->Run(before, after);
+    ret = cur_kernel->Execute(before, after);
     if (RET_OK != ret) {
       MS_LOG(ERROR) << "run kernel failed, name: " << cur_kernel->name();
-      return ret;
-    }
-    ret = cur_kernel->PostProcess();
-    if (RET_OK != ret) {
-      MS_LOG(ERROR) << "PostProcess kernel failed, name: " << cur_kernel->name();
       return ret;
     }
     for (auto &out_kernel : cur_kernel->out_kernels()) {
@@ -66,6 +59,8 @@ int Executor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<Ten
       }
     }
   }
+
+  BindThreads(ctx_->thread_pool_, false, cpu_bind_mode);
   return RET_OK;
 }
 }  // namespace mindspore::lite

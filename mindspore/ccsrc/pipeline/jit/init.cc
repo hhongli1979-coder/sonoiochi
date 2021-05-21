@@ -28,12 +28,13 @@
 #include "utils/mpi/mpi_config.h"
 #include "frontend/parallel/context.h"
 #include "frontend/parallel/costmodel_context.h"
+#include "crypto/crypto_pybind.h"
 #ifdef ENABLE_GPU_COLLECTIVE
 #include "runtime/device/gpu/distribution/collective_init.h"
 #else
 #include "runtime/device/gpu/distribution/collective_fake_init.h"
 #endif
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+#if (ENABLE_CPU && !_WIN32)
 #include "ps/util.h"
 #endif
 #include "ps/ps_context.h"
@@ -99,7 +100,7 @@ PYBIND11_MODULE(_c_expression, m) {
   (void)py::class_<EnvInstance, std::shared_ptr<EnvInstance>>(m, "EnvInstance_").def(py::init());
 
   (void)m.def("generate_key", &mindspore::pipeline::GenerateKey, "Generate the function graph key.");
-  (void)m.def("real_run_op", &mindspore::pynative::RunOp, "Run op pynatively.");
+  (void)m.def("real_run_op", &mindspore::pynative::RealRunOp, "Run op pynatively.");
   (void)m.def("reset_op_id", &mindspore::pipeline::ResetOpId, "Reset Operator Id");
   (void)m.def("init_hccl", &mindspore::pipeline::InitHccl, "Init Hccl");
   (void)m.def("finalize_hccl", &mindspore::pipeline::FinalizeHccl, "Finalize Hccl");
@@ -172,6 +173,14 @@ PYBIND11_MODULE(_c_expression, m) {
          "Get enable/disable parallel optimizer.")
     .def("set_communi_parallel_mode", &ParallelContext::set_communi_parallel_mode, "Set communication parallel mode.")
     .def("get_communi_parallel_mode", &ParallelContext::communi_parallel_mode, "Get communication parallel mode.")
+    .def("set_optimizer_weight_shard_size", &ParallelContext::set_optimizer_weight_shard_size,
+         "Set opt shard group size when not fully use parallel optimizer.")
+    .def("get_optimizer_weight_shard_size", &ParallelContext::optimizer_weight_shard_size,
+         "Get opt shard group size when not fully use parallel optimizer.")
+    .def("set_optimizer_weight_shard_integrated_save", &ParallelContext::set_optimizer_weight_shard_integrated_save,
+         "Set whether to integrated save weight shard when enable parallel optimizer.")
+    .def("get_optimizer_weight_shard_integrated_save", &ParallelContext::optimizer_weight_shard_integrated_save,
+         "Get whether to integrated save weight shard when enable parallel optimizer.")
     .def("reset", &ParallelContext::Reset, "Reset auto parallel context.");
 
   (void)py::class_<CostModelContext, std::shared_ptr<CostModelContext>>(m, "CostModelContext")
@@ -325,9 +334,40 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("insert_accumu_init_info", &PSContext::InsertAccumuInitInfo, "Insert accumulation initialization value.")
     .def("clone_hash_table", &PSContext::CloneHashTable, "Clone a hash table.")
     .def("set_cache_enable", &PSContext::set_cache_enable, "Set ps mode cache enable or not.")
-    .def("set_rank_id", &PSContext::set_rank_id, "Set rank id for worker on ps mode.");
+    .def("set_rank_id", &PSContext::set_rank_id, "Set rank id for worker on ps mode.")
+    .def("set_server_mode", &PSContext::set_server_mode, "Set server mode.")
+    .def("server_mode", &PSContext::server_mode, "Get server mode.")
+    .def("set_ms_role", &PSContext::set_ms_role, "Set role for this process.")
+    .def("ms_role", &PSContext::ms_role, "Get role for this process.")
+    .def("set_worker_num", &PSContext::set_worker_num, "Set worker number.")
+    .def("set_server_num", &PSContext::set_server_num, "Set server number.")
+    .def("set_scheduler_ip", &PSContext::set_scheduler_ip, "Set scheduler ip.")
+    .def("set_scheduler_port", &PSContext::set_scheduler_port, "Set scheduler port.")
+    .def("set_fl_server_port", &PSContext::set_fl_server_port, "Set federated learning server port.")
+    .def("set_fl_client_enable", &PSContext::set_fl_client_enable, "Set federated learning client.")
+    .def("set_start_fl_job_threshold", &PSContext::set_start_fl_job_threshold,
+         "Set threshold count for startFLJob round.")
+    .def("set_start_fl_job_time_window", &PSContext::set_start_fl_job_time_window,
+         "Set time window for startFLJob round.")
+    .def("set_update_model_ratio", &PSContext::set_update_model_ratio,
+         "Set threshold count ratio for updateModel round.")
+    .def("set_update_model_time_window", &PSContext::set_update_model_time_window,
+         "Set time window for updateModel round.")
+    .def("set_fl_name", &PSContext::set_fl_name, "Set federated learning name.")
+    .def("set_fl_iteration_num", &PSContext::set_fl_iteration_num, "Set federated learning iteration number.")
+    .def("set_client_epoch_num", &PSContext::set_client_epoch_num, "Set federated learning client epoch number.")
+    .def("set_client_batch_size", &PSContext::set_client_batch_size, "Set federated learning client batch size.")
+    .def("set_client_learning_rate", &PSContext::set_client_learning_rate,
+         "Set federated learning client learning rate.")
+    .def("set_secure_aggregation", &PSContext::set_secure_aggregation,
+         "Set federated learning client using secure aggregation.")
+    .def("set_enable_ssl", &PSContext::enable_ssl, "Set PS SSL mode enabled or disabled.");
 
   (void)py::class_<OpInfoLoaderPy, std::shared_ptr<OpInfoLoaderPy>>(m, "OpInfoLoaderPy")
     .def(py::init())
     .def("get_all_ops_info", &OpInfoLoaderPy::GetAllOpsInfo, "get all ops info.");
+
+  (void)m.def("_encrypt", &mindspore::crypto::PyEncrypt, "Encrypt the data.");
+  (void)m.def("_decrypt", &mindspore::crypto::PyDecrypt, "Decrypt the data.");
+  (void)m.def("_is_cipher_file", &mindspore::crypto::PyIsCipherFile, "Determine whether the file is encrypted");
 }

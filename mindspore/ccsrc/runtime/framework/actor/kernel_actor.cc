@@ -16,6 +16,7 @@
 
 #include "runtime/framework/actor/kernel_actor.h"
 #include "runtime/framework/actor/memory_manager_actor.h"
+#include "runtime/framework/actor/output_actor.h"
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
 
@@ -38,6 +39,22 @@ void KernelActor::RunOpControl(AID *input_control, OpContext<DeviceTensor> *cont
   MS_EXCEPTION_IF_NULL(context);
   auto sequential_num = context->sequential_num_;
   input_op_controls_[sequential_num].emplace_back(input_control);
+  // When all the inputs are collected, then allocate memory and callback launch.
+  if (CheckLaunchCondition(context)) {
+    FetchInputDeviceTensor(context);
+    FetchOutputDeviceTensor();
+    FetchWorkspaceDeviceTensor();
+    AllocateMemory(context);
+  }
+}
+
+void KernelActor::RunOpControlWithInputTensor(AID *input_control, OpContext<DeviceTensor> *context,
+                                              const std::vector<TensorPtr> *input_tensors) {
+  MS_EXCEPTION_IF_NULL(context);
+  MS_EXCEPTION_IF_NULL(input_tensors);
+  auto sequential_num = context->sequential_num_;
+  input_op_controls_[sequential_num].emplace_back(input_control);
+  PushInputDeviceTensor(input_tensors);
   // When all the inputs are collected, then allocate memory and callback launch.
   if (CheckLaunchCondition(context)) {
     FetchInputDeviceTensor(context);
@@ -74,8 +91,16 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
     std::string error_info = "Launch kernel failed: " + kernel_->ToString();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
   }
-  SendOutput(context);
+
+  // The input is invalid and needs to be erased when finish kernel launch.
+  EraseInput(context);
+
+  //  Note that FreeMemory must be in front of SendOutput, because SendOutput will trigger AllocateMemory of the next
+  //  actor and the actor is asynchronous execution. So it is necessary to ensure that FreeMemory of the current actor
+  //  is in front of AllocateMemory of the next actor.  One is to reuse the memory more fully, the other is to ensure
+  //  the execution order and avoid the illegal memory timing problem.
   FreeMemory(context);
+  SendOutput(context);
 }
 
 bool KernelActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
@@ -102,10 +127,35 @@ bool KernelActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
   return true;
 }
 
+void KernelActor::PushInputDeviceTensor(const std::vector<TensorPtr> *input_tensors) {
+  MS_EXCEPTION_IF_NULL(input_tensors);
+  auto input_size = AnfAlgo::GetInputTensorNum(kernel_);
+  if (input_tensors->size() != input_size) {
+    MS_LOG(ERROR) << "Input tensor number: " << input_tensors->size()
+                  << " is not equal to kernel's input size: " << input_size;
+    return;
+  }
+
+  if (input_device_tensors_.empty()) {
+    input_device_tensors_.resize(input_size);
+  }
+
+  for (size_t input_index = 0; input_index < input_tensors->size(); input_index++) {
+    const auto &device_tensor =
+      std::dynamic_pointer_cast<DeviceTensor>((*input_tensors)[input_index]->device_address());
+    if (device_tensor != nullptr) {
+      input_device_tensors_[input_index] = device_tensor.get();
+    }
+  }
+}
+
 void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
-  auto input_size = input_datas_num_ + device_tensor_store_keys_.size();
-  input_device_tensors_.resize(input_size);
+  MS_EXCEPTION_IF_NULL(device_context_);
+  auto input_size = AnfAlgo::GetInputTensorNum(kernel_);
+  if (input_device_tensors_.empty()) {
+    input_device_tensors_.resize(input_size);
+  }
 
   auto data_iter = input_op_datas_.find(context->sequential_num_);
   if (data_iter != input_op_datas_.end()) {
@@ -116,8 +166,14 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   }
 
   for (auto &device_tensor_store_key : device_tensor_store_keys_) {
-    auto device_tensor = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second);
-    input_device_tensors_[device_tensor_store_key.first] = device_tensor.get();
+    input_device_tensors_[device_tensor_store_key.first] =
+      DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second, device_context_->GetDeviceAddressType());
+    if (input_device_tensors_[device_tensor_store_key.first] == nullptr) {
+      std::string error_info =
+        GetAID().Name() + " get device tensor store failed: " + device_tensor_store_key.second->fullname_with_scope() +
+        ", device type:" + std::to_string(static_cast<int>(device_context_->GetDeviceAddressType()));
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
   }
 }
 
@@ -165,6 +221,18 @@ void KernelActor::FetchLaunchArgs(std::vector<AddressPtr> *kernel_inputs, std::v
 
 void KernelActor::SendOutput(OpContext<DeviceTensor> *context) const {
   MS_EXCEPTION_IF_NULL(context);
+  // No output.
+  if ((output_op_arrows_.size() == 0) && (output_op_controls_.size() == 0) && (output_result_arrows_.size() == 0)) {
+    SET_OPCONTEXT_SUCCESS_RET((*context));
+  }
+
+  // Send graph output result.
+  for (const auto &result_arrow : output_result_arrows_) {
+    MS_EXCEPTION_IF_NULL(result_arrow);
+    Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, kernel_, result_arrow->from_output_index_,
+          result_arrow->to_input_index_, context);
+  }
+
   // Send output data.
   for (auto &op_arrow : output_op_arrows_) {
     MS_EXCEPTION_IF_NULL(op_arrow);
@@ -187,11 +255,19 @@ void KernelActor::SendOutput(OpContext<DeviceTensor> *context) const {
 void KernelActor::EraseInput(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   if (input_datas_num_ != 0) {
-    (void)input_op_datas_.erase(context->sequential_num_);
+    auto ret = input_op_datas_.erase(context->sequential_num_);
+    if (ret == 0) {
+      std::string error_info = "Erase input data failed: " + GetAID().Name();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
   }
 
   if (input_controls_num_ != 0) {
-    (void)input_op_controls_.erase(context->sequential_num_);
+    auto ret = input_op_controls_.erase(context->sequential_num_);
+    if (ret == 0) {
+      std::string error_info = "Erase input controls failed: " + GetAID().Name();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
   }
 }
 

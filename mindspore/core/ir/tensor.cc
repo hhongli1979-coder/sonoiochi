@@ -145,6 +145,10 @@ std::unique_ptr<T[]> CopyData(const ShapeVector &shape, void *const data, TypeId
       auto buf = static_cast<double *>(data);
       return NewData<T>(buf, size);
     }
+    case kNumberTypeComplex64: {
+      auto buf = static_cast<double *>(data);
+      return NewData<T>(buf, size);
+    }
     default:
       break;
   }
@@ -367,7 +371,7 @@ class TensorDataImpl : public TensorData {
       if (num > kThreshold / 2) {
         ssize_t iter_times = std::min(static_cast<ssize_t>(num - kThreshold / 2), static_cast<ssize_t>(kThreshold / 2));
         for (ssize_t i = 0; i < iter_times; i++) {
-          if (use_comma && i != 0) {
+          if (use_comma && (i != 0 || num <= kThreshold)) {  // Not just after ignored part || Not handle ignored part
             ss << ',';
           }
           ss << '\n';
@@ -387,13 +391,13 @@ class TensorDataImpl : public TensorData {
     }
     // Replace # with placeholder.
     size_t index = str.find('#');
-    while (index != str.npos) {
+    while (index != std::string::npos) {
       size_t pos = index;
       while (str[pos] == '#') {
         pos++;
       }
-      int len = pos - index;
-      std::string space(max_width - len, ' ');
+      size_t len = pos - index;
+      std::string space(max_width - SizeToInt(len), ' ');
       str = str.replace(index, len, space);
       index = str.find('#', index);
     }
@@ -446,6 +450,8 @@ TensorDataPtr MakeTensorData(TypeId data_type, const ShapeVector &shape, const A
     case kNumberTypeFloat32:
       return std::make_shared<TensorDataImpl<float>>(shape, args...);
     case kNumberTypeFloat64:
+      return std::make_shared<TensorDataImpl<double>>(shape, args...);
+    case kNumberTypeComplex64:
       return std::make_shared<TensorDataImpl<double>>(shape, args...);
     case kObjectTypeString:
       return std::make_shared<TensorDataImpl<uint8_t>>(shape, args...);

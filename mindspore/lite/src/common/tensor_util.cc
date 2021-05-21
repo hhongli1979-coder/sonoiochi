@@ -15,6 +15,7 @@
  */
 
 #include "src/common/tensor_util.h"
+#include <algorithm>
 #include "schema/model_generated.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
@@ -59,21 +60,6 @@ int OutputTensor2TensorC(const std::vector<lite::Tensor *> &tensors, std::vector
     tensors_c->push_back(tensor_c);
   }
   return RET_OK;
-}
-
-void SetOutputTensorAttr(const std::vector<TensorC *> &tensors_in, std::vector<lite::Tensor *> *tensors_out) {
-  for (size_t i = 0; i < tensors_in.size(); ++i) {
-    if (tensors_in[i] != nullptr) {
-      tensors_out->at(i)->set_format(static_cast<schema::Format>(tensors_in[i]->format_));
-      tensors_out->at(i)->set_data_type(static_cast<TypeId>(tensors_in[i]->data_type_));
-      tensors_out->at(i)->set_shape({tensors_in[i]->shape_, tensors_in[i]->shape_ + tensors_in[i]->shape_size_});
-      if (tensors_in.at(i)->data_type_ == TypeIdC::kObjectTypeTensorType) {
-        auto tensor_list_in = reinterpret_cast<TensorListC *>(tensors_in.at(i));
-        auto tensor_list_out = reinterpret_cast<TensorList *>(tensors_out->at(i));
-        tensor_list_out->set_tensors_data_type(TypeId(tensor_list_in->tensors_data_type_));
-      }
-    }
-  }
 }
 
 void FreeAllTensorC(std::vector<TensorC *> *tensors_in) {
@@ -122,6 +108,7 @@ int TensorList2TensorListC(TensorList *src, TensorListC *dst) {
   dst->is_ready_ = src->IsReady();
   dst->data_type_ = static_cast<TypeIdC>(src->data_type());
   dst->format_ = src->format();
+  dst->shape_value_ = src->shape().empty() ? 0 : src->shape().front();
   dst->element_num_ = src->shape().empty() ? 0 : src->tensors().size();
 
   dst->tensors_ = reinterpret_cast<TensorC *>(malloc(dst->element_num_ * sizeof(TensorC)));
@@ -142,7 +129,7 @@ int TensorList2TensorListC(TensorList *src, TensorListC *dst) {
   return NNACL_OK;
 }
 
-void TensorListC2TensorList(TensorListC *src, TensorList *dst) {
+int TensorListC2TensorList(TensorListC *src, TensorList *dst) {
   dst->set_data_type(static_cast<TypeId>(src->data_type_));
   dst->set_format(static_cast<schema::Format>(src->format_));
   dst->set_shape(std::vector<int>(1, src->element_num_));
@@ -150,24 +137,30 @@ void TensorListC2TensorList(TensorListC *src, TensorList *dst) {
 
   // Set Tensors
   for (size_t i = 0; i < src->element_num_; i++) {
+    if (dst->GetTensor(i) == nullptr) {
+      MS_LOG(ERROR) << "Tensor i is null ptr";
+      return RET_NULL_PTR;
+    }
+
     TensorC2Tensor(&src->tensors_[i], dst->GetTensor(i));
   }
 
   dst->set_element_shape(std::vector<int>(src->element_shape_, src->element_shape_ + src->element_shape_size_));
   dst->set_max_elements_num(src->max_elements_num_);
+  return RET_OK;
 }
 
-int GenerateMergeSwitchOutTensorC(const std::vector<lite::Tensor *> &inputs, std::vector<lite::Tensor *> *outputs,
+int GenerateMergeSwitchOutTensorC(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
                                   std::vector<TensorC *> *out_tensor_c) {
   int ret = RET_OK;
-  for (size_t i = 0; i < outputs->size(); i++) {
+  for (size_t i = 0; i < outputs.size(); i++) {
     out_tensor_c->push_back(nullptr);
   }
   return ret;
 }
 
 int GenerateOutTensorC(const OpParameter *const parameter, const std::vector<lite::Tensor *> &inputs,
-                       std::vector<lite::Tensor *> *outputs, std::vector<TensorC *> *out_tensor_c) {
+                       const std::vector<lite::Tensor *> &outputs, std::vector<TensorC *> *out_tensor_c) {
   int ret = RET_OK;
   if (parameter->type_ == mindspore::schema::PrimitiveType_TensorListFromTensor ||
       parameter->type_ == mindspore::schema::PrimitiveType_TensorListReserve ||
@@ -183,13 +176,13 @@ int GenerateOutTensorC(const OpParameter *const parameter, const std::vector<lit
              parameter->type_ == mindspore::schema::PrimitiveType_Switch) {
     ret = GenerateMergeSwitchOutTensorC(inputs, outputs, out_tensor_c);
   } else {
-    ret = OutputTensor2TensorC(*outputs, out_tensor_c);
+    ret = OutputTensor2TensorC(outputs, out_tensor_c);
   }
   return ret;
 }
 
 int GenerateInTensorC(const OpParameter *const parameter, const std::vector<lite::Tensor *> &inputs,
-                      std::vector<lite::Tensor *> *outputs, std::vector<TensorC *> *in_tensor_c) {
+                      const std::vector<lite::Tensor *> &outputs, std::vector<TensorC *> *in_tensor_c) {
   int ret = RET_OK;
   for (auto input : inputs) {
     if (input->data_type() == kObjectTypeTensorType) {
@@ -203,6 +196,7 @@ int GenerateInTensorC(const OpParameter *const parameter, const std::vector<lite
       memset(tensor_list_c, 0, sizeof(TensorListC));
       ret = TensorList2TensorListC(tensor_list, tensor_list_c);
       if (ret != RET_OK) {
+        free(tensor_list_c);
         return NNACL_ERR;
       }
       in_tensor_c->push_back(reinterpret_cast<TensorC *>(tensor_list_c));
@@ -223,11 +217,11 @@ int GenerateInTensorC(const OpParameter *const parameter, const std::vector<lite
 int CheckTensorsInvalid(const std::vector<Tensor *> &tensors) {
   for (auto &tensor : tensors) {
     if (tensor == nullptr) {
-      MS_LOG(ERROR) << "check tensor is nullptr";
+      MS_LOG(ERROR) << "Graph input tensor is nullptr";
       return RET_ERROR;
     }
     if (tensor->data_type() != kObjectTypeTensorType && tensor->data_c() == nullptr) {
-      MS_LOG(ERROR) << "check tensor data is nullptr " << tensors;
+      MS_LOG(ERROR) << "Graph input tensor data is nullptr " << tensor->tensor_name();
       return RET_ERROR;
     }
     auto shape = tensor->shape();
@@ -240,6 +234,5 @@ int CheckTensorsInvalid(const std::vector<Tensor *> &tensors) {
   }
   return RET_OK;
 }
-
 }  // namespace lite
 }  // namespace mindspore

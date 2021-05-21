@@ -28,10 +28,14 @@ int TensorListGetItemInferShape(const TensorC *const *inputs, size_t inputs_size
 
   TensorListC *input0 = (TensorListC *)(inputs[0]);
   const TensorC *get_index = inputs[1];
+  if (get_index->data_ == NULL) {
+    return NNACL_INFER_INVALID;
+  }
   if (GetElementNum(get_index) != 1) {
     return NNACL_ERR;
   }
-  if (get_index->data_ == NULL) {
+  TensorC *output = outputs[0];
+  if (!InferFlag(inputs, inputs_size) || input0->element_num_ == 0) {
     return NNACL_INFER_INVALID;
   }
   int index = ((int *)(get_index->data_))[0];
@@ -40,7 +44,6 @@ int TensorListGetItemInferShape(const TensorC *const *inputs, size_t inputs_size
   }
   TensorC *tensor_index = &input0->tensors_[index];
 
-  TensorC *output = outputs[0];
   if (tensor_index->data_type_ != kTypeUnknown) {
     output->data_type_ = tensor_index->data_type_;
   } else {
@@ -48,7 +51,7 @@ int TensorListGetItemInferShape(const TensorC *const *inputs, size_t inputs_size
   }
   output->format_ = input0->tensors_[index].format_;
 
-  if (!parameter->infer_flag_) {
+  if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;
   }
 
@@ -60,7 +63,7 @@ int TensorListGetItemInferShape(const TensorC *const *inputs, size_t inputs_size
       return NNACL_NULL_PTR;
     }
     int *ele_shape_data = (int *)(input2->data_);
-    int element_shape[MAX_SHAPE_SIZE];
+    int element_shape[MAX_SHAPE_SIZE] = {0};
     size_t element_shape_size = 0;
     for (int i = 0; i < GetElementNum(input2); ++i) {
       ShapePush(element_shape, &element_shape_size, ele_shape_data[i]);

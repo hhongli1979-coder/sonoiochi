@@ -19,15 +19,15 @@
 #include <iomanip>
 #include <iostream>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <vector>
 #include <utility>
-#include <functional>
 
 #include "minddata/dataset/core/type_id.h"
 
 #include "utils/ms_utils.h"
-#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/core/cv_tensor.h"
@@ -154,7 +154,7 @@ Status Tensor::CreateFromMemory(const TensorShape &shape, const DataType &type, 
   }
 
   RETURN_IF_NOT_OK((*out)->AllocateBuffer(length));
-  int ret_code = memcpy_s((*out)->data_, length, src, length);
+  int ret_code = memcpy_ss((*out)->data_, length, src, length);
   CHECK_FAIL_RETURN_UNEXPECTED(ret_code == 0, "Failed to copy data into tensor.");
 
   return Status::OK();
@@ -254,12 +254,16 @@ Status Tensor::CreateFromByteList(const dataengine::BytesList &bytes_list, const
   (*out)->data_end_ = (*out)->data_ + offset_arr[i];
 
   MS_ASSERT(num_bytes == 0);
-  (*out)->Reshape(shape);
+  RETURN_IF_NOT_OK((*out)->Reshape(shape));
   return Status::OK();
 }
 #endif
 
 Status Tensor::CreateFromFile(const std::string &path, std::shared_ptr<Tensor> *out) {
+  Path file(path);
+  if (file.IsDirectory()) {
+    RETURN_STATUS_UNEXPECTED("Invalid file found: " + path + ", should be file, but got directory.");
+  }
   std::ifstream fs;
   fs.open(path, std::ios::binary | std::ios::in);
   CHECK_FAIL_RETURN_UNEXPECTED(!fs.fail(), "Fail to open file: " + path);
@@ -399,7 +403,7 @@ void Tensor::PrintItemAt(const std::vector<dsize_t> &index, std::ostream &out) c
 
     case DataType::DE_STRING: {
       std::string_view o{""};
-      GetItemAt(&o, index);
+      rc = GetItemAt(&o, index);
       out << "\"" << o << "\"";
       break;
     }
@@ -684,7 +688,7 @@ Status Tensor::GetDataAsNumpy(py::array *data) {
   } else if (type_ == DataType::DE_FLOAT64) {
     *data = py::array_t<double>(shape_.AsVector(), reinterpret_cast<double *>(data_));
   } else if (type_ == DataType::DE_STRING) {
-    GetDataAsNumpyStrings(data);
+    RETURN_IF_NOT_OK(GetDataAsNumpyStrings(data));
   } else {
     RETURN_STATUS_UNEXPECTED("Got unexpected type when returning numpy");
   }
@@ -1031,7 +1035,7 @@ Status Tensor::SliceString(std::shared_ptr<Tensor> *out, const std::vector<std::
   for (std::vector<dsize_t> index : indices) {
     std::vector<dsize_t> cur_index = HandleNegIndices(index, dim_length);
     dsize_t cur_flat_index;
-    shape_.ToFlatIndex(cur_index, &cur_flat_index);
+    RETURN_IF_NOT_OK(shape_.ToFlatIndex(cur_index, &cur_flat_index));
     std::string_view sv;
     RETURN_IF_NOT_OK(GetItemAt(&sv, {cur_index}));
     strings.emplace_back(sv);
@@ -1039,6 +1043,10 @@ Status Tensor::SliceString(std::shared_ptr<Tensor> *out, const std::vector<std::
   return CreateFromVector(strings, shape, out);
 }
 Status Tensor::CreateFromMSTensor(const MSTensor &in, TensorPtr *out) {
+  if (in.Data().get() == nullptr) {
+    *out = nullptr;
+    return Status::OK();
+  }
   return Tensor::CreateFromMemory(TensorShape(in.Shape()), MSTypeToDEType(static_cast<TypeId>(in.DataType())),
                                   (const uchar *)(in.Data().get()), in.DataSize(), out);
 }

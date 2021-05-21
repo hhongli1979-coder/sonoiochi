@@ -39,7 +39,6 @@ from ...common.parameter import Parameter
 from ...common.tensor import Tensor
 
 
-
 class _ScatterOp(PrimitiveWithInfer):
     """
     Defines Scatter operators
@@ -312,14 +311,16 @@ class Cast(PrimitiveWithInfer):
 
     def check_elim(self, x, dtype):
         if isinstance(x, (Tensor, numbers.Number, Parameter)):
-            if isinstance(x, Tensor) and x.dtype == dtype:
-                return (True, x)
-            if isinstance(x, numbers.Number):
-                return (True, Tensor(x, dtype=dtype))
             if isinstance(x, Parameter):
                 data = x.data
                 if data.dtype == dtype:
                     return (True, x)
+            if isinstance(x, Tensor) and x.dtype == dtype:
+                x = Tensor(x)
+                x.set_cast_dtype()
+                return (True, x)
+            if isinstance(x, numbers.Number):
+                return (True, Tensor(x, dtype=dtype))
         return (False, None)
 
     def __infer__(self, x, t):
@@ -749,6 +750,11 @@ class Unique(Primitive):
     Returns the unique elements of input tensor and also return a tensor containing the index of each value of input
     tensor corresponding to the output unique tensor.
 
+    The shape of Tensor `y` and Tensor `idx` is different in most cases, because Tensor `y` will be deduplicated,
+    and the shape of Tensor `idx` is consistent with the input.
+
+    To get the same shape between `idx` and `y`, please ref to 'UniqueWithPad' operator
+
     Inputs:
         - **x** (Tensor) - The input tensor.
 
@@ -792,7 +798,7 @@ class Unique(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 
-class Gather(PrimitiveWithCheck):
+class Gather(Primitive):
     r"""
     Returns a slice of the input tensor based on the specified indices and axis.
 
@@ -837,15 +843,6 @@ class Gather(PrimitiveWithCheck):
         """Initialize index_select"""
         self.init_prim_io_names(inputs=['params', 'indices', 'axis'], outputs=['output'])
 
-    def __check__(self, params, indices, axis):
-        validator.check_subclass("params", params['dtype'], mstype.tensor, self.name)
-        validator.check_tensor_dtype_valid("indices", indices['dtype'], mstype.int_type, self.name)
-        validator.check_subclass("axis", axis['dtype'], [mstype.number], self.name)
-        axis_v = axis['value']
-        validator.check_value_type('axis', axis_v, [int], self.name)
-        rank = len(params['shape'])
-        validator.check_int_range(axis_v, -rank, rank, Rel.INC_LEFT, "axis", self.name)
-
 
 class GatherV2(PrimitiveWithCheck):
     """
@@ -853,7 +850,6 @@ class GatherV2(PrimitiveWithCheck):
     Please use Gather instead.
     """
 
-    # deprecate_new_name = "Gather"
 
     @deprecated("1.1", "Gather", True)
     @prim_attr_register
@@ -871,7 +867,7 @@ class GatherV2(PrimitiveWithCheck):
         validator.check_int_range(axis_v, -rank, rank, Rel.INC_LEFT, "axis", self.name)
 
 
-class SparseGatherV2(Gather):
+class SparseGatherV2(PrimitiveWithCheck):
     """
     Returns a slice of input tensor based on the specified indices and axis.
 
@@ -902,6 +898,22 @@ class SparseGatherV2(Gather):
          [4. 54.]
          [2. 55.]]
     """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize index_select"""
+        self.init_prim_io_names(inputs=['params', 'indices', 'axis'], outputs=['output'])
+
+
+    def __check__(self, params, indices, axis):
+        validator.check_subclass("params", params['dtype'], mstype.tensor, self.name)
+        validator.check_tensor_dtype_valid("indices", indices['dtype'], mstype.int_type, self.name)
+        validator.check_subclass("axis", axis['dtype'], [mstype.number], self.name)
+        axis_v = axis['value']
+        validator.check_value_type('axis', axis_v, [int], self.name)
+        rank = len(params['shape'])
+        validator.check_int_range(axis_v, -rank, rank, Rel.INC_LEFT, "axis", self.name)
+
 
 
 class Padding(PrimitiveWithInfer):
@@ -957,6 +969,12 @@ class Padding(PrimitiveWithInfer):
 class UniqueWithPad(PrimitiveWithInfer):
     """
     Returns unique elements and relative indexes in 1-D tensor, filled with padding num.
+
+    The basic function is the same as the Unique operator, but the UniqueWithPad operator adds a Pad function.
+    The returned tuple(`y`,`idx`) after the input Tensor `x` is processed by the unique operator,
+    in which the shapes of `y` and `idx` are mostly not equal. Therefore, in order to solve the above situation,
+    the UniqueWithPad operator will fill the `y` Tensor with the `pad_num` specified by the user
+    to make it have the same shape as the Tensor `idx`.
 
     Inputs:
         - **x** (Tensor) - The tensor need to be unique. Must be 1-D vector with types: int32, int64.
@@ -1328,7 +1346,7 @@ class Zeros(Primitive):
         """Initialize Zeros"""
 
 
-class OnesLike(PrimitiveWithInfer):
+class OnesLike(Primitive):
     """
     Creates a new tensor. The values of all elements are 1.
 
@@ -1359,15 +1377,8 @@ class OnesLike(PrimitiveWithInfer):
     def __init__(self):
         """Initialize OnesLike"""
 
-    def infer_shape(self, x_shape):
-        return x_shape
 
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type + (mstype.bool_,), self.name)
-        return x_dtype
-
-
-class ZerosLike(PrimitiveWithCheck):
+class ZerosLike(Primitive):
     """
     Creates a new tensor. All elements value are 0.
 
@@ -1398,9 +1409,6 @@ class ZerosLike(PrimitiveWithCheck):
     def __init__(self):
         """Initialize ZerosLike"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
-
-    def check_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type + (mstype.bool_,), self.name)
 
 
 class TupleToArray(PrimitiveWithInfer):
@@ -2688,7 +2696,7 @@ class Rint(PrimitiveWithInfer):
         TypeError: If dtype of `input_x` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([-1.6, -0.1, 1.5, 2.0]), mindspore.float32)
@@ -3508,7 +3516,7 @@ class ScatterUpdate(_ScatterOp_Dynamic):
         TypeError: If `use_locking` is not a bool.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> np_x = np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]])
@@ -3631,7 +3639,7 @@ class ScatterMax(_ScatterOp):
         TypeError: If `use_locking` is not a bool.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> input_x = Parameter(Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32), name="input_x")
@@ -3680,7 +3688,7 @@ class ScatterMin(_ScatterOp):
         TypeError: If `use_locking` is not a bool.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> input_x = Parameter(Tensor(np.array([[0.0, 1.0, 2.0], [0.0, 0.0, 0.0]]), mindspore.float32), name="input_x")
@@ -3728,7 +3736,7 @@ class ScatterAdd(_ScatterOp_Dynamic):
         TypeError: If `use_locking` is not a bool.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Parameter(Tensor(np.array([[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]), mindspore.float32), name="x")
@@ -3784,7 +3792,7 @@ class ScatterSub(_ScatterOp):
         TypeError: If `use_locking` is not a bool.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> input_x = Parameter(Tensor(np.array([[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]]), mindspore.float32), name="x")
@@ -3832,7 +3840,7 @@ class ScatterMul(_ScatterOp):
         TypeError: If `use_locking` is not a bool.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> input_x = Parameter(Tensor(np.array([[1.0, 1.0, 1.0], [2.0, 2.0, 2.0]]), mindspore.float32), name="x")
@@ -3880,7 +3888,7 @@ class ScatterDiv(_ScatterOp):
         TypeError: If `use_locking` is not a bool.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> input_x = Parameter(Tensor(np.array([[6.0, 6.0, 6.0], [2.0, 2.0, 2.0]]), mindspore.float32), name="x")
@@ -4075,7 +4083,7 @@ class SpaceToDepth(PrimitiveWithInfer):
         ValueError: If length of shape of `x` is not equal to 4.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.random.rand(1,3,2,2), mindspore.float32)
@@ -4142,7 +4150,7 @@ class DepthToSpace(PrimitiveWithInfer):
         ValueError: If length of shape of `x` is not equal to 4.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.random.rand(1, 12, 1, 1), mindspore.float32)
@@ -4993,7 +5001,7 @@ class Sort(PrimitiveWithInfer):
         TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([[8, 2, 1], [5, 9, 3], [4, 6, 7]]), mindspore.float16)

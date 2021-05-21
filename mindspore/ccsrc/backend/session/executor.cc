@@ -21,7 +21,7 @@
 #include "utils/comm_manager.h"
 #include "utils/scoped_long_running.h"
 #include "pybind_api/ir/tensor_py.h"
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+#if (ENABLE_CPU && !_WIN32)
 #include "ps/ps_cache/ps_cache_manager.h"
 #endif
 
@@ -279,6 +279,9 @@ void Executor::ClearDoneTasks() {
 }
 
 void Executor::RunTask(const std::shared_ptr<Task> &task, bool sync, bool long_run) {
+  if (sync) {
+    ClearDoneTasks();
+  }
   {
     std::lock_guard<std::mutex> lock(task_mutex_);
     sync_run_task_finished_ = false;
@@ -287,10 +290,10 @@ void Executor::RunTask(const std::shared_ptr<Task> &task, bool sync, bool long_r
   task_cond_var_.notify_all();
   if (sync && !sync_run_task_finished_) {
     std::unique_lock<std::mutex> lock(task_mutex_);
-    if (long_run) {
+    if (sync && long_run) {
       mindspore::ScopedLongRunning long_running;
       sync_cond_var_.wait(lock, [this] { return sync_run_task_finished_; });
-    } else {
+    } else if (sync) {
       sync_cond_var_.wait(lock, [this] { return sync_run_task_finished_; });
     }
   }

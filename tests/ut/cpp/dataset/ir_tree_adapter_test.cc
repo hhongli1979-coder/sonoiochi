@@ -17,8 +17,8 @@
 #include "minddata/dataset/engine/tree_adapter.h"
 #include "common/common.h"
 #include "minddata/dataset/core/tensor_row.h"
-#include "minddata/dataset/include/datasets.h"
-#include "minddata/dataset/include/transforms.h"
+#include "minddata/dataset/include/dataset/datasets.h"
+#include "minddata/dataset/include/dataset/transforms.h"
 
 // IR non-leaf nodes
 #include "minddata/dataset/engine/ir/datasetops/batch_node.h"
@@ -31,10 +31,6 @@
 #include "minddata/dataset/engine/ir/datasetops/skip_node.h"
 #include "minddata/dataset/engine/ir/datasetops/zip_node.h"
 
-// IR leaf nodes
-
-#include "minddata/dataset/engine/ir/datasetops/source/image_folder_node.h"
-#include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
 
 using namespace mindspore::dataset;
 using mindspore::dataset::Tensor;

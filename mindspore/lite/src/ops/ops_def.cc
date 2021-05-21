@@ -206,6 +206,10 @@ OP_TYPE(LayerNormGrad)
 OP_TYPE(ResizeGrad)
 OP_TYPE(Splice)
 OP_TYPE(LogSoftmax)
+OP_TYPE(Call)
+OP_TYPE(Custom)
+OP_TYPE(CumSum)
+OP_TYPE(SplitWithOverlap)
 OP_TYPE_DEF_END(PrimitiveType)
 
 OP_SCHEMA_DEF(Abs)
@@ -451,16 +455,16 @@ OP_ATTR(weight_threshold, float)
 OP_SCHEMA_DEF_END(CustomPredict)
 
 OP_SCHEMA_DEF(DeConv2DGradFilter)
-OP_ATTR(in_channel, long);
-OP_ATTR(out_channel, long);
-OP_ATTR(kernel_size, [long]);
-OP_ATTR_ENUM(pad_mode, PadMode);
-OP_ATTR(pad_list, [long]);
-OP_ATTR(stride, [long]);
-OP_ATTR(dilation, [long]);
-OP_ATTR(group, long);
-OP_ATTR_ENUM(format, Format);
-OP_ATTR_ENUM(activation_type, ActivationType);
+OP_ATTR(in_channel, long)
+OP_ATTR(out_channel, long)
+OP_ATTR(kernel_size, [long])
+OP_ATTR_ENUM(pad_mode, PadMode)
+OP_ATTR(pad_list, [long])
+OP_ATTR(stride, [long])
+OP_ATTR(dilation, [long])
+OP_ATTR(group, long)
+OP_ATTR_ENUM(format, Format)
+OP_ATTR_ENUM(activation_type, ActivationType)
 OP_SCHEMA_DEF_END(DeConv2DGradFilter)
 
 OP_SCHEMA_DEF(Depend)
@@ -1098,3 +1102,27 @@ OP_SCHEMA_DEF_END(Splice)
 OP_SCHEMA_DEF(LogSoftmax)
 OP_ATTR(axis, long)
 OP_SCHEMA_DEF_END(LogSoftmax)
+
+OP_SCHEMA_DEF(Call)
+OP_SCHEMA_DEF_END(Call)
+
+OP_SCHEMA_DEF(CumSum)
+OP_ATTR(exclusive, bool)
+OP_ATTR(reverse, bool)
+OP_SCHEMA_DEF_END(CumSum)
+
+OP_SCHEMA_DEF_ONLY(Custom)
+OP_ATTR_ONLY(type, string)
+OP_ATTR_ONLY(attr, [Attribute])
+OP_SCHEMA_DEF_ONLY_END(Custom)
+
+OP_SCHEMA_DEF(SplitWithOverlap)
+OP_ATTR(number_split, long)
+OP_ATTR(ratio, [long])
+OP_ATTR(extend_top, [long])
+OP_ATTR(extend_bottom, [long])
+OP_ATTR(split_dim, long)
+OP_ATTR(stride, long)
+OP_ATTR(pad_top, long)
+OP_ATTR_WITH_VALUE(trans_format, bool, false)
+OP_SCHEMA_DEF_END(SplitWithOverlap)

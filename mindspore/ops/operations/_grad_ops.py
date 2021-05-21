@@ -1141,7 +1141,7 @@ class L2NormalizeGrad(PrimitiveWithInfer):
 
 class LayerNormGrad(Primitive):
     """
-    Applies the layer normalization to the input array.
+    Applies the layer Normalization to the input array.
 
     This operator will calculate the input gradients of layernorm.
 
@@ -1640,6 +1640,7 @@ class GatherDGrad(PrimitiveWithInfer):
         """Initialize GatherDGrad"""
         validator.check_is_int(dim, int)
         self.add_prim_attr("dim", dim)
+        self.dim = dim
         self.out_shape = shape
         self.init_prim_io_names(inputs=['index', 'grad'], outputs=['output'])
 

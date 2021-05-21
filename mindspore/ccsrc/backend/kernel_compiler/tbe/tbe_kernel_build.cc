@@ -198,7 +198,7 @@ bool TbeKernelJsonCreator::GenTbeSingleKernelJson(const std::shared_ptr<mindspor
 }
 
 void GenNoneInputDescJson(const std::shared_ptr<OpIOInfo> &input_ptr, size_t input_i,
-                          std::vector<nlohmann::json> *input_list) {
+                          std::vector<nlohmann::json> *const input_list) {
   nlohmann::json input_desc_json;
   auto in_name = input_ptr->name();
   input_desc_json[kJName] = in_name + std::to_string(input_i);
@@ -209,7 +209,7 @@ void GenNoneInputDescJson(const std::shared_ptr<OpIOInfo> &input_ptr, size_t inp
 void TbeKernelJsonCreator::GenValidInputDescJson(const std::shared_ptr<AnfNode> &anf_node, size_t real_input_index,
                                                  bool value, const std::shared_ptr<OpIOInfo> &input_ptr,
                                                  const string &op_input_name, size_t input_i,
-                                                 std::vector<nlohmann::json> *input_list) {
+                                                 std::vector<nlohmann::json> *const input_list) {
   auto def_format = kOpFormat_NCHW;
   auto dtype = GetDeviceInputType(anf_node, real_input_index);
   auto format = GetDeviceInputFormat(anf_node, real_input_index);
@@ -537,7 +537,8 @@ string TbeKernelJsonCreator::GetSocVersion() {
     }
     if (soc_version_env != nullptr) {
       if (std::strcmp(soc_version, soc_version_env) != 0) {
-        MS_LOG(WARNING) << "SocVerison will be change.";
+        MS_LOG(DEBUG) << "Detected the env SOC_VERSION, so the SocVersion will be changed to " << str_soc_version_env
+                      << ".";
         ret = rtSetSocVersion(soc_version_env);
         if (ret != RT_ERROR_NONE) {
           MS_LOG(EXCEPTION) << "SetSocVersion failed, errorno: " << ret;
@@ -950,7 +951,7 @@ void TbeKernelBuild::GenDescJson(const std::shared_ptr<mindspore::AnfNode> &anf_
   }
   (*output_desc)[kJFormat] = format;
   // special node
-  if (fusion_data_type == kFusionAddN && format == kOpFormat_NC1HWC0) {
+  if ((fusion_data_type == kFusionAddN || fusion_data_type == kFusionAdd) && shape.size() == 5) {
     std::vector<size_t> spec_shape = {};
     spec_shape.emplace_back(shape[0]);
     spec_shape.emplace_back(shape[1]);
@@ -995,7 +996,8 @@ void TbeKernelBuild::GenReusedOutputDesc(const std::shared_ptr<mindspore::AnfNod
 bool TbeKernelBuild::GetSpecInputLayers(const std::string &op_name,
                                         const std::vector<mindspore::AnfNodePtr> &reorder_layer,
                                         std::map<const AnfNodePtr, FusionDataType> *spec_data_input) {
-  if ((op_name == kReluGradV2OpName || op_name == kAddNOpName) && reorder_layer.empty()) {
+  if ((op_name == kReluGradV2OpName || op_name == kAddNOpName || op_name == kTensorAddOpName) &&
+      reorder_layer.empty()) {
     MS_LOG(INFO) << "Fusion error: node(" << op_name << " )'s input is null. ";
     return false;
   }
@@ -1005,6 +1007,8 @@ bool TbeKernelBuild::GetSpecInputLayers(const std::string &op_name,
     for (const auto &it : reorder_layer) {
       (*spec_data_input)[it] = kFusionAddN;
     }
+  } else if (op_name == kTensorAddOpName) {
+    (*spec_data_input)[reorder_layer[0]] = kFusionAdd;
   }
   return true;
 }
@@ -1020,7 +1024,7 @@ bool TbeKernelBuild::GetInputLayers(const std::vector<mindspore::AnfNodePtr> &in
   MS_EXCEPTION_IF_NULL(spec_data_input);
   auto result = std::find_if(compute_nodes.begin(), compute_nodes.end(), [](const auto &it) {
     auto op_name = AnfAlgo::GetCNodeName(it);
-    return op_name == kConv2DBackpropInputOpName;
+    return (op_name == kConv2DBackpropInputOpName || op_name == kConv2DOpName);
   });
   bool need_spec = (result != compute_nodes.end());
   size_t input_size = 0;

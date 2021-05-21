@@ -25,14 +25,14 @@ layer_norm_op_info = TBERegOp("LayerNorm") \
     .partial_flag(True) \
     .attr("begin_norm_axis", "required", "int", "all") \
     .attr("begin_params_axis", "required", "int", "all") \
-    .attr("epsilon", "optional", "float", "all") \
+    .attr("epsilon", "optional", "float", "all", "1e-12") \
     .input(0, "x", False, "required", "all") \
     .input(1, "gamma", False, "required", "all") \
     .input(2, "beta", False, "required", "all") \
     .output(0, "y", False, "required", "all") \
     .output(1, "mean", False, "required", "all") \
     .output(2, "variance", False, "required", "all") \
-    .op_pattern("dynamicFormat") \
+    .is_dynamic_format(True) \
     .dtype_format(DataType.F16_None, DataType.F16_None, DataType.F16_None, DataType.F16_None,
                   DataType.F16_None, DataType.F16_None) \
     .dtype_format(DataType.F32_None, DataType.F32_None, DataType.F32_None, DataType.F32_None,

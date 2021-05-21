@@ -41,18 +41,15 @@ class GPUDeviceContext : public DeviceContext {
 
   bool AllocateMemory(DeviceAddress *const &address, size_t size) const override;
   void FreeMemory(DeviceAddress *const &address) const override;
-  bool AllocateContinuousMemory(const std::vector<DeviceAddress *> &addr_list, size_t total_size,
+  bool AllocateContinuousMemory(const std::vector<DeviceAddressPtr> &addr_list, size_t total_size,
                                 const std::vector<size_t> &size_list) const override;
 
   DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                        TypeId type_id) const override;
   DeviceAddressType GetDeviceAddressType() const override { return DeviceAddressType::kGPU; }
 
-  // General graph optimezer ignore device data type and format.
-  void OptimizeGraphWithoutDeviceInfo(const KernelGraphPtr &graph) const override;
-  // Optimize the kernel graph according to device type, such format transform.
-  void OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph) const override;
-
+  // Optimize the kernel graph for graph mode.
+  void OptimizeGraph(const KernelGraphPtr &graph) const override;
   // Optimize the single operator graph for PyNative mode.
   void OptimizeSingleOpGraph(const KernelGraphPtr &graph) const override;
 
@@ -63,15 +60,30 @@ class GPUDeviceContext : public DeviceContext {
 
   bool SyncStream(size_t stream_id = 0) const override;
 
+  // Create bucket for every allreduce operator. Bucket is used in PyNative distributed training mode, one bucket
+  // handles all resource to launch and sync allreduce operator.
+  std::shared_ptr<Bucket> CreateBucket(uint32_t bucket_id, uint32_t bucket_size) const override;
+
  private:
   DISABLE_COPY_AND_ASSIGN(GPUDeviceContext);
   bool InitDevice();
+
+  // General graph optimezer ignore device data type and format.
+  void OptimizeGraphWithoutDeviceInfo(const KernelGraphPtr &graph) const;
+  // Optimize the kernel graph according to device type, such format transform.
+  void OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph) const;
 
   // Operator fusion optimization.
   void FuseOperators(const KernelGraphPtr &graph) const;
 
   // Update Graph Dynamic Shape Attr.
   void UpdateGraphDynamicShapeAttr(const NotNull<KernelGraphPtr> &graph) const;
+
+  bool BindDeviceToCurrentThread() const;
+
+  // The cublas handle is not thread safety specifically, it is not recommended that multiple threads access the same
+  // cublas handle at the same time, so need the launch mutex when multiple threads launch the cublas kernels.
+  mutable std::mutex launch_mutex_;
 
   std::shared_ptr<MemoryManager> mem_manager_;
   std::vector<void *> streams_;

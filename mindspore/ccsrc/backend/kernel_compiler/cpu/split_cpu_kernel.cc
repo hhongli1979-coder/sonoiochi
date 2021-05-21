@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,8 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <algorithm>
 #include "backend/kernel_compiler/cpu/split_cpu_kernel.h"
 #include "runtime/device/cpu/cpu_device_address.h"
+#include "common/thread_pool.h"
 
 namespace mindspore {
 namespace kernel {
@@ -24,26 +26,6 @@ void SplitCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   output_num_ = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "output_num");
   input_shape_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
   CheckParam(kernel_node);
-  Reshape();
-}
-
-template <typename T>
-void SplitCPUKernel<T>::Reshape() {
-  input_size_ = 1;
-  dims_current_after_axis_ = 1;
-  dims_after_axis_ = 1;
-  axis_step_ = input_shape_[axis_] / output_num_;
-
-  for (int i = 0; i < SizeToInt(input_shape_.size()); i++) {
-    input_size_ *= input_shape_[i];
-    if (i > axis_) {
-      dims_current_after_axis_ *= input_shape_[i];
-      dims_after_axis_ *= input_shape_[i];
-    }
-    if (i == axis_) {
-      dims_current_after_axis_ *= input_shape_[i];
-    }
-  }
 }
 
 template <typename T>
@@ -61,17 +43,30 @@ bool SplitCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
 }
 
 template <typename T>
-void SplitCPUKernel<T>::LaunchSplit(const T *input, T **output, size_t size) {
+void SplitCPUKernel<T>::LaunchSplit(T *input, T **output, size_t size) {
+  (void)std::transform(input_shape_.begin(), input_shape_.end(), std::back_inserter(input_shape_int_),
+                       [](const int &value) { return static_cast<int>(value); });
+  SplitParameter param;
+  param.num_split_ = output_num_;
+  param.split_dim_ = axis_;
+  param.strides_[input_shape_.size() - 1] = 1;
+  for (int i = input_shape_.size() - 2; i >= 0; i--) {
+    param.strides_[i] = param.strides_[i + 1] * input_shape_[i + 1];
+  }
+  auto split_sizes = std::make_unique<int[]>(param.num_split_);
+  param.split_sizes_ = split_sizes.get();
+  int split_size = input_shape_[param.split_dim_] / output_num_;
+  for (int i = 0; i < param.num_split_; i++) {
+    param.split_sizes_[i] = split_size;
+  }
+  param.split_count_ = 1;
+  for (int i = 0; i < axis_; ++i) {
+    param.split_count_ *= input_shape_[i];
+  }
   auto task = [&](size_t start, size_t end) {
-    for (size_t i = start; i < end; i++) {
-      int num = i % dims_current_after_axis_ / dims_after_axis_;
-      int block = num / axis_step_;
-      int block_pos = i / dims_current_after_axis_ * axis_step_ * dims_after_axis_ +
-                      num % axis_step_ * dims_after_axis_ + i % dims_after_axis_;
-      output[block][block_pos] = input[i];
-    }
+    DoSplit(input, reinterpret_cast<void **>(output), &input_shape_int_[0], start, end - start, &param, sizeof(T));
   };
-  CPUKernelUtils::ParallelFor(task, size);
+  CPUKernelUtils::ParallelFor(task, param.split_count_ * param.num_split_);
   return;
 }
 

@@ -19,8 +19,7 @@
 #include "backend/session/anf_runtime_algorithm.h"
 
 namespace mindspore {
-
-void CPUE2eDump::DumpCNodeData(const CNodePtr &node) {
+void CPUE2eDump::DumpCNodeData(const CNodePtr &node, uint32_t graph_id) {
   MS_EXCEPTION_IF_NULL(node);
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   std::string kernel_name = node->fullname_with_scope();
@@ -130,7 +129,7 @@ void CPUE2eDump::DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t outp
   DumpMemToFile(file_path, NOT_NULL(addr), int_shapes, type);
 }
 
-void CPUE2eDump::DumpParametersAndConst(const session::KernelGraph *graph) {
+void CPUE2eDump::DumpParametersAndConst(const session::KernelGraph *graph, uint32_t graph_id) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Start e2e dump parameters and Const values";
   std::map<std::string, size_t> const_map;

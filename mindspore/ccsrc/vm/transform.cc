@@ -422,7 +422,7 @@ FuncGraphPtr WrapPrimitives(const FuncGraphPtr &graph) {
   FuncGraphManagerPtr manager_ptr = graph->manager();
   MS_EXCEPTION_IF_NULL(manager_ptr);
   MapPrimTypeFuncGraph prim_graphs;
-  auto get_prim_graph = [&](const PrimitivePtr &prim, const AbstractFunctionPtr &type) {
+  auto get_prim_graph = [&prim_graphs](const PrimitivePtr &prim, const AbstractFunctionPtr &type) {
     PrimTypePair prim_type = std::make_pair(prim, type);
     if (prim_graphs.end() == prim_graphs.find(prim_type)) {
       FuncGraphPtr g = std::make_shared<FuncGraph>();
@@ -510,7 +510,7 @@ FinalVMPtr CompileGraphs::CompileAndLink(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(prim_graph);
   FuncGraphSet graphs = prim_graph->manager()->func_graphs();
   for (auto g : graphs) {
-    if (g != graph && g != nullptr && !(g->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL))) {
+    if (g != graph && g != nullptr) {
       Compile(g);
     }
   }
@@ -519,69 +519,6 @@ FinalVMPtr CompileGraphs::CompileAndLink(const FuncGraphPtr &graph) {
   Reset();
   MS_LOG(DEBUG) << "End";
   return rt;
-}
-
-GraphCompiler::GraphCompiler(const std::shared_ptr<MindRTBackend> &backend, const std::vector<PrimitivePtr> &cut_list)
-    : backend_(backend) {
-  MS_EXCEPTION_IF_NULL(backend_);
-  if (backend_ == nullptr) {
-    MS_LOG(ERROR) << "The backend isn't created.";
-    return;
-  }
-  graph_partition_ = std::make_shared<GraphPartition>(cut_list, backend->name());
-}
-
-uint32_t GraphCompiler::CompileGraphs(const FuncGraphPtr &func_graph) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  FuncGraphPtr root_graph = WrapPrimitives(func_graph);
-  MS_EXCEPTION_IF_NULL(root_graph);
-
-  // Compile root graph.
-  auto root_graph_id = CompileGraph(root_graph);
-
-  // Compile sub graphs.
-  FuncGraphSet sub_graphs = root_graph->manager()->func_graphs();
-  for (auto sub_graph : sub_graphs) {
-    if (sub_graph != func_graph && sub_graph != nullptr && !(sub_graph->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL))) {
-      (void)CompileGraph(sub_graph);
-    }
-  }
-
-  return root_graph_id;
-}
-
-uint32_t GraphCompiler::CompileGraph(const FuncGraphPtr &func_graph) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  MS_EXCEPTION_IF_NULL(graph_partition_);
-  MS_EXCEPTION_IF_NULL(backend_);
-
-  // Split graph to segments.
-  const auto &segments = graph_partition_->Partition(func_graph);
-  MS_LOG(INFO) << "Compile graph: " << func_graph->ToString() << ", Split segments size:" << segments.size();
-
-  // Foreach the segments to compile graph.
-  std::vector<uint32_t> graph_ids;
-  for (const auto &segment : segments) {
-    MS_EXCEPTION_IF_NULL(segment);
-    // Compile the normal nodes, which doesn't contain the cut node.
-    if (!segment->is_cut_) {
-      if (segment->nodes_.size() == 0) {
-        MS_LOG(EXCEPTION) << "The segments size is 0.";
-      }
-      MS_LOG(INFO) << "Compile normal segment, the first node: " << segment->nodes_[0]->fullname_with_scope();
-
-      // Compile the anfNodes list to kernelGraph, return the graph id of kernelGraph.
-      auto graph_id = backend_->CompileGraph(segment->nodes_);
-      graph_ids.emplace_back(graph_id);
-    } else {
-      // Compile the cut node.
-      auto cut_node = segment->nodes_[0];
-      MS_EXCEPTION_IF_NULL(cut_node);
-      MS_LOG(INFO) << "Compile cut segment, the cut node: " << cut_node->fullname_with_scope();
-    }
-  }
-
-  return graph_ids[0];
 }
 
 // Judge whether to use mindRT. GPU and CPU use mindRT currently, and other hardwares will use it in the future.

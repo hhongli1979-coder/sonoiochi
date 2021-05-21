@@ -21,7 +21,8 @@
 #include <map>
 #include <string>
 #include <vector>
-
+#include "ops/real_div.h"
+#include "ops/add.h"
 #include "abstract/abstract_function.h"
 #include "abstract/infer_functions.h"
 
@@ -77,7 +78,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimBroadcastShape, {InferImplBroadCastShape, nullptr, true}},
     {prim::kPrimUnique, {InferImplUnique, nullptr, true}},
     {prim::kPrimUniqueGrad, {InferImplUniqueGrad, nullptr, true}},
-    {prim::kPrimGather, {InferImplGatherV2, nullptr, true}},
     {prim::kPrimEmbeddingLookup, {InferImplEmbeddingLookup, nullptr, true}},
     {prim::kPrimSparseGatherV2, {InferImplGatherV2, nullptr, true}},
     {prim::kPrimUnsortedSegmentMax, {InferImplUnsortedSegmentMax, nullptr, true}},
@@ -95,6 +95,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimMapUniform, {InferImplMapUniform, nullptr, true}},
     {prim::kPrimSplit, {InferImplSplit, nullptr, true}},
     {prim::kPrimSequenceMask, {InferImplSequenceMask, nullptr, true}},
+    {prim::kPrimSort, {InferImplSort, nullptr, true}},
     // Structure
     {prim::kPrimMakeTuple, {InferImplMakeTuple, nullptr, true}},
     {prim::kPrimMakeList, {InferImplMakeList, nullptr, true}},
@@ -121,9 +122,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimReluGrad, {InferImplReluGrad, nullptr, true}},
     {prim::kPrimConv2D, {InferImplConv2D, nullptr, true}},
     {prim::kPrimBiasAdd, {InferImplBiasAdd, nullptr, true}},
-    {prim::kPrimRelu, {InferImplRelu, nullptr, true}},
-    {prim::kPrimRelu6, {InferImplRelu, nullptr, true}},
-    {prim::kPrimZerosLike, {InferImplZerosLike, nullptr, true}},
     {prim::kPrimBpropCut, {InferImplBpropCut, nullptr, true}},
     {prim::kPrimLayerNorm, {InferImplLayerNorm, nullptr, true}},
     {prim::kPrimLayerNormGrad, {InferImplLayerNormGrad, nullptr, true}},
@@ -133,6 +131,8 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimSparseApplyProximalAdagrad, {InferImplSparseApplyProximalAdagrad, nullptr, true}},
     {prim::kPrimSGD, {InferImplSGD, nullptr, true}},
     {prim::kPrimCTCGreedyDecoder, {InferImplCTCGreedyDecoder, nullptr, true}},
+    {prim::kPrimHSigmoid, {InferImplHSigmoid, nullptr, true}},
+    {prim::kPrimHSigmoidGrad, {InferImplHSigmoidGrad, nullptr, true}},
     // Others
     {prim::kPrimIdentity, {InferImplIdentity, nullptr, true}},
     {prim::kPrimLoad, {InferImplLoad, nullptr, true}},
@@ -175,9 +175,9 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
 PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
   static PrimitiveEvalImplMap prim_backend_eval_implement_map = {
     {prim::kPrimMul, {InferImplMul, nullptr, true}},
-    {prim::kPrimAdd, {InferImplAdd, nullptr, true}},
+    {prim::kPrimAdd, {ops::AddInfer, nullptr, false}},
     {prim::kPrimSqrtGrad, {InferImplSqrtGrad, nullptr, true}},
-    {prim::kPrimSub, {InferImplSub, nullptr, true}},
+    {prim::kPrimSub, {InferImplSub, nullptr, false}},
     {prim::kPrimEqual, {InferImplEqual, nullptr, true}},
     {prim::kPrimReduceSum, {InferImplReduceFunc, nullptr, true}},
     {prim::kPrimReduceMean, {InferImplReduceFunc, nullptr, true}},
@@ -195,14 +195,13 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimMinimum, {InferImplMinimum, nullptr, true}},
     {prim::kPrimDivNoNan, {InferImplDivNoNan, nullptr, true}},
     {prim::kPrimLinSpace, {InferImplLinSpace, nullptr, true}},
-    {prim::kPrimAddN, {InferImplAddN, nullptr, true}},
 
     {prim::kPrimLess, {InferImplLess, nullptr, true}},
     {prim::kPrimStack, {InferImplStack, nullptr, true}},
     {prim::kPrimPad, {InferImplPad, nullptr, true}},
     {prim::kPrimUnsortedSegmentSum, {InferImplUnsortedSegmentSum, nullptr, true}},
     {prim::kPrimDiv, {InferImplDiv, nullptr, true}},
-    {prim::kPrimRealDiv, {InferImplRealDiv, nullptr, true}},
+    {prim::kPrimRealDiv, {ops::RealDivInfer, nullptr, false}},
     {prim::kPrimShape, {InferImplShape, nullptr, false}},
     {prim::kPrimTranspose, {InferImplTranspose, nullptr, true}},
     {prim::kPrimReshape, {InferImplReshape, nullptr, true}},

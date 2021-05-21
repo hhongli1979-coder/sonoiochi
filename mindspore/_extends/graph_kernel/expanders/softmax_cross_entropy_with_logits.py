@@ -24,15 +24,16 @@ class SoftmaxCrossEntropyWithLogits(Expander):
     def _expand(self, graph_builder):
         logits, label = self.inputs
         # Calculate softmax_cross_entropy_with_logits(logits, label)
-        # formula is :
-        # softmax_cross_entropy_with_logits(logits, label) = -reduce_sum(label * log(softmax(logits)))
+        # formula of softmax_cross_entropy_with_logits is : -reduce_sum(label * log(softmax(logits)))
         axis = (-1,)
         max_x = graph_builder.emit('ReduceMax', [logits], attrs={'reduce_axis': axis, 'keep_dims': True})
         data_sub = graph_builder.emit('Sub', [logits, max_x])
         data_exp = graph_builder.emit('Exp', [data_sub])
         data_expsum = graph_builder.emit('ReduceSum', [data_exp], attrs={'reduce_axis': axis, 'keep_dims': True})
         data_softmax = graph_builder.emit('RealDiv', [data_exp, data_expsum])
-        softmax_log = graph_builder.emit('Log', [data_softmax])
+        const_eps = graph_builder.value(logits.dtype, 0.000001)
+        data_softmax_safety = graph_builder.emit("Maximum", [data_softmax, const_eps])
+        softmax_log = graph_builder.emit('Log', [data_softmax_safety])
         label_mul_log = graph_builder.emit('Mul', [label, softmax_log])
         tmp_res = data_expsum = graph_builder.emit('ReduceSum', [label_mul_log], attrs={
             'reduce_axis': axis, 'keep_dims': True})

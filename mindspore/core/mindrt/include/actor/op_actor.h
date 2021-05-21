@@ -31,7 +31,7 @@
 namespace mindspore {
 // OpActor data route.
 struct OpArrow {
-  OpArrow(int from_output_index, AID to_op_id, int to_input_index)
+  OpArrow(int from_output_index, const AID &to_op_id, int to_input_index)
       : from_output_index_(from_output_index), to_op_id_(to_op_id), to_input_index_(to_input_index) {}
   int from_output_index_;
   AID to_op_id_;
@@ -54,7 +54,7 @@ using OpDataPtr = std::shared_ptr<OpData<T>>;
 template <typename T>
 struct OpContext {
   uuids::uuid *sequential_num_;
-  std::vector<OpDataPtr<T>> *outputData_;
+  std::vector<OpDataPtr<T>> *output_data_;
   std::vector<Promise<int>> *results_;
   const void *kernel_call_back_before_;
   const void *kernel_call_back_after_;
@@ -86,6 +86,9 @@ class OpActor : public ActorBase {
   // The op actor run when receive the input control.
   virtual void RunOpControl(AID *input_control, OpContext<T> *context = nullptr) {}
 
+  std::vector<OpArrowPtr> output_op_arrows() const { return output_op_arrows_; }
+  std::vector<AID> output_op_controls() const { return output_op_controls_; }
+
  protected:
   // The op data.
   std::unordered_map<uuids::uuid *, std::vector<OpDataPtr<T>>> input_op_datas_;
@@ -97,14 +100,14 @@ class OpActor : public ActorBase {
 };
 
 template <typename T>
-Future<std::list<int>> MindrtAsyncRun(const std::vector<OpDataPtr<T>> &inputData, OpContext<T> *context) {
+Future<std::list<int>> MindrtAsyncRun(const std::vector<OpDataPtr<T>> &input_data, OpContext<T> *context) {
   std::list<Future<int>> futures;
   for (auto promise : *(context->results_)) {
     futures.push_back(promise.GetFuture());
   }
   Future<std::list<int>> collect = mindspore::Collect<int>(futures);
 
-  for (auto data : inputData) {
+  for (auto data : input_data) {
     Async(data->op_id_, &mindspore::OpActor<T>::RunOpData, data, context);
   }
 
@@ -112,18 +115,18 @@ Future<std::list<int>> MindrtAsyncRun(const std::vector<OpDataPtr<T>> &inputData
 }
 
 template <typename T>
-int MindrtRun(const std::vector<OpDataPtr<T>> &inputData, std::vector<OpDataPtr<T>> *outputData,
+int MindrtRun(const std::vector<OpDataPtr<T>> &input_data, std::vector<OpDataPtr<T>> *output_data,
               const void *kernel_call_back_before, const void *kernel_call_back_after) {
   OpContext<T> context;
-  std::vector<Promise<int>> promises(outputData->size());
+  std::vector<Promise<int>> promises(output_data->size());
   uuids::uuid uid;
   context.sequential_num_ = &uid;
   context.results_ = &promises;
-  context.outputData_ = outputData;
+  context.output_data_ = output_data;
   context.kernel_call_back_before_ = kernel_call_back_before;
   context.kernel_call_back_after_ = kernel_call_back_after;
 
-  auto collect = MindrtAsyncRun<T>(inputData, &context);
+  auto collect = MindrtAsyncRun<T>(input_data, &context);
   collect.Wait();
   if (!collect.IsOK()) {
     return -1;

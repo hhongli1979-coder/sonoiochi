@@ -55,6 +55,7 @@ class GPUEnvChecker(EnvChecker):
         self.v = "0"
         self.cuda_lib_path = self._get_lib_path("libcu")
         self.cuda_bin_path = self._get_bin_path("cuda")
+        self.cudnn_lib_path = self._get_lib_path("libcudnn")
 
     def check_env(self, e):
         raise e
@@ -94,19 +95,38 @@ class GPUEnvChecker(EnvChecker):
                 return line.strip().split("release")[1].split(",")[0].strip()
         return ""
 
+    def _get_cudnn_version(self):
+        """Get cudnn version by libcudnn.so."""
+        cudnn_version = []
+        for path in self.cudnn_lib_path:
+            ls_cudnn = subprocess.run(["ls " + path + "/lib*/libcudnn.so.*.*"], timeout=10, text=True,
+                                      capture_output=True, check=False, shell=True)
+            if ls_cudnn.returncode == 0:
+                cudnn_version = ls_cudnn.stdout.split('/')[-1].strip('libcudnn.so.').strip().split('.')
+                if len(cudnn_version) == 2:
+                    cudnn_version.append('0')
+                break
+        version_str = ''.join([n for n in cudnn_version])
+        return version_str[0:3]
+
+    def _get_cudart_version(self):
+        """Get cuda runtime version by libcudart.so."""
+        for path in self.cuda_lib_path:
+            ls_cudart = subprocess.run(["ls " + path + "/lib*/libcudart.so.*.*.*"], timeout=10, text=True,
+                                       capture_output=True, check=False, shell=True)
+            if ls_cudart.returncode == 0:
+                self.v = ls_cudart.stdout.split('/')[-1].strip('libcudart.so.').strip()
+                break
+        return self.v
+
     def check_version(self):
         """Check cuda version."""
         version_match = False
-        for path in self.cuda_lib_path:
-            version_file = path + "/version.txt"
-            if not Path(version_file).is_file():
-                continue
-            if self._check_version(version_file):
-                version_match = True
-                break
+        if self._check_version():
+            version_match = True
         if not version_match:
             if self.v == "0":
-                logger.warning("Cuda version file version.txt is not found, please confirm that the correct "
+                logger.warning("Can not found cuda libs, please confirm that the correct "
                                "cuda version has been installed, you can refer to the "
                                "installation guidelines: https://www.mindspore.cn/install")
             else:
@@ -118,10 +138,21 @@ class GPUEnvChecker(EnvChecker):
             logger.warning(f"MindSpore version {__version__} and nvcc(cuda bin) version {nvcc_version} "
                            "does not match, please refer to the installation guide for version matching "
                            "information: https://www.mindspore.cn/install")
+        cudnn_version = self._get_cudnn_version()
+        if cudnn_version and int(cudnn_version) < 760:
+            logger.warning(f"MindSpore version {__version__} and cudDNN version {cudnn_version} "
+                           "does not match, please refer to the installation guide for version matching "
+                           "information: https://www.mindspore.cn/install. The recommended version is "
+                           "CUDA10.1 with cuDNN7.6.x and CUAD11.1 with cuDNN8.0.x")
+        if cudnn_version and int(cudnn_version) < 800 and int(str(self.v).split('.')[0]) > 10:
+            logger.warning(f"CUDA version {self.v} and cuDNN version {cudnn_version} "
+                           "does not match, please refer to the installation guide for version matching "
+                           "information: https://www.mindspore.cn/install. The recommended version is "
+                           "CUAD11.1 with cuDNN8.0.x")
 
-    def _check_version(self, version_file):
-        """Check cuda version by version.txt."""
-        v = self._read_version(version_file)
+    def _check_version(self):
+        """Check cuda version"""
+        v = self._get_cudart_version()
         v = version.parse(v)
         v_str = str(v.major) + "." + str(v.minor)
         if v_str not in self.version:
@@ -174,7 +205,7 @@ class AscendEnvChecker(EnvChecker):
     """ascend environment check"""
 
     def __init__(self):
-        self.version = ["1.77.22.6.220"]
+        self.version = ["1.78.T13.0.B130"]
         atlas_nnae_version = "/usr/local/Ascend/nnae/latest/fwkacllib/version.info"
         atlas_toolkit_version = "/usr/local/Ascend/ascend-toolkit/latest/fwkacllib/version.info"
         hisi_fwk_version = "/usr/local/Ascend/fwkacllib/version.info"
@@ -266,9 +297,7 @@ class AscendEnvChecker(EnvChecker):
             return
 
         try:
-            # pylint: disable=unused-import
             import te
-        # pylint: disable=broad-except
         except Exception:
             if Path(self.tbe_path).is_dir():
                 if os.getenv('LD_LIBRARY_PATH'):
@@ -347,6 +376,7 @@ class AscendEnvChecker(EnvChecker):
                     return self.v
         return self.v
 
+
 def check_version_and_env_config():
     """check version and env config"""
     if __package_name__.lower() == "mindspore-ascend":
@@ -358,11 +388,9 @@ def check_version_and_env_config():
         return
 
     try:
-        # pylint: disable=unused-import
-        from . import _c_expression
         # check version of ascend site or cuda
         env_checker.check_version()
-
+        from . import _c_expression
         env_checker.set_env()
     except ImportError as e:
         env_checker.check_env(e)

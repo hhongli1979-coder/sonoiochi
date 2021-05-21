@@ -41,7 +41,6 @@ TEST_F(InferManagerTest, InferManagerTest0) {
   inputs.push_back(tensor1);
 
   OpParameter *parameter = new OpParameter;
-  parameter->infer_flag_ = true;
   parameter->type_ = mindspore::schema::PrimitiveType_TensorListFromTensor;
 
   std::vector<lite::Tensor *> outputs;
@@ -50,7 +49,7 @@ TEST_F(InferManagerTest, InferManagerTest0) {
   Tensor *output = reinterpret_cast<Tensor *>(tensorList);
   outputs.push_back(output);
 
-  int ret = KernelInferShape(inputs, &outputs, parameter);
+  int ret = KernelInferShape(inputs, outputs, parameter);
 
   TensorList *out = reinterpret_cast<TensorList *>(outputs[0]);
 
@@ -118,13 +117,12 @@ TEST_F(InferManagerTest, InferManagerTest1) {
   inputs.push_back(tensor2);
 
   OpParameter *parameter = new OpParameter;
-  parameter->infer_flag_ = true;
   parameter->type_ = mindspore::schema::PrimitiveType_TensorListGetItem;
 
   std::vector<lite::Tensor *> outputs;
   Tensor *output = new Tensor;
   outputs.push_back(output);
-  int res = KernelInferShape(inputs, &outputs, parameter);
+  int res = KernelInferShape(inputs, outputs, parameter);
   ASSERT_EQ(res, RET_OK);
   ASSERT_EQ(outputs[0]->shape().size(), 4);
   ASSERT_EQ(outputs[0]->shape().at(0), 6);
@@ -162,7 +160,6 @@ TEST_F(InferManagerTest, InferManagerTest2) {
   inputs.push_back(tensor1);
 
   OpParameter *parameter = new OpParameter;
-  parameter->infer_flag_ = true;
   parameter->type_ = mindspore::schema::PrimitiveType_TensorListReserve;
 
   std::vector<lite::Tensor *> outputs;
@@ -171,7 +168,7 @@ TEST_F(InferManagerTest, InferManagerTest2) {
   Tensor *output = reinterpret_cast<Tensor *>(tensorList);
   outputs.push_back(output);
 
-  int ret = KernelInferShape(inputs, &outputs, parameter);
+  int ret = KernelInferShape(inputs, outputs, parameter);
 
   TensorList *out = reinterpret_cast<TensorList *>(outputs[0]);
 

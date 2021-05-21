@@ -50,6 +50,7 @@ FuncGraph::FuncGraph()
       stub_(false),
       stage_(-1) {
   debug_info_ = std::make_shared<GraphDebugInfo>();
+  switch_input_ = std::make_shared<bool>(false);
   switch_layer_input_ = std::make_shared<bool>(false);
 }
 
@@ -175,7 +176,11 @@ void FuncGraph::DumpCNodeList() {
 }
 
 std::string FuncGraph::ToString() const {
-  return mindspore::label_manage::Label(const_cast<FuncGraph *>(this)->shared_from_base<FuncGraph>()->debug_info());
+  std::ostringstream buffer;
+  auto debug_info = const_cast<FuncGraph *>(this)->shared_from_base<FuncGraph>()->debug_info();
+  buffer << mindspore::label_manage::Label(debug_info);
+  buffer << "." << debug_info->get_id();
+  return buffer.str();
 }
 
 GraphDebugInfoPtr FuncGraph::debug_info() {

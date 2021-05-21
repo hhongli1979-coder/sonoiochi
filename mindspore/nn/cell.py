@@ -23,6 +23,7 @@ import numpy
 
 from mindspore import log as logger
 from mindspore.common.parameter import PARAMETER_NAME_DEFAULT
+from mindspore.common._decorator import deprecated
 from mindspore.context import ParallelMode
 from .. import context
 from .._c_expression import init_pipeline, Cell_, FuncGraph
@@ -54,6 +55,8 @@ class Cell(Cell_):
 
     Args:
         auto_prefix (bool): Recursively generate namespaces. Default: True.
+        flags (dict): Network configuration information, currently it is used for the binding of network and dataset.
+                      Users can also customize network attributes by this parameter. Default: None.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -345,15 +348,9 @@ class Cell(Cell_):
         for item in inputs:
             if isinstance(item, numpy.ndarray):
                 raise TypeError("cell inputs should not be numpy array.")
-        origin_grad = []
         if self.requires_grad is True:
             _pynative_exec.set_grad_flag(True)
-            _pynative_exec.new_graph(self, *inputs, **kwargs)
-            for cell in self.cells():
-                origin_grad.append(cell.requires_grad)
-                cell.set_grad(True)
-        else:
-            _pynative_exec.set_grad_flag(False)
+        _pynative_exec.new_graph(self, *inputs, **kwargs)
         cast_inputs = list()
         if hasattr(self, "_mindspore_flags"):
             if self._mindspore_flags.get('fp16'):
@@ -365,10 +362,7 @@ class Cell(Cell_):
         output = self.run_construct(cast_inputs, kwargs)
         if isinstance(output, Parameter):
             output = output.data
-        if self.requires_grad is True:
-            _pynative_exec.end_graph(self, output, *inputs, **kwargs)
-            for i, cell in enumerate(self.cells()):
-                cell.set_grad(origin_grad[i])
+        _pynative_exec.end_graph(self, output, *inputs, **kwargs)
         return output
 
     def _add_attr(self, name, value):
@@ -1213,6 +1207,11 @@ class GraphKernel(Cell):
     A `GraphKernel` a composite of basic primitives and can be compiled into a fused kernel automatically when
     enable_graph_kernel in context is set to True.
 
+    This class is deprecated from version 1.3 and will be removed in a future version, use Cell instead.
+
+    GraphKernel is not supported user-defined cells anymore, the `GraphKernel` objects will be treated as
+    normal `Cell` objects.
+
     Args:
         auto_prefix (bool): Recursively generate namespaces. Default: True.
         flags (dict) : Set graph flags. Default: None.
@@ -1230,10 +1229,9 @@ class GraphKernel(Cell):
         ...        return self.max(P.Fill()(P.DType()(x), P.Shape()(x), 0.0), x)
     """
 
+    @deprecated("1.3", "Cell", True)
     def __init__(self, auto_prefix=True, flags=None):
         super(GraphKernel, self).__init__(auto_prefix, flags)
-        class_name = self.__class__.__name__
-        self.add_flags(graph_kernel=class_name)
 
     def construct(self):
         raise NotImplementedError

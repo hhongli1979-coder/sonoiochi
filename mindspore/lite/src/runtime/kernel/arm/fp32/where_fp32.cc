@@ -39,7 +39,7 @@ int WhereCPUKernel::Init() {
 
 int WhereCPUKernel::PreProcess() {
   if (in_tensors_.size() == kTripleNum) {
-    return LiteKernel::PreProcess();
+    return InnerKernel::PreProcess();
   } else {
     return RET_OK;
   }
@@ -89,7 +89,6 @@ int WhereCPUKernel::RunWithSingleInput() {
       }
     }
   }
-  out_tensors_.at(0)->set_data_type(kNumberTypeInt32);
   std::vector<int> output_shape = {true_num, where_param_->rank_};
   out_tensors_.at(0)->set_shape(output_shape);
   out_tensors_.at(0)->FreeData();

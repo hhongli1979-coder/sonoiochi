@@ -16,10 +16,8 @@
 
 #include <algorithm>
 #include <fstream>
-#include "minddata/dataset/include/execute.h"
+#include "minddata/dataset/include/dataset/execute.h"
 #include "minddata/dataset/core/de_tensor.h"
-#include "minddata/dataset/core/device_resource.h"
-#include "minddata/dataset/core/device_tensor.h"
 #include "minddata/dataset/core/tensor_row.h"
 #include "minddata/dataset/core/tensor.h"
 #include "minddata/dataset/core/type_id.h"
@@ -566,7 +564,7 @@ std::string Execute::AippCfgGenerator() {
 
     std::vector<uint32_t> aipp_size = AippSizeFilter(resize_paras, crop_paras);
 
-    // Process normalization parameters to find out the final normalization parameters for Aipp module
+    // Process Normalization parameters to find out the final Normalization parameters for Aipp module
     std::vector<uint32_t> normalize_paras;
     if (info_->aipp_cfg_.find(vision::kDvppNormalizeOperation) != info_->aipp_cfg_.end()) {
       for (auto pos = info_->aipp_cfg_.equal_range(vision::kDvppNormalizeOperation); pos.first != pos.second;

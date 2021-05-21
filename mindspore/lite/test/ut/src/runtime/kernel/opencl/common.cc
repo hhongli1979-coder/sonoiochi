@@ -38,7 +38,7 @@ void TestMain(const std::vector<ArgsTuple> &input_infos, const std::vector<ArgsT
   TestMain(input_infos_new, output_info, op_parameter, fp16_enable, atol, rtol, print_data);
 }
 
-void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, const std::vector<ArgsTupleOut> &output_info,
+void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, const std::vector<ArgsTupleOutWithDType> &output_info,
               OpParameter *op_parameter, bool fp16_enable, float atol, float rtol, bool print_data) {
   auto primitive_type = static_cast<schema::PrimitiveType>(op_parameter->type_);
 #ifdef ENABLE_V0
@@ -71,7 +71,7 @@ void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, const std::vec
   }
   for (auto outout_info : output_info) {
     const std::vector<int> &output_shape = std::get<0>(outout_info);
-    out_tensors.emplace_back(std::make_shared<Tensor>(kNumberTypeFloat32, output_shape, Format_NHWC, VAR));
+    out_tensors.emplace_back(std::make_shared<Tensor>(std::get<2>(outout_info), output_shape, Format_NHWC, VAR));
   }
   // secondly, init weight Tensor's data
   std::vector<Tensor *> kernel_inputs;
@@ -103,6 +103,9 @@ void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, const std::vec
   // simulating benchmark:  session_->CompileGraph() -> scheduler.Schedule() -> BuildKernels()
   MS_LOG(DEBUG) << "create OpenCLKernel";
   kernel::KernelKey key{kernel::kGPU, kernel_inputs.front()->data_type(), primitive_type};
+  if (key.data_type == kNumberTypeFloat32 && fp16_enable) {
+    key.data_type = kNumberTypeFloat16;
+  }
   auto creator = KernelRegistry::GetInstance()->GetCreator(key);
   if (creator == nullptr) {
     std::cerr << "can't get registry function for: " << schema::EnumNamePrimitiveType(primitive_type)
@@ -110,19 +113,32 @@ void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, const std::vec
     free(op_parameter);
     FAIL();
   }
-  auto *kernel = creator(kernel_inputs, outputs, op_parameter, nullptr, key);
+  auto *inner_kernel = creator(kernel_inputs, outputs, op_parameter, nullptr, key);
+  if (inner_kernel == nullptr) {
+    std::cerr << "call registry function error: " << schema::EnumNamePrimitiveType(primitive_type) << std::endl;
+    free(op_parameter);
+    FAIL();
+  }
+  auto *kernel = new (std::nothrow) kernel::LiteKernel(inner_kernel);
   if (kernel == nullptr) {
+    delete inner_kernel;
     std::cerr << "call registry function error: " << schema::EnumNamePrimitiveType(primitive_type) << std::endl;
     free(op_parameter);
     FAIL();
   }
   kernel->set_name(schema::EnumNamesPrimitiveType()[primitive_type]);
-
+  kernel->set_desc(key);
   // simulating benchmark:  session_->CompileGraph() -> scheduler.Schedule() -> ConstructSubGraphs()
   MS_LOG(DEBUG) << "create SubGraph";
   std::vector<LiteKernel *> kernels{kernel};
-  auto sub_graph = new (std::nothrow) OpenCLSubGraph(subgraph_inputs, outputs, kernels, kernels, kernels);
+  auto sub_inner_kernel = new (std::nothrow) kernel::InnerKernel(nullptr, subgraph_inputs, outputs, nullptr);
+  if (sub_inner_kernel == nullptr) {
+    return;
+  }
+
+  auto sub_graph = new (std::nothrow) OpenCLSubGraph(kernels, kernels, kernels, sub_inner_kernel);
   if (sub_graph == nullptr) {
+    delete sub_inner_kernel;
     return;
   }
 
@@ -156,7 +172,7 @@ void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, const std::vec
 
   // simulating benchmark:  MarkAccuracy() -> session_->RunGraph() -> executor_->Run() -> OpenCLSubGraph->Run()
   MS_LOG(DEBUG) << "run SubGraph & compare result";
-  EXPECT_TRUE(sub_graph->Run() == RET_OK);  // will call UnmapBuffer() for input
+  EXPECT_TRUE(sub_graph->Execute() == RET_OK);  // will call UnmapBuffer() for input
 
   for (int i = 0; i < outputs.size(); ++i) {
     ocl_runtime->GetAllocator()->MapBuffer(outputs[i]->data_c(), CL_MAP_READ, nullptr, true);
@@ -179,6 +195,16 @@ void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, const std::vec
     }
   }
   delete sub_graph;
+}
+void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, const std::vector<ArgsTupleOut> &output_info,
+              OpParameter *op_parameter, bool fp16_enable, float atol, float rtol, bool print_data) {
+  std::vector<ArgsTupleOutWithDType> output_info_new;
+  auto transform_fun = [](ArgsTupleOut in) -> ArgsTupleOutWithDType {
+    return ArgsTupleOutWithDType(std::get<0>(in), std::get<1>(in), kNumberTypeFloat32);
+  };
+  std::transform(output_info.begin(), output_info.end(), std::back_inserter(output_info_new), transform_fun);
+
+  TestMain(input_infos, output_info_new, op_parameter, fp16_enable, atol, rtol, print_data);
 }
 
 // single-output
@@ -236,6 +262,9 @@ void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, std::tuple<std
   // simulating benchmark:  session_->CompileGraph() -> scheduler.Schedule() -> BuildKernels()
   MS_LOG(DEBUG) << "create OpenCLKernel";
   kernel::KernelKey key{kernel::kGPU, kernel_inputs.front()->data_type(), primitive_type};
+  if (key.data_type == kNumberTypeFloat32 && fp16_enable) {
+    key.data_type = kNumberTypeFloat16;
+  }
   auto creator = KernelRegistry::GetInstance()->GetCreator(key);
   if (creator == nullptr) {
     std::cerr << "can't get registry function for: " << schema::EnumNamePrimitiveType(primitive_type)
@@ -243,19 +272,32 @@ void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, std::tuple<std
     free(op_parameter);
     FAIL();
   }
-  auto *kernel = creator(kernel_inputs, {&output}, op_parameter, nullptr, key);
+  auto *inner_kernel = creator(kernel_inputs, {&output}, op_parameter, nullptr, key);
+  if (inner_kernel == nullptr) {
+    std::cerr << "call registry function error: " << schema::EnumNamePrimitiveType(primitive_type) << std::endl;
+    free(op_parameter);
+    FAIL();
+  }
+  inner_kernel->set_registry_data_type(key.data_type);
+  auto *kernel = new (std::nothrow) kernel::LiteKernel(inner_kernel);
   if (kernel == nullptr) {
+    delete inner_kernel;
     std::cerr << "call registry function error: " << schema::EnumNamePrimitiveType(primitive_type) << std::endl;
     free(op_parameter);
     FAIL();
   }
   kernel->set_name(schema::EnumNamesPrimitiveType()[primitive_type]);
-
+  kernel->set_desc(key);
   // simulating benchmark:  session_->CompileGraph() -> scheduler.Schedule() -> ConstructSubGraphs()
   MS_LOG(DEBUG) << "create SubGraph";
   std::vector<LiteKernel *> kernels{kernel};
-  auto sub_graph = new (std::nothrow) OpenCLSubGraph(subgraph_inputs, {&output}, kernels, kernels, kernels);
+  auto sub_inner_kernel = new (std::nothrow) kernel::InnerKernel(nullptr, subgraph_inputs, {&output}, nullptr);
+  if (sub_inner_kernel == nullptr) {
+    return;
+  }
+  auto sub_graph = new (std::nothrow) OpenCLSubGraph(kernels, kernels, kernels, sub_inner_kernel);
   if (sub_graph == nullptr) {
+    delete sub_inner_kernel;
     return;
   }
 
@@ -289,7 +331,7 @@ void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, std::tuple<std
 
   // simulating benchmark:  MarkAccuracy() -> session_->RunGraph() -> executor_->Run() -> OpenCLSubGraph->Run()
   MS_LOG(DEBUG) << "run SubGraph & compare result";
-  EXPECT_TRUE(sub_graph->Run() == RET_OK);  // will call UnmapBuffer() for input
+  EXPECT_TRUE(sub_graph->Execute() == RET_OK);  // will call UnmapBuffer() for input
 
   // check result
   ocl_runtime->GetAllocator()->MapBuffer(output.data_c(), CL_MAP_READ, nullptr, true);

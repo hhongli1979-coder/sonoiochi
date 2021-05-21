@@ -60,6 +60,11 @@ parser.add_argument("--eval_start_epoch", type=int, default=40,
                     help="Evaluation start epoch when run_eval is True, default is 40.")
 parser.add_argument("--eval_interval", type=int, default=1,
                     help="Evaluation interval when run_eval is True, default is 1.")
+parser.add_argument('--enable_cache', type=ast.literal_eval, default=False,
+                    help='Caching the eval dataset in memory to speedup evaluation, default is False.')
+parser.add_argument('--cache_session_id', type=str, default="", help='The session id for cache service.')
+parser.add_argument('--mode', type=str, default='GRAPH', choices=('GRAPH', 'PYNATIVE'),
+                    help="Graph mode or PyNative mode, default is Graph mode")
 args_opt = parser.parse_args()
 
 set_seed(1)
@@ -74,7 +79,10 @@ if args_opt.net in ("resnet18", "resnet50"):
         from src.dataset import create_dataset1 as create_dataset
     else:
         from src.config import config2 as config
-        from src.dataset import create_dataset2 as create_dataset
+        if args_opt.mode == "GRAPH":
+            from src.dataset import create_dataset2 as create_dataset
+        else:
+            from src.dataset import create_dataset_pynative as create_dataset
 
 elif args_opt.net == "resnet101":
     from src.resnet import resnet101 as resnet
@@ -116,7 +124,10 @@ if __name__ == '__main__':
     ckpt_save_dir = config.save_checkpoint_path
 
     # init context
-    context.set_context(mode=context.GRAPH_MODE, device_target=target, save_graphs=False)
+    if args_opt.mode == 'GRAPH':
+        context.set_context(mode=context.GRAPH_MODE, device_target=target, save_graphs=False)
+    else:
+        context.set_context(mode=context.PYNATIVE_MODE, device_target=target, save_graphs=False)
     if args_opt.parameter_server:
         context.set_ps_context(enable_ps=True)
     if args_opt.run_distribute:
@@ -207,12 +218,14 @@ if __name__ == '__main__':
     metrics = {"acc"}
     if args_opt.run_distribute:
         metrics = {'acc': DistAccuracy(batch_size=config.batch_size, device_num=args_opt.device_num)}
-    model = Model(net, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale, metrics=metrics,
-                  amp_level="O2", keep_batchnorm_fp32=False, eval_network=dist_eval_network)
-    if (args_opt.net != "resnet101" and args_opt.net != "resnet50") or \
+    if (args_opt.net not in ("resnet18", "resnet50", "resnet101", "se-resnet50")) or \
         args_opt.parameter_server or target == "CPU":
         ## fp32 training
         model = Model(net, loss_fn=loss, optimizer=opt, metrics=metrics, eval_network=dist_eval_network)
+    else:
+        model = Model(net, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale, metrics=metrics,
+                      amp_level="O2", keep_batchnorm_fp32=False, eval_network=dist_eval_network)
+
     if cfg.optimizer == "Thor" and args_opt.dataset == "imagenet2012":
         from src.lr_generator import get_thor_damping
         damping = get_thor_damping(0, config.damping_init, config.damping_decay, 70, step_size)
@@ -239,10 +252,11 @@ if __name__ == '__main__':
         if args_opt.eval_dataset_path is None or (not os.path.isdir(args_opt.eval_dataset_path)):
             raise ValueError("{} is not a existing path.".format(args_opt.eval_dataset_path))
         eval_dataset = create_dataset(dataset_path=args_opt.eval_dataset_path, do_train=False,
-                                      batch_size=config.batch_size, target=target)
+                                      batch_size=config.batch_size, target=target, enable_cache=args_opt.enable_cache,
+                                      cache_session_id=args_opt.cache_session_id)
         eval_param_dict = {"model": model, "dataset": eval_dataset, "metrics_name": "acc"}
         eval_cb = EvalCallBack(apply_eval, eval_param_dict, interval=args_opt.eval_interval,
-                               eval_start_epoch=args_opt.eval_start_epoch, save_best_ckpt=True,
+                               eval_start_epoch=args_opt.eval_start_epoch, save_best_ckpt=args_opt.save_best_ckpt,
                                ckpt_directory=ckpt_save_dir, besk_ckpt_name="best_acc.ckpt",
                                metrics_name="acc")
         cb += [eval_cb]
@@ -252,3 +266,6 @@ if __name__ == '__main__':
     dataset_sink_mode = (not args_opt.parameter_server) and target != "CPU"
     model.train(config.epoch_size - config.pretrain_epoch_size, dataset, callbacks=cb,
                 sink_size=dataset.get_dataset_size(), dataset_sink_mode=dataset_sink_mode)
+
+    if args_opt.run_eval and args_opt.enable_cache:
+        print("Remember to shut down the cache server via \"cache_admin --stop\"")
