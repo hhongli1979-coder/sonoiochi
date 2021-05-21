@@ -41,7 +41,7 @@ bool IsNeedInsertCopyActor(const DeviceContext *from_devcie_context, const Devic
   }
 }
 
-AnfNodePtr GetFrontNodeByBackendNode(const AnfNodePtr& node) {
+AnfNodePtr GetFrontNodeByBackendNode(const AnfNodePtr &backend_node) {
   if (backend_node->func_graph() == nullptr) {
     return nullptr;
   }
@@ -52,12 +52,12 @@ AnfNodePtr GetFrontNodeByBackendNode(const AnfNodePtr& node) {
   return kernel_graph->GetFrontAnfByBackendAnf(backend_node)
 }
 
-FuncGraphPtr GetFuncgraphByBackendNode(const AnfNodePtr &node) {
-  auto front_node = GetFrontNodeByBackendNode(node);
+FuncGraphPtr GetFuncgraphByBackendNode(const AnfNodePtr &backend_node) {
+  auto front_node = GetFrontNodeByBackendNode(backend_node);
   if (front_node == nullptr) {
     return nullptr;
   }
-  return node->func_graph();
+  return front_node->func_graph();
 }
 
 bool IsGatherActor(const AnfNodePtr &backend_node,
