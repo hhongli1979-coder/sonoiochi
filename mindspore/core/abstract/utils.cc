@@ -112,8 +112,7 @@ ShapePtr ShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) {
     if (shape2->shape().size() == 1 && shape2->shape()[0] == 1 && shape1->shape().size() == 0) {
       return shape2;
     }
-    MS_EXCEPTION(ValueError) << "Unsupported shape join. shape1 = " << shape1->ToString()
-                             << ", shape2 = " << shape2->ToString();
+    return nullptr;
   }
   ShapeVector dims;
   bool has_dynamic_shape = false;
@@ -158,7 +157,6 @@ AbstractBasePtrList AbstractJoin(const AbstractBasePtrList &spec1, const Abstrac
   bool changes = false;
   for (std::size_t i = 0; i < spec1.size(); i++) {
     auto joined_elem = spec1[i]->Join(spec2[i]);
-    MS_EXCEPTION_IF_NULL(joined_elem);
     if (joined_elem != spec1[i]) {
       changes = true;
     }

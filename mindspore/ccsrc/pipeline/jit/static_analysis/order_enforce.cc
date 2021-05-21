@@ -98,7 +98,7 @@ class OrderEnforcer {
   }
 
   bool IsRef(const AnfNodePtr &node) {
-    auto &abs = node->abstract();
+    auto abs = node->abstract();
     return abs != nullptr && abs->isa<abstract::AbstractRef>();
   }
 

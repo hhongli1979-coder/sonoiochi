@@ -179,17 +179,17 @@ class PartialAbstractClosure : public AbstractFuncAtom {
   // args_spec_list: The first few arguments of that function
   PartialAbstractClosure(const AbstractFuncAtomPtr &fn, const AbstractBasePtrList &args_spec_list,
                          const AnfNodePtr &node = nullptr)
-      : fn_(fn), args_spec_list_(args_spec_list), node_(AnfNodePtr(node)) {}
+      : fn_(fn), args_spec_list_(args_spec_list), partial_node_(AnfNodePtr(node)) {}
   ~PartialAbstractClosure() override = default;
   MS_DECLARE_PARENT(PartialAbstractClosure, AbstractFuncAtom)
 
   AbstractFunctionPtr fn() { return fn_; }
   AbstractBasePtrList args() { return args_spec_list_; }
   ValuePtr RealBuildValue() const override { return fn_->BuildValue(); }
-  AnfNodePtr node() { return node_.lock(); }
-  void set_node(const AnfNodePtr &node) { node_ = AnfNodeWeakPtr(node); }
+  AnfNodePtr get_partial_node() { return partial_node_.lock(); }
+  void set_partial_node(const AnfNodePtr &node) { partial_node_ = AnfNodeWeakPtr(node); }
   AbstractFunctionPtr Copy() const override {
-    return std::make_shared<PartialAbstractClosure>(fn_, args_spec_list_, node_.lock());
+    return std::make_shared<PartialAbstractClosure>(fn_, args_spec_list_, partial_node_.lock());
   }
   bool operator==(const AbstractFunction &other) const override;
   std::size_t hash() const override;
@@ -200,7 +200,7 @@ class PartialAbstractClosure : public AbstractFuncAtom {
   AbstractFuncAtomPtr fn_;
   AbstractBasePtrList args_spec_list_;
   // The CNode which this PartialAbstractClosure evaluated from.
-  AnfNodeWeakPtr node_;
+  AnfNodeWeakPtr partial_node_;
 };
 using PartialAbstractClosurePtr = std::shared_ptr<PartialAbstractClosure>;
 

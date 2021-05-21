@@ -124,11 +124,11 @@ class AnfNode : public Base {
   const KernelInfoDevicePtr &kernel_info_ptr() { return kernel_info_; }
   void set_kernel_info(const KernelInfoDevicePtr &kernel_info) { kernel_info_ = kernel_info; }
 
-  const AbstractBasePtr &abstract() const { return abstract_; }
-  void set_abstract(const AbstractBasePtr &abs) { abstract_ = abs; }
+  AbstractBasePtr abstract();
+  void set_abstract(const AbstractBasePtr &abs);
 
-  AbstractBasePtr intermediate_abstract() { return intermediate_abstract_; }
-  void set_intermediate_abstract(const AbstractBasePtr &abs) { intermediate_abstract_ = abs; }
+  AbstractBasePtr intermediate_abstract();
+  void set_intermediate_abstract(const AbstractBasePtr &abs);
 
   NodeDebugInfoPtr debug_info() {
     MS_EXCEPTION_IF_NULL(debug_info_);
