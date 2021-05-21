@@ -396,24 +396,18 @@ class ClipByNorm(Cell):
                 Validator.check_value_type("axis[%d]" % idx, item, [int], self.cls_name)
         self.axis = Validator.check_value_type('axis', axis, [int, tuple], self.cls_name)
         self.reduce_sum = P.ReduceSum(keep_dims=True)
-        self.select_ = P.Select()
-        self.greater_ = P.Greater()
         self.cast = P.Cast()
         self.sqrt = P.Sqrt()
         self.max_op = P.Maximum()
         self.shape = P.Shape()
         self.reshape = P.Reshape()
-        self.fill = P.Fill()
         self.expand_dims = P.ExpandDims()
         self.dtype = P.DType()
 
     def construct(self, x, clip_norm):
         mul_x = F.square(x)
         l2sum = self.cast(self.reduce_sum(mul_x, self.axis), mstype.float32)
-        cond = self.greater_(l2sum, 0)
-        ones_ = self.fill(self.dtype(cond), self.shape(cond), 1.0)
-        l2sum_safe = self.select_(cond, l2sum, self.cast(ones_, self.dtype(l2sum)))
-        l2norm = self.select_(cond, self.sqrt(l2sum_safe), l2sum)
+        l2norm = self.sqrt(l2sum)
 
         _dtype_check(self.dtype(x))
         if _is_equal_one(clip_norm):
