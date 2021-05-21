@@ -41,6 +41,15 @@ bool IsNeedInsertCopyActor(const DeviceContext *from_devcie_context, const Devic
   }
 }
 
+bool IsGatherActor(const AnfNodePtr &node,
+                   const std::unordered_map<std::string, OpActor<DeviceTensor> *> &actor_name_to_actor_) {
+  const auto &func_graph = node->func_graph();
+  if (func_graph != nullptr && actor_name_to_actor_.find(func_graph->ToString()) != actor_name_to_actor_.end()) {
+    return true;
+  }
+  return false;
+}
+
 void UpdateRefCount(DeviceTensor *device_tensor, bool is_max_ref_count = false) {
   MS_EXCEPTION_IF_NULL(device_tensor);
   if (is_max_ref_count) {
