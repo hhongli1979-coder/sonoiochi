@@ -528,6 +528,8 @@ ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info, 
   actor_set->kernel_actors_ = BuildKernelActor(graph_compiler_info);
   actor_set->loop_count_actor_ = BuildLoopCountActor(graph_compiler_info, strategy);
   actor_set->output_actor_ = BuildOutputActor(graph_compiler_info, strategy);
+  actor_set->switch_actors_ = BuildSwitchActor(graph_compiler_info);
+  actor_set->gather_actors_ = BuildGatherActor(graph_compiler_info);
 
   return actor_set;
 }
@@ -724,10 +726,46 @@ std::vector<KernelActorPtr> GraphScheduler::BuildKernelActor(const GraphCompiler
         MS_EXCEPTION_IF_NULL(kernel_actor);
         InsertActor(kernel_actor.get());
         kernel_actors.emplace_back(kernel_actor);
+        auto front_node = graph->GetFrontAnfByBackendAnf(kernel);
+        if (front_node != nullptr) {
+          front_node_to_actor[front_node] = kernel_actor;
+        }
       }
     }
   }
   return kernel_actors;
+}
+
+std::vector<SwitchActorPtr> GraphScheduler::BuildSwitchActor(const GraphCompilerInfo &graph_compiler_info) {
+  std::vector<SwitchActorPtr> switch_actors;
+
+  for (const auto &control_node : graph_compiler_info.control_nodes_) {
+    if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimSwitch) ||
+        AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimSwitchLayer)) {
+      auto actor_name = control_node->fullname_with_scope();
+      auto switch_actor = std::make_shared<SwitchActor>(actor_name, control_node->cast<CNodePtr>());
+      switch_actor->Initialize();
+      InsertActor(switch_actor.get());
+      switch_actors.emplace_back(switch_actor);
+    }
+  }
+  return switch_actors;
+}
+
+std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompilerInfo &graph_compiler_info) {
+  std::vector<GatherActorPtr> gather_actors;
+
+  bool is_main_return = true;
+  for (const auto &control_node : graph_compiler_info.control_nodes_) {
+    if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimReturn))) {
+        auto func_graph = control_node->func_graph();
+        auto actor_name = func_graph->fullname_with_scope();
+        auto gather_actor = std::make_shared<SwitchActor>(actor_name, func_graph->parameters());
+        InsertActor(gather_actor.get());
+        gather_actors.emplace_back(gather_actor);
+      }
+  }
+  return gather_actors;
 }
 
 LoopCountActorPtr GraphScheduler::BuildLoopCountActor(const GraphCompilerInfo &graph_compiler_info,

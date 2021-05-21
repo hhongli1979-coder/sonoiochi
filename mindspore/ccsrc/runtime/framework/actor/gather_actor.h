@@ -44,11 +44,12 @@ class GatherActor : public OpActor<DeviceTensor> {
   // Check whether satisfy the condition for launch.
   bool CheckLaunchCondition(OpContext<DeviceTensor> *context) const;
 
-  // Output
+  // When the result of the graph is sent to the output actor, the gather actor of the graph needs 
+  // to send branch_id to the output actor to determine the corresponding weight.
   std::vector<AID> output_op_branch_;
   size_t branch_id_;
 
-  // Input data nodes fetch data from host queue.
+  // The input device tensor transfers the real address of the device to it.
   std::vector<DeviceTensor> device_tensors_;
   // The device contexts corresponding to the data nodes.
   std::vector<const DeviceContext *> device_contexts_;

@@ -102,6 +102,7 @@ struct ActorSet {
   // No input kernel actors need be triggered specifically.
   std::vector<KernelActorPtr> no_input_kernel_actors_;
   std::vector<SwitchActorPtr> switch_actors_;
+  std::vector<GatherActorPtr> gather_actors_;
   std::vector<CopyActorPtr> copy_actors_;
   LoopCountActorPtr loop_count_actor_{nullptr};
   OutputActorPtr output_actor_{nullptr};
@@ -159,6 +160,8 @@ class GraphScheduler {
   LoopCountActorPtr BuildLoopCountActor(const GraphCompilerInfo &graph_compiler_info, GraphExecutionStrategy strategy);
   OutputActorPtr BuildOutputActor(const GraphCompilerInfo &graph_compiler_info, GraphExecutionStrategy strategy);
   std::vector<KernelActorPtr> BuildNoInputKernelActor(const ActorSet *actor_set);
+  std::vector<SwitchActorPtr> BuildSwitchActor(const GraphCompilerInfo &graph_compiler_info);
+  std::vector<GatherActorPtr> BuildGatherActor(const GraphCompilerInfo &graph_compiler_info);
 
   // Cache the information of graph output node to actor between “build” and “link”, for linking between the tail of
   // previous graph and the head of next graph.
@@ -232,6 +235,9 @@ class GraphScheduler {
 
   // The local maps and vectors, will be cleared at the beginning of each graph transform.
   std::unordered_map<std::string, OpActor<DeviceTensor> *> actor_name_to_actor_;
+
+  std::unordered_map<AnfNodePtr, KernelActorPtr> front_node_to_actor;
+
   // The second element of pair represents the output index of op actor corresponding to the graph output front node.
   std::map<KernelWithIndex, GraphOutputPair, session::KernelWithIndexCmp> graph_output_to_actor_;
   // Beaceuse the copy actors are built in the link, so need record the all copy actors in the link process to push into
