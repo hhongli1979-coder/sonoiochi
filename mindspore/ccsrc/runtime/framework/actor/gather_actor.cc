@@ -28,7 +28,7 @@ size_t GatherActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
     MS_LOG(EXCEPTION) << "Data node: " << data_node->fullname_with_scope()
                       << " is not exist in gather actor:" << GetAID();
   }
-  return iter - parameters_->begin();
+  return iter - parameters_.begin();
 }
 }  // namespace runtime
 }  // namespace mindspore

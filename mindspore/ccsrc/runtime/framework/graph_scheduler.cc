@@ -780,9 +780,8 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
         auto func_graph_parameters = func_graph->parameters();
         auto actor_name = func_graph->ToString();
         std::vector<AnfNodePtr> parameters;
-        std::transform(func_graph_parameters.begin(), func_graph_parameters.end(),
-                             std::back_inserter(parameters),
-                       [](const auto &parameter) { !AnfAlgo::IsParameterWeight(parameter->cast<ParameterPtr>(); });
+        std::transform(func_graph_parameters.begin(), func_graph_parameters.end(), std::back_inserter(parameters),
+                       [](const auto &parameter) { !AnfAlgo::IsParameterWeight(parameter->cast<ParameterPtr>()); });
         auto gather_actor = std::make_shared<GatherActor>(actor_name, parameters);
         MS_LOG(ERROR) << "hello boy ********************************************** build a gather actor:" << actor_name;
         InsertActor(gather_actor.get());
