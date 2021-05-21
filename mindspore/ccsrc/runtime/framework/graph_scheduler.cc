@@ -696,7 +696,7 @@ void GraphScheduler::CacheGraphOutputToActor(const GraphCompilerInfo &graph_comp
         continue;
       } else if (IsGatherActor(output_kernel, actor_name_to_actor_)) {
         actor = FetchActor(front_node->func_graph()->ToString());
-        actor_output_index = dynamic_cast<GatherActor *>(actor)->FetchDataNodePosition(output_kernel);
+        actor_output_index = dynamic_cast<GatherActor *>(actor)->FetchDataNodePosition(front_node);
         MS_LOG(ERROR) << "hello boy ********************************************** node:"
                       << AnfAlgo::GetNodeDebugString(front_node) << " is a gather actor, index:" << actor_output_index;
       } else if (IsKernelActor(output_kernel)) {
