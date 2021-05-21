@@ -30,6 +30,7 @@
 namespace mindspore {
 namespace runtime {
 using mindspore::device::DeviceContext;
+using mindspore::session::KernelWithIndex;
 
 // Switch actor is used to execute the branch according to the input condition.
 // Switch and SwitchLayer node will be converted to switch actor.
@@ -80,8 +81,11 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   std::vector<std::vector<AnfNodePtr>> branch_total_inputs_;
   std::vector<FuncGraphPtr> branch_func_graph_;
 
+  std::vector<std::vector<OpArrowPtr>> output_result_arrows_;
+  std::vector<std::vector<AID>> output_branch_controls_;
   std::vector<DeviceTensor *> input_device_tensors_;
 
+  std::unordered_map<AnfNodePtr, std::vector<KernelWithIndex>> input_to_from_node_;
   // Save the DeviceContext of input_nodes_, which is used to release the DeviceTensor.
   DeviceContext *device_context_;
 

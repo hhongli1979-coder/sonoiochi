@@ -91,6 +91,8 @@ void SwitchActor::InitSwitch() {
   branch_func_graph_.resize(kSwitchPartialNum);
   output_branch_arrows_.resize(kSwitchPartialNum);
   input_nodes_.push_back(inputs[kSwitchCondPos]);
+  output_result_arrows_.resize(kSwitchPartialNum);
+  output_branch_controls_.resize(kSwitchPartialNum);
 
   // Init the two branches of switch node.
   InitPartial(inputs[kSwitchFalseBranchPos], static_cast<size_t>(false));
@@ -116,6 +118,8 @@ void SwitchActor::InitSwitchLayer() {
   branch_device_tensor_store_keys_.resize(branch_nodes.size() - 1);
   branch_func_graph_.resize(branch_nodes.size() - 1);
   output_branch_arrows_.resize(branch_nodes.size() - 1);
+  output_result_arrows_.resize(branch_nodes.size() - 1);
+  output_branch_controls_.resize(branch_nodes.size() - 1);
 
   // Parse all branches.
   for (size_t i = 1; i < branch_nodes.size(); ++i) {
@@ -176,9 +180,6 @@ size_t SwitchActor::GetIndex() {
   if (index < 0) {
     index += branch_func_graph_.size();
   }
-  if (index > static_cast<int64_t>(SIZE_MAX)) {
-    MS_LOG(EXCEPTION) << "Index is too large:" << index;
-  }
   return static_cast<size_t>(index);
 }
 
@@ -229,9 +230,26 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     MS_LOG(EXCEPTION) << "Switch actor invalid index:" << index;
   }
   for (const auto &arrow : output_branch_arrows_[index]) {
-    auto device_address = input_device_tensors_[arrow->from_output_index_];
+    auto device_address = input_device_tensors_[branch_inputs_pos_[index][arrow->from_output_index_]];
     auto data = std::make_shared<OpData<DeviceTensor>>(arrow->to_op_id_, device_address, arrow->to_input_index_);
     Async(arrow->to_op_id_, &OpActor::RunOpData, data, context);
+  }
+
+  for (const auto &arrow : output_result_arrows_[index]) {
+    MS_EXCEPTION_IF_NULL(arrow);
+    auto from_nodes = input_to_from_node_[input_nodes_[branch_inputs_pos_[index][arrow->from_output_index_]]];
+    for (const auto &from_node : from_nodes) {
+      if (AnfAlgo::GetMutableOutputAddr(from_node.first, from_node.second).get() ==
+          input_device_tensors_[branch_inputs_pos_[index][arrow->from_output_index_]]) {
+        Async(arrow->to_op_id_, &OutputActor::CollectOutput, from_node.first, from_node.second, arrow->to_input_index_,
+              context);
+      }
+    }
+  }
+
+  auto source_aid = const_cast<AID *>(&GetAID());
+  for (const auto &aid : output_branch_controls_[index]) {
+    Async(aid, &OpActor::RunOpControl, source_aid, context);
   }
 }
 
