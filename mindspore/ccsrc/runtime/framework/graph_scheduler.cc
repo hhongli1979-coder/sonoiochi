@@ -501,6 +501,7 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
     MS_LOG(EXCEPTION) << "The actor set of " << graph_compiler_info.name_ << " is invalid.";
   }*/
   MS_LOG(INFO) << "Graph(" << graph_compiler_info.name_ << ") transforms actor end.";
+  PrintActorSet(actor_set);
   return actor_set.get();
 }
 
@@ -977,7 +978,7 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const ActorSet *actor_
   MS_EXCEPTION_IF_NULL(graph);
 
   auto from_kernel = from_kernel_with_output_idx.first;
-  MS_LOG(ERROR) << "hello boy ***************************************** linl kernel:"
+  MS_LOG(ERROR) << "hello boy ***************************************** link kernel:"
                 << AnfAlgo::GetNodeDebugString(from_kernel);
   if (IsDeviceQueueDSActor(from_kernel)) {
     // Link the data arrows of device queue data source actor.
