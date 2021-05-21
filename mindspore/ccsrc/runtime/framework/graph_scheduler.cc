@@ -1071,6 +1071,9 @@ void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, Kernel
   MS_EXCEPTION_IF_NULL(to_actor);
 
   auto from_kernel = from_kernel_with_output_idx.first;
+  MS_LOG(ERROR) << "hello boy ******************************* link gather start: from:"
+                << AnfAlgo::GetNodeDebugString(from_kernel) << " to "
+                << AnfAlgo::GetNodeDebugString(to_kernel_with_input_idx.first);
   MS_EXCEPTION_IF_NULL(from_kernel);
   auto to_input_index = to_kernel_with_input_idx.second;
 
@@ -1079,6 +1082,7 @@ void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, Kernel
     MS_LOG(EXCEPTION) << "Cannot find front node of node:" << AnfAlgo::GetNodeDebugString(from_kernel);
   }
 
+  MS_LOG(ERROR) << "hello boy ******************************* link gather";
   auto position = from_actor->FetchDataNodePosition(front_node);
 
   auto to_aid = to_actor->GetAID();
@@ -1086,8 +1090,10 @@ void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, Kernel
   from_actor->output_op_arrows_.emplace_back(op_arrow);
   to_actor->input_datas_num_++;
 
+  MS_LOG(ERROR) << "hello boy ******************************* link gather";
   // Update the reference count of device tensor.
   UpdateRefCount(from_actor->device_tensors_[position].get(), true);
+  MS_LOG(ERROR) << "hello boy ******************************* link gather end";
 }
 
 void GraphScheduler::LinkDataArrowForDeviceDSActor(DeviceQueueDataSourceActor *from_actor, KernelActor *to_actor,
