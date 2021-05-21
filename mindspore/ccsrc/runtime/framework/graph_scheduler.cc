@@ -764,7 +764,7 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
         }
         auto func_graph = control_node->func_graph();
         auto actor_name = func_graph->ToString();
-        auto gather_actor = std::make_shared<SwitchActor>(actor_name, func_graph->parameters());
+        auto gather_actor = std::make_shared<GatherActor>(actor_name, func_graph->parameters());
         InsertActor(gather_actor.get());
         gather_actors.emplace_back(gather_actor);
       }
