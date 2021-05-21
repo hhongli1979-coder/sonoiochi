@@ -41,12 +41,40 @@ bool IsNeedInsertCopyActor(const DeviceContext *from_devcie_context, const Devic
   }
 }
 
-bool IsGatherActor(const AnfNodePtr &node,
+AnfNodePtr GetFrontNodeByBackendNode(const AnfNodePtr& node) {
+  if (backend_node->func_graph() == nullptr) {
+    return nullptr;
+  }
+  auto kernel_graph = dynamic_cast<KernelGraph *>(backend_node->func_graph().get());
+  if (kernel_graph == nullptr) {
+    return nullptr;
+  }
+  return kernel_graph->GetFrontAnfByBackendAnf(backend_node)
+}
+
+FuncGraphPtr GetFuncgraphByBackendNode(const AnfNodePtr &node) {
+  auto front_node = GetFrontNodeByBackendNode(node);
+  if (front_node == nullptr) {
+    return nullptr;
+  }
+  return node->func_graph();
+}
+
+bool IsGatherActor(const AnfNodePtr &backend_node,
                    const std::unordered_map<std::string, OpActor<DeviceTensor> *> &actor_name_to_actor_) {
-  const auto &func_graph = node->func_graph();
-  if (node->isa<Parameter>() && func_graph != nullptr &&
-      actor_name_to_actor_.find(func_graph->ToString()) != actor_name_to_actor_.end()) {
-    return true;
+  if (backend_node->isa<Parameter>() &&
+      (!AnfAlgo::IsParameterWeight(backend_node->cast<Parameter>()))backend_node->func_graph() != nullptr) {
+    auto kernel_graph = dynamic_cast<KernelGraph *>(backend_node->func_graph().get());
+    if (kernel_graph != nullptr) {
+      auto front_node = kernel_graph->GetFrontAnfByBackendAnf(backend_node);
+      if (front_node != nullptr) {
+        const auto &func_graph = node->func_graph();
+        if (func_graph != nullptr &&
+            actor_name_to_actor_.find(func_graph->ToString()) != actor_name_to_actor_.end()) {
+          return true;
+        }
+      }
+    }
   }
   return false;
 }
@@ -667,10 +695,11 @@ void GraphScheduler::CacheGraphOutputToActor(const GraphCompilerInfo &graph_comp
         MS_LOG(INFO) << "The graph " << graph->graph_id() << " output node:" << output_kernel->fullname_with_scope()
                      << " is device tensor store.";
         continue;
-      } else if (IsGatherActor(front_node, actor_name_to_actor_)) {
-        MS_LOG(ERROR) << "hello boy ********************************************** node:"
-                      << AnfAlgo::GetNodeDebugString(front_node) << " is a gather actor";
+      } else if (IsGatherActor(output_kernel, actor_name_to_actor_)) {
         actor = FetchActor(front_node->func_graph()->ToString());
+        actor_output_index = dynamic_cast<GatherActor *>(actor)->FetchDataNodePosition(output_kernel);
+        MS_LOG(ERROR) << "hello boy ********************************************** node:"
+                      << AnfAlgo::GetNodeDebugString(front_node) << " is a gather actor, index:" << actor_output_index;
       } else if (IsKernelActor(output_kernel)) {
         actor = FetchActor(output_kernel->fullname_with_scope());
       } else if (IsDeviceQueueDSActor(output_kernel)) {
@@ -954,6 +983,16 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const ActorSet *actor_
     std::string actor_name = actor_set->name_ + "_DeviceDSActor" + "_" + std::to_string(graph->graph_id());
     const auto &from_actor = dynamic_cast<DeviceQueueDataSourceActor *>(FetchActor(actor_name));
     LinkDataArrowForDeviceDSActor(from_actor, to_actor, from_kernel_with_output_idx, to_kernel_with_input_idx);
+  } else if (IsGatherActor(from_kernel, actor_name_to_actor_)) {
+    MS_LOG(ERROR) << "hello boy ***************************************** kernel:"
+                  << AnfAlgo::GetNodeDebugString(from_kernel) << " is a gather actor";
+    auto func_graph = GetFuncgraphByBackendNode(from_kernel);
+    if (func_graph == nullptr) {
+      MS_LOG(EXCEPTION) << "Cannot find funcgraph of node:" << AnfAlgo::GetNodeDebugString(from_kernel);
+    }
+    auto actor_name = func_graph->ToString();
+    const auto &from_actor = dynamic_cast<GatherActor *>(FetchActor(actor_name));
+    LinkDataArrowForGatherActor(from_actor, to_actor, from_kernel_with_output_idx, to_kernel_with_input_idx);
   } else if (IsHostQueueDSActor(from_kernel, graph)) {
     bool tensor_has_device_address =
       tensor != nullptr && (std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address()) != nullptr);
@@ -1022,6 +1061,33 @@ void GraphScheduler::LinkDataArrowForInternalParameter(const AnfNodePtr &interna
   } else {
     MS_LOG(EXCEPTION) << "Invalid internal parameter: " << internal_parameter->fullname_with_scope();
   }
+}
+
+void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, KernelActor *to_actor,
+                                                 KernelWithIndex from_kernel_with_output_idx,
+                                                 KernelWithIndex to_kernel_with_input_idx) {
+  MS_EXCEPTION_IF_NULL(from_actor);
+  MS_EXCEPTION_IF_NULL(to_actor);
+
+  auto from_kernel = from_kernel_with_output_idx.first;
+  MS_EXCEPTION_IF_NULL(from_kernel);
+  auto from_output_index = from_kernel_with_output_idx.second;
+  auto to_input_index = to_kernel_with_input_idx.second;
+
+  auto front_node = GetFrontNodeByBackendNode(from_kernel);
+  if (front_node == nullptr) {
+    MS_LOG(EXCEPTION) << "Cannot find front node of node:" << AnfAlgo::GetNodeDebugString(from_kernel);
+  }
+
+  auto position = from_actor->FetchDataNodePosition(front_node);
+
+  auto to_aid = to_actor->GetAID();
+  auto op_arrow = std::make_shared<OpArrow>(position, to_aid, to_input_index);
+  from_actor->output_op_arrows_.emplace_back(op_arrow);
+  to_actor->input_datas_num_++;
+
+  // Update the reference count of device tensor.
+  UpdateRefCount(from_actor->device_tensors_[position].get(), true);
 }
 
 void GraphScheduler::LinkDataArrowForDeviceDSActor(DeviceQueueDataSourceActor *from_actor, KernelActor *to_actor,

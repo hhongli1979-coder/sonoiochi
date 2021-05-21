@@ -38,7 +38,7 @@ class GatherActor : public OpActor<DeviceTensor> {
       : OpActor(name), data_nodes_(parameters) {}
   ~GatherActor() override = default;
 
-  //size_t FetchDataNodePosition(const AnfNodePtr &data_node) const;
+  size_t FetchDataNodePosition(const AnfNodePtr &data_node) const;
 
   //void RunOpData(OpDataPtr<DeviceTensor> input_data, OpContext<DeviceTensor> *context) override;
  private:
@@ -53,7 +53,7 @@ class GatherActor : public OpActor<DeviceTensor> {
   size_t branch_id_;
 
   // The input device tensor transfers the real address of the device to it.
-  std::vector<DeviceTensor> device_tensors_;
+  std::vector<DeviceTensorPtr> device_tensors_;
   // The device contexts corresponding to the data nodes.
   std::vector<const DeviceContext *> device_contexts_;
 
