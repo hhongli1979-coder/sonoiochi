@@ -68,7 +68,7 @@ bool IsGatherActor(const AnfNodePtr &backend_node,
     if (kernel_graph != nullptr) {
       auto front_node = kernel_graph->GetFrontAnfByBackendAnf(backend_node);
       if (front_node != nullptr) {
-        const auto &func_graph = node->func_graph();
+        const auto &func_graph = front_node->func_graph();
         if (func_graph != nullptr && actor_name_to_actor_.find(func_graph->ToString()) != actor_name_to_actor_.end()) {
           return true;
         }
