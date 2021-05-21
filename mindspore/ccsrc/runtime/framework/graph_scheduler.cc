@@ -777,9 +777,10 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
           continue;
         }
         auto func_graph = control_node->func_graph();
+        auto func_graph_parameters = func_graph->parameters();
         auto actor_name = func_graph->ToString();
         std::vector<AnfNodePtr> parameters;
-        std::transform(func_graph->parameters()->begin(), func_graph->parameters()->end(),
+        std::transform(func_graph_parameters->begin(), func_graph_parameters->end(),
                              std::back_inserter(parameters),
                        [](const auto &parameter) { !AnfAlgo::IsParameterWeight(parameter->cast<ParameterPtr>(); });
         auto gather_actor = std::make_shared<GatherActor>(actor_name, parameters);

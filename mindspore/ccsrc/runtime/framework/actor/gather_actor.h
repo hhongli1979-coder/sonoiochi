@@ -38,7 +38,7 @@ class GatherActor : public OpActor<DeviceTensor> {
       : OpActor(name), parameters_(parameters) {}
   ~GatherActor() override = default;
 
-  size_t FetchDataNodePosition(const AnfNodePtr &data_node);
+  size_t FetchDataNodePosition(const AnfNodePtr &data_node) const;
 
   void RunOpData(OpDataPtr<DeviceTensor> input_data, OpContext<DeviceTensor> *context) override;
  private:
