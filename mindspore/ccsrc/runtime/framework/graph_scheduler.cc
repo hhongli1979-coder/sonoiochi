@@ -1092,7 +1092,7 @@ void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, Kernel
 
   MS_LOG(ERROR) << "hello boy ******************************* link gather";
   // Update the reference count of device tensor.
-  UpdateRefCount(from_actor->device_tensors_[position].get(), true);
+  //UpdateRefCount(from_actor->device_tensors_[position].get(), true);
   MS_LOG(ERROR) << "hello boy ******************************* link gather end";
 }
 
