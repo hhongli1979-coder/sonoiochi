@@ -52,6 +52,7 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   // Add input for all branches.
   void AddCommonInput(const AnfNodePtr &node);
 
+  size_t FetchDataNodePosition(const AnfNodePtr &data_node) const;
  private:
   friend class GraphScheduler;
 
