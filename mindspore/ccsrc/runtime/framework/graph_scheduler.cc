@@ -1720,21 +1720,20 @@ void GraphScheduler::GetFrontToFrontParameterMap(
     call_input_parse(parameters, call_inputs, inputs.size() - kPartialInputStartPos);
   };
 
-  auto switch_input_parse = [&](const AnfNodePtr &switch_node,
-                                                        const std::vector<AnfNodePtr> &call_inputs) {
+  auto switch_input_parse = [&](const AnfNodePtr &switch_node, const std::vector<AnfNodePtr> &call_inputs) {
     CNodePtr cnode = switch_node->cast<CNodePtr>();
     auto switch_inputs = cnode->inputs();
-    if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimSwitch)) {
-      if (AnfAlgo::CheckPrimitiveType(switch_inputs[kSwitchTruePartialInputIndex], prim::kPrimPartial)) {
-        partial_input_parse(switch_inputs[kSwitchTrueBranchPos]);
-        partial_input_parse(switch_inputs[kSwitchFalseBranchPos]);
+    if (AnfAlgo::CheckPrimitiveType(switch_inputs, prim::kPrimSwitch)) {
+      if (AnfAlgo::CheckPrimitiveType(switch_inputs[kSwitchTrueBranchPos], prim::kPrimPartial)) {
+        partial_input_parse(switch_inputs[kSwitchTrueBranchPos], call_inputs);
+        partial_input_parse(switch_inputs[kSwitchFalseBranchPos], call_inputs);
       }
     } else {
       auto tuple_node = switch_inputs[kSwitchLayerBranchPos]->cast<CNodePtr>();
       auto tuple_inputs = tuple_node->inputs();
       for (const auto &input : tuple_inputs) {
         if (AnfAlgo::CheckPrimitiveType(input, prim::kPrimPartial)) {
-          partial_input_parse(input);
+          partial_input_parse(input, call_inputs);
         } else {
           auto func_graph = GetValueNode<FuncGraphPtr>(input);
           call_input_parse(func_graph->parameters(), call_inputs, 0);
@@ -1771,7 +1770,7 @@ std::pair<AnfNodePtr, DeviceContext *> GetBackendNodeByFrontNode(
   const AnfNodePtr &front_node, const std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> &front_to_front_parameter,
   const std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>> &front_to_backend_parameter,
   std::set<AnfNodePtr> *invalid_node) {
-  if ((*invalid_node).find(invalid_node) != (*invalid_node).end()) {
+  if ((*invalid_node).find(front_node) != (*invalid_node).end()) {
     return std::pair<AnfNodePtr, DeviceContext *>();
   }
   (*invalid_node).insert(front_node);
