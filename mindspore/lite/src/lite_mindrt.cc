@@ -87,19 +87,22 @@ int LiteOpActor::LiteActorInit(std::vector<std::shared_ptr<LiteOpActor>> *actors
   for (size_t i = 0; i < in_tensor_size; i++) {
     Tensor *old_tensor = kernel_->in_tensors()[i];
 
-    Tensor *new_tensor =
-      new Tensor(kernel_->desc().data_type, old_tensor->shape(), old_tensor->format(), Tensor::GRAPH_INPUT);
+    auto new_data_type = kernel_->desc().data_type;
+    Tensor *new_tensor = new Tensor(new_data_type, old_tensor->shape(), old_tensor->format(), old_tensor->category());
     new_tensor->set_allocator(old_tensor->allocator()); /* GPU use opencl allocator */
     new_tensor->set_tensor_name(kernel_->name() + "_duplicate_" + old_tensor->tensor_name());
 
+    int ref_count = 0;
     /* set op input for calculate */
     for (auto in_node : reinterpret_cast<kernel::SubGraphKernel *>(kernel_)->in_nodes()) {
       for (size_t node_in_index = 0; node_in_index < in_node->in_tensors().size(); node_in_index++) {
         if (old_tensor == in_node->in_tensors()[node_in_index]) {
           in_node->set_in_tensor(new_tensor, node_in_index);
+          ref_count++;
         }
       }
     }
+    new_tensor->set_ref_count(ref_count);
     /* set subgraph input for copy data */
     kernel_->set_in_tensor(new_tensor, i);
   }
@@ -208,13 +211,26 @@ int LiteOpActor::CheckInputData() {
 }
 
 void LiteOpActor::MoveInputData(Tensor *dst_tensor, Tensor *src_tensor) {
-  if (src_tensor == dst_tensor) {
-    return;
+  MS_ASSERT(src_tensor != dst_tensor);
+
+  dst_tensor->FreeData();
+  dst_tensor->ResetRefCount();
+  dst_tensor->set_allocator(src_tensor->allocator());
+  if (src_tensor->allocator() != nullptr) {
+    src_tensor->allocator()->IncRefCount(src_tensor->data(), dst_tensor->ref_count());
   }
-  memcpy(dst_tensor->MutableData(), src_tensor->data_c(), src_tensor->Size());
-  dst_tensor->IncRefCount();
-  src_tensor->DecRefCount();
+  // todo fix tensorlist
+  dst_tensor->set_data(src_tensor->data());
+
+  if (src_tensor->IsConst() || src_tensor->IsGraphInput()) {
+    dst_tensor->set_own_data(false);
+  } else {
+    dst_tensor->set_own_data(true);
+    src_tensor->DecRefCount();
+  }
+  return;
 }
+
 void LiteOpActor::CopyInputData(Tensor *dst_tensor, Tensor *src_tensor) {
   CastTensorData(dst_tensor, src_tensor);
   dst_tensor->IncRefCount();
