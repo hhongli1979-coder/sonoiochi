@@ -1723,7 +1723,7 @@ void GraphScheduler::GetFrontToFrontParameterMap(
   auto switch_input_parse = [&](const AnfNodePtr &switch_node, const std::vector<AnfNodePtr> &call_inputs) {
     CNodePtr cnode = switch_node->cast<CNodePtr>();
     auto switch_inputs = cnode->inputs();
-    if (AnfAlgo::CheckPrimitiveType(switch_inputs, prim::kPrimSwitch)) {
+    if (AnfAlgo::CheckPrimitiveType(switch_node, prim::kPrimSwitch)) {
       if (AnfAlgo::CheckPrimitiveType(switch_inputs[kSwitchTrueBranchPos], prim::kPrimPartial)) {
         partial_input_parse(switch_inputs[kSwitchTrueBranchPos], call_inputs);
         partial_input_parse(switch_inputs[kSwitchFalseBranchPos], call_inputs);
@@ -1775,12 +1775,13 @@ std::pair<AnfNodePtr, DeviceContext *> GetBackendNodeByFrontNode(
   }
   (*invalid_node).insert(front_node);
   if (front_to_backend_parameter.find(front_node) != front_to_backend_parameter.end()) {
-    return front_to_backend_parameter[front_node];
+    return front_to_backend_parameter.at(front_node);
   }
-  if (front_to_front_parameter.find(front_node) == front_to_front_parameter.end()) {
+  const auto &front_to_front_iter = front_to_front_parameter.find(front_node);
+  if (front_to_front_iter == front_to_front_parameter.end()) {
     return std::pair<AnfNodePtr, DeviceContext *>();  
   }
-  for (const auto &next_node : front_to_front_parameter[front_node]) {
+  for (const auto &next_node : front_to_front_iter->second) {
     auto banckend_node =
       GetBackendNodeByFrontNode(next_node, front_to_front_parameter, front_to_backend_parameter, invalid_node);
     if (banckend_node.first != nullptr) {
@@ -1809,7 +1810,7 @@ void GraphScheduler::GetFrontToBackendParameterMap(
   for (const auto &front_pair : front_to_front_parameter) {
     std::set<AnfNodePtr> invalid_node;
     auto backend_node = GetBackendNodeByFrontNode(front_pair.first, front_to_front_parameter,
-                                                  front_to_backend_parameter_tmp, invalid_node);
+                                                  front_to_backend_parameter_tmp, &invalid_node);
     if (backend_node.first != nullptr) {
       (*front_to_backend_parameter)[front_pair] = backend_node;
     }
