@@ -1110,8 +1110,8 @@ void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *actor) {
       MS_LOG(ERROR) << "hello boy ******************************* switch actor input:"
                     << AnfAlgo::GetNodeDebugString(input) << " from gather actor";
       auto from_actor = dynamic_cast<GatherActor *>(actor_name_to_actor_[input->func_graph()->ToString()]);
-      auto position = from_actor->FetchDataNodePosition(from_kernel);
-      auto op_arrow = std::make_shared<OpArrow>(actor_pair.second, actor->GetAID(), i);
+      auto position = from_actor->FetchDataNodePosition(input);
+      auto op_arrow = std::make_shared<OpArrow>(position, actor->GetAID(), i);
       from_actor->output_op_arrows_.emplace_back(op_arrow);
       // UpdateRefCount(from_actor->device_tensors_[position].get(), true);
     } else if (IsKernelActor(input)) {
@@ -1129,7 +1129,9 @@ void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *actor) {
     } else if (IsHostQueueDSActor(input)) {
       MS_LOG(ERROR) << "hello boy ******************************* switch actor input:"
                     << AnfAlgo::GetNodeDebugString(input) << " from host data source actor";
-      auto from_actor = dynamic_cast<HostQueueDataSourceActor *>(actor_pair.first);
+
+      std::string actor_name = actor_set->name_ + "_HostDSActor";
+      const auto &from_actor = dynamic_cast<HostQueueDataSourceActor *>(FetchActor(actor_name));
       auto position = from_actor->FetchDataNodePosition(from_kernel);
       auto op_arrow = std::make_shared<OpArrow>(position, actor->GetAID(), i);
       from_actor->output_op_arrows_.emplace_back(op_arrow);
@@ -1149,8 +1151,8 @@ void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *actor) {
       MS_LOG(EXCEPTION) << "Cannot find gather actor for funcgraph:" << gather_name;
     }
     auto to_actor = dynamic_cast<GatherActor *>(actor_name_to_actor_[gather_name]);
-    for (size_t j = 0; j < actor->branch_inputs_pos_[i];++j) {
-      auto pos = branch_inputs_pos_[i][j];
+    for (size_t j = 0; j < actor->branch_inputs_pos_[i].size(); ++j) {
+      auto pos = actor->branch_inputs_pos_[i][j];
       auto op_arrow = std::make_shared<OpArrow>(pos, to_actor->GetAID(), j);
       actor->output_branch_arrows_[i].emplace_back(op_arrow);
     }
