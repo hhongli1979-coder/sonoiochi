@@ -765,7 +765,7 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
       auto func_graph = GetValueNode<FuncGraphPtr>(inputs[0]);
       auto actor = actor_name_to_actor_[func_graph->ToString()];
       for (size_t i = 1; i < inputs.size(); ++i) {
-        LinkDataArrowForActorInput(graph_compiler_info, input[i], actor, i);
+        LinkDataArrowForActorInput(graph_compiler_info, inputs[i], actor, i);
       }
     } else if (inputs[0]->isa<CNode>()) {
       if ((!AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitch)) &&
@@ -781,7 +781,7 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
       for (size_t i = 1; i < inputs.size(); ++i) {
         switch_actor->AddCommonInput(inputs[i]);
         auto pos = switch_actor->FetchDataNodePosition(inputs[i]);
-        LinkDataArrowForActorInput(graph_compiler_info, input[i], switch_actor, pos);
+        LinkDataArrowForActorInput(graph_compiler_info, inputs[i], switch_actor, pos);
       }
     }
   }
