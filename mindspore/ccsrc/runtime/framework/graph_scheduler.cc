@@ -753,7 +753,7 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
     }
   }
   std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>> front_to_backend_parameter;
-  GetFrontToBackendParameterMap(graph_compiler_info, front_to_backend_parameter);
+  GetFrontToBackendParameterMap(graph_compiler_info, &front_to_backend_parameter);
   for (const auto &aa : front_to_backend_parameter) {
     MS_LOG(ERROR) << "hello boy ******************************************** front:"
                   << AnfAlgo::GetNodeDebugString(aa.first) << " end:" << AnfAlgo::GetNodeDebugString(aa.second.first);
@@ -1699,20 +1699,20 @@ void GraphScheduler::GetFrontToFrontParameterMap(
   auto call_input_parse = [front_to_front_parameter](const std::vector<AnfNodePtr> &parameters,
                                                      const std::vector<AnfNodePtr> &call_inputs,
                                                      const size_t call_input_start_pos) {
-    for (size_t i = 0 : i < call_inputs.size(); ++i) {
+    for (size_t i = 0; i < call_inputs.size(); ++i) {
       if (call_inputs[i]->isa<Parameter>()) {
         (*front_to_front_parameter)[call_inputs[i]].push_back(parameters[i + call_input_start_pos]);
       }
     }
   };
 
-  auto partial_input_parse = [front_to_front_parameter](const AnfNodePtr &partial_node,
+  auto partial_input_parse = [call_input_parse, front_to_front_parameter](const AnfNodePtr &partial_node,
                                                         const std::vector<AnfNodePtr> &call_inputs) {
     auto cnode = partial_node->cast<CNodePtr>();
     auto inputs = cnode->inputs();
     auto func_graph = GetValueNode<FuncGraphPtr>(inputs[kPartialFuncGraphPos]);
-    parameters = func_graph->parameters();
-    for (size_t i = kPartialInputStartPos : i < inputs.size(); ++i) {
+    auto parameters = func_graph->parameters();
+    for (size_t i = kPartialInputStartPos; i < inputs.size(); ++i) {
       if (inputs[i]->isa<Parameter>()) {
         (*front_to_front_parameter)[inputs[i]].push_back(parameters[i - kPartialInputStartPos]);
       }
@@ -1720,7 +1720,7 @@ void GraphScheduler::GetFrontToFrontParameterMap(
     call_input_parse(parameters, call_inputs, inputs.size() - kPartialInputStartPos);
   };
 
-  auto switch_input_parse = [front_to_front_parameter](const AnfNodePtr &switch_node,
+  auto switch_input_parse = [&](const AnfNodePtr &switch_node,
                                                         const std::vector<AnfNodePtr> &call_inputs) {
     CNodePtr cnode = switch_node->cast<CNodePtr>();
     auto switch_inputs = cnode->inputs();
@@ -1747,9 +1747,9 @@ void GraphScheduler::GetFrontToFrontParameterMap(
     CNodePtr cnode = node->cast<CNodePtr>();
     auto inputs = cnode->inputs();
     if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
-      auto func_graph = GetValueNode<FuncGraphPtr>(input);
-      parameters = func_graph->parameters();
-      for (size_t i = kCallInputStartPos : i < inputs.size(); ++i) {
+      auto func_graph = GetValueNode<FuncGraphPtr>(inputs[0]);
+      auto parameters = func_graph->parameters();
+      for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
         if (inputs[i]->isa<Parameter>()) {
           (*front_to_front_parameter)[inputs[i]].push_back(parameters[i - kCallInputStartPos]);
         }
