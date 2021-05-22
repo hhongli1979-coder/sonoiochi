@@ -1774,8 +1774,9 @@ std::pair<AnfNodePtr, DeviceContext *> GetBackendNodeByFrontNode(
     return std::pair<AnfNodePtr, DeviceContext *>();
   }
   (*invalid_node).insert(front_node);
-  if (front_to_backend_parameter.find(front_node) != front_to_backend_parameter.end()) {
-    return front_to_backend_parameter.at(front_node);
+  const auto front_to_backend_iter = front_to_backend_parameter.find(front_node);
+  if (front_to_backend_iter != front_to_backend_parameter.end()) {
+    return front_to_backend_iter->second;
   }
   const auto &front_to_front_iter = front_to_front_parameter.find(front_node);
   if (front_to_front_iter == front_to_front_parameter.end()) {
@@ -1812,7 +1813,7 @@ void GraphScheduler::GetFrontToBackendParameterMap(
     auto backend_node = GetBackendNodeByFrontNode(front_pair.first, front_to_front_parameter,
                                                   front_to_backend_parameter_tmp, &invalid_node);
     if (backend_node.first != nullptr) {
-      (*front_to_backend_parameter)[front_pair] = backend_node;
+      (*front_to_backend_parameter)[front_pair.first] = backend_node;
     }
   } 
 }
