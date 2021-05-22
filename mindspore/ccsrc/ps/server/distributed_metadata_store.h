@@ -45,6 +45,9 @@ class DistributedMetadataStore {
   // Initialize metadata storage with the server node because communication is needed.
   void Initialize(const std::shared_ptr<core::ServerNode> &server_node);
 
+  // Register callbacks for the server to handle update/get metadata messages from other servers.
+  void RegisterMessageCallback(const std::shared_ptr<core::TcpCommunicator> &communicator);
+
   // Register metadata for the name with the initial value. This method should be only called once for each name.
   void RegisterMetadata(const std::string &name, const PBMetadata &meta);
 
@@ -65,9 +68,6 @@ class DistributedMetadataStore {
 
   // Initialize the consistent hash ring for distributed storage.
   void InitHashRing();
-
-  // Register callbacks for the server to handle update/get metadata messages from other servers.
-  void RegisterCallback();
 
   // Callback for updating metadata request sent to the server.
   void HandleUpdateMetadataRequest(const std::shared_ptr<core::MessageHandler> &message);

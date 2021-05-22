@@ -77,6 +77,13 @@ class Server {
   // Initialize iteration with rounds. Which rounds to use could be set by ps_context as well.
   void InitIteration();
 
+  // Register all message and event callbacks for communicators(TCP and HTTP). This method must be called before
+  // communicators are started.
+  void RegisterCommCallbacks();
+
+  // Register cluster execption callbacks. This method is called in RegisterCommCallbacks.
+  void RegisterExceptionEventCallback(const std::shared_ptr<core::TcpCommunicator> &communicator);
+
   // Initialize executor according to the server mode.
   void InitExecutor();
 

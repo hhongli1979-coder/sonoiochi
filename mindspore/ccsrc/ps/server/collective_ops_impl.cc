@@ -15,6 +15,7 @@
  */
 
 #include "ps/server/collective_ops_impl.h"
+#include "ps/server/server_scaler.h"
 
 namespace mindspore {
 namespace ps {
@@ -205,6 +206,21 @@ bool CollectiveOpsImpl::AllReduce(const void *sendbuff, void *recvbuff, size_t c
   } else {
     return ReduceBroadcastAllReduce<T>(sendbuff, recvbuff, count);
   }
+}
+
+void CollectiveOpsImpl::RegisterEventCallback() {
+  MS_LOG(INFO) << "Register scaling event handlers of CollectiveOpsImpl.";
+  ServerScaler::GetInstance()
+    .RegisterScaleOutHandler(kModuleCollectiveOpsImpl, std::bind(&CollectiveOpsImpl::ScaleOutHandler, this))
+    .RegisterScaleInHandler(kModuleCollectiveOpsImpl, std::bind(&CollectiveOpsImpl::ScaleInHandler, this));
+}
+
+void CollectiveOpsImpl::ScaleOutHandler() {
+  // Reassign rank id and rank size.
+}
+
+void CollectiveOpsImpl::ScaleInHandler() {
+  // Reassign rank id and rank size.
 }
 
 template bool CollectiveOpsImpl::RingAllReduce<float>(const void *sendbuff, void *recvbuff, size_t count);

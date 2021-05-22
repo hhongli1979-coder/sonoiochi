@@ -54,6 +54,9 @@ class DistributedCountService {
   // Initialize counter service with the server node because communication is needed.
   void Initialize(const std::shared_ptr<core::ServerNode> &server_node, uint32_t counting_server_rank);
 
+  // Register message callbacks of the counting server to handle messages sent by the other servers.
+  void RegisterMessageCallback(const std::shared_ptr<core::TcpCommunicator> &communicator);
+
   // Register counter to the counting server for the name with its threshold count in server cluster dimension and
   // first/last count event callbacks.
   void RegisterCounter(const std::string &name, size_t global_threshold_count, const CounterHandlers &counter_handlers);
@@ -77,9 +80,6 @@ class DistributedCountService {
   ~DistributedCountService() = default;
   DistributedCountService(const DistributedCountService &) = delete;
   DistributedCountService &operator=(const DistributedCountService &) = delete;
-
-  // Register callbacks of the counting server to handle messages sent by the other servers.
-  void RegisterCallback();
 
   // Callback for the reporting count message from other servers. Only counting server will call this method.
   void HandleCountRequest(const std::shared_ptr<core::MessageHandler> &message);
