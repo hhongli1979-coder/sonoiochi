@@ -1795,14 +1795,13 @@ std::pair<AnfNodePtr, DeviceContext *> GetBackendNodeByFrontNode(
 void GraphScheduler::GetFrontToBackendParameterMap(
   const GraphCompilerInfo &graph_compiler_info,
   std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>> *front_to_backend_parameter) {
-  std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>> front_to_backend_parameter_tmp;
   for (size_t i = 0; i < graph_compiler_info.graphs_.size(); ++i) {
     const auto &graph = graph_compiler_info.graphs_[i];
     auto device_context = graph_compiler_info.device_contexts_[i];
     for (const auto &parameter : graph->parameters()) {
       auto front_node = graph->GetFrontAnfByBackendAnf(parameter);
       if (front_node != nullptr && front_node->isa<Parameter>()) {
-        front_to_backend_parameter_tmp[front_node] = {parameter, device_context};
+        (*front_to_backend_parameter)[front_node] = {parameter, device_context};
       }
     }
   }
@@ -1810,8 +1809,8 @@ void GraphScheduler::GetFrontToBackendParameterMap(
   GetFrontToFrontParameterMap(graph_compiler_info, &front_to_front_parameter);
   for (const auto &front_pair : front_to_front_parameter) {
     std::set<AnfNodePtr> invalid_node;
-    auto backend_node = GetBackendNodeByFrontNode(front_pair.first, front_to_front_parameter,
-                                                  front_to_backend_parameter_tmp, &invalid_node);
+    auto backend_node =
+      GetBackendNodeByFrontNode(front_pair.first, front_to_front_parameter, *front_to_backend_parameter, &invalid_node);
     if (backend_node.first != nullptr) {
       (*front_to_backend_parameter)[front_pair.first] = backend_node;
     }
