@@ -1110,9 +1110,11 @@ void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *actor) {
       MS_LOG(ERROR) << "hello boy ******************************* switch actor input:"
                     << AnfAlgo::GetNodeDebugString(input) << " from gather actor";
       auto from_actor = dynamic_cast<GatherActor *>(actor_name_to_actor_[input->func_graph()->ToString()]);
+      auto position = from_actor->FetchDataNodePosition(from_kernel);
+      auto op_arrow = std::make_shared<OpArrow>(actor_pair.second, actor->GetAID(), i);
       from_actor->output_op_arrows_.emplace_back(op_arrow);
       // UpdateRefCount(from_actor->device_tensors_[position].get(), true);
-    } else if (IsKernelActor(front_output_node)) {
+    } else if (IsKernelActor(input)) {
       MS_LOG(ERROR) << "hello boy ******************************* switch actor input:"
                     << AnfAlgo::GetNodeDebugString(input) << " from kernel actor";
       auto input_witch_index = KernelWithIndex(input, 0);
@@ -1124,21 +1126,21 @@ void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *actor) {
       auto from_Actor = dynamic_cast<KernelActor *>(actor_pair.first);
       from_Actor->output_op_arrows_.emplace_back(op_arrow);
       UpdateRefCount(from_Actor->kernel_, actor_pair.second);
-    } else if (IsHostQueueDSActor(front_output_node, graph)) {
+    } else if (IsHostQueueDSActor(input)) {
       MS_LOG(ERROR) << "hello boy ******************************* switch actor input:"
                     << AnfAlgo::GetNodeDebugString(input) << " from host data source actor";
       auto from_actor = dynamic_cast<HostQueueDataSourceActor *>(actor_pair.first);
       auto position = from_actor->FetchDataNodePosition(from_kernel);
       auto op_arrow = std::make_shared<OpArrow>(position, actor->GetAID(), i);
       from_actor->output_op_arrows_.emplace_back(op_arrow);
-      UpdateRefCount(from_actor->data_nodes_[position], actor_pair.second);
+      UpdateRefCount(from_actor->data_nodes_[position], 0);
     } else {
       MS_LOG(EXCEPTION) << "Cannot find actor of switch input:" << AnfAlgo::GetNodeDebugString(input);
     }
   }
   // Link switch output.
   for (size_t i = 0; i < actor->branch_func_graph_.size(); ++i) {
-    func_graph = actor->branch_func_graph_[i];
+    auto func_graph = actor->branch_func_graph_[i];
     if (func_graph == nullptr) {
       continue;
     }
@@ -1147,7 +1149,7 @@ void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *actor) {
       MS_LOG(EXCEPTION) << "Cannot find gather actor for funcgraph:" << gather_name;
     }
     auto to_actor = dynamic_cast<GatherActor *>(actor_name_to_actor_[gather_name]);
-    for (int j = 0; j < actor->branch_inputs_pos_[i];++j) {
+    for (size_t j = 0; j < actor->branch_inputs_pos_[i];++j) {
       auto pos = branch_inputs_pos_[i][j];
       auto op_arrow = std::make_shared<OpArrow>(pos, to_actor->GetAID(), j);
       actor->output_branch_arrows_[i].emplace_back(op_arrow);
