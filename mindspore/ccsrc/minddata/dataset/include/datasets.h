@@ -1640,6 +1640,72 @@ inline std::shared_ptr<VOCDataset> VOC(const std::string &dataset_dir, const std
                                       MapStringToChar(class_indexing), decode, sampler, cache);
 }
 
+class KITTIDataset : public Dataset {
+ public:
+  explicit KITTIDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, bool decode,
+                        const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
+  explicit KITTIDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, bool decode,
+                        const Sampler *sampler, const std::shared_ptr<DatasetCache> &cache);
+  explicit KITTIDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, bool decode,
+                        const std::reference_wrapper<Sampler> sampler, const std::shared_ptr<DatasetCache> &cache);
+  ~KITTIDataset() = default;
+};
+
+/// \brief Function to create a KITTIDataset
+/// \notes The generated dataset has multi-columns :
+///     column: [['image', dtype=uint8], ['label', dtype=uint64],['truncated',
+///     dtype=float],['occluded', dtype=uint64],['alpha', dtype=float],['bbox', dtype=float],['dimensions',
+///     dtype=float],['location', dtype=float],['rotation_y', dtype=float]
+///                                  ['difficult', dtype=uint32], ['truncate', dtype=uint32]].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset
+/// \param[in] usage The type of data list text file to be read.
+/// \param[in] decode Decode the images after reading
+/// \param[in] sampler Sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current Dataset
+inline std::shared_ptr<KITTIDataset> KITTI(const std::string &dataset_dir, const std::string &usage,
+                                           bool decode = false,
+                                           const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
+                                           const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<KITTIDataset>(StringToChar(dataset_dir), StringToChar(usage), decode, sampler, cache);
+}
+
+/// \brief Function to create a KITTIDataset
+/// \notes The generated dataset has multi-columns :
+///     column: [['image', dtype=uint8], ['label', dtype=uint64],['truncated',
+///     dtype=float],['occluded', dtype=uint64],['alpha', dtype=float],['bbox', dtype=float],['dimensions',
+///     dtype=float],['location', dtype=float],['rotation_y', dtype=float]
+///                                  ['difficult', dtype=uint32], ['truncate', dtype=uint32]].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset
+/// \param[in] usage The type of data list text file to be read.
+/// \param[in] decode Decode the images after reading
+/// \param[in] sampler Sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current Dataset
+inline std::shared_ptr<KITTIDataset> KITTI(const std::string &dataset_dir, const std::string &usage, bool decode,
+                                           const Sampler *sampler,
+                                           const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<KITTIDataset>(StringToChar(dataset_dir), StringToChar(usage), decode, sampler, cache);
+}
+
+/// \brief Function to create a KITTIDataset
+/// \notes The generated dataset has multi-columns :
+///     column: [['image', dtype=uint8], ['label', dtype=uint64],['truncated',
+///     dtype=float],['occluded', dtype=uint64],['alpha', dtype=float],['bbox', dtype=float],['dimensions',
+///     dtype=float],['location', dtype=float],['rotation_y', dtype=float]
+///                                  ['difficult', dtype=uint32], ['truncate', dtype=uint32]].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset
+/// \param[in] usage The type of data list text file to be read.
+/// \param[in] decode Decode the images after reading
+/// \param[in] sampler Sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current Dataset
+inline std::shared_ptr<KITTIDataset> KITTI(const std::string &dataset_dir, const std::string &usage, bool decode,
+                                           const std::reference_wrapper<Sampler> sampler,
+                                           const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<KITTIDataset>(StringToChar(dataset_dir), StringToChar(usage), decode, sampler, cache);
+}
+
 std::shared_ptr<DatasetCache> CreateDatasetCacheCharIF(session_id_type id, uint64_t mem_sz, bool spill,
                                                        std::optional<std::vector<char>> hostname = std::nullopt,
                                                        std::optional<int32_t> port = std::nullopt,

@@ -33,6 +33,7 @@
 #include "minddata/dataset/engine/datasetops/source/text_file_op.h"
 #include "minddata/dataset/engine/datasetops/source/tf_reader_op.h"
 #include "minddata/dataset/engine/datasetops/source/voc_op.h"
+#include "minddata/dataset/engine/datasetops/source/kitti_op.h"
 
 namespace mindspore {
 namespace dataset {
@@ -167,5 +168,13 @@ PYBIND_REGISTER(VOCOp, 1, ([](const py::module *m) {
                     });
                 }));
 
+PYBIND_REGISTER(KITTIOp, 1, ([](const py::module *m) {
+                  (void)py::class_<KITTIOp, DatasetOp, std::shared_ptr<KITTIOp>>(*m, "KITTIOp")
+                    .def_static("get_class_indexing", [](const std::string &dir, const std::string &task_mode) {
+                      std::map<std::string, int32_t> output_class_indexing;
+                      THROW_IF_ERROR(KITTIOp::GetClassIndexing(dir, task_mode, &output_class_indexing));
+                      return output_class_indexing;
+                    });
+                }));
 }  // namespace dataset
 }  // namespace mindspore

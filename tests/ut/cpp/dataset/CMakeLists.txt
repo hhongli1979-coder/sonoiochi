@@ -27,6 +27,7 @@ SET(DE_UT_SRCS
         c_api_dataset_save.cc
         c_api_dataset_textfile_test.cc
         c_api_dataset_tfrecord_test.cc
+        c_api_dataset_kitti_test.cc
         c_api_dataset_voc_test.cc
         c_api_datasets_test.cc
         c_api_epoch_ctrl_test.cc
@@ -48,6 +49,7 @@ SET(DE_UT_SRCS
         center_crop_op_test.cc
         channel_swap_test.cc
         cifar_op_test.cc
+        kitti_op_test.cc
         circular_pool_test.cc
         client_config_test.cc
         clue_op_test.cc

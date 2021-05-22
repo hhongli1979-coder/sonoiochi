@@ -43,6 +43,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/minddata_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/tf_record_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/voc_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/kitti_node.h"
 #endif
 
 namespace mindspore {
@@ -269,6 +270,17 @@ PYBIND_REGISTER(VOCNode, 2, ([](const py::module *m) {
                         dataset_dir, task, usage, toStringMap(class_indexing), decode, toSamplerObj(sampler), nullptr);
                       THROW_IF_ERROR(voc->ValidateParams());
                       return voc;
+                    }));
+                }));
+
+PYBIND_REGISTER(KITTINode, 2, ([](const py::module *m) {
+                  (void)py::class_<KITTINode, DatasetNode, std::shared_ptr<KITTINode>>(*m, "KITTINode",
+                                                                                       "to create a KITTINode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, bool decode, py::handle sampler) {
+                      std::shared_ptr<KITTINode> kitti =
+                        std::make_shared<KITTINode>(dataset_dir, usage, decode, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(kitti->ValidateParams());
+                      return kitti;
                     }));
                 }));
 

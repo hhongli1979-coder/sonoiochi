@@ -184,5 +184,5 @@ Status SamplerRT::GetAssociatedChildId(int64_t *out_associated_id, int64_t id) {
   return Status::OK();
 }
 
-}  // namespace dataset
+}  // namespace datasetp
 }  // namespace mindspore

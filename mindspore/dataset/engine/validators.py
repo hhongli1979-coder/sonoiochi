@@ -40,7 +40,8 @@ def check_imagefolderdataset(method):
     def new_method(self, *args, **kwargs):
         _, param_dict = parse_user_args(method, *args, **kwargs)
 
-        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_int = ['num_samples',
+                          'num_parallel_workers', 'num_shards', 'shard_id']
         nreq_param_bool = ['shuffle', 'decode']
         nreq_param_list = ['extensions']
         nreq_param_dict = ['class_indexing']
@@ -69,7 +70,8 @@ def check_mnist_cifar_dataset(method):
     def new_method(self, *args, **kwargs):
         _, param_dict = parse_user_args(method, *args, **kwargs)
 
-        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_int = ['num_samples',
+                          'num_parallel_workers', 'num_shards', 'shard_id']
         nreq_param_bool = ['shuffle']
 
         dataset_dir = param_dict.get('dataset_dir')
@@ -99,7 +101,8 @@ def check_manifestdataset(method):
     def new_method(self, *args, **kwargs):
         _, param_dict = parse_user_args(method, *args, **kwargs)
 
-        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_int = ['num_samples',
+                          'num_parallel_workers', 'num_shards', 'shard_id']
         nreq_param_bool = ['shuffle', 'decode']
         nreq_param_str = ['usage']
         nreq_param_dict = ['class_indexing']
@@ -129,13 +132,15 @@ def check_tfrecorddataset(method):
     def new_method(self, *args, **kwargs):
         _, param_dict = parse_user_args(method, *args, **kwargs)
 
-        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_int = ['num_samples',
+                          'num_parallel_workers', 'num_shards', 'shard_id']
         nreq_param_list = ['columns_list']
         nreq_param_bool = ['shard_equal_rows']
 
         dataset_files = param_dict.get('dataset_files')
         if not isinstance(dataset_files, (str, list)):
-            raise TypeError("dataset_files should be type str or a list of strings.")
+            raise TypeError(
+                "dataset_files should be type str or a list of strings.")
 
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         validate_dataset_param_value(nreq_param_list, param_dict, list)
@@ -158,7 +163,8 @@ def check_vocdataset(method):
     def new_method(self, *args, **kwargs):
         _, param_dict = parse_user_args(method, *args, **kwargs)
 
-        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_int = ['num_samples',
+                          'num_parallel_workers', 'num_shards', 'shard_id']
         nreq_param_bool = ['shuffle', 'decode']
         nreq_param_dict = ['class_indexing']
 
@@ -172,11 +178,14 @@ def check_vocdataset(method):
         type_check(usage, (str,), "usage")
 
         if task == "Segmentation":
-            imagesets_file = os.path.join(dataset_dir, "ImageSets", "Segmentation", usage + ".txt")
+            imagesets_file = os.path.join(
+                dataset_dir, "ImageSets", "Segmentation", usage + ".txt")
             if param_dict.get('class_indexing') is not None:
-                raise ValueError("class_indexing is not supported in Segmentation task.")
+                raise ValueError(
+                    "class_indexing is not supported in Segmentation task.")
         elif task == "Detection":
-            imagesets_file = os.path.join(dataset_dir, "ImageSets", "Main", usage + ".txt")
+            imagesets_file = os.path.join(
+                dataset_dir, "ImageSets", "Main", usage + ".txt")
         else:
             raise ValueError("Invalid task : " + task + ".")
 
@@ -195,6 +204,39 @@ def check_vocdataset(method):
     return new_method
 
 
+def check_kittidataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(KITTIDataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples',
+                          'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle', 'decode']
+
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        usage = param_dict.get('usage')
+        type_check(usage, (str,), "usage")
+        imagesets_file = os.path.join(
+            dataset_dir, "data_object_image_2",   "training", "image_2", "000000.png")
+
+        check_file(imagesets_file)
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_cocodataset(method):
     """A wrapper that wraps a parameter checker around the original Dataset(CocoDataset)."""
 
@@ -202,7 +244,8 @@ def check_cocodataset(method):
     def new_method(self, *args, **kwargs):
         _, param_dict = parse_user_args(method, *args, **kwargs)
 
-        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_int = ['num_samples',
+                          'num_parallel_workers', 'num_shards', 'shard_id']
         nreq_param_bool = ['shuffle', 'decode']
 
         dataset_dir = param_dict.get('dataset_dir')
@@ -241,7 +284,8 @@ def check_celebadataset(method):
     def new_method(self, *args, **kwargs):
         _, param_dict = parse_user_args(method, *args, **kwargs)
 
-        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_int = ['num_samples',
+                          'num_parallel_workers', 'num_shards', 'shard_id']
         nreq_param_bool = ['shuffle', 'decode']
         nreq_param_list = ['extensions']
         nreq_param_str = ['dataset_type']
@@ -257,7 +301,8 @@ def check_celebadataset(method):
 
         usage = param_dict.get('usage')
         if usage is not None and usage not in ('all', 'train', 'valid', 'test'):
-            raise ValueError("usage should be 'all', 'train', 'valid' or 'test'.")
+            raise ValueError(
+                "usage should be 'all', 'train', 'valid' or 'test'.")
 
         check_sampler_shuffle_shard_options(param_dict)
 
@@ -284,10 +329,12 @@ def check_save(method):
         nreq_param_str = ['file_name', 'file_type']
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         if (param_dict.get('num_files') <= 0 or param_dict.get('num_files') > 1000):
-            raise ValueError("num_files should between {} and {}.".format(1, 1000))
+            raise ValueError(
+                "num_files should between {} and {}.".format(1, 1000))
         validate_dataset_param_value(nreq_param_str, param_dict, str)
         if param_dict.get('file_type') != 'mindrecord':
-            raise ValueError("{} dataset format is not supported.".format(param_dict.get('file_type')))
+            raise ValueError("{} dataset format is not supported.".format(
+                param_dict.get('file_type')))
         return method(self, *args, **kwargs)
 
     return new_method
@@ -298,7 +345,8 @@ def check_tuple_iterator(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [columns, num_epochs, _, _], param_dict = parse_user_args(method, *args, **kwargs)
+        [columns, num_epochs, _, _], param_dict = parse_user_args(
+            method, *args, **kwargs)
         nreq_param_bool = ['output_numpy']
         validate_dataset_param_value(nreq_param_bool, param_dict, bool)
         if num_epochs is not None:
@@ -337,14 +385,16 @@ def check_minddataset(method):
     def new_method(self, *args, **kwargs):
         _, param_dict = parse_user_args(method, *args, **kwargs)
 
-        nreq_param_int = ['num_samples', 'num_parallel_workers', 'seed', 'num_shards', 'shard_id', 'num_padded']
+        nreq_param_int = ['num_samples', 'num_parallel_workers',
+                          'seed', 'num_shards', 'shard_id', 'num_padded']
         nreq_param_list = ['columns_list']
         nreq_param_dict = ['padded_sample']
 
         dataset_file = param_dict.get('dataset_file')
         if isinstance(dataset_file, list):
             if len(dataset_file) > 4096:
-                raise ValueError("length of dataset_file should less than or equal to {}.".format(4096))
+                raise ValueError(
+                    "length of dataset_file should less than or equal to {}.".format(4096))
             for f in dataset_file:
                 check_file(f)
         else:
@@ -375,7 +425,8 @@ def check_generatordataset(method):
             try:
                 iter(source)
             except TypeError:
-                raise TypeError("source should be callable, iterable or random accessible.")
+                raise TypeError(
+                    "source should be callable, iterable or random accessible.")
 
         column_names = param_dict.get('column_names')
         if column_names is not None:
@@ -386,10 +437,12 @@ def check_generatordataset(method):
 
         if schema is not None:
             if not isinstance(schema, datasets.Schema) and not isinstance(schema, str):
-                raise ValueError("schema should be a path to schema file or a schema object.")
+                raise ValueError(
+                    "schema should be a path to schema file or a schema object.")
 
         # check optional argument
-        nreq_param_int = ["num_samples", "num_parallel_workers", "num_shards", "shard_id"]
+        nreq_param_int = ["num_samples",
+                          "num_parallel_workers", "num_shards", "shard_id"]
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         nreq_param_list = ["column_types"]
         validate_dataset_param_value(nreq_param_list, param_dict, list)
@@ -400,7 +453,8 @@ def check_generatordataset(method):
         shard_id = param_dict.get("shard_id")
         if (num_shards is None) != (shard_id is None):
             # These two parameters appear together.
-            raise ValueError("num_shards and shard_id need to be passed in together.")
+            raise ValueError(
+                "num_shards and shard_id need to be passed in together.")
         if num_shards is not None:
             check_pos_int32(num_shards, "num_shards")
             if shard_id >= num_shards:
@@ -414,12 +468,15 @@ def check_generatordataset(method):
                 try:
                     iter(sampler)
                 except TypeError:
-                    raise TypeError("sampler should be either iterable or from mindspore.dataset.samplers.")
+                    raise TypeError(
+                        "sampler should be either iterable or from mindspore.dataset.samplers.")
 
         if sampler is not None and not hasattr(source, "__getitem__"):
-            raise ValueError("sampler is not supported if source does not have attribute '__getitem__'.")
+            raise ValueError(
+                "sampler is not supported if source does not have attribute '__getitem__'.")
         if num_shards is not None and not hasattr(source, "__getitem__"):
-            raise ValueError("num_shards is not supported if source does not have attribute '__getitem__'.")
+            raise ValueError(
+                "num_shards is not supported if source does not have attribute '__getitem__'.")
 
         return method(self, *args, **kwargs)
 
@@ -433,7 +490,8 @@ def check_random_dataset(method):
     def new_method(self, *args, **kwargs):
         _, param_dict = parse_user_args(method, *args, **kwargs)
 
-        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id', 'total_rows']
+        nreq_param_int = ['num_samples', 'num_parallel_workers',
+                          'num_shards', 'shard_id', 'total_rows']
         nreq_param_bool = ['shuffle']
         nreq_param_list = ['columns_list']
 
@@ -478,18 +536,22 @@ def check_bucket_batch_by_length(method):
         [column_names, bucket_boundaries, bucket_batch_sizes, element_length_function, pad_info,
          pad_to_bucket_boundary, drop_remainder], _ = parse_user_args(method, *args, **kwargs)
 
-        nreq_param_list = ['column_names', 'bucket_boundaries', 'bucket_batch_sizes']
+        nreq_param_list = ['column_names',
+                           'bucket_boundaries', 'bucket_batch_sizes']
 
-        type_check_list([column_names, bucket_boundaries, bucket_batch_sizes], (list,), nreq_param_list)
+        type_check_list([column_names, bucket_boundaries,
+                        bucket_batch_sizes], (list,), nreq_param_list)
 
         nbool_param_list = ['pad_to_bucket_boundary', 'drop_remainder']
-        type_check_list([pad_to_bucket_boundary, drop_remainder], (bool,), nbool_param_list)
+        type_check_list([pad_to_bucket_boundary, drop_remainder],
+                        (bool,), nbool_param_list)
 
         # check column_names: must be list of string.
         check_columns(column_names, "column_names")
 
         if element_length_function is None and len(column_names) != 1:
-            raise ValueError("If element_length_function is not specified, exactly one column name should be passed.")
+            raise ValueError(
+                "If element_length_function is not specified, exactly one column name should be passed.")
 
         # check bucket_boundaries: must be list of int, positive and strictly increasing
         if not bucket_boundaries:
@@ -501,15 +563,18 @@ def check_bucket_batch_by_length(method):
 
         all_non_negative = all(item > 0 for item in bucket_boundaries)
         if not all_non_negative:
-            raise ValueError("bucket_boundaries must only contain positive numbers.")
+            raise ValueError(
+                "bucket_boundaries must only contain positive numbers.")
 
         for i in range(len(bucket_boundaries) - 1):
             if not bucket_boundaries[i + 1] > bucket_boundaries[i]:
-                raise ValueError("bucket_boundaries should be strictly increasing.")
+                raise ValueError(
+                    "bucket_boundaries should be strictly increasing.")
 
         # check bucket_batch_sizes: must be list of int and positive
         if len(bucket_batch_sizes) != len(bucket_boundaries) + 1:
-            raise ValueError("bucket_batch_sizes must contain one element more than bucket_boundaries.")
+            raise ValueError(
+                "bucket_batch_sizes must contain one element more than bucket_boundaries.")
 
         all_int = all(isinstance(item, int) for item in bucket_batch_sizes)
         if not all_int:
@@ -517,7 +582,8 @@ def check_bucket_batch_by_length(method):
 
         all_non_negative = all(item > 0 for item in bucket_batch_sizes)
         if not all_non_negative:
-            raise ValueError("bucket_batch_sizes should be a list of positive numbers.")
+            raise ValueError(
+                "bucket_batch_sizes should be a list of positive numbers.")
 
         if pad_info is not None:
             type_check(pad_info, (dict,), "pad_info")
@@ -539,12 +605,14 @@ def check_batch(method):
          column_order, pad_info, python_multiprocessing], param_dict = parse_user_args(method, *args, **kwargs)
 
         if not (isinstance(batch_size, int) or (callable(batch_size))):
-            raise TypeError("batch_size should either be an int or a callable.")
+            raise TypeError(
+                "batch_size should either be an int or a callable.")
 
         if callable(batch_size):
             sig = ins.signature(batch_size)
             if len(sig.parameters) != 1:
-                raise ValueError("callable batch_size should take one parameter (BatchInfo).")
+                raise ValueError(
+                    "callable batch_size should take one parameter (BatchInfo).")
         else:
             check_pos_int32(int(batch_size), "batch_size")
 
@@ -562,12 +630,14 @@ def check_batch(method):
 
         if (per_batch_map is None) != (input_columns is None):
             # These two parameters appear together.
-            raise ValueError("per_batch_map and input_columns need to be passed in together.")
+            raise ValueError(
+                "per_batch_map and input_columns need to be passed in together.")
 
         if input_columns is not None:
             check_columns(input_columns, "input_columns")
             if len(input_columns) != (len(ins.signature(per_batch_map).parameters) - 1):
-                raise ValueError("The signature of per_batch_map should match with input columns.")
+                raise ValueError(
+                    "The signature of per_batch_map should match with input columns.")
 
         if output_columns is not None:
             check_columns(output_columns, "output_columns")
@@ -576,7 +646,8 @@ def check_batch(method):
             check_columns(column_order, "column_order")
 
         if python_multiprocessing is not None:
-            type_check(python_multiprocessing, (bool,), "python_multiprocessing")
+            type_check(python_multiprocessing, (bool,),
+                       "python_multiprocessing")
 
         return method(self, *args, **kwargs)
 
@@ -588,7 +659,8 @@ def check_sync_wait(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [condition_name, num_batch, _], _ = parse_user_args(method, *args, **kwargs)
+        [condition_name, num_batch, _], _ = parse_user_args(
+            method, *args, **kwargs)
 
         type_check(condition_name, (str,), "condition_name")
         type_check(num_batch, (int,), "num_batch")
@@ -624,7 +696,8 @@ def check_map(method):
          callbacks], _ = \
             parse_user_args(method, *args, **kwargs)
 
-        nreq_param_columns = ['input_columns', 'output_columns', 'column_order']
+        nreq_param_columns = ['input_columns',
+                              'output_columns', 'column_order']
 
         if column_order is not None:
             type_check(column_order, (list,), "column_order")
@@ -655,9 +728,11 @@ def check_filter(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [predicate, input_columns, num_parallel_workers], _ = parse_user_args(method, *args, **kwargs)
+        [predicate, input_columns, num_parallel_workers], _ = parse_user_args(
+            method, *args, **kwargs)
         if not callable(predicate):
-            raise TypeError("Predicate should be a Python function or a callable Python object.")
+            raise TypeError(
+                "Predicate should be a Python function or a callable Python object.")
 
         if num_parallel_workers is not None:
             check_num_parallel_workers(num_parallel_workers)
@@ -680,7 +755,8 @@ def check_repeat(method):
         type_check(count, (int, type(None)), "repeat")
         if isinstance(count, int):
             if (count <= 0 and count != -1) or count > INT32_MAX:
-                raise ValueError("count should be either -1 or positive integer.")
+                raise ValueError(
+                    "count should be either -1 or positive integer.")
         return method(self, *args, **kwargs)
 
     return new_method
@@ -812,7 +888,8 @@ def check_rename(method):
         if isinstance(output_columns, list):
             output_size = len(output_columns)
         if input_size != output_size:
-            raise ValueError("Number of column in input_columns and output_columns is not equal.")
+            raise ValueError(
+                "Number of column in input_columns and output_columns is not equal.")
 
         return method(self, *args, **kwargs)
 
@@ -882,7 +959,8 @@ def check_cluedataset(method):
     def new_method(self, *args, **kwargs):
         _, param_dict = parse_user_args(method, *args, **kwargs)
 
-        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_int = ['num_samples',
+                          'num_parallel_workers', 'num_shards', 'shard_id']
 
         dataset_files = param_dict.get('dataset_files')
         type_check(dataset_files, (str, list), "dataset files")
@@ -890,7 +968,8 @@ def check_cluedataset(method):
         # check task
         task_param = param_dict.get('task')
         if task_param not in ['AFQMC', 'TNEWS', 'IFLYTEK', 'CMNLI', 'WSC', 'CSL']:
-            raise ValueError("task should be 'AFQMC', 'TNEWS', 'IFLYTEK', 'CMNLI', 'WSC' or 'CSL'.")
+            raise ValueError(
+                "task should be 'AFQMC', 'TNEWS', 'IFLYTEK', 'CMNLI', 'WSC' or 'CSL'.")
 
         # check usage
         usage_param = param_dict.get('usage')
@@ -915,7 +994,8 @@ def check_csvdataset(method):
     def new_method(self, *args, **kwargs):
         _, param_dict = parse_user_args(method, *args, **kwargs)
 
-        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_int = ['num_samples',
+                          'num_parallel_workers', 'num_shards', 'shard_id']
 
         # check dataset_files; required argument
         dataset_files = param_dict.get('dataset_files')
@@ -935,7 +1015,8 @@ def check_csvdataset(method):
                 raise TypeError("column_defaults should be type of list.")
             for item in column_defaults:
                 if not isinstance(item, (str, int, float)):
-                    raise TypeError("column type in column_defaults is invalid.")
+                    raise TypeError(
+                        "column type in column_defaults is invalid.")
 
         # check column_names: must be list of string.
         column_names = param_dict.get("column_names")
@@ -962,7 +1043,8 @@ def check_textfiledataset(method):
     def new_method(self, *args, **kwargs):
         _, param_dict = parse_user_args(method, *args, **kwargs)
 
-        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_int = ['num_samples',
+                          'num_parallel_workers', 'num_shards', 'shard_id']
 
         dataset_files = param_dict.get('dataset_files')
         type_check(dataset_files, (str, list), "dataset files")
@@ -1000,16 +1082,19 @@ def check_split(method):
         if all_int:
             all_positive = all(item > 0 for item in sizes)
             if not all_positive:
-                raise ValueError("sizes is a list of int, but there should be no negative or zero numbers.")
+                raise ValueError(
+                    "sizes is a list of int, but there should be no negative or zero numbers.")
 
         if all_float:
             all_valid_percentages = all(0 < item <= 1 for item in sizes)
             if not all_valid_percentages:
-                raise ValueError("sizes is a list of float, but there should be no numbers outside the range (0, 1].")
+                raise ValueError(
+                    "sizes is a list of float, but there should be no numbers outside the range (0, 1].")
 
             epsilon = 0.00001
             if not abs(sum(sizes) - 1) < epsilon:
-                raise ValueError("sizes is a list of float, but the percentages do not sum up to 1.")
+                raise ValueError(
+                    "sizes is a list of float, but the percentages do not sum up to 1.")
 
         return method(self, *args, **kwargs)
 
@@ -1020,7 +1105,8 @@ def check_hostname(hostname):
     if not hostname or len(hostname) > 255:
         return False
     if hostname[-1] == ".":
-        hostname = hostname[:-1]  # strip exactly one dot from the right, if present
+        # strip exactly one dot from the right, if present
+        hostname = hostname[:-1]
     allowed = re.compile("(?!-)[A-Z\\d-]{1,63}(?<!-)$", re.IGNORECASE)
     return all(allowed.match(x) for x in hostname.split("."))
 
@@ -1040,7 +1126,8 @@ def check_gnn_graphdata(method):
             raise ValueError("The hostname is illegal")
         type_check(working_mode, (str,), "working_mode")
         if working_mode not in {'local', 'client', 'server'}:
-            raise ValueError("Invalid working mode, please enter 'local', 'client' or 'server'.")
+            raise ValueError(
+                "Invalid working mode, please enter 'local', 'client' or 'server'.")
         type_check(port, (int,), "port")
         check_value(port, (1024, 65535), "port")
         type_check(num_client, (int,), "num_client")
@@ -1108,7 +1195,8 @@ def check_gnn_get_all_neighbors(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [node_list, neighbour_type], _ = parse_user_args(method, *args, **kwargs)
+        [node_list, neighbour_type], _ = parse_user_args(
+            method, *args, **kwargs)
 
         check_gnn_list_or_ndarray(node_list, 'node_list')
         type_check(neighbour_type, (int,), "neighbour_type")
@@ -1123,7 +1211,8 @@ def check_gnn_get_sampled_neighbors(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [node_list, neighbor_nums, neighbor_types, _], _ = parse_user_args(method, *args, **kwargs)
+        [node_list, neighbor_nums, neighbor_types,
+            _], _ = parse_user_args(method, *args, **kwargs)
 
         check_gnn_list_or_ndarray(node_list, 'node_list')
 
@@ -1151,7 +1240,8 @@ def check_gnn_get_neg_sampled_neighbors(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [node_list, neg_neighbor_num, neg_neighbor_type], _ = parse_user_args(method, *args, **kwargs)
+        [node_list, neg_neighbor_num, neg_neighbor_type], _ = parse_user_args(
+            method, *args, **kwargs)
 
         check_gnn_list_or_ndarray(node_list, 'node_list')
         type_check(neg_neighbor_num, (int,), "neg_neighbor_num")
@@ -1215,7 +1305,8 @@ def check_gnn_get_node_feature(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [node_list, feature_types], _ = parse_user_args(method, *args, **kwargs)
+        [node_list, feature_types], _ = parse_user_args(
+            method, *args, **kwargs)
 
         type_check(node_list, (list, np.ndarray), "node_list")
         if isinstance(node_list, list):
@@ -1237,7 +1328,8 @@ def check_gnn_get_edge_feature(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [edge_list, feature_types], _ = parse_user_args(method, *args, **kwargs)
+        [edge_list, feature_types], _ = parse_user_args(
+            method, *args, **kwargs)
 
         type_check(edge_list, (list, np.ndarray), "edge_list")
         if isinstance(edge_list, list):
@@ -1274,7 +1366,8 @@ def check_numpyslicesdataset(method):
             check_columns(column_names, "column_names")
 
             # check num of input column in column_names
-            column_num = 1 if isinstance(column_names, str) else len(column_names)
+            column_num = 1 if isinstance(
+                column_names, str) else len(column_names)
             if isinstance(data, dict):
                 data_column = len(list(data.keys()))
                 if column_num != data_column:

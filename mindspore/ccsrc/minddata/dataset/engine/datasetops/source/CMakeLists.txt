@@ -29,6 +29,7 @@ if(ENABLE_PYTHON)
         ${DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES}
         generator_op.cc
         voc_op.cc
+        kitti_op.cc
         manifest_op.cc
         )
 endif()
