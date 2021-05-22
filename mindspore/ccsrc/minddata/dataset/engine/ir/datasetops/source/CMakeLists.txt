@@ -11,6 +11,7 @@ set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
         coco_node.cc
         csv_node.cc
         image_folder_node.cc
+        lfw_node.cc
         manifest_node.cc
         minddata_node.cc
         mnist_node.cc

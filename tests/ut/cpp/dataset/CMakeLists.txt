@@ -29,6 +29,7 @@ SET(DE_UT_SRCS
         c_api_dataset_tfrecord_test.cc
         c_api_dataset_voc_test.cc
         c_api_datasets_test.cc
+        c_api_datasets_lfw_test.cc
         c_api_epoch_ctrl_test.cc
         c_api_pull_based_test.cc
         c_api_repeat_test.cc
@@ -52,6 +53,7 @@ SET(DE_UT_SRCS
         client_config_test.cc
         clue_op_test.cc
         coco_op_test.cc
+        lfw_op_test.cc
         common/bboxop_common.cc
         common/common.cc
         common/cvop_common.cc

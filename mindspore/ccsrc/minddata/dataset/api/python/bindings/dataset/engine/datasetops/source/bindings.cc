@@ -26,6 +26,7 @@
 #include "minddata/dataset/engine/datasetops/source/csv_op.h"
 #include "minddata/dataset/engine/datasetops/source/coco_op.h"
 #include "minddata/dataset/engine/datasetops/source/image_folder_op.h"
+#include "minddata/dataset/engine/datasetops/source/lfw_op.h"
 #include "minddata/dataset/engine/datasetops/source/io_block.h"
 #include "minddata/dataset/engine/datasetops/source/manifest_op.h"
 #include "minddata/dataset/engine/datasetops/source/mindrecord_op.h"
@@ -99,6 +100,21 @@ PYBIND_REGISTER(ImageFolderOp, 1, ([](const py::module *m) {
                                                       const std::map<std::string, int32_t> class_index) {
                       int64_t num_classes = 0;
                       THROW_IF_ERROR(ImageFolderOp::CountRowsAndClasses(path, {}, nullptr, &num_classes, class_index));
+                      return num_classes;
+                    });
+                }));
+
+PYBIND_REGISTER(LFWOp, 1, ([](const py::module *m) {
+                  (void)py::class_<LFWOp, DatasetOp, std::shared_ptr<LFWOp>>(*m, "LFWOp")
+                    .def_static("get_num_rows",
+                                [](const std::string &path) {
+                                  int64_t count = 0;
+                                  THROW_IF_ERROR(LFWOp::CountRowsAndClasses(path, &count, nullptr));
+                                  return count;
+                                })
+                    .def_static("get_num_classes", [](const std::string &path) {
+                      int64_t num_classes = 0;
+                      THROW_IF_ERROR(LFWOp::CountRowsAndClasses(path, nullptr, &num_classes));
                       return num_classes;
                     });
                 }));

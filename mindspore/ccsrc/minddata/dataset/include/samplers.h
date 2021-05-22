@@ -38,6 +38,7 @@ class Sampler : std::enable_shared_from_this<Sampler> {
   friend class CocoDataset;
   friend class CSVDataset;
   friend class ImageFolderDataset;
+  friend class LFWDataset;
   friend class ManifestDataset;
   friend class MindDataDataset;
   friend class MnistDataset;
