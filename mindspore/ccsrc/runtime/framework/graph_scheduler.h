@@ -192,7 +192,7 @@ class GraphScheduler {
   void LinkDataArrowForGatherActor(GatherActor *from_actor, KernelActor *to_actor,
                                    KernelWithIndex from_kernel_with_output_idx,
                                    KernelWithIndex to_kernel_with_input_idx);
-  void LinkDataArrowForSwitchActor(SwitchActor *actor);
+  void LinkDataArrowForSwitchActor(const GraphCompilerInfo &graph_compiler_info, SwitchActor *actor);
   void LinkControlArrowForKernelActor(std::vector<KernelActorPtr> *from_actors, LoopCountActor *to_actor,
                                       GraphExecutionStrategy strategy);
   void LinkControlArrowForLoopCountActor(const ActorSet *actor_set, GraphExecutionStrategy strategy);

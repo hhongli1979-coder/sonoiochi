@@ -758,7 +758,7 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
       auto actor = actor_name_to_actor_[node->fullname_with_scope()];
       MS_LOG(ERROR) << "hello boy ********************************************** Link switch actor:"
                     << node->fullname_with_scope();
-      LinkDataArrowForSwitchActor(dynamic_cast<SwitchActor *>(actor));
+      LinkDataArrowForSwitchActor(graph_compiler_info, dynamic_cast<SwitchActor *>(actor));
     }
   }
 
@@ -1101,7 +1101,7 @@ void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, Kernel
   MS_LOG(ERROR) << "hello boy ******************************* link gather end";
 }
 
-void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *actor) {
+void GraphScheduler::LinkDataArrowForSwitchActor(const GraphCompilerInfo &graph_compiler_info, SwitchActor *actor) {
   // Link switch input.
   const auto &inputs = actor->input_nodes_;
   for (size_t i = 0; i < inputs.size(); ++i) {
@@ -1130,9 +1130,9 @@ void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *actor) {
       MS_LOG(ERROR) << "hello boy ******************************* switch actor input:"
                     << AnfAlgo::GetNodeDebugString(input) << " from host data source actor";
 
-      std::string actor_name = actor_set->name_ + "_HostDSActor";
+      std::string actor_name = graph_compiler_info.name_ + "_HostDSActor";
       const auto &from_actor = dynamic_cast<HostQueueDataSourceActor *>(FetchActor(actor_name));
-      auto position = from_actor->FetchDataNodePosition(from_kernel);
+      auto position = from_actor->FetchDataNodePosition(input);
       auto op_arrow = std::make_shared<OpArrow>(position, actor->GetAID(), i);
       from_actor->output_op_arrows_.emplace_back(op_arrow);
       UpdateRefCount(from_actor->data_nodes_[position], 0);
