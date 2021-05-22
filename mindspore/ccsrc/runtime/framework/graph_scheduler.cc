@@ -752,6 +752,15 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
       }
     }
   }
+  std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>> front_to_backend_parameter;
+  GetFrontToBackendParameterMap(graph_compiler_info, front_to_backend_parameter);
+  for (const auto &aa : front_to_backend_parameter) {
+    MS_LOG(ERROR) << "hello boy ******************************************** front:"
+                  << AnfAlgo::GetNodeDebugString(aa.first) << " end:" << AnfAlgo::GetNodeDebugString(aa.second.first);
+  }
+
+
+
   for (const auto &node : graph_compiler_info.control_nodes_) {
     CNodePtr cnode = node->cast<CNodePtr>();
     auto inputs = cnode->inputs();
@@ -901,7 +910,7 @@ std::vector<KernelActorPtr> GraphScheduler::BuildKernelActor(const GraphCompiler
         kernel_actors.emplace_back(kernel_actor);
         auto front_node = graph->GetFrontAnfByBackendAnf(kernel);
         if (front_node != nullptr) {
-          front_node_to_actor[front_node] = kernel_actor;
+          front_node_to_actor_[front_node] = kernel_actor;
         }
       }
     }
@@ -1127,6 +1136,7 @@ void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, Kernel
 
 void GraphScheduler::LinkDataArrowForActorInput(const GraphCompilerInfo &graph_compiler_info,const AnfNodePtr &input_node,
                                                 OpActor<DeviceTensor> *to_actor,const size_t to_index) {
+  const auto &parameters = graph_compiler_info.origin_parameters_order_;
   if (IsGatherActor(input_node, actor_name_to_actor_)) {
     MS_LOG(ERROR) << "hello boy ******************************* switch actor input:"
                   << AnfAlgo::GetNodeDebugString(input_node) << " from gather actor";
@@ -1138,16 +1148,16 @@ void GraphScheduler::LinkDataArrowForActorInput(const GraphCompilerInfo &graph_c
   } else if (IsKernelActor(input_node)) {
     MS_LOG(ERROR) << "hello boy ******************************* switch actor input_node:"
                   << AnfAlgo::GetNodeDebugString(input_node) << " from kernel actor";
-    auto input_witch_index = KernelWithIndex(input_node, 0);
-    if (graph_output_to_actor_.count(input_witch_index) == 0) {
+    auto input_witch_index = AnfAlgo::VisitKernelWithReturnType(input_node, 0);
+    if (front_node_to_actor_.find(input_witch_index.first) == front_node_to_actor_.end()) {
       MS_LOG(EXCEPTION) << "Cannot find switch actor input_node:" << AnfAlgo::GetNodeDebugString(input_node);
     }
-    auto actor_pair = graph_output_to_actor_[input_witch_index];
-    auto op_arrow = std::make_shared<OpArrow>(actor_pair.second, to_actor->GetAID(), to_index);
-    auto from_Actor = dynamic_cast<KernelActor *>(actor_pair.first);
-    from_Actor->output_op_arrows_.emplace_back(op_arrow);
-    UpdateRefCount(from_Actor->kernel_, actor_pair.second);
-  } else if (IsHostQueueDSActor(input_node)) {
+
+    auto op_arrow = std::make_shared<OpArrow>(input_witch_index.second, to_actor->GetAID(), to_index);
+    auto from_actor = front_node_to_actor_[input_witch_index.first];
+    from_actor->output_op_arrows_.emplace_back(op_arrow);
+    UpdateRefCount(from_actor->kernel_, input_witch_index.second);
+  } else if (find(parameters.begin(), parameters.end(),input_node)!=parameters.end()) {
     MS_LOG(ERROR) << "hello boy ******************************* switch actor input_node:"
                   << AnfAlgo::GetNodeDebugString(input_node) << " from host data source actor";
 
@@ -1680,6 +1690,131 @@ OpActor<DeviceTensor> *GraphScheduler::FetchActor(const std::string actor_name) 
     return nullptr;
   }
   return iter->second;
+}
+
+void GraphScheduler::GetFrontToFrontParameterMap(
+  const GraphCompilerInfo& graph_compiler_info,
+  std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> *front_to_front_parameter) {
+
+  auto call_input_parse = [front_to_front_parameter](const std::vector<AnfNodePtr> &parameters,
+                                                     const std::vector<AnfNodePtr> &call_inputs,
+                                                     const size_t call_input_start_pos) {
+    for (size_t i = 0 : i < call_inputs.size(); ++i) {
+      if (call_inputs[i]->isa<Parameter>()) {
+        (*front_to_front_parameter)[call_inputs[i]].push_back(parameters[i + call_input_start_pos]);
+      }
+    }
+  };
+
+  auto partial_input_parse = [front_to_front_parameter](const AnfNodePtr &partial_node,
+                                                        const std::vector<AnfNodePtr> &call_inputs) {
+    auto cnode = partial_node->cast<CNodePtr>();
+    auto inputs = cnode->inputs();
+    auto func_graph = GetValueNode<FuncGraphPtr>(inputs[kPartialFuncGraphPos]);
+    parameters = func_graph->parameters();
+    for (size_t i = kPartialInputStartPos : i < inputs.size(); ++i) {
+      if (inputs[i]->isa<Parameter>()) {
+        (*front_to_front_parameter)[inputs[i]].push_back(parameters[i - kPartialInputStartPos]);
+      }
+    }
+    call_input_parse(parameters, call_inputs, inputs.size() - kPartialInputStartPos);
+  };
+
+  auto switch_input_parse = [front_to_front_parameter](const AnfNodePtr &switch_node,
+                                                        const std::vector<AnfNodePtr> &call_inputs) {
+    CNodePtr cnode = switch_node->cast<CNodePtr>();
+    auto switch_inputs = cnode->inputs();
+    if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimSwitch)) {
+      if (AnfAlgo::CheckPrimitiveType(switch_inputs[kSwitchTruePartialInputIndex], prim::kPrimPartial)) {
+        partial_input_parse(switch_inputs[kSwitchTrueBranchPos]);
+        partial_input_parse(switch_inputs[kSwitchFalseBranchPos]);
+      }
+    } else {
+      auto tuple_node = switch_inputs[kSwitchLayerBranchPos]->cast<CNodePtr>();
+      auto tuple_inputs = tuple_node->inputs();
+      for (const auto &input : tuple_inputs) {
+        if (AnfAlgo::CheckPrimitiveType(input, prim::kPrimPartial)) {
+          partial_input_parse(input);
+        } else {
+          auto func_graph = GetValueNode<FuncGraphPtr>(input);
+          call_input_parse(func_graph->parameters(), call_inputs, 0);
+        }
+      }
+    }
+  };
+
+  for (const auto &node : graph_compiler_info.control_nodes_) {
+    CNodePtr cnode = node->cast<CNodePtr>();
+    auto inputs = cnode->inputs();
+    if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
+      auto func_graph = GetValueNode<FuncGraphPtr>(input);
+      parameters = func_graph->parameters();
+      for (size_t i = kCallInputStartPos : i < inputs.size(); ++i) {
+        if (inputs[i]->isa<Parameter>()) {
+          (*front_to_front_parameter)[inputs[i]].push_back(parameters[i - kCallInputStartPos]);
+        }
+      }
+    } else if (inputs[0]->isa<CNode>()) {
+      if ((!AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitch)) &&
+          (!AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitchLayer))) {
+        MS_LOG(EXCEPTION) << "First input node of call node is not switch, node:"
+                          << AnfAlgo::GetNodeDebugString(inputs[0]);
+        std::vector<AnfNodePtr> call_inputs;
+        call_inputs.assign(inputs.begin() + kCallInputStartPos, inputs.end());
+        switch_input_parse(inputs[0], call_inputs);
+      }
+    }
+  }
+}
+
+std::pair<AnfNodePtr, DeviceContext *> GetBackendNodeByFrontNode(
+  const AnfNodePtr &front_node, const std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> &front_to_front_parameter,
+  const std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>> &front_to_backend_parameter,
+  std::set<AnfNodePtr> *invalid_node) {
+  if ((*invalid_node).find(invalid_node) != (*invalid_node).end()) {
+    return std::pair<AnfNodePtr, DeviceContext *>();
+  }
+  (*invalid_node).insert(front_node);
+  if (front_to_backend_parameter.find(front_node) != front_to_backend_parameter.end()) {
+    return front_to_backend_parameter[front_node];
+  }
+  if (front_to_front_parameter.find(front_node) == front_to_front_parameter.end()) {
+    return std::pair<AnfNodePtr, DeviceContext *>();  
+  }
+  for (const auto &next_node : front_to_front_parameter[front_node]) {
+    auto banckend_node =
+      GetBackendNodeByFrontNode(next_node, front_to_front_parameter, front_to_backend_parameter, invalid_node);
+    if (banckend_node.first != nullptr) {
+      return banckend_node;
+    }
+  }
+  return std::pair<AnfNodePtr, DeviceContext *>();  
+}
+
+void GraphScheduler::GetFrontToBackendParameterMap(
+  const GraphCompilerInfo &graph_compiler_info,
+  std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>> *front_to_backend_parameter) {
+  std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>> front_to_backend_parameter_tmp;
+  for (size_t i = 0; i < graph_compiler_info.graphs_.size(); ++i) {
+    const auto &graph = graph_compiler_info.graphs_[i];
+    auto device_context = graph_compiler_info.device_contexts_[i];
+    for (const auto &parameter : graph->parameters()) {
+      auto front_node = graph->GetFrontAnfByBackendAnf(parameter);
+      if (front_node != nullptr && front_node->isa<Parameter>()) {
+        front_to_backend_parameter_tmp[front_node] = {parameter, device_context};
+      }
+    }
+  }
+  std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> front_to_front_parameter;
+  GetFrontToFrontParameterMap(graph_compiler_info, &front_to_front_parameter);
+  for (const auto &front_pair : front_to_front_parameter) {
+    std::set<AnfNodePtr> invalid_node;
+    auto backend_node = GetBackendNodeByFrontNode(front_pair.first, front_to_front_parameter,
+                                                  front_to_backend_parameter_tmp, invalid_node);
+    if (backend_node.first != nullptr) {
+      (*front_to_backend_parameter)[front_pair] = backend_node;
+    }
+  } 
 }
 
 void GraphScheduler::DumpActor(const ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info) const {

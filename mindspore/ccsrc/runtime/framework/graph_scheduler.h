@@ -235,6 +235,13 @@ class GraphScheduler {
   void DumpCopyActor(const CopyActor *actor, std::ofstream &ofs) const;
   void DumpDeviceTensorStore(const GraphCompilerInfo &graph_compiler_info, std::ofstream &ofs) const;
 
+
+  void GetFrontToFrontParameterMap(const GraphCompilerInfo &graph_compiler_info,
+                                   std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> *front_to_front_parameter);
+  void GetFrontToBackendParameterMap(
+    const GraphCompilerInfo &graph_compiler_info,
+    std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>> *front_to_backend_parameter);
+
   void GetActorSetName(ActorSetPtr actor_set);
   void PrintActorSet(ActorSetPtr actor_set);
 
@@ -247,7 +254,7 @@ class GraphScheduler {
   // The local maps and vectors, will be cleared at the beginning of each graph transform.
   std::unordered_map<std::string, OpActor<DeviceTensor> *> actor_name_to_actor_;
 
-  std::unordered_map<AnfNodePtr, KernelActorPtr> front_node_to_actor;
+  std::unordered_map<AnfNodePtr, KernelActorPtr> front_node_to_actor_;
 
   // The second element of pair represents the output index of op actor corresponding to the graph output front node.
   std::map<KernelWithIndex, GraphOutputPair, session::KernelWithIndexCmp> graph_output_to_actor_;
