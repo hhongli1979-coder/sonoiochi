@@ -752,7 +752,7 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
       }
     }
   }
-  std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>> front_to_backend_parameter;
+  FrontToBackendNodeWithContext front_to_backend_parameter;
   GetFrontToBackendParameterMap(graph_compiler_info, &front_to_backend_parameter);
   for (const auto &aa : front_to_backend_parameter) {
     MS_LOG(ERROR) << "hello boy ******************************************** front:"
@@ -767,12 +767,12 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
       auto actor = actor_name_to_actor_[node->fullname_with_scope()];
       MS_LOG(ERROR) << "hello boy ********************************************** Link switch actor:"
                     << node->fullname_with_scope();
-      LinkDataArrowForSwitchActor(graph_compiler_info, dynamic_cast<SwitchActor *>(actor));
+      LinkDataArrowForSwitchActor(graph_compiler_info, front_to_backend_parameter, dynamic_cast<SwitchActor *>(actor));
     } else if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
       auto func_graph = GetValueNode<FuncGraphPtr>(inputs[0]);
       auto actor = actor_name_to_actor_[func_graph->ToString()];
       for (size_t i = 1; i < inputs.size(); ++i) {
-        LinkDataArrowForActorInput(graph_compiler_info, inputs[i], actor, i);
+        LinkDataArrowForActorInput(graph_compiler_info, front_to_backend_parameter, inputs[i], actor, i);
       }
     } else if (inputs[0]->isa<CNode>()) {
       if ((!AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitch)) &&
@@ -788,7 +788,7 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
       for (size_t i = 1; i < inputs.size(); ++i) {
         switch_actor->AddCommonInput(inputs[i]);
         auto pos = switch_actor->FetchDataNodePosition(inputs[i]);
-        LinkDataArrowForActorInput(graph_compiler_info, inputs[i], switch_actor, pos);
+        LinkDataArrowForActorInput(graph_compiler_info, front_to_backend_parameter, inputs[i], switch_actor, pos);
       }
     }
   }
@@ -1132,8 +1132,10 @@ void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, Kernel
   MS_LOG(ERROR) << "hello boy ******************************* link gather end";
 }
 
-void GraphScheduler::LinkDataArrowForActorInput(const GraphCompilerInfo &graph_compiler_info,const AnfNodePtr &input_node,
-                                                OpActor<DeviceTensor> *to_actor,const size_t to_index) {
+void GraphScheduler::LinkDataArrowForActorInput(const GraphCompilerInfo &graph_compiler_info,
+                                                const FrontToBackendNodeWithContext &front_to_backend_parameter,
+                                                const AnfNodePtr &input_node, OpActor<DeviceTensor> *to_actor,
+                                                const size_t to_index) {
   const auto &parameters = graph_compiler_info.origin_parameters_order_;
   if (IsGatherActor(input_node, actor_name_to_actor_)) {
     MS_LOG(ERROR) << "hello boy ******************************* switch actor input:"
@@ -1155,13 +1157,31 @@ void GraphScheduler::LinkDataArrowForActorInput(const GraphCompilerInfo &graph_c
     auto from_actor = front_node_to_actor_[input_witch_index.first];
     from_actor->output_op_arrows_.emplace_back(op_arrow);
     UpdateRefCount(from_actor->kernel_, input_witch_index.second);
-  } else if (find(parameters.begin(), parameters.end(),input_node)!=parameters.end()) {
+  } else if (find(parameters.begin(), parameters.end(), input_node) != parameters.end()) {
     MS_LOG(ERROR) << "hello boy ******************************* switch actor input_node:"
                   << AnfAlgo::GetNodeDebugString(input_node) << " from host data source actor";
 
     std::string actor_name = graph_compiler_info.name_ + "_HostDSActor";
     const auto &from_actor = dynamic_cast<HostQueueDataSourceActor *>(FetchActor(actor_name));
-    auto position = from_actor->FetchDataNodePosition(input_node);
+
+    auto backend_iter = front_to_backend_parameter.find(input_node);
+    if (backend_iter == front_to_backend_parameter.end()) {
+      MS_LOG(EXCEPTION) << "Cannot find backend node for front node:" << AnfAlgo::GetNodeDebugString(input_node);
+    }
+
+    auto &data_nodes = from_actor->data_nodes_;
+    auto iter = find(data_nodes.begin(), data_nodes.end(), backend_iter->second.first);
+    size_t position = 0;
+    if (iter != data_nodes.end()) {
+      position = iter - data_nodes.begin();
+      from_actor->data_node_position_map_.emplace(input_node, position);
+    } else {
+      position = data_nodes.size();
+      data_nodes.emplace_back(backend_iter->second.first);
+      from_actor->device_contexts_.emplace_back(backend_iter->second.second);
+      from_actor->data_node_position_map_.emplace(input_node, position);
+    }
+
     auto op_arrow = std::make_shared<OpArrow>(position, to_actor->GetAID(), to_index);
     from_actor->output_op_arrows_.emplace_back(op_arrow);
     UpdateRefCount(from_actor->data_nodes_[position], 0);
@@ -1170,12 +1190,14 @@ void GraphScheduler::LinkDataArrowForActorInput(const GraphCompilerInfo &graph_c
   }
 }
 
-void GraphScheduler::LinkDataArrowForSwitchActor(const GraphCompilerInfo &graph_compiler_info, SwitchActor *actor) {
+void GraphScheduler::LinkDataArrowForSwitchActor(const GraphCompilerInfo &graph_compiler_info,
+                                                 const FrontToBackendNodeWithContext &front_to_backend_parameter,
+                                                 SwitchActor *actor) {
   // Link switch input.
   const auto &inputs = actor->input_nodes_;
   for (size_t i = 0; i < inputs.size(); ++i) {
     auto input = inputs[i];
-    LinkDataArrowForActorInput(graph_compiler_info, input, actor, i);
+    LinkDataArrowForActorInput(graph_compiler_info, front_to_backend_parameter, input, actor, i);
   }
   // Link switch output.
   for (size_t i = 0; i < actor->branch_func_graph_.size(); ++i) {

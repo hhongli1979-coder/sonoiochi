@@ -386,6 +386,17 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
   }
 }
 
+void InputTensor(const VectorRef &args, const std::vector<AnfNodePtr> &parameters, const AnfNodePtr &front_node,
+                 std::vector<tensor::TensorPtr> *input_tensor) {
+  const auto &iter = std::find(parameters.begin(), parameters.end(), front_node);
+  if (iter == parameters.end()) {
+    (*input_tensor).emplace_back(nullptr);
+    continue;
+  }
+  auto position = iter - parameters.begin();
+  PushInputTensor(args[position], input_tensor);
+}
+
 VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args) {
   MS_LOG(INFO) << "Run actor begin, actor name: " << actor_info;
   const auto &context_ptr = MsContext::GetInstance();
@@ -409,15 +420,22 @@ VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &
     std::vector<tensor::TensorPtr> input_tensor;
     for (const auto &input_node : kernel_graph->input_nodes()) {
       const auto &front_node = kernel_graph->GetFrontAnfByBackendAnf(input_node);
-      const auto &iter = std::find(origin_parameters.begin(), origin_parameters.end(), front_node);
-      if (iter == origin_parameters.end()) {
-        input_tensor.emplace_back(nullptr);
-        continue;
-      }
-      auto position = IntToSize(std::distance(origin_parameters.begin(), iter));
-      PushInputTensor(args[position], &input_tensor);
+      InputTensor(args, origin_parameters, front_node, &input_tensor);
     }
     input_tensors.emplace_back(input_tensor);
+  }
+
+  std::vector<tensor::TensorPtr> input_tensor;
+  for (const auto &control_node : graph_compiler_info.control_nodes_) {
+    CNodePtr cnode = control_node->cast<CNodePtr>();
+    if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimReturn)) {
+      break;
+    } else if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimPartial)) {
+      InputTensor(args, origin_parameters, front_node, &input_tensor);
+    } else if (cnode->input(0)->isa<CNode>()) {
+    } else if (IsValueNode<FuncGraph>(cnode->input(0))) {
+
+    }
   }
 
   // Run actor DAG.
