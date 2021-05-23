@@ -50,10 +50,6 @@ LinConvertResult MsBackend::MsConvert(const GraphSegmentPtr &segment, const std:
   MS_LOG(DEBUG) << "MsConvert";
   MS_EXCEPTION_IF_NULL(segment);
   MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
-  auto cached = g_ConvertCache.find(segment);
-  if (cached != g_ConvertCache.end()) {
-    return cached->second;
-  }
   LinConvertResult result;
   FuncGraphPtr fg;
   AnfNodePtrList inputs;
@@ -107,9 +103,6 @@ LinConvertResult MsBackend::MsConvert(const GraphSegmentPtr &segment, const std:
   result.graph_id = graph_id;
 
   graph_id_map_[graph_id] = result;
-  if (!pynative_mode) {
-    (void)g_ConvertCache.emplace(segment, result);
-  }
   return result;
 }
 
@@ -355,6 +348,11 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
     runtime::GraphCompiler::GetInstance().GetParamAndOutputIndex(graph, inputs[graph_index], outputs, &parameter_index,
                                                                  &output_indexes);
 
+    // Clear bucket resources every step
+    if (graph->is_bprop()) {
+      runtime::GraphCompiler::GetInstance().ClearAllBucket(graph->graph_id());
+    }
+
     for (const auto &kernel : graph->execution_order()) {
       OpRunInfo op_run_info;
       GraphInfo graph_info;
@@ -369,8 +367,14 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
       VectorRef op_outputs =
         RunGraph(actor_info, &input_tensor_info.input_tensors_mask, &input_tensor_info.input_tensors);
 
+      std::vector<tensor::TensorPtr> new_output_tensors;
       runtime::GraphCompiler::GetInstance().RecoverGraphOutput(kernel, op_outputs, output_indexes, &op_output_map,
-                                                               outputs);
+                                                               outputs, &new_output_tensors);
+
+      // Save grad node to Bucket
+      if (graph->is_bprop()) {
+        runtime::GraphCompiler::GetInstance().AddGradAddrToBucket(graph->graph_id(), new_output_tensors);
+      }
     }
   }
 }
@@ -409,7 +413,7 @@ VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &
     input_tensors.emplace_back(input_tensor);
   }
 
-  // Run actor DAG.
+  // Run in the pynative mode.
   VectorRef outputs;
   auto ms_context = MsContext::GetInstance();
   const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
@@ -419,7 +423,7 @@ VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &
   }
 
   mindspore::ScopedLongRunning long_running;
-
+  // Run actor DAG.
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
   MS_EXCEPTION_IF_NULL(actor_set);
   runtime::GraphScheduler::GetInstance().PrepareRun(actor_set, graph_compiler_info, input_tensors);
@@ -529,6 +533,13 @@ VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, const std::vector
   }
 
   mindspore::ScopedLongRunning long_running;
+
+  for (auto &tensor : tensors_without_value_node) {
+    if (tensor->NeedWaitDevice()) {
+      tensor->WaitDevice();
+    }
+  }
+
   runtime::GraphScheduler::GetInstance().PrepareRun(actor_set, graph_compiler_info, {tensors_without_value_node});
   if (!runtime::GraphScheduler::GetInstance().Run(actor_set, runtime::GraphExecutionStrategy::kStep, input_tensors)) {
     MS_LOG(EXCEPTION) << "The actor runs failed, actor name: " << actor_set->name_;
