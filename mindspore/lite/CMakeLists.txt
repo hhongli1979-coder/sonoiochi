@@ -42,13 +42,10 @@ option(ENABLE_DEBUG "build is debug" off)
 option(ENABLE_MODEL_OBF "if support model obfuscation" off)
 
 if(ENABLE_ASAN)
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fsanitize=address -fsanitize-recover=address -fno-omit-frame-pointer")
-    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fsanitize=address -fsanitize-recover=address -fno-omit-frame-pointer")
-    if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -static-libsan")
-        set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -static-libsan")
-    endif()
+      add_definitions(-fsanitize=address -fno-omit-frame-pointer -mllvm -asan-use-private-alias=1)
+      add_link_options(-fsanitize=address)
 endif()
+
 
 set(PKG_NAME_PREFIX mindspore-lite-${MS_VERSION_MAJOR}.${MS_VERSION_MINOR}.${MS_VERSION_REVISION})
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17")
@@ -241,11 +238,6 @@ if(ENABLE_CONVERTER)
     include(${TOP_DIR}/cmake/external_libs/eigen.cmake)
     include(${TOP_DIR}/cmake/external_libs/protobuf.cmake)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/converter)
-endif()
-
-if(ENABLE_ASAN AND PLATFORM_ARM64)
-      add_definitions(-fsanitize=address -fno-omit-frame-pointer -mllvm -asan-use-private-alias=1)
-      add_link_options(-fsanitize=address)
 endif()
 
 if(ENABLE_MINDRT)
