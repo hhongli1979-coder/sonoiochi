@@ -16,8 +16,8 @@
 """comm_ops"""
 
 from mindspore.common import Tensor
-from ..._checkparam import Validator as validator
-from ..._checkparam import Rel
+from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import Rel
 from ...communication.management import get_rank, get_group_size, GlobalComm, _get_group
 from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register

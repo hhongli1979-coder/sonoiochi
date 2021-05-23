@@ -25,7 +25,7 @@ import re
 import mindspore.context as context
 import numpy as np
 from ... import nn, ops
-from ..._checkparam import Validator, Rel
+from mindspore._checkparam import Validator, Rel
 from ...nn.layer import quant
 from ...ops import functional as F
 from ..common import QuantDtype

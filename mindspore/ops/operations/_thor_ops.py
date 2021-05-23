@@ -17,8 +17,7 @@ import math
 
 from ..primitive import prim_attr_register, PrimitiveWithInfer
 from ...common import dtype as mstype
-from ..._checkparam import Validator as validator
-from ..._checkparam import Rel
+from mindspore._checkparam import Validator as validator
 
 __all__ = ["CusBatchMatMul",
            "CusCholeskyTrsm",
@@ -483,7 +482,7 @@ class CusMatMulCubeFraczLeftCast(PrimitiveWithInfer):
 
 class Im2Col(PrimitiveWithInfer):
     """
-    extracts image pathes from image.
+    extracts image paths from image.
 
     The rank of input_x1 must be `4`, data_format is "NCHW".
 

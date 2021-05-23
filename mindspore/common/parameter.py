@@ -23,7 +23,7 @@ from .. import context
 from ..parallel._utils import _get_parallel_mode
 from .initializer import initializer
 from .tensor import Tensor
-from .._checkparam import Validator
+from mindspore._checkparam import Validator
 from .._c_expression import Tensor as Tensor_
 from ..parallel._tensor import _get_slice_index
 from ..parallel._auto_parallel_context import auto_parallel_context

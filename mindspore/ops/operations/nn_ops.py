@@ -23,8 +23,8 @@ from mindspore import log as logger
 from mindspore._checkparam import _check_3d_int_or_tuple
 from ... import context
 from .. import signature as sig
-from ..._checkparam import Validator as validator
-from ..._checkparam import Rel
+from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import Rel
 from ...common import dtype as mstype
 from ...common._decorator import deprecated
 from ..primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register

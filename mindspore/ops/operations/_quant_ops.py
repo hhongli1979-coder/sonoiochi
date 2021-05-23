@@ -17,8 +17,8 @@
 from functools import partial
 
 import mindspore.context as context
-from ..._checkparam import Validator as validator
-from ..._checkparam import Rel
+from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import Rel
 from ..primitive import PrimitiveWithInfer, prim_attr_register
 from ...common import dtype as mstype
 
@@ -92,7 +92,7 @@ class MinMaxUpdatePerLayer(PrimitiveWithInfer):
     def __init__(self, ema=False, ema_decay=0.999):
         """Initialize FakeQuantMinMaxPerLayerUpdate OP"""
         if context.get_context('device_target') == "Ascend":
-            from mindspore.ops._op_impl._custom_op import minmax_update_perlayer
+            pass
         if ema and not ema_decay:
             raise ValueError(
                 f"For '{self.name}' attr \'ema\' and \'ema_decay\' should set together.")
@@ -148,7 +148,7 @@ class MinMaxUpdatePerChannel(PrimitiveWithInfer):
         """Initialize FakeQuantPerChannelUpdate OP for Ascend"""
         self.is_ascend = context.get_context('device_target') == "Ascend"
         if self.is_ascend:
-            from mindspore.ops._op_impl._custom_op import minmax_update_perchannel
+            pass
         if ema and not ema_decay:
             raise ValueError(
                 f"For '{self.name}' attr \'ema\' and \'ema_decay\' should set together.")
@@ -212,7 +212,7 @@ class FakeLearnedScaleQuantPerLayer(PrimitiveWithInfer):
                  training=True):
         """init FakeLearnedScaleQuantPerLayer OP"""
         if context.get_context('device_target') == "Ascend":
-            from mindspore.ops._op_impl._custom_op import fake_learned_scale_quant_perlayer
+            pass
 
         self.quant_delay = validator.check_non_negative_int(
             quant_delay, 'quant_delay', self.name)
@@ -289,7 +289,6 @@ class FakeLearnedScaleQuantPerLayerGradD(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self,
                  neg_trunc=False):
-        from mindspore.ops._op_impl._custom_op import fake_learned_scale_quant_perlayer_grad
         self.neg_trunc = validator.check_value_type(
             'neg_trunc', neg_trunc, (bool,), self.name)
         self.init_prim_io_names(
@@ -316,7 +315,6 @@ class FakeLearnedScaleQuantPerLayerGradDReduce(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        from mindspore.ops._op_impl._custom_op import fake_learned_scale_quant_perlayer_grad_reduce
         self.init_prim_io_names(
             inputs=['dout_alpha'], outputs=['dalpha'])
 
@@ -365,7 +363,7 @@ class FakeLearnedScaleQuantPerChannel(PrimitiveWithInfer):
                  channel_axis=1):
         """init FakeLearnedScaleQuantPerChannel OP"""
         if context.get_context('device_target') == "Ascend":
-            from mindspore.ops._op_impl._custom_op import fake_learned_scale_quant_perchannel
+            pass
         self.is_ascend = context.get_context('device_target') == "Ascend"
         self.quant_delay = validator.check_non_negative_int(
             quant_delay, 'quant_delay', self.name)
@@ -453,7 +451,6 @@ class FakeLearnedScaleQuantPerChannelGradD(PrimitiveWithInfer):
     def __init__(self,
                  neg_trunc=False,
                  channel_axis=1):
-        from mindspore.ops._op_impl._custom_op import fake_learned_scale_quant_perchannel_grad
         self.neg_trunc = validator.check_value_type(
             'neg_trunc', neg_trunc, (bool,), self.name)
         self.channel_axis = validator.check_non_negative_int(channel_axis, 'channel axis', self.name)
@@ -481,7 +478,6 @@ class FakeLearnedScaleQuantPerChannelGradDReduce(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, channel_axis=1):
-        from mindspore.ops._op_impl._custom_op import fake_learned_scale_quant_perchannel_grad_reduce
         self.channel_axis = validator.check_non_negative_int(channel_axis, 'channel axis', self.name)
         self.init_prim_io_names(
             inputs=['dout_alpha'], outputs=['dalpha'])
@@ -770,7 +766,7 @@ class FakeQuantPerLayer(PrimitiveWithInfer):
                  training=True):
         """Initialize FakeQuantPerLayer OP"""
         if context.get_context('device_target') == "Ascend":
-            from mindspore.ops._op_impl._custom_op import fake_quant_perlayer
+            pass
         if num_bits not in self.support_quant_bit:
             raise ValueError(
                 f"For '{self.name}' attr \'num_bits\' is not support.")
@@ -828,7 +824,7 @@ class FakeQuantPerLayerGrad(PrimitiveWithInfer):
                  symmetric=False,
                  narrow_range=False):
         if context.get_context('device_target') == "Ascend":
-            from mindspore.ops._op_impl._custom_op import fake_quant_perlayer_grad
+            pass
         if num_bits not in self.support_quant_bit:
             raise ValueError(
                 f"For '{self.name}' attr \'num_bits\' is not support.")
@@ -909,7 +905,7 @@ class FakeQuantPerChannel(PrimitiveWithInfer):
         """Initialize FakeQuantPerChannel OP"""
         self.is_ascend = context.get_context('device_target') == "Ascend"
         if self.is_ascend:
-            from mindspore.ops._op_impl._custom_op import fake_quant_perchannel
+            pass
         if num_bits not in self.support_quant_bit:
             raise ValueError(
                 f"For '{self.name}' Attr \'num_bits\' is not support.")
@@ -979,7 +975,7 @@ class FakeQuantPerChannelGrad(PrimitiveWithInfer):
                  channel_axis=1):
         """Initialize FakeQuantPerChannelGrad Fill"""
         if context.get_context('device_target') == "Ascend":
-            from mindspore.ops._op_impl._custom_op import fake_quant_perchannel_grad
+            pass
         if num_bits not in self.support_quant_bit:
             raise ValueError(
                 f"For '{self.name}' attr \'num_bits\' is not support.")
@@ -1146,7 +1142,7 @@ class CorrectionMul(PrimitiveWithInfer):
     def __init__(self, channel_axis=0):
         """Initialize correction mul layer"""
         if context.get_context('device_target') == "Ascend":
-            from mindspore.ops._op_impl._custom_op import correction_mul
+            pass
         self.channel_axis = channel_axis
         self.init_prim_io_names(inputs=['x', 'batch_std', 'running_std'],
                                 outputs=['out'])
@@ -1180,7 +1176,7 @@ class CorrectionMulGrad(PrimitiveWithInfer):
     def __init__(self, channel_axis=0):
         """Initialize correction mul layer"""
         if context.get_context('device_target') == "Ascend":
-            from mindspore.ops._op_impl._custom_op import correction_mul_grad
+            pass
         self.channel_axis = channel_axis
         self.init_prim_io_names(inputs=['dout', 'x', 'gamma', 'running_std'],
                                 outputs=['dx', 'mul_dx'])
@@ -1220,7 +1216,7 @@ class CorrectionMulGradReduce(PrimitiveWithInfer):
     def __init__(self, channel_axis=0):
         """Initialize correction mul reduce layer"""
         if context.get_context('device_target') == "Ascend":
-            from mindspore.ops._op_impl._custom_op import correction_mul_grad
+            pass
         self.channel_axis = channel_axis
         self.init_prim_io_names(inputs=['mul_dx'],
                                 outputs=['d_gamma'])
@@ -1360,7 +1356,6 @@ class BatchNormFoldD(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, momentum=0.9, epsilon=1e-5, is_training=True, freeze_bn=0):
         """Initialize _BatchNormFold layer"""
-        from mindspore.ops._op_impl._custom_op import batchnorm_fold
         self.momentum = validator.check_float_range(momentum, 0, 1, Rel.INC_BOTH, 'momentum', self.name)
         self.epsilon = validator.check_positive_float(epsilon, 'epsilon', self.name)
         self.is_training = validator.check_value_type('is_training', is_training, (bool,), self.name)
@@ -1389,7 +1384,6 @@ class BatchNormFoldGradD(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, epsilon=1e-5, is_training=True, freeze_bn=0):
         """Initialize _BatchNormFoldGrad layer"""
-        from mindspore.ops._op_impl._custom_op import batchnorm_fold_grad
         self.epsilon = validator.check_positive_float(epsilon, 'epsilon', self.name)
         self.is_training = validator.check_value_type('is_training', is_training, (bool,), self.name)
         self.freeze_bn = validator.check_value_type('freeze_bn', freeze_bn, (int,), self.name)
@@ -1437,7 +1431,6 @@ class BatchNormFold2_D(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, freeze_bn=0):
         """Initialize conv2d fold layer"""
-        from mindspore.ops._op_impl._custom_op import batchnorm_fold2
         self.init_prim_io_names(inputs=['x', 'beta', 'gamma', 'batch_std', 'batch_mean', 'running_std'],
                                 outputs=['y'])
 
@@ -1464,7 +1457,6 @@ class BatchNormFold2GradD(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, freeze_bn=False):
         """Initialize MulFold layer"""
-        from mindspore.ops._op_impl._custom_op import batchnorm_fold2_grad
         self.freeze_bn = freeze_bn
         self.init_prim_io_names(
             inputs=['dout', 'dout_reduce', 'dout_x_reduce', 'gamma', 'batch_std', 'batch_mean', 'running_std'],
@@ -1502,7 +1494,6 @@ class BatchNormFold2GradReduce(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, freeze_bn=False):
         """Initialize MulFold layer"""
-        from mindspore.ops._op_impl._custom_op import batchnorm_fold2_grad_reduce
         self.freeze_bn = freeze_bn
         self.init_prim_io_names(inputs=['dout', 'x'],
                                 outputs=['dout_reduce', 'dout_x_reduce'])

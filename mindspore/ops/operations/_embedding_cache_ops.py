@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """cache_ops"""
-from ..._checkparam import Validator as validator
+from mindspore._checkparam import Validator as validator
 from ...common import dtype as mstype
 from ..primitive import prim_attr_register, PrimitiveWithCheck
 from .. import signature as sig

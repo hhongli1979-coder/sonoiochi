@@ -17,8 +17,8 @@
 
 import numpy as np
 from mindspore.common import Tensor
-from ..._checkparam import Rel
-from ..._checkparam import Validator as validator
+from mindspore._checkparam import Rel
+from mindspore._checkparam import Validator as validator
 from ... import context
 from ...common import dtype as mstype
 from ..primitive import PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register

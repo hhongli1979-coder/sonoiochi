@@ -17,7 +17,7 @@
 from abc import ABC, abstractmethod
 from enum import Enum
 
-from ..._checkparam import Validator
+from mindspore._checkparam import Validator
 
 __all__ = ["OptimizeOption"]
 

@@ -16,8 +16,8 @@
 from easydict import EasyDict as edict
 
 from .. import nn
-from .._checkparam import Validator as validator
-from .._checkparam import Rel
+from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import Rel
 from ..common import dtype as mstype
 from ..nn import acc
 from ..nn.wrap.cell_wrapper import _VirtualDatasetCell
