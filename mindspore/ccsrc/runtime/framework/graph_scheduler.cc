@@ -759,8 +759,6 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
                   << AnfAlgo::GetNodeDebugString(aa.first) << " end:" << AnfAlgo::GetNodeDebugString(aa.second.first);
   }
 
-
-
   for (const auto &node : graph_compiler_info.control_nodes_) {
     CNodePtr cnode = node->cast<CNodePtr>();
     auto inputs = cnode->inputs();

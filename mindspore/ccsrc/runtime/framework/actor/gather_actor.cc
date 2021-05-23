@@ -31,5 +31,101 @@ size_t GatherActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
   }
   return iter - data_nodes_.begin();
 }
+
+void GatherActor::Initialize(const FrontToBackendNodeWithContext &front_to_backend_parameter) {
+  input_datas_num_ = data_nodes_.size();
+
+  for (size_t i = 0; i < input_datas_num_; ++i) {
+    const auto &node = data_nodes_[i];
+    auto iter = front_to_backend_parameter.find(node);
+    if (iter == front_to_backend_parameter.end()) {
+      MS_LOG(ERROR) << "Cannot find backend node of front node:" << AnfAlgo::GetNodeDebugString(node);
+    }
+    const auto &backend_node = iter->second.first;
+    auto device_context = iter->second.second;
+
+    TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(backend_node, 0);
+    if (output_type_id == kTypeUnknown) {
+      output_type_id = AnfAlgo::GetOutputInferDataType(backend_node, 0);
+    }
+
+    size_t tensor_size = AnfAlgo::GetOutputTensorMemSize(backend_node, 0);
+    device_tensors_[i] = device_context->CreateDeviceAddress(nullptr, tensor_size,
+                                                             AnfAlgo::GetOutputFormat(backend_node, 0), output_type_id);
+    device_context_[i] = device_context;
+  }
+}
+
+void GatherActor::RunOpData(OpDataPtr<DeviceTensor> input_data, OpContext<DeviceTensor> *context) {
+  MS_EXCEPTION_IF_NULL(context);
+
+  auto sequential_num = context->sequential_num_;
+  input_op_datas_[sequential_num].emplace_back(input_data);
+
+  if (CheckLaunchCondition(context)) {
+    FetchInputDeviceTensor(context);
+  }
+}
+
+void GatherActor::SendOutput(OpContext<DeviceTensor> *context) const {
+  MS_EXCEPTION_IF_NULL(context);
+
+  // Send output data.
+  for (auto &op_arrow : output_op_arrows_) {
+    MS_EXCEPTION_IF_NULL(op_arrow);
+    if (IntToSize(op_arrow->from_output_index_) >= output_device_tensors_.size()) {
+      std::string error_info = "The output index is out of range: " + kernel_->ToString();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
+    auto device_address = device_tensors_[op_arrow->from_output_index_];
+    auto data = std::make_shared<OpData<DeviceTensor>>(op_arrow->to_op_id_, device_address, op_arrow->to_input_index_);
+    Async(op_arrow->to_op_id_, &OpActor::RunOpData, data, context);
+  }
+
+  // Send output control.
+  auto source_aid = const_cast<AID *>(&GetAID());
+  for (auto &output_control : output_op_controls_) {
+    Async(output_control, &OpActor::RunOpControl, source_aid, context);
+  }
+}
+
+void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
+  MS_EXCEPTION_IF_NULL(context);
+
+  auto data_iter = input_op_datas_.find(context->sequential_num_);
+  if (data_iter != input_op_datas_.end()) {
+    for (auto &input_data : data_iter->second) {
+      MS_EXCEPTION_IF_NULL(input_data);
+      auto src_ptr = input_data->data_->GetMutablePtr();
+      device_tensors_[input_data->index_]->set_ptr(src_ptr);
+      input_data->data_->Reset();
+    }
+  }
+}
+
+bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
+  MS_EXCEPTION_IF_NULL(context);
+  if (input_datas_num_ != 0) {
+    auto data_iter = input_op_datas_.find(context->sequential_num_);
+    if (data_iter == input_op_datas_.end()) {
+      return false;
+    }
+    if (data_iter->second.size() != input_datas_num_) {
+      return false;
+    }
+  }
+
+  if (input_controls_num_ != 0) {
+    auto control_iter = input_op_controls_.find(context->sequential_num_);
+    if (control_iter == input_op_controls_.end()) {
+      return false;
+    }
+    if (control_iter->second.size() != input_controls_num_) {
+      return false;
+    }
+  }
+  return true;
+}
+
 }  // namespace runtime
 }  // namespace mindspore

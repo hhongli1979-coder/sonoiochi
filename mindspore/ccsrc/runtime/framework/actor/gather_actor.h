@@ -31,21 +31,24 @@
 namespace mindspore {
 namespace runtime {
 using mindspore::device::DeviceContext;
+using FrontToBackendNodeWithContext = std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>>;
 
 class GatherActor : public OpActor<DeviceTensor> {
  public:
   GatherActor(const std::string &name, const std::vector<AnfNodePtr> &parameters)
       : OpActor(name), data_nodes_(parameters) {}
   ~GatherActor() override = default;
-
+  void Initialize(const FrontToBackendNodeWithContext &front_to_backend_parameter);
   size_t FetchDataNodePosition(const AnfNodePtr &data_node) const;
 
-  //void RunOpData(OpDataPtr<DeviceTensor> input_data, OpContext<DeviceTensor> *context) override;
+  void RunOpData(OpDataPtr<DeviceTensor> input_data, OpContext<DeviceTensor> *context) override;
  private:
   friend class GraphScheduler;
 
   // Check whether satisfy the condition for launch.
-  //bool CheckLaunchCondition(OpContext<DeviceTensor> *context) const;
+  bool CheckLaunchCondition(OpContext<DeviceTensor> *context) const;
+  void SendOutput(OpContext<DeviceTensor> *context) const;
+  void FreeMemory(OpContext<DeviceTensor> *context) override;
 
   // When the result of the graph is sent to the output actor, the gather actor of the graph needs 
   // to send branch_id to the output actor to determine the corresponding weight.
@@ -61,7 +64,10 @@ class GatherActor : public OpActor<DeviceTensor> {
 
   std::vector<AnfNodePtr> data_nodes_;
 
-  size_t input_datas_num_;
+  // The dependent input data number.
+  size_t input_datas_num_{0};
+  // The dependent input controls number.
+  size_t input_controls_num_{0};
 };
 
 using GatherActorPtr = std::shared_ptr<GatherActor>;
