@@ -24,6 +24,8 @@ def export(epoch_num=1):
   x = Tensor(np.random.randn(BATCH, CHANNELS), mstype.float32)
   net = Net()
   n = SingleFlatLayer(net, CHANNELS)
+  # n = SingleFlatLayer(P.StridedSlice()(x, (0, 0), (1, 1), (1, 1)), CHANNELS)
+
 
   optimizer = nn.Momentum(n.trainable_params(), learning_rate=1e-2, momentum=0.9)
   WrapAndExport(n, None, optimizer, x, "strided_slice", epoch_num)
