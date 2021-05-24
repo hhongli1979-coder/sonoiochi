@@ -792,7 +792,6 @@ STATUS TFModelParser::ConvertInputNodes(const tensorflow::NodeDef &node_def,
                                         std::vector<std::string> *input_name_not_found) {
   MS_ASSERT(node_def != nullptr);
   // parse inputs
-  MS_LOG(ERROR) << "ConvertInputNodes size: " << input_names.size();
   for (size_t j = 0; j < input_names.size(); j++) {
     std::string input_name = input_names[j];  // input may be produced by multi-outputs node
     // subgraph input name x:output:index,need flatten
@@ -808,7 +807,6 @@ STATUS TFModelParser::ConvertInputNodes(const tensorflow::NodeDef &node_def,
     }
     inputs->emplace_back(input);
   }
-  MS_LOG(ERROR) << "ConvertInputNodes size success: " << input_names.size();
   return RET_OK;
 }
 

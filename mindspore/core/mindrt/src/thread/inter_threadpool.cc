@@ -20,20 +20,13 @@
 namespace mindspore {
 
 InterThreadPool::~InterThreadPool() {
+  {
+    THREAD_INFO("wait util actor queue is empty");
+    std::unique_lock<std::mutex> _l(actor_mutex_);
+    actor_cond_var_.wait(_l, [this]() { return actor_queue_.empty(); });
+  }
   exit_ = true;
   alive_ = false;
-  bool terminate = false;
-  THREAD_INFO("wait util actor queue is empty");
-  do {
-    // wait util actor queue is empty
-    std::lock_guard<std::mutex> _l(actor_mutex_);
-    if (actor_queue_.empty()) {
-      terminate = true;
-    } else {
-      std::this_thread::yield();
-    }
-    THREAD_INFO("wait...........");
-  } while (!terminate);
   actor_cond_var_.notify_all();
   DestructThreads();
 }
@@ -50,6 +43,7 @@ void InterThreadPool::ActorThreadRun() {
     actor_queue_.pop();
   }
   actor->Run();
+  actor_cond_var_.notify_one();
 }
 
 void InterThreadPool::ThreadAsyncRun(size_t thread_id) {

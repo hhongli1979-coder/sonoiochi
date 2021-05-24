@@ -343,6 +343,10 @@ int CoreAffinity::BindProcess(BindMode bind_mode) const {
   CPU_ZERO(&mask);
   if (bind_mode != Power_NoBind) {
     CPU_SET(bind_id_.front(), &mask);
+  } else {
+    for (int id : bind_id_) {
+      CPU_SET(id, &mask);
+    }
   }
   return SetAffinity(pthread_self(), &mask);
 }
