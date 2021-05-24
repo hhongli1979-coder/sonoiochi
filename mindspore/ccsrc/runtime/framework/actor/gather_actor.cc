@@ -81,7 +81,7 @@ void GatherActor::SendOutput(OpContext<DeviceTensor> *context) const {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
     auto device_address = device_tensors_[op_arrow->from_output_index_];
-    auto data = std::make_shared<OpData<DeviceTensor>>(op_arrow->to_op_id_, device_address, op_arrow->to_input_index_);
+    auto data = std::make_shared<OpData<DeviceTensor>>(op_arrow->to_op_id_, device_address.get(), op_arrow->to_input_index_);
     Async(op_arrow->to_op_id_, &OpActor::RunOpData, data, context);
   }
 
