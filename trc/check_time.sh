@@ -23,9 +23,10 @@ ${adb} -s ${device_id} push ${in_folder}/${model_name}_output*.bin ${work_dir}
 #push model
 ${adb} -s ${device_id} push ${model_path} ${work_dir}
 #push libraries
+${adb} -s ${device_id} push ${base}/mindspore/lite/build/src/registry/libmslite_kernel_reg.so ${work_dir}
 ${adb} -s ${device_id} push ${base}/mindspore/lite/build/src/libmindspore-lite-train.so ${work_dir}
 ${adb} -s ${device_id} push ${base}/mindspore/lite/build//minddata/libminddata-lite.so ${work_dir}
-${adb} -s ${device_id} push ${base}/./mindspore/lite/build/_deps/jpeg_turbo-src/_build/libjpeg.so ${work_dir}
+${adb} -s ${device_id} push ${base}/mindspore/lite/build/_deps/jpeg_turbo-src/_build/libjpeg.so ${work_dir}
 ${adb} -s ${device_id} push ${base}/mindspore/lite/build/_deps/jpeg_turbo-src/_build/libturbojpeg.so ${work_dir}
 
 ${adb} -s ${device_id} push /opt/tools/hwhiai-ddk-100.500.010.010/sample/huawei-hiaifoundation-ironline-android-cpp-demo/IR_Demo_Soure_Code/app/libs/arm64-v8a/libhiai.so ${work_dir}

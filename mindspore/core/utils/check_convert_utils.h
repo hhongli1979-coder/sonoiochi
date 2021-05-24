@@ -237,7 +237,8 @@ class CheckAndConvertUtils {
   }
 
   static ShapeMap ConvertShapePtrToShapeMap(const BaseShapePtr &shape);
-
+  static abstract::ShapePtr GetInputShapePtr(const std::vector<AbstractBasePtr> &input_args, int64_t index,
+                                             const std::string &prim_name);
   static void Check(const std::string &arg_name, int64_t arg_value, CompareEnum compare_type,
                     const std::string &value_name, int64_t value, const std::string &prim_name = "",
                     ExceptionType exception_type = ValueError);
@@ -320,6 +321,8 @@ class CheckAndConvertUtils {
   static void CheckMode(const std::string &class_name);
   static std::vector<int64_t> CheckAttrIntOrTupleInt(const std::string &prim_name, const ValuePtr &attr,
                                                      const std::string &arg_name);
+  static void CheckMinMaxShape(const ShapeVector &shape, ShapeVector *min_shape, ShapeVector *max_shape);
+  static int64_t GetAndCheckFormat(const ValuePtr &value);
 
  private:
   static bool IsEqualVector(const std::vector<int64_t> &vec_1, const std::vector<int64_t> &vec_2);

@@ -113,7 +113,7 @@ void SyncMemory(void *dst, const void *src, uint64_t size, rtMemcpyKind_t kind) 
       MS_EXCEPTION(DeviceProcessError) << "rtMemcpy failed";
     }
   } else {
-    auto ret = runtime_instance->MemcpyAsync(dst, src, size, static_cast<int32_t>(kind));
+    auto ret = runtime_instance->MemcpyAsync(dst, src, size, static_cast<int32_t>(RT_MEMCPY_HOST_TO_DEVICE_EX));
     if (!ret) {
       MS_EXCEPTION(DeviceProcessError) << "MemcpyAsync failed";
     }
@@ -296,6 +296,19 @@ void AscendDeviceAddress::SyncStream() const {
     MS_LOG(EXCEPTION) << "Sync stream error!";
   }
   MS_LOG(INFO) << "Finish!";
+}
+
+bool AscendDeviceAddress::SyncDeviceToHost(size_t size, void *host_ptr) const {
+  MS_EXCEPTION_IF_NULL(host_ptr);
+  SyncStream();
+  SyncMemory(host_ptr, ptr_, size, RT_MEMCPY_DEVICE_TO_HOST);
+  return true;
+}
+
+bool AscendDeviceAddress::SyncHostToDevice(size_t size, const void *host_ptr) const {
+  MS_EXCEPTION_IF_NULL(host_ptr);
+  SyncMemory(ptr_, host_ptr, size, RT_MEMCPY_HOST_TO_DEVICE);
+  return true;
 }
 
 bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size, mindspore::TypeId type,
@@ -703,11 +716,13 @@ bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int exec
   tensor_data->SetName(tensor_name);
   tensor_data->SetExecutionOrder(execution_order);
   tensor_data->SetSlot(slot);
+
   mindspore::tensor::TensorPtr out_tensor = std::make_shared<tensor::Tensor>(host_type, host_shape);
   size_t host_size = out_tensor->data().nbytes();
-  auto ret_rt_memcpy = rtMemcpy(out_tensor->data_c(), host_size, ptr_, host_size, RT_MEMCPY_DEVICE_TO_HOST);
-  if (ret_rt_memcpy != RT_ERROR_NONE) {
-    MS_LOG(ERROR) << "SyncDeviceToHost: rtMemcpy mem size[" << size_ << "] fail, ret[" << ret_rt_memcpy << "]";
+  auto ret_sync = SyncDeviceToHost(host_shape, host_size, host_type, out_tensor->data_c());
+  if (!ret_sync) {
+    MS_LOG(ERROR) << "Copy device mem to host failed";
+    return ret;
   }
   MS_LOG(INFO) << "E2E tensor name is " << tensor_name;
   tensor_data->SetTensor(out_tensor);

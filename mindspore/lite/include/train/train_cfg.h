@@ -18,8 +18,7 @@
 #include <string>
 
 namespace mindspore {
-
-namespace session {
+namespace lite {
 
 /// \brief MixPrecisionCfg defined for holding mix precision training configuration.
 class MixPrecisionCfg {
@@ -36,17 +35,17 @@ class MixPrecisionCfg {
     this->keep_batchnorm_fp32_ = rhs.keep_batchnorm_fp32_;
     this->num_of_not_nan_iter_th_ = rhs.num_of_not_nan_iter_th_;
   }
-  MixPrecisionCfg& operator=(MixPrecisionCfg const &rhs) {
+  MixPrecisionCfg &operator=(MixPrecisionCfg const &rhs) {
     this->dynamic_loss_scale_ = rhs.dynamic_loss_scale_;
     this->loss_scale_ = rhs.loss_scale_;
     this->keep_batchnorm_fp32_ = rhs.keep_batchnorm_fp32_;
     this->num_of_not_nan_iter_th_ = rhs.num_of_not_nan_iter_th_;
     return *this;
   }
-  bool dynamic_loss_scale_;         /**< Enable\disable dynamic loss scale during mix precision training */
-  float loss_scale_;                /**< Initial loss scale factor  */
-  bool keep_batchnorm_fp32_;        /**< Keep batch norm in FP32 while training */
-  uint32_t num_of_not_nan_iter_th_; /**< a threshold for modifing loss scale when dynamic loss scale is enabled */
+  bool dynamic_loss_scale_;    /**< Enable\disable dynamic loss scale during mix precision training */
+  float loss_scale_;           /**< Initial loss scale factor  */
+  bool keep_batchnorm_fp32_;   /**< Keep batch norm in FP32 while training */
+  uint32_t num_of_not_nan_iter_th_; /**< a threshold for modifying loss scale when dynamic loss scale is enabled */
 };
 
 /// \brief TrainCfg defined for holding train configuration.
@@ -57,7 +56,7 @@ class TrainCfg {
     this->loss_name_ = rhs.loss_name_;
     this->mix_precision_cfg_ = rhs.mix_precision_cfg_;
   }
-  TrainCfg& operator=(const TrainCfg &rhs) {
+  TrainCfg &operator=(const TrainCfg &rhs) {
     this->loss_name_ = rhs.loss_name_;
     this->mix_precision_cfg_ = rhs.mix_precision_cfg_;
     return *this;
@@ -66,6 +65,22 @@ class TrainCfg {
   MixPrecisionCfg mix_precision_cfg_; /**< Mix precision configuration */
 };
 
-}  // namespace session
+typedef enum {
+  FT_FLATBUFFER,  // Flatbuffer format
+  FT_MIBDIR       // MINDIR format
+} FormatType;
+
+typedef enum {
+  QT_DEFAULT,  // the quantization of the original model will apply
+  QT_NONE,     // apply no quantization
+  QT_WEIGHT    // apply weight quantization
+} QuantType;
+
+typedef enum {
+  MT_TRAIN,     // Both Train and Inference part of the compiled model are serialized
+  MT_INFERENCE  // Only the Inference part of the compiled model is serialized
+} ModelType;
+
+}  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_INCLUDE_TRAIN_TRAIN_CFG_H_

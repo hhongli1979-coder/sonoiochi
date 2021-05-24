@@ -121,6 +121,7 @@ class OptimizerKernel : public InnerKernel {
       for (int i = 0; i < length; ++i) {
         gradient[i] *= (1.0f / scale);
         if (std::isnan(gradient[i]) || std::isinf(gradient[i])) {
+          MS_LOG(INFO) << "optimizer grad is nan or inf";
           return RET_OUT_OF_TENSOR_RANGE;
         }
       }

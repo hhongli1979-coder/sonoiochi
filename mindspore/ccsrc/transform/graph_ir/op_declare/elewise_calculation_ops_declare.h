@@ -23,6 +23,25 @@
 #include "ops/elewise_calculation_ops.h"
 
 namespace mindspore::transform {
+DECLARE_OP_ADAPTER(AccumulateNV2)
+DECLARE_OP_USE_DYN_INPUT(AccumulateNV2)
+DECLARE_OP_USE_OUTPUT(AccumulateNV2)
+
+DECLARE_OP_ADAPTER(ConfusionMulGrad)
+DECLARE_OP_USE_OUTPUT(ConfusionMulGrad)
+
+DECLARE_OP_ADAPTER(FakeQuantWithMinMaxVars)
+DECLARE_OP_USE_OUTPUT(FakeQuantWithMinMaxVars)
+
+DECLARE_OP_ADAPTER(FakeQuantWithMinMaxVarsGradient)
+DECLARE_OP_USE_OUTPUT(FakeQuantWithMinMaxVarsGradient)
+
+DECLARE_OP_ADAPTER(FakeQuantWithMinMaxVarsPerChannel)
+DECLARE_OP_USE_OUTPUT(FakeQuantWithMinMaxVarsPerChannel)
+
+DECLARE_OP_ADAPTER(FakeQuantWithMinMaxVarsPerChannelGradient)
+DECLARE_OP_USE_OUTPUT(FakeQuantWithMinMaxVarsPerChannelGradient)
+
 DECLARE_OP_ADAPTER(GreaterEqual)
 DECLARE_OP_USE_OUTPUT(GreaterEqual)
 
@@ -72,6 +91,9 @@ DECLARE_OP_USE_OUTPUT(Sqrt)
 DECLARE_OP_ADAPTER(Square)
 DECLARE_OP_USE_OUTPUT(Square)
 
+DECLARE_OP_ADAPTER(SquaredDifference)
+DECLARE_OP_USE_OUTPUT(SquaredDifference)
+
 DECLARE_OP_ADAPTER(SquareSumAll)
 DECLARE_OP_USE_OUTPUT(SquareSumAll)
 
@@ -98,6 +120,9 @@ DECLARE_OP_USE_OUTPUT(BitwiseOr)
 
 DECLARE_OP_ADAPTER(BitwiseXor)
 DECLARE_OP_USE_OUTPUT(BitwiseXor)
+
+DECLARE_OP_ADAPTER(Rint)
+DECLARE_OP_USE_OUTPUT(Rint)
 
 DECLARE_OP_ADAPTER(BesselI0e)
 DECLARE_OP_USE_OUTPUT(BesselI0e)
@@ -198,6 +223,15 @@ DECLARE_OP_USE_OUTPUT(AcoshGrad)
 
 DECLARE_OP_ADAPTER(Div)
 DECLARE_OP_USE_OUTPUT(Div)
+
+DECLARE_OP_ADAPTER(TruncateDiv)
+DECLARE_OP_USE_OUTPUT(TruncateDiv)
+
+DECLARE_OP_ADAPTER(TruncateMod)
+DECLARE_OP_USE_OUTPUT(TruncateMod)
+
+DECLARE_OP_ADAPTER(Xlogy)
+DECLARE_OP_USE_OUTPUT(Xlogy)
 
 DECLARE_OP_ADAPTER(DivNoNan)
 DECLARE_OP_USE_OUTPUT(DivNoNan)

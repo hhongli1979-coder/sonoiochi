@@ -18,6 +18,7 @@
 #include <map>
 #include "runtime/device/gpu/gpu_device_address.h"
 #include "runtime/device/gpu/cuda_driver.h"
+#include "runtime/device/gpu/gpu_event.h"
 #include "runtime/device/gpu/gpu_buffer_mgr.h"
 #include "runtime/device/gpu/gpu_device_manager.h"
 #include "runtime/device/gpu/gpu_memory_allocator.h"
@@ -64,7 +65,6 @@ bool GPUKernelRuntime::SyncStream() {
     MS_LOG(ERROR) << "Call SyncStream error.";
     return false;
   }
-  FreeAndClearBufferPtrs();
   return true;
 }
 
@@ -197,14 +197,9 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
 }  // namespace
 
 bool GPUKernelRuntime::MemcpyAsync(void *dst, const void *src, uint64_t size, int32_t kind) {
-  std::shared_ptr<char[]> buffer(new char[size]());
-  MS_EXCEPTION_IF_NULL(buffer);
-  std::copy(reinterpret_cast<const char *>(src), reinterpret_cast<const char *>(src) + size, buffer.get());
-  AddBufferPtr(buffer);
-
   auto &stream = GPUDeviceManager::GetInstance().default_stream();
   MS_EXCEPTION_IF_NULL(stream);
-  auto ret = GPUDeviceManager::GetInstance().CopyHostMemToDeviceAsync(dst, buffer.get(), size, stream);
+  auto ret = GPUDeviceManager::GetInstance().CopyHostMemToDeviceAsync(dst, src, size, stream);
   if (!ret) {
     MS_LOG(ERROR) << "CopyHostMemToDeviceAsync failed";
     return false;
@@ -297,6 +292,8 @@ void GPUKernelRuntime::ClearGraphRuntimeResource(uint32_t graph_id, const std::v
   }
   // Clear the output address of graph.
   ClearOutputAddress(inputs, value_nodes, execution_order);
+
+  graph_output_map_.erase(graph_id);
 }
 
 void GPUKernelRuntime::AllocInplaceNodeMemory(const session::KernelGraph *graph) {
@@ -414,6 +411,12 @@ bool GPUKernelRuntime::Run(session::KernelGraph *graph, bool is_task_sink) {
   cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
   MS_LOG(DEBUG) << "GPU kernel runtime run graph in " << cost << " us";
   return ret;
+}
+
+std::shared_ptr<DeviceEvent> GPUKernelRuntime::CreateDeviceEvent() {
+  auto gpu_event = std::make_shared<GpuEvent>();
+  MS_EXCEPTION_IF_NULL(gpu_event);
+  return gpu_event;
 }
 
 bool GPUKernelRuntime::RunOneStep(const session::KernelGraph *graph) {
@@ -787,8 +790,8 @@ void GPUKernelRuntime::LaunchKernelWithTimeProfiling(const AnfNodePtr &kernel, c
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   float cost_time = 0;
-  DeviceEvent start = nullptr;
-  DeviceEvent end = nullptr;
+  CudaDeviceStream start = nullptr;
+  CudaDeviceStream end = nullptr;
   CHECK_OP_RET_WITH_EXCEPT(CudaDriver::CreateEvent(&start), "Failed to create event.");
   CHECK_OP_RET_WITH_EXCEPT(CudaDriver::CreateEvent(&end), "Failed to create event.");
 
@@ -1218,13 +1221,11 @@ DeviceAddressPtr GPUKernelRuntime::GetPrevNodeMutableOutputAddr(const AnfNodePtr
   if (now_addr == nullptr) {
     auto device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(node, i, visit_nop_node);
     now_addr = device_address;
-    addr_state_[now_addr] = true;
   } else {
     auto addr_state_iter = addr_state_.find(now_addr);
     if (addr_state_iter != addr_state_.end() && addr_state_iter->second == false) {
       auto device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(node, i, visit_nop_node);
       now_addr = device_address;
-      addr_state_[now_addr] = true;
     }
   }
 

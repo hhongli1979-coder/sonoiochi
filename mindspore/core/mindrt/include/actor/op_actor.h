@@ -31,7 +31,7 @@
 namespace mindspore {
 // OpActor data route.
 struct OpArrow {
-  OpArrow(int from_output_index, AID to_op_id, int to_input_index)
+  OpArrow(int from_output_index, const AID &to_op_id, int to_input_index)
       : from_output_index_(from_output_index), to_op_id_(to_op_id), to_input_index_(to_input_index) {}
   int from_output_index_;
   AID to_op_id_;
@@ -85,6 +85,9 @@ class OpActor : public ActorBase {
 
   // The op actor run when receive the input control.
   virtual void RunOpControl(AID *input_control, OpContext<T> *context = nullptr) {}
+
+  std::vector<OpArrowPtr> output_op_arrows() const { return output_op_arrows_; }
+  std::vector<AID> output_op_controls() const { return output_op_controls_; }
 
  protected:
   // The op data.

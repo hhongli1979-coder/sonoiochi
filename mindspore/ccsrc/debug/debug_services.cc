@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,6 +22,7 @@
 #include <map>
 #include <numeric>
 #include <unordered_set>
+#include "pybind11/embed.h"
 #ifdef ONLINE_DBG_MODE
 #include "backend/session/anf_runtime_algorithm.h"
 #endif
@@ -258,7 +259,7 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::
       AddAnalyzedTensorToCache(recheck, wp.id, tensor_name);
       if (is_hit || error_code) {
         std::vector<int>::iterator iter;
-        // if the execution order is repeated,inserts the new one before the others with same execution order.
+        // if the execution order is repeated, inserts the new one before the others with same execution order.
         iter = std::lower_bound(exec_order.begin(), exec_order.end(), tensor->GetExecutionOrder());
         int position = iter - exec_order.begin();
         exec_order.insert(iter, tensor->GetExecutionOrder());
@@ -352,10 +353,6 @@ void DebugServices::ConvertToHostFormat(const std::map<std::string, std::vector<
         files_to_convert_in_dir.push_back(dump_key + "/" + file_name);
       }
     }
-    std::string current_working_dir(__FILE__);
-    std::size_t pos = current_working_dir.find_last_of("\\/");
-    current_working_dir = (std::string::npos == pos) ? "" : current_working_dir.substr(0, pos);
-    MS_LOG(INFO) << current_working_dir;
     std::ostringstream input_file_o;
     const char *const delim = " ";
     std::copy(files_to_convert_in_dir.begin(), files_to_convert_in_dir.end(),
@@ -363,9 +360,19 @@ void DebugServices::ConvertToHostFormat(const std::map<std::string, std::vector<
     std::string input_files = input_file_o.str();
     MS_LOG(INFO) << "Ops to convert: " << input_files;
     if (input_files != "") {
-      std::string convert_command = "python " + current_working_dir + "/convert_async.py -out " + dump_key + " -t " +
-                                    file_format + " -d " + dump_key + " -f NCHW -l " + input_files;
-      (void)(system(convert_command.c_str()) + 1);
+      // Look for the installation path to the conver_async package. If not found, throw exception and terminate the
+      // later task.
+      try {
+        auto pkg = pybind11::module::import("mindspore.offline_debug.convert_async");
+        std::string convert_pkg_path = pkg.attr("__file__").cast<std::string>();
+        MS_LOG(INFO) << "The file for converting async dump data is in " << convert_pkg_path;
+        std::string convert_command = "python " + convert_pkg_path + " -out " + dump_key + " -t " + file_format +
+                                      " -d " + dump_key + " -f NCHW -l " + input_files;
+        (void)(system(convert_command.c_str()) + 1);
+      } catch (pybind11::error_already_set &e) {
+        MS_LOG(EXCEPTION) << "Can't find package mindspore.offline_debug.convert_async";
+      }
+
       DIR *d_handle;
       d_handle = opendir(dump_key.c_str());
       if (d_handle != nullptr) {
@@ -629,6 +636,7 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std:
       d = opendir(specific_dump_dir.c_str());
       if (d != nullptr) {
         struct dirent *dir = nullptr;
+        bool found_file = false;
         while ((dir = readdir(d)) != NULL) {
           if (dir->d_type == DT_REG) {
             std::string file_name = dir->d_name;
@@ -659,7 +667,12 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std:
             infile.close();
             AddToTensorData(backend_name[i], slot[i], iteration[i], device_id[i], root_graph_id[i], data_size,
                             type_name, shape, buffer, result_list);
+            found_file = true;
           }
+        }
+        if (!found_file) {
+          AddToTensorData(backend_name[i], slot[i], iteration[i], device_id[i], root_graph_id[i], 0, type_name, shape,
+                          buffer, result_list);
         }
       } else {
         MS_LOG(INFO) << "directory does not exist!";

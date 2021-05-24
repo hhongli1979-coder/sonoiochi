@@ -17,39 +17,76 @@
 #include "tools/converter/converter.h"
 #include <memory>
 #include <vector>
+#include <set>
 #include "tools/converter/converter_flags.h"
 #include "src/common/log_adapter.h"
 #include "tools/common/storage.h"
-#include "parser/caffe/caffe_converter.h"
-#include "parser/tflite/tflite_converter.h"
-#include "parser/onnx/onnx_converter.h"
-#include "parser/tf/tf_converter.h"
 #include "tools/anf_exporter/anf_exporter.h"
 #include "include/version.h"
 #include "src/train/train_populate_parameter.h"
+#include "tools/converter/registry/model_parser_registry.h"
+#include "src/common/dynamic_library_loader.h"
+#include "tools/converter/parser/parser_utils.h"
+#include "tools/optimizer/fusion/squeeze_fusion.h"
+#include "tools/optimizer/graph/conv1d_weight_expanding_pass.h"
+#include "tools/optimizer/graph/primitive_adjust_pass.h"
+#include "tools/optimizer/graph/mindir_adjust_pass.h"
 
 namespace mindspore {
 namespace lite {
-using FmkType = converter::FmkType;
-
-MindsporeImporter::MindsporeImporter() { kernel::PopulateTrainParameters(); }
-
-std::unique_ptr<Converter> Converter::CreateConverter(converter::FmkType fmk) {
-  switch (fmk) {
-    case FmkType::FmkType_MS:
-      return std::make_unique<MindsporeImporter>();
-    case FmkType::FmkType_CAFFE:
-      return std::make_unique<CaffeConverter>();
-    case FmkType::FmkType_TFLITE:
-      return std::make_unique<TfliteConverter>();
-    case FmkType::FmkType_ONNX:
-      return std::make_unique<OnnxConverter>();
-    case FmkType::FmkType_TF:
-      return std::make_unique<TFConverter>();
-    default: {
-      return nullptr;
+STATUS Converter::AdjustForMindir(const FuncGraphPtr &func_graph, const converter::Flags &flag) {
+  std::set<FuncGraphPtr> all_func_graphs = {};
+  GetAllFuncGraph(func_graph, &all_func_graphs);
+  // adjust for mindir
+  for (auto fg : all_func_graphs) {
+    auto primitive_adjust_pass = std::make_shared<opt::PrimitiveAdjustPass>();
+    primitive_adjust_pass->SetFmkType(flag.fmk);
+    if (!primitive_adjust_pass->Run(fg)) {
+      MS_LOG(ERROR) << "primitive adjust failed.";
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+      return RET_ERROR;
+    }
+    auto mindir_adjust_pass = std::make_shared<opt::MindirAdjustPass>();
+    mindir_adjust_pass->SetFmkType(flag.fmk);
+    mindir_adjust_pass->SetQuantType(flag.quantType);
+    mindir_adjust_pass->SetTrainFlag(flag.trainModel);
+    if (!mindir_adjust_pass->Run(fg)) {
+      MS_LOG(ERROR) << "mindir adjust failed.";
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+      return RET_ERROR;
     }
   }
+  return RET_OK;
+}
+
+FuncGraphPtr Converter::BuildFuncGraph(const converter::Flags &flag) {
+  FuncGraphPtr func_graph = nullptr;
+  if (flag.fmk == converter::FmkType::FmkType_MS) {
+    kernel::PopulateTrainParameters();
+    func_graph = LoadMindIR(flag.modelFile);
+    if (func_graph == nullptr) {
+      MS_LOG(ERROR) << "get funcGraph failed for fmk:MINDIR";
+      return nullptr;
+    }
+    func_graph->set_attr("graph_name", MakeValue("main_graph"));
+    func_graph->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_MS)));
+    if (AdjustForMindir(func_graph, flag) != RET_OK) {
+      MS_LOG(ERROR) << "AdjustForMindir failed.";
+      return nullptr;
+    }
+  } else {
+    model_parser_ = ModelParserRegistry::GetInstance()->GetModelParser(flag.fmkIn);
+    if (model_parser_ == nullptr) {
+      MS_LOG(ERROR) << "get funcGraph failed for fmk:" << flag.fmkIn;
+      return nullptr;
+    }
+    func_graph = model_parser_->Parse(flag.modelFile, flag.weightFile);
+  }
+  if (UpdateFuncGraphInputsAndOutputsDtype(func_graph) != RET_OK) {
+    MS_LOG(ERROR) << "update graph inputs and outputs dtype failed.";
+    return nullptr;
+  }
+  return func_graph;
 }
 
 schema::MetaGraphT *Converter::Convert(const std::unique_ptr<converter::Flags> &flag) {
@@ -57,7 +94,21 @@ schema::MetaGraphT *Converter::Convert(const std::unique_ptr<converter::Flags> &
     MS_LOG(ERROR) << "Input flag is nullptr";
     return nullptr;
   }
-  auto graph = BuildFuncGraph(flag->modelFile, flag->weightFile, flag->quantType);
+
+  // load plugin
+  if (!flag->pluginsPath.empty()) {
+    DynamicLibraryLoader dynamic_library_loader{};
+    for (auto &path : flag->pluginsPath) {
+      auto status = dynamic_library_loader.Open(path.c_str());
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "open dynamic library failed.";
+        return nullptr;
+      }
+      dynamic_library_loader.Close();
+    }
+  }
+
+  auto graph = BuildFuncGraph(*flag);
   if (graph == nullptr) {
     MS_LOG(ERROR) << "Parser/Import model return nullptr";
     return nullptr;
@@ -110,16 +161,8 @@ int RunConverter(int argc, const char **argv) {
   }
   // Load graph
   MS_LOG(DEBUG) << "start reading model file";
-  auto converter = Converter::CreateConverter(flags->fmk);
-  if (converter == nullptr) {
-    oss.clear();
-    oss << "UNSUPPORTED FMKTYPE " << flags->fmk << ":" << RET_INPUT_PARAM_INVALID << " "
-        << GetErrorInfo(RET_INPUT_PARAM_INVALID);
-    MS_LOG(ERROR) << oss.str();
-    std::cout << oss.str() << std::endl;
-    return RET_INPUT_PARAM_INVALID;
-  }
-  auto meta_graph = converter->Convert(flags);
+  Converter cvt;
+  auto meta_graph = cvt.Convert(flags);
   NotSupportOp::GetInstance()->PrintOps();
   status = ReturnCode::GetSingleReturnCode()->status_code();
   if (meta_graph == nullptr) {

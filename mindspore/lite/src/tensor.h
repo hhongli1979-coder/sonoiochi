@@ -208,7 +208,7 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   void set_scale(float scale) { this->scale_ = scale; }
 
-  bool IsScale() const { return (fabs(this->scale_ - 1.0f) > 1.0e-05); }
+  bool IsScale() const { return (std::abs(this->scale_ - 1.0f) > 1.0e-05); }
 
  private:
   template <typename T>

@@ -738,25 +738,6 @@ AbstractBasePtr InferImplDynamicShape(const AnalysisEnginePtr &, const Primitive
   return tensor->ToAbstract();
 }
 
-AbstractBasePtr InferImplZerosLike(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                   const AbstractBasePtrList &args_spec_list) {
-  const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 1);
-  AbstractTensorPtr input_x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
-  ShapeVector x_shape = input_x->shape()->shape();
-  ShapeVector x_shape_min = input_x->shape()->min_shape();
-  if (x_shape_min.empty()) {
-    x_shape_min = x_shape;
-  }
-  ShapeVector x_shape_max = input_x->shape()->max_shape();
-  if (x_shape_max.empty()) {
-    x_shape_max = x_shape;
-  }
-
-  ShapePtr output_shape = std::make_shared<Shape>(x_shape, x_shape_min, x_shape_max);
-  return std::make_shared<AbstractTensor>(input_x->element(), output_shape);
-}
-
 AbstractBasePtr InferImplTranspose(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const AbstractBasePtrList &args_spec_list) {
   const std::string &op_name = primitive->name();
@@ -829,7 +810,7 @@ AbstractBasePtr InferImplReshape(const AnalysisEnginePtr &, const PrimitivePtr &
     if (it_second != shape.end()) {
       MS_LOG(EXCEPTION) << "At most one component of input shape can be -1";
     }
-    int index = std::distance(shape.begin(), it_first);
+    auto index = std::distance(shape.begin(), it_first);
     int infer_value = x_num;
     int infer_min_value = x_min_num;
     int infer_max_value = x_max_num;
@@ -1145,6 +1126,10 @@ AbstractBasePtr InferImplSort(const AnalysisEnginePtr &, const PrimitivePtr &pri
   ValuePtr axis_ptr = primitive->GetAttr("axis");
   int64_t axis = GetValue<int64_t>(axis_ptr);
   int64_t input_rank = input->shape()->shape().size();
+  if (input_rank == 0) {
+    MS_LOG(EXCEPTION) << "input must be a Tensor with dimension > 0.";
+  }
+
   if (!(axis >= -input_rank && axis < input_rank)) {
     MS_LOG(EXCEPTION) << "axis is not in the valid range [" << -input_rank << ", " << input_rank << ").";
   }

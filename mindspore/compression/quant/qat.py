@@ -193,7 +193,7 @@ class QuantizationAwareTraining(Quantizer):
         >>> quantizer = QuantizationAwareTraining(bn_fold=False, per_channel=[True, False], symmetric=[True, False])
         >>> net_qat = quantizer.quantize(net)
     """
-    __quant_op_name__ = ["Add", "Sub", "Mul", "RealDiv"]
+    __quant_op_name__ = ["Add", "Sub", "Mul", "RealDiv", "ReduceMean"]
 
     def __init__(self,
                  bn_fold=True,
@@ -336,9 +336,8 @@ class QuantizationAwareTraining(Quantizer):
                                                   symmetric=self.act_symmetric,
                                                   narrow_range=self.act_range,
                                                   optimize_option=self.optimize_option)
-            prefix = self._convert_op_name(prim_op.name)
             if network.param_prefix:
-                prefix = '.'.join([network.param_prefix, self._convert_op_name(prim_op.name)])
+                prefix = '.'.join([network.param_prefix, prefix])
             add_quant.update_parameters_name(prefix + '.')
             del network.__dict__[name]
             network.insert_child_to_cell(name, add_quant)
@@ -493,8 +492,15 @@ class QuantizationAwareTraining(Quantizer):
         """
         act_class = activation.__class__
         act_list = [nn.ReLU, nn.ReLU6, nn.Sigmoid]
+        neg_trunc_act_list = [nn.ReLU, nn.ReLU6]
         act_list_with_fake_before = [nn.LeakyReLU, nn.HSigmoid, nn.HSwish]
 
+        if act_class in neg_trunc_act_list and OptimizeOption.LEARNED_SCALE in self.optimize_option:
+            self.quant_config = self.quant_config._replace(
+                activation=self.quant_config.activation.partial_init(neg_trunc=True, narrow_range=False))
+            return quant.ActQuant(activation=activation,
+                                  quant_config=self.quant_config,
+                                  quant_dtype=self.act_dtype)
         if act_class in act_list:
             return quant.ActQuant(activation=activation,
                                   quant_config=self.quant_config,

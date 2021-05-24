@@ -55,7 +55,7 @@ int ConvolutionGradInputCPUKernelFp16::ReSize() {
   int n = conv_param->kernel_w_ * conv_param->kernel_h_ * conv_param->input_channel_ / conv_param->group_;
   int k = conv_param->output_channel_ / conv_param->group_;
   int thread_num = context_->thread_num_;
-  mat_alloc_ = MatSizeTotal(chunk_, n, k, 0);
+  mat_alloc_ = MatSizeTotalFp16(chunk_, n, k, 0);
   set_workspace_size((ws_size_ + mat_alloc_) * sizeof(float16_t) * thread_num);
   return RET_OK;
 }
