@@ -1097,7 +1097,7 @@ void GraphScheduler::LinkDataArrow(const GraphCompilerInfo &graph_compiler_info,
     LinkDataArrowForKernelActor(from_actor, to_actor, from_kernel_with_output_idx, to_kernel_with_input_idx);
   } else if (IsInternalParameter(from_kernel, graph)) {
     // Link data arrow for internal parameter, convert internal parameter to actor by internal parameter cache to link.
-    LinkDataArrowForInternalParameter(from_kernel, graph, to_actor, to_kernel_with_input_idx);
+    LinkDataArrowForInternalParameter(graph_compiler_info, from_kernel, graph, to_actor, to_kernel_with_input_idx);
   } else if (IsPersistentDeviceTensor(from_kernel)) {
     const auto devcie_tensor_store_key = FetchFrontNodeByBackendNode(from_kernel, graph);
     to_actor->device_tensor_store_keys_.emplace_back(to_kernel_with_input_idx.second, devcie_tensor_store_key.get());
