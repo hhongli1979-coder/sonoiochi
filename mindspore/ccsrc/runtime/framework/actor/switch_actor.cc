@@ -26,13 +26,16 @@ namespace runtime {
 
 void SwitchActor::RunOpData(OpDataPtr<DeviceTensor> input_data, OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
+  MS_LOG(ERROR) << "hello boy ************************************** SwitchActor::RunOpData";
   auto sequential_num = context->sequential_num_;
   input_op_datas_[sequential_num].emplace_back(input_data);
 
   // When all the inputs are collected, then allocate memory and callback launch.
   if (CheckLaunchCondition(context)) {
+    MS_LOG(ERROR) << "hello boy ************************************** SwitchActor::RunOpData";
     FetchInputDeviceTensor(context);
     SendOutput(context);
+    MS_LOG(ERROR) << "hello boy ************************************** SwitchActor::RunOpData";
   }
 }
 
