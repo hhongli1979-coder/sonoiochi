@@ -1052,7 +1052,7 @@ std::vector<KernelActorPtr> GraphScheduler::BuildNoInputKernelActor(const ActorS
   return no_input_kernel_actors;
 }
 
-void GraphScheduler::LinkDataArrow(const GraphCompilerInfo &graph_compiler_info, , const ActorSet *actor_set,
+void GraphScheduler::LinkDataArrow(const GraphCompilerInfo &graph_compiler_info, const ActorSet *actor_set,
                                    const KernelGraphPtr &graph, KernelWithIndex from_kernel_with_output_idx,
                                    KernelWithIndex to_kernel_with_input_idx, const TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(actor_set);
