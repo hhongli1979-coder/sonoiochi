@@ -889,6 +889,7 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(
   size_t data_node_position = 0;
   std::unordered_map<AnfNodePtr, size_t> front_node_position_temp_map;
 
+  MS_LOG(ERROR) << "hello boy ********************************************** BuildDataSourceActor";
   for (size_t i = 0; i < graph_compiler_info.graphs_.size(); ++i) {
     const auto &graph = graph_compiler_info.graphs_[i];
     const auto &device_context = graph_compiler_info.device_contexts_[i];
@@ -962,6 +963,7 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(
     }
   }
 
+  MS_LOG(ERROR) << "hello boy ********************************************** BuildDataSourceActor";
   std::vector<AnfNodePtr> control_node_parameters =
     FetchControlNodeParameter(graph_compiler_info.origin_parameters_order_);
   MS_LOG(ERROR) << "hello boy ********************************************** BuildDataSourceActor";
