@@ -173,11 +173,12 @@ class GraphScheduler {
 
   // The processing of actors link statically.
   // The gather of linking data allows of kernel, it will call following functions by the different from actor type.
-  void LinkDataArrow(KernelActor *to_actor, const ActorSet *actor_set, const KernelGraphPtr &graph,
-                     KernelWithIndex from_kernel_with_output_idx, KernelWithIndex to_kernel_with_input_idx,
-                     const TensorPtr &tensor);
+  void LinkDataArrow(const GraphCompilerInfo &graph_compiler_info, const ActorSet *actor_set,
+                     const KernelGraphPtr &graph, KernelWithIndex from_kernel_with_output_idx,
+                     KernelWithIndex to_kernel_with_input_idx, const TensorPtr &tensor);
   // Link data arrows for internal parameter, convert internal parameter to actor by internal parameter cache to link.
-  void LinkDataArrowForInternalParameter(const AnfNodePtr &internal_parameter, const KernelGraphPtr &graph,
+  void LinkDataArrowForInternalParameter(const std::vector<AnfNodePtr> &host_parameters,
+                                         const AnfNodePtr &internal_parameter, const KernelGraphPtr &graph,
                                          KernelActor *to_actor, KernelWithIndex to_kernel_with_input_idx);
   // Link data arrows in the copy actor scene, insert the copy actor between from_actor and to_actor.
   void LinkDataArrowForCopyActor(OpActor<DeviceTensor> *from_actor, KernelActor *to_actor,

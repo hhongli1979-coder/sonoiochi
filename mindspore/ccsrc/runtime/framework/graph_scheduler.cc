@@ -612,7 +612,7 @@ void GraphScheduler::PrepareRun(const ActorSet *actor_set, const GraphCompilerIn
       if (IsPersistentDeviceTensor(input_node)) {
         // Prepare the device data for weights.
         PrepareDataForWeightNode(input_node, input_tensor, device_context, graph);
-      } else if (IsHostQueueDSActor(input_node, graph)) {
+      } else if (IsHostQueueDSActor(input_node, graph, graph_compiler_info.origin_parameters_order_)) {
         PrepareDataForHostDataSourceActor(host_data_source_actor, input_node, input_tensor, &host_tensors);
       }
     }
@@ -746,7 +746,7 @@ void GraphScheduler::CacheGraphOutputToActor(const GraphCompilerInfo &graph_comp
       } else if (IsDeviceQueueDSActor(output_kernel)) {
         std::string actor_name = graph_compiler_info.name_ + "_DeviceDSActor" + "_" + std::to_string(graph->graph_id());
         actor = FetchActor(actor_name);
-      } else if (IsHostQueueDSActor(output_kernel, graph)) {
+      } else if (IsHostQueueDSActor(output_kernel, graph, graph_compiler_info.origin_parameters_order_)) {
         actor = FetchActor(graph_compiler_info.name_ + "_HostDSActor");
         const auto &host_ds_actor = dynamic_cast<HostQueueDataSourceActor *>(actor);
         MS_EXCEPTION_IF_NULL(host_ds_actor);
@@ -795,7 +795,8 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
         KernelWithIndex to_kernel_with_input_idx = std::make_pair(kernel, i);
         const auto &tensor = FetchInputTensor(graph_compiler_info, index, i);
         // The gather of linking data allows of kernel by the different from kernel type.
-        LinkDataArrow(kernel_actor, actor_set, graph, from_kernel_with_output_idx, to_kernel_with_input_idx, tensor);
+        LinkDataArrow(graph_compiler_info, actor_set, graph, from_kernel_with_output_idx, to_kernel_with_input_idx,
+                      tensor);
       }
     }
   }
@@ -886,7 +887,7 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
     for (size_t j = 0; j < input_nodes.size(); j++) {
       const auto &input_node = input_nodes[j];
       MS_EXCEPTION_IF_NULL(input_node);
-      if (IsHostQueueDSActor(input_node, graph)) {
+      if (IsHostQueueDSActor(input_node, graph, graph_compiler_info.origin_parameters_order_)) {
         // There is device address in tensor, indicating the input tensor is certain kernel's output,
         // so it's unnecessary to put the input node to host queue data source actor.
         bool tensor_has_device_address =
@@ -1051,12 +1052,14 @@ std::vector<KernelActorPtr> GraphScheduler::BuildNoInputKernelActor(const ActorS
   return no_input_kernel_actors;
 }
 
-void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const ActorSet *actor_set, const KernelGraphPtr &graph,
-                                   KernelWithIndex from_kernel_with_output_idx,
+void GraphScheduler::LinkDataArrow(const GraphCompilerInfo &graph_compiler_info, , const ActorSet *actor_set,
+                                   const KernelGraphPtr &graph, KernelWithIndex from_kernel_with_output_idx,
                                    KernelWithIndex to_kernel_with_input_idx, const TensorPtr &tensor) {
-  MS_EXCEPTION_IF_NULL(to_actor);
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(graph);
+
+  auto to_actor = dynamic_cast<KernelActor *>(FetchActor(to_kernel_with_input_idx.first->fullname_with_scope()));
+  MS_EXCEPTION_IF_NULL(to_actor);
 
   auto from_kernel = from_kernel_with_output_idx.first;
   MS_LOG(ERROR) << "hello boy ***************************************** link kernel:"
@@ -1067,7 +1070,7 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const ActorSet *actor_
     std::string actor_name = actor_set->name_ + "_DeviceDSActor" + "_" + std::to_string(graph->graph_id());
     const auto &from_actor = dynamic_cast<DeviceQueueDataSourceActor *>(FetchActor(actor_name));
     LinkDataArrowForDeviceDSActor(from_actor, to_actor, from_kernel_with_output_idx, to_kernel_with_input_idx);
-  } else if (front_node!=nullptr && IsGatherActor(front_node, actor_name_to_actor_)) {
+  } else if (front_node != nullptr && IsGatherActor(front_node, actor_name_to_actor_)) {
     MS_LOG(ERROR) << "hello boy ***************************************** kernel:"
                   << AnfAlgo::GetNodeDebugString(from_kernel) << " is a gather actor";
     auto func_graph = GetFuncgraphByBackendNode(from_kernel);
@@ -1077,7 +1080,7 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const ActorSet *actor_
     auto actor_name = func_graph->ToString();
     const auto &from_actor = dynamic_cast<GatherActor *>(FetchActor(actor_name));
     LinkDataArrowForGatherActor(from_actor, to_actor, from_kernel_with_output_idx, to_kernel_with_input_idx);
-  } else if (IsHostQueueDSActor(from_kernel, graph)) {
+  } else if (IsHostQueueDSActor(from_kernel, graph, graph_compiler_info.origin_parameters_order_)) {
     bool tensor_has_device_address =
       tensor != nullptr && (std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address()) != nullptr);
     if (tensor_has_device_address) {
@@ -1103,7 +1106,8 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const ActorSet *actor_
   }
 }
 
-void GraphScheduler::LinkDataArrowForInternalParameter(const AnfNodePtr &internal_parameter,
+void GraphScheduler::LinkDataArrowForInternalParameter(const std::vector<AnfNodePtr> &host_parameters,
+                                                       const AnfNodePtr &internal_parameter,
                                                        const KernelGraphPtr &graph, KernelActor *to_actor,
                                                        KernelWithIndex to_kernel_with_input_idx) {
   MS_EXCEPTION_IF_NULL(internal_parameter);
@@ -1138,7 +1142,7 @@ void GraphScheduler::LinkDataArrowForInternalParameter(const AnfNodePtr &interna
     auto from_actor = dynamic_cast<KernelActor *>(actor_pair.first);
     auto from_kernel_with_output_idx = KernelWithIndex(from_actor->kernel_, actor_pair.second);
     LinkDataArrowForKernelActor(from_actor, to_actor, from_kernel_with_output_idx, to_kernel_with_input_idx);
-  } else if (IsHostQueueDSActor(front_output_node, graph)) {
+  } else if (IsHostQueueDSActor(front_output_node, graph, host_parameters)) {
     auto from_actor = dynamic_cast<HostQueueDataSourceActor *>(actor_pair.first);
     auto from_kernel_with_output_idx = KernelWithIndex(from_actor->data_nodes_[actor_pair.second], 0);
     LinkDataArrowForHostDSActor(from_actor, to_actor, from_kernel_with_output_idx, to_kernel_with_input_idx);
@@ -1552,7 +1556,7 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
       std::string actor_name;
       DataSourceActor *from_actor = nullptr;
       size_t from_actor_output_index = 0;
-      if (IsHostQueueDSActor(output_with_index.first, graph)) {
+      if (IsHostQueueDSActor(output_with_index.first, graph, graph_compiler_info.origin_parameters_order_)) {
         actor_name = graph_compiler_info.name_ + "_HostDSActor";
         const auto &host_queue_ds_actor = dynamic_cast<HostQueueDataSourceActor *>(FetchActor(actor_name));
         from_actor_output_index = host_queue_ds_actor->FetchDataNodePosition(output_with_index.first);
