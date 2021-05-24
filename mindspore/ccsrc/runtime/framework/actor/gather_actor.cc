@@ -57,15 +57,22 @@ void GatherActor::Initialize(const FrontToBackendNodeWithContext &front_to_backe
 }
 
 void GatherActor::RunOpData(OpDataPtr<DeviceTensor> input_data, OpContext<DeviceTensor> *context) {
+  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::RunOpData";
   MS_EXCEPTION_IF_NULL(context);
 
+  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::RunOpData";
   auto sequential_num = context->sequential_num_;
   input_op_datas_[sequential_num].emplace_back(input_data);
 
+  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::RunOpData";
   if (CheckLaunchCondition(context)) {
+    MS_LOG(ERROR) << "hello boy ************************************** GatherActor::RunOpData";
     FetchInputDeviceTensor(context);
+    MS_LOG(ERROR) << "hello boy ************************************** GatherActor::RunOpData";
     SendOutput(context);
+    MS_LOG(ERROR) << "hello boy ************************************** GatherActor::RunOpData";
     FreeMemory(context);
+    MS_LOG(ERROR) << "hello boy ************************************** GatherActor::RunOpData";
   }
 }
 
