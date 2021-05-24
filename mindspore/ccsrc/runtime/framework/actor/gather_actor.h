@@ -42,7 +42,6 @@ class GatherActor : public OpActor<DeviceTensor> {
   size_t FetchDataNodePosition(const AnfNodePtr &data_node) const;
 
   void RunOpData(OpDataPtr<DeviceTensor> input_data, OpContext<DeviceTensor> *context) override;
-  void FreeMemory(OpContext<DeviceTensor> *context) override;
  private:
   friend class GraphScheduler;
 
@@ -50,6 +49,7 @@ class GatherActor : public OpActor<DeviceTensor> {
   // Check whether satisfy the condition for launch.
   bool CheckLaunchCondition(OpContext<DeviceTensor> *context) const;
   void SendOutput(OpContext<DeviceTensor> *context) const;
+  void FreeMemory(OpContext<DeviceTensor> *context);
 
   // When the result of the graph is sent to the output actor, the gather actor of the graph needs 
   // to send branch_id to the output actor to determine the corresponding weight.

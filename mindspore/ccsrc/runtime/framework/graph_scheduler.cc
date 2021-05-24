@@ -565,7 +565,7 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
   }
 }
 
-void GraphScheduler::PrepareDataForHostDataSourceActor(HostQueueDataSourceActor *actor, const AnfNodePtr &node,
+void PrepareDataForHostDataSourceActor(HostQueueDataSourceActor *actor, const AnfNodePtr &node,
                                                        const TensorPtr &tensor, std::vector<TensorPtr> *host_tensors) {
   MS_EXCEPTION_IF_NULL(actor);
 
@@ -628,13 +628,14 @@ void GraphScheduler::PrepareRun(const ActorSet *actor_set, const GraphCompilerIn
 
   std::vector<AnfNodePtr> control_node_parameters = FetchControlNodeParameter(graph_compiler_info.control_nodes_);
   const auto &tensors = input_tensors.back();
+  const auto &parameters = graph_compiler_info.origin_parameters_order_;
   for (size_t j = 0; j < control_node_parameters.size(); ++j) {
-    const auto &input_node = input_nodes[j];
+    const auto &input_node = control_node_parameters[j];
     const auto &input_tensor = tensors[j];
     MS_EXCEPTION_IF_NULL(input_node);
     if (IsPersistentDeviceTensor(input_node)) {
 
-    } else if (IsHostQueueDSActor(input_node, graph)) {
+    } else if (find(parameters.begin(), parameters.end(), input_node) != parameters.end()) {
       PrepareDataForHostDataSourceActor(host_data_source_actor, input_node, input_tensor, &host_tensors);
     }
   }
