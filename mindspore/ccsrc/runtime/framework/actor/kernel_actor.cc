@@ -28,10 +28,12 @@ void KernelActor::RunOpData(OpDataPtr<DeviceTensor> input_data, OpContext<Device
   input_op_datas_[sequential_num].emplace_back(input_data);
   // When all the inputs are collected, then allocate memory and callback launch.
   if (CheckLaunchCondition(context)) {
+    MS_LOG(ERROR) << "hello boy ************************************ KernelActor::RunOpData";
     FetchInputDeviceTensor(context);
     FetchOutputDeviceTensor();
     FetchWorkspaceDeviceTensor();
     AllocateMemory(context);
+    MS_LOG(ERROR) << "hello boy ************************************ KernelActor::RunOpData";
   }
 }
 
@@ -100,7 +102,9 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
   //  is in front of AllocateMemory of the next actor.  One is to reuse the memory more fully, the other is to ensure
   //  the execution order and avoid the illegal memory timing problem.
   FreeMemory(context);
+  MS_LOG(ERROR) << "hello boy ************************************ KernelActor::OnMemoryAllocFinish";
   SendOutput(context);
+  MS_LOG(ERROR) << "hello boy ************************************ KernelActor::OnMemoryAllocFinish";
 }
 
 bool KernelActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
