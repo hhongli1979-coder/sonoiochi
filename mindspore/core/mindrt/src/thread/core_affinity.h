@@ -32,6 +32,7 @@ class CoreAffinity {
 
   int BindThreads(const std::vector<Worker *> &workers, const std::vector<int> &core_list);
   int BindThreads(const std::vector<Worker *> &workers, BindMode bind_mode) const;
+  int BindProcess(BindMode bind_mode) const;
 
  private:
   CoreAffinity() = default;
@@ -39,7 +40,7 @@ class CoreAffinity {
 
   int BindThreadsToCoreList(const std::vector<Worker *> &workers) const;
   int FreeScheduleThreads(const std::vector<Worker *> &workers) const;
-  int SetAffinity(pthread_t thread_id, cpu_set_t *cpuSet) const;
+  int SetAffinity(const pthread_t &thread_id, cpu_set_t *cpu_set) const;
   int SortCPUProcessors();
 
   // bind_id contains the CPU cores to bind
