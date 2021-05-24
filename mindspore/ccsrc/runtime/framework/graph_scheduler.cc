@@ -589,12 +589,13 @@ void GraphScheduler::PrepareRun(const ActorSet *actor_set, const GraphCompilerIn
   if (host_data_source_actor != nullptr) {
     host_tensors.resize(host_data_source_actor->data_nodes_.size());
   }
-
+  MS_LOG(ERROR) << "hello boy *************************************************** PrepareRun";
   for (size_t i = 0; i < graph_compiler_info.graphs_.size(); ++i) {
     const auto &graph = graph_compiler_info.graphs_[i];
     const auto &device_context = graph_compiler_info.device_contexts_[i];
     MS_EXCEPTION_IF_NULL(graph);
 
+    MS_LOG(ERROR) << "hello boy *************************************************** PrepareRun";
     // 1.Prepare the data of device tensor store(value nodes of graph).
     for (const auto &value_node : graph->graph_value_nodes()) {
       if (AnfAlgo::OutputAddrExist(value_node, 0)) {
@@ -602,21 +603,28 @@ void GraphScheduler::PrepareRun(const ActorSet *actor_set, const GraphCompilerIn
       }
     }
 
+    MS_LOG(ERROR) << "hello boy *************************************************** PrepareRun";
     // 1.Prepare the data of device tensor store(weights of graph), and fill host tensors for non weighted parameters.
     const auto &input_nodes = graph->input_nodes();
     const auto &tensors = input_tensors[i];
+    MS_LOG(ERROR) << "hello boy *************************************************** PrepareRun";
     for (size_t j = 0; j < input_nodes.size(); ++j) {
+      MS_LOG(ERROR) << "hello boy *************************************************** PrepareRun";
       const auto &input_node = input_nodes[j];
       const auto &input_tensor = tensors[j];
       MS_EXCEPTION_IF_NULL(input_node);
       if (IsPersistentDeviceTensor(input_node)) {
         // Prepare the device data for weights.
+        MS_LOG(ERROR) << "hello boy *************************************************** PrepareRun";
         PrepareDataForWeightNode(input_node, input_tensor, device_context, graph);
       } else if (IsHostQueueDSActor(input_node, graph, graph_compiler_info.origin_parameters_order_)) {
+        MS_LOG(ERROR) << "hello boy *************************************************** PrepareRun";
         PrepareDataForHostDataSourceActor(host_data_source_actor, input_node, input_tensor, &host_tensors);
       }
+      MS_LOG(ERROR) << "hello boy *************************************************** PrepareRun";
     }
 
+    MS_LOG(ERROR) << "hello boy *************************************************** PrepareRun";
     // 2.Prepare the continuous memory for communication kernel.
     for (const auto &kernel : graph->execution_order()) {
       if (AnfAlgo::IsCommunicationOp(kernel)) {
@@ -626,20 +634,26 @@ void GraphScheduler::PrepareRun(const ActorSet *actor_set, const GraphCompilerIn
     }
   }
 
+  MS_LOG(ERROR) << "hello boy *************************************************** PrepareRun";
   std::vector<AnfNodePtr> control_node_parameters = FetchControlNodeParameter(graph_compiler_info.control_nodes_);
   const auto &tensors = input_tensors.back();
   const auto &parameters = graph_compiler_info.origin_parameters_order_;
+  MS_LOG(ERROR) << "hello boy *************************************************** PrepareRun";
   for (size_t j = 0; j < control_node_parameters.size(); ++j) {
+    MS_LOG(ERROR) << "hello boy *************************************************** PrepareRun";
     const auto &input_node = control_node_parameters[j];
     const auto &input_tensor = tensors[j];
     MS_EXCEPTION_IF_NULL(input_node);
     if (IsPersistentDeviceTensor(input_node)) {
-
+      MS_LOG(ERROR) << "hello boy *************************************************** PrepareRun";
     } else if (find(parameters.begin(), parameters.end(), input_node) != parameters.end()) {
+      MS_LOG(ERROR) << "hello boy *************************************************** PrepareRun";
       PrepareDataForHostDataSourceActor(host_data_source_actor, input_node, input_tensor, &host_tensors);
     }
+    MS_LOG(ERROR) << "hello boy *************************************************** PrepareRun";
   }
 
+  MS_LOG(ERROR) << "hello boy *************************************************** PrepareRun";
   // 3.Prepare the data of host tensor queue(non weighted parameters of graph).
   if (host_data_source_actor != nullptr) {
     const auto &host_tensor_queue = FetchHostQueue(actor_set->name_);
