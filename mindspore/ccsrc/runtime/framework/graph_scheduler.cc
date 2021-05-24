@@ -1233,6 +1233,7 @@ void GraphScheduler::LinkDataArrowForActorInput(const GraphCompilerInfo &graph_c
 
     std::string actor_name = graph_compiler_info.name_ + "_HostDSActor";
     const auto &from_actor = dynamic_cast<HostQueueDataSourceActor *>(FetchActor(actor_name));
+    MS_EXCEPTION_IF_NULL(from_actor);
 
     auto backend_iter = front_to_backend_parameter.find(input_node);
     if (backend_iter == front_to_backend_parameter.end()) {
@@ -1240,7 +1241,11 @@ void GraphScheduler::LinkDataArrowForActorInput(const GraphCompilerInfo &graph_c
     }
 
     auto &data_nodes = from_actor->data_nodes_;
-    auto iter = find(data_nodes.begin(), data_nodes.end(), backend_iter->second.first);
+    MS_LOG(ERROR) << "hello boy ******************************* LinkDataArrowForActorInput";
+    const auto &backend_node = backend_iter->second.first;
+    MS_LOG(ERROR) << "hello boy ******************************* LinkDataArrowForActorInput";
+    auto iter = find(data_nodes.begin(), data_nodes.end(), backend_node);
+    MS_LOG(ERROR) << "hello boy ******************************* LinkDataArrowForActorInput";
     size_t position = 0;
     if (iter != data_nodes.end()) {
       position = iter - data_nodes.begin();
