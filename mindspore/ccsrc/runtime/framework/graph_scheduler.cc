@@ -981,7 +981,7 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(
 
   MS_LOG(ERROR) << "hello boy ********************************************** BuildDataSourceActor";
   std::vector<AnfNodePtr> control_node_parameters =
-    FetchControlNodeParameter(graph_compiler_info.origin_parameters_order_);
+    FetchControlNodeParameter(graph_compiler_info.control_nodes_);
   MS_LOG(ERROR) << "hello boy ********************************************** BuildDataSourceActor";
   for (const auto parameter : control_node_parameters) {
     MS_LOG(ERROR) << "hello boy ********************************************** BuildDataSourceActor";
