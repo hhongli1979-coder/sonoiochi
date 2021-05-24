@@ -1020,7 +1020,8 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(
       host_queue_ds_actor->data_node_position_map_.emplace(parameter, iter - host_queue_ds_actor->data_nodes_.begin());
     } else {
       host_queue_ds_actor->data_node_position_map_.emplace(parameter, host_queue_ds_actor->data_nodes_.size());
-      MS_LOG(ERROR) << "hello boy ********************************************** BuildDataSourceActor";
+      MS_LOG(ERROR) << "hello boy ********************************************** BuildDataSourceActor push node"
+                    << AnfAlgo::GetNodeDebugString(parameter) << " pos:" << host_queue_ds_actor->data_nodes_.size();
       host_queue_ds_actor->data_nodes_.emplace_back(backend_iter->second.first);
       MS_LOG(ERROR) << "hello boy ********************************************** BuildDataSourceActor";
       host_queue_ds_actor->device_contexts_.emplace_back(backend_iter->second.second);
