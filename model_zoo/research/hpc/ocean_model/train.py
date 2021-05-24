@@ -31,6 +31,7 @@ parser.add_argument('--step', type=int, default=10, help='time step')
 args_gomo = parser.parse_args()
 
 context.set_context(mode=context.GRAPH_MODE, device_target="GPU", save_graphs=False, enable_graph_kernel=True)
+context.set_context(graph_kernel_flags="--opt_level=1, --enable_parallel_fusion, --enable_stitch_fusion")
 
 if __name__ == "__main__":
     variable = read_nc(args_gomo.file_path)
