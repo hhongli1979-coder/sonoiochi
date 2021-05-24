@@ -34,8 +34,10 @@ size_t GatherActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
 
 void GatherActor::Initialize(const FrontToBackendNodeWithContext &front_to_backend_parameter) {
   input_datas_num_ = data_nodes_.size();
+  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
 
   for (size_t i = 0; i < input_datas_num_; ++i) {
+    MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
     const auto &node = data_nodes_[i];
     auto iter = front_to_backend_parameter.find(node);
     if (iter == front_to_backend_parameter.end()) {
@@ -53,7 +55,9 @@ void GatherActor::Initialize(const FrontToBackendNodeWithContext &front_to_backe
     device_tensors_[i] = device_context->CreateDeviceAddress(nullptr, tensor_size,
                                                              AnfAlgo::GetOutputFormat(backend_node, 0), output_type_id);
     device_contexts_[i] = device_context;
+    MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
   }
+  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
 }
 
 void GatherActor::RunOpData(OpDataPtr<DeviceTensor> input_data, OpContext<DeviceTensor> *context) {
