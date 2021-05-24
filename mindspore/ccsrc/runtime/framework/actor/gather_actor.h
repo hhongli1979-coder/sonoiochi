@@ -45,6 +45,7 @@ class GatherActor : public OpActor<DeviceTensor> {
  private:
   friend class GraphScheduler;
 
+  void FetchInputDeviceTensor(OpContext<DeviceTensor> *context);
   // Check whether satisfy the condition for launch.
   bool CheckLaunchCondition(OpContext<DeviceTensor> *context) const;
   void SendOutput(OpContext<DeviceTensor> *context) const;

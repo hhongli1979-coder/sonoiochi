@@ -52,7 +52,7 @@ void GatherActor::Initialize(const FrontToBackendNodeWithContext &front_to_backe
     size_t tensor_size = AnfAlgo::GetOutputTensorMemSize(backend_node, 0);
     device_tensors_[i] = device_context->CreateDeviceAddress(nullptr, tensor_size,
                                                              AnfAlgo::GetOutputFormat(backend_node, 0), output_type_id);
-    device_context_[i] = device_context;
+    device_contexts_[i] = device_context;
   }
 }
 
@@ -64,6 +64,8 @@ void GatherActor::RunOpData(OpDataPtr<DeviceTensor> input_data, OpContext<Device
 
   if (CheckLaunchCondition(context)) {
     FetchInputDeviceTensor(context);
+    SendOutput(context);
+    FreeMemory(context);
   }
 }
 
@@ -73,8 +75,9 @@ void GatherActor::SendOutput(OpContext<DeviceTensor> *context) const {
   // Send output data.
   for (auto &op_arrow : output_op_arrows_) {
     MS_EXCEPTION_IF_NULL(op_arrow);
-    if (IntToSize(op_arrow->from_output_index_) >= output_device_tensors_.size()) {
-      std::string error_info = "The output index is out of range: " + kernel_->ToString();
+    if (IntToSize(op_arrow->from_output_index_) >= device_tensors_.size()) {
+      std::string error_info = "The output index is out of range: " + std::to_string(op_arrow->from_output_index_) +
+                               " total size:" + std::to_string(device_tensors_.size());
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
     auto device_address = device_tensors_[op_arrow->from_output_index_];
@@ -125,6 +128,12 @@ bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
     }
   }
   return true;
+}
+
+void GatherActor::FreeMemory(OpContext<DeviceTensor> *context) {
+  auto data_iter = input_op_datas_.find(context->sequential_num_);
+  std::vector<DeviceTensor *> free_list(data_iter->second);
+  Async(memory_manager_aid_, &MemoryManagerActor::FreeMemory, free_list, device_context_, context);
 }
 
 }  // namespace runtime
