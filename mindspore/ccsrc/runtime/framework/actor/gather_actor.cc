@@ -132,8 +132,10 @@ bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
 
 void GatherActor::FreeMemory(OpContext<DeviceTensor> *context) {
   auto data_iter = input_op_datas_.find(context->sequential_num_);
-  std::vector<DeviceTensor *> free_list(data_iter->second);
-  Async(memory_manager_aid_, &MemoryManagerActor::FreeMemory, free_list, device_context_, context);
+  auto data_list = data_iter->second;
+  std::vector<DeviceTensor *> free_list;
+  for_each(data_list.begin(), data_list.end(), [&free_list](auto data) { free_list.emplace_back(data->data_); });
+  Async(memory_manager_aid_, &MemoryManagerActor::FreeMemory, free_list, device_contexts_[0], context);
 }
 
 }  // namespace runtime
