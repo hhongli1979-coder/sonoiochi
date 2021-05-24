@@ -26,11 +26,14 @@ parser = argparse.ArgumentParser(description='Image classification')
 parser.add_argument('--net', type=str, default=None, help='Resnet Model, either resnet18, '
                                                           'resnet50 or resnet101')
 parser.add_argument('--dataset', type=str, default=None, help='Dataset, either cifar10 or imagenet2012')
-
 parser.add_argument('--checkpoint_path', type=str, default=None, help='Checkpoint file path')
 parser.add_argument('--dataset_path', type=str, default=None, help='Dataset path')
 parser.add_argument('--device_target', type=str, default='Ascend', choices=("Ascend", "GPU", "CPU"),
                     help="Device target, support Ascend, GPU and CPU.")
+parser.add_argument('--modelart', type=str, default=None, help='use modelart or not')
+parser.add_argument('--ckpt_url', type=str, default=None, help='location of ckpt')
+parser.add_argument('--train_url', type=str, default=None, help='Location of train log')
+parser.add_argument('--data_url', type=str, default=None, help='Dataset imagenet2012')
 args_opt = parser.parse_args()
 
 set_seed(1)
@@ -46,7 +49,10 @@ if args_opt.net in ("resnet18", "resnet50"):
     else:
         from src.config import config2 as config
         from src.dataset import create_dataset2 as create_dataset
-
+elif args_opt.net == "resnet34":
+    from src.resnet import resnet34 as resnet
+    from src.config import config_resnet34 as config
+    from src.dataset import create_dataset_resnet34 as create_dataset
 elif args_opt.net == "resnet101":
     from src.resnet import resnet101 as resnet
     from src.config import config3 as config
@@ -66,17 +72,41 @@ if __name__ == '__main__':
         context.set_context(device_id=device_id)
 
     # create dataset
-    dataset = create_dataset(dataset_path=args_opt.dataset_path, do_train=False, batch_size=config.batch_size,
-                             target=target)
+    if args_opt.net == "resnet34":
+        if args_opt.modelart:
+            import moxing as mox
+            data_path = '/cache/data_path'
+            mox.file.copy_parallel(src_url=args_opt.data_url, dst_url=data_path)
+            tar_command = "tar -xvf /cache/data_path/imagenet_original.tar.gz -C /cache/data_path/"
+            os.system(tar_command)
+            data_path = '/cache/data_path/imagenet_original/'
+        else:
+            data_path = args_opt.data_url
+        data_path = os.path.join(data_path, 'val')
+        dataset = create_dataset(dataset_path=data_path, do_train=False, batch_size=config.batch_size)
+    else:
+        dataset = create_dataset(dataset_path=args_opt.dataset_path, do_train=False, batch_size=config.batch_size,
+                                 target=target)
     step_size = dataset.get_dataset_size()
 
     # define net
     net = resnet(class_num=config.class_num)
 
     # load checkpoint
-    param_dict = load_checkpoint(args_opt.checkpoint_path)
-    load_param_into_net(net, param_dict)
-    net.set_train(False)
+    if args_opt.net == "resnet34":
+        if args_opt.modelart:
+            import moxing as mox
+            ckpt_path = '/cache/ckpt_path/'
+            mox.file.copy_parallel(src_url=args_opt.ckpt_url, dst_url=ckpt_path)
+            param_dict = load_checkpoint("/cache/ckpt_path/resnet-90_625.ckpt")
+        else:
+            param_dict = args_opt.checkpoint_path
+        load_param_into_net(net, param_dict)
+        net.set_train(False)
+    else:
+        param_dict = load_checkpoint(args_opt.checkpoint_path)
+        load_param_into_net(net, param_dict)
+        net.set_train(False)
 
     # define loss, model
     if args_opt.dataset == "imagenet2012":
