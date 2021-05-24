@@ -20,7 +20,7 @@ from mindspore import Tensor
 from mindspore.ops import composite as C
 from mindspore import context
 
-context.set_context(mode=context.GRAPH_MODE, save_graphs=False, device_target="Ascend")
+context.set_context(mode=context.GRAPH_MODE, save_graphs=False)
 
 
 class ForwardNet(nn.Cell):
@@ -32,7 +32,7 @@ class ForwardNet(nn.Cell):
 
     def construct(self, x, y):
         out = self.zero
-        i = self.i
+        i = 0
         while i < self.max_cycles:
             out = x * y + out
             i = i + 1
@@ -67,3 +67,4 @@ def test_backward():
     backward_net = BackwardNet(forward_net)
     grads = backward_net(x, y)
     print("grads:", grads)
+test_forward()
