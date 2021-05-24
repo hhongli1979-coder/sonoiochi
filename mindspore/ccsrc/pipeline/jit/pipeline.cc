@@ -49,6 +49,7 @@
 #include "utils/shape_utils.h"
 #include "utils/info.h"
 #include "load_mindir/load_model.h"
+#include "pipeline/jit/prim_bprop_optimizer.h"
 #if (ENABLE_CPU && !_WIN32)
 #include "ps/constants.h"
 #include "ps/util.h"
@@ -100,7 +101,8 @@ std::unordered_map<abstract::AbstractBasePtrList, int64_t, abstract::AbstractBas
 namespace {
 std::string GetBaseNameForIR(int64_t stage_idx, const std::string &action_name) {
   std::ostringstream oss;
-  oss << std::setfill('0') << std::setw(2) << stage_idx << "_" << action_name;
+  int spaces = 2;
+  oss << std::setfill('0') << std::setw(spaces) << stage_idx << "_" << action_name;
   return oss.str();
 }
 
@@ -1166,9 +1168,10 @@ void ClearResAtexit() {
   }
 #endif
   ad::g_k_prims.clear();
+  ad::ClearKPynativeCellStaticRes();
+  PrimBpropOptimizer::GetPrimBpropOptimizerInst().Clear();
 
   abstract::ClearPrimEvaluatorMap();
-  compile::ClearConvertCache();
   pipeline::GetMethodMap().clear();
   pipeline::GetAttrMap().clear();
   pipeline::ExecutorPy::ClearRes();

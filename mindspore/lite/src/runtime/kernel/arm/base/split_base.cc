@@ -26,9 +26,6 @@ using mindspore::schema::PrimitiveType_Split;
 
 namespace mindspore::kernel {
 int SplitBaseCPUKernel::Init() {
-  auto split_dim = param->split_dim_;
-  param->split_dim_ = split_dim >= 0 ? split_dim : in_tensors_.front()->shape().size() + split_dim;
-
   output_ptr_.resize(param->num_split_);
   for (size_t i = 0; i < output_ptr_.size(); i++) {
     output_ptr_.at(i) = nullptr;
@@ -51,6 +48,15 @@ int SplitBaseCPUKernel::ReSize() {
   param->strides_[input_shape.size() - 1] = 1;
   for (int i = input_shape.size() - 2; i >= 0; i--) {
     param->strides_[i] = param->strides_[i + 1] * input_shape.at(i + 1);
+  }
+
+  if (input_shape.at(param->split_dim_) == 0) {
+    MS_LOG(ERROR) << "input_shape[" << param->split_dim_ << "] must not be zero!";
+    return RET_ERROR;
+  }
+  if (param->strides_[param->split_dim_] == 0) {
+    MS_LOG(ERROR) << "param->strides_[" << param->split_dim_ << "] must not be zero!";
+    return RET_ERROR;
   }
 
   MS_ASSERT(static_cast<size_t>(param->split_dim_) < input_shape.size());

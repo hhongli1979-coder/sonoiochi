@@ -30,7 +30,7 @@ device_id: 0
 ckpt_file: ''
 dataset: "cora" # "Dataset."
 file_name: "gat"
-file_format: "AIR"
+file_format: 'MINDIR'
 
 ---
 # Config description for each option
