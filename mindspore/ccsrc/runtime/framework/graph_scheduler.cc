@@ -1287,14 +1287,14 @@ void GraphScheduler::LinkDataArrowForActorInput(const GraphCompilerInfo &graph_c
     MS_LOG(ERROR) << "hello boy ******************************* LinkDataArrowForActorInput";
     auto iter = from_actor->data_node_position_map_.find(input_node);
     MS_LOG(ERROR) << "hello boy ******************************* LinkDataArrowForActorInput";
-    if (iter == from_actor->data_nodes_.end()) {
+    if (iter == from_actor->data_node_position_map_.end()) {
       MS_LOG(EXCEPTION) << "Cannot find data node in data source actor, node:"
                         << AnfAlgo::GetNodeDebugString(backend_node);
     }
 
     auto op_arrow = std::make_shared<OpArrow>(iter->second, to_actor->GetAID(), to_index);
     from_actor->output_op_arrows_.emplace_back(op_arrow);
-    UpdateRefCount(from_actor->data_nodes_[position], 0);
+    UpdateRefCount(from_actor->data_nodes_[iter->second], 0);
   } else {
     MS_LOG(EXCEPTION) << "Cannot find actor of switch input_node:" << AnfAlgo::GetNodeDebugString(input_node);
   }
