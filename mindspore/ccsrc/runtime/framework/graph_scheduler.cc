@@ -964,28 +964,37 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(
 
   std::vector<AnfNodePtr> control_node_parameters =
     FetchControlNodeParameter(graph_compiler_info.origin_parameters_order_);
+  MS_LOG(ERROR) << "hello boy ********************************************** BuildDataSourceActor";
   for (const auto parameter : control_node_parameters) {
+    MS_LOG(ERROR) << "hello boy ********************************************** BuildDataSourceActor";
     auto backend_iter = front_to_backend_parameter.find(parameter);
     if (backend_iter == front_to_backend_parameter.end()) {
       MS_LOG(EXCEPTION) << "Cannot find backend node for front node:" << AnfAlgo::GetNodeDebugString(parameter);
     }
 
     if (host_queue_ds_actor == nullptr) {
+      MS_LOG(ERROR) << "hello boy ********************************************** BuildDataSourceActor";
       auto actor_name = graph_compiler_info.name_ + "_HostDSActor";
       MS_LOG(INFO) << "Create host queue data source actor: " << actor_name;
       host_queue_ds_actor = std::make_shared<HostQueueDataSourceActor>(actor_name, 1, memory_manager_aid_, host_queue);
       InsertActor(host_queue_ds_actor.get());
       data_source_actors.emplace_back(host_queue_ds_actor);
+      MS_LOG(ERROR) << "hello boy ********************************************** BuildDataSourceActor";
     }
 
+    MS_LOG(ERROR) << "hello boy ********************************************** BuildDataSourceActor";
     const auto &backend_node = backend_iter->second.first;
     auto iter = find(host_queue_ds_actor->data_nodes_.begin(), host_queue_ds_actor->data_nodes_.end(), backend_node);
 
+    MS_LOG(ERROR) << "hello boy ********************************************** BuildDataSourceActor";
     if (iter != host_queue_ds_actor->data_nodes_.end()) {
+      MS_LOG(ERROR) << "hello boy ********************************************** BuildDataSourceActor";
       host_queue_ds_actor->data_node_position_map_.emplace(parameter, iter - host_queue_ds_actor->data_nodes_.begin());
     } else {
       host_queue_ds_actor->data_node_position_map_.emplace(parameter, host_queue_ds_actor->data_nodes_.size());
+      MS_LOG(ERROR) << "hello boy ********************************************** BuildDataSourceActor";
       host_queue_ds_actor->data_nodes_.emplace_back(backend_iter->second.first);
+      MS_LOG(ERROR) << "hello boy ********************************************** BuildDataSourceActor";
       host_queue_ds_actor->device_contexts_.emplace_back(backend_iter->second.second);
     }
   }
