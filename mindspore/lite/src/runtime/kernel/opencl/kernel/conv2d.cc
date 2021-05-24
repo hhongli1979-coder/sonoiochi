@@ -182,6 +182,10 @@ void Conv2DOpenCLKernel::SetBlockSize() {
     block_size = std::min(block_size, 4);
   }
 
+  if (use_fp16_ && CO_SLICES_ >= 128 && OH_ >= 10 && OW_ >= 10) {
+    block_size = 8;
+  }
+
   if (block_size == 8) {
     block_size_ = {2, 2, 2};
   } else if (block_size == 4) {
