@@ -610,7 +610,6 @@ LiteSession::~LiteSession() {
   output_node_map_.clear();
   output_tensor_map_.clear();
   input_vec_.clear();
-  delete this->context_;
   delete this->executor_;
   this->executor_ = nullptr;
 #if SUPPORT_NPU
@@ -624,6 +623,8 @@ LiteSession::~LiteSession() {
 #if GPU_OPENCL
   delete opencl_runtime_wrapper_;
 #endif
+  delete this->context_;
+  this->context_ = nullptr;
   delete (model_);
   is_running_.store(false);
 }
