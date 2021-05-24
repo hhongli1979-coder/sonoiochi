@@ -35,6 +35,7 @@ py::module GetPyModule(const std::string &module);
 py::object GetPyObjAttr(const py::object &obj, const std::string &attr);
 template <class... T>
 py::object CallPyObjMethod(const py::object &obj, const std::string &method, T... args) {
+  py::gil_scoped_acquire pyGuard;
   if (!method.empty() && !py::isinstance<py::none>(obj)) {
     return obj.attr(method.c_str())(args...);
   }
@@ -44,6 +45,7 @@ py::object CallPyObjMethod(const py::object &obj, const std::string &method, T..
 // call python function of module
 template <class... T>
 py::object CallPyModFn(const py::module &mod, const std::string &function, T... args) {
+  py::gil_scoped_acquire pyGuard;
   if (!function.empty() && !py::isinstance<py::none>(mod)) {
     return mod.attr(function.c_str())(args...);
   }
@@ -63,6 +65,7 @@ py::object GetPyFn(const std::string &module, const std::string &name);
 // Call the python function
 template <class... T>
 py::object CallPyFn(const std::string &module, const std::string &name, T... args) {
+  py::gil_scoped_acquire pyGuard;
   (void)set_python_scoped();
   if (!module.empty() && !name.empty()) {
     py::module mod = py::module::import(module.c_str());

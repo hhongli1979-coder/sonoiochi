@@ -26,23 +26,26 @@
 #include <stack>
 
 #include "pipeline/jit/static_analysis/static_analysis.h"
+#include "pipeline/jit/static_analysis/msresult.h"
 #include "utils/ms_context.h"
 
 namespace mindspore {
 namespace abstract {
-using EvaluatorCacheMap =
-  std::unordered_map<AbstractBasePtrList, EvalResultPtr, AbstractBasePtrListHasher, AbstractBasePtrListEqual>;
-using EvaluatorCacheMapPtr = std::shared_ptr<EvaluatorCacheMap>;
+using EvaluatorCacheMap_ =
+  std::unordered_map<AbstractBasePtrList, MSResultPtr , AbstractBasePtrListHasher, AbstractBasePtrListEqual>;
+using EvaluatorCacheMgr = MSResultCacheMgr<AbstractBasePtrList,EvaluatorCacheMap_>;
+using EvaluatorCacheMgrPtr = std::shared_ptr<EvaluatorCacheMgr>;
 
-using EvaluatorAttrMap =
+using EvaluatorAttrMap_ =
   std::unordered_map<AbstractBasePtrList, AttrValueMapPtr, AbstractBasePtrListHasher, AbstractBasePtrListEqual>;
-using EvaluatorAttrMapPtr = std::shared_ptr<EvaluatorAttrMap>;
+using EvaluatorAttrMap_s = MSCache<AbstractBasePtrList, AttrValueMapPtr, EvaluatorAttrMap_>;
+using EvaluatorAttrMapPtr_s = std::shared_ptr<EvaluatorAttrMap_s>;
 
 class Evaluator : public Base {
  public:
   explicit Evaluator(const std::string &id)
-      : evaluator_cache_map_(std::make_shared<EvaluatorCacheMap>()),
-        attr_cache_(std::make_shared<EvaluatorAttrMap>()),
+      : evaluator_cache_map_(std::make_shared<EvaluatorCacheMgr>()),
+        attr_cache_(std::make_shared<EvaluatorAttrMap_s>()),
         identifier_(id) {}
   ~Evaluator() override = default;
   MS_DECLARE_PARENT(Evaluator, Base);
@@ -87,11 +90,12 @@ class Evaluator : public Base {
 
   virtual void set_bound_node(const AnfNodePtr &node) { bound_node_ = AnfNodeWeakPtr(node); }
 
-  EvaluatorCacheMapPtr &evaluator_cache_map() { return evaluator_cache_map_; }
-  EvaluatorAttrMapPtr &attr_cache() { return attr_cache_; }
+  EvaluatorCacheMgrPtr evaluator_cache_map() { return evaluator_cache_map_; }
+  EvaluatorAttrMapPtr_s attr_cache() { return attr_cache_; }
 
-  EvaluatorCacheMapPtr evaluator_cache_map_;
-  EvaluatorAttrMapPtr attr_cache_;
+  EvaluatorCacheMgrPtr evaluator_cache_map_;
+  EvaluatorAttrMapPtr_s attr_cache_;
+
   std::string identifier_;
 
   AnfNodeWeakPtr bound_node_;

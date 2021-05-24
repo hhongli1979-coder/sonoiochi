@@ -17,7 +17,7 @@
  */
 
 #include "pipeline/jit/pipeline.h"
-
+#include "pipeline/jit/static_analysis/msresult.h"
 #include <sstream>
 #include <map>
 #include <unordered_map>
@@ -376,6 +376,7 @@ void ExecutorPy::ClearRes() {
   MS_LOG(INFO) << "Clean executor resource!";
 #ifdef ENABLE_DUMP_IR
   mindspore::RDR::ClearAll();
+
 #endif
   executor_ = nullptr;
 }
@@ -643,6 +644,9 @@ static std::string PrintArgs(const py::tuple &args) {
 }
 
 bool ExecutorPy::Compile(const py::object &obj, const py::tuple &args, const py::object &phase, bool use_vm) {
+  //release GIL before calling into (potentially long-running) C++ code
+  //py::gil_scoped_release release;
+
   bool ret_value = false;
   try {
     MS_LOG(DEBUG) << PrintArgs(args);
@@ -1188,6 +1192,7 @@ void ClearResAtexit() {
   device::KernelRuntimeManager::Instance().ClearRuntimeResource();
   ReleaseGeTsd();
   parse::python_adapter::ResetPythonScope();
+  abstract::AnalysisCacheMgr::GetInstance()->Clear();
 #ifdef ENABLE_DEBUGGER
   Debugger::GetInstance()->Reset();
 #endif

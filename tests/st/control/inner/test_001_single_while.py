@@ -18,7 +18,7 @@ from mindspore import Tensor
 from mindspore.ops import composite as C
 from mindspore import context
 
-context.set_context(mode=context.GRAPH_MODE, save_graphs=True, device_target="Ascend")
+context.set_context(mode=context.GRAPH_MODE, save_graphs=True, save_graphs_path='./ir_siglewhile')
 
 
 class ForwardNet(nn.Cell):
@@ -58,3 +58,5 @@ def test_backward():
     forward_net = ForwardNet()
     output = forward_net(c1, c2)
     assert expect == output
+
+test_forward()

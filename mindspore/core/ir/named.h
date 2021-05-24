@@ -103,5 +103,6 @@ class Ellipsis : public Named {
   abstract::AbstractBasePtr ToAbstract() override;
 };
 extern const NamedPtr kEllipsis;
+
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_IR_NAMED_H_

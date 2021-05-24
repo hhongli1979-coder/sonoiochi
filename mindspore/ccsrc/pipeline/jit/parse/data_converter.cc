@@ -481,6 +481,8 @@ std::vector<DataConverterPtr> GetDataConverters() {
 }  // namespace
 
 bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature, const TypePtr &dtype) {
+
+  py::gil_scoped_acquire pyGuard;
   // Check parameter valid
   if (data == nullptr) {
     MS_LOG(ERROR) << "Data is null pointer";
