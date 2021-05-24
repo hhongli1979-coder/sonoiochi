@@ -123,9 +123,12 @@ void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
       MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FetchInputDeviceTensor index:"
                     << input_data->index_ << "  vector size:" << device_tensors_.size();
       MS_EXCEPTION_IF_NULL(input_data);
+      MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FetchInputDeviceTensor";
       auto src_ptr = input_data->data_->GetMutablePtr();
+      MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FetchInputDeviceTensor";
       MS_EXCEPTION_IF_NULL(src_ptr);
       device_tensors_[input_data->index_]->set_ptr(src_ptr);
+      MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FetchInputDeviceTensor";
       input_data->data_->Reset();
       MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FetchInputDeviceTensor";
     }
