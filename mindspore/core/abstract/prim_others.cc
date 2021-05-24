@@ -498,7 +498,13 @@ AbstractBasePtr InferImplCast(const AnalysisEnginePtr &, const PrimitivePtr &pri
   auto input_x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(input_x);
   MS_EXCEPTION_IF_NULL(input_x->shape());
-  auto input_type = primitive->GetAttr("dst_type")->cast<TypePtr>();
+  auto attr = primitive->GetAttr("dst_type");
+  if (attr == nullptr) {
+    attr = args_spec_list[1]->BuildValue();
+    MS_EXCEPTION_IF_NULL(attr);
+    primitive->set_attr("dst_type", attr);
+  }
+  auto input_type = attr->cast<TypePtr>();
   auto ret = std::make_shared<AbstractTensor>(input_type, input_x->shape()->shape());
   return ret;
 }
@@ -555,20 +561,6 @@ AbstractBasePtr InferImplLoad(const AnalysisEnginePtr &, const PrimitivePtr &pri
     return ref_abs->CloneAsTensor();
   }
   return args_spec_list[0]->Broaden();
-}
-
-AbstractBasePtr InferImplAssign(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const AbstractBasePtrList &args_spec_list) {
-  // Inputs: Ref, value, [universal]
-  CheckRequiredArgsSize(primitive->name(), args_spec_list, 2);
-
-  MS_LOG(DEBUG) << "InferImplAssign " << args_spec_list[0];
-  auto type = args_spec_list[0]->BuildType();
-  if (type->type_id() == kObjectTypeRefKey) {
-    return args_spec_list[1]->Broaden();
-  } else {
-    return args_spec_list[0];
-  }
 }
 }  // namespace abstract
 }  // namespace mindspore

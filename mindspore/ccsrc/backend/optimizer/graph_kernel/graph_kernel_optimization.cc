@@ -27,6 +27,7 @@
 #include "backend/optimizer/graph_kernel/arithmetic_simplify.h"
 #include "backend/optimizer/graph_kernel/graph_kernel_cluster.h"
 #include "backend/optimizer/graph_kernel/eliminate_redundant_output.h"
+#include "backend/optimizer/graph_kernel/insert_pad.h"
 #include "backend/optimizer/graph_kernel/tensor_promotion.h"
 #include "backend/optimizer/graph_kernel/graph_kernel_splitter.h"
 #include "backend/optimizer/graph_kernel/graph_kernel_expander.h"
@@ -47,8 +48,9 @@ namespace mindspore {
 namespace opt {
 PassManagerPtr GraphKernelOptimizer::PreProcess() const {
   auto pm = std::make_shared<PassManager>("graphkernel_stage1_preprocess");
-  // Add cse at beginning, otherwise the SpreadUpdateState ir size may be huge in yolov3 network.
+  // Do cse before all passes of graphkernel
   pm->AddPass(std::make_shared<CommonSubexpressionElimination>());
+
   // Change Assign(p, a, U) to Assign(Depend(p, U), a)
   pm->AddPass(std::make_shared<SplitAssign>());
 
@@ -59,7 +61,7 @@ PassManagerPtr GraphKernelOptimizer::PreProcess() const {
 
   // Spread the MakeTuple input of UpdateState
   pm->AddPass(std::make_shared<SpreadUpdateState>());
-  // Add cse to reduce the SpreadUpdateState ir size, which is huge in yolov3 network.
+  // Eliminate the common nodes that generated in SpreadUpdateState
   pm->AddPass(std::make_shared<CommonSubexpressionElimination>());
   return pm;
 }
@@ -92,9 +94,11 @@ PassManagerPtr GraphKernelOptimizer::HighLevelOpt1() const {
   // Cast the input of ReduceSum from float16 to float32 for higher precision
   pm->AddPass(std::make_shared<RaiseReductionPrecision>());
 
-  // Universal arithmetic simplify
   if (is_gpu) {
+    // Universal arithmetic simplify
     pm->AddPass(std::make_shared<ArithmeticSimplify>());
+    // Insert PadAkg and UnPadAkg Ops for MatMul
+    pm->AddPass(std::make_shared<InsertPadOps>());
   }
 
   // Common subexpression elimination

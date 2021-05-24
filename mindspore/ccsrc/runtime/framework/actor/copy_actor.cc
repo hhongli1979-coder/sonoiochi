@@ -27,8 +27,8 @@ void CopyActor::RunOpData(OpDataPtr<DeviceTensor> input_data, OpContext<DeviceTe
   input_op_datas_[sequential_num].emplace_back(input_data);
   // When all the inputs are collected, then allocate memory and callback copy.
   if (CheckCopyCondition(context)) {
-    FetchInputDeviceTensor(context);
-    AllocateMemory(context);
+    FetchDeviceTensor(context);
+    SendMemoryAllocReq(context);
   }
 }
 
@@ -38,20 +38,20 @@ void CopyActor::RunOpControl(AID *input_control, OpContext<DeviceTensor> *contex
   input_op_controls_[sequential_num].emplace_back(input_control);
   // When all the inputs are collected, then allocate memory and callback copy.
   if (CheckCopyCondition(context)) {
-    FetchInputDeviceTensor(context);
-    AllocateMemory(context);
+    FetchDeviceTensor(context);
+    SendMemoryAllocReq(context);
   }
 }
 
-void CopyActor::AllocateMemory(OpContext<DeviceTensor> *context) {
-  std::vector<DeviceTensor *> alloc_list({output_device_tensor_.get()});
+void CopyActor::SendMemoryAllocReq(OpContext<DeviceTensor> *context) {
+  std::vector<DeviceTensor *> alloc_list({output_device_tensor_});
   Async(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, alloc_list, output_device_context_, context,
         GetAID());
 }
 
-void CopyActor::FreeMemory(OpContext<DeviceTensor> *context) {
+void CopyActor::SendMemoryFreeReq(OpContext<DeviceTensor> *context) {
   std::vector<DeviceTensor *> input_free_list({input_device_tensor_});
-  std::vector<DeviceTensor *> output_free_list({output_device_tensor_.get()});
+  std::vector<DeviceTensor *> output_free_list({output_device_tensor_});
   Async(memory_manager_aid_, &MemoryManagerActor::FreeMemory, input_free_list, input_device_context_, context);
   Async(memory_manager_aid_, &MemoryManagerActor::FreeMemory, output_free_list, output_device_context_, context);
 }
@@ -59,7 +59,7 @@ void CopyActor::FreeMemory(OpContext<DeviceTensor> *context) {
 void CopyActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
 
-  if (!Copy(output_device_tensor_.get(), input_device_tensor_)) {
+  if (!Copy(output_device_tensor_, input_device_tensor_)) {
     std::string error_info = "Copy device tensor failed: " + GetAID().Name();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
   }
@@ -67,11 +67,11 @@ void CopyActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
   // The input is invalid and needs to be erased when finish copy.
   EraseInput(context);
 
-  // Note that FreeMemory must be in front of SendOutput, because SendOutput will trigger AllocateMemory of the next
-  // actor and the actor is asynchronous execution. So it is necessary to ensure that FreeMemory of the current actor
-  // is in front of AllocateMemory of the next actor.  One is to reuse the memory more fully, the other is to ensure
-  // the execution order and avoid the illegal memory timing problem.
-  FreeMemory(context);
+  // Note that SendMemoryFreeReq must be in front of SendOutput, because SendOutput will trigger SendMemoryAllocReq of
+  // the next actor and the actor is asynchronous execution. So it is necessary to ensure that SendMemoryFreeReq of the
+  // current actor is in front of SendMemoryAllocReq of the next actor.  One is to reuse the memory more fully, the
+  // other is to ensure the execution order and avoid the illegal memory timing problem.
+  SendMemoryFreeReq(context);
   SendOutput(context);
 }
 
@@ -115,12 +115,28 @@ bool CopyActor::CheckCopyCondition(OpContext<DeviceTensor> *context) const {
   return true;
 }
 
-void CopyActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
+void CopyActor::FetchDeviceTensor(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
+  MS_EXCEPTION_IF_NULL(input_device_context_);
 
-  if (device_tensor_store_keys_.size() > 0) {
-    const auto &device_tensor = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_keys_[0].second);
-    input_device_tensor_ = device_tensor.get();
+  if (device_tensor_store_key_.second != nullptr) {
+    input_device_tensor_ = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key_.second,
+                                                                  input_device_context_->GetDeviceAddressType());
+    if (input_device_tensor_ == nullptr) {
+      std::string error_info =
+        GetAID().Name() + " get device tensor store failed: " + device_tensor_store_key_.second->fullname_with_scope() +
+        ", device type:" + std::to_string(static_cast<int>(input_device_context_->GetDeviceAddressType()));
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
+
+    output_device_tensor_ = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key_.second,
+                                                                   output_device_context_->GetDeviceAddressType());
+    if (output_device_tensor_ == nullptr) {
+      std::string error_info =
+        GetAID().Name() + " get device tensor store failed: " + device_tensor_store_key_.second->fullname_with_scope() +
+        ", device type:" + std::to_string(static_cast<int>(output_device_context_->GetDeviceAddressType()));
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
   } else {
     const auto &data_iter = input_op_datas_.find(context->sequential_num_);
     if (data_iter == input_op_datas_.end()) {
@@ -129,6 +145,9 @@ void CopyActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
     const auto &input_data = data_iter->second[0];
     MS_EXCEPTION_IF_NULL(input_data);
     input_device_tensor_ = input_data->data_;
+
+    MS_EXCEPTION_IF_NULL(output_);
+    output_device_tensor_ = output_.get();
   }
 }
 
@@ -146,8 +165,8 @@ void CopyActor::SendOutput(OpContext<DeviceTensor> *context) const {
       std::string error_info = "The output index is out of range: " + GetAID().Name();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
-    auto data = std::make_shared<OpData<DeviceTensor>>(op_arrow->to_op_id_, output_device_tensor_.get(),
-                                                       op_arrow->to_input_index_);
+    auto data =
+      std::make_shared<OpData<DeviceTensor>>(op_arrow->to_op_id_, output_device_tensor_, op_arrow->to_input_index_);
     Async(op_arrow->to_op_id_, &CopyActor::RunOpData, data, context);
   }
 

@@ -398,6 +398,25 @@ ShapeMap CheckAndConvertUtils::ConvertShapePtrToShapeMap(const BaseShapePtr &sha
   return shape_map;
 }
 
+abstract::ShapePtr CheckAndConvertUtils::GetInputShapePtr(const std::vector<AbstractBasePtr> &input_args, int64_t index,
+                                                          const std::string &prim_name) {
+  int64_t input_size = input_args.size();
+  if (input_size < index + 1) {
+    MS_EXCEPTION(ValueError) << prim_name << " input args index out of bound, size " << input_args.size() << ", index "
+                             << index;
+  }
+  auto input = input_args[index];
+  MS_EXCEPTION_IF_NULL(input);
+  auto base_shape = input->BuildShape();
+  MS_EXCEPTION_IF_NULL(base_shape);
+  if (!base_shape->isa<abstract::Shape>()) {
+    MS_EXCEPTION(ValueError) << prim_name << " can not get shape for input " << index;
+  }
+  auto shape = base_shape->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(shape);
+  return shape;
+}
+
 void CheckAndConvertUtils::Check(const string &arg_name, int64_t arg_value, CompareEnum compare_type,
                                  const string &value_name, int64_t value, const string &prim_name,
                                  ExceptionType exception_type) {
@@ -609,5 +628,34 @@ std::vector<int64_t> CheckAndConvertUtils::CheckAttrIntOrTupleInt(const std::str
     result.push_back(attr_val);
   }
   return result;
+}
+
+void CheckAndConvertUtils::CheckMinMaxShape(const ShapeVector &shape, ShapeVector *min_shape, ShapeVector *max_shape) {
+  *min_shape = (*min_shape).empty() ? shape : *min_shape;
+  *max_shape = (*max_shape).empty() ? shape : *max_shape;
+}
+
+int64_t CheckAndConvertUtils::GetAndCheckFormat(const ValuePtr &value) {
+  int64_t data_format;
+  bool result = CheckAndConvertUtils::GetDataFormatEnumValue(value, &data_format);
+  if (!result || (data_format != Format::NHWC && data_format != Format::NCHW && data_format != Format::NCDHW)) {
+    MS_LOG(EXCEPTION) << "data format is invalid, only support NCHW, NHWC and NCDHW";
+  }
+  return data_format;
+}
+int64_t CheckAndConvertUtils::GetRemoveMonadAbsNum(const AbstractBasePtrList &abs_list) {
+  int64_t remove_monad_count = abs_list.size();
+  for (const auto &item : abs_list) {
+    if (item->isa<abstract::AbstractMonad>()) {
+      --remove_monad_count;
+    }
+  }
+
+  for (int64_t i = 0; i < remove_monad_count; ++i) {
+    if (abs_list[i]->isa<abstract::AbstractMonad>()) {
+      MS_EXCEPTION(UnknownError) << "The monad inputs of the node must at last of the node inputs.";
+    }
+  }
+  return remove_monad_count;
 }
 }  // namespace mindspore
