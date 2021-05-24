@@ -1291,7 +1291,7 @@ void GraphScheduler::LinkDataArrowForActorInput(const GraphCompilerInfo &graph_c
     auto position = from_actor->FetchDataNodePosition(input_node);
     auto op_arrow = std::make_shared<OpArrow>(position, to_actor->GetAID(), to_index);
     from_actor->output_op_arrows_.emplace_back(op_arrow);
-    // UpdateRefCount(from_actor->device_tensors_[position].get(), true);
+    UpdateRefCount(from_actor->device_tensors_[position].get(), true);
   } else if (IsKernelActor(input_node)) {
     MS_LOG(ERROR) << "hello boy ******************************* switch actor input_node:"
                   << AnfAlgo::GetNodeDebugString(input_node) << " from kernel actor";
