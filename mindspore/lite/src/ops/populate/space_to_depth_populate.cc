@@ -37,11 +37,6 @@ OpParameter *PopulateSpaceToDepthParameter(const void *prim) {
 
   param->op_parameter_.type_ = primitive->value_type();
   param->block_size_ = value->block_size();
-  if (value->format() != schema::Format::Format_NHWC) {
-    MS_LOG(ERROR) << "Currently only NHWC format is supported.";
-    free(param);
-    return nullptr;
-  }
   return reinterpret_cast<OpParameter *>(param);
 }
 

@@ -278,6 +278,10 @@ int FetchDataFromParameterNode(const CNodePtr &cnode, size_t index, converter::F
     return RET_ERROR;
   }
 
+  if (!param_node->has_default()) {
+    data_info->format_ = mindspore::NHWC;
+  }
+
   // attr weightFormat is only used by conv-like ops' second input
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   if (index == 2 && prim->GetAttr(opt::kWeightFormat) != nullptr) {

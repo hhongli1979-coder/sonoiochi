@@ -128,6 +128,14 @@ int InnerContext::IsValid() const {
     MS_LOG(ERROR) << "Not support device list more than 2.";
     return RET_NOT_SUPPORT;
   }
+  if (thread_num_ <= 0) {
+    MS_LOG(ERROR) << "Not thread num smaller than 1.";
+    return RET_NOT_SUPPORT;
+  }
+  if (!IsAllDeviceTypeValid()) {
+    MS_LOG(ERROR) << "Not support device type smaller than 0.";
+    return RET_NOT_SUPPORT;
+  }
   if (!IsUserSetCpu()) {
     MS_LOG(ERROR) << "CPU context should be set.";
     return RET_NOT_SUPPORT;
@@ -195,6 +203,11 @@ bool InnerContext::IsProviderEnabled() const {
   return this->device_list_.end() !=
          std::find_if(this->device_list_.begin(), this->device_list_.end(),
                       [](const DeviceContext &device) { return !device.provider_.empty(); });
+}
+
+bool InnerContext::IsAllDeviceTypeValid() const {
+  return std::all_of(this->device_list_.begin(), this->device_list_.end(),
+                     [](const DeviceContext &device) { return device.device_type_ >= 0; });
 }
 
 bool InnerContext::IsUserSetCpu() const {
