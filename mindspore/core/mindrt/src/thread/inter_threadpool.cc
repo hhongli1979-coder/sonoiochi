@@ -51,6 +51,7 @@ void InterThreadPool::ThreadAsyncRun(size_t thread_id) {
     std::unique_lock<std::mutex> _l(pool_mutex_);
     start_cond_.wait(_l, [this]() { return workers_.size() == thread_num_; });
   }
+  THREAD_INFO("==========InterThreadPool==============");
   Worker *worker = workers_[thread_id];
   THREAD_RETURN_IF_NULL(worker);
   while (alive_) {
@@ -60,6 +61,7 @@ void InterThreadPool::ThreadAsyncRun(size_t thread_id) {
       ActorThreadRun();
     }
   }
+  THREAD_INFO("==========Exit==============");
 }
 
 void InterThreadPool::EnqueReadyActor(const ActorReference &actor) {

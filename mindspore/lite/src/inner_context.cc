@@ -74,6 +74,7 @@ int InnerContext::Init() {
   if (this->thread_pool_ == nullptr && this->IsCpuEnabled()) {
     thread_pool_ = InterThreadPool::CreateThreadPool(
       1, this->thread_num_, static_cast<BindMode>(this->device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_));
+    MS_LOG(ERROR) << "Create ThreadPool success....................";
     if (thread_pool_ == nullptr) {
       MS_LOG(ERROR) << "Create ThreadPool failed";
       return RET_NULL_PTR;
@@ -110,8 +111,10 @@ int InnerContext::Init() {
 
 InnerContext::~InnerContext() {
   if (this->thread_pool_ != nullptr) {
+    MS_LOG(ERROR) << "deconstruct ThreadPool....................";
     delete thread_pool_;
     this->thread_pool_ = nullptr;
+    MS_LOG(ERROR) << "deconstruct ThreadPool success....................";
   }
 #ifdef ENABLE_ARM
   delete cpu_info_;
