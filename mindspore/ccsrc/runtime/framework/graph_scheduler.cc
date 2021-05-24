@@ -518,9 +518,13 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
 
   DumpActor(actor_set.get(), graph_compiler_info);
   PrintActorSet(actor_set);
+
+  MS_LOG(ERROR) << "hello boy *************************************************** Transform";
   if (!CheckActorValid(actor_set.get(), strategy)) {
     MS_LOG(EXCEPTION) << "The actor set of " << graph_compiler_info.name_ << " is invalid.";
   }
+
+  MS_LOG(ERROR) << "hello boy *************************************************** Transform";
   MS_LOG(INFO) << "Graph(" << graph_compiler_info.name_ << ") transforms actor end.";
   return actor_set.get();
 }

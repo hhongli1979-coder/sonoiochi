@@ -398,6 +398,7 @@ void InputTensor(const VectorRef &args, const std::vector<AnfNodePtr> &parameter
 }
 
 VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args) {
+  MS_LOG(ERROR) << "hello boy *************************************************** RunGraph";
   MS_LOG(INFO) << "Run actor begin, actor name: " << actor_info;
   const auto &context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -406,6 +407,7 @@ VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &
     return VectorRef();
   }
 
+  MS_LOG(ERROR) << "hello boy *************************************************** RunGraph";
   // Fetch the graph compiler info.
   const auto &graph_iter = actor_to_graph_compiler_info_.find(actor_info);
   if (graph_iter == actor_to_graph_compiler_info_.end()) {
@@ -417,20 +419,26 @@ VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &
   // Transform args to input tensors.
   std::vector<std::vector<tensor::TensorPtr>> input_tensors;
   for (const auto &kernel_graph : graph_compiler_info.graphs_) {
+    MS_LOG(ERROR) << "hello boy *************************************************** RunGraph";
     std::vector<tensor::TensorPtr> input_tensor;
     for (const auto &input_node : kernel_graph->input_nodes()) {
       const auto &front_node = kernel_graph->GetFrontAnfByBackendAnf(input_node);
       InputTensor(args, origin_parameters, front_node, &input_tensor);
     }
     input_tensors.emplace_back(input_tensor);
+    MS_LOG(ERROR) << "hello boy *************************************************** RunGraph";
   }
 
+  MS_LOG(ERROR) << "hello boy *************************************************** RunGraph";
   std::vector<tensor::TensorPtr> input_tensor;
   std::vector<AnfNodePtr> control_node_parameters =
     runtime::FetchControlNodeParameter(graph_compiler_info.control_nodes_);
+  MS_LOG(ERROR) << "hello boy *************************************************** RunGraph";
   for (const auto &parameter : control_node_parameters) {
+    MS_LOG(ERROR) << "hello boy *************************************************** RunGraph";
     InputTensor(args, origin_parameters, parameter, &input_tensor);
-  }  input_tensors.emplace_back(input_tensor);
+  }
+  input_tensors.emplace_back(input_tensor);
 
   // Run actor DAG.
   VectorRef outputs;
@@ -443,8 +451,10 @@ VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &
 
   mindspore::ScopedLongRunning long_running;
 
+  MS_LOG(ERROR) << "hello boy *************************************************** RunGraph";
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
   MS_EXCEPTION_IF_NULL(actor_set);
+  MS_LOG(ERROR) << "hello boy *************************************************** RunGraph";
   runtime::GraphScheduler::GetInstance().PrepareRun(actor_set, graph_compiler_info, input_tensors);
   if (!runtime::GraphScheduler::GetInstance().Run(actor_set)) {
     MS_LOG(EXCEPTION) << "The actor runs failed, actor name: " << actor_set->name_;
