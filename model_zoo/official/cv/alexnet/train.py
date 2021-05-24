@@ -17,7 +17,6 @@
 train alexnet and get network model files(.ckpt) :
 python train.py --data_path /YourDataPath
 """
-
 import os
 from src.model_utils.config import config
 from src.model_utils.moxing_adapter import moxing_wrapper
