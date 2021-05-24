@@ -26,6 +26,37 @@
 
 namespace mindspore {
 namespace opt {
+
+void CacheManager::Update(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto type_iter = type_map_.find(node);
+  auto shape_iter = shape_map_.find(node);
+  if (type_iter != type_map_.end()) {
+    type_map_.erase(node);
+  }
+  if (shape_iter != shape_map_.end()) {
+    shape_map_.erase(node);
+  }
+}
+
+TypePtr CacheManager::GetType(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto iter = type_map_.find(node);
+  if (iter != type_map_.end()) {
+    return iter->second;
+  }
+  return node->Type();
+}
+
+BaseShapePtr CacheManager::GetShape(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto iter = shape_map_.find(node);
+  if (iter != shape_map_.end()) {
+    return iter->second;
+  }
+  return node->Shape();
+}
+
 const std::vector<PassPtr> &PassManager::Passes() const { return passes_; }
 
 void PassManager::AddPass(const PassPtr &pass) {
@@ -34,7 +65,7 @@ void PassManager::AddPass(const PassPtr &pass) {
   }
 }
 
-bool PassManager::Run(const FuncGraphPtr &func_graph, const std::vector<PassPtr> &passes) const {
+bool PassManager::Run(const FuncGraphPtr &func_graph, const std::vector<PassPtr> &passes) {
   if (func_graph == nullptr) {
     return false;
   }
@@ -45,6 +76,7 @@ bool PassManager::Run(const FuncGraphPtr &func_graph, const std::vector<PassPtr>
   size_t num = 0;
   for (const auto &pass : passes) {
     if (pass != nullptr) {
+      pass->SetCacheManager(cache_manager_);
 #if defined(_WIN32) || defined(_WIN64)
       auto start_time = std::chrono::steady_clock::now();
 #else
@@ -80,10 +112,11 @@ bool PassManager::Run(const FuncGraphPtr &func_graph, const std::vector<PassPtr>
   return changed;
 }
 
-bool PassManager::Run(const FuncGraphPtr &func_graph) const {
+bool PassManager::Run(const FuncGraphPtr &func_graph) {
   bool changed = false;
   // run all passes
   bool change = true;
+  cache_manager_ = std::make_shared<CacheManager>();
   while (change) {
     change = Run(func_graph, passes_);
     changed = change || changed;

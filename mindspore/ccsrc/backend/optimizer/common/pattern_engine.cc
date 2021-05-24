@@ -25,6 +25,7 @@
 #include "ir/anf.h"
 #include "utils/convert_utils_base.h"
 #include "utils/overload.h"
+#include "backend/optimizer/common/helper.h"
 
 namespace mindspore {
 static int GetNextTag() {
@@ -156,33 +157,13 @@ bool PatternEngine::ToVector(const VectorRef &pattern_ref, const VectorRef &expr
 bool PatternEngine::ToVector(const BaseRef &pattern_ref, const BaseRef &expr_ref, VectorRef *const values_pattern,
                              VectorRef *const values_expr) const {
   MS_EXCEPTION_IF_NULL(values_expr);
-  // visitor to visite the list
-  auto appender_pattern = [](VectorRef &values) {
-    std::function<BaseRef(const BaseRef &)> fn = [&](const BaseRef &u) {
-      values.push_back(GetVar(u));
-      return u;
-    };
-    return fn;
-  };
-
-  visitor_->SetFn(appender_pattern(*values_pattern));
   MS_LOG(DEBUG) << "visit pattern_ref";
-  bool success = visitor_->Visit(pattern_ref, nullptr);
+  bool success = visitor_->Visit(pattern_ref, values_pattern, nullptr);
   if (!success) {
     return false;
   }
-
-  auto appender_expr = [](VectorRef &values) {
-    std::function<BaseRef(const BaseRef &)> fn = [&](const BaseRef &u) {
-      values.push_back(u);
-      return u;
-    };
-    return fn;
-  };
-
-  visitor_->SetFn(appender_expr(*values_expr));
   MS_LOG(DEBUG) << "visit expr_ref";
-  return visitor_->Visit(expr_ref, nullptr);
+  return visitor_->Visit(expr_ref, values_expr, nullptr);
 }
 
 static int GetSVarStartIndex(const VectorRef &values) {
@@ -292,7 +273,7 @@ EquivPtr PatternEngine::Match(const BaseRef &pattern, const BaseRef &expr, const
   }
 
   // 2. check equal
-  if (eq_(pattern_ref, expr_ref)) {
+  if (opt::AnfEqual(pattern_ref, expr_ref)) {
     return equiv;
   }
 
@@ -304,7 +285,7 @@ EquivPtr PatternEngine::Match(const BaseRef &pattern, const BaseRef &expr, const
 
   // 4. here the type can be std:vector, std:list,
   // or cnode.
-  if (!type_eq_(pattern_ref, expr_ref)) {
+  if (!opt::CNodeTypeEqual(pattern_ref, expr_ref)) {
     MS_LOG(DEBUG) << "Type mismatch";
     return nullptr;
   }
@@ -322,36 +303,5 @@ EquivPtr PatternEngine::Match(const BaseRef &pattern, const BaseRef &expr, const
   equiv = AlignSVar(values_pattern, values_expr, primitive_vars, equiv);
   UpdateEquivMap(values_pattern, expr_ref, primitive_vars, equiv);
   return equiv;
-}
-
-BaseRef PatternEngine::Replace(const BaseRef &pattern, const EquivPtr &equiv) const {
-  MS_EXCEPTION_IF_NULL(equiv);
-  MS_LOG(DEBUG) << "-----[in Replace]";
-  BaseRef ref = GetVar(pattern);
-  BaseRef out;
-  bool is_match = false;
-
-  // w is var
-  if (utils::isa<VarPtr>(ref)) {
-    const VarPtr &var = utils::cast<VarPtr>(ref);
-    auto iter = equiv->find(var);
-    if (iter != equiv->end()) {
-      out = iter->second;
-      is_match = true;
-    }
-  }
-  if (is_match) {
-    return out;
-  }
-
-  // visitor to visit the list
-  std::function<BaseRef(BaseRef)> fn = [&, this, equiv](const BaseRef &u) { return Replace(u, equiv); };
-
-  visitor_->SetFn(fn);
-  BaseRef visit_out;
-  if (!visitor_->Visit(pattern, &visit_out)) {
-    return pattern;
-  }
-  return visit_out;
 }
 }  // namespace mindspore

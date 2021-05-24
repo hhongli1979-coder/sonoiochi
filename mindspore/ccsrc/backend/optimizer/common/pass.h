@@ -24,6 +24,9 @@
 
 namespace mindspore {
 namespace opt {
+class CacheManager;
+using CacheManagerPtr = std::shared_ptr<CacheManager>;
+
 // @brief ANF Graph level optimization base pass
 class Pass {
  public:
@@ -31,6 +34,7 @@ class Pass {
   virtual ~Pass() = default;
   virtual bool Run(const FuncGraphPtr &func_graph) = 0;
   virtual std::string name() const { return name_; }
+  virtual void SetCacheManager(const CacheManagerPtr &pm){};
 
  private:
   const std::string name_;
