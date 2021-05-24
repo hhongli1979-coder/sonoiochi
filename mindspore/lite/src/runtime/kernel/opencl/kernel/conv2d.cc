@@ -143,8 +143,16 @@ void Conv2DOpenCLKernel::BuildKernel() {
   if (filter_type_ == MemType::IMG) {
     kernel_name << "_Img";
   }
+  if (KW_ == 1 && KH_ == 1) {
+    kernel_name << "_1x1";
+  }
+  std::cout << kernel_name.str() << "\n";
   ocl_runtime_->LoadSource(program_name, GetActDefines() + conv2d_source);
   auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
+
+  std::string exceed_max_image_width_option =
+    (OW_ * CO_SLICES_ <= ocl_runtime_->GetMaxImage2DWidth()) ? "" : " -DEXCEDD_MAX_IMAGE2D_WIDTH";
+  build_options_ext.push_back(exceed_max_image_width_option);
   ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name.str(), build_options_ext);
 }
 
