@@ -338,26 +338,41 @@ std::vector<AnfNodePtr> FetchControlNodeParameter(const std::vector<AnfNodePtr> 
   std::vector<AnfNodePtr> parameters;
 
   for (const auto &control_node : control_nodes) {
+    MS_LOG(ERROR) << "hello boy ******************************************* FetchControlNodeParameter node:"
+                  << AnfAlgo::GetNodeDebugString(control_nodes);
     CNodePtr cnode = control_node->cast<CNodePtr>();
+    MS_LOG(ERROR) << "hello boy ******************************************* FetchControlNodeParameter";
     auto inputs = cnode->inputs();
+    MS_LOG(ERROR) << "hello boy ******************************************* FetchControlNodeParameter";
     if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimReturn)) {
+      MS_LOG(ERROR) << "hello boy ******************************************* FetchControlNodeParameter";
       break;
     } else if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimPartial)) {
+      MS_LOG(ERROR) << "hello boy ******************************************* FetchControlNodeParameter";
       for (size_t i = kPartialInputStartPos; i < inputs.size(); ++i) {
+        MS_LOG(ERROR) << "hello boy ******************************************* FetchControlNodeParameter";
         if (inputs[i]->isa<Parameter>()) {
+          MS_LOG(ERROR) << "hello boy ******************************************* FetchControlNodeParameter";
           parameters.emplace_back(inputs[i]);
         }
+        MS_LOG(ERROR) << "hello boy ******************************************* FetchControlNodeParameter";
       }
-    } else if (cnode->input(0)->isa<CNode>() ||
-               (cnode->input(0)->isa<ValueNode>() && IsValueNode<FuncGraph>(cnode->input(0)))) {
+    } else if (cnode->input(0)->isa<CNode>() || IsValueNode<FuncGraph>(cnode->input(0))) {
+      MS_LOG(ERROR) << "hello boy ******************************************* FetchControlNodeParameter";
       for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
+        MS_LOG(ERROR) << "hello boy ******************************************* FetchControlNodeParameter";
         if (inputs[i]->isa<Parameter>()) {
+          MS_LOG(ERROR) << "hello boy ******************************************* FetchControlNodeParameter";
           parameters.emplace_back(inputs[i]);
         }
+        MS_LOG(ERROR) << "hello boy ******************************************* FetchControlNodeParameter";
       }
+      MS_LOG(ERROR) << "hello boy ******************************************* FetchControlNodeParameter";
     }
+    MS_LOG(ERROR) << "hello boy ******************************************* FetchControlNodeParameter";
   }
 
+  MS_LOG(ERROR) << "hello boy ******************************************* FetchControlNodeParameter";
   return parameters;
 }
 
