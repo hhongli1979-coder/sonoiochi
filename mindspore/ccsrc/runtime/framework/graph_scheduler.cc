@@ -967,9 +967,9 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(
       auto iter = find(host_queue_ds_actor->data_nodes_.begin(), host_queue_ds_actor->data_nodes_.end(), backend_node);
       size_t position = 0;
       if (iter != host_queue_ds_actor->data_nodes_.end()) {
-        host_queue_ds_actor->data_node_position_map_.emplace(input_node, iter - data_nodes.begin());
+        host_queue_ds_actor->data_node_position_map_.emplace(parameter, iter - data_nodes.begin());
       } else {
-        host_queue_ds_actor->data_node_position_map_.emplace(input_node, data_nodes.size());
+        host_queue_ds_actor->data_node_position_map_.emplace(parameter, data_nodes.size());
         host_queue_ds_actor->data_nodes_.emplace_back(backend_iter->second.first);
         host_queue_ds_actor->device_contexts_.emplace_back(backend_iter->second.second);
       }
@@ -1287,7 +1287,7 @@ void GraphScheduler::LinkDataArrowForActorInput(const GraphCompilerInfo &graph_c
     MS_LOG(ERROR) << "hello boy ******************************* LinkDataArrowForActorInput";
     auto iter = from_actor->data_node_position_map_.find(input_node);
     MS_LOG(ERROR) << "hello boy ******************************* LinkDataArrowForActorInput";
-    if (iter == data_nodes.end()) {
+    if (iter == from_actor->data_nodes_.end()) {
       MS_LOG(EXCEPTION) << "Cannot find data node in data source actor, node:"
                         << AnfAlgo::GetNodeDebugString(backend_node);
     }
