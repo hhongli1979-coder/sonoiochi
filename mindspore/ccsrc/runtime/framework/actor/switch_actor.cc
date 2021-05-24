@@ -198,7 +198,6 @@ bool SwitchActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
 
 void SwitchActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
-  MS_EXCEPTION_IF_NULL(device_context_);
 
   input_device_tensors_.resize(input_datas_num_);
   auto data_iter = input_op_datas_.find(context->sequential_num_);
