@@ -501,7 +501,7 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
     MS_LOG(ERROR) << "hello boy ******************************************** output branch:"
                   << AnfAlgo::GetNodeDebugString(branch_output);
     size_t position = 0;
-    const auto &outputs = AnfAlgo::GetAllOutput(root_graph->output(), {prim::kPrimTupleGetItem});
+    const auto &outputs = AnfAlgo::GetAllOutput(branch_output, {prim::kPrimTupleGetItem});
     for (const auto &output : outputs) {
       MS_LOG(ERROR) << "hello boy ******************************************** output node:"
                     << AnfAlgo::GetNodeDebugString(output);
