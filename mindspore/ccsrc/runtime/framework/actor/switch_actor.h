@@ -90,8 +90,7 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   std::vector<AnfNodePtr> input_nodes_;
   // The position of the branch output in the input_nodes_.
   std::vector<std::vector<size_t>> branch_inputs_pos_;
-  // Pair<index, anfNode> points to the dependent device tensor store, anfNode is the key of the device tensor store.
-  std::vector<std::pair<size_t, AnfNode *>> branch_device_tensor_store_keys_;
+
   std::vector<std::vector<AnfNodePtr>> branch_total_inputs_;
   std::vector<FuncGraphPtr> branch_func_graph_;
 
