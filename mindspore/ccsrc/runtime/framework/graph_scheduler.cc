@@ -376,6 +376,82 @@ std::vector<AnfNodePtr> FetchControlNodeParameter(const std::vector<AnfNodePtr> 
   return parameters;
 }
 
+bool IsCallNode(const AnfNodePtr &node) {
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  auto inputs = cnode->inputs();
+  return inputs[0]->isa<CNode>() || (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0]));
+}
+
+FuncGraphPtr GetFuncGraphFromPartial(const AnfNodePtr &node) {
+  auto partial_inputs = node->cast<CNodePtr>()->inputs();
+  return GetValueNode<FuncGraphPtr>(partial_inputs[1]);
+}
+
+std::vector<FuncGraphPtr> GetFuncGraphbyCallNode(const CNodePtr &node) {
+  std::vector<FuncGraphPtr> func_graphs;
+  auto call_inputs = node->inputs();
+  // call
+  if (call_inputs[0]->isa<CNode>()) {
+    auto cnode = call_inputs[0]->cast<CNodePtr>();
+    auto cnode_inputs = cnode->inputs();
+    // switch
+    if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimSwitch)) {
+      for (size_t i = 2; i < cnode_inputs.size(); ++i) {
+        // partial
+        if (IsPrimitiveCNode(cnode_inputs[i], prim::kPrimPartial)) {
+          func_graphs.emplace_back(GetFuncGraphFromPartial(cnode_inputs[i]));
+        }
+      }
+    } else if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimSwitchLayer) &&
+               AnfAlgo::CheckPrimitiveType(cnode_inputs[2], prim::kPrimMakeTuple)) {
+      auto tuple_inputs = cnode_inputs[2]->cast<CNodePtr>()->inputs();
+      for (size_t i = 1; i < tuple_inputs.size(); ++i) {
+        if (AnfAlgo::CheckPrimitiveType(tuple_inputs[i], prim::kPrimPartial)) {
+          func_graphs.emplace_back(GetFuncGraphFromPartial(cnode_inputs[i]));
+        } else if (IsValueNode<FuncGraph>(tuple_inputs[i])) {
+          func_graphs.emplace_back(GetValueNode<FuncGraphPtr>(tuple_inputs[i]));
+        }
+      }
+    } else {
+      MS_LOG(EXCEPTION) << "Unable to identify call node" << node->DebugString();
+    }
+  } else if (call_inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(call_inputs[0])) {
+    func_graphs.emplace_back(GetValueNode<FuncGraphPtr>(call_inputs[0]));
+  } else {
+    MS_LOG(EXCEPTION) << "Unable to identify call node" << node->DebugString();
+  }
+  return func_graphs;
+}
+
+std::vector<AnfNodePtr> GetFuncGraphOutput(const FuncGraphPtr &func_graph, std::vector<AnfNodePtr> &call_nodes) {
+  std::vector<AnfNodePtr> outputs;
+  auto output = func_graph->output();
+  auto real_output = AnfAlgo::VisitKernelWithReturnType(output, 0);
+  if (find(call_nodes.begin(), call_nodes.end(), real_output.first) != call_nodes.end()) {
+    return outputs;
+  }
+  if (!IsCallNode(real_output.first)) {
+    outputs.push_back(real_output.first);
+    return outputs;
+  }
+
+  call_nodes.push_back(real_output.first);
+  std::vector<FuncGraphPtr> func_graphs = GetFuncGraphbyCallNode(real_output.first->cast<CNodePtr>());
+  for (const auto &func_graph : func_graphs) {
+    auto single_outputs = GetFuncGraphOutput(func_graph, call_nodes);
+    outputs.insert(outputs.end(), single_outputs.begin(), single_outputs.end());
+  }
+  return outputs;
+}
+
+std::vector<AnfNodePtr> GetAllBranchOutputs(const FuncGraphPtr &func_graph) {
+  std::vector<AnfNodePtr> call_nodes;
+  return GetFuncGraphOutput(func_graph, call_nodes);
+}
+
 GraphScheduler::~GraphScheduler() {
   // Global maps clear.
   device_tensor_to_actor_.clear();

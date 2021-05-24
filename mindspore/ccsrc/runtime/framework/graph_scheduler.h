@@ -52,6 +52,7 @@ using GraphOutputPair = std::pair<OpActor<DeviceTensor> *, size_t>;
 using OpArrowPair = std::pair<AID, OpArrowPtr>;
 
 std::vector<AnfNodePtr> FetchControlNodeParameter(const std::vector<AnfNodePtr> &control_nodes);
+std::vector<AnfNodePtr> GetAllBranchOutputs(const FuncGraphPtr &func_graph);
 
 enum class GraphExecutionStrategy {
   kPipeline,  // The actor running is triggered only by data.
