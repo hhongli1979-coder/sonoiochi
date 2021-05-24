@@ -469,16 +469,18 @@ int LiteSession::CompileGraph(Model *model) {
 #endif
   InitGraphInOutTensors(model);
 
-  bool is_control_flow_model = false;
+  bool use_mindrt_run = true;
+#ifdef ENABLE_MINDRT
+  use_mindrt_run = true;
+#else
+  use_mindrt_run = false; /* train & windows */
+#endif
+
   for (auto kernel : kernels_) {
     auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
     if (sub_graph->nodes()[0]->type() == schema::PrimitiveType_Merge) {
-      is_control_flow_model = true;
+      use_mindrt_run = false; /* control-flow model */
     }
-  }
-
-  if (!is_control_flow_model) {
-    IsolateOutputTensor();
   }
 
   ret = PrepareKernels(model);
@@ -488,15 +490,16 @@ int LiteSession::CompileGraph(Model *model) {
     return ret;
   }
 
-  if (is_control_flow_model) {
-    executor_ = new (std::nothrow) Executor();
-  } else {
 #ifdef ENABLE_MINDRT
+  if (use_mindrt_run) {
+    IsolateOutputTensor();
     executor_ = new (std::nothrow) MindrtExecutor(&graph_output_map_);
-#else
-    executor_ = new (std::nothrow) Executor();
+  } else {
 #endif
+    executor_ = new (std::nothrow) Executor();
+#ifdef ENABLE_MINDRT
   }
+#endif
 
   if (nullptr == executor_) {
     MS_LOG(ERROR) << "New Executor failed";
@@ -528,10 +531,10 @@ int LiteSession::PrepareKernels(Model *model) {
     auto kernel_in_subgraph = sub_graph->nodes();
     all_kernels.insert(all_kernels.end(), kernel_in_subgraph.begin(), kernel_in_subgraph.end());
   }
-  // find in_kernels and out_kernels for kernels
-  for (auto *kernel : all_kernels) {
-    kernel->FindInoutKernels(all_kernels);
-  }
+  //  // find in_kernels and out_kernels for kernels
+  //  for (auto *kernel : all_kernels) {
+  //    kernel->FindInoutKernels(all_kernels);
+  //  }
   // init init_ref_count for subgraphs and kernels
   for (auto *kernel : this->kernels_) {
     kernel->InitOutTensorInitRefCount();

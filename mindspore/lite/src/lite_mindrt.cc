@@ -32,7 +32,6 @@ void LiteOpActor::RunOpData(OpDataPtr<Tensor> inputs, OpContext<Tensor> *context
   inputs_data_[inputs.get()->index_] = inputs.get()->data_;
   /* in-case infershape done in runtime */
   kernel_->in_tensors()[inputs.get()->index_]->set_shape(inputs.get()->data_->shape());
-  kernel_->in_tensors()[inputs.get()->index_]->MallocData();
 
   if (input_op_datas_[op_uuid].size() < kernel_->in_tensors().size()) {
     return;
@@ -72,9 +71,6 @@ void LiteOpActor::RunOpData(OpDataPtr<Tensor> inputs, OpContext<Tensor> *context
   BindThreads(kernel_->Context()->thread_pool_, false, cpu_bind_mode);
   SetOutputData(context);
 
-  for (auto &input_data : inputs_data_) {
-    input_data->DecRefCount();
-  }
   return;
 }
 
@@ -102,7 +98,7 @@ int LiteOpActor::LiteActorInit(std::vector<std::shared_ptr<LiteOpActor>> *actors
         }
       }
     }
-    new_tensor->set_ref_count(ref_count);
+    new_tensor->set_init_ref_count(ref_count);
     /* set subgraph input for copy data */
     kernel_->set_in_tensor(new_tensor, i);
   }
