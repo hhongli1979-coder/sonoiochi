@@ -131,6 +131,8 @@ void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
     }
   }
   MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FetchInputDeviceTensor";
+  input_op_datas_.erase(context->sequential_num_);
+  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FetchInputDeviceTensor";
 }
 
 bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
