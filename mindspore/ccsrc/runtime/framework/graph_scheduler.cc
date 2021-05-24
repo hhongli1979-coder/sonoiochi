@@ -348,7 +348,8 @@ std::vector<AnfNodePtr> FetchControlNodeParameter(const std::vector<AnfNodePtr> 
           parameters.emplace_back(inputs[i]);
         }
       }
-    } else if (cnode->input(0)->isa<CNode>() || IsValueNode<FuncGraph>(cnode->input(0))) {
+    } else if (cnode->input(0)->isa<CNode>() ||
+               (cnode->input(0)->isa<ValueNode>() && IsValueNode<FuncGraph>(cnode->input(0)))) {
       for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
         if (inputs[i]->isa<Parameter>()) {
           parameters.emplace_back(inputs[i]);
