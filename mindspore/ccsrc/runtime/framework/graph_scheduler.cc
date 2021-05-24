@@ -565,12 +565,12 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
   }
 }
 
-void PrepareDataForHostDataSourceActor(HostQueueDataSourceActor *actor, const AnfNodePtr &node,
+void GraphScheduler::PrepareDataForHostDataSourceActor(HostQueueDataSourceActor *actor, const AnfNodePtr &node,
                                                        const TensorPtr &tensor, std::vector<TensorPtr> *host_tensors) {
   MS_EXCEPTION_IF_NULL(actor);
 
   if (std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address()) != nullptr) {
-    continue;
+    return;
   }
 
   // Fill the host tensors for non weighted parameters.
