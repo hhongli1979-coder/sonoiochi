@@ -339,7 +339,7 @@ std::vector<AnfNodePtr> FetchControlNodeParameter(const std::vector<AnfNodePtr> 
 
   for (const auto &control_node : control_nodes) {
     MS_LOG(ERROR) << "hello boy ******************************************* FetchControlNodeParameter node:"
-                  << AnfAlgo::GetNodeDebugString(control_nodes);
+                  << AnfAlgo::GetNodeDebugString(control_node);
     CNodePtr cnode = control_node->cast<CNodePtr>();
     MS_LOG(ERROR) << "hello boy ******************************************* FetchControlNodeParameter";
     auto inputs = cnode->inputs();
