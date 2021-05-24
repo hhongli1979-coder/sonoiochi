@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -258,7 +258,7 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::
       AddAnalyzedTensorToCache(recheck, wp.id, tensor_name);
       if (is_hit || error_code) {
         std::vector<int>::iterator iter;
-        // if the execution order is repeated,inserts the new one before the others with same execution order.
+        // if the execution order is repeated, inserts the new one before the others with same execution order.
         iter = std::lower_bound(exec_order.begin(), exec_order.end(), tensor->GetExecutionOrder());
         int position = iter - exec_order.begin();
         exec_order.insert(iter, tensor->GetExecutionOrder());
@@ -629,6 +629,7 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std:
       d = opendir(specific_dump_dir.c_str());
       if (d != nullptr) {
         struct dirent *dir = nullptr;
+        bool found_file = false;
         while ((dir = readdir(d)) != NULL) {
           if (dir->d_type == DT_REG) {
             std::string file_name = dir->d_name;
@@ -659,7 +660,12 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std:
             infile.close();
             AddToTensorData(backend_name[i], slot[i], iteration[i], device_id[i], root_graph_id[i], data_size,
                             type_name, shape, buffer, result_list);
+            found_file = true;
           }
+        }
+        if (!found_file) {
+          AddToTensorData(backend_name[i], slot[i], iteration[i], device_id[i], root_graph_id[i], 0, type_name, shape,
+                          buffer, result_list);
         }
       } else {
         MS_LOG(INFO) << "directory does not exist!";

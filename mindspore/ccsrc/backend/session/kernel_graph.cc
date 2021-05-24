@@ -1109,6 +1109,22 @@ void KernelGraph::ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr
   }
 }
 
+void KernelGraph::CacheInternalParameterToFrontNode(const AnfNodePtr &parameter,
+                                                    const AnfWithOutIndex &front_node_with_index) {
+  if (parameter == nullptr) {
+    return;
+  }
+  internal_parameter_to_front_node_map_[parameter] = front_node_with_index;
+}
+
+AnfWithOutIndex KernelGraph::GetFrontNodeByInternalParameter(const AnfNodePtr &parameter) const {
+  const auto &iter = internal_parameter_to_front_node_map_.find(parameter);
+  if (iter != internal_parameter_to_front_node_map_.end()) {
+    return iter->second;
+  }
+  return AnfWithOutIndex();
+}
+
 AnfNodePtr KernelGraph::GetInternalOutputByFrontNode(const AnfNodePtr &front_node) const {
   auto iter = front_to_internal_outputs_map_.find(front_node);
   if (iter != front_to_internal_outputs_map_.end()) {
