@@ -1232,6 +1232,9 @@ void GraphScheduler::LinkDataArrowForActorInput(const GraphCompilerInfo &graph_c
                   << AnfAlgo::GetNodeDebugString(input_node) << " from host data source actor";
 
     std::string actor_name = graph_compiler_info.name_ + "_HostDSActor";
+    for (const auto iter : actor_name_to_actor_) {
+      MS_LOG(ERROR) << "hello boy ******************************* actor:" << iter.first;    
+    }
     auto actor = FetchActor(actor_name);
     MS_EXCEPTION_IF_NULL(actor);
     auto from_actor = dynamic_cast<HostQueueDataSourceActor *>(actor);
