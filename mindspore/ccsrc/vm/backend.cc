@@ -495,12 +495,22 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
   }
 
   runtime::KernelMapPosition outputs_order;
-  size_t position = 0;
-  const auto &outputs = AnfAlgo::GetAllOutput(root_graph->output(), {prim::kPrimTupleGetItem});
-  for (const auto &output : outputs) {
-    const auto &output_with_index = AnfAlgo::VisitKernelWithReturnType(output, 0, true);
-    MS_EXCEPTION_IF_NULL(output_with_index.first);
-    outputs_order.emplace(output_with_index, position++);
+  MS_LOG(ERROR) << "hello boy ******************************************** funcgraph:" << root_graph->ToString();
+  auto all_branch_output = mindspore::runtime::GetAllBranchOutputs(root_graph);
+  for (const auto &branch_output : all_branch_output) {
+    MS_LOG(ERROR) << "hello boy ******************************************** output branch:"
+                  << AnfAlgo::GetNodeDebugString(branch_output);
+    size_t position = 0;
+    const auto &outputs = AnfAlgo::GetAllOutput(root_graph->output(), {prim::kPrimTupleGetItem});
+    for (const auto &output : outputs) {
+      MS_LOG(ERROR) << "hello boy ******************************************** output node:"
+                    << AnfAlgo::GetNodeDebugString(output);
+      const auto &output_with_index = AnfAlgo::VisitKernelWithReturnType(output, 0, true);
+      MS_LOG(ERROR) << "hello boy ******************************************** output real node:"
+                    << AnfAlgo::GetNodeDebugString(output_with_index.first);
+      MS_EXCEPTION_IF_NULL(output_with_index.first);
+      outputs_order.emplace(output_with_index, position++);
+    }
   }
 
   std::vector<std::vector<int64_t> *> tensors_mask;
