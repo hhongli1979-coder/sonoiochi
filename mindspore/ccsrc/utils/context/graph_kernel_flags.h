@@ -65,6 +65,11 @@ class GraphKernelFlags {
   bool enable_parallel_fusion{false};
 
   /**
+   * Getting kernel address from cache instead of searching.
+   */
+  bool enable_addr_cache{false};
+
+  /**
    * Optimization level, value from 0 to 3.
    * 0: GraphKernel disabled
    * 1: GraphKernel enabled

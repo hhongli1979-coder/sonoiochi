@@ -169,6 +169,7 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
   reg.AddFlag("dump_as_text", &dump_as_text);
   reg.AddFlag("enable_stitch_fusion", &enable_stitch_fusion);
   reg.AddFlag("enable_parallel_fusion", &enable_parallel_fusion);
+  reg.AddFlag("enable_addr_cache", &enable_addr_cache);
 
   // Integer flags
   reg.AddFlag("opt_level", &opt_level);
@@ -192,6 +193,7 @@ std::string GraphKernelFlags::DumpAllFlags() const {
   json["dump_as_text"] = dump_as_text;
   json["enable_stitch_fusion"] = enable_stitch_fusion;
   json["enable_parallel_fusion"] = enable_parallel_fusion;
+  json["enable_addr_cache"] = enable_addr_cache;
 
   json["opt_level"] = opt_level;
   json["auto_tune"] = auto_tune;
