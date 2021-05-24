@@ -869,8 +869,9 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
     } else if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
       auto func_graph = GetValueNode<FuncGraphPtr>(inputs[0]);
       auto actor = actor_name_to_actor_[func_graph->ToString()];
-      for (size_t i = 1; i < inputs.size(); ++i) {
-        LinkDataArrowForActorInput(graph_compiler_info, front_to_backend_parameter, inputs[i], actor, i);
+      for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
+        LinkDataArrowForActorInput(graph_compiler_info, front_to_backend_parameter, inputs[i], actor,
+                                   i - kCallInputStartPos);
       }
     } else if (inputs[0]->isa<CNode>()) {
       if ((!AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitch)) &&
@@ -883,10 +884,11 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
         MS_LOG(EXCEPTION) << "Cannot find actor of switch node:" << AnfAlgo::GetNodeDebugString(inputs[0]);
       }
       auto switch_actor = dynamic_cast<SwitchActor *>(switch_op_actor);
-      for (size_t i = 1; i < inputs.size(); ++i) {
+      for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
         switch_actor->AddCommonInput(inputs[i]);
         auto pos = switch_actor->FetchDataNodePosition(inputs[i]);
-        LinkDataArrowForActorInput(graph_compiler_info, front_to_backend_parameter, inputs[i], switch_actor, pos);
+        LinkDataArrowForActorInput(graph_compiler_info, front_to_backend_parameter, inputs[i], switch_actor,
+                                   pos - kCallInputStartPos);
       }
     }
   }
