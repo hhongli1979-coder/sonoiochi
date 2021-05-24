@@ -761,7 +761,7 @@ ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info,
   actor_set->loop_count_actor_ = BuildLoopCountActor(graph_compiler_info, strategy);
   actor_set->output_actor_ = BuildOutputActor(graph_compiler_info, strategy);
   actor_set->switch_actors_ = BuildSwitchActor(graph_compiler_info);
-  actor_set->gather_actors_ = BuildGatherActor(graph_compiler_info);
+  actor_set->gather_actors_ = BuildGatherActor(graph_compiler_info, front_to_backend_parameter);
 
   return actor_set;
 }
@@ -1071,29 +1071,31 @@ std::vector<SwitchActorPtr> GraphScheduler::BuildSwitchActor(const GraphCompiler
   return switch_actors;
 }
 
-std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompilerInfo &graph_compiler_info) {
+std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(
+  const GraphCompilerInfo &graph_compiler_info, const FrontToBackendNodeWithContext &front_to_backend_parameter) {
   std::vector<GatherActorPtr> gather_actors;
 
   bool is_main_return = true;
   for (const auto &control_node : graph_compiler_info.control_nodes_) {
     if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimReturn)) {
-        if (is_main_return) {
-          is_main_return = false;
-          continue;
-        }
-        auto func_graph = control_node->func_graph();
-        auto actor_name = func_graph->ToString();
-        std::vector<AnfNodePtr> parameters;
-        for (const auto &parameter : func_graph->parameters()) {
-          if (!AnfAlgo::IsParameterWeight(parameter->cast<ParameterPtr>())) {
-            parameters.push_back(parameter);
-          }
-        }
-        auto gather_actor = std::make_shared<GatherActor>(actor_name, parameters, memory_manager_aid_);
-        MS_LOG(ERROR) << "hello boy ********************************************** build a gather actor:" << actor_name;
-        InsertActor(gather_actor.get());
-        gather_actors.emplace_back(gather_actor);
+      if (is_main_return) {
+        is_main_return = false;
+        continue;
       }
+      auto func_graph = control_node->func_graph();
+      auto actor_name = func_graph->ToString();
+      std::vector<AnfNodePtr> parameters;
+      for (const auto &parameter : func_graph->parameters()) {
+        if (!AnfAlgo::IsParameterWeight(parameter->cast<ParameterPtr>())) {
+          parameters.push_back(parameter);
+        }
+      }
+      auto gather_actor = std::make_shared<GatherActor>(actor_name, parameters, memory_manager_aid_);
+      MS_LOG(ERROR) << "hello boy ********************************************** build a gather actor:" << actor_name;
+      InsertActor(gather_actor.get());
+      gather_actor->Initialize(front_to_backend_parameter);
+      gather_actors.emplace_back(gather_actor);
+    }
   }
   return gather_actors;
 }

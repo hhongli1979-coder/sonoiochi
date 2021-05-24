@@ -168,7 +168,8 @@ class GraphScheduler {
   OutputActorPtr BuildOutputActor(const GraphCompilerInfo &graph_compiler_info, GraphExecutionStrategy strategy);
   std::vector<KernelActorPtr> BuildNoInputKernelActor(const ActorSet *actor_set);
   std::vector<SwitchActorPtr> BuildSwitchActor(const GraphCompilerInfo &graph_compiler_info);
-  std::vector<GatherActorPtr> BuildGatherActor(const GraphCompilerInfo &graph_compiler_info);
+  std::vector<GatherActorPtr> BuildGatherActor(const GraphCompilerInfo &graph_compiler_info,
+                                               const FrontToBackendNodeWithContext &front_to_backend_parameter);
 
   // Cache the information of graph output node to actor between “build” and “link”, for linking between the tail of
   // previous graph and the head of next graph.

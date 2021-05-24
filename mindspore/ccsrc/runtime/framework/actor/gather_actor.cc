@@ -34,7 +34,7 @@ size_t GatherActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
 
 void GatherActor::Initialize(const FrontToBackendNodeWithContext &front_to_backend_parameter) {
   input_datas_num_ = data_nodes_.size();
-  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
+  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize num:" << input_datas_num_;
 
   for (size_t i = 0; i < input_datas_num_; ++i) {
     MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
