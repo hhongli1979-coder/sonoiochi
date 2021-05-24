@@ -153,12 +153,15 @@ class GraphScheduler {
   DISABLE_COPY_AND_ASSIGN(GraphScheduler);
 
   // Transform the nodes of graph to actors.
-  ActorSetPtr Build(const GraphCompilerInfo &graph_compiler_info, GraphExecutionStrategy strategy);
+  ActorSetPtr Build(const GraphCompilerInfo &graph_compiler_info,
+                    const FrontToBackendNodeWithContext &front_to_backend_parameter, GraphExecutionStrategy strategy);
   // Link actors to DAG through the edge connection of graph and graph execution strategy.
-  void Link(ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info, GraphExecutionStrategy strategy);
+  void Link(ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info,
+            const FrontToBackendNodeWithContext &front_to_backend_parameter, GraphExecutionStrategy strategy);
 
   // The processing of actors build.
   std::vector<DataSourceActorPtr> BuildDataSourceActor(const GraphCompilerInfo &graph_compiler_info,
+                                                       const FrontToBackendNodeWithContext &front_to_backend_parameter,
                                                        const HostTensorQueuePtr &host_queue);
   std::vector<KernelActorPtr> BuildKernelActor(const GraphCompilerInfo &graph_compiler_info);
   LoopCountActorPtr BuildLoopCountActor(const GraphCompilerInfo &graph_compiler_info, GraphExecutionStrategy strategy);

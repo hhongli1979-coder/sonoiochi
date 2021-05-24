@@ -507,10 +507,14 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   Initialize();
 
   PersistDeviceTensor(graph_compiler_info);
-  const auto &actor_set = Build(graph_compiler_info, strategy);
+
+  FrontToBackendNodeWithContext front_to_backend_parameter;
+  GetFrontToBackendParameterMap(graph_compiler_info, &front_to_backend_parameter);
+
+  const auto &actor_set = Build(graph_compiler_info, front_to_backend_parameter, strategy);
   CacheGraphOutputToActor(graph_compiler_info);
   GetActorSetName(actor_set);
-  Link(actor_set.get(), graph_compiler_info, strategy);
+  Link(actor_set.get(), graph_compiler_info, front_to_backend_parameter, strategy);
   // The copy actors are built in the link, so need push into the actor set after link.
   actor_set->copy_actors_ = copy_actors_;
 
@@ -718,13 +722,15 @@ ActorSet *GraphScheduler::Fetch(const ActorInfo &actor_info) const {
   }
 }
 
-ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info, GraphExecutionStrategy strategy) {
+ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info,
+                                  const FrontToBackendNodeWithContext &front_to_backend_parameter,
+                                  GraphExecutionStrategy strategy) {
   auto actor_set = std::make_shared<ActorSet>(graph_compiler_info.name_);
   MS_EXCEPTION_IF_NULL(actor_set);
 
   auto host_queue = std::make_shared<HostTensorQueue>();
   actor_to_host_queue_.emplace(actor_set->name_, host_queue);
-  actor_set->data_source_actors_ = BuildDataSourceActor(graph_compiler_info, host_queue);
+  actor_set->data_source_actors_ = BuildDataSourceActor(graph_compiler_info, front_to_backend_parameter, host_queue);
   actor_set->kernel_actors_ = BuildKernelActor(graph_compiler_info);
   actor_set->loop_count_actor_ = BuildLoopCountActor(graph_compiler_info, strategy);
   actor_set->output_actor_ = BuildOutputActor(graph_compiler_info, strategy);
@@ -784,6 +790,7 @@ void GraphScheduler::CacheGraphOutputToActor(const GraphCompilerInfo &graph_comp
 }
 
 void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info,
+                          const FrontToBackendNodeWithContext &front_to_backend_parameter,
                           GraphExecutionStrategy strategy) {
   MS_EXCEPTION_IF_NULL(actor_set);
   std::vector<KernelActor *> auto_monad_actors;
@@ -818,8 +825,7 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
       }
     }
   }
-  FrontToBackendNodeWithContext front_to_backend_parameter;
-  GetFrontToBackendParameterMap(graph_compiler_info, &front_to_backend_parameter);
+
   for (const auto &aa : front_to_backend_parameter) {
     MS_LOG(ERROR) << "hello boy ******************************************** front:"
                   << AnfAlgo::GetNodeDebugString(aa.first) << " end:" << AnfAlgo::GetNodeDebugString(aa.second.first);
@@ -875,8 +881,9 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
   LinkOutputResultArrowForOutputActor(actor_set->output_actor_.get(), graph_compiler_info);
 }
 
-std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const GraphCompilerInfo &graph_compiler_info,
-                                                                     const HostTensorQueuePtr &host_queue) {
+std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(
+  const GraphCompilerInfo &graph_compiler_info, const FrontToBackendNodeWithContext &front_to_backend_parameter,
+  const HostTensorQueuePtr &host_queue) {
   std::vector<DataSourceActorPtr> data_source_actors;
   HostQueueDSActorPtr host_queue_ds_actor = nullptr;
   size_t data_node_position = 0;
@@ -936,6 +943,35 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
         host_queue_ds_actor->data_node_position_map_.emplace(input_node, data_node_position);
         front_node_position_temp_map.emplace(front_node, data_node_position);
         data_node_position++;
+      }
+    }
+
+    std::vector<AnfNodePtr> control_node_parameters =
+      FetchControlNodeParameter(graph_compiler_info.origin_parameters_order_);
+    for (const auto parameter : control_node_parameters) {
+      auto backend_iter = front_to_backend_parameter.find(parameter);
+      if (backend_iter == front_to_backend_parameter.end()) {
+        MS_LOG(EXCEPTION) << "Cannot find backend node for front node:" << AnfAlgo::GetNodeDebugString(input_node);
+      }
+
+      if (host_queue_ds_actor == nullptr) {
+        auto actor_name = graph_compiler_info.name_ + "_HostDSActor";
+        MS_LOG(INFO) << "Create host queue data source actor: " << actor_name;
+        host_queue_ds_actor =
+          std::make_shared<HostQueueDataSourceActor>(actor_name, 1, memory_manager_aid_, host_queue);
+        InsertActor(host_queue_ds_actor.get());
+        data_source_actors.emplace_back(host_queue_ds_actor);
+      }
+
+      const auto &backend_node = backend_iter->second.first;
+      auto iter = find(host_queue_ds_actor->data_nodes_.begin(), host_queue_ds_actor->data_nodes_.end(), backend_node);
+      size_t position = 0;
+      if (iter != data_nodes.end()) {
+        data_node_position_map_.emplace(input_node, iter - data_nodes.begin());
+      } else {
+        from_actor->data_node_position_map_.emplace(input_node, data_nodes.size());
+        data_nodes.emplace_back(backend_iter->second.first);
+        from_actor->device_contexts_.emplace_back(backend_iter->second.second);
       }
     }
 
@@ -1249,20 +1285,14 @@ void GraphScheduler::LinkDataArrowForActorInput(const GraphCompilerInfo &graph_c
     MS_LOG(ERROR) << "hello boy ******************************* LinkDataArrowForActorInput";
     const auto &backend_node = backend_iter->second.first;
     MS_LOG(ERROR) << "hello boy ******************************* LinkDataArrowForActorInput";
-    auto iter = find(data_nodes.begin(), data_nodes.end(), backend_node);
+    auto iter = from_actor->data_node_position_map_.find(input_node);
     MS_LOG(ERROR) << "hello boy ******************************* LinkDataArrowForActorInput";
-    size_t position = 0;
-    if (iter != data_nodes.end()) {
-      position = iter - data_nodes.begin();
-      from_actor->data_node_position_map_.emplace(input_node, position);
-    } else {
-      position = data_nodes.size();
-      data_nodes.emplace_back(backend_iter->second.first);
-      from_actor->device_contexts_.emplace_back(backend_iter->second.second);
-      from_actor->data_node_position_map_.emplace(input_node, position);
+    if (iter == data_nodes.end()) {
+      MS_LOG(EXCEPTION) << "Cannot find data node in data source actor, node:"
+                        << AnfAlgo::GetNodeDebugString(backend_node);
     }
 
-    auto op_arrow = std::make_shared<OpArrow>(position, to_actor->GetAID(), to_index);
+    auto op_arrow = std::make_shared<OpArrow>(iter->second, to_actor->GetAID(), to_index);
     from_actor->output_op_arrows_.emplace_back(op_arrow);
     UpdateRefCount(from_actor->data_nodes_[position], 0);
   } else {
