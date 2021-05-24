@@ -106,7 +106,8 @@ void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   auto data_iter = input_op_datas_.find(context->sequential_num_);
   if (data_iter != input_op_datas_.end()) {
     for (auto &input_data : data_iter->second) {
-      MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FetchInputDeviceTensor";
+      MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FetchInputDeviceTensor index:"
+                    << input_data->index_ << "  vector size:" << device_tensors_.size();
       MS_EXCEPTION_IF_NULL(input_data);
       auto src_ptr = input_data->data_->GetMutablePtr();
       MS_EXCEPTION_IF_NULL(src_ptr);
