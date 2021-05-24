@@ -680,14 +680,19 @@ void GraphScheduler::PrepareRun(const ActorSet *actor_set, const GraphCompilerIn
   MS_LOG(ERROR) << "hello boy *************************************************** PrepareRun";
   // 3.Prepare the data of host tensor queue(non weighted parameters of graph).
   if (host_data_source_actor != nullptr) {
+    MS_LOG(ERROR) << "hello boy *************************************************** PrepareRun";
     const auto &host_tensor_queue = FetchHostQueue(actor_set->name_);
     MS_EXCEPTION_IF_NULL(host_tensor_queue);
+    MS_LOG(ERROR) << "hello boy *************************************************** PrepareRun";
     host_tensor_queue->PushData(host_tensors);
+    MS_LOG(ERROR) << "hello boy *************************************************** PrepareRun";
   }
+  MS_LOG(ERROR) << "hello boy *************************************************** PrepareRun";
 }
 
 bool GraphScheduler::Run(const ActorSet *actor_set, GraphExecutionStrategy strategy,
                          const std::vector<TensorPtr> *input_tensors) {
+  MS_LOG(ERROR) << "hello boy *************************************************** Run";
   MS_EXCEPTION_IF_NULL(actor_set);
   // Construct OpContext.
   OpContext<DeviceTensor> op_context;
@@ -696,6 +701,7 @@ bool GraphScheduler::Run(const ActorSet *actor_set, GraphExecutionStrategy strat
   // Step mode does not need sequential number.
   op_context.sequential_num_ = (strategy == GraphExecutionStrategy::kPipeline) ? &sequential_num : nullptr;
   op_context.results_ = &result;
+  MS_LOG(ERROR) << "hello boy *************************************************** Run";
 
   // Trigger no input kernel actor running.
   for (auto &no_input_kernel_actor : actor_set->no_input_kernel_actors_) {
@@ -703,12 +709,14 @@ bool GraphScheduler::Run(const ActorSet *actor_set, GraphExecutionStrategy strat
     Async(no_input_kernel_actor->GetAID(), &KernelActor::RunOpControl, nullptr, &op_context);
   }
 
+  MS_LOG(ERROR) << "hello boy *************************************************** Run";
   // Trigger data source actor running.
   for (auto &data_source_actor : actor_set->data_source_actors_) {
     MS_EXCEPTION_IF_NULL(data_source_actor);
     Async(data_source_actor->GetAID(), &DataSourceActor::FetchData, &op_context);
   }
 
+  MS_LOG(ERROR) << "hello boy *************************************************** Run";
   // Trigger kernel actor running in the step execution strategy.
   if (strategy == GraphExecutionStrategy::kStep) {
     MS_EXCEPTION_IF_NULL(input_tensors);
@@ -718,6 +726,7 @@ bool GraphScheduler::Run(const ActorSet *actor_set, GraphExecutionStrategy strat
     }
   }
 
+  MS_LOG(ERROR) << "hello boy *************************************************** Run";
   // Get the run result.
   auto result_future = result[0].GetFuture();
   result_future.Wait();
@@ -725,6 +734,7 @@ bool GraphScheduler::Run(const ActorSet *actor_set, GraphExecutionStrategy strat
     return false;
   }
 
+  MS_LOG(ERROR) << "hello boy *************************************************** Run";
   return true;
 }
 
