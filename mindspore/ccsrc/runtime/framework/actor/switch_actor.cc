@@ -219,10 +219,10 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     MS_LOG(EXCEPTION) << "Switch actor invalid index:" << index;
   }
   for (const auto &arrow : output_branch_arrows_[index]) {
-    auto device_address = input_device_tensors_[branch_inputs_pos_[index][arrow->from_output_index_]];
+    auto device_address = input_device_tensors_[arrow->from_output_index_];
 
     MS_LOG(ERROR) << "hello boy ************************************** SwitchActor::SendOutput index:" << index
-                  << "  sub index:" << arrow->from_output_index_ << " pos"
+                  << "  sub index:" << arrow->from_output_index_ << " pos:"
                   << branch_inputs_pos_[index][arrow->from_output_index_];
     MS_EXCEPTION_IF_NULL(device_address);
 
