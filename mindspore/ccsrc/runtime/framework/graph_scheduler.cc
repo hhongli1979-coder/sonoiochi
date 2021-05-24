@@ -951,7 +951,7 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(
     for (const auto parameter : control_node_parameters) {
       auto backend_iter = front_to_backend_parameter.find(parameter);
       if (backend_iter == front_to_backend_parameter.end()) {
-        MS_LOG(EXCEPTION) << "Cannot find backend node for front node:" << AnfAlgo::GetNodeDebugString(input_node);
+        MS_LOG(EXCEPTION) << "Cannot find backend node for front node:" << AnfAlgo::GetNodeDebugString(parameter);
       }
 
       if (host_queue_ds_actor == nullptr) {
@@ -966,12 +966,12 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(
       const auto &backend_node = backend_iter->second.first;
       auto iter = find(host_queue_ds_actor->data_nodes_.begin(), host_queue_ds_actor->data_nodes_.end(), backend_node);
       size_t position = 0;
-      if (iter != data_nodes.end()) {
-        data_node_position_map_.emplace(input_node, iter - data_nodes.begin());
+      if (iter != host_queue_ds_actor->data_nodes_.end()) {
+        host_queue_ds_actor->data_node_position_map_.emplace(input_node, iter - data_nodes.begin());
       } else {
-        from_actor->data_node_position_map_.emplace(input_node, data_nodes.size());
-        data_nodes.emplace_back(backend_iter->second.first);
-        from_actor->device_contexts_.emplace_back(backend_iter->second.second);
+        host_queue_ds_actor->data_node_position_map_.emplace(input_node, data_nodes.size());
+        host_queue_ds_actor->data_nodes_.emplace_back(backend_iter->second.first);
+        host_queue_ds_actor->device_contexts_.emplace_back(backend_iter->second.second);
       }
     }
 
