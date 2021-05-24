@@ -426,17 +426,11 @@ VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &
   }
 
   std::vector<tensor::TensorPtr> input_tensor;
-  for (const auto &control_node : graph_compiler_info.control_nodes_) {
-    CNodePtr cnode = control_node->cast<CNodePtr>();
-    if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimReturn)) {
-      break;
-    } else if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimPartial)) {
-      InputTensor(args, origin_parameters, front_node, &input_tensor);
-    } else if (cnode->input(0)->isa<CNode>()) {
-    } else if (IsValueNode<FuncGraph>(cnode->input(0))) {
-
-    }
-  }
+  std::vector<AnfNodePtr> control_node_parameters =
+    runtime::FetchControlNodeParameter(graph_compiler_info.control_nodes_);
+  for (const auto &parameter : control_node_parameters) {
+    InputTensor(args, origin_parameters, parameter, &input_tensor);
+  }  input_tensors.emplace_back(input_tensor);
 
   // Run actor DAG.
   VectorRef outputs;

@@ -51,6 +51,8 @@ using GraphOutputPair = std::pair<OpActor<DeviceTensor> *, size_t>;
 // second element is op arrow between actors.
 using OpArrowPair = std::pair<AID, OpArrowPtr>;
 
+std::vector<AnfNodePtr> FetchControlNodeParameter(const std::vector<AnfNodePtr> &control_nodes);
+
 enum class GraphExecutionStrategy {
   kPipeline,  // The actor running is triggered only by data.
   kStep       // The actor running need be triggered by control in addition.

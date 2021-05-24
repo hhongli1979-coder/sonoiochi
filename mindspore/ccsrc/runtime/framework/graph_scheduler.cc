@@ -334,6 +334,32 @@ TensorPtr FetchInputTensor(const GraphCompilerInfo &graph_compiler_info, size_t 
 }
 }  // namespace
 
+std::vector<AnfNodePtr> FetchControlNodeParameter(const std::vector<AnfNodePtr> &control_nodes) {
+  std::vector<AnfNodePtr> parameters;
+
+  for (const auto &control_node : control_nodes) {
+    CNodePtr cnode = control_node->cast<CNodePtr>();
+    auto inputs = cnode->inputs();
+    if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimReturn)) {
+      break;
+    } else if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimPartial)) {
+      for (size_t i = kPartialInputStartPos; i < inputs.size(); ++i) {
+        if (inputs[i]->isa<Parameter>()) {
+          parameters.emplace_back(inputs[i]);
+        }
+      }
+    } else if (cnode->input(0)->isa<CNode>() || IsValueNode<FuncGraph>(cnode->input(0))) {
+      for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
+        if (inputs[i]->isa<Parameter>()) {
+          parameters.emplace_back(inputs[i]);
+        }
+      }
+    }
+  }
+
+  return parameters;
+}
+
 GraphScheduler::~GraphScheduler() {
   // Global maps clear.
   device_tensor_to_actor_.clear();
@@ -539,6 +565,21 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
   }
 }
 
+void GraphScheduler::PrepareDataForHostDataSourceActor(HostQueueDataSourceActor *actor, const AnfNodePtr &node,
+                                                       const TensorPtr &tensor, std::vector<TensorPtr> *host_tensors) {
+  MS_EXCEPTION_IF_NULL(actor);
+
+  if (std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address()) != nullptr) {
+    continue;
+  }
+
+  // Fill the host tensors for non weighted parameters.
+  const auto &iter = actor->data_node_position_map_.find(node);
+  if (iter != actor->data_node_position_map_.end()) {
+    (*host_tensors)[iter->second] = tensor;
+  }
+}
+
 void GraphScheduler::PrepareRun(const ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info,
                                 const std::vector<std::vector<TensorPtr>> &input_tensors) {
   MS_EXCEPTION_IF_NULL(actor_set);
@@ -572,15 +613,7 @@ void GraphScheduler::PrepareRun(const ActorSet *actor_set, const GraphCompilerIn
         // Prepare the device data for weights.
         PrepareDataForWeightNode(input_node, input_tensor, device_context, graph);
       } else if (IsHostQueueDSActor(input_node, graph)) {
-        if (std::dynamic_pointer_cast<DeviceTensor>(input_tensor->device_address()) != nullptr) {
-          continue;
-        }
-        MS_EXCEPTION_IF_NULL(host_data_source_actor);
-        // Fill the host tensors for non weighted parameters.
-        const auto &iter = host_data_source_actor->data_node_position_map_.find(input_node);
-        if (iter != host_data_source_actor->data_node_position_map_.end()) {
-          host_tensors[iter->second] = input_tensor;
-        }
+        PrepareDataForHostDataSourceActor(host_data_source_actor, input_node, input_tensor, &host_tensors);
       }
     }
 
@@ -590,6 +623,19 @@ void GraphScheduler::PrepareRun(const ActorSet *actor_set, const GraphCompilerIn
         AllocateContinuousMemoryForInput(kernel, device_context, graph->is_all_nop_node());
         AllocateContinuousMemoryForOutput(kernel, device_context);
       }
+    }
+  }
+
+  std::vector<AnfNodePtr> control_node_parameters = FetchControlNodeParameter(graph_compiler_info.control_nodes_);
+  const auto &tensors = input_tensors.back();
+  for (size_t j = 0; j < control_node_parameters.size(); ++j) {
+    const auto &input_node = input_nodes[j];
+    const auto &input_tensor = tensors[j];
+    MS_EXCEPTION_IF_NULL(input_node);
+    if (IsPersistentDeviceTensor(input_node)) {
+
+    } else if (IsHostQueueDSActor(input_node, graph)) {
+      PrepareDataForHostDataSourceActor(host_data_source_actor, input_node, input_tensor, &host_tensors);
     }
   }
 
