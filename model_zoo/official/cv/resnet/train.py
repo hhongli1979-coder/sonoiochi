@@ -37,9 +37,14 @@ from src.CrossEntropySmooth import CrossEntropySmooth
 from src.config import cfg
 from src.eval_callback import EvalCallBack
 from src.metric import DistAccuracy, ClassifyCorrectCell
+from src.resnet import resnet18, resnet34, resnet50, resnet101, se_resnet50
+from src.config import config1, config2, config3, config4, config_resnet34, config_thor_gpu, config_thor_Ascend
+from src.dataset import create_dataset1, create_dataset2, create_dataset3, create_dataset4, create_dataset_resnet34, \
+    create_dataset_pynative
+from src.lr_generator import get_resnet34_lr, get_thor_lr, get_thor_damping
 
 parser = argparse.ArgumentParser(description='Image classification')
-parser.add_argument('--net', type=str, default=None, help='Resnet Model, resnet18, resnet50 or resnet101')
+parser.add_argument('--net', type=str, default=None, help='Resnet Model, resnet18, resnet34, resnet50 or resnet101')
 parser.add_argument('--dataset', type=str, default=None, help='Dataset, either cifar10 or imagenet2012')
 parser.add_argument('--run_distribute', type=ast.literal_eval, default=False, help='Run distribute')
 parser.add_argument('--device_num', type=int, default=1, help='Device num.')
@@ -65,39 +70,48 @@ parser.add_argument('--enable_cache', type=ast.literal_eval, default=False,
 parser.add_argument('--cache_session_id', type=str, default="", help='The session id for cache service.')
 parser.add_argument('--mode', type=str, default='GRAPH', choices=('GRAPH', 'PYNATIVE'),
                     help="Graph mode or PyNative mode, default is Graph mode")
+parser.add_argument('--modelart', required=True, type=ast.literal_eval, default=False,
+                    help='training on modelart or not, default is False')
+parser.add_argument('--data_url', required=True, default=None, help='Location of data')
+parser.add_argument('--train_url', required=True, default=None, help='Location of training outputs.')
+parser.add_argument('--ckpt_url', required=True, default=None, help='Location of ckpt.')
 args_opt = parser.parse_args()
 
 set_seed(1)
 
 if args_opt.net in ("resnet18", "resnet50"):
     if args_opt.net == "resnet18":
-        from src.resnet import resnet18 as resnet
+        resnet = resnet18()
     if args_opt.net == "resnet50":
-        from src.resnet import resnet50 as resnet
+        resnet = resnet50()
     if args_opt.dataset == "cifar10":
-        from src.config import config1 as config
-        from src.dataset import create_dataset1 as create_dataset
+        config = config1
+        create_data_set = create_dataset1
     else:
-        from src.config import config2 as config
+        config = config2
         if args_opt.mode == "GRAPH":
-            from src.dataset import create_dataset2 as create_dataset
+            create_dataset4 = create_dataset2
         else:
-            from src.dataset import create_dataset_pynative as create_dataset
-
+            create_dataset = create_dataset_pynative
 elif args_opt.net == "resnet101":
-    from src.resnet import resnet101 as resnet
-    from src.config import config3 as config
-    from src.dataset import create_dataset3 as create_dataset
+    resnet = resnet101
+    config = config3
+    create_dataset = create_dataset3
 else:
-    from src.resnet import se_resnet50 as resnet
-    from src.config import config4 as config
-    from src.dataset import create_dataset4 as create_dataset
+    resnet = se_resnet50
+    config = config4
+    create_dataset = create_dataset4
 
-if cfg.optimizer == "Thor":
+if args_opt.net == "resnet34":
+    resnet = resnet34
+    config = config_resnet34
+    create_dataset = create_dataset_resnet34
+
+if config.optimizer == "Thor":
     if args_opt.device_target == "Ascend":
-        from src.config import config_thor_Ascend as config
+        config = config_thor_Ascend
     else:
-        from src.config import config_thor_gpu as config
+        config = config_thor_gpu
 
 
 def filter_checkpoint_parameter_by_list(origin_dict, param_filter):
@@ -109,12 +123,14 @@ def filter_checkpoint_parameter_by_list(origin_dict, param_filter):
                 del origin_dict[key]
                 break
 
+
 def apply_eval(eval_param):
     eval_model = eval_param["model"]
     eval_ds = eval_param["dataset"]
     metrics_name = eval_param["metrics_name"]
     res = eval_model.eval(eval_ds)
     return res[metrics_name]
+
 
 if __name__ == '__main__':
     target = args_opt.device_target
@@ -156,6 +172,21 @@ if __name__ == '__main__':
                              batch_size=config.batch_size, target=target, distribute=args_opt.run_distribute)
     step_size = dataset.get_dataset_size()
 
+    if args_opt.net == "resnet34":
+        if args_opt.modelart:
+            import moxing as mox
+            data_path = '/cache/data_path'
+            mox.file.copy_parallel(src_url=args_opt.data_url, dst_url=data_path)
+            tar_command = "tar -xvf /cache/data_path/imagenet_original.tar.gz -C /cache/data_path/"
+            os.system(tar_command)
+            data_path = '/cache/data_path/imagenet_original/'
+        else:
+            data_path = args_opt.data_url
+        data_path_train = os.path.join(data_path, 'train')
+        dataset_train = create_dataset(dataset_path=data_path_train, do_train=True,
+                                       batch_size=config.batch_size)
+        step_size = dataset_train.get_dataset_size()
+
     # define net
     net = resnet(class_num=config.class_num)
     if args_opt.parameter_server:
@@ -180,8 +211,7 @@ if __name__ == '__main__':
                                                              cell.weight.dtype))
 
     # init lr
-    if cfg.optimizer == "Thor":
-        from src.lr_generator import get_thor_lr
+    if config.optimizer == "Thor":
         lr = get_thor_lr(0, config.lr_init, config.lr_decay, config.lr_end_epoch, step_size, decay_epochs=39)
     else:
         if args_opt.net in ("resnet18", "resnet50", "se-resnet50"):
@@ -191,6 +221,13 @@ if __name__ == '__main__':
         else:
             lr = warmup_cosine_annealing_lr(config.lr, step_size, config.warmup_epochs, config.epoch_size,
                                             config.pretrain_epoch_size * step_size)
+    if args_opt.net == "resnet34":
+        lr = get_resnet34_lr(lr_init=config.lr_init,
+                             lr_end=config.lr_end,
+                             lr_max=config.lr_max,
+                             warmup_epochs=config.warmup_epochs,
+                             total_epochs=config.epoch_size,
+                             steps_per_epoch=step_size)
     lr = Tensor(lr)
 
     # define opt
@@ -218,16 +255,19 @@ if __name__ == '__main__':
     metrics = {"acc"}
     if args_opt.run_distribute:
         metrics = {'acc': DistAccuracy(batch_size=config.batch_size, device_num=args_opt.device_num)}
-    if (args_opt.net not in ("resnet18", "resnet50", "resnet101", "se-resnet50")) or \
+    if (args_opt.net not in ("resnet18", "resnet50", "resnet101")) or \
         args_opt.parameter_server or target == "CPU":
         ## fp32 training
         model = Model(net, loss_fn=loss, optimizer=opt, metrics=metrics, eval_network=dist_eval_network)
     else:
         model = Model(net, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale, metrics=metrics,
                       amp_level="O2", keep_batchnorm_fp32=False, eval_network=dist_eval_network)
+    if args_opt.net == "resnet34":
+        model = Model(net, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale,
+                      metrics={'top_1_accuracy', 'top_5_accuracy'},
+                      amp_level="O2", keep_batchnorm_fp32=False)
 
     if cfg.optimizer == "Thor" and args_opt.dataset == "imagenet2012":
-        from src.lr_generator import get_thor_damping
         damping = get_thor_damping(0, config.damping_init, config.damping_decay, 70, step_size)
         split_indices = [26, 53]
         opt = THOR(net, lr, Tensor(damping), config.momentum, config.weight_decay, config.loss_scale,
@@ -264,8 +304,11 @@ if __name__ == '__main__':
     if args_opt.net == "se-resnet50":
         config.epoch_size = config.train_epoch_size
     dataset_sink_mode = (not args_opt.parameter_server) and target != "CPU"
+    if args_opt.net == "resnet34":
+        model.train(epoch=config.epoch_size, train_dataset=dataset_train, callbacks=cb,
+                    dataset_sink_mode=dataset_sink_mode)
     model.train(config.epoch_size - config.pretrain_epoch_size, dataset, callbacks=cb,
                 sink_size=dataset.get_dataset_size(), dataset_sink_mode=dataset_sink_mode)
-
-    if args_opt.run_eval and args_opt.enable_cache:
-        print("Remember to shut down the cache server via \"cache_admin --stop\"")
+    if args_opt.modelart:
+        import moxing as mox
+        mox.file.copy_parallel(src_url=ckpt_save_dir, dst_url=args_opt.ckpt_url)
