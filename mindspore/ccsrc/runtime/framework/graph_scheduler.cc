@@ -967,9 +967,10 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(
       auto iter = find(host_queue_ds_actor->data_nodes_.begin(), host_queue_ds_actor->data_nodes_.end(), backend_node);
       size_t position = 0;
       if (iter != host_queue_ds_actor->data_nodes_.end()) {
-        host_queue_ds_actor->data_node_position_map_.emplace(parameter, iter - data_nodes.begin());
+        host_queue_ds_actor->data_node_position_map_.emplace(parameter,
+                                                             iter - host_queue_ds_actor->data_nodes_.begin());
       } else {
-        host_queue_ds_actor->data_node_position_map_.emplace(parameter, data_nodes.size());
+        host_queue_ds_actor->data_node_position_map_.emplace(parameter, host_queue_ds_actor->data_nodes_.size());
         host_queue_ds_actor->data_nodes_.emplace_back(backend_iter->second.first);
         host_queue_ds_actor->device_contexts_.emplace_back(backend_iter->second.second);
       }
@@ -1281,7 +1282,6 @@ void GraphScheduler::LinkDataArrowForActorInput(const GraphCompilerInfo &graph_c
       MS_LOG(EXCEPTION) << "Cannot find backend node for front node:" << AnfAlgo::GetNodeDebugString(input_node);
     }
 
-    auto &data_nodes = from_actor->data_nodes_;
     MS_LOG(ERROR) << "hello boy ******************************* LinkDataArrowForActorInput";
     const auto &backend_node = backend_iter->second.first;
     MS_LOG(ERROR) << "hello boy ******************************* LinkDataArrowForActorInput";
