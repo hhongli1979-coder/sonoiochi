@@ -178,22 +178,30 @@ void HostQueueDataSourceActor::FreeMemory(OpContext<DeviceTensor> *context) {
 }
 
 void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
+  MS_LOG(ERROR) << "hello boy *************************************************** OnMemoryAllocFinish";
   MS_EXCEPTION_IF_NULL(context);
+  MS_LOG(ERROR) << "hello boy *************************************************** OnMemoryAllocFinish";
   if (buffers_.size() == 0) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "The data queue is empty.");
   }
+  MS_LOG(ERROR) << "hello boy *************************************************** OnMemoryAllocFinish";
 
   // Get host tensors from host queue and get device tensors from buffers.
   MS_EXCEPTION_IF_NULL(host_queue_);
+  MS_LOG(ERROR) << "hello boy *************************************************** OnMemoryAllocFinish";
   auto host_tensors = host_queue_->PullData();
+  MS_LOG(ERROR) << "hello boy *************************************************** OnMemoryAllocFinish";
   auto device_tensors = buffers_.back();
+  MS_LOG(ERROR) << "hello boy *************************************************** OnMemoryAllocFinish";
   if (host_tensors.size() != device_tensors.size()) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context),
                                       "The length of host tensors is not equal to the length of device tensors.");
   }
+  MS_LOG(ERROR) << "hello boy *************************************************** OnMemoryAllocFinish";
 
   // Copy data from host tensor to device tensor.
   for (size_t i = 0; i < host_tensors.size(); ++i) {
+    MS_LOG(ERROR) << "hello boy *************************************************** OnMemoryAllocFinish";
     auto host_tensor = host_tensors[i];
     auto device_tensor = device_tensors[i];
     MS_EXCEPTION_IF_NULL(host_tensor);
@@ -203,14 +211,18 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *cont
                                          host_tensor->data_c())) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "SyncHostToDevice failed.");
     }
+    MS_LOG(ERROR) << "hello boy *************************************************** OnMemoryAllocFinish";
   }
 
   //  Note that FreeMemory must be in front of SendOutput, because SendOutput will trigger AllocateMemory of the next
   //  actor and the actor is asynchronous execution. So it is necessary to ensure that FreeMemory of the current actor
   //  is in front of AllocateMemory of the next actor.  One is to reuse the memory more fully, the other is to ensure
   //  the execution order and avoid the illegal memory timing problem.
+  MS_LOG(ERROR) << "hello boy *************************************************** OnMemoryAllocFinish";
   FreeMemory(context);
+  MS_LOG(ERROR) << "hello boy *************************************************** OnMemoryAllocFinish";
   SendOutput(context);
+  MS_LOG(ERROR) << "hello boy *************************************************** OnMemoryAllocFinish";
   buffers_.pop();
 }
 
