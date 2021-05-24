@@ -31,6 +31,7 @@ ThreadPool::~ThreadPool() {
 void ThreadPool::DestructThreads() {
   std::lock_guard<std::mutex> lock(pool_mutex_);
   for (auto &worker : workers_) {
+    THREAD_INFO("join thread...");
     sem_post(&worker->sem);
     if (worker->thread.joinable()) {
       worker->thread.join();
@@ -103,6 +104,7 @@ void ThreadPool::ThreadAsyncRun(size_t thread_id) {
 }
 
 int ThreadPool::ParallelLaunch(const Func &func, Contend contend, int task_num) {
+  THREAD_INFO("parallel launch, task num: %d", task_num);
   // distribute task to the KernelThread and the free ActorThread,
   // if the task num is greater than the KernelThread num
   Task task = Task(func, contend);
@@ -153,6 +155,14 @@ int ThreadPool::SetCpuAffinity(const std::vector<int> &core_list) {
   }
 #ifdef BIND_CORE
   return CoreAffinity::GetInstance()->BindThreads(workers_, core_list);
+#else
+  return THREAD_OK;
+#endif  // BIND_CORE
+}
+
+int ThreadPool::SetProcessAffinity(BindMode bind_mode) const {
+#ifdef BIND_CORE
+  return CoreAffinity::GetInstance()->BindProcess(bind_mode);
 #else
   return THREAD_OK;
 #endif  // BIND_CORE

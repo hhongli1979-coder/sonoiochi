@@ -22,6 +22,18 @@ namespace mindspore {
 InterThreadPool::~InterThreadPool() {
   exit_ = true;
   alive_ = false;
+  bool terminate = false;
+  THREAD_INFO("wait util actor queue is empty");
+  do {
+    // wait util actor queue is empty
+    std::lock_guard<std::mutex> _l(actor_mutex_);
+    if (actor_queue_.empty()) {
+      terminate = true;
+    } else {
+      std::this_thread::yield();
+    }
+    THREAD_INFO("wait...........");
+  } while (!terminate);
   actor_cond_var_.notify_all();
   DestructThreads();
 }

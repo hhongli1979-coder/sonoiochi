@@ -32,6 +32,7 @@
 
 namespace mindspore {
 
+#define THREAD_POOL_DEBUG
 #ifdef THREAD_POOL_DEBUG
 #include <stdio.h>
 #define THREAD_INFO(content, args...) \
@@ -95,6 +96,8 @@ class ThreadPool {
 
   int SetCpuAffinity(const std::vector<int> &core_list);
   int SetCpuAffinity(BindMode bind_mode);
+
+  int SetProcessAffinity(BindMode bind_mode) const;
 
   int ParallelLaunch(const Func &func, Contend contend, int task_num);
 

@@ -476,6 +476,7 @@ STATUS TFModelParser::ConvertGraphInputsAndConsts(
 }
 
 FuncGraphPtr TFModelParser::Parse(const std::string &modelFile, const std::string &weightFile) {
+  MS_LOG(ERROR) << "===>>>>>>>>>> parse model: " << modelFile;
   NotSupportOp::GetInstance()->set_fmk_type("TF");
   auto status = ValidateFileStr(modelFile, ".pb");
   if (status != RET_OK) {
@@ -561,6 +562,7 @@ FuncGraphPtr TFModelParser::Parse(const std::string &modelFile, const std::strin
     MS_LOG(ERROR) << "AdjustForOnnxModel failed.";
     return nullptr;
   }
+  MS_LOG(ERROR) << "===>> parse model success: " << modelFile;
   return res_graph_;
 }
 
@@ -790,6 +792,7 @@ STATUS TFModelParser::ConvertInputNodes(const tensorflow::NodeDef &node_def,
                                         std::vector<std::string> *input_name_not_found) {
   MS_ASSERT(node_def != nullptr);
   // parse inputs
+  MS_LOG(ERROR) << "ConvertInputNodes size: " << input_names.size();
   for (size_t j = 0; j < input_names.size(); j++) {
     std::string input_name = input_names[j];  // input may be produced by multi-outputs node
     // subgraph input name x:output:index,need flatten
@@ -805,6 +808,7 @@ STATUS TFModelParser::ConvertInputNodes(const tensorflow::NodeDef &node_def,
     }
     inputs->emplace_back(input);
   }
+  MS_LOG(ERROR) << "ConvertInputNodes size success: " << input_names.size();
   return RET_OK;
 }
 
