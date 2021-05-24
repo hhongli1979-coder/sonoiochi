@@ -41,19 +41,26 @@ void GatherActor::Initialize(const FrontToBackendNodeWithContext &front_to_backe
     const auto &node = data_nodes_[i];
     auto iter = front_to_backend_parameter.find(node);
     if (iter == front_to_backend_parameter.end()) {
-      MS_LOG(ERROR) << "Cannot find backend node of front node:" << AnfAlgo::GetNodeDebugString(node);
+      MS_LOG(EXCEPTION) << "Cannot find backend node of front node:" << AnfAlgo::GetNodeDebugString(node);
     }
     const auto &backend_node = iter->second.first;
     auto device_context = iter->second.second;
 
+    MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
     TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(backend_node, 0);
+    MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
     if (output_type_id == kTypeUnknown) {
+      MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
       output_type_id = AnfAlgo::GetOutputInferDataType(backend_node, 0);
+      MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
     }
 
+    MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
     size_t tensor_size = AnfAlgo::GetOutputTensorMemSize(backend_node, 0);
+    MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
     device_tensors_[i] = device_context->CreateDeviceAddress(nullptr, tensor_size,
                                                              AnfAlgo::GetOutputFormat(backend_node, 0), output_type_id);
+    MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
     device_contexts_[i] = device_context;
     MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
   }
