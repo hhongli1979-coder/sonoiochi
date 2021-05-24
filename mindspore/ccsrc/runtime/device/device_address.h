@@ -66,6 +66,7 @@ class DeviceAddress : public mindspore::DeviceSync {
       : ptr_(ptr), size_(size), format_(format), type_id_(type_id) {}
   virtual ~DeviceAddress() { ptr_ = nullptr; }
   void Reset() { ptr_ = nullptr; }
+  void set_ptr(void *ptr) { ptr_ = ptr; }
   const void *GetPtr() const { return ptr_; }
   size_t GetSize() const { return size_; }
   std::string format() const { return format_; }
@@ -99,7 +100,6 @@ class DeviceAddress : public mindspore::DeviceSync {
  protected:
   const void *ptr() const { return ptr_; }
   size_t size() const { return size_; }
-  void set_ptr(void *ptr) { ptr_ = ptr; }
   void *ptr_{nullptr};
   size_t size_{0};
   size_t original_ref_count_{1};

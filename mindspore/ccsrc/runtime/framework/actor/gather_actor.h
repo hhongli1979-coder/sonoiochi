@@ -35,8 +35,8 @@ using FrontToBackendNodeWithContext = std::unordered_map<AnfNodePtr, std::pair<A
 
 class GatherActor : public OpActor<DeviceTensor> {
  public:
-  GatherActor(const std::string &name, const std::vector<AnfNodePtr> &parameters)
-      : OpActor(name), data_nodes_(parameters) {}
+  GatherActor(const std::string &name, const std::vector<AnfNodePtr> &parameters, const AID memory_manager_aid)
+      : OpActor(name), data_nodes_(parameters), memory_manager_aid_(memory_manager_aid) {}
   ~GatherActor() override = default;
   void Initialize(const FrontToBackendNodeWithContext &front_to_backend_parameter);
   size_t FetchDataNodePosition(const AnfNodePtr &data_node) const;
@@ -69,6 +69,9 @@ class GatherActor : public OpActor<DeviceTensor> {
   size_t input_datas_num_{0};
   // The dependent input controls number.
   size_t input_controls_num_{0};
+
+  // The id of memory manager actor. Send message to it for alloc and free memory during the kernel launch.
+  const AID memory_manager_aid_;
 };
 
 using GatherActorPtr = std::shared_ptr<GatherActor>;
