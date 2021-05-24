@@ -96,6 +96,8 @@ class ThreadPool {
   int SetCpuAffinity(const std::vector<int> &core_list);
   int SetCpuAffinity(BindMode bind_mode);
 
+  int SetProcessAffinity(BindMode bind_mode) const;
+
   int ParallelLaunch(const Func &func, Contend contend, int task_num);
 
  protected:

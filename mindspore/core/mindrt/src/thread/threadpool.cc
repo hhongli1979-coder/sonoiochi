@@ -158,6 +158,14 @@ int ThreadPool::SetCpuAffinity(const std::vector<int> &core_list) {
 #endif  // BIND_CORE
 }
 
+int ThreadPool::SetProcessAffinity(BindMode bind_mode) const {
+#ifdef BIND_CORE
+  return CoreAffinity::GetInstance()->BindProcess(bind_mode);
+#else
+  return THREAD_OK;
+#endif  // BIND_CORE
+}
+
 ThreadPool *ThreadPool::CreateThreadPool(size_t thread_num, BindMode bind_mode) {
   ThreadPool *pool = new (std::nothrow) ThreadPool();
   if (pool == nullptr) {
