@@ -102,25 +102,32 @@ void GatherActor::SendOutput(OpContext<DeviceTensor> *context) const {
 void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
 
+  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FetchInputDeviceTensor";
   auto data_iter = input_op_datas_.find(context->sequential_num_);
   if (data_iter != input_op_datas_.end()) {
     for (auto &input_data : data_iter->second) {
+      MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FetchInputDeviceTensor";
       MS_EXCEPTION_IF_NULL(input_data);
       auto src_ptr = input_data->data_->GetMutablePtr();
       device_tensors_[input_data->index_]->set_ptr(src_ptr);
       input_data->data_->Reset();
+      MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FetchInputDeviceTensor";
     }
   }
+  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FetchInputDeviceTensor";
 }
 
 bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
   MS_EXCEPTION_IF_NULL(context);
+  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::CheckLaunchCondition";
   if (input_datas_num_ != 0) {
     auto data_iter = input_op_datas_.find(context->sequential_num_);
     if (data_iter == input_op_datas_.end()) {
+      MS_LOG(ERROR) << "hello boy ************************************** GatherActor::CheckLaunchCondition";
       return false;
     }
     if (data_iter->second.size() != input_datas_num_) {
+      MS_LOG(ERROR) << "hello boy ************************************** GatherActor::CheckLaunchCondition";
       return false;
     }
   }
@@ -128,21 +135,29 @@ bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
   if (input_controls_num_ != 0) {
     auto control_iter = input_op_controls_.find(context->sequential_num_);
     if (control_iter == input_op_controls_.end()) {
+      MS_LOG(ERROR) << "hello boy ************************************** GatherActor::CheckLaunchCondition";
       return false;
     }
     if (control_iter->second.size() != input_controls_num_) {
+      MS_LOG(ERROR) << "hello boy ************************************** GatherActor::CheckLaunchCondition";
       return false;
     }
   }
+  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::CheckLaunchCondition";
   return true;
 }
 
 void GatherActor::FreeMemory(OpContext<DeviceTensor> *context) {
+  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FreeMemory";
   auto data_iter = input_op_datas_.find(context->sequential_num_);
   auto data_list = data_iter->second;
+  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FreeMemory";
   std::vector<DeviceTensor *> free_list;
+  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FreeMemory";
   for_each(data_list.begin(), data_list.end(), [&free_list](auto data) { free_list.emplace_back(data->data_); });
+  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FreeMemory";
   Async(memory_manager_aid_, &MemoryManagerActor::FreeMemory, free_list, device_contexts_[0], context);
+  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FreeMemory";
 }
 
 }  // namespace runtime
