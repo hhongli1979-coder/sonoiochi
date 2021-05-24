@@ -105,7 +105,6 @@ void SwitchActor::InitSwitchLayer() {
   auto branch_nodes = inputs[kSwitchLayerBranchPos]->cast<CNodePtr>()->inputs();
   branch_total_inputs_.resize(branch_nodes.size() - 1);
   branch_inputs_pos_.resize(branch_nodes.size() - 1);
-  branch_device_tensor_store_keys_.resize(branch_nodes.size() - 1);
   branch_func_graph_.resize(branch_nodes.size() - 1);
   output_branch_arrows_.resize(branch_nodes.size() - 1);
   output_result_arrows_.resize(branch_nodes.size() - 1);
