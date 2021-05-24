@@ -223,6 +223,12 @@ class DType(Primitive):
     def __init__(self):
         """Initialize DType"""
 
+    def __call__(self, *args):
+        if len(args) != 1:
+            raise ValueError("Input args size should be 1, but got:{}".format(args))
+        validator.check_isinstance("args", args[0], Tensor)
+        return args[0].dtype
+
 
 class SameTypeShape(PrimitiveWithInfer):
     """
@@ -570,6 +576,12 @@ class Shape(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Shape"""
+
+    def __call__(self, *args):
+        if len(args) != 1:
+            raise ValueError("Input args size should be 1, but got:{}".format(args))
+        validator.check_isinstance("args", args[0], Tensor)
+        return args[0].shape
 
 
 class DynamicShape(Primitive):
