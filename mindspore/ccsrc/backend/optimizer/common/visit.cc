@@ -60,8 +60,7 @@ static BaseRef GetVar(const BaseRef &x) {
 
 bool Visitor::Visit(const VectorRef &v_any, VectorRef *const values_ref, BaseRef *const visit_out) const {
   std::vector<BaseRef> out;
-  const auto elements = v_any.elements();
-  for (const auto &element : elements) {
+  for (const auto &element : v_any) {
     out.push_back(element);
     values_ref->push_back(GetVar(element));
   }
