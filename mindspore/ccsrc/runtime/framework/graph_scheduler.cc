@@ -965,7 +965,7 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(
 
       const auto &backend_node = backend_iter->second.first;
       auto iter = find(host_queue_ds_actor->data_nodes_.begin(), host_queue_ds_actor->data_nodes_.end(), backend_node);
-      size_t position = 0;
+
       if (iter != host_queue_ds_actor->data_nodes_.end()) {
         host_queue_ds_actor->data_node_position_map_.emplace(parameter,
                                                              iter - host_queue_ds_actor->data_nodes_.begin());
