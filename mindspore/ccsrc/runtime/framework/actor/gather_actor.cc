@@ -63,6 +63,8 @@ void GatherActor::Initialize(const FrontToBackendNodeWithContext &front_to_backe
     const std::string format = AnfAlgo::GetOutputFormat(backend_node, 0);
     MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize format:" << format;
     device_tensors_[i] = device_context->CreateDeviceAddress(nullptr, tensor_size, format, output_type_id);
+    device_tensors_[i]->set_ref_count(60);
+    device_tensors_[i]->set_original_ref_count(30);
     MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
     device_contexts_[i] = device_context;
     MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
