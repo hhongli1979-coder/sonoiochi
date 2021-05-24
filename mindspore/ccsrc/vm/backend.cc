@@ -391,7 +391,7 @@ void InputTensor(const VectorRef &args, const std::vector<AnfNodePtr> &parameter
   const auto &iter = std::find(parameters.begin(), parameters.end(), front_node);
   if (iter == parameters.end()) {
     (*input_tensor).emplace_back(nullptr);
-    continue;
+    return;
   }
   auto position = iter - parameters.begin();
   PushInputTensor(args[position], input_tensor);
