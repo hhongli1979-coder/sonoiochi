@@ -138,13 +138,12 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   int MixPrecisionExecKernels(const KernelCallBack &before, const KernelCallBack &after,
                               std::vector<kernel::LiteKernel *> run_kernel);
   int MixPrecisionPreProcess(kernel::LiteKernel *kernel, float scale);
-  int MixPrecisionPostProcess(kernel::LiteKernel *kernel, float scale);
+  int MixPrecisionPostProcess(kernel::LiteKernel *kernel);
 
-  bool IsLossOutTensor(Tensor *tensor);
-  bool IsLossScaleKernel(kernel::LiteKernel *kernel);
+  bool IsLossTensor(Tensor *tensor);
   void RestoreTensorData();
   void FreeRestoreTensors();
-
+  bool AllInputsNeedScale(kernel::LiteKernel *kernel);
   int virtual_batch_idx_ = 0;
   int virtual_batch_multiplier_ = 0;
   std::map<Tensor *, Tensor *> restored_origin_tensors_;

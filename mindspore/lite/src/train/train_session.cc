@@ -141,7 +141,9 @@ int TrainSession::CompileMixPrecision() {
 int TrainSession::CompileTrainGraph(mindspore::lite::Model *model) {
   model_ = model;
   auto restore = ReplaceOps();
-  CompileMixPrecision();
+  if (context_->IsCpuFloat16Enabled()) {
+    CompileMixPrecision();
+  }
   auto ret = lite::LiteSession::CompileGraph(model);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "failed to compile train model";
@@ -210,42 +212,41 @@ void TrainSession::FreeRestoreTensors() {
   restored_origin_tensors_.clear();
 }
 
-bool TrainSession::IsLossOutTensor(Tensor *tensor) {
+bool TrainSession::IsLossTensor(Tensor *tensor) {
   MS_ASSERT(tensor != nullptr);
   auto t_n = tensor->tensor_name();
-  return ((t_n.find(get_loss_name()) != std::string::npos) && !(t_n.find(kGradName) != std::string::npos));
+  // return ((t_n.find(get_loss_name()) != std::string::npos) && !(t_n.find(kGradName) != std::string::npos));
+  return (t_n.find(get_loss_name()) != std::string::npos);
 }
 
-bool TrainSession::IsLossScaleKernel(kernel::LiteKernel *kernel) {
-  MS_ASSERT(kernel != nullptr);
-  auto k_n = kernel->name();
+bool TrainSession::AllInputsNeedScale(kernel::LiteKernel *kernel) {
+  auto type = kernel->type();
+  auto is_scale = false;
 
-  bool is_grad = ((IsGradKernel(kernel)) || (k_n.find(kOptimizerName) != std::string::npos));
   for (auto &tensor : kernel->in_tensors()) {
-    auto t_n = tensor->tensor_name();
-    if (is_grad && IsLossOutTensor(tensor)) {
-      return true;
-    }
+    is_scale |= tensor->IsScale();
+  }
+
+  switch (type) {
+    case schema::PrimitiveType_AbsGrad:
+    case schema::PrimitiveType_AddFusion:
+    case schema::PrimitiveType_SubFusion:
+    case schema::PrimitiveType_AddN:
+      return (true && is_scale);
+    default:
+      return false;
   }
   return false;
 }
 
 int TrainSession::MixPrecisionPreProcess(kernel::LiteKernel *kernel, float scale) {
-  MS_LOG(DEBUG) << "Debug: " << kernel->name() << " inputs conversion:";
-
   auto kernel_type = kernel->desc().data_type;
-  auto k_n = kernel->name();
-  bool isLossScale = IsLossScaleKernel(kernel);
+  auto all_scale = AllInputsNeedScale(kernel);
 
   for (auto &tensor : kernel->in_tensors()) {
-    auto t_n = tensor->tensor_name();
-    // scale grad in order to avoid underflow
-    if (isLossScale) {
-      // loss connect to gradient
-      if ((t_n.find(get_loss_name()) != std::string::npos) ||
-          (tensor->IsConst() && (kernel->type() == schema::PrimitiveType_AbsGrad))) {
-        ScaleTensor(tensor, scale);
-      }
+    if ( (tensor->IsScale() == false) &&
+         ( (!IsLossKernel(kernel) && IsLossTensor(tensor)) || (all_scale == true)) ) {
+      ScaleTensor(tensor, scale);
     }
     // adjust tensor data type
     if (tensor->data_type() != kernel_type) {
@@ -254,28 +255,32 @@ int TrainSession::MixPrecisionPreProcess(kernel::LiteKernel *kernel, float scale
         restored_origin_tensors_[tensor] = restore_tensor;
       }
     }
-    // un scale gradient before update step
-    if (IsOptimizer(kernel)) {
-      auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
-      optimizer->SetGradScale(1.0f / scale);
-    }
   }
   return RET_OK;
 }
 
-int TrainSession::MixPrecisionPostProcess(kernel::LiteKernel *kernel, float scale) {
-  bool is_loss_scale = IsLossScaleKernel(kernel);
-  auto k_n = kernel->name();
+int TrainSession::MixPrecisionPostProcess(kernel::LiteKernel *kernel) {
   RestoreTensorData();
   FreeRestoreTensors();
+
+  float scale = 1.0f;
+  auto all_scale = AllInputsNeedScale(kernel);
   for (auto &tensor : kernel->in_tensors()) {
-    auto t_n = tensor->tensor_name();
-    if (is_loss_scale) {
-      // loss connect to gradient - un scale
-      if ((t_n.find(get_loss_name()) != std::string::npos) ||
-          (tensor->IsConst() && (kernel->type() == schema::PrimitiveType_AbsGrad))) {
-        ScaleTensor(tensor, 1.0f / scale);
+    if (tensor->IsScale()) {
+      scale *= tensor->get_scale();
+      if (all_scale) {
+        break;
       }
+    }
+  }
+  for (auto &tensor : kernel->out_tensors()) {
+      tensor->set_scale(scale);
+  }
+
+  for (auto &tensor : kernel->in_tensors()) {
+     if ( (tensor->IsScale() == true) &&
+         ( (!IsLossKernel(kernel) && IsLossTensor(tensor)) || (all_scale == true)) ) {
+      ScaleTensor(tensor, 1.0f / scale);
     }
   }
   return RET_OK;
@@ -289,7 +294,7 @@ int TrainSession::MixPrecisionExecKernels(const KernelCallBack &before, const Ke
     MixPrecisionPreProcess(kernel, scale);
     auto ret = kernel->Execute(before, after);
     if (RET_OK != ret) {
-      MixPrecisionPostProcess(kernel, 1.0f / scale);
+      MixPrecisionPostProcess(kernel);
       // decrease loss scale in case of nan or inf
       if (ret == RET_OUT_OF_TENSOR_RANGE) {
         float scale = cfg_.mix_precision_cfg_.loss_scale_;
@@ -301,7 +306,7 @@ int TrainSession::MixPrecisionExecKernels(const KernelCallBack &before, const Ke
       MS_LOG(ERROR) << "Execute kernel failed, name: " << kernel->name();
       return ret;
     }
-    MixPrecisionPostProcess(kernel, scale);
+    MixPrecisionPostProcess(kernel);
   }
   // increase dynamic loss scale if pass pass threshold
   if (cfg_.mix_precision_cfg_.dynamic_loss_scale_) {
@@ -581,7 +586,7 @@ int TrainSession::AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr,
     }
 
     if (IsBN(kernel) && kernel->is_trainable()) {
-      auto batchnorm = reinterpret_cast<kernel::BatchnormCPUKernel *>(kernel);
+      auto batchnorm = static_cast<kernel::BatchnormCPUKernel *>(kernel->kernel());
       auto ret = RET_OK;
       if (mod == kernel::OptimizerKernel::WeightUpdateMode::VIRTUAL_BATCH) {
         momentum = (momentum < 0.0f) ? (batchnorm->get_momentum() / virtual_batch_multiplier_) : momentum;
@@ -659,6 +664,13 @@ int TrainSession::ExportInference(std::string file_name) {
 
 session::TrainSession *session::TrainSession::CreateSession(mindspore::lite::Model *model, lite::Context *context,
                                                             bool train_mode, session::TrainCfg *cfg) {
+  if (cfg != nullptr) {
+    // test legal configuration
+    if (cfg->mix_precision_cfg_.loss_scale_ <= 0) {
+      MS_LOG(ERROR) << "illegal loss scale configuration";
+      return nullptr;
+    }
+  }
   auto session = new (std::nothrow) lite::TrainSession(cfg);
   if (session == nullptr) {
     delete model;

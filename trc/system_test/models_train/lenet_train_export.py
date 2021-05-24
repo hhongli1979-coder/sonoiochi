@@ -130,6 +130,9 @@ x=M.Tensor(np.random.randn(2,1,32,32), M.float32)
 label = M.Tensor(np.zeros([2, 10]).astype(np.float32))
 #"mean", "sum"
 loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=False, reduction='mean')
+#loss_fn = P.SigmoidCrossEntropyWithLogits()  # not good
+#label = M.Tensor(np.zeros([2]).astype(np.int32))
+#loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean') # not good
 # loss_fn=M.nn.L1Loss(reduction='mean')
 # loss_fn=M.nn.L1Loss()
 # loss_fn=M.nn.MSELoss(reduction='mean')

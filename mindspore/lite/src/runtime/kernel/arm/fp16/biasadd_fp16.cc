@@ -54,11 +54,11 @@ int BiasAddCPUFp16Kernel::Run() {
     }
   }
 
-  if (is_trainable() && (IsTrain() || is_repack())) {
+  if ((is_trainable() && (IsTrain() || is_repack())) ||
+      (bias_data_type_ == kNumberTypeFloat16)) {
     PackWeight();
     is_repack_ = false;
   }
-
   auto in = reinterpret_cast<float16_t *>(in_tensors_.at(0)->MutableData());
   auto out = reinterpret_cast<float16_t *>(out_tensors_.at(0)->MutableData());
   size_t data_size = in_tensors_.at(0)->ElementsNum();
