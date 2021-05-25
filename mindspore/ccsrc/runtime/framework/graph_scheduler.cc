@@ -1789,13 +1789,14 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
 
   std::unordered_map<int, int> branch_id_to_control_num;
   for (size_t i = 0; i < graph_to_control_num.size(); ++i) {
-    branch_id_to_control_num[i] = graph_to_control_num[i];
+    auto func_graph = output_func_graphs[i];
+    branch_id_to_control_num[i] = graph_to_control_num[func_graph];
   }
 
   auto loop_count_actor_name = graph_compiler_info.name_ + "_LoopCountActor";
   auto actor = FetchActor(loop_count_actor_name);
   if (actor == nullptr) {
-    continue;
+    MS_LOG(EXCEPTION) << "Cannot find loop count actor by name:" << loop_count_actor_name;
   }
   const auto &loop_count_actor = dynamic_cast<LoopCountActor *>(actor);
   loop_count_actor->branch_id_to_control_num_.swap(branch_id_to_control_num);
