@@ -32,7 +32,8 @@ size_t GatherActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
   return iter - data_nodes_.begin();
 }
 
-void GatherActor::Initialize(const FrontToBackendNodeWithContext &front_to_backend_parameter) {
+void GatherActor::Initialize(const GraphCompilerInfo &graph_compiler_info,
+                             const FrontToBackendNodeWithContext &front_to_backend_parameter) {
   input_datas_num_ = data_nodes_.size();
   device_tensors_.resize(input_datas_num_);
   device_contexts_.resize(input_datas_num_);
@@ -69,13 +70,7 @@ void GatherActor::Initialize(const FrontToBackendNodeWithContext &front_to_backe
     device_contexts_[i] = device_context;
     MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
   }
-  auto loop_count_actor_name = graph_compiler_info.name_ + "_LoopCountActor";
-  auto actor = FetchActor(loop_count_actor_name);
-  if (actor == nullptr) {
-    continue;
-  }
-  const auto &loop_count_actor = dynamic_cast<LoopCountActor *>(actor);
-  loop_count_aid_ = loop_count_actor->GetAID();
+
   MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
 }
 

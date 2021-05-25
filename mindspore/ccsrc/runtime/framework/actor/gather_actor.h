@@ -38,10 +38,15 @@ using FrontToBackendNodeWithContext = std::unordered_map<AnfNodePtr, std::pair<A
 
 class GatherActor : public OpActor<DeviceTensor> {
  public:
-  GatherActor(const std::string &name, const std::vector<AnfNodePtr> &parameters, const AID memory_manager_aid)
-      : OpActor(name), data_nodes_(parameters), memory_manager_aid_(memory_manager_aid) {}
+  GatherActor(const std::string &name, const std::vector<AnfNodePtr> &parameters, const AID memory_manager_aid,
+              const AID loop_count_aid)
+      : OpActor(name),
+        data_nodes_(parameters),
+        memory_manager_aid_(memory_manager_aid),
+        loop_count_aid_(loop_count_aid) {}
   ~GatherActor() override = default;
-  void Initialize(const FrontToBackendNodeWithContext &front_to_backend_parameter);
+  void Initialize(const GraphCompilerInfo &graph_compiler_info,
+                  const FrontToBackendNodeWithContext &front_to_backend_parameter);
   size_t FetchDataNodePosition(const AnfNodePtr &data_node) const;
 
   // The kernel actor run when receive the input data.
@@ -59,7 +64,6 @@ class GatherActor : public OpActor<DeviceTensor> {
 
   // When the result of the graph is sent to the output actor, the gather actor of the graph needs
   // to send branch_id to the output actor to determine the corresponding weight.
-  AID loop_count_aid_;
   size_t branch_id_{kInvalidBranchID};
 
   // The input device tensor transfers the real address of the device to it.
@@ -78,6 +82,7 @@ class GatherActor : public OpActor<DeviceTensor> {
 
   // The id of memory manager actor. Send message to it for alloc and free memory during the kernel launch.
   const AID memory_manager_aid_;
+  const AID loop_count_aid_;
 };
 
 using GatherActorPtr = std::shared_ptr<GatherActor>;
