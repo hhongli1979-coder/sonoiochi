@@ -28,6 +28,9 @@ namespace runtime {
 constexpr int kSuccess = 0;
 constexpr int kFailure = 1;
 
+constexpr int kInvalidBranchID = -1;
+constexpr int kMainBranchID = 0;
+
 #define SET_OPCONTEXT_FAIL_RET_WITH_ERROR(op_context, message) \
   {                                                            \
     MS_LOG(ERROR) << message;                                  \

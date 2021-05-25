@@ -32,8 +32,6 @@ namespace mindspore {
 namespace runtime {
 using mindspore::device::DeviceContext;
 
-constexpr int kInvalidBranchID = -1;
-
 using FrontToBackendNodeWithContext = std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>>;
 
 class GatherActor : public OpActor<DeviceTensor> {

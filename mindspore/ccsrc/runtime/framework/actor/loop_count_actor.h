@@ -22,7 +22,6 @@
 #include <memory>
 #include <unordered_map>
 #include "runtime/framework/actor/actor_common.h"
-#include "runtime/framework/actor/gather_actor.h"
 #include "runtime/framework/device_tensor_store.h"
 
 namespace mindspore {
@@ -32,7 +31,9 @@ namespace runtime {
 class LoopCountActor : public OpActor<DeviceTensor> {
  public:
   LoopCountActor(std::string name, size_t loop_count)
-      : OpActor(name), loop_count_(loop_count), current_count_(0), input_controls_num_(0) {}
+      : OpActor(name), loop_count_(loop_count), current_count_(0), input_controls_num_(0) {
+    branch_id_to_input_controls_num_[kMainBranchID] = 0;
+  }
   ~LoopCountActor() override = default;
 
   // The loop count actor run when receive the input control.
@@ -53,14 +54,13 @@ class LoopCountActor : public OpActor<DeviceTensor> {
   // The dependent input controls number.
   size_t input_controls_num_;
 
-  std::unordered_map<int, size_t> branch_id_to_control_num_;
+  std::unordered_map<int, size_t> branch_id_to_input_controls_num_;
 
   // The output controls contain the data source actors and the no input kernel actors and output actor.
   std::vector<AID> data_source_aids_;
   std::vector<AID> no_input_kernel_aids_;
   AID output_aid_;
 
-  bool is_multi_branch_out_{false};
   // When the result of the graph is sent to the output actor, the gather actor of the graph needs
   // to send branch_id to the output actor to determine the corresponding weight.
   int branch_id_{kInvalidBranchID};

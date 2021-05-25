@@ -79,17 +79,17 @@ bool LoopCountActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   auto sequential_num = context->sequential_num_;
 
-  if (!is_multi_branch_out_) {
-    return input_op_controls_[sequential_num].size() == input_controls_num_;
-  }
+  branch_id_to_input_controls_num_[kMainBranchID]
+
   if (branch_id_ == kInvalidBranchID) {
     return false;
   }
-  if (branch_id_ >= SizeToInt(branch_id_to_control_num_.size())) {
+
+  if (branch_id_ >= SizeToInt(branch_id_to_input_controls_num_.size())) {
     MS_LOG(ERROR) << "Branch id is invalid, id:" << branch_id_
-                  << " total branch num:" << branch_id_to_control_num_.size();
+                  << " total branch num:" << branch_id_to_input_controls_num_.size();
   }
-  return input_op_controls_[sequential_num].size() == branch_id_to_control_num_[branch_id_];
+  return input_op_controls_[sequential_num].size() == branch_id_to_input_controls_num_[branch_id_];
 }
 
 }  // namespace runtime

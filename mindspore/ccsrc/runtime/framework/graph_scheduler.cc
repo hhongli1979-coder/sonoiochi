@@ -1615,7 +1615,7 @@ void GraphScheduler::LinkControlArrowForKernelActor(std::vector<KernelActorPtr> 
       MS_LOG(INFO) << from_actor->kernel_->fullname_with_scope() << " is not real used by other nodes.";
       auto to_aid = to_actor->GetAID();
       from_actor->output_op_controls_.emplace_back(to_aid);
-      to_actor->input_controls_num_++;
+      to_actor->branch_id_to_input_controls_num_[kMainBranchID]++;
     }
   }
 }
@@ -1772,7 +1772,8 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
   const auto &loop_count_actor = dynamic_cast<LoopCountActor *>(actor);
 
   auto outputs = GetAllBranchOutputs(func_graph);
-  if (outputs.size() <= 1) {
+  if (outputs.size() == 1) {
+    loop_count_actor->branch_id_ = kMainBranchID;
     return;
   }
 
@@ -1813,7 +1814,7 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
   }
 
   std::unordered_map<int, size_t> branch_id_to_control_num;
-  for (size_t i = 0; i < graph_to_control_num.size(); ++i) {
+  for (size_t i = 1; i < graph_to_control_num.size(); ++i) {
     auto func_graph = output_func_graphs[i];
     branch_id_to_control_num[i] = graph_to_control_num[func_graph];
     MS_LOG(ERROR) << "hello boy *********************************************** output branch:" << i
@@ -1866,7 +1867,7 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ke
         MS_EXCEPTION_IF_NULL(to_actor);
         if (output_contorl.Name().find("_LoopCountActor") != string::npos) {
           auto real_to_actor = dynamic_cast<LoopCountActor *>(to_actor);
-          real_to_actor->input_controls_num_++;
+          real_to_actor->branch_id_to_input_controls_num_[kMainBranchID]++;
         } else {
           auto real_to_actor = dynamic_cast<KernelActor *>(to_actor);
           real_to_actor->input_controls_num_++;
@@ -1936,7 +1937,7 @@ bool GraphScheduler::CheckActorValid(const ActorSet *actor_set, GraphExecutionSt
   // Check the loop count actor.
   const auto &loop_count_actor = actor_set->loop_count_actor_;
   if (loop_count_actor != nullptr) {
-    if (loop_count_actor->input_controls_num_ == 0) {
+    if (loop_count_actor->branch_id_to_input_controls_num_[kMainBranchID] == 0) {
       MS_LOG(ERROR) << loop_count_actor->GetAID().Name() << " has no source.";
       return false;
     }
@@ -2266,7 +2267,7 @@ void GraphScheduler::DumpDSActor(const DataSourceActor *actor, std::ofstream &of
 void GraphScheduler::DumpLoopCountActor(const LoopCountActor *actor, std::ofstream &ofs) const {
   MS_EXCEPTION_IF_NULL(actor);
   ofs << "\tactor_name:" << actor->GetAID().Name() << "\tloop_count:" << actor->loop_count_
-      << "\tinput_controls_num:" << actor->input_controls_num_ << "\n";
+      << "\tinput_controls_num:" << actor->branch_id_to_input_controls_num_[kMainBranchID] << "\n";
 
   ofs << "\t\toutput_control_arrows:" << (actor->data_source_aids_.size() + actor->no_input_kernel_aids_.size() + 1)
       << "\n ";
