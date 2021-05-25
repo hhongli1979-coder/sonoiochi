@@ -69,6 +69,13 @@ void GatherActor::Initialize(const FrontToBackendNodeWithContext &front_to_backe
     device_contexts_[i] = device_context;
     MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
   }
+  auto loop_count_actor_name = graph_compiler_info.name_ + "_LoopCountActor";
+  auto actor = FetchActor(loop_count_actor_name);
+  if (actor == nullptr) {
+    continue;
+  }
+  const auto &loop_count_actor = dynamic_cast<LoopCountActor *>(actor);
+  loop_count_aid_ = loop_count_actor->GetAID();
   MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
 }
 
@@ -112,6 +119,10 @@ void GatherActor::SendOutput(OpContext<DeviceTensor> *context) const {
   auto source_aid = const_cast<AID *>(&GetAID());
   for (auto &output_control : output_op_controls_) {
     Async(output_control, &OpActor::RunOpControl, source_aid, context);
+  }
+
+  if (branch_id_ > kInvalidBranchID) {
+    Async(loop_count_aid_, &LoopCountActor::RunBranchControl, branch_id_, context);  
   }
 }
 

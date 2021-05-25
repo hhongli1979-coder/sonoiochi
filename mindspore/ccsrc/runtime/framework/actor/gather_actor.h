@@ -31,6 +31,9 @@
 namespace mindspore {
 namespace runtime {
 using mindspore::device::DeviceContext;
+
+constexpr size_t kInvalidBranchID = -1;
+
 using FrontToBackendNodeWithContext = std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>>;
 
 class GatherActor : public OpActor<DeviceTensor> {
@@ -41,7 +44,9 @@ class GatherActor : public OpActor<DeviceTensor> {
   void Initialize(const FrontToBackendNodeWithContext &front_to_backend_parameter);
   size_t FetchDataNodePosition(const AnfNodePtr &data_node) const;
 
+  // The kernel actor run when receive the input data.
   void RunOpData(OpDataPtr<DeviceTensor> input_data, OpContext<DeviceTensor> *context) override;
+
  private:
   friend class GraphScheduler;
 
@@ -51,10 +56,11 @@ class GatherActor : public OpActor<DeviceTensor> {
   void SendOutput(OpContext<DeviceTensor> *context) const;
   void FreeMemory(OpContext<DeviceTensor> *context);
 
-  // When the result of the graph is sent to the output actor, the gather actor of the graph needs 
+
+  // When the result of the graph is sent to the output actor, the gather actor of the graph needs
   // to send branch_id to the output actor to determine the corresponding weight.
-  std::vector<AID> output_op_branch_;
-  size_t branch_id_;
+  AID loop_count_aid_;
+  size_t branch_id_{kInvalidBranchID};
 
   // The input device tensor transfers the real address of the device to it.
   std::vector<DeviceTensorPtr> device_tensors_;

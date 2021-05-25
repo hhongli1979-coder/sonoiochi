@@ -1749,6 +1749,56 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
   }
 }
 
+void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &graph_compiler_info,
+                                                   const ActorSet *actor_set) {
+  if (graph_compiler_info.control_nodes_.empty()) {
+    return;
+  }
+  const auto func_graph = graph_compiler_info.control_nodes_[0]->func_graph();
+  auto outputs = GetAllBranchOutputs(func_graph);
+  std::vector<FuncGraphPtr> output_func_graphs;
+  for_each(outputs.begin(), outputs.end(),
+           [&output_func_graphs](const AnfNodePtr &output) { output_func_graphs.push_back(output->func_graph()); });
+
+  std::unordered_map<func_graph, int> graph_to_control_num;
+  for (int i = 0; i < output_func_graphs.size(); ++i) {
+    auto func_graph = output_func_graphs[i];
+    auto actor_name = func_graph->ToString();
+    auto actor = FetchActor(actor_name);
+    if (actor == nullptr) {
+      // TODO
+      continue;
+    }
+    const auto &from_actor = dynamic_cast<GatherActor *>(actor);
+    from_actor->branch_id_ = i;
+    graph_to_control_num[func_graph] = 0;
+  }
+  for (auto &no_input_kernel_actor : actor_set->no_input_kernel_actors_) {
+    const auto &kernel = no_input_kernel_actor->kernel_;
+    auto front_node = GetFrontNodeByBackendNode(kernel);
+    if (front_node == nullptr) {
+      MS_LOG(EXCEPTION) << "Cannot find front node of kernel:" << AnfAlgo::GetNodeDebugString(front_node);
+    }
+    auto func_graph = front_node->func_graph();
+    if (graph_to_control_num.find(func_graph) != graph_to_control_num.end()) {
+      graph_to_control_num[func_graph]++;
+    }
+  }
+
+  std::unordered_map<int, int> branch_id_to_control_num;
+  for (int i = 0; i < graph_to_control_num.size(); ++i) {
+    branch_id_to_control_num[i] = graph_to_control_num[i];
+  }
+
+  auto loop_count_actor_name = graph_compiler_info.name_ + "_LoopCountActor";
+  auto actor = FetchActor(loop_count_actor_name);
+  if (actor == nullptr) {
+    continue;
+  }
+  const auto &loop_count_actor = dynamic_cast<LoopCountActor *>(actor);
+  loop_count_actor->branch_id_to_control_num_.swap(branch_id_to_control_num);
+}
+
 void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<KernelActor *> &auto_monad_actors) {
   const size_t kNeedUpdateDeviceTensorStoreNum = 2;
   for (auto &kernel_actor : auto_monad_actors) {

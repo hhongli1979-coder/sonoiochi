@@ -56,5 +56,14 @@ void LoopCountActor::RunOpControl(AID *input_control, OpContext<DeviceTensor> *c
     }
   }
 }
+
+void LoopCountActor::SendOutput(OpContext<DeviceTensor>* context) {
+
+}
+
+void LoopCountActor::RunBranchControl(const int branch_id_, OpContext<DeviceTensor>* context) {
+
+}
+
 }  // namespace runtime
 }  // namespace mindspore
