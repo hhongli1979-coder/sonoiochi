@@ -16,6 +16,7 @@
 
 #include "runtime/framework/actor/gather_actor.h"
 #include "runtime/framework/actor/memory_manager_actor.h"
+#include "runtime/framework/actor/loop_count_actor.h"
 #include "mindrt/include/async/async.h"
 #include "abstract/utils.h"
 #include "utils/log_adapter.h"
@@ -32,8 +33,7 @@ size_t GatherActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
   return iter - data_nodes_.begin();
 }
 
-void GatherActor::Initialize(const GraphCompilerInfo &graph_compiler_info,
-                             const FrontToBackendNodeWithContext &front_to_backend_parameter) {
+void GatherActor::Initialize(const FrontToBackendNodeWithContext &front_to_backend_parameter) {
   input_datas_num_ = data_nodes_.size();
   device_tensors_.resize(input_datas_num_);
   device_contexts_.resize(input_datas_num_);

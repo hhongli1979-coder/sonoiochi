@@ -1174,7 +1174,7 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(
       auto gather_actor = std::make_shared<GatherActor>(actor_name, parameters, memory_manager_aid_, loop_count_aid);
       MS_LOG(ERROR) << "hello boy ********************************************** build a gather actor:" << actor_name;
       InsertActor(gather_actor.get());
-      gather_actor->Initialize(graph_compiler_info, front_to_backend_parameter);
+      gather_actor->Initialize(front_to_backend_parameter);
       gather_actors.emplace_back(gather_actor);
     }
   }

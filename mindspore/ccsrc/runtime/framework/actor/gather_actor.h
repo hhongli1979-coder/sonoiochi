@@ -45,8 +45,7 @@ class GatherActor : public OpActor<DeviceTensor> {
         memory_manager_aid_(memory_manager_aid),
         loop_count_aid_(loop_count_aid) {}
   ~GatherActor() override = default;
-  void Initialize(const GraphCompilerInfo &graph_compiler_info,
-                  const FrontToBackendNodeWithContext &front_to_backend_parameter);
+  void Initialize(const FrontToBackendNodeWithContext &front_to_backend_parameter);
   size_t FetchDataNodePosition(const AnfNodePtr &data_node) const;
 
   // The kernel actor run when receive the input data.
