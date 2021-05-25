@@ -1397,7 +1397,7 @@ AnfNodePtr GetCallNodeInputByPos(const AnfNodePtr &call_node, const FuncGraphPtr
     } else if (AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitchLayer)) {
       auto switch_layer_cnode = inputs[0]->cast<CNodePtr>();
       const auto &make_tuple_node = switch_layer_cnode->input(kSwitchLayerBranchPos);
-      const auto &make_tuple_cnode = make_tuple_cnode->cast<CNodePtr>();
+      const auto &make_tuple_cnode = make_tuple_node->cast<CNodePtr>();
       const auto &tuple_inputs = make_tuple_cnode->inputs();
       for (const auto &node : tuple_inputs) {
         if (tuple_inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(tuple_inputs[0])) {
