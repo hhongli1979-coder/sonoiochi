@@ -34,6 +34,7 @@ using mindspore::device::DeviceContext;
 
 using FrontToBackendNodeWithContext = std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>>;
 
+// Gather actor is the entrance of sub funcgraph. Graph input is sent to it and sent to other actors by gather actor.
 class GatherActor : public OpActor<DeviceTensor> {
  public:
   GatherActor(const std::string &name, const std::vector<AnfNodePtr> &parameters, const AID memory_manager_aid,
@@ -43,7 +44,9 @@ class GatherActor : public OpActor<DeviceTensor> {
         memory_manager_aid_(memory_manager_aid),
         loop_count_aid_(loop_count_aid) {}
   ~GatherActor() override = default;
+
   void Initialize(const FrontToBackendNodeWithContext &front_to_backend_parameter);
+
   size_t FetchDataNodePosition(const AnfNodePtr &data_node) const;
 
   // The kernel actor run when receive the input data.
@@ -57,11 +60,6 @@ class GatherActor : public OpActor<DeviceTensor> {
   bool CheckLaunchCondition(OpContext<DeviceTensor> *context) const;
   void SendOutput(OpContext<DeviceTensor> *context) const;
   void FreeMemory(OpContext<DeviceTensor> *context);
-
-
-  // When the result of the graph is sent to the output actor, the gather actor of the graph needs
-  // to send branch_id to the output actor to determine the corresponding weight.
-  int branch_id_{kInvalidBranchID};
 
   // The input device tensor transfers the real address of the device to it.
   std::vector<DeviceTensorPtr> device_tensors_;
@@ -80,6 +78,10 @@ class GatherActor : public OpActor<DeviceTensor> {
   // The id of memory manager actor. Send message to it for alloc and free memory during the kernel launch.
   const AID memory_manager_aid_;
   const AID loop_count_aid_;
+
+  // When the result of the graph is sent to the output actor, the gather actor of the graph needs
+  // to send branch_id to the output actor to determine the corresponding weight.
+  int branch_id_{kInvalidBranchID};
 };
 
 using GatherActorPtr = std::shared_ptr<GatherActor>;
