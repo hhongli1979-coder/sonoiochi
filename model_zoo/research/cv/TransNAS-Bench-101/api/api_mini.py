@@ -33,7 +33,7 @@ class TransNASBenchAPI:
         self.verbose = verbose
 
         self.all_arch_dict = {lb: list(self.database[lb].keys()) for lb in self.search_spaces}
-        self.arch2space = self._gen_arch2space(self.all_arch_dict)
+        self.arch2space = self._gen_arch2space()
 
         self.data = self._gen_all_data(self.database)
 
@@ -46,7 +46,8 @@ class TransNASBenchAPI:
 
     def __repr__(self):
         return ('{name}({total} architectures/{task} tasks)'.format(name=self.__class__.__name__,
-                                                                    total=len(self), task=len(self.database_index["task_list"])))
+                                                                    total=len(self),
+                                                                    task=len(self.database_index["task_list"])))
 
     def index2arch(self, index):
         return list(self.arch2space.keys())[index]
@@ -85,20 +86,17 @@ class TransNASBenchAPI:
         arch_result = self.get_arch_result(arch)
         metric_list = arch_result[task]['metrics'][metric]
 
-        if isinstance(mode, str):
-            if mode == 'final':
-                return metric_list[-1]
-            elif mode == 'best':
-                return max(metric_list)
-            elif mode == 'list':
-                return metric_list
-            raise ValueError(f"get_metric() str mode can only be ['final', 'best', 'list']")
-        elif isinstance(mode, int):
+        if mode == 'final':
+            return metric_list[-1]
+        if mode == 'best':
+            return max(metric_list)
+        if mode == 'list':
+            return metric_list
+        if isinstance(mode, int):
             assert mode < len(
                 metric_list), f"get_metric() int mode must < total epoch {len(metric_list)} for task {task}!"
             return metric_list[mode]
-        else:
-            raise ValueError(f"get_metric() mode must be 'final', 'best', 'list' or epoch_number")
+        raise ValueError("get_metric() mode must be 'final', 'best', 'list' or epoch_number")
 
     def get_epoch_status(self, arch, task, epoch):
         """get epoch status"""
