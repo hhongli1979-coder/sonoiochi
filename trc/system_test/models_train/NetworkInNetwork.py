@@ -40,7 +40,7 @@ class NiN(nn.Cell):
             nn.ReLU(),
             nn.Conv2d(in_channels=160, out_channels=96, kernel_size=1, stride=1, has_bias=True),
             nn.ReLU(),
-            nn.MaxPool2d(kernel_size=3, stride=2, pad_mode='same'),
+            #nn.MaxPool2d(kernel_size=3, stride=2, pad_mode='same'),
             #nn.AvgPool2d(kernel_size=3, stride=2, pad_mode='same'),
             nn.Dropout(1.0)
         )
@@ -52,7 +52,7 @@ class NiN(nn.Cell):
             nn.ReLU(),
             nn.Conv2d(in_channels=192, out_channels=192, kernel_size=1, stride=1, has_bias=True),
             nn.ReLU(),
-            nn.MaxPool2d(kernel_size=3, stride=2, pad_mode='same'),
+            #nn.MaxPool2d(kernel_size=3, stride=2, pad_mode='same'),
             #nn.AvgPool2d(kernel_size=3, stride=2, pad_mode='same'),
             nn.Dropout(1.0)
         )

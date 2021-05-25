@@ -130,6 +130,7 @@ Tensor* CastTensor(Tensor *tensor, TypeId dst_data_type) {
   restore_tensor->set_data(origin_data);
   restore_tensor->set_own_data(tensor->own_data());
   restore_tensor->set_allocator(tensor->allocator());
+  restore_tensor->set_scale(tensor->get_scale());
   if (IsContain(fp32_type, tensor->data_type()) && dst_data_type == kNumberTypeFloat16) {
     tensor->set_data(nullptr);
     tensor->set_data_type(kNumberTypeFloat16);
@@ -172,15 +173,7 @@ int ScaleTensor(Tensor *tensor, float scale) {
   }
 
   MS_LOG(DEBUG) << "Scale tensor: " << tensor->tensor_name() << " " << scale;
-  auto data = reinterpret_cast<float*>(tensor->data_c());
-  if (data == nullptr) {
-    return RET_OK;
-  }
-  int length = tensor->ElementsNum();
-  for (int i = 0; i < length; i++) {
-    data[i] *= scale;
-  }
-  return RET_OK;
+  return tensor->Scale<float>(scale);
 }
 
 }  // namespace lite

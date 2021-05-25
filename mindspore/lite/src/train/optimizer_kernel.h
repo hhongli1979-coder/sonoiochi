@@ -105,23 +105,25 @@ class OptimizerKernel : public InnerKernel {
     return InnerKernel::Eval();
   }
 
-  int SetGradScale(float scale) {
-    scale_ = scale;
-    return RET_OK;
-  }
-
   int PreProcess() override {
     auto ret = InnerKernel::PreProcess();
     if (ret != RET_OK) {
       return ret;
     }
 
-    auto gradient = reinterpret_cast<float *>(in_tensors_.at(grad_idx_)->data_c());
+    auto t = in_tensors_.at(grad_idx_);
+    auto gradient = reinterpret_cast<float *>(t->data_c());
     int length = in_tensors_.at(grad_idx_)->ElementsNum();
-    for (int i = 0; i < length; ++i) {
-      gradient[i] *= scale_;
-      if (std::isnan(gradient[i]) || std::isinf(gradient[i])) {
-        return RET_OUT_OF_TENSOR_RANGE;
+    auto is_scale = t->IsScale();
+    auto scale = t->get_scale();
+    if (is_scale) {
+      t->set_scale(1.0f / scale);
+      for (int i = 0; i < length; ++i) {
+        gradient[i] *= (1.0f / scale);
+        if (std::isnan(gradient[i]) || std::isinf(gradient[i])) {
+          MS_LOG(INFO) << "optimizer grad is nan or inf";
+          return RET_OUT_OF_TENSOR_RANGE;
+        }
       }
     }
     return RET_OK;

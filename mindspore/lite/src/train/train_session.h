@@ -48,6 +48,11 @@ using CreatorOp = std::tuple<mindspore::kernel::KernelKey, mindspore::kernel::Ke
 class TrainSession : virtual public session::TrainSession, virtual public lite::LiteSession {
  public:
   TrainSession();
+  explicit TrainSession(const lite::TrainCfg *cfg) : TrainSession() {
+    if (cfg != nullptr) {
+      cfg_ = *cfg;
+    }
+  }
   ~TrainSession();
 
   int RunGraph(const KernelCallBack &before = nullptr, const KernelCallBack &after = nullptr) override;
@@ -136,13 +141,12 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   int MixPrecisionExecKernels(const KernelCallBack &before, const KernelCallBack &after,
                               std::vector<kernel::LiteKernel *> run_kernel);
   int MixPrecisionPreProcess(kernel::LiteKernel *kernel, float scale);
-  int MixPrecisionPostProcess(kernel::LiteKernel *kernel, float scale);
-
-  bool IsLossOutTensor(Tensor *tensor);
-  bool IsLossScaleKernel(kernel::LiteKernel *kernel);
-  int CopyTensor(Tensor *tensor, TypeId dst_data_type);
+  int MixPrecisionPostProcess(kernel::LiteKernel *kernel);
+  bool IsLossTensor(Tensor *tensor);
   void RestoreTensorData();
   void FreeRestoreTensors();
+  bool AllInputsNeedScale(kernel::LiteKernel *kernel);
+
   std::map<Tensor *, Tensor *> restored_origin_tensors_;
   int virtual_batch_idx_ = 0;
   int virtual_batch_multiplier_ = 0;
