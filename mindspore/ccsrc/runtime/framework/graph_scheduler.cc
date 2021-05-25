@@ -1794,7 +1794,7 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
     graph_to_control_num[func_graph] = 0;
   }
 
-  for (auto &kernel_actor : *actor_set->kernel_actors_) {
+  for (const auto &kernel_actor : actor_set->kernel_actors_) {
     MS_EXCEPTION_IF_NULL(kernel_actor);
     // If the kernel actor has no output in the pipeline mode, then adds the output control to loop count actor.
     if ((kernel_actor->output_op_arrows_.size() == 0) && (kernel_actor->output_op_controls_.size() == 0)) {
