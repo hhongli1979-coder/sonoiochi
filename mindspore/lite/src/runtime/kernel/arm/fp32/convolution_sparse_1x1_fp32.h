@@ -43,16 +43,11 @@ class ConvolutionSparse1x1CPUKernel : public ConvolutionBaseCPUKernel {
   int ReSize() override;
   int Eval() override;
 
- public:
-  int DoConv1x1(int task_id);
-  int DoConv1x1Hw(int task_id);
-
  private:
   int InitConv1x1Param();
   int InitConv1x1BiasWeight();
   void InitConv1x1MatmulParam();
   void FreeTmpBuffer();
-  void PackMatmulInput(const float *src_ptr, float *dst_ptr, int row, int col);
   void PackWeight();
   void ConvSparseImplementation();
 
@@ -65,9 +60,7 @@ class ConvolutionSparse1x1CPUKernel : public ConvolutionBaseCPUKernel {
   float *origin_bias_;    // do not free
   float *weight_ptr_ = nullptr;
   float *t_weight_ptr_ = nullptr;
-  float *pack_input_ = nullptr;
   float *input_ptr_ = nullptr;
-  float *output_ptr_ = nullptr;
   int row_tile_ = 0;
   int col_tile_ = 0;
 };

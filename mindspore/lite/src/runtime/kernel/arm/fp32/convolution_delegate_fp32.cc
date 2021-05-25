@@ -20,6 +20,7 @@
 #include "src/runtime/kernel/arm/fp32/convolution_fp32.h"
 #include "src/runtime/kernel/arm/fp32/convolution_1x1_fp32.h"
 #include "src/runtime/kernel/arm/fp32/convolution_sparse_1x1_fp32.h"
+#include "src/runtime/kernel/arm/fp32/convolution_sparse_depthwise_fp32.h"
 #include "src/runtime/kernel/arm/fp32/convolution_winograd_fp32.h"
 #include "src/runtime/kernel/arm/fp32/convolution_depthwise_fp32.h"
 #include "src/runtime/kernel/arm/fp32/convolution_depthwise_3x3_fp32.h"
@@ -156,9 +157,9 @@ kernel::InnerKernel *ConvolutionDelegateCPUKernel::CpuConvFp32KernelSelect() {
   } else {
     int out_unit;
     if (CheckIfUseWinograd(&out_unit, conv_param)) {
-      kernel = new (std::nothrow) kernel::ConvolutionWinogradCPUKernel(
-        op_parameter_, in_tensors_, out_tensors_, static_cast<const InnerContext *>(this->context_), out_unit,
-        origin_weight_, origin_bias_);
+      kernel = new (std::nothrow) kernel::ConvolutionWinogradCPUKernel(op_parameter_, in_tensors_, out_tensors_,
+                                                                       static_cast<const InnerContext *>(context_),
+                                                                       out_unit, origin_weight_, origin_bias_);
     } else {
       kernel = new (std::nothrow) kernel::ConvolutionCPUKernel(op_parameter_, in_tensors_, out_tensors_,
                                                                static_cast<const InnerContext *>(this->context_),
@@ -187,6 +188,12 @@ kernel::InnerKernel *CpuConvDwFp32KernelCreator(const std::vector<lite::Tensor *
   auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
   kernel::InnerKernel *kernel = nullptr;
   auto shape = outputs.front()->shape();
+  if ((inputs.at(1)->tensor_name().find("sparseConv.weight") != std::string::npos) &&
+      (inputs.at(1)->Height() == 3) && (inputs.at(1)->Width() == 3)) {
+    std::cout << "Initializing Sparse Depthwise 3x3 Conv" <<std::endl;
+    kernel = new (std::nothrow) kernel::ConvolutionSparseDepthwiseCPUKernel(opParameter, inputs, outputs, ctx);
+    return kernel;
+  }
   if (std::find(shape.begin(), shape.end(), -1) == shape.end()) {
 #if defined(ENABLE_ARM) || (defined(ENABLE_SSE) && !defined(ENABLE_AVX))
     if (CheckConvDw1DWinograd(conv_param, ctx->thread_num_)) {

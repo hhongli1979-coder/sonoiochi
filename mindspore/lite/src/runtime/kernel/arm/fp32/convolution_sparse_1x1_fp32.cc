@@ -23,30 +23,30 @@ using mindspore::lite::RET_OK;
 
 static uint8_t len[256] = {0};
 
+#ifndef ENABLE_ARM32
 #ifdef ENABLE_ARM
 #include <arm_neon.h>
-  static const float32x4_t zero_4 = vdupq_n_f32(0.0f);
-  static const int32x4_t shift = {0, 1, 2, 3};
-  static uint8x16_t mask0[256];
+static const float32x4_t zero_4 = vdupq_n_f32(0.0f);
+static uint8x16_t mask0[256];
+static const int32x4_t shift = {0, 1, 2, 3};
 #else
 #include <immintrin.h>
-  static __m128i mask0[256];
+static __m128i mask0[256];
 #endif
 
 static inline int CopyMaskedChannels(uint16_t* idx_array, uint16_t in_ch, unsigned int mask) {
 #ifdef ENABLE_ARM
-#ifndef ENABLE_ARM32
   static const uint16_t __attribute__((aligned(16))) data[8] = {0, 1, 2, 3, 4, 5, 6, 7};
   const uint16x8_t chs = vdupq_n_u16(in_ch);
   const uint16x8_t tbl = vaddq_u16(vld1q_u16(data), chs);
   vst1q_u16(idx_array, vqtbl1q_s8(tbl, mask0[mask]));
-#endif
 #else
   const __m128i idx = _mm_set_epi16(in_ch + 7, in_ch + 6, in_ch + 5, in_ch + 4, in_ch + 3, in_ch + 2, in_ch + 1, in_ch);
   _mm_storeu_si128(reinterpret_cast<__m128i*>(idx_array), _mm_shuffle_epi8(idx, mask0[mask]));
 #endif
   return len[mask];
 }
+#endif
 
 static void InitLut() {
   int j;
@@ -81,22 +81,20 @@ void ConvolutionSparse1x1CPUKernel::ConvSparseImplementation() {
     int out_loc = b * single_data_osize;
     std::cout << "running ConvolutionSparse1x1CPUKernel on batch " << b << std::endl;
     for (int spat_ix = 0; spat_ix < matmul_param_->row_; ++spat_ix) {
-#ifdef ENABLE_ARM
       float* ot_ptr_loc = ot + out_loc;
-#endif
       uint16_t nnz = 0;
       int in_chann = 0;
 #if ENABLE_ARM32
-      unsigned int mask = 0;
+      //unsigned int mask = 0;
       for (; in_chann < matmul_param_->deep_; ++in_chann) {
         if (it[in_loc + in_chann] != 0.0) {
           it_idx[nnz++] = in_chann;
-          mask |= 0x1 << (in_chann %8);
+          //mask |= 0x1 << (in_chann %8);
         }
-        if ((in_chann + 1)%8 == 0) {
-          std::cout << "mask is " << mask << std::endl;
-          mask = 0;
-        }
+        //if ((in_chann + 1)%8 == 0) {
+        //  std::cout << "mask is " << mask << std::endl;
+        //  mask = 0;
+        //}
       }
 #else
       for (; in_chann <= matmul_param_->deep_ - 8; in_chann+=8) {
@@ -110,14 +108,14 @@ void ConvolutionSparse1x1CPUKernel::ConvSparseImplementation() {
         const uint32x4_t tmp2 = vshrq_n_u32(msk2, 31);
         const uint32_t p2 = vaddvq_u32(vshlq_u32(tmp2, shift));
 #else
-        const __m128 inp = _mm_loadu_ps(&it[in_loc + in_chann]);
-        const __m128 inp2 = _mm_loadu_ps(&it[in_loc + in_chann + 4]);
+        const __m128 inp = _mm_loadu_ps(it + in_loc + in_chann);
+        const __m128 inp2 = _mm_loadu_ps(it + in_loc + in_chann + 4);
         const __m128 msk = _mm_cmpneq_ps(inp, _mm_setzero_ps());
         const __m128 msk2 = _mm_cmpneq_ps(inp2, _mm_setzero_ps());
         const uint32_t p = _mm_movemask_ps(msk);
         const uint32_t p2 = _mm_movemask_ps(msk2);
 #endif
-        const unsigned int mask = ((p2<<4)|p);
+        const unsigned int mask = ((p2 << 4) | p);
         //std::cout << "mask is " << mask << std::endl;
         nnz += CopyMaskedChannels(&it_idx[nnz], in_chann, mask);
       }
@@ -151,8 +149,8 @@ void ConvolutionSparse1x1CPUKernel::ConvSparseImplementation() {
 #else
         __m128 v = _mm_set1_ps(it[in_loc + ch_idx]);
         for (; out_chann <= matmul_param_->col_ - 4; out_chann += 4) {
-          __m128 w = _mm_loadu_ps(&t_weight_ptr_[channel_in_start + out_chann]);
-          __m128 o = _mm_loadu_ps(&ot[out_loc + out_chann]);
+          __m128 w = _mm_loadu_ps(t_weight_ptr_ + channel_in_start + out_chann);
+          __m128 o = _mm_loadu_ps(ot_ptr_loc + out_chann);
           _mm_storeu_ps(&ot[out_loc + out_chann], o + v*w);
         }
 #endif
@@ -164,9 +162,9 @@ void ConvolutionSparse1x1CPUKernel::ConvSparseImplementation() {
       out_loc += matmul_param_->col_;
     }
   }
-  for (int i = 0; i < out_tensors_.at(0)->ElementsNum(); i++) {
-    std::cout << i << ": " << ot[i] << std::endl;
-  }
+  //for (int i = 0; i < out_tensors_.at(0)->ElementsNum(); i++) {
+  //  std::cout << i << ": " << ot[i] << std::endl;
+  //}
 }
 
 
@@ -301,54 +299,6 @@ int ConvolutionSparse1x1CPUKernel::Init() {
     MS_LOG(ERROR) << "Convolution1x1 init weight and bias failed.";
     return error_code;
   }
-  return RET_OK;
-}
-
-void ConvolutionSparse1x1CPUKernel::PackMatmulInput(const float *src_ptr, float *dst_ptr, int row, int col) {
-#if ENABLE_AVX
-  RowMajor2Col6Major(src_ptr, dst_ptr, row, col);
-#elif defined(ENABLE_SSE)
-  RowMajor2Col4Major(src_ptr, dst_ptr, row, col);
-#else
-  RowMajor2Col12Major(src_ptr, dst_ptr, row, col);
-#endif
-}
-
-int ConvolutionSparse1x1CPUKernel::DoConv1x1(int task_id) {
-  int res_stride = matmul_param_->col_ - task_id * thread_stride_;
-  int cur_oc = MSMIN(thread_stride_, res_stride);
-  if (cur_oc <= 0) {
-    return RET_OK;
-  }
-  auto bias = (bias_data_ == nullptr) ? nullptr : reinterpret_cast<float *>(bias_data_) + thread_stride_ * task_id;
-  MatMulOpt(pack_input_, weight_ptr_ + task_id * thread_stride_ * matmul_param_->deep_,
-            output_ptr_ + task_id * thread_stride_, bias, matmul_param_->act_type_, matmul_param_->deep_,
-            matmul_param_->row_, cur_oc, matmul_param_->col_, OutType_Nhwc);
-  return RET_OK;
-}
-
-int ConvolutionSparse1x1CPUKernel::DoConv1x1Hw(int task_id) {
-  int res_stride = matmul_param_->row_ - task_id * thread_stride_;
-  int cur_hw_ = MSMIN(thread_stride_, res_stride);
-  if (cur_hw_ <= 0) {
-    return RET_OK;
-  }
-
-  float *thread_input_ptr = input_ptr_ + task_id * thread_stride_ * matmul_param_->deep_;
-  float *thread_pack_input = pack_input_ + task_id * row_tile_ * matmul_param_->deep_;
-  float *thread_output_ptr = output_ptr_ + task_id * thread_stride_ * matmul_param_->col_;
-  float *cur_intput = thread_input_ptr;
-  float *cur_output = thread_output_ptr;
-  for (int i = 0; i < cur_hw_; i += row_tile_) {
-    int cur_rows = (cur_hw_ - i >= row_tile_) ? row_tile_ : (cur_hw_ - i);
-    PackMatmulInput(cur_intput, thread_pack_input, cur_rows, matmul_param_->deep_);
-    MatMulOpt(thread_pack_input, weight_ptr_, cur_output, reinterpret_cast<float *>(bias_data_),
-              matmul_param_->act_type_, matmul_param_->deep_, cur_rows, matmul_param_->col_, matmul_param_->col_,
-              OutType_Nhwc);
-    cur_intput += row_tile_ * matmul_param_->deep_;
-    cur_output += row_tile_ * matmul_param_->col_;
-  }
-
   return RET_OK;
 }
 
