@@ -20,10 +20,6 @@
 #include <vector>
 #include <thread>
 
-#ifdef __WIN32__
-#include <windows.h>
-#endif
-
 #ifdef __ANDROID__
 #define BIND_CORE
 #include <sched.h>
