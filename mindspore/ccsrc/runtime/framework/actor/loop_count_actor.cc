@@ -78,7 +78,9 @@ void LoopCountActor::RunBranchControl(const int branch_id, OpContext<DeviceTenso
 bool LoopCountActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   auto sequential_num = context->sequential_num_;
-
+  MS_LOG(ERROR) << "hello boy *********************************** branch id:" << branch_id_
+                << " branch num:" << branch_id_to_input_controls_num_[branch_id_]
+                << " current num:" << input_op_controls_[sequential_num].size();
   if (branch_id_ == kInvalidBranchID) {
     return false;
   }
