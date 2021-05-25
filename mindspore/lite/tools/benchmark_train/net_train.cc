@@ -112,8 +112,8 @@ int NetTrain::LoadInput(std::vector<mindspore::tensor::MSTensor *> *ms_inputs) {
   } else {
     auto status = ReadInputFile(ms_inputs);
     if (status != RET_OK) {
-      std::cerr << "ReadInputFile error, " << status << std::endl;
-      MS_LOG(ERROR) << "ReadInputFile error, " << status;
+      std::cerr << "Read Input File error, " << status << std::endl;
+      MS_LOG(ERROR) << "Read Input File error, " << status;
       return status;
     }
   }
@@ -495,11 +495,11 @@ int NetTrain::CheckExecutionOfSavedModels() {
   return status;
 }
 
-void NetTrain::CheckSum(mindspore::tensor::MSTensor *tensor, std::string node_type, int id, std::string inout) {
+void NetTrain::CheckSum(mindspore::tensor::MSTensor *tensor, std::string node_type, int id, std::string in_out) {
   int tensor_size = tensor->ElementsNum();
   void *data = tensor->MutableData();
   TypeId type = tensor->data_type();
-  std::cout << node_type << " " << inout << id << " shape=" << tensor->shape() << " sum=";
+  std::cout << node_type << " " << in_out << id << " shape=" << tensor->shape() << " sum=";
   switch (type) {
     case kNumberTypeFloat32:
       std::cout << TensorSum<float>(data, tensor_size) << std::endl;

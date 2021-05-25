@@ -302,7 +302,6 @@ int TrainSession::MixPrecisionExecKernels(const KernelCallBack &before, const Ke
       MixPrecisionPostProcess(kernel);
       // decrease loss scale in case of nan or inf
       if (ret == RET_OUT_OF_TENSOR_RANGE) {
-        float scale = cfg_.mix_precision_cfg_.loss_scale_;
         bool is_dynamic_scale = cfg_.mix_precision_cfg_.dynamic_loss_scale_;
         cfg_.mix_precision_cfg_.loss_scale_ = std::max(((is_dynamic_scale) ? (scale / 2.f) : scale), 1.0f);
         num_of_not_nan_iter_ = 0;
