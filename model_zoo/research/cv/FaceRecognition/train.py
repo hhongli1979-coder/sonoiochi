@@ -41,7 +41,7 @@ from model_utils.config import config
 from model_utils.device_adapter import get_device_id, get_device_num, get_rank_id
 
 mindspore.common.seed.set_seed(1)
-context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=False,
+context.set_context(mode=context.GRAPH_MODE, device_target=config.device_target, save_graphs=False,
                     device_id=get_device_id(), reserve_class_name_in_scope=False, enable_auto_mixed_precision=False)
 
 class DistributedHelper(Cell):
@@ -258,7 +258,10 @@ def run_train():
                    weight_decay=config.weight_decay)
     scale_manager = DynamicLossScaleManager(init_loss_scale=config.dynamic_init_loss_scale, scale_factor=2,
                                             scale_window=2000)
-    model = Model(train_net, optimizer=opt, metrics=None, loss_scale_manager=scale_manager)
+    if config.device_target == "Ascend":
+        model = Model(train_net, optimizer=opt, metrics=None, loss_scale_manager=scale_manager)
+    elif config.device_target == "CPU":
+        model = Model(train_net, optimizer=opt, metrics=None, loss_scale_manager=None)
 
     save_checkpoint_steps = config.ckpt_steps
     config.logger.info('save_checkpoint_steps: %d', save_checkpoint_steps)

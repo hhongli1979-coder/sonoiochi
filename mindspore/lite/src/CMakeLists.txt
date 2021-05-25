@@ -150,7 +150,6 @@ add_subdirectory(runtime/kernel/arm)
 
 add_library(lite_src_mid OBJECT ${LITE_SRC})
 add_dependencies(lite_src_mid fbs_src)
-set_target_properties(lite_src_mid PROPERTIES POSITION_INDEPENDENT_CODE 1)
 
 add_library(mindspore-lite SHARED $<TARGET_OBJECTS:lite_src_mid>)
 set_target_properties(mindspore-lite PROPERTIES CLEAN_DIRECT_OUTPUT 1)
@@ -168,21 +167,15 @@ endif()
 
 if(SUPPORT_GPU STREQUAL opencl)
     add_subdirectory(runtime/kernel/opencl)
-    target_link_libraries(mindspore-lite cpu_kernel_mid opencl_kernel_mid
-                          -Wl,--whole-archive nnacl_mid -Wl,--no-whole-archive cpu_ops_mid)
-    target_link_libraries(mindspore-lite_static cpu_kernel_mid opencl_kernel_mid
-                          -Wl,--whole-archive nnacl_mid -Wl,--no-whole-archive cpu_ops_mid)
+    target_link_libraries(mindspore-lite cpu_kernel_mid opencl_kernel_mid nnacl_mid cpu_ops_mid)
+    target_link_libraries(mindspore-lite_static cpu_kernel_mid opencl_kernel_mid nnacl_mid cpu_ops_mid)
 elseif(SUPPORT_GPU STREQUAL cuda)
         add_subdirectory(runtime/kernel/cuda)
-        target_link_libraries(mindspore-lite cpu_kernel_mid cuda_kernel_mid
-                              -Wl,--whole-archive nnacl_mid -Wl,--no-whole-archive cpu_ops_mid)
-        target_link_libraries(mindspore-lite_static cpu_kernel_mid cuda_kernel_mid
-                              -Wl,--whole-archive nnacl_mid -Wl,--no-whole-archive cpu_ops_mid)
+        target_link_libraries(mindspore-lite cpu_kernel_mid cuda_kernel_mid nnacl_mid cpu_ops_mid)
+        target_link_libraries(mindspore-lite_static cpu_kernel_mid cuda_kernel_mid nnacl_mid cpu_ops_mid)
 else()
-    target_link_libraries(mindspore-lite cpu_kernel_mid -Wl,--whole-archive nnacl_mid -Wl,--no-whole-archive
-                          cpu_ops_mid)
-    target_link_libraries(mindspore-lite_static cpu_kernel_mid -Wl,--whole-archive nnacl_mid -Wl,--no-whole-archive
-                          cpu_ops_mid)
+    target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid)
+    target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid)
 endif()
 if(SUPPORT_NPU)
     add_subdirectory(runtime/agent/npu)
@@ -200,22 +193,15 @@ if(SUPPORT_TRAIN)
     target_link_libraries(mindspore-lite_static minddata-lite)
 endif()
 
-
-if(NOT APPLE AND PLATFORM_ARM)
-    set(NDK_STRIP
-            "${ANDROID_NDK}/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64/aarch64-linux-android/bin/strip")
-endif()
-
-if(NOT APPLE AND "${CMAKE_BUILD_TYPE}" STREQUAL "Release" AND PLATFORM_ARM)
-    add_custom_command(TARGET mindspore-lite POST_BUILD COMMAND ${NDK_STRIP}
-            ${CMAKE_BINARY_DIR}/src/libmindspore-lite*.so)
-endif()
 target_link_libraries(mindspore-lite mslite_kernel_reg)
 target_link_libraries(mindspore-lite_static mslite_kernel_reg)
+
 if("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
     if(NOT APPLE AND PLATFORM_ARM)
+        set(NDK_STRIP
+            "${ANDROID_NDK}/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64/aarch64-linux-android/bin/strip")
         add_custom_command(TARGET mindspore-lite POST_BUILD COMMAND ${NDK_STRIP}
-                ${CMAKE_BINARY_DIR}/src/libmindspore-lite*.so)
+                            ${CMAKE_BINARY_DIR}/src/libmindspore-lite*.so)
     elseif(NOT WIN32)
         add_custom_command(TARGET mindspore-lite POST_BUILD COMMAND strip ${CMAKE_BINARY_DIR}/src/libmindspore-lite*.so)
     endif()
@@ -292,4 +278,9 @@ endif()
 if(SUPPORT_TRAIN)
     set_target_properties(mindspore-lite PROPERTIES OUTPUT_NAME "mindspore-lite-train")
     set_target_properties(mindspore-lite_static PROPERTIES OUTPUT_NAME "mindspore-lite-train")
+endif()
+
+if(ENABLE_MODEL_OBF)
+    target_link_libraries(mindspore-lite ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
+    target_link_libraries(mindspore-lite_static ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
 endif()

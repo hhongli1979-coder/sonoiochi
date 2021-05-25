@@ -28,11 +28,11 @@ void DataSourceActor::FetchData(OpContext<DeviceTensor> *context) {
   MS_LOG(INFO) << "Data source actor(" << GetAID().Name() << ") fetches data.";
   MS_EXCEPTION_IF_NULL(context);
   if (buffers_.size() == buffer_capacity_) {
-    //  Note that FreeMemory must be before SendOutput, because SendOutput will trigger AllocateMemory of the next actor
-    //  and the actor is asynchronous execution. So it is necessary to ensure that FreeMemory of the current actor is
-    //  before AllocateMemory of the next actor.  One is to reuse the memory more fully, the other is to ensure the
-    //  execution order and avoid the illegal memory timing problem.
-    FreeMemory(context);
+    // Note that SendMemoryFreeReq must be before SendOutput, because SendOutput will trigger SendMemoryAllocReq of the
+    // next actor and the actor is asynchronous execution. So it is necessary to ensure that SendMemoryFreeReq of the
+    // current actor is before SendMemoryAllocReq of the next actor.  One is to reuse the memory more fully, the other
+    // is to ensure the execution order and avoid the illegal memory timing problem.
+    SendMemoryFreeReq(context);
     SendOutput(context);
     buffers_.pop();
     return;
@@ -45,17 +45,7 @@ void DataSourceActor::FetchData(OpContext<DeviceTensor> *context) {
   }
 
   // Allocate memory for device tensors.
-  AllocateMemory(context);
-}
-
-void DataSourceActor::AllocateMemory(OpContext<DeviceTensor> *context) {
-  auto device_tensors = buffers_.back();
-  Async(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, device_tensors, device_context_, context, GetAID());
-}
-
-void DataSourceActor::FreeMemory(OpContext<DeviceTensor> *context) {
-  auto device_tensors = buffers_.front();
-  Async(memory_manager_aid_, &MemoryManagerActor::FreeMemory, device_tensors, device_context_, context);
+  SendMemoryAllocReq(context);
 }
 
 void DataSourceActor::SendOutput(OpContext<DeviceTensor> *context) {
@@ -98,6 +88,16 @@ void DeviceQueueDataSourceActor::FillDataBuffer() {
   buffers_.push(device_tensors);
 }
 
+void DeviceQueueDataSourceActor::SendMemoryAllocReq(OpContext<DeviceTensor> *context) {
+  auto device_tensors = buffers_.back();
+  Async(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, device_tensors, device_context_, context, GetAID());
+}
+
+void DeviceQueueDataSourceActor::SendMemoryFreeReq(OpContext<DeviceTensor> *context) {
+  auto device_tensors = buffers_.front();
+  Async(memory_manager_aid_, &MemoryManagerActor::FreeMemory, device_tensors, device_context_, context);
+}
+
 void DeviceQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(device_context_);
@@ -115,18 +115,17 @@ void DeviceQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *co
 
   // Copy data from device queue by data kernel launching.
   std::vector<AddressPtr> empty_address;
-  auto kernel_mod = AnfAlgo::GetKernelMod(data_kernel_);
-  auto ret = device_context_->LaunchKernel(kernel_mod, empty_address, empty_address, kernel_outputs);
+  auto ret = device_context_->LaunchKernel(data_kernel_, empty_address, empty_address, kernel_outputs);
   if (!ret) {
     std::string error_info = "Launch kernel failed: " + data_kernel_->ToString();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
   }
 
-  //  Note that FreeMemory must be in front of SendOutput, because SendOutput will trigger AllocateMemory of the next
-  //  actor and the actor is asynchronous execution. So it is necessary to ensure that FreeMemory of the current actor
-  //  is in front of AllocateMemory of the next actor.  One is to reuse the memory more fully, the other is to ensure
-  //  the execution order and avoid the illegal memory timing problem.
-  FreeMemory(context);
+  // Note that SendMemoryFreeReq must be in front of SendOutput, because SendOutput will trigger SendMemoryAllocReq of
+  // the next actor and the actor is asynchronous execution. So it is necessary to ensure that SendMemoryFreeReq of the
+  // current actor is in front of SendMemoryAllocReq of the next actor.  One is to reuse the memory more fully, the
+  // other is to ensure the execution order and avoid the illegal memory timing problem.
+  SendMemoryFreeReq(context);
   SendOutput(context);
   buffers_.pop();
 }
@@ -149,6 +148,32 @@ void HostQueueDataSourceActor::FillDataBuffer() {
   }
 
   buffers_.push(device_tensors);
+}
+
+void HostQueueDataSourceActor::SendMemoryAllocReq(OpContext<DeviceTensor> *context) {
+  auto device_tensors = buffers_.back();
+  if (IsSameDeviceType()) {
+    Async(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, device_tensors, device_contexts_[0], context,
+          GetAID());
+  } else {
+    for (size_t i = 0; i < device_tensors.size(); ++i) {
+      std::vector<DeviceTensor *> alloc_list({device_tensors[i]});
+      Async(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, alloc_list, device_contexts_[i], context,
+            GetAID());
+    }
+  }
+}
+
+void HostQueueDataSourceActor::SendMemoryFreeReq(OpContext<DeviceTensor> *context) {
+  auto device_tensors = buffers_.front();
+  if (IsSameDeviceType()) {
+    Async(memory_manager_aid_, &MemoryManagerActor::FreeMemory, device_tensors, device_contexts_[0], context);
+  } else {
+    for (size_t i = 0; i < device_tensors.size(); ++i) {
+      std::vector<DeviceTensor *> free_list({device_tensors[i]});
+      Async(memory_manager_aid_, &MemoryManagerActor::FreeMemory, free_list, device_contexts_[i], context);
+    }
+  }
 }
 
 void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
@@ -174,16 +199,16 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *cont
     MS_EXCEPTION_IF_NULL(device_tensor);
     if (!device_tensor->SyncHostToDevice(trans::GetRuntimePaddingShape(data_nodes_[i], 0),
                                          LongToSize(host_tensor->data().nbytes()), host_tensor->data_type(),
-                                         host_tensor->data_c())) {
+                                         host_tensor->data_c(), host_tensor->device_info().host_format_)) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "SyncHostToDevice failed.");
     }
   }
 
-  //  Note that FreeMemory must be in front of SendOutput, because SendOutput will trigger AllocateMemory of the next
-  //  actor and the actor is asynchronous execution. So it is necessary to ensure that FreeMemory of the current actor
-  //  is in front of AllocateMemory of the next actor.  One is to reuse the memory more fully, the other is to ensure
-  //  the execution order and avoid the illegal memory timing problem.
-  FreeMemory(context);
+  // Note that SendMemoryFreeReq must be in front of SendOutput, because SendOutput will trigger SendMemoryAllocReq of
+  // the next actor and the actor is asynchronous execution. So it is necessary to ensure that SendMemoryFreeReq of the
+  // current actor is in front of SendMemoryAllocReq of the next actor.  One is to reuse the memory more fully, the
+  // other is to ensure the execution order and avoid the illegal memory timing problem.
+  SendMemoryFreeReq(context);
   SendOutput(context);
   buffers_.pop();
 }
@@ -198,5 +223,23 @@ void HostQueueDataSourceActor::SendResult(OpContext<DeviceTensor> *context) {
           result_arrow->to_input_index_, context);
   }
 }
+
+size_t HostQueueDataSourceActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
+  const auto &iter = data_node_position_map_.find(data_node);
+  if (iter == data_node_position_map_.end()) {
+    MS_LOG(EXCEPTION) << "Data node: " << data_node->fullname_with_scope() << " is not exist.";
+  }
+  return iter->second;
+}
+
+bool HostQueueDataSourceActor::IsSameDeviceType() const {
+  for (size_t i = 1; i < device_contexts_.size(); i++) {
+    if (device_contexts_[i] != device_contexts_[0]) {
+      return false;
+    }
+  }
+  return true;
+}
+
 }  // namespace runtime
 }  // namespace mindspore

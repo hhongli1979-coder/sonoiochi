@@ -31,7 +31,7 @@ void KernelActor::RunOpData(OpDataPtr<DeviceTensor> input_data, OpContext<Device
     FetchInputDeviceTensor(context);
     FetchOutputDeviceTensor();
     FetchWorkspaceDeviceTensor();
-    AllocateMemory(context);
+    SendMemoryAllocReq(context);
   }
 }
 
@@ -44,7 +44,7 @@ void KernelActor::RunOpControl(AID *input_control, OpContext<DeviceTensor> *cont
     FetchInputDeviceTensor(context);
     FetchOutputDeviceTensor();
     FetchWorkspaceDeviceTensor();
-    AllocateMemory(context);
+    SendMemoryAllocReq(context);
   }
 }
 
@@ -60,17 +60,17 @@ void KernelActor::RunOpControlWithInputTensor(AID *input_control, OpContext<Devi
     FetchInputDeviceTensor(context);
     FetchOutputDeviceTensor();
     FetchWorkspaceDeviceTensor();
-    AllocateMemory(context);
+    SendMemoryAllocReq(context);
   }
 }
 
-void KernelActor::AllocateMemory(OpContext<DeviceTensor> *context) {
+void KernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *context) {
   std::vector<DeviceTensor *> alloc_list(output_device_tensors_);
   alloc_list.insert(alloc_list.end(), workspace_device_tensors_.begin(), workspace_device_tensors_.end());
   Async(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, alloc_list, device_context_, context, GetAID());
 }
 
-void KernelActor::FreeMemory(OpContext<DeviceTensor> *context) {
+void KernelActor::SendMemoryFreeReq(OpContext<DeviceTensor> *context) {
   std::vector<DeviceTensor *> free_list(input_device_tensors_);
   free_list.insert(free_list.end(), output_device_tensors_.begin(), output_device_tensors_.end());
   free_list.insert(free_list.end(), workspace_device_tensors_.begin(), workspace_device_tensors_.end());
@@ -80,13 +80,12 @@ void KernelActor::FreeMemory(OpContext<DeviceTensor> *context) {
 void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(kernel_);
-  auto kernel_mod = AnfAlgo::GetKernelMod(kernel_);
   std::vector<AddressPtr> kernel_inputs;
   std::vector<AddressPtr> kernel_outputs;
   std::vector<AddressPtr> kernel_workspaces;
   FetchLaunchArgs(&kernel_inputs, &kernel_outputs, &kernel_workspaces);
   MS_EXCEPTION_IF_NULL(device_context_);
-  auto ret = device_context_->LaunchKernel(kernel_mod, kernel_inputs, kernel_workspaces, kernel_outputs);
+  auto ret = device_context_->LaunchKernel(kernel_, kernel_inputs, kernel_workspaces, kernel_outputs);
   if (!ret) {
     std::string error_info = "Launch kernel failed: " + kernel_->ToString();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
@@ -95,11 +94,11 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
   // The input is invalid and needs to be erased when finish kernel launch.
   EraseInput(context);
 
-  //  Note that FreeMemory must be in front of SendOutput, because SendOutput will trigger AllocateMemory of the next
-  //  actor and the actor is asynchronous execution. So it is necessary to ensure that FreeMemory of the current actor
-  //  is in front of AllocateMemory of the next actor.  One is to reuse the memory more fully, the other is to ensure
-  //  the execution order and avoid the illegal memory timing problem.
-  FreeMemory(context);
+  // Note that SendMemoryFreeReq must be in front of SendOutput, because SendOutput will trigger SendMemoryAllocReq of
+  // the next actor and the actor is asynchronous execution. So it is necessary to ensure that SendMemoryFreeReq of the
+  // current actor is in front of SendMemoryAllocReq of the next actor.  One is to reuse the memory more fully, the
+  // other is to ensure the execution order and avoid the illegal memory timing problem.
+  SendMemoryFreeReq(context);
   SendOutput(context);
 }
 
@@ -151,6 +150,7 @@ void KernelActor::PushInputDeviceTensor(const std::vector<TensorPtr> *input_tens
 
 void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
+  MS_EXCEPTION_IF_NULL(device_context_);
   auto input_size = AnfAlgo::GetInputTensorNum(kernel_);
   if (input_device_tensors_.empty()) {
     input_device_tensors_.resize(input_size);
@@ -165,8 +165,14 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   }
 
   for (auto &device_tensor_store_key : device_tensor_store_keys_) {
-    auto device_tensor = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second);
-    input_device_tensors_[device_tensor_store_key.first] = device_tensor.get();
+    input_device_tensors_[device_tensor_store_key.first] =
+      DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second, device_context_->GetDeviceAddressType());
+    if (input_device_tensors_[device_tensor_store_key.first] == nullptr) {
+      std::string error_info =
+        GetAID().Name() + " get device tensor store failed: " + device_tensor_store_key.second->fullname_with_scope() +
+        ", device type:" + std::to_string(static_cast<int>(device_context_->GetDeviceAddressType()));
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
   }
 }
 

@@ -447,7 +447,7 @@ class Conv3DBackpropFilter(PrimitiveWithInfer):
         return out
 
 
-class Conv2DBackpropFilter(PrimitiveWithInfer):
+class Conv2DBackpropFilter(Primitive):
     """
     Computes the gradients of convolution with respect to the filter.
 
@@ -505,21 +505,6 @@ class Conv2DBackpropFilter(PrimitiveWithInfer):
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError("NHWC format only support in GPU target.")
         self.add_prim_attr('data_format', self.format)
-
-    def __infer__(self, doutput, x, w_size):
-        w_size_v = w_size['value']
-        validator.check_value_type('w_size', w_size_v, [tuple], self.name)
-        for i, dim_len in enumerate(w_size_v):
-            validator.check_value_type("w_size[%d]" % i, dim_len, [int], self.name)
-        args = {"x": x['dtype'], "doutput": doutput['dtype']}
-        validator.check_tensors_dtypes_same_and_valid(args, [mstype.int8, mstype.int32, mstype.float16, mstype.float32],
-                                                      self.name)
-        out = {
-            'value': None,
-            'shape': w_size_v,
-            'dtype': doutput['dtype'],
-        }
-        return out
 
 
 class DepthwiseConv2dNativeBackpropFilter(PrimitiveWithInfer):
@@ -877,6 +862,30 @@ class AvgPoolGrad(_PoolGrad):
 
     def infer_dtype(self, x1_dtype, x2_dtype, grad_dtype):
         return x1_dtype
+
+
+class AvgPool3DGrad(Primitive):
+    """Gradients of the avg pool3d operation."""
+
+    @prim_attr_register
+    def __init__(self, kernel_size=1, strides=1, pads=0, ceil_mode=False,
+                 count_include_pad=True, divisor_override=0, data_format="NCDHW"):
+        self.init_prim_io_names(inputs=['origin_input_shape', 'grads'], outputs=['output'])
+        self.kernel_size = _check_3d_int_or_tuple('kernel_size', kernel_size, self.name)
+        self.add_prim_attr('kernel_size', self.kernel_size)
+        self.strides = _check_3d_int_or_tuple('strides', strides, self.name)
+        self.add_prim_attr('strides', self.strides)
+        validator.check_value_type('pads', pads, (int, tuple), self.name)
+        if isinstance(pads, int):
+            pads = (pads,) * 6
+        validator.check_equal_int(len(pads), 6, 'pad size', self.name)
+        for item in pads:
+            validator.check_non_negative_int(item, 'pad item', self.name)
+        self.add_prim_attr('pad_list', pads)
+        self.ceil_mode = validator.check_value_type('ceil_mode', ceil_mode, bool, self.name)
+        self.count_include_pad = validator.check_value_type('count_include_pad', count_include_pad, bool, self.name)
+        self.divisor_override = validator.check_value_type('divisor_override', divisor_override, int, self.name)
+        self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
 
 
 class MaxPoolGrad(_PoolGrad):
@@ -1640,6 +1649,7 @@ class GatherDGrad(PrimitiveWithInfer):
         """Initialize GatherDGrad"""
         validator.check_is_int(dim, int)
         self.add_prim_attr("dim", dim)
+        self.dim = dim
         self.out_shape = shape
         self.init_prim_io_names(inputs=['index', 'grad'], outputs=['output'])
 

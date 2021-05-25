@@ -22,6 +22,7 @@
 #include <memory>
 #include "ps/constants.h"
 #include "ps/core/cluster_metadata.h"
+#include "ps/core/cluster_config.h"
 
 namespace mindspore {
 namespace ps {
@@ -147,6 +148,8 @@ class PSContext {
   void set_secure_aggregation(bool secure_aggregation);
   bool secure_aggregation() const;
 
+  core::ClusterConfig &cluster_config();
+
  private:
   PSContext()
       : ps_enabled_(false),
@@ -173,7 +176,8 @@ class PSContext {
         client_epoch_num_(25),
         client_batch_size_(32),
         client_learning_rate_(0.001),
-        secure_aggregation_(false) {}
+        secure_aggregation_(false),
+        cluster_config_(nullptr) {}
   bool ps_enabled_;
   bool is_worker_;
   bool is_pserver_;
@@ -229,8 +233,10 @@ class PSContext {
 
   // Whether to use secure aggregation algorithm. Used in federated learning for now.
   bool secure_aggregation_;
+
+  // The cluster config read through environment variables, the value does not change.
+  std::unique_ptr<core::ClusterConfig> cluster_config_;
 };
 }  // namespace ps
 }  // namespace mindspore
-
 #endif  // MINDSPORE_CCSRC_PS_CONTEXT_H_

@@ -30,10 +30,16 @@
 #include "runtime/hardware/gpu/optimizer.h"
 #include "common/trans.h"
 #include "utils/context/graph_kernel_flags.h"
+#include "runtime/device/gpu/gpu_bucket.h"
+#include "profiler/device/gpu/gpu_profiling.h"
+#include "profiler/device/gpu/gpu_profiling_utils.h"
+#include "backend/session/kernel_graph.h"
 
 namespace mindspore {
 namespace device {
 namespace gpu {
+using KernelGraph = mindspore::session::KernelGraph;
+
 static thread_local bool cur_thread_device_inited{false};
 
 bool GPUDeviceContext::Initialize() {
@@ -94,12 +100,16 @@ bool GPUDeviceContext::InitDevice() {
 
   // Initialize device resource, such as stream, cudnn and cublas handle.
   GPUDeviceManager::GetInstance().InitDevice();
+
   auto stream = GPUDeviceManager::GetInstance().default_stream();
-  if (stream == nullptr) {
-    MS_LOG(ERROR) << "No default CUDA stream found.";
-    return false;
-  }
+  MS_ERROR_IF_NULL(stream);
   streams_.push_back(stream);
+
+  void *communication_stream = nullptr;
+  GPUDeviceManager::GetInstance().CreateStream(&communication_stream);
+  MS_ERROR_IF_NULL(communication_stream);
+  streams_.push_back(communication_stream);
+
   return true;
 }
 
@@ -268,14 +278,61 @@ void GPUDeviceContext::SetOperatorInfo(const std::vector<CNodePtr> &nodes) const
 
 void GPUDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const { CreateGPUKernel(nodes); }
 
-bool GPUDeviceContext::LaunchKernel(KernelMod *kernel_mod, const std::vector<AddressPtr> &inputs,
+bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
                                     const std::vector<AddressPtr> &workspace,
                                     const std::vector<AddressPtr> &outputs) const {
-  MS_EXCEPTION_IF_NULL(kernel_mod);
+  MS_EXCEPTION_IF_NULL(kernel);
   if (!BindDeviceToCurrentThread()) {
     return false;
   }
+
   std::lock_guard<std::mutex> locker(launch_mutex_);
+
+  auto profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
+  MS_EXCEPTION_IF_NULL(profiler_inst);
+  if (profiler_inst->GetEnableFlag()) {
+    return LaunchKernelWithProfiling(kernel, inputs, workspace, outputs);
+  }
+
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  return DoLaunchKernel(kernel_mod, inputs, workspace, outputs);
+}
+
+bool GPUDeviceContext::LaunchKernelWithProfiling(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
+                                                 const std::vector<AddressPtr> &workspace,
+                                                 const std::vector<AddressPtr> &outputs) const {
+  MS_EXCEPTION_IF_NULL(kernel);
+  auto kernel_graph = std::dynamic_pointer_cast<KernelGraph>(kernel->func_graph());
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+
+  auto profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
+  MS_EXCEPTION_IF_NULL(profiler_inst);
+
+  if (profiler::gpu::ProfilingUtils::IsFirstStep(kernel_graph->graph_id())) {
+    profiler::gpu::ProfilingTraceInfo profiling_trace =
+      profiler::gpu::ProfilingUtils::GetProfilingTraceFromEnv(NOT_NULL(kernel_graph.get()));
+    profiler_inst->SetStepTraceOpName(profiling_trace);
+  }
+
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+
+  profiler_inst->OpDataProducerBegin(kernel->fullname_with_scope(), streams_.front());
+  bool ret = DoLaunchKernel(kernel_mod, inputs, workspace, outputs);
+  profiler_inst->OpDataProducerEnd();
+
+  if (profiler_inst->GetSyncEnableFlag()) {
+    CHECK_RET_WITH_RETURN_ERROR(SyncStream(), "Profiler SyncStream failed.");
+  }
+
+  return ret;
+}
+
+bool GPUDeviceContext::DoLaunchKernel(KernelMod *kernel_mod, const std::vector<AddressPtr> &inputs,
+                                      const std::vector<AddressPtr> &workspace,
+                                      const std::vector<AddressPtr> &outputs) const {
+  MS_EXCEPTION_IF_NULL(kernel_mod);
   return kernel_mod->Launch(inputs, workspace, outputs, streams_.front());
 }
 
@@ -284,6 +341,14 @@ bool GPUDeviceContext::SyncStream(size_t stream_id) const {
     MS_LOG(EXCEPTION) << "The stream_id: " << stream_id << " is greater than stream array size: " << streams_.size();
   }
   return GPUDeviceManager::GetInstance().SyncStream(streams_[stream_id]);
+}
+
+std::shared_ptr<Bucket> GPUDeviceContext::CreateBucket(uint32_t bucket_id, uint32_t bucket_size) const {
+  auto bucket = std::make_shared<GPUBucket>(bucket_id, bucket_size);
+  MS_EXCEPTION_IF_NULL(bucket);
+
+  bucket->Init({streams_[0]}, {streams_[1]});
+  return bucket;
 }
 
 bool GPUDeviceContext::BindDeviceToCurrentThread() const {

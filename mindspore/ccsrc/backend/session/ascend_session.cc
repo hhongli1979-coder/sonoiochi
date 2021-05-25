@@ -82,7 +82,6 @@
 using mindspore::device::ascend::ProfilingManager;
 using mindspore::profiler::MemoryProfiling;
 
-static constexpr uint32_t kLabelSwitchLabelId = 2;
 namespace mindspore {
 namespace session {
 const size_t kInvalidIndex = SIZE_MAX;
@@ -217,8 +216,8 @@ void ReorderSend(std::vector<CNodePtr> *execution_order, std::vector<CNodePtr> o
     if (node == last_node) {
       continue;
     }
-    auto node_iter = std::find(execution_order->begin(), execution_order->end(), node);
-    (void)execution_order->erase(node_iter);
+    auto iter = std::find(execution_order->begin(), execution_order->end(), node);
+    (void)execution_order->erase(iter);
   }
   std::sort(op_v.begin(), op_v.end(), comp);
   auto last_node_iter = std::find(execution_order->begin(), execution_order->end(), last_node);
@@ -234,8 +233,8 @@ void ReorderRecv(std::vector<CNodePtr> *execution_order, std::vector<CNodePtr> o
     if (node == begin_node) {
       continue;
     }
-    auto node_iter = std::find(execution_order->begin(), execution_order->end(), node);
-    (void)execution_order->erase(node_iter);
+    auto iter = std::find(execution_order->begin(), execution_order->end(), node);
+    (void)execution_order->erase(iter);
   }
   std::sort(op_v.begin(), op_v.end(), comp);
   auto begin_node_iter = std::find(execution_order->begin(), execution_order->end(), begin_node);
@@ -429,8 +428,9 @@ void AscendSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_gra
 #endif
       auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0);
       MS_EXCEPTION_IF_NULL(device_address);
-      if (size != 0 && !device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(input_node, 0), size,
-                                                         tensor->data_type(), tensor->data_c())) {
+      if (size != 0 &&
+          !device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(input_node, 0), size, tensor->data_type(),
+                                            tensor->data_c(), tensor->device_info().host_format_)) {
         MS_LOG(EXCEPTION) << "SyncHostToDevice failed.";
       }
       if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode ||
@@ -458,8 +458,10 @@ GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
   auto root_graph = ConstructKernelGraph(func_graph, &all_graphs);
   // Update Graph Dynamic Shape Attr
   UpdateAllGraphDynamicShapeAttr(all_graphs);
-  UnifyMindIR(root_graph);
-  opt::BackendCommonOptimization(root_graph);
+  for (const auto &graph : all_graphs) {
+    UnifyMindIR(graph);
+  }
+  BackendOptimization(all_graphs);
   // empty graph dont entry to backend
   if (root_graph->execution_order().empty()) {
     MS_LOG(INFO) << root_graph->ToString() << " is empty graph.";
@@ -831,8 +833,7 @@ void AscendSession::BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfN
     const auto &single_op_graph_iter = run_op_graphs_.find(graph_info);
     if (single_op_graph_iter != run_op_graphs_.end()) {
       // if graph of same single op exists, the output tensor of current op should be generated
-      const auto &single_op_graph = single_op_graph_iter->second;
-      GenOpOutputStubTensor(single_op_graph, kernel, cnode_refcount, &op_output_info);
+      GenOpOutputStubTensor(single_op_graph_iter->second, kernel, cnode_refcount, &op_output_info);
       continue;
     }
     const auto &single_op_graph =
@@ -851,17 +852,17 @@ void AscendSession::BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfN
   BuildKernel(kernels);
   // Some new kernel may be added after KernelBuildPreprocess, so collect and build kernels again
   kernels.clear();
-  for (const auto &single_op_graph : single_op_graphs) {
-    device::ascend::KernelBuildPreprocess(single_op_graph.first.get());
-    const auto &execution_order = single_op_graph.first->execution_order();
+  for (const auto &graph_item : single_op_graphs) {
+    device::ascend::KernelBuildPreprocess(graph_item.first.get());
+    const auto &execution_order = graph_item.first->execution_order();
     std::copy(execution_order.begin(), execution_order.end(), std::back_inserter(kernels));
   }
   BuildKernel(kernels);
   // Record single op graphs in run_op_graphs_ so that these graphs can be reused in BuildOpImpl
-  for (const auto &single_op_graph : single_op_graphs) {
-    RunOpMemoryClear(single_op_graph.first.get());
-    for (const auto &graph_info : single_op_graph.second) {
-      run_op_graphs_[graph_info] = single_op_graph.first;
+  for (const auto &graph_item : single_op_graphs) {
+    RunOpMemoryClear(graph_item.first.get());
+    for (const auto &graph_info : graph_item.second) {
+      run_op_graphs_[graph_info] = graph_item.first;
       MS_LOG(DEBUG) << "Pre build op finished, graph info: " << graph_info;
     }
   }
@@ -1400,7 +1401,8 @@ void AscendSession::SyncInitialTenosrToDevice() {
     auto addr = AnfAlgo::GetOutputAddr(backend_parameter, 0);
     MS_EXCEPTION_IF_NULL(addr);
     if (!addr->SyncHostToDevice(trans::GetRuntimePaddingShape(backend_parameter, 0), tensor_size,
-                                front_tensor->data_type(), front_tensor->data_c())) {
+                                front_tensor->data_type(), front_tensor->data_c(),
+                                front_tensor->device_info().host_format_)) {
       MS_LOG(EXCEPTION) << "Tensor SyncHostToDevice fail!";
     }
   }
@@ -1590,7 +1592,18 @@ void AscendSession::SyncStream() {
 }
 
 std::shared_ptr<device::Bucket> AscendSession::CreateBucket(uint32_t bucket_id, uint32_t bucket_size) {
-  return std::make_shared<device::ascend::AscendBucket>(bucket_id, bucket_size);
+  auto bucket = std::make_shared<device::ascend::AscendBucket>(bucket_id, bucket_size);
+
+  auto kernel_runtime = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
+  MS_EXCEPTION_IF_NULL(kernel_runtime);
+  auto compute_stream = kernel_runtime->compute_stream();
+  auto communication_stream = kernel_runtime->communication_stream();
+  MS_EXCEPTION_IF_NULL(compute_stream);
+  MS_EXCEPTION_IF_NULL(communication_stream);
+
+  MS_EXCEPTION_IF_NULL(bucket);
+  bucket->Init({compute_stream}, {communication_stream});
+  return bucket;
 }
 }  // namespace session
 }  // namespace mindspore
