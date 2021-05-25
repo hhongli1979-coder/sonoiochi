@@ -439,8 +439,13 @@ std::vector<AnfNodePtr> GetFuncGraphOutput(const FuncGraphPtr &func_graph, std::
   }
 
   call_nodes.push_back(real_output.first);
-  std::vector<FuncGraphPtr> func_graphs = GetFuncGraphbyCallNode(real_output.first->cast<CNodePtr>());
+  auto call_cnode = real_output.first->cast<CNodePtr>();
+  std::vector<FuncGraphPtr> func_graphs = GetFuncGraphbyCallNode(call_cnode);
   for (const auto &func_graph : func_graphs) {
+    if (func_graph->output()->isa<Parameter>()) {
+      auto inputs = call_cnode->inputs();
+      outputs.push_back(inputs[0]);    
+    }
     auto single_outputs = GetFuncGraphOutput(func_graph, call_nodes);
     outputs.insert(outputs.end(), single_outputs.begin(), single_outputs.end());
   }
