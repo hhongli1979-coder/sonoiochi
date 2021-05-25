@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_NNACL_FP16_GRAD_PACK_EXT_H_
-#define MINDSPORE_NNACL_FP16_GRAD_PACK_EXT_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_NNACL_FP16_GRAD_PACK_FP16_EXT_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_NNACL_FP16_GRAD_PACK_FP16_EXT_H_
 
 #include <stddef.h>
 #include "nnacl/conv_parameter.h"
@@ -28,10 +28,10 @@ void RollingIm2ColPackUnitFp16(const float16_t *input_data, const ConvParameter 
                                int real_cal_num, int block_index);
 void RollingIm2ColPackDwUnitFp16(const float16_t *input_data, const ConvParameter *conv_param, float16_t *packed_input,
                                  int real_cal_num, int block_index);
-void RollingCol2ImPackUnitFp16(const float16_t *data_col, float16_t *data_im, const ConvParameter *conv_param, int real_cal_num,
-                               int block_index);
+void RollingCol2ImPackUnitFp16(const float16_t *data_col, float16_t *data_im, const ConvParameter *conv_param,
+                               int real_cal_num, int block_index);
 #ifdef __cplusplus
 }
 #endif
 
-#endif  // MINDSPORE_NNACL_FP16_GRAD_PACK_EXT_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_NNACL_FP16_GRAD_PACK_FP16_EXT_H_

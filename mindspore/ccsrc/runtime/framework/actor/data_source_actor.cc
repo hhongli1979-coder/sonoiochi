@@ -115,8 +115,7 @@ void DeviceQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *co
 
   // Copy data from device queue by data kernel launching.
   std::vector<AddressPtr> empty_address;
-  auto kernel_mod = AnfAlgo::GetKernelMod(data_kernel_);
-  auto ret = device_context_->LaunchKernel(kernel_mod, empty_address, empty_address, kernel_outputs);
+  auto ret = device_context_->LaunchKernel(data_kernel_, empty_address, empty_address, kernel_outputs);
   if (!ret) {
     std::string error_info = "Launch kernel failed: " + data_kernel_->ToString();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
@@ -200,7 +199,7 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *cont
     MS_EXCEPTION_IF_NULL(device_tensor);
     if (!device_tensor->SyncHostToDevice(trans::GetRuntimePaddingShape(data_nodes_[i], 0),
                                          LongToSize(host_tensor->data().nbytes()), host_tensor->data_type(),
-                                         host_tensor->data_c())) {
+                                         host_tensor->data_c(), host_tensor->device_info().host_format_)) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "SyncHostToDevice failed.");
     }
   }

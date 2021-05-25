@@ -42,8 +42,8 @@ option(ENABLE_DEBUG "build is debug" off)
 option(ENABLE_MODEL_OBF "if support model obfuscation" off)
 
 if(ENABLE_ASAN)
-      add_definitions(-fsanitize=address -fno-omit-frame-pointer -mllvm -asan-use-private-alias=1)
-      add_link_options(-fsanitize=address)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fsanitize=address -fsanitize-recover=address -fno-omit-frame-pointer")
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fsanitize=address -fsanitize-recover=address -fno-omit-frame-pointer")
 endif()
 
 

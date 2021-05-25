@@ -134,8 +134,8 @@ void RollingIm2ColPackUnitFp16(const float16_t *input_data, const ConvParameter 
   }
 }
 
-void RollingCol2ImPackUnitFp16(const float16_t *data_col, float16_t *data_im, const ConvParameter *conv_param, int real_cal_num,
-                               int block_index) {
+void RollingCol2ImPackUnitFp16(const float16_t *data_col, float16_t *data_im, const ConvParameter *conv_param,
+                               int real_cal_num, int block_index) {
   const int pad_left = conv_param->pad_l_;
   const int pad_up = conv_param->pad_u_;
 

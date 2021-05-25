@@ -26,7 +26,7 @@ namespace mindspore::kernel {
 class BNGradCPUKernelFp16 : public InnerKernel {
  public:
   explicit BNGradCPUKernelFp16(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-                           const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+                               const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
       : InnerKernel(parameter, inputs, outputs, ctx) {}
   ~BNGradCPUKernelFp16() override {}
   int Init() override;

@@ -77,11 +77,11 @@ int PoolingGradCPUKernelFp16::Execute(int task_id) {
     if (pool_param->pool_mode_ == PoolMode_MaxPool) {
       auto dy_ptr = reinterpret_cast<float16_t *>(in_tensors_.at(2)->data_c());
       MaxPoolingFp16Grad(input_ptr + task_id * stride * in_batch_size, dy_ptr + task_id * stride * out_batch_size,
-                     output_ptr + task_id * stride * in_batch_size, count, pool_param);
+                         output_ptr + task_id * stride * in_batch_size, count, pool_param);
     } else {
       input_ptr = reinterpret_cast<float16_t *>(in_tensors_.at(2)->data_c());
       AvgPoolingFp16Grad(input_ptr + task_id * stride * out_batch_size, output_ptr + task_id * stride * in_batch_size,
-                     count, pool_param);
+                         count, pool_param);
     }
   }
   return RET_OK;
@@ -100,7 +100,8 @@ int PoolingFp16GradImpl(void *cdata, int task_id) {
 
 int PoolingGradCPUKernelFp16::Run() {
   thread_num_ = context_->thread_num_;
-  int error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, PoolingFp16GradImpl, this, thread_num_);
+  int error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_,
+                                  PoolingFp16GradImpl, this, thread_num_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "pooling error error_code[" << error_code << "]";
     return RET_ERROR;

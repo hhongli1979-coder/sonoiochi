@@ -24,7 +24,7 @@ extern "C" {
 #endif
 
 int UnsortedSegmentSumFp16(const float16_t *input, int unit_num, int input_dim1, const int *indices, float16_t *output,
-                       int output_dim0, int output_dim1);
+                           int output_dim0, int output_dim1);
 #ifdef __cplusplus
 }
 #endif

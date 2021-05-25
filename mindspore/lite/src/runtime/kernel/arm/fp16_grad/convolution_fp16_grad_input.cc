@@ -116,7 +116,7 @@ int ConvolutionGradInputCPUKernelFp16::Execute(int task_id) {
         float16_t *mat_c = workspace_temp;
         GemmMatmulPlusFp16(0, 0, real_chunk, n, k, 1, mat_a, out_ch, mat_b, n, 0, mat_c, n, mat_workspace, &gcb);
         RollingCol2ImPackUnitFp16(mat_c, dx_addr + (i * groups) * (in_ch / groups) * in_h * in_w + j * (in_ch / groups),
-                           conv_param, real_chunk, ci);
+                                  conv_param, real_chunk, ci);
       }
     }
   }

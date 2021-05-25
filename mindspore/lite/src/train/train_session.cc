@@ -132,9 +132,9 @@ int TrainSession::CompileMixPrecision() {
       }
       // run bn according to user configuration
       auto type = GetPrimitiveType(node->primitive_);
-      if ((cfg_.mix_precision_cfg_.keep_batchnorm_fp32_) && (type == schema::PrimitiveType_FusedBatchNorm ||
-                                                             type == schema::PrimitiveType_BatchNorm ||
-                                                             type == schema::PrimitiveType_BatchNormGrad)) {
+      if ((cfg_.mix_precision_cfg_.keep_batchnorm_fp32_) &&
+          (type == schema::PrimitiveType_FusedBatchNorm || type == schema::PrimitiveType_BatchNorm ||
+           type == schema::PrimitiveType_BatchNormGrad)) {
         is_fp16 = false;
       }
     }
@@ -251,8 +251,7 @@ int TrainSession::MixPrecisionPreProcess(kernel::LiteKernel *kernel, float scale
   auto all_scale = AllInputsNeedScale(kernel);
 
   for (auto &tensor : kernel->in_tensors()) {
-    if ( (tensor->IsScale() == false) &&
-         ( (!IsLossKernel(kernel) && IsLossTensor(tensor)) || (all_scale == true)) ) {
+    if ((tensor->IsScale() == false) && ((!IsLossKernel(kernel) && IsLossTensor(tensor)) || (all_scale == true))) {
       ScaleTensor(tensor, scale);
     }
     // adjust tensor data type
@@ -281,12 +280,11 @@ int TrainSession::MixPrecisionPostProcess(kernel::LiteKernel *kernel) {
     }
   }
   for (auto &tensor : kernel->out_tensors()) {
-      tensor->set_scale(scale);
+    tensor->set_scale(scale);
   }
 
   for (auto &tensor : kernel->in_tensors()) {
-     if ( (tensor->IsScale() == true) &&
-         ( (!IsLossKernel(kernel) && IsLossTensor(tensor)) || (all_scale == true)) ) {
+    if ((tensor->IsScale() == true) && ((!IsLossKernel(kernel) && IsLossTensor(tensor)) || (all_scale == true))) {
       ScaleTensor(tensor, 1.0f / scale);
     }
   }

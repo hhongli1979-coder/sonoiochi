@@ -25,7 +25,8 @@ static size_t CalcIndex(const int *shape, size_t size, int i, size_t pos) {
   return (pos / res % shape[i]);
 }
 
-int DoStridedSliceFp16Grad(const float16_t *inputs, float16_t *output, const int *dx_shape, StridedSliceParameter *param) {
+int DoStridedSliceFp16Grad(const float16_t *inputs, float16_t *output, const int *dx_shape,
+                           StridedSliceParameter *param) {
   if (inputs == NULL || output == NULL || param == NULL) {
     return NNACL_NULL_PTR;
   }

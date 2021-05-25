@@ -228,7 +228,7 @@ static int FilterGrad16Arm(const float16_t *x, const float16_t *dy, int i_c, int
 }
 
 static int FilterGrad8Arm(const float16_t *x, const float16_t *dy, int i_c, int k_idx, float16_t *dw,
-                           const ConvParameter *conv_param) {
+                          const ConvParameter *conv_param) {
   int in_h = conv_param->input_h_;
   int in_w = conv_param->input_w_;
   int k_h = conv_param->kernel_h_;
@@ -259,10 +259,9 @@ static int FilterGrad8Arm(const float16_t *x, const float16_t *dy, int i_c, int 
         if (((unsigned)(input_row) < (unsigned)(in_h)) && ((unsigned)(input_col) < (unsigned)(in_w))) {
           int offset_x = (input_row * in_w + input_col) * out_ch + i_c;
           int offset_dy = idx * out_ch + i_c;
-
-          float16x8_t x = vld1q_f16(x_addr + offset_x);
-          float16x8_t dy = vld1q_f16(dy_addr + offset_dy);
-          sum = vfmaq_f16(sum, x, dy);
+          float16x8_t xv = vld1q_f16(x_addr + offset_x);
+          float16x8_t dyv = vld1q_f16(dy_addr + offset_dy);
+          sum = vfmaq_f16(sum, xv, dyv);
         }
       }
     }
@@ -312,10 +311,9 @@ static int FilterGrad4Arm(const float16_t *x, const float16_t *dy, int i_c, int 
         if (((unsigned)(input_row) < (unsigned)(in_h)) && ((unsigned)(input_col) < (unsigned)(in_w))) {
           int offset_x = (input_row * in_w + input_col) * out_ch + i_c;
           int offset_dy = idx * out_ch + i_c;
-
           float16x4_t x = vld1_f16(x_addr + offset_x);
-          float16x4_t dy = vld1_f16(dy_addr + offset_dy);
-          sum = vfma_f16(sum, x, dy);
+          float16x4_t dyv = vld1_f16(dy_addr + offset_dy);
+          sum = vfma_f16(sum, x, dyv);
         }
       }
     }
@@ -328,7 +326,7 @@ static int FilterGrad4Arm(const float16_t *x, const float16_t *dy, int i_c, int 
 }
 
 static int FilterGradLeftoverArm(const float16_t *x, const float16_t *dy, int i_c, int k_idx, float16_t *dw,
-                          const ConvParameter *conv_param) {
+                                 const ConvParameter *conv_param) {
   int in_h = conv_param->input_h_;
   int in_w = conv_param->input_w_;
   int k_h = conv_param->kernel_h_;
@@ -363,8 +361,8 @@ static int FilterGradLeftoverArm(const float16_t *x, const float16_t *dy, int i_
           int offset_x = (input_row * in_w + input_col) * out_ch + i_c;
           int offset_dy = idx * out_ch + i_c;
           float16x4_t x = vld1_f16(x_addr + offset_x);
-          float16x4_t dy = vld1_f16(dy_addr + offset_dy);
-          sum = vfma_f16(sum, x, dy);
+          float16x4_t dyv = vld1_f16(dy_addr + offset_dy);
+          sum = vfma_f16(sum, x, dyv);
         }
       }
     }
@@ -378,7 +376,7 @@ static int FilterGradLeftoverArm(const float16_t *x, const float16_t *dy, int i_
 #endif
 
 int ConvDwFilterFp16Grad(const float16_t *x, const float16_t *dy, float16_t *dw, int start, int count,
-                     const ConvParameter *conv_param) {
+                         const ConvParameter *conv_param) {
   int in_h = conv_param->input_h_;
   int in_w = conv_param->input_w_;
   int k_h = conv_param->kernel_h_;

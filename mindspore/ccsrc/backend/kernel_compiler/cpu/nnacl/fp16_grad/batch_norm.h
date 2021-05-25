@@ -24,12 +24,15 @@ extern "C" {
 #endif
 
 void var2InvarFp16(float16_t *save_var, int size, float eps);
-void backwardAllFp16(const float16_t *in, const float16_t *yt, const float16_t *mean, const float16_t *invar, const float16_t *scale, int size,
-                 int ch, float *dxhat_sum, float *dxhathat_sum, float16_t *dbias, float16_t *dscale, float16_t *dx);
-void backwardP1Fp16(const float16_t *in, const float16_t *yt, const float16_t *mean, const float16_t *invar, const float16_t *scale, int size,
-                int ch, float *dxhat_sum, float *dxhathat_sum, float16_t *dbias, float16_t *dscale);
-void backwardP2Fp16(const float16_t *in, const float16_t *yt, const float16_t *mean, const float16_t *invar, const float16_t *scale, int size,
-                int total_size, int ch, const float *dxhat_sum, const float *dxhathat_sum, float16_t *dx);
+void backwardAllFp16(const float16_t *in, const float16_t *yt, const float16_t *mean, const float16_t *invar,
+                     const float16_t *scale, int size, int ch, float *dxhat_sum, float *dxhathat_sum, float16_t *dbias,
+                     float16_t *dscale, float16_t *dx);
+void backwardP1Fp16(const float16_t *in, const float16_t *yt, const float16_t *mean, const float16_t *invar,
+                    const float16_t *scale, int size, int ch, float *dxhat_sum, float *dxhathat_sum, float16_t *dbias,
+                    float16_t *dscale);
+void backwardP2Fp16(const float16_t *in, const float16_t *yt, const float16_t *mean, const float16_t *invar,
+                    const float16_t *scale, int size, int total_size, int ch, const float *dxhat_sum,
+                    const float *dxhathat_sum, float16_t *dx);
 #ifdef __cplusplus
 }
 #endif

@@ -109,7 +109,7 @@ float CalculateOneHotClassification(tensor::MSTensor *input, tensor::MSTensor *o
   return accuracy / (static_cast<float>(batch_size));
 }
 
-Tensor* CastTensor(Tensor *tensor, TypeId dst_data_type) {
+Tensor *CastTensor(Tensor *tensor, TypeId dst_data_type) {
 #ifdef ENABLE_FP16
   MS_ASSERT(tensor != nullptr);
   std::vector<TypeId> valid_type = {kNumberTypeFloat32, kNumberTypeFloat16, kNumberTypeFloat};

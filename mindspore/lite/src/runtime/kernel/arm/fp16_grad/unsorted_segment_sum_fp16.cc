@@ -68,7 +68,8 @@ int UnsortedSegmentSumFp16Run(void *cdata, int task_id) {
 }
 
 int UnsortedSegmentSumCPUKernelFp16::Run() {
-  int error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, UnsortedSegmentSumFp16Run, this, 1);
+  int error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_,
+                                  UnsortedSegmentSumFp16Run, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Strided slice error error_code[" << error_code << "]";
     return RET_ERROR;
@@ -93,5 +94,6 @@ int UnsortedSegmentSumCPUKernelFp16::Execute(int task_id) {
   return RET_OK;
 }
 
-REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_UnsortedSegmentSum, LiteKernelCreator<UnsortedSegmentSumCPUKernelFp16>)
+REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_UnsortedSegmentSum,
+           LiteKernelCreator<UnsortedSegmentSumCPUKernelFp16>)
 }  // namespace mindspore::kernel

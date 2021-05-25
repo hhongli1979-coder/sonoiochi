@@ -24,7 +24,7 @@ extern "C" {
 #endif
 void AvgPoolingFp16Grad(const float16_t *input_ptr, float16_t *output_ptr, int count, PoolingParameter *pooling_param);
 void MaxPoolingFp16Grad(const float16_t *input_ptr, const float16_t *dy_ptr, float16_t *output_ptr, int output_batch,
-                    PoolingParameter *pooling_param);
+                        PoolingParameter *pooling_param);
 #ifdef __cplusplus
 }
 #endif

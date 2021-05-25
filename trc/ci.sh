@@ -1,15 +1,12 @@
 branch=`git branch --show-current`
 if [ "$1" = "pr" ]; then
- git fetch upstream master
  repo=upstream/master
 else
- git fetch origin ${branch}
  repo=origin/${branch}
 fi
 list="$(git diff --name-only ${repo} mindspore/lite) "
 list+="$(git diff --name-only ${repo} mindspore/core) "
 list+="$(git diff --name-only ${repo} mindspore/ccsrc)"
-echo "list=${list}"
 if [ -z "${list// }" ]; then
   echo "not change in files"
   exit 0

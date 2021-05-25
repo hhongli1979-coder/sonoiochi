@@ -160,10 +160,9 @@ int MatSizeTotalFp16(int row, int col, int deep, int stride) {
   return res;
 }
 
-
 #ifdef ENABLE_ARM64
-static void RowMajor2Col16MajorStrideFp16(const float16_t *src, float16_t *dst, int row, int col, int stride ){
-size_t row_up_16 = UP_ROUND(row, C16NUM);
+static void RowMajor2Col16MajorStrideFp16(const float16_t *src, float16_t *dst, int row, int col, int stride) {
+  size_t row_up_16 = UP_ROUND(row, C16NUM);
   size_t row16 = row / C16NUM * C16NUM;
   size_t col8 = col / C8NUM * C8NUM;
   const float16_t *src_r = src;
@@ -218,11 +217,9 @@ void RowMajor2Row16MajorStrideFp16(const float16_t *src, float16_t *dst, int row
       int c_div16 = c / 16;
       int c_mod16 = c % 16;
       dst[c_div16 * 16 * row + r * 16 + c_mod16] = src[r * stride + c];
-      }
     }
   }
-
-
+}
 
 void RowMajor2Col12MajorStrideFp16(const float16_t *src, float16_t *dst, size_t row, size_t col, int stride) {
   size_t row_up_12 = UP_ROUND(row, C12NUM);
@@ -278,22 +275,21 @@ void RowMajor2Row12MajorStrideFp16(const float16_t *src, float16_t *dst, int row
       int c_div12 = c / 12;
       int c_mod12 = c % 12;
       dst[c_div12 * 12 * row + r * 12 + c_mod12] = src[r * stride + c];
-      }
     }
   }
+}
 
-
-static void  RowMajor2Col8MajorStrideFp16(const float16_t *src,float16_t *dst,int row,int col, int stride) {
-for (int r = 0; r < row; r++) {
+static void RowMajor2Col8MajorStrideFp16(const float16_t *src, float16_t *dst, int row, int col, int stride) {
+  for (int r = 0; r < row; r++) {
     for (int c = 0; c < col; c++) {
       int r_div8 = r / 8;
       int r_mod8 = r % 8;
-        dst[r_div8 * 8 * col + c * 8 + r_mod8] = src[r * stride + c];
-      }
+      dst[r_div8 * 8 * col + c * 8 + r_mod8] = src[r * stride + c];
     }
   }
+}
 
-static void RowMajor2Row8MajorStrideFp16(const float16_t *src,float16_t *dst,int row,int col, int stride) {
+static void RowMajor2Row8MajorStrideFp16(const float16_t *src, float16_t *dst, int row, int col, int stride) {
   for (int r = 0; r < row; r++) {
     const float16_t *src_ptr = src + r * stride;
     int c = 0;
@@ -311,26 +307,24 @@ static void RowMajor2Row8MajorStrideFp16(const float16_t *src,float16_t *dst,int
   return;
 }
 
-static void RowMajor2ColXMajorStrideFp16(const float16_t *src, float16_t *dst, int row, int col,int stride) {
+static void RowMajor2ColXMajorStrideFp16(const float16_t *src, float16_t *dst, int row, int col, int stride) {
 #ifdef ENABLE_ARM64
-      RowMajor2Col16MajorStrideFp16(src, dst, row, col,stride);
+  RowMajor2Col16MajorStrideFp16(src, dst, row, col, stride);
 #else
-      RowMajor2Col12MajorStrideFp16(src, dst,row, col,stride);
+  RowMajor2Col12MajorStrideFp16(src, dst, row, col, stride);
 #endif
 }
 
-static void RowMajor2RowXMajorStrideFp16(const float16_t *src,float16_t *dst,int row,int col, int stride ) {
+static void RowMajor2RowXMajorStrideFp16(const float16_t *src, float16_t *dst, int row, int col, int stride) {
 #ifdef ENABLE_ARM64
-      RowMajor2Row16MajorStrideFp16(src, dst, row, col,stride);
+  RowMajor2Row16MajorStrideFp16(src, dst, row, col, stride);
 #else
-      RowMajor2Row12MajorStrideFp16(src, dst,row, col,stride);
+  RowMajor2Row12MajorStrideFp16(src, dst, row, col, stride);
 #endif
 }
 
-
-
-void GemmMatmulFp16(int ta, int tb, int M, int N, int K, float16_t alpha, const float16_t *mat_a, int lda, const float16_t *mat_b,
-                int ldb, float16_t beta, float16_t *mat_c, int ldc, float16_t *workspace) {
+void GemmMatmulFp16(int ta, int tb, int M, int N, int K, float16_t alpha, const float16_t *mat_a, int lda,
+                    const float16_t *mat_b, int ldb, float16_t beta, float16_t *mat_c, int ldc, float16_t *workspace) {
   GemmCbFp16 gcb;
   gcb.atype = ActType_No;
   gcb.ca = 0;
@@ -339,8 +333,9 @@ void GemmMatmulFp16(int ta, int tb, int M, int N, int K, float16_t alpha, const 
   GemmMatmulPlusFp16(ta, tb, M, N, K, alpha, mat_a, lda, mat_b, ldb, beta, mat_c, ldc, workspace, &gcb);
 }
 
-void GemmMatmulPlusFp16(int ta, int tb, int M, int N, int K, float16_t alpha, const float16_t *mat_a, int lda, const float16_t *mat_b,
-                    int ldb, float16_t beta, float16_t *mat_c, int ldc, float16_t *workspace, GemmCbFp16 *gcb) {
+void GemmMatmulPlusFp16(int ta, int tb, int M, int N, int K, float16_t alpha, const float16_t *mat_a, int lda,
+                        const float16_t *mat_b, int ldb, float16_t beta, float16_t *mat_c, int ldc,
+                        float16_t *workspace, GemmCbFp16 *gcb) {
 #ifdef ENABLE_ARM64
   const int num = C16NUM;
 #else

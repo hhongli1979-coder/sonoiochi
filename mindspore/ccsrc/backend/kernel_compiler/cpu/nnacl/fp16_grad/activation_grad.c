@@ -17,12 +17,12 @@
 #include "nnacl/fp16_grad/activation_grad.h"
 #include <math.h>
 #include <float.h>
+#ifdef ENABLE_NEON
+#include <arm_neon.h>
+#include "nnacl/fp32/exp_fp32.h"
+#endif
 #include "nnacl/op_base.h"
 #include "nnacl/errorcode.h"
-#ifdef ENABLE_NEON
-#include "nnacl/fp32/exp_fp32.h"
-#include <arm_neon.h>
-#endif
 
 int ReluFp16Grad(const float16_t *src0, const float16_t *src1, int length, float16_t *dst) {
   int i = 0;
@@ -112,19 +112,19 @@ int HSigmoidFp16Grad(const float16_t *src0, const float16_t *src1, int length, f
 int EluFp16Grad(const float16_t *src0, const float16_t *src1, int length, float16_t *dst, float16_t alpha) {
   int i = 0;
 #ifdef ENABLE_NEON
-    float16x4_t zero_4 = vdup_n_f16(0);
-    float16x4_t one_4 = vdup_n_f16(1);
-    float16x4_t alpha_4 = vdup_n_f16(alpha);
-    for (; i < length - 4; i += 4) {
-      float16x4_t src0_4 = vld1_f16(src0 + i);
-      float16x4_t src1_4 = vld1_f16(src1 + i);
-      uint16x4_t mask_4 = vcgt_f16(src1_4, zero_4);
-      float32x4_t tmp;
-      simd_exp(vcvt_f32_f16(src1_4), (float *)&tmp);
-      uint16x4_t expm1_4 = vsub_f16(vcvt_f16_f32(tmp), one_4);
-      float16x4_t dst_4 = vbsl_f16(mask_4, src0_4, vmul_f16(alpha_4, vmul_f16(expm1_4, src0_4)));
-      vst1_f16(dst + i, dst_4);
-    }
+  float16x4_t zero_4 = vdup_n_f16(0);
+  float16x4_t one_4 = vdup_n_f16(1);
+  float16x4_t alpha_4 = vdup_n_f16(alpha);
+  for (; i < length - 4; i += 4) {
+    float16x4_t src0_4 = vld1_f16(src0 + i);
+    float16x4_t src1_4 = vld1_f16(src1 + i);
+    uint16x4_t mask_4 = vcgt_f16(src1_4, zero_4);
+    float32x4_t tmp;
+    simd_exp(vcvt_f32_f16(src1_4), (float *)&tmp);
+    uint16x4_t expm1_4 = vsub_f16(vcvt_f16_f32(tmp), one_4);
+    float16x4_t dst_4 = vbsl_f16(mask_4, src0_4, vmul_f16(alpha_4, vmul_f16(expm1_4, src0_4)));
+    vst1_f16(dst + i, dst_4);
+  }
 #endif
   for (; i < length; ++i) {
     dst[i] = (src1[i] > 0.0f ? src0[i] : alpha * expm1(src1[i]) * src0[i]);

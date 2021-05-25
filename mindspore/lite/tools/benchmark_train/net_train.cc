@@ -19,6 +19,7 @@
 #include <cinttypes>
 #undef __STDC_FORMAT_MACROS
 #include <algorithm>
+#include <cstring>
 #include <utility>
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
@@ -412,7 +413,8 @@ int NetTrain::RunNetTrain() {
   auto status = CreateAndRunNetwork(flags_->model_file_, true, flags_->epochs_);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "CreateAndRunNetwork failed for model " << flags_->model_file_ << ". Status is " << status;
-    std::cout << "CreateAndRunNetwork failed for model " << flags_->model_file_ << ". Status is " << status << std::endl;
+    std::cout << "CreateAndRunNetwork failed for model " << flags_->model_file_ << ". Status is " << status
+              << std::endl;
     return status;
   }
 
@@ -493,7 +495,6 @@ int NetTrain::CheckExecutionOfSavedModels() {
   return status;
 }
 
-
 void NetTrain::CheckSum(mindspore::tensor::MSTensor *tensor, std::string node_type, int id, std::string inout) {
   int tensor_size = tensor->ElementsNum();
   void *data = tensor->MutableData();
@@ -508,19 +509,14 @@ void NetTrain::CheckSum(mindspore::tensor::MSTensor *tensor, std::string node_ty
       break;
 #ifdef ENABLE_FP16
     case kNumberTypeFloat16:
-     std::cout << TensorSum<float16_t>(data, tensor_size) << std::endl;
-     break;
+      std::cout << TensorSum<float16_t>(data, tensor_size) << std::endl;
+      break;
 #endif
     default:
-    std::cout << "unsupported type:" << type;
-    break;
+      std::cout << "unsupported type:" << type;
+      break;
   }
 }
-
-
-
-
-
 
 int NetTrain::InitCallbackParameter() {
   // before callback
