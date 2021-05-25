@@ -1209,7 +1209,7 @@ OutputActorPtr GraphScheduler::BuildOutputActor(const GraphCompilerInfo &graph_c
   bool need_loop_count = (strategy == GraphExecutionStrategy::kPipeline) ? true : false;
 
   auto output_actor = std::make_shared<OutputActor>(actor_name, loop_count,
-                                                    graph_compiler_info.origin_outputs_order_.size(), need_loop_count);
+                                                    graph_compiler_info.outputs_num_, need_loop_count);
   MS_LOG(INFO) << "Create output actor: " << actor_name;
   MS_EXCEPTION_IF_NULL(output_actor);
   InsertActor(output_actor.get());
