@@ -43,7 +43,7 @@ class LoopCountActor : public OpActor<DeviceTensor> {
  private:
   friend class GraphScheduler;
 
-  bool CheckLaunchCondition(OpContext<DeviceTensor> *context) const;
+  bool CheckLaunchCondition(OpContext<DeviceTensor> *context);
 
   void SendOutput(OpContext<DeviceTensor> *context);
   // The loop count is constant, the current count is increased after each step running finished.

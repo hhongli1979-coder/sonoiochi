@@ -75,7 +75,7 @@ void LoopCountActor::RunBranchControl(const int branch_id, OpContext<DeviceTenso
   }
 }
 
-bool LoopCountActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
+bool LoopCountActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   auto sequential_num = context->sequential_num_;
 
