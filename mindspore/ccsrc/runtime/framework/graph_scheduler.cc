@@ -1400,16 +1400,16 @@ AnfNodePtr GetCallNodeInputByPos(const AnfNodePtr &call_node, const FuncGraphPtr
       const auto &make_tuple_cnode = make_tuple_node->cast<CNodePtr>();
       const auto &tuple_inputs = make_tuple_cnode->inputs();
       for (const auto &node : tuple_inputs) {
-        if (tuple_inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(tuple_inputs[0])) {
-          auto branch_graph = GetValueNode<FuncGraphPtr>(tuple_inputs[0]);
+        if (node->isa<ValueNode>() && IsValueNode<FuncGraph>(node)) {
+          auto branch_graph = GetValueNode<FuncGraphPtr>(node);
           if (branch_graph == func_graph) {
             if (pos + kCallInputStartPos >= inputs.size()) {
               MS_LOG(EXCEPTION) << "Invalid input pos:" << pos << " node:" << AnfAlgo::GetNodeDebugString(call_node);
             }
             return inputs[pos + kCallInputStartPos];
           }
-        } else if (AnfAlgo::CheckPrimitiveType(tuple_inputs[0], prim::kPrimPartial)) {
-          auto partial_cnode = tuple_inputs[0]->cast<CNodePtr>();
+        } else if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimPartial)) {
+          auto partial_cnode = node->cast<CNodePtr>();
           auto partial_input = partial_cnode->inputs();
           if (func_graph == GetValueNode<FuncGraphPtr>(partial_input[kPartialFuncGraphPos])) {
             if (pos + kPartialInputStartPos >= partial_input.size()) {
@@ -1439,7 +1439,7 @@ void GraphScheduler::LinkDataArrowForCallInput(const GraphCompilerInfo &graph_co
                                                const FrontToBackendNodeWithContext &front_to_backend_parameter,
                                                const AnfNodePtr &call_node, OpActor<DeviceTensor> *to_actor,
                                                const size_t to_index) {
-  std::vector<FuncGraphPtr> func_graphs = GetFuncGraphbyCallNode(real_output.first->cast<CNodePtr>());
+  std::vector<FuncGraphPtr> func_graphs = GetFuncGraphbyCallNode(call_node);
   for (const auto &func_graph : func_graphs) {
     const auto &outputs = AnfAlgo::GetAllOutput(func_graph->output(), {prim::kPrimTupleGetItem});
     if (outputs.size() != 1) {
@@ -1451,7 +1451,7 @@ void GraphScheduler::LinkDataArrowForCallInput(const GraphCompilerInfo &graph_co
       if (iter == front_node_to_actor_.end()) {
         MS_LOG(EXCEPTION) << "Cannot find kernel actor of front node:" << AnfAlgo::GetNodeDebugString(output);
       }
-      auto from_actor = dynamic_cast<KernelActor *>(actor);
+      auto from_actor = iter->second;
       auto op_arrow = std::make_shared<OpArrow>(0, to_actor->GetAID(), to_index);
       from_actor->output_op_arrows_.emplace_back(op_arrow);
       
