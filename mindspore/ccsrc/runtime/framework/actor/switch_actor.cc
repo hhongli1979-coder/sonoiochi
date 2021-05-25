@@ -61,9 +61,12 @@ void SwitchActor::InitPartial(const AnfNodePtr &node, const size_t branch_id) {
     auto node_inputs = cnode->inputs();
     branch_func_graph_[branch_id] = GetValueNode<FuncGraphPtr>(node_inputs[kPartialFuncGraphPos]);
     for (size_t j = kPartialInputStartPos; j < node_inputs.size(); ++j) {
+      MS_LOG(ERROR) << "hello boy ****************************   AddInput:"
+                    << AnfAlgo::GetNodeDebugString(node_inputs[j]);
       AddInput(node_inputs[j], branch_id);
     }
   } else {
+    MS_LOG(ERROR) << "hello boy ****************************   AddInput:" << AnfAlgo::GetNodeDebugString(node);
     AddInput(node, branch_id);
   }
 }
@@ -125,6 +128,7 @@ void SwitchActor::InitSwitchLayer() {
 
 void SwitchActor::AddCommonInput(const AnfNodePtr &node) {
   for (size_t i = 0; i < branch_inputs_pos_.size(); ++i) {
+    MS_LOG(ERROR) << "hello boy ****************************   AddInput:" << AnfAlgo::GetNodeDebugString(node);
     AddInput(node, i);
   }
 }
