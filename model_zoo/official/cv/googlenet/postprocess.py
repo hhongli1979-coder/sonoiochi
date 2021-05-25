@@ -78,7 +78,7 @@ def cal_acc_imagenet(result_path, label_file):
         if os.path.isfile(full_file_path):
             result = np.fromfile(full_file_path, dtype=np.float32).reshape(1, 1000)
             gt_classes = int(img_label[file[:-6]])
-            
+
             top1_output = np.argmax(result, (-1))
             top5_output = np.argsort(result)[:, -5:]
 

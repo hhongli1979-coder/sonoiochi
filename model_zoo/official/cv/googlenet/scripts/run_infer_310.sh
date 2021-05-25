@@ -16,7 +16,7 @@
 
 if [[ $# -lt 3 || $# -gt 5 ]]; then 
     echo "Usage: bash run_infer_310.sh [MINDIR_PATH] [DATASET] [DATA_PATH] [LABEL_FILE] [DEVICE_ID]
-    DEVICE_ID is optional, default value is zero, LABEL_FILE is only usefule for imagenet"
+    DEVICE_ID is optional, default value is zero, LABEL_FILE is only useful for imagenet"
 exit 1
 fi
 

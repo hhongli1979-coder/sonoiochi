@@ -97,11 +97,11 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    std::shared_ptr<TensorTransform> decode(new Decode());
-    std::shared_ptr<TensorTransform> resizeImageNet(new Resize({256, 256}));
-    std::shared_ptr<TensorTransform> centerCrop(new CenterCrop({224, 224}));
-    std::shared_ptr<TensorTransform> normalizeImageNet(new Normalize({123.675, 116.28, 103.53}, {58.395, 57.12, 57.375}));
-    std::shared_ptr<TensorTransform> hwc2chw(new HWC2CHW());
+    auto decode = Decode();
+    auto resizeImageNet = Resize({256, 256});
+    auto centerCrop = CenterCrop({224, 224});
+    auto normalizeImageNet = Normalize({123.675, 116.28, 103.53}, {58.395, 57.12, 57.375});
+    auto hwc2chw = HWC2CHW();
 
     mindspore::dataset::Execute transformImageNet({decode, resizeImageNet, centerCrop, normalizeImageNet, hwc2chw});
 
@@ -121,7 +121,7 @@ int main(int argc, char **argv) {
 
         if (FLAGS_dataset.compare("imagenet") == 0) {
             transformImageNet(image, &image);
-        } 
+        }
 
         inputs.emplace_back(modelInputs[0].Name(), modelInputs[0].DataType(), modelInputs[0].Shape(),
                             image.Data().get(), image.DataSize());

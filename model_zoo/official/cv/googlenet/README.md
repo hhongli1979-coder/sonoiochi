@@ -439,11 +439,11 @@ python export.py --config_path [CONFIG_PATH]
 ### [Inference](#content)
 
 Before performing inference, we need to export model first. Air model can only be exported in Ascend 910 environment, mindir model can be exported in any environment.
-Current batch_ Size can only be set to 1. 
+Current batch_ Size can only be set to 1.
 
 - inference on CIFAR-10 dataset when running on Ascend
 
-  Before running the command below, you shoule modify the cifar10 config file. The items you should modify are batch_size and val_data_path. LABEL_FILE is only useful for imagenet,you can set any value.
+  Before running the command below, you should modify the cifar10 config file. The items you should modify are batch_size and val_data_path. LABEL_FILE is only useful for imagenet,you can set any value.
 
   Inference result will be stored in the example path, you can find result like the followings in acc.log.
 

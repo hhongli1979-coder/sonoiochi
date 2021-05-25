@@ -16,13 +16,7 @@
 preprocess script
 """
 import os
-import time
-
-import mindspore.nn as nn
-from mindspore import context
-
 from src.dataset import create_dataset_cifar10
-
 from model_utils.config import config
 
 def preprocess(result_path):
@@ -43,7 +37,7 @@ def preprocess(result_path):
 
         label_file_path = os.path.join(label_path, file_name)
         img_label.tofile(label_file_path)
-        
+
     print("=" * 20, "export bin files finished", "=" * 20)
 
 if __name__ == '__main__':
