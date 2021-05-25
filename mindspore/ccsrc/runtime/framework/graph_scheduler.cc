@@ -1163,6 +1163,12 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(
         is_main_return = false;
         continue;
       }
+
+      CNodePtr cnode = control_node->cast<CNodePtr>();
+      if (cnode->input(1)->isa<Parameter>()) {
+        continue;
+      }
+
       auto func_graph = control_node->func_graph();
       auto actor_name = func_graph->ToString();
       std::vector<AnfNodePtr> parameters;
