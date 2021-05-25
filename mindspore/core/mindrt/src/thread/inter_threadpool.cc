@@ -23,7 +23,7 @@ InterThreadPool::~InterThreadPool() {
   {
     THREAD_INFO("wait util actor queue is empty");
     std::unique_lock<std::mutex> _l(actor_mutex_);
-    actor_cond_var_.wait(_l, [this]() { return actor_queue_.empty(); });
+    finish_cond_var_.wait(_l, [this]() { return actor_queue_.empty(); });
   }
   exit_ = true;
   alive_ = false;
@@ -43,13 +43,13 @@ void InterThreadPool::ActorThreadRun() {
     actor_queue_.pop();
   }
   actor->Run();
-  actor_cond_var_.notify_one();
+  finish_cond_var_.notify_one();
 }
 
 void InterThreadPool::ThreadAsyncRun(Worker *worker) {
   THREAD_INFO("==========InterThreadPool==============");
   THREAD_RETURN_IF_NULL(worker);
-  sem_post(&worker->sem);
+  sem_post(&worker->init);
   while (alive_) {
     if (worker->type == kKernelThread) {
       KernelThreadRun(worker);

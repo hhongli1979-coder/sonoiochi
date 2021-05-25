@@ -84,6 +84,7 @@ typedef struct Worker {
   std::atomic_int type{kActorThread};
   Task *task{nullptr};
   sem_t sem;
+  sem_t init;
   int spin{0};
 } Worker;
 
@@ -113,7 +114,6 @@ class ThreadPool {
   void DistributeTask(Task *task, int task_num);
 
   std::mutex pool_mutex_;
-  std::condition_variable start_cond_;
 
   std::vector<Worker *> workers_;
   std::vector<Worker *> freelist_;
