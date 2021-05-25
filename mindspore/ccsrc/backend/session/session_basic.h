@@ -183,6 +183,7 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   friend class RunOpTask;
   friend class RunOpsInGraphTask;
   friend class mindspore::runtime::GraphCompiler;
+  void StoreNodeCompileInfo(const KernelGraphPtr &kernel_graph);
   virtual bool IsSupportSummary() { return true; }
   virtual void CreateOutputTensors(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &input_tensors,
                                    VectorRef *outputs,
@@ -226,6 +227,8 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
                              const std::vector<tensor::TensorPtr> &inputs_const) const {}
   void UpdateOutputs(const std::shared_ptr<KernelGraph> &kernel_graph, VectorRef *const outputs,
                      const std::vector<tensor::TensorPtr> &input_tensors) const;
+  void CreateOutputs(const std::shared_ptr<KernelGraph> &kernel_graph, VectorRef *const outputs) const;
+  void GenerateGraphOutputNodeWithIndex(const std::shared_ptr<KernelGraph> &kernel_graph) const;
   void UpdateOutputAbstract(const std::shared_ptr<KernelGraph> &kernel_graph, OpRunInfo *op_run_info) const;
   void Summary(KernelGraph *graph);
   // create graph output for RunOp

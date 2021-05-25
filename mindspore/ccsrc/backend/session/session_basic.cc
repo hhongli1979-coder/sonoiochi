@@ -206,6 +206,24 @@ BaseRef CreateNodeOutputTensor(const session::KernelWithIndex &node_output_pair,
   return tensor;
 }
 
+void FindGraphOutputNodeWithIndex(const AnfNodePtr &anf, const KernelGraphPtr &graph,
+                                  AnfWithOutIndexOrderedSet *graph_outputs) {
+  MS_EXCEPTION_IF_NULL(anf);
+  MS_LOG(INFO) << "Create tensor for output[" << anf->DebugString() << "]";
+  auto item_with_index = AnfAlgo::VisitKernelWithReturnType(anf, 0);
+  MS_EXCEPTION_IF_NULL(item_with_index.first);
+  MS_LOG(INFO) << "Create tensor for output after visit:" << item_with_index.first->DebugString();
+  if (AnfAlgo::CheckPrimitiveType(item_with_index.first, prim::kPrimMakeTuple)) {
+    auto cnode = item_with_index.first->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    for (size_t i = 1; i < cnode->inputs().size(); ++i) {
+      FindGraphOutputNodeWithIndex(cnode->input(i), graph, graph_outputs);
+    }
+    return;
+  }
+  graph_outputs->push_back(item_with_index);
+}
+
 BaseRef CreateNodeOutputTensors(const AnfNodePtr &anf, const KernelGraphPtr &graph,
                                 const std::vector<tensor::TensorPtr> &input_tensors,
                                 std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node,
@@ -1505,6 +1523,50 @@ void SessionBasic::AddParameterToGraphInputs(const std::vector<AnfNodePtr> &para
   }
 }
 
+void SessionBasic::GenerateGraphOutputNodeWithIndex(const std::shared_ptr<KernelGraph> &kernel_graph) const {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  KernelMapTensor node_to_tensor;
+  auto anf_outputs = kernel_graph->outputs();
+  AnfWithOutIndexOrderedSet graph_outputs;
+  for (auto &item : anf_outputs) {
+    MS_EXCEPTION_IF_NULL(item);
+    MS_LOG(INFO) << "Update output[" << item->DebugString() << "]";
+    FindGraphOutputNodeWithIndex(item, kernel_graph, &graph_outputs);
+  }
+  kernel_graph->set_graph_output_kernel(graph_outputs);
+}
+
+void SessionBasic::CreateOutputs(const std::shared_ptr<KernelGraph> &kernel_graph, VectorRef *const outputs) const {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  MS_EXCEPTION_IF_NULL(outputs);
+  auto graph_output_kernel = kernel_graph->graph_output_kernel();
+  for (auto &kernel_with_index : graph_output_kernel) {
+    auto &node = kernel_with_index.first;
+    auto &node_index = kernel_with_index.second;
+    MS_EXCEPTION_IF_NULL(node);
+    const auto &node_compile_info = node->GetNodeCompileInfo();
+    MS_EXCEPTION_IF_NULL(node_compile_info);
+    auto output_size = node_compile_info->GetOutputSize();
+    if (output_size == 0) {
+      outputs->emplace_back(VectorRef());
+      continue;
+    }
+    if (node_index >= output_size) {
+      MS_LOG(EXCEPTION) << "Invalid node output index:" << node_index << " max output size:" << output_size;
+    }
+    const auto &output_desc = node_compile_info->GetOutputDesc(node_index);
+    MS_EXCEPTION_IF_NULL(output_desc);
+    auto tensor = std::make_shared<tensor::Tensor>(output_desc->device_data_type_, output_desc->infer_shape_);
+    MS_EXCEPTION_IF_NULL(tensor);
+    tensor->set_padding_type(output_desc->padding_type_);
+    tensor->set_sync_status(kNeedSyncDeviceToHost);
+    tensor->SetIsGraphOutput();
+    auto addr = AnfAlgo::GetMutableOutputAddr(node, node_index, false);
+    tensor->set_device_address(addr);
+    outputs->emplace_back(tensor);
+  }
+}
+
 void SessionBasic::UpdateOutputs(const std::shared_ptr<KernelGraph> &kernel_graph, VectorRef *const outputs,
                                  const std::vector<tensor::TensorPtr> &input_tensors) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -2066,6 +2128,52 @@ AnfNodePtr SessionBasic::FindPullNode(const AnfNodePtr &push_node, const std::ve
     }
   }
   return nullptr;
+}
+
+std::shared_ptr<NodeDesc> GetNodeOutputDescInfo(const AnfNodePtr &node, size_t index) {
+  return std::make_shared<NodeDesc>(
+    AnfAlgo::GetOutputDeviceDataType(node, index), AnfAlgo::GetOutputInferDataType(node, index),
+    AnfAlgo::GetOutputTensorMemSize(node, index), AnfAlgo::GetOutputFormat(node, index),
+    SizeVectorToLongVector(AnfAlgo::GetOutputInferShape(node, index)), trans::GetRuntimePaddingShape(node, index),
+    AnfAlgo::GetOutputReshapeType(node, index), node->isa<CNode>() ? AnfAlgo::GetCNodeName(node) : "");
+}
+
+void SessionBasic::StoreNodeCompileInfo(const KernelGraphPtr &kernel_graph) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  // graph inputs
+  for (auto &input : kernel_graph->inputs()) {
+    if (!input->isa<Parameter>()) {
+      continue;
+    }
+    auto output_size = AnfAlgo::GetOutputTensorNum(input);
+
+    std::vector<std::shared_ptr<NodeDesc>> parameter_desc_info;
+    parameter_desc_info.reserve(output_size);
+    for (size_t i = 0; i < output_size; ++i) {
+      parameter_desc_info.push_back(GetNodeOutputDescInfo(input, i));
+    }
+    auto node_compile_info = std::make_shared<NodeCompileInfo>(parameter_desc_info);
+    input->set_compile_info(node_compile_info);
+  }
+
+  // graph value node
+  for (auto &value_node : kernel_graph->graph_value_nodes()) {
+    std::vector<std::shared_ptr<NodeDesc>> value_node_desc_info;
+    value_node_desc_info.push_back(GetNodeOutputDescInfo(value_node, 0));
+    value_node->set_compile_info(std::make_shared<NodeCompileInfo>(value_node_desc_info));
+  }
+
+  // graph node output
+  for (auto &node : kernel_graph->execution_order()) {
+    auto kernel_mod = AnfAlgo::GetKernelMod(node);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+    auto output_size = kernel_mod->GetOutputSizeList();
+    std::vector<std::shared_ptr<NodeDesc>> output_desc_info;
+    for (size_t i = 0; i < output_size.size(); ++i) {
+      output_desc_info.push_back(GetNodeOutputDescInfo(node, i));
+    }
+    node->set_compile_info(std::make_shared<NodeCompileInfo>(output_desc_info));
+  }
 }
 
 GraphId SessionBasic::CompileGraph(const GraphSegmentPtr &segment, const AnfNodePtrList &outputs) {

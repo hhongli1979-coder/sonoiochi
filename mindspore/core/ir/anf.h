@@ -199,6 +199,9 @@ class AnfNode : public Base {
   bool grad() { return need_grad_; }
   void set_grad(const bool &need_grad) { need_grad_ = need_grad; }
 
+  void set_compile_info(const std::shared_ptr<NodeCompileInfo> &compile_info) { compile_info_ = compile_info; }
+  const std::shared_ptr<NodeCompileInfo> &GetNodeCompileInfo() { return compile_info_; }
+
  protected:
   // Hold a weak ref to Graph as Graph also hold ref to AnfNode.
   // Otherwise, func_graph_ and AnfNode will make a reference cycle.
@@ -215,6 +218,7 @@ class AnfNode : public Base {
   UserData user_data_;
   int64_t stage_;
   bool need_grad_;
+  std::shared_ptr<NodeCompileInfo> compile_info_;
 };
 
 // CNode represents the complex node with a set of arguments.

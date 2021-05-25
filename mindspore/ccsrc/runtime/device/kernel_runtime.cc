@@ -34,6 +34,7 @@
 #if (ENABLE_CPU && !_WIN32)
 #include "ps/ps_cache/ps_cache_manager.h"
 #endif
+#include "utils/info.h"
 
 using mindspore::kernel::Address;
 using mindspore::kernel::AddressPtr;
@@ -157,13 +158,17 @@ void KernelRuntime::RunOpAssignInputMemory(const std::vector<tensor::TensorPtr> 
         AnfAlgo::SetOutputAddr(output_address, index, item.get());
         continue;
       }
-      TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(item, index);
+      auto &compile_info = item->GetNodeCompileInfo();
+      MS_EXCEPTION_IF_NULL(compile_info);
+      auto &output_desc = compile_info->GetOutputDesc(index);
+      MS_EXCEPTION_IF_NULL(output_desc);
+      auto &output_type_id = output_desc->device_data_type_;
       if (output_type_id == kTypeUnknown) {
-        output_type_id = AnfAlgo::GetOutputInferDataType(item, index);
+        output_type_id = output_desc->infer_data_type_;
       }
-      auto tensor_size = AnfAlgo::GetOutputTensorMemSize(item, index);
-      auto device_address =
-        CreateDeviceAddress(nullptr, tensor_size, AnfAlgo::GetOutputFormat(item, index), output_type_id);
+      auto &tensor_size = output_desc->tensor_mem_size_;
+      auto &output_format = output_desc->format_;
+      auto device_address = CreateDeviceAddress(nullptr, tensor_size, output_format, output_type_id);
       MS_EXCEPTION_IF_NULL(device_address);
       MS_EXCEPTION_IF_NULL(mem_manager_);
       auto ret = mem_manager_->MallocMemFromMemPool(device_address, tensor_size);
@@ -189,15 +194,20 @@ void KernelRuntime::RunOpAssignOutputMemory(const AnfNodePtr &kernel) {
     if (AnfAlgo::OutputAddrExist(kernel, i)) {
       continue;
     }
-    if (AnfAlgo::GetCNodeName(kernel) == kApplyMomentumOpName) {
+    auto &compile_info = kernel->GetNodeCompileInfo();
+    MS_EXCEPTION_IF_NULL(compile_info);
+    auto &output_desc = compile_info->GetOutputDesc(i);
+    MS_EXCEPTION_IF_NULL(output_desc);
+    if (output_desc->cnode_name_ == kApplyMomentumOpName) {
       auto device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel, i);
       AnfAlgo::SetOutputAddr(device_address, i, kernel.get());
       continue;
     }
-    std::string output_format = AnfAlgo::GetOutputFormat(kernel, i);
-    auto output_type = AnfAlgo::GetOutputDeviceDataType(kernel, i);
+    auto &output_format = output_desc->format_;
+    auto &output_type = output_desc->device_data_type_;
+    auto &host_shape = output_desc->padding_shape_;
     auto device_address = CreateDeviceAddress(nullptr, output_sizes[i], output_format, output_type);
-    device_address->set_host_shape(trans::GetRuntimePaddingShape(kernel, i));
+    device_address->set_host_shape(host_shape);
     MS_EXCEPTION_IF_NULL(device_address);
     auto ret = mem_manager_->MallocMemFromMemPool(device_address, output_sizes[i]);
     if (!ret) {
@@ -686,12 +696,17 @@ void KernelRuntime::AssignValueNodeTensor(const ValueNodePtr &value_node, const 
       continue;
     }
     size_t tensor_size = tensor->data().nbytes();
-    auto node_size = AnfAlgo::GetOutputTensorMemSize(value_node, output_idx);
-    TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(value_node, output_idx);
+    auto &compile_info = value_node->GetNodeCompileInfo();
+    MS_EXCEPTION_IF_NULL(compile_info);
+    auto &output_desc = compile_info->GetOutputDesc(output_idx);
+    MS_EXCEPTION_IF_NULL(output_desc);
+    auto &node_size = output_desc->tensor_mem_size_;
+    auto &output_type_id = output_desc->device_data_type_;
     if (output_type_id == kTypeUnknown) {
-      output_type_id = AnfAlgo::GetOutputInferDataType(value_node, output_idx);
+      output_type_id = output_desc->infer_data_type_;
     }
-    auto output_format = AnfAlgo::GetOutputFormat(value_node, output_idx);
+    // auto output_format = AnfAlgo::GetOutputFormat(value_node, output_idx);
+    auto &output_format = output_desc->format_;
     DeviceAddressPtr address = CreateDeviceAddress(nullptr, node_size, output_format, output_type_id);
     MS_EXCEPTION_IF_NULL(address);
     if (ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER) &&

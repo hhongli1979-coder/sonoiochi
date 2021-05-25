@@ -78,6 +78,7 @@
 #endif
 #include "runtime/device/ascend/ascend_bucket.h"
 #include "profiler/device/common/memory_profiling.h"
+#include "utils/info.h"
 
 using mindspore::device::ascend::ProfilingManager;
 using mindspore::profiler::MemoryProfiling;
@@ -714,6 +715,8 @@ void AscendSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &g
   RunOpAdjustKernel(graph);
   BuildKernel(graph);
   run_op_graphs_[graph_info] = graph;
+  StoreNodeCompileInfo(graph);
+  GenerateGraphOutputNodeWithIndex(graph);
   MS_LOG(INFO) << "Build op " << op_run_info.op_name << " finish !";
 }
 
@@ -748,7 +751,7 @@ void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_inf
   // run op
   Execute(graph, false);
   // get output
-  UpdateOutputs(graph, outputs, *input_tensors);
+  CreateOutputs(graph, outputs);
   // update output abstract of dynamic op to op_run_info
   if (op_run_info->is_dynamic_shape) {
     UpdateOutputAbstract(graph, op_run_info);

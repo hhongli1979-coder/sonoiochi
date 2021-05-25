@@ -31,11 +31,13 @@
 #include "ir/anf.h"
 #include "ir/graph_utils.h"
 #include "utils/contract.h"
+#include "utils/ms_utils.h"
 #include "runtime/device/kernel_info.h"
 
 namespace mindspore {
 namespace session {
 using AnfWithOutIndex = std::pair<AnfNodePtr, size_t>;
+using AnfWithOutIndexOrderedSet = OrderedSet<AnfWithOutIndex, common::pair_hash>;
 class KernelGraph : public FuncGraph {
  public:
   KernelGraph() : graph_id_(0), start_label_(nullptr), end_goto_(nullptr), current_epoch_(0), is_dynamic_shape_(false) {
@@ -296,6 +298,10 @@ class KernelGraph : public FuncGraph {
 
   bool is_all_nop_node() const { return is_all_nop_node_; }
   void set_is_all_nop_node(bool is_all_nop_node) { is_all_nop_node_ = is_all_nop_node; }
+  void set_graph_output_kernel(const AnfWithOutIndexOrderedSet &graph_output_kernel) {
+    graph_output_kernel_ = graph_output_kernel;
+  }
+  const AnfWithOutIndexOrderedSet &graph_output_kernel() const { return graph_output_kernel_; }
 
  private:
   // remove value node form graph
@@ -375,6 +381,7 @@ class KernelGraph : public FuncGraph {
   std::vector<AnfNodePtr> input_nodes_;
   std::unordered_map<uint32_t, std::weak_ptr<session::KernelGraph>> pre_graphs_;
   std::unordered_map<uint32_t, std::weak_ptr<session::KernelGraph>> post_graphs_;
+  AnfWithOutIndexOrderedSet graph_output_kernel_;
   std::atomic<size_t> pre_graph_finished_count_{0};
   std::atomic<size_t> post_graph_finished_count_{0};
   bool first_step_{true};

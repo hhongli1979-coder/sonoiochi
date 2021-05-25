@@ -548,6 +548,8 @@ void GPUSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &grap
   StartKernelRT();
   RunOpHideNopNode(kernel_graph);
   BuildKernel(kernel_graph);
+  StoreNodeCompileInfo(kernel_graph);
+  GenerateGraphOutputNodeWithIndex(kernel_graph);
   run_op_graphs_[graph_info] = kernel_graph;
 }
 
@@ -574,7 +576,7 @@ void GPUSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
   LoadInputData(kernel_graph, *input_tensors);
   Execute(kernel_graph);
   // Fetch outputs
-  UpdateOutputs(kernel_graph, outputs, *input_tensors);
+  CreateOutputs(kernel_graph, outputs);
   // update output abstract of dynamic op to op_run_info
   if (op_run_info->is_dynamic_shape) {
     UpdateOutputAbstract(kernel_graph, op_run_info);

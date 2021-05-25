@@ -24,8 +24,10 @@
 #include <utility>
 #include <vector>
 
+#include "ir/dtype/type_id.h"
 #include "base/base.h"
 #include "utils/trace_info.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 // namespace to support intermediate representation definition
@@ -239,6 +241,45 @@ class GraphDebugInfo : public DebugInfo {
 };
 
 using GraphDebugInfoPtr = std::shared_ptr<GraphDebugInfo>;
+
+struct NodeDesc {
+  NodeDesc(const TypeId &device_data_type, const TypeId &infer_data_type, size_t tensor_mem_size,
+           const std::string &format, const ShapeVector &infer_shape, const ShapeVector &padding_shape,
+           const std::string &padding_type, const std::string &cnode_name)
+      : device_data_type_(device_data_type),
+        infer_data_type_(infer_data_type),
+        tensor_mem_size_(tensor_mem_size),
+        format_(format),
+        infer_shape_(infer_shape),
+        padding_shape_(padding_shape),
+        padding_type_(padding_type),
+        cnode_name_(cnode_name) {}
+  TypeId device_data_type_;
+  TypeId infer_data_type_;
+  size_t tensor_mem_size_;
+  std::string format_;
+  ShapeVector infer_shape_;
+  ShapeVector padding_shape_;
+  std::string padding_type_;
+  std::string cnode_name_;
+};
+
+class NodeCompileInfo {
+ public:
+  NodeCompileInfo(std::vector<std::shared_ptr<NodeDesc>> inputs, std::vector<std::shared_ptr<NodeDesc>> outputs)
+      : inputs_(std::move(inputs)), outputs_(std::move(outputs)) {}
+  explicit NodeCompileInfo(std::vector<std::shared_ptr<NodeDesc>> outputs) : outputs_(std::move(outputs)) {}
+  ~NodeCompileInfo() = default;
+
+  const std::shared_ptr<NodeDesc> &GetInputDesc(size_t i) const;
+  const std::shared_ptr<NodeDesc> &GetOutputDesc(size_t i) const;
+  size_t GetInputSize() const { return inputs_.size(); }
+  size_t GetOutputSize() const { return outputs_.size(); }
+
+ private:
+  std::vector<std::shared_ptr<NodeDesc>> inputs_;
+  std::vector<std::shared_ptr<NodeDesc>> outputs_;
+};
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_UTILS_INFO_H_

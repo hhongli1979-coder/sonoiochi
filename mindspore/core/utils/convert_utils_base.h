@@ -19,6 +19,8 @@
 
 #include <limits>
 #include <memory>
+#include <vector>
+#include <algorithm>
 
 #include "utils/log_adapter.h"
 
@@ -42,6 +44,12 @@ inline int64_t SizeToLong(size_t u) {
     MS_LOG(EXCEPTION) << "The size_t value(" << u << ") exceeds the maximum value of int64_t.";
   }
   return static_cast<int64_t>(u);
+}
+
+inline std::vector<int64_t> SizeVectorToLongVector(const std::vector<size_t> &shape) {
+  std::vector<int64_t> new_shape;
+  std::transform(shape.begin(), shape.end(), std::back_inserter(new_shape), SizeToLong);
+  return new_shape;
 }
 
 inline uint64_t SizeToUlong(size_t u) { return static_cast<uint64_t>(u); }

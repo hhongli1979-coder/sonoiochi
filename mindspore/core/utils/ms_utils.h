@@ -28,6 +28,31 @@
 
 namespace mindspore {
 namespace common {
+// The number is the reciprocal of the golden ratio.
+const unsigned int kGoldenRatioConst = 0x9e3779b9;
+const unsigned int kHashShiftLeft = 6;
+const unsigned int kHashShiftRight = 2;
+
+template <typename T>
+inline void hash_combine(std::size_t *seed, const T &val) {
+  *seed ^= std::hash<T>()(val) + kGoldenRatioConst + (*seed << kHashShiftLeft) + (*seed >> kHashShiftRight);
+}
+
+template <typename T1, typename T2>
+inline std::size_t hash_seed(const T1 &val1, const T2 &val2) {
+  std::size_t seed = 0;
+  hash_combine(&seed, val1);
+  hash_combine(&seed, val2);
+  return seed;
+}
+
+struct pair_hash {
+  template <class T1, class T2>
+  std::size_t operator()(const std::pair<T1, T2> &p) const {
+    return hash_seed(p.first, p.second);
+  }
+};
+
 inline const char *SafeCStr(const std::string &str) { return str.c_str(); }
 const char *SafeCStr(const std::string &&str);
 

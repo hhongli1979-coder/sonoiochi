@@ -227,4 +227,18 @@ void TraceManager::ClearParseOrResolveDebugInfo() { TraceManager::parse_or_resol
 std::stack<TraceContextPtr> TraceManager::trace_context_stack_;
 
 DebugInfoPtr TraceManager::parse_or_resolve_debug_info_ = nullptr;
+
+const std::shared_ptr<NodeDesc> &NodeCompileInfo::GetInputDesc(size_t i) const {
+  if (i >= inputs_.size()) {
+    MS_LOG(EXCEPTION) << "Invalid input:" << i << " max size is:" << inputs_.size();
+  }
+  return inputs_[i];
+}
+
+const std::shared_ptr<NodeDesc> &NodeCompileInfo::GetOutputDesc(size_t i) const {
+  if (i >= outputs_.size()) {
+    MS_LOG(EXCEPTION) << "Invalid output:" << i << " max size is:" << outputs_.size();
+  }
+  return outputs_[i];
+}
 }  // namespace mindspore

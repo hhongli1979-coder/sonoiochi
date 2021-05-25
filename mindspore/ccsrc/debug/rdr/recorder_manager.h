@@ -23,33 +23,9 @@
 #include <memory>
 #include <mutex>
 #include <utility>
+#include "utils/ms_utils.h"
 
 namespace mindspore {
-// The number is the reciprocal of the golden ratio.
-const unsigned int MAGIC_CONSTANT = 0x9e3779b9;
-const unsigned int HASH_SHIFT_LEFT = 6;
-const unsigned int HASH_SHIFT_RIGHT = 2;
-
-template <typename T>
-inline void hash_combine(std::size_t *seed, const T &val) {
-  *seed ^= std::hash<T>()(val) + MAGIC_CONSTANT + (*seed << HASH_SHIFT_LEFT) + (*seed >> HASH_SHIFT_RIGHT);
-}
-
-template <typename T1, typename T2>
-inline std::size_t hash_seed(const T1 &val1, const T2 &val2) {
-  std::size_t seed = 0;
-  hash_combine(&seed, val1);
-  hash_combine(&seed, val2);
-  return seed;
-}
-
-struct pair_hash {
-  template <class T1, class T2>
-  std::size_t operator()(const std::pair<T1, T2> &p) const {
-    return hash_seed(p.first, p.second);
-  }
-};
-
 class BaseRecorder;
 using BaseRecorderPtr = std::shared_ptr<BaseRecorder>;
 class RecorderManager {
@@ -75,7 +51,7 @@ class RecorderManager {
 
   mutable std::mutex mtx_;
   // <module, name>, BaserRecorderPtr
-  std::unordered_map<std::pair<std::string, std::string>, BaseRecorderPtr, pair_hash> recorder_container_;
+  std::unordered_map<std::pair<std::string, std::string>, BaseRecorderPtr, common::pair_hash> recorder_container_;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_DEBUG_RDR_RECORDER_MANAGER_H_
