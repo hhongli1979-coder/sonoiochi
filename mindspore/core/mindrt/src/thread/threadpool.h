@@ -29,6 +29,7 @@
 
 namespace mindspore {
 
+#define THREAD_POOL_DEBUG
 #ifdef THREAD_POOL_DEBUG
 #include <stdio.h>
 #define THREAD_INFO(content, args...) \
