@@ -1170,8 +1170,12 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(
         }
       }
 
-      auto loop_count_name = graph_compiler_info.name_ + "_LoopCountActor";
-      auto gather_actor = std::make_shared<GatherActor>(actor_name, parameters, memory_manager_aid_, loop_count_name);
+      auto loop_count_actor_name = graph_compiler_info.name_ + "_LoopCountActor";
+      auto actor = FetchActor(loop_count_actor_name);
+      if (actor == nullptr) {
+        MS_LOG(EXCEPTION) << "Cannot find loop count actor by name:" << loop_count_actor_name;
+      }
+      auto gather_actor = std::make_shared<GatherActor>(actor_name, parameters, memory_manager_aid_, actor->GetAID());
       MS_LOG(ERROR) << "hello boy ********************************************** build a gather actor:" << actor_name;
       InsertActor(gather_actor.get());
       gather_actor->Initialize(front_to_backend_parameter);
