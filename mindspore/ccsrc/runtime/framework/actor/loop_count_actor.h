@@ -56,6 +56,8 @@ class LoopCountActor : public OpActor<DeviceTensor> {
   std::vector<AID> data_source_aids_;
   std::vector<AID> no_input_kernel_aids_;
   AID output_aid_;
+
+  bool is_multi_branch_out_{false};
 };
 
 using LoopCountActorPtr = std::shared_ptr<LoopCountActor>;

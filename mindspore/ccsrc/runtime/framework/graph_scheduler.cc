@@ -981,6 +981,8 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
   // Link the control arrows of loop count actor, which depends on the no input kernel actors.
   LinkControlArrowForLoopCountActor(actor_set, strategy);
 
+  LinkBranchArrowForGatherActor(graph_compiler_info, actor_set);
+
   // Link the output result arrows for output actors.
   LinkOutputResultArrowForOutputActor(actor_set->output_actor_.get(), graph_compiler_info);
 }
@@ -1761,7 +1763,19 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
     return;
   }
   const auto func_graph = graph_compiler_info.control_nodes_[0]->func_graph();
+
+  auto loop_count_actor_name = graph_compiler_info.name_ + "_LoopCountActor";
+  auto actor = FetchActor(loop_count_actor_name);
+  if (actor == nullptr) {
+    MS_LOG(EXCEPTION) << "Cannot find loop count actor by name:" << loop_count_actor_name;
+  }
+  const auto &loop_count_actor = dynamic_cast<LoopCountActor *>(actor);
+
   auto outputs = GetAllBranchOutputs(func_graph);
+  if (outputs.size() <= 1) {
+    return;
+  }
+
   std::vector<FuncGraphPtr> output_func_graphs;
   for_each(outputs.begin(), outputs.end(),
            [&output_func_graphs](const AnfNodePtr &output) { output_func_graphs.push_back(output->func_graph()); });
@@ -1795,14 +1809,11 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
   for (size_t i = 0; i < graph_to_control_num.size(); ++i) {
     auto func_graph = output_func_graphs[i];
     branch_id_to_control_num[i] = graph_to_control_num[func_graph];
+    MS_LOG(ERROR) << "hello boy *********************************************** output branch:" << i
+                  << " graph:" << func_graph->ToString() << " control num:" << branch_id_to_control_num[i];
   }
 
-  auto loop_count_actor_name = graph_compiler_info.name_ + "_LoopCountActor";
-  auto actor = FetchActor(loop_count_actor_name);
-  if (actor == nullptr) {
-    MS_LOG(EXCEPTION) << "Cannot find loop count actor by name:" << loop_count_actor_name;
-  }
-  const auto &loop_count_actor = dynamic_cast<LoopCountActor *>(actor);
+  loop_count_actor->is_multi_branch_out_ = true;
   loop_count_actor->branch_id_to_control_num_.swap(branch_id_to_control_num);
 }
 
