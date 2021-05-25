@@ -22,6 +22,7 @@
 #include <vector>
 #include <string>
 #include <utility>
+#include <set>
 #include "tools/common/graph_util.h"
 #include "tools/converter/optimizer.h"
 #include "tools/converter/converter_flags.h"
@@ -44,14 +45,23 @@ class InferShapePass : public GraphPass {
   STATUS Run(MetaGraphT *graph) override;
 
  private:
-  void InitSearchTensor(MetaGraphT *graph);
-  void AddNextInferShapeNode(MetaGraphT *graph, std::vector<uint32_t> next_nodes_indexes, size_t index);
-  void AddOutputNodes(MetaGraphT *graph, uint32_t infer_node_index);
+  std::vector<uint32_t> InitSearchTensor(const int &subgraph_index, MetaGraphT *graph);
+  void AddNextInferShapeNode(MetaGraphT *graph, std::vector<uint32_t> *infer_node_indexes,
+                             std::vector<uint32_t> next_nodes_indexes, size_t index);
+  void AddOutputNodes(MetaGraphT *graph, std::vector<uint32_t> *infer_node_indexes, uint32_t infer_node_index);
   void ResetIncorrectTensorShape(MetaGraphT *graph);
+  int InferPartialNode(const std::unique_ptr<CNodeT> &partial_node, MetaGraphT *graph);
+  bool SubgraphHasInferred(const int &subgraph_index);
+  void SubgraphMarkInferred(const int &subgraph_index);
+  int CopyPartialShapeToSubGraph(const std::unique_ptr<CNodeT> &partial_node, MetaGraphT *graph);
+  int RestoreSubGraphInput(const std::unique_ptr<CNodeT> &partial_node, MetaGraphT *graph);
+  void InitInferTensor(MetaGraphT *graph);
+  int InferSubgraph(const int &subgraph_index, MetaGraphT *graph);
+  static bool NeeedCopyPartialShapeToSubgraph(const std::unique_ptr<CNodeT> &partial_node, const MetaGraphT &graph);
 
   lite::converter::FmkType fmk_type_ = FmkType_TF;
   std::vector<InferTensor> tensors_ = {};
-  std::vector<uint32_t> infer_node_indexes_ = {};
+  std::set<int> subgraph_inferred{};
 };
 }  // namespace lite
 }  // namespace mindspore
