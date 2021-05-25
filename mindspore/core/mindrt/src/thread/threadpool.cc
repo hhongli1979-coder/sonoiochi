@@ -54,14 +54,17 @@ int ThreadPool::CreateThreads(size_t thread_num) {
   for (size_t i = 0; i < thread_num_; ++i) {
     Worker *worker = new (std::nothrow) Worker();
     THREAD_ERROR_IF_NULL(worker);
-    worker->type = i < inter_thread_num_ ? kActorThread : kKernelThread;
-    worker->thread = std::thread(&ThreadPool::ThreadAsyncRun, this, i);
     sem_init(&worker->sem, 0, 0);
+    sem_init(&worker->init, 0, 0);
+    worker->type = i < inter_thread_num_ ? kActorThread : kKernelThread;
+    if (worker->type == kKernelThread) {
+      freelist_.push_back(worker);
+    }
+    worker->thread = std::thread(&ThreadPool::ThreadAsyncRun, this, worker);
+    sem_wait(&worker->init);
     workers_.push_back(worker);
     THREAD_INFO("create thread[%zu]", i);
   }
-  freelist_.insert(freelist_.begin(), workers_.begin() + inter_thread_num_, workers_.end());
-  start_cond_.notify_all();
   return THREAD_OK;
 }
 
@@ -89,20 +92,16 @@ void ThreadPool::KernelThreadRun(Worker *worker) {
   }
 }
 
-void ThreadPool::ThreadAsyncRun(size_t thread_id) {
-  {
-    // wait for all threads to be created
-    std::unique_lock<std::mutex> _l(pool_mutex_);
-    start_cond_.wait(_l, [this]() { return workers_.size() == thread_num_; });
-  }
-  Worker *worker = workers_[thread_id];
+void ThreadPool::ThreadAsyncRun(Worker *worker) {
   THREAD_RETURN_IF_NULL(worker);
+  sem_post(&worker->init);
   while (alive_) {
     KernelThreadRun(worker);
   }
 }
 
 int ThreadPool::ParallelLaunch(const Func &func, Contend contend, int task_num) {
+  THREAD_INFO("parallel launch, task num: %d", task_num);
   // distribute task to the KernelThread and the free ActorThread,
   // if the task num is greater than the KernelThread num
   Task task = Task(func, contend);
@@ -153,6 +152,14 @@ int ThreadPool::SetCpuAffinity(const std::vector<int> &core_list) {
   }
 #ifdef BIND_CORE
   return CoreAffinity::GetInstance()->BindThreads(workers_, core_list);
+#else
+  return THREAD_OK;
+#endif  // BIND_CORE
+}
+
+int ThreadPool::SetProcessAffinity(BindMode bind_mode) const {
+#ifdef BIND_CORE
+  return CoreAffinity::GetInstance()->BindProcess(bind_mode);
 #else
   return THREAD_OK;
 #endif  // BIND_CORE
