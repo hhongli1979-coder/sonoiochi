@@ -1813,16 +1813,12 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
     }
   }
 
-  std::unordered_map<int, size_t> branch_id_to_control_num;
   for (size_t i = 1; i < graph_to_control_num.size(); ++i) {
     auto func_graph = output_func_graphs[i];
-    branch_id_to_control_num[i] = graph_to_control_num[func_graph];
+    loop_count_actor->branch_id_to_input_controls_num_[i] = graph_to_control_num[func_graph];
     MS_LOG(ERROR) << "hello boy *********************************************** output branch:" << i
-                  << " graph:" << func_graph->ToString() << " control num:" << branch_id_to_control_num[i];
+                  << " graph:" << func_graph->ToString() << " control num:" << branch_id_to_input_controls_num_[i];
   }
-
-  loop_count_actor->is_multi_branch_out_ = true;
-  loop_count_actor->branch_id_to_control_num_.swap(branch_id_to_control_num);
 }
 
 void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<KernelActor *> &auto_monad_actors) {
@@ -2267,7 +2263,7 @@ void GraphScheduler::DumpDSActor(const DataSourceActor *actor, std::ofstream &of
 void GraphScheduler::DumpLoopCountActor(const LoopCountActor *actor, std::ofstream &ofs) const {
   MS_EXCEPTION_IF_NULL(actor);
   ofs << "\tactor_name:" << actor->GetAID().Name() << "\tloop_count:" << actor->loop_count_
-      << "\tinput_controls_num:" << actor->branch_id_to_input_controls_num_[kMainBranchID] << "\n";
+      << "\tinput_controls_num:" << actor->branch_id_to_input_controls_num_.at(kMainBranchID) << "\n";
 
   ofs << "\t\toutput_control_arrows:" << (actor->data_source_aids_.size() + actor->no_input_kernel_aids_.size() + 1)
       << "\n ";

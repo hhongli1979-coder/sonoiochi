@@ -79,8 +79,6 @@ bool LoopCountActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   auto sequential_num = context->sequential_num_;
 
-  branch_id_to_input_controls_num_[kMainBranchID]
-
   if (branch_id_ == kInvalidBranchID) {
     return false;
   }
