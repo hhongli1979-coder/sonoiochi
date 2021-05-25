@@ -68,6 +68,8 @@ constexpr auto kOnesLike = "OnesLike";
 
 // NN
 constexpr auto kCTCLoss = "CTCLoss";
+constexpr auto kConv2DTranspose = "Conv2DTranspose";
+constexpr auto kConv2DBackpropInput = "Conv2DBackpropInput";
 
 // NN
 constexpr auto kLayerNorm = "LayerNorm";
@@ -249,7 +251,7 @@ inline const PrimitivePtr kPrimFusedBatchNorm = std::make_shared<Primitive>("Fus
 inline const PrimitivePtr kPrimConv2D = std::make_shared<Primitive>("Conv2D");
 inline const PrimitivePtr kPrimCTCLoss = std::make_shared<Primitive>(kCTCLoss);
 inline const PrimitivePtr kPrimFullConnection = std::make_shared<Primitive>("FullConnection");
-inline const PrimitivePtr kPrimConv2DTranspose = std::make_shared<Primitive>("Conv2DTranspose");
+inline const PrimitivePtr kPrimConv2DTranspose = std::make_shared<Primitive>(kConv2DTranspose);
 inline const PrimitivePtr kPrimGroupConv2DGradInput = std::make_shared<Primitive>("GroupConv2DGradInput");
 inline const PrimitivePtr kPrimBatchNorm = std::make_shared<Primitive>("BatchNorm");
 inline const PrimitivePtr kPrimBatchNormGrad = std::make_shared<Primitive>("BatchNormGrad");
@@ -258,7 +260,7 @@ inline const PrimitivePtr kPrimSyncBatchNormGrad = std::make_shared<Primitive>("
 inline const PrimitivePtr kPrimReluGrad = std::make_shared<Primitive>(kReLUGrad);
 inline const PrimitivePtr kPrimReluGradV2 = std::make_shared<Primitive>("ReluGradV2");
 inline const PrimitivePtr kPrimRelu6Grad = std::make_shared<Primitive>("ReLU6Grad");
-inline const PrimitivePtr kPrimConv2DBackpropInput = std::make_shared<Primitive>("Conv2DBackpropInput");
+inline const PrimitivePtr kPrimConv2DBackpropInput = std::make_shared<Primitive>(kConv2DBackpropInput);
 inline const PrimitivePtr kPrimConv2DBackpropFilter = std::make_shared<Primitive>("Conv2DBackpropFilter");
 inline const PrimitivePtr kPrimConv3DBackpropInput = std::make_shared<Primitive>("Conv3DBackpropInput");
 inline const PrimitivePtr kPrimConv3DBackpropFilter = std::make_shared<Primitive>("Conv3DBackpropFilter");
