@@ -1814,11 +1814,20 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
   }
 
   for (size_t i = 0; i < graph_to_control_num.size(); ++i) {
+    auto branch_id = SizeToInt(i) + kSubBranchStartID;
     auto func_graph = output_func_graphs[i];
-    loop_count_actor->branch_id_to_input_controls_num_[i + kSubBranchStartID] = graph_to_control_num[func_graph];
-    MS_LOG(ERROR) << "hello boy *********************************************** output branch:" << i + kSubBranchStartID
+    auto gather_actor_name = func_graph->ToString();
+    auto actor = FetchActor(gather_actor_name);
+    if (actor == nullptr) {
+      MS_LOG(EXCEPTION) << "Cannot find gather actor of funcgraph:" << gather_actor_name;
+    }
+    auto gather_actor = dynamic_cast<GatherActor *>(actor);
+    gather_actor->branch_id_ = branch_id;
+
+    loop_count_actor->branch_id_to_input_controls_num_[branch_id] = graph_to_control_num[func_graph];
+    MS_LOG(ERROR) << "hello boy *********************************************** output branch:" << branch_id
                   << " graph:" << func_graph->ToString()
-                  << " control num:" << loop_count_actor->branch_id_to_input_controls_num_[i + kSubBranchStartID];
+                  << " control num:" << loop_count_actor->branch_id_to_input_controls_num_[branch_id];
   }
 }
 
