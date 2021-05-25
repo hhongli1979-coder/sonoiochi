@@ -934,6 +934,8 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
   }
 
   for (const auto &node : graph_compiler_info.control_nodes_) {
+    MS_LOG(ERROR) << "hello boy ********************************************** handle node:"
+                  << AnfAlgo::GetNodeDebugString(node);
     CNodePtr cnode = node->cast<CNodePtr>();
     auto inputs = cnode->inputs();
     if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimSwitch) ||
