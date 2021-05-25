@@ -837,7 +837,8 @@ ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info,
   actor_set->loop_count_actor_ = BuildLoopCountActor(graph_compiler_info, strategy);
   actor_set->output_actor_ = BuildOutputActor(graph_compiler_info, strategy);
   actor_set->switch_actors_ = BuildSwitchActor(graph_compiler_info);
-  actor_set->gather_actors_ = BuildGatherActor(graph_compiler_info, front_to_backend_parameter);
+  actor_set->gather_actors_ =
+    BuildGatherActor(graph_compiler_info, front_to_backend_parameter, actor_set->loop_count_actor_->GetAID());
 
   return actor_set;
 }
@@ -1151,7 +1152,8 @@ std::vector<SwitchActorPtr> GraphScheduler::BuildSwitchActor(const GraphCompiler
 }
 
 std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(
-  const GraphCompilerInfo &graph_compiler_info, const FrontToBackendNodeWithContext &front_to_backend_parameter) {
+  const GraphCompilerInfo &graph_compiler_info, const FrontToBackendNodeWithContext &front_to_backend_parameter,
+  const AID loop_count_aid) {
   std::vector<GatherActorPtr> gather_actors;
 
   bool is_main_return = true;
@@ -1169,10 +1171,10 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(
           parameters.push_back(parameter);
         }
       }
-      auto gather_actor = std::make_shared<GatherActor>(actor_name, parameters, memory_manager_aid_);
+      auto gather_actor = std::make_shared<GatherActor>(actor_name, parameters, memory_manager_aid_, loop_count_aid);
       MS_LOG(ERROR) << "hello boy ********************************************** build a gather actor:" << actor_name;
       InsertActor(gather_actor.get());
-      gather_actor->Initialize(front_to_backend_parameter);
+      gather_actor->Initialize(graph_compiler_info, front_to_backend_parameter);
       gather_actors.emplace_back(gather_actor);
     }
   }
