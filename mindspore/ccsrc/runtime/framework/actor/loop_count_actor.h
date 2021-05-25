@@ -37,11 +37,12 @@ class LoopCountActor : public OpActor<DeviceTensor> {
   // The loop count actor run when receive the input control.
   void RunOpControl(AID *input_control, OpContext<DeviceTensor> *context) override;
 
+  void RunBranchControl(const int branch_id_, OpContext<DeviceTensor> *context);
+
  private:
   friend class GraphScheduler;
 
   void SendOutput(OpContext<DeviceTensor> *context);
-  void RunBranchControl(const int branch_id_, OpContext<DeviceTensor> *context);
   // The loop count is constant, the current count is increased after each step running finished.
   size_t loop_count_;
   size_t current_count_;
