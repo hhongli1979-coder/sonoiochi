@@ -43,13 +43,13 @@ bool TrtConverterContext::Init() {
 
   config_ = TrtPtr(builder_->createBuilderConfig());
   MS_EXCEPTION_IF_NULL(config_);
+
+  InitInputTable();
+  InitValueNodeTable();
   return true;
 }
 
 bool TrtConverterContext::Parser() {
-  InitInputTable();
-  InitValueNodeTable();
-
   std::vector<AnfNodePtr> node_list = TopoSort(func_graph_->get_return());
   const auto &converter_factory = TrtOpFactory::GetInstance();
   for (auto node : node_list) {
@@ -57,24 +57,10 @@ bool TrtConverterContext::Parser() {
       continue;
     }
 
-    // Mark graph outputs
-    std::string op_name = AnfAlgo::GetCNodePrimitive(node)->name();
-    if (op_name == kReturnOpName) {
-      std::vector<LayerInput> inputs;
-      (void)LoadLayerInput(node, &inputs);
-
-      for (size_t i = 0; i < inputs.size(); ++i) {
-        const auto &input = inputs[i].tensor();
-        std::string name = "return_output_" + std::to_string(i);
-        input->setName(name.c_str());
-        network_->markOutput(*input);
-      }
-      return true;
-    }
-
     // Transform AnfNode To Trt layer.
     // Bypass control node including Depend, Load, UpdateState, TupleGetItem, MakeTuple.
-    if (!AnfAlgo::IsRealKernel(node)) {
+    std::string op_name = AnfAlgo::GetCNodePrimitive(node)->name();
+    if (!AnfAlgo::IsRealKernel(node) && op_name != "Return" ) {
       continue;
     }
 
@@ -91,8 +77,7 @@ bool TrtConverterContext::Parser() {
     }
   }
 
-  MS_LOG(ERROR) << "Graph ended without return node.";
-  return false;
+  return true;
 }
 
 bool TrtConverterContext::Serialize(std::string *model) {
@@ -134,12 +119,13 @@ bool TrtConverterContext::InitInputTable() {
       weight.values = tensor->data_c();
       weight.type = TrtUtils::MsDtypeToTrtDtype(tensor->data_type());
       weight.count = tensor->DataSize();
-      output_map_[input_node][0] = LayerInput(weight);
+      output_map_[input_node][0] = LayerInput(weight, tensor->shape());
     } else {
       nvinfer1::DataType trt_dtype = TrtUtils::MsDtypeToTrtDtype(AnfAlgo::GetOutputInferDataType(input_node, 0));
       nvinfer1::Dims trt_dims = TrtUtils::MsDimsToTrtDims(AnfAlgo::GetOutputInferShape(input_node, 0), false);
       nvinfer1::ITensor *tensor = network_->addInput(input->name().c_str(), trt_dtype, trt_dims);
-      output_map_[input_node][0] = LayerInput(tensor);
+      const std::vector<int64_t> &shape = TrtUtils::TrtDimsToMsDims(trt_dims);
+      output_map_[input_node][0] = LayerInput(tensor, shape);
     }
   }
   return true;
@@ -164,7 +150,7 @@ bool TrtConverterContext::InitValueNodeTable() {
           weight.values = tensor->data_c();
           weight.type = TrtUtils::MsDtypeToTrtDtype(tensor->data_type());
           weight.count = tensor->DataSize();
-          output_map_[value_node][i] = LayerInput(weight);
+          output_map_[value_node][i] = LayerInput(weight, tensor->shape());
         }
       }
     }
@@ -172,18 +158,19 @@ bool TrtConverterContext::InitValueNodeTable() {
   return true;
 }
 
-bool TrtConverterContext::StoreLayerOutput(const AnfNodePtr &node, const std::vector<LayerInput> &nv_tensors) {
+bool TrtConverterContext::StoreLayerOutput(const AnfNodePtr &node, const std::vector<nvinfer1::ITensor *> &nv_tensors) {
   if (nv_tensors.size() != AnfAlgo::GetOutputTensorNum(node)) {
     MS_LOG(INFO) << node->DebugString() << " output num not match. expect: " << AnfAlgo::GetOutputTensorNum(node)
                  << ", while got: " << nv_tensors.size();
   }
 
   for (size_t tensor_index = 0; tensor_index < nv_tensors.size(); ++tensor_index) {
-    if (nv_tensors[tensor_index].tensor() != nullptr) {
-      output_map_[node][tensor_index] = nv_tensors[tensor_index];
+    if (nv_tensors[tensor_index] != nullptr) {
+      const nvinfer1::Dims &dim = nv_tensors[tensor_index]->getDimensions();
+      const std::vector<int64_t> &shape = TrtUtils::TrtDimsToMsDims(dim);
+      output_map_[node][tensor_index] = LayerInput(nv_tensors[tensor_index], shape);
 
       std::ostringstream oss;
-      nvinfer1::Dims dim = nv_tensors[tensor_index].tensor()->getDimensions();
       oss << node->fullname_with_scope() << ", output: " << tensor_index << ": [ ";
       for (int32_t dim_index = 0; dim_index < dim.nbDims; dim_index++) {
         oss << dim.d[dim_index] << " ";

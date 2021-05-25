@@ -181,7 +181,7 @@ bool GraphPartition::NodeGrouping(const FuncGraphPtr &func_graph) {
       } else {
         // Merge current node to parent subgraph
         if (current_node_info.final() == false) {
-          dependency_.InheritDependency(parent_node_info.graph_id_, current_node_info.graph_id_ );
+          dependency_.InheritDependency(parent_node_info.graph_id_, current_node_info.graph_id_);
           current_node_info.graph_id_ = parent_node_info.graph_id_;
         } else {
           // Merge branch 2 to branch 1 if banch 1, branch 2 and current node type are same.
@@ -198,7 +198,6 @@ bool GraphPartition::NodeGrouping(const FuncGraphPtr &func_graph) {
         current_node_info.final_ = true;
       }
     }
-    std::cout << dependency_.ToString() << std::endl;
   }
   return true;
 }
