@@ -139,12 +139,14 @@ if (len(sys.argv) > 1):
     epoch_num = int(sys.argv[1])
 
 # x=M.Tensor(np.ones((32,3,224,224)), M.float32)
-#input_ids = M.Tensor(np.abs(np.random.randn(32, 128)*10), M.int32)
+input_ids = np.abs(np.random.randn(32, 128)*2)
+input_ids = np.clip(input_ids,0,2)
+input_ids = M.Tensor(input_ids,M.int32)
 token_type_id = M.Tensor(np.zeros((32, 128), np.int32))
 input_mask = M.Tensor(np.zeros((32, 128), np.int32))
 label = M.Tensor(np.zeros((4096, 384), np.int32))
 
-input_ids = M.Tensor(np.fromfile("../train_io/tinybert_input2.bin",dtype=np.int32),M.int32)
+#input_ids = M.Tensor(np.fromfile("../train_io/tinybert_input2.bin",dtype=np.int32),M.int32)
 
 
 
@@ -162,9 +164,9 @@ _,_,_,y,_ = net.network.bert(input_ids, token_type_id, input_mask)
 print('y[0]=',y[0].shape,y[0].dtype)
 export(net, input_ids, token_type_id, input_mask, label,
        file_name="tinybert_train", file_format='MINDIR')
-#saveT(input_ids, '../train_io/tinybert_input2.bin')
-#saveT(token_type_id, '../train_io/tinybert_input1.bin')
-#saveT(input_mask, '../train_io/tinybert_input4.bin')
-#saveT(label, '../train_io/tinybert_input3.bin')
+saveT(input_ids, '../train_io/tinybert_input2.bin')
+saveT(token_type_id, '../train_io/tinybert_input1.bin')
+saveT(input_mask, '../train_io/tinybert_input4.bin')
+saveT(label, '../train_io/tinybert_input3.bin')
 saveT(y[0],  '../train_io/tinybert_output1.bin')
 #saveInOut("../train_io/tiny_bert", x, label, net, epoch=epoch_num)
