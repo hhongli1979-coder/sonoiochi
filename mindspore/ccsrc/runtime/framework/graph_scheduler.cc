@@ -1393,7 +1393,7 @@ AnfNodePtr GetCallNodeInputByPos(const AnfNodePtr &call_node, const FuncGraphPtr
       if (pos + kPartialInputStartPos >= partial_inputs.size()) {
         MS_LOG(EXCEPTION) << "Invalid input pos:" << pos << " node:" << AnfAlgo::GetNodeDebugString(call_node);
       }
-      return partial_inputs[pos];
+      return partial_inputs[pos + kPartialInputStartPos];
     } else if (AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitchLayer)) {
       auto switch_layer_cnode = inputs[0]->cast<CNodePtr>();
       const auto &make_tuple_node = switch_layer_cnode->input(kSwitchLayerBranchPos);
