@@ -72,7 +72,7 @@ struct GraphCompilerInfo {
                     const std::vector<std::vector<TensorPtr> *> &input_tensors,
                     const std::vector<AnfNodePtr> &control_nodes,
                     const std::vector<AnfNodePtr> &origin_parameters_order,
-                    const KernelMapPosition &origin_outputs_order, const std::string &name)
+                    const KernelMapPosition &origin_outputs_order, const size_t outputs_num, const std::string &name)
       : graphs_(graphs),
         device_contexts_(device_contexts),
         tensors_mask_(tensors_mask),
@@ -80,6 +80,7 @@ struct GraphCompilerInfo {
         control_nodes_(control_nodes),
         origin_parameters_order_(origin_parameters_order),
         origin_outputs_order_(origin_outputs_order),
+        outputs_num_(outputs_num),
         name_(name) {}
   std::vector<KernelGraphPtr> graphs_;
   std::vector<DeviceContext *> device_contexts_;
@@ -88,6 +89,7 @@ struct GraphCompilerInfo {
   std::vector<AnfNodePtr> control_nodes_;
   std::vector<AnfNodePtr> origin_parameters_order_;
   KernelMapPosition origin_outputs_order_;
+  size_t outputs_num_;
   std::string name_;
 };
 

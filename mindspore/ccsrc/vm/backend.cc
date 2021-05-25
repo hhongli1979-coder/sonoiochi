@@ -495,6 +495,7 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
   }
 
   runtime::KernelMapPosition outputs_order;
+  size_t outputs_num = 0;
   MS_LOG(ERROR) << "hello boy ******************************************** funcgraph:" << root_graph->ToString();
   auto all_branch_output = mindspore::runtime::GetAllBranchOutputs(root_graph);
   for (const auto &branch_output : all_branch_output) {
@@ -502,6 +503,7 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
                   << AnfAlgo::GetNodeDebugString(branch_output);
     size_t position = 0;
     const auto &outputs = AnfAlgo::GetAllOutput(branch_output, {prim::kPrimTupleGetItem});
+    outputs_num = outputs.size();
     for (const auto &output : outputs) {
       MS_LOG(ERROR) << "hello boy ******************************************** output node:"
                     << AnfAlgo::GetNodeDebugString(output);
@@ -516,7 +518,7 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
   std::vector<std::vector<int64_t> *> tensors_mask;
   std::vector<std::vector<tensor::TensorPtr> *> input_tensors;
   return std::make_unique<GraphCompilerInfo>(graphs, device_contexts, tensors_mask, input_tensors, control_nodes_,
-                                             root_graph->parameters(), outputs_order, name);
+                                             root_graph->parameters(), outputs_order, outputs_num, name);
 }
 
 std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(
@@ -545,7 +547,8 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(
                                                            const_cast<std::vector<tensor::TensorPtr> *>(input_tensors));
 
   return std::make_unique<GraphCompilerInfo>(graphs, device_contexts, tensors_mask_list, input_tensors_list,
-                                             std::vector<AnfNodePtr>(), std::vector<AnfNodePtr>(), outputs_order, name);
+                                             std::vector<AnfNodePtr>(), std::vector<AnfNodePtr>(), outputs_order,
+                                             outputs_order.size(), name);
 }
 
 VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, const std::vector<int64_t> *tensors_mask,
