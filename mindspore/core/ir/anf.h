@@ -305,6 +305,33 @@ class CNode : public AnfNode, public EffectInfoHolder {
   }
   bool HasPrimalAttr(const std::string &name) const { return primal_attrs_.find(name) != attrs_.cend(); }
 
+  std::vector<NodeDebugInfoPtr> primal_debug_info() {
+    for (auto primal_debug_info : primal_debug_infos_) {
+      MS_EXCEPTION_IF_NULL(primal_debug_info);
+      if (primal_debug_info->get_node() == nullptr) {
+        primal_debug_info->set_node(shared_from_base<CNode>());
+      }
+    }
+    return primal_debug_infos_;
+  }
+
+  void set_primal_debug_info(const std::vector<NodeDebugInfoPtr> &debug_infos) {
+    primal_debug_infos_.assign(debug_infos.begin(), debug_infos.end());
+    for (auto primal_debug_info : primal_debug_infos_) {
+      MS_EXCEPTION_IF_NULL(primal_debug_info);
+      if (primal_debug_info->get_node() == nullptr) {
+        primal_debug_info->set_node(shared_from_base<CNode>());
+      }
+    }
+  }
+
+  void AddPrimalDebugInfo(const NodeDebugInfoPtr debug_info) {
+    if (std::find(primal_debug_infos_.begin(), primal_debug_infos_.end(), debug_info) != primal_debug_infos_.end()) {
+      MS_LOG(EXCEPTION) << "Debug_info already in primal_debug_infos_ vector";
+    }
+    primal_debug_infos_.push_back(debug_info);
+  }
+
   void CloneCNodeInfo(const CNodePtr &node) {
     MS_EXCEPTION_IF_NULL(node);
     set_abstract(node->abstract());
@@ -315,6 +342,7 @@ class CNode : public AnfNode, public EffectInfoHolder {
     set_load_flag(node->get_load_flag());
     CloneUserData(node);
     set_kernel_info(node->kernel_info_ptr());
+    set_primal_debug_info(node->primal_debug_info());
   }
 
   void set_input_tensor_num(ssize_t input_tensor_num) { input_tensor_num_ = input_tensor_num; }
@@ -338,6 +366,7 @@ class CNode : public AnfNode, public EffectInfoHolder {
   std::pair<ValuePtr, std::string> output_value_;
   std::unordered_map<std::string, ValuePtr> attrs_;
   std::unordered_map<std::string, ValuePtr> primal_attrs_;
+  std::vector<NodeDebugInfoPtr> primal_debug_infos_;
   ssize_t input_tensor_num_ = -1;
 };
 

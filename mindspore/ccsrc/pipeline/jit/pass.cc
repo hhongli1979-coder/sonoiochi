@@ -49,6 +49,10 @@
 #include "ps/ps_context.h"
 #endif
 
+#include <iostream>
+#include "utils/trace_base.h"
+using namespace std;
+
 namespace mindspore {
 namespace pipeline {
 using OptPassGroupMap = opt::OptPassGroupMap;
@@ -608,6 +612,12 @@ void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph) {
 bool ValidatePass(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res->func_graph());
   FuncGraphPtr func_graph = res->func_graph();
+  auto cnodes = func_graph->GetOrderedCnodes();
+  for (auto cnode : cnodes) {
+    cout << "  " << endl;
+    cout << "##############" << endl;
+    cout << trace::DumpSourceLines(cnode) << endl;
+  }
   Validate(func_graph);
   UpdateFuncGraphParameter(func_graph);
   return true;
