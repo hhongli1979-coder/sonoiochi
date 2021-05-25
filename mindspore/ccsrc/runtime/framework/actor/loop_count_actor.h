@@ -22,6 +22,7 @@
 #include <memory>
 #include <unordered_map>
 #include "runtime/framework/actor/actor_common.h"
+#include "runtime/framework/actor/gather_actor.h"
 #include "runtime/framework/device_tensor_store.h"
 
 namespace mindspore {
@@ -42,6 +43,8 @@ class LoopCountActor : public OpActor<DeviceTensor> {
  private:
   friend class GraphScheduler;
 
+  bool CheckLaunchCondition(OpContext<DeviceTensor> *context) const;
+
   void SendOutput(OpContext<DeviceTensor> *context);
   // The loop count is constant, the current count is increased after each step running finished.
   size_t loop_count_;
@@ -58,6 +61,9 @@ class LoopCountActor : public OpActor<DeviceTensor> {
   AID output_aid_;
 
   bool is_multi_branch_out_{false};
+  // When the result of the graph is sent to the output actor, the gather actor of the graph needs
+  // to send branch_id to the output actor to determine the corresponding weight.
+  size_t branch_id_{kInvalidBranchID};
 };
 
 using LoopCountActorPtr = std::shared_ptr<LoopCountActor>;
