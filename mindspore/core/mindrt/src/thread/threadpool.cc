@@ -55,14 +55,16 @@ int ThreadPool::CreateThreads(size_t thread_num) {
   for (size_t i = 0; i < thread_num_; ++i) {
     Worker *worker = new (std::nothrow) Worker();
     THREAD_ERROR_IF_NULL(worker);
-    workers_.push_back(worker);
     sem_init(&worker->sem, 0, 0);
     worker->type = i < inter_thread_num_ ? kActorThread : kKernelThread;
-    worker->thread = std::thread(&ThreadPool::ThreadAsyncRun, this, i);
+    if (worker->type == kKernelThread) {
+      freelist_.push_back(worker);
+    }
+    worker->thread = std::thread(&ThreadPool::ThreadAsyncRun, this, worker);
     sem_wait(&worker->sem);
+    workers_.push_back(worker);
     THREAD_INFO("create thread[%zu]", i);
   }
-  freelist_.insert(freelist_.begin(), workers_.begin() + inter_thread_num_, workers_.end());
   return THREAD_OK;
 }
 
@@ -90,8 +92,7 @@ void ThreadPool::KernelThreadRun(Worker *worker) {
   }
 }
 
-void ThreadPool::ThreadAsyncRun(size_t thread_id) {
-  Worker *worker = workers_[thread_id];
+void ThreadPool::ThreadAsyncRun(Worker *worker) {
   THREAD_RETURN_IF_NULL(worker);
   sem_post(&worker->sem);
   while (alive_) {

@@ -39,7 +39,7 @@ class InterThreadPool : public ThreadPool {
  private:
   explicit InterThreadPool(size_t inter_thread_num) { inter_thread_num_ = inter_thread_num; }
 
-  void ThreadAsyncRun(size_t thread_id) override;
+  void ThreadAsyncRun(Worker *worker) override;
 
   void ActorThreadRun();
 

@@ -107,7 +107,7 @@ class ThreadPool {
   int CreateThreads(size_t thread_num);
   void DestructThreads();
 
-  virtual void ThreadAsyncRun(size_t thread_id);
+  virtual void ThreadAsyncRun(Worker *worker);
   void KernelThreadRun(Worker *worker);
 
   void DistributeTask(Task *task, int task_num);

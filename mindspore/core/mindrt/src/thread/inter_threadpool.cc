@@ -46,9 +46,8 @@ void InterThreadPool::ActorThreadRun() {
   actor_cond_var_.notify_one();
 }
 
-void InterThreadPool::ThreadAsyncRun(size_t thread_id) {
+void InterThreadPool::ThreadAsyncRun(Worker *worker) {
   THREAD_INFO("==========InterThreadPool==============");
-  Worker *worker = workers_[thread_id];
   THREAD_RETURN_IF_NULL(worker);
   sem_post(&worker->sem);
   while (alive_) {
