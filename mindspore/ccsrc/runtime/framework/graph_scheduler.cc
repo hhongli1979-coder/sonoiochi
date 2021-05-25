@@ -1762,7 +1762,7 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
   for_each(outputs.begin(), outputs.end(),
            [&output_func_graphs](const AnfNodePtr &output) { output_func_graphs.push_back(output->func_graph()); });
 
-  std::unordered_map<func_graph, int> graph_to_control_num;
+  std::unordered_map<FuncGraphPtr, int> graph_to_control_num;
   for (int i = 0; i < output_func_graphs.size(); ++i) {
     auto func_graph = output_func_graphs[i];
     auto actor_name = func_graph->ToString();
