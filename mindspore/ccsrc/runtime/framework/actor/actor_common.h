@@ -30,6 +30,8 @@ constexpr int kFailure = 1;
 
 constexpr int kInvalidBranchID = -1;
 constexpr int kMainBranchID = 0;
+constexpr int kSubBranchStartID = 1;
+
 
 #define SET_OPCONTEXT_FAIL_RET_WITH_ERROR(op_context, message) \
   {                                                            \
