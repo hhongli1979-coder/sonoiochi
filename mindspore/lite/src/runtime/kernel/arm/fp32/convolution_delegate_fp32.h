@@ -40,6 +40,12 @@ class ConvolutionDelegateCPUKernel : public InnerKernel {
   int ReSize() override;
   int Run() override { return conv_kernel_->Run(); }
 
+  void set_in_tensor(lite::Tensor *in_tensor, int index) override {
+    MS_ASSERT(index < in_tensors_.size());
+    this->in_tensors_[index] = in_tensor;
+    conv_kernel_->set_in_tensor(in_tensor, 0);
+  }
+
  protected:
   int GetWeightAndBias();
   int GetWeightData();
