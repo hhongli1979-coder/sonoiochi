@@ -962,9 +962,6 @@ kernel::SubGraphType Scheduler::GetKernelSubGraphType(const kernel::LiteKernel *
   } else if (desc.arch == kernel::KERNEL_ARCH::kAPU) {
     return kernel::kApuSubGraph;
   } else if (desc.arch == kernel::KERNEL_ARCH::kCPU) {
-    #ifdef SUPPORT_TRAIN
-    return kernel::kCpuFP32SubGraph;
-    #endif
     if (desc.data_type == kNumberTypeFloat16) {
       return kernel::kCpuFP16SubGraph;
     } else if (desc.data_type == kNumberTypeFloat32 || desc.data_type == kNumberTypeInt8 ||

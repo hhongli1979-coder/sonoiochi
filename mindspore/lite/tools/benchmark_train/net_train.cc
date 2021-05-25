@@ -93,7 +93,7 @@ int NetTrain::GenerateInputData(std::vector<mindspore::tensor::MSTensor *> *ms_i
     auto status = GenerateRandomData(tensor_byte_size, input_data);
     if (status != RET_OK) {
       std::cerr << "GenerateRandomData for inTensor failed: " << status << std::endl;
-      MS_LOG(ERROR) << "GenerateRandomData for inTensor failed:" << status;
+      MS_LOG(ERROR) << "GenerateRandomData for inTensor failed: " << status;
       return status;
     }
   }
@@ -351,7 +351,7 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, int train_session
       filenamems = filenamems + ".ms";
     }
 
-    MS_LOG(INFO) << "start reading model file" << filenamems.c_str();
+    MS_LOG(INFO) << "start reading model file " << filenamems.c_str();
     std::cout << "start reading model file " << filenamems.c_str() << std::endl;
     auto *model = mindspore::lite::Model::Import(filenamems.c_str());
     if (model == nullptr) {
@@ -411,8 +411,8 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, int train_session
 int NetTrain::RunNetTrain() {
   auto status = CreateAndRunNetwork(flags_->model_file_, true, flags_->epochs_);
   if (status != RET_OK) {
-    MS_LOG(ERROR) << "CreateAndRunNetwork failed for model" << flags_->model_file_ << ". Status is " << status;
-    std::cout << "CreateAndRunNetwork failed for model" << flags_->model_file_ << ". Status is " << status << std::endl;
+    MS_LOG(ERROR) << "CreateAndRunNetwork failed for model " << flags_->model_file_ << ". Status is " << status;
+    std::cout << "CreateAndRunNetwork failed for model " << flags_->model_file_ << ". Status is " << status << std::endl;
     return status;
   }
 
@@ -429,30 +429,30 @@ int NetTrain::SaveModels(session::TrainSession *session) {
   if (!flags_->export_file_.empty()) {
     auto status = session->Export(flags_->export_file_ + "_qt", lite::MT_TRAIN, lite::QT_WEIGHT);
     if (status != RET_OK) {
-      MS_LOG(ERROR) << "Export quantized model error" << flags_->export_file_ + "_qt";
-      std::cout << "Export quantized model error" << flags_->export_file_ + "_qt" << std::endl;
+      MS_LOG(ERROR) << "Export quantized model error " << flags_->export_file_ + "_qt";
+      std::cout << "Export quantized model error " << flags_->export_file_ + "_qt" << std::endl;
       return RET_ERROR;
     }
     status = session->Export(flags_->export_file_, lite::MT_TRAIN, lite::QT_NONE);
     if (status != RET_OK) {
-      MS_LOG(ERROR) << "Export non quantized model error" << flags_->export_file_;
-      std::cout << "Export non quantized model error" << flags_->export_file_ << std::endl;
+      MS_LOG(ERROR) << "Export non quantized model error " << flags_->export_file_;
+      std::cout << "Export non quantized model error " << flags_->export_file_ << std::endl;
       return RET_ERROR;
     }
   }
   if (!flags_->inference_file_.empty()) {
     auto status = session->Export(flags_->inference_file_ + "_qt", lite::MT_INFERENCE, lite::QT_WEIGHT);
     if (status != RET_OK) {
-      MS_LOG(ERROR) << "Export quantized inference model error" << flags_->inference_file_ + "_qt";
-      std::cout << "Export quantized inference model error" << flags_->inference_file_ + "_qt" << std::endl;
+      MS_LOG(ERROR) << "Export quantized inference model error " << flags_->inference_file_ + "_qt";
+      std::cout << "Export quantized inference model error " << flags_->inference_file_ + "_qt" << std::endl;
       return RET_ERROR;
     }
 
     auto tick = GetTimeUs();
     status = session->Export(flags_->inference_file_, lite::MT_INFERENCE, lite::QT_NONE);
     if (status != RET_OK) {
-      MS_LOG(ERROR) << "Export non quantized inference model error" << flags_->inference_file_ + "_qt";
-      std::cout << "Export non quantized inference model error" << flags_->inference_file_ + "_qt" << std::endl;
+      MS_LOG(ERROR) << "Export non quantized inference model error " << flags_->inference_file_ + "_qt";
+      std::cout << "Export non quantized inference model error " << flags_->inference_file_ + "_qt" << std::endl;
       return status;
     }
     std::cout << "ExportInference() execution time is " << GetTimeUs() - tick << "us\n";
@@ -568,10 +568,10 @@ int NetTrain::InitCallbackParameter() {
     op_times_by_name_[call_param.node_name].first++;
     op_times_by_name_[call_param.node_name].second += cost;
     if (flags_->layer_checksum_) {
-      for (int i = 0; i < after_inputs.size(); i++) {
+      for (size_t i = 0; i < after_inputs.size(); i++) {
         CheckSum(after_inputs.at(i), call_param.node_type, i, "in");
       }
-      for (int i = 0; i < after_outputs.size(); i++) {
+      for (size_t i = 0; i < after_outputs.size(); i++) {
         CheckSum(after_outputs.at(i), call_param.node_type, i, "out");
       }
     }

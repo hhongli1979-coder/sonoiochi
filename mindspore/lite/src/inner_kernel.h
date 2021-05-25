@@ -80,7 +80,7 @@ class InnerKernel : public Kernel {
 
     ret = PostProcess();
     if (lite::RET_OK != ret) {
-      MS_LOG(ERROR) << "run kernel PreProcess failed, name: " << this->name();
+      MS_LOG(ERROR) << "run kernel PostProcess failed, name: " << this->name();
       return ret;
     }
     return lite::RET_OK;
