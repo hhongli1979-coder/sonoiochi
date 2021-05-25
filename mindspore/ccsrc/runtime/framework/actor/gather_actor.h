@@ -63,7 +63,7 @@ class GatherActor : public OpActor<DeviceTensor> {
 
   // When the result of the graph is sent to the output actor, the gather actor of the graph needs
   // to send branch_id to the output actor to determine the corresponding weight.
-  size_t branch_id_{kInvalidBranchID};
+  int branch_id_{kInvalidBranchID};
 
   // The input device tensor transfers the real address of the device to it.
   std::vector<DeviceTensorPtr> device_tensors_;

@@ -63,7 +63,7 @@ class LoopCountActor : public OpActor<DeviceTensor> {
   bool is_multi_branch_out_{false};
   // When the result of the graph is sent to the output actor, the gather actor of the graph needs
   // to send branch_id to the output actor to determine the corresponding weight.
-  size_t branch_id_{kInvalidBranchID};
+  int branch_id_{kInvalidBranchID};
 };
 
 using LoopCountActorPtr = std::shared_ptr<LoopCountActor>;
