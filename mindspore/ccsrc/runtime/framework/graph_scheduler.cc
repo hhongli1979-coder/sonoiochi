@@ -1439,7 +1439,7 @@ void GraphScheduler::LinkDataArrowForCallInput(const GraphCompilerInfo &graph_co
                                                const FrontToBackendNodeWithContext &front_to_backend_parameter,
                                                const AnfNodePtr &call_node, OpActor<DeviceTensor> *to_actor,
                                                const size_t to_index) {
-  std::vector<FuncGraphPtr> func_graphs = GetFuncGraphbyCallNode(call_node);
+  std::vector<FuncGraphPtr> func_graphs = GetFuncGraphbyCallNode(call_node->cast<CNodePtr>());
   for (const auto &func_graph : func_graphs) {
     const auto &outputs = AnfAlgo::GetAllOutput(func_graph->output(), {prim::kPrimTupleGetItem});
     if (outputs.size() != 1) {
