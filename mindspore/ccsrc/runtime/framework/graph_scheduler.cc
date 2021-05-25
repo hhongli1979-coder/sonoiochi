@@ -1950,6 +1950,7 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
     auto branch_id = SizeToInt(i) + kSubBranchStartID;
     if (AnfAlgo::CheckPrimitiveType(outputs[i], prim::kPrimSwitch)) {
       MS_LOG(ERROR) << "hello boy **************************************** this is a switch output";
+      continue;
     }
     auto func_graph = output_func_graphs[i];
     auto gather_actor_name = func_graph->ToString();
