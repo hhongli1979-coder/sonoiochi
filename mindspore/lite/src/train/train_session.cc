@@ -101,8 +101,9 @@ int TrainSession::CompileGraph(lite::Model *model) { return lite::RET_ERROR; }
 
 int TrainSession::CompileMixPrecision() {
   for (auto node : model_->all_nodes_) {
-    if (node->node_type_ == schema::PrimitiveType_Cast) {
-      return false;
+    auto node_type = GetPrimitiveType(node->primitive_);
+    if (node_type == schema::PrimitiveType_Cast) {
+      continue;
     }
     TensorPtrVector inputs;
     auto in_size = node->input_indices_.size();
@@ -131,10 +132,9 @@ int TrainSession::CompileMixPrecision() {
         is_fp16 = false;
       }
       // run bn according to user configuration
-      auto type = GetPrimitiveType(node->primitive_);
-      if ((cfg_.mix_precision_cfg_.keep_batchnorm_fp32_) && (type == schema::PrimitiveType_FusedBatchNorm ||
-                                                             type == schema::PrimitiveType_BatchNorm ||
-                                                             type == schema::PrimitiveType_BatchNormGrad)) {
+      if ((cfg_.mix_precision_cfg_.keep_batchnorm_fp32_) && (node_type == schema::PrimitiveType_FusedBatchNorm ||
+                                                             node_type == schema::PrimitiveType_BatchNorm ||
+                                                             node_type == schema::PrimitiveType_BatchNormGrad)) {
         is_fp16 = false;
       }
     }
