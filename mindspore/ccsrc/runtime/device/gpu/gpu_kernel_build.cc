@@ -57,10 +57,10 @@ void CreateGPUKernel(const std::vector<CNodePtr> &kernels) {
     } else {
       auto gpu_kernel_ptr = kernel::GpuKernelFactory::GetInstance().Create(kernel_name, kernel);
       if (!gpu_kernel_ptr) {
-        MS_LOG(EXCEPTION) << "Build gpu kernel op[" << kernel->fullname_with_scope() << "] failed";
+        MS_LOG(EXCEPTION) << "Build gpu kernel failed.\n" << kernel->TraceInfo();
       }
       if (!gpu_kernel_ptr->Init(kernel)) {
-        MS_LOG(EXCEPTION) << "Initialize gpu kernel op[" << kernel->fullname_with_scope() << "] failed.";
+        MS_LOG(EXCEPTION) << "Initialize gpu kernel failed.\n" << kernel->TraceInfo();
       }
       gpu_kernel_ptr->InitDynamicKernel(kernel);
       gpu_kernel_ptr->DynamicKernel()->Initialize();

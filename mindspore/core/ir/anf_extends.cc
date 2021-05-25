@@ -24,6 +24,8 @@
 #include "ir/visitor.h"
 #include "ir/func_graph.h"
 #include "base/core_ops.h"
+#include "utils/trace_base.h"
+#include "mindspore/ccsrc/utils/utils.h"
 
 namespace mindspore {
 // namespace to support intermediate representation definition
@@ -90,6 +92,14 @@ std::string CNode::fullname_with_scope() {
   }
 
   return fullname_with_scope_;
+}
+
+std::string CNode::TraceInfo() {
+  std::string ret = "Name: " +  fullname_with_scope() + "\nTrace: " + trace::GetDebugInfo(this->debug_info());
+  if (HasPrimalAttr(kPrimalAttrForwardNodeTraceInfo)) {
+    ret += "\nForward Node: \n" + GetValue<std::string>(GetPrimalAttr(kPrimalAttrForwardNodeTraceInfo));
+  }
+  return ret;
 }
 
 void CNode::accept(AnfIrVisitor *v) { v->Visit(shared_from_base<CNode>()); }

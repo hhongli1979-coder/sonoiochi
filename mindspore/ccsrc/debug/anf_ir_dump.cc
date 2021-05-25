@@ -365,12 +365,12 @@ void DumpCNodePrimalAttrs(const CNodePtr &op, const std::shared_ptr<SubGraphIRIn
   if (op == nullptr || gsub == nullptr) {
     return;
   }
-  if (op->primal_attrs().empty()) {
+  auto primal_attrs = op->primal_attrs();
+  primal_attrs.erase(kPrimalAttrForwardNodeTraceInfo);
+  if (primal_attrs.empty()) {
     gsub->buffer << std::endl;
     return;
   }
-
-  auto primal_attrs = op->primal_attrs();
   gsub->buffer << " cnode_primal_attrs: {";
   int i = 0;
   for (const auto &attr : primal_attrs) {

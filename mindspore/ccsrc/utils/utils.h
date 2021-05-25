@@ -430,6 +430,7 @@ constexpr auto kAttrProfilingIterEnd = "PROFILING_ITER_END";
 
 // primal attr key name
 constexpr auto kPrimalAttrForwardNodeName = "forward_node_name";
+constexpr auto kPrimalAttrForwardNodeTraceInfo = "forward_node_trace_info";
 
 // attr value
 constexpr auto kValueTargetSwitch = "target_switch";
