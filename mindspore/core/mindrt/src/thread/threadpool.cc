@@ -35,10 +35,12 @@ ThreadPool::~ThreadPool() {
     delete worker;
     worker = nullptr;
   }
-  THREAD_INFO("deconstruct threads success");
   workers_.clear();
-  delete affinity_;
-  affinity_ = nullptr;
+  if (affinity_ != nullptr) {
+    delete affinity_;
+    affinity_ = nullptr;
+  }
+  THREAD_INFO("deconstruct threads success");
 }
 
 int ThreadPool::CreateThreads(size_t thread_num) {
