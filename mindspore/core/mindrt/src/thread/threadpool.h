@@ -25,11 +25,7 @@
 #include <condition_variable>
 #include <mutex>
 #include <new>
-
-#define BIND_CORE
-#ifdef __ANDROID__
-#define BIND_CORE
-#endif
+#include "thread/core_affinity.h"
 
 namespace mindspore {
 
@@ -61,12 +57,6 @@ namespace mindspore {
 enum ThreadRet { THREAD_OK = 0, THREAD_ERROR = 1 };
 enum ThreadType { kActorThread = 0, kKernelThread = 1 };
 
-enum BindMode {
-  Power_NoBind = 0,  // free schedule
-  Power_Higher = 1,
-  Power_Middle = 2,
-};
-
 using Func = int (*)(void *arg, int);
 using Contend = void *;
 
@@ -87,8 +77,6 @@ typedef struct Worker {
   sem_t init;
   int spin{0};
 } Worker;
-
-class CoreAffinity;
 
 class ThreadPool {
  public:

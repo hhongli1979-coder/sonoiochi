@@ -24,9 +24,9 @@ namespace mindspore {
 constexpr int kDefaultSpinCount = 30000;
 
 ThreadPool::~ThreadPool() {
-  alive_ = false;
   delete affinity_;
   affinity_ = nullptr;
+  alive_ = false;
   DestructThreads();
 }
 

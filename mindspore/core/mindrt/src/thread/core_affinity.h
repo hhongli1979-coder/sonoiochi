@@ -18,10 +18,22 @@
 #define MINDSPORE_CORE_MINDRT_RUNTIME_CORE_AFFINITY_H_
 
 #include <vector>
-#include "thread/threadpool.h"
-#ifdef BIND_CORE
+#include <thread>
+
+#ifdef __ANDROID__
+#define BIND_CORE
+#include <sched.h>
+#endif
 
 namespace mindspore {
+
+enum BindMode {
+  Power_NoBind = 0,  // free schedule
+  Power_Higher = 1,
+  Power_Middle = 2,
+};
+
+struct Worker;
 class CoreAffinity {
  public:
   CoreAffinity() = default;
@@ -49,7 +61,7 @@ class CoreAffinity {
   size_t higher_num_{0};
   size_t thread_num_{0};
 };
+
 }  // namespace mindspore
 
-#endif  // BIND_CORE
 #endif  // MINDSPORE_CORE_MINDRT_RUNTIME_CORE_AFFINITY_H_

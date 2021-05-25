@@ -19,9 +19,6 @@
 #include <stdlib.h>
 #include <string>
 #include <algorithm>
-#ifdef __ANDROID__
-#include <sched.h>
-#endif
 #ifdef MS_COMPILE_IOS
 #include <sys/types.h>
 #include <sys/sysctl.h>
@@ -29,7 +26,6 @@
 #endif  // MS_COMPILE_IOS
 #include "thread/threadpool.h"
 
-#ifdef BIND_CORE
 namespace mindspore {
 
 #define MAX_PATH_SIZE (256)
@@ -366,5 +362,3 @@ int CoreAffinity::BindThreads(const std::vector<Worker *> &workers, const std::v
   return BindThreadsToCoreList(workers);
 }
 }  // namespace mindspore
-
-#endif  // BIND_CORE
