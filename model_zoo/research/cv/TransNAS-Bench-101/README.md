@@ -7,7 +7,6 @@ In this Markdown file, we show an example how to use TransNAS-Bench-101
 ## How to use TransNAS-Bench-101
 
 1. Import the API object in `./api/api_mini.py` and create an API instance from the `.mindrecord` file in the [dataset](https://download.mindspore.cn/dataset/TransNAS-Bench-101/):
-​
 
     ```python
     from api.api_mini import TransNASBenchAPI
@@ -50,7 +49,6 @@ In this Markdown file, we show an example how to use TransNAS-Bench-101
     ```
 
 4. Query the results of an architecture by arch string
-​
 
     ```python
     # Given arch string

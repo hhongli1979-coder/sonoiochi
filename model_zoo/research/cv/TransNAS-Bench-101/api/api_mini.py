@@ -32,11 +32,6 @@ class TransNASBenchAPI:
                                FileReader(file_name=database_path_list[2], columns=["label", "data"]).get_next()}
         self.verbose = verbose
 
-        self.metrics_dict = self.database_index["metrics_dict"]  # {task:metrics_list}
-        self.info_names = self.database_index[
-            'info_names']  # ['inference_time', 'encoder_params', 'encoder_FLOPs' ... ]
-        self.task_list = self.database_index['task_list']  # [7 tasks]
-
         self.all_arch_dict = {lb: list(self.database[lb].keys()) for lb in self.search_spaces}
         self.arch2space = self._gen_arch2space(self.all_arch_dict)
 
@@ -51,7 +46,7 @@ class TransNASBenchAPI:
 
     def __repr__(self):
         return ('{name}({total} architectures/{task} tasks)'.format(name=self.__class__.__name__,
-                                                                    total=len(self), task=len(self.task_list)))
+                                                                    total=len(self), task=len(self.database_index["task_list"])))
 
     def index2arch(self, index):
         return list(self.arch2space.keys())[index]
@@ -67,7 +62,8 @@ class TransNASBenchAPI:
         return arch_result[task]['total_epochs']
 
     def get_model_info(self, arch, task, info):
-        assert info in self.info_names, f"info {info} is not available! Must in {self.info_names}!"
+        info_names = self.database_index["info_names"]
+        assert info in self.database_index["info_names"], f"info {info} is not available! Must in {info_names}!"
         arch_result = self.get_arch_result(arch)
         return arch_result[task]['model_info'][info]
 
@@ -76,15 +72,16 @@ class TransNASBenchAPI:
         get single metric value
         Args:
             arch: architecture string
-            task: a single task in tasks specified in self.task_list
+            task: a single task in tasks specified in self.database_index["task_list"]
             metric: the metric name for querying
             mode: ['final', 'best', 'list'] or epoch_number
 
         Returns:
             metric value or values according to mode of querying
         """
-        assert metric in self.metrics_dict[task], \
-            f"metric {metric} is not available for task {task}! Must in {self.metrics_dict[task]}!"
+        metrics_dict = self.database_index["metrics_dict"]
+        assert metric in self.database_index["metrics_dict"][task], \
+            f"metric {metric} is not available for task {task}! Must in {metrics_dict[task]}!"
         arch_result = self.get_arch_result(arch)
         metric_list = arch_result[task]['metrics'][metric]
 
@@ -95,8 +92,7 @@ class TransNASBenchAPI:
                 return max(metric_list)
             elif mode == 'list':
                 return metric_list
-            else:
-                raise ValueError(f"get_metric() str mode can only be ['final', 'best', 'list']")
+            raise ValueError(f"get_metric() str mode can only be ['final', 'best', 'list']")
         elif isinstance(mode, int):
             assert mode < len(
                 metric_list), f"get_metric() int mode must < total epoch {len(metric_list)} for task {task}!"
@@ -105,6 +101,7 @@ class TransNASBenchAPI:
             raise ValueError(f"get_metric() mode must be 'final', 'best', 'list' or epoch_number")
 
     def get_epoch_status(self, arch, task, epoch):
+        """get epoch status"""
         assert isinstance(epoch, int), f"arg epoch {epoch} must be int"
         arch_result = self.get_arch_result(arch)
         epoch_upper = arch_result[task]['total_epochs']
@@ -113,7 +110,7 @@ class TransNASBenchAPI:
         exp_dict = arch_result[task]['metrics']
 
         ep_status = {'epoch': epoch if epoch >= 0 else self.get_total_epochs(arch, task) + epoch}
-        ep_status = {**ep_status, **{k: exp_dict[k][epoch] for k in self.metrics_dict[task]}}
+        ep_status = {**ep_status, **{k: exp_dict[k][epoch] for k in self.database_index["metrics_dict"][task]}}
         return ep_status
 
     def get_best_epoch_status(self, arch, task, metric):
@@ -126,8 +123,9 @@ class TransNASBenchAPI:
 
         Returns: a status dict of the best epoch
         """
-        assert metric in self.metrics_dict[task], \
-            f"metric {metric} is not available for task {task}! Must in {self.metrics_dict[task]}!"
+        metrics_dict = self.database_index["metrics_dict"]
+        assert metric in self.database_index["metrics_dict"][task], \
+            f"metric {metric} is not available for task {task}! Must in {metrics_dict}!"
         metric_list = self.get_single_metric(arch, task, metric, mode="list")
         best_epoch = max(range(len(metric_list)), key=lambda i: metric_list[i])  # return argmax
         best_ep_status = self.get_epoch_status(arch, task, epoch=best_epoch)
