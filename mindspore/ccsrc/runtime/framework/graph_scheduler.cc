@@ -944,6 +944,7 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
       MS_LOG(ERROR) << "hello boy ********************************************** Link switch actor:"
                     << node->fullname_with_scope();
       LinkDataArrowForSwitchActor(graph_compiler_info, front_to_backend_parameter, dynamic_cast<SwitchActor *>(actor));
+      MS_LOG(ERROR) << "hello boy ********************************************** handle end";
     } else if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
       auto func_graph = GetValueNode<FuncGraphPtr>(inputs[0]);
       auto actor = actor_name_to_actor_[func_graph->ToString()];
@@ -970,21 +971,27 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
       }
     }
   }
+  MS_LOG(ERROR) << "hello boy ********************************************** link";
 
   LinkBranchArrowForGatherActor(graph_compiler_info, actor_set);
+  MS_LOG(ERROR) << "hello boy ********************************************** link";
 
   // Link the control arrows of kernel actors.
   LinkControlArrowForKernelActor(&(actor_set->kernel_actors_), actor_set->loop_count_actor_.get(), strategy);
 
+  MS_LOG(ERROR) << "hello boy ********************************************** link";
   // Auto monad actor may modify the device tensor store.
   LinkDeviceTensorStoreForAutoMonadActor(auto_monad_actors);
 
+  MS_LOG(ERROR) << "hello boy ********************************************** link";
   // BuildNoInputKernelActor depends on whether kernel actors have input, so must be behind the link of kernel actors.
   actor_set->no_input_kernel_actors_ = BuildNoInputKernelActor(actor_set);
 
+  MS_LOG(ERROR) << "hello boy ********************************************** link";
   // Link the control arrows of loop count actor, which depends on the no input kernel actors.
   LinkControlArrowForLoopCountActor(actor_set, strategy);
 
+  MS_LOG(ERROR) << "hello boy ********************************************** link";
   // Link the output result arrows for output actors.
   LinkOutputResultArrowForOutputActor(actor_set->output_actor_.get(), graph_compiler_info);
 }
