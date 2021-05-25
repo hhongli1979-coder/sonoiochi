@@ -211,7 +211,7 @@ class GraphScheduler {
   void LinkControlArrowByAutoMonad(KernelActor *to_actor, const AnfNodePtr &from_node);
   void LinkOutputResultArrowForOutputActor(OutputActor *to_actor, const GraphCompilerInfo &graph_compiler_info);
   void LinkDeviceTensorStoreForAutoMonadActor(const std::vector<KernelActor *> &auto_monad_actors);
-
+  void LinkBranchArrowForGatherActor(const GraphCompilerInfo &graph_compiler_info, const ActorSet *actor_set);
   // The processing of actors link dynamically.
   // Analyze necessary input data of current actor, generate and cache op arrow
   // between current actor and prev actor, the method executes before calling Schedule.
