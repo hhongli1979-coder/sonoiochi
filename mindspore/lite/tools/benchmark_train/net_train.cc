@@ -493,6 +493,35 @@ int NetTrain::CheckExecutionOfSavedModels() {
   return status;
 }
 
+
+void NetTrain::CheckSum(mindspore::tensor::MSTensor *tensor, std::string node_type, int id, std::string inout) {
+  int tensor_size = tensor->ElementsNum();
+  void *data = tensor->MutableData();
+  TypeId type = tensor->data_type();
+  std::cout << node_type << " " << inout << id << " shape=" << tensor->shape() << " sum=";
+  switch (type) {
+    case kNumberTypeFloat32:
+      std::cout << TensorSum<float>(data, tensor_size) << std::endl;
+      break;
+    case kNumberTypeInt32:
+      std::cout << TensorSum<int>(data, tensor_size) << std::endl;
+      break;
+#ifdef ENABLE_FP16
+    case kNumberTypeFloat16:
+     std::cout << TensorSum<float16_t>(data, tensor_size) << std::endl;
+     break;
+#endif
+    default:
+    std::cout << "unsupported type:" << type;
+    break;
+  }
+}
+
+
+
+
+
+
 int NetTrain::InitCallbackParameter() {
   // before callback
   before_call_back_ = [&](const std::vector<mindspore::tensor::MSTensor *> &before_inputs,
@@ -512,6 +541,12 @@ int NetTrain::InitCallbackParameter() {
     }
     op_call_times_total_++;
     op_begin_ = GetTimeUs();
+    if (callParam.node_type == "Adam") {
+      for (auto tensor : before_outputs) {
+        std::fill(reinterpret_cast<int8_t *>(tensor->MutableData()),
+                  reinterpret_cast<int8_t *>(tensor->MutableData()) + tensor->Size(), 0);
+      }
+    }
     return true;
   };
 
@@ -520,14 +555,12 @@ int NetTrain::InitCallbackParameter() {
                          const std::vector<mindspore::tensor::MSTensor *> &after_outputs,
                          const mindspore::CallBackParam &call_param) {
     uint64_t opEnd = GetTimeUs();
-
     if (after_inputs.empty()) {
       MS_LOG(INFO) << "The num of after inputs is empty";
     }
     if (after_outputs.empty()) {
       MS_LOG(INFO) << "The num of after outputs is empty";
     }
-
     float cost = static_cast<float>(opEnd - op_begin_) / 1000.0f;
     op_cost_total_ += cost;
     op_times_by_type_[call_param.node_type].first++;
@@ -535,40 +568,14 @@ int NetTrain::InitCallbackParameter() {
     op_times_by_name_[call_param.node_name].first++;
     op_times_by_name_[call_param.node_name].second += cost;
     if (flags_->layer_checksum_) {
-      auto out_tensor = after_outputs.at(0);
-      void *output = out_tensor->MutableData();
-      int tensor_size = out_tensor->ElementsNum();
-      auto in_tensor = after_inputs.at(0);
-      void *input = in_tensor->MutableData();
-      int in_tensor_size = in_tensor->ElementsNum();
-      TypeId type = out_tensor->data_type();
-      switch (type) {
-        case kNumberTypeFloat32:
-          std::cout << call_param.node_type << " in0 shape=" << after_inputs.at(0)->shape() << " sum=";
-          std::cout << TensorSum<float>(input, in_tensor_size) << std::endl;
-          std::cout << call_param.node_type << " out0 shape=" << after_outputs.at(0)->shape() << " sum=";
-          std::cout << TensorSum<float>(output, tensor_size);
-          break;
-        case kNumberTypeInt32:
-          std::cout << call_param.node_type << " in0 shape=" << after_inputs.at(0)->shape() << " sum=";
-          std::cout << TensorSum<int>(input, in_tensor_size) << std::endl;
-          std::cout << call_param.node_type << " out0 shape=" << after_outputs.at(0)->shape() << " sum=";
-          std::cout << TensorSum<int>(output, tensor_size);
-          break;
-#ifdef ENABLE_FP16
-        case kNumberTypeFloat16:
-          std::cout << call_param.node_type << " in0 shape=" << after_inputs.at(0)->shape() << " sum=";
-          std::cout << TensorSum<float16_t>(input, in_tensor_size) << std::endl;
-          std::cout << call_param.node_type << " out0 shape=" << after_outputs.at(0)->shape() << " sum=";
-          std::cout << TensorSum<float16_t>(output, tensor_size);
-          break;
-#endif
-        default:
-          std::cout << "unsupported type:" << type;
-          break;
+      for (int i = 0; i < after_inputs.size(); i++) {
+        CheckSum(after_inputs.at(i), call_param.node_type, i, "in");
       }
-      std::cout << std::endl;
+      for (int i = 0; i < after_outputs.size(); i++) {
+        CheckSum(after_outputs.at(i), call_param.node_type, i, "out");
+      }
     }
+     std::cout << std::endl;
     return true;
   };
   return RET_OK;
