@@ -279,7 +279,7 @@ int CoreAffinity::SetAffinity(const pthread_t &thread_id, cpu_set_t *cpu_set) co
   int ret = sched_setaffinity(pthread_gettid_np(thread_id), sizeof(cpu_set_t), cpu_set);
   if (ret != THREAD_OK) {
     THREAD_ERROR("bind thread %d to cpu failed. ERROR %d", pthread_gettid_np(thread_id), ret);
-    return THREAD_OK;
+    return THREAD_ERROR;
   }
 #endif
 #else
@@ -328,10 +328,10 @@ int CoreAffinity::BindThreadsToCoreList(const std::vector<Worker *> &workers) co
     // affinity mask determines the CPU core which it is eligible to run
     int ret = SetAffinity(workers[i]->thread.native_handle(), &mask);
     if (ret != THREAD_OK) {
-      THREAD_ERROR("set thread[%zu] affinity failed", i);
+      THREAD_ERROR("set thread[%zu] affinity to core[%d] failed", i, bind_id_[i]);
       return THREAD_ERROR;
     }
-    THREAD_INFO("bind thread[%zu] success", i);
+    THREAD_ERROR("set thread[%zu] affinity to core[%d] success", i, bind_id_[i]);
   }
   return THREAD_OK;
 }
