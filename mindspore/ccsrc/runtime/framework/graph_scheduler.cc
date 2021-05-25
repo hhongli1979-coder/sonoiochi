@@ -1442,27 +1442,41 @@ void GraphScheduler::LinkDataArrowForSwitchActor(const GraphCompilerInfo &graph_
                                                  SwitchActor *actor) {
   // Link switch input.
   const auto &inputs = actor->input_nodes_;
+  MS_LOG(ERROR) << "hello boy ********************************************** LinkDataArrowForSwitchActor";
   for (size_t i = 0; i < inputs.size(); ++i) {
     auto input = inputs[i];
+    MS_LOG(ERROR) << "hello boy ********************************************** LinkDataArrowForSwitchActor input:"
+                  << AnfAlgo::GetNodeDebugString(input);
     LinkDataArrowForActorInput(graph_compiler_info, front_to_backend_parameter, input, actor, i);
+    MS_LOG(ERROR) << "hello boy ********************************************** LinkDataArrowForSwitchActor";
   }
+  MS_LOG(ERROR) << "hello boy ********************************************** LinkDataArrowForSwitchActor";
   // Link switch output.
   for (size_t i = 0; i < actor->branch_func_graph_.size(); ++i) {
+    MS_LOG(ERROR) << "hello boy ********************************************** LinkDataArrowForSwitchActor";
     auto func_graph = actor->branch_func_graph_[i];
     if (func_graph == nullptr || func_graph->output()->isa<Parameter>()) {
       continue;
     }
+    MS_LOG(ERROR) << "hello boy ********************************************** LinkDataArrowForSwitchActor";
     auto gather_name = func_graph->ToString();
+    MS_LOG(ERROR) << "hello boy ********************************************** LinkDataArrowForSwitchActor";
     if (actor_name_to_actor_.find(gather_name) == actor_name_to_actor_.end()) {
       MS_LOG(EXCEPTION) << "Cannot find gather actor for funcgraph:" << gather_name;
     }
+    MS_LOG(ERROR) << "hello boy ********************************************** LinkDataArrowForSwitchActor";
     auto to_actor = dynamic_cast<GatherActor *>(actor_name_to_actor_[gather_name]);
+    MS_LOG(ERROR) << "hello boy ********************************************** LinkDataArrowForSwitchActor";
     for (size_t j = 0; j < actor->branch_inputs_pos_[i].size(); ++j) {
+      MS_LOG(ERROR) << "hello boy ********************************************** LinkDataArrowForSwitchActor";
       auto pos = actor->branch_inputs_pos_[i][j];
       auto op_arrow = std::make_shared<OpArrow>(pos, to_actor->GetAID(), j);
       actor->output_branch_arrows_[i].emplace_back(op_arrow);
+      MS_LOG(ERROR) << "hello boy ********************************************** LinkDataArrowForSwitchActor";
     }
+    MS_LOG(ERROR) << "hello boy ********************************************** LinkDataArrowForSwitchActor";
   }
+  MS_LOG(ERROR) << "hello boy ********************************************** LinkDataArrowForSwitchActor";
 }
 
 void GraphScheduler::LinkDataArrowForDeviceDSActor(DeviceQueueDataSourceActor *from_actor, KernelActor *to_actor,
