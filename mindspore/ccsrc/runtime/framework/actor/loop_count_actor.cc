@@ -34,7 +34,9 @@ void LoopCountActor::RunOpControl(AID *input_control, OpContext<DeviceTensor> *c
   }
 }
 
-void LoopCountActor::SendOutput(OpContext<DeviceTensor>* context) {
+void LoopCountActor::SendOutput(OpContext<DeviceTensor> *context) {
+  MS_EXCEPTION_IF_NULL(context);
+  auto sequential_num = context->sequential_num_;
   auto ret = input_op_controls_.erase(sequential_num);
   if (ret == 0) {
     std::string error_info = "Erase input controls failed: " + GetAID().Name();
@@ -65,6 +67,7 @@ void LoopCountActor::SendOutput(OpContext<DeviceTensor>* context) {
 
 void LoopCountActor::RunBranchControl(const int branch_id, OpContext<DeviceTensor> *context) {
   MS_LOG(ERROR) << "hello boy *********************************************** RunBranchControl";
+  MS_EXCEPTION_IF_NULL(context);
   branch_id_ = branch_id;
 
   if (CheckLaunchCondition(context)) {
@@ -73,6 +76,9 @@ void LoopCountActor::RunBranchControl(const int branch_id, OpContext<DeviceTenso
 }
 
 bool LoopCountActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
+  MS_EXCEPTION_IF_NULL(context);
+  auto sequential_num = context->sequential_num_;
+
   if (!is_multi_branch_out_) {
     return input_op_controls_[sequential_num].size() == input_controls_num_;
   }
