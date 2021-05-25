@@ -1376,12 +1376,113 @@ void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, Kernel
   MS_LOG(ERROR) << "hello boy ******************************* link gather end";
 }
 
+AnfNodePtr GetCallNodeInputByPos(const AnfNodePtr &call_node, const FuncGraphPtr &func_graph, const size_t pos) {
+  auto cnode = call_node->cast<CNodePtr>();
+  auto inputs = cnode->inputs();
+  if (inputs[0]->isa<CNode>()) {
+    if (AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitch)) {
+      auto switch_cnode = inputs[0]->cast<CNodePtr>();
+      auto switch_inputs = switch_cnode->inputs();
+      auto true_partial_cnode = switch_inputs[kSwitchTrueBranchPos]->cast<CNodePtr>();
+      auto partial_inputs = true_partial_cnode->inputs();
+      auto true_func_graph = GetValueNode<FuncGraphPtr>(partial_inputs[kPartialFuncGraphPos]);
+      if (true_func_graph != func_graph) {
+        auto false_partial_cnode = switch_inputs[kSwitchFalseBranchPos]->cast<CNodePtr>();
+        partial_inputs = false_partial_cnode->inputs(); 
+      }
+      if (pos + kPartialInputStartPos >= partial_inputs.size()) {
+        MS_LOG(EXCEPTION) << "Invalid input pos:" << pos << " node:" << AnfAlgo::GetNodeDebugString(call_node);
+      }
+      return partial_inputs[pos];
+    } else if (AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitchLayer)) {
+      auto switch_layer_cnode = inputs[0]->cast<CNodePtr>();
+      const auto &make_tuple_node = switch_layer_cnode->input(kSwitchLayerBranchPos);
+      const auto &make_tuple_cnode = make_tuple_cnode->cast<CNodePtr>();
+      const auto &tuple_inputs = make_tuple_cnode->inputs();
+      for (const auto &node : tuple_inputs) {
+        if (tuple_inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(tuple_inputs[0])) {
+          auto branch_graph = GetValueNode<FuncGraphPtr>(tuple_inputs[0]);
+          if (branch_graph == func_graph) {
+            if (pos + kCallInputStartPos >= inputs.size()) {
+              MS_LOG(EXCEPTION) << "Invalid input pos:" << pos << " node:" << AnfAlgo::GetNodeDebugString(call_node);
+            }
+            return inputs[pos + kCallInputStartPos];
+          }
+        } else if (AnfAlgo::CheckPrimitiveType(tuple_inputs[0], prim::kPrimPartial)) {
+          auto partial_cnode = tuple_inputs[0]->cast<CNodePtr>();
+          auto partial_input = partial_cnode->inputs();
+          if (func_graph == GetValueNode<FuncGraphPtr>(partial_input[kPartialFuncGraphPos])) {
+            if (pos + kPartialInputStartPos >= partial_input.size()) {
+              return inputs[pos + kPartialInputStartPos - partial_input.size()];
+            } else {
+              return partial_input[pos + kPartialInputStartPos];
+            }
+          }
+        }
+      }
+    } else {
+      MS_LOG(EXCEPTION) << "Invalid input node:" << AnfAlgo::GetNodeDebugString(inputs[0]);
+    }
+  } else if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
+    if (pos + kCallInputStartPos >= inputs.size()) {
+      MS_LOG(EXCEPTION) << "Invalid input pos:" << pos << " node:" << AnfAlgo::GetNodeDebugString(call_node);    
+    }
+    return inputs[pos + kCallInputStartPos];
+  } else {
+    MS_LOG(EXCEPTION) << "Invalid call node:" << AnfAlgo::GetNodeDebugString(call_node);
+  }
+  return nullptr;
+}
+
+
+void GraphScheduler::LinkDataArrowForCallInput(const GraphCompilerInfo &graph_compiler_info,
+                                               const FrontToBackendNodeWithContext &front_to_backend_parameter,
+                                               const AnfNodePtr &call_node, OpActor<DeviceTensor> *to_actor,
+                                               const size_t to_index) {
+  std::vector<FuncGraphPtr> func_graphs = GetFuncGraphbyCallNode(real_output.first->cast<CNodePtr>());
+  for (const auto &func_graph : func_graphs) {
+    const auto &outputs = AnfAlgo::GetAllOutput(func_graph->output(), {prim::kPrimTupleGetItem});
+    if (outputs.size() != 1) {
+      MS_LOG(EXCEPTION) << "Output of func graph is more than one, func graph:" << func_graph->ToString();
+    }
+    auto output = outputs[0];
+    if (IsKernelActor(output)) {
+      const auto &iter = front_node_to_actor_.find(output);
+      if (iter == front_node_to_actor_.end()) {
+        MS_LOG(EXCEPTION) << "Cannot find kernel actor of front node:" << AnfAlgo::GetNodeDebugString(output);
+      }
+      auto from_actor = dynamic_cast<KernelActor *>(actor);
+      auto op_arrow = std::make_shared<OpArrow>(0, to_actor->GetAID(), to_index);
+      from_actor->output_op_arrows_.emplace_back(op_arrow);
+      
+    } else if (output->isa<Parameter>()) {
+      const auto &parameters = func_graph->parameters();
+      const auto &iter = find(parameters.begin(), parameters.end(), output);
+      if (iter == parameters.end()) {
+        MS_LOG(EXCEPTION) << "Cannot find parameter:" << AnfAlgo::GetNodeDebugString(output)
+                          << " in func graph:" << func_graph->ToString();
+      }
+      size_t pos = iter - parameters.begin();
+      AnfNodePtr input = GetCallNodeInputByPos(call_node, func_graph, pos);
+      if (input == nullptr) {
+        MS_LOG(EXCEPTION) << "Invalid parameter output:" << AnfAlgo::GetNodeDebugString(output)
+                          << " in func graph:" << func_graph->ToString();
+      }
+      LinkDataArrowForActorInput(graph_compiler_info, front_to_backend_parameter, input, to_actor, to_index);
+    } else {
+      MS_LOG(EXCEPTION) << "Output of func graph is not a parameter or kernel, func graph:" << func_graph->ToString();
+    }
+  }
+}
+
 void GraphScheduler::LinkDataArrowForActorInput(const GraphCompilerInfo &graph_compiler_info,
                                                 const FrontToBackendNodeWithContext &front_to_backend_parameter,
                                                 const AnfNodePtr &input_node, OpActor<DeviceTensor> *to_actor,
                                                 const size_t to_index) {
   const auto &parameters = graph_compiler_info.origin_parameters_order_;
-  if (IsGatherActor(input_node, actor_name_to_actor_)) {
+  if (IsCallNode(input_node)) {
+    LinkDataArrowForCallInput(graph_compiler_info, front_to_backend_parameter, input_node, to_actor, to_index);
+  } else if (IsGatherActor(input_node, actor_name_to_actor_)) {
     MS_LOG(ERROR) << "hello boy ******************************* switch actor input:"
                   << AnfAlgo::GetNodeDebugString(input_node) << " from gather actor";
     auto from_actor = dynamic_cast<GatherActor *>(actor_name_to_actor_[input_node->func_graph()->ToString()]);

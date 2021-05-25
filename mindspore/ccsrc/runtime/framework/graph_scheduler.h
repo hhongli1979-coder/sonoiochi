@@ -207,6 +207,9 @@ class GraphScheduler {
   void LinkDataArrowForActorInput(const GraphCompilerInfo &graph_compiler_info,
                                   const FrontToBackendNodeWithContext &front_to_backend_parameter,
                                   const AnfNodePtr &input_node, OpActor<DeviceTensor> *to_actor, const size_t to_index);
+  void LinkDataArrowForCallInput(const GraphCompilerInfo &graph_compiler_info,
+                                 const FrontToBackendNodeWithContext &front_to_backend_parameter,
+                                 const AnfNodePtr &call_node, OpActor<DeviceTensor> *to_actor, const size_t to_index);
   void LinkControlArrowForKernelActor(std::vector<KernelActorPtr> *from_actors, LoopCountActor *to_actor,
                                       GraphExecutionStrategy strategy);
   void LinkControlArrowForLoopCountActor(const ActorSet *actor_set, GraphExecutionStrategy strategy);
