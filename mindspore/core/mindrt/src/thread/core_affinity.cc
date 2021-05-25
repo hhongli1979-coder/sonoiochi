@@ -274,11 +274,11 @@ int CoreAffinity::InitBindCoreId(size_t thread_num, BindMode bind_mode) {
   return THREAD_OK;
 }
 
-int CoreAffinity::SetAffinity(pthread_t thread_id, cpu_set_t *cpuSet) const {
+int CoreAffinity::SetAffinity(const pthread_t &thread_id, cpu_set_t *cpu_set) const {
 #ifdef __ANDROID__
 #if __ANDROID_API__ >= 21
-  THREAD_INFO("thread: %d, mask: %lu", pthread_gettid_np(thread_id), cpuSet->__bits[0]);
-  int ret = sched_setaffinity(pthread_gettid_np(thread_id), sizeof(cpu_set_t), cpuSet);
+  THREAD_INFO("thread: %d, mask: %lu", pthread_gettid_np(thread_id), cpu_set->__bits[0]);
+  int ret = sched_setaffinity(pthread_gettid_np(thread_id), sizeof(cpu_set_t), cpu_set);
   if (ret != THREAD_OK) {
     THREAD_ERROR("bind thread %d to cpu failed. ERROR %d", pthread_gettid_np(thread_id), ret);
     return THREAD_OK;
@@ -289,7 +289,7 @@ int CoreAffinity::SetAffinity(pthread_t thread_id, cpu_set_t *cpuSet) const {
   THREAD_ERROR("not bind thread to apple's cpu.");
   return THREAD_ERROR;
 #else
-  int ret = pthread_setaffinity_np(thread_id, sizeof(cpu_set_t), cpuSet);
+  int ret = pthread_setaffinity_np(thread_id, sizeof(cpu_set_t), cpu_set);
   if (ret != THREAD_OK) {
     THREAD_ERROR("set thread: %lu to cpu failed", thread_id);
     return THREAD_ERROR;
@@ -319,7 +319,7 @@ int CoreAffinity::FreeScheduleThreads(const std::vector<Worker *> &workers) cons
 }
 
 int CoreAffinity::BindThreadsToCoreList(const std::vector<Worker *> &workers) const {
-  if (bind_id_.size() != thread_num_) {
+  if (thread_num_ != workers.size()) {
     THREAD_ERROR("invalid core list");
     return THREAD_ERROR;
   }
@@ -336,6 +336,19 @@ int CoreAffinity::BindThreadsToCoreList(const std::vector<Worker *> &workers) co
     THREAD_INFO("bind thread[%zu] success", i);
   }
   return THREAD_OK;
+}
+
+int CoreAffinity::BindProcess(BindMode bind_mode) const {
+  cpu_set_t mask;
+  CPU_ZERO(&mask);
+  if (bind_mode != Power_NoBind) {
+    CPU_SET(bind_id_.front(), &mask);
+  } else {
+    for (int id : bind_id_) {
+      CPU_SET(id, &mask);
+    }
+  }
+  return SetAffinity(pthread_self(), &mask);
 }
 
 int CoreAffinity::BindThreads(const std::vector<Worker *> &workers, BindMode bind_mode) const {

@@ -32,6 +32,7 @@
 
 namespace mindspore {
 
+#define THREAD_POOL_DEBUG
 #ifdef THREAD_POOL_DEBUG
 #include <stdio.h>
 #define THREAD_INFO(content, args...) \
@@ -83,6 +84,7 @@ typedef struct Worker {
   std::atomic_int type{kActorThread};
   Task *task{nullptr};
   sem_t sem;
+  sem_t init;
   int spin{0};
 } Worker;
 
@@ -96,6 +98,8 @@ class ThreadPool {
   int SetCpuAffinity(const std::vector<int> &core_list);
   int SetCpuAffinity(BindMode bind_mode);
 
+  int SetProcessAffinity(BindMode bind_mode) const;
+
   int ParallelLaunch(const Func &func, Contend contend, int task_num);
 
  protected:
@@ -104,13 +108,12 @@ class ThreadPool {
   int CreateThreads(size_t thread_num);
   void DestructThreads();
 
-  virtual void ThreadAsyncRun(size_t thread_id);
+  virtual void ThreadAsyncRun(Worker *worker);
   void KernelThreadRun(Worker *worker);
 
   void DistributeTask(Task *task, int task_num);
 
   std::mutex pool_mutex_;
-  std::condition_variable start_cond_;
 
   std::vector<Worker *> workers_;
   std::vector<Worker *> freelist_;

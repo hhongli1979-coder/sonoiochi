@@ -476,6 +476,7 @@ STATUS TFModelParser::ConvertGraphInputsAndConsts(
 }
 
 FuncGraphPtr TFModelParser::Parse(const std::string &modelFile, const std::string &weightFile) {
+  MS_LOG(ERROR) << "===>>>>>>>>>> parse model: " << modelFile;
   NotSupportOp::GetInstance()->set_fmk_type("TF");
   auto status = ValidateFileStr(modelFile, ".pb");
   if (status != RET_OK) {
@@ -561,6 +562,7 @@ FuncGraphPtr TFModelParser::Parse(const std::string &modelFile, const std::strin
     MS_LOG(ERROR) << "AdjustForOnnxModel failed.";
     return nullptr;
   }
+  MS_LOG(ERROR) << "===>> parse model success: " << modelFile;
   return res_graph_;
 }
 
