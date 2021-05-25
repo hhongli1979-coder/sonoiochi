@@ -1793,15 +1793,21 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
     from_actor->branch_id_ = i;
     graph_to_control_num[func_graph] = 0;
   }
-  for (auto &no_input_kernel_actor : actor_set->no_input_kernel_actors_) {
-    const auto &kernel = no_input_kernel_actor->kernel_;
-    auto front_node = GetFrontNodeByBackendNode(kernel);
-    if (front_node == nullptr) {
-      MS_LOG(EXCEPTION) << "Cannot find front node of kernel:" << AnfAlgo::GetNodeDebugString(front_node);
-    }
-    auto func_graph = front_node->func_graph();
-    if (graph_to_control_num.find(func_graph) != graph_to_control_num.end()) {
-      graph_to_control_num[func_graph]++;
+
+  for (auto &kernel_actor : *actor_set->kernel_actors_) {
+    MS_EXCEPTION_IF_NULL(kernel_actor);
+    // If the kernel actor has no output in the pipeline mode, then adds the output control to loop count actor.
+    if ((kernel_actor->output_op_arrows_.size() == 0) && (kernel_actor->output_op_controls_.size() == 0)) {
+      MS_EXCEPTION_IF_NULL(kernel_actor->kernel_);
+
+      auto front_node = GetFrontNodeByBackendNode(kernel_actor->kernel_);
+      if (front_node == nullptr) {
+        MS_LOG(EXCEPTION) << "Cannot find front node of kernel:" << AnfAlgo::GetNodeDebugString(front_node);
+      }
+      auto func_graph = front_node->func_graph();
+      if (graph_to_control_num.find(func_graph) != graph_to_control_num.end()) {
+        graph_to_control_num[func_graph]++;
+      }
     }
   }
 
