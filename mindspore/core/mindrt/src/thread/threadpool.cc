@@ -25,6 +25,8 @@ constexpr int kDefaultSpinCount = 30000;
 
 ThreadPool::~ThreadPool() {
   alive_ = false;
+  delete affinity_;
+  affinity_ = nullptr;
   DestructThreads();
 }
 
@@ -135,12 +137,25 @@ void ThreadPool::DistributeTask(Task *task, int task_num) {
   }
 }
 
+int ThreadPool::InitAffinityInfo(BindMode bind_mode) {
+  affinity_ = new (std::nothrow) CoreAffinity();
+  THREAD_ERROR_IF_NULL(affinity_);
+  int ret = affinity_->InitBindCoreId(thread_num_, bind_mode);
+  if (ret != THREAD_OK) {
+    delete affinity_;
+    affinity_ = nullptr;
+    return THREAD_ERROR;
+  }
+  return THREAD_OK;
+}
+
 int ThreadPool::SetCpuAffinity(BindMode bind_mode) {
   if (workers_.empty()) {
     return THREAD_ERROR;
   }
 #ifdef BIND_CORE
-  return CoreAffinity::GetInstance()->BindThreads(workers_, bind_mode);
+  THREAD_ERROR_IF_NULL(affinity_);
+  return affinity_->BindThreads(workers_, bind_mode);
 #else
   return THREAD_OK;
 #endif  // BIND_CORE
@@ -151,7 +166,8 @@ int ThreadPool::SetCpuAffinity(const std::vector<int> &core_list) {
     return THREAD_ERROR;
   }
 #ifdef BIND_CORE
-  return CoreAffinity::GetInstance()->BindThreads(workers_, core_list);
+  THREAD_ERROR_IF_NULL(affinity_);
+  return affinity_->BindThreads(workers_, core_list);
 #else
   return THREAD_OK;
 #endif  // BIND_CORE
@@ -159,7 +175,8 @@ int ThreadPool::SetCpuAffinity(const std::vector<int> &core_list) {
 
 int ThreadPool::SetProcessAffinity(BindMode bind_mode) const {
 #ifdef BIND_CORE
-  return CoreAffinity::GetInstance()->BindProcess(bind_mode);
+  THREAD_ERROR_IF_NULL(affinity_);
+  return affinity_->BindProcess(bind_mode);
 #else
   return THREAD_OK;
 #endif  // BIND_CORE
@@ -176,7 +193,7 @@ ThreadPool *ThreadPool::CreateThreadPool(size_t thread_num, BindMode bind_mode) 
     return nullptr;
   }
 #ifdef BIND_CORE
-  ret = CoreAffinity::GetInstance()->InitBindCoreId(thread_num, bind_mode);
+  ret = pool->InitAffinityInfo(bind_mode);
   if (ret != THREAD_OK) {
     delete pool;
     return nullptr;

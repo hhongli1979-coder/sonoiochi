@@ -26,6 +26,7 @@
 #include <mutex>
 #include <new>
 
+#define BIND_CORE
 #ifdef __ANDROID__
 #define BIND_CORE
 #endif
@@ -87,6 +88,8 @@ typedef struct Worker {
   int spin{0};
 } Worker;
 
+class CoreAffinity;
+
 class ThreadPool {
  public:
   static ThreadPool *CreateThreadPool(size_t thread_num, BindMode bind_mode);
@@ -107,6 +110,8 @@ class ThreadPool {
   int CreateThreads(size_t thread_num);
   void DestructThreads();
 
+  int InitAffinityInfo(BindMode bind_mode);
+
   virtual void ThreadAsyncRun(Worker *worker);
   void KernelThreadRun(Worker *worker);
 
@@ -120,6 +125,8 @@ class ThreadPool {
 
   size_t inter_thread_num_{0};
   size_t thread_num_{1};
+
+  CoreAffinity *affinity_{nullptr};
 };
 
 }  // namespace mindspore

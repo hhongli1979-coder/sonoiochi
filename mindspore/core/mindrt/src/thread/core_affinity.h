@@ -24,10 +24,9 @@
 namespace mindspore {
 class CoreAffinity {
  public:
-  static CoreAffinity *GetInstance() {
-    static CoreAffinity affinity;
-    return &affinity;
-  }
+  CoreAffinity() = default;
+  ~CoreAffinity() = default;
+
   int InitBindCoreId(size_t thread_num, BindMode bind_mode);
 
   int BindThreads(const std::vector<Worker *> &workers, const std::vector<int> &core_list);
@@ -35,9 +34,6 @@ class CoreAffinity {
   int BindProcess(BindMode bind_mode) const;
 
  private:
-  CoreAffinity() = default;
-  ~CoreAffinity() = default;
-
   int BindThreadsToCoreList(const std::vector<Worker *> &workers) const;
   int FreeScheduleThreads(const std::vector<Worker *> &workers) const;
   int SetAffinity(const pthread_t &thread_id, cpu_set_t *cpu_set) const;

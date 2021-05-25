@@ -240,6 +240,8 @@ int CoreAffinity::SortCPUProcessors() {
       }
     }
   }
+  higher_num_ = 0;
+  sorted_id_.clear();
   int max_freq = freq_set.front().max_freq;
   for (const auto &info : freq_set) {
     THREAD_INFO("sorted core id: %d, max frequency: %d, arch: %d", info.core_id, info.max_freq, info.arch);
