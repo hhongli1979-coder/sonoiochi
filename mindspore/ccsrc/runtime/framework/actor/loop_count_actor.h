@@ -53,7 +53,7 @@ class LoopCountActor : public OpActor<DeviceTensor> {
   // The dependent input controls number.
   size_t input_controls_num_;
 
-  std::unordered_map<int, int> branch_id_to_control_num_;
+  std::unordered_map<int, size_t> branch_id_to_control_num_;
 
   // The output controls contain the data source actors and the no input kernel actors and output actor.
   std::vector<AID> data_source_aids_;
