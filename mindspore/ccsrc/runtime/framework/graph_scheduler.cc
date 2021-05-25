@@ -1799,7 +1799,8 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
     // If the kernel actor has no output in the pipeline mode, then adds the output control to loop count actor.
     if ((kernel_actor->output_op_arrows_.size() == 0) && (kernel_actor->output_op_controls_.size() == 0)) {
       MS_EXCEPTION_IF_NULL(kernel_actor->kernel_);
-
+      MS_LOG(ERROR) << "hello boy *********************************************** no output kernel:"
+                    << AnfAlgo::GetNodeDebugString(kernel_actor->kernel_);
       auto front_node = GetFrontNodeByBackendNode(kernel_actor->kernel_);
       if (front_node == nullptr) {
         MS_LOG(EXCEPTION) << "Cannot find front node of kernel:" << AnfAlgo::GetNodeDebugString(front_node);
