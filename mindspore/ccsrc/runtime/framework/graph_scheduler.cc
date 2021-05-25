@@ -1814,7 +1814,7 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
   }
 
   for (size_t i = 0; i < graph_to_control_num.size(); ++i) {
-    auto func_graph = output_func_graphs[i + kSubBranchStartID];
+    auto func_graph = output_func_graphs[i];
     loop_count_actor->branch_id_to_input_controls_num_[i + kSubBranchStartID] = graph_to_control_num[func_graph];
     MS_LOG(ERROR) << "hello boy *********************************************** output branch:" << i + kSubBranchStartID
                   << " graph:" << func_graph->ToString()
