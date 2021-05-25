@@ -209,7 +209,7 @@ You can start training using python or shell scripts. The usage of shell scripts
 
   ```shell
    ├─lnms                               # lnms tool
-      ├─evaluate
+   ├─evaluate
       └─gt.zip                          # test ground Truth  
       └─rrc_evaluation_funcs_1_1.py     # evaluate Tool from icdar2015
       └─script.py                       # evaluate Tool from icdar2015  
@@ -228,7 +228,6 @@ You can start training using python or shell scripts. The usage of shell scripts
 ```
 
 > checkpoint can be produced in training process.
->
 
 ### Result
 
@@ -251,8 +250,8 @@ Calculated {"precision": 0.8329088130412634, "recall": 0.7871930669234473, "hmea
 | uploaded Date       | 04/27/2021                                                   |
 | MindSpore Version   | 1.1.1                                                        |
 | Dataset             | 1000 images                                                  |
-| Batch_size          | 24                                                           |
-| Training Parameters | epoch=600, batch_size=24, lr=0.001                           |
+| Batch_size          | 8                                                            |
+| Training Parameters | epoch=600, batch_size=8, lr=0.001                            |
 | Optimizer           | Adam                                                         |
 | Loss Function       | Dice for classification, Iou for bbox regression             |
 | Loss                | ~0.27                                                        |
@@ -271,7 +270,7 @@ Calculated {"precision": 0.8329088130412634, "recall": 0.7871930669234473, "hmea
 | Batch_size          | 1                         |
 | Accuracy            | "precision": 0.8329088130412634, "recall": 0.7871930669234473, "hmean": 0.8094059405940593 |
 | Total time          | 2 min                      |
-| Model for inference | 276M (.ckpt file) |
+| Model for inference | 172.7M (.ckpt file) |
 
 #### Training performance results
 
