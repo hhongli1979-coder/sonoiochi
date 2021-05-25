@@ -96,7 +96,6 @@ class ThreadPool {
   ThreadPool() = default;
 
   int CreateThreads(size_t thread_num);
-  void DestructThreads();
 
   int InitAffinityInfo(BindMode bind_mode);
 

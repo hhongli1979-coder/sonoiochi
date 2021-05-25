@@ -24,13 +24,7 @@ namespace mindspore {
 constexpr int kDefaultSpinCount = 30000;
 
 ThreadPool::~ThreadPool() {
-  delete affinity_;
-  affinity_ = nullptr;
   alive_ = false;
-  DestructThreads();
-}
-
-void ThreadPool::DestructThreads() {
   std::lock_guard<std::mutex> lock(pool_mutex_);
   for (auto &worker : workers_) {
     sem_post(&worker->sem);
@@ -43,6 +37,8 @@ void ThreadPool::DestructThreads() {
   }
   THREAD_INFO("deconstruct threads success");
   workers_.clear();
+  delete affinity_;
+  affinity_ = nullptr;
 }
 
 int ThreadPool::CreateThreads(size_t thread_num) {

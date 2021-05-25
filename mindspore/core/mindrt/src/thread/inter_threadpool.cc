@@ -28,7 +28,6 @@ InterThreadPool::~InterThreadPool() {
   exit_ = true;
   alive_ = false;
   actor_cond_var_.notify_all();
-  DestructThreads();
 }
 
 void InterThreadPool::ActorThreadRun() {
