@@ -1164,12 +1164,10 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(
         continue;
       }
 
-      CNodePtr cnode = control_node->cast<CNodePtr>();
-      if (cnode->input(1)->isa<Parameter>()) {
+      auto func_graph = control_node->func_graph();
+      if (func_graph->output()->isa<Parameter>()) {
         continue;
       }
-
-      auto func_graph = control_node->func_graph();
       auto actor_name = func_graph->ToString();
       std::vector<AnfNodePtr> parameters;
       for (const auto &parameter : func_graph->parameters()) {
@@ -1442,7 +1440,7 @@ void GraphScheduler::LinkDataArrowForSwitchActor(const GraphCompilerInfo &graph_
   // Link switch output.
   for (size_t i = 0; i < actor->branch_func_graph_.size(); ++i) {
     auto func_graph = actor->branch_func_graph_[i];
-    if (func_graph == nullptr) {
+    if (func_graph == nullptr || func_graph->output()->isa<Parameter>()) {
       continue;
     }
     auto gather_name = func_graph->ToString();
