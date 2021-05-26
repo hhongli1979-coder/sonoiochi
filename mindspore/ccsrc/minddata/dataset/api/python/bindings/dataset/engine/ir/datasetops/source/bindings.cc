@@ -34,6 +34,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/generator_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/image_folder_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/places365_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/random_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/text_file_node.h"
 
@@ -205,6 +206,16 @@ PYBIND_REGISTER(MnistNode, 2, ([](const py::module *m) {
                       auto mnist = std::make_shared<MnistNode>(dataset_dir, usage, toSamplerObj(sampler), nullptr);
                       THROW_IF_ERROR(mnist->ValidateParams());
                       return mnist;
+                    }));
+                }));
+
+PYBIND_REGISTER(Places365Node, 2, ([](const py::module *m) {
+                  (void)py::class_<Places365Node, DatasetNode, std::shared_ptr<Places365Node>>(*m, "Places365Node",
+                                                                                       "to create an Places365Node")
+                    .def(py::init([](std::string dataset_dir, std::string usage, bool small, bool decode, py::handle sampler) {
+                      auto places365 = std::make_shared<Places365Node>(dataset_dir, usage, small, decode, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(places365->ValidateParams());
+                      return places365;
                     }));
                 }));
 
