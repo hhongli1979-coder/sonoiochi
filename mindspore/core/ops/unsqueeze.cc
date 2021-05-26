@@ -23,7 +23,7 @@ namespace mindspore {
 namespace ops {
 void Unsqueeze::Init(const std::vector<int64_t> axis) { this->set_axis(axis); }
 
-void Unsqueeze::set_axis(std::vector<int64_t> axis) { this->AddAttr(kAxis, MakeValue(axis)); }
+void Unsqueeze::set_axis(const std::vector<int64_t> axis) { this->AddAttr(kAxis, MakeValue(axis)); }
 
 std::vector<int64_t> Unsqueeze::get_axis() const { return GetValue<std::vector<int64_t>>(GetAttr(kAxis)); }
 AbstractBasePtr UnsqueezeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
