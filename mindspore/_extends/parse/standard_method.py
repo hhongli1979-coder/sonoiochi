@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from mindspore import Tensor, Parameter
 from mindspore import dtype as mstype
 
-from ..._checkparam import Validator as validator
+from mindspore._checkparam import Validator as validator
 from ...ops import functional as F
 from ...ops import operations as P
 from ...ops.composite import tail, core, MultitypeFuncGraph, env_get, hyper_add, \

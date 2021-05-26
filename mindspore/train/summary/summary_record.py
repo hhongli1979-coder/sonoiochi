@@ -24,7 +24,7 @@ from mindspore import log as logger
 from mindspore.nn import Cell
 
 from ..._c_expression import Tensor
-from ..._checkparam import Validator
+from mindspore._checkparam import Validator
 from .._utils import _check_lineage_value, _check_to_numpy, _make_directory, check_value_type
 from ._summary_adapter import get_event_file_name, package_graph_event
 from ._explain_adapter import check_explain_proto

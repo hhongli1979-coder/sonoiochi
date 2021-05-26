@@ -15,8 +15,8 @@
 
 """utils for operator"""
 
-from ..._checkparam import Validator as validator
-from ..._checkparam import Rel
+from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import Rel
 from ...common import dtype as mstype
 
 

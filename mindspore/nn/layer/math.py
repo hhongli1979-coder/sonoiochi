@@ -21,7 +21,7 @@ from mindspore.ops.primitive import constexpr
 from mindspore.ops import functional as F
 from ..cell import Cell
 from ...common import dtype as mstype
-from ..._checkparam import Validator as validator
+from mindspore._checkparam import Validator as validator
 
 __all__ = ['ReduceLogSumExp',
            'Range',

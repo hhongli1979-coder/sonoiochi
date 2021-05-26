@@ -14,7 +14,7 @@
 # ============================================================================
 """.. MindSpore package."""
 
-from ._check_version import check_version_and_env_config
+from .run_check import check
 from . import common, train, log
 from .common import *
 from .ops import _op_impl
@@ -24,6 +24,7 @@ from .version import __version__
 
 __all__ = []
 __all__.extend(__version__)
+__all__.extend(run_check.__all__)
 __all__.extend(common.__all__)
 __all__.extend(train.__all__)
 __all__.extend(log.__all__)
