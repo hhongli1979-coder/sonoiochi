@@ -111,8 +111,7 @@ def train():
         device_num = 1
 
     # Logger
-    config.outputs_dir = os.path.join(config.ckpt_path,
-                                    datetime.datetime.now().strftime('%Y-%m-%d_time_%H_%M_%S'))
+    config.outputs_dir = os.path.join(config.ckpt_path, datetime.datetime.now().strftime('%Y-%m-%d_time_%H_%M_%S'))
     config.logger = get_logger(config.outputs_dir, rank)
     config.rank_save_ckpt_flag = 0
     if config.is_save_on_master:
@@ -147,7 +146,8 @@ def train():
                            config.dropout_p)
 
     if config.pre_checkpoint_path:
-        config.pre_checkpoint_path = os.path.join(os.path.abspath(os.path.dirname(__file__)), config.pre_checkpoint_path)
+        config.pre_checkpoint_path = os.path.join(os.path.abspath(os.path.dirname(__file__)), config.pre_checkpoint_path
+                                                  )
         param_dict = load_checkpoint(config.pre_checkpoint_path)
         load_param_into_net(network, param_dict)
 

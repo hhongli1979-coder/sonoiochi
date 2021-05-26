@@ -19,7 +19,6 @@ CRNN-Seq2Seq-OCR Evaluation.
 
 import os
 import codecs
-import argparse
 import numpy as np
 
 import mindspore.ops.operations as P
@@ -78,7 +77,7 @@ def LCS_length(str1, str2):
     return lcs[len1 % 2][-1]
 
 @moxing_wrapper()
-def eval():
+def run_eval():
     context.set_context(mode=context.GRAPH_MODE, device_target=config.device_target, device_id=get_device_id())
     prefix = "fsns.mindrecord"
     if config.enable_modelarts:
@@ -105,7 +104,7 @@ def eval():
     print("Checkpoint loading Done!")
 
     vocab_path = os.path.join(os.path.abspath(os.path.dirname(__file__)), config.vocab_path)
-    vocab, rev_vocab = initialize_vocabulary(vocab_path)
+    _, rev_vocab = initialize_vocabulary(vocab_path)
     eos_id = config.characters_dictionary.eos_id
     sos_id = config.characters_dictionary.go_id
 
@@ -123,7 +122,7 @@ def eval():
         for data in data_loader:
             images = Tensor(data["image"])
             decoder_inputs = Tensor(data["decoder_input"])
-            decoder_targets = Tensor(data["decoder_target"])
+            # decoder_targets = Tensor(data["decoder_target"])
 
             decoder_hidden = Tensor(np.zeros((1, config.eval_batch_size, config.decoder_hidden_size),
                                              dtype=np.float16), mstype.float16)
@@ -131,7 +130,7 @@ def eval():
             encoder_outputs = network.encoder(images)
             batch_decoded_label = []
 
-            for di in range(decoder_inputs.shape[1]):
+            for _ in range(decoder_inputs.shape[1]):
                 decoder_output, decoder_hidden, _ = network.decoder(decoder_input, decoder_hidden, encoder_outputs)
                 topi = P.Argmax()(decoder_output)
                 ni = P.ExpandDims()(topi, 1)
@@ -173,4 +172,4 @@ def eval():
         print('\ncharacter precision = %f' % (float(num_correct_char) / num_total_char))
         print('\nAnnotation precision precision = %f' % (float(num_correct_word) / num_total_word))
 if __name__ == '__main__':
-    eval()
+    run_eval()
