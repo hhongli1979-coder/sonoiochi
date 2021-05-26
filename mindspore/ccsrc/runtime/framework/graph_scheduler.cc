@@ -1955,9 +1955,7 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
       auto switch_actor = dynamic_cast<SwitchActor *>(actor);
       for (size_t i = 0; i < switch_actor->output_branch_arrows_.size(); ++i) {
         if (switch_actor->output_branch_arrows_[i].empty()) {
-          auto op_arrow = std::make_shared<OpArrow>(0, to_actor->GetAID(), iter->second);
-          from_actor->output_result_arrows_.emplace_back(op_arrow);
-          break;
+
         }
       }
       continue;
