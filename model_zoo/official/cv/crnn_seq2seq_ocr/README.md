@@ -53,13 +53,13 @@ For training and evaluation, we use the French Street Name Signs (FSNS) released
 
     ```shell
     # distribute training example in Ascend
-    $ bash run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH]
+    $ bash run_distribute_train.sh [RANK_TABLE_FILE] [TRAIN_DATA_DIR]
 
     # evaluation example in Ascend
-    $ bash run_eval_ascend.sh [DATASET_PATH] [CHECKPOINT_PATH]
+    $ bash run_eval_ascend.sh [TEST_DATA_DIR] [CHECKPOINT_PATH]
 
     # standalone training example in Ascend
-    $ bash run_standalone_train.sh [DATASET_NAME] [DATASET_PATH] [PLATFORM]
+    $ bash run_standalone_train.sh [TRAIN_DATA_DIR]
     ```
 
     For distributed training, a hccl configuration file with JSON format needs to be created in advance.
@@ -100,10 +100,10 @@ crnn-seq2seq-ocr
 
 ```shell
 # distributed training on Ascend
-Usage: bash run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH]
+Usage: bash run_distribute_train.sh [RANK_TABLE_FILE] [TRAIN_DATA_DIR]
 
 # standalone training
-Usage: bash run_standalone_train.sh [DATASET_PATH]
+Usage: bash run_standalone_train.sh [TRAIN_DATA_DIR]
 ```
 
 #### Parameters Configuration
@@ -123,7 +123,7 @@ Parameters for both training and evaluation can be set in config.py.
 - Run `run_standalone_train.sh` for non-distributed training of CRNN-Seq2Seq-OCR model, only support Ascend now.
 
 ``` bash
-bash run_standalone_train.sh [DATASET_PATH]
+bash run_standalone_train.sh [TRAIN_DATA_DIR]
 ```
 
 #### [Distributed Training](#contents)
@@ -131,7 +131,7 @@ bash run_standalone_train.sh [DATASET_PATH]
 - Run `run_distribute_train.sh` for distributed training of CRNN-Seq2Seq-OCR model on Ascend.
 
 ``` bash
-bash run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH]
+bash run_distribute_train.sh [RANK_TABLE_FILE] [TRAIN_DATA_DIR]
 ```
 
 Check the `train_parallel0/log.txt` and you will get outputs as following:
