@@ -442,10 +442,11 @@ std::vector<AnfNodePtr> GetFuncGraphOutput(const FuncGraphPtr &func_graph, std::
   auto call_cnode = real_output.first->cast<CNodePtr>();
   std::vector<FuncGraphPtr> func_graphs = GetFuncGraphbyCallNode(call_cnode);
   for (const auto &func_graph : func_graphs) {
+    /*
     if (func_graph->output()->isa<Parameter>()) {
       auto inputs = call_cnode->inputs();
       outputs.push_back(inputs[0]);    
-    }
+    }*/
     auto single_outputs = GetFuncGraphOutput(func_graph, call_nodes);
     outputs.insert(outputs.end(), single_outputs.begin(), single_outputs.end());
   }
@@ -1560,7 +1561,7 @@ void GraphScheduler::LinkDataArrowForSwitchActor(const GraphCompilerInfo &graph_
   for (size_t i = 0; i < actor->branch_func_graph_.size(); ++i) {
     MS_LOG(ERROR) << "hello boy ********************************************** LinkDataArrowForSwitchActor";
     auto func_graph = actor->branch_func_graph_[i];
-    if (func_graph == nullptr || func_graph->output()->isa<Parameter>()) {
+    if (func_graph == nullptr /*|| func_graph->output()->isa<Parameter>()*/) {
       continue;
     }
     MS_LOG(ERROR) << "hello boy ********************************************** LinkDataArrowForSwitchActor";
