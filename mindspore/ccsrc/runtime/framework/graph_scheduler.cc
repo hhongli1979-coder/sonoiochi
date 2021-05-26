@@ -616,7 +616,7 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
 
   const auto &actor_set = Build(graph_compiler_info, front_to_backend_parameter, strategy);
 
-  FetchGatherActorBackendNode(actor_set, graph_compiler_info, front_to_backend_parameter);
+  FetchGatherActorBackendNode(graph_compiler_info, front_to_backend_parameter);
 
   CacheGraphOutputToActor(graph_compiler_info);
   GetActorSetName(actor_set);
@@ -2175,10 +2175,9 @@ OpActor<DeviceTensor> *GraphScheduler::FetchActor(const std::string actor_name) 
   return iter->second;
 }
 
-void GraphScheduler::FetchGatherActorBackendNode(const ActorSet *actor_set,
-                                                 const GraphCompilerInfo &graph_compiler_info,
+void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_compiler_info,
                                                  const FrontToBackendNodeWithContext &front_to_backend_parameter) {
-  std::unordered_map<FuncGraphPtr, vector<AnfNodePtr>> graph_to_real_parameters;
+  std::unordered_map<FuncGraphPtr, std::vector<AnfNodePtr>> graph_to_real_parameters;
 
   for (const auto &control_node : graph_compiler_info.control_nodes_) {
     const auto &cnode = control_node->cast<CNodePtr>();
@@ -2190,13 +2189,13 @@ void GraphScheduler::FetchGatherActorBackendNode(const ActorSet *actor_set,
       if (AnfAlgo::CheckPrimitiveType(switch_cnode, prim::kPrimSwitch)) {
         for (size_t i = kSwitchTrueBranchPos; i < kSwitchInputNum; ++i) {
           const auto &partial_node = switch_inputs[kSwitchTrueBranchPos];
-          cosnt auto &func_graph = GetFuncGraphFromPartial(partial_node);
+          const auto &func_graph = GetFuncGraphFromPartial(partial_node);
           for (const auto &input : partial_node->cast<CNodePtr>()->inputs()) {
             graph_to_real_parameters[func_graph].emplace_back(input);
           }
         }
       } else if (AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitchLayer)) {
-        auto tuple_inputs = cnode_inputs[kSwitchLayerBranchPos]->cast<CNodePtr>()->inputs();
+        auto tuple_inputs = switch_inputs[kSwitchLayerBranchPos]->cast<CNodePtr>()->inputs();
         for (size_t i = kMakeTupleInputStartPos; i < tuple_inputs.size(); ++i) {
           if (AnfAlgo::CheckPrimitiveType(tuple_inputs[i], kPrimPartial)) {
             const auto &func_graph = GetFuncGraphFromPartial(tuple_inputs[i]);
