@@ -608,6 +608,11 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
 
   FrontToBackendNodeWithContext front_to_backend_parameter;
   GetFrontToBackendParameterMap(graph_compiler_info, &front_to_backend_parameter);
+  for (const auto &node_pair : front_to_backend_parameter) {
+    MS_LOG(ERROR) << "hello boy ************************************** front to backend, front:"
+                  << AnfAlgo::GetNodeDebugString(node_pair->first)
+                  << " end:" << AnfAlgo::GetNodeDebugString(node_pair->second->second);
+  }
 
   const auto &actor_set = Build(graph_compiler_info, front_to_backend_parameter, strategy);
   CacheGraphOutputToActor(graph_compiler_info);
@@ -2280,8 +2285,17 @@ void GraphScheduler::GetFrontToBackendParameterMap(
       }
     }
   }
+
   std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> front_to_front_parameter;
   GetFrontToFrontParameterMap(graph_compiler_info, &front_to_front_parameter);
+  for (const auto &node_pair : front_to_front_parameter) {
+    for (const auto &value_node : node_pair.second) {
+      MS_LOG(ERROR) << "hello boy ************************************** front to front, key:"
+                    << AnfAlgo::GetNodeDebugString(node_pair.first)
+                    << " value:" << AnfAlgo::GetNodeDebugString(value_node);
+    }
+  }
+
   for (const auto &front_pair : front_to_front_parameter) {
     std::set<AnfNodePtr> invalid_node;
     auto backend_node =
