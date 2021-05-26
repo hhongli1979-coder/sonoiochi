@@ -152,5 +152,6 @@ def _get_dtype_from_scalar(*input_numbers):
 
 
 def _isnan(x):
-    """Computes isnan."""
-    return F.not_equal(x, x)
+    if _check_is_float(F.dtype(x)):
+        return F.isnan(x)
+    return F.fill(mstype.bool_, F.shape(x), False)
