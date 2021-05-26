@@ -2197,7 +2197,7 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
       } else if (AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitchLayer)) {
         auto tuple_inputs = switch_inputs[kSwitchLayerBranchPos]->cast<CNodePtr>()->inputs();
         for (size_t i = kMakeTupleInputStartPos; i < tuple_inputs.size(); ++i) {
-          if (AnfAlgo::CheckPrimitiveType(tuple_inputs[i], kPrimPartial)) {
+          if (AnfAlgo::CheckPrimitiveType(tuple_inputs[i], prim::kPrimPartial)) {
             const auto &func_graph = GetFuncGraphFromPartial(tuple_inputs[i]);
             for (const auto &input : tuple_inputs[i]->cast<CNodePtr>()->inputs()) {
               graph_to_real_parameters[func_graph].emplace_back(input);
@@ -2213,15 +2213,15 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
           }
         }
       } else {
-        MS_LOG(EXCEPTION) << "Unable to identify call node" << node->DebugString();
+        MS_LOG(EXCEPTION) << "Unable to identify call node" << switch_cnode->DebugString();
       }
     } else if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
-      const auto &func_graph = GetValueNode<FuncGraphPtr>(inputs[i]);
+      const auto &func_graph = GetValueNode<FuncGraphPtr>(inputs[0]);
       for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
         graph_to_real_parameters[func_graph].emplace_back(inputs[i]);
       }
     } else {
-      MS_LOG(EXCEPTION) << "Unable to identify call node" << node->DebugString();
+      MS_LOG(EXCEPTION) << "Unable to identify call node" << inputs[0]->DebugString();
     }
   }
 
@@ -2235,11 +2235,11 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
     }
     auto gather_actor = dynamic_cast<GatherActor *>(actor);
     for (const auto parameters : graph_to_real_parameter.second) {
-      if (parameters->size() != func_graph->parameters().size()) {
-        MS_LOG(ERROR) << "Parameters num is invalid, current:" << parameters->size()
-                      << " need:" << func_graph->parameters().size();
+      if (parameters.size() != graph_parameter.size()) {
+        MS_LOG(ERROR) << "Parameters num is invalid, current:" << parameters.size()
+                      << " need:" << graph_parameter.size();
       }
-      for (size_t i =0 ; i < parameters.size(); ++i) {
+      for (size_t i = 0; i < parameters.size(); ++i) {
         if (parameters[i]->isa<Parameter>()) {
           const auto &iter = front_to_backend_parameter.find(parameters[i]);
           if (iter == front_to_backend_parameter.end()) {
@@ -2252,7 +2252,7 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
             MS_LOG(EXCEPTION) << "Cannot find backend node of node:"
                               << AnfAlgo::GetNodeDebugString(node_with_index.first);
           }
-          const auto &kernel = front_node_to_actor_[node_with_index.first]->kernel_;            
+          const auto &kernel = front_node_to_actor_[node_with_index.first]->kernel_;
           gather_actor->front_to_backend_parameter_[graph_parameter[i]].emplace_back({kernel, node_with_index.second});
         }
       }
