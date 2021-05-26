@@ -20,12 +20,12 @@
 #include "runtime/device/ascend/ascend_label_assign.h"
 #include "backend/session/anf_runtime_algorithm.h"
 
-static constexpr uint32_t kLabelGotoLabelId = 1;
-static constexpr uint32_t kLabelSwitchLabelId = 2;
-
 namespace mindspore {
 namespace device {
 namespace ascend {
+static constexpr uint32_t kLabelGotoLabelId = 1;
+static constexpr uint32_t kLabelSwitchLabelId = 2;
+
 static void UpdateLabelGoto(NotNull<CNodePtr> node) {
   if (AnfAlgo::HasNodeAttr(kAttrLabelIndex, node)) {
     return;
