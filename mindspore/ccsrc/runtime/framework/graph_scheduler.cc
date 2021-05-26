@@ -2196,7 +2196,7 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
           MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
           std::vector<AnfNodePtr> parameters;
           const auto &partial_inputs = partial_node->cast<CNodePtr>()->inputs();
-          for (size_t i = 1; i < partial_inputs.size();++i) {
+          for (size_t i = kPartialInputStartPos; i < partial_inputs.size(); ++i) {
             parameters.emplace_back(partial_inputs[i]);
           }
           MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
@@ -2208,8 +2208,9 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
           if (AnfAlgo::CheckPrimitiveType(tuple_inputs[i], prim::kPrimPartial)) {
             const auto &func_graph = GetFuncGraphFromPartial(tuple_inputs[i]);
             std::vector<AnfNodePtr> parameters;
-            for (const auto &input : tuple_inputs[i]->cast<CNodePtr>()->inputs()) {
-              parameters.emplace_back(input);
+            const auto &partial_inputs = tuple_inputs[i]->cast<CNodePtr>()->inputs();
+            for (size_t i = kPartialInputStartPos; i < partial_inputs.size(); ++i) {
+              parameters.emplace_back(partial_inputs[i]);
             }
             for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
               parameters.emplace_back(inputs[i]);
