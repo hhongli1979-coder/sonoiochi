@@ -39,6 +39,9 @@ TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index,
   // Put device tensor into host tensor.
   const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
   tensor->set_device_address(device_tensor);
+  MS_LOG(ERROR) << "hello boy ***************************************** CreateOutputTensor device_address ref:"
+                << device_tensor->ref_count()
+                << " is ptr empty:" << ((device_tensor->GetPtr() == nullptr) ? "true" : "false");
 
   return tensor;
 }
