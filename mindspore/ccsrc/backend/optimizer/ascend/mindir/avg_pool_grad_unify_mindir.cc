@@ -84,7 +84,7 @@ std::vector<std::vector<float>> GetAssistInputMatrix(const std::vector<int64_t> 
   std::vector<float> tmp_one_vector(in_shape_after_padding_2d[1], 1.0);
   for (int64_t i = 0; i < in_shape_after_padding_2d[1]; ++i) {
     if (i < pad_left || i >= (in_shape_after_padding_2d[1] - pad_right)) {
-      tmp_one_vector[i] = 0.0;
+      tmp_one_vector[static_cast<size_t>(i)] = 0.0;
     }
   }
   for (int64_t i = 0; i < in_shape_after_padding_2d[0]; ++i) {
@@ -116,13 +116,15 @@ ValueNodePtr CreateMeanMatrixValueNode(const FuncGraphPtr &func_graph, const std
   for (int64_t h = 0; h < h_output; ++h) {
     for (int64_t w = 0; w < w_output; ++w) {
       float curr_sum = 0;
-      for (int64_t i = h * stride[DIM2]; i < h * stride[DIM2] + k_size[DIM2]; ++i) {
-        for (int64_t j = w * stride[DIM3]; j < w * stride[DIM3] + k_size[DIM3]; ++j) {
+      size_t start_i = static_cast<size_t>(h * stride[DIM2]);
+      for (size_t i = start_i; i < start_i + static_cast<size_t>(k_size[DIM2]); ++i) {
+        size_t start_j = static_cast<size_t>(w * stride[DIM3]);
+        for (size_t j = start_j; j < start_j + static_cast<size_t>(k_size[DIM3]); ++j) {
           curr_sum += assist_input_matrix[i][j];
         }
       }
       if (curr_sum > 0) {
-        hw_output[h * w_output + w] = 1.0 / curr_sum;
+        hw_output[static_cast<size_t>(h * w_output + w)] = 1.0 / curr_sum;
       }
     }
   }
@@ -131,9 +133,9 @@ ValueNodePtr CreateMeanMatrixValueNode(const FuncGraphPtr &func_graph, const std
   std::vector<int64_t> output_shape = {x_shape[0], x_shape[1], h_output, w_output};
   auto output_size = std::accumulate(output_shape.begin(), output_shape.end(), int64_t(1), std::multiplies<int64_t>());
   std::vector<float> output(output_size, 0.0);
-  for (int64_t i = 0; i < output_shape[0] * output_shape[1]; ++i) {
+  for (size_t i = 0; i < LongToSize(output_shape[0] * output_shape[1]); ++i) {
     size_t src_size = hw_output.size() * kFloat32Len;
-    size_t dst_size = output_shape[DIM2] * output_shape[DIM3] * kFloat32Len;
+    size_t dst_size = static_cast<size_t>(output_shape[DIM2] * output_shape[DIM3]) * kFloat32Len;
     auto ret = memcpy_s(&output[i * hw_output.size()], dst_size, &hw_output[0], src_size);
     if (ret != 0) {
       MS_LOG(EXCEPTION) << "memcpy_s error, errorno(" << ret << ")";
