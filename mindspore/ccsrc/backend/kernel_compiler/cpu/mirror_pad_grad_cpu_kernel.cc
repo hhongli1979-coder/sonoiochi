@@ -151,9 +151,9 @@ void MirrorPadGradCPUKernel::MirrorPadGrad_Width_Height(const size_t size, const
   int ap1_y = paddings[HEIGHT + TOP];
   int ap2_y = paddings[HEIGHT + TOP] + dx_height - 1;
   for (size_t pos = 0; pos < size; ++pos) {
-    int dx_block_num = (pos / dx_width) / dx_height;
-    const int grad_x = (pos % dx_width) + paddings[WIDTH + LEFT];
-    const int grad_y = ((pos / dx_width) % dx_height) + paddings[HEIGHT + TOP];
+    int dx_block_num = (SizeToLong(pos) / dx_width) / dx_height;
+    const int grad_x = (SizeToLong(pos) % dx_width) + paddings[WIDTH];
+    const int grad_y = ((SizeToLong(pos) / dx_width) % dx_height) + paddings[HEIGHT];
     dx[pos] = interim_dy[(dx_block_num * dy_height + grad_y) * dy_width + grad_x];
     int x_dist_1 = (ap1_x - grad_x - mode);
     int y_dist_1 = (ap1_y - grad_y - mode);
