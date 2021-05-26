@@ -42,7 +42,8 @@ void LoopCountActor::SendOutput(OpContext<DeviceTensor> *context) {
     std::string error_info = "Erase input controls failed: " + GetAID().Name();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
   }
-
+  MS_LOG(ERROR) << "hello boy ***************************************** loop count actor,current count:"
+                << current_count_ << " total:" << loop_count_;
   current_count_++;
   MS_LOG(INFO) << "Loop count actor(" << GetAID().Name() << ") running, loop count: " << loop_count_
                << ", current count: " << current_count_;
@@ -51,6 +52,7 @@ void LoopCountActor::SendOutput(OpContext<DeviceTensor> *context) {
   Async(output_aid_, &OutputActor::CollectLoopCount, current_count_, context);
 
   if (current_count_ == loop_count_) {
+    MS_LOG(ERROR) << "hello boy ***************************************** loop count actor return";
     current_count_ = 0;
     return;
   }

@@ -45,6 +45,7 @@ TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index,
 }  // namespace
 
 void OutputActor::CollectLoopCount(size_t loop_count, OpContext<DeviceTensor> *context) {
+  MS_LOG(ERROR) << "hello boy *************************************** output actor CollectLoopCount";
   MS_EXCEPTION_IF_NULL(context);
   current_count_ = loop_count;
   if (loop_count_ == current_count_) {
@@ -102,22 +103,27 @@ void OutputActor::CollectLoopCount(size_t loop_count, OpContext<DeviceTensor> *c
 
 void OutputActor::CollectOutput(const AnfNodePtr &output_node, size_t output_index, size_t output_position,
                                 OpContext<DeviceTensor> *context) {
+  MS_LOG(ERROR) << "hello boy *************************************** output actor CollectOutput";
   MS_EXCEPTION_IF_NULL(output_node);
   MS_EXCEPTION_IF_NULL(context);
 
   // Collect the output result in the last loop which is represented by "loop_count_ - current_count_ == 1".
   if (loop_count_ - current_count_ != 1) {
+    MS_LOG(ERROR) << "hello boy *************************************** output actor CollectOutput";
     return;
   }
 
+  MS_LOG(ERROR) << "hello boy *************************************** output actor CollectOutput";
   if (output_position >= outputs_.size()) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "The input index is of range.");
   }
+  MS_LOG(ERROR) << "hello boy *************************************** output actor CollectOutput";
   outputs_[output_position] = CreateOutputTensor(output_node, output_index, output_position);
   current_outputs_num_++;
 
   // Save the output nodes to clear the device tensor in the running end.
   output_nodes_[output_position] = KernelWithIndex(output_node, output_index);
+  MS_LOG(ERROR) << "hello boy *************************************** output actor CollectOutput";
   // There is no loop count actor in step mode, need trigger call CollectLoopCount to replace old output device tensors.
   if (!need_loop_count_ && (current_outputs_num_ + device_tensor_store_keys_.size() == outputs_num_)) {
     CollectLoopCount(++current_count_, context);
