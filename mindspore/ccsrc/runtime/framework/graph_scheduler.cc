@@ -610,8 +610,8 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   GetFrontToBackendParameterMap(graph_compiler_info, &front_to_backend_parameter);
   for (const auto &node_pair : front_to_backend_parameter) {
     MS_LOG(ERROR) << "hello boy ************************************** front to backend, front:"
-                  << AnfAlgo::GetNodeDebugString(node_pair->first)
-                  << " end:" << AnfAlgo::GetNodeDebugString(node_pair->second->second);
+                  << AnfAlgo::GetNodeDebugString(node_pair.first)
+                  << " end:" << AnfAlgo::GetNodeDebugString(node_pair.second.second);
   }
 
   const auto &actor_set = Build(graph_compiler_info, front_to_backend_parameter, strategy);
