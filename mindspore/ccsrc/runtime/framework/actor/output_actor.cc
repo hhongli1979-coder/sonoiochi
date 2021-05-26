@@ -91,7 +91,8 @@ void OutputActor::CollectLoopCount(size_t loop_count, OpContext<DeviceTensor> *c
         new_device_tensor->ResetRefCount();
         AnfAlgo::SetOutputAddr(new_device_tensor, output_index, output_node.get());
         MS_LOG(ERROR) << "hello boy ************************************ output device tensor ref:"
-                      << new_device_tensor->ref_count();
+                      << new_device_tensor->ref_count()
+                      << " is ptr empty:" << ((new_device_tensor->GetPtr() == nullptr) ? "true" : "false");
       }
     }
 
