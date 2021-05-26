@@ -2177,7 +2177,7 @@ OpActor<DeviceTensor> *GraphScheduler::FetchActor(const std::string actor_name) 
 
 void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_compiler_info,
                                                  const FrontToBackendNodeWithContext &front_to_backend_parameter) {
-  std::unordered_map<FuncGraphPtr, std::vector<AnfNodePtr>> graph_to_real_parameters;
+  std::unordered_map<FuncGraphPtr, std::vector<std::vector<AnfNodePtr>>> graph_to_real_parameters;
 
   for (const auto &control_node : graph_compiler_info.control_nodes_) {
     const auto &cnode = control_node->cast<CNodePtr>();
@@ -2190,26 +2190,32 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
         for (size_t i = kSwitchTrueBranchPos; i < kSwitchInputNum; ++i) {
           const auto &partial_node = switch_inputs[kSwitchTrueBranchPos];
           const auto &func_graph = GetFuncGraphFromPartial(partial_node);
+          std::vector<AnfNodePtr> parameters;
           for (const auto &input : partial_node->cast<CNodePtr>()->inputs()) {
-            graph_to_real_parameters[func_graph].emplace_back(input);
+            parameters.emplace_back(input);
           }
+          graph_to_real_parameters[func_graph].emplace_back(parameters);
         }
       } else if (AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitchLayer)) {
         auto tuple_inputs = switch_inputs[kSwitchLayerBranchPos]->cast<CNodePtr>()->inputs();
         for (size_t i = kMakeTupleInputStartPos; i < tuple_inputs.size(); ++i) {
           if (AnfAlgo::CheckPrimitiveType(tuple_inputs[i], prim::kPrimPartial)) {
             const auto &func_graph = GetFuncGraphFromPartial(tuple_inputs[i]);
+            std::vector<AnfNodePtr> parameters;
             for (const auto &input : tuple_inputs[i]->cast<CNodePtr>()->inputs()) {
-              graph_to_real_parameters[func_graph].emplace_back(input);
+              parameters.emplace_back(input);
             }
             for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
-              graph_to_real_parameters[func_graph].emplace_back(inputs[i]);
+              parameters.emplace_back(inputs[i]);
             }
+            graph_to_real_parameters[func_graph].emplace_back(parameters);
           } else if (tuple_inputs[i]->isa<ValueNode>() && IsValueNode<FuncGraph>(tuple_inputs[i])) {
             const auto &func_graph = GetValueNode<FuncGraphPtr>(tuple_inputs[i]);
+            std::vector<AnfNodePtr> parameters;
             for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
-              graph_to_real_parameters[func_graph].emplace_back(inputs[i]);
+              parameters.emplace_back(inputs[i]);
             }
+            graph_to_real_parameters[func_graph].emplace_back(parameters);
           }
         }
       } else {
@@ -2217,9 +2223,11 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
       }
     } else if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
       const auto &func_graph = GetValueNode<FuncGraphPtr>(inputs[0]);
+      std::vector<AnfNodePtr> parameters;
       for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
-        graph_to_real_parameters[func_graph].emplace_back(inputs[i]);
+        parameters.emplace_back(inputs[i]);
       }
+      graph_to_real_parameters[func_graph].emplace_back(parameters);
     } else {
       MS_LOG(EXCEPTION) << "Unable to identify call node" << inputs[0]->DebugString();
     }
