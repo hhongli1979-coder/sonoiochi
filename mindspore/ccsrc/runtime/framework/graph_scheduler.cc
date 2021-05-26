@@ -1179,9 +1179,10 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(
       }
 
       auto func_graph = control_node->func_graph();
+      /*
       if (func_graph->output()->isa<Parameter>()) {
         continue;
-      }
+      }*/
       auto actor_name = func_graph->ToString();
       std::vector<AnfNodePtr> parameters;
       for (const auto &parameter : func_graph->parameters()) {
