@@ -101,38 +101,6 @@ void SoftmaxLastAxis(const float *src, float *dst, int batch, int channel) {
   SumAndDiv(dst, dst, batch, channel);
 }
 
-void SoftMaxSimple(const float *input_ptr, float *output_ptr, float *sum_data, int outter_size, int size) {
-  for (int i = 0; i < outter_size; i++) {
-    int outter_offset = i * size;
-    int sum_outter_offset = i;
-    int inner_offset = outter_offset;
-    float max_data = input_ptr[inner_offset];
-    for (int j = 0; j < size; j++) {
-      int axis_offset = inner_offset + j;
-      max_data = max_data > input_ptr[axis_offset] ? max_data : input_ptr[axis_offset];
-    }
-    for (int j = 0; j < size; j++) {
-      int axis_offset = inner_offset + j;
-      output_ptr[axis_offset] = exp(input_ptr[axis_offset] - max_data);
-    }
-    float _sum_data = 0;
-    for (int j = 0; j < size; j++) {
-      int axis_offset = inner_offset + j;
-      _sum_data += output_ptr[axis_offset];
-    }
-    sum_data[sum_outter_offset] = _sum_data;
-  }
-  for (int i = 0; i < outter_size; i++) {
-    int outter_offset = i * size;
-    int sum_outter_offset = i;
-    for (int j = 0; j < size; j++) {
-      int axis_offset = outter_offset + j;
-      int inner_offset = axis_offset;
-      output_ptr[inner_offset] = output_ptr[inner_offset] / sum_data[sum_outter_offset];
-    }
-  }
-}
-
 // output = exp(input) / reduce_sum(exp(input), axis)
 void Softmax(const float *input_ptr, float *output_ptr, float *sum_data, const SoftmaxParameter *parameter) {
   int axis = parameter->axis_;
@@ -147,16 +115,13 @@ void Softmax(const float *input_ptr, float *output_ptr, float *sum_data, const S
   for (int i = axis + 1; i < n_dim; i++) {
     inner_size *= input_shape[i];
   }
-  if (inner_size == 1) {
-    SoftMaxSimple(input_ptr, output_ptr, sum_data, outter_size, input_shape[axis]);
-    return;
-  }
   for (int i = 0; i < outter_size; i++) {
     int outter_offset = i * input_shape[axis] * inner_size;
     int sum_outter_offset = i * inner_size;
     for (int k = 0; k < inner_size; k++) {
       int inner_offset = outter_offset + k;
       float max_data = input_ptr[inner_offset];
+      sum_data[k + sum_outter_offset] = 0;
       for (int j = 0; j < input_shape[axis]; j++) {
         int axis_offset = inner_offset + j * inner_size;
         max_data = max_data > input_ptr[axis_offset] ? max_data : input_ptr[axis_offset];
@@ -164,13 +129,8 @@ void Softmax(const float *input_ptr, float *output_ptr, float *sum_data, const S
       for (int j = 0; j < input_shape[axis]; j++) {
         int axis_offset = inner_offset + j * inner_size;
         output_ptr[axis_offset] = exp(input_ptr[axis_offset] - max_data);
+        sum_data[k + sum_outter_offset] += output_ptr[axis_offset];
       }
-      float _sum_data = 0;
-      for (int j = 0; j < input_shape[axis]; j++) {
-        int axis_offset = inner_offset + j * inner_size;
-        _sum_data += output_ptr[axis_offset];
-      }
-      sum_data[k + sum_outter_offset] = _sum_data;
     }
   }
   for (int i = 0; i < outter_size; i++) {
