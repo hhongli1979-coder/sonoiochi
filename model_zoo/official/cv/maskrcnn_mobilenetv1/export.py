@@ -18,7 +18,7 @@ import numpy as np
 
 from mindspore import Tensor, context, load_checkpoint, export, load_param_into_net
 
-from src.network_define import MaskRcnn_Mobilenetv1_Infer
+from src.maskrcnn_mobilenetv1.mask_rcnn_mobilenetv1 import MaskRcnn_Mobilenetv1_Infer
 from src.config import config
 
 parser = argparse.ArgumentParser(description="maskrcnn mobilnetv1 export")
