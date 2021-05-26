@@ -56,8 +56,8 @@ int NegGradCPUKernelFp16::DoNegGrad(int task_id) {
 int NegGradCPUKernelFp16::ReSize() { return RET_OK; }
 
 int NegGradCPUKernelFp16::Run() {
-  auto ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, NegGradRun, this,
-                            thread_count_);
+  int ret = static_cast<const lite::InnerContext *>(this->context_)
+                 ->thread_pool_-> ParallelLaunch(NegGradRun, this,thread_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "parallel launch fail!ret: " << ret;
     return ret;

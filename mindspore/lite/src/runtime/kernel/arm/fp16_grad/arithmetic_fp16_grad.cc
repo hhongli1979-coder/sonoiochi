@@ -76,8 +76,8 @@ int ArithmeticGradRunFp16(void *cdata, int task_id) {
 }
 
 int ArithmeticGradCPUKernelFp16::Run() {
-  int error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_,
-                                  ArithmeticGradRunFp16, this, 1);
+  int error_code = static_cast<const lite::InnerContext *>(this->context_)
+                 ->thread_pool_->ParallelLaunch(ArithmeticGradRunFp16, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Arithmetic Grad function error error_code[" << error_code << "]";
     return RET_ERROR;

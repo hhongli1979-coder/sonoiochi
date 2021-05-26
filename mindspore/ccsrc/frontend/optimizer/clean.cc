@@ -38,6 +38,8 @@ using mindspore::abstract::AbstractSparseTensor;
 using mindspore::abstract::AbstractTuple;
 using mindspore::abstract::AbstractUndetermined;
 
+static constexpr size_t kDictInputSize = 2;
+
 static AbstractBasePtr Reabs(const AbstractBasePtr &t) {
   if (t == nullptr) {
     return nullptr;
@@ -96,9 +98,10 @@ AnfNodePtr ConvertGetAttrToTupleGetItem(const CNodePtr &node) {
   const auto &inputs = node->inputs();
   // Inputs should be [getattr, data, attribute]
   MS_ASSERT(inputs.size() == 3 && "GetAttr should have three inputs.");
-
-  AnfNodePtr data = inputs[1];
-  AnfNodePtr cons = inputs[2];
+  constexpr size_t data_index = 1;
+  constexpr size_t attribute_index = 2;
+  AnfNodePtr data = inputs[data_index];
+  AnfNodePtr cons = inputs[attribute_index];
   MS_EXCEPTION_IF_NULL(data);
   MS_EXCEPTION_IF_NULL(cons);
 
@@ -138,9 +141,10 @@ AnfNodePtr ConvertDictGetItemToTupleGetItem(const CNodePtr &node) {
   // Inputs should be [dict_getitem, dict, item]
   const auto &inputs = node->inputs();
   MS_ASSERT(inputs.size() == 3 && "DictGetItem should have three inputs.");
-
-  AnfNodePtr data = inputs[1];
-  AnfNodePtr cons = inputs[2];
+  constexpr size_t data_index = 1;
+  constexpr size_t cons_index = 2;
+  AnfNodePtr data = inputs[data_index];
+  AnfNodePtr cons = inputs[cons_index];
   MS_EXCEPTION_IF_NULL(data);
   MS_EXCEPTION_IF_NULL(cons);
 
@@ -176,9 +180,12 @@ AnfNodePtr ConvertDictSetItemToTupleSetItem(const CNodePtr &node) {
   const auto &inputs = node->inputs();
   MS_ASSERT(inputs.size() == 4 && "DictSetItem should have three inputs.");
 
-  AnfNodePtr data = inputs[1];
-  AnfNodePtr cons = inputs[2];
-  AnfNodePtr item_value = inputs[3];
+  const size_t data_index = 1;
+  const size_t cons_index = 2;
+  const size_t item_value_index = 3;
+  AnfNodePtr data = inputs[data_index];
+  AnfNodePtr cons = inputs[cons_index];
+  AnfNodePtr item_value = inputs[item_value_index];
   MS_EXCEPTION_IF_NULL(data);
   MS_EXCEPTION_IF_NULL(cons);
 
@@ -267,7 +274,8 @@ AnfNodePtr ConvertListGetItemToTupleGetItem(const CNodePtr &node) {
 
   const auto &inputs = node->inputs();
   // Inputs should be [list_getitem, list, item]
-  if (inputs.size() < 3) {
+  const size_t list_getitem_inputs_size = 3;
+  if (inputs.size() < list_getitem_inputs_size) {
     MS_LOG(EXCEPTION) << "Node's input number < 3.";
   }
 
@@ -286,13 +294,17 @@ AnfNodePtr ConvertListSetItemToTupleSetItem(const CNodePtr &node) {
 
   const auto &inputs = node->inputs();
   // Inputs should be [list_setitem, list, index, item]
-  if (inputs.size() < 4) {
+  const size_t list_setitem_inputs_size = 4;
+  if (inputs.size() < list_setitem_inputs_size) {
     MS_LOG(EXCEPTION) << "Node's input number < 4.";
   }
 
-  AnfNodePtr data = inputs[1];
-  AnfNodePtr cons = inputs[2];
-  AnfNodePtr value = inputs[3];
+  const size_t data_index = 1;
+  const size_t cons_index = 2;
+  const size_t value_index = 3;
+  AnfNodePtr data = inputs[data_index];
+  AnfNodePtr cons = inputs[cons_index];
+  AnfNodePtr value = inputs[value_index];
 
   return node->func_graph()->NewCNode({NewValueNode(prim::kPrimTupleSetItem), data, cons, value});
 }
@@ -307,7 +319,7 @@ AnfNodePtr EraseMakeDictNode(const CNodePtr &node) {
 AnfNodePtr EraseDictGetValues(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   const auto &inputs = node->inputs();
-  MS_ASSERT(inputs.size() == 2 && "DictGetValues should have two inputs");
+  MS_ASSERT(inputs.size() == kDictInputSize && "DictGetValues should have two inputs");
   return inputs[1];
 }
 
@@ -324,7 +336,8 @@ AnfNodePtr EraseExtractKeywordArg(const CNodePtr &node) {
   const auto &inputs = node->inputs();
   // Inputs should be [extract_keyword_arg, arg, key]
   MS_ASSERT(inputs.size() == 3 && "ExtractKeyword should have three inputs");
-  return inputs[2];
+  constexpr size_t key_index = 2;
+  return inputs[key_index];
 }
 
 ValueTuplePtr ConvertValueListToValueTuple(const ValueListPtr &value_list, int64_t depth) {
@@ -565,7 +578,8 @@ static std::vector<AnfNodePtr> ExpandTuplesC(const FuncGraphPtr &graph, const st
     for (auto &elem : abs_tuple->elements()) {
       auto c_node = graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), input, NewValueNode(idx)});
       AbstractBasePtr aptr = std::make_shared<AbstractScalar>(std::make_shared<Int64Imm>(idx));
-      c_node->input(2)->set_abstract(aptr);
+      constexpr size_t scalar_index = 2;
+      c_node->input(scalar_index)->set_abstract(aptr);
       c_node->set_abstract(elem);
       new_input.emplace_back(c_node);
       idx++;

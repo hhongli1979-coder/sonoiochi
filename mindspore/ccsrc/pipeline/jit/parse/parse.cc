@@ -411,7 +411,8 @@ FunctionBlockPtr Parser::ParseExpr(const FunctionBlockPtr &block, const py::obje
 LocationPtr Parser::GetLocation(const py::object &node) const {
   MS_EXCEPTION_IF_NULL(ast_);
   py::list ret = ast_->CallParserObjMethod(PYTHON_PARSE_GET_LOCATION, node);
-  if (ret.size() < 5) {
+  constexpr size_t list_size = 5;
+  if (ret.size() < list_size) {
     MS_LOG(EXCEPTION) << "List size should not be less than 5.";
   }
   // Refer to Location::Location() for each member of ret: line, column, line_end, column_end.
@@ -519,20 +520,16 @@ AnfNodePtr Parser::ParseConstant(const FunctionBlockPtr &, const py::object &nod
   py::object obj = python_adapter::GetPyObjAttr(node, "value");
   if (py::isinstance<py::bool_>(obj)) {
     MS_LOG(INFO) << "The Constant is bool:" << (std::string)py::str(obj);
-    auto data = py::cast<bool>(obj);
-    return NewValueNode(data);
+    return NewValueNode(py::cast<bool>(obj));
   } else if (py::isinstance<py::int_>(obj)) {
     MS_LOG(INFO) << "The Constant is int64_t:" << (std::string)py::str(obj);
-    auto data = py::cast<int64_t>(obj);
-    return NewValueNode(data);
+    return NewValueNode(py::cast<int64_t>(obj));
   } else if (py::isinstance<py::float_>(obj)) {
     MS_LOG(INFO) << "The Constant is float:" << (std::string)py::str(obj);
-    auto data = py::cast<float>(obj);
-    return NewValueNode(data);
+    return NewValueNode(py::cast<float>(obj));
   } else if (py::isinstance<py::str>(obj)) {
     MS_LOG(INFO) << "The Constant is string:" << (std::string)py::str(obj);
-    auto data = py::cast<std::string>(obj);
-    return NewValueNode(data);
+    return NewValueNode(py::cast<std::string>(obj));
   } else if (py::isinstance<py::none>(obj)) {
     MS_LOG(INFO) << "The Constant is none:" << (std::string)py::str(obj);
     return NewValueNode(kNone);
