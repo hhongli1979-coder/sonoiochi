@@ -2195,8 +2195,9 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
           const auto &func_graph = GetFuncGraphFromPartial(partial_node);
           MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
           std::vector<AnfNodePtr> parameters;
-          for (const auto &input : partial_node->cast<CNodePtr>()->inputs()) {
-            parameters.emplace_back(input);
+          const auto &partial_inputs = partial_node->cast<CNodePtr>()->inputs();
+          for (size_t i = 1; i < partial_inputs.size();++i) {
+            parameters.emplace_back(partial_inputs[i]);
           }
           MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
           graph_to_real_parameters[func_graph].emplace_back(parameters);
