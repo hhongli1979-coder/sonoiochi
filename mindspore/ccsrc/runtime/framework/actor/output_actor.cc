@@ -120,7 +120,8 @@ void OutputActor::CollectOutput(const AnfNodePtr &output_node, size_t output_ind
   if (output_position >= outputs_.size()) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "The input index is of range.");
   }
-  MS_LOG(ERROR) << "hello boy *************************************** output actor CollectOutput";
+  MS_LOG(ERROR) << "hello boy *************************************** output actor CollectOutput, pos:"
+                << output_position << " node:" << AnfAlgo::GetNodeDebugString(output_node) << " index:" << output_index;
   outputs_[output_position] = CreateOutputTensor(output_node, output_index, output_position);
   current_outputs_num_++;
 
