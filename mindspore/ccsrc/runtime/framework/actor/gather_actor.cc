@@ -24,6 +24,11 @@
 namespace mindspore {
 namespace runtime {
 
+GatherActor::GatherActor(const std::string &name, const std::vector<AnfNodePtr> &parameters, const AID loop_count_aid)
+    : OpActor(name), data_nodes_(parameters), loop_count_aid_(loop_count_aid) {
+  input_datas_num_ = data_nodes_.size();
+}
+
 size_t GatherActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
   const auto &iter = find(data_nodes_.begin(), data_nodes_.end(), data_node);
   if (iter == data_nodes_.end()) {
@@ -31,47 +36,6 @@ size_t GatherActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
                       << " is not exist in gather actor:" << GetAID();
   }
   return iter - data_nodes_.begin();
-}
-
-void GatherActor::Initialize(const FrontToBackendNodeWithContext &front_to_backend_parameter) {
-  input_datas_num_ = data_nodes_.size();
-  device_tensors_.resize(input_datas_num_);
-  device_contexts_.resize(input_datas_num_);
-  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize num:" << input_datas_num_;
-
-  for (size_t i = 0; i < input_datas_num_; ++i) {
-    MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
-    const auto &node = data_nodes_[i];
-    auto iter = front_to_backend_parameter.find(node);
-    if (iter == front_to_backend_parameter.end()) {
-      MS_LOG(EXCEPTION) << "Cannot find backend node of front node:" << AnfAlgo::GetNodeDebugString(node);
-    }
-    const auto &backend_node = iter->second.first;
-    auto device_context = iter->second.second;
-
-    MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
-    TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(backend_node, 0);
-    MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
-    if (output_type_id == kTypeUnknown) {
-      MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
-      output_type_id = AnfAlgo::GetOutputInferDataType(backend_node, 0);
-      MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
-    }
-
-    MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
-    size_t tensor_size = AnfAlgo::GetOutputTensorMemSize(backend_node, 0);
-    MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
-    const std::string format = AnfAlgo::GetOutputFormat(backend_node, 0);
-    MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize format:" << format;
-    device_tensors_[i] = device_context->CreateDeviceAddress(nullptr, tensor_size, format, output_type_id);
-    device_tensors_[i]->set_ref_count(60);
-    device_tensors_[i]->set_original_ref_count(30);
-    MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
-    device_contexts_[i] = device_context;
-    MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
-  }
-
-  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::Initialize";
 }
 
 void GatherActor::RunOpData(OpDataPtr<DeviceTensor> input_data, OpContext<DeviceTensor> *context) {
@@ -88,8 +52,6 @@ void GatherActor::RunOpData(OpDataPtr<DeviceTensor> input_data, OpContext<Device
     FetchInputDeviceTensor(context);
     MS_LOG(ERROR) << "hello boy ************************************** GatherActor::RunOpData";
     SendOutput(context);
-    MS_LOG(ERROR) << "hello boy ************************************** GatherActor::RunOpData";
-    FreeMemory(context);
     MS_LOG(ERROR) << "hello boy ************************************** GatherActor::RunOpData";
   }
 }
@@ -124,6 +86,10 @@ void GatherActor::SendOutput(OpContext<DeviceTensor> *context) const {
 void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
 
+  if (input_device_tensors_.empty()) {
+    input_device_tensors_.resize(input_size);
+  }
+
   MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FetchInputDeviceTensor";
   auto data_iter = input_op_datas_.find(context->sequential_num_);
   if (data_iter != input_op_datas_.end()) {
@@ -131,15 +97,7 @@ void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
       MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FetchInputDeviceTensor index:"
                     << input_data->index_ << "  vector size:" << device_tensors_.size();
       MS_EXCEPTION_IF_NULL(input_data);
-      MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FetchInputDeviceTensor";
-      MS_EXCEPTION_IF_NULL(input_data->data_);
-      auto src_ptr = input_data->data_->GetMutablePtr();
-      MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FetchInputDeviceTensor";
-      MS_EXCEPTION_IF_NULL(src_ptr);
-      device_tensors_[input_data->index_]->set_ptr(src_ptr);
-      MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FetchInputDeviceTensor";
-      input_data->data_->Reset();
-      MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FetchInputDeviceTensor";
+      input_device_tensors_[input_data->index_] = input_data->data_;
     }
   }
 
@@ -174,21 +132,6 @@ bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
   }
   MS_LOG(ERROR) << "hello boy ************************************** GatherActor::CheckLaunchCondition";
   return true;
-}
-
-void GatherActor::FreeMemory(OpContext<DeviceTensor> *context) {
-  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FreeMemory";
-  auto data_iter = input_op_datas_.find(context->sequential_num_);
-  auto data_list = data_iter->second;
-  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FreeMemory";
-  std::vector<DeviceTensor *> free_list;
-  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FreeMemory";
-  for_each(data_list.begin(), data_list.end(), [&free_list](auto data) { free_list.emplace_back(data->data_); });
-  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FreeMemory";
-  Async(memory_manager_aid_, &MemoryManagerActor::FreeMemory, free_list, device_contexts_[0], context);
-  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FreeMemory";
-  input_op_datas_.erase(context->sequential_num_);
-  MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FreeMemory";
 }
 
 }  // namespace runtime

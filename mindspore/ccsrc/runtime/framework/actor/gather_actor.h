@@ -37,16 +37,10 @@ using FrontToBackendNodeWithContext = std::unordered_map<AnfNodePtr, std::pair<A
 // Gather actor is the entrance of sub funcgraph. Graph input is sent to it and sent to other actors by gather actor.
 class GatherActor : public OpActor<DeviceTensor> {
  public:
-  GatherActor(const std::string &name, const std::vector<AnfNodePtr> &parameters, const AID memory_manager_aid,
-              const AID loop_count_aid)
-      : OpActor(name),
-        data_nodes_(parameters),
-        memory_manager_aid_(memory_manager_aid),
-        loop_count_aid_(loop_count_aid) {}
+  GatherActor(const std::string &name, const std::vector<AnfNodePtr> &parameters, const AID loop_count_aid);
   ~GatherActor() override = default;
 
-  void Initialize(const FrontToBackendNodeWithContext &front_to_backend_parameter);
-
+  // Get the index of the parameter, the data_node needs to be the front node.
   size_t FetchDataNodePosition(const AnfNodePtr &data_node) const;
 
   // The kernel actor run when receive the input data.
@@ -59,12 +53,11 @@ class GatherActor : public OpActor<DeviceTensor> {
   // Check whether satisfy the condition for launch.
   bool CheckLaunchCondition(OpContext<DeviceTensor> *context) const;
   void SendOutput(OpContext<DeviceTensor> *context) const;
-  void FreeMemory(OpContext<DeviceTensor> *context);
 
-  // The input device tensor transfers the real address of the device to it.
-  std::vector<DeviceTensorPtr> device_tensors_;
-  // The device contexts corresponding to the data nodes.
-  std::vector<const DeviceContext *> device_contexts_;
+  // The device tensors for launch.
+  std::vector<DeviceTensor *> input_device_tensors_;
+
+  DeviceContext *device_contexts_;
 
   std::vector<OpArrowPtr> output_result_arrows_;
 
@@ -75,8 +68,6 @@ class GatherActor : public OpActor<DeviceTensor> {
   // The dependent input controls number.
   size_t input_controls_num_{0};
 
-  // The id of memory manager actor. Send message to it for alloc and free memory during the kernel launch.
-  const AID memory_manager_aid_;
   const AID loop_count_aid_;
 
   // When the result of the graph is sent to the output actor, the gather actor of the graph needs

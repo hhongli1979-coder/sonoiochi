@@ -1195,10 +1195,9 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(
       if (actor == nullptr) {
         MS_LOG(EXCEPTION) << "Cannot find loop count actor by name:" << loop_count_actor_name;
       }
-      auto gather_actor = std::make_shared<GatherActor>(actor_name, parameters, memory_manager_aid_, actor->GetAID());
+      auto gather_actor = std::make_shared<GatherActor>(actor_name, parameters, actor->GetAID());
       MS_LOG(ERROR) << "hello boy ********************************************** build a gather actor:" << actor_name;
       InsertActor(gather_actor.get());
-      gather_actor->Initialize(front_to_backend_parameter);
       gather_actors.emplace_back(gather_actor);
     }
   }
@@ -1950,6 +1949,17 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
     auto branch_id = SizeToInt(i) + kSubBranchStartID;
     if (AnfAlgo::CheckPrimitiveType(outputs[i], prim::kPrimSwitch)) {
       MS_LOG(ERROR) << "hello boy **************************************** this is a switch output";
+      auto actor = FetchActor(outputs[i]->fullname_with_scope());
+      if (actor == nullptr) {
+        MS_LOG(EXCEPTION) << "Cannot find switch actor of switch node:" << AnfAlgo::GetNodeDebugString(outputs[i]);
+      }
+      auto switch_actor = dynamic_cast<SwitchActor *>(actor);
+      for (size_t i = 0; i < switch_actor->output_branch_arrows_; ++i) {
+        if (switch_actor->output_branch_arrows_[i].empty()) {
+          auto op_arrow = std::make_shared<OpArrow>(0, to_actor->GetAID(), iter->second);
+          from_actor->output_result_arrows_.emplace_back(op_arrow);
+        }
+      }
       continue;
     }
     auto func_graph = output_func_graphs[i];
