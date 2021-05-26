@@ -2,6 +2,7 @@ include_directories(${LITE_DIR}/micro/coder/)
 set(WRAPPER_DIR ${LITE_DIR}/micro/coder/wrapper/)
 
 set(WRAPPER_SRC
+        ${WRAPPER_DIR}/thread_pool.c
         ${WRAPPER_DIR}/base/common_wrapper.c
         ${WRAPPER_DIR}/base/detection_post_process_base_wrapper.c
         ${WRAPPER_DIR}/base/optimize_handler_wrapper.c
