@@ -45,8 +45,6 @@ class SoftmaxCrossEntropyWithLogitsCPUKernel : public LossKernel {
  private:
   SoftmaxCrossEntropyParameter *param_;
   SoftmaxParameter sm_params_;
-  int inner_size_;
-  int outter_size_;
 };
 
 }  // namespace mindspore::kernel

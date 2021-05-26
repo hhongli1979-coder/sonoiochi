@@ -19,90 +19,6 @@
 #include <float.h>
 #include "nnacl/fp32/exp_fp32.h"
 
-
-void SoftmaxNorm(const float *src, float *dst, int batch, int channel) {
-  int cur_batch_offset = 0;
-  for (int i = 0; i < batch; i++, cur_batch_offset += channel) {
-    int j = 0;
-#ifdef ENABLE_NEON
-    float32x4_t max4 = vdupq_n_f32(-FLT_MAX);
-    int count = (channel / C4NUM) * C4NUM;
-    for (; j < count; j += C4NUM) {
-      float32x4_t input4 = vld1q_f32(src + cur_batch_offset + j);
-      max4 = vmaxq_f32(max4, input4);
-    }
-#ifdef ENABLE_ARM64
-    float max = vmaxvq_f32(max4);
-#else
-    float max = max4[0];
-    for (int m = 1; m < 4; ++m) {
-      max = MSMAX(max, max4[m]);
-    }
-#endif
-#else
-    float max = -FLT_MAX;
-#endif
-    for (; j < channel; j++) {
-      float input = src[cur_batch_offset + j];
-      if (input > max) {
-        max = input;
-      }
-    }
-    int k = 0;
-#ifdef ENABLE_NEON
-    int count2 = (channel / C4NUM) * C4NUM;
-    for (; k < count2; k += C4NUM) {
-      float32x4_t input4 = vld1q_f32(src + cur_batch_offset + k);
-      float32x4_t output4 = vsubq_f32(input4, vdupq_n_f32(max));
-      vst1q_f32(dst + cur_batch_offset + k, output4);
-    }
-#endif
-    for (; k < channel; k++) {
-      int offset = cur_batch_offset + k;
-      dst[offset] = src[offset] - max;
-    }
-  }
-}
-
-void SumAndDiv(const float *src, float *dst, int batch, int channel) {
-  int cur_batch_offset = 0;
-  for (int i = 0; i < batch; i++, cur_batch_offset += channel) {
-    float sum = 0;
-    int j = 0;
-#ifdef ENABLE_NEON
-    float32x4_t sum4 = vdupq_n_f32(0);
-    int count = (channel / C4NUM) * C4NUM;
-    for (; j < count; j += C4NUM) {
-      sum4 = vaddq_f32(sum4, vld1q_f32(src + cur_batch_offset + j));
-    }
-#ifdef ENABLE_ARM64
-    sum = vaddvq_f32(sum4);
-#else
-    sum = sum4[0] + sum4[1] + sum4[2] + sum4[3];
-#endif
-#endif
-    for (; j < channel; j++) {
-      sum += src[cur_batch_offset + j];
-    }
-    int k = 0;
-#ifdef ENABLE_NEON
-    const float div = 1.0f / sum;
-    for (; k < count; k += C4NUM) {
-      vst1q_f32(dst + cur_batch_offset + k, vmulq_n_f32(vld1q_f32(src + cur_batch_offset + k), div));
-    }
-#endif
-    for (; k < channel; k++) {
-      dst[cur_batch_offset + k] = src[cur_batch_offset + k] / sum;
-    }
-  }
-}
-
-void SoftmaxLastAxis(const float *src, float *dst, int batch, int channel) {
-  SoftmaxNorm(src, dst, batch, channel);
-  ExpFp32(dst, dst, batch * channel);
-  SumAndDiv(dst, dst, batch, channel);
-}
-
 void SoftMaxSimple(const float *input_ptr, float *output_ptr, float *sum_data, int outter_size, int size) {
   for (int i = 0; i < outter_size; i++) {
     int outter_offset = i * size;
@@ -136,7 +52,8 @@ void SoftMaxSimple(const float *input_ptr, float *output_ptr, float *sum_data, i
 }
 
 // output = exp(input) / reduce_sum(exp(input), axis)
-void SoftMaxP1(const float *input_ptr, float *output_ptr, float *sum_data, int start, int count, int length, int inner_size ) {
+void SoftMaxP1(const float *input_ptr, float *output_ptr, float *sum_data, int start, int count, int length,
+               int inner_size) {
   for (int i = start; i < start + count; i++) {
     int outter_offset = i * length * inner_size;
     int sum_outter_offset = i * inner_size;
@@ -159,68 +76,14 @@ void SoftMaxP1(const float *input_ptr, float *output_ptr, float *sum_data, int s
       sum_data[k + sum_outter_offset] = _sum_data;
     }
   }
+}
 
-void SoftMaxP2(const float *input_ptr, float *output_ptr, float *sum_data, int start, int count, int length, int inner_size) {
-     for (int i = start; i < start+count; i++) {
+void SoftMaxP2(const float *input_ptr, float *output_ptr, float *sum_data, int start, int count, int length,
+               int inner_size) {
+  for (int i = start; i < start + count; i++) {
     int outter_offset = i * length * inner_size;
     int sum_outter_offset = i * inner_size;
     for (int j = 0; j < length; j++) {
-      int axis_offset = outter_offset + j * inner_size;
-      for (int k = 0; k < inner_size; k++) {
-        int inner_offset = axis_offset + k;
-        output_ptr[inner_offset] = output_ptr[inner_offset] / sum_data[k + sum_outter_offset];
-      }
-    }
-  }
-}
-
-
-
-
-
-void Softmax(const float *input_ptr, float *output_ptr, float *sum_data, const SoftmaxParameter *parameter) {
-  int axis = parameter->axis_;
-  int n_dim = parameter->n_dim_;
-  const int *input_shape = parameter->input_shape_;
-  int inner_size = 1;
-  int outter_size = 1;
-
-  for (int i = 0; i < axis; i++) {
-    outter_size *= input_shape[i];
-  }
-  for (int i = axis + 1; i < n_dim; i++) {
-    inner_size *= input_shape[i];
-  }
-  if (inner_size == 1) {
-    SoftMaxSimple(input_ptr, output_ptr, sum_data, outter_size, input_shape[axis]);
-    return;
-  }
-  for (int i = 0; i < outter_size; i++) {
-    int outter_offset = i * input_shape[axis] * inner_size;
-    int sum_outter_offset = i * inner_size;
-    for (int k = 0; k < inner_size; k++) {
-      int inner_offset = outter_offset + k;
-      float max_data = input_ptr[inner_offset];
-      for (int j = 0; j < input_shape[axis]; j++) {
-        int axis_offset = inner_offset + j * inner_size;
-        max_data = max_data > input_ptr[axis_offset] ? max_data : input_ptr[axis_offset];
-      }
-      for (int j = 0; j < input_shape[axis]; j++) {
-        int axis_offset = inner_offset + j * inner_size;
-        output_ptr[axis_offset] = exp(input_ptr[axis_offset] - max_data);
-      }
-      float _sum_data = 0;
-      for (int j = 0; j < input_shape[axis]; j++) {
-        int axis_offset = inner_offset + j * inner_size;
-        _sum_data += output_ptr[axis_offset];
-      }
-      sum_data[k + sum_outter_offset] = _sum_data;
-    }
-  }
-  for (int i = 0; i < outter_size; i++) {
-    int outter_offset = i * input_shape[axis] * inner_size;
-    int sum_outter_offset = i * inner_size;
-    for (int j = 0; j < input_shape[axis]; j++) {
       int axis_offset = outter_offset + j * inner_size;
       for (int k = 0; k < inner_size; k++) {
         int inner_offset = axis_offset + k;
