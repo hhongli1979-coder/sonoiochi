@@ -18,7 +18,7 @@ import os
 import pytest
 import numpy as np
 from model_zoo.official.cv.maskrcnn.src.maskrcnn.mask_rcnn_r50 import Mask_Rcnn_Resnet50
-from model_zoo.official.cv.maskrcnn.src.config import config
+from model_zoo.official.cv.maskrcnn.src.model_utils.config import config
 
 from mindspore import Tensor, context, export
 
