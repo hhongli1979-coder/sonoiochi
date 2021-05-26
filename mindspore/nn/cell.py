@@ -451,7 +451,7 @@ class Cell(Cell_):
         elif isinstance(value, Cell):
             self._set_attr_for_cell(name, value)
         elif params and name in params:
-            if isinstance(value, Tensor) and self._params[name] is not None:
+            if isinstance(value, Tensor) and self.__params[name] is not None:
                 self._params[name].set_data(value)
             elif value is not None:
                 raise TypeError(f"The type of value should be Parameter or ParameterTuple, "

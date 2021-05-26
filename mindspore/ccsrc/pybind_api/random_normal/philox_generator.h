@@ -53,6 +53,8 @@ class PhiloxGenerator {
   std::array<uint32_t, gResultNum> operator()();
 
  private:
+  const uint64_t shift_num = 32;
+  const uint64_t generate_num = 10;
   std::array<uint32_t, gResultNum> counter_;
   std::array<uint32_t, 2> key_var_;
   static constexpr std::array<uint32_t, gResultNum> keyConstant = {0xD2511F53, 0x9E3779B9, 0xCD9E8D57, 0xBB67AE85};

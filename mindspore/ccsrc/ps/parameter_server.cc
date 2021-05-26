@@ -176,7 +176,7 @@ void ParameterServer::InitEmbeddingTable(
     std::normal_distribution<float> random(0, 0.01);
     if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
       if (param_init_info.param_type_ == kWeight) {
-        InitRandomNormal(0, 0.01, input_shapes, param_init_info.global_seed_, param_init_info.op_seed_, embedding_data);
+        InitRandomNormal(0.01, input_shapes, param_init_info.global_seed_, param_init_info.op_seed_, embedding_data);
       } else if (param_init_info.param_type_ == kAccumulation) {
         for (size_t i = 0; i < total_dims; i++) {
           embedding_data[i] = param_init_info.init_val_;
