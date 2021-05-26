@@ -90,6 +90,8 @@ void OutputActor::CollectLoopCount(size_t loop_count, OpContext<DeviceTensor> *c
         new_device_tensor->set_original_ref_count(device_tensor->original_ref_count());
         new_device_tensor->ResetRefCount();
         AnfAlgo::SetOutputAddr(new_device_tensor, output_index, output_node.get());
+        MS_LOG(ERROR) << "hello boy ************************************ output device tensor ref:"
+                      << new_device_tensor->ref_count();
       }
     }
 

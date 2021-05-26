@@ -226,8 +226,7 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     auto device_address = input_device_tensors_[arrow->from_output_index_];
 
     MS_LOG(ERROR) << "hello boy ************************************** SwitchActor::SendOutput index:" << index
-                  << "  sub index:" << arrow->from_output_index_ << " pos:"
-                  << branch_inputs_pos_[index][arrow->from_output_index_];
+                  << "  sub index:" << arrow->from_output_index_;
     MS_EXCEPTION_IF_NULL(device_address);
 
     auto data = std::make_shared<OpData<DeviceTensor>>(arrow->to_op_id_, device_address, arrow->to_input_index_);
