@@ -2184,7 +2184,7 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
     const auto &inputs = cnode->inputs();
     if (inputs[0]->isa<CNode>()) {
       const auto &switch_cnode = inputs[0]->cast<CNodePtr>();
-      const auto &switch_inputs = cnode->inputs();
+      const auto &switch_inputs = switch_cnode->inputs();
       // switch
       if (AnfAlgo::CheckPrimitiveType(switch_cnode, prim::kPrimSwitch)) {
         MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
