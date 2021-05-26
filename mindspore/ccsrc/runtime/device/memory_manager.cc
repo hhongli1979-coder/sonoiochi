@@ -28,7 +28,7 @@ using mindspore::memreuse::MemReuseUtilPtr;
 namespace mindspore {
 namespace device {
 size_t MemoryManager::GetCommonAlignSize(size_t input_size) {
-  return (input_size + kMemAlignSize + 31) / kMemAlignSize * kMemAlignSize;
+  return (input_size + kMemAlignSize - 1) / kMemAlignSize * kMemAlignSize + 2 * kMemAlignSize;
 }
 
 size_t MemoryManager::GetCommunicationAlignSize(size_t input_size) const {
