@@ -113,7 +113,7 @@ class MS_API NetTrain {
  private:
   // call GenerateInputData or ReadInputFile to init inputTensors
   int LoadInput(Vector<tensor::MSTensor *> *ms_inputs);
-  void CheckSum(mindspore::tensor::MSTensor *tensor, std::string node_type, int id, std::string inout);
+  void CheckSum(mindspore::tensor::MSTensor *tensor, std::string node_type, int id, std::string in_out);
   // call GenerateRandomData to fill inputTensors
   int GenerateInputData(std::vector<mindspore::tensor::MSTensor *> *ms_inputs);
 

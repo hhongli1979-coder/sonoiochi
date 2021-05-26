@@ -360,9 +360,9 @@ static int FilterGradLeftoverArm(const float16_t *x, const float16_t *dy, int i_
         if (((unsigned)(input_row) < (unsigned)(in_h)) && ((unsigned)(input_col) < (unsigned)(in_w))) {
           int offset_x = (input_row * in_w + input_col) * out_ch + i_c;
           int offset_dy = idx * out_ch + i_c;
-          float16x4_t x = vld1_f16(x_addr + offset_x);
+          float16x4_t xv = vld1_f16(x_addr + offset_x);
           float16x4_t dyv = vld1_f16(dy_addr + offset_dy);
-          sum = vfma_f16(sum, x, dyv);
+          sum = vfma_f16(sum, xv, dyv);
         }
       }
     }
