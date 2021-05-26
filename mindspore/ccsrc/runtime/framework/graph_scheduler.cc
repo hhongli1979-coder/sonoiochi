@@ -2190,7 +2190,8 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
         MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
         for (size_t i = kSwitchTrueBranchPos; i < kSwitchInputNum; ++i) {
           const auto &partial_node = switch_inputs[kSwitchTrueBranchPos];
-          MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
+          MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode:"
+                        << AnfAlgo::GetNodeDebugString(partial_node);
           const auto &func_graph = GetFuncGraphFromPartial(partial_node);
           MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
           std::vector<AnfNodePtr> parameters;
