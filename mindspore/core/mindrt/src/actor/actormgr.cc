@@ -38,6 +38,7 @@ std::shared_ptr<IOMgr> &ActorMgr::GetIOMgrRef(const std::string &protocol) {
     return nullIOMgr;
   }
 }
+
 ActorMgr::ActorMgr() : actors(), procotols(), urls() {
   actors.clear();
   procotols.clear();
