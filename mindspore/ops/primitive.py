@@ -47,11 +47,11 @@ class Primitive(Primitive_):
     _repr_ignore_list = ['input_names', 'output_names']
 
     def __init__(self, name):
+        Primitive_.__init__(self, name)
+        self.__dict__["attrs"] = {}
         self.name = name
-        self.attrs = {}
         self.init_attrs = {"name": name}
         self._update_parameter = False
-        Primitive_.__init__(self, name)
         if hasattr(self.__class__, '__mindspore_signature__'):
             out = self._fill_signature(self.__class__.__mindspore_signature__)
             self.set_signatures(out)
@@ -100,7 +100,6 @@ class Primitive(Primitive_):
             name (str): Attribute Name.
             value (Any): Attribute value.
         """
-        self.__dict__[name] = value
         self.attrs[name] = value
         self.add_attr(name, value)
         return self
@@ -112,9 +111,10 @@ class Primitive(Primitive_):
         Args:
             name (str): Attribute Name.
         """
-        if name in self.__dict__ and name in self.attrs:
-            del self.__dict__[name]
+        if name in self.attrs:
             del self.attrs[name]
+        attr_map = self.get_attr_dict()
+        if name in attr_map:
             self.del_attr(name)
         return self
 
@@ -173,6 +173,10 @@ class Primitive(Primitive_):
             return self.attrs[item]
         raise AttributeError(item)
 
+    def __setattr__(self, name, value):
+        self.attrs[name] = value
+        self.add_attr(name, value)
+
     def check_elim(self, *args):
         """
         Check if certain inputs should go to the backend. Subclass in need should override this method.
@@ -193,10 +197,10 @@ class Primitive(Primitive_):
         return _run_op(self, self.name, args)
 
     def __getstate__(self):
-        return self.__dict__
+        return self.attrs
 
     def __setstate__(self, d):
-        self.__dict__.update(d)
+        self.attrs.update(d)
 
     def __deepcopy__(self, memo):
         return type(self)(**self.init_attrs)
@@ -541,6 +545,7 @@ def constexpr(fn=None, get_instance=True, name=None):
             """
             CompileOp is a temporary operator used to execute the constexpr function.
             """
+
             def __init__(self):
                 op_name = name if name else fn.__name__
                 PrimitiveWithInfer.__init__(self, op_name)
