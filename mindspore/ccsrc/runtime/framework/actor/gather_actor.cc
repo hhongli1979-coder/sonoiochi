@@ -62,12 +62,12 @@ void GatherActor::SendOutput(OpContext<DeviceTensor> *context) const {
   // Send output data.
   for (auto &op_arrow : output_op_arrows_) {
     MS_EXCEPTION_IF_NULL(op_arrow);
-    if (IntToSize(op_arrow->from_output_index_) >= device_tensors_.size()) {
+    if (IntToSize(op_arrow->from_output_index_) >= input_device_tensors_.size()) {
       std::string error_info = "The output index is out of range: " + std::to_string(op_arrow->from_output_index_) +
-                               " total size:" + std::to_string(device_tensors_.size());
+                               " total size:" + std::to_string(input_device_tensors_.size());
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
-    auto device_address = device_tensors_[op_arrow->from_output_index_];
+    auto device_address = input_device_tensors_[op_arrow->from_output_index_];
     auto data = std::make_shared<OpData<DeviceTensor>>(op_arrow->to_op_id_, device_address.get(), op_arrow->to_input_index_);
     Async(op_arrow->to_op_id_, &OpActor::RunOpData, data, context);
   }
