@@ -2242,10 +2242,10 @@ void GraphScheduler::GetFrontToFrontParameterMap(
           (!AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitchLayer))) {
         MS_LOG(EXCEPTION) << "First input node of call node is not switch, node:"
                           << AnfAlgo::GetNodeDebugString(inputs[0]);
-        std::vector<AnfNodePtr> call_inputs;
-        call_inputs.assign(inputs.begin() + kCallInputStartPos, inputs.end());
-        switch_input_parse(inputs[0], call_inputs);
       }
+      std::vector<AnfNodePtr> call_inputs;
+      call_inputs.assign(inputs.begin() + kCallInputStartPos, inputs.end());
+      switch_input_parse(inputs[0], call_inputs);
     }
   }
 }
