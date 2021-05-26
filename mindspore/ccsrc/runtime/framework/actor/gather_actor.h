@@ -64,6 +64,8 @@ class GatherActor : public OpActor<DeviceTensor> {
 
   std::vector<AnfNodePtr> data_nodes_;
 
+  std::unordered_map<AnfNodePtr, std::vector<KernelWithIndex>> front_to_backend_parameter_;
+
   // The dependent input data number.
   size_t input_datas_num_{0};
   // The dependent input controls number.

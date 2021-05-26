@@ -615,6 +615,9 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   }
 
   const auto &actor_set = Build(graph_compiler_info, front_to_backend_parameter, strategy);
+
+  FetchGatherActorBackendNode(actor_set, graph_compiler_info, front_to_backend_parameter);
+
   CacheGraphOutputToActor(graph_compiler_info);
   GetActorSetName(actor_set);
   Link(actor_set.get(), graph_compiler_info, front_to_backend_parameter, strategy);
@@ -2172,10 +2175,95 @@ OpActor<DeviceTensor> *GraphScheduler::FetchActor(const std::string actor_name) 
   return iter->second;
 }
 
-void GraphScheduler::GetFrontToFrontParameterMap(
-  const GraphCompilerInfo& graph_compiler_info,
-  std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> *front_to_front_parameter) {
+void GraphScheduler::FetchGatherActorBackendNode(const ActorSet *actor_set,
+                                                 const GraphCompilerInfo &graph_compiler_info,
+                                                 const FrontToBackendNodeWithContext &front_to_backend_parameter) {
+  std::unordered_map<FuncGraphPtr, vector<AnfNodePtr>> graph_to_real_parameters;
 
+  for (const auto &control_node : graph_compiler_info.control_nodes_) {
+    const auto &cnode = control_node->cast<CNodePtr>();
+    const auto &inputs = cnode->inputs();
+    if (inputs[0]->isa<CNode>()) {
+      const auto &switch_cnode = inputs[0]->cast<CNodePtr>();
+      const auto &switch_inputs = cnode->inputs();
+      // switch
+      if (AnfAlgo::CheckPrimitiveType(switch_cnode, prim::kPrimSwitch)) {
+        for (size_t i = kSwitchTrueBranchPos; i < kSwitchInputNum; ++i) {
+          const auto &partial_node = switch_inputs[kSwitchTrueBranchPos];
+          cosnt auto &func_graph = GetFuncGraphFromPartial(partial_node);
+          for (const auto &input : partial_node->cast<CNodePtr>()->inputs()) {
+            graph_to_real_parameters[func_graph].emplace_back(input);
+          }
+        }
+      } else if (AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitchLayer)) {
+        auto tuple_inputs = cnode_inputs[kSwitchLayerBranchPos]->cast<CNodePtr>()->inputs();
+        for (size_t i = kMakeTupleInputStartPos; i < tuple_inputs.size(); ++i) {
+          if (AnfAlgo::CheckPrimitiveType(tuple_inputs[i], kPrimPartial)) {
+            const auto &func_graph = GetFuncGraphFromPartial(tuple_inputs[i]);
+            for (const auto &input : tuple_inputs[i]->cast<CNodePtr>()->inputs()) {
+              graph_to_real_parameters[func_graph].emplace_back(input);
+            }
+            for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
+              graph_to_real_parameters[func_graph].emplace_back(inputs[i]);
+            }
+          } else if (tuple_inputs[i]->isa<ValueNode>() && IsValueNode<FuncGraph>(tuple_inputs[i])) {
+            const auto &func_graph = GetValueNode<FuncGraphPtr>(tuple_inputs[i]);
+            for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
+              graph_to_real_parameters[func_graph].emplace_back(inputs[i]);
+            }
+          }
+        }
+      } else {
+        MS_LOG(EXCEPTION) << "Unable to identify call node" << node->DebugString();
+      }
+    } else if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
+      const auto &func_graph = GetValueNode<FuncGraphPtr>(inputs[i]);
+      for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
+        graph_to_real_parameters[func_graph].emplace_back(inputs[i]);
+      }
+    } else {
+      MS_LOG(EXCEPTION) << "Unable to identify call node" << node->DebugString();
+    }
+  }
+
+  for (const auto graph_to_real_parameter : graph_to_real_parameters) {
+    const auto &func_graph = graph_to_real_parameter.first;
+    const auto &graph_parameter = func_graph->parameters();
+    const auto &actor_name = func_graph->ToString();
+    auto actor = FetchActor(actor_name);
+    if (actor == nullptr) {
+      MS_LOG(EXCEPTION) << "Cannot find gather actor of funcgraph:" << actor_name;
+    }
+    auto gather_actor = dynamic_cast<GatherActor *>(actor);
+    for (const auto parameters : graph_to_real_parameter.second) {
+      if (parameters->size() != func_graph->parameters().size()) {
+        MS_LOG(ERROR) << "Parameters num is invalid, current:" << parameters->size()
+                      << " need:" << func_graph->parameters().size();
+      }
+      for (size_t i =0 ; i < parameters.size(); ++i) {
+        if (parameters[i]->isa<Parameter>()) {
+          const auto &iter = front_to_backend_parameter.find(parameters[i]);
+          if (iter == front_to_backend_parameter.end()) {
+            MS_LOG(EXCEPTION) << "Cannot find backend node of node:" << AnfAlgo::GetNodeDebugString(parameters[i]);
+          }
+          gather_actor->front_to_backend_parameter_[graph_parameter[i]].emplace_back({iter->second.first, 0});
+        } else {
+          const auto node_with_index = AnfAlgo::VisitKernelWithReturnType(parameters[i], 0);
+          if (front_node_to_actor_.find(node_with_index.first) == front_node_to_actor_.end()) {
+            MS_LOG(EXCEPTION) << "Cannot find backend node of node:"
+                              << AnfAlgo::GetNodeDebugString(node_with_index.first);
+          }
+          const auto &kernel = front_node_to_actor_[node_with_index.first]->kernel_;            
+          gather_actor->front_to_backend_parameter_[graph_parameter[i]].emplace_back({kernel, node_with_index.second});
+        }
+      }
+    }
+  }
+}
+
+void GraphScheduler::GetFrontToFrontParameterMap(
+  const GraphCompilerInfo &graph_compiler_info,
+  std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> *front_to_front_parameter) {
   auto call_input_parse = [front_to_front_parameter](const std::vector<AnfNodePtr> &parameters,
                                                      const std::vector<AnfNodePtr> &call_inputs,
                                                      const size_t call_input_start_pos) {
@@ -2284,7 +2372,8 @@ void GraphScheduler::GetFrontToBackendParameterMap(
     auto device_context = graph_compiler_info.device_contexts_[i];
     for (const auto &parameter : graph->parameters()) {
       auto front_node = graph->GetFrontAnfByBackendAnf(parameter);
-      if (front_node != nullptr && front_node->isa<Parameter>()) {
+      if (front_node != nullptr && front_node->isa<Parameter>() &&
+          front_to_backend_parameter.find(front_node) == front_to_backend_parameter->end()) {
         (*front_to_backend_parameter)[front_node] = {parameter, device_context};
       }
     }

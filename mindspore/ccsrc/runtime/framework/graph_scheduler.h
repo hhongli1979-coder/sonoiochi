@@ -256,6 +256,10 @@ class GraphScheduler {
   void GetFrontToBackendParameterMap(
     const GraphCompilerInfo &graph_compiler_info,
     std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>> *front_to_backend_parameter);
+
+  void FetchGatherActorBackendNode(const ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info,
+                                   const FrontToBackendNodeWithContext &front_to_backend_parameter);
+
   void PrepareDataForHostDataSourceActor(HostQueueDataSourceActor *actor, const AnfNodePtr &node,
                                          const TensorPtr &tensor, std::vector<TensorPtr> *host_tensors);
   void GetActorSetName(ActorSetPtr actor_set);

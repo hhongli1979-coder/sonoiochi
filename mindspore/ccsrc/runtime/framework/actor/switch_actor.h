@@ -44,6 +44,7 @@ constexpr size_t kSwitchFalseBranchPos = 3;
 constexpr size_t kPartialFuncGraphPos = 1;
 constexpr size_t kPartialInputStartPos = 2;
 constexpr size_t kCallInputStartPos = 1;
+constexpr size_t kMakeTupleInputStartPos = 1;
 
 // Switch actor is used to execute the branch according to the input condition.
 // Switch and SwitchLayer node will be converted to switch actor.
