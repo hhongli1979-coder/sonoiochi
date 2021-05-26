@@ -56,8 +56,9 @@ class Inception(nn.Cell):
         self.b1 = Conv2dBlock(in_channels, n1x1, kernel_size=1)
         self.b2 = nn.SequentialCell([Conv2dBlock(in_channels, n3x3red, kernel_size=1),
                                      Conv2dBlock(n3x3red, n3x3, kernel_size=3, padding=0)])
+        # kernel_size = 3: depend on googlenet
         self.b3 = nn.SequentialCell([Conv2dBlock(in_channels, n5x5red, kernel_size=1),
-                                     Conv2dBlock(n5x5red, n5x5, kernel_size=5, padding=0)])
+                                     Conv2dBlock(n5x5red, n5x5, kernel_size=3, padding=0)])
         self.maxpool = nn.MaxPool2d(kernel_size=3, stride=1, pad_mode="same")
         self.b4 = Conv2dBlock(in_channels, pool_planes, kernel_size=1)
         self.concat = P.Concat(axis=1)
