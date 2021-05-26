@@ -2228,8 +2228,6 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
         parameters.emplace_back(inputs[i]);
       }
       graph_to_real_parameters[func_graph].emplace_back(parameters);
-    } else {
-      MS_LOG(EXCEPTION) << "Unable to identify call node" << inputs[0]->DebugString();
     }
   }
 
