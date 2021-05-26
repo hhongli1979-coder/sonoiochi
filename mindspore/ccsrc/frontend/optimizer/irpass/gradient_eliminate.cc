@@ -51,6 +51,15 @@ bool CheckIfEmbedJ(const CNodePtr &j_node) {
 
 AnfNodePtr ExpandJ(const ValueNodePtr &vnode, const pipeline::ResourceBasePtr &resource) {
   if (IsValueNode<FuncGraph>(vnode)) {
+    auto resource_ptr = std::dynamic_pointer_cast<pipeline::Resource>(resource);
+    if (resource_ptr == nullptr) {
+      MS_LOG(EXCEPTION) << "resouce is not pipeline::Resource";
+    }
+    if (resource_ptr->had_expand_j()) {
+      MS_LOG(ERROR) << "had expandJ in this round of optimization, wait for next round, fg: " << vnode->ToString();
+      return nullptr;
+    }
+    resource_ptr->set_had_expand_j(true);
     ScopeGuard scope_guard(vnode->scope());
     auto func_graph = GetValueNode<FuncGraphPtr>(vnode);
     MS_LOG(DEBUG) << "Funcgraph: " << func_graph->ToString() << " will expandJ now";
@@ -77,8 +86,10 @@ bool ExpandJPrim::operator()(const FuncGraphPtr &func_graph, const OptimizerPtr 
   bool change = false;
   for (auto &j_node : todo) {
     auto expanded_j = internal::ExpandJ(j_node->input(1)->cast<ValueNodePtr>(), optimizer->resource());
-    optimizer->resource()->manager()->Replace(j_node, expanded_j);
-    change = true;
+    if (expanded_j != nullptr) {
+      optimizer->resource()->manager()->Replace(j_node, expanded_j);
+      change = true;
+    }
   }
   return change;
 }

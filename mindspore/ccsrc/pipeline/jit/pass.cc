@@ -533,6 +533,25 @@ bool OptPassRNGroup(const ResourcePtr &res) { return OptPassGroup(res, "renormal
 
 bool OptPassGradEpilogueGroup(const ResourcePtr &res) { return OptPassGroup(res, "opt_grad_epilogue"); }
 
+bool OptPassExpandJLoopGroup(const ResourcePtr &res) {
+  bool result;
+  bool more_j = false;
+
+  do {
+    result = OptPassAGroup(res);
+    result = CleanAfterOptAPass(res);
+    result = OptPassBGroup(res);
+    res->set_had_expand_j(false);
+    more_j = res->manager()->func_graph_j_total(res->func_graph());
+    if (more_j) {
+      MS_LOG(ERROR) << "There are more J inside top: " << res->func_graph()->ToString();
+    } else {
+      MS_LOG(ERROR) << "There are no more J inside top: " << res->func_graph()->ToString();
+    }
+  } while (more_j);
+  return result;
+}
+
 bool AddRecomputationPass(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   opt::InsertRecomputedNodes(res->func_graph());
@@ -633,9 +652,7 @@ bool PynativeOptPass(const ResourcePtr &res) {
 }
 
 std::vector<PassItem> kVmPasses = {{"simplify_data_structures", SimplifyDataStructuresPass},
-                                   {"opt_a", OptPassAGroup},
-                                   {"clean_after_opta", CleanAfterOptAPass},
-                                   {"opt_b", OptPassBGroup},
+                                   {"opt_ab_expandJ_loop", OptPassExpandJLoopGroup},
                                    {"cconv", CconvPass},
                                    {"opt_after_cconv", OptPassAfterCconvGroup},
                                    {"remove_dup_value", RemoveValueNodeDuplicationsPass},
@@ -645,9 +662,7 @@ std::vector<PassItem> kVmPasses = {{"simplify_data_structures", SimplifyDataStru
                                    {"cse_after_recomputation", OptAfterRecomputeGroup}};
 
 std::vector<PassItem> kGePasses = {{"simplify_data_structures", SimplifyDataStructuresPass},
-                                   {"opt_a", OptPassAGroup},
-                                   {"clean_after_opta", CleanAfterOptAPass},
-                                   {"opt_b", OptPassBGroup},
+                                   {"opt_ab_expandJ_loop", OptPassExpandJLoopGroup},
                                    {"opt_control", ControlGroup},
                                    {"opt_prepare", PrepareGroup},
                                    {"cconv", CconvPass}};

@@ -81,6 +81,8 @@ class Resource : public ResourceBase {
   }
   bool gpu_loopsink_flag() { return gpu_loopsink_flag_; }
   int64_t gpu_loopsink_size() { return gpu_loopsink_size_; }
+  void set_had_expand_j(const bool &flag) { had_expand_j_ = flag; }
+  bool had_expand_j() { return had_expand_j_; }
   // Reclaim resource and clear the cache.
   // ExecutorPy::Compile() can be called multiple times, so cache
   // should be cleared.
@@ -93,6 +95,7 @@ class Resource : public ResourceBase {
   py::object input_;
   bool is_cleaned_;
   bool gpu_loopsink_flag_{false};
+  bool had_expand_j_{false};
   int64_t gpu_loopsink_size_{1};
 };
 
