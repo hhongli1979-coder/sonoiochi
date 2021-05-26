@@ -109,11 +109,12 @@ After installing MindSpore via the official website, you can start training and 
 #          Set other parameters on yaml file you need.
 #       b. Add "enable_modelarts=True" on the website UI interface.
 #          Add other parameters on the website UI interface.
-# (2) Set the Dataset directory in config file.
-# (3) Set the code directory to "/path/squeezenet" on the website UI interface.
-# (4) Set the startup file to "train.py" on the website UI interface.
-# (5) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
-# (6) Create your job.
+# (2) Set the config directory to "config_path=/The path of config in S3/"
+# (3) Set the Dataset directory in config file.
+# (4) Set the code directory to "/path/squeezenet" on the website UI interface.
+# (5) Set the startup file to "train.py" on the website UI interface.
+# (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+# (7) Create your job.
 
 # run evaluation on modelarts example
 # (1) Copy or upload your trained model to S3 bucket.
@@ -124,11 +125,12 @@ After installing MindSpore via the official website, you can start training and 
 #       b. Add "enable_modelarts=True" on the website UI interface.
 #          Add "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" on the website UI interface.
 #          Add "checkpoint_url=/The path of checkpoint in S3/" on the website UI interface.
-# (3) Set the Dataset directory in config file.
-# (4) Set the code directory to "/path/squeezenet" on the website UI interface.
-# (5) Set the startup file to "eval.py" on the website UI interface.
-# (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
-# (7) Create your job.
+# (3) Set the config directory to "config_path=/The path of config in S3/"
+# (4) Set the Dataset directory in config file.
+# (5) Set the code directory to "/path/squeezenet" on the website UI interface.
+# (6) Set the startup file to "eval.py" on the website UI interface.
+# (7) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+# (8) Create your job.
 ```
 
 # [Script Description](#contents)
@@ -546,7 +548,7 @@ If you need to use the trained model to perform inference on multiple hardware p
                       device_id=device_id)
 
   # Load unseen dataset for inference
-  dataset = create_dataset(dataset_path=args_opt.dataset_path,
+  dataset = create_dataset(dataset_path=config.data_path,
                            do_train=False,
                            batch_size=config.batch_size,
                            target='Ascend')
@@ -559,7 +561,7 @@ If you need to use the trained model to perform inference on multiple hardware p
                 metrics={'top_1_accuracy', 'top_5_accuracy'})
 
   # Load pre-trained model
-  param_dict = load_checkpoint(args_opt.checkpoint_path)
+  param_dict = load_checkpoint(config.checkpoint_file_path)
   load_param_into_net(net, param_dict)
   net.set_train(False)
 
@@ -578,7 +580,7 @@ If you need to use the trained model to perform inference on multiple hardware p
                       device_id=device_id)
 
   # Load unseen dataset for inference
-  dataset = create_dataset(dataset_path=args_opt.dataset_path,
+  dataset = create_dataset(dataset_path=config.data_path,
                            do_train=False,
                            batch_size=config.batch_size,
                            target='GPU')
@@ -591,7 +593,7 @@ If you need to use the trained model to perform inference on multiple hardware p
                 metrics={'top_1_accuracy', 'top_5_accuracy'})
 
   # Load pre-trained model
-  param_dict = load_checkpoint(args_opt.checkpoint_path)
+  param_dict = load_checkpoint(config.checkpoint_file_path)
   load_param_into_net(net, param_dict)
   net.set_train(False)
 
@@ -606,7 +608,7 @@ If you need to use the trained model to perform inference on multiple hardware p
 
   ```py
   # Load dataset
-  dataset = create_dataset(dataset_path=args_opt.dataset_path,
+  dataset = create_dataset(dataset_path=config.data_path,
                            do_train=True,
                            repeat_num=1,
                            batch_size=config.batch_size,
@@ -617,8 +619,8 @@ If you need to use the trained model to perform inference on multiple hardware p
   net = squeezenet(num_classes=config.class_num)
 
   # load checkpoint
-  if args_opt.pre_trained:
-      param_dict = load_checkpoint(args_opt.pre_trained)
+  if config.pre_trained:
+      param_dict = load_checkpoint(config.pre_trained)
       load_param_into_net(net, param_dict)
 
   # init lr
@@ -653,7 +655,7 @@ If you need to use the trained model to perform inference on multiple hardware p
       save_checkpoint_steps=config.save_checkpoint_epochs * step_size,
       keep_checkpoint_max=config.keep_checkpoint_max)
   time_cb = TimeMonitor(data_size=step_size)
-  ckpt_cb = ModelCheckpoint(prefix=args_opt.net + '_' + args_opt.dataset,
+  ckpt_cb = ModelCheckpoint(prefix=config.net_name + '_' + config.dataset,
                             directory=ckpt_save_dir,
                             config=config_ck)
   loss_cb = LossMonitor()
@@ -668,7 +670,7 @@ If you need to use the trained model to perform inference on multiple hardware p
 
   ```py
   # Load dataset
-  dataset = create_dataset(dataset_path=args_opt.dataset_path,
+  dataset = create_dataset(dataset_path=config.data_path,
                            do_train=True,
                            repeat_num=1,
                            batch_size=config.batch_size,
@@ -679,8 +681,8 @@ If you need to use the trained model to perform inference on multiple hardware p
   net = squeezenet(num_classes=config.class_num)
 
   # load checkpoint
-  if args_opt.pre_trained:
-      param_dict = load_checkpoint(args_opt.pre_trained)
+  if config.pre_trained:
+      param_dict = load_checkpoint(config.pre_trained)
       load_param_into_net(net, param_dict)
 
   # init lr
@@ -706,7 +708,7 @@ If you need to use the trained model to perform inference on multiple hardware p
       save_checkpoint_steps=config.save_checkpoint_epochs * step_size,
       keep_checkpoint_max=config.keep_checkpoint_max)
   time_cb = TimeMonitor(data_size=step_size)
-  ckpt_cb = ModelCheckpoint(prefix=args_opt.net + '_' + args_opt.dataset,
+  ckpt_cb = ModelCheckpoint(prefix=config.net + '_' + config.dataset,
                             directory=ckpt_save_dir,
                             config=config_ck)
   loss_cb = LossMonitor()
