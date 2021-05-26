@@ -69,14 +69,18 @@ void OutputActor::CollectLoopCount(size_t loop_count, OpContext<DeviceTensor> *c
     // step or next loop. But the graph output nodes corresponding to device tensor store need to be skipped, because
     // they are fixed addresses and persistent.
     for (size_t i = 0; i < output_nodes_.size(); ++i) {
+      MS_LOG(ERROR) << "hello boy *************************************** output actor";
       auto &output_node = output_nodes_[i].first;
       auto output_index = output_nodes_[i].second;
       if ((output_node != nullptr) && (!IsPersistentDeviceTensor(output_node))) {
         const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
         // The outputs may have the same output node, so need skip when the node has been set to new device tensor.
         if ((device_tensor == nullptr) || (device_tensor->GetPtr() == nullptr)) {
+          MS_LOG(ERROR) << "hello boy *************************************** output actor continue";
           continue;
         }
+        MS_LOG(ERROR) << "hello boy *************************************** output actor ref num:"
+                      << device_tensor->ref_count();
         const auto &device_context = device_contexts_[i];
         MS_EXCEPTION_IF_NULL(device_context);
         auto new_device_tensor = device_context->CreateDeviceAddress(nullptr, device_tensor->GetSize(),
