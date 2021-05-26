@@ -2178,7 +2178,7 @@ OpActor<DeviceTensor> *GraphScheduler::FetchActor(const std::string actor_name) 
 void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_compiler_info,
                                                  const FrontToBackendNodeWithContext &front_to_backend_parameter) {
   std::unordered_map<FuncGraphPtr, std::vector<std::vector<AnfNodePtr>>> graph_to_real_parameters;
-
+  MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
   for (const auto &control_node : graph_compiler_info.control_nodes_) {
     const auto &cnode = control_node->cast<CNodePtr>();
     const auto &inputs = cnode->inputs();
@@ -2187,13 +2187,17 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
       const auto &switch_inputs = cnode->inputs();
       // switch
       if (AnfAlgo::CheckPrimitiveType(switch_cnode, prim::kPrimSwitch)) {
+        MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
         for (size_t i = kSwitchTrueBranchPos; i < kSwitchInputNum; ++i) {
           const auto &partial_node = switch_inputs[kSwitchTrueBranchPos];
+          MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
           const auto &func_graph = GetFuncGraphFromPartial(partial_node);
+          MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
           std::vector<AnfNodePtr> parameters;
           for (const auto &input : partial_node->cast<CNodePtr>()->inputs()) {
             parameters.emplace_back(input);
           }
+          MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
           graph_to_real_parameters[func_graph].emplace_back(parameters);
         }
       } else if (AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitchLayer)) {
@@ -2235,24 +2239,31 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
     const auto &func_graph = graph_to_real_parameter.first;
     const auto &graph_parameter = func_graph->parameters();
     const auto &actor_name = func_graph->ToString();
+    MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
     auto actor = FetchActor(actor_name);
     if (actor == nullptr) {
       MS_LOG(EXCEPTION) << "Cannot find gather actor of funcgraph:" << actor_name;
     }
+    MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
     auto gather_actor = dynamic_cast<GatherActor *>(actor);
     for (const auto parameters : graph_to_real_parameter.second) {
+      MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
       if (parameters.size() != graph_parameter.size()) {
         MS_LOG(ERROR) << "Parameters num is invalid, current:" << parameters.size()
                       << " need:" << graph_parameter.size();
       }
       for (size_t i = 0; i < parameters.size(); ++i) {
+        MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
         if (parameters[i]->isa<Parameter>()) {
+          MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
           const auto &iter = front_to_backend_parameter.find(parameters[i]);
           if (iter == front_to_backend_parameter.end()) {
             MS_LOG(EXCEPTION) << "Cannot find backend node of node:" << AnfAlgo::GetNodeDebugString(parameters[i]);
           }
           gather_actor->front_to_backend_parameter_[graph_parameter[i]].push_back({iter->second.first, 0});
+          MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
         } else {
+          MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
           const auto node_with_index = AnfAlgo::VisitKernelWithReturnType(parameters[i], 0);
           if (front_node_to_actor_.find(node_with_index.first) == front_node_to_actor_.end()) {
             MS_LOG(EXCEPTION) << "Cannot find backend node of node:"
@@ -2260,9 +2271,13 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
           }
           const auto &kernel = front_node_to_actor_[node_with_index.first]->kernel_;
           gather_actor->front_to_backend_parameter_[graph_parameter[i]].push_back({kernel, node_with_index.second});
+          MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
         }
+        MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
       }
+      MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
     }
+    MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
   }
 }
 
