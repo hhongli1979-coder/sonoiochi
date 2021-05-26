@@ -2187,7 +2187,9 @@ void GraphScheduler::GetFrontToFrontParameterMap(
   };
 
   auto partial_input_parse = [call_input_parse, front_to_front_parameter](const AnfNodePtr &partial_node,
-                                                        const std::vector<AnfNodePtr> &call_inputs) {
+                                                                          const std::vector<AnfNodePtr> &call_inputs) {
+    MS_LOG(ERROR) << "hello boy ************************************* parse a partial node:"
+                  << AnfAlgo::GetNodeDebugString(partial_node);
     auto cnode = partial_node->cast<CNodePtr>();
     auto inputs = cnode->inputs();
     auto func_graph = GetValueNode<FuncGraphPtr>(inputs[kPartialFuncGraphPos]);
@@ -2201,6 +2203,8 @@ void GraphScheduler::GetFrontToFrontParameterMap(
   };
 
   auto switch_input_parse = [&](const AnfNodePtr &switch_node, const std::vector<AnfNodePtr> &call_inputs) {
+    MS_LOG(ERROR) << "hello boy ************************************* parse a partial node:"
+                  << AnfAlgo::GetNodeDebugString(switch_node);
     CNodePtr cnode = switch_node->cast<CNodePtr>();
     auto switch_inputs = cnode->inputs();
     if (AnfAlgo::CheckPrimitiveType(switch_node, prim::kPrimSwitch)) {
