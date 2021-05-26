@@ -68,7 +68,7 @@ void GatherActor::SendOutput(OpContext<DeviceTensor> *context) const {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
     auto device_address = input_device_tensors_[op_arrow->from_output_index_];
-    auto data = std::make_shared<OpData<DeviceTensor>>(op_arrow->to_op_id_, device_address.get(), op_arrow->to_input_index_);
+    auto data = std::make_shared<OpData<DeviceTensor>>(op_arrow->to_op_id_, device_address, op_arrow->to_input_index_);
     Async(op_arrow->to_op_id_, &OpActor::RunOpData, data, context);
   }
 
@@ -87,7 +87,7 @@ void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
 
   if (input_device_tensors_.empty()) {
-    input_device_tensors_.resize(input_size);
+    input_device_tensors_.resize(input_datas_num_);
   }
 
   MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FetchInputDeviceTensor";
@@ -95,7 +95,7 @@ void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   if (data_iter != input_op_datas_.end()) {
     for (auto &input_data : data_iter->second) {
       MS_LOG(ERROR) << "hello boy ************************************** GatherActor::FetchInputDeviceTensor index:"
-                    << input_data->index_ << "  vector size:" << device_tensors_.size();
+                    << input_data->index_ << "  vector size:" << input_datas_num_;
       MS_EXCEPTION_IF_NULL(input_data);
       input_device_tensors_[input_data->index_] = input_data->data_;
     }
