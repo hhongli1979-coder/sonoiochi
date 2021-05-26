@@ -50,8 +50,6 @@ class SiameseAlexNet(nn.Cell):
             self.train_weight = Tensor(weight_train).astype(mstype.float32)
             self.loss = nn.BCEWithLogitsLoss(reduction='sum',weight=self.train_weight)
         self.adjust_batchnormal = nn.BatchNorm2d(1)
-
-
         self.groups = config.train_batch_size
         self.feature_spilt = P.Split(axis=1,output_num =self.groups)
         self.kernel_split = P.Split(axis=0,output_num=self.groups)
@@ -84,13 +82,10 @@ class SiameseAlexNet(nn.Cell):
             instance = y
             exemplar = self.seq(exemplar)
             instance = self.seq(instance)
-
             nx, cx, h, w = instance.shape
-            # nz, cz, x, y = exemplar.shape
             instance = instance.view(1, nx * cx, h, w)
-            # exemplar = exemplar.view(1, nz * cz ,x, y)
-            features = self.feature_spilt(instance)#1 dim
-            kernel = self.kernel_split(exemplar)#0 dim
+            features = self.feature_spilt(instance)
+            kernel = self.kernel_split(exemplar)
             outputs = ()
             for i in range(self.groups):
                 outputs = outputs + ((self.Conv2D_1(self.cast(features[i],mstype.float32), self.cast(kernel[i],mstype.float32))),)
@@ -98,7 +93,6 @@ class SiameseAlexNet(nn.Cell):
             score_map = n_p.transpose(score_map, (1, 0, 2, 3))
             score_map = score_map*1e-3+self.corr_bias
             # score_map = self.adjust_batchnormal(score_map)
-
             score = self.loss(score_map,self.train_gt)/8
             return score
         else:
@@ -109,9 +103,7 @@ class SiameseAlexNet(nn.Cell):
                 return exemplar
             instance = self.seq(instance)
             nx, cx, h, w = instance.shape
-            # nz, cz, x ,y = exemplar.shape
             instance = n_p.reshape(instance,[1,nx*cx,h,w])
-            # exemplar = n_p.reshape(exemplar,[1,nz*cz,x,y])
             features = self.feature_spilt_evel(instance)
             kernel = self.kernel_split_evel(exemplar)
             outputs = ()
@@ -123,17 +115,16 @@ class SiameseAlexNet(nn.Cell):
             return instance
     def _create_gt_mask(self, shape):
         # same for all pairs
-        h, w = shape  # shape=[15,15]  255x255对应17x17   (255-2*8)x(255-2*8) 对应 15x15
-        y = np.arange(h, dtype=np.float32) - (h - 1) / 2.  # [0,1,2...,14]-(15-1)/2-->y=[-7, -6 ,...0,...,6,7]
-        x = np.arange(w, dtype=np.float32) - (w - 1) / 2.  # [0,1,2...,14]-(15-1)/2-->x=[-7, -6 ,...0,...,6,7]
+        h, w = shape
+        y = np.arange(h, dtype=np.float32) - (h - 1) / 2.
+        x = np.arange(w, dtype=np.float32) - (w - 1) / 2.
         y, x = np.meshgrid(y, x)
-        dist = np.sqrt(x ** 2 + y ** 2)  # ||u-c|| 代表到中心点的距离
+        dist = np.sqrt(x ** 2 + y ** 2)
         mask = np.zeros((h, w))
-        mask[dist <= config.radius / config.total_stride] = 1  # ||u-c||×total_stride <= radius  距离小于radius的位置是1
-        mask = mask[np.newaxis, :, :]  # np.newaxis 意思是在这一个维度再增加一个一维度 mask.shape=(1,15,15)
-        weights = np.ones_like(mask)  # np.ones_like 生成一个全是1的和mask一样维度
-        weights[mask == 1] = 0.5 / np.sum(mask == 1)  # 0.5/num(positive sample)
-        weights[mask == 0] = 0.5 / np.sum(mask == 0)  # 0.5/num(negative sample)
-        mask = np.repeat(mask, config.train_batch_size, axis=0)[:, np.newaxis, :,:]  # np.repeat(mask,batch,axis=0)数组重复三次
-        return mask.astype(np.float32), weights.astype(np.float32)  # mask.shape=(8,1,15,15) train_num_workers=0的情况
-
+        mask[dist <= config.radius / config.total_stride] = 1
+        mask = mask[np.newaxis, :, :]
+        weights = np.ones_like(mask)
+        weights[mask == 1] = 0.5 / np.sum(mask == 1)
+        weights[mask == 0] = 0.5 / np.sum(mask == 0)
+        mask = np.repeat(mask, config.train_batch_size, axis=0)[:, np.newaxis, :,:]
+        return mask.astype(np.float32), weights.astype(np.float32)

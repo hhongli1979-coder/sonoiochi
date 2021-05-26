@@ -31,7 +31,7 @@ if __name__ == '__main__':
         device_id=5,
         save_graphs=False,
         device_target='Ascend')
-    tracker = SiamFCTracker(model_path=args.model_path)  # 初始化一个追踪器
+    tracker = SiamFCTracker(model_path=args.model_path)
 
     root_dir = os.path.abspath('datasets/OTB2013')
     e = ExperimentOTB(root_dir, version=2013)

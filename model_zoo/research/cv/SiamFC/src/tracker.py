@@ -24,7 +24,6 @@ from .config import config
 from .utils import get_exemplar_image, get_pyramid_instance_image,  show_image
 class SiamFCTracker:
     def __init__(self,model_path, is_deterministic=True):
-        # 加载训练后的权重到网络中
         self.network = SiameseAlexNet(train=False)
         load_param_into_net(self.network, load_checkpoint(model_path),strict_load=True)
         self.network.set_train(False)
@@ -48,10 +47,8 @@ class SiamFCTracker:
             bbox: one-based bounding box [x, y, width, height]
         """
         self.bbox = (bbox[0] - 1, bbox[1] - 1, bbox[0] - 1 + bbox[2], bbox[1] - 1 + bbox[3])  # zero based
-        # 找到中心点pos
         self.pos = np.array(
             [bbox[0] - 1 + (bbox[2] - 1) / 2, bbox[1] - 1 + (bbox[3] - 1) / 2])  # center x, center y, zero based
-        # 目标boundingbox的大小尺寸
         self.target_sz = np.array([bbox[2], bbox[3]])  # width, height
         # get exemplar img
         self.img_mean = tuple(map(int, frame.mean(axis=(0, 1))))
@@ -69,15 +66,13 @@ class SiamFCTracker:
         self.penalty[config.num_scale // 2] = 1
 
         # create cosine window
-        self.interp_response_sz = config.response_up_stride * config.response_sz  # 16*17=272,上采样后得到的相应图尺寸
-        self.cosine_window = self._cosine_window((self.interp_response_sz, self.interp_response_sz))  # 272*272的汉宁窗
-
-        # create scalse，原论文中采用的是5个尺度采样，为了提高fps,所以实际上只采用了3尺度
+        self.interp_response_sz = config.response_up_stride * config.response_sz
+        self.cosine_window = self._cosine_window((self.interp_response_sz, self.interp_response_sz))
         self.scales = config.scale_step ** np.arange(np.ceil(config.num_scale / 2) - config.num_scale,
                                                      np.floor(config.num_scale / 2) + 1)  # [0.96385542,1,1.0375]
 
         # create s_x
-        self.s_x = s_z + (config.instance_size - config.exemplar_size) / scale_z  # 255-127/scale_z+s_z
+        self.s_x = s_z + (config.instance_size - config.exemplar_size) / scale_z
 
         # arbitrary scale saturation
         self.min_s_x = 0.2 * self.s_x
@@ -129,10 +124,6 @@ class SiamFCTracker:
         self.s_x *= ((1 - config.scale_lr) + config.scale_lr * scale)
         self.s_x = max(self.min_s_x, min(self.max_s_x, self.s_x))
         self.target_sz = ((1 - config.scale_lr) + config.scale_lr * scale) * self.target_sz
-        # bbox = np.array(self.pos[0] - self.target_sz[0] / 2 + 1,  # xmin   convert to 1-based
-        #         self.pos[1] - self.target_sz[1] / 2 + 1,  # ymin
-        #         self.pos[0] + self.target_sz[0] / 2 + 1,  # xmax
-        #         self.pos[1] + self.target_sz[1] / 2 + 1)  # ymax
         box = np.array([
             self.pos[0] + 1 - (self.target_sz[0]) / 2,
             self.pos[1] + 1 - (self.target_sz[1]) / 2,
@@ -147,16 +138,13 @@ class SiamFCTracker:
         times = np.zeros(frame_num)
 
         for f, img_file in tqdm(enumerate(img_files), total=len(img_files)):
-            img = cv2.imread(img_file, cv2.IMREAD_COLOR)  # 读取彩色图像
-            begin = time.time()  # 开始计时
-            if f == 0:  # 如果是第一帧
+            img = cv2.imread(img_file, cv2.IMREAD_COLOR)
+            begin = time.time()
+            if f == 0:
                 self.init(img, box)
-                # bbox = (bbox[0], bbox[1], bbox[0]+bbox[2], bbox[1]+bbox[3]) # 1-idx
             else:
                 boxes[f, :] = self.update(img)
             times[f] = time.time() - begin
-
             if visualize:
                 show_image(img, boxes[f, :])
-
         return boxes, times

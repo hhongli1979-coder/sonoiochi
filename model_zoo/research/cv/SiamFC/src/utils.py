@@ -14,7 +14,7 @@
 # ============================================================================
 import numpy as np
 import cv2
-#将bbox中xyxy的形式转换为cx,cy，w,h的形式
+
 def get_center(x):
     return (x - 1.) / 2.
 
@@ -23,7 +23,7 @@ def xyxy2cxcywh(bbox):
            get_center(bbox[1]+bbox[3]), \
            (bbox[2]-bbox[0]), \
            (bbox[3]-bbox[1])
-#和之前的crop函数功能类似，裁剪出指定大小的块，但是这里的pad不是用0补充而是用均值补充
+
 def crop_and_pad(img, cx, cy, model_sz, original_sz, img_mean=None):
 
     xmin = cx - original_sz // 2
@@ -56,10 +56,7 @@ def crop_and_pad(img, cx, cy, model_sz, original_sz, img_mean=None):
     if model_sz != original_sz:
         im_patch = cv2.resize(im_patch, (model_sz, model_sz))
     return im_patch
-#get_exemplar_image(frame, self.bbox,
-#                   config.exemplar_size=127, config.context_amount=0.5, self.img_mean)
-#
-#这段代码也就是计算出s_z的大小，然后通过get_subwindow_avg函数来先得到基于[cy,cx]为中心，边长为s_z的正方形框再resize到size_z大小，最后返回该图像。
+
 
 def get_exemplar_image(img, bbox, size_z, context_amount, img_mean=None):
     cx, cy, w, h = xyxy2cxcywh(bbox)
@@ -152,5 +149,4 @@ def show_image(img, boxes=None, box_fmt='ltwh', colors=None,
         winname = 'window_{}'.format(fig_n)
         cv2.imshow(winname, img)
         cv2.waitKey(delay)
-
     return img
