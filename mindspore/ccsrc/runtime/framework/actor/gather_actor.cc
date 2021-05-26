@@ -114,7 +114,8 @@ bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
       return false;
     }
     if (data_iter->second.size() != input_datas_num_) {
-      MS_LOG(ERROR) << "hello boy ************************************** GatherActor::CheckLaunchCondition";
+      MS_LOG(ERROR) << "hello boy ************************************** GatherActor::CheckLaunchCondition current:"
+                    << data_iter->second.size() << " total:" << input_datas_num_;
       return false;
     }
   }

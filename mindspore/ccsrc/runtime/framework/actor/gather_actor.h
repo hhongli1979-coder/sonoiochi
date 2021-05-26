@@ -20,6 +20,7 @@
 #include <vector>
 #include <string>
 #include <memory>
+#include <unordered_map>
 #include <utility>
 #include <algorithm>
 #include "runtime/framework/device_tensor_store.h"
