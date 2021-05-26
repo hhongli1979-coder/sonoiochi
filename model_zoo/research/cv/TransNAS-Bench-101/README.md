@@ -86,8 +86,8 @@ Micro example network: 64-41414-1_02_333
 - Cell structure: 1_02_333 (4 nodes, 6 edges)
   - node0: input tensor
   - node1: Skip-Connect( node0 ) # 1
-  - node2: None( node0 ) + Conv1x1( node1 ) # 02
-  - node3: Conv3x3( node0 ) + Conv3x3( node1 ) + Conv3x3( node2 ) # 333
+  - node2: None( node0 ) + Conv1x1( node1 ) # 2
+  - node3: Conv3x3( node0 ) + Conv3x3( node1 ) + Conv3x3( node2 ) # 3
 ```
 
 ## Citation
