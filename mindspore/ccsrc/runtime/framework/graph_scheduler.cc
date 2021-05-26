@@ -2380,7 +2380,7 @@ void GraphScheduler::GetFrontToBackendParameterMap(
     for (const auto &parameter : graph->parameters()) {
       auto front_node = graph->GetFrontAnfByBackendAnf(parameter);
       if (front_node != nullptr && front_node->isa<Parameter>() &&
-          front_to_backend_parameter.find(front_node) == front_to_backend_parameter->end()) {
+          (*front_to_backend_parameter).find(front_node) == (*front_to_backend_parameter).end()) {
         (*front_to_backend_parameter)[front_node] = {parameter, device_context};
       }
     }
