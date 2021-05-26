@@ -53,6 +53,7 @@ void GatherActor::RunOpData(OpDataPtr<DeviceTensor> input_data, OpContext<Device
     MS_LOG(ERROR) << "hello boy ************************************** GatherActor::RunOpData";
     SendOutput(context);
     MS_LOG(ERROR) << "hello boy ************************************** GatherActor::RunOpData";
+    input_op_datas_.erase(context->sequential_num_);
   }
 }
 
