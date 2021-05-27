@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <vector>
 #include <utility>
+#include <unordered_map>
 #if !defined(NO_DLIB) || defined(ENABLE_GPU)
 #include "backend/session/executor_manager.h"
 #else
@@ -27,6 +28,8 @@
 #include "utils/comm_manager.h"
 #include "utils/ms_context.h"
 
+constexpr size_t NPU_NUM_PER_ASCEND = 8;
+constexpr size_t NPU_NUM_PER_CLUSTER = 4;
 namespace mindspore {
 namespace parallel {
 Group::Group() {
@@ -37,6 +40,17 @@ Group::Group() {
 Status Group::Init(const std::string &name, const std::vector<Device> &devices) {
   this->name_ = name;
   this->devices_ = devices;
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  std::string backend = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (backend == kAscendDevice || backend == kDavinciDevice) {
+    std::vector<uint32_t> ranks;
+    (void)std::transform(std::begin(devices), std::end(devices), std::back_inserter(ranks),
+                         [](const Device dev) { return (uint32_t)dev.rank(); });
+    if (CheckGroup(ranks) != SUCCESS) {
+      return FAILED;
+    }
+  }
   return Status::SUCCESS;
 }
 
@@ -106,7 +120,79 @@ Status CreateGroups(const std::vector<std::pair<std::string, std::vector<uint32_
 
   return SUCCESS;
 }
+
+Status Group::CheckGroup(const std::vector<uint32_t> &ranks) {
+  // ranks in one Ascend server.
+  auto max_position = std::max_element(ranks.begin(), ranks.end());
+  auto min_position = std::min_element(ranks.begin(), ranks.end());
+  if (ranks[max_position - ranks.begin()] / NPU_NUM_PER_ASCEND ==
+      ranks[min_position - ranks.begin()] / NPU_NUM_PER_ASCEND) {
+    if (((ranks.size()) & (ranks.size() - 1)) != 0) {
+      MS_LOG(ERROR) << "The size of communication group should be power of 2 when the communication group is in one "
+                       "ascend server, current group is: "
+                    << ranks;
+      return FAILED;
+    }
+    if (ranks.size() == 2 || ranks.size() == 4) {
+      uint32_t dev_index = ranks[0] / NPU_NUM_PER_CLUSTER;
+      if (std::any_of(ranks.begin(), ranks.end(), [&](auto rank) { return rank / NPU_NUM_PER_CLUSTER != dev_index; })) {
+        if (ranks.size() != 2 || ranks[1] - ranks[0] != NPU_NUM_PER_CLUSTER) {
+          MS_LOG(ERROR) << "When communication group is in one ascend server and group size is less equal cluster size "
+                           "4, the rank should in one cluster, current group is"
+                        << ranks;
+          return FAILED;
+        }
+      }
+    }
+  }
+  // ranks in multi-server
+  std::unordered_map<uint32_t, std::vector<uint32_t>> rank_map;
+  for (auto rank : ranks) {
+    uint32_t server_id = rank / NPU_NUM_PER_ASCEND;
+    rank_map[server_id].push_back(rank);
+  }
+  auto first_sever = rank_map.begin();
+  size_t per_server_rank_num = first_sever->second.size();
+  vector<uint32_t> first_server_rank_index;
+  (void)std::transform(std::begin(first_sever->second), std::end(first_sever->second),
+                       std::back_inserter(first_server_rank_index),
+                       [](const uint32_t rank) { return rank % NPU_NUM_PER_ASCEND; });
+  if (first_server_rank_index.size() == 2 || first_server_rank_index.size() == 4) {
+    uint32_t per_dev_index = first_server_rank_index[0] / NPU_NUM_PER_CLUSTER;
+    if (std::any_of(first_server_rank_index.begin(), first_server_rank_index.end(),
+                    [&](auto server_rank) { return server_rank / NPU_NUM_PER_CLUSTER != per_dev_index; })) {
+      if (first_server_rank_index.size() != 2 ||
+          first_server_rank_index[1] - first_server_rank_index[0] != NPU_NUM_PER_CLUSTER) {
+        MS_LOG(ERROR) << "When the communication group include devices in multi-server, and the size of ranks in the "
+                         "same server 'rank_list_one_server' is less equal cluster size 4, 'rank_list_one_server' "
+                         "should in one cluster, current group is: "
+                      << ranks;
+        return FAILED;
+      }
+    }
+  }
+  for (auto server : rank_map) {
+    if (server.second.size() != per_server_rank_num) {
+      MS_LOG(ERROR) << "When the communication group include devices in multi-server, the size of ranks in the same "
+                       "server should be euqal, the current group is: "
+                    << ranks;
+      return FAILED;
+    }
+    vector<uint32_t> rank_index;
+    (void)std::transform(std::begin(server.second), std::end(server.second), std::back_inserter(rank_index),
+                         [](const uint32_t rank) { return rank % NPU_NUM_PER_ASCEND; });
+    if (rank_index != first_server_rank_index) {
+      MS_LOG(ERROR) << "When the communication group include devices in multi-server, the rank should have the same "
+                       "relative position (rank % 8) in their server, current group is: "
+                    << ranks;
+      return FAILED;
+    }
+  }
+  return SUCCESS;
+}
 #else
+Status Group::CheckGroup(const std::vector<uint32_t> &ranks) { return SUCCESS; }
+
 bool GroupManager::CreateGroupByExecutor(const std::string &device_name, const std::string &group_name,
                                          const std::vector<uint32_t> ranks, int device_id) {
   MS_LOG(WARNING) << "Create group in stub";
@@ -152,7 +238,9 @@ Status GroupManager::CreateGroup(const std::string &group_name, const std::vecto
   if (devices.size() == world_size) {
     auto it = groups_.find(world_group_);
     if (it == groups_.end()) {
-      (void)group->Init(world_group_, devices);
+      if (group->Init(world_group_, devices) != Status::SUCCESS) {
+        return Status::FAILED;
+      }
       groups_[world_group_] = *group;
     } else {
       *group = it->second;
@@ -168,9 +256,10 @@ Status GroupManager::CreateGroup(const std::string &group_name, const std::vecto
     *group = it->second;
     return Status::SUCCESS;
   } else {
-    (void)group->Init(group_name, devices);
+    if (group->Init(group_name, devices) != Status::SUCCESS) {
+      return Status::FAILED;
+    }
     groups_[group_name] = *group;
-
     vector<uint32_t> ranks;
     (void)std::transform(std::begin(devices), std::end(devices), std::back_inserter(ranks),
                          [](const Device dev) { return (uint32_t)dev.rank(); });

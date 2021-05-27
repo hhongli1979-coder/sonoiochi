@@ -44,6 +44,7 @@ class Group {
   bool IsInThisGroup(int64_t device_rank);
   Status GetIndex(size_t *index);
   size_t GetDevNum() const { return devices_.size(); }
+  Status CheckGroup(const std::vector<uint32_t> &ranks);
 
  private:
   std::string name_;

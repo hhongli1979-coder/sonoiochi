@@ -194,6 +194,7 @@ class OperatorInfo {
   virtual Status InferDevMatrixShape() = 0;
   virtual Status InferMirrorOps();
   Status CheckStrategyValue(const StrategyPtr &strategy, const Shapes &inputs_shape);
+  Status CheckDeviceMatrix();
   void SetRepeatedCalcDevMatrix();
   void ResetTensorMapIfRepeatedCalc();
   Status CreateGroupByDim(size_t axis, std::vector<Group> *group);

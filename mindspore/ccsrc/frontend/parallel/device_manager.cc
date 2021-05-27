@@ -41,9 +41,9 @@ bool InitDevice(int64_t device_num, int64_t global_rank, const std::string &back
     MS_LOG(ERROR) << "'device_num' must be no more than " << MAX_DEVICE_NUM << ".";
     return false;
   }
-  // 'device_num_converted' must be the power of 2
-  if ((LongToUlong(device_num) & LongToUlong(device_num - 1)) != 0) {
-    MS_LOG(ERROR) << "'device_num' must be the power of 2.";
+  // 'device_num_converted' must be divisible by 2
+  if (device_num % 2 != 0 && device_num != 1) {
+    MS_LOG(ERROR) << "'device_num' must be divisible by 2 or be 1, current device_num is " << device_num;
     return false;
   }
   if (global_rank >= device_num) {
@@ -283,7 +283,9 @@ std::string DeviceManager::GenerateGroupNameByRanks(RankList ranks) {
 Group DeviceManager::CreateGroup(const std::string &group_name,
                                  const std::vector<mindspore::parallel::Device> &devices) {
   Group g;
-  (void)gm_.CreateGroup(group_name, devices, &g);
+  if (gm_.CreateGroup(group_name, devices, &g) != Status::SUCCESS) {
+    MS_LOG(EXCEPTION) << "Create group failed";
+  }
   return g;
 }
 

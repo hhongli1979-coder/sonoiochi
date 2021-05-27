@@ -56,6 +56,29 @@ std::string StrategyToString(const Strategys &strategy) {
   return strategy_str;
 }
 
+Status OperatorInfo::CheckDeviceMatrix() {
+  int count = 0;
+  for (auto dim : dev_matrix_shape_) {
+    if ((LongToUlong(dim) & LongToUlong(dim - 1)) != 0) {
+      count++;
+      if (count >= 2) {
+        break;
+      }
+    }
+  }
+  if (count >= 2) {
+    if (is_auto_parallel_) {
+      MS_LOG(DEBUG) << name_ << ": The dev_matrix is " << dev_matrix_shape_
+                    << " ,only one dim of dev_matrix can not be the power of 2";
+    } else {
+      MS_LOG(ERROR) << name_ << ": The dev_matrix is " << dev_matrix_shape_
+                    << " ,only one dim of dev_matrix can not be the power of 2";
+    }
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
 Status OperatorInfo::CheckStrategyValue(const StrategyPtr &strategy, const Shapes &inputs_shape) {
   if (strategy == nullptr) {
     MS_LOG(ERROR) << name_ << ": The strategy is null.";
@@ -101,17 +124,6 @@ Status OperatorInfo::CheckStrategyValue(const StrategyPtr &strategy, const Shape
         } else {
           MS_LOG(ERROR) << name_ << ": The strategy is " << StrategyToString(stra)
                         << ", the value of strategy must be larger than 0, but get " << strategy_value;
-        }
-        return FAILED;
-      }
-
-      if ((LongToUlong(strategy_value) & LongToUlong(strategy_value - 1)) != 0) {
-        if (is_auto_parallel_) {
-          MS_LOG(DEBUG) << name_ << ": The strategy is " << StrategyToString(stra)
-                        << ", the value of strategy must be the power of 2, but get " << strategy_value;
-        } else {
-          MS_LOG(ERROR) << name_ << ": The strategy is " << StrategyToString(stra)
-                        << ", the value of strategy must be the power of 2, but get " << strategy_value;
         }
         return FAILED;
       }
@@ -680,6 +692,11 @@ Status OperatorInfo::InitForCostModelWithAutoRepeatCalc(const StrategyPtr &strat
     return FAILED;
   }
 
+  if (CheckDeviceMatrix() != SUCCESS) {
+    MS_LOG(ERROR) << ": CheckDeviceMatrix failed.";
+    return FAILED;
+  }
+
   // if repeated calculation, need to set the repeated_calc_num as the last dimension of dev-matrix for layout
   SetRepeatedCalcDevMatrix();
 
@@ -730,6 +747,11 @@ Status OperatorInfo::InitForCostModelWithManualRepeatCalc(const StrategyPtr &str
   // must be after InferDevMatrixShape
   if (InferRepeatedCalcInfo() != SUCCESS) {
     MS_LOG(ERROR) << name_ << ": InferRepeatedCalcInfo failed.";
+    return FAILED;
+  }
+
+  if (CheckDeviceMatrix() != SUCCESS) {
+    MS_LOG(ERROR) << ": CheckDeviceMatrix failed.";
     return FAILED;
   }
 

@@ -88,6 +88,15 @@ RedistributionOpListPtr TensorRedistribution::InferTensorRedistributionOperatorL
     from_layout = layout_transfer.from_in();
     to_layout = layout_transfer.to_in();
   } else {
+    Arrangement in_arrangement;
+    Arrangement out_arrangement;
+    in_arrangement = layout_transfer.from_in().device_arrangement();
+    out_arrangement = layout_transfer.to_in().device_arrangement();
+    std::shared_ptr<Arrangement> unify_arrangement_ptr = in_arrangement.GetUnifiedShape(out_arrangement);
+    if (unify_arrangement_ptr == nullptr) {
+      expand_able_ = false;
+      return InferTensorRedistributionOperatorListUnExpand(is_cost_model);
+    }
     std::shared_ptr<ReshapeLayoutTransfer> ptr = layout_transfer.UnifyDeviceArrangementAndTensorShape();
     if (ptr == nullptr) {
       MS_LOG(ERROR) << "Infer tensor layout return nullptr!";
