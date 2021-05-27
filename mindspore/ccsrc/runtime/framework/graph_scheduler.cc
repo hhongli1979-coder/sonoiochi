@@ -2277,7 +2277,8 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
     if (actor == nullptr) {
       MS_LOG(EXCEPTION) << "Cannot find gather actor of funcgraph:" << actor_name;
     }
-    MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
+    MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode actor:"
+                  << names[actor->GetAID()] << "  funcgraph:" << actor_name;
     auto gather_actor = dynamic_cast<GatherActor *>(actor);
     for (const auto parameters : graph_to_real_parameter.second) {
       MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
