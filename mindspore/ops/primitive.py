@@ -100,7 +100,6 @@ class Primitive(Primitive_):
             name (str): Attribute Name.
             value (Any): Attribute value.
         """
-        self.__dict__[name] = value
         self.attrs[name] = value
         self.add_attr(name, value)
         return self
