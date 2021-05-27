@@ -27,7 +27,10 @@ class ScatterNDCPUKernel : public InnerKernel {
  public:
   explicit ScatterNDCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                               const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : InnerKernel(parameter, inputs, outputs, ctx) {}
+      : InnerKernel(parameter, inputs, outputs, ctx) {
+    MS_LOG(ERROR) << "---------------find ScatterNd----------------";
+    std::cout << "---------------find ScatterNd----------------" << std::endl;
+  }
   ~ScatterNDCPUKernel() override = default;
 
   int Init() override;
