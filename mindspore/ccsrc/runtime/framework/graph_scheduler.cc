@@ -1001,6 +1001,8 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
   // Link the control arrows of kernel actors.
   LinkControlArrowForKernelActor(&(actor_set->kernel_actors_), actor_set->loop_count_actor_.get(), strategy);
 
+  // Link the control arrows of gather actors.
+  void GraphScheduler::LinkControlArrowForGatherActor(&(actor_set->gather_actors_), actor_set->loop_count_actor_.get());
   MS_LOG(ERROR) << "hello boy ********************************************** link";
   // Auto monad actor may modify the device tensor store.
   LinkDeviceTensorStoreForAutoMonadActor(auto_monad_actors);
