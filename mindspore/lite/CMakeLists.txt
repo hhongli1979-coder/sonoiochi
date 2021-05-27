@@ -288,6 +288,7 @@ if(NOT APPLE AND ENABLE_TOOLS)
         add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/benchmark)
     endif()
 endif()
+
 if(NOT WIN32)
     if(ENABLE_TOOLS)
         if(NOT PLATFORM_ARM32 AND NOT PLATFORM_ARM64)
