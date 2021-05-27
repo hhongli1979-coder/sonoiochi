@@ -566,8 +566,16 @@ class GraphSplitAscend(GraphSplitByPattern):
     REDUCE_FUSE_DEPTH = 10
 
     def get_default_mode(self, op):
-        if op.prim == "MatMul" or op.prim == "BatchMatMul":
-            return self.Area.MODE_COMPOSITE if op.inputs[0].dtype == "float16" else self.Area.MODE_BASIC
+        def _dtype_same(tensors):
+            dtype = tensors[0].dtype
+            for tensor_ in tensors:
+                if tensor_.dtype != dtype:
+                    return False
+            return True
+        
+        if op.prim == "MatMul":
+            if op.inputs[0].dtype == "float16" and not _dtype_same(op.inputs):
+                return self.Area.MODE_COMPOSITE
         if op.prim in ("Tile", "BroadcastTo", "ExpandDims"):
             return self.Area.MODE_COMPOSITE
         return self.Area.MODE_BASIC
