@@ -537,6 +537,14 @@ void GraphScheduler::PrintActorSet(ActorSetPtr actor_set) {
                     << " index:" << arrow->from_output_index_ << " send to:" << names[arrow->to_op_id_.Name()]
                     << " index:" << arrow->to_input_index_;
     });
+    for_each(actor->front_to_backend_parameter_.begin(), actor->front_to_backend_parameter_.end(),
+             [=](const auto &pair) {
+               for_each(pair.second.begin(), pair.second.end(), [=](const auto &backend) {
+                 MS_LOG(ERROR) << "hello boy ****************** gather actor front to backend, front:"
+                               << AnfAlgo::GetNodeDebugString(pair.first)
+                               << " backend:" << AnfAlgo::GetNodeDebugString(backend);
+               });
+             });
   });
 
   for_each(actor_set->switch_actors_.begin(), actor_set->switch_actors_.end(), [](SwitchActorPtr actor) {
