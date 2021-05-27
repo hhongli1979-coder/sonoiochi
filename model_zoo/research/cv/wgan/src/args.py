@@ -16,7 +16,6 @@
 """get args"""
 import ast
 import argparse
-from mindspore import context
 
 def get_args(phase):
     """Define the common options that are used in training."""
@@ -56,8 +55,8 @@ def get_args(phase):
         parser.add_argument('--config', required=True, type=str, help='path to generator config .json file')
         parser.add_argument('--ckpt_file', type=str, required=True, help="Checkpoint file path.")
         parser.add_argument('--file_name', type=str, default="WGAN", help="output file name prefix.")
-        parser.add_argument('--file_format', type=str, choices=["AIR", "ONNX", "MINDIR"], 
-														default='AIR', help='file format')
+        parser.add_argument('--file_format', type=str, choices=["AIR", "ONNX", "MINDIR"], \
+                                                      default='AIR', help='file format')
         parser.add_argument('--nimages', required=True, type=int, help="number of images to generate", default=1)
 
     elif phase == 'eval':

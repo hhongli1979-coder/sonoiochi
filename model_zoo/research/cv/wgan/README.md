@@ -9,18 +9,18 @@
 - [环境要求](#环境要求)
 - [快速入门](#快速入门)
 - [脚本说明](#脚本说明)
-  - [脚本及样例代码](#脚本及样例代码)
-  - [脚本参数](#脚本参数)
-  - [训练过程](#训练过程)
-    - [单机训练](#单机训练)
-  - [推理过程](#推理过程)
-    - [推理](#推理)
+    - [脚本及样例代码](#脚本及样例代码)
+    - [脚本参数](#脚本参数)
+    - [训练过程](#训练过程)
+        - [单机训练](#单机训练)
+    - [推理过程](#推理过程)
+        - [推理](#推理)
 - [模型描述](#模型描述)
-  - [性能](#性能)
-    - [训练性能](#训练性能)
-      - [第一种情况（选用标准卷积DCGAN的生成器结构）](#第一种情况（选用标准卷积DCGAN的生成器结构）)
-      - [第二种情况（选用没有BatchNorm的卷积DCGAN的生成器结构）](#第二种情况（选用没有BatchNorm的卷积DCGAN的生成器结构）)
-    - [推理性能](#推理性能)
+    - [性能](#性能)
+        - [训练性能](#训练性能)
+            - [第一种情况（选用标准卷积DCGAN的生成器结构）](#第一种情况（选用标准卷积DCGAN的生成器结构）)
+            - [第二种情况（选用没有BatchNorm的卷积DCGAN的生成器结构）](#第二种情况（选用没有BatchNorm的卷积DCGAN的生成器结构）)
+        - [推理性能](#推理性能)
 - [随机情况说明](#随机情况说明)
 - [ModelZoo主页](#modelzoo主页)
 
@@ -41,20 +41,20 @@ WGAN网络包含两部分，生成器网络和判别器网络。判别器网络�
 [LSUN-Bedrooms](<http://dl.yf.io/lsun/scenes/bedroom_train_lmdb.zip>)
 
 - 数据集大小：42.8G
-  - 训练集：42.8G，共3033044张图像。
-  - 注：对于生成对抗网络，推理部分是传入噪声数据生成图片，故无需使用测试集数据。
+    - 训练集：42.8G，共3033044张图像。
+    - 注：对于生成对抗网络，推理部分是传入噪声数据生成图片，故无需使用测试集数据。
 - 数据格式：原始数据格式为lmdb格式，需要使用LSUN官网格式转换脚本把lmdb数据export所有图片，并将Bedrooms这一类图片放到同一文件夹下。
-  - 注：LSUN数据集官网的数据格式转换脚本地址：(<https://github.com/fyu/lsun>)
+    - 注：LSUN数据集官网的数据格式转换脚本地址：(https://github.com/fyu/lsun)
 
 # 环境要求
 
 - 硬件（Ascend）
-  - 使用Ascend来搭建硬件环境。
+    - 使用Ascend来搭建硬件环境。
 - 框架
-  - [MindSpore](https://www.mindspore.cn/install/en)
+    - [MindSpore](https://www.mindspore.cn/install/en)
 - 如需查看详情，请参见如下资源：
-  - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
 
 # 快速入门
 

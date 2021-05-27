@@ -12,27 +12,24 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
-import argparse
+"""train WGAN"""
 import os
 import random
 import json
-import math
-import mindspore as ms
 from mindspore import Tensor
 import mindspore.nn as nn
 import mindspore.dataset as ds
 import mindspore.ops as ops
 from mindspore.common import initializer as init
-import numpy as np
+import mindspore.common.dtype as mstype
 from mindspore import context
-from mindspore.context import ParallelMode
 from mindspore.train.serialization import load_checkpoint, load_param_into_net, save_checkpoint
 from PIL import Image
+import numpy as np
 
 from src.dataset import create_dataset
 from src.dcgan_model import DcganG, DcganD
-from src.dcgannobn_model import DcgannobnD, DcgannobnG
+from src.dcgannobn_model import DcgannobnG
 from src.cell import GenTrainOneStepCell, DisTrainOneStepCell
 from src.args import get_args
 
@@ -90,20 +87,21 @@ if __name__ == '__main__':
 
     with open(os.path.join(args_opt.experiment, "generator_config.json"), 'w') as gcfg:
         gcfg.write(json.dumps(generator_config) + "\n")
+ 
 
-    # initial net weight
     def init_weight(net):
+		"""initial net weight"""
         for _, cell in net.cells_and_names():
             if isinstance(cell, (nn.Conv2d, nn.Conv2dTranspose)):
                 cell.weight.set_data(init.initializer(init.Normal(0.02), cell.weight.shape))
             elif isinstance(cell, nn.BatchNorm2d):
-                cell.gamma.set_data(init.initializer(ms.Tensor(np.random.normal(1, 0.02, cell.gamma.shape), ms.float32),
+                cell.gamma.set_data(init.initializer(Tensor(np.random.normal(1, 0.02, cell.gamma.shape), mstype.float32),
                                                      cell.gamma.shape))
                 cell.beta.set_data(init.initializer('zeros', cell.beta.shape))
 
 
-    # save image
     def save_image(img, img_path):
+		"""save image"""
         mul = ops.Mul()
         add = ops.Add()
         if isinstance(img, Tensor):
@@ -122,12 +120,12 @@ if __name__ == '__main__':
         to_image = Image.new('RGB', (IMAGE_COLUMN * IMAGE_SIZE + PADDING * (IMAGE_COLUMN + 1),
                                      IMAGE_ROW * IMAGE_SIZE + PADDING * (IMAGE_ROW + 1)))  # create a new picture
         # cycle
-        i = 0
+        ii = 0
         for y in range(1, IMAGE_ROW + 1):
             for x in range(1, IMAGE_COLUMN + 1):
-                from_image = Image.fromarray(img[i])
+                from_image = Image.fromarray(img[ii])
                 to_image.paste(from_image, ((x - 1) * IMAGE_SIZE + PADDING * x, (y - 1) * IMAGE_SIZE + PADDING * y))
-                i = i + 1
+                ii = ii + 1
 
         to_image.save(img_path)  # save
 
@@ -158,9 +156,9 @@ if __name__ == '__main__':
         load_param_into_net(netD, load_checkpoint(args_opt.netD))
     print(netD)
 
-    input = ms.Tensor(np.zeros([args_opt.batchSize, 3, args_opt.imageSize, args_opt.imageSize]), dtype=ms.float32)
-    noise = ms.Tensor(np.zeros([args_opt.batchSize, nz, 1, 1]), dtype=ms.float32)
-    fixed_noise = ms.Tensor(np.random.normal(0, 1, size=[args_opt.batchSize, nz, 1, 1]), dtype=ms.float32)
+    input1 = Tensor(np.zeros([args_opt.batchSize, 3, args_opt.imageSize, args_opt.imageSize]), dtype=mstype.float32)
+    noise = Tensor(np.zeros([args_opt.batchSize, nz, 1, 1]), dtype=mstype.float32)
+    fixed_noise = Tensor(np.random.normal(0, 1, size=[args_opt.batchSize, nz, 1, 1]), dtype=mstype.float32)
 
     # setup optimizer
     if args_opt.adam:
@@ -204,7 +202,7 @@ if __name__ == '__main__':
 
                 # train with real and fake
                 real = data['image']
-                noise = ms.Tensor(np.random.normal(0, 1, size=[args_opt.batchSize, nz, 1, 1]), dtype=ms.float32)
+                noise = Tensor(np.random.normal(0, 1, size=[args_opt.batchSize, nz, 1, 1]), dtype=mstype.float32)
                 loss_D = netD_train(real, noise)
 
             ############################
@@ -213,7 +211,7 @@ if __name__ == '__main__':
             for p in netD.trainable_params():
                 p.requires_grad = False  # to avoid computation
 
-            noise = ms.Tensor(np.random.normal(0, 1, size=[args_opt.batchSize, nz, 1, 1]), dtype=ms.float32)
+            noise = Tensor(np.random.normal(0, 1, size=[args_opt.batchSize, nz, 1, 1]), dtype=mstype.float32)
             loss_G = netG_train(noise)
             gen_iterations += 1
 

@@ -47,8 +47,8 @@ class DcgannobnD(nn.Cell):
         main.append(nn.Conv2d(cndf, 1, 4, 1, 'pad', 0, has_bias=False))
         self.main = main
 
-    def construct(self, in):
-        output = self.main(in)
+    def construct(self, input1):
+        output = self.main(input1)
         output = output.mean(0)
         return output.view(1)
 
@@ -85,6 +85,6 @@ class DcgannobnG(nn.Cell):
         main.append(nn.Tanh())
         self.main = main
 
-    def construct(self, in):
-        output = self.main(in)
+    def construct(self, input1):
+        output = self.main(input1)
         return output

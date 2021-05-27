@@ -20,8 +20,8 @@ import mindspore.dataset.transforms.c_transforms as C2
 import mindspore.common.dtype as mstype
 
 
-""" Create dataset """
 def create_dataset(dataroot, dataset, batchSize, imageSize, repeat_num=1, workers=8, target='Ascend'):
+	"""Create dataset"""
     rank_id = 0
     device_num = 1
 
@@ -38,7 +38,7 @@ def create_dataset(dataroot, dataset, batchSize, imageSize, repeat_num=1, worker
             data_set = ds.ImageFolderDataset(dataroot, num_parallel_workers=workers, shuffle=True, decode=True,
                                              num_shards=device_num, shard_id=rank_id)
 
-        transform = [resize_op, center_crop_op, normalize_op, hwc2chw_op]    
+    transform = [resize_op, center_crop_op, normalize_op, hwc2chw_op]    
     elif dataset == 'cifar10':
         if device_num == 1:
             data_set = ds.Cifar10Dataset(dataroot, num_parallel_workers=workers, shuffle=True)
@@ -46,7 +46,7 @@ def create_dataset(dataroot, dataset, batchSize, imageSize, repeat_num=1, worker
             data_set = ds.Cifar10Dataset(dataroot, num_parallel_workers=workers, shuffle=True,
                                          num_shards=device_num, shard_id=rank_id)
 
-        transform = [resize_op, normalize_op, hwc2chw_op]    
+    transform = [resize_op, normalize_op, hwc2chw_op]    
     type_cast_op = C2.TypeCast(mstype.int32)
 
     data_set = data_set.map(input_columns='image', operations=transform, num_parallel_workers=workers)

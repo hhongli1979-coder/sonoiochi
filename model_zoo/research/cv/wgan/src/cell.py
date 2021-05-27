@@ -24,42 +24,46 @@ from mindspore.context import ParallelMode
 from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
 
 
-""" Generator with loss(wrapped) """
 class GenWithLossCell(nn.Cell):
+	"""Generator with loss(wrapped)"""
     def __init__(self, netG, netD):
         super(GenWithLossCell, self).__init__()
         self.netG = netG
         self.netD = netD
 
-    def construct(self, noise):
+    """construct"""
+	def construct(self, noise):
         fake = self.netG(noise)
         errG = self.netD(fake)
         loss_G = errG
         return loss_G
 
 
-""" Discriminator with loss(wrapped) """
 class DisWithLossCell(nn.Cell):
+	""" Discriminator with loss(wrapped) """
     def __init__(self, netG, netD):
         super(DisWithLossCell, self).__init__()
         self.netG = netG
         self.netD = netD
 
-    def construct(self, real, noise):
+    """construct"""
+	def construct(self, real, noise):
         errD_real = self.netD(real)
         fake = self.netG(noise)
         errD_fake = self.netD(fake)
         loss_D = errD_real - errD_fake
         return loss_D
 
-""" Clip the parameter """
+
 class ClipParameter(nn.Cell):
+	""" Clip the parameter """
     def __init__(self):
         super(ClipParameter, self).__init__()
         self.cast = P.Cast()
         self.dtype = P.DType()
 
-    def construct(self, params, clip_lower, clip_upper):
+    """construct"""
+	def construct(self, params, clip_lower, clip_upper):
         new_params = ()
         for param in params:
             dt = self.dtype(param)
@@ -70,8 +74,8 @@ class ClipParameter(nn.Cell):
         return new_params
 
 
-""" Generator TrainOneStepCell """
 class GenTrainOneStepCell(nn.Cell):
+	""" Generator TrainOneStepCell """
     def __init__(self, netG, netD,
                  optimizerG: nn.Optimizer,
                  sens=1.0):
@@ -99,8 +103,8 @@ class GenTrainOneStepCell(nn.Cell):
             degree = _get_device_num()
             self.grad_reducer_G = DistributedGradReducer(self.weights_G, mean, degree)  # A distributed optimizer.
 
-    """ construct """
-	def construct(self, noise):
+    def construct(self, noise):
+		""" construct """
         loss_G = self.net(noise)
         sens = P.Fill()(P.DType()(loss_G), P.Shape()(loss_G), self.sens)
         grads = self.grad(self.net, self.weights_G)(noise, sens)
@@ -118,8 +122,8 @@ def _update_run_op(param, param_clipped):
     return param_clipped
 
 
-""" Discriminator TrainOneStepCell """
 class DisTrainOneStepCell(nn.Cell):
+	""" Discriminator TrainOneStepCell """
     def __init__(self, netG, netD,
                  optimizerD: nn.Optimizer,
                  clip_lower=-0.01, clip_upper=0.01, sens=1.0):
@@ -151,8 +155,8 @@ class DisTrainOneStepCell(nn.Cell):
             degree = _get_device_num()
             self.grad_reducer_D = DistributedGradReducer(self.weights_D, mean, degree)  # A distributed optimizer.
 
-    """ construct """
 	def construct(self, real, noise):
+		""" construct """
         loss_D = self.net(real, noise)
         sens = P.Fill()(P.DType()(loss_D), P.Shape()(loss_D), self.sens)
         grads = self.grad(self.net, self.weights_D)(real, noise, sens)
