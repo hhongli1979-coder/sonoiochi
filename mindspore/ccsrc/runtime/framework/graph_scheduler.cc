@@ -1481,6 +1481,8 @@ void GraphScheduler::LinkDataArrowForCallInput(const GraphCompilerInfo &graph_co
         MS_LOG(EXCEPTION) << "Cannot find parameter:" << AnfAlgo::GetNodeDebugString(output)<<" in funcgraph";
       }
       const size_t pos = iter - gather_actor->data_nodes_.begin();
+      MS_LOG(ERROR) << "hello boy ********************************************** link call input by input node:"
+                    << AnfAlgo::GetNodeDebugString(output);
       auto op_arrow = std::make_shared<OpArrow>(pos, to_actor->GetAID(), to_index);
       gather_actor->output_op_arrows_.emplace_back(op_arrow);
     } else {
