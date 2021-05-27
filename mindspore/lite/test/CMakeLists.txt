@@ -391,6 +391,7 @@ if(ENABLE_CONVERTER)
             mindspore::json
             -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
             mindspore::glog
+            _mindspore_crypto_obj
             )
 endif()
 

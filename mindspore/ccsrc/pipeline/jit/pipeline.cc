@@ -1107,7 +1107,10 @@ void ExportGraph(const std::string &file_name, const std::string &, const std::s
 #endif
 }
 
-FuncGraphPtr LoadMindIR(const std::string &file_name) { return mindspore::LoadMindIR(file_name); }
+FuncGraphPtr LoadMindIR(const std::string &file_name, const unsigned char *dec_key, const size_t key_len,
+                        const std::string dec_mode) {
+  return mindspore::LoadMindIR(file_name, false, dec_key, key_len, dec_mode);
+}
 
 void ReleaseGeTsd() {
   auto context_ptr = MsContext::GetInstance();

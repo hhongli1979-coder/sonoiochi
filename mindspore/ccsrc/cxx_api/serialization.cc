@@ -67,7 +67,8 @@ static Buffer ReadFile(const std::string &file) {
   return buffer;
 }
 
-Status Serialization::Load(const void *model_data, size_t data_size, ModelType model_type, Graph *graph) {
+Status Serialization::Load(const void *model_data, size_t data_size, ModelType model_type, Graph *graph,
+                           const Key *dec_key, const std::string dec_mode) {
   if (graph == nullptr) {
     MS_LOG(ERROR) << "Output args graph is nullptr.";
     return kMEInvalidInput;
@@ -76,6 +77,7 @@ Status Serialization::Load(const void *model_data, size_t data_size, ModelType m
   if (model_type == kMindIR) {
     FuncGraphPtr anf_graph = nullptr;
     try {
+      // TODO: Add decryption for model_data, need to add decrypt from array in crypto.cc
       anf_graph = ConvertStreamToFuncGraph(reinterpret_cast<const char *>(model_data), data_size);
     } catch (const std::exception &) {
       MS_LOG(ERROR) << "Load model failed.";
@@ -93,7 +95,8 @@ Status Serialization::Load(const void *model_data, size_t data_size, ModelType m
   return kMEInvalidInput;
 }
 
-Status Serialization::Load(const std::vector<char> &file, ModelType model_type, Graph *graph) {
+Status Serialization::Load(const std::vector<char> &file, ModelType model_type, Graph *graph, const Key *dec_key,
+                           const std::string dec_mode) {
   if (graph == nullptr) {
     MS_LOG(ERROR) << "Output args graph is nullptr.";
     return kMEInvalidInput;
@@ -101,7 +104,12 @@ Status Serialization::Load(const std::vector<char> &file, ModelType model_type, 
 
   std::string file_path = CharToString(file);
   if (model_type == kMindIR) {
-    FuncGraphPtr anf_graph = LoadMindIR(file_path);
+    FuncGraphPtr anf_graph;
+    if (dec_key != nullptr && dec_key->len <= sizeof(dec_key->key)) {
+      anf_graph = LoadMindIR(file_path, false, dec_key->key, dec_key->len, dec_mode);
+    } else {
+      anf_graph = LoadMindIR(file_path);
+    }
     if (anf_graph == nullptr) {
       MS_LOG(ERROR) << "Load model failed.";
       return kMEInvalidInput;

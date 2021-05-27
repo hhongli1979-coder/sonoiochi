@@ -27,21 +27,30 @@
 #include "include/api/dual_abi_helper.h"
 
 namespace mindspore {
+typedef struct Key {
+  unsigned char key[32];
+  size_t len;
+}Key;
+
 class MS_API Serialization {
  public:
-  static Status Load(const void *model_data, size_t data_size, ModelType model_type, Graph *graph);
-  inline static Status Load(const std::string &file, ModelType model_type, Graph *graph);
+  static Status Load(const void *model_data, size_t data_size, ModelType model_type, Graph *graph, const Key *dec_key=nullptr,
+                     const std::string dec_mode="AES-GCM");
+  inline static Status Load(const std::string &file, ModelType model_type, Graph *graph, const Key *dec_key=nullptr,
+                            const std::string dec_mode="AES-GCM");
   static Status LoadCheckPoint(const std::string &ckpt_file, std::map<std::string, Buffer> *parameters);
   static Status SetParameters(const std::map<std::string, Buffer> &parameters, Model *model);
   static Status ExportModel(const Model &model, ModelType model_type, Buffer *model_data);
   static Status ExportModel(const Model &model, ModelType model_type, const std::string &model_file);
 
  private:
-  static Status Load(const std::vector<char> &file, ModelType model_type, Graph *graph);
+  static Status Load(const std::vector<char> &file, ModelType model_type, Graph *graph, const Key *dec_key=nullptr,
+                     const std::string dec_mode="AES-GCM");
 };
 
-Status Serialization::Load(const std::string &file, ModelType model_type, Graph *graph) {
-  return Load(StringToChar(file), model_type, graph);
+Status Serialization::Load(const std::string &file, ModelType model_type, Graph *graph, const Key *dec_key,
+                           const std::string dec_mode) {
+  return Load(StringToChar(file), model_type, graph, dec_key, dec_mode);
 }
 }  // namespace mindspore
 #endif  // MINDSPORE_INCLUDE_API_SERIALIZATION_H

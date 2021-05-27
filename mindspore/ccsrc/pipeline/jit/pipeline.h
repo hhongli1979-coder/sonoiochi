@@ -143,7 +143,8 @@ void ClearResAtexit();
 void ReleaseGeTsd();
 
 void ExportGraph(const std::string &file_name, const std::string &, const std::string &phase);
-FuncGraphPtr LoadMindIR(const std::string &file_name);
+FuncGraphPtr LoadMindIR(const std::string &file_name, const unsigned char *dec_key=nullptr, const size_t key_len=0,
+                        const std::string dec_mode="AES-GCM");
 
 // init and exec dataset sub graph
 bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t batch_size,

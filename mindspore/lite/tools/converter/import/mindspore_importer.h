@@ -29,6 +29,7 @@ class MindsporeImporter {
 
  private:
   STATUS AdjustForMindir(const FuncGraphPtr &func_graph, const converter::Flags &flag);
+  size_t Hex2ByteArray(std::string hex_str, unsigned char *byte_array, size_t max_len);
 };
 
 }  // namespace mindspore::lite

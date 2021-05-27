@@ -21,9 +21,12 @@
 #include <memory>
 
 #include "ir/func_graph.h"
+#include "crypto/crypto.h"
 
 namespace mindspore {
-std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite = false);
+std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite = false,
+                                      const unsigned char *dec_key = nullptr, const size_t key_len = 0,
+                                      const std::string dec_mode = "AES-GCM");
 std::shared_ptr<std::vector<char>> ReadProtoFile(const std::string &file);
 std::shared_ptr<FuncGraph> ConvertStreamToFuncGraph(const char *buf, const size_t buf_size, bool is_lite = false);
 }  // namespace mindspore
