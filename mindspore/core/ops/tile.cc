@@ -24,7 +24,7 @@ namespace mindspore {
 namespace ops {
 namespace {
 std::vector<int64_t> GetInferShape(const std::vector<int64_t> &input_shape, const std::vector<int64_t> &multiples_v) {
-  int len_sub = multiples_v.size() - input_shape.size();
+  int64_t len_sub = (int64_t)multiples_v.size() - (int64_t)input_shape.size();
   std::vector<int64_t> infer_shape = input_shape;
   std::vector<int64_t> multiples_w;
   if (len_sub == 0) {
@@ -72,7 +72,7 @@ abstract::ShapePtr TileInferShape(const PrimitivePtr &primitive, const std::vect
 TypePtr TileInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
-  CheckAndConvertUtils::CheckInteger("tile_prim_infer", input_args.size(), kEqual, 2, prim_name);
+  CheckAndConvertUtils::CheckInteger("tile_prim_infer", (int64_t)input_args.size(), kEqual, 2, prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }

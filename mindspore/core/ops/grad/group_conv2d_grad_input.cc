@@ -147,7 +147,7 @@ AbstractBasePtr GroupConv2DGradInputInfer(const abstract::AnalysisEnginePtr &, c
                                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  CheckAndConvertUtils::CheckInteger("group_conv_2D_infer", input_args.size(), kGreaterEqual, 2, prim_name);
+  CheckAndConvertUtils::CheckInteger("group_conv_2D_infer", (int64_t)input_args.size(), kGreaterEqual, 2, prim_name);
   MS_EXCEPTION_IF_NULL(input_args[0]);
 
   // Infer shape
