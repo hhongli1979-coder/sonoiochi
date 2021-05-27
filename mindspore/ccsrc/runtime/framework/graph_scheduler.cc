@@ -1773,6 +1773,22 @@ void GraphScheduler::LinkControlArrowForKernelActor(std::vector<KernelActorPtr> 
   }
 }
 
+void GraphScheduler::LinkControlArrowForGatherActor(std::vector<GatherActorPtr> *from_actors,
+                                                    LoopCountActor *to_actor) {
+  MS_EXCEPTION_IF_NULL(from_actors);
+
+  for (auto &from_actor : *from_actors) {
+    MS_EXCEPTION_IF_NULL(from_actor);
+
+    // If the gather actor has no output, then adds the output control to loop count actor.
+    if (from_actor->output_op_arrows_.size() == 0 && from_actor->output_op_controls_.size() == 0) {
+      auto to_aid = to_actor->GetAID();
+      from_actor->output_op_controls_.emplace_back(to_aid);
+      to_actor->branch_id_to_input_controls_num_[kMainBranchID]++;
+    }
+  }
+}
+
 void GraphScheduler::LinkControlArrowByAutoMonad(KernelActor *to_actor, const AnfNodePtr &from_node) {
   MS_EXCEPTION_IF_NULL(to_actor);
   MS_EXCEPTION_IF_NULL(from_node);
@@ -1946,11 +1962,13 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
     const auto &from_actor = dynamic_cast<GatherActor *>(actor);
     from_actor->branch_id_ = i;
     graph_to_control_num[func_graph] = 0;
+    if ((from_actor->output_op_arrows_.size() == 0) && (from_actor->output_op_controls_.size() == 0)) {
+      graph_to_control_num[func_graph]++;
+    }
   }
 
   for (const auto &kernel_actor : actor_set->kernel_actors_) {
     MS_EXCEPTION_IF_NULL(kernel_actor);
-    // If the kernel actor has no output in the pipeline mode, then adds the output control to loop count actor.
     if ((kernel_actor->output_op_arrows_.size() == 0) && (kernel_actor->output_op_controls_.size() == 0)) {
       MS_EXCEPTION_IF_NULL(kernel_actor->kernel_);
       MS_LOG(ERROR) << "hello boy *********************************************** no output kernel:"
