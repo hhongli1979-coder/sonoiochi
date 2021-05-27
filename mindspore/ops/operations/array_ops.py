@@ -5334,3 +5334,49 @@ class Range(PrimitiveWithCheck):
             delat = np.asscalar(delat_value.asnumpy())
             return Tensor(np.arange(start, limit, delat), dtype=start_value.dtype)
         return None
+
+
+class SearchSorted(PrimitiveWithInfer):
+    """
+    The definition of the SearchSorted primitive.
+
+    Args:
+        out_int32 (bool): Output datatype. Optional. If True, the output datatype will be int32;
+                          if False, the output datatype will be int64. Default is False.
+        right (bool): Search Strategy. Optional. If True, return the last suitable index found.
+                      If False, return the first such index. Default is False.
+
+    Inputs:
+        - **sequence** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R-1, x_R)` or `(x_1)`.
+                                  It must contain monitonically increasing sequence on the innermost dimension.
+        - **values** (Tensor) - The shape of tensor is : math:`(x_1, x_2, ..., x_R-1, x_S)`.
+
+    Outputs:
+        Tensor containing the indices from the innermost dimension of the input sequence such that,
+        if insert the corresponding value in the values tensor, the order of the tensor sequence would be preserved.
+        The shape of tensor is :math:`(x_1, x_2, ..., x_R-1, x_S)`,
+        whose datatype is int32 if out_int32 is True, otherwise int64, and shape is the same as the shape of values.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> sequence = Tensor(np.array([[0, 1, 3, 5, 7], [2, 4, 6, 8, 10]]), mindspore.float32)
+        >>> values = Tensor(np.array([[3, 6, 9], [3, 6, 9]]), mindspore.float32)
+        >>> output = ops.SearchSorted()(sequence, values)
+        >>> print(output)
+        [[2, 4, 5]
+         [1, 2, 4]]
+    """
+    @prim_attr_register
+    def __init__(self, out_int32=False, right=False):
+        """Initialize SearchSorted"""
+        self.out_int32 = validator.check_value_type("out_int32", out_int32, [bool], self.name)
+        self.right = validator.check_value_type("right", right, [bool], self.name)
+        self.init_prim_io_names(inputs=['sequence', 'values'], outputs=['positions'])
+
+    def infer_shape(self, sequence, values):
+        return values
+
+    def infer_dtype(self, sequence, values):
+        return mstype.tensor_type(mstype.int32) if self.out_int32 else mstype.tensor_type(mstype.int64)
