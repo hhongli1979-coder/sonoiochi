@@ -1940,13 +1940,13 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(const ActorSet *actor_s
     MS_EXCEPTION_IF_NULL(gather_actor);
 
     for (size_t i = 0; i < gather_actor->data_nodes_.size(); ++i) {
-      auto origin_output_with_index = KernelWithIndex(data_nodes_[i], 0);
+      auto origin_output_with_index = KernelWithIndex(gather_actor->data_nodes_[i], 0);
       const auto &iter = graph_compiler_info.origin_outputs_order_.find(origin_output_with_index);
       if (iter == graph_compiler_info.origin_outputs_order_.end()) {
         continue;
       }
       auto op_arrow = std::make_shared<OpArrow>(i, to_actor->GetAID(), iter->second);
-      from_actor->output_result_arrows_.emplace_back(op_arrow);
+      gather_actor->output_result_arrows_.emplace_back(op_arrow);
     }
    
   }
