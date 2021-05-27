@@ -1873,6 +1873,13 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
   MS_EXCEPTION_IF_NULL(to_actor);
 
   size_t number = 0;
+  for (const auto &node : graph_compiler_info.origin_outputs_order_) {
+    MS_LOG(ERROR) << "hello boy ******************************************* node:"
+                  << AnfAlgo::GetNodeDebugString(node.first.first) << " index" << node.first.second
+                  << " pos:" << node.second;
+  }
+
+
   for (const auto &graph : graph_compiler_info.graphs_) {
     MS_EXCEPTION_IF_NULL(graph);
     ++number;
