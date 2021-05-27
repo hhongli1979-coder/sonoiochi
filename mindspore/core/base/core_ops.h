@@ -49,6 +49,7 @@ constexpr auto kSub = "Sub";
 constexpr auto kMul = "Mul";
 constexpr auto kRealDiv = "RealDiv";
 constexpr auto kAdd = "Add";
+constexpr auto kTile = "Tile";
 
 // Arrays
 constexpr auto kStack = "Stack";
@@ -58,6 +59,8 @@ constexpr auto kGeLU = "GeLU";
 constexpr auto kReLU = "ReLU";
 constexpr auto kReLU6 = "ReLU6";
 constexpr auto kReLUV2 = "ReLUV2";
+constexpr auto kReLUGrad = "ReluGrad";
+constexpr auto kReLUGradV2 = "ReluGradV2";
 constexpr auto kGeLUGrad = "GeLUGrad";
 constexpr auto kFastGeLU = "FastGeLU";
 constexpr auto kFastGeLUGrad = "FastGeLUGrad";
@@ -66,6 +69,12 @@ constexpr auto kOnesLike = "OnesLike";
 
 // NN
 constexpr auto kCTCLoss = "CTCLoss";
+constexpr auto kLayerNorm = "LayerNorm";
+constexpr auto kLayerNormGrad = "LayerNormGrad";
+constexpr auto kDropoutGenMask = "DropoutGenMask";
+constexpr auto kDropoutDoMask = "DropoutDoMask";
+constexpr auto kDropout = "Dropout";
+constexpr auto kDropoutGrad = "DropoutGrad";
 
 // Here list all primitives used in backend or some special primitives used by core.
 // Arithmetic
@@ -168,7 +177,7 @@ inline const PrimitivePtr kPrimDynamicAssign = std::make_shared<Primitive>("Dyna
 inline const PrimitivePtr kPrimPadAndShift = std::make_shared<Primitive>("PadAndShift");
 inline const PrimitivePtr kPrimSlice = std::make_shared<Primitive>("Slice");
 inline const PrimitivePtr kPrimSliceFusion = std::make_shared<Primitive>("SliceFusion");
-inline const PrimitivePtr kPrimTile = std::make_shared<Primitive>("Tile");
+inline const PrimitivePtr kPrimTile = std::make_shared<Primitive>(kTile);
 inline const PrimitivePtr kPrimAddN = std::make_shared<Primitive>("AddN");
 inline const PrimitivePtr kPrimAccumulateNV2 = std::make_shared<Primitive>("AccumulateNV2");
 inline const PrimitivePtr KPrimTransData = std::make_shared<Primitive>("TransData");
@@ -249,7 +258,7 @@ inline const PrimitivePtr kPrimBatchNorm = std::make_shared<Primitive>("BatchNor
 inline const PrimitivePtr kPrimBatchNormGrad = std::make_shared<Primitive>("BatchNormGrad");
 inline const PrimitivePtr kPrimSyncBatchNorm = std::make_shared<Primitive>("SyncBatchNorm");
 inline const PrimitivePtr kPrimSyncBatchNormGrad = std::make_shared<Primitive>("SyncBatchNormGrad");
-inline const PrimitivePtr kPrimReluGrad = std::make_shared<Primitive>("ReluGrad");
+inline const PrimitivePtr kPrimReluGrad = std::make_shared<Primitive>(kReLUGrad);
 inline const PrimitivePtr kPrimReluGradV2 = std::make_shared<Primitive>("ReluGradV2");
 inline const PrimitivePtr kPrimRelu6Grad = std::make_shared<Primitive>("ReLU6Grad");
 inline const PrimitivePtr kPrimConv2DBackpropInput = std::make_shared<Primitive>("Conv2DBackpropInput");
@@ -282,16 +291,16 @@ inline const PrimitivePtr kPrimSparseSoftmaxCrossEntropyWithLogits =
 inline const PrimitivePtr kPrimMomentum = std::make_shared<Primitive>("Momentum");
 inline const PrimitivePtr kPrimApplyMomentum = std::make_shared<Primitive>("ApplyMomentum");
 inline const PrimitivePtr kPrimApplyFtrl = std::make_shared<Primitive>("ApplyFtrl");
-inline const PrimitivePtr kPrimLayerNorm = std::make_shared<Primitive>("LayerNorm");
 inline const PrimitivePtr kPrimLrn = std::make_shared<Primitive>("LRN");
-inline const PrimitivePtr kPrimLayerNormGrad = std::make_shared<Primitive>("LayerNormGrad");
+inline const PrimitivePtr kPrimLayerNorm = std::make_shared<Primitive>(kLayerNorm);
+inline const PrimitivePtr kPrimLayerNormGrad = std::make_shared<Primitive>(kLayerNormGrad);
 inline const PrimitivePtr kPrimLayerNormXBackprop = std::make_shared<Primitive>("LayerNormXBackprop");
 inline const PrimitivePtr kPrimLayerNormBetaGammaBackprop = std::make_shared<Primitive>("LayerNormBetaGammaBackprop");
 inline const PrimitivePtr kPrimLog1p = std::make_shared<Primitive>("Log1p");
-inline const PrimitivePtr kPrimDropoutGenMask = std::make_shared<Primitive>("DropoutGenMask");
-inline const PrimitivePtr kPrimDropoutDoMask = std::make_shared<Primitive>("DropoutDoMask");
-inline const PrimitivePtr kPrimDropoutGrad = std::make_shared<Primitive>("DropoutGrad");
-inline const PrimitivePtr kPrimDropout = std::make_shared<Primitive>("Dropout");
+inline const PrimitivePtr kPrimDropoutGenMask = std::make_shared<Primitive>(kDropoutGenMask);
+inline const PrimitivePtr kPrimDropoutDoMask = std::make_shared<Primitive>(kDropoutDoMask);
+inline const PrimitivePtr kPrimDropoutGrad = std::make_shared<Primitive>(kDropoutGrad);
+inline const PrimitivePtr kPrimDropout = std::make_shared<Primitive>(kDropout);
 inline const PrimitivePtr kPrimUniformReal = std::make_shared<Primitive>("UniformReal");
 inline const PrimitivePtr kPrimCudnnUniformReal = std::make_shared<Primitive>("CudnnUniformReal");
 inline const PrimitivePtr kPrimOneHot = std::make_shared<Primitive>("OneHot");
@@ -434,6 +443,7 @@ inline const PrimitivePtr kPrimACosGrad = std::make_shared<Primitive>("ACosGrad"
 inline const PrimitivePtr kPrimAtanGrad = std::make_shared<Primitive>("AtanGrad");
 inline const PrimitivePtr kPrimFloorMod = std::make_shared<Primitive>("FloorMod");
 inline const PrimitivePtr kPrimWhere = std::make_shared<Primitive>("Where");
+inline const PrimitivePtr kPrimIdentityMath = std::make_shared<Primitive>("Identity", kSideEffectPropagate);
 
 // Statements
 inline const PrimitivePtr kPrimReturn = std::make_shared<Primitive>("Return");

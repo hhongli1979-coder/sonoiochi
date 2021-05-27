@@ -106,7 +106,7 @@ std::vector<size_t> TransShapeToSizet(const abstract::ShapePtr &shape) {
   return shape_size_t;
 }
 
-enum ShapeType { kMaxShape, kMinShape };
+enum class ShapeType { kMaxShape, kMinShape };
 
 void GetRealOutputRecursively(const AnfNodePtr &node, size_t output_index,
                               std::vector<session::KernelWithIndex> *inputs) {
@@ -1028,9 +1028,45 @@ DeviceAddressPtr AnfRuntimeAlgorithm::GetMutableWorkspaceAddr(const AnfNodePtr &
   return addr;
 }
 
+abstract::BaseShapePtr AnfRuntimeAlgorithm::GetOutputDetailShape(const AnfNodePtr &node, size_t output_idx) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto base_shape = node->Shape();
+  if (base_shape->isa<abstract::Shape>()) {
+    if (output_idx == 0) {
+      return base_shape;
+    }
+    MS_LOG(EXCEPTION) << "The node " << node->DebugString() << "is a single output node but got index [" << output_idx
+                      << "."
+                      << " trace: " << trace::DumpSourceLines(node);
+  } else if (base_shape->isa<abstract::TupleShape>()) {
+    auto tuple_shape = base_shape->cast<abstract::TupleShapePtr>();
+    MS_EXCEPTION_IF_NULL(tuple_shape);
+    if (output_idx >= tuple_shape->size()) {
+      MS_LOG(EXCEPTION) << "Output index " << output_idx << "is larger than output number " << tuple_shape->size()
+                        << " node:" << node->DebugString() << "."
+                        << " trace: " << trace::DumpSourceLines(node);
+    }
+    auto b_shp = (*tuple_shape)[output_idx];
+    if (b_shp->isa<abstract::Shape>() || b_shp->isa<abstract::NoShape>()) {
+      return b_shp;
+    } else {
+      MS_LOG(EXCEPTION) << "The output type of ApplyKernel index:" << output_idx
+                        << " should be a NoShape , ArrayShape or a TupleShape, but it is " << base_shape->ToString()
+                        << "node :" << node->DebugString() << "."
+                        << " trace: " << trace::DumpSourceLines(node);
+    }
+  } else if (base_shape->isa<abstract::NoShape>()) {
+    return base_shape;
+  }
+  MS_LOG(EXCEPTION) << "The output type of ApplyKernel should be a NoShape , ArrayShape or a TupleShape, but it is "
+                    << base_shape->ToString() << " node : " << node->DebugString()
+                    << " trace: " << trace::DumpSourceLines(node);
+}
+
 // set infer shapes and types of anf node
-void AnfRuntimeAlgorithm::SetOutputInferTypeAndShape(const std::vector<TypeId> &types,
-                                                     const std::vector<std::vector<size_t>> &shapes, AnfNode *node) {
+void AnfRuntimeAlgorithm::SetOutputTypeAndDetailShape(const std::vector<TypeId> &types,
+                                                      const std::vector<abstract::BaseShapePtr> &shapes,
+                                                      AnfNode *node) {
   MS_EXCEPTION_IF_NULL(node);
   auto node_ptr = node->cast<AnfNodePtr>();
   MS_EXCEPTION_IF_NULL(node_ptr);
@@ -1042,15 +1078,43 @@ void AnfRuntimeAlgorithm::SetOutputInferTypeAndShape(const std::vector<TypeId> &
     node->set_abstract(std::make_shared<abstract::AbstractNone>());
   } else if (shapes.size() == 1) {
     // single output handle
+    auto abstract = std::make_shared<AbstractTensor>(TypeIdToType(types[0]), shapes[0]);
+    node->set_abstract(abstract);
+  } else {
+    // multiple output handle
+    std::vector<AbstractBasePtr> abstract_list;
+    for (size_t i = 0; i < types.size(); ++i) {
+      auto abstract = std::make_shared<AbstractTensor>(TypeIdToType(types[i]), shapes[i]);
+      abstract_list.emplace_back(abstract);
+    }
+    auto abstract_tuple = std::make_shared<AbstractTuple>(abstract_list);
+    node->set_abstract(abstract_tuple);
+  }
+}
+
+// set infer shapes and types of anf node
+void AnfRuntimeAlgorithm::SetOutputInferTypeAndShape(const std::vector<TypeId> &types,
+                                                     const std::vector<std::vector<size_t>> &shapes, AnfNode *node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto node_ptr = node->cast<AnfNodePtr>();
+  MS_EXCEPTION_IF_NULL(node_ptr);
+  if (types.size() != shapes.size()) {
+    MS_LOG(EXCEPTION) << "Types size " << types.size() << "should be same with shapes size " << shapes.size()
+                      << " trace: " << trace::DumpSourceLines(node);
+  }
+  auto abstract_ptr = node_ptr->abstract();
+  if (shapes.empty()) {
+    node->set_abstract(std::make_shared<abstract::AbstractNone>());
+  } else if (shapes.size() == 1) {
+    // single output handle
     ShapeVector shape_int;
-    auto abstract_ptr = node_ptr->abstract();
     abstract::AbstractTensorPtr abstract = nullptr;
     if (abstract_ptr != nullptr) {
-      auto max_shape = GetOutputMaxShape(node_ptr, 0);
-      auto min_shape = GetOutputMinShape(node_ptr, 0);
+      auto max_shape0 = GetOutputMaxShape(node_ptr, 0);
+      auto min_shape0 = GetOutputMinShape(node_ptr, 0);
       std::transform(shapes[0].begin(), shapes[0].end(), std::back_inserter(shape_int), SizeToLong);
       abstract = std::make_shared<AbstractTensor>(TypeIdToType(types[0]),
-                                                  std::make_shared<abstract::Shape>(shape_int, min_shape, max_shape));
+                                                  std::make_shared<abstract::Shape>(shape_int, min_shape0, max_shape0));
     } else {
       abstract = std::make_shared<AbstractTensor>(TypeIdToType(types[0]), shape_int);
     }
@@ -1060,7 +1124,6 @@ void AnfRuntimeAlgorithm::SetOutputInferTypeAndShape(const std::vector<TypeId> &
     std::vector<AbstractBasePtr> abstract_list;
     for (size_t i = 0; i < types.size(); ++i) {
       ShapeVector shape_int;
-      auto abstract_ptr = node_ptr->abstract();
       abstract::AbstractTensorPtr abstract = nullptr;
       if (abstract_ptr != nullptr) {
         auto max_shape = GetOutputMaxShape(node_ptr, i);
@@ -1736,7 +1799,7 @@ std::vector<int64_t> GetShapeFromSequeueShape(const abstract::SequeueShapePtr &s
   MS_EXCEPTION_IF_NULL(shape);
   if (shape->isa<abstract::Shape>()) {
     auto shape_ptr = shape->cast<abstract::ShapePtr>();
-    if (type == kMaxShape) {
+    if (type == ShapeType::kMaxShape) {
       return shape_ptr->max_shape().empty() ? shape_ptr->shape() : shape_ptr->max_shape();
     } else {
       return shape_ptr->min_shape().empty() ? shape_ptr->shape() : shape_ptr->min_shape();
@@ -1764,8 +1827,8 @@ std::vector<int64_t> AnfRuntimeAlgorithm::GetOutputMaxShape(const AnfNodePtr &an
     auto shape_ptr = shape->cast<abstract::ShapePtr>();
     return shape_ptr->max_shape().empty() ? shape_ptr->shape() : shape_ptr->max_shape();
   } else if (shape->isa<abstract::SequeueShape>()) {
-    auto shape_ptr = shape->cast<abstract::SequeueShapePtr>();
-    return GetShapeFromSequeueShape(shape_ptr, index, kMaxShape);
+    auto sequeue_shape_ptr = shape->cast<abstract::SequeueShapePtr>();
+    return GetShapeFromSequeueShape(sequeue_shape_ptr, index, ShapeType::kMaxShape);
   } else if (shape->isa<abstract::NoShape>()) {
     return {};
   } else {
@@ -1782,8 +1845,8 @@ std::vector<int64_t> AnfRuntimeAlgorithm::GetOutputMinShape(const AnfNodePtr &an
     auto shape_ptr = shape->cast<abstract::ShapePtr>();
     return shape_ptr->min_shape().empty() ? shape_ptr->shape() : shape_ptr->min_shape();
   } else if (shape->isa<abstract::SequeueShape>()) {
-    auto shape_ptr = shape->cast<abstract::SequeueShapePtr>();
-    return GetShapeFromSequeueShape(shape_ptr, index, kMinShape);
+    auto sequeue_shape_ptr = shape->cast<abstract::SequeueShapePtr>();
+    return GetShapeFromSequeueShape(sequeue_shape_ptr, index, ShapeType::kMinShape);
   } else if (shape->isa<abstract::NoShape>()) {
     return {};
   } else {
@@ -2011,5 +2074,18 @@ void AnfRuntimeAlgorithm::GetRealInputs(const AnfNodePtr &node, std::vector<sess
     GetRealOutputRecursively(input_node, 0, inputs);
   }
 }
+
+bool AnfRuntimeAlgorithm::IsTensorBroadcast(const std::vector<size_t> &lhs, const std::vector<size_t> &rhs) {
+  if (lhs.size() != rhs.size()) {
+    return true;
+  }
+  for (size_t i = 0; i < lhs.size(); i++) {
+    if (lhs[i] != rhs[i]) {
+      return true;
+    }
+  }
+  return false;
+}
+
 }  // namespace session
 }  // namespace mindspore

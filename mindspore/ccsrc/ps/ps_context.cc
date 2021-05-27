@@ -117,13 +117,11 @@ bool PSContext::is_scheduler() const {
   return is_sched_;
 }
 
-uint32_t PSContext::initial_worker_num() { return worker_num_; }
+uint32_t PSContext::initial_worker_num() const { return worker_num_; }
 
-uint32_t PSContext::initial_server_num() { return server_num_; }
+uint32_t PSContext::initial_server_num() const { return server_num_; }
 
-std::string PSContext::scheduler_host() { return scheduler_host_; }
-
-uint16_t PSContext::scheduler_port() { return scheduler_port_; }
+std::string PSContext::scheduler_host() const { return scheduler_host_; }
 
 void PSContext::SetPSRankId(int rank_id) { rank_id_ = rank_id; }
 
@@ -303,10 +301,6 @@ uint64_t PSContext::client_batch_size() const { return client_batch_size_; }
 void PSContext::set_client_learning_rate(float client_learning_rate) { client_learning_rate_ = client_learning_rate; }
 
 float PSContext::client_learning_rate() const { return client_learning_rate_; }
-
-void PSContext::set_secure_aggregation(bool secure_aggregation) { secure_aggregation_ = secure_aggregation; }
-
-bool PSContext::secure_aggregation() const { return secure_aggregation_; }
 
 bool PSContext::enable_ssl() const { return enable_ssl_; }
 

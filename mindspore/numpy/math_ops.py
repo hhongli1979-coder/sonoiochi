@@ -32,7 +32,8 @@ from .dtypes import nan, pi, dtype_map, inf
 from .array_creations import asarray_const, ones, zeros, empty, full, full_like, diag, \
     arange, histogram_bin_edges, eye
 from .array_ops import where as where_
-from .array_ops import ravel, expand_dims, moveaxis, concatenate, flip, stack, atleast_1d
+from .array_ops import ravel, expand_dims, moveaxis, concatenate, flip, stack, atleast_1d, \
+    split
 
 from .utils_const import _infer_out_shape, _check_axis_valid, _get_device, \
     _check_shape_aligned, _raise_type_error, _check_same_type, _check_is_float, \
@@ -40,9 +41,9 @@ from .utils_const import _infer_out_shape, _check_axis_valid, _get_device, \
     _is_shape_empty, _check_is_int, _expanded_shape, _check_axis_in_range, \
     _check_dtype, _list_comprehensions, _tuple_setitem, _add_unit_axes, _seq_prod, \
     _make_tensor, _promote_for_trigonometric, _raise_runtime_error, _max, _type_convert, \
-    _raise_unimplemented_error, _abs, _in
+    _raise_unimplemented_error, _abs, _in, _tuple_slice
 from .utils import _expand, _broadcast_to, _broadcast_to_shape, _check_input_tensor, \
-    _to_tensor, _isnan, _to_tensor_origin_dtype
+    _to_tensor, _to_tensor_origin_dtype, _isnan
 
 
 ZERO_TENSOR = asarray_const(0)
@@ -61,6 +62,7 @@ _cumsum_default = P.CumSum()
 _concat = P.Concat(-1)
 _cumprod_default = P.CumProd()
 _round = P.Round()
+_rint = P.Rint()
 
 
 
@@ -1243,6 +1245,9 @@ def log(x, dtype=None):
 
 def _prop_nan(fn, x1, x2):
     """Selects NaN if either element is NaN"""
+    if _get_device() == 'Ascend':
+        # F.isnan is not supported on Ascend
+        return fn(x1, x2)
     has_nan = F.logical_or(_isnan(x1), _isnan(x2))
     nan_tensor = F.fill(_promote(F.dtype(x1), F.dtype(x2)), F.shape(has_nan), nan)
     res = fn(x1, x2)
@@ -4131,9 +4136,15 @@ def multi_dot(arrays):
         [500000. 500000. 500000. ... 500000. 500000. 500000.]
         [500000. 500000. 500000. ... 500000. 500000. 500000.]]
     """
-    arrays = _to_tensor(*arrays)
     if len(arrays) < 2:
         _raise_value_error('Expecting at least 2 arrays')
+    if isinstance(arrays, (tuple, list)):
+        arrays = _to_tensor(*arrays)
+    else:
+        arrays = _to_tensor(arrays)
+        num = len(arrays)
+        arrays = F.reshape(arrays, (-1,) + _tuple_slice(F.shape(arrays), 2, None))
+        arrays = split(arrays, num)
     if len(arrays) == 2:
         return dot(*arrays)
 
@@ -4921,7 +4932,7 @@ def matrix_power(a, n):
     if not isinstance(n, int):
         _raise_type_error("exponent must be an integer")
     if a.ndim < 2:
-        _raise_value_error(str(a.ndim) + "-dimensional array given. Array must be at least two-dimensional")
+        _raise_value_error("Array must be at least two-dimensional")
     if a.shape[-2] != a.shape[-1]:
         _raise_value_error("Last 2 dimensions of the array must be square")
 
@@ -4949,8 +4960,6 @@ def around(a, decimals=0):
     Args:
         a (Union[int, float, list, tuple, Tensor]): Input data.
         decimals (int): Number of decimal places to round to. Default: 0.
-            If decimals is negative, it specifies the number of positions
-            to the left of the decimal point.
 
     Returns:
         Tensor. A tensor of the same type as a, containing the rounded values.
@@ -4961,7 +4970,7 @@ def around(a, decimals=0):
             the `decimals` argument is not integer.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore.numpy as np
@@ -5436,11 +5445,13 @@ def ravel_multi_index(multi_index, dims, mode='clip', order='C'):
     if isinstance(dims, int):
         dims = (dims,)
     dims = _to_tensor(dims)
-    if dims.ndim > 1:
-        _raise_type_error("only integer scalar arrays can be converted to a scalar index.")
+    if dims.ndim > 1 or dims.dtype in (mstype.float16, mstype.float32, mstype.float64, mstype.bool_):
+        _raise_type_error("only 1-D integer arrays are accepted.")
     multi_index = _to_tensor(multi_index)
     if len(multi_index) != len(dims):
         _raise_value_error("parameter multi_index must be a sequence of length ", len(dims))
+    if multi_index.dtype in (mstype.float16, mstype.float32, mstype.float64):
+        _raise_type_error("only int indices permitted")
 
     multi_index = _process_index(multi_index, dims, mode)
     strides = _get_strides(dims, order)
@@ -5677,7 +5688,7 @@ def invert(x, dtype=None):
             output Tensor.
 
     Returns:
-        Tensor or scalar, this is a scalar if both x1 and x2 are scalars.
+        Tensor or scalar.
 
     Supported Platforms:
         ``Ascend``
@@ -5699,7 +5710,7 @@ def rint(x, dtype=None):
         not supported.
 
     Args:
-        x (Union[int, float, bool, list, tuple, Tensor]): Input tensor.
+        x (Union[float, list, tuple, Tensor]): Input tensor.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -5710,7 +5721,7 @@ def rint(x, dtype=None):
         TypeError: If `x` can not be converted to tensor.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore.numpy as np
@@ -5718,7 +5729,11 @@ def rint(x, dtype=None):
         >>> print(np.rint(x))
         [-2. -2. 0. 2. 2. 2.]
     """
-    return _apply_tensor_op(_round, x, dtype=dtype)
+    x = _to_tensor_origin_dtype(x)
+    res = _rint(x)
+    if dtype is not None and not _check_same_type(F.dtype(res), dtype):
+        res = F.cast(res, dtype)
+    return res
 
 
 def correlate(a, v, mode='valid'):

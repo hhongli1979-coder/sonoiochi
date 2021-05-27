@@ -254,6 +254,8 @@ class DatasetHelper:
     def get_data_info(self):
         return self.iter.get_data_info()
 
+    def get_dynamic_min_max_shape(self):
+        return self.iter.get_dynamic_min_max_shape()
 
 class _DatasetIter:
     """Base iter for dataset helper"""
@@ -283,6 +285,7 @@ class _DatasetIter:
         self.release = dataset.__transfer_dataset__.release
         self.continue_send = dataset.__transfer_dataset__.continue_send
         self.get_data_info = dataset.__transfer_dataset__.get_data_info
+        self.get_dynamic_min_max_shape = dataset.__transfer_dataset__.get_dynamic_min_max_shape
         self.dataset_types, self.dataset_shapes = _get_types_and_shapes(dataset)
 
     def __iter__(self):
@@ -345,7 +348,7 @@ class _DatasetIterGE(_DatasetIter):
 
 
 class _DatasetIterPyNative(_DatasetIter):
-    """Iter for MS(enable_loop_sink=False)."""
+    """Iter for context (mode=PYNATIVE_MODE)."""
 
     def __init__(self, dataset, sink_size, epoch_num):
         super().__init__(dataset, sink_size, epoch_num)
