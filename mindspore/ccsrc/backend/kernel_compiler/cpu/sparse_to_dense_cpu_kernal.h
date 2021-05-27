@@ -37,10 +37,8 @@ class SparseToDenseCPUKernel : public CPUKernel {
 
  private:
   void CheckParam(const CNodePtr &kernel_node);
-  std::vector<size_t> indices_shape_;
-  std::vector<size_t> values_shape_;
-  std::vector<size_t> dense_shape_shape_;
   std::vector<size_t> output_shape_;
+  size_t values_size_{0};
 };
 
 MS_REG_CPU_KERNEL_T_S(SparseToDense,
@@ -102,9 +100,9 @@ MS_REG_CPU_KERNEL_T_S(SparseToDense,
 MS_REG_CPU_KERNEL_T_S(SparseToDense,
                       KernelAttr()
                         .AddInputAttr(kNumberTypeInt32)
-                        .AddInputAttr(kNumberTypeFloat)
+                        .AddInputAttr(kNumberTypeFloat32)
                         .AddInputAttr(kNumberTypeInt32)
-                        .AddOutputAttr(kNumberTypeFloat),
+                        .AddOutputAttr(kNumberTypeFloat32),
                       SparseToDenseCPUKernel, int32_t, float);
 
 MS_REG_CPU_KERNEL_T_S(SparseToDense,
@@ -182,9 +180,9 @@ MS_REG_CPU_KERNEL_T_S(SparseToDense,
 MS_REG_CPU_KERNEL_T_S(SparseToDense,
                       KernelAttr()
                         .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeFloat)
+                        .AddInputAttr(kNumberTypeFloat32)
                         .AddInputAttr(kNumberTypeInt64)
-                        .AddOutputAttr(kNumberTypeFloat),
+                        .AddOutputAttr(kNumberTypeFloat32),
                       SparseToDenseCPUKernel, int64_t, float);
 
 MS_REG_CPU_KERNEL_T_S(SparseToDense,

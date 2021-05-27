@@ -40,7 +40,7 @@ int GatherV2CPUKernel<T>::GatherLaunch(int8_t *input_data, int8_t *output_data, 
   int in_rank = input_shape_.size();
   int indices_element_size = 1;
   const int limit = input_shape_.at(axis_);
-  size_t data_size = sizeof(kNumberTypeFloat32);
+  const size_t data_size = sizeof(T);
   int outer_size = 1, inner_size = 1;
 
   for (int i = 0; i < axis_; ++i) {
@@ -66,7 +66,7 @@ int GatherV2CPUKernel<T>::GatherLaunch(int8_t *input_data, int8_t *output_data, 
       int8_in += thread_stride * limit * inner_size * data_size;
       int8_out += thread_stride * indices_element_size * inner_size * data_size;
       auto error_code =
-        Gather(int8_in, count, inner_size, limit, indices_data_, indices_element_size, int8_out, sizeof(T));
+        Gather(int8_in, count, inner_size, limit, indices_data_, indices_element_size, int8_out, data_size);
       if (error_code != 0) {
         MS_LOG(ERROR) << "GatherRun error task_id[" << i << "] error_code[" << error_code << "]";
       }
