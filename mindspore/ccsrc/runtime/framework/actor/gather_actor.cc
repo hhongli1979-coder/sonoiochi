@@ -82,6 +82,22 @@ void GatherActor::SendOutput(OpContext<DeviceTensor> *context) const {
   if (branch_id_ > kInvalidBranchID) {
     Async(loop_count_aid_, &LoopCountActor::RunBranchControl, branch_id_, context);  
   }
+
+  // Send graph output result.
+  for (const auto &result_arrow : output_result_arrows_) {
+    MS_EXCEPTION_IF_NULL(result_arrow);
+    size_t from_index = result_arrow->from_output_index_;
+    MS_LOG(ERROR) << "hello boy *********************************************** gather actor send from:" << from_index;
+    const auto &front_node = data_nodes_[from_index];
+    for (const auto &backend_node : front_to_backend_parameter_[front_node]) {
+      if (AnfAlgo::GetMutableOutputAddr(backend_node.first, backend_node.second) == input_device_tensors_[from_index]) {
+        MS_LOG(ERROR) << "hello boy *********************************************** gather actor send result:"
+                      << GetAID();
+        Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, backend_node.first, backend_node.second,
+              result_arrow->to_input_index_, context);      
+      }
+    }
+  }
 }
 
 void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
