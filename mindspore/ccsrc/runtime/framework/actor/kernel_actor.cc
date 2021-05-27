@@ -224,7 +224,7 @@ void KernelActor::FetchLaunchArgs(std::vector<AddressPtr> *kernel_inputs, std::v
 }
 
 void KernelActor::SendOutput(OpContext<DeviceTensor> *context) const {
-  MS_LOG(ERROR) << "hello boy ******************************************** kernel actor send output";
+  MS_LOG(ERROR) << "hello boy ******************************************** kernel actor send result";
   MS_EXCEPTION_IF_NULL(context);
   // No output.
   if ((output_op_arrows_.size() == 0) && (output_op_controls_.size() == 0) && (output_result_arrows_.size() == 0)) {
@@ -234,8 +234,7 @@ void KernelActor::SendOutput(OpContext<DeviceTensor> *context) const {
   // Send graph output result.
   for (const auto &result_arrow : output_result_arrows_) {
     MS_EXCEPTION_IF_NULL(result_arrow);
-    MS_LOG(ERROR) << "hello boy ******************************************** kernel actor send output:"
-                  << AnfAlgo::GetNodeDebugString(kernel_);
+    MS_LOG(ERROR) << "hello boy *********************************************** switch actor send result";
     Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, kernel_, result_arrow->from_output_index_,
           result_arrow->to_input_index_, context);
   }

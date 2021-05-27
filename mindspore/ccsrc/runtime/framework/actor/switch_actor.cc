@@ -239,6 +239,7 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     for (const auto &from_node : from_nodes) {
       if (AnfAlgo::GetMutableOutputAddr(from_node.first, from_node.second).get() ==
           input_device_tensors_[branch_inputs_pos_[index][arrow->from_output_index_]]) {
+        MS_LOG(ERROR) << "hello boy *********************************************** switch actor send result";
         Async(arrow->to_op_id_, &OutputActor::CollectOutput, from_node.first, from_node.second, arrow->to_input_index_,
               context);
       }

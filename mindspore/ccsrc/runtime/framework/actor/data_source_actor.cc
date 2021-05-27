@@ -134,6 +134,7 @@ void DeviceQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *co
 void DeviceQueueDataSourceActor::SendResult(OpContext<DeviceTensor> *context) {
   for (const auto &result_arrow : output_result_arrows_) {
     MS_EXCEPTION_IF_NULL(result_arrow);
+    MS_LOG(ERROR) << "hello boy *********************************************** switch actor send result";
     Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, data_kernel_, result_arrow->from_output_index_,
           result_arrow->to_input_index_, context);
   }
@@ -232,6 +233,7 @@ void HostQueueDataSourceActor::SendResult(OpContext<DeviceTensor> *context) {
     if (IntToSize(result_arrow->from_output_index_) >= data_nodes_.size()) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "The output index is of range.");
     }
+    MS_LOG(ERROR) << "hello boy *********************************************** switch actor send result";
     Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, data_nodes_[result_arrow->from_output_index_], 0,
           result_arrow->to_input_index_, context);
   }
