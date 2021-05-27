@@ -1017,7 +1017,7 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
 
   MS_LOG(ERROR) << "hello boy ********************************************** link";
   // Link the output result arrows for output actors.
-  LinkOutputResultArrowForOutputActor(actor_set->output_actor_.get(), graph_compiler_info);
+  LinkOutputResultArrowForOutputActor(actor_set, graph_compiler_info);
 }
 
 std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(
@@ -1868,8 +1868,10 @@ void GraphScheduler::LinkControlArrowForLoopCountActor(const ActorSet *actor_set
   loop_count_actor->output_aid_ = actor_set->output_actor_->GetAID();
 }
 
-void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
+void GraphScheduler::LinkOutputResultArrowForOutputActor(const ActorSet *actor_set,
                                                          const GraphCompilerInfo &graph_compiler_info) {
+  MS_EXCEPTION_IF_NULL(actor_set);
+  OutputActor *to_actor = actor_set->output_actor_;
   MS_EXCEPTION_IF_NULL(to_actor);
 
   size_t number = 0;
@@ -1916,7 +1918,6 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
       // The graph output is from data source actor.
       std::string actor_name;
       DataSourceActor *from_actor = nullptr;
-      size_t from_actor_output_index = 0;
       if (IsHostQueueDSActor(output_with_index.first, graph, graph_compiler_info.origin_parameters_order_)) {
         actor_name = graph_compiler_info.name_ + "_HostDSActor";
         const auto &host_queue_ds_actor = dynamic_cast<HostQueueDataSourceActor *>(FetchActor(actor_name));
@@ -1932,6 +1933,21 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
       auto op_arrow = std::make_shared<OpArrow>(from_actor_output_index, to_actor->GetAID(), iter->second);
       from_actor->output_result_arrows_.emplace_back(op_arrow);
     }
+  }
+
+  for (const auto gather_actor : actor_set->gather_actors_) {
+    MS_EXCEPTION_IF_NULL(gather_actor);
+
+    for (size_t i = 0; i < gather_actor->data_nodes_.size(); ++i) {
+      auto origin_output_with_index = KernelWithIndex(data_nodes_[i], 0);
+      const auto &iter = graph_compiler_info.origin_outputs_order_.find(origin_output_with_index);
+      if (iter == graph_compiler_info.origin_outputs_order_.end()) {
+        continue;
+      }
+      auto op_arrow = std::make_shared<OpArrow>(i, to_actor->GetAID(), iter->second);
+      from_actor->output_result_arrows_.emplace_back(op_arrow);
+    }
+   
   }
 }
 
