@@ -90,7 +90,7 @@ void GatherActor::SendOutput(OpContext<DeviceTensor> *context) {
     MS_LOG(ERROR) << "hello boy *********************************************** gather actor send from:" << from_index;
     const auto &front_node = data_nodes_[from_index];
     for (const auto &backend_node : front_to_backend_parameter_[front_node]) {
-      if (AnfAlgo::GetMutableOutputAddr(backend_node.first, backend_node.second) == input_device_tensors_[from_index]) {
+      if (AnfAlgo::GetMutableOutputAddr(backend_node.first, backend_node.second).get() == input_device_tensors_[from_index]) {
         MS_LOG(ERROR) << "hello boy *********************************************** gather actor send result:"
                       << GetAID();
         Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, backend_node.first, backend_node.second,
