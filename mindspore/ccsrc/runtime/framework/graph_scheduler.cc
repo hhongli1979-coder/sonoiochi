@@ -2219,7 +2219,7 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
       if (AnfAlgo::CheckPrimitiveType(switch_cnode, prim::kPrimSwitch)) {
         MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
         for (size_t i = kSwitchTrueBranchPos; i < kSwitchInputNum; ++i) {
-          const auto &partial_node = switch_inputs[kSwitchTrueBranchPos];
+          const auto &partial_node = switch_inputs[i];
           MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode:"
                         << AnfAlgo::GetNodeDebugString(partial_node);
           const auto &func_graph = GetFuncGraphFromPartial(partial_node);
