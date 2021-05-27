@@ -28,7 +28,7 @@ abstract::ShapePtr BroadcastToInferShape(const PrimitivePtr &primitive,
   auto prim_name = broad_cast_to->name();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
   auto input_x = broad_cast_to->get_shape();
-  int64_t outer_dim_offset = input_x.size() - x_shape.size();
+  int64_t outer_dim_offset = (int64_t)input_x.size() - (int64_t)x_shape.size();
   CheckAndConvertUtils::Check("x shape", x_shape, kLessEqual, "input_x", input_x, prim_name);
   bool flag = true;
   if (input_x.end() == find(input_x.begin(), input_x.end(), -1)) {
@@ -38,14 +38,14 @@ abstract::ShapePtr BroadcastToInferShape(const PrimitivePtr &primitive,
   }
   if (flag == true) {
     for (int64_t i = 0; i < (int64_t)input_x.size(); i++) {
-      if (input_x[i] == -1) {
+      if (input_x[LongToSize(i)] == -1) {
         if (i < outer_dim_offset) {
           MS_EXCEPTION(ValueError) << " -1 in init shape is in an incompatible "
                                       "location with given input tensor, -1 index in init shape: "
                                    << i << " but -1 can only be in index" << x_shape.size()
                                    << "onwards for this input.";
         }
-        input_x[i] = x_shape[i - outer_dim_offset];
+        input_x[LongToSize(i)] = x_shape[LongToSize(i) - LongToSize(outer_dim_offset)];
       }
     }
   }
@@ -68,7 +68,7 @@ TypePtr BroadcastToInferType(const PrimitivePtr &prim, const std::vector<Abstrac
 void BroadcastTo::Init(const std::vector<int64_t> &shape) { set_shape(shape); }
 
 void BroadcastTo::set_shape(const std::vector<int64_t> &shape) {
-  CheckAndConvertUtils::CheckInteger(kShapeSize, shape.size(), kGreaterThan, 0, name());
+  CheckAndConvertUtils::CheckInteger(kShapeSize, (int64_t)shape.size(), kGreaterThan, 0, name());
   AddAttr(kShape, MakeValue(shape));
 }
 
