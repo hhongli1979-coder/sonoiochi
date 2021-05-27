@@ -542,7 +542,7 @@ void GraphScheduler::PrintActorSet(ActorSetPtr actor_set) {
                for_each(pair.second.begin(), pair.second.end(), [=](const auto &backend) {
                  MS_LOG(ERROR) << "hello boy ****************** gather actor front to backend, front:"
                                << AnfAlgo::GetNodeDebugString(pair.first)
-                               << " backend:" << AnfAlgo::GetNodeDebugString(backend);
+                               << " backend:" << AnfAlgo::GetNodeDebugString(backend.first);
                });
              });
   });
