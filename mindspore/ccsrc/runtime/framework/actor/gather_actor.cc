@@ -57,7 +57,7 @@ void GatherActor::RunOpData(OpDataPtr<DeviceTensor> input_data, OpContext<Device
   }
 }
 
-void GatherActor::SendOutput(OpContext<DeviceTensor> *context) const {
+void GatherActor::SendOutput(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
 
   // Send output data.

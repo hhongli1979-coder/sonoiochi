@@ -55,7 +55,7 @@ class GatherActor : public OpActor<DeviceTensor> {
   void FetchInputDeviceTensor(OpContext<DeviceTensor> *context);
   // Check whether satisfy the condition for launch.
   bool CheckLaunchCondition(OpContext<DeviceTensor> *context) const;
-  void SendOutput(OpContext<DeviceTensor> *context) const;
+  void SendOutput(OpContext<DeviceTensor> *context);
 
   // The device tensors for launch.
   std::vector<DeviceTensor *> input_device_tensors_;
