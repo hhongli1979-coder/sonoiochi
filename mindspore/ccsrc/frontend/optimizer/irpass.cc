@@ -50,6 +50,7 @@
 #include "frontend/optimizer/irpass/switch_or_switch_layer_defer_inline.h"
 #include "frontend/optimizer/irpass/call_graph_tuple_transform.h"
 #include "frontend/optimizer/irpass/bool_scalar_eliminate.h"
+#include "frontend//optimizer/irpass/parameter_eliminate.h"
 
 namespace mindspore {
 namespace opt {
@@ -176,6 +177,8 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   inline_without_move_ = MakeSubstitution(std::make_shared<DirectInliner>(false), "inline", IsCNodeGraph);
   replace_applicator_ =
     MakeSubstitution(std::make_shared<ReplaceApplicator>(), "replace_applicator", IsValueNode<FuncGraph>);
+  parameter_eliminator_ =
+    MakeSubstitution(std::make_shared<ParameterEliminator>(), "parameter_eliminator", IsCNodeGraph);
   specialize_transform_ =
     MakeSubstitution(std::make_shared<SpecializeOnGraphArguments>(), "specialize_transform", IsCNodeGraph);
 

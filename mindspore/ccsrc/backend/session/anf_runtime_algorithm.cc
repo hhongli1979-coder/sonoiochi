@@ -723,18 +723,14 @@ std::vector<size_t> AnfRuntimeAlgorithm::GetOutputInferShape(const AnfNodePtr &n
     auto b_shp = (*tuple_shape)[output_idx];
     if (b_shp->isa<abstract::Shape>()) {
       return TransShapeToSizet(b_shp->cast<abstract::ShapePtr>());
-    } else if (b_shp->isa<abstract::NoShape>()) {
-      return std::vector<size_t>();
     } else {
       MS_LOG(EXCEPTION) << "The output type of ApplyKernel index:" << output_idx
-                        << " should be a NoShape , ArrayShape or a TupleShape, but it is " << base_shape->ToString()
+                        << " should be a ArrayShape or a TupleShape, but it is " << base_shape->ToString()
                         << "node :" << node->DebugString() << "."
                         << " trace: " << trace::DumpSourceLines(node);
     }
-  } else if (base_shape->isa<abstract::NoShape>()) {
-    return std::vector<size_t>();
   }
-  MS_LOG(EXCEPTION) << "The output type of ApplyKernel should be a NoShape , ArrayShape or a TupleShape, but it is "
+  MS_LOG(EXCEPTION) << "The output type of ApplyKernel should be a ArrayShape or a TupleShape, but it is "
                     << base_shape->ToString() << " node : " << node->DebugString()
                     << " trace: " << trace::DumpSourceLines(node);
 }
@@ -1793,7 +1789,8 @@ std::vector<int64_t> GetShapeFromSequeueShape(const abstract::SequeueShapePtr &s
   MS_EXCEPTION_IF_NULL(sequeue_shape_ptr);
   auto shape_list = sequeue_shape_ptr->shape();
   if (index >= shape_list.size()) {
-    MS_LOG(EXCEPTION) << "Output Index:" << index << " >= " << shape_list.size();
+    MS_LOG(WARNING) << "Output Index:" << index << " >= " << shape_list.size();
+    return {};
   }
 
   auto shape = shape_list[index];
@@ -1830,8 +1827,6 @@ std::vector<int64_t> AnfRuntimeAlgorithm::GetOutputMaxShape(const AnfNodePtr &an
   } else if (shape->isa<abstract::SequeueShape>()) {
     auto shape_ptr = shape->cast<abstract::SequeueShapePtr>();
     return GetShapeFromSequeueShape(shape_ptr, index, kMaxShape);
-  } else if (shape->isa<abstract::NoShape>()) {
-    return {};
   } else {
     MS_LOG(EXCEPTION) << "Invalid Shape Type"
                       << " trace: " << trace::DumpSourceLines(anf_node);
@@ -1848,8 +1843,6 @@ std::vector<int64_t> AnfRuntimeAlgorithm::GetOutputMinShape(const AnfNodePtr &an
   } else if (shape->isa<abstract::SequeueShape>()) {
     auto shape_ptr = shape->cast<abstract::SequeueShapePtr>();
     return GetShapeFromSequeueShape(shape_ptr, index, kMinShape);
-  } else if (shape->isa<abstract::NoShape>()) {
-    return {};
   } else {
     MS_LOG(EXCEPTION) << "Invalid Shape Type"
                       << " trace: " << trace::DumpSourceLines(anf_node);

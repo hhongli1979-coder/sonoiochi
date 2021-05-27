@@ -65,6 +65,9 @@ bool BaseShape::operator!=(const BaseShape &other) const { return !(*this == oth
 
 std::string Shape::ToString() const {
   std::ostringstream buffer;
+  if (shape_.empty()) {
+    return "NoShape";
+  }
   bool has_dyn_shape = IsDynamic();
   if (has_dyn_shape) {
     buffer << "{ shape : ";
@@ -150,6 +153,6 @@ bool SequeueShape::SequeueEqual(const BaseShape &other) const {
 template bool SequeueShape::SequeueEqual<TupleShape>(const BaseShape &) const;
 template bool SequeueShape::SequeueEqual<ListShape>(const BaseShape &) const;
 
-const std::shared_ptr<NoShape> kNoShape = std::make_shared<NoShape>();
+const std::shared_ptr<Shape> kNoShape = std::make_shared<Shape>();
 }  // namespace abstract
 }  // namespace mindspore

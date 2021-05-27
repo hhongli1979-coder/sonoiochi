@@ -274,15 +274,6 @@ TEST_F(TestStepParallel, ExtractShape3) {
   ASSERT_EQ(shape_test, shape_expect);
 }
 
-TEST_F(TestStepParallel, ExtractShape4) {
-  Shape inputs_x_dims = {64, 32};
-  Shape inputs_y_dims = {32, 64};
-  Shape outputs_dims = {64, 64};
-  CNodePtr node = Make_Node(inputs_x_dims, inputs_y_dims, outputs_dims, 2);
-  Shapes inputs_shape = std::vector<Shape>{inputs_x_dims, inputs_y_dims};
-  EXPECT_THROW({ ExtractShape(node); }, std::runtime_error);
-}
-
 TEST_F(TestStepParallel, CreatOpInstance) {
   ValuePtr attr0_value = MakeValue(REDUCE_OP_SUM);
   ValuePtr attr1_value = MakeValue("0-1-2");

@@ -53,15 +53,6 @@ class BaseShape : public Base {
   virtual void Broaden() {}
 };
 
-class NoShape : public BaseShape {
- public:
-  MS_DECLARE_PARENT(NoShape, BaseShape)
-  BaseShapePtr Clone() const override { return std::make_shared<NoShape>(); }
-  std::string ToString() const override { return type_name(); }
-  bool IsDynamic() const override { return false; }
-};
-extern const std::shared_ptr<NoShape> kNoShape;
-
 class Shape : public BaseShape {
  public:
   static const int64_t SHP_ANY = -1;
@@ -90,6 +81,7 @@ class Shape : public BaseShape {
 };
 using ShapePtr = std::shared_ptr<Shape>;
 using ShapePtrList = std::vector<ShapePtr>;
+extern const std::shared_ptr<Shape> kNoShape;
 
 class SequeueShape : public BaseShape {
  public:

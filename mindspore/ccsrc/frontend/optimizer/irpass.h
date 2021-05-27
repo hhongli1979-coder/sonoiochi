@@ -102,6 +102,7 @@ class OptimizeIRPassLib {
   SubstitutionPtr inline_;
   SubstitutionPtr inline_without_move_;
   SubstitutionPtr replace_applicator_;
+  SubstitutionPtr parameter_eliminator_;
   SubstitutionPtr specialize_transform_;
 
   // Auto-monad related eliminaters.
