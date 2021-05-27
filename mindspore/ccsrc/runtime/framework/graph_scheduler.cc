@@ -1470,19 +1470,19 @@ void GraphScheduler::LinkDataArrowForCallInput(const GraphCompilerInfo &graph_co
       from_actor->output_op_arrows_.emplace_back(op_arrow);
       
     } else if (output->isa<Parameter>()) {
-      const auto &parameters = func_graph->parameters();
-      const auto &iter = find(parameters.begin(), parameters.end(), output);
-      if (iter == parameters.end()) {
-        MS_LOG(EXCEPTION) << "Cannot find parameter:" << AnfAlgo::GetNodeDebugString(output)
-                          << " in func graph:" << func_graph->ToString();
+      const auto &actor_name = func_graph->ToString();
+      auto actor = FetchActor(actor_name);
+      if (actor == nullptr) {
+        MS_LOG(EXCEPTION) << "Cannot find gather actor of funcgraph:" << actor_name;
       }
-      size_t pos = iter - parameters.begin();
-      AnfNodePtr input = GetCallNodeInputByPos(call_node, func_graph, pos);
-      if (input == nullptr) {
-        MS_LOG(EXCEPTION) << "Invalid parameter output:" << AnfAlgo::GetNodeDebugString(output)
-                          << " in func graph:" << func_graph->ToString();
+      auto gather_actor = dynamic_cast<GatherActor *>(actor);
+      const auto &iter = find(gather_actor->data_nodes_.begin(), gather_actor->data_nodes_.end(), output);
+      if (iter == gather_actor->data_nodes_.end()) {
+        MS_LOG(EXCEPTION) << "Cannot find parameter:" << AnfAlgo::GetNodeDebugString(output)<<" in funcgraph";
       }
-      LinkDataArrowForActorInput(graph_compiler_info, front_to_backend_parameter, input, to_actor, to_index);
+      const size_t pos = iter - gather_actor->data_nodes_.begin();
+      auto op_arrow = std::make_shared<OpArrow>(pos, to_actor->GetAID(), to_index);
+      gather_actor->output_op_arrows_.emplace_back(op_arrow);
     } else {
       MS_LOG(EXCEPTION) << "Output of func graph is not a parameter or kernel, func graph:" << func_graph->ToString();
     }
@@ -1493,6 +1493,8 @@ void GraphScheduler::LinkDataArrowForActorInput(const GraphCompilerInfo &graph_c
                                                 const FrontToBackendNodeWithContext &front_to_backend_parameter,
                                                 const AnfNodePtr &input_node, OpActor<DeviceTensor> *to_actor,
                                                 const size_t to_index) {
+  MS_LOG(ERROR) << "hello boy ******************************* LinkDataArrowForActorInput"
+                << AnfAlgo::GetNodeDebugString(input_node);
   const auto &parameters = graph_compiler_info.origin_parameters_order_;
   if (IsCallNode(input_node)) {
     LinkDataArrowForCallInput(graph_compiler_info, front_to_backend_parameter, input_node, to_actor, to_index);
