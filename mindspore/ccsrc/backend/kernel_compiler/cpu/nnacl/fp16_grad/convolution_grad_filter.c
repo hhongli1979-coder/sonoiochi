@@ -20,6 +20,7 @@
 #endif
 
 #ifdef ENABLE_NEON
+#if 0
 static int FilterGrad64Arm(const float16_t *x, const float16_t *dy, int i_c, int k_idx, float16_t *dw,
                            const ConvParameter *conv_param) {
   int in_h = conv_param->input_h_;
@@ -94,6 +95,7 @@ static int FilterGrad64Arm(const float16_t *x, const float16_t *dy, int i_c, int
         }
       }
     }
+
     // store into memory
     for (int l = 0; l < 8; l++) {
       dw[(i_c + l) * k_spatial + k_idx] = sum_0[l];
@@ -174,7 +176,7 @@ static int FilterGrad32Arm(const float16_t *x, const float16_t *dy, int i_c, int
   }
   return i_c;
 }
-
+#endif
 static int FilterGrad16Arm(const float16_t *x, const float16_t *dy, int i_c, int k_idx, float16_t *dw,
                            const ConvParameter *conv_param) {
   int in_h = conv_param->input_h_;
@@ -194,8 +196,12 @@ static int FilterGrad16Arm(const float16_t *x, const float16_t *dy, int i_c, int
   int i_kh = k_idx / k_w;
   int i_kw = k_idx % k_w;
   for (; i_c < (out_ch & ~15); i_c += 16) {
-    float16x8_t sum_0 = vdupq_n_f16(0.0f);
-    float16x8_t sum_1 = vdupq_n_f16(0.0f);
+    //float16x8_t sum_0 = vdupq_n_f16(0.0f);
+    //float16x8_t sum_1 = vdupq_n_f16(0.0f);
+    float32x4_t sum_0 = vdupq_n_f32(0.0f);
+    float32x4_t sum_1 = vdupq_n_f32(0.0f);
+    float32x4_t sum_2 = vdupq_n_f32(0.0f);
+    float32x4_t sum_3 = vdupq_n_f32(0.0f);    
     for (int b = 0; b < batch; ++b) {
       const float16_t *x_addr = &x[b * x_size];
       const float16_t *dy_addr = &dy[b * y_size];
@@ -211,17 +217,36 @@ static int FilterGrad16Arm(const float16_t *x, const float16_t *dy, int i_c, int
 
           float16x8_t x_0 = vld1q_f16(x_addr + offset_x);
           float16x8_t dy_0 = vld1q_f16(dy_addr + offset_dy);
-          sum_0 = vfmaq_f16(sum_0, x_0, dy_0);
+          float32x4_t x_0_fp32 = vcvt_f32_f16(vget_low_f16(x_0));
+          float32x4_t dy_0_fp32 = vcvt_f32_f16(vget_low_f16(dy_0));
+          sum_0 = vmlaq_f32(sum_0, x_0_fp32, dy_0_fp32);
 
-          float16x8_t x_1 = vld1q_f16(x_addr + offset_x + 8);
-          float16x8_t dy_1 = vld1q_f16(dy_addr + offset_dy + 8);
-          sum_1 = vfmaq_f16(sum_1, x_1, dy_1);
+          float32x4_t x_1_fp32 = vcvt_f32_f16(vget_high_f16(x_0));
+          float32x4_t dy_1_fp32 = vcvt_f32_f16(vget_high_f16(dy_0));
+          sum_1 = vmlaq_f32(sum_1, x_1_fp32, dy_1_fp32);
+
+          //sum_0 = vfmaq_f16(sum_0, x_0, dy_0);
+
+          float16x8_t x_2 = vld1q_f16(x_addr + offset_x + 8);
+          float16x8_t dy_2 = vld1q_f16(dy_addr + offset_dy + 8);
+          
+          float32x4_t x_2_fp32 = vcvt_f32_f16(vget_low_f16(x_2));
+          float32x4_t dy_2_fp32 = vcvt_f32_f16(vget_low_f16(dy_2));
+          sum_2 = vmlaq_f32(sum_2, x_2_fp32, dy_2_fp32);
+
+          float32x4_t x_3_fp32 = vcvt_f32_f16(vget_high_f16(x_2));
+          float32x4_t dy_3_fp32 = vcvt_f32_f16(vget_high_f16(dy_2));
+          sum_3 = vmlaq_f32(sum_3, x_3_fp32, dy_3_fp32);
+          
+          //sum_1 = vfmaq_f16(sum_1, x_1, dy_1);
         }
       }
     }
-    for (int l = 0; l < 8; l++) {
+    for (int l = 0; l < 4; l++) {
       dw[(i_c + l) * k_spatial + k_idx] = sum_0[l];
-      dw[(i_c + 8 + l) * k_spatial + k_idx] = sum_1[l];
+      dw[(i_c + l + 4) * k_spatial + k_idx] = sum_1[l];
+      dw[(i_c + l + 8) * k_spatial + k_idx] = sum_2[l];
+      dw[(i_c + l + 12) * k_spatial + k_idx] = sum_3[l];
     }
   }
   return i_c;
@@ -246,7 +271,10 @@ static int FilterGrad8Arm(const float16_t *x, const float16_t *dy, int i_c, int 
   int i_kh = k_idx / k_w;
   int i_kw = k_idx % k_w;
   for (; i_c < (out_ch & ~7); i_c += 8) {
-    float16x8_t sum = vdupq_n_f16(0.0f);
+    //float16x8_t sum_0 = vdupq_n_f16(0.0f);
+    float32x4_t sum_0 = vdupq_n_f32(0.0f);
+    float32x4_t sum_1 = vdupq_n_f32(0.0f);
+
     for (int b = 0; b < batch; ++b) {
       const float16_t *x_addr = &x[b * x_size];
       const float16_t *dy_addr = &dy[b * y_size];
@@ -260,20 +288,29 @@ static int FilterGrad8Arm(const float16_t *x, const float16_t *dy, int i_c, int 
           int offset_x = (input_row * in_w + input_col) * out_ch + i_c;
           int offset_dy = idx * out_ch + i_c;
 
-          float16x8_t x = vld1q_f16(x_addr + offset_x);
-          float16x8_t dy = vld1q_f16(dy_addr + offset_dy);
-          sum = vfmaq_f16(sum, x, dy);
+          float16x8_t x_0 = vld1q_f16(x_addr + offset_x);
+          float16x8_t dy_0 = vld1q_f16(dy_addr + offset_dy);
+
+          float32x4_t x_0_fp32 = vcvt_f32_f16(vget_low_f16(x_0));
+          float32x4_t dy_0_fp32 = vcvt_f32_f16(vget_low_f16(dy_0));
+          sum_0 = vmlaq_f32(sum_0, x_0_fp32, dy_0_fp32);
+
+          float32x4_t x_1_fp32 = vcvt_f32_f16(vget_high_f16(x_0));
+          float32x4_t dy_1_fp32 = vcvt_f32_f16(vget_high_f16(dy_0));
+          sum_1 = vmlaq_f32(sum_1, x_1_fp32, dy_1_fp32);
+          
+          //sum_0 = vfmaq_f16(sum_0, x_0, dy_0);
         }
       }
     }
-    dw[(i_c + 0) * k_spatial + k_idx] = sum[0];
-    dw[(i_c + 1) * k_spatial + k_idx] = sum[1];
-    dw[(i_c + 2) * k_spatial + k_idx] = sum[2];
-    dw[(i_c + 3) * k_spatial + k_idx] = sum[3];
-    dw[(i_c + 4) * k_spatial + k_idx] = sum[4];
-    dw[(i_c + 5) * k_spatial + k_idx] = sum[5];
-    dw[(i_c + 6) * k_spatial + k_idx] = sum[6];
-    dw[(i_c + 7) * k_spatial + k_idx] = sum[7];
+    dw[(i_c + 0) * k_spatial + k_idx] = sum_0[0];
+    dw[(i_c + 1) * k_spatial + k_idx] = sum_0[1];
+    dw[(i_c + 2) * k_spatial + k_idx] = sum_0[2];
+    dw[(i_c + 3) * k_spatial + k_idx] = sum_0[3];
+    dw[(i_c + 4) * k_spatial + k_idx] = sum_1[0];
+    dw[(i_c + 5) * k_spatial + k_idx] = sum_1[1];
+    dw[(i_c + 6) * k_spatial + k_idx] = sum_1[2];
+    dw[(i_c + 7) * k_spatial + k_idx] = sum_1[3];
   }
   return i_c;
 }
@@ -297,7 +334,7 @@ static int FilterGrad4Arm(const float16_t *x, const float16_t *dy, int i_c, int 
   int i_kh = k_idx / k_w;
   int i_kw = k_idx % k_w;
   for (; i_c < (out_ch & ~3); i_c += 4) {
-    float16x4_t sum = vdup_n_f16(0.0f);
+    float32x4_t sum_0 = vdupq_n_f32(0.0f);
 
     for (int b = 0; b < batch; ++b) {
       const float16_t *x_addr = &x[b * x_size];
@@ -313,16 +350,18 @@ static int FilterGrad4Arm(const float16_t *x, const float16_t *dy, int i_c, int 
           int offset_x = (input_row * in_w + input_col) * out_ch + i_c;
           int offset_dy = idx * out_ch + i_c;
 
-          float16x4_t x = vld1_f16(x_addr + offset_x);
-          float16x4_t dy = vld1_f16(dy_addr + offset_dy);
-          sum = vfma_f16(sum, x, dy);
+          float16x4_t x_0 = vld1_f16(x_addr + offset_x);
+          float16x4_t dy_0 = vld1_f16(dy_addr + offset_dy);
+          float32x4_t x_0_fp32 = vcvt_f32_f16(x_0);
+          float32x4_t dy_0_fp32 = vcvt_f32_f16(dy_0);
+          sum_0 = vmlaq_f32(sum_0, x_0_fp32, dy_0_fp32);
         }
       }
     }
-    dw[(i_c + 0) * k_spatial + k_idx] = sum[0];
-    dw[(i_c + 1) * k_spatial + k_idx] = sum[1];
-    dw[(i_c + 2) * k_spatial + k_idx] = sum[2];
-    dw[(i_c + 3) * k_spatial + k_idx] = sum[3];
+    dw[(i_c + 0) * k_spatial + k_idx] = sum_0[0];
+    dw[(i_c + 1) * k_spatial + k_idx] = sum_0[1];
+    dw[(i_c + 2) * k_spatial + k_idx] = sum_0[2];
+    dw[(i_c + 3) * k_spatial + k_idx] = sum_0[3];
   }
   return i_c;
 }
@@ -347,7 +386,7 @@ static int FilterGradLeftoverArm(const float16_t *x, const float16_t *dy, int i_
   int i_kw = k_idx % k_w;
   int leftover = out_ch - i_c;
   if (leftover > 0) {
-    float16x4_t sum = vdup_n_f16(0.0f);
+    float32x4_t sum_0 = vdupq_n_f32(0.0f);
 
     for (int b = 0; b < batch; ++b) {
       const float16_t *x_addr = &x[b * x_size];
@@ -362,14 +401,17 @@ static int FilterGradLeftoverArm(const float16_t *x, const float16_t *dy, int i_
         if (((unsigned)(input_row) < (unsigned)(in_h)) && ((unsigned)(input_col) < (unsigned)(in_w))) {
           int offset_x = (input_row * in_w + input_col) * out_ch + i_c;
           int offset_dy = idx * out_ch + i_c;
-          float16x4_t x = vld1_f16(x_addr + offset_x);
-          float16x4_t dy = vld1_f16(dy_addr + offset_dy);
-          sum = vfma_f16(sum, x, dy);
+          float16x4_t x_0 = vld1_f16(x_addr + offset_x);
+          float16x4_t dy_0 = vld1_f16(dy_addr + offset_dy);
+
+          float32x4_t xfp32 = vcvt_f32_f16(x_0);
+          float32x4_t dyfp32 = vcvt_f32_f16(dy_0);
+          sum_0 = vmlaq_f32(sum_0, xfp32, dyfp32);
         }
       }
     }
     for (int l = 0; l < leftover; l++) {
-      dw[(i_c + l) * k_spatial + k_idx] = sum[l];
+      dw[(i_c + l) * k_spatial + k_idx] = sum_0[l];
     }
   }
   return i_c + leftover;
@@ -400,15 +442,15 @@ int ConvDwFilterFp16Grad(const float16_t *x, const float16_t *dy, float16_t *dw,
     int i_kw = k_idx % k_w;
     int i_c = 0;
 #ifdef ENABLE_NEON
-    i_c = FilterGrad64Arm(x, dy, i_c, k_idx, dw, conv_param);
-    i_c = FilterGrad32Arm(x, dy, i_c, k_idx, dw, conv_param);
+    // i_c = FilterGrad64Arm(x, dy, i_c, k_idx, dw, conv_param);
+    // i_c = FilterGrad32Arm(x, dy, i_c, k_idx, dw, conv_param);
     i_c = FilterGrad16Arm(x, dy, i_c, k_idx, dw, conv_param);
     i_c = FilterGrad8Arm(x, dy, i_c, k_idx, dw, conv_param);
     i_c = FilterGrad4Arm(x, dy, i_c, k_idx, dw, conv_param);
     i_c = FilterGradLeftoverArm(x, dy, i_c, k_idx, dw, conv_param);
 #endif
     for (; i_c < out_ch; i_c++) {
-      float16_t sum = 0;
+      float sum = 0;
       for (int b = 0; b < batch; ++b) {
         const float16_t *x_addr = &x[b * x_size];
         const float16_t *dy_addr = &dy[b * y_size];
