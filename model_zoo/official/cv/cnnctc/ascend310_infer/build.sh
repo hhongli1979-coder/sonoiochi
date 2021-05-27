@@ -14,12 +14,10 @@
 # limitations under the License.
 # ============================================================================
 
-export DEVICE_ID=$1
-DATA_DIR=$2
-PATH_CHECKPOINT=$3
-
-python ./eval.py  \
-    --device_target='GPU' \
-    --device_id=$DEVICE_ID \
-    --checkpoint_path=$PATH_CHECKPOINT \
-    --dataset_path=$DATA_DIR > eval.log 2>&1 &
+if [ ! -d out ]; then
+  mkdir out
+fi
+cd out || exit
+cmake .. \
+    -DMINDSPORE_PATH="`pip show mindspore-ascend | grep Location | awk '{print $2"/mindspore"}' | xargs realpath`"
+make
