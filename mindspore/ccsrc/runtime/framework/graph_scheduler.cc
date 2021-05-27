@@ -1871,7 +1871,7 @@ void GraphScheduler::LinkControlArrowForLoopCountActor(const ActorSet *actor_set
 void GraphScheduler::LinkOutputResultArrowForOutputActor(const ActorSet *actor_set,
                                                          const GraphCompilerInfo &graph_compiler_info) {
   MS_EXCEPTION_IF_NULL(actor_set);
-  OutputActor *to_actor = actor_set->output_actor_;
+  OutputActor *to_actor = actor_set->output_actor_.get();
   MS_EXCEPTION_IF_NULL(to_actor);
 
   size_t number = 0;
@@ -1918,6 +1918,7 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(const ActorSet *actor_s
       // The graph output is from data source actor.
       std::string actor_name;
       DataSourceActor *from_actor = nullptr;
+      size_t from_actor_output_index = 0;
       if (IsHostQueueDSActor(output_with_index.first, graph, graph_compiler_info.origin_parameters_order_)) {
         actor_name = graph_compiler_info.name_ + "_HostDSActor";
         const auto &host_queue_ds_actor = dynamic_cast<HostQueueDataSourceActor *>(FetchActor(actor_name));
