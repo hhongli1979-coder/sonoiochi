@@ -30,12 +30,15 @@ class Net(Cell):
         self.begin_norm_axis = begin_norm_axis
         self.begin_params_axis = begin_params_axis
         self.mul = P.Mul().shard(strategy1)
-        self.layer_norm = P.LayerNorm(self.begin_norm_axis, self.begin_params_axis).shard(strategy2)
+        self.layer_norm = P.LayerNorm(
+            self.begin_norm_axis, self.begin_params_axis).shard(strategy2)
         self.relu = P.ReLU().shard(strategy3)
         self.mul_weight = Parameter(mul_weight, "w1")
         self.normalized_shape = normalized_shape
-        self.gamma = Parameter(initializer('ones', self.normalized_shape), name="gamma")
-        self.beta = Parameter(initializer('zeros', self.normalized_shape), name="beta")
+        self.gamma = Parameter(initializer(
+            'ones', self.normalized_shape), name="gamma")
+        self.beta = Parameter(initializer(
+            'zeros', self.normalized_shape), name="beta")
 
     def construct(self, x, b):
         out = self.mul(x, self.mul_weight)
@@ -51,12 +54,15 @@ class Net2(Cell):
         self.begin_norm_axis = begin_norm_axis
         self.begin_params_axis = begin_params_axis
         self.mul = P.Mul().shard(strategy1)
-        self.layer_norm = P.LayerNorm(self.begin_norm_axis, self.begin_params_axis).shard(strategy2)
+        self.layer_norm = P.LayerNorm(
+            self.begin_norm_axis, self.begin_params_axis).shard(strategy2)
         self.relu = P.ReLU().shard(strategy3)
         self.mul_weight = Parameter(mul_weight, "w1")
         self.normalized_shape = normalized_shape
-        self.gamma = Parameter(initializer('ones', self.normalized_shape), name="gamma")
-        self.beta = Parameter(initializer('zeros', self.normalized_shape), name="beta")
+        self.gamma = Parameter(initializer(
+            'ones', self.normalized_shape), name="gamma")
+        self.beta = Parameter(initializer(
+            'zeros', self.normalized_shape), name="beta")
 
     def construct(self, x, b):
         out = self.mul(x, self.mul_weight)
@@ -72,12 +78,15 @@ class Net3(Cell):
         self.begin_norm_axis = begin_norm_axis
         self.begin_params_axis = begin_params_axis
         self.mul = P.Mul().shard(strategy1)
-        self.layer_norm = P.LayerNorm(self.begin_norm_axis, self.begin_params_axis).shard(strategy2)
+        self.layer_norm = P.LayerNorm(
+            self.begin_norm_axis, self.begin_params_axis).shard(strategy2)
         self.relu = P.ReLU().shard(strategy3)
         self.mul_weight = Parameter(mul_weight, "w1")
         self.normalized_shape = normalized_shape
-        self.gamma = Parameter(initializer('ones', self.normalized_shape), name="gamma")
-        self.beta = Parameter(initializer('zeros', self.normalized_shape), name="beta")
+        self.gamma = Parameter(initializer(
+            'ones', self.normalized_shape), name="gamma")
+        self.beta = Parameter(initializer(
+            'zeros', self.normalized_shape), name="beta")
 
     def construct(self, x, b):
         out = self.mul(x, self.mul_weight)
@@ -93,11 +102,14 @@ class Net4(Cell):
         self.begin_norm_axis = begin_norm_axis
         self.begin_params_axis = begin_params_axis
         self.mul = P.Mul().shard(strategy1)
-        self.layer_norm = P.LayerNorm(self.begin_norm_axis, self.begin_params_axis).shard(strategy2)
+        self.layer_norm = P.LayerNorm(
+            self.begin_norm_axis, self.begin_params_axis).shard(strategy2)
         self.mul_weight = Parameter(mul_weight, "w1")
         self.normalized_shape = normalized_shape
-        self.gamma = Parameter(initializer('ones', self.normalized_shape), name="gamma")
-        self.beta = Parameter(initializer('zeros', self.normalized_shape), name="beta")
+        self.gamma = Parameter(initializer(
+            'ones', self.normalized_shape), name="gamma")
+        self.beta = Parameter(initializer(
+            'zeros', self.normalized_shape), name="beta")
 
     def construct(self, x, b):
         out = self.mul(x, self.mul_weight)
@@ -112,12 +124,15 @@ class Net5(Cell):
         self.begin_norm_axis = begin_norm_axis
         self.begin_params_axis = begin_params_axis
         self.mul = P.Mul().shard(strategy1)
-        self.layer_norm = P.LayerNorm(self.begin_norm_axis, self.begin_params_axis).shard(strategy2)
+        self.layer_norm = P.LayerNorm(
+            self.begin_norm_axis, self.begin_params_axis).shard(strategy2)
         self.relu = P.ReLU().shard(strategy3)
         self.mul_weight = Parameter(mul_weight, "w1")
         self.normalized_shape = normalized_shape
-        self.gamma = Parameter(initializer('ones', self.normalized_shape), name="gamma")
-        self.beta = Parameter(initializer('zeros', self.normalized_shape), name="beta")
+        self.gamma = Parameter(initializer(
+            'ones', self.normalized_shape), name="gamma")
+        self.beta = Parameter(initializer(
+            'zeros', self.normalized_shape), name="beta")
 
     def construct(self, x, b):
         out, _, _ = self.layer_norm(x, self.gamma, self.beta)
@@ -131,7 +146,8 @@ _b = Tensor(np.ones([16, 64, 32, 16]), dtype=ms.float32)
 
 
 def compile_net(net):
-    optimizer = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
+    optimizer = Momentum(net.trainable_params(),
+                         learning_rate=0.1, momentum=0.9)
     train_net = TrainOneStepCell(net, optimizer)
     train_net.set_auto_parallel()
     train_net.set_train()
@@ -140,7 +156,8 @@ def compile_net(net):
 
 
 def test_layer_norm_data_parallel():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((16, 1, 1, 1), (16, 1, 1, 1))
     strategy2 = ((16, 1, 1, 1), (1, 1, 1), (1, 1, 1))
     strategy3 = ((16, 1, 1, 1),)
@@ -149,7 +166,8 @@ def test_layer_norm_data_parallel():
 
 
 def test_layer_norm_data_parallel2():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((16, 1, 1, 1), (16, 1, 1, 1))
     strategy2 = ((16, 1, 1, 1), (1, 1, 1), (1, 1, 1))
     strategy3 = ((16, 1, 1, 1),)
@@ -158,7 +176,8 @@ def test_layer_norm_data_parallel2():
 
 
 def test_layer_norm_data_parallel3():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((16, 1, 1, 1), (16, 1, 1, 1))
     strategy2 = ((16, 1, 1, 1), (1, 1, 1), (1, 1, 1))
     strategy3 = ((16, 1, 1, 1),)
@@ -167,15 +186,18 @@ def test_layer_norm_data_parallel3():
 
 
 def test_layer_norm_data_parallel4():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((16, 1, 1, 1), (16, 1, 1, 1))
     strategy2 = ((16, 1, 1, 1), (1, 1, 1), (1, 1, 1))
     strategy3 = ((16, 1, 1, 1),)
     net = Net4(1, 1, _w, [64, 32, 16], strategy1, strategy2, strategy3)
     compile_net(net)
 
+
 def test_layer_norm_data_parallel5():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((16, 1, 1, 1), (16, 1, 1, 1))
     strategy2 = ((16, 1, 1, 1), (1, 1, 1), (1, 1, 1))
     strategy3 = ((16, 1, 1, 1),)
@@ -184,7 +206,8 @@ def test_layer_norm_data_parallel5():
 
 
 def test_layer_norm_model_parallel():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((1, 16, 1, 1), (1, 16, 1, 1))
     strategy2 = ((1, 16, 1, 1), (16, 1, 1), (16, 1, 1))
     strategy3 = ((1, 16, 1, 1),)
@@ -193,7 +216,8 @@ def test_layer_norm_model_parallel():
 
 
 def test_layer_norm_model_parallel2():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((1, 16, 1, 1), (1, 16, 1, 1))
     strategy2 = ((1, 16, 1, 1), (16, 1, 1), (16, 1, 1))
     strategy3 = ((1, 16, 1, 1),)
@@ -202,16 +226,18 @@ def test_layer_norm_model_parallel2():
 
 
 def test_layer_norm_model_parallel3():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((1, 16, 1, 1), (1, 16, 1, 1))
     strategy2 = ((1, 16, 1, 1), (16, 1, 1), (16, 1, 1))
     strategy3 = ((1, 16, 1, 1),)
-    net = Net3(2, 1, _w, [64, 32, 16],  strategy1, strategy2, strategy3)
+    net = Net3(2, 1, _w, [64, 32, 16], strategy1, strategy2, strategy3)
     compile_net(net)
 
 
 def test_layer_norm_model_parallel4():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((1, 16, 1, 1), (1, 16, 1, 1))
     strategy2 = ((1, 16, 1, 1), (16, 1, 1), (16, 1, 1))
     strategy3 = ((1, 16, 1, 1),)
@@ -220,7 +246,8 @@ def test_layer_norm_model_parallel4():
 
 
 def test_layer_norm_model_parallel5():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((1, 16, 1, 1), (1, 16, 1, 1))
     strategy2 = ((1, 16, 1, 1), (16, 1, 1), (16, 1, 1))
     strategy3 = ((1, 16, 1, 1),)
@@ -229,7 +256,8 @@ def test_layer_norm_model_parallel5():
 
 
 def test_layer_norm_hybrid_parallel():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 4, 2, 1), (2, 4, 2, 1))
     strategy2 = ((2, 4, 2, 1), (4, 2, 1), (4, 2, 1))
     strategy3 = ((2, 4, 2, 1),)
@@ -238,7 +266,8 @@ def test_layer_norm_hybrid_parallel():
 
 
 def test_layer_norm_hybrid_parallel2():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 4, 2, 1), (2, 4, 2, 1))
     strategy2 = ((2, 4, 2, 1), (4, 2, 1), (4, 2, 1))
     strategy3 = ((2, 4, 2, 1),)
@@ -247,7 +276,8 @@ def test_layer_norm_hybrid_parallel2():
 
 
 def test_layer_norm_hybrid_parallel3():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 4, 2, 1), (2, 4, 2, 1))
     strategy2 = ((2, 4, 2, 1), (4, 2, 1), (4, 2, 1))
     strategy3 = ((2, 4, 2, 1),)
@@ -256,7 +286,8 @@ def test_layer_norm_hybrid_parallel3():
 
 
 def test_layer_norm_hybrid_parallel4():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 4, 2, 1), (2, 4, 2, 1))
     strategy2 = ((2, 4, 2, 1), (4, 2, 1), (4, 2, 1))
     strategy3 = ((2, 4, 2, 1),)
@@ -265,7 +296,8 @@ def test_layer_norm_hybrid_parallel4():
 
 
 def test_layer_norm_hybrid_parallel5():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 4, 2, 1), (2, 4, 2, 1))
     strategy2 = ((2, 4, 2, 1), (4, 2, 1), (4, 2, 1))
     strategy3 = ((2, 4, 2, 1),)
@@ -274,7 +306,8 @@ def test_layer_norm_hybrid_parallel5():
 
 
 def test_layer_norm_repeat_calc():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
     strategy2 = ((2, 2, 1, 1), (2, 1, 1), (2, 1, 1))
     strategy3 = ((2, 2, 4, 1),)
@@ -283,7 +316,8 @@ def test_layer_norm_repeat_calc():
 
 
 def test_layer_norm_repeat_calc2():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
     strategy2 = ((2, 2, 1, 1), (2, 1, 1), (2, 1, 1))
     strategy3 = ((2, 2, 4, 1),)
@@ -292,7 +326,8 @@ def test_layer_norm_repeat_calc2():
 
 
 def test_layer_norm_repeat_calc3():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
     strategy2 = ((2, 2, 1, 1), (2, 1, 1), (2, 1, 1))
     strategy3 = ((2, 2, 4, 1),)
@@ -301,7 +336,8 @@ def test_layer_norm_repeat_calc3():
 
 
 def test_layer_norm_repeat_calc4():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
     strategy2 = ((2, 2, 1, 1), (2, 1, 1), (2, 1, 1))
     strategy3 = ((2, 2, 4, 1),)
@@ -310,7 +346,8 @@ def test_layer_norm_repeat_calc4():
 
 
 def test_layer_norm_repeat_calc5():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
     strategy2 = ((2, 2, 1, 1), (2, 1, 1), (2, 1, 1))
     strategy3 = ((2, 2, 4, 1),)
@@ -319,7 +356,8 @@ def test_layer_norm_repeat_calc5():
 
 
 def test_layer_norm_wrong_strategy1():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
     strategy2 = ((1, 2, 1, 2), (2, 1, 2), (2, 1, 2))
     strategy3 = ((2, 2, 4, 1),)
@@ -329,7 +367,8 @@ def test_layer_norm_wrong_strategy1():
 
 
 def test_layer_norm_wrong_strategy2():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
     strategy2 = ((1, 2, 1, 2), (2, 1, 2), (2, 1, 2))
     strategy3 = ((2, 2, 4, 1),)
@@ -339,7 +378,8 @@ def test_layer_norm_wrong_strategy2():
 
 
 def test_layer_norm_wrong_strategy3():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
     strategy2 = ((1, 2, 1, 2), (2, 1, 2), (2, 1, 2))
     strategy3 = ((2, 2, 4, 1),)
@@ -349,7 +389,8 @@ def test_layer_norm_wrong_strategy3():
 
 
 def test_layer_norm_wrong_strategy4():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
     strategy2 = ((1, 2, 1, 1), (2, 1, 1), (2, 1, 1))
     strategy3 = ((2, 2, 4, 1),)
@@ -359,7 +400,8 @@ def test_layer_norm_wrong_strategy4():
 
 
 def test_layer_norm_wrong_strategy5():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
     strategy2 = ((1, 2, 1, 2), (2, 1, 2), (2, 1, 2))
     strategy3 = ((2, 2, 1, 4),)
