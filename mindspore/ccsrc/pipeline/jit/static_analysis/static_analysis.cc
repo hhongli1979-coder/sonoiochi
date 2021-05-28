@@ -735,19 +735,18 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<Evalua
     return data;
   }
 
-  std::vector<std::shared_future<EvalResultPtr>> futures;
+  std::vector<std::future<EvalResultPtr>> futures;
   std::string thread = AnalysisCacheMgr::GetInstance()->GetThreadid();
   for (auto eval : evaluators) {
     SetUndeterminedFlag(eval);
     MS_BEGINTRACE() << "async : " << eval->ToString() << " " << ArgsToString(args_spec_list);
     auto future = std::async(std::launch::async, ExecEvaluetor, eval, evaluators, shared_from_this(), args_conf_list,
-                             out_conf, args_spec_list, thread)
-                    .share();
-    futures.push_back(future);
+                             out_conf, args_spec_list, thread);
+    futures.emplace_back(std::move(future));
   }
   AbstractBasePtrList out_specs;
   // wait for futures  to finish.
-  for (auto future : futures) {
+  for (auto &future : futures) {
     out_specs.push_back(future.get()->abstract());
   }
   MS_BEGINTRACE() << "async finish.";
