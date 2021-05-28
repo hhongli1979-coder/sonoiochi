@@ -23,6 +23,7 @@ from ._utils import _exec_datagraph, _get_types_and_shapes, _construct_tensor_li
 from ..nn.wrap import GetNextSingleOp
 from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _to_full_shapes
 from ..ops import operations as P
+from ..dataset.core.config import get_dynamic_columns
 
 
 def _send_data(dataset, epoch_num):
@@ -61,13 +62,13 @@ class _DataWrapper(nn.Cell):
     dataset channel 'queue_name' and performs the forward computation.
     """
 
-    def __init__(self, network, dataset_types, dataset_shapes, queue_name):
+    def __init__(self, network, dataset_types, dataset_shapes, queue_name, min_shapes=None, max_shapes=None):
         super(_DataWrapper, self).__init__(auto_prefix=False, flags=network.get_flags())
         # Also copy the flag in `network` construct
         flags = getattr(network.__class__.construct, "_mindspore_flags", {})
         self.info = (dataset_types, dataset_shapes)
         self.add_flags(**flags)
-        self.get_next = P.GetNext(dataset_types, dataset_shapes, len(dataset_types), queue_name)
+        self.get_next = P.GetNext(dataset_types, dataset_shapes, len(dataset_types), queue_name, min_shapes, max_shapes)
         self.network = network
 
     def construct(self):
@@ -75,11 +76,19 @@ class _DataWrapper(nn.Cell):
         return self.network(*outputs)
 
 
-def _generate_dataset_sink_mode_net(network, dataset_shapes, dataset_types, queue_name):
+def _generate_dataset_sink_mode_net(network, dataset_shapes, dataset_types, queue_name,
+                                    min_shapes=None, max_shapes=None):
     if not isinstance(network, _DataWrapper):
-        network = _DataWrapper(network, dataset_types, dataset_shapes, queue_name)
+        network = _DataWrapper(network, dataset_types, dataset_shapes, queue_name, min_shapes, max_shapes)
     return network
 
+def generte_network_with_dataset(network, dataset_helper, dataset, queue_name):
+    dataset_types, dataset_shapes = dataset_helper.types_shapes()
+    min_shapes, max_shapes, dataset_shapes = None, None, dataset_shapes if not get_dynamic_columns() \
+        else dataset.get_dynamic_min_max_shape()
+    network = _generate_dataset_sink_mode_net(network, dataset_shapes, dataset_types,
+                                              queue_name, min_shapes, max_shapes)
+    return network
 
 def connect_network_with_dataset(network, dataset_helper):
     """
@@ -152,8 +161,7 @@ def connect_network_with_dataset(network, dataset_helper):
        not context.get_context("enable_ge") and \
        context.get_context("device_target") in ("Ascend", "GPU"):
         dataset.__me_inited__ = True
-        dataset_types, dataset_shapes = dataset_helper.types_shapes()
-        network = _generate_dataset_sink_mode_net(network, dataset_shapes, dataset_types, queue_name)
+        network = generte_network_with_dataset(network, dataset_helper, dataset, queue_name)
 
     if hasattr(dataset_iter, "sink_size") and \
        dataset_iter.sink_size == 1 and \
