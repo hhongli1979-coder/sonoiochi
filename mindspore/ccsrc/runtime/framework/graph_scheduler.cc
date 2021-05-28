@@ -2232,7 +2232,7 @@ OpActor<DeviceTensor> *GraphScheduler::FetchActor(const std::string actor_name) 
 }
 
 void FetchGraphToRealParameterMap(
-  std::vector<AnfNodePtr>& control_nodes,
+  const std::vector<AnfNodePtr>& control_nodes,
   std::unordered_map<FuncGraphPtr, std::vector<std::vector<AnfNodePtr>>> *graph_to_real_parameters) {
   MS_LOG(ERROR) << "hello boy *********************************** FetchGraphToRealParameterMap";
   for (const auto &control_node : control_nodes) {
@@ -2367,7 +2367,7 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
                 MS_LOG(EXCEPTION) << "Cannot find backend node of node:"
                                   << AnfAlgo::GetNodeDebugString(node_with_index.first);
               }
-              gather_actor->front_to_backend_parameter_[graph_parameter[i]].push_back({iter->second, 0});
+              gather_actor->front_to_backend_parameter_[graph_parameter[i]].push_back({iter->second.first, 0});
             } else {
               const auto iter = front_node_to_actor_.find(node_with_index.first);
               if (iter == front_node_to_actor_.end()) {
