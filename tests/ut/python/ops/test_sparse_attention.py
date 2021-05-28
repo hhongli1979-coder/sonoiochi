@@ -512,10 +512,8 @@ def matmul_dds_grad(q, k, local_prob, global_prob, local_prob_grad, global_prob_
         for head in range(heads):
             global_idx = 3 - head % 4
             for block in range(block_num):
-                dk_local[b, head, :, 64 * block + 16 * global_idx:64 * block + 16 * global_idx + 16] +=
-                dk_global[b,
-                          head, :,
-                          16 * block:16 * block + 16]
+                dk_local[b, head, :, 64 * block + 16 * global_idx:64 * block + 16 * global_idx + 16] += \
+                    dk_global[b, head, :, 16 * block:16 * block + 16]
 
     return dq, dk_local
 
