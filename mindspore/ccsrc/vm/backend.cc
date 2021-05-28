@@ -427,9 +427,9 @@ VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &
     std::vector<tensor::TensorPtr> input_tensor;
     for (const auto &input_node : kernel_graph->input_nodes()) {
        auto front_node = kernel_graph->GetFrontAnfByBackendAnf(input_node);
-      if (origin_parameters.find(front_node) == origin_parameters.end() &&
+      if (find(origin_parameters.begin(), origin_parameters.end(), front_node) == origin_parameters.end() &&
           format_to_real_parameter.find(front_node) != format_to_real_parameter.end()) {
-         front_node = format_to_real_parameter[front_node][0];
+        front_node = format_to_real_parameter[front_node][0];
       }
       InputTensor(args, origin_parameters, front_node, &input_tensor);
     }
