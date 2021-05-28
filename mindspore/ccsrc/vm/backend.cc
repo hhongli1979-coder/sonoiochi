@@ -476,8 +476,7 @@ VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &
   // Fetch outputs.
   MS_EXCEPTION_IF_NULL(actor_set->output_actor_);
   auto &output_tensors = actor_set->output_actor_->outputs();
-  (void)std::transform(output_tensors.begin(), output_tensors.end(), std::back_inserter(outputs.elements_),
-                       [](tensor::TensorPtr &tensor) { return std::move(tensor); });
+  outputs.elements_.emplace_back(output_tensors);
   MS_LOG(INFO) << "Run actor end, actor name: " << actor_info;
   return outputs;
 }
