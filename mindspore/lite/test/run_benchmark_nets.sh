@@ -1997,7 +1997,7 @@ function Run_arm64_fp16() {
         if [ $? = 0 ]; then
             run_result='arm64_fp16: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file};
         fi
     done < ${models_onnx_fp16_config}
 
@@ -2020,7 +2020,7 @@ function Run_arm64_fp16() {
         if [ $? = 0 ]; then
             run_result='arm64_fp16: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file};
         fi
     done < ${models_caffe_fp16_config}
 
@@ -2043,7 +2043,7 @@ function Run_arm64_fp16() {
         if [ $? = 0 ]; then
             run_result='arm64_fp16: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file};
         fi
     done < ${models_tflite_fp16_config}
 
@@ -2073,7 +2073,7 @@ function Run_arm64_fp16() {
         if [ $? = 0 ]; then
             run_result='arm64_fp16: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file};
         fi
     done < ${models_tf_fp16_config}
 
@@ -2111,7 +2111,7 @@ function Run_arm64_fp16() {
         if [ $? = 0 ]; then
             run_result='arm64_fp16: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file};
         fi
     done < ${models_multiple_inputs_fp16_config}
 }
