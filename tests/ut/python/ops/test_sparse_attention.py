@@ -80,7 +80,8 @@ def back_numpy(bs, head, seq_len, block_size, block_num, head_size, global_size,
                     :] = w_local_i.dot(d_local_i)
 
                 d_v[b, h, ((block_size * w_i) + (global_idx*16)):((block_size * w_i) + ((global_idx+1)*16)), :] = \
-                    d_v[b, h, ((block_size * w_i) + (global_idx * 16)):((block_size * w_i) + ((global_idx + 1) * 16)), :] + \
+                    d_v[b, h, ((block_size * w_i) + (global_idx * 16)):((block_size * w_i) +
+                                                                        ((global_idx + 1) * 16)), :] + \
                     d_v_global[b, h, (w_i*16):((w_i+1)*16)]
 
     return d_w_local, d_w_global, d_v
@@ -109,7 +110,8 @@ def test_net():
     w_local = np.random.random(
         (batch_size, head, block_num, block_size, head_size)).astype(np.float16)
 
-    d_w_local_np, d_w_global_np, d_v_np = back_numpy(batch_size, head, seq_len, block_size, block_num, head_size, global_size, v_embedding,
+    d_w_local_np, d_w_global_np, d_v_np = back_numpy(batch_size, head, seq_len, block_size, block_num,
+                                                     head_size, global_size, v_embedding,
                                                      v, d_a, w_global, w_local)
 
     d_w_local_np = np.reshape(d_w_local_np, (batch_size, head, block_num,
@@ -118,7 +120,8 @@ def test_net():
     # (batch_size, head, block_num, global_size // 16, head_size // 16, 16, 16)
     # (bs, head, seq_len, global_size)
     d_w_global_np = np.reshape(d_w_global_np, (batch_size, head, block_num,
-                                               block_size//16, 16, global_size//16, 16)).transpose((0, 1, 2, 5, 3, 4, 6))
+                                               block_size//16, 16,
+                                               global_size//16, 16)).transpose((0, 1, 2, 5, 3, 4, 6))
     #
     # # (batch_size, seq_len // 16, head, v_embedding // 16, 16, 16)
     # # (bs, head, seq_len, v_embd)
@@ -130,7 +133,8 @@ def test_net():
                       (batch_size*seq_len//16, 16, head*v_embedding//16, 16)).transpose((0, 2, 3, 1))
     d_a_gm = np.reshape(d_a, (batch_size, head, seq_len//16,
                               16, v_embedding//16, 16)).transpose((0, 1, 4, 2, 3, 5))
-    # d_global_gm = np.reshape(d_global, (batch_size, head, seq_len//16,16, v_embedding//16,16)).transpose((0,1,4,2,3,5))
+    # d_global_gm = np.reshape(d_global,
+    # (batch_size, head, seq_len//16,16, v_embedding//16,16)).transpose((0,1,4,2,3,5))
     w1_gm = np.reshape(w_local, (batch_size, head, block_num, block_size //
                                  16, 16, head_size//16, 16)).transpose((0, 1, 2, 5, 3, 4, 6))
     w2_gm = np.reshape(w_global, (batch_size, head, block_num, block_size //
@@ -236,7 +240,8 @@ def back_numpy(bs, head, seq_len, block_size, block_num, head_size, global_size,
                     :] = w_local_i.dot(d_local_i)
 
                 d_v[b, h, ((block_size * w_i) + (global_idx*16)):((block_size * w_i) + ((global_idx+1)*16)), :] = \
-                    d_v[b, h, ((block_size * w_i) + (global_idx * 16)):((block_size * w_i) + ((global_idx + 1) * 16)), :] + \
+                    d_v[b, h, ((block_size * w_i) + (global_idx * 16)):((block_size * w_i) +
+                                                                        ((global_idx + 1) * 16)), :] + \
                     d_v_global[b, h, (w_i*16):((w_i+1)*16)]
 
     return d_w_local, d_w_global, d_v
@@ -256,11 +261,11 @@ def test_net():
 
     np.random.seed(77)
     w1 = np.random.random((batch_size, head, seq_len, block_size)).astype(
-        np.float16)  # 前向分型好的输入
+        np.float16)
     w2 = np.random.random((batch_size, head, seq_len, global_size)).astype(
-        np.float16)  # 前向分型好的输入
+        np.float16)
     v = np.random.random((batch_size * seq_len, head *
-                          v_embedding)).astype(np.float16)  # 前向分型好的输入
+                          v_embedding)).astype(np.float16)
     d_a = np.random.random(
         (batch_size, head, seq_len, v_embedding)).astype(np.float16)
     # d_a = np.zeros((batch_size, head, seq_len, v_embedding)).astype(np.float16)
@@ -291,14 +296,16 @@ def test_net():
 
     # (batch_size, head, v_embedding // 16, seq_len//16, 16, 16)
     output_numpy = local_output + global_output
-    # output_numpy = output_numpy.reshape((batch_size, head, seq_len // 16, 16, v_embedding // 16, 16)).transpose((0, 1, 4, 2, 3, 5))
+    # output_numpy = output_numpy.reshape((batch_size, head, seq_len // 16,
+    # 16, v_embedding // 16, 16)).transpose((0, 1, 4, 2, 3, 5))
 
     w_local = np.reshape(
         w1, (batch_size, head, block_num, block_size, head_size))
     w_global = np.reshape(
         w2, (batch_size, head, block_num, block_size, global_size))
 
-    d_w_local_np, d_w_global_np, d_v_np = back_numpy(batch_size, head, seq_len, block_size, block_num, head_size, global_size, v_embedding,
+    d_w_local_np, d_w_global_np, d_v_np = back_numpy(batch_size, head, seq_len, block_size,
+                                                     block_num, head_size, global_size, v_embedding,
                                                      v, d_a, w_global, w_local)
 
     d_w_local_np = np.reshape(d_w_local_np, (batch_size, head, block_num,
@@ -307,7 +314,8 @@ def test_net():
     # (batch_size, head, block_num, global_size // 16, head_size // 16, 16, 16)
     # (bs, head, seq_len, global_size)
     d_w_global_np = np.reshape(d_w_global_np, (batch_size, head, block_num,
-                                               block_size//16, 16, global_size//16, 16)).transpose((0, 1, 2, 5, 3, 4, 6))
+                                               block_size//16, 16,
+                                               global_size//16, 16)).transpose((0, 1, 2, 5, 3, 4, 6))
 
     # (batch_size, seq_len // 16, head, v_embedding // 16, 16, 16)
     # (bs, head, seq_len, v_embd)
@@ -315,9 +323,11 @@ def test_net():
         (0, 2, 1, 4, 5, 3)).reshape((batch_size*seq_len//16, head*v_embedding//16, 16, 16))
 
     w1 = np.reshape(w1,
-                    (batch_size, head, block_num, block_size//16, 16, head_size//16, 16)).transpose((0, 1, 2, 5, 3, 4, 6))
+                    (batch_size, head, block_num,
+                     block_size//16, 16, head_size//16, 16)).transpose((0, 1, 2, 5, 3, 4, 6))
     w2 = np.reshape(w2,
-                    (batch_size, head, block_num, head_size//16, 16, global_size//16, 16)).transpose((0, 1, 2, 5, 3, 4, 6))
+                    (batch_size, head, block_num,
+                     head_size//16, 16, global_size//16, 16)).transpose((0, 1, 2, 5, 3, 4, 6))
     v = np.reshape(v,
                    (batch_size*seq_len//16, 16, head*v_embedding//16, 16)).transpose((0, 2, 3, 1))
     d_a_gm = np.reshape(d_a, (batch_size, head, seq_len // 16,
@@ -449,8 +459,9 @@ def matmul_dds_grad(q, k, local_prob, global_prob, local_prob_grad, global_prob_
         for head in range(heads):
             global_idx = 3 - head % 4
             for block in range(block_num):
-                global_k[b, head, :, 16 * block:16 * block + 16] = k[b, head, :,
-                                                                     64 * block + 16 * global_idx:64 * block + 16 * global_idx + 16]
+                global_k[b, head, :, 16 * block:16 * block + 16] =
+                k[b, head, :, 64 * block + 16 *
+                    global_idx:64 * block + 16 * global_idx + 16]
 
     # bs, heads, global_size, size_per_head
     global_k = global_k.transpose((0, 1, 3, 2))
@@ -502,9 +513,10 @@ def matmul_dds_grad(q, k, local_prob, global_prob, local_prob_grad, global_prob_
         for head in range(heads):
             global_idx = 3 - head % 4
             for block in range(block_num):
-                dk_local[b, head, :, 64 * block + 16 * global_idx:64 * block + 16 * global_idx + 16] += dk_global[b,
-                                                                                                                  head, :,
-                                                                                                                  16 * block:16 * block + 16]
+                dk_local[b, head, :, 64 * block + 16 * global_idx:64 * block + 16 * global_idx + 16] +=
+                dk_global[b,
+                          head, :,
+                          16 * block:16 * block + 16]
 
     return dq, dk_local
 
@@ -642,7 +654,7 @@ def test_net():
     local_mask_fx = local_mask_original.reshape(
         (bs * block_size // 16, 16, block_num * block_size // 16, 16))
     local_mask = np.transpose(local_mask_fx, (2, 0, 1, 3))
-    local_mask = local_mask.astype(np.float32)  # 生成local mask, 为local mask做分形
+    local_mask = local_mask.astype(np.float32)
 
     global_mask_original = np.ones((seq_len, global_size), dtype=np.float16)
     for i in range(seq_len):
@@ -657,7 +669,6 @@ def test_net():
     global_mask = np.repeat(global_mask[np.newaxis, :, :, :, :, ], bs, axis=0)
     global_mask = global_mask.reshape(
         (bs * global_size // 16, seq_len // 16, 16, 16))
-    # 生成global mask, 为global mask做分形
     global_mask = global_mask.astype(np.float32)
     # np.save('real_mask.npy', global_mask)
 
@@ -679,10 +690,10 @@ def test_net():
         global_prob_test_b1_h1_grad_zN, (0, 1, 2, 5, 3, 4, 6))
     global_prob_grad = global_prob_test_b1_h1_grad_zN.astype(np.float16)
 
-    matmul_dds = NetDDS(bs, heads)  # 初始化算子
+    matmul_dds = NetDDS(bs, heads)
     # grad = ops.GradOperation(get_all=True)
     #
-    # dq, dk = grad(matmul_dds)(Tensor(q), Tensor(k), Tensor(local_mask), Tensor(global_mask))  # 后向使用用例
+    # dq, dk = grad(matmul_dds)(Tensor(q), Tensor(k), Tensor(local_mask), Tensor(global_mask))
     #
     # print("dq output: ", dq[0, 0])
     # print("dk output: ", dk[0, 0])
@@ -693,10 +704,10 @@ def test_net():
     # np.save('dk_tik.npy', dk_np)
 
     lc, gc = matmul_dds(Tensor(q), Tensor(k), Tensor(
-        local_mask), Tensor(global_mask))  # 前向使用用例
+        local_mask), Tensor(global_mask))
     lc_np = lc.asnumpy()
     gc_np = gc.asnumpy()
     np.save('lc_out.npy', lc_np)
     np.save('gc_out.npy', gc_np)
     print("local output: ", lc_np[0, 0, 0, 0, 0])
-    print("global output: ", gc_np[0, 0, 0, 0, 0])  # 输出为分型好的五维矩阵
+    print("global output: ", gc_np[0, 0, 0, 0, 0])
