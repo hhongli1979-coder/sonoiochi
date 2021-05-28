@@ -416,6 +416,10 @@ VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &
   const auto &graph_compiler_info = *(graph_iter->second.get());
   const auto &origin_parameters = graph_compiler_info.origin_parameters_order_;
 
+  std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> front_to_front_parameter;
+  std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> format_to_real_parameter;
+  runtime::GetFrontToFrontParameterMap(graph_compiler_info, &front_to_front_parameter, &format_to_real_parameter);
+
   // Transform args to input tensors.
   std::vector<std::vector<tensor::TensorPtr>> input_tensors;
   for (const auto &kernel_graph : graph_compiler_info.graphs_) {

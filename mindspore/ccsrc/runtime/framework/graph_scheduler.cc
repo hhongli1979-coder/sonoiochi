@@ -458,6 +458,88 @@ std::vector<AnfNodePtr> GetAllBranchOutputs(const FuncGraphPtr &func_graph) {
   return GetFuncGraphOutput(func_graph, call_nodes);
 }
 
+
+void GetFrontToFrontParameterMap(const GraphCompilerInfo &graph_compiler_info,
+                                 std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> *front_to_front_parameter,
+                                 std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> *format_to_real_parameter) {
+  auto call_input_parse = [front_to_front_parameter](const std::vector<AnfNodePtr> &parameters,
+                                                     const std::vector<AnfNodePtr> &call_inputs,
+                                                     const size_t call_input_start_pos) {
+    for (size_t i = 0; i < call_inputs.size(); ++i) {
+      if (call_inputs[i]->isa<Parameter>()) {
+        (*front_to_front_parameter)[call_inputs[i]].push_back(parameters[i + call_input_start_pos]);
+        (*format_to_real_parameter)[parameters[i + call_input_start_pos]].push_back(call_inputs[i]);
+      }
+    }
+  };
+
+  auto partial_input_parse = [call_input_parse, front_to_front_parameter](const AnfNodePtr &partial_node,
+                                                                          const std::vector<AnfNodePtr> &call_inputs) {
+    MS_LOG(ERROR) << "hello boy ************************************* parse a partial node:"
+                  << AnfAlgo::GetNodeDebugString(partial_node);
+    auto cnode = partial_node->cast<CNodePtr>();
+    auto inputs = cnode->inputs();
+    auto func_graph = GetValueNode<FuncGraphPtr>(inputs[kPartialFuncGraphPos]);
+    auto parameters = func_graph->parameters();
+    for (size_t i = kPartialInputStartPos; i < inputs.size(); ++i) {
+      if (inputs[i]->isa<Parameter>()) {
+        (*front_to_front_parameter)[inputs[i]].push_back(parameters[i - kPartialInputStartPos]);
+        (*format_to_real_parameter)[parameters[i - kPartialInputStartPos]].push_back(inputs[i]);
+      }
+    }
+    call_input_parse(parameters, call_inputs, inputs.size() - kPartialInputStartPos);
+  };
+
+  auto switch_input_parse = [&](const AnfNodePtr &switch_node, const std::vector<AnfNodePtr> &call_inputs) {
+    MS_LOG(ERROR) << "hello boy ************************************* parse a partial node:"
+                  << AnfAlgo::GetNodeDebugString(switch_node);
+    CNodePtr cnode = switch_node->cast<CNodePtr>();
+    auto switch_inputs = cnode->inputs();
+    if (AnfAlgo::CheckPrimitiveType(switch_node, prim::kPrimSwitch)) {
+      if (AnfAlgo::CheckPrimitiveType(switch_inputs[kSwitchTrueBranchPos], prim::kPrimPartial)) {
+        partial_input_parse(switch_inputs[kSwitchTrueBranchPos], call_inputs);
+        partial_input_parse(switch_inputs[kSwitchFalseBranchPos], call_inputs);
+      }
+    } else {
+      auto tuple_node = switch_inputs[kSwitchLayerBranchPos]->cast<CNodePtr>();
+      auto tuple_inputs = tuple_node->inputs();
+      for (const auto &input : tuple_inputs) {
+        if (AnfAlgo::CheckPrimitiveType(input, prim::kPrimPartial)) {
+          partial_input_parse(input, call_inputs);
+        } else {
+          auto func_graph = GetValueNode<FuncGraphPtr>(input);
+          call_input_parse(func_graph->parameters(), call_inputs, 0);
+        }
+      }
+    }
+  };
+
+  for (const auto &node : graph_compiler_info.control_nodes_) {
+    CNodePtr cnode = node->cast<CNodePtr>();
+    auto inputs = cnode->inputs();
+    if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
+      auto func_graph = GetValueNode<FuncGraphPtr>(inputs[0]);
+      auto parameters = func_graph->parameters();
+      for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
+        if (inputs[i]->isa<Parameter>()) {
+          (*front_to_front_parameter)[inputs[i]].push_back(parameters[i - kCallInputStartPos]);
+          (*format_to_real_parameter)[parameters[i - kCallInputStartPos]].push_back(inputs[i]);
+        }
+      }
+    } else if (inputs[0]->isa<CNode>()) {
+      if ((!AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitch)) &&
+          (!AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitchLayer))) {
+        MS_LOG(EXCEPTION) << "First input node of call node is not switch, node:"
+                          << AnfAlgo::GetNodeDebugString(inputs[0]);
+      }
+      std::vector<AnfNodePtr> call_inputs;
+      call_inputs.assign(inputs.begin() + kCallInputStartPos, inputs.end());
+      switch_input_parse(inputs[0], call_inputs);
+    }
+  }
+}
+
+
 GraphScheduler::~GraphScheduler() {
   // Global maps clear.
   device_tensor_to_actor_.clear();
@@ -2436,83 +2518,6 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
   }
 }
 
-void GraphScheduler::GetFrontToFrontParameterMap(
-  const GraphCompilerInfo &graph_compiler_info,
-  std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> *front_to_front_parameter) {
-  auto call_input_parse = [front_to_front_parameter](const std::vector<AnfNodePtr> &parameters,
-                                                     const std::vector<AnfNodePtr> &call_inputs,
-                                                     const size_t call_input_start_pos) {
-    for (size_t i = 0; i < call_inputs.size(); ++i) {
-      if (call_inputs[i]->isa<Parameter>()) {
-        (*front_to_front_parameter)[call_inputs[i]].push_back(parameters[i + call_input_start_pos]);
-      }
-    }
-  };
-
-  auto partial_input_parse = [call_input_parse, front_to_front_parameter](const AnfNodePtr &partial_node,
-                                                                          const std::vector<AnfNodePtr> &call_inputs) {
-    MS_LOG(ERROR) << "hello boy ************************************* parse a partial node:"
-                  << AnfAlgo::GetNodeDebugString(partial_node);
-    auto cnode = partial_node->cast<CNodePtr>();
-    auto inputs = cnode->inputs();
-    auto func_graph = GetValueNode<FuncGraphPtr>(inputs[kPartialFuncGraphPos]);
-    auto parameters = func_graph->parameters();
-    for (size_t i = kPartialInputStartPos; i < inputs.size(); ++i) {
-      if (inputs[i]->isa<Parameter>()) {
-        (*front_to_front_parameter)[inputs[i]].push_back(parameters[i - kPartialInputStartPos]);
-      }
-    }
-    call_input_parse(parameters, call_inputs, inputs.size() - kPartialInputStartPos);
-  };
-
-  auto switch_input_parse = [&](const AnfNodePtr &switch_node, const std::vector<AnfNodePtr> &call_inputs) {
-    MS_LOG(ERROR) << "hello boy ************************************* parse a partial node:"
-                  << AnfAlgo::GetNodeDebugString(switch_node);
-    CNodePtr cnode = switch_node->cast<CNodePtr>();
-    auto switch_inputs = cnode->inputs();
-    if (AnfAlgo::CheckPrimitiveType(switch_node, prim::kPrimSwitch)) {
-      if (AnfAlgo::CheckPrimitiveType(switch_inputs[kSwitchTrueBranchPos], prim::kPrimPartial)) {
-        partial_input_parse(switch_inputs[kSwitchTrueBranchPos], call_inputs);
-        partial_input_parse(switch_inputs[kSwitchFalseBranchPos], call_inputs);
-      }
-    } else {
-      auto tuple_node = switch_inputs[kSwitchLayerBranchPos]->cast<CNodePtr>();
-      auto tuple_inputs = tuple_node->inputs();
-      for (const auto &input : tuple_inputs) {
-        if (AnfAlgo::CheckPrimitiveType(input, prim::kPrimPartial)) {
-          partial_input_parse(input, call_inputs);
-        } else {
-          auto func_graph = GetValueNode<FuncGraphPtr>(input);
-          call_input_parse(func_graph->parameters(), call_inputs, 0);
-        }
-      }
-    }
-  };
-
-  for (const auto &node : graph_compiler_info.control_nodes_) {
-    CNodePtr cnode = node->cast<CNodePtr>();
-    auto inputs = cnode->inputs();
-    if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
-      auto func_graph = GetValueNode<FuncGraphPtr>(inputs[0]);
-      auto parameters = func_graph->parameters();
-      for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
-        if (inputs[i]->isa<Parameter>()) {
-          (*front_to_front_parameter)[inputs[i]].push_back(parameters[i - kCallInputStartPos]);
-        }
-      }
-    } else if (inputs[0]->isa<CNode>()) {
-      if ((!AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitch)) &&
-          (!AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitchLayer))) {
-        MS_LOG(EXCEPTION) << "First input node of call node is not switch, node:"
-                          << AnfAlgo::GetNodeDebugString(inputs[0]);
-      }
-      std::vector<AnfNodePtr> call_inputs;
-      call_inputs.assign(inputs.begin() + kCallInputStartPos, inputs.end());
-      switch_input_parse(inputs[0], call_inputs);
-    }
-  }
-}
-
 std::pair<AnfNodePtr, DeviceContext *> GetBackendNodeByFrontNode(
   const AnfNodePtr &front_node, const std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> &front_to_front_parameter,
   const std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>> &front_to_backend_parameter,
@@ -2555,7 +2560,8 @@ void GraphScheduler::GetFrontToBackendParameterMap(
   }
 
   std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> front_to_front_parameter;
-  GetFrontToFrontParameterMap(graph_compiler_info, &front_to_front_parameter);
+  std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> format_to_real_parameter;
+  GetFrontToFrontParameterMap(graph_compiler_info, &front_to_front_parameter, &format_to_real_parameter);
   for (const auto &node_pair : front_to_front_parameter) {
     for (const auto &value_node : node_pair.second) {
       MS_LOG(ERROR) << "hello boy ************************************** front to front, key:"

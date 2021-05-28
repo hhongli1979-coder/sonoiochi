@@ -54,6 +54,11 @@ using OpArrowPair = std::pair<AID, OpArrowPtr>;
 std::vector<AnfNodePtr> FetchControlNodeParameter(const std::vector<AnfNodePtr> &control_nodes);
 std::vector<AnfNodePtr> GetAllBranchOutputs(const FuncGraphPtr &func_graph);
 
+
+  void GetFrontToFrontParameterMap(const GraphCompilerInfo &graph_compiler_info,
+                                 std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> *front_to_front_parameter,
+                                 std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> *format_to_real_parameter);
+
 enum class GraphExecutionStrategy {
   kPipeline,  // The actor running is triggered only by data.
   kStep       // The actor running need be triggered by control in addition.
@@ -88,6 +93,7 @@ struct GraphCompilerInfo {
   std::vector<std::vector<TensorPtr> *> input_tensors_;
   std::vector<AnfNodePtr> control_nodes_;
   std::vector<AnfNodePtr> origin_parameters_order_;
+  std::unordered_map<AnfNodePtr, AnfNodePtr> format_to_real_weight_node;
   KernelMapPosition origin_outputs_order_;
   size_t outputs_num_;
   std::string name_;
@@ -252,8 +258,6 @@ class GraphScheduler {
   void DumpDeviceTensorStore(const GraphCompilerInfo &graph_compiler_info, std::ofstream &ofs) const;
 
 
-  void GetFrontToFrontParameterMap(const GraphCompilerInfo &graph_compiler_info,
-                                   std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> *front_to_front_parameter);
   void GetFrontToBackendParameterMap(
     const GraphCompilerInfo &graph_compiler_info,
     std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>> *front_to_backend_parameter);
