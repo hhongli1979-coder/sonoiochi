@@ -351,7 +351,7 @@ std::vector<AnfNodePtr> FetchControlNodeParameter(const std::vector<AnfNodePtr> 
       MS_LOG(ERROR) << "hello boy ******************************************* FetchControlNodeParameter";
       for (size_t i = kPartialInputStartPos; i < inputs.size(); ++i) {
         MS_LOG(ERROR) << "hello boy ******************************************* FetchControlNodeParameter";
-        if (inputs[i]->isa<Parameter>()) {
+        if (inputs[i]->isa<Parameter>() && (!IsPersistentDeviceTensor(inputs[i]))) {
           MS_LOG(ERROR) << "hello boy ******************************************* FetchControlNodeParameter";
           parameters.emplace_back(inputs[i]);
         }
@@ -361,7 +361,7 @@ std::vector<AnfNodePtr> FetchControlNodeParameter(const std::vector<AnfNodePtr> 
       MS_LOG(ERROR) << "hello boy ******************************************* FetchControlNodeParameter";
       for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
         MS_LOG(ERROR) << "hello boy ******************************************* FetchControlNodeParameter";
-        if (inputs[i]->isa<Parameter>()) {
+        if (inputs[i]->isa<Parameter>() && (!IsPersistentDeviceTensor(inputs[i]))) {
           MS_LOG(ERROR) << "hello boy ******************************************* FetchControlNodeParameter";
           parameters.emplace_back(inputs[i]);
         }
