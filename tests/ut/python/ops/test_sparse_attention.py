@@ -459,9 +459,8 @@ def matmul_dds_grad(q, k, local_prob, global_prob, local_prob_grad, global_prob_
         for head in range(heads):
             global_idx = 3 - head % 4
             for block in range(block_num):
-                global_k[b, head, :, 16 * block:16 * block + 16] =
-                k[b, head, :, 64 * block + 16 *
-                    global_idx:64 * block + 16 * global_idx + 16]
+                global_k[b, head, :, 16 * block:16 * block + 16] = k[b, head, :, 64 * block + 16 *
+                                                                     global_idx:64 * block + 16 * global_idx + 16]
 
     # bs, heads, global_size, size_per_head
     global_k = global_k.transpose((0, 1, 3, 2))

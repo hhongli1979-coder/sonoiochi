@@ -15,6 +15,11 @@
 """dense*sparse to dense ops"""
 from mindspore.ops import prim_attr_register, PrimitiveWithInfer
 
+__all__ = ["DSDMatmul",
+           "DSDGrad",
+           "CusMatmulDDS",
+           "CusMatmulDDSGrad", ]
+
 
 class DSDMatmul(PrimitiveWithInfer):
     """
@@ -55,8 +60,8 @@ class DSDGrad(PrimitiveWithInfer):
     """
     @prim_attr_register
     def __init__(self):
-        self.init_prim_io_names(inputs=['w1_gm', 'w2_gm', 'v_gm', 'a_gm', 'd_a_gm'], outputs=[
-                                'd_w1_gm', 'd_w2_gm', 'd_v_gm'])
+        self.init_prim_io_names(inputs=['w1_gm', 'w2_gm', 'v_gm', 'a_gm', 'd_a_gm'],
+                                outputs=['d_w1_gm', 'd_w2_gm', 'd_v_gm'])
         # self.add_prim_attr('_custom_op_flag', True)
         # Import the entry function of the kernel implementation from relative path or PYTHONPATH.
         from mindspore.ops._op_impl._custom_op.dsd_back_impl import dsdbpropimpl
@@ -100,6 +105,7 @@ class CusMatmulDDS(PrimitiveWithInfer):
         return q, q
 
     def get_bprop(self):
+        """back propagation of dds"""
         def bprop(q, k, local_mask, global_mask, out, d_out):
             lc, gc = out
             d_lc, d_gc = d_out
