@@ -730,6 +730,7 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<Evalua
     // for single thread
     auto evalResult = std::make_shared<EvalResult>(std::make_shared<AbstractInit>(), std::make_shared<AttrValueMap>());
     AnalysisCacheMgr::GetInstance()->InitData(out_conf, evalResult);
+    MS_BEGINTRACE() << "InitData : " << out_conf->ToString() << " =  " << evalResult->abstract()->ToString();
   } else {
     return data;
   }
@@ -773,6 +774,14 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<Evalua
     MS_LOG(EXCEPTION) << "Eval " << out_conf->ToString() << " value = nullptr. [multithreads]";
   }
   AnalysisCacheMgr::GetInstance()->set_value(out_conf, ret);
+  MS_BEGINTRACE() << "async :  " << out_conf->ToString() << " =  " << ret->abstract()->ToString();
+  auto v0 = evaluators[0]->evaluator_cache_map()->GetValue(args_spec_list);
+  auto v1 = evaluators[1]->evaluator_cache_map()->GetValue(args_spec_list);
+  MS_BEGINTRACE() << "async result: " << evaluators[0]->ToString() << ArgsToString(args_spec_list) << " =  "
+                  << ((v0 == nullptr) ? "null" : v0->abstract()->ToString());
+  MS_BEGINTRACE() << "async result: " << evaluators[1]->ToString() << ArgsToString(args_spec_list) << " =  "
+                  << ((v1 == nullptr) ? "null" : v1->abstract()->ToString());
+
   evaluators[0]->evaluator_cache_map()->SetValue(args_spec_list, ret);
   evaluators[1]->evaluator_cache_map()->SetValue(args_spec_list, ret);
   return ret;
