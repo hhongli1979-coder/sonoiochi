@@ -462,7 +462,8 @@ std::vector<AnfNodePtr> GetAllBranchOutputs(const FuncGraphPtr &func_graph) {
 void GetFrontToFrontParameterMap(const GraphCompilerInfo &graph_compiler_info,
                                  std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> *front_to_front_parameter,
                                  std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> *format_to_real_parameter) {
-  auto call_input_parse = [front_to_front_parameter](const std::vector<AnfNodePtr> &parameters,
+  auto call_input_parse = [front_to_front_parameter, format_to_real_parameter](
+                            const std::vector<AnfNodePtr> &parameters,
                                                      const std::vector<AnfNodePtr> &call_inputs,
                                                      const size_t call_input_start_pos) {
     for (size_t i = 0; i < call_inputs.size(); ++i) {
@@ -473,7 +474,8 @@ void GetFrontToFrontParameterMap(const GraphCompilerInfo &graph_compiler_info,
     }
   };
 
-  auto partial_input_parse = [call_input_parse, front_to_front_parameter](const AnfNodePtr &partial_node,
+  auto partial_input_parse = [call_input_parse, front_to_front_parameter, format_to_real_parameter](
+                               const AnfNodePtr &partial_node,
                                                                           const std::vector<AnfNodePtr> &call_inputs) {
     MS_LOG(ERROR) << "hello boy ************************************* parse a partial node:"
                   << AnfAlgo::GetNodeDebugString(partial_node);
