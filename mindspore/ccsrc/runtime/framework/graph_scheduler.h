@@ -54,7 +54,7 @@ using OpArrowPair = std::pair<AID, OpArrowPtr>;
 std::vector<AnfNodePtr> FetchControlNodeParameter(const std::vector<AnfNodePtr> &control_nodes);
 std::vector<AnfNodePtr> GetAllBranchOutputs(const FuncGraphPtr &func_graph);
 
-
+struct GraphCompilerInfo; 
   void GetFrontToFrontParameterMap(const GraphCompilerInfo &graph_compiler_info,
                                  std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> *front_to_front_parameter,
                                  std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> *format_to_real_parameter);
