@@ -109,6 +109,12 @@ AbstractBasePtr IntermediateJoin_(const AbstractBasePtr &arg1, const AbstractBas
 }
 
 void AnalysisCacheMgr::set_value(const AnfNodeConfigPtr &conf, const EvalResultPtr &arg) {
+  MS_EXCEPTION_IF_NULL(arg);
+  MS_EXCEPTION_IF_NULL(arg->abstract());
+  if (arg->abstract()->isa<AbstractInit>()){
+    MS_LOG(DEBUG) << conf->ToString()<< " = AbstractInit";
+    return;
+  }
   MSResultPtr msResult = cache.GetData(conf);
   if (msResult == nullptr) {
     msResult = std::make_shared<MSResult>(nullptr, conf->ToString());
@@ -138,6 +144,14 @@ void AnalysisCacheMgr::InitData(const AnfNodeConfigPtr &conf, const MSResultPtr 
   MSResultPtr msResult = cache.GetData(conf);
   if (msResult == nullptr) {
     msResult = std::make_shared<MSResult>(parent, conf->ToString());
+    cache.SetData(conf, msResult);
+  }
+}
+void AnalysisCacheMgr::InitData(const AnfNodeConfigPtr &conf, const EvalResultPtr &data) {
+  MSResultPtr msResult = cache.GetData(conf);
+  if (msResult == nullptr) {
+    msResult = std::make_shared<MSResult>(nullptr, conf->ToString());
+    msResult->MergeData(data);
     cache.SetData(conf, msResult);
   }
 }

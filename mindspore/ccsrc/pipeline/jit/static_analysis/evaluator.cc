@@ -201,7 +201,7 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
   MS_EXCEPTION_IF_NULL(res_base);
   return res_base;
 }
-EvalResultPtr BaseFuncGraphEvaluator::Eval_(AnalysisEnginePtr engine, const AbstractBasePtrList &args_spec_list) {
+EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const AbstractBasePtrList &args_spec_list) {
   FuncGraphPtr fg = GetFuncGraph(engine, args_spec_list);
   MS_EXCEPTION_IF_NULL(fg);
   std::size_t nargs = fg->parameters().size();
@@ -225,6 +225,11 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval_(AnalysisEnginePtr engine, const Abst
   for (size_t i = 0; i < nargs; i++) {
     const auto &arg = args_spec_list[i];
     const auto &node = parameters[i];
+
+    if (arg->isa<AbstractInit>()){
+      return std::make_shared<EvalResult>(std::make_shared<AbstractInit>(), nullptr);
+    }
+
     AnfNodeConfigPtr conf = engine->MakeConfig(node, context_);
     // engine->analysis_cache().set_value(conf, std::make_shared<EvalResult>(arg, nullptr));
     // MS_LOG(DEBUG) << "cache: conf" << conf->ToString() << "    -- value-- " << arg->ToString();
@@ -265,6 +270,9 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval_(AnalysisEnginePtr engine, const Abst
     auto node_eval_result = engine->ObtainEvalResultWithCache(node_conf);
     ret_base = node_eval_result->abstract();
     MS_BEGINTRACE() << "Eval ( " << node_conf->ToString() << ") = " << ret_base->ToString();
+    if (ret_base->isa<AbstractInit>()){
+      break;
+    }
   }
   engine->DecreaseFunctionCallDepth();
 
@@ -279,7 +287,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval_(AnalysisEnginePtr engine, const Abst
   return std::make_shared<EvalResult>(ret_base, nullptr);
 }
 
-EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const AbstractBasePtrList &args_abs_list) {
+EvalResultPtr BaseFuncGraphEvaluator::Eval_(AnalysisEnginePtr engine, const AbstractBasePtrList &args_abs_list) {
   MS_EXCEPTION_IF_NULL(engine);
   engine->IncreaseFunctionCallDepth();
   if (engine->function_call_depth() - engine->stack_frame_depth() >

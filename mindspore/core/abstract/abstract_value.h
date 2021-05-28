@@ -556,20 +556,20 @@ class AbstractNull : public AbstractBase {
 };
 using AbstractNullPtr = std::shared_ptr<AbstractNull>;
 
-// the timeout state value for variable, which means the variable is not assigned because it is  timeout
-class AbstractTimeOut : public AbstractBase {
+// the Init state value for variable, which means the variable is not assigned because it is for checking circle.
+class AbstractInit : public AbstractBase {
  public:
-  AbstractTimeOut() : AbstractBase(kNull) { set_type(std::make_shared<TypeNull>()); }
-  ~AbstractTimeOut() override = default;
-  MS_DECLARE_PARENT(AbstractTimeOut, AbstractBase)
+  AbstractInit() : AbstractBase(kNull) { set_type(std::make_shared<TypeInit>()); }
+  ~AbstractInit() override = default;
+  MS_DECLARE_PARENT(AbstractInit, AbstractBase)
 
-  TypePtr BuildType() const override { return std::make_shared<TypeNull>(); }
-  bool operator==(const AbstractTimeOut &other) const;
+  TypePtr BuildType() const override { return std::make_shared<TypeInit>(); }
+  bool operator==(const AbstractInit &other) const;
   bool operator==(const AbstractBase &other) const override;
-  AbstractBasePtr Clone() const override { return std::make_shared<AbstractTimeOut>(); }
+  AbstractBasePtr Clone() const override { return std::make_shared<AbstractInit>(); }
   std::string ToString() const override;
 };
-using AbstractTimeOutPtr = std::shared_ptr<AbstractTimeOut>;
+using AbstractInitPtr = std::shared_ptr<AbstractInit>;
 
 class AbstractEllipsis : public AbstractBase {
  public:

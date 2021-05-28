@@ -101,6 +101,12 @@ class MSResultCacheMgr {
   using MSResultCache = MSCache<T1, MSResultPtr, T3>;
   void Clear() { cache.Clear(); }
   void SetValue(const T1 &key, const EvalResultPtr &arg) {
+    MS_EXCEPTION_IF_NULL(arg);
+    MS_EXCEPTION_IF_NULL(arg->abstract());
+    if (arg->abstract()->isa<AbstractInit>()){
+      MS_LOG(DEBUG) << key->ToString()<< " = AbstractInit";
+      return;
+    }
     MSResultPtr msResult = cache.GetData(key);
     if (msResult == nullptr) {
       msResult = std::make_shared<MSResult>();
@@ -157,6 +163,7 @@ class AnalysisCacheMgr {
   MSResultPtr GetData(const AnfNodeConfigPtr &conf);
   // Init the conf Data
   void InitData(const AnfNodeConfigPtr &conf, const MSResultPtr &parent = nullptr);
+  void InitData(const AnfNodeConfigPtr &conf, const EvalResultPtr &data);
 
  private:
   std::list<std::future<void>> waiting;

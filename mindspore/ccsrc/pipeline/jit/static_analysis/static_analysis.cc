@@ -701,15 +701,14 @@ EvalResultPtr ExecEvaluetor(EvaluatorPtr eval, std::vector<EvaluatorPtr> evaluat
   MS_BEGINTRACE() << "graph_: " << caller << ":" << out_conf->context()->func_graph()->ToString() << "()->"
                   << AnalysisCacheMgr::GetInstance()->GetThreadid() << ":" << eval->ToString() << "()[style = dotted];";
   EvalResultPtr result = eval->Run(engine, args_conf_list, out_conf);
-  MS_EXCEPTION_IF_NULL(eval);
-  auto broadenResult = std::make_shared<EvalResult>(result->abstract()->Broaden(), result->attribute());
+  MS_EXCEPTION_IF_NULL(result);
+  //auto broadenResult = std::make_shared<EvalResult>(result->abstract()->Broaden(), result->attribute());
   if (AnalysisCacheMgr::GetInstance()->GetData(out_conf)->TryGetData() == nullptr) {
     MS_BEGINTRACE() << "graph_: " << AnalysisCacheMgr::GetInstance()->GetThreadid() << ":" << eval->ToString() << "()->"
                     << AnalysisCacheMgr::GetInstance()->GetThreadid() << ":TrigData();";
   }
-  MS_EXCEPTION_IF_NULL(broadenResult);
-  AnalysisCacheMgr::GetInstance()->set_value(out_conf, broadenResult);  // wake up the swich thread.
-  return broadenResult;
+  AnalysisCacheMgr::GetInstance()->set_value(out_conf, result);  // wake up the swich thread.
+  return result;
   // AnalysisCacheMgr::GetInstance()->set_value(out_conf, broadenResult);  switch father
   // for (auto otherEval : evaluators) {
   //  otherEval->evaluator_cache_map()->SetValue(args_spec_list, broadenResult);
@@ -730,7 +729,11 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<Evalua
   auto data = AnalysisCacheMgr::GetInstance()->GetValue(out_conf);
   if (data == nullptr) {
     // The GetValue will be holded,when initData is called and it is not setValue.
-    AnalysisCacheMgr::GetInstance()->InitData(out_conf);
+    //AnalysisCacheMgr::GetInstance()->InitData(out_conf);
+
+    //for single thread
+    auto evalResult = std::make_shared<EvalResult>(std::make_shared<AbstractInit>(), std::make_shared<AttrValueMap>());
+    AnalysisCacheMgr::GetInstance()->InitData(out_conf,evalResult);
   } else {
     return data;
   }
@@ -755,10 +758,14 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<Evalua
   // for (auto &future : futures) {
   // future.wait();
   auto result1 = future1.get();
-  out_specs.push_back(result1->abstract());
+  if (!result1->abstract()->isa<AbstractInit>()){
+    out_specs.push_back(result1->abstract());
+  }
 
   auto result2 = future2.get();
-  out_specs.push_back(result2->abstract());
+  if (!result2->abstract()->isa<AbstractInit>()){
+    out_specs.push_back(result2->abstract());
+  }
   //}
   MS_BEGINTRACE() << "async finish.";
   auto ret = ProcessEvalResults(out_specs);
