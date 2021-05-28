@@ -62,6 +62,7 @@ parser.add_argument(
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
     default=24,
     type=int,
     help='Batch size for Training. Default: 24.')
@@ -80,6 +81,11 @@ parser.add_argument(
     type=int,
     help='Batch size for Training. Default: 8.')
 >>>>>>> 3125b467ba (add)
+=======
+    default=24,
+    type=int,
+    help='Batch size for Training. Default: 24.')
+>>>>>>> 3e1cbe7076 (add east into r1.1)
 parser.add_argument(
     '--outputs_dir',
     default='outputs/',

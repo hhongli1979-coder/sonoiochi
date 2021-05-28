@@ -1,6 +1,7 @@
 #!/bin/bash
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 # Copyright 2020 Huawei Technologies Co., Ltd
 =======
 # Copyright 2021 Huawei Technologies Co., Ltd
@@ -8,6 +9,9 @@
 =======
 # Copyright 2021 Huawei Technologies Co., Ltd
 >>>>>>> 3125b467ba (add)
+=======
+# Copyright 2020 Huawei Technologies Co., Ltd
+>>>>>>> 3e1cbe7076 (add east into r1.1)
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -63,6 +67,7 @@ fi
 
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 export DEVICE_NUM=4
 export RANK_SIZE=4
 =======
@@ -73,6 +78,10 @@ export RANK_SIZE=8
 export DEVICE_NUM=8
 export RANK_SIZE=8
 >>>>>>> 3125b467ba (add)
+=======
+export DEVICE_NUM=4
+export RANK_SIZE=4
+>>>>>>> 3e1cbe7076 (add east into r1.1)
 export RANK_TABLE_FILE=$RANK_TABLE_FILE
 export MINDSPORE_HCCL_CONFIG_PATH=$RANK_TABLE_FILE
 
@@ -90,6 +99,7 @@ do
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
     python train_east.py \
 =======
     python train.py \
@@ -103,6 +113,9 @@ do
 =======
     python train_east.py \
 >>>>>>> 3125b467ba (add)
+=======
+    python train_east.py \
+>>>>>>> 3e1cbe7076 (add east into r1.1)
         --data_dir=$DATASET_PATH \
         --pretrained_backbone=$PRETRAINED_BACKBONE \
         --is_distributed=1 \
@@ -111,6 +124,7 @@ do
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
         --per_batch_size=16 \
 =======
         --per_batch_size=8 \
@@ -124,6 +138,9 @@ do
 =======
         --per_batch_size=16 \
 >>>>>>> 3125b467ba (add)
+=======
+        --per_batch_size=16 \
+>>>>>>> 3e1cbe7076 (add east into r1.1)
         --lr_scheduler=my_lr  > log.txt 2>&1 &
     cd ..
 done

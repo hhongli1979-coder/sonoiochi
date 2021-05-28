@@ -49,6 +49,7 @@ fi
 export DEVICE_NUM=1
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 export DEVICE_ID=$3
 
 export RANK_ID=$3
@@ -62,6 +63,11 @@ export DEVICE_ID=$4
 
 export RANK_ID=0
 >>>>>>> 3125b467ba (add)
+=======
+export DEVICE_ID=$3
+
+export RANK_ID=$3
+>>>>>>> 3e1cbe7076 (add east into r1.1)
 export RANK_SIZE=1
 
 rm -rf ./train_standalone
@@ -78,6 +84,7 @@ python train.py \
     --is_distributed=0 \
     --lr=0.001 \
     --max_epoch=600 \
+<<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
@@ -99,3 +106,8 @@ cd ..
     --lr_scheduler=my_lr  > log.txt 2>&1 &
 cd ..
 >>>>>>> 3125b467ba (add)
+=======
+    --per_batch_size=24 \
+    --lr_scheduler=my_lr  > log.txt 2>&1 &
+cd ..
+>>>>>>> 3e1cbe7076 (add east into r1.1)

@@ -194,11 +194,15 @@ def detect_dataset(model, test_img_path, submit_path):
                         for img_file in img_files])
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
     n = len(img_files)
 =======
 >>>>>>> 884f48e6b2 (add)
 =======
 >>>>>>> 3125b467ba (add)
+=======
+    n = len(img_files)
+>>>>>>> 3e1cbe7076 (add east into r1.1)
 
     for i, img_file in enumerate(img_files):
         print('evaluating {} image'.format(i), end='\r')
