@@ -2295,7 +2295,7 @@ void FetchGraphToRealParameterMap(
   }
 }
 
-std::vector<AnfNodePtr> void FetchInputNodeByParameter(
+std::vector<AnfNodePtr> FetchInputNodeByParameter(
   const AnfNodePtr &parameter, const std::vector<AnfNodePtr> &host_ds_parameters,
   std::vector<AnfNodePtr> *invalid_inputs,
   const std::unordered_map<FuncGraphPtr, std::vector<std::vector<AnfNodePtr>>> &graph_to_real_parameters) {
