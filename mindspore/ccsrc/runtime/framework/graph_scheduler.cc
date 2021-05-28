@@ -1936,19 +1936,43 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(const ActorSet *actor_s
     }
   }
 
+  std::string actor_name = graph_compiler_info.name_ + "_HostDSActor";
+  auto actor = FetchActor(actor_name);
+  MS_EXCEPTION_IF_NULL(actor);
+  auto host_ds_actor = dynamic_cast<HostQueueDataSourceActor *>(actor);
+  MS_EXCEPTION_IF_NULL(host_ds_actor);
+
   for (const auto gather_actor : actor_set->gather_actors_) {
     MS_EXCEPTION_IF_NULL(gather_actor);
 
     for (size_t i = 0; i < gather_actor->data_nodes_.size(); ++i) {
-      auto origin_output_with_index = KernelWithIndex(gather_actor->data_nodes_[i], 0);
+      const auto front_node = gather_actor->data_nodes_[i];
+      auto origin_output_with_index = KernelWithIndex(front_node, 0);
       const auto &iter = graph_compiler_info.origin_outputs_order_.find(origin_output_with_index);
       if (iter == graph_compiler_info.origin_outputs_order_.end()) {
         continue;
       }
       auto op_arrow = std::make_shared<OpArrow>(i, to_actor->GetAID(), iter->second);
       gather_actor->output_result_arrows_.emplace_back(op_arrow);
+      const auto &backend_nodes = gather_actor->front_to_backend_parameter_[front_node];
+      if (backend_nodes.empty()) {
+        MS_LOG(EXCEPTION) << "No backend node for data node:" << AnfAlgo::GetNodeDebugString(front_node);
+      }
+      if (backend_nodes[0]->isa<Parameter>()) {
+        const auto &data_nodes = host_ds_actor->data_nodes_;
+        const auto &iter = find(data_nodes.begin(), data_nodes.end(), backend_nodes[0]);
+        if (iter == data_nodes.end()) {
+          MS_LOG(EXCEPTION) << "Cannot find backend node in host data source actor, node:"
+                        << AnfAlgo::GetNodeDebugString(backend_nodes[0]);
+        }
+        to_actor->device_contexts_[iter->second] = host_ds_actor->device_contexts_[iter - data_nodes.begin()];
+      } else {
+        auto actor = FetchActor(backend_nodes[0]->fullname_with_scope());
+        MS_EXCEPTION_IF_NULL(actor);
+        auto kernel_actor = dynamic_cast<KernelActor *>(actor);
+        to_actor->device_contexts_[iter->second] = kernel_actor->device_context_;
+      }
     }
-   
   }
 }
 
