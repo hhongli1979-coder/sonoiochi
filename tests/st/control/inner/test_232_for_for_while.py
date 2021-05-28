@@ -20,7 +20,7 @@ from mindspore import Tensor
 from mindspore.ops import composite as C
 from mindspore import context
 
-context.set_context(mode=context.GRAPH_MODE, save_graphs=False, device_target="Ascend")
+context.set_context(mode=context.GRAPH_MODE, save_graphs=True, save_graphs_path="./ir")
 
 
 class ForwardNet(nn.Cell):
@@ -29,18 +29,23 @@ class ForwardNet(nn.Cell):
         self.max_cycles = max_cycles
         self.zero = Tensor(np.array(0), mstype.int32)
         self.i = Tensor(np.array(0), mstype.int32)
-
+        self.tensorNum =  Tensor(np.array(3), mstype.int32)
     def construct(self, x, y):
         out = self.zero
 
         for _ in range(0, self.max_cycles):
             for _ in range(0, self.max_cycles):
                 out = x * y + out
-        i = self.i
-        while i < self.max_cycles:
-            out = x * y + out
-            i = i + 1
+        #i = self.i
+       # i = 0
+       # while i < self.max_cycles:
+        #while x < y:
+        #    out = x * y + out
+        #    x = x+10
+        #    y = y - 1
         return out
+        #i  = i + 4
+        #return i < self.max_cycles
 
 
 class BackwardNet(nn.Cell):
@@ -59,13 +64,19 @@ def test_forward():
     y = Tensor(np.array(3), mstype.int32)
     forward_net = ForwardNet(max_cycles=3)
     out = forward_net(x, y)
+
+    print ('\n\n\n\r------------------------\r\r\r\r\r')
     print("forward out:", out)
-
-
+    print ('\n\n\n\r------------------------\r\r\r\r\r')
 def test_backward():
     x = Tensor(np.array(1), mstype.int32)
     y = Tensor(np.array(3), mstype.int32)
     forward_net = ForwardNet(max_cycles=3)
     backward_net = BackwardNet(forward_net)
     grads = backward_net(x, y)
+    print ('\n\n\n\r------------------------\r\r\r\r\r')
     print("grads:", grads)
+    print ('\n\n\n\r------------------------\r\r\r\r\r')
+
+test_forward()
+test_backward()

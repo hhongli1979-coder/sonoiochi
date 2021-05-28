@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_PIPELINE_JIT_PARSE_PARSE_BASE_H_
 #include <string>
 #include <memory>
+#include <mutex>
 #include "pybind11/pybind11.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
@@ -161,7 +162,6 @@ enum ClassInstanceTypeDef {
   CLASS_INSTANCE_TYPE_PRIMITIVE = 1,  // class instance type is Primitive
   CLASS_INSTANCE_TYPE_INVALID = 0xFF
 };
-
 // Convert python object to ValuePtr
 bool ConvertData(const py::object &obj, ValuePtr *data, bool use_signature = false, const TypePtr &dtype = nullptr);
 

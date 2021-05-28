@@ -15,6 +15,7 @@
  */
 
 #include "pipeline/jit/static_analysis/evaluator.h"
+#include "pipeline/jit/static_analysis/msresult.h"
 
 #include <algorithm>
 #include <utility>
@@ -28,6 +29,7 @@
 
 namespace mindspore {
 namespace abstract {
+/*
 namespace {
 string EvalEntryLogging(const EvaluatorPtr &evaluator, const AbstractBasePtrList &arg_spec_list,
                         const AnfNodeConfigPtr &out_conf) {
@@ -56,7 +58,7 @@ void EvalFailLogging(const EvaluatorPtr &evaluator, const AbstractBasePtrList &,
   }
 }
 }  // namespace
-
+*/
 AnalysisContextPtr BaseFuncGraphEvaluator::MakeContext(const AnalysisEnginePtr &engine,
                                                        const AbstractBasePtrList &args_spec_list) {
   AbstractBasePtrList normalized_args_spec_list = NormalizeArgs(args_spec_list);
@@ -66,7 +68,6 @@ AnalysisContextPtr BaseFuncGraphEvaluator::MakeContext(const AnalysisEnginePtr &
   AnalysisContextPtr context = parent_context_->NewFuncGraphContext(fg, normalized_args_spec_list);
   return context;
 }
-
 void BaseFuncGraphEvaluator::EnterStackFrame(const AnalysisEnginePtr &engine, const StackFramePtr &current_stack_frame,
                                              const StackFramePtr &new_stack_frame) {
   // Enter new func graph.
@@ -135,8 +136,9 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchStackFrame(const AnalysisEnginePtr
       // Save func graph eval result for specialize.
       auto evaluator = current_stack_frame->evaluator();
       MS_EXCEPTION_IF_NULL(evaluator);
-      EvaluatorCacheMap &evaluator_cache_map = *evaluator->evaluator_cache_map();
-      evaluator_cache_map[current_stack_frame->args_abs_list()] = eval_result;
+      // EvaluatorCacheMap &evaluator_cache_map = *evaluator->evaluator_cache_map();
+      // evaluator_cache_map[current_stack_frame->args_abs_list()] = eval_result;
+      evaluator->evaluator_cache_map()->SetValue(current_stack_frame->args_abs_list(), eval_result);
 
       // Leave current func graph.
       LeaveStackFrame(engine, current_stack_frame);
@@ -179,15 +181,94 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
     MS_LOG(DEBUG) << "Analysis node begin, func graph: " << fg << "/" << fg->ToString()
                   << ", node_conf: " << node_conf->ToString();
     auto node_eval_result = engine->ObtainEvalResultWithCache(node_conf);
-    res_base = node_eval_result->abstract();
-    MS_LOG(DEBUG) << "Analysis node end, func graph: " << fg << "/" << fg->ToString()
-                  << ", node_conf: " << node_conf->ToString() << ", abstract: " << res_base->ToString();
+    auto ret_base = node_eval_result->abstract();
+    MS_BEGINTRACE() << "Eval ( " << node_conf->ToString() << ") = " << ret_base->ToString();
   }
   MS_EXCEPTION_IF_NULL(res_base);
   return res_base;
 }
+EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const AbstractBasePtrList &args_spec_list) {
+  FuncGraphPtr fg = GetFuncGraph(engine, args_spec_list);
+  MS_EXCEPTION_IF_NULL(fg);
+  std::size_t nargs = fg->parameters().size();
+  if (args_spec_list.size() != nargs) {
+    MS_EXCEPTION(TypeError) << "Function " << fg->ToString() << ", The number of parameters of this function is "
+                            << fg->parameters().size() << ", but the number of provided arguments is "
+                            << args_spec_list.size() << ". NodeInfo: " << fg->debug_info()->get_python_func_belonged()
+                            << " location: " << fg->debug_info()->location()->ToString();
+    //<< trace::GetDebugInfo(fg->debug_info());
+  }
+  MS_EXCEPTION_IF_NULL(parent_context_);
+  MS_EXCEPTION_IF_NULL(engine);
+  MS_BEGINTRACE() << "@" << fg->ToString() << ArgsToString(args_spec_list) << " { ";
+  if (parent_context_->func_graph() != nullptr) {
+    MS_BEGINTRACE() << "graph_: " << AnalysisCacheMgr::GetInstance()->GetThreadid() << ":"
+                    << parent_context_->func_graph()->ToString() << "()->"
+                    << AnalysisCacheMgr::GetInstance()->GetThreadid() << ":" << fg->ToString() << "();";
+  }
+  context_ = parent_context_->NewFuncGraphContext(fg, args_spec_list);
+  const auto &parameters = fg->parameters();
+  for (size_t i = 0; i < nargs; i++) {
+    const auto &arg = args_spec_list[i];
+    const auto &node = parameters[i];
+    AnfNodeConfigPtr conf = engine->MakeConfig(node, context_);
+    // engine->analysis_cache().set_value(conf, std::make_shared<EvalResult>(arg, nullptr));
+    //MS_LOG(DEBUG) << "cache: conf" << conf->ToString() << "    -- value-- " << arg->ToString();
+    MS_BEGINTRACE() << " SetParameter" << conf->ToString() << " = " << arg->ToString();
+    AnalysisCacheMgr::GetInstance()->set_value(conf, std::make_shared<EvalResult>(arg, nullptr));
+  }
+  const AnfNodePtr &func_node = fg->get_return();
 
-EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const AbstractBasePtrList &args_abs_list) {
+
+
+  MS_LOG(DEBUG) << "Analysis FuncGraph begin, func graph: " << fg.get() << "/" << fg->ToString()
+                << ", context: " << context_->ToString() << ", return node: " << func_node->DebugString()
+                << ", current function call depth: " << engine->function_call_depth();
+  AbstractBasePtr ret_base = nullptr;
+  engine->IncreaseFunctionCallDepth();
+  auto depth = std::max( (int)this->evaluator_cache_map_->GetSize(),(int)engine->function_call_depth());
+  static int maxDepth =  MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH);
+  if ( depth > maxDepth) {
+    MS_LOG(EXCEPTION) << "Exceed function call depth limit "
+                      << MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH)
+                      << ", please call 'context.set_context(max_call_depth=value)' to adjust this value.";
+  }
+
+  std::vector<AnfNodePtr> all_nodes;
+  do {
+    py::gil_scoped_acquire guard;
+    const auto &all_nodes_ = TopoSort(func_node, SuccIncoming, [&fg](const AnfNodePtr &node) -> IncludeType {
+      if (node->func_graph() != fg || node->isa<ValueNode>()) {
+        return EXCLUDE;
+      }
+      return FOLLOW;
+    });
+    all_nodes = std::move(all_nodes_);
+  } while (0);
+
+  for (const auto &node : all_nodes) {
+    AnfNodeConfigPtr node_conf = engine->MakeConfig(node, context_);
+    MS_LOG(DEBUG) << "Analysis node begin, func graph: " << fg.get() << "/" << fg->ToString()
+                  << ", node_conf: " << node_conf->ToString();
+    auto node_eval_result = engine->ObtainEvalResultWithCache(node_conf);
+    ret_base = node_eval_result->abstract();
+    MS_BEGINTRACE() << "Eval ( " << node_conf->ToString() << ") = " << ret_base->ToString();
+  }
+  engine->DecreaseFunctionCallDepth();
+
+  MS_EXCEPTION_IF_NULL(ret_base);
+  MS_LOG(DEBUG) << "BaseFuncGraph " << fg->ToString() << " eval end, evaluated abstract: " << ret_base->ToString()
+                << ", is stub: " << fg->stub();
+
+  if (fg->stub()) {
+    ret_base = std::make_shared<AbstractUndetermined>();
+  }
+  MS_BEGINTRACE() << "} //" << fg->ToString() << " = " << ret_base->ToString();
+  return std::make_shared<EvalResult>(ret_base, nullptr);
+  ;
+}
+/*
+EvalResultPtr BaseFuncGraphEvaluator::Eval_1(AnalysisEnginePtr engine, const AbstractBasePtrList &args_abs_list) {
   MS_EXCEPTION_IF_NULL(engine);
   engine->IncreaseFunctionCallDepth();
   if (engine->function_call_depth() - engine->stack_frame_depth() >
@@ -212,6 +293,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
                             << args_abs_list.size() << ". NodeInfo: " << trace::GetDebugInfo(fg->debug_info());
   }
   MS_EXCEPTION_IF_NULL(parent_context_);
+  MS_BEGINTRACE()<<"@"<<fg->ToString() << ArgsToString(args_abs_list) <<" { ";
   context_ = parent_context_->NewFuncGraphContext(fg, args_abs_list);
   const auto &parameters = fg->parameters();
   for (size_t i = 0; i < nargs; i++) {
@@ -219,6 +301,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
     const auto &node = parameters[i];
     AnfNodeConfigPtr conf = engine->MakeConfig(node, context_);
     engine->SaveEvalResultInCache(conf, std::make_shared<EvalResult>(arg, nullptr));
+    MS_BEGINTRACE()<<"Set Param: "<<conf->ToString() <<"   =   "<< arg->ToString();
   }
   MS_LOG(DEBUG) << "Analysis FuncGraph begin, func graph: " << fg << "/" << fg->ToString()
                 << ", context: " << context_->ToString() << ", return node: " << fg->get_return()->DebugString()
@@ -238,13 +321,14 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
     res_base = std::make_shared<AbstractUndetermined>();
   }
 
+  MS_BEGINTRACE()<<"} //"<<fg->ToString() <<" = "<< res_base->ToString();
   engine->DecreaseFunctionCallDepth();
   MS_LOG(DEBUG) << this << "(" << type_name() << "/" << ToString()
                 << "), leave, function call depth: " << engine->function_call_depth() << " - "
                 << engine->stack_frame_depth();
   return std::make_shared<EvalResult>(res_base, nullptr);
 }
-
+*/
 AbstractBasePtrList FuncGraphEvaluator::NormalizeArgs(const AbstractBasePtrList &args_spec_list) const {
   MS_EXCEPTION_IF_NULL(func_graph_);
   if (func_graph_->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUES)) {
@@ -303,6 +387,7 @@ AbstractBasePtrList FuncGraphEvaluator::BroadenUndeterminedArgs(const AbstractBa
         return joined_args_spec_list_1;
       }
     }
+    py::gil_scoped_acquire pyGuard;
     if (trace_.size() != 0) {
       MS_LOG(DEBUG) << "Current eval args: " << ::mindspore::ToString(args_spec_list);
       MS_LOG(DEBUG) << "Last eval args: " << ::mindspore::ToString(trace_.back());
@@ -329,12 +414,13 @@ AbstractBasePtrList FuncGraphEvaluator::BroadenUndeterminedArgs(const AbstractBa
 }
 
 FuncGraphPtr FuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, const AbstractBasePtrList &args_spec_list) {
+  py::gil_scoped_acquire pyGuard;
   auto iter = func_graph_cache_.find(args_spec_list);
   FuncGraphPtr ret = nullptr;
   if (iter == func_graph_cache_.end()) {
     auto fg = func_graph();
     MS_EXCEPTION_IF_NULL(fg);
-    TraceGuard guard(std::make_shared<TraceEvaluatorGenGraph>(fg->debug_info()));
+    // TraceGuard guard(std::make_shared<TraceEvaluatorGenGraph>(fg->debug_info()));
     FuncGraphPtr generated_graph = fg->GenerateGraph(args_spec_list);
     func_graph_cache_[args_spec_list] = generated_graph;
     MS_EXCEPTION_IF_NULL(engine);
@@ -343,8 +429,7 @@ FuncGraphPtr FuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, const Ab
   } else {
     ret = iter->second;
   }
-
-  // For the top graph, if it is replaced by generated graph, update the top graph to the new one.
+  //  For the top graph, if it is replaced by generated graph, update the top graph to the new one.
   if (parse::Parser::GetTopFuncGraph() == func_graph()) {
     if (ret != func_graph()) {
       parse::Parser::UpdateTopFuncGraph(ret);
@@ -354,6 +439,8 @@ FuncGraphPtr FuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, const Ab
 }
 
 FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, const AbstractBasePtrList &args_spec_list) {
+  py::gil_scoped_acquire pyGuard;
+
   auto iter = func_graph_cache_.find(args_spec_list);
   if (iter != func_graph_cache_.end()) {
     return iter->second;
@@ -386,32 +473,40 @@ EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args
                        });
   args_spec_list = NormalizeArgs(args_spec_list);
   args_spec_list = BroadenUndeterminedArgs(args_spec_list);
-  trace::TraceGraphEvalEnter(shared_from_base<Evaluator>(), out_conf);
-  MS_LOG(DEBUG) << EvalEntryLogging(shared_from_base<Evaluator>(), args_spec_list, out_conf);
+  // trace::TraceGraphEvalEnter(shared_from_base<Evaluator>(), out_conf);
+  // MS_LOG(DEBUG) << EvalEntryLogging(shared_from_base<Evaluator>(), args_spec_list, out_conf);
   MS_EXCEPTION_IF_NULL(evaluator_cache_map_);
-  auto iter = evaluator_cache_map_->find(args_spec_list);
-  if (iter == evaluator_cache_map_->end()) {
+  // auto iter = evaluator_cache_map_->find(args_spec_list);
+  // if (iter == evaluator_cache_map_->end()) {
+  auto data = evaluator_cache_map_->GetData(args_spec_list);
+  if (data == nullptr) {
+   // evaluator_cache_map_->InitData(args_spec_list); //init data at switch
     MS_LOG(DEBUG) << evaluator_name << " cache miss, call Eval().";
     EvalResultPtr ret = Eval(engine, args_spec_list);
     if (ret->abstract() == nullptr) {
-      EvalFailLogging(shared_from_base<Evaluator>(), args_spec_list, out_conf);
+      // EvalFailLogging(shared_from_base<Evaluator>(), args_spec_list, out_conf);
       MS_LOG(EXCEPTION) << "Evaluator " << evaluator_name << " result is nullptr.";
     }
     MS_LOG(DEBUG) << evaluator_name << " set cache. return: " << ret->abstract()->ToString() << ".";
-    (*evaluator_cache_map_)[args_spec_list] = ret;
-    trace::TraceGraphEvalLeave(shared_from_base<Evaluator>());
+    //(*evaluator_cache_map_)[args_spec_list] = ret;
+    evaluator_cache_map_->SetValue(args_spec_list, ret);
+    // trace::TraceGraphEvalLeave(shared_from_base<Evaluator>());
     return ret;
   } else {
-    MS_EXCEPTION_IF_NULL(iter->second);
-    MS_EXCEPTION_IF_NULL(iter->second->abstract());
-    MS_LOG(DEBUG) << evaluator_name << " cache hit. return: " << iter->second->abstract()->ToString() << ".";
-    trace::TraceGraphEvalLeave(shared_from_base<Evaluator>());
-    return iter->second;
+    EvalResultPtr ret = data->GetData();
+    // todo handle Result == nullPtr  for example  waitout
+    MS_EXCEPTION_IF_NULL(ret);
+    MS_EXCEPTION_IF_NULL(ret->abstract());
+    MS_LOG(DEBUG) << evaluator_name << " cache hit. return: " << ret->abstract()->ToString() << ".";
+    // trace::TraceGraphEvalLeave(shared_from_base<Evaluator>());
+    // return iter->second;
+    return ret;
   }
 }
 
 EvalResultPtr TrivialPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                         AnfNodeConfigPtr) {
+  py::gil_scoped_acquire pyGuard;
   AbstractBasePtrList args_spec_list;
   auto is_py_eval = (identifier_ == "PythonPrimEvaluator");
   (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_spec_list),
@@ -431,6 +526,7 @@ EvalResultPtr TrivialPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
 
 EvalResultPtr TransitionPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                            AnfNodeConfigPtr out_conf) {
+  py::gil_scoped_acquire pyGuard;
   AbstractBasePtrList args_spec_list;
   (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_spec_list),
                        [](const ConfigPtr &conf) -> AbstractBasePtr {
@@ -446,6 +542,7 @@ EvalResultPtr TransitionPrimEvaluator::Run(AnalysisEnginePtr engine, const Confi
 }
 
 EvalResultPtr SymbolicPrimEvaluator::Run(AnalysisEnginePtr, const ConfigPtrList &args_conf_list, AnfNodeConfigPtr) {
+  py::gil_scoped_acquire pyGuard;
   EvalResultPtr ret = EvalPrim(args_conf_list);
   return ret;
 }
@@ -461,7 +558,7 @@ EvalResultPtr TrackedEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrLis
   EvalResultPtr ret = sub_evaluator_->Run(engine, args_conf_list, out_conf);
   // Don't lookup from cache, as different out_conf with same node but different context
   // may add different entry to anfnode_config_map_, like getattr primitive.
-  (*evaluator_cache_map_)[args_spec_list] = ret;
+  evaluator_cache_map_->SetValue(args_spec_list, ret);
   return ret;
 }
 
@@ -474,10 +571,17 @@ EvalResultPtr PartialAppEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtr
                          return conf->ObtainEvalResult()->abstract();
                        });
   MS_EXCEPTION_IF_NULL(evaluator_cache_map_);
+  /*
   auto iter = evaluator_cache_map_->find(args_spec_list);
   if (iter != evaluator_cache_map_->end()) {
     return iter->second;
   }
+   */
+  auto data = evaluator_cache_map_->GetData(args_spec_list);
+  if (data != nullptr) {
+    return data->GetData();
+  }
+  evaluator_cache_map_->InitData(args_spec_list);
 
   ConfigPtrList partial_args_conf_list;
   // Join arguments in partial and the rest arguments from args_conf_list.
@@ -488,7 +592,8 @@ EvalResultPtr PartialAppEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtr
                        [](const AbstractBasePtr &arg) -> ConfigPtr { return std::make_shared<VirtualConfig>(arg); });
   EvalResultPtr ret = evaluator_->Run(engine, partial_args_conf_list, out_conf);
 
-  (*evaluator_cache_map_)[args_spec_list] = ret;
+  //(*evaluator_cache_map_)[args_spec_list] = ret;
+  evaluator_cache_map_->SetValue(args_spec_list, ret);
   return ret;
 }
 
@@ -500,9 +605,9 @@ EvalResultPtr JEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &arg
                          return conf->ObtainEvalResult()->abstract();
                        });
   MS_EXCEPTION_IF_NULL(evaluator_cache_map_);
-  auto iter = evaluator_cache_map_->find(args_spec_list);
-  if (iter != evaluator_cache_map_->end()) {
-    return iter->second;
+  auto data = evaluator_cache_map_->GetData(args_spec_list);
+  if (data != nullptr) {
+    return data->GetData();
   }
 
   // Call the original evaluator, get the result: y = f(x)
@@ -529,7 +634,8 @@ EvalResultPtr JEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &arg
   AbstractBasePtrList jargs = {result->abstract(), bprop};
   AbstractBasePtr jtuple = std::make_shared<AbstractTuple>(jargs);
   auto infer_reuslt = std::make_shared<EvalResult>(jtuple, std::make_shared<AttrValueMap>());
-  (*evaluator_cache_map_)[args_spec_list] = infer_reuslt;
+  //(*evaluator_cache_map_)[args_spec_list] = infer_reuslt;
+  evaluator_cache_map_->SetValue(args_spec_list, infer_reuslt);
   return infer_reuslt;
 }
 
