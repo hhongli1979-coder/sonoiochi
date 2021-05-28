@@ -1958,16 +1958,17 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(const ActorSet *actor_s
       if (backend_nodes.empty()) {
         MS_LOG(EXCEPTION) << "No backend node for data node:" << AnfAlgo::GetNodeDebugString(front_node);
       }
-      if (backend_nodes[0]->isa<Parameter>()) {
+      const auto &backend_node = backend_nodes[0].first;
+      if (backend_node->isa<Parameter>()) {
         const auto &data_nodes = host_ds_actor->data_nodes_;
-        const auto &iter = find(data_nodes.begin(), data_nodes.end(), backend_nodes[0]);
+        const auto &iter = find(data_nodes.begin(), data_nodes.end(), backend_node);
         if (iter == data_nodes.end()) {
           MS_LOG(EXCEPTION) << "Cannot find backend node in host data source actor, node:"
-                        << AnfAlgo::GetNodeDebugString(backend_nodes[0]);
+                        << AnfAlgo::GetNodeDebugString(backend_node);
         }
         to_actor->device_contexts_[iter->second] = host_ds_actor->device_contexts_[iter - data_nodes.begin()];
       } else {
-        auto actor = FetchActor(backend_nodes[0]->fullname_with_scope());
+        auto actor = FetchActor(backend_node->fullname_with_scope());
         MS_EXCEPTION_IF_NULL(actor);
         auto kernel_actor = dynamic_cast<KernelActor *>(actor);
         to_actor->device_contexts_[iter->second] = kernel_actor->device_context_;
