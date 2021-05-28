@@ -57,7 +57,7 @@ const EvalResultPtr MSResult::GetData() {
                    // << AnalysisCacheMgr::GetInstance()->GetThreadid() << ":GetData()[style = dotted];";
     return data;
   }
-  MS_LOG(WARNING) << "Get data of " << name << " is time out.";
+  MS_LOG(ERROR) << "Get data of " << name << " is time out.";
   return nullptr;
 }
 std::string MSResult::ToString() {

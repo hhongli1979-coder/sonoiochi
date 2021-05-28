@@ -735,20 +735,31 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<Evalua
     return data;
   }
 
-  std::vector<std::future<EvalResultPtr>> futures;
+  std::vector<std::shared_future<EvalResultPtr>> futures;
   std::string thread = AnalysisCacheMgr::GetInstance()->GetThreadid();
-  for (auto eval : evaluators) {
-    SetUndeterminedFlag(eval);
-    MS_BEGINTRACE() << "async : " << eval->ToString() << " " << ArgsToString(args_spec_list);
-    auto future = std::async(std::launch::async, ExecEvaluetor, eval, evaluators, shared_from_this(), args_conf_list,
-                             out_conf, args_spec_list, thread);
-    futures.emplace_back(std::move(future));
-  }
+  // for (auto eval : evaluators) {
+  SetUndeterminedFlag(evaluators[0]);
+  MS_BEGINTRACE() << "async : " << evaluators[0]->ToString() << " " << ArgsToString(args_spec_list);
+  auto future1 = std::async(std::launch::async, ExecEvaluetor, evaluators[0], evaluators, shared_from_this(),
+                            args_conf_list, out_conf, args_spec_list, thread);
+
+  SetUndeterminedFlag(evaluators[1]);
+  MS_BEGINTRACE() << "async : " << evaluators[1]->ToString() << " " << ArgsToString(args_spec_list);
+  auto future2 = std::async(std::launch::async, ExecEvaluetor, evaluators[1], evaluators, shared_from_this(),
+                            args_conf_list, out_conf, args_spec_list, thread);
+  // auto shared_future = future.share();
+  // futures.push_back(shared_future);
+  //}
   AbstractBasePtrList out_specs;
   // wait for futures  to finish.
-  for (auto &future : futures) {
-    out_specs.push_back(future.get()->abstract());
-  }
+  // for (auto &future : futures) {
+  // future.wait();
+  auto result1 = future1.get();
+  out_specs.push_back(result1->abstract());
+
+  auto result2 = future2.get();
+  out_specs.push_back(result2->abstract());
+  //}
   MS_BEGINTRACE() << "async finish.";
   auto ret = ProcessEvalResults(out_specs);
   MS_EXCEPTION_IF_NULL(ret);
