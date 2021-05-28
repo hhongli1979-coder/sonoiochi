@@ -40,10 +40,6 @@ using MetaTensorPtr = mindspore::tensor::MetaTensorPtr;
 
 using InstanceCheckFunc = std::function<bool(const py::object &)>;
 using InstanceConvertFunc = std::function<ValuePtr(const py::object &, bool, const TypePtr &)>;
-static constexpr int kBit8 = 8;
-static constexpr int kBit16 = 16;
-static constexpr int kBit32 = 32;
-static constexpr int kBit64 = 64;
 class DataConverter {
  public:
   explicit DataConverter(InstanceConvertFunc convert_func) : convert_func_(std::move(convert_func)) {}
@@ -362,6 +358,10 @@ ValuePtr ConvertOtherObj(const py::object &obj) {
 
 template <typename T>
 ValuePtr ConvertNumberWithType(const T &obj, const TypePtr &dtype) {
+  constexpr int kBit8 = 8;
+  constexpr int kBit16 = 16;
+  constexpr int kBit32 = 32;
+  constexpr int kBit64 = 64;
   ValuePtr data = nullptr;
   auto int_dypte = dyn_cast<Int>(dtype);
   if (int_dypte != nullptr) {

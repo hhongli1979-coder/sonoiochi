@@ -27,10 +27,9 @@
 #include "utils/check_convert_utils.h"
 namespace mindspore {
 namespace ops {
-constexpr auto kNameConv2D = "Conv2D";
 class Conv2D : public PrimitiveC {
  public:
-  Conv2D() : PrimitiveC(kNameConv2D) { InitIOName({"x", "w"}, {"output"}); }
+  Conv2D() : PrimitiveC(prim::kConv2D) { InitIOName({"x", "w"}, {"output"}); }
   explicit Conv2D(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x", "w"}, {"output"}); }
   ~Conv2D() = default;
   MS_DECLARE_PARENT(Conv2D, PrimitiveC);

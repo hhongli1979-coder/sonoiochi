@@ -22,10 +22,9 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameTranspose = "Transpose";
 class Transpose : public PrimitiveC {
  public:
-  Transpose() : PrimitiveC(kNameTranspose) { InitIOName({"x", "perm"}, {"output"}); }
+  Transpose() : PrimitiveC(prim::kTranspose) { InitIOName({"x", "perm"}, {"output"}); }
   ~Transpose() = default;
   MS_DECLARE_PARENT(Transpose, PrimitiveC);
   void Init() {}
