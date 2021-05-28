@@ -2303,10 +2303,9 @@ std::vector<AnfNodePtr> FetchInputNodeByParameter(
   if (find((*invalid_inputs).begin(), (*invalid_inputs).end(), parameter) != (*invalid_inputs).end()) {
     return input_nodes;
   }
-  (*invalid_inputs)
-    .emplace_back()
+  (*invalid_inputs).emplace_back(parameter);
 
-      if (find(host_ds_parameters.begin(), host_ds_parameters.end(), parameter) != host_ds_parameters.end()) {
+  if (find(host_ds_parameters.begin(), host_ds_parameters.end(), parameter) != host_ds_parameters.end()) {
     input_nodes.emplace_back(parameter);
     return input_nodes;
   }
@@ -2318,7 +2317,7 @@ std::vector<AnfNodePtr> FetchInputNodeByParameter(
 
   const auto &self_parameters = func_graph->parameters();
   size_t pos = find(self_parameters.begin(), self_parameters.end(), parameter) - self_parameters.begin();
-  for (const auto parameters : graph_to_real_parameters[func_graph]) {
+  for (const auto parameters : graph_to_real_parameters.at(func_graph)) {
     const auto input = parameters[pos];
     if (input->isa<CNode>()) {
       input_nodes.emplace_back(input_nodes);
