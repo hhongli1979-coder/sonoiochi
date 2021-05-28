@@ -1895,6 +1895,10 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(const ActorSet *actor_s
       if (iter == graph_compiler_info.origin_outputs_order_.end()) {
         continue;
       }
+      MS_LOG(ERROR) << "hello boy ********************************************* link output front node:"
+                    << AnfAlgo ::GetNodeDebugString(front_node)
+                    << " backend node:" << AnfAlgo::GetNodeDebugString(output);
+
       to_actor->device_contexts_[iter->second] = graph_compiler_info.device_contexts_[number - 1];
       // The device tensor of graph out need be taken over by host tensor, so set the max reference count.
       UpdateRefCount(output_with_index.first, output_with_index.second, true);
