@@ -2320,7 +2320,7 @@ std::vector<AnfNodePtr> FetchInputNodeByParameter(
   for (const auto parameters : graph_to_real_parameters.at(func_graph)) {
     const auto input = parameters[pos];
     if (input->isa<CNode>()) {
-      input_nodes.emplace_back(input_nodes);
+      input_nodes.emplace_back(input);
     } else if (input->isa<Parameter>()) {
       auto inputs = FetchInputNodeByParameter(input, host_ds_parameters, invalid_inputs, graph_to_real_parameters);
       input_nodes.insert(input_nodes.end(), inputs.begin(), inputs.end());
