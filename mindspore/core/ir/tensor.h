@@ -253,6 +253,7 @@ class Tensor : public MetaTensor {
   // brief Sync data with device, need wait data valid.
   void data_sync(bool need_wait = true) const;
 
+
   // brief Get the internal data object.
   //
   // return The reference to internal data object.

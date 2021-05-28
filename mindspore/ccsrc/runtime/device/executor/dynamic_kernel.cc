@@ -73,7 +73,7 @@ void DynamicKernel::RebuildDependTensor() {
 }
 
 void DynamicKernel::InferShape() {
-  if (!is_input_dynamic_shape_ && is_output_dynamic_shape_ && !have_depends()) {
+  if (is_output_dynamic_shape_ && !have_depends()) {
     return;
   }
   auto cnode = cnode_ptr_.lock();
@@ -127,6 +127,7 @@ void DynamicKernel::InferShape() {
       args_spec_list.emplace_back(real_input->abstract());
     }
   }
+
 
   auto eval_result = opt::CppInferShape(primitive, args_spec_list);
   cnode->set_abstract(eval_result);
