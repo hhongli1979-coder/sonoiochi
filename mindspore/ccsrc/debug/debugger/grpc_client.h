@@ -24,6 +24,7 @@
 #include "proto/debug_grpc.grpc.pb.h"
 
 using debugger::Chunk;
+using debugger::Heartbeat;
 using debugger::EventListener;
 using debugger::EventReply;
 using debugger::GraphProto;
@@ -47,6 +48,8 @@ class GrpcClient {
   void Reset();
 
   EventReply WaitForCommand(const Metadata &metadata);
+
+  EventReply SendHeartbeat();
 
   EventReply SendMetadata(const Metadata &metadata);
 

@@ -57,6 +57,8 @@ std::mutex Debugger::instance_lock_;
 Debugger::Debugger()
     : grpc_client_(nullptr),
       debug_services_(nullptr),
+      heartbeat_thread_(nullptr),
+      heartbeat_period_(15),
       device_id_(0),
       device_target_(""),
       num_step_(0),
@@ -122,6 +124,7 @@ void Debugger::EnableDebugger() {
   num_step_ = 0;
   debugger_enabled_ = false;
   partial_memory_ = false;
+  heartbeat_thread_ = nullptr;
   grpc_client_ = nullptr;
   debug_services_ = nullptr;
 
@@ -174,8 +177,26 @@ void Debugger::EnableDebugger() {
       }
       MS_LOG(INFO) << "Environment variable MS_DEBUGGER_PORT doesn't exist. Using default debugger port: 50051";
     }
+
+    std::string env_heartbeat_period = common::GetEnv("MS_DEBUGGER_HEARTBEAT_PERIOD");
+    if (!env_heartbeat_period.empty()){
+      if (CheckHeartbeatPeriod(env_heartbeat_period)){
+        MS_LOG(INFO) << "Getenv MS_DEBUGGER_HEARTBEAT_PERIOD: " << env_heartbeat_period;
+        heartbeat_period_ = std::stoi(env_heartbeat_period);
+      } else {
+         MS_EXCEPTION(ValueError) << "Environment variable MS_DEBUGGER_HEARTBEAT_PERIOD is not valid.";
+      }
+    } else {
+      MS_LOG(INFO) << "Environment variable MS_DEBUGGER_HEARTBEAT_PERIOD doesn't exist. Using default debugger heartbeat period: 15 second";
+    }
+
     // initialize grpc client
     grpc_client_ = std::make_unique<GrpcClient>(host, port);
+
+    //initialize sending heartbeat
+    heartbeat_thread_ = std::make_unique<std::thread>([&]() {
+      SendHeartbeat();
+    });
   }
   debug_services_ = std::make_unique<DebugServices>();
 }
@@ -279,9 +300,11 @@ void Debugger::Reset() {
   device_id_ = 0;
   device_target_ = "";
   num_step_ = 0;
+  heartbeat_period_ = 15;
   debugger_enabled_ = false;
   is_dataset_graph_ = false;
   partial_memory_ = false;
+  heartbeat_thread_ = nullptr;
   graph_ptr_ = nullptr;
   grpc_client_ = nullptr;
   debug_services_ = nullptr;
@@ -509,6 +532,19 @@ GraphProto Debugger::GetGraphProto(const KernelGraphPtr &graph_ptr) const {
   // convert kernel graph to debugger modelproto
   ModelProto model = GetDebuggerFuncGraphProto(graph_ptr);
   return model.graph();
+}
+
+void Debugger::SendHeartbeat(){
+  bool heartbeat_enabled_ = true;
+
+  while (CheckDebuggerEnabled() && heartbeat_enabled_) {
+    EventReply reply = grpc_client_->SendHeartbeat();
+
+    if (reply.status() != reply.OK) {
+      MS_LOG(ERROR) << "Error: SendHeartbeat failed";
+    }
+    std::this_thread::sleep_for(std::chrono::seconds(heartbeat_period_));
+  }
 }
 
 void Debugger::SendGraphAndSuspend(const GraphProto &graph_proto) {
@@ -1141,6 +1177,11 @@ std::vector<std::string> Debugger::CheckOpOverflow() {
 }
 
 void Debugger::SetTrainingDone(bool training_done) { training_done_ = training_done; }
+
+
+bool Debugger::CheckHeartbeatPeriod(const std::string &period) const {
+  return !period.empty() && std::all_of(period.begin(), period.end(), ::isdigit);
+}
 
 bool Debugger::CheckPort(const std::string &port) const {
   int num = 0;

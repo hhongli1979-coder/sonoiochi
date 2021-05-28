@@ -161,7 +161,7 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   // check if dump using debugger backend is enabled
   bool CheckDebuggerDumpEnabled() const;
-
+  
   // check if debugger enabled
   bool CheckDebuggerEnabled() const;
 
@@ -177,6 +177,9 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   // serialize graph and get proto
   GraphProto GetGraphProto(const KernelGraphPtr &graph_ptr) const;
+
+  // send heartbeat message to UI once per 15 second
+  void SendHeartbeat();
 
   // send graph and enter command wait loop
   void SendGraphAndSuspend(const GraphProto &graph_proto);
@@ -219,6 +222,9 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   // Find if any operation overflow happened and return their names
   std::vector<std::string> CheckOpOverflow();
 
+  // Check if the heartbeat period is valid
+  bool CheckHeartbeatPeriod(const std::string &period) const;
+
   // Check if the port is valid
   bool CheckPort(const std::string &port) const;
 
@@ -230,7 +236,10 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   // class members
   std::unique_ptr<GrpcClient> grpc_client_;
   std::unique_ptr<DebugServices> debug_services_;
+  std::unique_ptr<std::thread> heartbeat_thread_;
+
   KernelGraphPtr graph_ptr_;
+  uint32_t heartbeat_period_;
   uint32_t device_id_;
   std::string device_target_;
   int32_t num_step_;
