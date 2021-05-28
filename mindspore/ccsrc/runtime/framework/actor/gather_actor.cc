@@ -134,6 +134,10 @@ bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
     if (data_iter->second.size() != input_datas_num_) {
       MS_LOG(ERROR) << "hello boy ************************************** GatherActor::CheckLaunchCondition current:"
                     << data_iter->second.size() << " total:" << input_datas_num_;
+      for (const auto &node : data_nodes_) {
+        MS_LOG(ERROR) << "hello boy ********************************* gather actor data node:"
+                      << AnfAlgo::GetNodeDebugString(node);
+      }
       return false;
     }
   }
