@@ -305,7 +305,7 @@ class AbstractTensor : public AbstractUndetermined {
   AbstractBasePtr Clone() const override;
   AbstractBasePtr Broaden(uint8_t config = 0) const override;
   AbstractBasePtr BroadenWithShape() const;
-  AbstractBasePtr Join(const AbstractBasePtr &other);
+  AbstractBasePtr Join(const AbstractBasePtr &other) override;
   bool operator==(const AbstractTensor &other) const;
   bool operator==(const AbstractBase &other) const override;
   std::string ToString() const override;

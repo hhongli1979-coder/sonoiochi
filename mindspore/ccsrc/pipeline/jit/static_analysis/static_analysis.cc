@@ -702,7 +702,7 @@ EvalResultPtr ExecEvaluetor(EvaluatorPtr eval, std::vector<EvaluatorPtr> evaluat
                   << AnalysisCacheMgr::GetInstance()->GetThreadid() << ":" << eval->ToString() << "()[style = dotted];";
   EvalResultPtr result = eval->Run(engine, args_conf_list, out_conf);
   MS_EXCEPTION_IF_NULL(result);
-  //auto broadenResult = std::make_shared<EvalResult>(result->abstract()->Broaden(), result->attribute());
+  // auto broadenResult = std::make_shared<EvalResult>(result->abstract()->Broaden(), result->attribute());
   if (AnalysisCacheMgr::GetInstance()->GetData(out_conf)->TryGetData() == nullptr) {
     MS_BEGINTRACE() << "graph_: " << AnalysisCacheMgr::GetInstance()->GetThreadid() << ":" << eval->ToString() << "()->"
                     << AnalysisCacheMgr::GetInstance()->GetThreadid() << ":TrigData();";
@@ -729,11 +729,11 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<Evalua
   auto data = AnalysisCacheMgr::GetInstance()->GetValue(out_conf);
   if (data == nullptr) {
     // The GetValue will be holded,when initData is called and it is not setValue.
-    //AnalysisCacheMgr::GetInstance()->InitData(out_conf);
+    // AnalysisCacheMgr::GetInstance()->InitData(out_conf);
 
-    //for single thread
+    // for single thread
     auto evalResult = std::make_shared<EvalResult>(std::make_shared<AbstractInit>(), std::make_shared<AttrValueMap>());
-    AnalysisCacheMgr::GetInstance()->InitData(out_conf,evalResult);
+    AnalysisCacheMgr::GetInstance()->InitData(out_conf, evalResult);
   } else {
     return data;
   }
@@ -743,12 +743,12 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<Evalua
   // for (auto eval : evaluators) {
   SetUndeterminedFlag(evaluators[0]);
   MS_BEGINTRACE() << "async : " << evaluators[0]->ToString() << " " << ArgsToString(args_spec_list);
-  auto future1 = std::async(std::launch::async, ExecEvaluetor, evaluators[0], evaluators, shared_from_this(),
+  auto future1 = std::async(std::launch::deferred, ExecEvaluetor, evaluators[0], evaluators, shared_from_this(),
                             args_conf_list, out_conf, args_spec_list, thread);
 
   SetUndeterminedFlag(evaluators[1]);
   MS_BEGINTRACE() << "async : " << evaluators[1]->ToString() << " " << ArgsToString(args_spec_list);
-  auto future2 = std::async(std::launch::async, ExecEvaluetor, evaluators[1], evaluators, shared_from_this(),
+  auto future2 = std::async(std::launch::deferred, ExecEvaluetor, evaluators[1], evaluators, shared_from_this(),
                             args_conf_list, out_conf, args_spec_list, thread);
   // auto shared_future = future.share();
   // futures.push_back(shared_future);
@@ -758,13 +758,17 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<Evalua
   // for (auto &future : futures) {
   // future.wait();
   auto result1 = future1.get();
-  if (!result1->abstract()->isa<AbstractInit>()){
+  if (!result1->abstract()->isa<AbstractInit>()) {
     out_specs.push_back(result1->abstract());
+  } else {
+    MS_LOG(WARNING) << "Find recurisive Function: " << evaluators[0]->ToString();
   }
 
   auto result2 = future2.get();
-  if (!result2->abstract()->isa<AbstractInit>()){
+  if (!result2->abstract()->isa<AbstractInit>()) {
     out_specs.push_back(result2->abstract());
+  } else {
+    MS_LOG(WARNING) << "Find recurisive Function: " << evaluators[1]->ToString();
   }
   //}
   MS_BEGINTRACE() << "async finish.";

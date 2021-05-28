@@ -104,7 +104,7 @@ class MSResultCacheMgr {
     MS_EXCEPTION_IF_NULL(arg);
     MS_EXCEPTION_IF_NULL(arg->abstract());
     if (arg->abstract()->isa<AbstractInit>()){
-      MS_LOG(DEBUG) << key->ToString()<< " = AbstractInit";
+      MS_LOG(DEBUG) << "cache[?] = AbstractInit";
       return;
     }
     MSResultPtr msResult = cache.GetData(key);
