@@ -1045,7 +1045,7 @@ class AutoMonadConverter {
     }
 
     // Safe to clear isolated nodes after handled side effect nodes.
-    ClearIsolatedNodes();
+    // ClearIsolatedNodes();
 
     // Clean up after conversion finished.
     func_graph_->ClearOrderList();
@@ -1116,7 +1116,7 @@ class AutoMonadConverter {
   //          return output
   //
   //   To:    return output
-  void ClearIsolatedNodes() {
+  /*void ClearIsolatedNodes() {
     auto output = GetGraphOutput();
     if (IsPrimitiveCNode(output, prim::kPrimDepend) &&
         IsPrimitiveCNode(output->cast<CNodePtr>()->input(2), prim::kPrimStopGradient)) {
@@ -1125,7 +1125,7 @@ class AutoMonadConverter {
       auto &orig_output = output->cast<CNodePtr>()->input(1);
       func_graph_->set_output(orig_output);
     }
-  }
+  }*/
 
   void HandleOuterNode(const CNodePtr &cnode, const EffectInfo &info) {
     if (info.memory || info.load) {
