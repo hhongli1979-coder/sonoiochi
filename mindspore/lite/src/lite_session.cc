@@ -445,7 +445,7 @@ int LiteSession::CompileGraph(Model *model) {
 
 #ifdef ENABLE_MINDRT
   if (kernels_.size() == 1) {
-    executor_ = new (std::nothrow) Executor();
+    executor_ = new (std::nothrow) MindrtExecutor();
   } else {
     executor_ = new (std::nothrow) Executor();
   }

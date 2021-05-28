@@ -245,7 +245,6 @@ void DepthwiseConv2dOpenCLKernel::SetGlobalLocal() {
                   (size_t)UP_DIV(out_info.H, block_size_.H) * out_info.N};
   // set local
   int local_max = filter_type_ == MemType::IMG ? 64 : 128;
-  std::cout << "local_max:" << local_max << "\n";
   if (ocl_runtime_->DeviceComputeUnits() > 16) {
     local_max = 256;
   }
