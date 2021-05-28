@@ -2231,11 +2231,11 @@ OpActor<DeviceTensor> *GraphScheduler::FetchActor(const std::string actor_name) 
   return iter->second;
 }
 
-void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_compiler_info,
-                                                 const FrontToBackendNodeWithContext &front_to_backend_parameter) {
-  std::unordered_map<FuncGraphPtr, std::vector<std::vector<AnfNodePtr>>> graph_to_real_parameters;
-  MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
-  for (const auto &control_node : graph_compiler_info.control_nodes_) {
+void FetchGraphToRealParameterMap(
+  std::vector<AnfNodePtr>& control_nodes,
+  std::unordered_map<FuncGraphPtr, std::vector<std::vector<AnfNodePtr>>> *graph_to_real_parameters) {
+  MS_LOG(ERROR) << "hello boy *********************************** FetchGraphToRealParameterMap";
+  for (const auto &control_node : control_nodes) {
     const auto &cnode = control_node->cast<CNodePtr>();
     const auto &inputs = cnode->inputs();
     if (inputs[0]->isa<CNode>()) {
@@ -2243,20 +2243,20 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
       const auto &switch_inputs = switch_cnode->inputs();
       // switch
       if (AnfAlgo::CheckPrimitiveType(switch_cnode, prim::kPrimSwitch)) {
-        MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
+        MS_LOG(ERROR) << "hello boy *********************************** FetchGraphToRealParameterMap";
         for (size_t i = kSwitchTrueBranchPos; i < kSwitchInputNum; ++i) {
           const auto &partial_node = switch_inputs[i];
-          MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode:"
+          MS_LOG(ERROR) << "hello boy *********************************** FetchGraphToRealParameterMap:"
                         << AnfAlgo::GetNodeDebugString(partial_node);
           const auto &func_graph = GetFuncGraphFromPartial(partial_node);
-          MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
+          MS_LOG(ERROR) << "hello boy *********************************** FetchGraphToRealParameterMap";
           std::vector<AnfNodePtr> parameters;
           const auto &partial_inputs = partial_node->cast<CNodePtr>()->inputs();
           for (size_t i = kPartialInputStartPos; i < partial_inputs.size(); ++i) {
             parameters.emplace_back(partial_inputs[i]);
           }
-          MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
-          graph_to_real_parameters[func_graph].emplace_back(parameters);
+          MS_LOG(ERROR) << "hello boy *********************************** FetchGraphToRealParameterMap";
+          (*graph_to_real_parameters)[func_graph].emplace_back(parameters);
         }
       } else if (AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitchLayer)) {
         auto tuple_inputs = switch_inputs[kSwitchLayerBranchPos]->cast<CNodePtr>()->inputs();
@@ -2271,14 +2271,14 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
             for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
               parameters.emplace_back(inputs[i]);
             }
-            graph_to_real_parameters[func_graph].emplace_back(parameters);
+            (*graph_to_real_parameters)[func_graph].emplace_back(parameters);
           } else if (tuple_inputs[i]->isa<ValueNode>() && IsValueNode<FuncGraph>(tuple_inputs[i])) {
             const auto &func_graph = GetValueNode<FuncGraphPtr>(tuple_inputs[i]);
             std::vector<AnfNodePtr> parameters;
             for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
               parameters.emplace_back(inputs[i]);
             }
-            graph_to_real_parameters[func_graph].emplace_back(parameters);
+            (*graph_to_real_parameters)[func_graph].emplace_back(parameters);
           }
         }
       } else {
@@ -2290,9 +2290,49 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
       for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
         parameters.emplace_back(inputs[i]);
       }
-      graph_to_real_parameters[func_graph].emplace_back(parameters);
+      (*graph_to_real_parameters)[func_graph].emplace_back(parameters);
     }
   }
+}
+
+std::vector<AnfNodePtr> void FetchInputNodeByParameter(
+  const AnfNodePtr &parameter, const std::vector<AnfNodePtr> &host_ds_parameters,
+  std::vector<AnfNodePtr> *invalid_inputs,
+  const std::unordered_map<FuncGraphPtr, std::vector<std::vector<AnfNodePtr>>> &graph_to_real_parameters) {
+  std::vector<AnfNodePtr> input_nodes;
+  if (find((*invalid_inputs)->begin(), (*invalid_inputs).end(), parameter) {
+    return input_nodes;
+  }
+  (*invalid_inputs).emplace_back()
+
+  if (find(host_ds_parameters.begin(),host_ds_parameters.end(),parameter) != host_ds_parameters.end()) {
+    input_nodes.emplace_back(parameter);
+    return input_nodes;
+  }
+  
+  const auto &func_graph = parameter->func_graph();
+  if (graph_to_real_parameters.find(func_graph) == graph_to_real_parameters.end()) {
+    return input_nodes;
+  }
+
+  const auto &self_parameters=func_graph->parameters();
+  size_t pos=find(self_parameters.begin(),self_parameters.end(),parameter)-self_parameters.begin();
+  for (const auto parameters : graph_to_real_parameters[func_graph]) {
+    const auto input = parameters[pos];
+    if (input->isa<CNode>()) {
+      input_nodes.emplace_back(input_nodes);
+    } else if (input->isa<Parameter>()) {
+      auto inputs = FetchInputNodeByParameter(input, host_ds_parameters, invalid_inputs, graph_to_real_parameters);
+      input_nodes.insert(input_nodes.end(), inputs.begin(), inputs.end());
+    }
+  }
+  return input_nodes;
+}
+
+void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_compiler_info,
+                                                 const FrontToBackendNodeWithContext &front_to_backend_parameter) {
+  std::unordered_map<FuncGraphPtr, std::vector<std::vector<AnfNodePtr>>> graph_to_real_parameters;
+  FetchGraphToRealParameterMap(graph_compiler_info.control_nodes_, &graph_to_real_parameters);
 
   for (const auto graph_to_real_parameter : graph_to_real_parameters) {
     const auto &func_graph = graph_to_real_parameter.first;
@@ -2316,11 +2356,30 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
         MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
         if (parameters[i]->isa<Parameter>()) {
           MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
-          const auto &iter = front_to_backend_parameter.find(parameters[i]);
-          if (iter == front_to_backend_parameter.end()) {
-            MS_LOG(EXCEPTION) << "Cannot find backend node of node:" << AnfAlgo::GetNodeDebugString(parameters[i]);
+          std::vector<AnfNodePtr> invalid_inputs;
+          std::vector<AnfNodePtr> front_inputs = FetchInputNodeByParameter(
+            parameters[i], graph_compiler_info.origin_parameters_order_, &invalid_inputs, graph_to_real_parameters);
+          for (const auto &front_input : front_inputs) {
+            const auto node_with_index = AnfAlgo::VisitKernelWithReturnType(front_input, 0);
+            if (node_with_index.first->isa<Parameter>()) {
+              const auto &iter = front_to_backend_parameter.find(parameters[i]);
+              if (iter == front_to_backend_parameter.end()) {
+                MS_LOG(EXCEPTION) << "Cannot find backend node of node:"
+                                  << AnfAlgo::GetNodeDebugString(node_with_index.first);
+              }
+              gather_actor->front_to_backend_parameter_[graph_parameter[i]].push_back({iter->second, 0});
+            } else {
+              const auto iter = front_node_to_actor_.find(node_with_index.first);
+              if (iter == front_node_to_actor_.end()) {
+                MS_LOG(EXCEPTION) << "Cannot find actor of front node:"
+                                  << AnfAlgo::GetNodeDebugString(node_with_index.first);
+              }
+              const auto kernel = iter->second->kernel_;
+              gather_actor->front_to_backend_parameter_[graph_parameter[i]].push_back({kernel, node_with_index.second});
+            }
           }
-          gather_actor->front_to_backend_parameter_[graph_parameter[i]].push_back({iter->second.first, 0});
+
+          // gather_actor->front_to_backend_parameter_[graph_parameter[i]].push_back({iter->second.first, 0});
           MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
         } else {
           MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
