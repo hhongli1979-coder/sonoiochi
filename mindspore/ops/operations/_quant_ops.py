@@ -81,7 +81,7 @@ class MinMaxUpdatePerLayer(PrimitiveWithInfer):
     def __init__(self, ema=False, ema_decay=0.999):
         """Initialize FakeQuantMinMaxPerLayerUpdate OP"""
         if context.get_context('device_target') == "Ascend":
-            from mindspore.ops._op_impl._custom_op import minmax_update_perlayer
+            pass
         if ema and not ema_decay:
             raise ValueError(
                 f"For '{self.name}' attr \'ema\' and \'ema_decay\' should set together.")
@@ -502,7 +502,7 @@ class FakeQuantPerLayerGrad(PrimitiveWithInfer):
                  symmetric=False,
                  narrow_range=False):
         if context.get_context('device_target') == "Ascend":
-            from mindspore.ops._op_impl._custom_op import fake_quant_perlayer_grad
+            pass
         if num_bits not in self.support_quant_bit:
             raise ValueError(
                 f"For '{self.name}' attr \'num_bits\' is not support.")
@@ -653,7 +653,7 @@ class FakeQuantPerChannelGrad(PrimitiveWithInfer):
                  channel_axis=1):
         """Initialize FakeQuantPerChannelGrad Fill"""
         if context.get_context('device_target') == "Ascend":
-            from mindspore.ops._op_impl._custom_op import fake_quant_perchannel_grad
+            pass
         if num_bits not in self.support_quant_bit:
             raise ValueError(
                 f"For '{self.name}' attr \'num_bits\' is not support.")
@@ -1111,7 +1111,6 @@ class BatchNormFold2_D(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, freeze_bn=0):
         """Initialize conv2d fold layer"""
-        from mindspore.ops._op_impl._custom_op import batchnorm_fold2
         self.init_prim_io_names(inputs=['x', 'beta', 'gamma', 'batch_std', 'batch_mean', 'running_std'],
                                 outputs=['y'])
 
@@ -1138,7 +1137,6 @@ class BatchNormFold2GradD(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, freeze_bn=False):
         """Initialize MulFold layer"""
-        from mindspore.ops._op_impl._custom_op import batchnorm_fold2_grad
         self.freeze_bn = freeze_bn
         self.init_prim_io_names(
             inputs=['dout', 'dout_reduce', 'dout_x_reduce', 'gamma', 'batch_std', 'batch_mean', 'running_std'],
