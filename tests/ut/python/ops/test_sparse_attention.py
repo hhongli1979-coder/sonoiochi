@@ -87,7 +87,7 @@ def back_numpy(bs, head, seq_len, block_size, block_num, head_size, global_size,
     return d_w_local, d_w_global, d_v
 
 
-def test_net():
+def test_net3():
     batch_size = 4
     head = 13
     block_num = 1024//64
@@ -247,7 +247,7 @@ def back_numpy(bs, head, seq_len, block_size, block_num, head_size, global_size,
     return d_w_local, d_w_global, d_v
 
 
-def test_net():
+def test_net1():
     batch_size = 1
     head = 1
     block_num = 2048//64
@@ -288,9 +288,10 @@ def test_net():
             global_idx = 3 - h % 4
             v_i = np.zeros((global_size, v_embedding))
             for n in range(block_num):
-                v_i[n * 16:(n + 1) * 16, :] = v1[b,
-                                                 n * block_size + global_idx * 16: n * block_size + (1 + global_idx) * 16,
-                                                 h, :]
+                v_i[n * 16:(n + 1) * 16, :] = \
+                    v1[b,
+                       n * block_size + global_idx * 16: n * block_size + (1 + global_idx) * 16,
+                       h, :]
 
             global_output[b, h, :, :] = w2[b, h, :, :].dot(v_i)
 
@@ -518,7 +519,7 @@ def matmul_dds_grad(q, k, local_prob, global_prob, local_prob_grad, global_prob_
     return dq, dk_local
 
 
-def test_net():
+def test_net2():
     np.random.seed(2)
     bs = 2
     heads = 4
@@ -575,7 +576,7 @@ def test_net():
     local_prob_test_b1_h1_grad_zN = np.transpose(
         local_prob_test_b1_h1_grad_zN, (0, 1, 2, 5, 3, 4, 6))
     np.save('local_prob_test_b1_h1_grad_zN.npy', local_prob_test_b1_h1_grad_zN)
-    local_prob_grad = local_prob_test_b1_h1_grad_zN.astype(np.float16)
+    # local_prob_grad = local_prob_test_b1_h1_grad_zN.astype(np.float16)
 
     global_prob_test_b1_h1_grad = np.random.rand(
         bs, heads, block_num, block_size, global_size)
@@ -587,7 +588,7 @@ def test_net():
         global_prob_test_b1_h1_grad_zN, (0, 1, 2, 5, 3, 4, 6))
     np.save('global_prob_test_b1_h1_grad_zN.npy',
             global_prob_test_b1_h1_grad_zN)
-    global_prob_grad = global_prob_test_b1_h1_grad_zN.astype(np.float16)
+    # global_prob_grad = global_prob_test_b1_h1_grad_zN.astype(np.float16)
 
     # real_dq, real_dk = matmul_dds_grad(q_test_b1_h1, k_test_b1_h1, local_prob_test_b1_h1, global_prob_test_b1_h1,
     #                                    local_prob_test_b1_h1_grad, global_prob_test_b1_h1_grad)
@@ -676,7 +677,7 @@ def test_net():
         (bs, heads, block_num, block_size // 16, 16, block_size // 16, 16))
     local_prob_test_b1_h1_grad_zN = np.transpose(
         local_prob_test_b1_h1_grad_zN, (0, 1, 2, 5, 3, 4, 6))
-    local_prob_grad = local_prob_test_b1_h1_grad_zN.astype(np.float16)
+    # local_prob_grad = local_prob_test_b1_h1_grad_zN.astype(np.float16)
 
     global_prob_test_b1_h1_grad = np.random.rand(
         bs, heads, block_num, block_size, global_size)
@@ -685,7 +686,7 @@ def test_net():
         (bs, heads, block_num, block_size // 16, 16, global_size // 16, 16))
     global_prob_test_b1_h1_grad_zN = np.transpose(
         global_prob_test_b1_h1_grad_zN, (0, 1, 2, 5, 3, 4, 6))
-    global_prob_grad = global_prob_test_b1_h1_grad_zN.astype(np.float16)
+    # global_prob_grad = global_prob_test_b1_h1_grad_zN.astype(np.float16)
 
     matmul_dds = NetDDS(bs, heads)
     # grad = ops.GradOperation(get_all=True)

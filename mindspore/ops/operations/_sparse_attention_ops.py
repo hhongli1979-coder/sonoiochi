@@ -18,7 +18,7 @@ from mindspore.ops import prim_attr_register, PrimitiveWithInfer
 __all__ = ["DSDMatmul",
            "DSDGrad",
            "CusMatmulDDS",
-           "CusMatmulDDSGrad", ]
+           "CusMatmulDDSGrad"]
 
 
 class DSDMatmul(PrimitiveWithInfer):
