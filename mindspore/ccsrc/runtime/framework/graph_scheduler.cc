@@ -2300,23 +2300,24 @@ std::vector<AnfNodePtr> FetchInputNodeByParameter(
   std::vector<AnfNodePtr> *invalid_inputs,
   const std::unordered_map<FuncGraphPtr, std::vector<std::vector<AnfNodePtr>>> &graph_to_real_parameters) {
   std::vector<AnfNodePtr> input_nodes;
-  if (find((*invalid_inputs)->begin(), (*invalid_inputs).end(), parameter) {
+  if (find((*invalid_inputs).begin(), (*invalid_inputs).end(), parameter) != (*invalid_inputs).end()) {
     return input_nodes;
   }
-  (*invalid_inputs).emplace_back()
+  (*invalid_inputs)
+    .emplace_back()
 
-  if (find(host_ds_parameters.begin(),host_ds_parameters.end(),parameter) != host_ds_parameters.end()) {
+      if (find(host_ds_parameters.begin(), host_ds_parameters.end(), parameter) != host_ds_parameters.end()) {
     input_nodes.emplace_back(parameter);
     return input_nodes;
   }
-  
+
   const auto &func_graph = parameter->func_graph();
   if (graph_to_real_parameters.find(func_graph) == graph_to_real_parameters.end()) {
     return input_nodes;
   }
 
-  const auto &self_parameters=func_graph->parameters();
-  size_t pos=find(self_parameters.begin(),self_parameters.end(),parameter)-self_parameters.begin();
+  const auto &self_parameters = func_graph->parameters();
+  size_t pos = find(self_parameters.begin(), self_parameters.end(), parameter) - self_parameters.begin();
   for (const auto parameters : graph_to_real_parameters[func_graph]) {
     const auto input = parameters[pos];
     if (input->isa<CNode>()) {
