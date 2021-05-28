@@ -2403,7 +2403,7 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
                 MS_LOG(EXCEPTION) << "Cannot find backend node of node:"
                                   << AnfAlgo::GetNodeDebugString(node_with_index.first);
               }
-              gather_actor->front_to_backend_parameter_[graph_parameter[i]].push_back({iter->second.first, 0});
+              gather_actor->front_to_backend_parameter_[graph_inputs[i]].push_back({iter->second.first, 0});
             } else {
               const auto iter = front_node_to_actor_.find(node_with_index.first);
               if (iter == front_node_to_actor_.end()) {
@@ -2411,7 +2411,7 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
                                   << AnfAlgo::GetNodeDebugString(node_with_index.first);
               }
               const auto kernel = iter->second->kernel_;
-              gather_actor->front_to_backend_parameter_[graph_parameter[i]].push_back({kernel, node_with_index.second});
+              gather_actor->front_to_backend_parameter_[graph_inputs[i]].push_back({kernel, node_with_index.second});
             }
           }
 
@@ -2425,7 +2425,7 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
                               << AnfAlgo::GetNodeDebugString(node_with_index.first);
           }
           const auto &kernel = front_node_to_actor_[node_with_index.first]->kernel_;
-          gather_actor->front_to_backend_parameter_[graph_parameter[i]].push_back({kernel, node_with_index.second});
+          gather_actor->front_to_backend_parameter_[graph_inputs[i]].push_back({kernel, node_with_index.second});
           MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
         }
         MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
