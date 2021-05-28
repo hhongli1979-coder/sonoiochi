@@ -709,10 +709,6 @@ EvalResultPtr ExecEvaluetor(EvaluatorPtr eval, std::vector<EvaluatorPtr> evaluat
   }
   AnalysisCacheMgr::GetInstance()->set_value(out_conf, result);  // wake up the swich thread.
   return result;
-  // AnalysisCacheMgr::GetInstance()->set_value(out_conf, broadenResult);  switch father
-  // for (auto otherEval : evaluators) {
-  //  otherEval->evaluator_cache_map()->SetValue(args_spec_list, broadenResult);
-  // }
 }
 
 EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<EvaluatorPtr> &evaluators,
@@ -773,11 +769,12 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<Evalua
   //}
   MS_BEGINTRACE() << "async finish.";
   auto ret = ProcessEvalResults(out_specs);
-  MS_EXCEPTION_IF_NULL(ret);
-  AnalysisCacheMgr::GetInstance()->set_value(out_conf, ret);
   if (ret == nullptr) {
     MS_LOG(EXCEPTION) << "Eval " << out_conf->ToString() << " value = nullptr. [multithreads]";
   }
+  AnalysisCacheMgr::GetInstance()->set_value(out_conf, ret);
+  evaluators[0]->evaluator_cache_map()->SetValue(args_spec_list, ret);
+  evaluators[1]->evaluator_cache_map()->SetValue(args_spec_list, ret);
   return ret;
 }
 
