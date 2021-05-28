@@ -12,7 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""config used in train, evel and deal with image  """
 class Config:
+    """set config"""
     # dataset related
     exemplar_size = 127                    # exemplar size
     instance_size = 255                    # instance size
@@ -26,7 +28,8 @@ class Config:
     valid_batch_size = 8                   # validation batch size
     train_num_workers = 8                  # number of workers of train dataloader
     valid_num_workers = 8                  # number of workers of validation dataloader
-    lr = 1e-2                             # learning rate of SGD
+    lr = 1e-2
+    end_lr = 1e-5 # learning rate of SGD
     momentum = 0.0 #0.9                        # momentum of SGD
     weight_decay = 0.0#5e-4                    # weight decay of optimizator
     step_size = 1                         # step size of LR_Schedular

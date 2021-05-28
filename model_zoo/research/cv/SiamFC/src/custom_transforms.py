@@ -12,14 +12,19 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""used in data enhance"""
 import numpy as np
 import cv2
-class RandomStretch(object):  #继承object
-    def __init__(self, max_stretch=0.05): #默认  stretch 是 0.05
-        """Random resize image according to the stretch
-        Args:
-            max_stretch(float): 0 to 1 value
-        """
+
+
+class RandomStretch():
+    """
+    Random resize image according to the stretch
+    Args:
+        max_stretch(float): 0 to 1 value
+    """
+    def __init__(self, max_stretch=0.05):
+
         self.max_stretch = max_stretch #
 
     def __call__(self, sample):
@@ -33,13 +38,15 @@ class RandomStretch(object):  #继承object
         shape = (int(h * scale_h), int(w * scale_w))
         return cv2.resize(sample, shape, cv2.INTER_LINEAR)
 
-class CenterCrop(object):
+class CenterCrop():
+    """
+    Crop the image in the center according the given size
+                if size greater than image size, zero padding will adpot
+            Args:
+                size (tuple): desired size
+    """
     def __init__(self, size):
-        """Crop the image in the center according the given size
-            if size greater than image size, zero padding will adpot
-        Args:
-            size (tuple): desired size
-        """
+
         self.size = size   # z-> 127x127  x->255x255
 
     def __call__(self, sample):
@@ -68,19 +75,21 @@ class CenterCrop(object):
         ymin = int(max(0, ymin))
         ymax = int(min(im_h, ymax))
         im_patch = sample[ymin:ymax, xmin:xmax]
-        if left != 0 or right !=0 or top!=0 or bottom!=0:
+        if left != 0 or right != 0 or top != 0 or bottom != 0:
             im_patch = cv2.copyMakeBorder(im_patch, top, bottom, left, right,
-                    cv2.BORDER_CONSTANT, value=0)
+                                          cv2.BORDER_CONSTANT, value=0)
         return im_patch
 
-class RandomCrop(object):
+class RandomCrop():
+    """
+            Crop the image in the center according the given size
+                if size greater than image size, zero padding will adpot
+            Args:
+                size (tuple): desired size
+                max_translate: max translate of random shift
+    """
     def __init__(self, size, max_translate):
-        """Crop the image in the center according the given size
-            if size greater than image size, zero padding will adpot
-        Args:
-            size (tuple): desired size
-            max_translate: max translate of random shift
-        """
+
         self.size = size   # 255 - 2*stride    stride=8
         self.max_translate = max_translate # 255 - 2*stride
 
@@ -118,21 +127,24 @@ class RandomCrop(object):
         ymin = int(max(0, ymin))
         ymax = int(min(im_h, ymax))
         im_patch = sample[ymin:ymax, xmin:xmax]
-        if left != 0 or right !=0 or top!=0 or bottom!=0:
+        if left != 0 or right != 0 or top != 0 or bottom != 0:
             im_patch = cv2.copyMakeBorder(im_patch, top, bottom, left, right,
-                    cv2.BORDER_CONSTANT, value=0)
+                                          cv2.BORDER_CONSTANT, value=0)
         return im_patch
 
-class ColorAug(object):
+class ColorAug():
+    """
+        colorAug
+    """
     def __init__(self, type_in='z'):
         if type_in == 'z':
-            rgb_var = np.array([[3.2586416e+03,2.8992207e+03,2.6392236e+03],
-                                       [2.8992207e+03,3.0958174e+03,2.9321748e+03],
-                                       [2.6392236e+03,2.9321748e+03,3.4533721e+03]])
+            rgb_var = np.array([[3.2586416e+03, 2.8992207e+03, 2.6392236e+03],
+                                [2.8992207e+03, 3.0958174e+03, 2.9321748e+03],
+                                [2.6392236e+03, 2.9321748e+03, 3.4533721e+03]])
         if type_in == 'x':
-            rgb_var = np.array([[2.4847285e+03,2.1796064e+03,1.9766885e+03],
-                                       [2.1796064e+03,2.3441289e+03,2.2357402e+03],
-                                       [1.9766885e+03,2.2357402e+03,2.7369697e+03]])
+            rgb_var = np.array([[2.4847285e+03, 2.1796064e+03, 1.9766885e+03],
+                                [2.1796064e+03, 2.3441289e+03, 2.2357402e+03],
+                                [1.9766885e+03, 2.2357402e+03, 2.7369697e+03]])
         self.v, _ = np.linalg.eig(rgb_var)
         self.v = np.sqrt(self.v)
 
@@ -140,7 +152,8 @@ class ColorAug(object):
         return sample + 0.1 * self.v * np.random.randn(3)
 
 
-class RandomBlur(object):
+class RandomBlur():
+    """Randomblur"""
     def __init__(self, ratio):
         self.ratio = ratio
 
@@ -150,11 +163,15 @@ class RandomBlur(object):
             kernel_size = np.random.choice([3, 5, 7])
             # random gaussian sigma
             sigma = np.random.rand() * 5
-            return cv2.GaussianBlur(sample, (kernel_size,kernel_size), sigma)
+            sample_gaussian = cv2.GaussianBlur(sample, (kernel_size, kernel_size), sigma)
         else:
             return sample
+        return sample_gaussian
 
-class Normalize(object):
+class Normalize():
+    """
+        image normalize to 0-1
+    """
     def __init__(self):
         self.mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
         self.std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
@@ -162,7 +179,8 @@ class Normalize(object):
     def __call__(self, sample):
         return (sample / 255. - self.mean) / self.std
 
-class ToTensor(object):
+class ToTensor():
+    """transpose and totensor"""
     def __call__(self, sample):
-        sample =np.transpose(sample,(2, 0, 1))
-        return np.array(sample,dtype=np.float32)
+        sample = np.transpose(sample, (2, 0, 1))
+        return np.array(sample, dtype=np.float32)

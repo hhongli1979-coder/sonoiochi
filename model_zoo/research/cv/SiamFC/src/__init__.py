@@ -12,11 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""
+init.
+"""
 from .tracker import SiamFCTracker
 from .config import config
 from .utils import get_instance_image
 from .dataset import ImagnetVIDDataset
 from .lr_generator import _generate_steps_lr
 from .Groupconv import GroupConv
-
-

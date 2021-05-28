@@ -12,24 +12,28 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""set Groupconv"""
 import mindspore.nn as nn
 from mindspore.ops import operations as P
 from mindspore.common import dtype as mstype
-from mindspore.common.initializer import HeNormal,XavierUniform
+from mindspore.common.initializer import XavierUniform
+
 class GroupConv(nn.Cell):
     """
     group convolution operation.
 
     Args:
-        in_channels (int): Input channels of feature map.
-        out_channels (int): Output channels of feature map.
-        kernel_size (int): Size of convolution kernel.
-        stride (int): Stride size for the group convolution layer.
+            in_channels (int): Input channels of feature map.
+            out_channels (int): Output channels of feature map.
+            kernel_size (int): Size of convolution kernel.
+            stride (int): Stride size for the group convolution layer.
 
     Returns:
-        tensor, output tensor.
+    tensor, output tensor.
     """
-    def __init__(self, in_channels, out_channels, kernel_size, stride, pad_mode="valid", pad=0, groups=2, has_bias=False):
+
+    def __init__(self, in_channels, out_channels, kernel_size, stride, pad_mode="valid", pad=0,
+                 groups=2, has_bias=False):
         super(GroupConv, self).__init__()
         assert in_channels % groups == 0 and out_channels % groups == 0
         self.groups = groups
@@ -40,7 +44,8 @@ class GroupConv(nn.Cell):
         for _ in range(groups):
             self.convs.append(nn.Conv2d(in_channels//groups, out_channels//groups,
                                         kernel_size=kernel_size, stride=stride, has_bias=has_bias,
-                                        padding=pad, pad_mode=pad_mode, group=1,weight_init=XavierUniform(1),bias_init=0))
+                                        padding=pad, pad_mode=pad_mode, group=1,
+                                        weight_init=XavierUniform(1), bias_init=0))
 
     def construct(self, x):
         features = self.op_split(x)
@@ -49,4 +54,3 @@ class GroupConv(nn.Cell):
             outputs = outputs + (self.convs[i](self.cast(features[i], mstype.float32)),)
         out = self.op_concat(outputs)
         return out
-

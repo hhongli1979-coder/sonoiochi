@@ -12,14 +12,25 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import cv2
+"""VID dataset"""
 import os
-import numpy as np
 import pickle
 import hashlib
+import cv2
+import numpy as np
 from src.config import config
 
 class ImagnetVIDDataset():
+    """
+        used in GeneratorDataset to deal with image pair
+        Args:
+            db : lmdb file
+            video_names : all video name
+            data_dir : the location of iamge pair
+            z_transforms : the transforms list used in exemplar
+            x_transforms : the transforms list used in instance
+            training : status of training
+    """
     def __init__(self, db, video_names, data_dir, z_transforms, x_transforms, training=True):
         self.video_names = video_names
         self.data_dir = data_dir
@@ -34,15 +45,33 @@ class ImagnetVIDDataset():
                 if len(trajs[trkid]) < 2:
                     del trajs[trkid]
         self.txn = db.begin(write=False)
-        self.num = len(self.video_names) if config.num_per_epoch is None or not training else config.num_per_epoch
+        self.num = len(self.video_names) if config.num_per_epoch is None or not \
+                       training else config.num_per_epoch
 
     def imread(self, path):
+        """
+            read iamges according to path
+            Args :
+                path : the image path
+        """
         key = hashlib.md5(path.encode()).digest()
         img_buffer = self.txn.get(key)
         img_buffer = np.frombuffer(img_buffer, np.uint8)
         img = cv2.imdecode(img_buffer, cv2.IMREAD_COLOR)
         return img
+
     def _sample_weights(self, center, low_idx, high_idx, s_type='uniform'):
+        """
+           According to the center image to pick another image,setting the weights
+           will be used in different type distribution
+           Args:
+                center : the position of center image
+                low_idx : the  minimum of id
+                high_idx : the max of id
+                s_type : choose different distribution. "uniform", "sqrt", "linear"
+                can be choosen
+
+        """
         weights = list(range(low_idx, high_idx))
         weights.remove(center)
         weights = np.array(weights)
@@ -70,9 +99,10 @@ class ImagnetVIDDataset():
         exemplar_img = cv2.cvtColor(exemplar_img, cv2.COLOR_BGR2RGB)
         # sample instance
         low_idx = max(0, exemplar_idx - config.frame_range)
-        up_idx = min(len(traj),exemplar_idx + config.frame_range)
+        up_idx = min(len(traj), exemplar_idx + config.frame_range)
         weights = self._sample_weights(exemplar_idx, low_idx, up_idx, config.sample_type)
-        instance = np.random.choice(traj[low_idx:exemplar_idx] + traj[exemplar_idx + 1:up_idx],p=weights)
+        instance = np.random.choice(traj[low_idx:exemplar_idx] + traj[exemplar_idx + 1:up_idx],
+                                    p=weights)
         instance_name = os.path.join(self.data_dir, video, instance + ".{:02d}.x.jpg".format(trkid))
         instance_img = self.imread(instance_name)
         instance_img = cv2.cvtColor(instance_img, cv2.COLOR_BGR2RGB)

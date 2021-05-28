@@ -12,21 +12,24 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""start create_dataset_ILSVRC"""
 import pickle
 import os
-import cv2
 import functools
 import xml.etree.ElementTree as ET
 import sys
 import argparse
 import multiprocessing
 from multiprocessing import Pool
-from tqdm import tqdm
 from glob import glob
-from src import config,get_instance_image
+import cv2
+from tqdm import tqdm
+from src import config, get_instance_image
 sys.path.append(os.getcwd())
 multiprocessing.set_start_method('spawn', True)
+
 def worker(output_dir, video_dir):
+    """worker used read image and box position"""
     image_names = glob(os.path.join(video_dir, '*.JPEG'))
     video_name = video_dir.split('/')[-1]
     save_folder = os.path.join(output_dir, video_name)
@@ -40,7 +43,7 @@ def worker(output_dir, video_dir):
         anno_name = anno_name.replace('JPEG', 'xml')
         tree = ET.parse(anno_name)
         root = tree.getroot()
-        bboxes = []
+
         filename = root.find('filename').text
         for obj in root.iter('object'):
             bbox = obj.find(
@@ -52,15 +55,21 @@ def worker(output_dir, video_dir):
             trkid = int(obj.find('trackid').text)
             if trkid in trajs:
                 trajs[trkid].append(filename)
-            else:  # 添加
+            else:
                 trajs[trkid] = [filename]
             instance_img, _, _ = get_instance_image(img, bbox,
-                                                    config.exemplar_size, config.instance_size, config.context_amount,
+                                                    config.exemplar_size,
+                                                    config.instance_size,
+                                                    config.context_amount,
                                                     img_mean)
             instance_img_name = os.path.join(save_folder, filename + ".{:02d}.x.jpg".format(trkid))
             cv2.imwrite(instance_img_name, instance_img)
     return video_name, trajs
+
 def processing(data_dir, output_dir, num_threads=32):
+    """
+    the mian process to pretreatment picture and use multi-threads
+    """
     video_dir = os.path.join(data_dir, 'Data/VID')
     all_videos = glob(os.path.join(video_dir, 'train/ILSVRC2015_VID_train_0000/*')) + \
                  glob(os.path.join(video_dir, 'train/ILSVRC2015_VID_train_0001/*')) + \
@@ -78,7 +87,9 @@ def processing(data_dir, output_dir, num_threads=32):
 Data_dir = '/data/VID/ILSVRC2015'
 Output_dir = '/data/VID/ILSVRC_VID_CURATION_train'
 Num_threads = 32
+
 if __name__ == '__main__':
+
     parser = argparse.ArgumentParser(description="Demo SiamFC")
     parser.add_argument('--d', default=Data_dir, type=str, help="data_dir")
     parser.add_argument('--o', default=Output_dir, type=str, help="out put")

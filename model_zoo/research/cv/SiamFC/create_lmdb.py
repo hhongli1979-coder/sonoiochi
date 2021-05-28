@@ -12,20 +12,23 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import lmdb
-import cv2
+"""strat create lmdb"""
 import os
 import hashlib
 import functools
 import argparse
-import multiprocessing
 from glob import glob
-from tqdm import tqdm
+import multiprocessing
 from multiprocessing import Pool
+from tqdm import tqdm
+import lmdb
+import cv2
 multiprocessing.set_start_method('spawn', True)
 
-
 def worker(video_name):
+    """
+    workers used create key and value
+    """
     image_names = glob(video_name + '/*')
     kv = {}
     for image_name in image_names:
@@ -37,11 +40,16 @@ def worker(video_name):
 
 
 def create_lmdb(data_dir, output_dir, num_threads):
+    """
+    create lmdb use multi-threads
+    """
     video_names = glob(data_dir + '/*')
     video_names = [x for x in video_names if os.path.isdir(x)]
     db = lmdb.open(output_dir, map_size=int(50e12))
     with Pool(processes=num_threads) as pool:
-        for ret in tqdm(pool.imap_unordered(functools.partial(worker), video_names), total=len(video_names)):
+        for ret in tqdm(pool.imap_unordered(functools.partial(worker),
+                                            video_names),
+                        total=len(video_names)):
             with db.begin(write=True) as txn:
                 for k, v in ret.items():
                     txn.put(k, v)

@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""set generate step lr"""
 def _generate_steps_lr(lr_init, steps_per_epoch, total_epoch):
     """
     Applies three steps decay to generate learning rate array.
@@ -23,14 +24,13 @@ def _generate_steps_lr(lr_init, steps_per_epoch, total_epoch):
     Returns:
        np.array, learning rate array.
     """
-
     total_steps = steps_per_epoch * total_epoch
     lr_each_step = []
     for i in range(total_steps):
-        a=i//steps_per_epoch
+        a = i//steps_per_epoch
         if a <= 4:
             lr = lr_init
-        elif a>4:
-            lr= lr_init*0.01
+        elif a > 4:
+            lr = lr_init * 0.01
         lr_each_step.append(lr)
     return lr_each_step

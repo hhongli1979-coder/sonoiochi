@@ -16,7 +16,6 @@
     - [Performance](#performance)
         - [Evaluation Performance](#evaluation-performance)
 
-
 # [SiamFC Description](#Contents)
 Siamfc proposes a new full convolution twin network as the basic tracking algorithm, which is trained end-to-end on ilsvrc15 target tracking video data set. Our tracker exceeds the real-time requirement in frame rate. Although it is very simple, it achieves the best performance on multiple benchmarks.
 
@@ -30,58 +29,66 @@ Siamfc first uses full convolution alexnet for feature extraction online and off
 
 used Dataset :[ILSVRC2015-VID](http://bvisionweb1.cs.unc.edu/ilsvrc2015/ILSVRC2015_VID.tar.gz)
 
- - Dataset size : 85GB ,total 30 type
-   - Training set: a total of 3862 videos and their corresponding frame pictures and box positions 
-   - Verification set: 555 videos and corresponding pictures and box locations
-   - Test set: a total of 973 videos and corresponding pictures and box locations  
- - Data format: the image is in h * w * C format, the box position includes the coordinates of the lower left corner and the upper right corner, the format is XML, and the XML needs to be parsed
+- Dataset size : 85GB ,total 30 type
+  - Training set: a total of 3862 videos and their corresponding frame pictures and box positions
+  - Verification set: 555 videos and corresponding pictures and box locations
+  - Test set: a total of 973 videos and corresponding pictures and box locations
+- Data format: the image is in h*w*C format, the box position includes the coordinates of the lower left corner and the upper right corner, the format is XML, and the XML needs to be parsed
 
-#[Environmental requirements](#Contents)
+# [Environmental requirements](#Contents)
 
- - Hardware :(Ascend)
+- Hardware :(Ascend)
   -  Prepare ascend processor to build hardware environment
- - frame:
+- frame:
   - [Mindspore](https://www.mindspore.cn/install)
- - For details, please refer to the following resources: 
+- For details, please refer to the following resources:
   - [MindSpore course](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html) 
+  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+- more API
+  - got10k toolkit
+  - opencv
+  - lmdb
 
-#[quick start](#Contents)
+# [quick start](#Contents)
 
- - After installing mindspree through the official website, you can follow the following steps to train and evaluate:
-```
-#Run the python script to preprocess the data set
-python create_dataset_ILSVRC.py [Data_dir]='Your dataset location'  [Output_dir]='Output position of data set after processing'
+After installing mindspree through the official website, you can follow the following steps to train and evaluate:
 
-#Run Python script to create LMDB
+
+- Run the python script to preprocess the data set
+
+  python create_dataset_ILSVRC.py [Data_dir]='Your dataset location'  [Output_dir]='Output position of data set after processing'
+
+- Run Python script to create LMDB
+
 python create_lmdb [DATA_PATH]='Preprocessing dataset location' [Output_dir]='LMDB database location, pay attention to add. LMDB
-
-
 
 for example：
 Data_dir = '/data/VID/ILSVRC_VID_CURATION_train'
 Output_dir = '/data/VID/ILSVRC_VID_CURATION_train.lmdb'
 
-#Run the script for training
+- Run the script for training
+
 sh run_standalone_train_ascend.sh --[Device_ID] --[Dataset_path]
- 
 Remarks：For the training set position after preprocessing
+
+- more
 
 This example is single card training, or multi card training. The training script is run_distribution_ascend.sh
 
-#Run the script for evaluation
-python eval.py
+- Run the script for evaluation
 
-```
-#[Script description](#Contents)
+python eval.py，need got10k toolkit,the dataset is OTB2013(50) or OTB2015(100) 
+
+
+# [Script description](#Contents)
 
 ## Script and sample code
-```
 
+```
     ├── SiamFc
         ├── README.md                    // Notes on siamfc
         ├── create_dataset_ILSVRC.py     // Create dataset
-		├── create_lmdb.py               //Create LMDB          
+        ├── create_lmdb.py  //Create LMDB
         ├── scripts
         │   ├──ma-pre-start.sh          // Create environment before modelarts training
         │   ├──run_standalone_train_ascend.sh             // Single card training in ascend
@@ -90,30 +97,29 @@ python eval.py
         │   ├──alexnet.py             // Create dataset
         │   ├──config.py              // Alexnet architecture
         │   ├──custom_transforms.py   //Data set processing
-		│	├──dataset.py			  //GeneratorDataset
-		│	├──Groupconv.py			  //Mindpore does not support group convolution at present. This is an alternative
-		│	├──lr_generator.py		  //Dynamic learning rate
-		│	├──tracker.py			  //Trace script
-		│	├──utils.py            // utils
+        │   ├──dataset.py	           //GeneratorDataset
+        │   ├──Groupconv.py	  //Mindpore does not support group convolution at present. This is an alternative
+        │   ├──lr_generator.py		  //Dynamic learning rate
+        │   ├──tracker.py			  //Trace script
+        │   ├──utils.py              // utils
         ├── train.py               // Training script
         ├── eval.py               //  Evaluation script
 ```
+
 ## Script parameters
 
-```python
-train.py and config.py The main parameters are as follows:
+python train.py and config.py The main parameters are as follows:
 
---data_path：An absolutely complete path to training and evaluation data sets.
---epoch_size：Total training rounds
---batch_size：Training batch size.
---image_height：The image height is used as the model input.
---image_width：The image width is used as the model input.
---exemplar_size：Template size
---instance_size：Sample size.
---lr：Learning rate.
---frame_range：Select the frame interval of the template and sample.
---response_scale：Scaling factor of score chart.
-```
+- data_path：An absolutely complete path to training and evaluation data sets.
+- epoch_size：Total training rounds
+- batch_size：Training batch size.
+- image_height：The image height is used as the model input.
+- image_width：The image width is used as the model input.
+- exemplar_size：Template size
+- instance_size：Sample size.
+- lr：Learning rate.
+- frame_range：Select the frame interval of the template and sample.
+- response_scale：Scaling factor of score chart.
 
 ## Training process
 
@@ -123,13 +129,12 @@ train.py and config.py The main parameters are as follows:
 
 ```
   python train.py  
-
 ```
 
-  After training, the loss value is as follows:
+- After training, the loss value is as follows:
 
 ```
-  # grep "loss is " log
+  grep "loss is " log
   epoch: 1 step: 1, loss is 1.14123213
   ...
   epoch: 1 step: 1536, loss is 0.5234123
@@ -138,60 +143,49 @@ train.py and config.py The main parameters are as follows:
  ...
 ```
 
-  Model checkpoints are saved in the current directory.
+- Model checkpoints are saved in the current directory.
 
+- After training, the loss value is as follows:
 
 ```
-
- After training, the loss value is as follows:
-```
-  # grep "loss is " log
+  grep "loss is " log:
   epoch: 30 step: 1, loss is 0.12534634
   ...
   epoch: 30 step: 1560, loss is 0.2364573
   epoch: 30 step: 1561, loss is 0.156347
   epoch: 30 step: 1561, loss is 0.173423
 ```
-## 
-Evaluation process
+
+## Evaluation process
 
 Check the checkpoint path used for evaluation before running the following command.
 
 - Running in ascend processor environment
 
 ```
-   python eval.py
+python eval.py
 
-   The results were as follows
+     The results were as follows:
 
-	SiamFC_159_50_6650.ckpt -prec_score:0.777 -succ_score:0.589 _succ_rate:0.754
- ```
-#[Model description](#Contents)
+     SiamFC_159_50_6650.ckpt -prec_score:0.777 -succ_score:0.589 _succ_rate:0.754
+```
+
+# [Model description](#Contents)
 
 ## performance
 
-### Evaluate performance 
-| parameter | Ascend |
+### Evaluate performance
 
-| resources | Ascend 910；CPU 2.60GHz, 192core；memory：755G |
-
-| Upload date | 2021.5.20|
-
-| mindspore version | mindspore1.2.0|
-
-| training parameter | epoch=50,step=6650,batch_size=8,lr_init=1e-2,lr_endl=1e-5 |
-
-| optimizer | SGD optimizer，momentum=0.0,weight_decay=0.0 |
-
-| loss function | BCEWithLogits |
-
-| training speed | epoch time：285693.557 ms per step time :42.961 ms |
-
-| total time | about 5 hours |
-
-| Script URL | https://git.openi.org.cn/OpenModelZoo/SiamFC |
-
-| Random number seed |   set_seed = 1234 |
-
-
-
+|parameter   | Ascend        |
+| -------------------------- | ---------------------------------------------- |
+|resources     | Ascend 910；CPU 2.60GHz, 192core；memory：755G |
+|Upload date   |2021.5.20         |
+|mindspore version   |mindspore1.2.0     |
+|training parameter | epoch=50,step=6650,batch_size=8,lr_init=1e-2,lr_endl=1e-5   |
+|optimizer     |SGD optimizer，momentum=0.0,weight_decay=0.0    |
+|loss function     |BCEWithLogits   |
+|training speed    | epoch time：285693.557 ms per step time :42.961 ms |
+|total time        |about 5 hours    |
+|Script URL        |https://git.openi.org.cn/OpenModelZoo/SiamFC   |
+|Random number seed         |set_seed = 1234     |
+   

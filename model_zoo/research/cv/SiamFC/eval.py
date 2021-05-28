@@ -12,18 +12,22 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""start eval """
 from __future__ import absolute_import
+import argparse
 import os
 import sys
-sys.path.append(os.getcwd())
-from got10k.experiments import *
-from src import SiamFCTracker
+from got10k.experiments import ExperimentOTB
 from mindspore import context
-import argparse
+from src import SiamFCTracker
+
+
+sys.path.append(os.getcwd())
+
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='siamfc tracking')
-    parser.add_argument('--model_path', default='/root/HRBEU-MedAI/renwenhao2/models/siamfc_{}.ckpt/SiamFC_167-48_6650.ckpt'
+    parser.add_argument('--model_path', default='/roots/models/siamfc_{}.ckpt/SiamFC_1-50_6650.ckpt'
                                                 , type=str, help='eval one special video')
     args = parser.parse_args()
     context.set_context(
@@ -68,7 +72,9 @@ if __name__ == '__main__':
 
     # root_dir = os.path.abspath('datasets/LaSOT')
     # e = ExperimentLaSOT(root_dir)
-    e.run(tracker,visualize=False)#默认不开启可视化
+    e.run(tracker, visualize=False)#默认不开启可视化
     prec_score, succ_score, succ_rate = e.report([tracker.name])
-    ss = '-prec_score:%.3f -succ_score:%.3f -succ_rate:%.3f' % (float(prec_score), float(succ_score), float(succ_rate))
+    ss = '-prec_score:%.3f -succ_score:%.3f -succ_rate:%.3f' % (float(prec_score),
+                                                                float(succ_score),
+                                                                float(succ_rate))
     print(args.model_path.split('/')[-1], ss)
