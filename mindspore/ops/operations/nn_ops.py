@@ -3523,7 +3523,7 @@ class FastGeLU(PrimitiveWithInfer):
         return input_x
 
 
-class GetNext(PrimitiveWithInfer):
+class GetNext(Primitive):
     """
     Returns the next element in the dataset queue.
 
@@ -3563,18 +3563,14 @@ class GetNext(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, types, shapes, output_num, shared_name):
+    def __init__(self, types, shapes, output_num, shared_name, min_shapes=None, max_shapes=None):
         validator.check_value_type("types", types, [list, tuple], self.name)
         validator.check_value_type("shapes", shapes, [list, tuple], self.name)
+        if min_shapes is not None and max_shapes is not None:
+            validator.check_value_type("min_shapes", min_shapes, [list, tuple], self.name)
+            validator.check_value_type("max_shapes", max_shapes, [list, tuple], self.name)
         validator.check("types length", len(types), "shapes length", len(shapes), Rel.EQ, self.name)
         validator.check_value_type("output_num", output_num, [int], self.name)
-
-    def infer_shape(self):
-        return tuple(self.shapes)
-
-    def infer_dtype(self):
-        return tuple(self.types)
-
 
 class PReLU(PrimitiveWithInfer):
     r"""
