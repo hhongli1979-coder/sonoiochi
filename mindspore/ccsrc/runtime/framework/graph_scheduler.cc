@@ -1942,7 +1942,10 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(const ActorSet *actor_s
 
   std::string actor_name = graph_compiler_info.name_ + "_HostDSActor";
   auto actor = FetchActor(actor_name);
-  MS_EXCEPTION_IF_NULL(actor);
+  if (actor == nullptr) {
+    MS_LOG(INFO) << "Pynative mode.";
+    return;
+  }
   auto host_ds_actor = dynamic_cast<HostQueueDataSourceActor *>(actor);
   MS_EXCEPTION_IF_NULL(host_ds_actor);
 
