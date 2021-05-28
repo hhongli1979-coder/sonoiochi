@@ -1203,12 +1203,7 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(
         continue;
       }*/
       auto actor_name = func_graph->ToString();
-      std::vector<AnfNodePtr> parameters;
-      for (const auto &parameter : func_graph->parameters()) {
-        if (!AnfAlgo::IsParameterWeight(parameter->cast<ParameterPtr>())) {
-          parameters.push_back(parameter);
-        }
-      }
+      const auto &parameters = func_graph->get_inputs();
 
       auto loop_count_actor_name = graph_compiler_info.name_ + "_LoopCountActor";
       auto actor = FetchActor(loop_count_actor_name);
@@ -2285,7 +2280,9 @@ void FetchGraphToRealParameterMap(
           std::vector<AnfNodePtr> parameters;
           const auto &partial_inputs = partial_node->cast<CNodePtr>()->inputs();
           for (size_t i = kPartialInputStartPos; i < partial_inputs.size(); ++i) {
-            parameters.emplace_back(partial_inputs[i]);
+            if (!IsPersistentDeviceTensor(partial_inputs[i])) {
+              parameters.emplace_back(partial_inputs[i]);
+            }
           }
           MS_LOG(ERROR) << "hello boy *********************************** FetchGraphToRealParameterMap";
           (*graph_to_real_parameters)[func_graph].emplace_back(parameters);
@@ -2298,17 +2295,23 @@ void FetchGraphToRealParameterMap(
             std::vector<AnfNodePtr> parameters;
             const auto &partial_inputs = tuple_inputs[i]->cast<CNodePtr>()->inputs();
             for (size_t i = kPartialInputStartPos; i < partial_inputs.size(); ++i) {
-              parameters.emplace_back(partial_inputs[i]);
+              if (!IsPersistentDeviceTensor(partial_inputs[i])) {
+                parameters.emplace_back(partial_inputs[i]);
+              }
             }
             for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
-              parameters.emplace_back(inputs[i]);
+              if (!IsPersistentDeviceTensor(inputs[i])) {
+                parameters.emplace_back(inputs[i]);
+              }
             }
             (*graph_to_real_parameters)[func_graph].emplace_back(parameters);
           } else if (tuple_inputs[i]->isa<ValueNode>() && IsValueNode<FuncGraph>(tuple_inputs[i])) {
             const auto &func_graph = GetValueNode<FuncGraphPtr>(tuple_inputs[i]);
             std::vector<AnfNodePtr> parameters;
             for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
-              parameters.emplace_back(inputs[i]);
+              if (!IsPersistentDeviceTensor(inputs[i])) {
+                parameters.emplace_back(inputs[i]);
+              }
             }
             (*graph_to_real_parameters)[func_graph].emplace_back(parameters);
           }
@@ -2320,7 +2323,9 @@ void FetchGraphToRealParameterMap(
       const auto &func_graph = GetValueNode<FuncGraphPtr>(inputs[0]);
       std::vector<AnfNodePtr> parameters;
       for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
-        parameters.emplace_back(inputs[i]);
+        if (!IsPersistentDeviceTensor(inputs[i])) {
+          parameters.emplace_back(inputs[i]);
+        }
       }
       (*graph_to_real_parameters)[func_graph].emplace_back(parameters);
     }
@@ -2347,8 +2352,8 @@ std::vector<AnfNodePtr> FetchInputNodeByParameter(
     return input_nodes;
   }
 
-  const auto &self_parameters = func_graph->parameters();
-  size_t pos = find(self_parameters.begin(), self_parameters.end(), parameter) - self_parameters.begin();
+  const auto &self_inputs = func_graph->get_inputs();
+  size_t pos = find(self_inputs.begin(), self_inputs.end(), parameter) - self_inputs.begin();
   for (const auto parameters : graph_to_real_parameters.at(func_graph)) {
     const auto input = parameters[pos];
     if (input->isa<CNode>()) {
@@ -2368,7 +2373,7 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
 
   for (const auto graph_to_real_parameter : graph_to_real_parameters) {
     const auto &func_graph = graph_to_real_parameter.first;
-    const auto &graph_parameter = func_graph->parameters();
+    const auto &graph_inputs = func_graph->get_inputs();
     const auto &actor_name = func_graph->ToString();
     MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
     auto actor = FetchActor(actor_name);
@@ -2380,9 +2385,8 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
     auto gather_actor = dynamic_cast<GatherActor *>(actor);
     for (const auto parameters : graph_to_real_parameter.second) {
       MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
-      if (parameters.size() != graph_parameter.size()) {
-        MS_LOG(ERROR) << "Parameters num is invalid, current:" << parameters.size()
-                      << " need:" << graph_parameter.size();
+      if (parameters.size() != graph_inputs.size()) {
+        MS_LOG(ERROR) << "Parameters num is invalid, current:" << parameters.size() << " need:" << graph_inputs.size();
       }
       for (size_t i = 0; i < parameters.size(); ++i) {
         MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
