@@ -15,19 +15,19 @@
 # ============================================================================
 
 if [ $# != 4 ] && [ $# != 5 ]
-then 
+then
     echo "Usage: sh scripts/run_distribute_train.sh [squeezenet|squeezenet_residual] [cifar10|imagenet] [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_CKPT_PATH](optional)"
     exit 1
 fi
 
 if [ $1 != "squeezenet" ] && [ $1 != "squeezenet_residual" ]
-then 
+then
     echo "error: the selected net is neither squeezenet nor squeezenet_residual"
     exit 1
 fi
 
 if [ $2 != "cifar10" ] && [ $2 != "imagenet" ]
-then 
+then
     echo "error: the selected dataset is neither cifar10 nor imagenet"
     exit 1
 fi
@@ -49,13 +49,13 @@ then
 fi
 
 if [ ! -f $PATH1 ]
-then 
+then
     echo "error: RANK_TABLE_FILE=$PATH1 is not a file"
     exit 1
 fi 
 
 if [ ! -d $PATH2 ]
-then 
+then
     echo "error: DATASET_PATH=$PATH2 is not a directory"
     exit 1
 fi 
@@ -74,22 +74,6 @@ export RANK_TABLE_FILE=$PATH1
 export SERVER_ID=0
 rank_start=$((DEVICE_NUM * SERVER_ID))
 
-BASE_PATH=$(dirname "$(dirname "$(readlink -f $0)")")
-CONFIG_FILE="${BASE_PATH}/squeezenet_cifar10_config.yaml"
-
-if [ $1 == "squeezenet" ] && [ $2 == "cifar10" ]; then
-    CONFIG_FILE="${BASE_PATH}/squeezenet_cifar10_config.yaml"
-elif [ $1 == "squeezenet" ] && [ $2 == "imagenet" ]; then
-    CONFIG_FILE="${BASE_PATH}/squeezenet_imagenet_config.yaml"
-elif [ $1 == "squeezenet_residual" ] && [ $2 == "cifar10" ]; then
-    CONFIG_FILE="${BASE_PATH}/squeezenet_residual_cifar10_config.yaml"
-elif [ $1 == "squeezenet_residual" ] && [ $2 == "imagenet" ]; then
-    CONFIG_FILE="${BASE_PATH}/squeezenet_residual_imagenet_config.yaml"
-else
-     echo "error: the selected dataset is not in supported set{squeezenet, squeezenet_residual, cifar10, imagenet}"
-exit 1
-fi
-
 for((i=0; i<${DEVICE_NUM}; i++))
 do
     export DEVICE_ID=${i}
@@ -98,21 +82,17 @@ do
     mkdir ./train_parallel$i
     cp ./train.py ./train_parallel$i
     cp -r ./src ./train_parallel$i
-    cp -r ./model_utils ./train_parallel$i
-    cp -r ./*.yaml ./train_parallel$i
     cd ./train_parallel$i || exit
     echo "start training for rank $RANK_ID, device $DEVICE_ID"
     env > env.log
     if [ $# == 4 ]
     then
-        python train.py --net_name=$1 --dataset=$2 --run_distribute=True --device_num=$DEVICE_NUM --data_path=$PATH2 \
-        --config_path=$CONFIG_FILE --output_path './output' &> log &
+        python train.py --net=$1 --dataset=$2 --run_distribute=True --device_num=$DEVICE_NUM --dataset_path=$PATH2 &> log &
     fi
     
     if [ $# == 5 ]
     then
-        python train.py --net_name=$1 --dataset=$2 --run_distribute=True --device_num=$DEVICE_NUM --data_path=$PATH2 \
-        --pre_trained=$PATH3 --config_path=$CONFIG_FILE --output_path './output' &> log &
+        python train.py --net=$1 --dataset=$2 --run_distribute=True --device_num=$DEVICE_NUM --dataset_path=$PATH2 --pre_trained=$PATH3 &> log &
     fi
 
     cd ..
