@@ -2443,7 +2443,12 @@ std::vector<AnfNodePtr> FetchInputNodeByParameter(
     return input_nodes;
   }
 
-  const auto &self_inputs = func_graph->get_inputs();
+  std::vector<AnfNodePtr> self_inputs;
+  for (const auto &input : func_graph->get_inputs()) {
+    if (!HasAbstractMonad(input)) {
+      graph_inputs.emplace_back(input);
+    }
+  }
   size_t pos = find(self_inputs.begin(), self_inputs.end(), parameter) - self_inputs.begin();
   for (const auto parameters : graph_to_real_parameters.at(func_graph)) {
     const auto input = parameters[pos];
@@ -2464,12 +2469,18 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
 
   for (const auto graph_to_real_parameter : graph_to_real_parameters) {
     const auto &func_graph = graph_to_real_parameter.first;
-    const auto &graph_inputs = func_graph->get_inputs();
     const auto &actor_name = func_graph->ToString();
     MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
     auto actor = FetchActor(actor_name);
     if (actor == nullptr) {
       MS_LOG(EXCEPTION) << "Cannot find gather actor of funcgraph:" << actor_name;
+    }
+    
+    std::vector<AnfNodePtr> graph_inputs;
+    for (const auto &input : func_graph->get_inputs()) {
+      if (!HasAbstractMonad(input)) {
+        graph_inputs.emplace_back(input);
+      }
     }
     MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode actor:"
                   << names[actor->GetAID()] << "  funcgraph:" << actor_name;
@@ -2478,7 +2489,8 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
       MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode parameters size:"
                     << parameters.size() << "graph_inputs size:" << graph_inputs.size();
       if (parameters.size() != graph_inputs.size()) {
-        MS_LOG(ERROR) << "Parameters num is invalid, current:" << parameters.size() << " need:" << graph_inputs.size();
+        MS_LOG(EXCEPTION) << "Parameters num is invalid, current:" << parameters.size()
+                          << " need:" << graph_inputs.size();
       }
       for (size_t i = 0; i < parameters.size(); ++i) {
         MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode";
