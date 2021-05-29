@@ -17,28 +17,29 @@
 #include "tools/converter/converter.h"
 #include <memory>
 #include <vector>
+#include <set>
 #include "tools/converter/converter_flags.h"
 #include "src/common/log_adapter.h"
 #include "tools/common/storage.h"
 #include "tools/anf_exporter/anf_exporter.h"
 #include "include/version.h"
 #include "src/train/train_populate_parameter.h"
-#include "tools/converter/registry/model_parser_registry.h"
+#include "include/registry/model_parser_registry.h"
 #include "src/common/dynamic_library_loader.h"
-
+#include "tools/converter/parser/parser_utils.h"
+#include "tools/converter/import/mindspore_importer.h"
 namespace mindspore {
 namespace lite {
 FuncGraphPtr Converter::BuildFuncGraph(const converter::Flags &flag) {
   FuncGraphPtr func_graph = nullptr;
   if (flag.fmk == converter::FmkType::FmkType_MS) {
     kernel::PopulateTrainParameters();
-    func_graph = LoadMindIR(flag.modelFile);
+    MindsporeImporter ms_import;
+    func_graph = ms_import.ImportMindIR(flag);
     if (func_graph == nullptr) {
       MS_LOG(ERROR) << "get funcGraph failed for fmk:MINDIR";
       return nullptr;
     }
-    func_graph->set_attr("graph_name", MakeValue("main_graph"));
-    func_graph->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_MS)));
   } else {
     model_parser_ = ModelParserRegistry::GetInstance()->GetModelParser(flag.fmkIn);
     if (model_parser_ == nullptr) {
@@ -47,7 +48,6 @@ FuncGraphPtr Converter::BuildFuncGraph(const converter::Flags &flag) {
     }
     func_graph = model_parser_->Parse(flag.modelFile, flag.weightFile);
   }
-
   if (UpdateFuncGraphInputsAndOutputsDtype(func_graph) != RET_OK) {
     MS_LOG(ERROR) << "update graph inputs and outputs dtype failed.";
     return nullptr;

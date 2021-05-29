@@ -23,6 +23,7 @@
 #include <vector>
 #include "backend/kernel_compiler/kernel.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "backend/kernel_compiler/common_utils.h"
 #include "ir/anf.h"
 
 using mindspore::kernel::Address;
@@ -59,6 +60,8 @@ const char START[] = "start";
 const char LIMIT[] = "limit";
 const char DELTA[] = "delta";
 const char SORTED[] = "sorted";
+const char ADJ_ST[] = "adjoint_st";
+const char ADJ_dT[] = "adjoint_dt";
 
 enum OperateType {
   ADD = 0,
@@ -116,6 +119,7 @@ enum OperateType {
   ATAN2,
   RINT,
   ROUND,
+  IDENTITY,
 };
 
 class CPUKernel : public kernel::KernelMod {

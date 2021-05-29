@@ -30,14 +30,6 @@
 #include "runtime/hccl_adapter/hccl_adapter.h"
 #include "utils/profile.h"
 
-#define CHECK_ASCEND_RT_WITH_EXCEPTION(expression, message)    \
-  {                                                            \
-    rtError_t ret = (expression);                              \
-    if (ret != RT_ERROR_NONE) {                                \
-      MS_LOG(EXCEPTION) << message << ", error code: " << ret; \
-    }                                                          \
-  }
-
 namespace mindspore::device::ascend {
 void AscendBucket::AllocateAllReduceAddr() {
   // Check bucket is full
@@ -112,10 +104,11 @@ void AscendBucket::CopyTensorToContiguousMemory() {
       MS_LOG(EXCEPTION) << "rtMemcpyAsync dst size < src size";
     }
 
-    CHECK_ASCEND_RT_WITH_EXCEPTION(
-      rtMemcpyAsync(memcpy_output_addrs_[i]->addr, memcpy_output_addrs_[i]->size, memcpy_input_addrs_[i]->addr,
-                    memcpy_input_addrs_[i]->size, RT_MEMCPY_DEVICE_TO_DEVICE, compute_stream_),
-      "Call rtMemcpyAsync failed");
+    auto ret = rtMemcpyAsync(memcpy_output_addrs_[i]->addr, memcpy_output_addrs_[i]->size, memcpy_input_addrs_[i]->addr,
+                             memcpy_input_addrs_[i]->size, RT_MEMCPY_DEVICE_TO_DEVICE, compute_stream_);
+    if (ret != RT_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "Call rtMemcpyAsync failed, error code:" << ret;
+    }
   }
 }
 
@@ -184,14 +177,18 @@ std::shared_ptr<LaunchKernel> AscendBucket::CreateLaunchAtomicClean() {
   return launch_atomic_clean;
 }
 
-void AscendBucket::Init() {
+void AscendBucket::Init(const std::vector<void *> &compute_streams, const std::vector<void *> &communication_streams) {
   pre_event_ = std::make_shared<AscendEvent>();
   post_event_ = std::make_shared<AscendEvent>();
 
-  auto kernel_runtime = KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
-  MS_EXCEPTION_IF_NULL(kernel_runtime);
-  compute_stream_ = kernel_runtime->compute_stream();
-  stream_ = kernel_runtime->communication_stream();
+  if (!compute_streams.empty()) {
+    compute_stream_ = compute_streams.front();
+  }
+  if (!communication_streams.empty()) {
+    stream_ = communication_streams.front();
+  }
+  MS_EXCEPTION_IF_NULL(compute_stream_);
+  MS_EXCEPTION_IF_NULL(stream_);
 
   MS_EXCEPTION_IF_NULL(pre_event_);
   MS_EXCEPTION_IF_NULL(post_event_);

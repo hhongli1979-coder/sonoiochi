@@ -213,7 +213,7 @@ inline void MergeRemoveB(LiteKernel *a, LiteKernel *b, std::set<LiteKernel *> *r
   }
 }
 
-// Pad + Conv2D(no_winograd)
+// Pad + Conv2D
 // Pad + DepthwiseConv2D
 // Pad + DeConv2D
 // Pad + Pooling
@@ -221,11 +221,6 @@ template <typename ParamType>
 void TryMergePadXxx(LiteKernel *node, std::set<LiteKernel *> *removed_set, std::vector<LiteKernel *> *nodes) {
   MS_ASSERT(node);
   MS_ASSERT(removed_set);
-  if (node->type() == schema::PrimitiveType_Conv2DFusion) {
-    if (reinterpret_cast<Conv2DOpenCLKernel *>(node->kernel())->use_winograd_) {
-      return;
-    }
-  }
   if (!PredIs(node, schema::PrimitiveType_PadFusion, nodes)) {
     return;
   }
@@ -544,17 +539,15 @@ void CreateEltwiseKernelReplaceOld(FusionEltwiseParameter *param, LiteKernel *ol
   MS_ASSERT(old);
   MS_ASSERT(nodes);
   MS_ASSERT(removed_set);
-  auto *inner_kernel = new (std::nothrow)
-    FusionEltwiseOpenCLKernel(reinterpret_cast<OpParameter *>(param), old->in_tensors(), old->out_tensors(), nullptr);
+  auto inner_kernel = std::make_shared<FusionEltwiseOpenCLKernel>(reinterpret_cast<OpParameter *>(param),
+                                                                  old->in_tensors(), old->out_tensors(), nullptr);
   if (inner_kernel == nullptr) {
     MS_LOG(ERROR) << "create FusionEltwiseOpenCLKernel error.";
     return;
   }
   inner_kernel->set_registry_data_type(old->desc().data_type);
-
   auto *eltwise = new (std::nothrow) kernel::LiteKernel(inner_kernel);
   if (eltwise == nullptr) {
-    delete inner_kernel;
     MS_LOG(ERROR) << "create FusionEltwiseOpenCLKernel error.";
     return;
   }

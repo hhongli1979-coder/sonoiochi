@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include <math.h>
+#include <cmath>
 #include <algorithm>
 #include <limits>
 #include <memory>
@@ -49,7 +49,8 @@ double RangeCountCalculator::GetPercentInRange() const {
   if (total == 0) {
     return 0.0;
   }
-  return 100.0 * count / total;
+  const double factor = 100.0;
+  return factor * count / total;
 }
 
 AllCloseCalculator::AllCloseCalculator() : atol(1.0e-8), rtol(1.0e-5), result(true) {}
@@ -142,7 +143,8 @@ std::tuple<bool, int, std::vector<DebugServices::parameter_t>> TensorSummary<T>:
   DebugServices::watchpoint_t wp) {
   auto parameter_list = wp.parameter_list;
   bool hit = false;
-  std::bitset<32> error_code;
+  const uint8_t bit_size = 32;
+  std::bitset<bit_size> error_code;
   CONDITION_TYPE type = wp.condition.type;
   // bit 0 denotes presence of nan
   error_code.set(0, nan_count > 0);

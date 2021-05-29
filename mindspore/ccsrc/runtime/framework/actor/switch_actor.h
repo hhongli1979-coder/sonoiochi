@@ -44,8 +44,10 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   SwitchActor(const std::string &name, const CNodePtr &node) : SwitchActorBase(name), node_(node) {}
   ~SwitchActor() override = default;
 
+  void Init() override;
+
   // The switch actor run when receive the input data.
-  void RunOpData(OpDataPtr<DeviceTensor> input_data, OpContext<DeviceTensor> *context);
+  void RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context);
   // Initialize the input and output information of the switch actor According to node_.
   void Initialize();
   // Add input for all branches.
@@ -68,7 +70,7 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   // Fetch the args of switch branch.
   void FetchInputDeviceTensor(OpContext<DeviceTensor> *context);
   void SendOutput(OpContext<DeviceTensor> *context);
-  void FreeMemory(OpContext<DeviceTensor> *context);
+  void SendMemoryFreeReq(OpContext<DeviceTensor> *context);
 
   // All inputs of the switch actor, excluding weight and tensor.
   // Used to receive input data, the first input is the condition of switch.
@@ -76,20 +78,23 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   // The position of the branch output in the input_nodes_.
   std::vector<std::vector<size_t>> branch_inputs_pos_;
   // Pair<index, anfNode> points to the dependent device tensor store, anfNode is the key of the device tensor store.
-  std::vector<std::pair<size_t, void *>> branch_device_tensor_store_keys_;
+  std::vector<std::pair<size_t, AnfNode *>> branch_device_tensor_store_keys_;
   std::vector<std::vector<AnfNodePtr>> branch_total_inputs_;
   std::vector<FuncGraphPtr> branch_func_graph_;
 
   std::vector<DeviceTensor *> input_device_tensors_;
 
   // Save the DeviceContext of input_nodes_, which is used to release the DeviceTensor.
-  DeviceContext *device_contexts_;
+  DeviceContext *device_context_;
 
   // The id of memory manager actor. Send message to it for alloc and free memory.
   const AID memory_manager_aid_;
   // The dependent input data number.
   size_t input_datas_num_{0};
   CNodePtr node_;
+
+  //  The output_data_ corresponds to the output_data_arrows_ one by one.
+  std::vector<std::vector<OpDataUniquePtr<DeviceTensor>>> output_data_;
 };
 
 using SwitchActorPtr = std::shared_ptr<SwitchActor>;

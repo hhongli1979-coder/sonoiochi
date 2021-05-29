@@ -850,7 +850,6 @@ class GatherV2(PrimitiveWithCheck):
     Please use Gather instead.
     """
 
-    # deprecate_new_name = "Gather"
 
     @deprecated("1.1", "Gather", True)
     @prim_attr_register
@@ -1379,7 +1378,7 @@ class OnesLike(Primitive):
         """Initialize OnesLike"""
 
 
-class ZerosLike(PrimitiveWithCheck):
+class ZerosLike(Primitive):
     """
     Creates a new tensor. All elements value are 0.
 
@@ -1410,9 +1409,6 @@ class ZerosLike(PrimitiveWithCheck):
     def __init__(self):
         """Initialize ZerosLike"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
-
-    def check_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type + (mstype.bool_,), self.name)
 
 
 class TupleToArray(PrimitiveWithInfer):
@@ -2366,16 +2362,16 @@ def _get_stack_shape(x_shape, x_type, axis, prim_name):
     validator.check_int(len(x_shape), 1, Rel.GE, "len of input_x", prim_name)
     validator.check_subclass("input_x[0]", x_type[0], mstype.tensor, prim_name)
     rank_base = len(x_shape[0])
-    N = len(x_shape)
+    n = len(x_shape)
     out_shape = x_shape[0]
     validator.check_int_range(axis, -rank_base - 1, rank_base, Rel.INC_BOTH, 'axis', prim_name)
     if axis < 0:
         axis = axis + rank_base + 1
-    for i in range(1, N):
+    for i in range(1, n):
         validator.check('x_type[%d]' % i, x_type[i], 'base', x_type[0], Rel.EQ, prim_name, TypeError)
         if x_shape[i] != x_shape[0]:
             raise ValueError(f"For \'{prim_name}\' element {i} shape in input can not pack with first element")
-    out_shape.insert(axis, N)
+    out_shape.insert(axis, n)
     return out_shape
 
 
@@ -2410,7 +2406,8 @@ class Stack(PrimitiveWithInfer):
     Stacks the list of input tensors with the same rank `R`, output is a tensor of rank `(R+1)`.
 
     Given input tensors of shape :math:`(x_1, x_2, ..., x_R)`. Set the number of input tensors as `N`.
-    If :math:`0 \le axis`, the shape of the output tensor is :math:`(x_1, x_2, ..., x_{axis}, N, x_{axis+1}, ..., x_R)`.
+    If :math:`0 \le axis`, the shape of the output tensor is
+    :math:`(x_1, x_2, ..., x_{axis}, N, x_{axis+1}, ..., x_R)`.
 
     Args:
         axis (int): Dimension to stack. Default: 0.
@@ -2852,11 +2849,9 @@ def _compute_slicing_length(begin, end, stride, x_shape, i):
             if 0 <= end < x_dim:
                 end += -x_dim
             if end < -x_dim - 1:
-                # When slicing backward, if end < -x_dim - 1, set end = -x_dim - 1, which means
-                # slicing to the 0th element.
+                # Slicing to the 0th element.
                 end = -x_dim - 1
             if begin <= end:
-                # When slicing backward, if begin <= end, the length of the slicing is 0.
                 slicing_length = 0
             else:
                 slicing_length = 1 + (end + 1 - begin) // stride
@@ -3254,7 +3249,8 @@ class ScatterNd(PrimitiveWithInfer):
     r"""
     Scatters a tensor into a new tensor depending on the specified indices.
 
-    Creates an empty tensor with the given `shape`, and set values by scattering the update tensor depending on indices.
+    Creates an empty tensor with the given `shape`, and set values by scattering the update tensor
+    depending on indices.
 
     The empty tensor has rank P and `indices` has rank Q where `Q >= 2`.
 
@@ -3473,10 +3469,68 @@ class TensorScatterUpdate(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['x', 'indices', 'value'], outputs=['y'])
 
     def infer_shape(self, x_shape, indices_shape, value_shape):
-        validator.check('the dimension of x', len(x_shape),
-                        'the dimension of indices', indices_shape[-1], Rel.GE)
         if indices_shape[:-1] + x_shape[indices_shape[-1]:] != value_shape:
             raise ValueError("For 'TensorScatterUpdate', input value are not match with input indices.")
+        return x_shape
+
+    def infer_dtype(self, x_dtype, indices_dtype, value_dtype):
+        validator.check_tensor_dtype_valid('indices', indices_dtype, [mstype.int32, mstype.int64], self.name)
+        args = {"x": x_dtype, "value": value_dtype}
+        validator.check_tensors_dtypes_same_and_valid(args, (mstype.bool_,) + mstype.number_type, self.name)
+        return x_dtype
+
+
+class TensorScatterAdd(PrimitiveWithInfer):
+    """
+    Creates a new tensor by adding the values from the positions in `input_x` indicicated by
+    `indices`, with values from `update`. When multiple values are given for the same
+    index, the updated result will be the sum of all values. This operation is almost
+    equivalent to using ScatterNdAdd, except that the updates are applied on `Tensor`
+    instead of `Parameter`.
+
+    The last axis of `indices` is the depth of each index vectors. For each index vector,
+    there must be a corresponding value in `update`. The shape of `update` should be
+    equal to the shape of `input_x[indices]`.
+
+    Inputs:
+        - **input_x** (Tensor) - The target tensor. The dimension of input_x must be no less than indices.shape[-1].
+        - **indices** (Tensor) - The index of input tensor whose data type is int32 or int64.
+          The rank must be at least 2.
+        - **update** (Tensor) - The tensor to update the input tensor, has the same type as input,
+          and update.shape should be equal to indices.shape[:-1] + input_x.shape[indices.shape[-1]:].
+
+    Outputs:
+        Tensor, has the same shape and type as `input_x`.
+
+    Raises:
+        TypeError: If dtype of `indices` is neither int32 nor int64.
+        ValueError: If length of shape of `input_x` is less than the last dimension of shape of `indices`.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
+        >>> indices = Tensor(np.array([[0, 0], [0, 0]]), mindspore.int32)
+        >>> update = Tensor(np.array([1.0, 2.2]), mindspore.float32)
+        >>> op = ops.TensorScatterAdd()
+        >>> output = op(input_x, indices, update)
+        >>> print(output)
+        [[ 3.1  0.3  3.6]
+         [ 0.4  0.5 -3.2]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize TensorScatterAdd"""
+        self.init_prim_io_names(inputs=['x', 'indices', 'value'], outputs=['y'])
+
+    def infer_shape(self, x_shape, indices_shape, value_shape):
+        if len(indices_shape) < 2:
+            raise ValueError("For 'TensorScatterAdd', the rank of the indices must > 2.")
+        update_shape = indices_shape[:-1] + x_shape[indices_shape[-1]:]
+        if update_shape != value_shape:
+            raise ValueError("For 'TensorScatterAdd', input value are not match with input indices.")
         return x_shape
 
     def infer_dtype(self, x_dtype, indices_dtype, value_dtype):
@@ -3646,7 +3700,8 @@ class ScatterMax(_ScatterOp):
         ``Ascend`` ``CPU``
 
     Examples:
-        >>> input_x = Parameter(Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32), name="input_x")
+        >>> input_x = Parameter(Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32),
+        ...                     name="input_x")
         >>> indices = Tensor(np.array([[0, 0], [1, 1]]), mindspore.int32)
         >>> updates = Tensor(np.ones([2, 2, 3]) * 88, mindspore.float32)
         >>> scatter_max = ops.ScatterMax()
@@ -3695,7 +3750,8 @@ class ScatterMin(_ScatterOp):
         ``Ascend`` ``CPU``
 
     Examples:
-        >>> input_x = Parameter(Tensor(np.array([[0.0, 1.0, 2.0], [0.0, 0.0, 0.0]]), mindspore.float32), name="input_x")
+        >>> input_x = Parameter(Tensor(np.array([[0.0, 1.0, 2.0], [0.0, 0.0, 0.0]]), mindspore.float32),
+        ...                     name="input_x")
         >>> indices = Tensor(np.array([[0, 0], [1, 1]]), mindspore.int32)
         >>> update = Tensor(np.ones([2, 2, 3]), mindspore.float32)
         >>> scatter_min = ops.ScatterMin()
@@ -4146,7 +4202,8 @@ class DepthToSpace(PrimitiveWithInfer):
         - **x** (Tensor) - The target tensor. It must be a 4-D tensor with shape :math:`(N, C_{in}, H_{in}, W_{in})`.
 
     Outputs:
-        Tensor of shape :math:`(N, C_{in} / \text{block_size}, H_{in} * \text{block_size}, W_{in} * \text{block_size})`.
+        Tensor of shape :math:`(N, C_{in} / \text{block_size}, H_{in} * \text{block_size},
+        W_{in} * \text{block_size})`.
 
     Raises:
         TypeError: If `block_size` is not an int.
@@ -4279,8 +4336,8 @@ class BatchToSpace(PrimitiveWithInfer):
     Divides batch dimension with blocks and interleaves these blocks back into spatial dimensions.
 
     This operation will divide batch dimension N into blocks with block_size, the output tensor's N dimension
-    is the corresponding number of blocks after division. The output tensor's H, W dimension is product of original H, W
-    dimension and block_size with given amount to crop from dimension, respectively.
+    is the corresponding number of blocks after division. The output tensor's H, W dimension is product of
+    original H, W dimension and block_size with given amount to crop from dimension, respectively.
 
     Args:
         block_size (int): The block size of division, has the value not less than 2.
@@ -4470,8 +4527,8 @@ class BatchToSpaceND(PrimitiveWithInfer):
     Divides batch dimension with blocks and interleaves these blocks back into spatial dimensions.
 
     This operation will divide batch dimension N into blocks with block_shape, the output tensor's N dimension
-    is the corresponding number of blocks after division. The output tensor's H, W dimension is product of original H, W
-    dimension and block_shape with given amount to crop from dimension, respectively.
+    is the corresponding number of blocks after division. The output tensor's H, W dimension is product of
+    original H, W dimension and block_shape with given amount to crop from dimension, respectively.
 
     Args:
         block_shape (Union[list(int), tuple(int), int]): The block shape of dividing block with all value greater
@@ -4584,8 +4641,8 @@ class BroadcastTo(Primitive):
             where it will be substituted by the input tensor's shape in that position, see example.
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor. The data type should be one of the following types: float16, float32,
-          int32, int8, uint8.
+        - **input_x** (Tensor) - The input tensor. The data type should be one of the following types:
+          float16, float32, int32, int8, uint8.
 
     Outputs:
         Tensor, with the given `shape` and the same data type as `input_x`.
@@ -5005,7 +5062,7 @@ class Sort(PrimitiveWithInfer):
         TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([[8, 2, 1], [5, 9, 3], [4, 6, 7]]), mindspore.float16)
@@ -5060,7 +5117,7 @@ class EmbeddingLookup(PrimitiveWithCheck):
         ValueError: If length of shape of `input_params` is greater than 2.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> input_params = Tensor(np.array([[8, 9], [10, 11], [12, 13], [14, 15]]), mindspore.float32)
@@ -5154,7 +5211,7 @@ class Identity(PrimitiveWithInfer):
         TypeError: If `x` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([1, 2, 3, 4]), mindspore.int64)

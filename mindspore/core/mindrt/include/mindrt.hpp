@@ -33,9 +33,6 @@ struct MindrtAddress {
 int Initialize(const std::string &tcpUrl, const std::string &tcpUrlAdv = "", const std::string &udpUrl = "",
                const std::string &udpUrlAdv = "", int threadCount = 0);
 
-// brief terminate the threads for current session
-void TerminateCurThreads(int threadCount = 0);
-
 // brief spawn a process to run an actor
 AID Spawn(ActorReference actor, bool sharedThread = true, bool start = true);
 
@@ -43,7 +40,7 @@ AID Spawn(ActorReference actor, bool sharedThread = true, bool start = true);
 void Await(const ActorReference &actor);
 
 // brief get actor with aid
-ActorReference GetActor(const AID &actor);
+ActorBase *GetActor(const AID &actor);
 
 // brief wait for the actor process to exit
 void Await(const AID &actor);

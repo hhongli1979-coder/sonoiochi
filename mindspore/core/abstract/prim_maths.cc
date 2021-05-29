@@ -25,10 +25,12 @@ AbstractBasePtr InferImplMinOrMaxGrad(const AnalysisEnginePtr &, const Primitive
                                       const AbstractBasePtrList &args_spec_list) {
   // Inputs: three tensors.
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 3);
+  const size_t args_size = 3;
+  const size_t dout_index = 2;
+  CheckArgsSize(op_name, args_spec_list, args_size);
   auto input_x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   auto input_y = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
-  auto dout = CheckArg<AbstractTensor>(op_name, args_spec_list, 2);
+  auto dout = CheckArg<AbstractTensor>(op_name, args_spec_list, dout_index);
   (void)CheckTensorsDTypeSame({input_x, input_y, dout}, {kInt, kUInt, kFloat},
                               op_name + "evaluator three inputs should be %s");
 
@@ -197,7 +199,8 @@ AbstractBasePtr InferImplReduceFunc(const AnalysisEnginePtr &, const PrimitivePt
 AbstractBasePtr InferImplBinaryBase(const AnalysisEnginePtr &engine_ptr, const PrimitivePtr &primitive,
                                     const AbstractBasePtrList &args_spec_list) {
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
+  constexpr size_t args_size = 2;
+  CheckArgsSize(op_name, args_spec_list, args_size);
   auto input_x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(input_x);
   MS_EXCEPTION_IF_NULL(input_x->shape());
@@ -269,7 +272,8 @@ AbstractBasePtr InferImplDivNoNan(const AnalysisEnginePtr &engine_ptr, const Pri
 AbstractBasePtr InferImplLinSpace(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const AbstractBasePtrList &args_spec_list) {
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 3);
+  constexpr size_t args_size = 3;
+  CheckArgsSize(op_name, args_spec_list, args_size);
   auto start = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(start);
   MS_EXCEPTION_IF_NULL(start->shape());
@@ -283,19 +287,21 @@ AbstractBasePtr InferImplLinSpace(const AnalysisEnginePtr &, const PrimitivePtr 
   ShapeVector min_shape;
   int64_t num_val = 0;
   // 3rd input is a Tensor when LinSpace is a dynamic shape operator
-  if (args_spec_list[2]->isa<AbstractTensor>()) {
-    auto num = args_spec_list[2]->cast<AbstractTensorPtr>();
+  const size_t tensor_index = 2;
+  auto abs_num = args_spec_list[tensor_index];
+  if (abs_num->isa<AbstractTensor>()) {
+    auto num = abs_num->cast<AbstractTensorPtr>();
     MS_EXCEPTION_IF_NULL(num);
     auto num_value_ptr = num->BuildValue();
     MS_EXCEPTION_IF_NULL(num_value_ptr);
     auto num_tensor = num_value_ptr->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(num_tensor);
     num_val = *static_cast<int64_t *>(num_tensor->data_c());
-  } else if (args_spec_list[2]->isa<AbstractScalar>()) {
-    auto num = args_spec_list[2]->cast<AbstractScalarPtr>();
+  } else if (abs_num->isa<AbstractScalar>()) {
+    auto num = abs_num->cast<AbstractScalarPtr>();
     num_val = GetValue<int64_t>(num->BuildValue());
   } else {
-    MS_LOG(EXCEPTION) << "Invalid abstract type:" << args_spec_list[2]->type_name();
+    MS_LOG(EXCEPTION) << "Invalid abstract type:" << abs_num->type_name();
   }
   shape.emplace_back(num_val);
   if (shape[0] < 0) {
@@ -306,16 +312,6 @@ AbstractBasePtr InferImplLinSpace(const AnalysisEnginePtr &, const PrimitivePtr 
   AbstractTensorPtr ret =
     std::make_shared<AbstractTensor>(start->element(), std::make_shared<Shape>(shape, min_shape, max_shape));
   return ret;
-}
-
-AbstractBasePtr InferImplAddN(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                              const AbstractBasePtrList &args_spec_list) {
-  const std::string op_name = primitive->name();
-  if (args_spec_list.size() < 1) {
-    MS_LOG(EXCEPTION) << "AddN operation must have at least one input.";
-  }
-  auto input = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
-  return input->Broaden();
 }
 
 AbstractBasePtr InferImplMatMul(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -428,7 +424,8 @@ AbstractBasePtr InferImplBatchMatMul(const AnalysisEnginePtr &, const PrimitiveP
         output.push_back(xshp[i]);
       }
     }
-    size_t offset = xshp.size() - 2;
+    const size_t bias = 2;
+    size_t offset = xshp.size() - bias;
     output.push_back(xshp[offset + (transpose_a ? 1 : 0)]);
     output.push_back(yshp[offset + (transpose_b ? 0 : 1)]);
     return;

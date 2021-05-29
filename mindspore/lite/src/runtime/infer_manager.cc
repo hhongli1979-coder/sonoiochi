@@ -23,33 +23,38 @@
 #include "include/errorcode.h"
 #include "nnacl/errorcode.h"
 #include "src/tensorlist.h"
-#include "src/registry/kernel_interface.h"
+#include "include/registry/kernel_interface.h"
 #include "src/kernel_registry.h"
 
 namespace mindspore {
 namespace lite {
 int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
                      const void *primitive, std::set<std::string> &&providers) {
-  std::vector<tensor::MSTensor *> in_tensors;
-  std::copy(inputs.begin(), inputs.end(), std::back_inserter(in_tensors));
-  std::vector<tensor::MSTensor *> out_tensors;
-  std::copy(outputs.begin(), outputs.end(), std::back_inserter(out_tensors));
-  for (auto &&provider : providers) {
-    auto kernel_interface = kernel::RegisterKernelInterface::Instance()->GetKernelInterface(
-      provider, static_cast<const schema::Primitive *>(primitive));
-    if (kernel_interface == nullptr) {
-      continue;
+  std::vector<tensor::MSTensor *> in_tensors(inputs.begin(), inputs.end());
+  std::vector<tensor::MSTensor *> out_tensors(outputs.begin(), outputs.end());
+  auto prim_type = GetPrimitiveType(primitive);
+  std::shared_ptr<kernel::KernelInterface> kernel_interface = nullptr;
+  if (prim_type == schema::PrimitiveType_Custom) {
+    kernel_interface =
+      kernel::RegisterKernelInterface::GetKernelInterface("", static_cast<const schema::Primitive *>(primitive));
+  } else {
+    for (auto &&provider : providers) {
+      kernel_interface = kernel::RegisterKernelInterface::GetKernelInterface(
+        provider, static_cast<const schema::Primitive *>(primitive));
+      if (kernel_interface != nullptr) {
+        break;
+      }
     }
-    auto ret = kernel_interface->Infer(in_tensors, out_tensors, static_cast<const schema::Primitive *>(primitive));
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "provider: " << provider << ", op_type: " << PrimitiveTypeName(GetPrimitiveType(primitive))
-                    << " infer fail!";
-      return ret;
-    }
-    return RET_OK;
   }
-
-  return RET_ERROR;
+  if (kernel_interface == nullptr) {
+    return RET_NOT_SUPPORT;
+  }
+  auto ret = kernel_interface->Infer(in_tensors, out_tensors, static_cast<const schema::Primitive *>(primitive));
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "op_type: " << PrimitiveTypeName(prim_type) << " infer fail!ret: " << ret;
+    return ret;
+  }
+  return RET_OK;
 }
 
 int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,

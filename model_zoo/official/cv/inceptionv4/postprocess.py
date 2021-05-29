@@ -14,13 +14,10 @@
 # ============================================================================
 '''post process for 310 inference'''
 import os
-import argparse
 import numpy as np
 
-parser = argparse.ArgumentParser(description='fasterrcnn_export')
-parser.add_argument("--result_path", type=str, required=True, help="result file path")
-parser.add_argument("--label_file", type=str, required=True, help="label file")
-args = parser.parse_args()
+from src.model_utils.config import config
+
 
 def read_label(label_file):
     f = open(label_file, "r")
@@ -52,7 +49,7 @@ def cal_acc(result_path, label_file):
     print("========step:{}========".format(step))
     print("========sum:{}========".format(sum_a))
     accuracy = sum_a * 100.0 / step
-    print("========accuraty:{}========".format(accuracy))
+    print("========accuracy:{}========".format(accuracy))
 
 if __name__ == "__main__":
-    cal_acc(args.result_path, args.label_file)
+    cal_acc(config.result_path, config.label_file)

@@ -22,6 +22,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <set>
 #include <utility>
 #include "proto/graph.pb.h"
 #include "proto/node_def.pb.h"
@@ -29,7 +30,7 @@
 #include "securec/include/securec.h"
 #include "tools/common/tensor_util.h"
 #include "tools/converter/model_parser.h"
-#include "tools/converter/registry/model_parser_registry.h"
+#include "include/registry/model_parser_registry.h"
 #include "ops/primitive_c.h"
 
 namespace mindspore {
@@ -39,9 +40,9 @@ class TFModelParser : public ModelParser {
   TFModelParser() = default;
   ~TFModelParser() override = default;
 
-  int ParseToFuncGraph(const std::string &modelFile, const std::string &weightFile) override;
+  FuncGraphPtr Parse(const std::string &modelFile, const std::string &weightFile) override;
 
-  int PostAdjust() override;
+  int TFModelPostAdjust(const std::set<FuncGraphPtr> &all_func_graphs);
 
  private:
   static STATUS ConvertConstVariant(const tensorflow::TensorProto &tensor_proto, tensor::TensorPtr *tensor_info);

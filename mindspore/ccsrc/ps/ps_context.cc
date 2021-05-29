@@ -52,7 +52,8 @@ void PSContext::SetPSEnable(bool enabled) {
     server_num_ = std::strtol(common::GetEnv(kEnvPServerNum).c_str(), nullptr, 10);
     scheduler_host_ = common::GetEnv(kEnvSchedulerHost);
     scheduler_port_ = std::strtol(common::GetEnv(kEnvSchedulerPort).c_str(), nullptr, 10);
-    core::ClusterMetadata::instance()->Init(worker_num_, server_num_, scheduler_host_, scheduler_port_);
+    scheduler_manage_port_ = std::strtol(common::GetEnv(kEnvSchedulerManagePort).c_str(), nullptr, 10);
+    cluster_config_ = std::make_unique<core::ClusterConfig>(worker_num_, server_num_, scheduler_host_, scheduler_port_);
   } else {
     MS_LOG(INFO) << "PS mode is disabled.";
     is_worker_ = false;
@@ -117,13 +118,11 @@ bool PSContext::is_scheduler() const {
   return is_sched_;
 }
 
-uint32_t PSContext::initial_worker_num() { return worker_num_; }
+uint32_t PSContext::initial_worker_num() const { return worker_num_; }
 
-uint32_t PSContext::initial_server_num() { return server_num_; }
+uint32_t PSContext::initial_server_num() const { return server_num_; }
 
-std::string PSContext::scheduler_host() { return scheduler_host_; }
-
-uint16_t PSContext::scheduler_port() { return scheduler_port_; }
+std::string PSContext::scheduler_host() const { return scheduler_host_; }
 
 void PSContext::SetPSRankId(int rank_id) { rank_id_ = rank_id; }
 
@@ -304,12 +303,19 @@ void PSContext::set_client_learning_rate(float client_learning_rate) { client_le
 
 float PSContext::client_learning_rate() const { return client_learning_rate_; }
 
-void PSContext::set_secure_aggregation(bool secure_aggregation) { secure_aggregation_ = secure_aggregation; }
-
-bool PSContext::secure_aggregation() const { return secure_aggregation_; }
-
 bool PSContext::enable_ssl() const { return enable_ssl_; }
 
 void PSContext::set_enable_ssl(bool enabled) { enable_ssl_ = enabled; }
+
+core::ClusterConfig &PSContext::cluster_config() {
+  if (cluster_config_ == nullptr) {
+    MS_LOG(EXCEPTION) << "The cluster config is empty.";
+  }
+  return *cluster_config_;
+}
+
+void PSContext::set_scheduler_manage_port(uint16_t sched_port) { scheduler_manage_port_ = sched_port; }
+
+uint16_t PSContext::scheduler_manage_port() const { return scheduler_manage_port_; }
 }  // namespace ps
 }  // namespace mindspore

@@ -36,14 +36,6 @@
 
 namespace mindspore {
 namespace ad {
-struct PrimitiveTotalEqual {
-  bool operator()(PrimitivePtr const &t1, PrimitivePtr const &t2) const {
-    MS_EXCEPTION_IF_NULL(t1);
-    MS_EXCEPTION_IF_NULL(t2);
-    return *t1 == *t2;
-  }
-};
-
 using Registry = std::unordered_map<PrimitivePtr, FuncGraphPtr, PrimitiveHasher, PrimitiveTotalEqual>;
 class KPrim;
 extern KPrim g_k_prims;
@@ -66,7 +58,7 @@ class DFunctor : public std::enable_shared_from_this<DFunctor> {
   // Register functor objects to form a global view.
   void Init(bool is_top = false);
   void Finish();
-  bool IsInScope(const AnfNodePtr &node);
+  bool IsInScope(const AnfNodePtr &node) const;
 
   // Clear resources.
   static void Clear();
@@ -147,6 +139,7 @@ class KPrim {
     bprop_registry_meta_.clear();
     bprop_registry_.clear();
   }
+  FuncGraphPtr GetPossibleBprop(const PrimitivePtr &prim);
 
  private:
   FuncGraphPtr GetBprop(const PrimitivePtr &prim);

@@ -16,7 +16,7 @@
 #include "src/kernel_registry.h"
 #include <utility>
 #include "include/errorcode.h"
-#include "src/registry/register_kernel.h"
+#include "include/registry/register_kernel.h"
 #include "src/ops/populate/populate_register.h"
 #include "src/common/version_manager.h"
 #include "nnacl/pooling_parameter.h"
@@ -135,13 +135,12 @@ int KernelRegistry::GetKernel(const std::vector<Tensor *> &in_tensors, const std
       auto inner_kernel = creator(in_tensors, out_tensors, parameter, ctx, key);
       if (inner_kernel != nullptr) {
         inner_kernel->set_registry_data_type(key.data_type);
-        auto *lite_kernel = new (std::nothrow) kernel::LiteKernel(inner_kernel);
+        std::shared_ptr<kernel::Kernel> shared_kernel(inner_kernel);
+        auto *lite_kernel = new (std::nothrow) kernel::LiteKernel(shared_kernel);
         if (lite_kernel != nullptr) {
           lite_kernel->set_desc(key);
           *kernel = lite_kernel;
           return RET_OK;
-        } else {
-          delete inner_kernel;
         }
       }
       return RET_ERROR;
@@ -149,8 +148,7 @@ int KernelRegistry::GetKernel(const std::vector<Tensor *> &in_tensors, const std
   } else {
     kernel::KernelDesc desc;
     KernelKeyToKernelDesc(key, &desc);
-    auto creator =
-      kernel::RegisterKernel::GetInstance()->GetCreator(desc, static_cast<const schema::Primitive *>(primitive));
+    auto creator = kernel::RegisterKernel::GetCreator(desc, static_cast<const schema::Primitive *>(primitive));
     if (creator == nullptr) {
       return RET_NOT_SUPPORT;
     }
@@ -163,8 +161,6 @@ int KernelRegistry::GetKernel(const std::vector<Tensor *> &in_tensors, const std
         lite_kernel->set_desc(key);
         *kernel = lite_kernel;
         return RET_OK;
-      } else {
-        delete base_kernel;
       }
     }
     return RET_ERROR;

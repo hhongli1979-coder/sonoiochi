@@ -20,7 +20,6 @@ from mindspore._checkparam import Validator
 from mindspore.common.dtype import pytype_to_dtype
 from .. import context, nn
 from ._utils import _exec_datagraph, _get_types_and_shapes, _construct_tensor_list
-from ..nn.wrap import GetNextSingleOp
 from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _to_full_shapes
 from ..ops import operations as P
 
@@ -254,6 +253,8 @@ class DatasetHelper:
     def get_data_info(self):
         return self.iter.get_data_info()
 
+    def get_dynamic_min_max_shape(self):
+        return self.iter.get_dynamic_min_max_shape()
 
 class _DatasetIter:
     """Base iter for dataset helper"""
@@ -283,6 +284,7 @@ class _DatasetIter:
         self.release = dataset.__transfer_dataset__.release
         self.continue_send = dataset.__transfer_dataset__.continue_send
         self.get_data_info = dataset.__transfer_dataset__.get_data_info
+        self.get_dynamic_min_max_shape = dataset.__transfer_dataset__.get_dynamic_min_max_shape
         self.dataset_types, self.dataset_shapes = _get_types_and_shapes(dataset)
 
     def __iter__(self):
@@ -345,7 +347,7 @@ class _DatasetIterGE(_DatasetIter):
 
 
 class _DatasetIterPyNative(_DatasetIter):
-    """Iter for MS(enable_loop_sink=False)."""
+    """Iter for context (mode=PYNATIVE_MODE)."""
 
     def __init__(self, dataset, sink_size, epoch_num):
         super().__init__(dataset, sink_size, epoch_num)
@@ -377,20 +379,6 @@ class _DatasetIterMSLoopSink(_DatasetIter):
             return tuple()
 
         self.op = op
-
-
-class _DatasetIterMS(_DatasetIter):
-    """Iter for MS(enable_loop_sink=False)."""
-
-    def __init__(self, dataset, sink_size, epoch_num):
-        super().__init__(dataset, sink_size, epoch_num)
-        if sink_size > 0:
-            self.sink_count = sink_size
-        else:
-            self.sink_count = dataset.get_dataset_size()
-
-        queue_name = dataset.__transfer_dataset__.queue_name
-        self.op = GetNextSingleOp(self.dataset_types, self.dataset_shapes, queue_name)
 
 
 class _DatasetIterPSServer(_DatasetIter):

@@ -307,7 +307,8 @@ bool CombineLikeGraphs(const ResourcePtr &res) {
       (void)new_node_inputs.insert(new_node_inputs.end(), fvs.begin(), fvs.end());
       AnfNodePtr out = g->NewCNodeBefore(g->get_return(), new_node_inputs);
       g->set_output(out);
-      MS_LOG(DEBUG) << "Combine graph newout:" << out->DebugString(4);
+      const int recursive_level = 4;
+      MS_LOG(DEBUG) << "Combine graph newout:" << out->DebugString(recursive_level);
     }
     MS_LOG(DEBUG) << "End combine graph:" << it.first;
   }
@@ -522,6 +523,7 @@ bool TaskEmitAction(const ResourcePtr &res) {
     MS_LOG(EXCEPTION) << "TaskEmit args error";
   }
   FuncGraphPtr func_graph = res->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
   auto bc_ptr = res->results()[kBackend].cast<compile::BackendPtr>();
   auto context_ptr = MsContext::GetInstance();
   std::string backend = MsContext::GetInstance()->backend_policy();
@@ -610,7 +612,7 @@ bool ExecuteAction(const ResourcePtr &res) {
 }
 
 #if (ENABLE_CPU && !_WIN32)
-bool StartPSWorkerAction(const ResourcePtr &res) {
+bool StartPSWorkerAction(const ResourcePtr &) {
   ps::Worker::GetInstance().Run();
   return true;
 }

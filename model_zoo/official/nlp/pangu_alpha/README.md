@@ -70,17 +70,18 @@ python src/preprocess.py --input_glob  data/*.txt
 
 ## Run Training
 
-After installing MindSpore via the official website, you can start training as follows:
+After installing MindSpore via the official website, you can start training 2.6B model
+on 8 cards as follows:
 
 ```bash
 
 # run distributed training example
 
-bash scripts/run_distribute_training.sh /path/dataset /path/hccl.json 8
+bash scripts/run_distribute_training.sh /path/dataset /path/hccl.json 8 fp32
 
 ```
 
-We recommend to run the code on 32 Ascend cards.
+We recommend to run the code on 32 Ascend cards for training 13B models.
 
 For distributed training, an hccl configuration file with JSON format needs to be created in advance.
 Please follow the instructions in the link below:
@@ -96,13 +97,56 @@ Please refer to the [website](https://git.openi.org.cn/PCL-Platform.Intelligence
 - checkpint file: \*.part\[0-4\] and *.npy under the same parameter size
 - strategy file: a file described how the parameters are sliced across different devices.
 
-### Run Prediction
+Here we suppose the downloaded checkpoint, tokenizer and strategy file is organized as follows:
+
+```shell
+ckpts
+├── checkpoint_file
+│   ├── filtered_*.ckpt
+│   ├── word_embedding.npy
+│   ├── top_query_embedding.npy
+│   └── position_embedding.npy
+├── strategy_load_ckpt
+│   └── strategy.ckpt
+└── tokenizer
+    ├── vocab10.model
+    └── vocab10.vocab
+```
+
+### Run Prediction on Distributed mode
+
+The following script will run prediction on 8 Ascend cards.
 
 ```bash
-$FILE_PATH=/home/your_path
+$FILE_PATH=/home/your_path/ckpts
 bash scripts/run_distribute_predict.sh 8 /home/config/rank_table_8p.json ${FILE_PATH}/strategy_load_ckpt/strategy.ckpt \
-${FILE_PATH}/tokenizer/  ${FILE_PATH}/checkpoint_file filitered 2.6B
+${FILE_PATH}/tokenizer/  ${FILE_PATH}/checkpoint_file filitered 2.6B fp32
 ```
+
+### Run Prediction Using One Device
+
+The following script will run prediction on 1 Ascend cards. The difference is the net is initialized with float16 type.
+And the rank_table should be configured to one device.
+
+```bash
+$FILE_PATH=/home/your_path/ckpts
+bash scripts/run_distribute_predict.sh 1 /home/config/rank_table_1p.json ${FILE_PATH}/strategy_load_ckpt/strategy.ckpt \
+${FILE_PATH}/tokenizer/  ${FILE_PATH}/checkpoint_file filitered 2.6B fp16
+```
+
+### Run Serving
+
+In directory serving:
+
+- Download [PanGu-Alpha tokenizer repository](https://git.openi.org.cn/PCL-Platform.Intelligence/PanGu-Alpha.git) and copy pangu-alpha/tokenizer to directory flask/tokenizer.
+- Pip install MindSpore and MindSpore Serving 1.2 whl package.
+- Pip install flask, flask-apscheduler, jieba, sentencepiece whl package.
+- Edit server_agent.py and update the path of pangu-alpha models.
+- Run 'bash start_pangu.sh' to start new execution.
+- Wait for serving to start successfully: observe the serving_server.log file until the message "Serving master: wait for Ctrl+C to exit" is output.
+- If any error happened, log can be viewed in serving_server.log, serving_agent.log and flask.log.
+- If anything all right, access address {ip}:5000 in one browser.
+- Run 'bash stop_pangu.sh' to stop the existing execution.
 
 # [Script Description](#contents)
 
@@ -138,3 +182,9 @@ Please check the official [homepage](https://gitee.com/mindspore/mindspore/tree/
 - mindspore 1.2
 - jieba 0.42.1
 - sentencepiece 0.1.94
+
+For Serving and flask server, extra requirements:
+
+- MindSpore Serving 1.2
+- flask-apscheduler 1.12.2
+- flask 1.1.2

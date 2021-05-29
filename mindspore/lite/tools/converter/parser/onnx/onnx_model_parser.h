@@ -29,7 +29,7 @@
 #include <unordered_map>
 #include "securec/include/securec.h"
 #include "tools/converter/model_parser.h"
-#include "tools/converter/registry/model_parser_registry.h"
+#include "include/registry/model_parser_registry.h"
 #include "tools/converter/parser/onnx/onnx_node_parser_registry.h"
 #include "proto/onnx.pb.h"
 #include "schema/inner/model_generated.h"
@@ -42,9 +42,9 @@ class OnnxModelParser : public ModelParser {
 
   ~OnnxModelParser() override = default;
 
-  int ParseToFuncGraph(const std::string &model_file, const std::string &weight_file) override;
+  FuncGraphPtr Parse(const std::string &model_file, const std::string &weight_file) override;
 
-  int PostAdjust() override;
+  int OnnxModelPostAdjust(const std::set<FuncGraphPtr> &all_func_graphs);
 
   static TypeId GetDataTypeFromOnnx(onnx::TensorProto_DataType onnx_type);
   static STATUS CopyOnnxTensorData(const onnx::TensorProto &onnx_const_tensor,

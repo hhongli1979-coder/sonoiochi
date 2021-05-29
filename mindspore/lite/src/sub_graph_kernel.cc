@@ -97,18 +97,23 @@ int SubGraphKernel::ReSize() {
       MS_LOG(ERROR) << "all nodes in should be kernel";
       return RET_ERROR;
     }
-    auto parameter = kernel->op_parameter();
-    if (parameter == nullptr) {
-      MS_LOG(ERROR) << "kernel(" << kernel->name() << ")'s op_parameter is nullptr!";
-      return RET_ERROR;
-    }
     std::vector<lite::Tensor *> inputs = kernel->in_tensors();
     std::vector<lite::Tensor *> outputs = kernel->out_tensors();
     for (auto &output : outputs) {
       output->FreeData();
     }
+    auto ret =
+      lite::KernelInferShape(inputs, outputs, kernel->kernel()->primitive(),
+                             static_cast<const lite::InnerContext *>(kernel->kernel()->context())->GetProviders());
+    if (ret == lite::RET_NOT_SUPPORT) {
+      auto parameter = kernel->op_parameter();
+      if (parameter == nullptr) {
+        MS_LOG(ERROR) << "kernel(" << kernel->name() << ")'s op_parameter is nullptr!";
+        return RET_ERROR;
+      }
+      ret = lite::KernelInferShape(inputs, outputs, parameter);
+    }
 
-    auto ret = lite::KernelInferShape(inputs, outputs, parameter);
     if (ret == RET_INFER_INVALID) {
       MS_LOG(INFO) << "InferShape shouldn't be done before runtime, type:"
                    << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(kernel->type()))
@@ -228,6 +233,9 @@ int CpuFp16SubGraph::Float32TensorToFloat16Tensor(lite::Tensor *tensor) {
   }
   MS_ASSERT(tensor->data_c() != nullptr);
   Float32ToFloat16_fp16_handler(float32_data, tensor->data_c(), tensor->ElementsNum());
+  if (tensor->allocator() != nullptr) {
+    tensor->allocator()->SetRefCount(tensor->data_c(), tensor->allocator()->RefCount(float32_data));
+  }
   auto *data_store =
     DataStore::CreateDataStore(float32_data, own_data, tensor->allocator(), this->Context()->allocator.get());
   if (data_store == nullptr) {
@@ -259,6 +267,7 @@ int CpuFp16SubGraph::Float16TensorToFloat32Tensor(lite::Tensor *tensor) {
   MS_ASSERT(tensor->data_c() != nullptr);
   Float16ToFloat32_fp16_handler(float16_data, tensor->data_c(), tensor->ElementsNum());
   if (tensor->allocator() != nullptr) {
+    tensor->allocator()->SetRefCount(tensor->data_c(), tensor->allocator()->RefCount(float16_data));
     tensor->allocator()->Free(float16_data);
   } else {
     free(float16_data);

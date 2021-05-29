@@ -21,6 +21,7 @@
 #include <vector>
 #include <memory>
 #include "runtime/device/device_address.h"
+#include "runtime/device/bucket.h"
 #include "backend/session/kernel_graph.h"
 #include "backend/session/anf_runtime_algorithm.h"
 
@@ -86,7 +87,7 @@ class DeviceContext {
   virtual void CreateKernel(const std::vector<CNodePtr> &nodes) const = 0;
 
   // Launch a kernel via 'KernelMod' of the kernel.
-  virtual bool LaunchKernel(KernelMod *kernel_mod, const std::vector<AddressPtr> &inputs,
+  virtual bool LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
                             const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs) const = 0;
 
   // Synchronize stream, device such as GPU and Ascend need stream to launch kernel asynchronously,
@@ -96,6 +97,10 @@ class DeviceContext {
 
   // Get device_context_key_ to obtain device name and device id.
   const DeviceContextKey &device_context_key() const { return device_context_key_; }
+
+  // Create and initialize bucket for every allreduce operator. Bucket is used in PyNative distributed training mode,
+  // one bucket handles all resource to launch and sync allreduce operator.
+  virtual std::shared_ptr<Bucket> CreateBucket(uint32_t bucket_id, uint32_t bucket_size) const { return nullptr; }
 
  protected:
   DeviceContextKey device_context_key_;

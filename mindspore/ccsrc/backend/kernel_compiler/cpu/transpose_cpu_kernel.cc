@@ -21,6 +21,7 @@
 #include "common/thread_pool.h"
 #include "nnacl/fp32/transpose_fp32.h"
 #include "nnacl/int8/transpose_int8.h"
+#include "nnacl/errorcode.h"
 
 namespace mindspore {
 namespace kernel {
@@ -34,7 +35,7 @@ void TransposeCPUFwdKernel::InitKernel(const CNodePtr &kernel_node) {
   if (dtype_ == kTypeUnknown) {
     dtype_ = AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, 0);
   }
-  if (axes_.size() > MAX_SHAPE_SIZE) {
+  if (axes_.size() > MAX_TRANSPOSE_DIM_SIZE) {
     MS_LOG(EXCEPTION) << "Transpose support max dimension is " << MAX_SHAPE_SIZE << "D, but got " << axes_.size()
                       << "D.";
   }
@@ -72,7 +73,7 @@ void TransposeCPUFwdKernel::InitKernel(const CNodePtr &kernel_node) {
 }
 
 bool TransposeCPUFwdKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                   const std::vector<kernel::AddressPtr> & /*workspace*/,
+                                   const std::vector<kernel::AddressPtr> &,
                                    const std::vector<kernel::AddressPtr> &outputs) {
   launch_func_(this, inputs, outputs);
   return true;
@@ -89,27 +90,31 @@ void TransposeCPUFwdKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
     output_shape[i] = SizeToInt(output_shape_[i]);
   }
 
-  if (axes_.size() <= MAX_TRANSPOSE_DIM_SIZE) {
+  if (axes_.size() <= DIMENSION_6D) {
+    int res = NNACL_OK;
     if constexpr (std::is_same_v<T, int8_t>) {
-      DoTransposeInt8(input_addr, output_addr, output_shape, &transpose_param_);
+      res = DoTransposeInt8(input_addr, output_addr, output_shape, &transpose_param_);
     } else if constexpr (std::is_same_v<T, int16_t>) {
-      DoTransposeInt16(input_addr, output_addr, output_shape, &transpose_param_);
+      res = DoTransposeInt16(input_addr, output_addr, output_shape, &transpose_param_);
     } else if constexpr (std::is_same_v<T, int32_t>) {
-      DoTransposeInt32(input_addr, output_addr, output_shape, &transpose_param_);
+      res = DoTransposeInt32(input_addr, output_addr, output_shape, &transpose_param_);
     } else if constexpr (std::is_same_v<T, int64_t>) {
-      DoTransposeInt64(input_addr, output_addr, output_shape, &transpose_param_);
+      res = DoTransposeInt64(input_addr, output_addr, output_shape, &transpose_param_);
     } else if constexpr (std::is_same_v<T, uint8_t>) {
-      DoTransposeUInt8(input_addr, output_addr, output_shape, &transpose_param_);
+      res = DoTransposeUInt8(input_addr, output_addr, output_shape, &transpose_param_);
     } else if constexpr (std::is_same_v<T, uint16_t>) {
-      DoTransposeUInt16(input_addr, output_addr, output_shape, &transpose_param_);
+      res = DoTransposeUInt16(input_addr, output_addr, output_shape, &transpose_param_);
     } else if constexpr (std::is_same_v<T, uint32_t>) {
-      DoTransposeUInt32(input_addr, output_addr, output_shape, &transpose_param_);
+      res = DoTransposeUInt32(input_addr, output_addr, output_shape, &transpose_param_);
     } else if constexpr (std::is_same_v<T, uint64_t>) {
-      DoTransposeUInt64(input_addr, output_addr, output_shape, &transpose_param_);
+      res = DoTransposeUInt64(input_addr, output_addr, output_shape, &transpose_param_);
     } else if constexpr (std::is_same_v<T, float>) {
-      DoTransposeFp32(input_addr, output_addr, output_shape, &transpose_param_);
+      res = DoTransposeFp32(input_addr, output_addr, output_shape, &transpose_param_);
     } else if constexpr (std::is_same_v<T, bool>) {
-      DoTransposeBool(input_addr, output_addr, output_shape, &transpose_param_);
+      res = DoTransposeBool(input_addr, output_addr, output_shape, &transpose_param_);
+    }
+    if (res != NNACL_OK) {
+      MS_LOG(ERROR) << "Transpose run failed";
     }
   } else {
     size_t data_count = (inputs[0]->size) / sizeof(T);
@@ -122,18 +127,9 @@ void TransposeCPUFwdKernel::ParallelRun(const T *input_addr, T *output_addr, con
   auto max_thread_num = common::ThreadPool::GetInstance().GetSyncRunThreadNum();
   const float block_size = 128.0;
   size_t thread_num = count < block_size * max_thread_num ? std::ceil(count / block_size) : max_thread_num;
-  int dims = SizeToInt(axes_.size());
-  int *size = new int[dims];
-  size[dims - 1] = 1;
-  for (int i = dims - 1; i > 0; i--) {
-    size[i - 1] = size[i] * output_shape_[i];
-  }
-  int **position = new int *[thread_num];
-  for (size_t i = 0; i < thread_num; ++i) {
-    position[i] = new int[dims];
-  }
   std::vector<common::Task> tasks;
-  std::function<void(const T *, T *, const int *, int *, int *, TransposeParameter *, int, int)> TransposeDims;
+  std::function<void(const T *, T *, const int *, TransposeParameter *, int, int)> TransposeDims;
+
   if constexpr (std::is_same_v<T, int8_t>) {
     TransposeDims = &TransposeDimsInt8;
   } else if constexpr (std::is_same_v<T, int16_t>) {
@@ -157,15 +153,12 @@ void TransposeCPUFwdKernel::ParallelRun(const T *input_addr, T *output_addr, con
   }
   for (int task_id = 0; task_id < SizeToInt(thread_num); ++task_id) {
     auto task = [&, task_id, thread_num]() {
-      TransposeDims(input_addr, output_addr, output_shape, size, position[task_id], &transpose_param_, task_id,
-                    SizeToInt(thread_num));
+      TransposeDims(input_addr, output_addr, output_shape, &transpose_param_, task_id, SizeToInt(thread_num));
       return common::SUCCESS;
     };
     tasks.emplace_back(task);
   }
   common::ThreadPool::GetInstance().SyncRun(tasks);
-  delete[] size;
-  delete[] position;
 }
 }  // namespace kernel
 }  // namespace mindspore

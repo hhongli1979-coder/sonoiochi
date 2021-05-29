@@ -41,7 +41,7 @@ from model_utils.config import config
 from model_utils.device_adapter import get_device_id, get_device_num, get_rank_id
 
 mindspore.common.seed.set_seed(1)
-context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=False,
+context.set_context(mode=context.GRAPH_MODE, device_target=config.device_target, save_graphs=False,
                     device_id=get_device_id(), reserve_class_name_in_scope=False, enable_auto_mixed_precision=False)
 
 class DistributedHelper(Cell):
@@ -258,7 +258,10 @@ def run_train():
                    weight_decay=config.weight_decay)
     scale_manager = DynamicLossScaleManager(init_loss_scale=config.dynamic_init_loss_scale, scale_factor=2,
                                             scale_window=2000)
-    model = Model(train_net, optimizer=opt, metrics=None, loss_scale_manager=scale_manager)
+    if config.device_target == "Ascend":
+        model = Model(train_net, optimizer=opt, metrics=None, loss_scale_manager=scale_manager)
+    elif config.device_target == "CPU":
+        model = Model(train_net, optimizer=opt, metrics=None, loss_scale_manager=None)
 
     save_checkpoint_steps = config.ckpt_steps
     config.logger.info('save_checkpoint_steps: %d', save_checkpoint_steps)
@@ -268,13 +271,19 @@ def run_train():
         keep_checkpoint_max = config.max_ckpts
     config.logger.info('keep_checkpoint_max: %d', keep_checkpoint_max)
 
-    ckpt_config = CheckpointConfig(save_checkpoint_steps=save_checkpoint_steps, keep_checkpoint_max=keep_checkpoint_max)
-    config.logger.info('max_epoch_train: %d', config.max_epoch)
-    ckpt_cb = ModelCheckpoint(config=ckpt_config, directory=config.ckpt_path, prefix='{}'.format(config.local_rank))
+    callback_list = []
     config.epoch_cnt = 0
     progress_cb = ProgressMonitor(config)
+    callback_list.append(progress_cb)
+    if config.local_rank % 8 == 0:
+        ckpt_config = CheckpointConfig(save_checkpoint_steps=save_checkpoint_steps,
+                                       keep_checkpoint_max=keep_checkpoint_max)
+        config.logger.info('max_epoch_train: %d', config.max_epoch)
+        ckpt_cb = ModelCheckpoint(config=ckpt_config, directory=config.ckpt_path, prefix='{}'.format(config.local_rank))
+        callback_list.append(ckpt_cb)
+
     new_epoch_train = config.max_epoch * steps_per_epoch // config.log_interval
-    model.train(new_epoch_train, de_dataset, callbacks=[progress_cb, ckpt_cb], sink_size=config.log_interval)
+    model.train(new_epoch_train, de_dataset, callbacks=callback_list, sink_size=config.log_interval)
 
 
 if __name__ == "__main__":

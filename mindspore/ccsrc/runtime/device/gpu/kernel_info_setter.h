@@ -32,6 +32,7 @@ namespace mindspore {
 namespace device {
 namespace gpu {
 const size_t kAllPositions = SIZE_MAX;
+const size_t kFormatTransformDimension = 4;
 
 // Map<opName, (inputFormatPosition, outputFormatPosition)>, used for getting the inserted position of format transform.
 // If the inserted position is kAllPositions, then insert all the positions, because the input or output numbers of
@@ -62,6 +63,7 @@ static std::map<std::string, std::pair<std::vector<size_t>, std::vector<size_t>>
   {kTensorAddOpName, {{0, 1}, {0}}},
   {prim::kPrimConcat->name(), {{kAllPositions}, {0}}},
   {prim::kPrimAddN->name(), {{kAllPositions}, {0}}},
+  {prim::kPrimSplit->name(), {{0}, {kAllPositions}}},
 };
 
 void SetKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type = KernelType::UNKNOWN_KERNEL_TYPE);

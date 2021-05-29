@@ -268,6 +268,7 @@ def _add_umonad_umonad(x, y):
    """
     return x
 
+
 @_add_backward.register("IOMonad", "IOMonad")
 def _add_iomonad_iomonad(x, y):
     """
@@ -281,6 +282,7 @@ def _add_iomonad_iomonad(x, y):
        Monad, the dtype is same as x.
    """
     return x
+
 
 @_add_backward.register("RowTensor", "Tensor")
 def _add_rowtensor_tensor(x, y):
@@ -296,5 +298,18 @@ def _add_rowtensor_tensor(x, y):
    """
     return x + y
 
+@_add_backward.register("None", "None")
+def _add_nonetensor_tensor(x, y):
+    """
+   Adds None and None.
+
+   Args:
+       x (None): x
+       y (None): y
+
+   Returns:
+       None.
+   """
+    return x + y
 
 hyper_add = base.HyperMap(_add_backward)
