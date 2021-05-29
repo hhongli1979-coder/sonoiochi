@@ -1,13 +1,27 @@
+
+# Copyright 2020 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""
+test sparse attention
+"""
+import numpy as np
 import mindspore.context as context
 import mindspore.nn as nn
 import mindspore.ops as ops
-import numpy as np
-# Import the definition of the CusSquare primtive.
-from cus_dsd_back import DSDGrad
-from matmul_dds import CusMatmulDDS
-from matmul_dds_grad import CusMatmulDDSGrad
 from mindspore import Tensor
-from mindspore.ops._op_impl._custom_op.cus_dsd import DSDMatmul
+from mindspore.ops.operations._sparse_attention_ops import DSDMatmul, DSDGrad, CusMatmulDDS, CusMatmulDDSGrad
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
@@ -594,8 +608,8 @@ def test_net2():
     #                                    local_prob_test_b1_h1_grad, global_prob_test_b1_h1_grad)
 
     matmul_dds_grad = NetDDSBack()
-    dq, dk = matmul_dds_grad1(Tensor(q), Tensor(k), Tensor(local_prob), Tensor(global_prob),
-                              Tensor(local_prob), Tensor(global_prob))
+    dq, dk = matmul_dds_grad(Tensor(q), Tensor(k), Tensor(local_prob), Tensor(global_prob),
+                             Tensor(local_prob), Tensor(global_prob))
     dq_np = dq.asnumpy()
     dk_np = dk.asnumpy()
     np.save('lc_out.npy', dq_np)
