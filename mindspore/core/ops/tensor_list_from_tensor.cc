@@ -38,13 +38,12 @@ abstract::ShapePtr TensorListFromTensorInferShape(const PrimitivePtr &primitive,
   if (input1 == nullptr) {
     MS_LOG(ERROR) << "input1 is nullptr";
   }
+
   std::vector<int64_t> infer_shape = {1, dim0};
   return std::make_shared<abstract::Shape>(infer_shape);
 }
 
-TypePtr TensorListFromTensorInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  return kTensorType;
-}
+TypePtr TensorListFromTensorInferType(const std::vector<AbstractBasePtr> &input_args) { return kTensorType; }
 }  // namespace
 
 void TensorListFromTensor::Init(const int64_t element_dtype, const int64_t shape_type) {
@@ -72,7 +71,7 @@ void TensorListFromTensor::set_shape_type(const int64_t shape_type) {
 
 AbstractBasePtr TensorListFromTensorInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                           const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(TensorListFromTensorInferType(primitive, input_args),
+  return std::make_shared<abstract::AbstractTensor>(TensorListFromTensorInferType(input_args),
                                                     TensorListFromTensorInferShape(primitive, input_args)->shape());
 }
 REGISTER_PRIMITIVE_C(kNameTensorListFromTensor, TensorListFromTensor);
