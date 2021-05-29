@@ -99,6 +99,7 @@ class SiameseAlexNet(nn.Cell):
                                       self.conv5,
                                       ])
     def construct(self, x, y):
+        """network construct"""
         if self.training:
             x = n_p.squeeze(x)
             y = n_p.squeeze(y)
@@ -140,7 +141,7 @@ class SiameseAlexNet(nn.Cell):
         return score
 
     def _create_gt_mask(self, shape):
-        """crete lable """
+        """crete label """
         # same for all pairs
         h, w = shape
         y = np.arange(h, dtype=np.float32) - (h - 1) / 2.

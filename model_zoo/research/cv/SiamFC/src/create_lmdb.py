@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""strat create lmdb"""
+"""start create lmdb"""
 import os
 import hashlib
 import functools

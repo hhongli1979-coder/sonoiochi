@@ -26,7 +26,7 @@ class ImagnetVIDDataset():
         Args:
             db : lmdb file
             video_names : all video name
-            data_dir : the location of iamge pair
+            data_dir : the location of image pair
             z_transforms : the transforms list used in exemplar
             x_transforms : the transforms list used in instance
             training : status of training
@@ -69,7 +69,7 @@ class ImagnetVIDDataset():
                 low_idx : the  minimum of id
                 high_idx : the max of id
                 s_type : choose different distribution. "uniform", "sqrt", "linear"
-                can be choosen
+                can be chosen
 
         """
         weights = list(range(low_idx, high_idx))

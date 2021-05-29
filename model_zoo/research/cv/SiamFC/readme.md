@@ -17,12 +17,14 @@
         - [Evaluation Performance](#evaluation-performance)
 
 # [SiamFC Description](#Contents)
+
 Siamfc proposes a new full convolution twin network as the basic tracking algorithm, which is trained end-to-end on ilsvrc15 target tracking video data set. Our tracker exceeds the real-time requirement in frame rate. Although it is very simple, it achieves the best performance on multiple benchmarks.
 
 [paper](https://arxiv.org/pdf/1606.09549.pdf)  Luca Bertinetto Jack Valmadre Jo˜ao F. Henriques Andrea Vedaldi Philip H. S. Torr
 Department of Engineering Science, University of Oxford
 
 # [Model Architecture](#Contents)
+
 Siamfc first uses full convolution alexnet for feature extraction online and offline, and uses twin network to train the template and background respectively. On line, after getting the box of the first frame, it carries out centrrop, and then loads checkpoint to track the subsequent frames. In order to find the box, it needs to carry out a series of penalties on the score graph, Finally, the final prediction point is obtained by twice trilinear interpolation.
 
 # [Dataset](#Contents)
@@ -30,29 +32,28 @@ Siamfc first uses full convolution alexnet for feature extraction online and off
 used Dataset :[ILSVRC2015-VID](http://bvisionweb1.cs.unc.edu/ilsvrc2015/ILSVRC2015_VID.tar.gz)
 
 - Dataset size : 85GB ,total 30 type
-  - Training set: a total of 3862 videos and their corresponding frame pictures and box positions
-  - Verification set: 555 videos and corresponding pictures and box locations
-  - Test set: a total of 973 videos and corresponding pictures and box locations
+    - Training set: a total of 3862 videos and their corresponding frame pictures and box positions
+    - Verification set: 555 videos and corresponding pictures and box locations
+    - Test set: a total of 973 videos and corresponding pictures and box locations
 - Data format: the image is in h*w*C format, the box position includes the coordinates of the lower left corner and the upper right corner, the format is XML, and the XML needs to be parsed
 
 # [Environmental requirements](#Contents)
 
 - Hardware :(Ascend)
-  -  Prepare ascend processor to build hardware environment
+    - Prepare ascend processor to build hardware environment
 - frame:
-  - [Mindspore](https://www.mindspore.cn/install)
+    - [Mindspore](https://www.mindspore.cn/install)
 - For details, please refer to the following resources:
-  - [MindSpore course](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore course](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
 - more API
-  - got10k toolkit
-  - opencv
-  - lmdb
+    - got10k toolkit
+    - opencv
+    - lmdb
 
 # [quick start](#Contents)
 
 After installing mindspree through the official website, you can follow the following steps to train and evaluate:
-
 
 - Run the python script to preprocess the data set
 
@@ -77,15 +78,14 @@ This example is single card training, or multi card training. The training scrip
 
 - Run the script for evaluation
 
-python eval.py，need got10k toolkit,the dataset is OTB2013(50) or OTB2015(100) 
-
+python eval.py,need got10k toolkit,the dataset is OTB2013(50) or OTB2015(100)
 
 # [Script description](#Contents)
 
 ## Script and sample code
 
-```
-    ├── SiamFc
+```python
+    ├── SiamFC
         ├── README.md                    // Notes on siamfc
         ├── create_dataset_ILSVRC.py     // Create dataset
         ├── create_lmdb.py  //Create LMDB
@@ -97,11 +97,11 @@ python eval.py，need got10k toolkit,the dataset is OTB2013(50) or OTB2015(100)
         │   ├──alexnet.py             // Create dataset
         │   ├──config.py              // Alexnet architecture
         │   ├──custom_transforms.py   //Data set processing
-        │   ├──dataset.py	           //GeneratorDataset
-        │   ├──Groupconv.py	  //Mindpore does not support group convolution at present. This is an alternative
-        │   ├──lr_generator.py		  //Dynamic learning rate
-        │   ├──tracker.py			  //Trace script
-        │   ├──utils.py              // utils
+        │   ├──dataset.py            //GeneratorDataset
+        │   ├──Groupconv.py        //Mindpore does not support group convolution at present. This is an alternative
+        │   ├──lr_generator.py       //Dynamic learning rate
+        │   ├──tracker.py           //Trace script
+        │   ├──utils.py             // utils
         ├── train.py               // Training script
         ├── eval.py               //  Evaluation script
 ```
@@ -127,13 +127,13 @@ python train.py and config.py The main parameters are as follows:
 
 - Running in ascend processor environment
 
-```
+```bash
   python train.py  
 ```
 
 - After training, the loss value is as follows:
 
-```
+```bash
   grep "loss is " log
   epoch: 1 step: 1, loss is 1.14123213
   ...
@@ -147,7 +147,7 @@ python train.py and config.py The main parameters are as follows:
 
 - After training, the loss value is as follows:
 
-```
+```bash
   grep "loss is " log:
   epoch: 30 step: 1, loss is 0.12534634
   ...
@@ -162,7 +162,7 @@ Check the checkpoint path used for evaluation before running the following comma
 
 - Running in ascend processor environment
 
-```
+```bash
 python eval.py
 
      The results were as follows:
@@ -188,4 +188,3 @@ python eval.py
 |total time        |about 5 hours    |
 |Script URL        |https://git.openi.org.cn/OpenModelZoo/SiamFC   |
 |Random number seed         |set_seed = 1234     |
-   
