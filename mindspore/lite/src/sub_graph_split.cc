@@ -149,9 +149,7 @@ void SearchSubGraph::ConvertSubGraphToModel() {
       continue;
     }
 
-#ifdef SUBGRAPH_SPLIT
     DeviceType device_type = subgraph.device_;
-#endif
     int new_sub_index = model_->sub_graphs_.size();
     int partial_index = model_->all_nodes_.size();
 
@@ -177,9 +175,7 @@ void SearchSubGraph::ConvertSubGraphToModel() {
       new_sub_graph->node_indices_.push_back(node_index);
       VectorErase(&main_graphs->node_indices_, node_index);
       VectorErase(&subgraph.nodes_, node_index);
-#ifdef SUBGRAPH_SPLIT
       model_->all_nodes_[node_index]->device_type_ = device_type;
-#endif
     }
 
     for (uint32_t head_index : subgraph.heads_) {
@@ -209,11 +205,13 @@ void SearchSubGraph::ConvertSubGraphToModel() {
     model_->all_nodes_.push_back(std::move(new_partial_node));
     model_->sub_graphs_.push_back(std::move(new_sub_graph));
   }
+
+  sub_graphs_.clear();
   return;
 }
 
 bool SearchSubGraph::IsNodeSubGraphHead(uint32_t node_index, const std::vector<uint32_t> &ready_nodes) {
-  std::vector<uint32_t> output_indexes = node_list_[node_index]->output_indices_;
+  std::vector<uint32_t> output_indexes = node_list_.at(node_index)->output_indices_;
   std::vector<uint32_t> output_nodes;
   for (uint32_t out_t : output_indexes) {
     std::vector<uint32_t> cur_nodes = tensors_[out_t].in_nodes_;
@@ -232,7 +230,7 @@ void SearchSubGraph::InsertNode(uint32_t index, Subgraph *subgraph) {
     return;
   }
 
-  Model::Node *node = node_list_[index];
+  Model::Node *node = node_list_.at(index);
   if (node == nullptr) {
     return;
   }
@@ -267,13 +265,13 @@ void SearchSubGraph::InsertNode(uint32_t index, Subgraph *subgraph) {
     return;
   }
 
-  if (find(output_nodes_.begin(), output_nodes_.end(), index) != output_nodes_.end()) {
+  if (find(output_nodes_->begin(), output_nodes_->end(), index) != output_nodes_->end()) {
     subgraph->ends_.push_back(index);
   }
 
   /* node insert in current subgraph */
   subgraph->nodes_.insert(subgraph->nodes_.begin(), index);
-  node_list_[index] = nullptr;
+  node_list_.at(index) = nullptr;
 
   /* search for next node */
   for (uint32_t in : input) {
@@ -285,8 +283,9 @@ void SearchSubGraph::InsertNode(uint32_t index, Subgraph *subgraph) {
   return;
 }
 
-void SearchSubGraph::InitSearchSubGraph() {
-  for (uint32_t out : output_nodes_) {
+void SearchSubGraph::InitSearchSubGraphByOutput() {
+  node_list_ = model_->all_nodes_;
+  for (uint32_t out : *output_nodes_) {
     Subgraph subgraph;
 
     InsertNode(out, &subgraph);
@@ -295,6 +294,8 @@ void SearchSubGraph::InitSearchSubGraph() {
   }
   return;
 }
+
+void SearchSubGraph::InitSearchSubGraphByMiddle() { return; }
 
 void SearchSubGraph::InitSearchTensor() {
   tensors_.resize(model_->all_tensors_.size());
@@ -363,13 +364,11 @@ void SearchSubGraph::InitSubgraphDevice() {
 }
 
 void SearchSubGraph::InitMainGraphDevice() {
-#ifdef SUBGRAPH_SPLIT
   Model::SubGraph *main_graph = model_->sub_graphs_.front();
   for (uint32_t node_index : main_graph->node_indices_) {
     Model::Node *node = model_->all_nodes_[node_index];
     node->device_type_ = major_dt_;
   }
-#endif
 }
 
 void SearchSubGraph::SubgraphFusion() {
@@ -426,9 +425,7 @@ void SearchSubGraph::CalculateCostModel() {
 }
 
 void SearchSubGraph::SubGraphSplitByOutput() {
-  InitSearchTensor();
-
-  InitSearchSubGraph();
+  InitSearchSubGraphByOutput();
 
   CalculateCostModel();
 
@@ -437,8 +434,36 @@ void SearchSubGraph::SubGraphSplitByOutput() {
   SubgraphFusion();
 
   ConvertSubGraphToModel();
+}
 
-  InitMainGraphDevice();
+void SearchSubGraph::SubGraphSplitByMiddle() {
+  InitSearchSubGraphByMiddle();
+
+  CalculateCostModel();
+
+  InitSubgraphDevice();
+
+  SubgraphFusion();
+
+  ConvertSubGraphToModel();
+}
+
+SearchSubGraph::SearchSubGraph(const InnerContext *context, Model *model, std::vector<lite::Tensor *> *src_tensors,
+                               const std::map<int, OpParameter *> *op_parameters, std::vector<size_t> *output_nodes)
+    : output_nodes_(output_nodes), context_(context), src_tensors_(src_tensors), op_parameters_(op_parameters) {
+  model_ = reinterpret_cast<LiteModel *>(model);
+
+  major_dt_ = DT_CPU;
+  minor_dt_ = DT_CPU;
+  if (context_->IsNpuEnabled()) {
+    major_dt_ = DT_NPU;
+  } else if (context_->IsGpuEnabled()) {
+    major_dt_ = DT_GPU;
+  }
+
+  InitSearchTensor();
+
+  return;
 }
 
 void SearchSubGraph::InsertParallelNode(uint32_t index, Subgraph *subgraph) {
@@ -511,7 +536,7 @@ void SearchSubGraph::InsertParallelNode(uint32_t index, Subgraph *subgraph) {
 
 void SearchSubGraph::InitSearchParallelSubGraph() {
   // for every graph output, find a parallel subgraph
-  for (uint32_t output : output_nodes_) {
+  for (uint32_t output : *output_nodes_) {
     Subgraph subgraph;
     InsertParallelNode(output, &subgraph);
     sub_graphs_.push_back(std::move(subgraph));
@@ -520,7 +545,6 @@ void SearchSubGraph::InitSearchParallelSubGraph() {
 
 void SearchSubGraph::SubGraphSplitByOffLineParallel() {
   MS_LOG(DEBUG) << "start to split offline parallel subgraph";
-  InitSearchTensor();
   InitSearchParallelSubGraph();
   ConvertSubGraphToModel();
   InitMainGraphDevice();
