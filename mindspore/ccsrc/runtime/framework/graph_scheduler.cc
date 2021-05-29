@@ -2117,6 +2117,7 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
                     << AnfAlgo::GetNodeDebugString(kernel_actor->kernel_);
       auto front_node = GetFrontNodeByBackendNode(kernel_actor->kernel_);
       if (front_node == nullptr) {
+        MS_LOG(ERROR) << "Cannot find front node of kernel:" << kernel_actor->kernel_->fullname_with_scope();
         MS_LOG(EXCEPTION) << "Cannot find front node of kernel:" << AnfAlgo::GetNodeDebugString(kernel_actor->kernel_);
       }
       auto func_graph = front_node->func_graph();
