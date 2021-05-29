@@ -365,12 +365,12 @@ class ConvGradFilterGpuBkwKernel : public GpuKernel {
   const float pad_value_ = 0.0;
   cudnnDataType_t cudnn_data_type_;
   cudnnTensorFormat_t compute_format_;
+  int pad_top_;
+  int pad_left_;
   int old_height_;
   int old_width_;
   int pad_height_;
   int pad_width_;
-  int pad_top_;
-  int pad_left_;
   int n_;
   int c_;
   std::vector<int> stride_;
