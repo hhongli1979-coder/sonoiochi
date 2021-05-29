@@ -34,6 +34,7 @@ def get_bprop_fakequant_with_minmax(self):
 
     return bprop
 
+
 @bprop_getters.register(Q.FakeQuantWithMinMaxVars)
 def get_bprop_fakequant_with_minmax_vars(self):
     """Generate bprop for FakeQuantWithMinMaxVars for Ascend"""
@@ -124,7 +125,7 @@ def get_bprop_batchnorm_fold2(self):
 
 
 @bprop_getters.register(Q.BatchNormFoldD)
-def get_bprop_BatchNormFold(self):
+def get_bprop_batchnorm_fold_d(self):
     """Generate bprop for BatchNormFold for Ascend"""
     op = Q.BatchNormFoldGradD(self.epsilon, self.is_training, self.freeze_bn)
 
@@ -136,7 +137,7 @@ def get_bprop_BatchNormFold(self):
 
 
 @bprop_getters.register(P.BNTrainingReduce)
-def get_bprop_BNTrainingReduce(self):
+def get_bprop_bn_training_reduce(self):
     def bprop(x, out, dout):
         return (zeros_like(x),)
 
@@ -184,6 +185,7 @@ def get_bprop_acts_ulq(self):
     op = Q.ActsULQInputGrad()
     op1 = Q.ActULQClampMinGrad()
     op2 = Q.ActULQClampMaxGrad()
+
     def bprop(x, clamp_min, clamp_max, out, dout):
         dx = op(dout[0], out[1], out[2])
         dx1 = op1(dout[0], out[1], out[3])

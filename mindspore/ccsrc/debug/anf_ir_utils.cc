@@ -61,7 +61,7 @@ std::string GetMsIrPath(void) {
       MS_LOG(EXCEPTION) << "MS IR Path error, " << path_ptr;
     }
 #else
-    if (path.size() > PATH_MAX || nullptr == realpath(path.c_str(), real_path)) {
+    if (path.size() > PATH_MAX || realpath(path.c_str(), real_path) == nullptr) {
       MS_LOG(EXCEPTION) << "MS IR path error, " << path_ptr;
     }
 #endif
@@ -88,9 +88,9 @@ std::string AnfExporter::GetNodeType(const AnfNodePtr &nd) {
   abstract::ShapePtr shape = nd->Shape() == nullptr ? nullptr : dyn_cast<abstract::Shape>(nd->Shape());
   TypePtr type = dyn_cast<Type>(nd->Type());
   std::ostringstream oss;
-  if ((nullptr != shape) && (nullptr != type)) {
+  if ((shape != nullptr) && (type != nullptr)) {
     oss << type->DumpText() << shape->DumpText();
-  } else if (nullptr != type) {
+  } else if (type != nullptr) {
     oss << type->DumpText();
   } else {
     oss << "Undefined";
@@ -814,7 +814,7 @@ class Lexer {
     }
   }
 
-  bool IsSingleCharToken(char ch, Token *token_ptr) {
+  bool IsSingleCharToken(char ch, Token *token_ptr) const {
     // clang-format off
     std::unordered_map<char, Token> char_to_token = {
       {'(', TOK_LPARENTHESIS},
@@ -1358,7 +1358,6 @@ class IrParser {
     *ptr = std::make_shared<abstract::AbstractScalar>(dtype);
   }
 
-  // void SetBasicType(AbstractBasePtr *ptr, const SymbolicKeyTypePtr& dtype) {}
   void SetBasicType(AbstractBasePtr *const ptr, const TypeNonePtr &) const {
     if (ptr == nullptr) {
       return;
@@ -1524,7 +1523,7 @@ class IrParser {
   }
 
   template <typename T>
-  void ParseNumberType(const std::string &type, TypeId typeId, T *const ptr = nullptr) {
+  void ParseNumberType(const std::string &type, TypeId typeId, T *const ptr = nullptr) const {
     TypePtr dtype = nullptr;
 
     std::unordered_map<int, TypePtr> type_map = {
@@ -1784,7 +1783,7 @@ class IrParser {
   }
 
   template <typename T>
-  T StringToScalar(const std::string &text) {
+  T StringToScalar(const std::string &text) const {
     std::stringstream ss;
     T value;
     ss << text;
@@ -2066,44 +2065,69 @@ class IrParser {
       MS_LOG(EXCEPTION) << "Unknown id " << id << " at line " << lexer_.GetLineNo();
     }
   }
+  bool ParseValueBasicBasic(const std::string &id, ValuePtr *const val_ptr, Token *ret) {
+    constexpr size_t bits_per_byte = CHAR_BIT;
+    constexpr size_t bits_per_word = CHAR_BIT << 1;
+    constexpr size_t bits_double_word = bits_per_word << 1;
+    constexpr size_t bits_four_word = bits_double_word << 1;
+
+    if (id == "Bool") {
+      *ret = ParseScalar<BoolImm, bool, Bool>(val_ptr, lexer_.GetNextToken());
+      return true;
+    } else if (id == "I8") {
+      *ret = ParseScalar<Int8Imm, int8_t, Int, bits_per_byte>(val_ptr, lexer_.GetNextToken());
+      return true;
+    } else if (id == "I16") {
+      *ret = ParseScalar<Int16Imm, int16_t, Int, bits_per_word>(val_ptr, lexer_.GetNextToken());
+      return true;
+    } else if (id == "I32") {
+      *ret = ParseScalar<Int32Imm, int32_t, Int, bits_double_word>(val_ptr, lexer_.GetNextToken());
+      return true;
+    } else if (id == "I64") {
+      *ret = ParseScalar<Int64Imm, int64_t, Int, bits_four_word>(val_ptr, lexer_.GetNextToken());
+      return true;
+    } else if (id == "U8") {
+      *ret = ParseScalar<UInt8Imm, uint8_t, UInt, bits_per_byte>(val_ptr, lexer_.GetNextToken());
+      return true;
+    } else if (id == "U16") {
+      *ret = ParseScalar<UInt16Imm, uint16_t, UInt, bits_per_word>(val_ptr, lexer_.GetNextToken());
+      return true;
+    } else if (id == "U32") {
+      *ret = ParseScalar<UInt32Imm, uint32_t, UInt, bits_double_word>(val_ptr, lexer_.GetNextToken());
+      return true;
+    } else if (id == "U64") {
+      *ret = ParseScalar<UInt64Imm, uint64_t, UInt, bits_four_word>(val_ptr, lexer_.GetNextToken());
+      return true;
+    } else if (id == "F16") {
+      // Notice: Since there is no basic data type for storing fp16, just use float instead
+      *ret = ParseScalar<FP32Imm, float, Float, bits_per_word>(val_ptr, lexer_.GetNextToken());
+      return true;
+    } else if (id == "F32") {
+      *ret = ParseScalar<FP32Imm, float, Float, bits_double_word>(val_ptr, lexer_.GetNextToken());
+      return true;
+    } else if (id == "F64") {
+      *ret = ParseScalar<FP64Imm, double, Float, bits_four_word>(val_ptr, lexer_.GetNextToken());
+      return true;
+    }
+    return false;
+  }
 
   Token ParseValueBasic(const FuncGraphPtr &func_graph, const std::string &id, ValuePtr *const val_ptr,
                         AnfNodePtr *const node_ptr = nullptr) {
+    Token ret;
+    if (ParseValueBasicBasic(id, val_ptr, &ret)) {
+      return ret;
+    }
     if (id == "None") {
       *val_ptr = std::make_shared<None>();
       return lexer_.GetNextToken();
-    } else if (id == "Bool") {
-      return ParseScalar<BoolImm, bool, Bool>(val_ptr, lexer_.GetNextToken());
-    } else if (id == "I8") {
-      return ParseScalar<Int8Imm, int8_t, Int, 8>(val_ptr, lexer_.GetNextToken());
-    } else if (id == "I16") {
-      return ParseScalar<Int16Imm, int16_t, Int, 16>(val_ptr, lexer_.GetNextToken());
-    } else if (id == "I32") {
-      return ParseScalar<Int32Imm, int32_t, Int, 32>(val_ptr, lexer_.GetNextToken());
-    } else if (id == "I64") {
-      return ParseScalar<Int64Imm, int64_t, Int, 64>(val_ptr, lexer_.GetNextToken());
-    } else if (id == "U8") {
-      return ParseScalar<UInt8Imm, uint8_t, UInt, 8>(val_ptr, lexer_.GetNextToken());
-    } else if (id == "U16") {
-      return ParseScalar<UInt16Imm, uint16_t, UInt, 16>(val_ptr, lexer_.GetNextToken());
-    } else if (id == "U32") {
-      return ParseScalar<UInt32Imm, uint32_t, UInt, 32>(val_ptr, lexer_.GetNextToken());
-    } else if (id == "U64") {
-      return ParseScalar<UInt64Imm, uint64_t, UInt, 64>(val_ptr, lexer_.GetNextToken());
-    } else if (id == "F16") {
-      // Notice: Since there is no basic data type for storing fp16, just use float instead
-      return ParseScalar<FP32Imm, float, Float, 16>(val_ptr, lexer_.GetNextToken());
-    } else if (id == "F32") {
-      return ParseScalar<FP32Imm, float, Float, 32>(val_ptr, lexer_.GetNextToken());
-    } else if (id == "F64") {
-      return ParseScalar<FP64Imm, double, Float, 64>(val_ptr, lexer_.GetNextToken());
     } else if (id == "Tensor") {
       return ParseTensor(val_ptr);
     } else if (id == "SymInst") {
       return ParseSymbolicKeyInstance(func_graph, node_ptr);
     } else if (id == "Array") {
       TypePtr type = nullptr;
-      Token ret = ParseTypeArray(func_graph, lexer_.GetNextToken(), &type);
+      ret = ParseTypeArray(func_graph, lexer_.GetNextToken(), &type);
       *val_ptr = type;
       return ret;
     } else if (Match(id, "PrimitivePy::")) {

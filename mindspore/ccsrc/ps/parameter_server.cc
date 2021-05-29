@@ -35,24 +35,26 @@ void ParameterServer::Run(const FuncGraphPtr &func_graph) {
   SyncEmbeddingTables();
   MS_LOG(INFO) << "PServer finished updating models, starts finalizing...";
   server_node_->Finish();
-  server_node_->Stop();
+  if (!server_node_->Stop()) {
+    MS_LOG(WARNING) << "Parameter server stop failed.";
+  }
   MS_LOG(INFO) << "PServer finalized successfully.";
 }
 
 bool ParameterServer::Init(const FuncGraphPtr &func_graph) {
-  pserver_num_ = std::strtol(mindspore::common::GetEnv(kEnvPServerNum).c_str(), nullptr, 10);
-  worker_num_ = std::strtol(mindspore::common::GetEnv(kEnvWorkerNum).c_str(), nullptr, 10);
+  pserver_num_ = std::strtol(mindspore::common::GetEnv(kEnvPServerNum).c_str(), nullptr, kBase);
+  worker_num_ = std::strtol(mindspore::common::GetEnv(kEnvWorkerNum).c_str(), nullptr, kBase);
   func_graph_ = func_graph;
   handler_.reset(new ServerHandler(this));
   handler_->Init();
 
   InitOptimInfoBuilders();
   server_node_->set_handler(*handler_);
-  server_node_->set_event_callback([&](const core::NodeEvent &event) {
+  server_node_->set_event_callback([this](const core::NodeEvent &event) {
     if ((event == core::NodeEvent::CLUSTER_TIMEOUT) ||
         (event == core::NodeEvent::SCHEDULER_TIMEOUT || (event == core::NodeEvent::NODE_TIMEOUT))) {
       MS_LOG(ERROR) << "Trigger timeout event:" << event << " begin to exit the system!";
-      Finalize();
+      this->Finalize();
     }
   });
   thread_.reset(new std::thread(&ParameterServer::UpdateWeights, this));
@@ -173,10 +175,11 @@ void ParameterServer::InitEmbeddingTable(
     MS_EXCEPTION_IF_NULL(embedding);
     float *embedding_data = embedding->data();
     std::default_random_engine engine;
-    std::normal_distribution<float> random(0, 0.01);
+    std::normal_distribution<float> random(0, kStdDev);
     if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
       if (param_init_info.param_type_ == kWeight) {
-        InitRandomNormal(0, 0.01, input_shapes, param_init_info.global_seed_, param_init_info.op_seed_, embedding_data);
+        InitRandomNormal(0, kStdDev, input_shapes, param_init_info.global_seed_, param_init_info.op_seed_,
+                         embedding_data);
       } else if (param_init_info.param_type_ == kAccumulation) {
         for (size_t i = 0; i < total_dims; i++) {
           embedding_data[i] = param_init_info.init_val_;
@@ -255,7 +258,7 @@ void ParameterServer::UpdateWeights() {
 void ParameterServer::AccumGrad(const Keys &keys, const Values &values, const Lengths &lengths) {
   std::unique_lock<std::mutex> lock(mutex_);
   const Key &key = keys[0];
-  bool no_sparse_grad = values.size() == 1 && values[0] == -100;
+  bool no_sparse_grad = values.size() == 1 && values[0] == kGradValue;
   if (!no_sparse_grad) {
     std::shared_ptr<OptimizerInfo> optim_info = optim_infos_[key];
 
@@ -334,7 +337,7 @@ void ParameterServer::DoEmbeddingLookup(Key key, const LookupIds &lookup_ids, KV
   embedding_table->addr = table_ptr->data();
   embedding_table->size = table_ptr->size() * sizeof(float);
 
-  std::unique_ptr<int[]> tmp_ids(new int[lookup_ids.size()]);
+  std::unique_ptr<int[]> tmp_ids = std::make_unique<int[]>(lookup_ids.size());
   MS_EXCEPTION_IF_NULL(tmp_ids);
   for (size_t i = 0; i < lookup_ids.size(); i++) {
     tmp_ids[i] = static_cast<int>(lookup_ids[i]);
@@ -560,7 +563,9 @@ void ParameterServer::ServerHandler::HandleInitWeights(DataPtr data, size_t size
   std::unique_lock<std::mutex> lock(ps_->mutex());
   MS_EXCEPTION_IF_NULL(res);
   KVMessage input;
-  input.ParseFromArray(data.get(), size);
+  if (!input.ParseFromArray(data.get(), SizeToInt(size))) {
+    MS_LOG(WARNING) << "Parse data failed.";
+  }
   int key_num = input.keys_size();
   const float *data_ptr = input.values().data();
   size_t pos = 0;
@@ -585,9 +590,11 @@ void ParameterServer::ServerHandler::HandleInitWeightToOptimId(DataPtr data, siz
   std::unique_lock<std::mutex> lock(ps_->mutex());
   MS_EXCEPTION_IF_NULL(res);
   KVMessage input;
-  input.ParseFromArray(data.get(), size);
-  size_t key_num = input.keys_size();
-  for (size_t i = 0; i < key_num; i++) {
+  if (!input.ParseFromArray(data.get(), SizeToInt(size))) {
+    MS_LOG(WARNING) << "Parse data failed.";
+  }
+  int key_num = input.keys_size();
+  for (int i = 0; i < key_num; i++) {
     Key key = input.keys()[i];
     float val = input.values()[i];
     if (init_weight_to_optim_[key]) {
@@ -595,7 +602,7 @@ void ParameterServer::ServerHandler::HandleInitWeightToOptimId(DataPtr data, siz
     } else {
       init_weight_to_optim_[key] = true;
     }
-    ps_->InitWeightKeyToOptims(key, val);
+    ps_->InitWeightKeyToOptims(key, static_cast<int64_t>(val));
   }
 }
 
@@ -678,7 +685,7 @@ void ParameterServer::ServerHandler::HandleCheckReadyForPull(DataPtr data, size_
   const Key &key = input.keys()[0];
   bool ready = ps_->ReadyForPull(key);
   KVMessage res_data;
-  res_data.add_keys(key);
+  res_data.add_keys(SizeToInt(key));
   res_data.add_values(ready);
   res->resize(res_data.ByteSizeLong());
   size_t dest_size = res_data.ByteSizeLong();
@@ -692,7 +699,7 @@ void ParameterServer::ServerHandler::HandleCheckReadyForPull(DataPtr data, size_
 void ParameterServer::ServerHandler::HandleEmbeddingLookup(DataPtr data, size_t size, VectorPtr res) {
   MS_EXCEPTION_IF_NULL(res);
   EmbeddingTableLookup input;
-  input.ParseFromArray(data.get(), size);
+  input.ParseFromArray(data.get(), SizeToInt(size));
   const Key &key = input.key();
 
   KVMessage res_data;
@@ -714,14 +721,14 @@ void ParameterServer::ServerHandler::HandleUpdateEmbeddings(DataPtr data, size_t
   std::unique_lock<std::mutex> lock(ps_->mutex());
   MS_EXCEPTION_IF_NULL(res);
   KVMessage input;
-  input.ParseFromArray(data.get(), size);
+  input.ParseFromArray(data.get(), SizeToInt(size));
   const Key &key = input.keys()[0];
   const LookupIds &lookup_ids = {input.keys().begin() + 1, input.keys().end()};
   const Values &update_vals = {input.values().begin(), input.values().end()};
   ps_->UpdateEmbeddings(key, lookup_ids, update_vals);
 }
 
-void ParameterServer::ServerHandler::HandleFinalize(DataPtr data, size_t size, VectorPtr res) {
+void ParameterServer::ServerHandler::HandleFinalize(DataPtr, size_t, VectorPtr res) {
   MS_EXCEPTION_IF_NULL(res);
   ps_->Finalize();
 }

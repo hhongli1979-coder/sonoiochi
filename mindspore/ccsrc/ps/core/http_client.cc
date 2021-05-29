@@ -33,7 +33,8 @@ void HttpClient::Init() {
   MS_EXCEPTION_IF_NULL(dns_base_);
 }
 
-Status HttpClient::Post(const std::string &url, const void *body, size_t len, std::shared_ptr<std::vector<char>> output,
+Status HttpClient::Post(const std::string &url, const void *body, size_t len,
+                        const std::shared_ptr<std::vector<char>> &output,
                         const std::map<std::string, std::string> &headers) {
   MS_EXCEPTION_IF_NULL(body);
   MS_EXCEPTION_IF_NULL(output);
@@ -64,7 +65,7 @@ Status HttpClient::Post(const std::string &url, const void *body, size_t len, st
   return CreateRequest(handler, connection, request, HttpMethod::HM_POST);
 }
 
-Status HttpClient::Get(const std::string &url, std::shared_ptr<std::vector<char>> output,
+Status HttpClient::Get(const std::string &url, const std::shared_ptr<std::vector<char>> &output,
                        const std::map<std::string, std::string> &headers) {
   MS_EXCEPTION_IF_NULL(output);
   auto handler = std::make_shared<HttpMessageHandler>();
@@ -111,7 +112,7 @@ int HttpClient::ReadHeaderDoneCallback(struct evhttp_request *request, void *arg
     MS_LOG(DEBUG) << "The key:" << header->key << ",The value:" << header->value;
     std::string len = "Content-Length";
     if (!strcmp(header->key, len.c_str())) {
-      handler->set_content_len(strtouq(header->value, nullptr, 10));
+      handler->set_content_len(strtouq(header->value, nullptr, kBase));
       handler->InitBodySize();
     }
   }
@@ -131,7 +132,7 @@ void HttpClient::ReadChunkDataCallback(struct evhttp_request *request, void *arg
   }
 }
 
-void HttpClient::RequestErrorCallback(enum evhttp_request_error error, void *arg) {
+void HttpClient::RequestErrorCallback(evhttp_request_error error, void *arg) {
   MS_EXCEPTION_IF_NULL(arg);
   auto handler = static_cast<HttpMessageHandler *>(arg);
   MS_LOG(ERROR) << "The request failed, the error is:" << error;

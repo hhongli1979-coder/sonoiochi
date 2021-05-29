@@ -23,6 +23,10 @@ namespace mindspore {
 namespace parallel {
 constexpr size_t MAX_RECURSIVE_DEPTH = 1000;
 constexpr size_t PRELU_INPUTS_SIZE = 2;
+constexpr size_t SECOND_INPUT = 2;
+constexpr size_t THIRD_INPUT = 3;
+constexpr size_t TWO_INPUT_INPUTS_SIZE = 2;
+constexpr size_t THREE_INPUT_INPUTS_SIZE = 3;
 constexpr size_t PRELU_OUTPUTS_SIZE = 1;
 constexpr size_t PRELU_SECOND_INPUT_SIZE = 1;
 constexpr int64_t PRELU_CHANNEL_INDEX = 1;
@@ -43,6 +47,11 @@ constexpr size_t STRIDED_SLICE_END_INDEX = 2;
 constexpr size_t STRIDED_SLICE_STRIDES_INDEX = 3;
 constexpr size_t MATMUL_INPUTS_SIZE = 2;
 constexpr size_t MATMUL_OUTPUTS_SIZE = 1;
+constexpr size_t LAYERNORM_INPUTS_SIZE = 3;
+constexpr size_t ONEHOT_INPUTS_SIZE = 4;
+constexpr size_t UNSORTEDSEGMENTSUM_INPUTS_SIZE = 3;
+constexpr size_t GATHERV2_INPUTS_SIZE = 3;
+constexpr size_t DROPOUTDOMASK_INPUTS_SIZE = 3;
 constexpr size_t ACTIVATION_ATTR_SIZE = 1;
 constexpr size_t SOFTMAX_ATTR_SIZE = 1;
 constexpr size_t ACTIVATION_INPUTS_SIZE = 1;

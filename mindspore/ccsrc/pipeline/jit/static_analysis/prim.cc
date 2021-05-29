@@ -253,7 +253,9 @@ EvalResultPtr MixedPrecisionCastEvaluator::Run(AnalysisEnginePtr engine, const C
   ScopeGuard scope_guard(scope);
 
   FuncGraphPtr func_graph = out_conf->node()->func_graph();
-  AnfNodePtr new_node = MixedPrecisionCastHelper(out_node_inputs[2], args_spec_list[1], out_node_inputs[1], func_graph);
+  constexpr size_t source_node_index = 2;
+  AnfNodePtr new_node =
+    MixedPrecisionCastHelper(out_node_inputs[source_node_index], args_spec_list[1], out_node_inputs[1], func_graph);
   AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_node, out_conf->context());
 
   return engine->ForwardConfig(out_conf, fn_conf);
@@ -1034,7 +1036,8 @@ class GetAttrEvaluator : public TransitionPrimEvaluator {
       return ret_abstract;
     }
     // Inputs: data, item
-    if (args_spec_list.size() != 2) {
+    constexpr size_t input_size = 2;
+    if (args_spec_list.size() != input_size) {
       MS_LOG(EXCEPTION) << "Expected args_spec_list size = 2, but has size:" << args_spec_list.size();
     }
     EvalResultPtr ret = nullptr;

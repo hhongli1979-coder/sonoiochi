@@ -35,7 +35,6 @@
 namespace mindspore {
 namespace pipeline {
 namespace {  // namespace anonymous
-
 using ClassTypePtr = std::shared_ptr<parse::ClassType>;
 using RefInputs = OrderedMap<AnfNodePtr, std::vector<size_t>>;
 
@@ -214,7 +213,7 @@ using SccMap = std::unordered_map<FuncGraphPtr, SccPtr>;
 // ---------------------------------------------------------------------
 class SccFinder {
  public:
-  explicit SccFinder(FuncGraphPtr root) : root_(root) {}
+  explicit SccFinder(const FuncGraphPtr &root) : root_(root) {}
   ~SccFinder() = default;
   void Run() { (void)Search(root_); }
   const SccMap &scc_map() const { return scc_map_; }
@@ -280,7 +279,6 @@ class SccFinder {
     return state;
   }
 
- private:
   // The root graph.
   FuncGraphPtr root_;
 
@@ -328,7 +326,7 @@ class SideEffectFinder {
     HandleSwitchLayerCalls();
   }
 
-  void UpdateOrderLists() {
+  void UpdateOrderLists() const {
     // Some cnodes used in current func graph but belong to other func graph, we have to
     // insert them into order list so that we can handle side effects for them.
     UpdateOrderList(root_);
@@ -741,7 +739,7 @@ class SideEffectFinder {
     return info;
   }
 
-  void ForEachRealArguments(const ParameterPtr &para, std::function<void(const AnfNodePtr &)> handler) {
+  void ForEachRealArguments(const ParameterPtr &para, const std::function<void(const AnfNodePtr &)> &handler) {
     auto func_graph = para->func_graph();
     MS_EXCEPTION_IF_NULL(func_graph);
     // Find index of the parameter, starts from 0.
@@ -989,7 +987,6 @@ class SideEffectFinder {
     }
   }
 
- private:
   // The root graph.
   FuncGraphPtr root_;
 
@@ -1052,7 +1049,7 @@ class AutoMonadConverter {
   }
 
   // Gets effect info for a cnode.
-  const EffectInfo &GetEffectInfo(const CNodePtr &cnode) {
+  const EffectInfo &GetEffectInfo(const CNodePtr &cnode) const {
     auto &effect_info = cnode->GetEffectInfo();
     if (effect_info.state != EffectInfo::kDetected) {
       // Effect info should have been set by SideEffectFinder.
@@ -1101,7 +1098,7 @@ class AutoMonadConverter {
   //          return output
   //
   //   To:    return output
-  void ClearIsolatedNodes() {
+  void ClearIsolatedNodes() const {
     auto output = GetGraphOutput();
     if (IsPrimitiveCNode(output, prim::kPrimDepend) &&
         IsPrimitiveCNode(output->cast<CNodePtr>()->input(2), prim::kPrimStopGradient)) {
@@ -1301,7 +1298,7 @@ class AutoMonadConverter {
     func_graph_->set_output(depend_cnode);
   }
 
-  AnfNodePtr GetGraphOutput() {
+  AnfNodePtr GetGraphOutput() const {
     auto output = func_graph_->output();
     if (output != nullptr) {
       return output;
@@ -1353,7 +1350,7 @@ class AutoMonadConverter {
   //   def side_effect_tail_call(args):
   //       a = pure_func(args)
   //       return side_effect_call(a)
-  bool NeedUpdateState() {
+  bool NeedUpdateState() const {
     // Search for the only one side effect cnode.
     CNodePtr side_effect_cnode = nullptr;
     for (auto &cnode : func_graph_->order_list()) {
@@ -1377,12 +1374,11 @@ class AutoMonadConverter {
     return func_graph_->output() != side_effect_cnode;
   }
 
-  bool HasSideEffect(const CNodePtr &cnode) {
+  bool HasSideEffect(const CNodePtr &cnode) const {
     const auto &info = GetEffectInfo(cnode);
     return (info.memory || info.load || info.io);
   }
 
- private:
   // The func graph to be converted.
   const FuncGraphPtr &func_graph_;
 
@@ -1401,7 +1397,6 @@ class AutoMonadConverter {
   // Current IO state node, null if no IO side effects.
   AnfNodePtr io_;
 };  // class AutoMonadConverter
-
 }  // namespace
 
 // Entry point of the auto-monad phase,

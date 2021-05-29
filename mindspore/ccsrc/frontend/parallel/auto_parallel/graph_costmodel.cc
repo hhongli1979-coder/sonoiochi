@@ -534,11 +534,11 @@ Status CostGraph::SearchStrategyForTwoNodeFinalGraph(const std::vector<OperatorI
   MS_EXCEPTION_IF_NULL(v);
   auto e = u->GetAliveSuccEdges()[0];
   MS_EXCEPTION_IF_NULL(e);
-  auto cost_list = CreateFinalCostList(u, e, v);
+  auto f_cost_list = CreateFinalCostList(u, e, v);
   CostPtr cost = nullptr;
   if (phase == TRAINING_PHASE) {
     // training phase
-    cost = SelectCostWithMinTrainingTime(cost_list, device_mem_capacity);
+    cost = SelectCostWithMinTrainingTime(f_cost_list, device_mem_capacity);
   } else {
     MS_LOG(EXCEPTION) << "Currently, searching strategy for the two-connected-node final graph in the inference "
                          "phase is not supported.";
@@ -548,11 +548,11 @@ Status CostGraph::SearchStrategyForTwoNodeFinalGraph(const std::vector<OperatorI
     return FAILED;
   }
   MS_EXCEPTION_IF_NULL(cost->decision_ptr_);
-  auto decision = cost->decision_ptr_->cast<FinalDecisionPtr>();
-  MS_EXCEPTION_IF_NULL(decision);
-  u->SetSelectedStrategyAndCost(decision->u_strategy_, decision->left_cost_);
-  v->SetSelectedStrategyAndCost(decision->v_strategy_, decision->right_cost_);
-  e->set_selected_cost(decision->middle_cost_);
+  auto f_decision = cost->decision_ptr_->cast<FinalDecisionPtr>();
+  MS_EXCEPTION_IF_NULL(f_decision);
+  u->SetSelectedStrategyAndCost(f_decision->u_strategy_, f_decision->left_cost_);
+  v->SetSelectedStrategyAndCost(f_decision->v_strategy_, f_decision->right_cost_);
+  e->set_selected_cost(f_decision->middle_cost_);
   MS_LOG(INFO) << "Searching the strategy for the eliminated final graph ended.";
   return SUCCESS;
 }
@@ -729,7 +729,7 @@ void CostGraph::CreateSourceEliminationSubCostList(StrategyPtr op1_old_stra, con
 std::pair<std::vector<EdgePtr>, std::vector<EdgePtr>> UpdateEdgesIncidentToNodes(
   OperatorInfoPtr op1, std::vector<EdgePtr> *op1_old_succ_edges,
   std::vector<std::map<CostPtrKey, CostPtrList>> *op1_new_edges_cost, std::vector<EdgePtr> *op1_new_succ_edges,
-  OperatorInfoPtr op2, std::vector<EdgePtr> *op2_old_succ_edges,
+  const OperatorInfoPtr op2, std::vector<EdgePtr> *op2_old_succ_edges,
   std::vector<std::map<CostPtrKey, CostPtrList>> *op2_new_edges_cost, std::vector<EdgePtr> *op2_new_succ_edges) {
   for (size_t i = 0; i < op1_old_succ_edges->size(); ++i) {
     auto &new_cost_map = op1_new_edges_cost->at(i);
@@ -754,8 +754,8 @@ std::pair<std::vector<EdgePtr>, std::vector<EdgePtr>> UpdateEdgesIncidentToNodes
     // replace the old successive edges with the new ones.
     op1->ReplaceSuccEdge(ith_edge->next_operator(), new_edge);
     ith_edge->next_operator()->ReplacePreEdge(op1, new_edge);
-    op1_new_succ_edges->erase(op1_new_succ_edges->begin() + i);
-    op1_new_succ_edges->emplace(op1_new_succ_edges->begin() + i, new_edge);
+    (void)op1_new_succ_edges->erase(op1_new_succ_edges->begin() + i);
+    (void)op1_new_succ_edges->emplace(op1_new_succ_edges->begin() + i, new_edge);
   }
   for (size_t i = 0; i < op2_old_succ_edges->size(); ++i) {
     auto &new_cost_map = op2_new_edges_cost->at(i);
@@ -779,14 +779,14 @@ std::pair<std::vector<EdgePtr>, std::vector<EdgePtr>> UpdateEdgesIncidentToNodes
     // replace the old successive edges with the new ones.
     destination->ReplacePreEdge(op2, new_edge);
     op1->AddSuccEdge(new_edge);
-    op2_new_succ_edges->erase(op2_new_succ_edges->begin() + i);
-    op2_new_succ_edges->emplace(op2_new_succ_edges->begin() + i, new_edge);
+    (void)op2_new_succ_edges->erase(op2_new_succ_edges->begin() + i);
+    (void)op2_new_succ_edges->emplace(op2_new_succ_edges->begin() + i, new_edge);
   }
   return std::make_pair(*op1_new_succ_edges, *op2_new_succ_edges);
 }
 
 std::pair<std::vector<std::shared_ptr<Edge>>, std::vector<std::shared_ptr<Edge>>> CostGraph::EliminationSources(
-  OperatorInfoPtr op1, OperatorInfoPtr op2) {
+  const OperatorInfoPtr &op1, const OperatorInfoPtr &op2) {
   MS_EXCEPTION_IF_NULL(op1);
   MS_EXCEPTION_IF_NULL(op2);
   MS_LOG(INFO) << "Now source eliminating node: " << op2->name() << " to node: " << op1->name();

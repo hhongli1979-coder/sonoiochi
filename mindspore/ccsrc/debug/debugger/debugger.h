@@ -219,10 +219,10 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   std::vector<std::string> CheckOpOverflow();
 
   // Check if the port is valid
-  bool CheckPort(const char *port) const;
+  bool CheckPort(const std::string &port) const;
 
   // Check if the IP is valid
-  bool CheckIp(const char *host) const;
+  bool CheckIp(const std::string &host) const;
 
   void LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output_index);
 
@@ -284,6 +284,6 @@ bool GetMiVersionMatched(const EventReply &reply);
 // get the full name of a tensor, which is the name used in TensorLoader
 std::string GetTensorFullName(const TensorProto &tensor);
 
-uint64_t BytestoInt64(const std::vector<char> &buffer);
+uint64_t BytestoUInt64(const std::vector<char> &buffer);
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_DEBUG_DEBUGGER_DEBUGGER_H_

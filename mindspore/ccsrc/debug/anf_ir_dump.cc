@@ -69,7 +69,7 @@ void PrintNodeOutputType(std::ostringstream &buffer, const AnfNodePtr &nd) {
   TypePtr type = dyn_cast<Type>(nd->Type());
   if ((shape != nullptr) && (type != nullptr)) {
     buffer << "<" << type << "x" << shape->shape() << ">";
-  } else if (nullptr != type) {
+  } else if (type != nullptr) {
     buffer << "<" << type << ">";
   } else {
     buffer << "<null>";
@@ -497,7 +497,7 @@ void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>
       if (attr.second->isa<BoolImm>()) {
         fout << GetValue<bool>(attr.second);
       } else if (attr.second->isa<StringImm>()) {
-        fout << GetValue<std::string>(attr.second);
+        fout << (GetValue<std::string>(attr.second));
       }
       fout << std::endl;
     }

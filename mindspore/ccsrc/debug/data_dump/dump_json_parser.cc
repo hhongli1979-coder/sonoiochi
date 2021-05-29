@@ -265,7 +265,8 @@ void DumpJsonParser::ParseIteration(const nlohmann::json &content) {
 void DumpJsonParser::ParseInputOutput(const nlohmann::json &content) {
   CheckJsonUnsignedType(content, kInputOutput);
   input_output_ = content;
-  if (input_output_ < 0 || input_output_ > 2) {
+  const uint32_t max_inout_num = 2;
+  if (input_output_ < 0 || input_output_ > max_inout_num) {
     MS_LOG(EXCEPTION) << "Dump Json Parse Failed. input_output should be 0, 1, 2";
   }
 }
@@ -306,7 +307,8 @@ bool DumpJsonParser::ParseEnable(const nlohmann::json &content) {
 void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
   CheckJsonUnsignedType(content, kOpDebugMode);
   op_debug_mode_ = content;
-  if (op_debug_mode_ < 0 || op_debug_mode_ > 3) {
+  const size_t max_mode = 3;
+  if (op_debug_mode_ < 0 || op_debug_mode_ > max_mode) {
     MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 1, 2, 3";
   }
 }

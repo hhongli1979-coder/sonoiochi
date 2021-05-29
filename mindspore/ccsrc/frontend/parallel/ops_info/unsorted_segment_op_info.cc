@@ -149,12 +149,14 @@ Status UnsortedSegmentOpInfo::InferTensorMap() {
     tensor_map_out.push_back(SizeToInt(input0_size - i - 1));
   }
 
-  (void)tensor_map_out.erase(tensor_map_out.begin(), tensor_map_out.begin() + inputs_shape_.at(1).size() - 1);
+  (void)tensor_map_out.erase(tensor_map_out.begin(),
+                             tensor_map_out.begin() + static_cast<different_type>(inputs_shape_.at(1).size() - 1));
   // A special case: the input vector (a,) id (a,) or input vector (a,b,c), id(a,b,c)
   // The output vector will be a 1-dim vector,
   // These two kinds of situations as row slice.
   tensor_map_out[0] = -1;
-  (void)tensor_map_in_index.erase(tensor_map_in_index.begin() + inputs_shape_.at(1).size(), tensor_map_in_index.end());
+  (void)tensor_map_in_index.erase(tensor_map_in_index.begin() + static_cast<different_type>(inputs_shape_.at(1).size()),
+                                  tensor_map_in_index.end());
   if (tensor_map_out.size() != outputs_shape_.at(0).size()) {
     MS_LOG(ERROR) << "Out tensor map size is not equal to output size! Out tensor map size is " << tensor_map_out.size()
                   << " output size is " << outputs_shape_.at(0).size();
@@ -164,29 +166,6 @@ Status UnsortedSegmentOpInfo::InferTensorMap() {
   inputs_tensor_map_.emplace_back(std::move(tensor_map_in));
   inputs_tensor_map_.emplace_back(std::move(tensor_map_in_index));
   outputs_tensor_map_.emplace_back(std::move(tensor_map_out));
-  return SUCCESS;
-}
-
-Status UnsortedSegmentOpInfo::InferTensorInfo() {
-  // infer tensor shape
-  Shape input_shape = inputs_shape_.at(0);
-  Shape input_index_shape = inputs_shape_.at(1);
-  Shape output_shape = outputs_shape_.at(0);
-
-  TensorLayout input_tensor_layout, input_index_layout, output_tensor_layout;
-  if ((input_tensor_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_.at(0), input_shape) != SUCCESS) ||
-      (input_index_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_.at(1), input_index_shape) != SUCCESS) ||
-      (output_tensor_layout.InitFromVector(dev_matrix_shape_, outputs_tensor_map_.at(0), output_shape) != SUCCESS)) {
-    return FAILED;
-  }
-
-  TensorInfo input_tensor_info(input_tensor_layout);
-  TensorInfo input_index_info(input_index_layout);
-  TensorInfo output_tensor_info(output_tensor_layout);
-
-  inputs_tensor_info_.push_back(input_tensor_info);
-  inputs_tensor_info_.push_back(input_index_info);
-  outputs_tensor_info_.push_back(output_tensor_info);
   return SUCCESS;
 }
 
@@ -209,15 +188,14 @@ Status UnsortedSegmentOpInfo::InitForCostModel(const StrategyPtr &strategy) {
 }
 
 // Set the default strategy
-Status UnsortedSegmentOpInfo::GenerateStrategies(int64_t stage_id) {
+std::vector<StrategyPtr> UnsortedSegmentOpInfo::GenerateOpStrategies(int64_t stage_id) {
   Shape input0_split(inputs_shape_[0].size(), 1);
   Shapes splittable_inputs = {input0_split};
 
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, {inputs_shape_.at(0)}, splittable_inputs, &sp_vector) !=
       SUCCESS) {
-    MS_LOG(ERROR) << name_ << " : Generate strategies for independent inputs() failed.";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << " : Generate strategies for independent inputs() failed.";
   }
   for (auto &sp : sp_vector) {
     Strategys tmp_strategy;
@@ -230,17 +208,8 @@ Status UnsortedSegmentOpInfo::GenerateStrategies(int64_t stage_id) {
     tmp_strategy.push_back(second_input_strategy);
     sp->ResetInputs(tmp_strategy);
   }
-  size_t success = 0;
-  for (auto &sp : sp_vector) {
-    PrintStrategy(sp);
-    if (SetCostUnderStrategy(sp) == SUCCESS) {
-      success++;
-      MS_LOG(INFO) << name_ << " : Successfully generated " << success << " strategy";
-      PrintStrategy(sp);
-    }
-  }
 
-  return SUCCESS;
+  return sp_vector;
 }
 
 // if the dimension of the input b is split, we regarded it as the row slice, thus requires a AllReduce
