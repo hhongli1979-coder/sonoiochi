@@ -1287,7 +1287,7 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(
         continue;
       }*/
       auto actor_name = func_graph->ToString();
-      std::vector<AnfNodePtr> parameters = func_graph->get_inputs();
+      std::vector<AnfNodePtr> parameters;
       for (const auto &parameter : func_graph->get_inputs()) {
         if (!HasAbstractMonad(parameter)) {
           parameters.emplace_back(parameter);
@@ -2370,6 +2370,8 @@ void FetchGraphToRealParameterMap(
           const auto &partial_inputs = partial_node->cast<CNodePtr>()->inputs();
           for (size_t i = kPartialInputStartPos; i < partial_inputs.size(); ++i) {
             if ((!IsPersistentDeviceTensor(partial_inputs[i])) && (!HasAbstractMonad(partial_inputs[i]))) {
+              MS_LOG(ERROR) << "hello boy *********************************** FetchGraphToRealParameterMap push parameter:"
+                << AnfAlgo::GetNodeDebugString(partial_inputs[i]);
               parameters.emplace_back(partial_inputs[i]);
             }
           }
