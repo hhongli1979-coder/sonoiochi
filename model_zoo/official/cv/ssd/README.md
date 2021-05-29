@@ -135,23 +135,23 @@ After installing MindSpore via the official website, you can start training and 
 
 ```shell
 # distributed training on Ascend
-bash run_distribute_train.sh [DEVICE_NUM] [EPOCH_SIZE] [LR] [DATASET] [RANK_TABLE_FILE]
+bash run_distribute_train.sh [DEVICE_NUM] [EPOCH_SIZE] [LR] [DATASET] [RANK_TABLE_FILE] [CONFIG_PATH]
 
 # run eval on Ascend
-bash run_eval.sh [DATASET] [CHECKPOINT_PATH] [DEVICE_ID]
+bash run_eval.sh [DATASET] [CHECKPOINT_PATH] [DEVICE_ID] [CONFIG_PATH]
 
 # run inference on Ascend310, MINDIR_PATH is the mindir model which you can export from checkpoint using export.py
-bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID] [CONFIG_PATH]
 ```
 
 - running on GPU
 
 ```shell
 # distributed training on GPU
-bash run_distribute_train_gpu.sh [DEVICE_NUM] [EPOCH_SIZE] [LR] [DATASET]
+bash run_distribute_train_gpu.sh [DEVICE_NUM] [EPOCH_SIZE] [LR] [DATASET] [CONFIG_PATH]
 
 # run eval on GPU
-bash run_eval_gpu.sh [DATASET] [CHECKPOINT_PATH] [DEVICE_ID]
+bash run_eval_gpu.sh [DATASET] [CHECKPOINT_PATH] [DEVICE_ID] [CONFIG_PATH]
 ```
 
 - running on CPU(support Windows and Ubuntu)
@@ -160,10 +160,10 @@ bash run_eval_gpu.sh [DATASET] [CHECKPOINT_PATH] [DEVICE_ID]
 
 ```shell
 # training on CPU
-python train.py --run_platform=CPU --lr=[LR] --dataset=[DATASET] --epoch_size=[EPOCH_SIZE] --batch_size=[BATCH_SIZE] --pre_trained=[PRETRAINED_CKPT] --filter_weight=True --save_checkpoint_epochs=1
+python train.py --device_target=CPU --lr=[LR] --dataset=[DATASET] --epoch_size=[EPOCH_SIZE] --batch_size=[BATCH_SIZE] --pre_trained=[PRETRAINED_CKPT] --filter_weight=True --save_checkpoint_epochs=1
 
 # run eval on GPU
-python eval.py --run_platform=CPU --dataset=[DATASET] --checkpoint_path=[PRETRAINED_CKPT]
+python eval.py --device_target=CPU --dataset=[DATASET] --checkpoint_file_path=[PRETRAINED_CKPT]
 ```
 
 - Run on docker
@@ -183,6 +183,37 @@ bash scripts/docker_start.sh ssd:20.1.0 [DATA_DIR] [MODEL_DIR]
 ```
 
 Then you can run everything just like on ascend.
+
+If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start training and evaluation as follows:
+
+```python
+# run distributed training on modelarts example
+# (1) First, Perform a or b.
+#       a. Set "enable_modelarts=True" on yaml file.
+#          Set other parameters on yaml file you need.
+#       b. Add "enable_modelarts=True" on the website UI interface.
+#          Add other parameters on the website UI interface.
+# (2) Set the config directory to "config_path=/The path of config in S3/"
+# (3) Set the code directory to "/path/ssd" on the website UI interface.
+# (4) Set the startup file to "train.py" on the website UI interface.
+# (5) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+# (6) Create your job.
+
+# run evaluation on modelarts example
+# (1) Copy or upload your trained model to S3 bucket.
+# (2) Perform a or b.
+#       a.  Set "enable_modelarts=True" on yaml file.
+#          Set "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" on yaml file.
+#          Set "checkpoint_url=/The path of checkpoint in S3/" on yaml file.
+#       b. Add "enable_modelarts=True" on the website UI interface.
+#          Add "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" on the website UI interface.
+#          Add "checkpoint_url=/The path of checkpoint in S3/" on the website UI interface.
+# (3) Set the config directory to "config_path=/The path of config in S3/"
+# (4) Set the code directory to "/path/ssd" on the website UI interface.
+# (5) Set the startup file to "eval.py" on the website UI interface.
+# (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+# (7) Create your job.
+```
 
 ## [Script Description](#contents)
 
@@ -208,6 +239,15 @@ Then you can run everything just like on ascend.
       ├─ init_params.py               # parameters utils
       ├─ lr_schedule.py               # learning ratio generator
       └─ ssd.py                       # ssd architecture
+      ├── model_utils
+      │   ├── config.py                   ## parameter configuration
+      │   ├── device_adapter.py           ## device adapter
+      │   ├── local_adapter.py            ## local adapter
+      │   ├── moxing_adapter.py           ## moxing adapter
+    ├─ ssd_mobilenet_v1_fpn_config.yaml ## parameter configuration
+    ├─ ssd_resnet50_fpn_config.yaml ## parameter configuration
+    ├─ ssd_vgg16_config.yaml ## parameter configuration
+    ├─ ssd300_config.yaml ## parameter configuration
     ├─ eval.py                        # eval scripts
     ├─ train.py                       # train scripts
     ├─ export.py                      # export mindir script
@@ -255,7 +295,7 @@ To train the model, run `train.py`. If the `mindrecord_dir` is empty, it will ge
 - Distribute mode
 
 ```shell
-    bash run_distribute_train.sh [DEVICE_NUM] [EPOCH_SIZE] [LR] [DATASET] [RANK_TABLE_FILE] [PRE_TRAINED](optional) [PRE_TRAINED_EPOCH_SIZE](optional)
+    bash run_distribute_train.sh [DEVICE_NUM] [EPOCH_SIZE] [LR] [DATASET] [RANK_TABLE_FILE] [CONFIG_PATH] [PRE_TRAINED](optional) [PRE_TRAINED_EPOCH_SIZE](optional)
 ```
 
 We need five or seven parameters for this scripts.
@@ -292,7 +332,7 @@ epoch time: 39064.8467540741, per step time: 85.29442522723602
 - Distribute mode
 
 ```shell
-    bash run_distribute_train_gpu.sh [DEVICE_NUM] [EPOCH_SIZE] [LR] [DATASET] [PRE_TRAINED](optional) [PRE_TRAINED_EPOCH_SIZE](optional)
+    bash run_distribute_train_gpu.sh [DEVICE_NUM] [EPOCH_SIZE] [LR] [DATASET] [CONFIG_PATH] [PRE_TRAINED](optional) [PRE_TRAINED_EPOCH_SIZE](optional)
 ```
 
 We need five or seven parameters for this scripts.
@@ -301,6 +341,7 @@ We need five or seven parameters for this scripts.
 - `EPOCH_NUM`: epoch num for distributed train.
 - `LR`: learning rate init value for distributed train.
 - `DATASET`：the dataset mode for distributed train.
+- `CONFIG_PATH`: parameter configuration.
 - `PRE_TRAINED :` the path of pretrained checkpoint file, it is better to use absolute path.
 - `PRE_TRAINED_EPOCH_SIZE :` the epoch num of pretrained.
 
@@ -335,7 +376,7 @@ You can train your own model based on either pretrained classification model or 
 #### Evaluation on Ascend
 
 ```shell
-bash run_eval.sh [DATASET] [CHECKPOINT_PATH] [DEVICE_ID]
+bash run_eval.sh [DATASET] [CHECKPOINT_PATH] [DEVICE_ID] [CONFIG_PATH]
 ```
 
 We need two parameters for this scripts.
@@ -343,6 +384,7 @@ We need two parameters for this scripts.
 - `DATASET`：the dataset mode of evaluation dataset.
 - `CHECKPOINT_PATH`: the absolute path for checkpoint file.
 - `DEVICE_ID`: the device id for eval.
+- `CONFIG_PATH`: parameter configuration.
 
 > checkpoint can be produced in training process.
 
@@ -370,7 +412,7 @@ mAP: 0.23808886505483504
 #### Evaluation on GPU
 
 ```shell
-bash run_eval_gpu.sh [DATASET] [CHECKPOINT_PATH] [DEVICE_ID]
+bash run_eval_gpu.sh [DATASET] [CHECKPOINT_PATH] [DEVICE_ID] [CONFIG_PATH]
 ```
 
 We need two parameters for this scripts.
@@ -378,6 +420,7 @@ We need two parameters for this scripts.
 - `DATASET`：the dataset mode of evaluation dataset.
 - `CHECKPOINT_PATH`: the absolute path for checkpoint file.
 - `DEVICE_ID`: the device id for eval.
+- `CONFIG_PATH`: parameter configuration.
 
 > checkpoint can be produced in training process.
 
@@ -407,7 +450,7 @@ mAP: 0.2244936111705981
 ### [Export MindIR](#contents)
 
 ```shell
-python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+python export.py --checkpoint_file_path [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
 ```
 
 The ckpt_file parameter is required,

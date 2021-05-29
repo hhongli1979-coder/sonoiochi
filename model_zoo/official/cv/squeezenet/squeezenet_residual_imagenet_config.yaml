@@ -17,7 +17,7 @@ checkpoint_file_path: 'suqeezenet_residual_imagenet-300_5004.ckpt'
 
 # ==============================================================================
 # Training options
-net_name: ""
+net_name: "suqeezenet_residual"
 dataset : "imagenet"
 class_num: 1000
 batch_size: 32
@@ -39,6 +39,8 @@ lr_max: 0.01
 pre_trained: ""
 
 #export
+width: 227
+height: 227
 file_name: "squeezenet"
 file_format: "AIR"
 
