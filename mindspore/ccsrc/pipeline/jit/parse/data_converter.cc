@@ -302,10 +302,10 @@ bool ConvertOtherObj(py::object obj, ValuePtr *const data) {
 
 template <typename T>
 bool ConvertNumberWithType(const T &obj, ValuePtr *const data, TypePtr dtype) {
-  constexpr int kBit8 = 8;
-  constexpr int kBit16 = 16;
-  constexpr int kBit32 = 32;
-  constexpr int kBit64 = 64;
+  const constexpr int kBit8 = 8;
+  const constexpr int kBit16 = 16;
+  const constexpr int kBit32 = 32;
+  const constexpr int kBit64 = 64;
   auto int_dypte = dyn_cast<Int>(dtype);
   if (int_dypte != nullptr) {
     switch (int_dypte->nbits()) {
