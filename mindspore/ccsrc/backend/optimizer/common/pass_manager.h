@@ -26,11 +26,26 @@
 
 namespace mindspore {
 namespace opt {
+
+class CacheManager {
+ public:
+  CacheManager(){};
+  ~CacheManager() = default;
+  void Update(const AnfNodePtr &node);
+  TypePtr GetType(const AnfNodePtr &node);
+  BaseShapePtr GetShape(const AnfNodePtr &node);
+
+ private:
+  std::map<AnfNodePtr, TypePtr> type_map_;
+  std::map<AnfNodePtr, BaseShapePtr> shape_map_;
+};
+using CacheManagerPtr = std::shared_ptr<CacheManager>;
+
 // @brief For optimization passes management
 class PassManager {
  public:
   explicit PassManager(const std::string &name = "pm", bool run_only_once = true)
-      : name_(name), passes_{}, run_only_once_(run_only_once) {}
+      : name_(name), passes_{}, run_only_once_(run_only_once), cache_manager_(nullptr) {}
   virtual ~PassManager() = default;
   // Get all the passes added by AddPass
   const std::vector<PassPtr> &Passes() const;
@@ -40,13 +55,13 @@ class PassManager {
   // @param [in out] graph The graph to be optimized
   // @return true, graph changed
   // @return false, graph not changed
-  virtual bool Run(const FuncGraphPtr &func_graph) const;
+  bool Run(const FuncGraphPtr &func_graph);
   // Run the given graph passes on the input graph
   // @param [in out] graph The graph to be optimized
   // @param [in] passes The given graph passes
   // @return true, graph changed
   // @return false, graph not changed
-  virtual bool Run(const FuncGraphPtr &func_graph, const std::vector<PassPtr> &passes) const;
+  bool Run(const FuncGraphPtr &func_graph, const std::vector<PassPtr> &passes);
   std::string name() const { return name_; }
 
  protected:
@@ -57,6 +72,7 @@ class PassManager {
   const std::string name_;
   std::vector<PassPtr> passes_;
   bool run_only_once_;
+  CacheManagerPtr cache_manager_;
 };
 using PassManagerPtr = std::shared_ptr<PassManager>;
 }  // namespace opt
