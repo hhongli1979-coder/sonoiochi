@@ -21,8 +21,8 @@ class NetDSDBack(nn.Cell):
         return self.backward(w1_gm, w2_gm, v_gm, a_gm, d_a_gm)
 
 
-def back_numpy(bs, head, seq_len, block_size, block_num, head_size, global_size, v_embd, v, d_a,
-               w_global, w_local):
+def back_numpy1(bs, head, seq_len, block_size, block_num, head_size, global_size, v_embd, v, d_a,
+                w_global, w_local):
     d_global = d_a
     d_local = d_a
     v = np.reshape(v, (bs, seq_len, head, v_embd))
@@ -110,9 +110,9 @@ def test_net3():
     w_local = np.random.random(
         (batch_size, head, block_num, block_size, head_size)).astype(np.float16)
 
-    d_w_local_np, d_w_global_np, d_v_np = back_numpy(batch_size, head, seq_len, block_size, block_num,
-                                                     head_size, global_size, v_embedding,
-                                                     v, d_a, w_global, w_local)
+    d_w_local_np, d_w_global_np, d_v_np = back_numpy1(batch_size, head, seq_len, block_size, block_num,
+                                                      head_size, global_size, v_embedding,
+                                                      v, d_a, w_global, w_local)
 
     d_w_local_np = np.reshape(d_w_local_np, (batch_size, head, block_num,
                                              block_size//16, 16, head_size//16, 16)).transpose((0, 1, 2, 5, 3, 4, 6))
@@ -296,7 +296,7 @@ def test_net1():
             global_output[b, h, :, :] = w2[b, h, :, :].dot(v_i)
 
     # (batch_size, head, v_embedding // 16, seq_len//16, 16, 16)
-    output_numpy = local_output + global_output
+    # output_numpy = local_output + global_output
     # output_numpy = output_numpy.reshape((batch_size, head, seq_len // 16,
     # 16, v_embedding // 16, 16)).transpose((0, 1, 4, 2, 3, 5))
 
@@ -420,7 +420,7 @@ class NetDDSBack(nn.Cell):
         return dq, dk
 
 
-def matmul_dds_grad(q, k, local_prob, global_prob, local_prob_grad, global_prob_grad):
+def matmul_dds_grad1(q, k, local_prob, global_prob, local_prob_grad, global_prob_grad):
     # q bs, seq_len, heads*size_per_head
     # k bs, seq_len, heads*size_per_head
     # local_prob bs, heads, seq_len, block_size
@@ -594,8 +594,8 @@ def test_net2():
     #                                    local_prob_test_b1_h1_grad, global_prob_test_b1_h1_grad)
 
     matmul_dds_grad = NetDDSBack()
-    dq, dk = matmul_dds_grad(Tensor(q), Tensor(k), Tensor(local_prob), Tensor(global_prob),
-                             Tensor(local_prob), Tensor(global_prob))
+    dq, dk = matmul_dds_grad1(Tensor(q), Tensor(k), Tensor(local_prob), Tensor(global_prob),
+                              Tensor(local_prob), Tensor(global_prob))
     dq_np = dq.asnumpy()
     dk_np = dk.asnumpy()
     np.save('lc_out.npy', dq_np)
@@ -664,7 +664,8 @@ def test_net():
     global_mask_fx = global_mask_original.reshape(
         (seq_len // 16, 16, global_size // 16, 16))
     global_mask = np.transpose(global_mask_fx, (2, 0, 1, 3))
-    global_mask = np.repeat(global_mask[np.newaxis, :, :, :, :, ], bs, axis=0)
+    global_mask = np.repeat(global_mask[np.newaxis, :, :, :, :,
+                                        ], bs, axis=0)
     global_mask = global_mask.reshape(
         (bs * global_size // 16, seq_len // 16, 16, 16))
     global_mask = global_mask.astype(np.float32)
