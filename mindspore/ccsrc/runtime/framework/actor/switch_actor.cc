@@ -32,7 +32,8 @@ void SwitchActor::RunOpData(OpDataPtr<DeviceTensor> input_data, OpContext<Device
 
   // When all the inputs are collected, then allocate memory and callback launch.
   if (CheckLaunchCondition(context)) {
-    MS_LOG(ERROR) << "hello boy ************************************** SwitchActor::RunOpData";
+    MS_LOG(ERROR) << "hello boy ************************************** SwitchActor::RunOpData input num:"
+                  << input_datas_num_;
     FetchInputDeviceTensor(context);
     SendOutput(context);
     MS_LOG(ERROR) << "hello boy ************************************** SwitchActor::RunOpData";
