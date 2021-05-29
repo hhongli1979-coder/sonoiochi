@@ -152,6 +152,7 @@ void SwitchActor::AddInput(const AnfNodePtr &node, const size_t branch) {
   auto iter = find(input_nodes_.begin(), input_nodes_.end(), node);
   if (iter == input_nodes_.end()) {
     branch_inputs_pos_[branch].push_back(input_nodes_.size());
+    MS_LOG(ERROR) << "hello boy ************************************* add real input:" << AnfAlgo::GetNodeDebugString(node);
     input_nodes_.push_back(node);
   } else {
     branch_inputs_pos_[branch].push_back(iter - input_nodes_.begin());
