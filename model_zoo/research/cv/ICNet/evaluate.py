@@ -10,10 +10,9 @@ import mindspore.dataset.vision.py_transforms as transforms
 from models import ICNet
 from utils import SegmentationMetric
 from utils import SetupLogger
-from mindspore import Tensor
 from mindspore import load_param_into_net
 from mindspore import load_checkpoint
-
+from mindspore import Tensor
 
 parser = argparse.ArgumentParser(description="ICNet Evaluation")
 parser.add_argument("--ckpt_path", type=str, default="/root/bigpingping/ckpt/ICNet-160_93.ckpt",

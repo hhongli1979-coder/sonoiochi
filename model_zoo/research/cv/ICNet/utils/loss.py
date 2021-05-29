@@ -1,9 +1,8 @@
 """Custom losses."""
-import mindspore.nn as nn
-from utils.losses import SoftmaxCrossEntropyLoss
 import mindspore as ms
+import mindspore.nn as nn
 import mindspore.ops as ops
-
+from utils.losses import SoftmaxCrossEntropyLoss
 
 __all__ = ['ICNetLoss']
 

@@ -2,12 +2,12 @@
 import os
 import numpy as np
 from PIL import Image
-from mindspore import Tensor
 import mindspore.ops as ops
-from models import ICNet
+from mindspore import Tensor
 from mindspore import load_param_into_net
 from mindspore import load_checkpoint
 import mindspore.dataset.vision.py_transforms as transforms
+from models import ICNet
 
 __all__ = ['get_color_palette', 'set_img_color',
            'show_prediction', 'show_colorful_images', 'save_colorful_images']

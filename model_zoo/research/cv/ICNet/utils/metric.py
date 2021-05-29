@@ -1,15 +1,12 @@
 """Evaluation Metrics for Semantic Segmentation"""
-# import torch
-import numpy as np
 from mindspore import Tensor
-import mindspore as ms
 import mindspore.ops as ops
 import mindspore.common.dtype as dtype
 
 __all__ = ['SegmentationMetric', 'batch_pix_accuracy', 'batch_intersection_union']
 
 
-class SegmentationMetric(object):
+class SegmentationMetric():
     """Computes pixAcc and mIoU metric scores
     #计算像素准确度和平均交并比
     """
@@ -88,7 +85,7 @@ def batch_intersection_union(output, target, nclass):
     """mIoU"""
     # inputs are numpy array, output 4D, target 3D
     predict = ops.Argmax(output_type=dtype.int32, axis=1)(output) + 1  # [N,H,W]
-    target = target.astype(ms.float32) + 1  # [N,H,W]
+    target = target.astype(dtype.float32) + 1  # [N,H,W]
 
     typetrue = dtype.float32
     cast = ops.Cast()
@@ -110,4 +107,3 @@ def batch_intersection_union(output, target, nclass):
     Sum = ops.ReduceSum()
     assert Sum(cast(area_inter > area_union, typetrue)) == 0, "Intersection area should be smaller than Union area"
     return cast(area_inter, typetrue), cast(area_union, typetrue)
-
