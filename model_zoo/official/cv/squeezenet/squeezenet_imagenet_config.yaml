@@ -13,30 +13,34 @@ load_path: "/cache/checkpoint_path/"
 device_num: 1
 device_target: 'Ascend'
 checkpoint_path: './checkpoint/'
-checkpoint_file_path: 'suqeezenet_residual_cifar10-150_195.ckpt'
+checkpoint_file_path: 'suqeezenet_imagenet-200_5004.ckpt'
 
 # ==============================================================================
 # Training options
-net_name: ""
-dataset : "cifar10"
-class_num: 10
+net_name: "suqeezenet"
+dataset : "imagenet"
+class_num: 1000
 batch_size: 32
 loss_scale: 1024
 momentum: 0.9
-weight_decay: 0.0001
-epoch_size: 150
+weight_decay: 0.00007
+epoch_size: 200
 pretrain_epoch_size: 0
 save_checkpoint: True
 save_checkpoint_epochs: 1
 keep_checkpoint_max: 10
-warmup_epochs: 5
-lr_decay_mode: "linear"
+warmup_epochs: 0
+lr_decay_mode: "poly"
+use_label_smooth: True
+label_smooth_factor: 0.1
 lr_init: 0
 lr_end: 0
 lr_max: 0.01
 pre_trained: ""
 
-#export
+# export
+width: 227
+height: 227
 file_name: "squeezenet"
 file_format: "AIR"
 
