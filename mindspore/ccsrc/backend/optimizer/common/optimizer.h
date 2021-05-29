@@ -41,6 +41,8 @@ class PatternProcessPass : public NodePass {
   virtual const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const = 0;
   virtual const BaseRef DefinePattern() const;
   AnfNodePtr Run(const FuncGraphPtr &func_graph, const AnfNodePtr &node) override;
+  void SetCacheManager(const CacheManagerPtr &cm) override { cache_manager_ = cm; }
+  CacheManagerPtr GetCacheManager() const { return cache_manager_; }
 
  private:
   void Build();
@@ -49,15 +51,14 @@ class PatternProcessPass : public NodePass {
   bool multigraph_ = true;
   PatternEngine pattern_engine_;
   PrimitiveVarMapPtr primitive_vars_;
+  CacheManagerPtr cache_manager_;
 };
 
 class MultipleOutputPatternProcessPass : public PatternProcessPass {
  public:
   explicit MultipleOutputPatternProcessPass(const std::string &name = "", bool multigraph = true)
       : PatternProcessPass(name, multigraph),
-        child_pattern_engine_(PatternEngine(std::make_shared<DefaultVisitor>(),
-                                            std::function<bool(const BaseRef &, const BaseRef &)>(AnfEqual),
-                                            std::function<bool(const BaseRef &, const BaseRef &)>(CNodeTypeEqual))),
+        child_pattern_engine_(PatternEngine(std::make_shared<Visitor>())),
         child_primitive_vars_(std::make_shared<PrimitiveVarMap>()) {}
   ~MultipleOutputPatternProcessPass() override = default;
   virtual BaseRef DefineAnotherPattern() const = 0;

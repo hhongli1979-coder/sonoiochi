@@ -261,6 +261,7 @@ class VectorRef : public BaseRef {
   uint32_t type() const override { return tid(); }
   std::string ToString() const override;
   std::vector<BaseRef> &elements() { return elements_; }
+  const std::vector<BaseRef> &elements() const { return elements_; }
   void clear() { elements_.clear(); }
 
   bool operator==(const BaseRef &other) const override;
