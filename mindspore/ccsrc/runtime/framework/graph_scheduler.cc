@@ -2446,7 +2446,7 @@ std::vector<AnfNodePtr> FetchInputNodeByParameter(
   std::vector<AnfNodePtr> self_inputs;
   for (const auto &input : func_graph->get_inputs()) {
     if (!HasAbstractMonad(input)) {
-      graph_inputs.emplace_back(input);
+      self_inputs.emplace_back(input);
     }
   }
   size_t pos = find(self_inputs.begin(), self_inputs.end(), parameter) - self_inputs.begin();
