@@ -1289,7 +1289,7 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(
       auto actor_name = func_graph->ToString();
       std::vector<AnfNodePtr> parameters = func_graph->get_inputs();
       for (const auto &parameter : func_graph->get_inputs()) {
-        if (!HasAbstractMonad(parameters)) {
+        if (!HasAbstractMonad(parameter)) {
           parameters.emplace_back(parameter);
         }
       }
