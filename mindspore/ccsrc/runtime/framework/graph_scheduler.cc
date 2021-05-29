@@ -1287,7 +1287,12 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(
         continue;
       }*/
       auto actor_name = func_graph->ToString();
-      const auto &parameters = func_graph->get_inputs();
+      std::vector<AnfNodePtr> parameters = func_graph->get_inputs();
+      for (const auto &parameter : func_graph->get_inputs()) {
+        if (!HasAbstractMonad(parameters)) {
+          parameters.emplace_back(parameter);
+        }
+      }
 
       auto loop_count_actor_name = graph_compiler_info.name_ + "_LoopCountActor";
       auto actor = FetchActor(loop_count_actor_name);
@@ -2364,7 +2369,7 @@ void FetchGraphToRealParameterMap(
           std::vector<AnfNodePtr> parameters;
           const auto &partial_inputs = partial_node->cast<CNodePtr>()->inputs();
           for (size_t i = kPartialInputStartPos; i < partial_inputs.size(); ++i) {
-            if (!IsPersistentDeviceTensor(partial_inputs[i])) {
+            if ((!IsPersistentDeviceTensor(partial_inputs[i])) && (!HasAbstractMonad(partial_inputs[i]))) {
               parameters.emplace_back(partial_inputs[i]);
             }
           }
@@ -2379,12 +2384,12 @@ void FetchGraphToRealParameterMap(
             std::vector<AnfNodePtr> parameters;
             const auto &partial_inputs = tuple_inputs[i]->cast<CNodePtr>()->inputs();
             for (size_t i = kPartialInputStartPos; i < partial_inputs.size(); ++i) {
-              if (!IsPersistentDeviceTensor(partial_inputs[i])) {
+              if ((!IsPersistentDeviceTensor(partial_inputs[i])) && (!HasAbstractMonad(partial_inputs[i]))) {
                 parameters.emplace_back(partial_inputs[i]);
               }
             }
             for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
-              if (!IsPersistentDeviceTensor(inputs[i])) {
+              if ((!IsPersistentDeviceTensor(inputs[i])) && (!HasAbstractMonad(partial_inputs[i]))) {
                 parameters.emplace_back(inputs[i]);
               }
             }
@@ -2393,7 +2398,7 @@ void FetchGraphToRealParameterMap(
             const auto &func_graph = GetValueNode<FuncGraphPtr>(tuple_inputs[i]);
             std::vector<AnfNodePtr> parameters;
             for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
-              if (!IsPersistentDeviceTensor(inputs[i])) {
+              if ((!IsPersistentDeviceTensor(inputs[i])) && (!HasAbstractMonad(partial_inputs[i]))) {
                 parameters.emplace_back(inputs[i]);
               }
             }
@@ -2407,7 +2412,7 @@ void FetchGraphToRealParameterMap(
       const auto &func_graph = GetValueNode<FuncGraphPtr>(inputs[0]);
       std::vector<AnfNodePtr> parameters;
       for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
-        if (!IsPersistentDeviceTensor(inputs[i])) {
+        if ((!IsPersistentDeviceTensor(inputs[i])) && (!HasAbstractMonad(partial_inputs[i]))) {
           parameters.emplace_back(inputs[i]);
         }
       }
