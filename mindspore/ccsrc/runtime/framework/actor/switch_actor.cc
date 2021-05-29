@@ -146,7 +146,7 @@ size_t SwitchActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
 void SwitchActor::AddInput(const AnfNodePtr &node, const size_t branch) {
   MS_LOG(ERROR) << "hello boy ************************************* add input:" << AnfAlgo::GetNodeDebugString(node);
   branch_total_inputs_[branch].push_back(node);
-  if (IsPersistentDeviceTensor(node)) {
+  if (IsPersistentDeviceTensor(node) || AnfAlgo::CheckPrimitiveType(node, prim::kPrimUpdateState)) {
     return;
   }
   auto iter = find(input_nodes_.begin(), input_nodes_.end(), node);

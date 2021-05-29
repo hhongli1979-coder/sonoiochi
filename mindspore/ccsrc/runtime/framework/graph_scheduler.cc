@@ -2487,7 +2487,7 @@ void GraphScheduler::FetchGatherActorBackendNode(const GraphCompilerInfo &graph_
     auto gather_actor = dynamic_cast<GatherActor *>(actor);
     for (const auto parameters : graph_to_real_parameter.second) {
       MS_LOG(ERROR) << "hello boy *********************************** FetchGatherActorBackendNode parameters size:"
-                    << parameters.size() << "graph_inputs size:" << graph_inputs.size();
+                    << parameters.size() << "  graph_inputs size:" << graph_inputs.size();
       if (parameters.size() != graph_inputs.size()) {
         MS_LOG(EXCEPTION) << "Parameters num is invalid, current:" << parameters.size()
                           << " need:" << graph_inputs.size();
