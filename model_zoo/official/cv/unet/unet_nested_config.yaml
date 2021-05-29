@@ -48,8 +48,8 @@ rst_path: './result_Files/'
 # Export options
 width: 572
 height: 572
-file_name: unet
-file_format: AIR
+file_name: "unet"
+file_format: "AIR"
 
 ---
 # Help description for each configuration
@@ -68,4 +68,3 @@ weight_decay: "Weight decay."
 keep_checkpoint_max: "keep the last keep_checkpoint_max checkpoint"
 checkpoint_path: "The location of the checkpoint file."
 checkpoint_file_path: "The location of the checkpoint file."
-
