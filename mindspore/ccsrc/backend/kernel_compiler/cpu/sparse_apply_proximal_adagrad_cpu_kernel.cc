@@ -13,13 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+#include <xmmintrin.h>
 #include "backend/kernel_compiler/cpu/sparse_apply_proximal_adagrad_cpu_kernel.h"
 #include "backend/kernel_compiler/common_utils.h"
 #include "runtime/device/cpu/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
-namespace {
 constexpr size_t kSparseApplyProximalAdagradInputSize = 7;
 
 template <typename T>
@@ -38,9 +39,76 @@ void ComputeProximalAdagrad(MultiThreadComputeParams<T> *input_params, size_t st
     if (index < 0 || LongToSize(index) >= var_first_dim_size) {
       MS_LOG(EXCEPTION) << "Index " << index << " in indices is out of range after unique process";
     }
-    size_t start_index = var_outer_dim_size * static_cast<size_t>(index);
+    size_t start_index = var_outer_dim_size * index;
     size_t end_index = start_index + var_outer_dim_size;
-    for (size_t j = start_index, k = var_outer_dim_size * i; j < end_index; ++j, ++k) {
+
+    size_t j = start_index;
+    size_t k = var_outer_dim_size * i;
+
+#ifndef ENABLE_AVX
+    constexpr size_t C8NUM = 8;
+    size_t c8 = (end_index - start_index) / C8NUM * C8NUM;
+
+    float *summed_ptr = unique_sparse_grad.value_ + k;
+    float *accum_ptr = accum + j;
+    float *var_ptr = var + j;
+
+    __m256 lr_r = _mm256_set1_ps(lr); // .....
+    for (; j < start_index + c8; j += C8NUM, k += C8NUM) {
+
+      __m256 avx_r1, avx_r2, avx_r3, avx_r4, avx_r5, avx_r6, avx_r7;
+      avx_r1 = _mm256_loadu_ps(summed_ptr);  // summed_grad
+      avx_r2 = _mm256_mul_ps(avx_r1, avx_r1);
+      avx_r3 = _mm256_loadu_ps(accum_ptr);  // accum
+      avx_r4 = _mm256_add_ps(avx_r3, avx_r2); //accum
+      _mm256_storeu_ps(accum_ptr,avx_r4);
+
+      avx_r2 = _mm256_sqrt_ps(avx_r4); // destroy accum
+      avx_r3 = _mm256_set1_ps(1.0f);
+      avx_r4 = _mm256_div_ps(avx_r3, avx_r2);
+      avx_r2 = _mm256_mul_ps(lr_r, avx_r4); // learning_rate
+
+      avx_r4 = _mm256_loadu_ps(var_ptr);
+      avx_r5 = _mm256_mul_ps(avx_r1, avx_r2);
+      avx_r1 = _mm256_sub_ps(avx_r4, avx_r5); // prox_v
+      _mm256_storeu_ps(var_ptr, avx_r1);
+
+      if (l1>0) {
+          avx_r4 = _mm256_set1_ps(-0.0f);
+          avx_r5 = _mm256_andnot_ps(avx_r4, avx_r1);  // abs(proxy_v)
+          avx_r6 = _mm256_set1_ps(l1);
+          avx_r7 = _mm256_mul_ps(avx_r2, avx_r6);
+          avx_r4 = _mm256_sub_ps(avx_r5, avx_r7);
+          avx_r6 = _mm256_setzero_ps();
+          avx_r7 = _mm256_max_ps(avx_r4, avx_r6);
+
+          // sign(prox_v)
+          avx_r4 = _mm256_and_ps(_mm256_cmp_ps(avx_r1, avx_r6, _CMP_GT_OS), _mm256_set1_ps(1.0f));
+          avx_r5 = _mm256_and_ps(_mm256_cmp_ps(avx_r1, avx_r6, _CMP_LT_OS), _mm256_set1_ps(-1.0f));
+          avx_r6 = _mm256_or_ps(avx_r4, avx_r5); // sign(prox_v)
+          avx_r4 = _mm256_mul_ps(avx_r6, avx_r7);
+
+          avx_r7 = _mm256_set1_ps(l2);
+          avx_r6 = _mm256_mul_ps(avx_r7, avx_r2);
+          avx_r5 = _mm256_set1_ps(1.0f);
+          avx_r7 = _mm256_add_ps(avx_r5, avx_r6);
+          avx_r5 = _mm256_div_ps(avx_r4, avx_r7);
+          _mm256_storeu_ps(var_ptr, avx_r5);
+      } else {
+          avx_r7 = _mm256_set1_ps(l2);
+          avx_r4 = _mm256_mul_ps(avx_r7, avx_r2);
+          avx_r5 = _mm256_set1_ps(1.0f);
+          avx_r7 = _mm256_add_ps(avx_r5, avx_r4);
+          avx_r4 = _mm256_div_ps(avx_r1, avx_r7);
+          _mm256_storeu_ps(var_ptr, avx_r4);
+      }
+      var_ptr += C8NUM;
+      summed_ptr += C8NUM;
+      accum_ptr += C8NUM;
+    }
+#endif
+
+    for (; j < end_index; ++j, ++k) {
       auto summed_grad = unique_sparse_grad.value_[k];
       accum[j] += summed_grad * summed_grad;
       auto learning_rate = lr * (1 / std::sqrt(accum[j]));
@@ -54,8 +122,7 @@ void ComputeProximalAdagrad(MultiThreadComputeParams<T> *input_params, size_t st
       }
     }
   }
-}
-}  // namespace
+} 
 
 template <typename T>
 void SparseApplyProximalAdagradCPUKernel::InitWorkspaceSize() {
@@ -155,7 +222,8 @@ void SparseApplyProximalAdagradCPUKernel::LaunchKernel(const std::vector<kernel:
 
 bool SparseApplyProximalAdagradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                                  const std::vector<kernel::AddressPtr> &workspace,
-                                                 const std::vector<kernel::AddressPtr> &) {
+                                                 const std::vector<kernel::AddressPtr> & /*outputs*/) {
+  auto t1 = std::chrono::steady_clock::now();
   if (inputs.size() < kSparseApplyProximalAdagradInputSize) {
     MS_LOG(EXCEPTION) << "Wrong input size!";
   }
@@ -164,6 +232,9 @@ bool SparseApplyProximalAdagradCPUKernel::Launch(const std::vector<kernel::Addre
   } else {
     LaunchKernel<int64_t>(inputs, workspace);
   }
+  auto t2 = std::chrono::steady_clock::now();
+  double dr_us = std::chrono::duration<double, std::micro>(t2 - t1).count();
+  MS_LOG(INFO) << "SparseApplyProximalAdagradCPUKernel cost time:" << dr_us;
   return true;
 }
 }  // namespace kernel

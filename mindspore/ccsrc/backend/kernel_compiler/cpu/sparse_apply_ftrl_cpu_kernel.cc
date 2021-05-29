@@ -21,6 +21,7 @@ namespace mindspore {
 namespace kernel {
 namespace {
 constexpr size_t kSparseApplyFtrlInputSize = 5;
+
 template <typename T>
 void ComputeFtrl(MultiThreadComputeParams<T> *input_params, size_t start, size_t end) {
   MS_EXCEPTION_IF_NULL(input_params);
@@ -39,9 +40,87 @@ void ComputeFtrl(MultiThreadComputeParams<T> *input_params, size_t start, size_t
     if (index < 0 || LongToSize(index) >= var_first_dim_size) {
       MS_LOG(EXCEPTION) << "Index " << index << " in indices is out of range after unique process";
     }
-    size_t start_index = var_outer_dim_size * static_cast<size_t>(index);
+    
+    size_t start_index = var_outer_dim_size * index;
     size_t end_index = start_index + var_outer_dim_size;
-    for (size_t j = start_index, k = var_outer_dim_size * i; j < end_index; ++j, ++k) {
+    size_t j = start_index;
+    size_t k = var_outer_dim_size * i;
+
+#ifdef ENABLE_AVX_    
+    constexpr size_t C8NUM = 8;
+    size_t c8 = (end_index - start_index) / C8NUM * C8NUM;
+
+    float *summed_ptr = unique_sparse_grad_value_ + k;
+    float *accum_ptr = accum + j;
+    float *linear_ptr = linear + j;
+    float *var_ptr = var + j;
+
+    __m256 lr_r = _mm256_set1_ps(lr);
+    for (; j < c8; j += C8NUM, k += C8NUM) {
+      __m256 summed_r, accum_r, tmp_r1, tmp_r2, tmp_r3, y_r;
+      summed_r = _mm256_loadu_ps(summed_ptr);
+      tmp_r1 = _mm256_mul_ps(summed_r, summed_r);
+      accum_r = _mm256_loadu_ps(accum_ptr);
+      __m256 accum_new_r = _mm256_add_ps(tmp_r1, accum_r);
+      __m256 linear_r = _mm256_loadu_ps(linear_ptr);
+      if(lr_power == -0.5f) {
+        y_r = _mm256_sqrt_ps(accum_new_r);
+        tmp_r2 = _mm256_sub_ps(y_r, _mm256_sqrt_ps(accum_r));
+        tmp_r3 = _mm256_div_ps(tmp_r2, _mm256_mul_ps(lr_r, _mm256_loadu_ps(var_ptr)));
+        tmp_r2 = _mm256_add_ps(linear_r, _mm256_sub_ps(summed_r, tmp_r3));
+        _mm256_storeu_ps(linear_ptr, tmp_r2);
+
+      } else {
+        y_r = _mm256_set_ps(std::pow(accum_ptr[0] + summed_ptr[0] * summed_ptr[0], -lr_power),
+                            std::pow(accum_ptr[1] + summed_ptr[1] * summed_ptr[1], -lr_power),
+                            std::pow(accum_ptr[2] + summed_ptr[2] * summed_ptr[2], -lr_power),
+                            std::pow(accum_ptr[3] + summed_ptr[3] * summed_ptr[3], -lr_power),
+                            std::pow(accum_ptr[4] + summed_ptr[4] * summed_ptr[4], -lr_power),
+                            std::pow(accum_ptr[5] + summed_ptr[5] * summed_ptr[5], -lr_power),
+                            std::pow(accum_ptr[6] + summed_ptr[6] * summed_ptr[6], -lr_power),
+                            std::pow(accum_ptr[7] + summed_ptr[7] * summed_ptr[7], -lr_power));
+        tmp_r1 = _mm256_set_ps(std::pow(accum_ptr[0], -lr_power), std::pow(accum_ptr[1], -lr_power),
+                               std::pow(accum_ptr[2], -lr_power), std::pow(accum_ptr[3], -lr_power),
+                               std::pow(accum_ptr[4], -lr_power), std::pow(accum_ptr[5], -lr_power),
+                               std::pow(accum_ptr[6], -lr_power), std::pow(accum_ptr[7], -lr_power));
+        y_r = _mm256_set1_ps(1.0f);
+        tmp_r1 = _mm256_set1_ps(1.0f);
+        tmp_r2 = _mm256_sub_ps(y_r, tmp_r1);
+        // var_r = _mm256_loadu_ps(var_ptr);
+        tmp_r3 = _mm256_div_ps(tmp_r2, _mm256_mul_ps(lr_r, _mm256_loadu_ps(var_ptr)));
+        tmp_r1 = _mm256_add_ps(linear_r, _mm256_sub_ps(summed_r, tmp_r3));
+        _mm256_storeu_ps(linear_ptr, tmp_r1);
+      }
+      _mm256_storeu_ps(accum_ptr, accum_new_r);
+
+      // sign(linear)
+      tmp_r1 = _mm256_setzero_ps();
+      tmp_r2 = _mm256_and_ps(_mm256_cmp_ps(linear_r, tmp_r2, _CMP_GT_OS), _mm256_set1_ps(1.0f));
+      tmp_r3 = _mm256_and_ps(_mm256_cmp_ps(linear_r, tmp_r2, _CMP_LT_OS), _mm256_set1_ps(-1.0f));
+      tmp_r1 = _mm256_or_ps(tmp_r2, tmp_r3);
+
+      tmp_r2 = _mm256_set1_ps(l1);
+      tmp_r3 = _mm256_mul_ps(tmp_r1, tmp_r2);
+      tmp_r1 = _mm256_sub_ps(tmp_r3, linear_r);  // x
+
+      tmp_r2 = _mm256_div_ps(y_r, lr_r);
+      tmp_r3 = _mm256_add_ps(tmp_r2, _mm256_set1_ps(l2_plus)); // y
+
+      __m256 sign_bit = _mm256_set1_ps(-0.0f);
+      tmp_r2 = _mm256_andnot_ps(sign_bit, linear_r);  // std::fabs(linear[j])
+      __m256 mask_r = _mm256_cmp_ps(tmp_r2, _mm256_set1_ps(l1), _CMP_GE_OS);
+      tmp_r2 = _mm256_blendv_ps(_mm256_div_ps(tmp_r1, tmp_r3), _mm256_set1_ps(0.0f), mask_r);
+      _mm256_storeu_ps(var_ptr, tmp_r2);
+
+      summed_ptr += C8NUM;
+      accum_ptr += C8NUM;
+      linear_ptr += C8NUM;
+      var_ptr += C8NUM;
+    }
+
+#endif
+    
+    for (/*size_t j = start_index, k = var_outer_dim_size * i*/ ; j < end_index; ++j, ++k) {
       auto summed_grad = unique_sparse_grad.value_[k];
       auto accum_new = accum[j] + summed_grad * summed_grad;
       float y;
@@ -55,6 +134,7 @@ void ComputeFtrl(MultiThreadComputeParams<T> *input_params, size_t start, size_t
       accum[j] = accum_new;
       auto x = Sign(linear[j]) * l1 - linear[j];
       y = y / lr + l2_plus;
+
       var[j] = std::fabs(linear[j]) > l1 ? x / y : 0;
     }
   }
@@ -167,7 +247,7 @@ void SparseApplyFtrlCPUKernel::LaunchKernel(const std::vector<kernel::AddressPtr
 
 bool SparseApplyFtrlCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                       const std::vector<kernel::AddressPtr> &workspace,
-                                      const std::vector<kernel::AddressPtr> &) {
+                                      const std::vector<kernel::AddressPtr> & /*outputs*/) {
   if (inputs.size() < kSparseApplyFtrlInputSize) {
     MS_LOG(EXCEPTION) << "error input output size!";
   }
