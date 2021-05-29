@@ -103,7 +103,7 @@ class SiamFCTracker:
         for k in range(3):
             tmp_x_crop = Tensor(pyramid[k], dtype=ms_np.float32)
             tmp_x_crop = ops.transpose(tmp_x_crop, (2, 0, 1))[np.newaxis, :, :, :]
-            x_crops_tensor = x_crops_tensor+(tmp_x_crop, )
+            x_crops_tensor = x_crops_tensor+(tmp_x_crop,)
         instance_imgs = ms_np.concatenate(x_crops_tensor, axis=0)
 
         response_maps = self.network(self.exemplar, instance_imgs)
