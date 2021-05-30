@@ -23,7 +23,7 @@ import os
 import argparse
 import numpy as np
 import mindspore.common.dtype as mstype
-from mindspore import nn
+from mindspore import nn, Tensor
 from mindspore import ops
 from mindspore import context
 from mindspore.common.initializer import TruncatedNormal
@@ -41,36 +41,35 @@ from src.optimizer import get_eval_optimizer as get_optimizer
 
 parser = argparse.ArgumentParser(description='Linear Evaluation Protocol')
 parser.add_argument('--device_target', type=str, default='Ascend',
-                    help="Device target, Currently only Ascend is supported.")
+                    help='Device target, Currently CPU,GPU,Ascend are supported.')
 parser.add_argument('--run_distribute', type=ast.literal_eval, default=False, help='Running distributed evaluation.')
 parser.add_argument('--run_cloudbrain', type=ast.literal_eval, default=True,
                     help='Whether it is running on CloudBrain platform.')
 parser.add_argument('--device_num', type=int, default=1, help='Device num.')
-parser.add_argument("--device_id", type=int, default=0, help="device id, default is 0.")
-parser.add_argument('--dataset_name', type=str, default="cifar10", help='Dataset, Currently only cifar10 is supported.')
+parser.add_argument('--device_id', type=int, default=0, help='device id, default is 0.')
+parser.add_argument('--dataset_name', type=str, default='cifar10', help='Dataset, Currently only cifar10 is supported.')
 parser.add_argument('--train_url', default=None, help='Cloudbrain Location of training outputs.\
                     This parameter needs to be set when running on the cloud brain platform.')
 parser.add_argument('--data_url', default=None, help='Cloudbrain Location of data.\
                     This parameter needs to be set when running on the cloud brain platform.')
-parser.add_argument('--train_dataset_path', type=str, default="./cifar/train",\
+parser.add_argument('--train_dataset_path', type=str, default='./cifar/train',\
                     help='Dataset path for training classifier.\
                     This parameter needs to be set when running on the host.')
-parser.add_argument('--eval_dataset_path', type=str, default="./cifar/eval",\
+parser.add_argument('--eval_dataset_path', type=str, default='./cifar/eval',\
                     help='Dataset path for evaluating classifier.\
                     This parameter needs to be set when running on the host.')
-parser.add_argument('--train_output_path', type=str, default="./outputs", help='Location of ckpt and log.\
+parser.add_argument('--train_output_path', type=str, default='./outputs', help='Location of ckpt and log.\
                     This parameter needs to be set when running on the host.')
-parser.add_argument("--class_num", type=int, default=10, help="dataset classification number")
+parser.add_argument('--class_num', type=int, default=10, help='dataset classification number, default is 10.')
 parser.add_argument('--batch_size', type=int, default=128, help='batch_size for training classifier, default is 128.')
-parser.add_argument('--epoch_size', type=int, default=100, help='epoch size for training classifier, default is 200.')
+parser.add_argument('--epoch_size', type=int, default=100, help='epoch size for training classifier, default is 100.')
 parser.add_argument('--projection_dimension', type=int, default=128,
                     help='Projection output dimensionality, default is 128.')
 parser.add_argument('--width_multiplier', type=int, default=1, help='width_multiplier=4,resnet50x4')
 parser.add_argument('--pre_classifier_checkpoint_path', type=str, default=None, help='Classifier Checkpoint file path.')
-parser.add_argument('--encoder_checkpoint_path', type=str, default="simclr_156.ckpt",
-                    help='Encoder Checkpoint file path.')
-parser.add_argument("--save_checkpoint_epochs", type=int, default=10, help="Save checkpoint epochs, default is 1.")
-parser.add_argument("--print_iter", type=int, default=100, help="log print iter, default is 100.")
+parser.add_argument('--encoder_checkpoint_path', type=str, help='Encoder Checkpoint file path.')
+parser.add_argument('--save_checkpoint_epochs', type=int, default=10, help='Save checkpoint epochs, default is 10.')
+parser.add_argument('--print_iter', type=int, default=100, help='log print iter, default is 100.')
 parser.add_argument('--save_graphs', type=ast.literal_eval, default=False,
                     help='whether save graphs, default is False.')
 parser.add_argument('--use_norm', type=ast.literal_eval, default=False, help='Dataset normalize.')
@@ -81,12 +80,18 @@ local_data_url = './cache/data'
 local_train_url = './cache/train'
 _local_train_url = local_train_url
 
-if args.device_target != "Ascend":
+if args.device_target != "Ascend" and args.device_target != "GPU" and args.device_target != "CPU":
     raise ValueError("Unsupported device target.")
 if args.run_distribute:
-    args.device_id = int(os.getenv("DEVICE_ID"))
-    if args.device_num > int(os.getenv("RANK_SIZE")) or args.device_num == 1:
-        args.device_num = int(os.getenv("RANK_SIZE"))
+    device_id = os.getenv("DEVICE_ID", default=None)
+    if device_id is None:
+        raise ValueError("Unsupported device id.")
+    args.device_id = int(device_id)
+    rank_size = os.getenv("RANK_SIZE", default=None)
+    if rank_size is None:
+        raise ValueError("Unsupported rank size.")
+    if args.device_num > int(rank_size) or args.device_num == 1:
+        args.device_num = int(rank_size)
     context.set_context(device_id=args.device_id)
     context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target, save_graphs=args.save_graphs)
     context.reset_auto_parallel_context()
@@ -181,14 +186,14 @@ if __name__ == "__main__":
         for _, data in enumerate(dataset, start=1):
             _, images, labels = data
             features = simclr_model.inference(images)
-            dataset_train.append([features, labels])
+            dataset_train.append([features.asnumpy(), labels.asnumpy()])
         reporter.info('==========start training linear classifier===============')
         # Train.
         for _ in range(args.epoch_size):
             reporter.epoch_start()
             for idx, data in enumerate(dataset_train, start=1):
                 features, labels = data
-                out = net_Train(features, labels)
+                out = net_Train(Tensor(features), Tensor(labels))
                 reporter.step_end(out)
             reporter.epoch_end(classifier)
         reporter.info('==========end training  linear classifier===============')
