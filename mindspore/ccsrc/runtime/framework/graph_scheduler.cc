@@ -2069,12 +2069,12 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(const ActorSet *actor_s
 }
 
 FuncGraphPtr FetchFuncGraphByNode(const AnfNodePtr& node) {
-  auto front_node = GetFrontNodeByBackendNode(kernel_actor->kernel_);
+  auto front_node = GetFrontNodeByBackendNode(node);
   if (front_node == nullptr) {
     if (node->isa<CNode>()) {
       const auto &cnode = node->cast<CNodePtr>();
       const auto &inputs = cnode->inputs();
-      for (const size_t i = 1; i < inputs.size(); ++i) {
+      for (size_t i = 1; i < inputs.size(); ++i) {
         const auto &func_graph = FetchFuncGraphByNode(inputs[i]);
         if (func_graph != nullptr) {
           return func_graph;
@@ -2147,7 +2147,6 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
       }
     }
   }
-}
 
   for (size_t i = 0; i < graph_to_control_num.size(); ++i) {
     auto branch_id = SizeToInt(i) + kSubBranchStartID;
