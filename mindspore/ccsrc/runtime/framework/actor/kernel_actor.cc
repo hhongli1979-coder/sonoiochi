@@ -82,6 +82,7 @@ void KernelActor::FreeMemory(OpContext<DeviceTensor> *context) {
 }
 
 void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
+  MS_LOG(ERROR) << "hello boy ********************************kernel actor:" << GetAID() << " LAunch start";
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(kernel_);
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel_);
@@ -96,6 +97,7 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
   }
 
+  MS_LOG(ERROR) << "hello boy ********************************kernel actor:" << GetAID() << " LAunch end";
   // The input is invalid and needs to be erased when finish kernel launch.
   EraseInput(context);
 
