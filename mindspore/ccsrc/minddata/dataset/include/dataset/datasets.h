@@ -1477,6 +1477,58 @@ inline std::shared_ptr<MnistDataset> Mnist(const std::string &dataset_dir, const
   return std::make_shared<MnistDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
 }
 
+
+class PhotoTourDataset : public Dataset {
+ public:
+  explicit PhotoTourDataset(const std::vector<char> &dataset_dir, const std::vector<char> &name, const std::vector<char> &usage,
+                        const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
+  explicit PhotoTourDataset(const std::vector<char> &dataset_dir, const std::vector<char> &name, const std::vector<char> &usage, 
+                        const Sampler *sampler, const std::shared_ptr<DatasetCache> &cache);
+  explicit PhotoTourDataset(const std::vector<char> &dataset_dir, const std::vector<char> &name, const std::vector<char> &usage,
+                        const std::reference_wrapper<Sampler> sampler, const std::shared_ptr<DatasetCache> &cache);
+  ~PhotoTourDataset() = default;
+};
+
+/// \brief Function to create a PhotoTourDataset
+/// \notes If 'train', the generated dataset has one column ["image"], else three columns ["image1", "image2", "label"]
+/// \param[in] dataset_dir Path to the root directory that contains the dataset
+/// \param[in] name Name of the dataset to load.
+/// \param[in] usage 'train' or 'test', If 'train', the generated dataset has one column ["image"], else three columns ["image1", "image2", "label"]
+/// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset. If sampler is not
+/// given,
+///     a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler())
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current PhotoTourDataset
+inline std::shared_ptr<PhotoTourDataset> PhotoTour(const std::string &dataset_dir, const std::string &name, const std::string &usage = "train",
+                                           const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
+                                           const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<PhotoTourDataset>(StringToChar(dataset_dir), StringToChar(name), StringToChar(usage), sampler, cache);
+}
+
+/// \param[in] dataset_dir Path to the root directory that contains the dataset
+/// \param[in] name Name of the dataset to load.
+/// \param[in] usage 'train' or 'test', If 'train', the generated dataset has one column ["image"], else three columns ["image1", "image2", "label"]
+/// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current PhotoTourDataset
+inline std::shared_ptr<PhotoTourDataset> PhotoTour(const std::string &dataset_dir, const std::string &name, const std::string &usage,
+                                           const Sampler *sampler,
+                                           const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<PhotoTourDataset>(StringToChar(dataset_dir), StringToChar(name), StringToChar(usage), sampler, cache);
+}
+
+/// \param[in] dataset_dir Path to the root directory that contains the dataset
+/// \param[in] name Name of the dataset to load.
+/// \param[in] usage 'train' or 'test', If 'train', the generated dataset has one column ["image"], else three columns ["image1", "image2", "label"]
+/// \param[in] sampler Sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current PhotoTourDataset
+inline std::shared_ptr<PhotoTourDataset> PhotoTour(const std::string &dataset_dir, const std::string &name, const std::string &usage,
+                                           const std::reference_wrapper<Sampler> sampler,
+                                           const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<PhotoTourDataset>(StringToChar(dataset_dir), StringToChar(name), StringToChar(usage), sampler, cache);
+}
+
 /// \brief Function to create a ConcatDataset.
 /// \note Reload "+" operator to concat two datasets.
 /// \param[in] datasets1 Shared pointer to the first dataset to be concatenated.
