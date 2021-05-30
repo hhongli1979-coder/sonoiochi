@@ -29,7 +29,7 @@ DATA_DIR = "/root/dataset/places365"
 
 def load_places365(path):
     """
-    load Mnist data
+    load Places365 data
     """
     images_path = os.path.join(path, 'val_256')
     labels_path = os.path.join(path, 'places365_val.txt')
