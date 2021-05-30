@@ -63,7 +63,7 @@ After installing MindSpore via the official website, you can start training and 
 # enter script dir, train SimCLR
 sh run_standalone_train_ascend.sh [cifar10] [TRAIN_DATASET_PATH] [DEVICE_ID]
 or
-sh run_distribution_ascend.sh [DEVICENUM] [RANK_TABLE_FILE] [cifar10] [TRAIN_DATASET_PATH]
+sh run_distribution_train_ascend.sh [DEVICENUM] [RANK_TABLE_FILE] [cifar10] [TRAIN_DATASET_PATH]
 # enter script dir, evaluate SimCLR
 sh run_standalone_eval_ascend.sh [cifar10] [DEVICE_ID] [SIMCLR_MODEL_PATH] [TRAIN_DATASET_PATH] [EVAL_DATASET_PATH]
 ```
@@ -74,30 +74,33 @@ sh run_standalone_eval_ascend.sh [cifar10] [DEVICE_ID] [SIMCLR_MODEL_PATH] [TRAI
 
 ```bash
 ├── cv
-    ├── SimCLR
-        ├── README.md                    // descriptions about SimCLR
-        ├── requirements.txt             // package needed
+    ├── simclr
+        ├── README.md                                   # descriptions about SimCLR
         ├── scripts
-        │   ├──run_distribution_train_ascend.sh         // train in ascend
-        │   ├──run_standalone_train_ascend.sh          // train in ascend
-        │   ├──run_standalone_eval_ascend.sh          //  evaluate in ascend
+        │   ├──run_distribution_train_ascend.sh         # launch distributed training for ascend
+        │   ├──run_distribution_train_gpu.sh            # launch distributed training for gpu
+        │   ├──run_standalone_train_ascend.sh           # launch standalone training for ascend
+        │   ├──run_standalone_train_gpu.sh              # launch standalone training for gpu
+        │   ├──run_standalone_eval_ascend.sh            # evaluate in ascend
+        │   ├──run_standalone_eval_gpu.sh               # evaluate in gpu
+        │   ├──run_standalone_eval_cpu.sh               # evaluate in cpu
         ├── src
-        │   ├──dataset.py             // creating dataset
-        │   ├──lr_generator.py             // generating learning rate
-        │   ├──nt_xent.py             // contrastive cross entropy loss
-        │   ├──optimizer.py             // generating optimizer
-        │   ├──resnet.py             // base encoder network
-        │   ├──simclr_model.py              // simclr architecture
-        ├── train.py               // training script
-        ├── linear_eval.py               //  linear evaluation script
-        ├── export.py             // export model for inference
+        │   ├──dataset.py                               # creating dataset
+        │   ├──lr_generator.py                          # generating learning rate
+        │   ├──nt_xent.py                               # contrastive cross entropy loss
+        │   ├──optimizer.py                             # generating optimizer
+        │   ├──resnet.py                                # base encoder network
+        │   ├──simclr_model.py                          # simclr architecture
+        ├── train.py                                    # training script
+        ├── linear_eval.py                              # linear evaluation script
+        ├── export.py                                   # export model for inference
 ```
 
 ### [Script Parameters](#contents)
 
 ```python
 Major parameters in train.py as follows:
---device_target: Device target, Currently only Ascend is supported.
+--device_target: GPU/Ascend.
 --run_cloudbrain: Whether it is running on CloudBrain platform.
 --run_distribute: Run distributed training.
 --device_num: Device num.
@@ -121,7 +124,7 @@ save_checkpoint_epochs: Save checkpoint epochs, default is 1.
 --warmup_epochs: Warmup epochs.
 
 Major parameters in linear_eval.py as follows:
---device_target: Device target, Currently only Ascend is supported.
+--device_target: GPU/Ascend/CPU.
 --run_cloudbrain: Whether it is running on CloudBrain platform.
 --run_distribute: Run distributed training.
 --device_num: Device num.
@@ -151,7 +154,7 @@ Major parameters in linear_eval.py as follows:
 - running on Ascend
 
   ```bash
-  sh run_distribution_ascend.sh [DEVICENUM] [RANK_TABLE_FILE] [cifar10] [TRAIN_DATASET_PATH]
+  sh run_distribution_train_ascend.sh [DEVICENUM] [RANK_TABLE_FILE] [cifar10] [TRAIN_DATASET_PATH]
   ```
 
   After training, the loss value will be achieved as follows:
