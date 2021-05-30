@@ -2018,7 +2018,13 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(const ActorSet *actor_s
         from_actor = dynamic_cast<DataSourceActor *>(FetchActor(actor_name));
         from_actor_output_index = output_with_index.second;
       }
-      MS_EXCEPTION_IF_NULL(from_actor);
+      if (from_actor == nullptr) {
+        if (output_with_index.first->isa<CNode>()) {
+          MS_LOG(EXCEPTION) << "Cannot find kernel actor for kernel:" << output_with_index.first->fullname_with_scope();
+        } else {
+          continue;
+        }
+      }
       auto op_arrow = std::make_shared<OpArrow>(from_actor_output_index, to_actor->GetAID(), iter->second);
       from_actor->output_result_arrows_.emplace_back(op_arrow);
     }
