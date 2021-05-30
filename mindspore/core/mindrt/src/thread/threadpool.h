@@ -57,14 +57,15 @@ namespace mindspore {
 enum ThreadRet { THREAD_OK = 0, THREAD_ERROR = 1 };
 enum ThreadType { kActorThread = 0, kKernelThread = 1 };
 
-using Func = int (*)(void *arg, int);
+// used in scenarios with unequal division of task
+// the parameters indicate the start and end coefficients
+using Func = int (*)(void *arg, int, float, float);
 using Contend = void *;
 
 typedef struct Task {
   Task(Func f, Contend c) : func(f), content(c) {}
   Func func;
   Contend content;
-  std::atomic_int task_id{0};
   std::atomic_int finished{0};
   std::atomic_int status{THREAD_OK};  // return status, RET_OK
 } Task;
@@ -73,9 +74,13 @@ typedef struct Worker {
   std::thread thread;
   std::atomic_int type{kActorThread};
   Task *task{nullptr};
-  sem_t sem;
-  sem_t init;
+  int task_id{0};
+  float lhs_scale{0.};
+  float rhs_scale{1.};
+  int frequency{0};
   int spin{0};
+  sem_t init;
+  sem_t sem;
 } Worker;
 
 class ThreadPool {
@@ -104,6 +109,10 @@ class ThreadPool {
   void KernelThreadRun(Worker *worker);
 
   void DistributeTask(Task *task, int task_num);
+
+  void CalculateAssignedScale(const std::vector<Worker *> &assigned, int sum_frequency) const;
+
+  Worker *CurrentWorker() const;
 
   std::mutex pool_mutex_;
 

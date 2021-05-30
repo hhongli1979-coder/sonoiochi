@@ -23,6 +23,8 @@ namespace mindspore {
 
 constexpr int kDefaultSpinCount = 30000;
 
+float DivideScale(int partial, int total) { return (partial * 10.0 / total) / 10.0; }
+
 ThreadPool::~ThreadPool() {
   alive_.store(false);
   DestructThreads();
@@ -71,19 +73,27 @@ int ThreadPool::CreateThreads(size_t thread_num) {
   return THREAD_OK;
 }
 
+void ThreadPool::ThreadAsyncRun(Worker *worker) {
+  THREAD_RETURN_IF_NULL(worker);
+  sem_post(&worker->init);
+  while (alive_) {
+    KernelThreadRun(worker);
+  }
+}
+
 void ThreadPool::KernelThreadRun(Worker *worker) {
   if (sem_trywait(&worker->sem) == THREAD_OK) {
     Task *task = worker->task;
     if (task == nullptr) {
       return;
     }
-    task->status |= task->func(task->content, ++task->task_id);
-    ++task->finished;
+    task->status |= task->func(task->content, worker->task_id, worker->lhs_scale, worker->rhs_scale);
     worker->task = nullptr;
     {
       std::lock_guard<std::mutex> _l(pool_mutex_);
       freelist_.push_back(worker);
     }
+    ++task->finished;
   } else {
     std::this_thread::yield();
     worker->spin++;
@@ -95,14 +105,6 @@ void ThreadPool::KernelThreadRun(Worker *worker) {
   }
 }
 
-void ThreadPool::ThreadAsyncRun(Worker *worker) {
-  THREAD_RETURN_IF_NULL(worker);
-  sem_post(&worker->init);
-  while (alive_) {
-    KernelThreadRun(worker);
-  }
-}
-
 int ThreadPool::ParallelLaunch(const Func &func, Contend contend, int task_num) {
   THREAD_INFO("parallel launch, task num: %d", task_num);
   // distribute task to the KernelThread and the free ActorThread,
@@ -110,7 +112,9 @@ int ThreadPool::ParallelLaunch(const Func &func, Contend contend, int task_num) 
   Task task = Task(func, contend);
   DistributeTask(&task, task_num);
 
-  task.status |= task.func(task.content, 0);
+  Worker *curr = CurrentWorker();
+  THREAD_ERROR_IF_NULL(curr);
+  task.status |= task.func(task.content, 0, curr->lhs_scale, curr->rhs_scale);
   ++task.finished;
   // synchronization
   // wait until the finished is equal to task_num
@@ -125,17 +129,44 @@ int ThreadPool::ParallelLaunch(const Func &func, Contend contend, int task_num) 
 }
 
 void ThreadPool::DistributeTask(Task *task, int task_num) {
-  int count = 0;
-  while (count < task_num - 1) {
+  int count = 1;
+  int sum_frequency = 0;
+  std::vector<Worker *> assigned;
+  while (count < task_num) {
     std::lock_guard<std::mutex> _l(pool_mutex_);
-    if (!freelist_.empty()) {
-      Worker *worker = freelist_.back();
-      freelist_.pop_back();
-      worker->task = task;
-      sem_post(&worker->sem);
-      count++;
+    if (freelist_.empty()) {
+      continue;
     }
+    Worker *worker = freelist_.back();
+    assigned.push_back(worker);
+    freelist_.pop_back();
+    worker->task = task;
+    worker->task_id = count++;
+    sum_frequency += worker->frequency;
   }
+  Worker *curr = CurrentWorker();
+  THREAD_RETURN_IF_NULL(curr);
+  assigned.push_back(curr);
+  sum_frequency += curr->frequency;
+  CalculateAssignedScale(assigned, sum_frequency);
+}
+
+void ThreadPool::CalculateAssignedScale(const std::vector<Worker *> &assigned, int sum_frequency) const {
+  // Divide task according to computing power(core frequency)
+  float start = 0.;
+  for (const auto &worker : assigned) {
+    THREAD_RETURN_IF_NULL(worker);
+    worker->lhs_scale = start;
+    start += DivideScale(sum_frequency, worker->frequency);
+    worker->rhs_scale = start < 1.0 ? start : 1.0;
+    sem_post(&worker->sem);
+  }
+}
+
+Worker *ThreadPool::CurrentWorker() const {
+  auto item = std::find_if(workers_.begin(), workers_.end(),
+                           [](const Worker *w) { return w->thread.get_id() == std::this_thread::get_id(); });
+  return *item;
 }
 
 int ThreadPool::InitAffinityInfo() {
