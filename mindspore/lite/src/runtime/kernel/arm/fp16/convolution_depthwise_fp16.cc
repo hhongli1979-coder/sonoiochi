@@ -45,7 +45,7 @@ int ConvolutionDepthwiseFp16CPUKernel::InitWeightBias() {
     }
   }
   PackNCHWToNHWCFp16(origin_weight, packed_weight_, 1, weight_tensor->Height() * weight_tensor->Width(),
-                     weight_tensor->Batch());
+                     weight_tensor->Batch(), 0, 0);
 
   if (bias_data_ == nullptr) {
     bias_data_ = reinterpret_cast<float16_t *>(malloc(channel * sizeof(float16_t)));

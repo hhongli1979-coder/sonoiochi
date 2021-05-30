@@ -47,7 +47,7 @@ using debugger::WatchCondition_Parameter;
 using debugger::WatchNode;
 using debugger::WatchpointHit;
 
-constexpr int CHUNK_SIZE = 1024 * 1024 * 3;
+static constexpr auto g_chunk_size = 1024 * 1024 * 3;
 
 namespace mindspore {
 
@@ -576,7 +576,7 @@ void Debugger::SendMultiGraphsAndSuspend(const std::list<GraphProto> &graph_prot
   for (auto graph : graph_proto_list) {
     std::string str = graph.SerializeAsString();
     auto graph_size = graph.ByteSize();
-    if (graph_size > CHUNK_SIZE) {
+    if (graph_size > g_chunk_size) {
       auto sub_graph_str = grpc_client_->ChunkString(str, graph_size);
       for (unsigned int i = 0; i < sub_graph_str.size(); i++) {
         chunk.set_buffer(sub_graph_str[i]);
@@ -813,10 +813,10 @@ std::list<TensorProto> Debugger::LoadTensors(const ProtoVector<TensorProto> &ten
     }
     ssize_t tensor_size = data_size[result_index];
     while (size_iter < tensor_size) {
-      ssize_t chunk_size = CHUNK_SIZE;
+      ssize_t chunk_size = g_chunk_size;
       TensorProto tensor_item;
       tensor_item.set_finished(false);
-      if (tensor_size - size_iter <= CHUNK_SIZE) {
+      if (tensor_size - size_iter <= g_chunk_size) {
         chunk_size = tensor_size - size_iter;
         tensor_item.set_finished(true);
       }
@@ -831,7 +831,7 @@ std::list<TensorProto> Debugger::LoadTensors(const ProtoVector<TensorProto> &ten
       }
       // add tensor to result list and increment result_index to check next item in ret_name
       tensor_list.push_back(tensor_item);
-      size_iter += CHUNK_SIZE;
+      size_iter += g_chunk_size;
     }
     result_index++;
   }
@@ -1062,7 +1062,6 @@ uint64_t BytestoInt64(const std::vector<char> &buffer) {
   return ret;
 }
 
-constexpr int BUF_SIZ = 256;
 std::vector<std::string> Debugger::CheckOpOverflow() {
   std::vector<double> bin_list;
   std::vector<std::string> op_names;
@@ -1096,8 +1095,9 @@ std::vector<std::string> Debugger::CheckOpOverflow() {
           const uint32_t offset = 313;
           infile.seekg(offset, std::ios::beg);
           std::vector<char> buffer;
-          buffer.resize(BUF_SIZ);
-          infile.read(buffer.data(), BUF_SIZ);
+          const size_t buf_size = 256;
+          buffer.resize(buf_size);
+          infile.read(buffer.data(), buf_size);
           const uint8_t stream_id_offset = 8;
           const uint8_t task_id_offset = 16;
           uint64_t stream_id = BytestoInt64(std::vector<char>(buffer.begin() + stream_id_offset, buffer.end()));

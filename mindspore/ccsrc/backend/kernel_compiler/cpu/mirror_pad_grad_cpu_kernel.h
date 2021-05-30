@@ -58,14 +58,14 @@ class MirrorPadGradCPUKernel : public CPUKernel {
                     const std::vector<AddressPtr> &outputs);
 
   template <typename T>
-  void MirrorPadGrad_Width_Height(const size_t size, const T *dy, T *interim_dy, const int dx_batches,
-                                  const int dx_channels, const int dx_height, const int dx_width, const int dy_height,
-                                  const int dy_width, const int padd_dim, const int64_t *paddings_arg, int mode, T *dx);
+  void MirrorPadGrad_Width_Height(const size_t size, T *interim_dy, const int dx_height, const int dx_width,
+                                  const int dy_height, const int dy_width, const int padd_dim,
+                                  const int64_t *paddings_arg, int mode, T *dx);
 
   template <typename T>
   void MirrorPadGradBatchChannel(const size_t size, T *dy, T *interim_dy, const int dx_batches, const int dx_channels,
-                                 const int dx_height, const int dx_width, const int dy_height, const int dy_width,
-                                 const int padd_dim, const int64_t *paddings_arg, int mode, T *dx);
+                                 const int dy_height, const int dy_width, const int padd_dim,
+                                 const int64_t *paddings_arg, int mode);
 
  private:
   void CheckParam(const CNodePtr &kernel_node);
@@ -80,20 +80,7 @@ class MirrorPadGradCPUKernel : public CPUKernel {
   int num_paddings_;
 };
 
-MS_REG_CPU_KERNEL(
-  MirrorPadGrad,
-  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat16),
-  MirrorPadGradCPUKernel);
-
-MS_REG_CPU_KERNEL(
-  MirrorPadGrad,
-  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
-  MirrorPadGradCPUKernel);
-
-MS_REG_CPU_KERNEL(
-  MirrorPadGrad,
-  KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt32),
-  MirrorPadGradCPUKernel);
+MS_REG_CPU_KERNEL(MirrorPadGrad, KernelAttr(), MirrorPadGradCPUKernel);
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_MIRROR_PAD_CPU_KERNEL_H_
