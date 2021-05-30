@@ -23,6 +23,8 @@ from mindspore.common import dtype as mstype
 import mindspore.nn as nn
 
 
+
+
 class CrossEntropy(nn.Cell):
     """
     loss function CrossEntropy
