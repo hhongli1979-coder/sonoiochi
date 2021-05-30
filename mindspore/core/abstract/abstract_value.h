@@ -72,6 +72,9 @@ class AbstractBase : public Base {
   virtual BaseShapePtr BuildShape() const { return kNoShape; }
   virtual AbstractBasePtr Clone() const = 0;
 
+  virtual void set_node(const std::shared_ptr<AnfNode> &node) { node_ = AnfNodeWeakPtr(node); }
+  std::shared_ptr<AnfNode> get_node() const { return node_.lock(); }
+
   // mask for Broaden config
   inline static const uint8_t kBroadenTensorOnly = 1;
   inline static const uint8_t kBroadenParameterOnly = 2;
@@ -94,6 +97,7 @@ class AbstractBase : public Base {
   virtual ValuePtr RealBuildValue() const { return kAnyValue; }
 
  private:
+  AnfNodeWeakPtr node_;
   ValuePtr value_;
   TypePtr type_;
   BaseShapePtr shape_;
@@ -147,7 +151,7 @@ using AbstractTypePtr = std::shared_ptr<AbstractType>;
 
 class AbstractError : public AbstractBase {
  public:
-  explicit AbstractError(const StringImmPtr &err, const AnfNodePtr &node) : AbstractBase(err), node_(node) {
+  explicit AbstractError(const StringImmPtr &err, const AnfNodePtr &node) : AbstractBase(err), debug_node_(node) {
     if (err == nullptr || node == nullptr) {
       MS_LOG(EXCEPTION) << "err or node is nullptr";
     }
@@ -159,14 +163,14 @@ class AbstractError : public AbstractBase {
   AbstractBasePtr Broaden(uint8_t config = 0) const override { return Clone(); }
 
   AbstractBasePtr Clone() const override {
-    return std::make_shared<AbstractError>(GetValueTrack()->cast<StringImmPtr>(), node_);
+    return std::make_shared<AbstractError>(GetValueTrack()->cast<StringImmPtr>(), debug_node_);
   }
 
   std::string ToString() const override;
 
  private:
   // Origin node been specialized to AbstractError, for debug purpose only.
-  const AnfNodePtr node_;
+  const AnfNodePtr debug_node_;
 };
 
 class Evaluator;
@@ -276,6 +280,12 @@ class AbstractUndetermined : public AbstractBase {
   AbstractBasePtr Clone() const override { return std::make_shared<AbstractUndetermined>(); }
   const AbstractBasePtr element() const { return element_; }
   ShapePtr shape() const;
+  void set_node(const std::shared_ptr<AnfNode> &node) override {
+    AbstractBase::set_node(node);
+    if (element_ != nullptr) {
+      element_->set_node(node);
+    }
+  }
 
  protected:
   AbstractBasePtr element_;
@@ -352,6 +362,15 @@ class AbstractSequeue : public AbstractBase {
   std::size_t hash() const override;
   std::string ToString() const override;
   const AbstractBasePtr operator[](const std::size_t &dim) const;
+
+  void set_node(const std::shared_ptr<AnfNode> &node) override {
+    AbstractBase::set_node(node);
+    for (auto &element : elements_) {
+      if (element != nullptr) {
+        element->set_node(node);
+      }
+    }
+  }
 
  protected:
   AbstractBasePtrList elements_;
@@ -518,6 +537,13 @@ class AbstractJTagged : public AbstractBase {
   std::string ToString() const override;
   AbstractBasePtr element() { return element_; }
   std::size_t hash() const override { return hash_combine(tid(), element_->hash()); }
+
+  void set_node(const std::shared_ptr<AnfNode> &node) override {
+    AbstractBase::set_node(node);
+    if (element_ != nullptr) {
+      element_->set_node(node);
+    }
+  }
 
  private:
   AbstractBasePtr element_;

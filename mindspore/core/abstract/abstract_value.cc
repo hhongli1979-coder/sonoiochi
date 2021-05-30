@@ -23,9 +23,36 @@
 #include "utils/symbolic.h"
 #include "abstract/utils.h"
 #include "utils/ms_context.h"
+#include "utils/trace_base.h"
 
 namespace mindspore {
 namespace abstract {
+void TypeJoinFailLogging(const TypePtr &type1, const TypePtr &type2, const AnfNodePtr &node1, const AnfNodePtr &node2) {
+  std::ostringstream buffer;
+  buffer << "Dtype should be the same, but got dtype1 = " << type1->ToString() << ", dtype2 = " << type2->ToString()
+         << ". Please check data type and pay attention to default data type";
+  if (node1 != nullptr) {
+    buffer << ". node1 = " << node1->DebugString(2);
+  }
+  if (node2 != nullptr) {
+    buffer << ", node2 = " << node2->DebugString(2) << ", trace:" << trace::DumpSourceLines(node2);
+  }
+  MS_EXCEPTION(TypeError) << buffer.str();
+}
+
+void ShapeJoinFailLogging(const ShapePtr &shape1, const ShapePtr &shape2, const AnfNodePtr &node1,
+                          const AnfNodePtr &node2) {
+  std::ostringstream buffer;
+  buffer << "Shape should be the same, but got shape1 = " << shape1->ToString() << ", shape2 = " << shape2->ToString();
+  if (node1 != nullptr) {
+    buffer << ". node1 = " << node1->DebugString(2);
+  }
+  if (node2 != nullptr) {
+    buffer << ", node2 = " << node2->DebugString(2) << ", trace:" << trace::DumpSourceLines(node2);
+  }
+  MS_EXCEPTION(ValueError) << buffer.str();
+}
+
 bool AbstractBase::operator==(const AbstractBase &other) const {
   if (tid() != other.tid()) {
     return false;
@@ -106,9 +133,9 @@ AbstractBasePtr AbstractScalar::Join(const AbstractBasePtr &other) {
   MS_EXCEPTION_IF_NULL(value_self);
   TypePtr res_type = TypeJoin(GetTypeTrack(), other->GetTypeTrack());
   if (res_type == kAnyType) {
-    MS_LOG(ERROR) << "Type join failed, type1 = " << GetTypeTrack()->ToString()
-                  << ", type2 = " << other->GetTypeTrack()->ToString();
-    return nullptr;
+    MS_LOG(ERROR) << "Failed to join the dtype of Abstract. abstract1 = " << other->ToString()
+                  << ", abstract2 = " << this->ToString();
+    TypeJoinFailLogging(other->GetTypeTrack(), GetTypeTrack(), other->get_node(), get_node());
   }
   ValuePtr res_value = ValueJoin(value_self, other->GetValueTrack());
   if (res_value == value_self) {
@@ -169,7 +196,7 @@ std::string AbstractError::ToString() const {
   auto value_track = GetValueTrack();
   MS_EXCEPTION_IF_NULL(value_track);
   buffer << type_name() << "("
-         << "Value: " << value_track->ToString() << ", Node: " << node_->DebugString() << ")";
+         << "Value: " << value_track->ToString() << ", Node: " << debug_node_->DebugString() << ")";
   return buffer.str();
 }
 
@@ -461,12 +488,13 @@ AbstractBasePtr AbstractTensor::Join(const AbstractBasePtr &other) {
   if (other->BuildType()->type_id() == kObjectTypeUndeterminedType) {
     auto other_tensor = dyn_cast<AbstractUndetermined>(other);
     auto element = element_->Join(other_tensor->element());
-    if (element == nullptr) {
-      return nullptr;
-    }
     auto shape = ShapeJoin(this->shape(), other_tensor->shape());
-    auto ret = std::make_shared<AbstractUndetermined>(element, shape);
-    return ret;
+    if (shape == nullptr) {
+      MS_LOG(ERROR) << "Failed to join the shape of Abstract. abstract1 = " << other_tensor->ToString()
+                    << ", abstract2 = " << this->ToString();
+      ShapeJoinFailLogging(other_tensor->shape(), this->shape(), other->get_node(), get_node());
+    }
+    return std::make_shared<AbstractUndetermined>(element, shape);
   }
   auto other_tensor = dyn_cast<AbstractTensor>(other);
   if (other_tensor == nullptr) {
@@ -476,10 +504,12 @@ AbstractBasePtr AbstractTensor::Join(const AbstractBasePtr &other) {
     return shared_from_base<AbstractBase>();
   }
   auto element = element_->Join(other_tensor->element_);
-  if (element == nullptr) {
-    return nullptr;
-  }
   auto shape = ShapeJoin(this->shape(), other_tensor->shape());
+  if (shape == nullptr) {
+    MS_LOG(ERROR) << "Failed to join the shape of Abstract. abstract1 = " << other_tensor->ToString()
+                  << ", abstract2 = " << this->ToString();
+    ShapeJoinFailLogging(other_tensor->shape(), this->shape(), other->get_node(), get_node());
+  }
   return std::make_shared<AbstractTensor>(element, shape);
 }
 
@@ -888,7 +918,6 @@ AbstractBasePtr AbstractRef::Join(const AbstractBasePtr &other) {
   }
   auto ref_key = ref_key_->Join(other_ref->ref_key_);
   auto ref = AbstractTensor::Join(other_ref->ref())->cast<AbstractTensorPtr>();
-  MS_EXCEPTION_IF_NULL(ref);
   return std::make_shared<AbstractRef>(ref_key, ref);
 }
 
@@ -1228,11 +1257,12 @@ std::string AbstractSparseTensor::ToString() const {
 
 AbstractBasePtr AbstractUMonad::Join(const AbstractBasePtr &other) {
   MS_EXCEPTION_IF_NULL(other);
-  if (other->isa<AbstractUMonad>()) {
-    return shared_from_base<AbstractBase>();
+  if (!other->isa<AbstractUMonad>()) {
+    MS_LOG(ERROR) << "Failed to join the dtype of Abstract. abstract1 = " << other->ToString()
+                  << ", abstract2 = " << this->ToString();
+    TypeJoinFailLogging(other->GetTypeTrack(), GetTypeTrack(), other->get_node(), get_node());
   }
-  MS_EXCEPTION(TypeError) << "Type join failed, type1 = " << GetTypeTrack()->ToString()
-                          << ", type2 = " << other->GetTypeTrack()->ToString();
+  return shared_from_base<AbstractBase>();
 }
 
 bool AbstractUMonad::operator==(const AbstractUMonad &) const { return true; }
@@ -1246,11 +1276,12 @@ bool AbstractUMonad::operator==(const AbstractBase &other) const {
 
 AbstractBasePtr AbstractIOMonad::Join(const AbstractBasePtr &other) {
   MS_EXCEPTION_IF_NULL(other);
-  if (other->isa<AbstractIOMonad>()) {
-    return shared_from_base<AbstractBase>();
+  if (!other->isa<AbstractIOMonad>()) {
+    MS_LOG(ERROR) << "Failed to join the dtype of Abstract. abstract1 = " << other->ToString()
+                  << ", abstract2 = " << this->ToString();
+    TypeJoinFailLogging(other->GetTypeTrack(), GetTypeTrack(), other->get_node(), get_node());
   }
-  MS_EXCEPTION(TypeError) << "Type join failed, type1 = " << GetTypeTrack()->ToString()
-                          << ", type2 = " << other->GetTypeTrack()->ToString();
+  return shared_from_base<AbstractBase>();
 }
 
 bool AbstractIOMonad::operator==(const AbstractIOMonad &) const { return true; }

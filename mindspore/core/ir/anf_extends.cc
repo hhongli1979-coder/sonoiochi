@@ -35,6 +35,34 @@ std::string AnfNode::ToString() const {
   return mindspore::label_manage::Label(const_cast<AnfNode *>(this)->shared_from_base<AnfNode>()->debug_info());
 }
 
+AbstractBasePtr AnfNode::abstract() {
+  if (abstract_ != nullptr && abstract_->get_node() == nullptr) {
+    abstract_->set_node(shared_from_base<AnfNode>());
+  }
+  return abstract_;
+}
+
+void AnfNode::set_abstract(const AbstractBasePtr &abs) {
+  abstract_ = abs;
+  if (abstract_ != nullptr) {
+    abstract_->set_node(shared_from_base<AnfNode>());
+  }
+}
+
+AbstractBasePtr AnfNode::intermediate_abstract() {
+  if (intermediate_abstract_ != nullptr && intermediate_abstract_->get_node() == nullptr) {
+    intermediate_abstract_->set_node(shared_from_base<AnfNode>());
+  }
+  return intermediate_abstract_;
+}
+
+void AnfNode::set_intermediate_abstract(const AbstractBasePtr &abs) {
+  intermediate_abstract_ = abs;
+  if (intermediate_abstract_ != nullptr) {
+    intermediate_abstract_->set_node(shared_from_base<AnfNode>());
+  }
+}
+
 std::string CNode::fullname_with_scope() {
   // if full name is set, return its name immediately
   if (!fullname_with_scope_.empty()) {

@@ -397,6 +397,9 @@ EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args
       EvalFailLogging(shared_from_base<Evaluator>(), args_spec_list, out_conf);
       MS_LOG(EXCEPTION) << "Evaluator " << evaluator_name << " result is nullptr.";
     }
+    if (out_conf != nullptr) {
+      ret->abstract()->set_node(out_conf->node());
+    }
     MS_LOG(DEBUG) << evaluator_name << " set cache. return: " << ret->abstract()->ToString() << ".";
     (*evaluator_cache_map_)[args_spec_list] = ret;
     trace::TraceGraphEvalLeave(shared_from_base<Evaluator>());

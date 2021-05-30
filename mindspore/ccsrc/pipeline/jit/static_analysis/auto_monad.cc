@@ -102,7 +102,7 @@ bool HasAbstractRef(const AnfNodePtr &node) {
   if (node == nullptr) {
     return false;
   }
-  auto &abs = node->abstract();
+  auto abs = node->abstract();
   return (abs != nullptr) && abs->isa<abstract::AbstractRef>();
 }
 

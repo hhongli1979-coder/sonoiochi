@@ -249,8 +249,8 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
   new_node->set_abstract(GetEvaluatedValue(conf));
   if (new_node->isa<CNode>() && new_node->abstract()->isa<PartialAbstractClosure>()) {
     auto partial_abstract = dyn_cast<PartialAbstractClosure>(new_node->abstract());
-    if (partial_abstract->node() == node) {
-      partial_abstract->set_node(new_node);
+    if (partial_abstract->get_partial_node() == node) {
+      partial_abstract->set_partial_node(new_node);
     }
   }
 
@@ -466,7 +466,7 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedParameterNode(const CNodePtr &n
     auto partial_closure = dyn_cast<PartialAbstractClosure>(fnval);
     AnfNodePtrList partial_node_list = {BuildValueNode(prim::kPrimPartial, FromValueInside(prim::kPrimPartial)),
                                         specialized_node};
-    auto anf_node = partial_closure->node();
+    auto anf_node = partial_closure->get_partial_node();
     if (!anf_node->isa<CNode>()) {
       MS_LOG(EXCEPTION) << "Must be cnode, but " << anf_node->DebugString();
     }
