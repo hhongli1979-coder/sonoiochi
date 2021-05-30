@@ -101,8 +101,9 @@ int TrainSession::CompileGraph(lite::Model *model) { return lite::RET_ERROR; }
 
 int TrainSession::CompileMixPrecision() {
   for (auto node : model_->all_nodes_) {
-    if (node->node_type_ == schema::PrimitiveType_Cast) {
-      return false;
+    auto node_type = GetPrimitiveType(node->primitive_);
+    if (node_type == schema::PrimitiveType_Cast) {
+      continue;
     }
     TensorPtrVector inputs;
     auto in_size = node->input_indices_.size();

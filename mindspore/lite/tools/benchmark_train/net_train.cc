@@ -570,6 +570,7 @@ int NetTrain::InitCallbackParameter() {
       for (size_t i = 0; i < after_outputs.size(); i++) {
         CheckSum(after_outputs.at(i), call_param.node_type, i, "out");
       }
+      std::cout << std::endl;
     }
     return true;
   };
