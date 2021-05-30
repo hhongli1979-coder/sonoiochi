@@ -190,7 +190,7 @@ int ConvolutionGradFilterFp16Run(void *cdata, int task_id) {
 
 int ConvolutionGradFilterCPUKernelFp16::Run() {
   auto *out_dw = out_tensors_.at(0);
-  auto dw_addr = reinterpret_cast<float *>(out_dw->MutableData());
+  auto dw_addr = reinterpret_cast<float16_t *>(out_dw->data_c());
   memset(dw_addr, 0, out_dw->Size());
   int error_code = static_cast<const lite::InnerContext *>(this->context_)
                  ->thread_pool_->ParallelLaunch(ConvolutionGradFilterFp16Run, this, context_->thread_num_);
