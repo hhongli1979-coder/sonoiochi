@@ -21,7 +21,7 @@ import ast
 
 import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
-from mindspore.nn.optim import Adam
+from mindspore.nn import Adam, TrainOneStepWithLossScaleCell
 from mindspore.train.model import Model
 from mindspore.train.loss_scale_manager import DynamicLossScaleManager
 from mindspore.train.callback import CheckpointConfig, ModelCheckpoint
@@ -33,8 +33,7 @@ from mindspore.context import ParallelMode
 from mindspore import context
 from mindspore.common import set_seed
 
-from src.transformer_for_train import TransformerTrainOneStepCell, TransformerNetworkWithLoss, \
-                                      TransformerTrainOneStepWithLossScaleCell
+from src.transformer_for_train import TransformerTrainOneStepCell, TransformerNetworkWithLoss
 from src.config import cfg, transformer_net_cfg, transformer_net_cfg_gpu
 from src.dataset import create_transformer_dataset
 from src.lr_schedule import create_dynamic_lr
@@ -194,8 +193,8 @@ def run_transformer_train():
                                                 scale_factor=cfg.scale_factor,
                                                 scale_window=cfg.scale_window)
         update_cell = scale_manager.get_update_cell()
-        netwithgrads = TransformerTrainOneStepWithLossScaleCell(netwithloss, optimizer=optimizer,
-                                                                scale_update_cell=update_cell)
+        netwithgrads = TrainOneStepWithLossScaleCell(netwithloss, optimizer,
+                                                     update_cell)
     else:
         netwithgrads = TransformerTrainOneStepCell(netwithloss, optimizer=optimizer)
 

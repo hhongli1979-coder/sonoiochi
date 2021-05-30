@@ -19,7 +19,7 @@ import numpy as np
 
 import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
-from mindspore.nn import Momentum
+from mindspore.nn import Momentum, TrainOneStepWithLossScaleCell
 from mindspore.nn.optim import Lamb
 from mindspore.train.model import Model
 from mindspore.train.loss_scale_manager import DynamicLossScaleManager
@@ -32,7 +32,7 @@ from mindspore.common import set_seed
 
 from config import GNMTConfig
 from src.dataset import load_dataset
-from src.gnmt_model import GNMTNetworkWithLoss, GNMTTrainOneStepWithLossScaleCell
+from src.gnmt_model import GNMTNetworkWithLoss
 from src.utils import LossCallBack
 from src.utils import one_weight, weight_variable
 from src.utils.lr_scheduler import square_root_schedule, polynomial_decay_scheduler, Warmup_MultiStepLR_scheduler
@@ -209,9 +209,8 @@ def _build_training_pipeline(config: GNMTConfig,
     scale_manager = DynamicLossScaleManager(init_loss_scale=config.init_loss_scale,
                                             scale_factor=config.loss_scale_factor,
                                             scale_window=config.scale_window)
-    net_with_grads = GNMTTrainOneStepWithLossScaleCell(
-        network=net_with_loss, optimizer=optimizer,
-        scale_update_cell=scale_manager.get_update_cell()
+    net_with_grads = TrainOneStepWithLossScaleCell(
+        net_with_loss, optimizer, scale_manager.get_update_cell()
     )
     net_with_grads.set_train(True)
     model = Model(net_with_grads)
