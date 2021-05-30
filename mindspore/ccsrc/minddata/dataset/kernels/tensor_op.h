@@ -148,6 +148,9 @@ constexpr char kPyFuncOp[] = "PyFuncOp";
 constexpr char kPluginOp[] = "PluginOp";
 constexpr char kNoOp[] = "NoOp";
 
+//audio
+constexpr char kSpectrogramOp[] = "SpectrogramOp";
+
 // A class that does a computation on a Tensor
 class TensorOp {
  public:

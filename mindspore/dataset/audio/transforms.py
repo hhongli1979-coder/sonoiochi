@@ -14,3 +14,38 @@
 """
 The module audio.transforms is inherited from _c_dataengine.
 """
+import os
+import re
+import platform
+import numpy as np
+
+import mindspore._c_dataengine as cde
+
+from ..transforms.c_transforms import TensorOperation
+from .validators import check_Spectrogram
+
+
+
+
+class Spectrogram(TensorOperation):
+
+    @check_Spectrogram
+    def __init__(self,n_fft=400,
+                      win_length=0,
+                      hop_length=0,
+                      pad=0,
+                      window="hanning",
+                      power=2.0,
+                      normalized=False,
+                      wkwargs={}):
+        self.n_fft = n_fft
+        self.win_length = win_length
+        self.hop_length = hop_length
+        self.pad = pad
+        self.window = window
+        self.power = power
+        self.normalized = normalized
+        self.wkwargs = wkwargs
+
+    def parse(self):
+        return cde.SpectrogramOperation(self.n_fft,self.win_length,self.hop_length,self.pad,self.window,self.power,self.normalized,self.wkwargs)

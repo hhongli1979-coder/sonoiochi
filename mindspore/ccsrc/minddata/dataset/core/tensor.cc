@@ -690,6 +690,7 @@ Status Tensor::GetDataAsNumpy(py::array *data) {
   return Status::OK();
 }
 Status Tensor::GetDataAsNumpyStrings(py::array *data) {
+
   auto itr = begin<std::string_view>();
   uint64_t max_value = 0;
   for (; itr != end<std::string_view>(); itr++) {

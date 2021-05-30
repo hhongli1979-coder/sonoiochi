@@ -16,9 +16,28 @@
 
 #include "pybind11/pybind11.h"
 
+#include "minddata/dataset/api/python/pybind_conversion.h"
 #include "minddata/dataset/api/python/pybind_register.h"
+
+#include "minddata/dataset/include/audio.h"
 #include "minddata/dataset/audio/ir/kernels/audio_ir.h"
 
+
 namespace mindspore {
-namespace dataset {}  // namespace dataset
+namespace dataset {
+//使用 PYBIND_REGISTER 宏来构建 Pybind 类
+PYBIND_REGISTER(SpectrogramOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<audio::SpectrogramOperation, TensorOperation,
+                  std::shared_ptr<audio::SpectrogramOperation>>(
+                    *m, "SpectrogramOperation")
+                    .def(py::init([](int n_fft,int win_length,int hop_length,int pad,std::string window,
+                    float power,bool normalized,std::map<std::string,int64_t> wkwargs){
+                    auto Spectrogram = std::make_shared<audio::SpectrogramOperation>(n_fft,win_length,hop_length,pad,window,power,normalized,wkwargs);
+                    THROW_IF_ERROR(Spectrogram->ValidateParams());
+                    return Spectrogram; }));
+                }));
+
+
+
+}  // namespace dataset
 }  // namespace mindspore

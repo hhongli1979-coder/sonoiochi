@@ -15,12 +15,44 @@
  */
 
 #include "minddata/dataset/include/audio.h"
-
+#include "minddata/dataset/include/transforms.h"
 #include "minddata/dataset/audio/ir/kernels/audio_ir.h"
+
 
 namespace mindspore {
 namespace dataset {
 
-namespace audio {}  // namespace audio
+namespace audio {
+// SpectrogramOperation 类的构造函数
+Spectrogram::Spectrogram(
+                  int n_fft=400,
+                  int win_length=0,
+                  int hop_length=0,
+                  int pad=0,
+                  std::string window = "Hamming",
+                  float power = 2.,
+                  bool normalized = false,
+                  std::map<std::string, int64_t> wkwargs = {{"none",1}}
+                  ) : n_fft_(n_fft),
+                      win_length_(win_length),
+                      hop_length_(hop_length),
+                      pad_(pad),
+                      window_(window),
+                      power_(power),
+                      normalized_(normalized),
+                      wkwargs_(wkwargs){};
+
+std::shared_ptr<TensorOperation> Spectrogram::Parse() {
+        return std::make_shared<SpectrogramOperation>(n_fft_,
+                                                  win_length_,
+                                                  hop_length_,
+                                                  pad_,
+                                                  window_,
+                                                  power_,
+                                                  normalized_,
+                                                  wkwargs_);
+}
+
+}  // namespace audio
 }  // namespace dataset
 }  // namespace mindspore
