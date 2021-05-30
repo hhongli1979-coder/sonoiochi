@@ -42,8 +42,8 @@ option(ENABLE_DEBUG "build is debug" off)
 option(ENABLE_MODEL_OBF "if support model obfuscation" off)
 
 if(ENABLE_ASAN)
-      add_definitions(-fsanitize=address -fno-omit-frame-pointer -mllvm -asan-use-private-alias=1)
-      add_link_options(-fsanitize=address)
+    add_definitions(-fsanitize=address -fno-omit-frame-pointer -mllvm -asan-use-private-alias=1)
+    add_link_options(-fsanitize=address)
 endif()
 
 
@@ -131,10 +131,6 @@ if(ENABLE_CONVERTER OR BUILD_MINDDATA STREQUAL "full" OR BUILD_MINDDATA STREQUAL
     include(${TOP_DIR}/cmake/external_libs/json.cmake)
 endif()
 
-if(SUPPORT_TRAIN OR WIN32)
-    set(ENABLE_MINDRT "off")
-endif()
-
 if(DEFINED ARCHS)
     add_definitions(-DMS_COMPILE_IOS)
 endif()
@@ -211,6 +207,7 @@ endif()
 
 if(ENABLE_MINDRT)
     include_directories(${CORE_DIR}/mindrt/include)
+    include_directories(${CORE_DIR}/mindrt/src)
 endif()
 
 if(NOT WIN32 AND NOT APPLE)

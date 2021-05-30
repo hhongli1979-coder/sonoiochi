@@ -28,26 +28,26 @@ using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
 
-int ArithmeticGradCPUKernelFp16::Init() {return RET_OK;}
+int ArithmeticGradCPUKernelFp16::Init() { return RET_OK; }
 
-void ArithmeticGradCPUKernelFp16::ArithmeticGradMaximum(float16_t *dy, int dy_size, float16_t *dx1, int dx1_size, float16_t *dx2,
-                                                    int dx2_size) {
+void ArithmeticGradCPUKernelFp16::ArithmeticGradMaximum(float16_t *dy, int dy_size, float16_t *dx1, int dx1_size,
+                                                        float16_t *dx2, int dx2_size) {
   auto x1 = reinterpret_cast<float16_t *>(in_tensors_[0]->data_c());
   auto x2 = reinterpret_cast<float16_t *>(in_tensors_[1]->data_c());
   dy = reinterpret_cast<float16_t *>(in_tensors_[2]->data_c());
 
   MaximumByAxesFp16(x1, x2, dy, arithmeticParameter_->in_shape0_, arithmeticParameter_->in_shape1_,
-                arithmeticParameter_->out_shape_, dx1, dx2, arithmeticParameter_->ndim_);
+                    arithmeticParameter_->out_shape_, dx1, dx2, arithmeticParameter_->ndim_);
 }
 
-void ArithmeticGradCPUKernelFp16::ArithmeticGradMinimum(float16_t *dy, int dy_size, float16_t *dx1, int dx1_size, float16_t *dx2,
-                                                    int dx2_size) {
+void ArithmeticGradCPUKernelFp16::ArithmeticGradMinimum(float16_t *dy, int dy_size, float16_t *dx1, int dx1_size,
+                                                        float16_t *dx2, int dx2_size) {
   auto x1 = reinterpret_cast<float16_t *>(in_tensors_[0]->data_c());
   auto x2 = reinterpret_cast<float16_t *>(in_tensors_[1]->data_c());
   dy = reinterpret_cast<float16_t *>(in_tensors_[2]->data_c());
 
   MinimumByAxesFp16(x1, x2, dy, arithmeticParameter_->in_shape0_, arithmeticParameter_->in_shape1_,
-                arithmeticParameter_->out_shape_, dx1, dx2, arithmeticParameter_->ndim_);
+                    arithmeticParameter_->out_shape_, dx1, dx2, arithmeticParameter_->ndim_);
 }
 
 int ArithmeticGradCPUKernelFp16::ReSize() { return RET_OK; }
@@ -76,7 +76,8 @@ int ArithmeticGradRunFp16(void *cdata, int task_id) {
 }
 
 int ArithmeticGradCPUKernelFp16::Run() {
-  int error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, ArithmeticGradRunFp16, this, 1);
+  int error_code = static_cast<const lite::InnerContext *>(this->context_)
+                 ->thread_pool_->ParallelLaunch(ArithmeticGradRunFp16, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Arithmetic Grad function error error_code[" << error_code << "]";
     return RET_ERROR;

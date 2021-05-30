@@ -54,8 +54,7 @@ int BiasAddCPUFp16Kernel::Run() {
     }
   }
 
-  if ((is_trainable() && (IsTrain() || is_repack())) ||
-      (bias_data_type_ == kNumberTypeFloat16)) {
+  if ((is_trainable() && (IsTrain() || is_repack())) || (bias_data_type_ == kNumberTypeFloat16)) {
     PackWeight();
     is_repack_ = false;
   }

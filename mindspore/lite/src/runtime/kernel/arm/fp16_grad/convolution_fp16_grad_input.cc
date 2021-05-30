@@ -116,7 +116,7 @@ int ConvolutionGradInputCPUKernelFp16::Execute(int task_id) {
         float16_t *mat_c = workspace_temp;
         GemmMatmulPlusFp16(0, 0, real_chunk, n, k, 1, mat_a, out_ch, mat_b, n, 0, mat_c, n, mat_workspace, &gcb);
         RollingCol2ImPackUnitFp16(mat_c, dx_addr + (i * groups) * (in_ch / groups) * in_h * in_w + j * (in_ch / groups),
-                           conv_param, real_chunk, ci);
+                                  conv_param, real_chunk, ci);
       }
     }
   }
@@ -144,8 +144,8 @@ int ConvolutionGradInputCPUKernelFp16::Run() {
   auto *out_dx = out_tensors_.at(0);
   auto dx_addr = reinterpret_cast<float16_t *>(out_dx->data_c());
   memset(dx_addr, 0, sizeof(float16_t) * batch * in_ch * in_h * in_w);
-  int error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_,
-                                  ConvolutionGradInputFp16Run, this, context_->thread_num_);
+  int error_code = static_cast<const lite::InnerContext *>(this->context_)
+                 ->thread_pool_->ParallelLaunch(ConvolutionGradInputFp16Run, this, context_->thread_num_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "bias function error error_code[" << error_code << "]";
     return RET_ERROR;

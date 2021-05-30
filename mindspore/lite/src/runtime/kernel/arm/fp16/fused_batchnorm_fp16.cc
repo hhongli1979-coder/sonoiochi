@@ -26,7 +26,8 @@ using mindspore::schema::PrimitiveType_FusedBatchNorm;
 
 namespace mindspore::kernel {
 
-void FusedBatchnormFp16CPUKernel::CalcMeanVar(float16_t *in, float16_t *scale, float16_t *offset, float16_t *save_mean, float16_t *save_variance) {
+void FusedBatchnormFp16CPUKernel::CalcMeanVar(float16_t *in, float16_t *scale, float16_t *offset, float16_t *save_mean,
+                                              float16_t *save_variance) {
   auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
   float16_t *current_mean = static_cast<float16_t *>(mean_);
   float16_t *current_var = static_cast<float16_t *>(variance_);
@@ -93,8 +94,8 @@ int FusedBatchnormFp16CPUKernel::DoExecute(int task_id) {
                   reinterpret_cast<float16_t *>(variance_fp16));
     }
     FusedBatchNormFp16(reinterpret_cast<float16_t *>(input_fp16), reinterpret_cast<float16_t *>(scale_fp16),
-                      reinterpret_cast<float16_t *>(offset_fp16), reinterpret_cast<float16_t *>(mean_fp16),
-                      reinterpret_cast<float16_t *>(variance_fp16), param, task_id, output_fp16);
+                       reinterpret_cast<float16_t *>(offset_fp16), reinterpret_cast<float16_t *>(mean_fp16),
+                       reinterpret_cast<float16_t *>(variance_fp16), param, task_id, output_fp16);
 
     Float16ToFloat32(reinterpret_cast<float16_t *>(output_fp16), reinterpret_cast<float *>(output),
                      output->ElementsNum());
@@ -108,9 +109,10 @@ int FusedBatchnormFp16CPUKernel::DoExecute(int task_id) {
   }
 
   if (IsTrain() && is_trainable() && in_tensors_.size() >= 5) {
-    CalcMeanVar(static_cast<float16_t *>(in_tensors_.at(0)->data_c()), static_cast<float16_t *>(in_tensors_.at(1)->data_c()),
-                static_cast<float16_t *>(in_tensors_.at(2)->data_c()), static_cast<float16_t *>(in_tensors_.at(3)->data_c()),
-                static_cast<float16_t *>(in_tensors_.at(4)->data_c()));
+    CalcMeanVar(
+      static_cast<float16_t *>(in_tensors_.at(0)->data_c()), static_cast<float16_t *>(in_tensors_.at(1)->data_c()),
+      static_cast<float16_t *>(in_tensors_.at(2)->data_c()), static_cast<float16_t *>(in_tensors_.at(3)->data_c()),
+      static_cast<float16_t *>(in_tensors_.at(4)->data_c()));
   }
   FusedBatchNormFp16(in_tensors_.at(0)->data_c(), scale_, offset_, mean_, variance_, param, task_id,
                      out_tensors_.at(0)->data_c());

@@ -31,7 +31,7 @@ if [[ "${no_compile}" != "1" ]]; then
   mkdir -p ${base}/trc/system_test/release/android_aarch64 || exit 1
   cp output/mindspore-lite-${version}-train-android-aarch64.tar.gz ${base}/trc/system_test/release/android_aarch64 || exit 1
   rm -rf third_party/libjpeg-turbo
-  ./build.sh -I arm32 -T on -n full -j 30 -e cpu || exit 1
+  ./build.sh -I arm32 -T on -n full -j 30 || exit 1
   mkdir -p ${base}/trc/system_test/release/android_aarch32 || exit 1
   cp output/mindspore-lite-${version}-train-android-aarch32.tar.gz ${base}/trc/system_test/release/android_aarch32 || exit 1
   rm -rf third_party/libjpeg-turbo

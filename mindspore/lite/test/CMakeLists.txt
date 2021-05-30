@@ -76,7 +76,6 @@ set(TEST_LITE_SRC
         ${KERNEL_OP_SRC}
         ${LITE_DIR}/src/runtime/allocator.cc
         ${LITE_DIR}/src/runtime/runtime_api.cc
-        ${LITE_DIR}/src/runtime/thread_pool.c
         ${LITE_DIR}/src/runtime/parallel_executor.cc
         ${LITE_DIR}/src/runtime/infer_manager.cc
         ${LITE_DIR}/src/tensor.cc
@@ -150,12 +149,14 @@ if(ENABLE_MINDRT)
             ${CORE_DIR}/mindrt/src/actor/actor.cc
             ${CORE_DIR}/mindrt/src/actor/actormgr.cc
             ${CORE_DIR}/mindrt/src/actor/actorpolicy.cc
-            ${CORE_DIR}/mindrt/src/actor/actorthread.cc
             ${CORE_DIR}/mindrt/src/actor/aid.cc
             ${CORE_DIR}/mindrt/src/async/async.cc
             ${CORE_DIR}/mindrt/src/async/future.cc
             ${CORE_DIR}/mindrt/src/async/uuid_base.cc
             ${CORE_DIR}/mindrt/src/async/uuid_generator.cc
+            ${CORE_DIR}/mindrt/src/thread/threadpool.cc
+            ${CORE_DIR}/mindrt/src/thread/core_affinity.cc
+            ${CORE_DIR}/mindrt/src/thread/inter_threadpool.cc
             )
 endif()
 
@@ -215,10 +216,8 @@ if(ENABLE_CONVERTER)
             ${LITE_DIR}/tools/optimizer/graph/redundant_op_remove_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/infershape_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/slice_prepose_pass.cc
-            ${LITE_DIR}/tools/optimizer/graph/mindir_adjust_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/while_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/if_pass.cc
-            ${LITE_DIR}/tools/optimizer/graph/primitive_adjust_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/unify_format_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/node_infershape.cc
             ${LITE_DIR}/tools/optimizer/graph/transpose_strategy.cc
@@ -243,6 +242,9 @@ if(ENABLE_CONVERTER)
             ${LITE_DIR}/tools/converter/parser/unused_node_remove_pass.cc
             ${LITE_DIR}/tools/converter/parser/conv1d_inout_adjust.cc
             ${LITE_DIR}/tools/converter/parser/tf_bidirection_gru_cf_fusion.cc
+            ${LITE_DIR}/tools/converter/import/mindspore_importer.cc
+            ${LITE_DIR}/tools/converter/import/primitive_adjust.cc
+            ${LITE_DIR}/tools/converter/import/mindir_adjust.cc
             )
 endif()
 ### train

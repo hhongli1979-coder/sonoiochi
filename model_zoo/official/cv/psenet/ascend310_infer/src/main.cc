@@ -79,7 +79,7 @@ int main(int argc, char **argv) {
 
   auto all_files = GetAllFiles(FLAGS_dataset_path);
   if (all_files.empty()) {
-    std::cout << "ERROR: no input data." << std::endl;
+    std::cout << "ERROR: no input data, please check your input dir." << std::endl;
     return 1;
   }
 

@@ -22,7 +22,8 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-int DoStridedSliceFp16Grad(const float16_t *inputs, float16_t *output, const int *dx_shape, StridedSliceParameter *param);
+int DoStridedSliceFp16Grad(const float16_t *inputs, float16_t *output, const int *dx_shape,
+                           StridedSliceParameter *param);
 #ifdef __cplusplus
 }
 #endif

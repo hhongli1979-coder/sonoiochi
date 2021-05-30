@@ -17,8 +17,9 @@
 #include <stddef.h>
 #include <math.h>
 
-void LayerNormFp16Grad(const float16_t *x, const float16_t *dy, const float16_t *var, const float16_t *mean, const float16_t *gamma,
-                   int param_num, int param_size, int block_num, int block_size, float16_t *dx, float16_t *dg, float16_t *db) {
+void LayerNormFp16Grad(const float16_t *x, const float16_t *dy, const float16_t *var, const float16_t *mean,
+                       const float16_t *gamma, int param_num, int param_size, int block_num, int block_size,
+                       float16_t *dx, float16_t *dg, float16_t *db) {
   // var is actually 1/sqrf(var)-> var^0.5
   const float16_t *var_sqrt_rev = var;
   for (size_t i = 0; i < param_num; ++i) {

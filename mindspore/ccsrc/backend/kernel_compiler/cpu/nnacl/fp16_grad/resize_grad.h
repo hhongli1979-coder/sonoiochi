@@ -36,9 +36,9 @@ typedef struct ResizeFp16GradParameter {
 } ResizeFp16GradParameter;
 
 void ResizeNearestNeighborFp16Grad(float16_t *in_addr, float16_t *out_addr, int batch_size, int channel, int format,
-                               ResizeFp16GradParameter *param);
+                                   ResizeFp16GradParameter *param);
 void ResizeBiLinearFp16Grad(float16_t *in_addr, float16_t *out_addr, int batch_size, int channel, int format,
-                        ResizeFp16GradParameter *param);
+                            ResizeFp16GradParameter *param);
 #ifdef __cplusplus
 }
 #endif

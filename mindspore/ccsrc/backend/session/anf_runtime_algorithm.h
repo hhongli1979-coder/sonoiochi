@@ -189,6 +189,10 @@ class AnfRuntimeAlgorithm {
   // set infer shapes and types of anf node
   static void SetOutputInferTypeAndShape(const std::vector<TypeId> &types,
                                          const std::vector<std::vector<size_t>> &shapes, AnfNode *node);
+  // get and set output shape ptr
+  static abstract::BaseShapePtr GetOutputDetailShape(const AnfNodePtr &node, size_t output_idx);
+  static void SetOutputTypeAndDetailShape(const std::vector<TypeId> &types,
+                                          const std::vector<abstract::BaseShapePtr> &shapes, AnfNode *node);
   static void CopyAbstract(const AnfNodePtr &from_node, AnfNode *to_node);
   // get op pattern of the node
   static kernel::OpPattern GetOpPattern(const AnfNodePtr &node);
@@ -214,6 +218,8 @@ class AnfRuntimeAlgorithm {
   static bool IsGraphKernel(const AnfNodePtr &node);
   // checkout whether the anf node is an inner node of graph kernel.
   static bool IsNodeInGraphKernel(const AnfNodePtr &node);
+  // get the real output of GraphKernel.
+  static AnfNodePtr GetOutputOfGraphkernel(const KernelWithIndex &kernel_with_index);
   // check parameter is weight or data
   static bool IsParameterWeight(const ParameterPtr &node);
   // checkout whether the anf node is include the label_index.
@@ -271,6 +277,8 @@ class AnfRuntimeAlgorithm {
                                    std::set<AnfNodePtr> *visited);
   static void InsertMakeTupleForOutput(NotNull<KernelGraphPtr> root_graph);
   static AnfNodeIndexSet GetUpdateStateUsers(const FuncGraphManagerPtr &manager, const AnfNodePtr &node);
+  // Get node real inputs, skip `MakeTuple`, `TupleGetItem`, `Depend`, `Load`, `UpdateState` etc.
+  static void GetRealInputs(const AnfNodePtr &anf_node, std::vector<session::KernelWithIndex> *inputs);
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;

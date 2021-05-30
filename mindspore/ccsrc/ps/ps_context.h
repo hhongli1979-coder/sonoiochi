@@ -64,10 +64,9 @@ class PSContext {
   bool is_worker() const;
   bool is_server() const;
   bool is_scheduler() const;
-  uint32_t initial_worker_num();
-  uint32_t initial_server_num();
-  std::string scheduler_host();
-  uint16_t scheduler_port();
+  uint32_t initial_worker_num() const;
+  uint32_t initial_server_num() const;
+  std::string scheduler_host() const;
   void SetPSRankId(int rank_id);
   int ps_rank_id() const;
   void InsertHashTableSize(const std::string &param_name, size_t cache_vocab_size, size_t embedding_size,
@@ -144,10 +143,6 @@ class PSContext {
   void set_client_learning_rate(float client_learning_rate);
   float client_learning_rate() const;
 
-  // Set true if using secure aggregation for federated learning.
-  void set_secure_aggregation(bool secure_aggregation);
-  bool secure_aggregation() const;
-
   core::ClusterConfig &cluster_config();
 
  private:
@@ -176,7 +171,8 @@ class PSContext {
         client_epoch_num_(25),
         client_batch_size_(32),
         client_learning_rate_(0.001),
-        secure_aggregation_(false) {}
+        secure_aggregation_(false),
+        cluster_config_(nullptr) {}
   bool ps_enabled_;
   bool is_worker_;
   bool is_pserver_;
@@ -234,9 +230,8 @@ class PSContext {
   bool secure_aggregation_;
 
   // The cluster config read through environment variables, the value does not change.
-  core::ClusterConfig cluster_config_;
+  std::unique_ptr<core::ClusterConfig> cluster_config_;
 };
 }  // namespace ps
 }  // namespace mindspore
-
 #endif  // MINDSPORE_CCSRC_PS_CONTEXT_H_

@@ -701,6 +701,7 @@ void TopCellInfo::clear() {
   k_pynative_cell_ptr_ = nullptr;
   graph_info_map_.clear();
   sub_cell_list_.clear();
+  ms_function_grad_cache_.clear();
   op_info_with_tensor_id_.clear();
   tensor_id_with_tensor_object_.clear();
 }
@@ -878,7 +879,7 @@ void ForwardExecutor::GetOpOutputAbstract(const OpExecInfoPtr &op_exec_info,
   auto prim = op_exec_info->py_primitive;
   MS_EXCEPTION_IF_NULL(prim);
 
-  auto temp = prim_abs_list_.find(prim->id());
+  auto temp = prim_abs_list_.find(prim);
   if (temp != prim_abs_list_.end()) {
     MS_LOG(DEBUG) << "Match prim input args " << op_name << mindspore::ToString(args_spec_list);
     auto iter = temp->second.find(args_spec_list);
@@ -924,7 +925,7 @@ py::object ForwardExecutor::GetOpOutputObject(const OpExecInfoPtr &op_exec_info,
 
   // Add output abstract info into cache, the const value needs to infer evert step
   if (!out_abstract_existed && !op_exec_info->is_dynamic_shape) {
-    auto &out = prim_abs_list_[prim->id()];
+    auto &out = prim_abs_list_[prim];
     out[args_spec_list].abs = op_exec_info->abstract;
     out[args_spec_list].attrs = prim->evaluate_added_attrs();
   }
@@ -2099,7 +2100,8 @@ void GradExecutor::EndGraphInner(py::object *ret, const py::object &cell, const 
   MS_EXCEPTION_IF_NULL(graph_info);
   if (graph_info->node_map.find(out_id) == graph_info->node_map.end()) {
     if (py::isinstance<py::tuple>(out) || py::isinstance<py::list>(out)) {
-      CreateMakeTupleNodeForMultiOut(cell_id, curr_g_, out);
+      auto tuple_out = py::cast<py::tuple>(out);
+      CreateMakeTupleNodeForMultiOut(cell_id, curr_g_, tuple_out);
     } else {
       MS_LOG(DEBUG) << "Set ValueNode as output for graph, out id: " << out_id;
       MakeValueNode(out, out_id);
@@ -2724,21 +2726,30 @@ void PynativeExecutor::GradMsFunction(const py::object &out, const py::args &arg
     MS_LOG(EXCEPTION) << "The graph phase is empty, can not obtain backend graph which is complied by ms_function";
   }
   MS_LOG(DEBUG) << "Ms_function graph phase: " << graph_phase();
-  // Get ms_function graph
+  // Get fprop graph of ms_function
   auto executor = pipeline::ExecutorPy::GetInstance();
   MS_EXCEPTION_IF_NULL(executor);
-  auto ms_func_graph = executor->GetFuncGraph(graph_phase());
-  MS_EXCEPTION_IF_NULL(ms_func_graph);
+  FuncGraphPtr fprop_g = nullptr;
+  FuncGraphPtr ms_func_graph = nullptr;
+  const auto &ms_function_grad_cache = grad_executor()->top_cell()->ms_function_grad_cache();
+  auto iter = ms_function_grad_cache.find(graph_phase());
+  if (iter == ms_function_grad_cache.end()) {
+    ms_func_graph = BasicClone(executor->GetFuncGraph(graph_phase()));
+    MS_EXCEPTION_IF_NULL(ms_func_graph);
+    ResourcePtr res = std::make_shared<pipeline::Resource>();
+    res->set_func_graph(ms_func_graph);
+    res->manager()->AddFuncGraph(ms_func_graph, true);
+    fprop_g = ad::Grad(ms_func_graph, res, true);
+    MS_EXCEPTION_IF_NULL(fprop_g);
+    grad_executor()->top_cell()->set_ms_function_grad_cache(graph_phase(), ms_func_graph, fprop_g);
+  } else {
+    ms_func_graph = iter->second.first;
+    MS_EXCEPTION_IF_NULL(ms_func_graph);
+    fprop_g = iter->second.second;
+    MS_EXCEPTION_IF_NULL(fprop_g);
+  }
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
     DumpIR("before_grad_ms_function.ir", ms_func_graph);
-  }
-  // Get fprop graph of ms_function
-  ResourcePtr res = std::make_shared<pipeline::Resource>();
-  res->set_func_graph(ms_func_graph);
-  res->manager()->AddFuncGraph(ms_func_graph, true);
-  auto fprop_g = ad::Grad(ms_func_graph, res, true);
-  MS_EXCEPTION_IF_NULL(fprop_g);
-  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
     DumpIR("after_grad_ms_function.ir", fprop_g);
   }
   // Make adjoint for fprop graph of ms function graph

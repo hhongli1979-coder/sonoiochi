@@ -23,7 +23,8 @@
 extern "C" {
 #endif
 
-void DropoutFp16Grad(const float16_t *yt_ptr, const float16_t *mask, float16_t *output_ptr, int length, float16_t ratio);
+void DropoutFp16Grad(const float16_t *yt_ptr, const float16_t *mask, float16_t *output_ptr, int length,
+                     float16_t ratio);
 #ifdef __cplusplus
 }
 #endif

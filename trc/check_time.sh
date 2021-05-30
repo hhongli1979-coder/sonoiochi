@@ -52,11 +52,15 @@ ${adb} -s ${device_id} shell "${adb_cmd}"
 }
 
 function run_arm_lock() {
+    if [ "$device_id" = "66J0218B22000854" ]; then
     (
         echo "wait for lock..."
         flock --verbose 200
         run_arm
     ) 200> /var/lock/mylock
+    else
+    run_arm
+    fi
 }
 
 

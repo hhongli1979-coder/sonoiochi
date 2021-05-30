@@ -133,7 +133,7 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node) {
   std::vector<Tensor *> inputs;
   std::vector<Tensor *> outputs;
   FindNodeInoutTensors(*node, &inputs, &outputs);
-  if (kernel::RegisterKernelInterface::Instance()->CheckReg(node, context_->GetProviders())) {
+  if (kernel::RegisterKernelInterface::CheckReg(node, context_->GetProviders())) {
     return KernelInferShape(inputs, outputs, node->primitive_, context_->GetProviders());
   }
 
@@ -962,9 +962,6 @@ kernel::SubGraphType Scheduler::GetKernelSubGraphType(const kernel::LiteKernel *
   } else if (desc.arch == kernel::KERNEL_ARCH::kAPU) {
     return kernel::kApuSubGraph;
   } else if (desc.arch == kernel::KERNEL_ARCH::kCPU) {
-    #ifdef SUPPORT_TRAIN
-    return kernel::kCpuFP32SubGraph;
-    #endif
     if (desc.data_type == kNumberTypeFloat16) {
       return kernel::kCpuFP16SubGraph;
     } else if (desc.data_type == kNumberTypeFloat32 || desc.data_type == kNumberTypeInt8 ||

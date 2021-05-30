@@ -25,7 +25,7 @@ namespace mindspore::kernel {
 class StridedSliceGradCPUKernelFp16 : public InnerKernel {
  public:
   StridedSliceGradCPUKernelFp16(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-                            const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+                                const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
       : InnerKernel(parameter, inputs, outputs, ctx) {
     param_ = reinterpret_cast<StridedSliceParameter *>(parameter);
   }

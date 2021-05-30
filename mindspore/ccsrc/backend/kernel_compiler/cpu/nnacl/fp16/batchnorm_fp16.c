@@ -56,8 +56,8 @@ void FusedBatchNormFp16(const void *input, const void *scale, const void *offset
   }
 }
 
-void FusedBatchNormFp16MeanVar(const float16_t *input, float16_t *run_mean, float16_t *run_var, const BatchNormParameter *param,
-                               float16_t *save_mean, float16_t *save_var) {
+void FusedBatchNormFp16MeanVar(const float16_t *input, float16_t *run_mean, float16_t *run_var,
+                               const BatchNormParameter *param, float16_t *save_mean, float16_t *save_var) {
   const float N = (float)param->unit_;
   const float VN = N;
   const float VNUB = (N > 1.0f) ? (N - 1.0f) : 1.0f;

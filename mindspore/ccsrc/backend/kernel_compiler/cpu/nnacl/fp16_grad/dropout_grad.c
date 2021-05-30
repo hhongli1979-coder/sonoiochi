@@ -16,7 +16,8 @@
 
 #include "nnacl/fp16_grad/dropout_grad.h"
 
-void DropoutFp16Grad(const float16_t *yt_ptr, const float16_t *mask, float16_t *output_ptr, int length, float16_t scale) {
+void DropoutFp16Grad(const float16_t *yt_ptr, const float16_t *mask, float16_t *output_ptr, int length,
+                     float16_t scale) {
   for (int i = 0; i < length; i++) {
     output_ptr[i] = yt_ptr[i] * mask[i] * scale;
   }

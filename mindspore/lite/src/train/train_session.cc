@@ -132,9 +132,10 @@ int TrainSession::CompileMixPrecision() {
         is_fp16 = false;
       }
       // run bn according to user configuration
-      if ((cfg_.mix_precision_cfg_.keep_batchnorm_fp32_) && (node_type == schema::PrimitiveType_FusedBatchNorm ||
-                                                             node_type == schema::PrimitiveType_BatchNorm ||
-                                                             node_type == schema::PrimitiveType_BatchNormGrad)) {
+      auto type = GetPrimitiveType(node->primitive_);
+      if ((cfg_.mix_precision_cfg_.keep_batchnorm_fp32_) &&
+          (type == schema::PrimitiveType_FusedBatchNorm || type == schema::PrimitiveType_BatchNorm ||
+           type == schema::PrimitiveType_BatchNormGrad)) {
         is_fp16 = false;
       }
     }
@@ -251,8 +252,7 @@ int TrainSession::MixPrecisionPreProcess(kernel::LiteKernel *kernel, float scale
   auto all_scale = AllInputsNeedScale(kernel);
 
   for (auto &tensor : kernel->in_tensors()) {
-    if ( (tensor->IsScale() == false) &&
-         ( (!IsLossKernel(kernel) && IsLossTensor(tensor)) || (all_scale == true)) ) {
+    if ((tensor->IsScale() == false) && ((!IsLossKernel(kernel) && IsLossTensor(tensor)) || (all_scale == true))) {
       ScaleTensor(tensor, scale);
     }
     // adjust tensor data type
@@ -281,12 +281,11 @@ int TrainSession::MixPrecisionPostProcess(kernel::LiteKernel *kernel) {
     }
   }
   for (auto &tensor : kernel->out_tensors()) {
-      tensor->set_scale(scale);
+    tensor->set_scale(scale);
   }
 
   for (auto &tensor : kernel->in_tensors()) {
-     if ( (tensor->IsScale() == true) &&
-         ( (!IsLossKernel(kernel) && IsLossTensor(tensor)) || (all_scale == true)) ) {
+    if ((tensor->IsScale() == true) && ((!IsLossKernel(kernel) && IsLossTensor(tensor)) || (all_scale == true))) {
       ScaleTensor(tensor, 1.0f / scale);
     }
   }
@@ -304,7 +303,6 @@ int TrainSession::MixPrecisionExecKernels(const KernelCallBack &before, const Ke
       MixPrecisionPostProcess(kernel);
       // decrease loss scale in case of nan or inf
       if (ret == RET_OUT_OF_TENSOR_RANGE) {
-        float scale = cfg_.mix_precision_cfg_.loss_scale_;
         bool is_dynamic_scale = cfg_.mix_precision_cfg_.dynamic_loss_scale_;
         cfg_.mix_precision_cfg_.loss_scale_ = std::max(((is_dynamic_scale) ? (scale / 2.f) : scale), 1.0f);
         num_of_not_nan_iter_ = 0;

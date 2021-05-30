@@ -112,7 +112,7 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   virtual void CompileOptimizedKernels();
   virtual void CompileTrainOutputs();
   virtual void CompileEvalOutputs();
-  virtual int  CompileMixPrecision();
+  virtual int CompileMixPrecision();
   Model *model_ = nullptr;
   TrainCfg train_cfg_;
   std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> orig_output_node_map_;
@@ -132,7 +132,7 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   lite::TrainCfg cfg_;
 
  private:
-  std::string get_loss_name() const {return cfg_.loss_name_;}
+  std::string get_loss_name() const { return cfg_.loss_name_; }
   void BuildInferenceKernelsRecursive(kernel::LiteKernel *ker, std::vector<kernel::LiteKernel *> *req_kernels);
   int AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr, float momentum);
   int OptimizerStep();

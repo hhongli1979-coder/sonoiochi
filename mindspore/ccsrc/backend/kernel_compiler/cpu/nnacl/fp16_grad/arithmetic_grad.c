@@ -26,7 +26,8 @@ void ElementDivNegSquareFp16(const float16_t *nom, const float16_t *denom, float
   }
 }
 
-void ElementMulAndDivNegSquareFp16(const float16_t *a, const float16_t *b, const float16_t *denom, float16_t *output, int element_size) {
+void ElementMulAndDivNegSquareFp16(const float16_t *a, const float16_t *b, const float16_t *denom, float16_t *output,
+                                   int element_size) {
   for (int i = 0; i < element_size; i++) {
     output[i] = -a[i] * b[i] / (denom[i] * denom[i]);
   }
@@ -40,7 +41,8 @@ int ElementAbsGradFp16(const float16_t *in1, const float16_t *in2, float16_t *ou
 }
 
 void MaximumByAxesFp16(const float16_t *input0, const float16_t *input1, const float16_t *dy, const int *input0_dims,
-                   const int *input1_dims, const int *dy_dims, float16_t *output0, float16_t *output1, int num_dims) {
+                       const int *input1_dims, const int *dy_dims, float16_t *output0, float16_t *output1,
+                       int num_dims) {
   int num_output0 = 1;
   int num_output1 = 1;
   bool same_shape = true;
@@ -90,7 +92,8 @@ void MaximumByAxesFp16(const float16_t *input0, const float16_t *input1, const f
 }
 
 void MinimumByAxesFp16(const float16_t *input0, const float16_t *input1, const float16_t *dy, const int *input0_dims,
-                   const int *input1_dims, const int *dy_dims, float16_t *output0, float16_t *output1, int num_dims) {
+                       const int *input1_dims, const int *dy_dims, float16_t *output0, float16_t *output1,
+                       int num_dims) {
   int num_output0 = 1;
   int num_output1 = 1;
   bool same_shape = true;

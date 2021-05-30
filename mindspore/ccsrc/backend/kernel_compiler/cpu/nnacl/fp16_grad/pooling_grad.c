@@ -103,7 +103,7 @@ static int32x4_t MaxIndex(float16x4_t in, float16x4_t *max, uint32x4_t index, ui
 #endif
 
 void MaxPoolingFp16Grad(const float16_t *input_ptr, const float16_t *dy_ptr, float16_t *output_ptr, int output_batch,
-                    PoolingParameter *pooling_param) {
+                        PoolingParameter *pooling_param) {
   int stride_w = pooling_param->stride_w_;
   int stride_h = pooling_param->stride_h_;
   int pad_w = pooling_param->pad_l_;
