@@ -2068,6 +2068,26 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(const ActorSet *actor_s
   }
 }
 
+FuncGraphPtr FetchFuncGraphByNode(const AnfNodePtr& node) {
+  auto front_node = GetFrontNodeByBackendNode(kernel_actor->kernel_);
+  if (front_node == nullptr) {
+    if (node->isa<CNode>()) {
+      const auto &cnode = node->cast<CNodePtr>();
+      const auto &inputs = cnode->inputs();
+      for (const size_t i = 1; i < inputs.size(); ++i) {
+        const auto &func_graph = FetchFuncGraphByNode(inputs[i]);
+        if (func_graph != nullptr) {
+          return func_graph;
+        }
+      }
+    } else {
+      return nullptr;
+    }
+  }
+  const auto &func_graph = front_node->func_graph();
+  return func_graph;
+}
+
 void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &graph_compiler_info,
                                                    const ActorSet *actor_set) {
   if (graph_compiler_info.control_nodes_.empty()) {
@@ -2115,17 +2135,19 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
       MS_EXCEPTION_IF_NULL(kernel_actor->kernel_);
       MS_LOG(ERROR) << "hello boy *********************************************** no output kernel:"
                     << AnfAlgo::GetNodeDebugString(kernel_actor->kernel_);
-      auto front_node = GetFrontNodeByBackendNode(kernel_actor->kernel_);
-      if (front_node == nullptr) {
-        MS_LOG(ERROR) << "Cannot find front node of kernel:" << kernel_actor->kernel_->fullname_with_scope();
-        MS_LOG(EXCEPTION) << "Cannot find front node of kernel:" << AnfAlgo::GetNodeDebugString(kernel_actor->kernel_);
+      const auto &func_graph = FetchFuncGraphByNode(kernel_actor->kernel_);
+      if (func_graph == nullptr) {
+        MS_LOG(EXCEPTION) << "Cannot get funcgraph from kernel:" << kernel_actor->kernel_->fullname_with_scope();
       }
-      auto func_graph = front_node->func_graph();
+
       if (graph_to_control_num.find(func_graph) != graph_to_control_num.end()) {
         graph_to_control_num[func_graph]++;
+      } else {
+        MS_LOG(EXCEPTION) << "Funcgraph is not a output branch,graph:" << func_graph->ToString();
       }
     }
   }
+}
 
   for (size_t i = 0; i < graph_to_control_num.size(); ++i) {
     auto branch_id = SizeToInt(i) + kSubBranchStartID;
