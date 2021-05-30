@@ -2143,7 +2143,10 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
       if (graph_to_control_num.find(func_graph) != graph_to_control_num.end()) {
         graph_to_control_num[func_graph]++;
       } else {
-        MS_LOG(EXCEPTION) << "Funcgraph is not a output branch,graph:" << func_graph->ToString();
+        // MS_LOG(EXCEPTION) << "Funcgraph is not a output branch,graph:" << func_graph->ToString();
+        for (const auto pair : graph_to_control_num) {
+          pair.second++;
+        }
       }
     }
   }
