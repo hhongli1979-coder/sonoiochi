@@ -15,10 +15,36 @@
  */
 
 #include "minddata/dataset/audio/ir/kernels/audio_ir.h"
+#include "minddata/dataset/audio/kernels/magphase_op.h"
 
 namespace mindspore {
 namespace dataset {
 
-namespace audio {}  // namespace audio
+namespace audio {
+
+// MagphaseOperation 类的构造函数
+//MagphaseOperation::MagphaseOperation(std::vector<float> power)
+//    : power_(power) {}
+MagphaseOperation::MagphaseOperation(float power)
+    : power_(power) {}
+
+// MagphaseOperation 的入参校验，注意对算子运算造成异常的参数进行校验
+Status MagphaseOperation::ValidateParams() {
+// 对 Magphase 算子的入参做一些校验
+//    RETURN_IF_NOT_OK(ValidateVectorSize("Resize", size_));
+// 返回一个正常的状态码
+    return Status::OK();
+}
+
+// 在此处构建一个 MagphaseOp 并返回即可
+std::shared_ptr<TensorOp> MagphaseOperation::Build(){
+//    std::shared_ptr<MagphaseOp> tensor_op = std::make_shared<MagphaseOp>(Arg1_,Arg2_,Arg3_);
+//    float power = 1.0;
+//    std::shared_ptr<MagphaseOp> tensor_op = std::make_shared<MagphaseOp>(power);
+//    return tensor_op;
+    return std::make_shared<MagphaseOp>(power_);
+}
+
+}  // namespace audio
 }  // namespace dataset
 }  // namespace mindspore

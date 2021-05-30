@@ -82,6 +82,7 @@ SET(DE_UT_SRCS
         ir_vision_test.cc
         jieba_tokenizer_op_test.cc
         main_test.cc
+        magphase_op_test.cc
         map_op_test.cc
         mask_test.cc
         memory_pool_test.cc
