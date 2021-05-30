@@ -2018,6 +2018,7 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(const ActorSet *actor_s
         from_actor = dynamic_cast<DataSourceActor *>(FetchActor(actor_name));
         from_actor_output_index = output_with_index.second;
       }
+      // When the input is a parameter node, it should be connected by gather actor.
       if (from_actor == nullptr) {
         if (output_with_index.first->isa<CNode>()) {
           MS_LOG(EXCEPTION) << "Cannot find kernel actor for kernel:" << output_with_index.first->fullname_with_scope();
