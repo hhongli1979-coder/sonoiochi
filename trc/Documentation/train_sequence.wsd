@@ -1,0 +1,57 @@
+@startuml
+
+!pragma teoz true
+skinparam roundcorner 10
+skinparam SequenceBoxFontName Arial
+skinparam ParticipantFontName  Arial
+
+hide unlinked
+
+skinparam sequence {
+  ArrowFontName Arial
+  GroupFontName Arial
+  GroupHeaderFontName Arial
+}
+
+
+participant User order 10         #e0ffff
+box "              MindSpore Lite              "
+participant ToD order 20  #ff0000
+participant MindData order 30   #e0ffff
+end box
+participant OS order 50 #e0ffff
+
+
+User -> ToD : CreateTrainSession("model.ms")
+& ToD -> OS : Read（model.ms)
+User -> ToD : CreateTrainLoop(train_session)
+
+User -> MindData: InitDataset(train_data, transformations_map)
+
+User -> ToD : train_loop->Train(train_dataset, Callbacks)
+loop epochs
+loop batch
+ToD -> MindData : GetNextRow()
+& MindData -> OS : ReadData()
+ToD -> ToD : RunGraph() //train
+ToD -> User : Callbacks
+end
+end
+
+User -> MindData: InitDataset(test_data, transformations_map)
+User -> ToD : train_loop->Eval(test_dataset, callbacks)
+loop epochs
+loop batch
+ToD -> MindData : GetNextRow()
+& MindData -> OS : ReadData()
+ToD -> ToD : RunGraph() //inference
+ToD -> ToD : Compare the predicted output with dataset labels
+ToD -> User : Callbacks
+end
+end
+
+User -> ToD : SaveToFile("trained_model.ms")
+& ToD -> OS : SaveFile("trained_model.ms")
+
+
+@enduml
