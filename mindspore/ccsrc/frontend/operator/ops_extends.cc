@@ -22,6 +22,7 @@ namespace mindspore {
 // namespace to support primitive operators
 namespace prim {
 ValuePtr GetPythonOps(const std::string &op_name, const std::string &module_name, bool use_signature) {
+  py::gil_scoped_acquire pyGuard;
   py::object obj = parse::python_adapter::GetPyFn(module_name, op_name);
   ValuePtr node = nullptr;
   bool succ = parse::ConvertData(obj, &node, use_signature);

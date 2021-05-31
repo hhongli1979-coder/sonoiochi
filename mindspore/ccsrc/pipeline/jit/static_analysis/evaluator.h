@@ -26,23 +26,22 @@
 #include <stack>
 
 #include "pipeline/jit/static_analysis/static_analysis.h"
+#include "pipeline/jit/static_analysis/async_eval_result.h"
 #include "utils/ms_context.h"
 
 namespace mindspore {
 namespace abstract {
-using EvaluatorCacheMap =
-  std::unordered_map<AbstractBasePtrList, EvalResultPtr, AbstractBasePtrListHasher, AbstractBasePtrListEqual>;
-using EvaluatorCacheMapPtr = std::shared_ptr<EvaluatorCacheMap>;
-
+using EvaluatorCacheMgrPtr = std::shared_ptr<EvaluatorCacheMgr>;
 using EvaluatorAttrMap =
   std::unordered_map<AbstractBasePtrList, AttrValueMapPtr, AbstractBasePtrListHasher, AbstractBasePtrListEqual>;
-using EvaluatorAttrMapPtr = std::shared_ptr<EvaluatorAttrMap>;
+using EvaluatorAttrCache = AsyncCache<AbstractBasePtrList, AttrValueMapPtr, EvaluatorAttrMap>;
+using EvaluatorAttrCachePtr = std::shared_ptr<EvaluatorAttrCache>;
 
 class Evaluator : public Base {
  public:
   explicit Evaluator(const std::string &id)
-      : evaluator_cache_map_(std::make_shared<EvaluatorCacheMap>()),
-        attr_cache_(std::make_shared<EvaluatorAttrMap>()),
+      : evaluator_cache_mgr_(std::make_shared<EvaluatorCacheMgr>()),
+        attr_cache_(std::make_shared<EvaluatorAttrCache>()),
         identifier_(id) {}
   ~Evaluator() override = default;
   MS_DECLARE_PARENT(Evaluator, Base);
@@ -54,7 +53,7 @@ class Evaluator : public Base {
 
   virtual EvalResultPtr Eval(AnalysisEnginePtr engine, const AbstractBasePtrList &args_spec_list) = 0;
 
-  virtual AbstractBasePtrList NormalizeArgs(const AbstractBasePtrList &args_spec_list) const { return args_spec_list; }
+  virtual AbstractBasePtrList NormalizeArgs(const AbstractBasePtrList &args_spec_list) { return args_spec_list; }
 
   virtual AbstractBasePtrList BroadenUndeterminedArgs(const AbstractBasePtrList &args_spec_list) {
     return args_spec_list;
@@ -87,14 +86,16 @@ class Evaluator : public Base {
 
   virtual void set_bound_node(const AnfNodePtr &node) { bound_node_ = AnfNodeWeakPtr(node); }
 
-  EvaluatorCacheMapPtr &evaluator_cache_map() { return evaluator_cache_map_; }
-  EvaluatorAttrMapPtr &attr_cache() { return attr_cache_; }
+  EvaluatorCacheMgrPtr evaluator_cache_mgr() { return evaluator_cache_mgr_; }
+  EvaluatorAttrCachePtr attr_cache() { return attr_cache_; }
 
-  EvaluatorCacheMapPtr evaluator_cache_map_;
-  EvaluatorAttrMapPtr attr_cache_;
+  EvaluatorCacheMgrPtr evaluator_cache_mgr_;
+  EvaluatorAttrCachePtr attr_cache_;
+
   std::string identifier_;
 
   AnfNodeWeakPtr bound_node_;
+  std::recursive_mutex eval_loc;
 };
 
 class PrimEvaluator : public Evaluator {
@@ -230,7 +231,7 @@ class FuncGraphEvaluator : public BaseFuncGraphEvaluator {
 
   FuncGraphPtr func_graph() { return func_graph_; }
 
-  AbstractBasePtrList NormalizeArgs(const AbstractBasePtrList &args_spec_list) const override;
+  AbstractBasePtrList NormalizeArgs(const AbstractBasePtrList &args_spec_list) override;
   AbstractBasePtrList BroadenUndeterminedArgs(const AbstractBasePtrList &args_spec_list) override;
   std::string ToString() const override { return identifier_ + "_" + func_graph_->ToString(); }
 
@@ -252,7 +253,7 @@ class MetaFuncGraphEvaluator : public BaseFuncGraphEvaluator {
   FuncGraphPtr GetFuncGraph(AnalysisEnginePtr engine, const AbstractBasePtrList &args_spec_list) override;
 
   // Return normalized versions of the arguments.
-  AbstractBasePtrList NormalizeArgs(const AbstractBasePtrList &args_spec_list) const override {
+  AbstractBasePtrList NormalizeArgs(const AbstractBasePtrList &args_spec_list) override {
     return meta_func_graph_->NormalizeArgs(args_spec_list);
   }
   std::string ToString() const override { return identifier_ + "_" + meta_func_graph_->ToString(); }
