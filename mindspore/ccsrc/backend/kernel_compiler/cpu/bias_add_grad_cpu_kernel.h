@@ -21,6 +21,8 @@
 #include <memory>
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
+#include "nnacl/arithmetic.h"
+#include "nnacl/fp32_grad/bias_add_grad.h"
 
 namespace mindspore {
 namespace kernel {
@@ -35,6 +37,7 @@ class BiasAddGradCPUKernel : public CPUKernel {
 
  private:
   std::vector<size_t> input_shape_;
+  ArithmeticParameter bias_param;
 };
 MS_REG_CPU_KERNEL(BiasAddGrad, KernelAttr(), BiasAddGradCPUKernel);
 }  // namespace kernel

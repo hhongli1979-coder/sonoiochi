@@ -20,6 +20,7 @@
 #include <vector>
 #include "src/inner_kernel.h"
 #include "nnacl/fp32/arithmetic_fp32.h"
+#include "nnacl/fp32_grad/bias_add_grad.h"
 
 namespace mindspore::kernel {
 class BiasGradCPUKernel : public InnerKernel {

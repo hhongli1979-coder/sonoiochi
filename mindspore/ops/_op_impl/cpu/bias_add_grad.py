@@ -19,7 +19,7 @@ from mindspore.ops.op_info_register import op_info_register, CpuRegOp, DataType
 bias_add_grad_op_info = CpuRegOp("BiasAddGrad") \
     .input(0, "x", "required") \
     .output(0, "y", "required") \
-    .dtype_format(DataType.F32_Default, DataType.F32_Default) \
+    .dtype_format(DataType.F32_ChannelLast, DataType.F32_ChannelLast) \
     .get_op_info()
 
 
