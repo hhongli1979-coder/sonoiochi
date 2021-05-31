@@ -49,6 +49,7 @@ const char *kOptimizerName = "optimizer";
 
 TrainSession::TrainSession() {
   is_train_session_ = true;
+  InitCallBack();
 #ifdef ENABLE_V0
   if (VersionManager::GetInstance()->CheckV0Schema()) {
     kernel::PopulateTrainV0Parameters();
@@ -97,13 +98,11 @@ void TrainSession::AllocWorkSpace() {
   mindspore::kernel::InnerKernel::AllocWorkspace(workspace_size);
 }
 
-int TrainSession::CompileGraph(lite::Model *model) { return lite::RET_ERROR; }
-
-int TrainSession::CompileMixPrecision() {
-  for (auto node : model_->all_nodes_) {
+int TrainSession::InitCallBack() {
+  sched_mix_precision_callback_ = [&](const Model::Node *node) {
     auto node_type = GetPrimitiveType(node->primitive_);
     if (node_type == schema::PrimitiveType_Cast) {
-      continue;
+      return false;
     }
     TensorPtrVector inputs;
     auto in_size = node->input_indices_.size();
@@ -139,19 +138,23 @@ int TrainSession::CompileMixPrecision() {
         is_fp16 = false;
       }
     }
-    node->prefer_data_type = is_fp16 ? kNumberTypeFloat16 : -1;
     MS_LOG(DEBUG) << "Debug: " << node_name << ((is_fp16) ? " fp16" : " fp32");
-  }
-
+    return is_fp16;
+  };
   return RET_OK;
 }
+
+int TrainSession::CompileGraph(lite::Model *model) { return lite::RET_ERROR; }
 
 int TrainSession::CompileTrainGraph(mindspore::lite::Model *model) {
   model_ = model;
   auto restore = ReplaceOps();
-  if (context_->IsCpuFloat16Enabled()) {
-    CompileMixPrecision();
+  sched_cb_ =  std::make_unique<SchedulerCb>(sched_mix_precision_callback_);
+  if (sched_cb_ == nullptr) {
+    MS_LOG(ERROR) << "Failed to create SchedulerCb node";
+    return RET_ERROR;
   }
+
   auto ret = lite::LiteSession::CompileGraph(model);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "failed to compile train model";
