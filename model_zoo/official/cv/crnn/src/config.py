@@ -38,5 +38,6 @@ config1 = EasyDict({
     "input_size": 512,
     "num_step": 24,
     "use_dropout": True,
-    "blank": 36
+    "blank": 36,
+    "per_print_time": 100
 })

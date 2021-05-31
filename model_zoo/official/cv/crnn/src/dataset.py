@@ -15,11 +15,11 @@
 """Dataset preprocessing."""
 import os
 import numpy as np
-from PIL import Image, ImageFile
 import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as C
 import mindspore.dataset.vision.c_transforms as vc
+from PIL import Image, ImageFile
 from src.config import config1, label_dict
 from src.ic03_dataset import IC03Dataset
 from src.ic13_dataset import IC13Dataset
@@ -27,6 +27,21 @@ from src.iiit5k_dataset import IIIT5KDataset
 from src.svt_dataset import SVTDataset
 ImageFile.LOAD_TRUNCATED_IMAGES = True
 
+
+def check_image_is_valid(image):
+    if image is None:
+        return False
+
+    h, w, c = image.shape
+    if h * w * c == 0:
+        return False
+
+    return True
+
+letters = [letter for letter in label_dict]
+
+def text_to_labels(text):
+    return list(map(lambda x: letters.index(x.lower()), text))
 
 class CaptchaDataset:
     """
@@ -61,24 +76,37 @@ class CaptchaDataset:
         self.max_text_length = config.max_text_length
         self.blank = config.blank
         self.class_num = config.class_num
+        self.sample_num = len(self.img_names)
+        self.batch_size = config.batch_size
+        print("There are totally {} samples".format(self.sample_num))
 
     def __len__(self):
-        return len(self.img_names)
+        return self.sample_num
 
     def __getitem__(self, item):
         img_name = self.img_list[item]
-        im = Image.open(os.path.join(self.img_root_dir, img_name))
+        try:
+            im = Image.open(os.path.join(self.img_root_dir, img_name))
+        except IOError:
+            print("%s is a corrupted image" % img_name)
+            return self[item + 1]
         im = im.convert("RGB")
         r, g, b = im.split()
         im = Image.merge("RGB", (b, g, r))
         image = np.array(im)
-        label_str = self.img_names[img_name]
-        label = []
-        for c in label_str:
-            if c in label_dict:
-                label.append(label_dict.index(c))
-        label.extend([int(self.blank)] * (self.max_text_length - len(label)))
-        label = np.array(label)
+        if not check_image_is_valid(image):
+            print("%s is a corrupted image" % img_name)
+            return self[item + 1]
+
+        text = self.img_names[img_name]
+        label_unexpanded = text_to_labels(text)
+        label = np.full(self.max_text_length, self.blank)
+        if self.max_text_length < len(label_unexpanded):
+            label_len = self.max_text_length
+        else:
+            label_len = len(label_unexpanded)
+        for j in range(label_len):
+            label[j] = label_unexpanded[j]
         return image, label
 
 
@@ -94,7 +122,7 @@ def create_dataset(name, dataset_path, batch_size=1, num_shards=1, shard_id=0, i
         device_target(str): platform of training, support Ascend and GPU
      """
     if name == 'synth':
-        dataset = CaptchaDataset(dataset_path, is_training, config)
+        dataset = CaptchaDataset(dataset_path, config)
     elif name == 'ic03':
         dataset = IC03Dataset(dataset_path, "annotation.txt", config, True, 3)
     elif name == 'ic13':
@@ -105,7 +133,8 @@ def create_dataset(name, dataset_path, batch_size=1, num_shards=1, shard_id=0, i
         dataset = IIIT5KDataset(dataset_path, "annotation.txt", config)
     else:
         raise ValueError(f"unsupported dataset name: {name}")
-    data_set = ds.GeneratorDataset(dataset, ["image", "label"], shuffle=True, num_shards=num_shards, shard_id=shard_id)
+
+    data_set = ds.GeneratorDataset(dataset, ["image", "label"], shuffle=False, num_shards=num_shards, shard_id=shard_id)
     image_trans = [
         vc.Resize((config.image_height, config.image_width)),
         vc.Normalize([127.5, 127.5, 127.5], std=[127.5, 127.5, 127.5]),
