@@ -39,7 +39,7 @@ const AnfNodePtr PostBatchNormAddReluFusion::Process(const FuncGraphPtr &graph, 
                                                      const EquivPtr &equiv) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
-
+  const int64_t batch_norm_var = 4;
   auto tensor_add = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(node), 0);
   MS_EXCEPTION_IF_NULL(tensor_add);
   auto tuple_get_item = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(tensor_add), 1);
@@ -66,7 +66,7 @@ const AnfNodePtr PostBatchNormAddReluFusion::Process(const FuncGraphPtr &graph, 
   auto scale = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(batch_norm), 1);
   auto bias = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(batch_norm), 2);
   auto mean = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(batch_norm), 3);
-  auto var = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(batch_norm), 4);
+  auto var = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(batch_norm), batch_norm_var);
   auto z = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(tensor_add), 0);
 
   MS_EXCEPTION_IF_NULL(x);
