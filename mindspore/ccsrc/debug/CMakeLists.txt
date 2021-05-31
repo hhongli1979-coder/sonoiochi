@@ -62,3 +62,4 @@ if(NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
         SUFFIX "${PYTHON_MODULE_EXTENSION}"
         )
 endif()
+add_dependencies(_mindspore_transform_express_ir_obj mindspore_core)
