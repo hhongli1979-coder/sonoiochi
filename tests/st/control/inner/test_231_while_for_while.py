@@ -20,7 +20,7 @@ from mindspore import Tensor
 from mindspore.ops import composite as C
 from mindspore import context
 
-context.set_context(mode=context.GRAPH_MODE, save_graphs=False, device_target="Ascend")
+context.set_context(mode=context.GRAPH_MODE, save_graphs=True, save_graphs_path='./ir_231')
 
 
 class ForwardNet(nn.Cell):
@@ -28,17 +28,22 @@ class ForwardNet(nn.Cell):
         super(ForwardNet, self).__init__()
         self.max_cycles = max_cycles
         self.zero = Tensor(np.array(0), mstype.int32)
+        #self.i = 0 
         self.i = Tensor(np.array(0), mstype.int32)
 
     def construct(self, x, y):
         out = self.zero
         j = self.i
-        while j < self.max_cycles:
+        while x<y:
             for _ in range(0, self.max_cycles):
                 out = x * y + out
-            j = j + 1
+            x = x +1
+            y = y -1
         i = self.i
-        while i < self.max_cycles:
+        x = y + 5
+        while x>y: 
+            x = x - 1
+            y = y + 1
             out = x * y + out
             i = i + 1
         return out
@@ -56,17 +61,30 @@ class BackwardNet(nn.Cell):
 
 
 def test_forward():
+    context.set_context(mode=context.GRAPH_MODE)
     x = Tensor(np.array(1), mstype.int32)
     y = Tensor(np.array(3), mstype.int32)
     forward_net = ForwardNet(max_cycles=3)
     out = forward_net(x, y)
     print("forward out:", out)
-
+    context.set_context(mode=context.PYNATIVE_MODE)
+    forward_net1 = ForwardNet(max_cycles=3)
+    pOut = forward_net1(x, y)
+    assert out == pOut
 
 def test_backward():
+    context.set_context(mode=context.GRAPH_MODE)
     x = Tensor(np.array(1), mstype.int32)
     y = Tensor(np.array(3), mstype.int32)
     forward_net = ForwardNet(max_cycles=3)
     backward_net = BackwardNet(forward_net)
     grads = backward_net(x, y)
     print("grads:", grads)
+    context.set_context(mode=context.PYNATIVE_MODE)
+    pyforward_net = ForwardNet(max_cycles=3)
+    pybackward_net = BackwardNet(pyforward_net)
+    pygrads = pybackward_net(x, y)
+    assert grads == pygrads
+
+test_forward()
+test_backward()

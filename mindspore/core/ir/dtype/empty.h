@@ -71,6 +71,18 @@ class TypeNull : public Type {
 };
 using TypeNullPtr = std::shared_ptr<TypeNull>;
 
+class TypeInit : public Type {
+ public:
+  TypeInit() : Type(kMetaTypeInit) {}
+  ~TypeInit() override {}
+  MS_DECLARE_PARENT(TypeInit, Type)
+
+  TypeId generic_type_id() const override { return kMetaTypeInit; }
+  TypePtr DeepCopy() const override { return std::make_shared<TypeInit>(); }
+  std::string DumpText() const override { return "InitType"; }
+};
+using TypeInitPtr = std::shared_ptr<TypeInit>;
+
 class TypeEllipsis : public Type {
  public:
   TypeEllipsis() : Type(kMetaTypeEllipsis) {}

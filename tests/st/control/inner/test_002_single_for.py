@@ -21,19 +21,18 @@ from mindspore.ops import operations as P
 from mindspore.common import dtype as mstype
 
 grad_all = C.GradOperation(get_all=True)
-context.set_context(device_target="Ascend")
+#context.set_context(device_target="Ascend")
 
 def test_single_for_01():
     class SingleForNet(nn.Cell):
         def __init__(self):
             super().__init__()
-            self.add = P.Add()
             self.mul = P.Mul()
 
         def construct(self, x, y, z):
-            x = self.add(x, y)
+            x = self.mul(x, y)
             for _ in range(0, 3):
-                z = self.add(z, x)
+                z = self.mul(z, x)
             y = self.mul(z, y)
             return y
 
@@ -256,3 +255,5 @@ def test_single_for_05():
 
     assert graph_forward_res == pynative_forward_res
     assert graph_backward_res == pynative_backward_res
+
+test_single_for_01()
