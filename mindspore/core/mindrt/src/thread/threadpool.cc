@@ -158,7 +158,8 @@ void ThreadPool::CalculateAssignedScale(const std::vector<Worker *> &assigned, i
     THREAD_RETURN_IF_NULL(worker);
     worker->lhs_scale = start;
     start += DivideScale(sum_frequency, worker->frequency);
-    worker->rhs_scale = start < 1.0 ? start : 1.0;
+    start = start < 1 ? start : 1;
+    worker->rhs_scale = start;
     sem_post(&worker->sem);
   }
 }
