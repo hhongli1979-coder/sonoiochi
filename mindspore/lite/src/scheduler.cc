@@ -539,8 +539,7 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
   }
 //  }
 #endif
-  if ((prefer_data_type == kNumberTypeFloat16 || prefer_data_type == kTypeUnknown) &&
-      ((is_train_session_ == false) || (node->prefer_data_type == kNumberTypeFloat16))) {
+  if ((prefer_data_type == kNumberTypeFloat16) || (prefer_data_type == kTypeUnknown)) {
     status = FindCpuKernel(in_tensors, out_tensors, op_parameter, desc, kNumberTypeFloat16, &kernel);
     if (status == RET_OK) {
       return kernel;

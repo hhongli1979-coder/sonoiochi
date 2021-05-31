@@ -87,71 +87,37 @@ void TrainSession::RestoreOps(const std::vector<CreatorOp> &restore) {
   }
 }
 
-void TrainSession::AllocWorkSpace() {
+int TrainSession::AllocWorkSpace() {
   size_t workspace_size = 0;
+
   for (auto kernel : this->train_kernels_) {
     if (workspace_size < static_cast<kernel::InnerKernel *>(kernel->kernel())->workspace_size()) {
       workspace_size = static_cast<kernel::InnerKernel *>(kernel->kernel())->workspace_size();
     }
   }
-  mindspore::kernel::InnerKernel::AllocWorkspace(workspace_size);
+  workspace_ = malloc(workspace_size);
+  if (workspace_ == nullptr) {
+    MS_LOG(ERROR) << "cannot allocate " << workspace_size << " for workspace";
+    return RET_ERROR;
+  }
+  for (auto kernel : this->train_kernels_) {
+    static_cast<kernel::InnerKernel *>(kernel->kernel())->set_workspace(workspace_);
+  }
+  return RET_OK;
+}
+
+void TrainSession::FreeWorkSpace() {
+  free(workspace_);
+  for (auto kernel : this->train_kernels_) {
+    static_cast<kernel::InnerKernel *>(kernel->kernel())->FreeWorkspace();
+  }
 }
 
 int TrainSession::CompileGraph(lite::Model *model) { return lite::RET_ERROR; }
 
-int TrainSession::CompileMixPrecision() {
-  for (auto node : model_->all_nodes_) {
-    auto node_type = GetPrimitiveType(node->primitive_);
-    if (node_type == schema::PrimitiveType_Cast) {
-      continue;
-    }
-    TensorPtrVector inputs;
-    auto in_size = node->input_indices_.size();
-    inputs.reserve(in_size);
-    for (size_t k = 0; k < in_size; ++k) {
-      inputs.emplace_back(model_->all_tensors_.at(node->input_indices_[k]));
-    }
-    bool force_fp16 = (inputs.size() > 0 && std::any_of(inputs.begin(), inputs.end(),
-                                                        [&](schema::Tensor *tensor) {
-                                                          return ((tensor->dataType() == kNumberTypeFloat16) &&
-                                                                  (tensor->nodeType() == NodeType_ValueNode));
-                                                        }))
-                        ? true
-                        : false;
-    inputs.clear();
-    auto node_name = node->name_;
-
-    bool is_fp16 = true;
-    if (!force_fp16) {
-      // optimizer runs in fp32
-      if (node_name.find(kOptimizerName) != std::string::npos) {
-        is_fp16 = false;
-      }
-      // loss function runs in fp32
-      if ((node_name.find(get_loss_name()) != std::string::npos) && (node_name.find(kGradName) == std::string::npos)) {
-        is_fp16 = false;
-      }
-      // run bn according to user configuration
-      auto type = GetPrimitiveType(node->primitive_);
-      if ((cfg_.mix_precision_cfg_.keep_batchnorm_fp32_) &&
-          (type == schema::PrimitiveType_FusedBatchNorm || type == schema::PrimitiveType_BatchNorm ||
-           type == schema::PrimitiveType_BatchNormGrad)) {
-        is_fp16 = false;
-      }
-    }
-    node->prefer_data_type = is_fp16 ? kNumberTypeFloat16 : -1;
-    MS_LOG(DEBUG) << "Debug: " << node_name << ((is_fp16) ? " fp16" : " fp32");
-  }
-
-  return RET_OK;
-}
-
 int TrainSession::CompileTrainGraph(mindspore::lite::Model *model) {
   model_ = model;
   auto restore = ReplaceOps();
-  if (context_->IsCpuFloat16Enabled()) {
-    CompileMixPrecision();
-  }
   auto ret = lite::LiteSession::CompileGraph(model);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "failed to compile train model";
@@ -167,12 +133,16 @@ int TrainSession::CompileTrainGraph(mindspore::lite::Model *model) {
   CompileTrainOutputs();      // prepare outputs in train mode
   CompileEvalOutputs();       // prepare outputs in eval mode
   CompileInferenceKernels();  // Prepare a list of eval kernels
-  AllocWorkSpace();
+  ret = AllocWorkSpace();
+  if (ret != RET_OK) {
+     MS_LOG(ERROR) << "failed to allocate space";
+     return RET_ERROR;
+  }
   return RET_OK;
 }
 
 TrainSession::~TrainSession() {
-  mindspore::kernel::InnerKernel::FreeWorkspace();
+  FreeWorkSpace();
   if (model_ != nullptr) {
     delete model_;
     model_ = nullptr;

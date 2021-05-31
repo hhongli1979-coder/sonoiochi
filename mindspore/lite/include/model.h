@@ -27,7 +27,6 @@ struct MS_API Model {
     Uint32Vector input_indices_;
     Uint32Vector output_indices_;
     int quant_type_;
-    int prefer_data_type{-1};
     int device_type_;
   };
   using NodePtrVector = Vector<Node *>;

@@ -98,7 +98,7 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   int Export(const std::string &fb_name, ModelType model_type, QuantType quant_type, FormatType) override;
 
  protected:
-  void AllocWorkSpace();
+  int AllocWorkSpace();
   bool IsLossKernel(const kernel::LiteKernel *kernel) const;
   bool IsGradKernel(const kernel::LiteKernel *kernel) const;
   bool IsOptimizer(kernel::LiteKernel *kernel) const;
@@ -112,7 +112,7 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   virtual void CompileOptimizedKernels();
   virtual void CompileTrainOutputs();
   virtual void CompileEvalOutputs();
-  virtual int CompileMixPrecision();
+
   Model *model_ = nullptr;
   TrainCfg train_cfg_;
   std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> orig_output_node_map_;
@@ -146,11 +146,13 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   void RestoreTensorData();
   void FreeRestoreTensors();
   bool AllInputsNeedScale(kernel::LiteKernel *kernel);
+  void FreeWorkSpace();
 
   std::map<Tensor *, Tensor *> restored_origin_tensors_;
   int virtual_batch_idx_ = 0;
   int virtual_batch_multiplier_ = 0;
   uint32_t num_of_not_nan_iter_ = 0;
+  void *workspace_ = nullptr;
 };
 
 }  // namespace lite

@@ -173,7 +173,7 @@ int NetTrain::CompareOutput(const session::LiteSession &lite_session) {
     auto outputs = tensor->data();
     size_t size;
     std::string output_file = flags_->data_file_ + std::to_string(i) + ".bin";
-    auto *bin_buf = ReadFileBuf(output_file.c_str(), &size);
+    auto bin_buf = std::unique_ptr<float[]>(ReadFileBuf(output_file.c_str(), &size));
     if (bin_buf == nullptr) {
       MS_LOG(ERROR) << "ReadFile return nullptr";
       return RET_ERROR;
@@ -183,7 +183,7 @@ int NetTrain::CompareOutput(const session::LiteSession &lite_session) {
                     << ", read size: " << size;
       return RET_ERROR;
     }
-    float bias = CompareData<float>(bin_buf, tensor->ElementsNum(), reinterpret_cast<float *>(outputs));
+    float bias = CompareData<float>(bin_buf.get(), tensor->ElementsNum(), reinterpret_cast<float *>(outputs));
     if (bias >= 0) {
       total_bias += bias;
       total_size++;
@@ -192,7 +192,6 @@ int NetTrain::CompareOutput(const session::LiteSession &lite_session) {
       break;
     }
     i++;
-    delete[] bin_buf;
   }
 
   if (!has_error) {
@@ -222,7 +221,7 @@ int NetTrain::CompareOutput(const session::LiteSession &lite_session) {
   }
 }
 
-int NetTrain::MarkPerformance(session::TrainSession *session) {
+int NetTrain::MarkPerformance(const std::shared_ptr<session::TrainSession> &session) {
   MS_LOG(INFO) << "Running train loops...";
   std::cout << "Running train loops..." << std::endl;
   uint64_t time_min = 0xFFFFFFFFFFFFFFFF;
@@ -267,7 +266,7 @@ int NetTrain::MarkPerformance(session::TrainSession *session) {
   return RET_OK;
 }
 
-int NetTrain::MarkAccuracy(session::LiteSession *session, bool enforce_accuracy) {
+int NetTrain::MarkAccuracy(const std::shared_ptr<session::LiteSession> &session, bool enforce_accuracy) {
   MS_LOG(INFO) << "MarkAccuracy";
   for (auto &msInput : session->GetInputs()) {
     switch (msInput->data_type()) {
@@ -331,12 +330,13 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, int train_session
     train_cfg.loss_name_ = flags_->loss_name_;
   }
 
-  session::LiteSession *session = nullptr;
-  session::TrainSession *t_session = nullptr;
+  std::shared_ptr<session::LiteSession> session;
+  std::shared_ptr<session::TrainSession> t_session;
   if (train_session) {
     MS_LOG(INFO) << "CreateSession from model file" << filename.c_str();
     std::cout << "CreateSession from model file " << filename.c_str() << std::endl;
-    t_session = session::TrainSession::CreateSession(filename, &context, true, &train_cfg);
+    t_session = std::shared_ptr<session::TrainSession>(
+      session::TrainSession::CreateSession(filename, &context, true, &train_cfg));
     if (t_session == nullptr) {
       MS_LOG(ERROR) << "RunNetTrain CreateSession failed while running " << model_name.c_str();
       std::cout << "RunNetTrain CreateSession failed while running " << model_name.c_str() << std::endl;
@@ -359,7 +359,7 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, int train_session
       MS_LOG(ERROR) << "create model for train session failed";
       return RET_ERROR;
     }
-    session = session::LiteSession::CreateSession(&context);
+    session = std::shared_ptr<session::LiteSession>(session::LiteSession::CreateSession(&context));
     if (session == nullptr) {
       MS_LOG(ERROR) << "ExportedFile CreateSession failed while running " << model_name.c_str();
       std::cout << "CreateSession failed while running " << model_name.c_str() << std::endl;
@@ -379,13 +379,12 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, int train_session
   std::cout << "PrepareTime = " << (end_prepare_time - start_prepare_time) / 1000 << " ms" << std::endl;
   // Load input
   MS_LOG(INFO) << "Load input data";
-  auto ms_inputs = session->GetInputs();
+  auto ms_inputs = session->GetInputs(); 
   auto status = LoadInput(&ms_inputs);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Load input data error";
     return status;
   }
-
   if ((epochs > 0) && (t_session != nullptr)) {
     status = MarkPerformance(t_session);
     if (status != RET_OK) {
@@ -399,6 +398,7 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, int train_session
     if (t_session != nullptr) {
       t_session->Eval();
     }
+    
     status = MarkAccuracy(session, check_accuracy);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Run MarkAccuracy error: " << status;
@@ -427,7 +427,7 @@ int NetTrain::RunNetTrain() {
   return RET_OK;
 }
 
-int NetTrain::SaveModels(session::TrainSession *session) {
+int NetTrain::SaveModels(const std::shared_ptr<session::TrainSession> &session) {
   if (!flags_->export_file_.empty()) {
     auto status = session->Export(flags_->export_file_ + "_qt", lite::MT_TRAIN, lite::QT_WEIGHT);
     if (status != RET_OK) {

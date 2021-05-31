@@ -49,6 +49,9 @@ class InnerKernel : public Kernel {
     if (op_parameter_ != nullptr) {
       free(op_parameter_);
       op_parameter_ = nullptr;
+#ifdef SUPPORT_TRAIN
+      FreeWorkspace();
+#endif
     }
   }
 
@@ -188,9 +191,11 @@ class InnerKernel : public Kernel {
 #ifdef SUPPORT_TRAIN
   void set_workspace_size(size_t value) { workspace_size_ = value; }
   size_t workspace_size() { return workspace_size_; }
-  static void AllocWorkspace(size_t size);
-  static void FreeWorkspace();
+  void AllocWorkspace();
+  void FreeWorkspace();
   void *workspace() { return workspace_; }
+  void set_workspace(void *ws) { if (ws_allocated_ == false) workspace_ = ws; }
+  bool ws_allocated_ = false;
 #endif
 
  protected:
@@ -203,7 +208,7 @@ class InnerKernel : public Kernel {
   TypeId registry_data_type_ = kTypeUnknown;
 #ifdef SUPPORT_TRAIN
   size_t workspace_size_ = 0;
-  static void *workspace_;
+  void *workspace_ = nullptr;
 #endif
 };
 }  // namespace mindspore::kernel

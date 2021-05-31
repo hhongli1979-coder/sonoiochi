@@ -192,11 +192,11 @@ class MS_API NetTrain {
     return meanError;
   }
 
-  int MarkPerformance(session::TrainSession *session);
+  int MarkPerformance(const std::shared_ptr<session::TrainSession> &session);
 
-  int MarkAccuracy(session::LiteSession *lite_session, bool enforce_accuracy = true);
+  int MarkAccuracy(const std::shared_ptr<session::LiteSession> &session, bool enforce_accuracy = true);
   int CompareOutput(const session::LiteSession &lite_session);
-  int SaveModels(session::TrainSession *session);
+  int SaveModels(const std::shared_ptr<session::TrainSession> &session);
   int CheckExecutionOfSavedModels();
   NetTrainFlags *flags_;
 
