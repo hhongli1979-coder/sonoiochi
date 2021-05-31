@@ -21,8 +21,6 @@
 
 namespace mindspore {
 
-constexpr int kDefaultSpinCount = 30000;
-
 ThreadPool::~ThreadPool() {
   alive_.store(false);
   DestructThreads();
@@ -114,6 +112,8 @@ void ThreadPool::DistributeTask(Task *task, int task_num) {
   while (count < task_num - 1) {
     for (size_t i = inter_thread_num_; i < thread_num_; ++i) {
       worker = workers_[i];
+      THREAD_RETURN_IF_NULL(worker);
+      std::lock_guard<std::mutex> _l(worker->mutex);
       if (worker->running) {
         continue;
       }

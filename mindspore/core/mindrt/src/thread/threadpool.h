@@ -108,8 +108,8 @@ class ThreadPool {
 
   std::mutex pool_mutex_;
 
-  std::vector<Worker *> workers_;
   std::atomic_bool alive_{true};
+  std::vector<Worker *> workers_;
 
   size_t inter_thread_num_{0};
   size_t thread_num_{1};
