@@ -85,7 +85,7 @@ std::string AbstractBase::ToString() const {
   MS_EXCEPTION_IF_NULL(type_);
   MS_EXCEPTION_IF_NULL(shape_);
   buffer << type_name() << "("
-         << "Type: " << type_->ToString() << " Value: " << value << " Shape: " << shape_->ToString() << ")";
+         << "Type: " << type_->ToString() << ", Value: " << value << ", Shape: " << shape_->ToString() << ")";
   return buffer.str();
 }
 
@@ -290,7 +290,8 @@ std::size_t AbstractSequeue::hash() const {
   std::size_t hash_sum = hash_combine(tid(), std::hash<size_t>{}(elements_.size()));
   // Hashing all elements is costly, so only take at most 4 elements into account based on
   // some experiments.
-  for (size_t i = 0; (i < elements_.size()) && (i < 4); i++) {
+  size_t max_elements_cnt = 4;
+  for (size_t i = 0; (i < elements_.size()) && (i < max_elements_cnt); i++) {
     hash_sum = hash_combine(hash_sum, elements_[i]->hash());
   }
   return hash_sum;
@@ -459,12 +460,12 @@ BaseShapePtr AbstractTensor::BuildShape() const {
 
 AbstractBasePtr AbstractTensor::Join(const AbstractBasePtr &other) {
   if (other->BuildType()->type_id() == kObjectTypeUndeterminedType) {
-    auto other_tensor = dyn_cast<AbstractUndetermined>(other);
-    auto element = element_->Join(other_tensor->element());
+    auto other_undetermined_tensor = dyn_cast<AbstractUndetermined>(other);
+    auto element = element_->Join(other_undetermined_tensor->element());
     if (element == nullptr) {
       return nullptr;
     }
-    auto shape = ShapeJoin(this->shape(), other_tensor->shape());
+    auto shape = ShapeJoin(this->shape(), other_undetermined_tensor->shape());
     auto ret = std::make_shared<AbstractUndetermined>(element, shape);
     return ret;
   }
@@ -1261,6 +1262,5 @@ bool AbstractIOMonad::operator==(const AbstractBase &other) const {
   }
   return other.isa<AbstractIOMonad>();
 }
-
 }  // namespace abstract
 }  // namespace mindspore

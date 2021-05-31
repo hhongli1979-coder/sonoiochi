@@ -21,10 +21,12 @@
 #include <map>
 #include <string>
 #include <vector>
+#include "ops/exp.h"
 #include "ops/real_div.h"
 #include "ops/add.h"
 #include "abstract/abstract_function.h"
 #include "abstract/infer_functions.h"
+#include "ops/tile.h"
 
 namespace mindspore {
 namespace abstract {
@@ -174,7 +176,7 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimSqrtGrad, {InferImplSqrtGrad, nullptr, true}},
     {prim::kPrimSub, {InferImplSub, nullptr, false}},
     {prim::kPrimEqual, {InferImplEqual, nullptr, true}},
-    {prim::kPrimTile, {InferImplTile, nullptr, false}},
+    {prim::kPrimTile, {ops::TileInfer, nullptr, true}},
     {prim::kPrimReduceSum, {InferImplReduceFunc, nullptr, true}},
     {prim::kPrimReduceMean, {InferImplReduceFunc, nullptr, true}},
     {prim::kPrimReduceAll, {InferImplReduceFunc, nullptr, true}},
@@ -184,6 +186,7 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimBiasAddGrad, {InferImplBiasAddGrad, nullptr, true}},
     {prim::kPrimReduceScatter, {InferImplReduceScatter, nullptr, true}},
     {prim::kPrimCast, {InferImplCast, nullptr, true}},
+    {prim::kPrimExp, {ops::ExpInfer, nullptr, true}},
     {prim::kPrimExpandDims, {InferImplExpandDims, nullptr, true}},
     {prim::kPrimAllReduce, {InferImplAllReduce, nullptr, true}},
     {prim::kPrimBroadcast, {InferImplBroadcast, nullptr, true}},

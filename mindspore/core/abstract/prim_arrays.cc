@@ -82,39 +82,6 @@ AbstractBasePtr InferImplBroadCastShape(const AnalysisEnginePtr &, const Primiti
   return std::make_shared<AbstractTuple>(elems);
 }
 
-AbstractBasePtr InferImplTile(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                              const AbstractBasePtrList &args_spec_list) {
-  // Inputs: a tensor and a tuple.
-  const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
-  auto arg = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
-  auto multiples = CheckArg<AbstractTuple>(op_name, args_spec_list, 1);
-
-  ShapePtr input_shape = arg->shape();
-  (void)CheckTensorDType(arg, {kInt16, kFloat16, kInt32, kFloat32}, "Input 0 of Tile should be %s");
-
-  auto mul_shp_value = multiples->BuildValue();
-  if (mul_shp_value->isa<AnyValue>()) {
-    MS_LOG(EXCEPTION) << "shape's data field can't be anything: " << args_spec_list[1]->ToString();
-  }
-
-  ShapeVector mul_shp;
-  auto value_tuple_mul = mul_shp_value->cast<ValueTuplePtr>();
-  auto mul_shp_data = value_tuple_mul->value();
-  (void)std::transform(std::begin(mul_shp_data), std::end(mul_shp_data), std::back_inserter(mul_shp),
-                       [](const ValuePtr &e) -> int64_t { return GetValue<int64_t>(e); });
-  if (input_shape->shape().size() != mul_shp_data.size()) {
-    MS_LOG(EXCEPTION) << "Tile requires input and multiples size equal, while the input size is "
-                      << input_shape->shape().size() << ", value size is: " << mul_shp_data.size() << ".";
-  }
-
-  ShapeVector result_shp;
-  for (size_t i = 0; i < mul_shp_data.size(); ++i) {
-    result_shp.push_back(input_shape->shape()[i] * mul_shp[i]);
-  }
-  return std::make_shared<AbstractTensor>(arg->element(), std::make_shared<Shape>(result_shp));
-}
-
 AbstractBasePtr InferImplStack(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const AbstractBasePtrList &args_spec_list) {
   // Inputs: a tuple of tensor.
@@ -591,16 +558,17 @@ AbstractBasePtr InferImplGatherV2(const AnalysisEnginePtr &, const PrimitivePtr 
   bool param_dyn = (!params->shape()->min_shape().empty() && !params->shape()->max_shape().empty());
   int64_t axis_val = 0;
   // 3rd input is a Tensor when GatherV2 is a dynamic shape operator
-  if (args_spec_list[2]->isa<AbstractTensor>()) {
-    auto axis = args_spec_list[2]->cast<AbstractTensorPtr>();
+  constexpr size_t aixs_index = 2;
+  if (args_spec_list[aixs_index]->isa<AbstractTensor>()) {
+    auto axis = args_spec_list[aixs_index]->cast<AbstractTensorPtr>();
     MS_EXCEPTION_IF_NULL(axis);
     auto axis_value_ptr = axis->BuildValue();
     MS_EXCEPTION_IF_NULL(axis_value_ptr);
     auto axis_tensor = axis_value_ptr->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(axis_tensor);
     axis_val = *static_cast<int64_t *>(axis_tensor->data_c());
-  } else if (args_spec_list[2]->isa<AbstractScalar>()) {
-    auto axis = args_spec_list[2]->cast<AbstractScalarPtr>();
+  } else if (args_spec_list[aixs_index]->isa<AbstractScalar>()) {
+    auto axis = args_spec_list[aixs_index]->cast<AbstractScalarPtr>();
     axis_val = GetValue<int64_t>(axis->BuildValue());
   } else {
     MS_LOG(EXCEPTION) << "Invalid abstract type:" << args_spec_list[2]->type_name();
@@ -614,7 +582,7 @@ AbstractBasePtr InferImplGatherV2(const AnalysisEnginePtr &, const PrimitivePtr 
   ShapeVector indices_shp_min = (ind_dyn) ? indices->shape()->min_shape() : indices->shape()->shape();
   ShapeVector indices_shp_max = (ind_dyn) ? indices->shape()->max_shape() : indices->shape()->shape();
   // check axis_val within interval: [-params_rank, params_rank)
-  if (!(-params_rank <= axis_val) || !(axis_val < params_rank)) {
+  if (-params_rank > axis_val || axis_val >= params_rank) {
     MS_LOG(EXCEPTION) << "For Gather - Axis value must be within [ " << -params_rank << ", " << params_rank << " ) "
                       << "Got " << axis_val << ".";
   }

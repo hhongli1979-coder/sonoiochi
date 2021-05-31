@@ -53,16 +53,18 @@ from .iterators import DictIterator, TupleIterator, DummyIterator, check_iterato
     ITERATORS_LIST, _unset_iterator_cleanup
 from .queue import _SharedQueue
 from .validators import check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, \
-    check_rename, check_numpyslicesdataset, check_device_send, \
-    check_take, check_project, check_imagefolderdataset, check_mnist_cifar_dataset, check_manifestdataset, \
-    check_tfrecorddataset, check_vocdataset, check_cocodataset, check_celebadataset, check_minddataset, \
-    check_generatordataset, check_sync_wait, check_zip_dataset, check_add_column, check_textfiledataset, check_concat, \
-    check_random_dataset, check_split, check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset, \
-    check_paddeddataset, check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send
+    check_rename, check_numpyslicesdataset, check_device_send, check_take, check_project, check_imagefolderdataset, \
+    check_mnist_cifar_dataset, check_manifestdataset, check_tfrecorddataset, check_vocdataset, check_cocodataset, \
+    check_celebadataset, check_minddataset, check_generatordataset, check_sync_wait, check_zip_dataset, \
+    check_add_column, check_textfiledataset, check_concat, check_random_dataset, check_split, \
+    check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset, check_paddeddataset, \
+    check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send
 from ..core.config import get_callback_timeout, _init_device_info, get_enable_shared_mem, get_num_parallel_workers, \
     get_prefetch_size, get_dynamic_columns
 from ..core.datatypes import mstype_to_detype, mstypelist_to_detypelist
 from ..core.validator_helpers import replace_none
+from ..core.py_util_helpers import ExceptionHandler
+from ..transforms.py_transforms_util import FuncWrapper
 
 try:
     context = import_module("mindspore.context")
@@ -88,7 +90,7 @@ def shuffle_to_shuffle_mode(shuffle):
         if shuffle is None or shuffle:
             shuffle_mode = cde.ShuffleMode.GLOBAL  # Global shuffle
         else:
-            shuffle_mode = cde.ShuffleMode.FALSE   # No shuffle
+            shuffle_mode = cde.ShuffleMode.FALSE  # No shuffle
     else:
         shuffle_mode = ShuffleToShuffleMode[shuffle]
     return shuffle_mode
@@ -156,6 +158,7 @@ def _get_operator_process():
         fetched_all = fetched_all and item_full
     return op_process, fetched_all
 
+
 def _set_dataset_permissions(file_name, num_files):
     """
     set saved dataset files' permissions to 600
@@ -173,6 +176,7 @@ def _set_dataset_permissions(file_name, num_files):
             index_file = item + ".db"
             if os.path.exists(index_file):
                 os.chmod(index_file, stat.S_IRUSR | stat.S_IWUSR)
+
 
 class Dataset:
     """
@@ -264,9 +268,8 @@ class Dataset:
                 for d in item.children:
                     temp.append(d)
                     op_name[str(d)] = operator_id
-                    if isinstance(d, GeneratorDataset) and d.sample_fn:
-                        if d.sample_fn.pid:
-                            generator_process[operator_id] = [d.num_parallel_workers, set(d.sample_fn.pid)]
+                    if isinstance(d, GeneratorDataset) and d.sample_fn and d.sample_fn.pid:
+                        generator_process[operator_id] = [d.num_parallel_workers, set(d.sample_fn.pid)]
 
             operator_id = operator_id + 1
             return process_name(temp, operator_id)
@@ -1593,7 +1596,7 @@ class Dataset:
             for col in data.keys():
                 if col in dynamic_columns:
                     shape_mismatch = "dynamic column [" + col + "] with shape " + str(dynamic_columns[col]) + \
-                        " does not match dataset column [" + col + "] with shape " + str(list(data[col].shape))
+                    " does not match dataset column [" + col + "] with shape " + str(list(data[col].shape))
                     if data[col].ndim != len(dynamic_columns[col]):
                         raise RuntimeError(shape_mismatch)
                     for dim in range(len(dynamic_columns[col])):
@@ -1850,6 +1853,7 @@ class MappableDataset(SourceDataset):
         self.sampler = samplers.select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
 
     def add_sampler(self, new_sampler):
+        """ add a sampler """
         # note: By adding a sampler, the sampled IDs will flow to new_sampler
         # after first passing through the current samplers attached to this dataset.
         self.dataset_size = None
@@ -2154,6 +2158,9 @@ class BatchDataset(Dataset):
             # If python version greater than 3.8, we need to close ThreadPool in atexit for unclean pool teardown.
             if sys.version_info >= (3, 8):
                 atexit.register(self.process_pool.close)
+        else:
+            if self.per_batch_map is not None:
+                self.per_batch_map = FuncWrapper(self.per_batch_map)
 
     def __del__(self):
         if hasattr(self, 'process_pool') and self.process_pool is not None:
@@ -2365,7 +2372,6 @@ def _pyfunc_worker_init(pyfunc_list, args_queue, ret_queue):
     _RET_QUEUE = ret_queue
 
 
-
 # Pyfunc worker execution function
 # All exceptions will be raised to main processes
 def _pyfunc_worker_exec(index, qid, *args):
@@ -2377,16 +2383,26 @@ def _pyfunc_worker_exec(index, qid, *args):
     signal.signal(signal.SIGINT, signal.SIG_IGN)
 
     if qid != -1:
-        ## Pass arguments through the Queue instead of directly to remote process
+        # Pass arguments through the Queue instead of directly to remote process
         args = _ARGS_QUEUE[qid].get()
-        r = _GLOBAL_PYFUNC_LIST[index](*args)
+        try:
+            r = _GLOBAL_PYFUNC_LIST[index](*args)
+        except Exception:
+            return ExceptionHandler(where="in map(or batch) worker and execute python function")
         if isinstance(r, tuple):
             _RET_QUEUE[qid].put(r)
         else:
             _RET_QUEUE[qid].put((r,))
         return [qid]
-    ## not using shared memory for passing arguments, call function directly
-    return _GLOBAL_PYFUNC_LIST[index](*args)
+    # not using shared memory for passing arguments, call function directly
+    result = None
+    try:
+        result = _GLOBAL_PYFUNC_LIST[index](*args)
+    except Exception:
+        result = ExceptionHandler(where="in map(or batch) worker and execute python function")
+    return result
+
+
 
 # PythonCallable wrapper for multiprocess pyfunc
 class _PythonCallable:
@@ -2439,11 +2455,16 @@ class _PythonCallable:
                 try:
                     if self.arg_q != []:
                         r = result.get(30)
+                        if isinstance(r, ExceptionHandler):
+                            r.reraise()
                         if r[0] != qid:
                             raise Exception("In PyCallable, got results from wrong thread")
                         r = self.res_q[qid].get()
                         return r
-                    return result.get(30)
+                    r = result.get(30)
+                    if isinstance(r, ExceptionHandler):
+                        r.reraise()
+                    return r
                 except multiprocessing.TimeoutError:
                     continue
                 except KeyboardInterrupt:
@@ -3416,11 +3437,10 @@ class SamplerFn:
             self.eof = threading.Event()
         # Create workers
 
-        #get default queue size and adjust queuesize per worker if there are large # workers
+        # get default queue size and adjust queuesize per worker if there are large # workers
         queue_size = get_prefetch_size()
         queue_size = min(queue_size, queue_size * 4 // num_worker)
         queue_size = max(2, queue_size)
-
 
         for _ in range(num_worker):
             if multi_process is True:
@@ -3462,6 +3482,8 @@ class SamplerFn:
             # Fetch result and put index
             try:
                 result = self.workers[i % self.num_worker].get()
+                if isinstance(result, ExceptionHandler):
+                    result.reraise()
             except queue.Empty:
                 self._stop_subprocess()
                 raise Exception("Generator worker process timeout.")
@@ -3526,7 +3548,10 @@ def _generator_worker_loop(dataset, idx_queue, result_queue, eof, is_multiproces
                 result_queue.cancel_join_thread()
             return
         # Fetch data, any exception from __getitem__ will terminate worker and timeout master process
-        result = dataset[idx]
+        try:
+            result = dataset[idx]
+        except Exception:
+            result = ExceptionHandler(where="in GeneratorDataset worker process")
         # Send data, block
         while True:
             try:

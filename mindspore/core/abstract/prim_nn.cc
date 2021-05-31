@@ -52,8 +52,10 @@ AbstractBasePtr InferImplPooling(const AnalysisEnginePtr &, const PrimitivePtr &
   if (input_shape->shape().size() != input_shape_size) {
     MS_LOG(EXCEPTION) << "Pooling input should be a 4-D tensor.";
   }
-  int64_t h_input = input_shape->shape()[2];
-  int64_t w_input = input_shape->shape()[3];
+  const size_t H_INDEX = 2;
+  const size_t W_INDEX = 3;
+  int64_t h_input = input_shape->shape()[H_INDEX];
+  int64_t w_input = input_shape->shape()[W_INDEX];
 
   int64_t window = primitive->GetAttr("window")->cast<Int64ImmPtr>()->value();
   int64_t stride = primitive->GetAttr("stride")->cast<Int64ImmPtr>()->value();
@@ -504,8 +506,9 @@ AbstractBasePtr InferImplCTCGreedyDecoder(const AnalysisEnginePtr &, const Primi
   CheckArgsSize(op_name, args_spec_list, 2);
   AbstractTensorPtr input = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
 
+  constexpr size_t size_expected = 3;
   auto shape = input->shape();
-  if (shape->shape().size() != 3) {
+  if (shape->shape().size() != size_expected) {
     MS_LOG(EXCEPTION) << "Rank of " << op_name << "'s input must be 3.";
   }
 
@@ -571,12 +574,12 @@ AbstractBasePtr InferImplComputeAccidentalHits(const AnalysisEnginePtr &, const 
                                                const AbstractBasePtrList &args_spec_list) {
   // inputs: true_classes, sampled_candidates
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
+  constexpr size_t size_expected = 2;
+  CheckArgsSize(op_name, args_spec_list, size_expected);
   AbstractTensorPtr input = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
 
   auto shape = input->shape();
-  const size_t shape_size = 2;
-  if (shape->shape().size() != shape_size) {
+  if (shape->shape().size() != size_expected) {
     MS_LOG(EXCEPTION) << "Rank of " << op_name << "'s input must be 2.";
   }
   ShapeVector indices_shape = {Shape::SHP_ANY};

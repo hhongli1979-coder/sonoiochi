@@ -102,12 +102,12 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Execute(int task_id) {
       SoftMaxP2(ins, losses, sum_data, task_id * stride, count, length, inner_size_);
       break;
     case 2:
-     if (sce_param->is_grad_) {
-       GradPostExecute(labels, losses, out);
-  } else {
-       ForwardPostExecute(labels, losses, out);
-  }
-     break;
+      if (sce_param->is_grad_) {
+        GradPostExecute(labels, losses, out);
+      } else {
+        ForwardPostExecute(labels, losses, out);
+      }
+      break;
   }
   return RET_OK;
 }
@@ -142,7 +142,7 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
   }
   inner_size_ = inner_size;
   outter_size_ = outter_size;
-  std::vector<int> threads = {context_->thread_num_, context_->thread_num_, 1};
+  const std::vector<int> threads = {context_->thread_num_, context_->thread_num_, 1};
   for (int stage = 0; stage < static_cast<int>(threads.size()); stage++) {
     stage_ = stage;
     threads_ = threads.at(stage);
@@ -151,7 +151,7 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
     if (error_code != RET_OK) {
       MS_LOG(ERROR) << "SparseSoftmaxCrossEntropyWithLogits function error error_code[" << error_code << "]";
       return RET_ERROR;
-  }
+    }
   }
   return RET_OK;
 }

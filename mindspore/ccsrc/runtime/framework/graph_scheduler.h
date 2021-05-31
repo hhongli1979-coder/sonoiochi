@@ -22,6 +22,7 @@
 #include <memory>
 #include <utility>
 #include <unordered_map>
+#include <unordered_set>
 #include <map>
 #include <algorithm>
 #include <fstream>
@@ -206,6 +207,8 @@ class GraphScheduler {
   void LinkControlArrowForLoopCountActor(LoopCountActor *loop_count_actor, const ActorSet *actor_set,
                                          GraphExecutionStrategy strategy);
   void LinkControlArrowByAutoMonad(KernelActor *to_actor, const AnfNodePtr &from_node);
+  // The skipped node doesn't run, so need link the control arrow between the inputs and user of skipped node.
+  void LinkControlArrowBySkippedNode(KernelActor *to_actor, const AnfNodePtr &skipped_node);
   void LinkOutputResultArrowForOutputActor(OutputActor *to_actor, const GraphCompilerInfo &graph_compiler_info);
   void LinkDeviceTensorStoreForAutoMonadActor(const std::vector<KernelActor *> &auto_monad_actors);
 
@@ -256,8 +259,10 @@ class GraphScheduler {
   // the actor set after link.
   std::vector<CopyActorPtr> copy_actors_;
 
-  // The id of memory manager actor.
+  // The id of global actor.
   AID memory_manager_aid_;
+  const AID *recorder_aid_{nullptr};
+  const AID *debug_aid_{nullptr};
 
   InterThreadPool *thread_pool_{nullptr};
 
