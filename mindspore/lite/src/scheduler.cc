@@ -627,6 +627,7 @@ int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kern
   MS_ASSERT(dst_kernels != nullptr);
   MS_ASSERT(dst_kernels->empty());
   auto subgraph = src_model_->sub_graphs_.at(subgraph_index);
+
   for (auto node_index : subgraph->node_indices_) {
     auto node = src_model_->all_nodes_[node_index];
     MS_ASSERT(node != nullptr);
