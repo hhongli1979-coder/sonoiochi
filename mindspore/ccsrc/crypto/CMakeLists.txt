@@ -1,6 +1,10 @@
-file(GLOB_RECURSE _CRYPTO_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc")
+if(PROJECT_NAME MATCHES "MindSpore")
+    file(GLOB_RECURSE _CRYPTO_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc")
+else()
+    file(GLOB_RECURSE _CRYPTO_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "crypto.cc")
+endif()
 add_library(_mindspore_crypto_obj OBJECT ${_CRYPTO_SRC_FILES})
 
 if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
-    target_link_libraries(_mindspore_crypto_obj mindspore::crypto)
+    target_link_libraries(_mindspore_crypto_obj mindspore::crypto -pthread)
 endif()
