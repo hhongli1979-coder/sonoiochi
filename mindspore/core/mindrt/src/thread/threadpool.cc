@@ -55,6 +55,9 @@ int ThreadPool::CreateThreads(size_t thread_num) {
     Worker *worker = new (std::nothrow) Worker();
     THREAD_ERROR_IF_NULL(worker);
     worker->type = i < inter_thread_num_ ? kActorThread : kKernelThread;
+    if (worker->type == kKernelThread) {
+      freelist_.push_back(worker);
+    }
     worker->thread = std::thread(&ThreadPool::ThreadAsyncRun, this, worker);
     workers_.push_back(worker);
     THREAD_INFO("create thread[%zu]", i);
@@ -62,7 +65,22 @@ int ThreadPool::CreateThreads(size_t thread_num) {
   return THREAD_OK;
 }
 
-void ThreadPool::KernelThreadRun(Worker *worker) const {
+void ThreadPool::DistributeTask(Task *task, int task_num) {
+  int count = 0;
+  while (count < task_num - 1) {
+    std::lock_guard<std::mutex> _l(pool_mutex_);
+    if (freelist_.empty()) {
+      continue;
+    }
+    Worker *worker = freelist_.back();
+    freelist_.pop_back();
+    worker->task = task;
+    worker->cond_var.notify_one();
+    count++;
+  }
+}
+
+void ThreadPool::KernelThreadRun(Worker *worker) {
   while (alive_) {
     Task *task;
     {
@@ -75,7 +93,10 @@ void ThreadPool::KernelThreadRun(Worker *worker) const {
       worker->task = nullptr;
     }
     task->status |= task->func(task->content, ++task->task_id);
-    worker->running = false;
+    {
+      std::lock_guard<std::mutex> _l(pool_mutex_);
+      freelist_.push_back(worker);
+    }
     ++task->finished;
   }
 }
@@ -104,25 +125,6 @@ int ThreadPool::ParallelLaunch(const Func &func, Contend contend, int task_num) 
     return THREAD_ERROR;
   }
   return THREAD_OK;
-}
-
-void ThreadPool::DistributeTask(Task *task, int task_num) {
-  int count = 0;
-  Worker *worker;
-  while (count < task_num - 1) {
-    for (size_t i = inter_thread_num_; i < thread_num_; ++i) {
-      worker = workers_[i];
-      THREAD_RETURN_IF_NULL(worker);
-      std::lock_guard<std::mutex> _l(worker->mutex);
-      if (worker->running) {
-        continue;
-      }
-      worker->running = true;
-      worker->task = task;
-      worker->cond_var.notify_one();
-      count++;
-    }
-  }
 }
 
 int ThreadPool::InitAffinityInfo() {

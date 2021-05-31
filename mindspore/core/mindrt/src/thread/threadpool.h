@@ -72,7 +72,6 @@ typedef struct Worker {
   std::thread thread;
   std::atomic_int type{kActorThread};
   std::atomic_bool exit{false};
-  std::atomic_bool running{false};
   Task *task{nullptr};
   std::mutex mutex;
   std::condition_variable cond_var;
@@ -102,7 +101,7 @@ class ThreadPool {
   int InitAffinityInfo();
 
   virtual void ThreadAsyncRun(Worker *worker);
-  void KernelThreadRun(Worker *worker) const;
+  void KernelThreadRun(Worker *worker);
 
   void DistributeTask(Task *task, int task_num);
 
@@ -110,6 +109,7 @@ class ThreadPool {
 
   std::atomic_bool alive_{true};
   std::vector<Worker *> workers_;
+  std::vector<Worker *> freelist_;
 
   size_t inter_thread_num_{0};
   size_t thread_num_{1};
