@@ -1,0 +1,39 @@
+# This is a combination of 2 commits.
+# This is the 1st commit message:
+
+glore_res50
+
+# This is the commit message #2:
+
+Update
+
+# Please enter the commit message for your changes. Lines starting
+# with '#' will be ignored, and an empty message aborts the commit.
+#
+# Date:      Mon Apr 26 10:01:59 2021 +0800
+#
+# interactive rebase in progress; onto c0e830eba5
+# Last commands done (2 commands done):
+#    pick 7beb1058de glore_res50
+#    squash a80d459a98 Update
+# No commands remaining.
+# You are currently rebasing branch 'glore_r1.2' on 'c0e830eba5'.
+#
+# Changes to be committed:
+#	new file:   model_zoo/research/glore_res50/README.md
+#	new file:   model_zoo/research/glore_res50/__init__.py
+#	new file:   model_zoo/research/glore_res50/eval.py
+#	new file:   model_zoo/research/glore_res50/export.py
+#	new file:   model_zoo/research/glore_res50/scripts/run_distribute_train.sh
+#	new file:   model_zoo/research/glore_res50/scripts/run_eval.sh
+#	new file:   model_zoo/research/glore_res50/scripts/run_standalone_train.sh
+#	new file:   model_zoo/research/glore_res50/src/__init__.py
+#	new file:   model_zoo/research/glore_res50/src/autoaugment.py
+#	new file:   model_zoo/research/glore_res50/src/config.py
+#	new file:   model_zoo/research/glore_res50/src/dataset.py
+#	new file:   model_zoo/research/glore_res50/src/glore_resnet50.py
+#	new file:   model_zoo/research/glore_res50/src/loss.py
+#	new file:   model_zoo/research/glore_res50/src/lr_generator.py
+#	new file:   model_zoo/research/glore_res50/src/save_callback.py
+#	new file:   model_zoo/research/glore_res50/train.py
+#
