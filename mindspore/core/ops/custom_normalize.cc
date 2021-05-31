@@ -39,7 +39,7 @@ abstract::ShapePtr CustomNormalizeInferShape(const PrimitivePtr &primitive,
   return std::make_shared<abstract::Shape>(infer_shape);
 }
 
-TypePtr CustomNormalizeInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr CustomNormalizeInferType(const std::vector<AbstractBasePtr> &input_args) {
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
@@ -54,7 +54,7 @@ TypePtr CustomNormalizeInferType(const PrimitivePtr &prim, const std::vector<Abs
 
 AbstractBasePtr CustomNormalizeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(CustomNormalizeInferType(primitive, input_args),
+  return std::make_shared<abstract::AbstractTensor>(CustomNormalizeInferType(input_args),
                                                     CustomNormalizeInferShape(primitive, input_args)->shape());
 }
 REGISTER_PRIMITIVE_C(kNameCustomNormalize, CustomNormalize);

@@ -31,7 +31,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   return std::make_shared<abstract::Shape>(out_shape);
 }
 
-TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr InferType(const std::vector<AbstractBasePtr> &input_args) {
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
@@ -47,7 +47,7 @@ int64_t Rfft::get_fft_length() const { return GetValue<int64_t>(GetAttr(kFftLeng
 
 AbstractBasePtr RfftInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
+  return std::make_shared<abstract::AbstractTensor>(InferType(input_args),
                                                     InferShape(primitive, input_args)->shape());
 }
 REGISTER_PRIMITIVE_C(kNameRfft, Rfft);
