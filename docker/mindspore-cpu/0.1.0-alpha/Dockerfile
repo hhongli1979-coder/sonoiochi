@@ -22,19 +22,6 @@ RUN apt update \
     sudo \
     bash-completion
 
-# Install compile tools
-RUN DEBIAN_FRONTEND=noninteractive apt install -y \
-    gcc \
-    g++ \
-    zlibc \
-    make \
-    libgmp-dev \
-    patch \
-    autoconf \
-    libtool \
-    automake \
-    flex
-
 # Set bash
 RUN echo "dash dash/sh boolean false" | debconf-set-selections
 RUN DEBIAN_FRONTEND=noninteractive dpkg-reconfigure dash
