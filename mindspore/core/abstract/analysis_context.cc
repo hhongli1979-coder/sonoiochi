@@ -25,6 +25,9 @@ namespace mindspore {
 namespace abstract {
 AnalysisContextPtr AnalysisContext::NewContext(AnalysisContextPtr parent_context, FuncGraphPtr fg,
                                                const AbstractBasePtrList &args_spec_list) {
+  // Add mutex for `children_cache_`
+  static std::mutex children_mutex;
+  std::lock_guard<std::mutex> lock(children_mutex);
   auto children_context_map_iter = parent_context->children_cache_.find(fg);
   if (children_context_map_iter != parent_context->children_cache_.end()) {
     auto children_context_map = children_context_map_iter->second;

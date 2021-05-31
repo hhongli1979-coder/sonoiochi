@@ -41,11 +41,13 @@ TEST_F(TestEvaluatorCacheMap, test_evaluator_cache_map) {
   AbstractBasePtr abstract_v2 = FromValue(static_cast<int64_t>(2), false);
   AbstractBasePtrList args_spec_list = {abstract_v1, abstract_v2};
   AbstractBasePtr abstract_val = FromValue(static_cast<int64_t>(10), false);
-  cache[args_spec_list] = std::make_shared<EvalResult>(abstract_val, std::make_shared<AttrValueMap>());
+  AsyncEvalResultPtr async_result = std::make_shared<AsyncEvalResult>();
+  async_result->JoinResult(std::make_shared<EvalResult>(abstract_val, std::make_shared<AttrValueMap>()));
+  cache[args_spec_list] = async_result;
 
   auto iter = cache.find(args_spec_list);
   ASSERT_TRUE(iter != cache.end());
-  ASSERT_TRUE(iter->second->abstract() == abstract_val);
+  ASSERT_TRUE(iter->second->GetResult()->abstract() == abstract_val);
 
   AbstractBasePtr abstract_v1_variant1 = FromValue(static_cast<int64_t>(1), false);
   AbstractBasePtr abstract_v2_variant1 = FromValue(static_cast<int64_t>(2), false);
@@ -53,7 +55,7 @@ TEST_F(TestEvaluatorCacheMap, test_evaluator_cache_map) {
 
   iter = cache.find(args_spec_list_variant1);
   ASSERT_TRUE(iter != cache.end());
-  ASSERT_TRUE(iter->second->abstract() == abstract_val);
+  ASSERT_TRUE(iter->second->GetResult()->abstract() == abstract_val);
 
   AbstractBasePtr abstract_v1_variant2 = FromValue(static_cast<int64_t>(1), false);
   AbstractBasePtr abstract_v2_variant2 = FromValue(static_cast<int64_t>(3), false);
