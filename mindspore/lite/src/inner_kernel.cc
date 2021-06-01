@@ -25,8 +25,6 @@ namespace mindspore::kernel {
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
-#ifdef SUPPORT_TRAIN
-
 void InnerKernel::AllocWorkspace() {
   workspace_ = malloc(workspace_size());
   if (workspace_ == nullptr) {
@@ -43,8 +41,6 @@ void InnerKernel::FreeWorkspace() {
   workspace_ = nullptr;
   ws_allocated_ = false;
 }
-
-#endif
 
 int InnerKernel::PreProcess() {
   if (!InferShapeDone()) {

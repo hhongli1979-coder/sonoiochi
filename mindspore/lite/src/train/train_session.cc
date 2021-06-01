@@ -680,8 +680,9 @@ bool TrainSession::IsBN(kernel::LiteKernel *kernel) const {
           (kernel->type() == schema::PrimitiveType_FusedBatchNorm));
 }
 
-int TrainSession::Export(const std::string &file_name, ModelType model_type, QuantType quant_type, FormatType format) {
-  if (format != FT_FLATBUFFER) {
+int TrainSession::Export(const std::string &file_name, ModelType model_type, QuantizationType quant_type,
+                         FormatType format) {
+  if (format != FT_FLATBUFFERS) {
     MS_LOG(ERROR) << "Currently only flatbuffer format is supported";
     return RET_ERROR;
   }
@@ -711,8 +712,8 @@ int TrainSession::Export(const std::string &file_name, ModelType model_type, Qua
 }
 }  // namespace lite
 
-session::TrainSession *session::TrainSession::CreateSession(const std::string &fn, const lite::Context *context,
-                                                            bool train_mode, const lite::TrainCfg *cfg) {
+session::LiteSession *session::LiteSession::CreateTrainSession(const std::string &fn, const lite::Context *context,
+                                                               bool train_mode, const lite::TrainCfg *cfg) {
   if (cfg != nullptr) {
     // test legal configuration
     if (cfg->mix_precision_cfg_.loss_scale_ <= 0) {
@@ -720,7 +721,7 @@ session::TrainSession *session::TrainSession::CreateSession(const std::string &f
       return nullptr;
     }
   }
-  auto session = new (std::nothrow) lite::TrainSession(cfg);
+  auto session = std::make_unique<lite::TrainSession>();
   if (session == nullptr) {
     MS_LOG(ERROR) << "create session failed";
     return nullptr;
@@ -729,7 +730,6 @@ session::TrainSession *session::TrainSession::CreateSession(const std::string &f
   auto ret = session->Init(context, cfg);
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "init session failed";
-    delete session;
     return nullptr;
   }
 
@@ -741,14 +741,12 @@ session::TrainSession *session::TrainSession::CreateSession(const std::string &f
   auto *model = mindspore::lite::Model::Import(filename.c_str());
   if (model == nullptr) {
     MS_LOG(ERROR) << "create model for train session failed " << filename;
-    delete session;
     return nullptr;
   }
 
   ret = session->CompileTrainGraph(model);
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "Compiling Train Graph session failed";
-    delete session;
     return nullptr;
   }
 
@@ -759,11 +757,10 @@ session::TrainSession *session::TrainSession::CreateSession(const std::string &f
   }
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "Could not switch to Train Modei " << train_mode;
-    delete session;
     return nullptr;
   }
 
-  return session;
+  return session.release();
 }
 
 }  // namespace mindspore

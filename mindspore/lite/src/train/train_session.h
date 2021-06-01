@@ -21,7 +21,6 @@
 #include <unordered_map>
 #include <memory>
 #include <map>
-#include "include/train/train_session.h"
 #include "include/train/train_cfg.h"
 #include "src/lite_session.h"
 
@@ -45,14 +44,9 @@ namespace mindspore {
 namespace lite {
 std::unique_ptr<char[]> ReadFileToBuf(const std::string &filename, size_t *size);
 using CreatorOp = std::tuple<mindspore::kernel::KernelKey, mindspore::kernel::KernelCreator>;
-class TrainSession : virtual public session::TrainSession, virtual public lite::LiteSession {
+class TrainSession : virtual public lite::LiteSession {
  public:
   TrainSession();
-  explicit TrainSession(const lite::TrainCfg *cfg) : TrainSession() {
-    if (cfg != nullptr) {
-      cfg_ = *cfg;
-    }
-  }
   ~TrainSession();
 
   int RunGraph(const KernelCallBack &before = nullptr, const KernelCallBack &after = nullptr) override;
@@ -95,7 +89,7 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
     }
     return outputs;
   }
-  int Export(const std::string &fb_name, ModelType model_type, QuantType quant_type, FormatType) override;
+  int Export(const std::string &fb_name, ModelType model_type, QuantizationType quant_type, FormatType) override;
 
  protected:
   int AllocWorkSpace();
@@ -154,6 +148,7 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   uint32_t num_of_not_nan_iter_ = 0;
   void *workspace_ = nullptr;
   SchedCallBack sched_mix_precision_callback_;
+  bool train_mode_ = false;
 };
 
 }  // namespace lite

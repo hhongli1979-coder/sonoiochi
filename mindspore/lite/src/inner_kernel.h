@@ -188,7 +188,6 @@ class InnerKernel : public Kernel {
 
   void set_registry_data_type(TypeId data_type) { registry_data_type_ = data_type; }
 
-#ifdef SUPPORT_TRAIN
   void set_workspace_size(size_t value) { workspace_size_ = value; }
   size_t workspace_size() { return workspace_size_; }
   void AllocWorkspace();
@@ -198,7 +197,6 @@ class InnerKernel : public Kernel {
     if (ws_allocated_ == false) workspace_ = ws;
   }
   bool ws_allocated_ = false;
-#endif
 
  protected:
   OpParameter *op_parameter_ = nullptr;
@@ -208,10 +206,8 @@ class InnerKernel : public Kernel {
   bool train_mode_ = false;
   bool trainable_ = false;  // parameters of this Kernel are trained in Train Session
   TypeId registry_data_type_ = kTypeUnknown;
-#ifdef SUPPORT_TRAIN
   size_t workspace_size_ = 0;
   void *workspace_ = nullptr;
-#endif
 };
 }  // namespace mindspore::kernel
 
