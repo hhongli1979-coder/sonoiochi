@@ -50,12 +50,12 @@ bool IsCipherFile(std::string file_path) {
   return flag == MAGIC_NUM;
 }
 #if defined(_WIN32)
-Byte *Encrypt(int64_t *encrypt_len, Byte *plain_data, const int64_t plain_len, Byte *key, const int32_t key_len,
+Byte *Encrypt(int64_t *encrypt_len, Byte *plain_data, const int64_t plain_len, const Byte *key, const int32_t key_len,
               const std::string &enc_mode) {
   MS_EXCEPTION(NotSupportError) << "Unsupported feature in Windows platform.";
 }
 
-Byte *Decrypt(int64_t *decrypt_len, const std::string &encrypt_data_path, Byte *key, const int32_t key_len,
+Byte *Decrypt(int64_t *decrypt_len, const std::string &encrypt_data_path, const Byte *key, const int32_t key_len,
               const std::string &dec_mode) {
   MS_EXCEPTION(NotSupportError) << "Unsupported feature in Windows platform.";
 }
@@ -148,7 +148,7 @@ EVP_CIPHER_CTX *GetEVP_CIPHER_CTX(const std::string &work_mode, const Byte *key,
 }
 
 bool _BlockEncrypt(Byte *encrypt_data, const int64_t encrypt_data_buf_len, int64_t *encrypt_data_len, Byte *plain_data,
-                   const int64_t plain_len, Byte *key, const int32_t key_len, const std::string &enc_mode) {
+                   const int64_t plain_len, const Byte *key, const int32_t key_len, const std::string &enc_mode) {
   int32_t cipher_len = 0;
 
   int32_t iv_len = AES_BLOCK_SIZE;
@@ -209,7 +209,7 @@ bool _BlockEncrypt(Byte *encrypt_data, const int64_t encrypt_data_buf_len, int64
   return true;
 }
 
-bool _BlockDecrypt(Byte *plain_data, int32_t *plain_len, Byte *encrypt_data, const int64_t encrypt_len, Byte *key,
+bool _BlockDecrypt(Byte *plain_data, int32_t *plain_len, Byte *encrypt_data, const int64_t encrypt_len, const Byte *key,
                    const int32_t key_len, const std::string &dec_mode) {
   std::string alg_mode;
   std::string work_mode;
@@ -254,7 +254,7 @@ bool _BlockDecrypt(Byte *plain_data, int32_t *plain_len, Byte *encrypt_data, con
   return true;
 }
 
-Byte *Encrypt(int64_t *encrypt_len, Byte *plain_data, const int64_t plain_len, Byte *key, const int32_t key_len,
+Byte *Encrypt(int64_t *encrypt_len, Byte *plain_data, const int64_t plain_len, const Byte *key, const int32_t key_len,
               const std::string &enc_mode) {
   int64_t cur_pos = 0;
   int64_t block_enc_len = 0;
@@ -291,7 +291,7 @@ Byte *Encrypt(int64_t *encrypt_len, Byte *plain_data, const int64_t plain_len, B
   return encrypt_data;
 }
 
-Byte *Decrypt(int64_t *decrypt_len, const std::string &encrypt_data_path, Byte *key, const int32_t key_len,
+Byte *Decrypt(int64_t *decrypt_len, const std::string &encrypt_data_path, const Byte *key, const int32_t key_len,
               const std::string &dec_mode) {
   char *block_buf = new char[MAX_BLOCK_SIZE * 2];
   char *int_buf = new char[4];
