@@ -78,7 +78,6 @@ static int FilterGrad32Arm(const float16_t *x, const float16_t *dy, int i_c, int
           sum_2 = vmlal_f16(vget_low_f16(x_1), vget_low_f16(dy_1), sum_2);
           sum_3 = vmlal_f16(vget_high_f16(x_1), vget_high_f16(dy_1), sum_3);
 
-
           float16x8_t x_2 = vld1q_f16(x_addr + offset_x + 16);
           float16x8_t dy_2 = vld1q_f16(dy_addr + offset_dy + 16);
           sum_4 = vmlal_f16(vget_low_f16(x_2), vget_low_f16(dy_2), sum_4);
@@ -206,8 +205,8 @@ static int FilterGrad8Arm(const float16_t *x, const float16_t *dy, int i_c, int 
       }
     }
     for (int l = 0; l < 4; l++) {
-     dw[(i_c + l) * k_spatial + k_idx] = sum_0[l];
-     dw[(i_c + 4 + l) * k_spatial + k_idx] = sum_1[l];
+      dw[(i_c + l) * k_spatial + k_idx] = sum_0[l];
+      dw[(i_c + 4 + l) * k_spatial + k_idx] = sum_1[l];
     }
   }
   return i_c;

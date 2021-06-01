@@ -165,7 +165,7 @@ int TrainSession::CompileGraph(lite::Model *model) { return lite::RET_ERROR; }
 int TrainSession::CompileTrainGraph(mindspore::lite::Model *model) {
   model_ = model;
   auto restore = ReplaceOps();
-  sched_cb_ =  std::make_unique<SchedulerCb>(sched_mix_precision_callback_);
+  sched_cb_ = std::make_unique<SchedulerCb>(sched_mix_precision_callback_);
   if (sched_cb_ == nullptr) {
     MS_LOG(ERROR) << "Failed to create SchedulerCb node";
     return RET_ERROR;
@@ -188,8 +188,8 @@ int TrainSession::CompileTrainGraph(mindspore::lite::Model *model) {
   CompileInferenceKernels();  // Prepare a list of eval kernels
   ret = AllocWorkSpace();
   if (ret != RET_OK) {
-     MS_LOG(ERROR) << "failed to allocate space";
-     return RET_ERROR;
+    MS_LOG(ERROR) << "failed to allocate space";
+    return RET_ERROR;
   }
   return RET_OK;
 }

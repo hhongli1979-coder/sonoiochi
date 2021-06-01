@@ -194,7 +194,9 @@ class InnerKernel : public Kernel {
   void AllocWorkspace();
   void FreeWorkspace();
   void *workspace() { return workspace_; }
-  void set_workspace(void *ws) { if (ws_allocated_ == false) workspace_ = ws; }
+  void set_workspace(void *ws) {
+    if (ws_allocated_ == false) workspace_ = ws;
+  }
   bool ws_allocated_ = false;
 #endif
 

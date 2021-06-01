@@ -145,7 +145,7 @@ int ConvolutionGradInputCPUKernelFp16::Run() {
   auto dx_addr = reinterpret_cast<float16_t *>(out_dx->data_c());
   memset(dx_addr, 0, sizeof(float16_t) * batch * in_ch * in_h * in_w);
   int error_code = static_cast<const lite::InnerContext *>(this->context_)
-                 ->thread_pool_->ParallelLaunch(ConvolutionGradInputFp16Run, this, context_->thread_num_);
+                     ->thread_pool_->ParallelLaunch(ConvolutionGradInputFp16Run, this, context_->thread_num_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "bias function error error_code[" << error_code << "]";
     return RET_ERROR;

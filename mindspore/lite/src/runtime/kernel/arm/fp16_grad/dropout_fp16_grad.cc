@@ -84,7 +84,7 @@ int RunDropoutFp16Grad(void *cdata, int task_id) {
 
 int DropoutGradCPUKernelFp16::Run() {
   int error_code = static_cast<const lite::InnerContext *>(this->context_)
-                 ->thread_pool_->ParallelLaunch(RunDropoutFp16Grad, this, thread_count_);
+                     ->thread_pool_->ParallelLaunch(RunDropoutFp16Grad, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Dropout Grad function error error_code[" << error_code << "]";
     return RET_ERROR;

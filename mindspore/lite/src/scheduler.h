@@ -48,7 +48,7 @@ class Scheduler {
   ~Scheduler() = default;
 
   int Schedule(std::vector<kernel::LiteKernel *> *dst_kernels);
-  void SetupSchedulerCb(std::unique_ptr<SchedulerCb> cb) {sched_cb_ = std::move(cb);}
+  void SetupSchedulerCb(std::unique_ptr<SchedulerCb> cb) { sched_cb_ = std::move(cb); }
 
  private:
   void FindNodeInoutTensors(const lite::Model::Node &node, std::vector<Tensor *> *inputs,

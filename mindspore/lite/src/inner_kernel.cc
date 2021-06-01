@@ -37,12 +37,12 @@ void InnerKernel::AllocWorkspace() {
 }
 
 void InnerKernel::FreeWorkspace() {
-  if (ws_allocated_) { 
+  if (ws_allocated_) {
     free(workspace_);
   }
   workspace_ = nullptr;
   ws_allocated_ = false;
-  }
+}
 
 #endif
 

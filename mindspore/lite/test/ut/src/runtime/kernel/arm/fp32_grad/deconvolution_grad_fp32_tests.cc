@@ -131,7 +131,7 @@ TEST_F(TestDeConvolutionGradFp32, DeConvFp32FilterGrad) {
   dw_tensor.set_data(nullptr);
   x_tensor.set_data(nullptr);
   dy_tensor.set_data(nullptr);
-  
+
   MS_LOG(INFO) << "TestDeConvolutionGradFp32 Filter Grad passed";
 }
 

@@ -14,7 +14,7 @@ fi
 echo "=====CLANG========="
 clang-format --verbose -i $(ls ${list} | grep '**/*\.cc$\|**/*\.c$\|**/*\.h$\|**/*\.cpp$')
 echo "=====CPPCHECK=========="
-cppcheck --quiet --force --enable=style --xml --inline-suppr --xml-version=2  $(ls ${list} | grep -v '**/*\.sh$') 
+cppcheck --quiet --force --enable=style --xml --inline-suppr --xml-version=2  $(ls ${list} | grep '**/*\.cc$\|**/*\.cpp$') 
 echo "=====LIZARD=========="
 lizard -L 100 -C 50 -w ${list}
 echo "=====CPPLINT========="

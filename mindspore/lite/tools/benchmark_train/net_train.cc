@@ -379,7 +379,7 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, int train_session
   std::cout << "PrepareTime = " << (end_prepare_time - start_prepare_time) / 1000 << " ms" << std::endl;
   // Load input
   MS_LOG(INFO) << "Load input data";
-  auto ms_inputs = session->GetInputs(); 
+  auto ms_inputs = session->GetInputs();
   auto status = LoadInput(&ms_inputs);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Load input data error";
@@ -398,7 +398,7 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, int train_session
     if (t_session != nullptr) {
       t_session->Eval();
     }
-    
+
     status = MarkAccuracy(session, check_accuracy);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Run MarkAccuracy error: " << status;
