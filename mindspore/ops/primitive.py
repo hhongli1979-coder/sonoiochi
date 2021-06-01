@@ -44,7 +44,7 @@ class Primitive(Primitive_):
         ...     # init a Primitive obj with attr1=1 and attr2=2
         >>> add = Add(attr1=1, attr2=2)
     """
-    _repr_ignore_list = ['input_names', 'output_names']
+    _repr_ignore_list = ['input_names', 'output_names', 'read_write_list']
 
     def __init__(self, name):
         self.name = name
@@ -244,6 +244,15 @@ class Primitive(Primitive_):
         self.add_prim_attr("input_names", inputs)
         # for checking output number with kernel implementation
         self.add_prim_attr("output_names", outputs)
+
+    def init_prim_read_write_list(self, inputs):
+        """
+        Initializes the read write flag of inputs. 0: read, 1: write.
+
+        Args:
+            inputs (list[str]): list of read write flags.
+        """
+        self.add_prim_attr("read_write_list", inputs)
 
     @property
     def update_parameter(self):

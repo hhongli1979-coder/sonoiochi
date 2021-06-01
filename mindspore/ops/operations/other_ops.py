@@ -73,6 +73,7 @@ class Assign(Primitive):
         """Initialize Assign."""
         self.init_prim_io_names(inputs=['ref', 'value'], outputs=['output'])
         self.add_prim_attr('side_effect_mem', True)
+        self.init_prim_read_write_list(inputs=['1', '0'])
 
 
 class InplaceAssign(PrimitiveWithInfer):

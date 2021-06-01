@@ -259,6 +259,29 @@ bool GetPrimitiveFlag(const PrimitivePtr &prim, const std::string &attr) {
   return false;
 }
 
+std::vector<int64_t> GetPrimitiveReadWriteList(const PrimitivePtr &prim) {
+  std::vector<int64_t> read_write_list{};
+  constexpr char LOAD[] = "Load";
+  if (prim && prim->name() == LOAD) {
+    return {0};
+  }
+  if (prim != nullptr) {
+    auto flag = prim->GetAttr(GRAPH_FLAG_READ_WRITE_LIST);
+    if (flag && flag->isa<ValueList>()) {
+      auto value_list = dyn_cast<ValueList>(flag);
+      for (const auto &item : value_list->value()) {
+        if (item->isa<StringImm>()) {
+          int64_t item_int = GetValue<std::string>(item) == "0" ? 0 : 1;
+          read_write_list.push_back(item_int);
+        } else {
+          MS_LOG(EXCEPTION) << "GetValue read write flag should be string, but item is:" << item->ToString();
+        }
+      }
+    }
+  }
+  return read_write_list;
+}
+
 EffectInfo GetPrimEffectInfo(const PrimitivePtr &prim) {
   bool mem = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM);
   bool io = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO);

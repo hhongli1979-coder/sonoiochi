@@ -36,6 +36,22 @@ constexpr size_t kMinDependSize = 3;
 constexpr size_t kAssignSize = 4;
 constexpr size_t kAssignMonadInputIndex = 3;
 
+const std::set<PrimitivePtr> &side_effect_node_types = {prim::kPrimAssign,
+                                                        prim::kPrimApplyMomentum,
+                                                        prim::kPrimFusedSparseAdam,
+                                                        prim::kPrimSparseApplyFtrl,
+                                                        prim::kPrimSparseApplyProximalAdagrad,
+                                                        prim::kPrimAdamWeightDecay};
+
+bool IsOneOfPrimitive(const AnfNodePtr &node, const std::set<PrimitivePtr> &side_effect_node_types) {
+  for (const auto &type : side_effect_node_types) {
+    if (IsPrimitiveCNode(node, type)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 FuncGraphManagerPtr GetManager(const AnfNodePtr &node) {
   auto fg = node->func_graph();
   if (fg == nullptr) {
@@ -59,10 +75,12 @@ bool OnlyUsedByOneNode(const AnfNodePtr &be_used_node, const CNodePtr &given_nod
   return (partial_users.size() == 1) && (partial_users.front().first == given_node);
 }
 
-// Return true if the node(be_used_node) is only used by the given two nodes(first_node and second_node).
-bool OnlyUsedByTwoNode(const AnfNodePtr &be_used_node, const AnfNodePtr &first_node, const AnfNodePtr &second_node) {
+bool CompareAnf(const AnfNodePtr &anf1, const AnfNodePtr &anf2) { return anf1 < anf2; }
+
+// Return true if the node(be_used_node) is only used by the given nodes.
+bool OnlyUsedByNodes(const AnfNodePtr &be_used_node, std::vector<AnfNodePtr> nodes) {
   auto mgr = GetManager(be_used_node);
-  if (mgr == nullptr || first_node == second_node) {
+  if (mgr == nullptr) {
     return false;
   }
   auto &node_users = mgr->node_users();
@@ -71,13 +89,20 @@ bool OnlyUsedByTwoNode(const AnfNodePtr &be_used_node, const AnfNodePtr &first_n
     return false;
   }
   auto &partial_users = iter->second;
-  if (partial_users.size() != 2) {
+  if (partial_users.size() != nodes.size()) {
     return false;
   }
-  const auto &first_user = partial_users.front().first;
-  const auto &second_user = partial_users.back().first;
-  return (first_user == first_node && second_user == second_node) ||
-         (first_user == second_node && second_user == first_node);
+  std::vector<AnfNodePtr> manager_users;
+  std::transform(partial_users.begin(), partial_users.end(), std::back_inserter(manager_users),
+                 [](std::pair<AnfNodePtr, int> iter_user) { return iter_user.first; });
+  std::sort(manager_users.begin(), manager_users.end(), CompareAnf);
+  std::sort(nodes.begin(), nodes.end(), CompareAnf);
+  for (size_t i = 0; i < manager_users.size(); i++) {
+    if (manager_users[i] != nodes[i]) {
+      return false;
+    }
+  }
+  return true;
 }
 
 // Eliminate useless node that only used by associated update_state.
@@ -94,6 +119,23 @@ AnfNodePtr EliminateUpdateStateOnlyUsedNode(const CNodePtr &update_state, const 
   }
   // Replace UpdateState with the input monad.
   return update_state->input(kInputIndex);
+}
+
+bool ExitMonadInMakeTuple(const CNodePtr &make_tuple) {
+  for (auto &input : make_tuple->inputs()) {
+    auto input_cnode = input->cast<CNodePtr>();
+    if (IsPrimitiveCNode(input_cnode, prim::kPrimLoad)) {
+      return true;
+    } else if (input_cnode != nullptr) {
+      auto last_node_in_input = input_cnode->inputs().back();
+      if (HasAbstractMonad(last_node_in_input)) {
+        return true;
+      }
+    } else if (HasAbstractMonad(input_cnode)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // Eliminate UpdateState that attaches a pure (no-side-effect) node.
@@ -117,7 +159,9 @@ AnfNodePtr EliminateUpdateStateForPureNode(const CNodePtr &update_state, const A
   if (cnode->size() > 1) {
     // If the last input is a monad, means the attach node has side-effect and
     // we should keep UpdateState; otherwise, we will remove the UpdateState.
-    if (HasAbstractMonad(cnode->inputs().back())) {
+    if (IsPrimitiveCNode(cnode, prim::kPrimMakeTuple) && ExitMonadInMakeTuple(cnode)) {
+      return nullptr;
+    } else if (HasAbstractMonad(cnode->inputs().back())) {
       return nullptr;
     }
   }
@@ -444,195 +488,193 @@ AnfNodePtr EliminateUpdateStateForLoads(const CNodePtr &old_update_state, const 
   return new_update_state;
 }
 
-// Eliminate UpdateStates between Assign nodes.
-// Covert:
-// a1 = Assign(para1, value1, u1)
-// u2 = UpdateState(u1, a1)
-// a2 = Assign(para2, value2, u2)  # para1 != para2, para1 != value2, para2 != value1
-// u3 = UpdateState(u2, a2)
-// To:
-// a1 = Assign(para1, value1, u1)
-// a2 = Assign(para2, value2, u1)
-// t = MakeTuple(a1, a2)
-// u3 = UpdateState(u1, t)
-AnfNodePtr EliminateUpdateStateBetweenAssigns(const CNodePtr &update_state, const AnfNodePtr &assign) {
-  auto a2_cnode = assign->cast<CNodePtr>();
-  if (a2_cnode->size() != kAssignSize) {
-    return nullptr;
-  }
-  auto para2 = a2_cnode->input(kInputIndex);
-  auto value2 = a2_cnode->input(kAttachIndex);
-  auto u2 = a2_cnode->input(kAssignMonadInputIndex);
-  // u2 is UpdateState, u2 only be used by a2
-  if (IsPrimitiveCNode(u2, prim::kPrimUpdateState) && OnlyUsedByOneNode(u2, a2_cnode)) {
-    auto a1 = u2->cast<CNodePtr>()->input(kAttachIndex);
-    if (IsPrimitiveCNode(a1, prim::kPrimAssign)) {
-      auto a1_cnode = a1->cast<CNodePtr>();
-      if (a1_cnode->size() != kAssignSize) {
-        return nullptr;
-      }
-      auto para1 = a1_cnode->input(kInputIndex);
-      auto value1 = a1_cnode->input(kAttachIndex);
-      auto u1 = a1_cnode->input(kAssignMonadInputIndex);
-      if (para1 != para2 && para1 != value2 && para2 != value1) {
-        auto fg = update_state->func_graph();
-        MS_EXCEPTION_IF_NULL(fg);
-        auto mgr = fg->manager();
-        mgr->Replace(u2, u1);
-        AnfNodePtrList make_tuple_inputs{NewValueNode(prim::kPrimMakeTuple), a1, assign};
-        auto make_tuple = MakeTupleForSameNodes(fg, update_state, make_tuple_inputs);
-        auto new_update_state = fg->NewCNode({NewValueNode(prim::kPrimUpdateState), u1, make_tuple});
-        new_update_state->set_abstract(update_state->abstract());
-        new_update_state->set_scope(update_state->scope());
-        return new_update_state;
-      }
+std::vector<AnfNodePtr> GetNodesFromReadWriteList(const CNodePtr &node, const std::vector<int64_t> &read_write_list,
+                                                  const uint8_t &write_or_read) {
+  std::vector<AnfNodePtr> nodes;
+  for (size_t i = 0; i < read_write_list.size(); i++) {
+    if (read_write_list[i] == write_or_read && i + 1 < node->inputs().size()) {
+      nodes.emplace_back(node->input(i + 1));
     }
   }
-  return nullptr;
+  return nodes;
 }
 
-// Eliminate UpdateStates between MakeTuple and Assign.
-// Covert:
-// a1 = Assign(para1, value1, u1)
-// a2 = Assign(para2, value2, u2)  # u2 == u1
-// t = MakeTuple(a1, a2)
-// u3 = UpdateState(u1, t)
-// a3 = Assign(para3, value3, u3)  # para3 != para1, para3 != para2, value3 != para1, value3 != para2
-//                                 # value1 != para3, value2 != para3
-// u4 = UpdateState(u3, a3)
-// To:
-// a1 = Assign(para1, value1, u1)
-// a2 = Assign(para2, value2, u1)
-// a3 = Assign(para3, value3, u1)
-// t = MakeTuple(a1, a2, a3)
-// u4 = UpdateState(u1, t)
-AnfNodePtr EliminateUpdateStateBetweenMakeTupleAssign(const CNodePtr &update_state, const AnfNodePtr &assign) {
-  auto a3_cnode = assign->cast<CNodePtr>();
-  if (a3_cnode->size() != kAssignSize) {
-    return nullptr;
+std::vector<AnfNodePtr> GetNodesFromTupleReadWriteList(const CNodePtr &node, const int64_t &write_or_read) {
+  std::vector<AnfNodePtr> nodes;
+  if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
+    for (size_t index = 1; index < node->inputs().size(); index++) {
+      auto tuple_input = node->input(index)->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(tuple_input);
+      std::vector<AnfNodePtr> tuple_nodes;
+      if (IsPrimitiveCNode(tuple_input, prim::kPrimLoad)) {
+        auto load_cnode = tuple_input->cast<CNodePtr>();
+        auto prim = GetValueNode<PrimitivePtr>(load_cnode->input(kFirstInputIndex));
+        MS_EXCEPTION_IF_NULL(prim);
+        std::vector<int64_t> read_write_list = GetPrimitiveReadWriteList(prim);
+        tuple_nodes = GetNodesFromReadWriteList(load_cnode, read_write_list, write_or_read);
+      } else {
+        auto prim = GetValueNode<PrimitivePtr>(tuple_input->input(kFirstInputIndex));
+        MS_EXCEPTION_IF_NULL(prim);
+        std::vector<int64_t> read_write_list = GetPrimitiveReadWriteList(prim);
+        tuple_nodes = GetNodesFromReadWriteList(tuple_input, read_write_list, write_or_read);
+      }
+      std::copy(tuple_nodes.begin(), tuple_nodes.end(), std::back_inserter(nodes));
+    }
+  } else {
+    auto prim = GetValueNode<PrimitivePtr>(node->input(kFirstInputIndex));
+    MS_EXCEPTION_IF_NULL(prim);
+    std::vector<int64_t> read_write_list = GetPrimitiveReadWriteList(prim);
+    nodes = GetNodesFromReadWriteList(node, read_write_list, write_or_read);
   }
-  auto para3 = a3_cnode->input(kInputIndex);
-  auto value3 = a3_cnode->input(kAttachIndex);
-  auto u3 = a3_cnode->input(kAssignMonadInputIndex);
-  if (IsPrimitiveCNode(u3, prim::kPrimUpdateState) && OnlyUsedByOneNode(u3, a3_cnode)) {
-    auto u3_cnode = u3->cast<CNodePtr>();
-    auto make_tuple = u3_cnode->input(kAttachIndex);
-    if (IsPrimitiveCNode(make_tuple, prim::kPrimMakeTuple) && OnlyUsedByOneNode(make_tuple, u3_cnode)) {
-      auto make_tuple_cnode = make_tuple->cast<CNodePtr>();
-      if (make_tuple_cnode->size() != kMakeTupleSize) {
-        return nullptr;
-      }
-      auto a1 = make_tuple_cnode->input(kInputIndex);
-      auto a2 = make_tuple_cnode->input(kAttachIndex);
-      if (IsPrimitiveCNode(a1, prim::kPrimAssign) && IsPrimitiveCNode(a2, prim::kPrimAssign)) {
-        auto a1_cnode = a1->cast<CNodePtr>();
-        auto a2_cnode = a2->cast<CNodePtr>();
-        if (a1_cnode->size() != kAssignSize || a2_cnode->size() != kAssignSize) {
-          return nullptr;
-        }
-        auto para1 = a1_cnode->input(kInputIndex);
-        auto value1 = a1_cnode->input(kAttachIndex);
-        auto u1 = a1_cnode->input(kAssignMonadInputIndex);
-        auto para2 = a2_cnode->input(kInputIndex);
-        auto value2 = a2_cnode->input(kAttachIndex);
-        auto u2 = a2_cnode->input(kAssignMonadInputIndex);
-        bool replace_judge = (u1 == u2) && (para1 != para3) && (para1 != value3) && (para2 != para3) &&
-                             (para2 != value3) && (value1 != para3) && (value2 != para3);
-        if (replace_judge) {
-          auto fg = update_state->func_graph();
-          MS_EXCEPTION_IF_NULL(fg);
-          auto mgr = fg->manager();
-          MS_EXCEPTION_IF_NULL(mgr);
-          mgr->Replace(u3, u1);
-          AnfNodePtrList new_make_tuple_inputs{NewValueNode(prim::kPrimMakeTuple), make_tuple_cnode->input(kInputIndex),
-                                               make_tuple_cnode->input(kAttachIndex), assign};
-          auto new_make_tuple = MakeTupleForSameNodes(fg, update_state, new_make_tuple_inputs);
-          mgr->Replace(make_tuple, new_make_tuple);
-          auto new_update_state = fg->NewCNode({NewValueNode(prim::kPrimUpdateState), u1, new_make_tuple});
-          new_update_state->set_abstract(update_state->abstract());
-          new_update_state->set_scope(update_state->scope());
-          return new_update_state;
-        }
-      }
+  std::vector<AnfNodePtr> add_parameter_nodes = nodes;
+  for (auto &load_node : nodes) {
+    if (IsPrimitiveCNode(load_node, prim::kPrimLoad)) {
+      add_parameter_nodes.emplace_back(load_node->cast<CNodePtr>()->input(kInputIndex));
     }
   }
-  return nullptr;
+  return add_parameter_nodes;
 }
 
-// Eliminate UpdateStates between Assign and MakeTuple.
-// Covert:
-// a1 = Assign(para1, value1, u1)
-// u2 = UpdateState(u1_1, a1)      # u1_1 == u1
-// a2 = Assign(para2, value2, u2)
-// a3 = Assign(para3, value3, u3)  # u2 == u3
-// t = MakeTuple(a2, a3)
-// u4 = UpdateState(u3, t)         # para3 != para1, para3 != para2, value3 != para1, value3 != para2
-//                                 # value1 != para3, value1 != para3
-// To:
-// a1 = Assign(para1, value1, u1)
-// a2 = Assign(para2, value2, u1)
-// a3 = Assign(para3, value3, u1)
-// t = MakeTuple(a1, a2, a3)
-// u4 = UpdateState(u1, t)
-AnfNodePtr EliminateUpdateStateBetweenAssignMakeTuple(const CNodePtr &update_state, const AnfNodePtr &make_tuple) {
-  auto make_tuple_cnode = make_tuple->cast<CNodePtr>();
-  if (make_tuple_cnode->size() != kMakeTupleSize || !OnlyUsedByOneNode(make_tuple, update_state)) {
-    return nullptr;
+bool CheckReadWriteRelation(const std::vector<AnfNodePtr> &vec1, const std::vector<AnfNodePtr> &vec2) {
+  auto exit = [vec2](const AnfNodePtr node) { return (std::count(vec2.begin(), vec2.end(), node)) > 0; };
+  return std::any_of(vec1.begin(), vec1.end(), exit);
+}
+
+AnfNodePtr NewUpdateState(const CNodePtr &update_state, const CNodePtr &u3_cnode, const CNodePtr &t1_cnode,
+                          const CNodePtr &t2_cnode) {
+  auto &u1 = u3_cnode->input(kInputIndex);
+  auto fg = update_state->func_graph();
+  MS_EXCEPTION_IF_NULL(fg);
+  auto mgr = fg->manager();
+  mgr->Replace(u3_cnode, u1);
+  AnfNodePtrList new_make_tuple_inputs;
+  if (IsPrimitiveCNode(t1_cnode, prim::kPrimMakeTuple)) {
+    new_make_tuple_inputs = t1_cnode->inputs();
+  } else {
+    new_make_tuple_inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
+    new_make_tuple_inputs.emplace_back(t1_cnode);
   }
-  auto a2 = make_tuple_cnode->input(kInputIndex);
-  auto a3 = make_tuple_cnode->input(kAttachIndex);
-  if (IsPrimitiveCNode(a2, prim::kPrimAssign) && IsPrimitiveCNode(a3, prim::kPrimAssign)) {
-    auto a2_cnode = a2->cast<CNodePtr>();
-    auto a3_cnode = a3->cast<CNodePtr>();
-    if (a2_cnode->size() != kAssignSize || a3_cnode->size() != kAssignSize) {
-      return nullptr;
+  if (IsPrimitiveCNode(t2_cnode, prim::kPrimMakeTuple)) {
+    std::copy(t2_cnode->inputs().begin() + 1, t2_cnode->inputs().end(), std::back_inserter(new_make_tuple_inputs));
+  } else {
+    new_make_tuple_inputs.emplace_back(t2_cnode);
+  }
+  auto new_make_tuple = MakeTupleForSameNodes(fg, update_state, new_make_tuple_inputs);
+  auto new_update_state = fg->NewCNode({NewValueNode(prim::kPrimUpdateState), u1, new_make_tuple});
+  new_update_state->set_abstract(update_state->abstract());
+  new_update_state->set_scope(update_state->scope());
+  return new_update_state;
+}
+
+bool CheckMakeTupleInput(const CNodePtr &t1, const CNodePtr &t2) {
+  auto prim_t1 = GetCNodePrimitive(t1);
+  if (IsPrimitiveCNode(t1, prim::kPrimMakeTuple)) {
+    // Enhance condition: the primitive of operator in maketuple must be the same.
+    prim_t1 = GetCNodePrimitive(t1->input(1));
+    if (prim_t1 == nullptr) {
+      return false;
     }
-    auto para2 = a2_cnode->input(kInputIndex);
-    auto value2 = a2_cnode->input(kAttachIndex);
-    auto u2 = a2_cnode->input(kAssignMonadInputIndex);
-    if (!IsPrimitiveCNode(u2, prim::kPrimUpdateState) || !OnlyUsedByTwoNode(u2, a2, a3)) {
-      return nullptr;
-    }
-    auto para3 = a3_cnode->input(kInputIndex);
-    auto value3 = a3_cnode->input(kAttachIndex);
-    auto u3 = a3_cnode->input(kAssignMonadInputIndex);
-    if (u2 == u3) {
-      auto u2_cnode = u2->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(u2_cnode);
-      auto u1 = u2_cnode->input(kInputIndex);
-      auto a1 = u2_cnode->input(kAttachIndex);
-      if (IsPrimitiveCNode(a1, prim::kPrimAssign)) {
-        auto a1_cnode = a1->cast<CNodePtr>();
-        MS_EXCEPTION_IF_NULL(a1_cnode);
-        if (a1_cnode->size() != kAssignSize) {
-          return nullptr;
-        }
-        auto para1 = a1_cnode->input(kInputIndex);
-        auto value1 = a1_cnode->input(kAttachIndex);
-        auto u1_1 = a1_cnode->input(kAssignMonadInputIndex);
-        bool replace_judge = (u1 == u1_1) && (para1 != para2) && (para1 != para3) && (para1 != value2) &&
-                             (para1 != value3) && (para2 != value1) && (para3 != value1);
-        if (replace_judge) {
-          auto fg = update_state->func_graph();
-          MS_EXCEPTION_IF_NULL(fg);
-          auto mgr = fg->manager();
-          mgr->Replace(u2, u1);
-          AnfNodePtrList new_make_tuple_inputs{NewValueNode(prim::kPrimMakeTuple), a1,
-                                               make_tuple_cnode->input(kInputIndex),
-                                               make_tuple_cnode->input(kAttachIndex)};
-          auto new_make_tuple = MakeTupleForSameNodes(fg, update_state, new_make_tuple_inputs);
-          mgr->Replace(make_tuple, new_make_tuple);
-          auto new_update_state = fg->NewCNode({NewValueNode(prim::kPrimUpdateState), u1, new_make_tuple});
-          new_update_state->set_abstract(update_state->abstract());
-          new_update_state->set_scope(update_state->scope());
-          return new_update_state;
-        }
+    for (size_t index = 1; index < t1->inputs().size(); index++) {
+      auto input = t1->input(index);
+      if (GetCNodePrimitive(input) != prim_t1) {
+        return false;
       }
     }
   }
-  return nullptr;
+  auto prim_t2 = GetCNodePrimitive(t2);
+  if (IsPrimitiveCNode(t2, prim::kPrimMakeTuple)) {
+    // Enhance condition: the primitive of operator in maketuple must be the same.
+    prim_t2 = GetCNodePrimitive(t2->input(1));
+    if (prim_t2 == nullptr || prim_t1 != prim_t2) {
+      return false;
+    }
+    for (size_t index = 1; index < t2->inputs().size(); index++) {
+      auto input = t2->input(index);
+      if (GetCNodePrimitive(input) != prim_t2) {
+        return false;
+      }
+    }
+  } else if (prim_t1 != prim_t2) {
+    // Only eliminate updatestate between same primitive node
+    return false;
+  }
+  return true;
 }
 
+// Eliminate UpdateStates between two effect nodes(Load, Assign/AssignAdd/AssignSub, Optimizer, or MakeTuple).
+// Covert:
+// op1 = Node1(para1, value1, ..., u1)
+// op2 = Node2(para2, value2, ..., u2)   # u2 == u1
+// ...
+// t1 = MakeTuple(op1, op2, ...)         or t1 = Optimizer1(..., u1) or t1 = Assign1(..., u1)
+// u3 = UpdateState(u1, t1)
+// op3 = Node3(para3, value3, ..., u3)
+// op4 = Node4(para4, value4, ..., u4)   # u4 == u3
+// ...
+// t2 = MakeTuple(op3, op4, ...)         or t2 = Optimizer2(..., u1) or t2 = Assign2(..., u1)
+// u4 = UpdateState(u3, t2)
+// To:
+// op1 = Node1(para1, value1, ..., u1)
+// op2 = Node2(para2, value2, ..., u1)
+// op3 = Node3(para3, value3, ..., u1)
+// op4 = Node4(para4, value4, ..., u1)
+// ...
+// t2 = MakeTuple(op1, op2, op3, op4, ...)
+// u4 = UpdateState(u1, t2)
+AnfNodePtr EliminateUpdateStateBetweenEffectNodes(const CNodePtr &update_state, const AnfNodePtr &node) {
+  // 1.Check eliminate condition
+  if (!IsOneOfPrimitive(node, side_effect_node_types) && !IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
+    return nullptr;
+  }
+  auto u3 = update_state->input(kInputIndex);
+  if (!IsPrimitiveCNode(u3, prim::kPrimUpdateState)) {
+    return nullptr;
+  }
+  auto t2_cnode = node->cast<CNodePtr>();
+  auto u3_cnode = u3->cast<CNodePtr>();
+  auto t1 = u3_cnode->input(kAttachIndex);
+  if (!IsOneOfPrimitive(t1, side_effect_node_types) && !IsPrimitiveCNode(t1, prim::kPrimMakeTuple)) {
+    return nullptr;
+  }
+
+  auto t1_cnode = t1->cast<CNodePtr>();
+  if (!CheckMakeTupleInput(t1_cnode, t2_cnode)) {
+    return nullptr;
+  }
+
+  std::vector<AnfNodePtr> u3_used_nodes;
+  if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
+    std::copy(t2_cnode->inputs().begin() + 1, t2_cnode->inputs().end(), std::back_inserter(u3_used_nodes));
+  } else {
+    u3_used_nodes.emplace_back(t2_cnode);
+  }
+  u3_used_nodes.emplace_back(update_state);
+  if (!OnlyUsedByNodes(u3, u3_used_nodes)) {
+    return nullptr;
+  }
+
+  // 2.Check read write relation between t1 and t2
+  std::vector<AnfNodePtr> t1_read_nodes = GetNodesFromTupleReadWriteList(t1_cnode, 0);
+  std::vector<AnfNodePtr> t1_write_nodes = GetNodesFromTupleReadWriteList(t1_cnode, 1);
+  std::vector<AnfNodePtr> t2_read_nodes = GetNodesFromTupleReadWriteList(t2_cnode, 0);
+  std::vector<AnfNodePtr> t2_write_nodes = GetNodesFromTupleReadWriteList(t2_cnode, 1);
+
+  bool write_after_write = CheckReadWriteRelation(t1_write_nodes, t2_write_nodes);
+  if (write_after_write) {
+    return nullptr;
+  }
+  bool write_after_read = CheckReadWriteRelation(t1_write_nodes, t2_read_nodes);
+  if (write_after_read) {
+    return nullptr;
+  }
+  bool read_after_write = CheckReadWriteRelation(t1_read_nodes, t2_write_nodes);
+  if (read_after_write) {
+    return nullptr;
+  }
+
+  // 3.eliminate updatestate
+  return NewUpdateState(update_state, u3_cnode, t1_cnode, t2_cnode);
+}
 }  // namespace
 
 AnfNodePtr UpdatestateEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
@@ -645,21 +687,18 @@ AnfNodePtr UpdatestateEliminater::operator()(const OptimizerPtr &, const AnfNode
 
   // Handle UpdateState(u, Depend(...)).
   if (IsPrimitiveCNode(attach, prim::kPrimDepend)) {
-    return EliminateUpdateStateWithDepend(update_state_node, attach->cast<CNodePtr>());
+    auto new_node = EliminateUpdateStateWithDepend(update_state_node, attach->cast<CNodePtr>());
+    if (new_node != nullptr) {
+      return new_node;
+    }
   }
 
   // Handle UpdateState(u, Partial(...)).
   if (IsPrimitiveCNode(attach, prim::kPrimPartial)) {
-    return EliminateUpdateStateOnlyUsedNode(update_state_node, attach);
-  }
-
-  // Handle UpdateState(u, Assign(...)).
-  if (IsPrimitiveCNode(attach, prim::kPrimAssign)) {
-    auto new_node = EliminateUpdateStateBetweenAssigns(update_state_node, attach);
+    auto new_node = EliminateUpdateStateOnlyUsedNode(update_state_node, attach);
     if (new_node != nullptr) {
       return new_node;
     }
-    return EliminateUpdateStateBetweenMakeTupleAssign(update_state_node, attach);
   }
 
   // Handle UpdateState(u, Load(...)).
@@ -683,20 +722,28 @@ AnfNodePtr UpdatestateEliminater::operator()(const OptimizerPtr &, const AnfNode
     if (new_node != nullptr) {
       return new_node;
     }
-    new_node = EliminateUpdateStateBetweenAssignMakeTuple(update_state_node, make_tuple);
+  }
+
+  // Handle UpdateState(u, Assign(...)), UpdateState(u, Optimizer(...)) or
+  // Handle UpdateState(u, MakeTuple(...)) which input in MakeTuple is Assign or Optimizer
+  if (IsOneOfPrimitive(attach, side_effect_node_types) || IsPrimitiveCNode(attach, prim::kPrimMakeTuple)) {
+    auto new_node = EliminateUpdateStateBetweenEffectNodes(update_state_node, attach);
     if (new_node != nullptr) {
       return new_node;
     }
   }
+
   // Merge UpdateStates for Loads.
   if (attach_is_load || attach_is_tuple) {
     std::vector<CNodePtr> update_states;
     std::vector<CNodePtr> loads;
     GetLoadsFromUpdateState(update_state_node, &update_states, &loads);
     if (update_states.size() > 1 && loads.size() > 1) {
-      return EliminateUpdateStateForLoads(update_state_node, update_states, loads);
+      auto new_node = EliminateUpdateStateForLoads(update_state_node, update_states, loads);
+      if (new_node != nullptr) {
+        return new_node;
+      }
     }
-    return nullptr;
   }
   // Eliminate UpdateStates that attaches a no-side-effect node.
   return EliminateUpdateStateForPureNode(update_state_node, attach);

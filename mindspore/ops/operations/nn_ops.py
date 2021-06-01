@@ -2498,6 +2498,7 @@ class ApplyMomentum(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['variable', 'accumulation', 'learning_rate', 'gradient', 'momentum'],
                                 outputs=['output'])
         self.add_prim_attr('side_effect_mem', True)
+        self.init_prim_read_write_list(inputs=['1', '1', '0', '0', '0'])
 
     def infer_shape(self, v_shape, a_shape, l_shape, g_shape, m_shape):
         return v_shape
@@ -4542,6 +4543,7 @@ class FusedSparseAdam(PrimitiveWithInfer):
                                         'epsilon', 'grad', 'indices'],
                                 outputs=['var', 'm', 'v'])
         self.add_prim_attr('side_effect_mem', True)
+        self.init_prim_read_write_list(inputs=['1', '1', '1', '0', '0', '0', '0', '0', '0', '0', '0'])
 
     def infer_shape(self, var_shape, m_shape, v_shape, beta1_power_shape, beta2_power_shape, lr_shape,
                     beta1_shape, beta2_shape, epsilon_shape, grad_shape, indices_shape):
@@ -6035,6 +6037,7 @@ class SparseApplyProximalAdagrad(PrimitiveWithCheck):
                                 outputs=['var', 'accum'])
         self.add_prim_attr('side_effect_mem', True)
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
+        self.init_prim_read_write_list(inputs=['1', '1', '0', '0', '0', '0', '0'])
 
     def check_shape(self, var_shape, accum_shape, lr_shape, l1_shape, l2_shape,
                     grad_shape, indices_shape):
@@ -6766,6 +6769,7 @@ class SparseApplyFtrl(PrimitiveWithCheck):
         self.init_prim_io_names(inputs=['var', 'accum', 'linear', 'grad', 'indices'],
                                 outputs=['var', 'accum', 'linear'])
         self.add_prim_attr('side_effect_mem', True)
+        self.init_prim_read_write_list(inputs=['1', '1', '1', '0', '0'])
 
     def check_shape(self, var_shape, accum_shape, linear_shape, grad_shape, indices_shape):
         validator.check('var shape', var_shape, 'accum shape', accum_shape, Rel.EQ, self.name)

@@ -29,6 +29,7 @@ extern const char GRAPH_FLAG_SIDE_EFFECT_MEM[];
 extern const char GRAPH_FLAG_SIDE_EFFECT_EXCEPTION[];
 extern const char GRAPH_FLAG_SIDE_EFFECT_PROPAGATE[];
 extern const char GRAPH_FLAG_SIDE_EFFECT_BACKPROP[];
+extern const char GRAPH_FLAG_READ_WRITE_LIST[];
 
 extern const char PY_PRIM_METHOD_INFER[];
 extern const char PY_PRIM_METHOD_CHECK[];
