@@ -14,15 +14,15 @@ To read TensorBoard diagram to migrate scripts.
 
 3. The opened TensorBoard as shown. The legend is only for reference. 
 
-   ![PoseNet TensorBoard](images/pic1.png)
+   ![PoseNet TensorBoard](https://images.gitee.com/uploads/images/2021/0601/215702_6692a2fe_9186121.png "pic1.png")
 
 4. Find the three inputed Placeholders. We can know that the second and third input are only used in the calculation of loss by reading the figure and code.
 
-   ![PoseNet Placeholder](images/pic3.png)
+   ![PoseNet Placeholder](https://images.gitee.com/uploads/images/2021/0601/215849_0f3c7a97_9186121.png "pic3.png")
 
-   ![PoseNet Placeholder_1 Placeholder_2](images/pic2.png)
+   ![PoseNet Placeholder_1 Placeholder_2](https://images.gitee.com/uploads/images/2021/0601/215743_ad128e13_9186121.png "pic2.png")
 
-   ![PoseNet script input1 2 3](images/pic4.png)
+   ![PoseNet script input1 2 3](https://images.gitee.com/uploads/images/2021/0601/215946_a3951ce2_9186121.png "pic4.png")
 
    Now we can preliminarily divide into three steps to construct the network model:
 
@@ -78,11 +78,11 @@ To read TensorBoard diagram to migrate scripts.
 
    At first, the first inputgoes through a subgraph named conv1. Through reading the graph, the calculation logic is as follows:
 
-   ![PoseNet conv1 subgraph](images/pic5.png)
+   ![PoseNet conv1 subgraph](https://images.gitee.com/uploads/images/2021/0601/220021_06b0149e_9186121.png "pic5.png")
 
    Input->Conv2D->BiasAdd->ReLU. Although it seems that the name of after BiasAdd is conv1 from diagram, it actually executes ReLU.
 
-   ![PoseNet Conv1 conv1 relu](images/pic6.png)
+   ![PoseNet Conv1 conv1 relu](https://images.gitee.com/uploads/images/2021/0601/220036_4949b7d7_9186121.png "pic6.png")
 
    In this way, the first subgraph conv1 can be defined as follows. The specific parameters are aligned with the parameters in the original project.
 
