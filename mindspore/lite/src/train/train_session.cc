@@ -49,6 +49,7 @@ const char *kOptimizerName = "optimizer";
 
 TrainSession::TrainSession() {
   is_train_session_ = true;
+  InitCallBack();
 #ifdef ENABLE_V0
   if (VersionManager::GetInstance()->CheckV0Schema()) {
     kernel::PopulateTrainV0Parameters();
@@ -111,6 +112,52 @@ void TrainSession::FreeWorkSpace() {
   for (auto kernel : this->train_kernels_) {
     static_cast<kernel::InnerKernel *>(kernel->kernel())->FreeWorkspace();
   }
+
+
+int TrainSession::InitCallBack() {
+  sched_mix_precision_callback_ = [&](const Model::Node *node) {
+    auto node_type = GetPrimitiveType(node->primitive_);
+    if (node_type == schema::PrimitiveType_Cast) {
+      return false;
+    }
+    TensorPtrVector inputs;
+    auto in_size = node->input_indices_.size();
+    inputs.reserve(in_size);
+    for (size_t k = 0; k < in_size; ++k) {
+      inputs.emplace_back(model_->all_tensors_.at(node->input_indices_[k]));
+    }
+    bool force_fp16 = (inputs.size() > 0 && std::any_of(inputs.begin(), inputs.end(),
+                                                        [&](schema::Tensor *tensor) {
+                                                          return ((tensor->dataType() == kNumberTypeFloat16) &&
+                                                                  (tensor->nodeType() == NodeType_ValueNode));
+                                                        }))
+                        ? true
+                        : false;
+    inputs.clear();
+    auto node_name = node->name_;
+
+    bool is_fp16 = true;
+    if (!force_fp16) {
+      // optimizer runs in fp32
+      if (node_name.find(kOptimizerName) != std::string::npos) {
+        is_fp16 = false;
+      }
+      // loss function runs in fp32
+      if ((node_name.find(get_loss_name()) != std::string::npos) && (node_name.find(kGradName) == std::string::npos)) {
+        is_fp16 = false;
+      }
+      // run bn according to user configuration
+      auto type = GetPrimitiveType(node->primitive_);
+      if ((cfg_.mix_precision_cfg_.keep_batchnorm_fp32_) &&
+          (type == schema::PrimitiveType_FusedBatchNorm || type == schema::PrimitiveType_BatchNorm ||
+           type == schema::PrimitiveType_BatchNormGrad)) {
+        is_fp16 = false;
+      }
+    }
+    MS_LOG(DEBUG) << "Debug: " << node_name << ((is_fp16) ? " fp16" : " fp32");
+    return is_fp16;
+  };
+  return RET_OK;
 }
 
 int TrainSession::CompileGraph(lite::Model *model) { return lite::RET_ERROR; }
@@ -118,6 +165,12 @@ int TrainSession::CompileGraph(lite::Model *model) { return lite::RET_ERROR; }
 int TrainSession::CompileTrainGraph(mindspore::lite::Model *model) {
   model_ = model;
   auto restore = ReplaceOps();
+  sched_cb_ =  std::make_unique<SchedulerCb>(sched_mix_precision_callback_);
+  if (sched_cb_ == nullptr) {
+    MS_LOG(ERROR) << "Failed to create SchedulerCb node";
+    return RET_ERROR;
+  }
+
   auto ret = lite::LiteSession::CompileGraph(model);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "failed to compile train model";
