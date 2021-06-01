@@ -21,6 +21,7 @@
 #include "ps/server/round.h"
 #include "ps/server/model_store.h"
 #include "ps/server/iteration.h"
+#include "ps/server/server_scaler.h"
 #include "ps/server/collective_ops_impl.h"
 #include "ps/server/distributed_metadata_store.h"
 #include "ps/server/distributed_count_service.h"
@@ -76,6 +77,7 @@ void Server::Run() {
   InitServerContext();
   InitCluster();
   InitIteration();
+  RegisterCommCallbacks();
   StartCommunicator();
   InitExecutor();
   RegisterRoundKernel();
@@ -122,34 +124,6 @@ bool Server::InitCommunicatorWithServer() {
   communicator_with_server_ =
     server_node_->GetOrCreateTcpComm(scheduler_ip_, scheduler_port_, worker_num_, server_num_, task_executor_);
   MS_EXCEPTION_IF_NULL(communicator_with_server_);
-
-  // Set exception event callbacks for server.
-  auto tcp_comm = std::dynamic_pointer_cast<core::TcpCommunicator>(communicator_with_server_);
-  MS_EXCEPTION_IF_NULL(tcp_comm);
-
-  tcp_comm->RegisterEventCallback(core::ClusterEvent::CLUSTER_TIMEOUT, [&]() {
-    MS_LOG(ERROR) << "Event CLUSTER_TIMEOUT is captured. This is because some nodes(Scheduler/Server/Worker) are not "
-                     "started during network building phase.";
-    std::for_each(communicators_with_worker_.begin(), communicators_with_worker_.end(),
-                  [](const std::shared_ptr<core::CommunicatorBase> &communicator) { communicator->Stop(); });
-    communicator_with_server_->Stop();
-  });
-
-  tcp_comm->RegisterEventCallback(core::ClusterEvent::SCHEDULER_TIMEOUT, [&]() {
-    MS_LOG(ERROR) << "Event SCHEDULER_TIMEOUT is captured. This is because scheduler node is finalized or crashed.";
-    std::for_each(communicators_with_worker_.begin(), communicators_with_worker_.end(),
-                  [](const std::shared_ptr<core::CommunicatorBase> &communicator) { communicator->Stop(); });
-    communicator_with_server_->Stop();
-  });
-
-  tcp_comm->RegisterEventCallback(core::ClusterEvent::NODE_TIMEOUT, [&]() {
-    MS_LOG(ERROR)
-      << "Event NODE_TIMEOUT is captured. This is because some server nodes are finalized or crashed after the "
-         "network building phase.";
-    std::for_each(communicators_with_worker_.begin(), communicators_with_worker_.end(),
-                  [](const std::shared_ptr<core::CommunicatorBase> &communicator) { communicator->Stop(); });
-    communicator_with_server_->Stop();
-  });
   return true;
 }
 
@@ -194,13 +168,61 @@ void Server::InitIteration() {
   return;
 }
 
+void Server::RegisterCommCallbacks() {
+  // The message callbacks of round kernels are already set in method InitIteration, so here we don't need to register
+  // rounds' callbacks.
+
+  auto tcp_comm = std::dynamic_pointer_cast<core::TcpCommunicator>(communicator_with_server_);
+  MS_EXCEPTION_IF_NULL(tcp_comm);
+
+  // Set message callbacks for server-to-server communcation.
+  DistributedMetadataStore::GetInstance().RegisterMessageCallback(tcp_comm);
+  DistributedCountService::GetInstance().RegisterMessageCallback(tcp_comm);
+
+  // Set exception event callbacks for server.
+  RegisterExceptionEventCallback(tcp_comm);
+
+  // Set elastic scaling event callbacks of all modules.
+  iteration_->RegisterEventCallback();
+  CollectiveOpsImpl::GetInstance().RegisterEventCallback();
+
+  ServerScaler::GetInstance().RegisterScaleEventCallbacks(tcp_comm);
+}
+
+void Server::RegisterExceptionEventCallback(const std::shared_ptr<core::TcpCommunicator> &communicator) {
+  MS_EXCEPTION_IF_NULL(communicator);
+  communicator->RegisterEventCallback(core::NodeEvent::CLUSTER_TIMEOUT, [&]() {
+    MS_LOG(ERROR) << "Event CLUSTER_TIMEOUT is captured. This is because some nodes(Scheduler/Server/Worker) are not "
+                     "started during network building phase.";
+    std::for_each(communicators_with_worker_.begin(), communicators_with_worker_.end(),
+                  [](const std::shared_ptr<core::CommunicatorBase> &communicator) { communicator->Stop(); });
+    communicator_with_server_->Stop();
+  });
+
+  communicator->RegisterEventCallback(core::NodeEvent::SCHEDULER_TIMEOUT, [&]() {
+    MS_LOG(ERROR) << "Event SCHEDULER_TIMEOUT is captured. This is because scheduler node is finalized or crashed.";
+    std::for_each(communicators_with_worker_.begin(), communicators_with_worker_.end(),
+                  [](const std::shared_ptr<core::CommunicatorBase> &communicator) { communicator->Stop(); });
+    communicator_with_server_->Stop();
+  });
+
+  communicator->RegisterEventCallback(core::NodeEvent::NODE_TIMEOUT, [&]() {
+    MS_LOG(ERROR)
+      << "Event NODE_TIMEOUT is captured. This is because some server nodes are finalized or crashed after the "
+         "network building phase.";
+    std::for_each(communicators_with_worker_.begin(), communicators_with_worker_.end(),
+                  [](const std::shared_ptr<core::CommunicatorBase> &communicator) { communicator->Stop(); });
+    communicator_with_server_->Stop();
+  });
+}
+
 void Server::InitExecutor() {
   if (executor_threshold_ == 0) {
     MS_LOG(EXCEPTION) << "The executor's threshold should greater than 0.";
     return;
   }
   // The train engine instance is used in both push-type and pull-type kernels,
-  // so the required_cnt of these kernels must be the same as update_model_threshold_.
+  // so the required_cnt of these kernels must be the same as executor_threshold_.
   MS_LOG(INFO) << "Required count for push-type and pull-type kernels is " << executor_threshold_;
   Executor::GetInstance().Initialize(func_graph_, executor_threshold_);
   ModelStore::GetInstance().Initialize();

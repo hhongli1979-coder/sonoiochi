@@ -29,6 +29,7 @@
 namespace mindspore {
 namespace ps {
 namespace server {
+constexpr auto kModuleCollectiveOpsImpl = "CollectiveOpsImpl";
 // CollectiveOpsImpl is the collective communication API of the server.
 // For now, it implements two AllReduce algorithms: RingAllReduce and BroadcastAllReduce. Elastic AllReduce is also
 // supported for the elastic scaling feature of the server.
@@ -43,6 +44,13 @@ class CollectiveOpsImpl {
 
   template <typename T>
   bool AllReduce(const void *sendbuff, void *recvbuff, size_t count);
+
+  // Register event callback to the communicator. This class is only related to the scaling events for now.
+  void RegisterEventCallback();
+
+  // Handlers for scaling out/in operations.
+  void ScaleOutHandler();
+  void ScaleInHandler();
 
  private:
   CollectiveOpsImpl() = default;

@@ -19,6 +19,7 @@
 #include <vector>
 #include <numeric>
 #include "ps/server/model_store.h"
+#include "ps/server/server_scaler.h"
 
 namespace mindspore {
 namespace ps {
@@ -82,8 +83,27 @@ void Iteration::ProceedToNextIter(bool is_iteration_valid) {
   }
 
   is_last_iteration_valid_ = is_iteration_valid;
+  iteration_state_ = IterationState::kEnd;
   LocalMetaStore::GetInstance().set_curr_iter_num(iteration_num_);
   MS_LOG(INFO) << "Proceed to next iteration:" << iteration_num_ << "\n";
+}
+
+void Iteration::SetIterationRunning() {
+  MS_LOG(INFO) << "Iteration " << iteration_num_ << " start running.";
+  iteration_state_ = IterationState::kRunning;
+}
+
+void Iteration::RegisterEventCallback() {
+  MS_LOG(INFO) << "Register scaling event barriers of Iteration.";
+  ServerScaler::GetInstance()
+    .RegisterBarrierBeforeScaleOut(kModuleIteration, std::bind(&Iteration::ScalingBarrier, this))
+    .RegisterBarrierBeforeScaleIn(kModuleIteration, std::bind(&Iteration::ScalingBarrier, this));
+}
+
+void Iteration::ScalingBarrier() {
+  while (iteration_state_.load() != IterationState::kEnd) {
+    std::this_thread::yield();
+  }
 }
 
 const std::vector<std::shared_ptr<Round>> &Iteration::rounds() { return rounds_; }
