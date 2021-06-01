@@ -59,6 +59,9 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/fusion/tflite_lstm_cell_fusion.cc
         ../optimizer/fusion/tf_lstm_cell_fusion.cc
         ../optimizer/fusion/tf_bidirection_gru_fusion.cc
+        ../optimizer/fusion/tf_multi_head_attention_fusion.cc
+        ../optimizer/fusion/tflite_rel_pos_multi_head_attention_fusion.cc
+        ../optimizer/fusion/glu_fusion.cc
         ../optimizer/fusion/matmul_add_fusion.cc
         ../optimizer/fusion/mul_add_fusion.cc
         ../optimizer/fusion/gelu_fusion.cc
@@ -96,6 +99,8 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/graph/unify_format_pass.cc
         ../optimizer/graph/node_infershape.cc
         ../optimizer/graph/transpose_strategy.cc
+        ../optimizer/graph/reduce_same_act_pass.cc
+        ../optimizer/graph/split_one_pass.cc
         )
 
 add_subdirectory(../anf_exporter anf_exporter)
@@ -114,7 +119,7 @@ set(LITE_SRC
         ${SRC_DIR}/common/string_util.cc
         ${SRC_DIR}/common/prim_util.cc
         ${SRC_DIR}/common/tensor_util.cc
-        ${SRC_DIR}/runtime/allocator.cc
+        ${SRC_DIR}/runtime/inner_allocator.cc
         ${SRC_DIR}/runtime/runtime_api.cc
         ${SRC_DIR}/runtime/infer_manager.cc
         ${SRC_DIR}/inner_context.cc
@@ -206,7 +211,6 @@ target_link_libraries(converter_lite PRIVATE
         mindspore::json
         mindspore::eigen
         -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
-        mslite_kernel_reg
         mindspore::glog
         mindspore::protobuf
         mindspore::flatbuffers

@@ -47,12 +47,13 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/common/utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/graph_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/dynamic_library_loader.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/common/log_adapter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/string_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/prim_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/tensor_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/dynamic_library_loader.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/quant_utils.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/allocator.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/inner_allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/runtime_api.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/infer_manager.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/tensor.cc
@@ -75,7 +76,10 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/cpu_info.cc
         )
 
-if(SUPPORT_GPU STREQUAL opencl)
+file(GLOB KERNEL_REG_SRC ${CMAKE_CURRENT_SOURCE_DIR}/registry/*.cc)
+set(LITE_SRC ${LITE_SRC} ${KERNEL_REG_SRC})
+
+if(MSLITE_GPU_BACKEND STREQUAL opencl)
     file(GLOB_RECURSE OPENCL_RUNTIME_SRC
             ${CMAKE_CURRENT_SOURCE_DIR}/runtime/gpu/opencl/*.cc
             )
@@ -85,7 +89,7 @@ if(SUPPORT_GPU STREQUAL opencl)
             )
 endif()
 
-if(SUPPORT_GPU STREQUAL vulkan)
+if(MSLITE_GPU_BACKEND STREQUAL vulkan)
     file(GLOB VULKAN_RUNTIME_SRC
             ${CMAKE_CURRENT_SOURCE_DIR}/runtime/gpu/*.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/runtime/gpu/vulkan/*.cc
@@ -96,7 +100,7 @@ if(SUPPORT_GPU STREQUAL vulkan)
             )
 endif()
 
-if(SUPPORT_GPU STREQUAL cuda)
+if(MSLITE_GPU_BACKEND STREQUAL cuda)
     file(GLOB CUDA_RUNTIME_SRC
             ${CMAKE_CURRENT_SOURCE_DIR}/runtime/gpu/*.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/runtime/gpu/cuda/*.cc
@@ -164,14 +168,14 @@ if(ENABLE_MINDRT)
     target_link_libraries(mindspore-lite_static mindrt_mid)
 endif()
 
-if(SUPPORT_GPU STREQUAL opencl)
+if(MSLITE_GPU_BACKEND STREQUAL opencl)
     add_subdirectory(runtime/kernel/opencl)
     target_link_libraries(mindspore-lite cpu_kernel_mid opencl_kernel_mid nnacl_mid cpu_ops_mid)
     target_link_libraries(mindspore-lite_static cpu_kernel_mid opencl_kernel_mid nnacl_mid cpu_ops_mid)
-elseif(SUPPORT_GPU STREQUAL cuda)
-        add_subdirectory(runtime/kernel/cuda)
-        target_link_libraries(mindspore-lite cpu_kernel_mid cuda_kernel_mid nnacl_mid cpu_ops_mid)
-        target_link_libraries(mindspore-lite_static cpu_kernel_mid cuda_kernel_mid nnacl_mid cpu_ops_mid)
+elseif(MSLITE_GPU_BACKEND STREQUAL cuda)
+    add_subdirectory(runtime/kernel/cuda)
+    target_link_libraries(mindspore-lite cpu_kernel_mid cuda_kernel_mid nnacl_mid cpu_ops_mid)
+    target_link_libraries(mindspore-lite_static cpu_kernel_mid cuda_kernel_mid nnacl_mid cpu_ops_mid)
 else()
     target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid)
     target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid)
@@ -180,6 +184,10 @@ if(SUPPORT_NPU)
     add_subdirectory(runtime/agent/npu)
     target_link_libraries(mindspore-lite npu_kernel_mid)
     target_link_libraries(mindspore-lite_static npu_kernel_mid)
+endif()
+if(PLATFORM_ARM32 OR PLATFORM_ARM64)
+    target_link_libraries(mindspore-lite log)
+    target_link_libraries(mindspore-lite_static log)
 endif()
 if(BUILD_MINDDATA STREQUAL "lite")
     target_link_libraries(mindspore-lite minddata_eager_mid minddata-lite)
@@ -191,9 +199,6 @@ if(SUPPORT_TRAIN)
     target_link_libraries(mindspore-lite minddata-lite)
     target_link_libraries(mindspore-lite_static minddata-lite)
 endif()
-
-target_link_libraries(mindspore-lite mslite_kernel_reg)
-target_link_libraries(mindspore-lite_static mslite_kernel_reg)
 
 if("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
     if(NOT APPLE AND PLATFORM_ARM)

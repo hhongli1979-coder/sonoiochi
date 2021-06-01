@@ -24,7 +24,7 @@
 #include "include/lite_session.h"
 #include "include/context.h"
 #include "src/lite_model.h"
-#include "src/runtime/allocator.h"
+#include "src/runtime/inner_allocator.h"
 #include "src/common/string_util.h"
 #include "src/cxx_api/graph/graph_data.h"
 #include "src/cxx_api/tensor/tensor_impl.h"
@@ -91,14 +91,15 @@ Status ModelImpl::Build() {
   lite::DeviceInfo cpu_info = {.cpu_device_info_ = {cpu_context->GetEnableFP16(), mode}};
   model_context.device_list_.push_back({lite::DT_CPU, cpu_info});
   if (device_list.size() == 2) {
+    lite::DeviceInfo device_info;
     if (device_list[1]->GetDeviceType() == kMaliGPU) {
       auto gpu_context = device_list[1]->Cast<MaliGPUDeviceInfo>();
-      lite::DeviceInfo gpu_info = {.gpu_device_info_ = {gpu_context->GetEnableFP16()}};
-      model_context.device_list_.push_back({lite::DT_GPU, gpu_info});
+      device_info.gpu_device_info_ = {gpu_context->GetEnableFP16()};
+      model_context.device_list_.push_back({lite::DT_GPU, device_info});
     } else if (device_list[1]->GetDeviceType() == kKirinNPU) {
       auto npu_context = device_list[1]->Cast<KirinNPUDeviceInfo>();
-      lite::DeviceInfo npu_info = {.npu_device_info_ = {npu_context->GetFrequency()}};
-      model_context.device_list_.push_back({lite::DT_NPU, npu_info});
+      device_info.npu_device_info_ = {npu_context->GetFrequency()};
+      model_context.device_list_.push_back({lite::DT_NPU, device_info});
     } else {
       MS_LOG(ERROR) << "Invalid device.";
       return kLiteInputParamInvalid;

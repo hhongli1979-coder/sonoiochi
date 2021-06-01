@@ -176,6 +176,7 @@ result:{'Loss': 2.0479587888106323, 'Top_1_Acc': 0.7385817307692307, 'Top_5_Acc'
 
 # (1) 选择a(修改yaml文件参数)或者b(ModelArts创建训练作业修改参数)其中一种方式。
 #       a. 设置 "enable_modelarts=True" 。
+#          设置 "is_distributed=True"
 #          设置 "save_ckpt_path=/cache/train/outputs_imagenet/"
 #          设置 "train_dataset_path=/cache/data/train/train_dataset/"
 #          设置 "resume=/cache/data/train/train_predtrained/pred file name" 如果没有预训练权重 resume=""

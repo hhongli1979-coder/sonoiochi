@@ -1053,16 +1053,15 @@ void Debugger::SetStepNum(int32_t cur_num_step) {
 int32_t Debugger::step_num() const { return num_step_; }
 
 uint64_t BytestoInt64(const std::vector<char> &buffer) {
-  uint64_t ret;
-
-  ret = ((uint64_t)buffer[7] << 56) | ((uint64_t)buffer[6] << 48) | ((uint64_t)buffer[5] << 40) |
-        ((uint64_t)buffer[4] << 32) | ((uint64_t)buffer[3] << 24) | ((uint64_t)buffer[2] << 16) |
-        ((uint64_t)buffer[1] << 8) | ((uint64_t)buffer[0]);
-
+  uint64_t ret = (uint64_t)buffer[0];
+  const int SHIFT = 8;
+  const int MAX_INDEX = 8;
+  for (int i = 1; i < MAX_INDEX; i++) {
+    ret = ((uint64_t)buffer[i] << (i * SHIFT)) | ret;
+  }
   return ret;
 }
 
-constexpr int BUF_SIZ = 256;
 std::vector<std::string> Debugger::CheckOpOverflow() {
   std::vector<double> bin_list;
   std::vector<std::string> op_names;
@@ -1096,8 +1095,9 @@ std::vector<std::string> Debugger::CheckOpOverflow() {
           const uint32_t offset = 313;
           infile.seekg(offset, std::ios::beg);
           std::vector<char> buffer;
-          buffer.resize(BUF_SIZ);
-          infile.read(buffer.data(), BUF_SIZ);
+          const size_t buf_size = 256;
+          buffer.resize(buf_size);
+          infile.read(buffer.data(), buf_size);
           const uint8_t stream_id_offset = 8;
           const uint8_t task_id_offset = 16;
           uint64_t stream_id = BytestoInt64(std::vector<char>(buffer.begin() + stream_id_offset, buffer.end()));

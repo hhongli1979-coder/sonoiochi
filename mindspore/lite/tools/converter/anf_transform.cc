@@ -35,6 +35,8 @@
 #include "tools/optimizer/fusion/tflite_lstm_cell_fusion.h"
 #include "tools/optimizer/fusion/tf_lstm_cell_fusion.h"
 #include "tools/optimizer/fusion/tf_bidirection_gru_fusion.h"
+#include "tools/optimizer/fusion/tf_multi_head_attention_fusion.h"
+#include "tools/optimizer/fusion/tflite_rel_pos_multi_head_attention_fusion.h"
 #include "tools/optimizer/fusion/matmul_add_fusion.h"
 #include "tools/optimizer/fusion/tf_gelu_fusion.h"
 #include "tools/optimizer/fusion/onnx_gelu_fusion.h"
@@ -50,6 +52,8 @@
 #include "tools/optimizer/graph/slice_prepose_pass.h"
 #include "tools/optimizer/graph/while_pass.h"
 #include "tools/optimizer/graph/if_pass.h"
+#include "tools/optimizer/graph/reduce_same_act_pass.h"
+#include "tools/optimizer/graph/split_one_pass.h"
 #include "tools/optimizer/graph/unify_format_pass.h"
 #include "tools/converter/quantizer/post_training_quantizer.h"
 #include "tools/converter/quantizer/quant_cast.h"
@@ -58,7 +62,7 @@
 #include "tools/optimizer/fisson/iter_node_outputs.h"
 #include "tools/optimizer/fisson/node_out_shapes.h"
 #include "tools/optimizer/parallel/parallel_pass.h"
-#include "tools/converter/registry/pass_registry.h"
+#include "include/registry/pass_registry.h"
 #include "tools/optimizer/fisson/multi_conv_split_pass.h"
 
 using std::string;
@@ -94,6 +98,9 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const converter::
     fusion_pm->AddPass(std::make_shared<opt::TfBidirectionGruFusion>());
     fusion_pm->AddPass(std::make_shared<opt::TfGeLUFusion>());
     fusion_pm->AddPass(std::make_shared<opt::OnnxGeLUFusion>());
+    fusion_pm->AddPass(std::make_shared<opt::TfMultiHeadAttentionFusion>());
+    fusion_pm->AddPass(std::make_shared<opt::TfliteRelPosMultiHeadAttentionFusion>());
+    fusion_pm->AddPass(std::make_shared<opt::ConstFoldPass>(config->fmk));
   }
   if (config->fmk == lite::converter::FmkType_MS) {
     auto remove_unused_cast_pass = std::make_shared<opt::RemoveUnusedCastOpPass>();
@@ -290,6 +297,22 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, con
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Run plugin pass failed.";
     return nullptr;
+  }
+
+  auto reduce_act_pass = std::make_shared<opt::ReduceSameActPass>();
+  for (auto &fg : func_graphs_) {
+    if (!reduce_act_pass->Run(fg)) {
+      MS_LOG(ERROR) << "Run reduce same act pass failed.";
+      return nullptr;
+    }
+  }
+
+  auto split_one_pass = std::make_shared<opt::SplitOnePass>();
+  for (auto &fg : func_graphs_) {
+    if (!split_one_pass->Run(fg)) {
+      MS_LOG(ERROR) << "Run split one pass failed.";
+      return nullptr;
+    }
   }
 
   for (auto &fg : func_graphs_) {

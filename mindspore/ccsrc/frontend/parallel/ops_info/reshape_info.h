@@ -63,6 +63,7 @@ class ReshapeInfo : public OperatorInfo {
                                int64_t in_index, bool is_prev_param);
   Status InitForCostModel(const StrategyPtr &strategy) override;
   Status GenerateStrategies(int64_t stage_id) override;
+  std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
   std::string pre_operator_name() const { return pre_operator_name_; }
   std::string next_operator_name() const { return next_operator_name_; }
@@ -84,7 +85,7 @@ class ReshapeInfo : public OperatorInfo {
   Status GetParameterInput();
   Status ComputeReplaceOp();
   void InferTensorInfoByLayout();
-  void device_number(const StrategyPtr &strategy);
+  void device_number();
   Status InferDefaultLayout(const Shape &shape, TensorLayout *const layout);
 
   int64_t dev_num_;
