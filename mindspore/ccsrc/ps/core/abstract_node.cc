@@ -145,7 +145,8 @@ bool AbstractNode::Send(const enum NodeRole &node_role, const uint32_t &rank_id,
                         int command, const uint32_t &timeout) {
   MS_EXCEPTION_IF_NULL(data);
   if (!CommUtil::ValidateRankId(node_role, rank_id, worker_num_, server_num_)) {
-    MS_LOG(EXCEPTION) << "The node role or rank_id is illegal!";
+    MS_LOG(EXCEPTION) << "The node role or rank_id is illegal, the worker num:" << worker_num_
+                      << ", the server num:" << server_num_;
   }
 
   auto message_meta = std::make_shared<MessageMeta>();
@@ -168,7 +169,8 @@ bool AbstractNode::Send(const NodeRole &node_role, const std::vector<uint32_t> &
   }
   for (size_t it = 0; it < rank_ids.size(); ++it) {
     if (!CommUtil::ValidateRankId(node_role, rank_ids.at(it), worker_num_, server_num_)) {
-      MS_LOG(EXCEPTION) << "The node role or rank_id is illegal!";
+      MS_LOG(EXCEPTION) << "The node role or rank_id is illegal, the worker num:" << worker_num_
+                        << ", the server num:" << server_num_;
     }
 
     auto message_meta = std::make_shared<MessageMeta>();
@@ -193,7 +195,8 @@ bool AbstractNode::Send(const enum NodeRole &node_role, const uint32_t &rank_id,
   MS_EXCEPTION_IF_NULL(message);
   MS_EXCEPTION_IF_NULL(output);
   if (!CommUtil::ValidateRankId(node_role, rank_id, worker_num_, server_num_)) {
-    MS_LOG(EXCEPTION) << "The node role or rank_id is illegal!";
+    MS_LOG(EXCEPTION) << "The node role or rank_id is illegal, the worker num:" << worker_num_
+                      << ", the server num:" << server_num_;
   }
 
   uint64_t request_id = AddMessageTrack(1);
@@ -243,7 +246,8 @@ bool AbstractNode::Send(const NodeRole &node_role, const std::vector<uint32_t> &
 
   for (size_t it = 0; it < size; ++it) {
     if (!CommUtil::ValidateRankId(node_role, rank_ids.at(it), worker_num_, server_num_)) {
-      MS_LOG(EXCEPTION) << "The node role or rank_id is illegal!";
+      MS_LOG(EXCEPTION) << "The node role or rank_id is illegal, the worker num:" << worker_num_
+                        << ", the server num:" << server_num_;
     }
 
     auto message_meta = std::make_shared<MessageMeta>();
@@ -268,7 +272,8 @@ uint64_t AbstractNode::CollectiveSendAsync(const enum NodeRole &node_role, const
                                            size_t size) {
   MS_EXCEPTION_IF_NULL(data);
   if (!CommUtil::ValidateRankId(node_role, rank_id, worker_num_, server_num_)) {
-    MS_LOG(EXCEPTION) << "The node role or rank_id is illegal!";
+    MS_LOG(EXCEPTION) << "The node role or rank_id is illegal, the worker num:" << worker_num_
+                      << ", the server num:" << server_num_;
   }
 
   std::shared_ptr<MessageMeta> message_meta = std::make_shared<MessageMeta>();
@@ -284,7 +289,8 @@ std::pair<uint32_t, uint64_t> AbstractNode::CollectiveReceiveAsync(const enum No
                                                                    const uint32_t &rank_id, VectorPtr *output) {
   MS_EXCEPTION_IF_NULL(output);
   if (!CommUtil::ValidateRankId(node_role, rank_id, worker_num_, server_num_)) {
-    MS_LOG(EXCEPTION) << "The node role or rank_id is illegal!";
+    MS_LOG(EXCEPTION) << "The node role or rank_id is illegal, the worker num:" << worker_num_
+                      << ", the server num:" << server_num_;
   }
 
   receive_callbacks_mutex_.lock();
@@ -434,6 +440,10 @@ void AbstractNode::ProcessSendMetadata(std::shared_ptr<TcpConnection> conn, std:
   MS_EXCEPTION_IF_NULL(data);
   SendMetadataMessage send_meta_message;
   send_meta_message.ParseFromArray(data, size);
+  worker_num_ = send_meta_message.worker_num();
+  server_num_ = send_meta_message.server_num();
+  MS_LOG(WARNING) << "The send metadata worker num:" << worker_num_ << ", server num:" << server_num_;
+
   nodes_address_.clear();
   for (const auto &it : send_meta_message.servers_meta()) {
     nodes_address_[std::make_pair(NodeRole::SERVER, it.rank_id())] = std::make_pair(it.ip(), it.port());
@@ -494,8 +504,9 @@ void AbstractNode::ProcessScaleOut(std::shared_ptr<TcpConnection> conn, std::sha
 
   ScaleOutMessage scale_out_message;
   scale_out_message.ParseFromArray(data, size);
-  worker_num_ = scale_out_message.worker_num();
-  server_num_ = scale_out_message.server_num();
+  int32_t worker_num = scale_out_message.worker_num();
+  int32_t server_num = scale_out_message.server_num();
+  MS_LOG(WARNING) << "The scale out worker num:" << worker_num << ", the server num:" << server_num;
 
   server_->SendMessage(conn, meta, Protos::RAW, data, size);
   on_node_event_message_(ClusterEvent::READY_FOR_SCALE_OUT);
@@ -511,8 +522,9 @@ void AbstractNode::ProcessScaleIn(std::shared_ptr<TcpConnection> conn, std::shar
 
   ScaleInMessage scale_in_message;
   scale_in_message.ParseFromArray(data, size);
-  worker_num_ = scale_in_message.worker_num();
-  server_num_ = scale_in_message.server_num();
+  int32_t worker_num = scale_in_message.worker_num();
+  int32_t server_num = scale_in_message.server_num();
+  MS_LOG(WARNING) << "The scale in worker num:" << worker_num << ", the server num:" << server_num;
   is_current_node_scale_in_ = scale_in_message.is_node_scale_in();
 
   if (is_current_node_scale_in_) {
