@@ -14,7 +14,7 @@
 # ============================================================================
 """hub config."""
 from src.maskrcnn.mask_rcnn_r50 import Mask_Rcnn_Resnet50
-from src.config import config
+from src.model_utils.config import config
 
 def create_network(name, *args, **kwargs):
     if name == "maskrcnn":

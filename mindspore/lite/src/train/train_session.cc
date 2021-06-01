@@ -112,7 +112,7 @@ void TrainSession::FreeWorkSpace() {
   for (auto kernel : this->train_kernels_) {
     static_cast<kernel::InnerKernel *>(kernel->kernel())->FreeWorkspace();
   }
-
+}
 
 int TrainSession::InitCallBack() {
   sched_mix_precision_callback_ = [&](const Model::Node *node) {
