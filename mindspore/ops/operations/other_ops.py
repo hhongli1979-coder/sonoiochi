@@ -16,13 +16,14 @@
 """Other operators."""
 import functools
 from mindspore.common import monad
+from mindspore.common._decorator import deprecated
 from .. import signature as sig
 from ..._checkparam import Validator as validator, Rel
 from ...common import dtype as mstype
 from ..primitive import Primitive, PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register
 
 
-class Assign(PrimitiveWithCheck):
+class Assign(Primitive):
     """
     Assigns `Parameter` with a value.
 
@@ -72,17 +73,13 @@ class Assign(PrimitiveWithCheck):
         self.init_prim_io_names(inputs=['ref', 'value'], outputs=['output'])
         self.add_prim_attr('side_effect_mem', True)
 
-    def check_dtype(self, variable, value):
-        types = mstype.number_type + (mstype.bool_,)
-        if variable != mstype.type_refkey:
-            validator.check_tensor_dtype_valid("variable", variable, types, self.name)
-        validator.check_scalar_or_tensor_types_same({"value": value}, types, self.name)
-
 
 class InplaceAssign(PrimitiveWithInfer):
     """
     Inplace assign `Parameter` with a value.
     This primitive can only use in graph kernel.
+
+    InplaceAssign is deprecated from version 1.3 and will be removed in a future version, use Assign instead.
 
     Inputs:
         - **variable** (Parameter) - The `Parameter`.
@@ -110,7 +107,8 @@ class InplaceAssign(PrimitiveWithInfer):
         >>> net = Net()
         >>> output = net(x)
         >>> print(output)
-   """
+    """
+    @deprecated("1.3", "Assign", False)
     @ prim_attr_register
     def __init__(self):
         self.init_prim_io_names(inputs=['x', 'y', 'z'], outputs=['output'])
@@ -120,6 +118,7 @@ class InplaceAssign(PrimitiveWithInfer):
 
     def infer_dtype(self, x, y, z):
         return z
+
 
 class Load(PrimitiveWithCheck):
     """
@@ -143,6 +142,7 @@ class Load(PrimitiveWithCheck):
     def check_dtype(self, variable):
         if variable != mstype.type_refkey:
             validator.check_tensor_type_same({"variable": variable}, mstype.number_type, self.name)
+
 
 class BoundingBoxEncode(PrimitiveWithInfer):
     """
@@ -359,7 +359,7 @@ class IOU(PrimitiveWithInfer):
         KeyError: When `mode` is not 'iou' or 'iof'.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> iou = ops.IOU()
@@ -478,6 +478,7 @@ class Depend(Primitive):
     def __call__(self, value, expr):
         return value
 
+
 class UpdateState(Primitive):
     """
     UpdateState is used for update side-effect state.
@@ -496,6 +497,7 @@ class UpdateState(Primitive):
 
     def __call__(self, state, expr):
         return state
+
 
 class CheckBprop(PrimitiveWithInfer):
     """

@@ -32,8 +32,8 @@ using mindspore::schema::PrimitiveType_Gather;
 namespace mindspore::kernel {
 
 int GatherOpenCLKernel::CheckSpecs() {
-  if (in_tensors_.size() != 2) {
-    MS_LOG(ERROR) << "GatherOpenCLKernel only supports 2 input Tensor but get " << in_tensors_.size();
+  if (in_tensors_.size() != 3) {
+    MS_LOG(ERROR) << "GatherOpenCLKernel only supports 3 input Tensor but get " << in_tensors_.size();
     return RET_ERROR;
   }
   if (out_tensors_.size() != 1) {
@@ -67,6 +67,10 @@ int GatherOpenCLKernel::CheckSpecs() {
     return RET_ERROR;
   }
   axis_ = *reinterpret_cast<int32_t *>(in_tensors_.at(2)->data_c());
+  if (in_tensors_.at(2)->data_c() == nullptr) {
+    MS_LOG(ERROR) << "GatherOpenCLKernel need Axis.";
+    return RET_ERROR;
+  }
   if (axis_ < 0) {
     axis_ += input_ndim;
   }
@@ -110,7 +114,8 @@ int GatherOpenCLKernel::Prepare() {
 #else
   std::string program_name = "gather";
   ocl_runtime_->LoadSource(program_name, gather_source);
-  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, {}, out_tensors_[0]->data_type());
+  auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
+  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
 #endif
   if (in_tensors_.at(1)->IsConst()) {
     intensor1_is_tensor = false;
@@ -129,7 +134,8 @@ int GatherOpenCLKernel::ConvertTensorToweight() {
   auto allocator = ocl_runtime_->GetAllocator();
   auto indices_tensor = in_tensors_.at(1);
   auto indices_num = indices_tensor->ElementsNum();
-  indices_data_ = reinterpret_cast<int32_t *>(allocator->Malloc(sizeof(int32_t) * indices_num));
+  indices_data_ =
+    reinterpret_cast<int32_t *>(allocator->Malloc(sizeof(int32_t) * indices_num, lite::opencl::MemType::BUF));
   allocator->MapBuffer(indices_data_, CL_MAP_WRITE, nullptr, true);
   if (indices_data_ == nullptr) {
     MS_LOG(ERROR) << "Memory allocation failed";
@@ -143,7 +149,7 @@ int GatherOpenCLKernel::ConvertTensorToweight() {
     }
   } else {
     MS_LOG(ERROR) << "Gather Only supported The DataType Of Intensor1 is Int32  "
-                  << " But Your Type is :" << data_type;
+                  << " But Your type is :" << data_type;
     return RET_ERROR;
   }
   allocator->UnmapBuffer(indices_data_);
@@ -154,7 +160,8 @@ int GatherOpenCLKernel::InitWeights() {
   auto indices_tensor = in_tensors_.at(1);
   auto indices_num = indices_tensor->ElementsNum();
   auto allocator = ocl_runtime_->GetAllocator();
-  indices_data_ = reinterpret_cast<int32_t *>(allocator->Malloc(sizeof(int32_t) * indices_num));
+  indices_data_ =
+    reinterpret_cast<int32_t *>(allocator->Malloc(sizeof(int32_t) * indices_num, lite::opencl::MemType::BUF));
   if (indices_data_ == nullptr) {
     MS_LOG(ERROR) << "Memory allocation failed";
     return RET_ERROR;
@@ -182,6 +189,17 @@ int GatherOpenCLKernel::InitWeights() {
   return RET_OK;
 }
 
+int GatherOpenCLKernel::PreProcess() {
+  if (!InferShapeDone()) {
+    auto indices_tensor = in_tensors_[1];
+    if (!indices_tensor->IsConst()) {
+      ocl_runtime_->SyncCommandQueue();
+      indices_tensor->MutableData();
+    }
+  }
+  return OpenCLKernel::PreProcess();
+}
+
 int GatherOpenCLKernel::Run() {
   MS_LOG(DEBUG) << this->name() << " Running! ";
   if (intensor1_is_tensor) {
@@ -196,5 +214,6 @@ int GatherOpenCLKernel::Run() {
 
 REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Gather, OpenCLKernelCreator<GatherOpenCLKernel>);
 REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Gather, OpenCLKernelCreator<GatherOpenCLKernel>);
+REG_KERNEL(kGPU, kNumberTypeInt32, PrimitiveType_Gather, OpenCLKernelCreator<GatherOpenCLKernel>);
 
 }  // namespace mindspore::kernel

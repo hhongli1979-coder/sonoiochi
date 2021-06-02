@@ -18,6 +18,8 @@ from mindspore import nn
 from mindspore import Tensor
 from mindspore.ops import composite as C
 from mindspore import context
+from mindspore.ops import functional as F
+from mindspore.common.parameter import Parameter
 
 context.set_context(mode=context.GRAPH_MODE, save_graphs=False, device_target="Ascend")
 
@@ -28,6 +30,7 @@ class ForwardNet(nn.Cell):
         self.max_cycles = max_cycles
         self.i = Tensor(np.array(0), mstype.int32)
         self.zero = Tensor(np.array(0), mstype.int32)
+        self.weight = Parameter(Tensor(np.array(0), mstype.int32))
 
     def construct(self, x, y):
         i = self.i
@@ -35,15 +38,18 @@ class ForwardNet(nn.Cell):
         while i < self.max_cycles:
             if out <= 20:
                 out = x * y + out
+                # use F.Assign will throw NameSpace error.
+                F.assign(self.weight, i)
+                self.weight = i
             i = i + 1
-        return out
+        return out, self.weight
 
 
 class BackwardNet(nn.Cell):
     def __init__(self, net):
         super(BackwardNet, self).__init__(auto_prefix=False)
         self.forward_net = net
-        self.grad = C.GradOperation()
+        self.grad = C.GradOperation(get_all=True)
 
     def construct(self, *inputs):
         grads = self.grad(self.forward_net)(*inputs)
@@ -51,17 +57,30 @@ class BackwardNet(nn.Cell):
 
 
 def test_forward():
+    # Graph Mode
+    context.set_context(mode=context.GRAPH_MODE)
     x = Tensor(np.array(1), mstype.int32)
     y = Tensor(np.array(3), mstype.int32)
-    forward_net = ForwardNet(max_cycles=10)
-    out = forward_net(x, y)
-    print("forward out:", out)
+    graph_forward_net = ForwardNet(max_cycles=10)
+    graph_mode_out = graph_forward_net(x, y)
+    # Pynative Mode
+    context.set_context(mode=context.PYNATIVE_MODE)
+    pynative_forward_net = ForwardNet(max_cycles=10)
+    pynative_mode_out = pynative_forward_net(x, y)
+    assert graph_mode_out == pynative_mode_out
 
 
 def test_backward():
+    # Graph Mode
+    context.set_context(mode=context.GRAPH_MODE)
     x = Tensor(np.array(1), mstype.int32)
     y = Tensor(np.array(3), mstype.int32)
-    forward_net = ForwardNet(max_cycles=10)
-    backward_net = BackwardNet(forward_net)
-    grads = backward_net(x, y)
-    print("grads:", grads)
+    graph_forward_net = ForwardNet(max_cycles=10)
+    graph_backward_net = BackwardNet(graph_forward_net)
+    graph_mode_grads = graph_backward_net(x, y)
+    # Pynative Mode
+    context.set_context(mode=context.PYNATIVE_MODE)
+    pynative_forward_net = ForwardNet(max_cycles=10)
+    pynative_backward_net = BackwardNet(pynative_forward_net)
+    pynative_mode_grads = pynative_backward_net(x, y)
+    assert graph_mode_grads == pynative_mode_grads

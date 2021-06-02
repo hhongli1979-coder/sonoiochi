@@ -42,7 +42,8 @@ AbstractBasePtr InferImplPooling(const AnalysisEnginePtr &, const PrimitivePtr &
 
   ShapePtr input_shape = dyn_cast<Shape>(input_tensor->GetShapeTrack());  // NCHW
   MS_EXCEPTION_IF_NULL(input_shape);
-  if (input_shape->shape().size() != 4) {
+  const size_t input_shape_size = 4;
+  if (input_shape->shape().size() != input_shape_size) {
     MS_LOG(EXCEPTION) << "Pooling input should be a 4-D tensor.";
   }
   int64_t h_input = input_shape->shape()[2];
@@ -140,23 +141,6 @@ void FusedBatchNormCheckDim(const PrimitivePtr &primitive, const AbstractBasePtr
   }
 }
 
-AbstractBasePtr InferImplSparseSoftmaxCrossEntropyWithLogits(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                                             const AbstractBasePtrList &args_spec_list) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto is_grad = GetValue<bool>(primitive->GetAttr("is_grad"));
-  CheckArgsSize(primitive->name(), args_spec_list, 2);
-  std::shared_ptr<BaseShape> shape = std::make_shared<abstract::Shape>(std::vector<int64_t>{});
-  MS_EXCEPTION_IF_NULL(args_spec_list[0]);
-  if (is_grad) {
-    shape = args_spec_list[0]->BuildShape();
-  }
-  auto type = args_spec_list[0]->BuildType();
-  MS_EXCEPTION_IF_NULL(type);
-  auto type_tensor = type->cast<TensorTypePtr>();
-  MS_EXCEPTION_IF_NULL(type_tensor);
-  return std::make_shared<abstract::AbstractTensor>(type_tensor->element(), shape);
-}
-
 AbstractBasePtr InferImplBatchNorm(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const AbstractBasePtrList &args_spec_list) {
   // Inputs: five tensors(x, gamma, beta, mean, variance).
@@ -214,19 +198,6 @@ AbstractBasePtr InferImplBatchNorm(const AnalysisEnginePtr &, const PrimitivePtr
   return std::make_shared<AbstractTuple>(rets);
 }
 
-AbstractBasePtr InferImplReluGrad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                  const AbstractBasePtrList &args_spec_list) {
-  // Inputs: two tensors(y_backprop, x).
-  const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
-  auto dout = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
-  auto out = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
-  (void)CheckDtypeSame(op_name, out, dout);
-  (void)CheckShapeSame(op_name, out, dout);
-
-  return out->Broaden();
-}
-
 AbstractBasePtr InferImplFusedSparseAdam(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                          const AbstractBasePtrList &args_spec_list) {
   // the output is useless, so we dont have to focus on the output shape
@@ -247,28 +218,28 @@ void Conv2DPadFunction(std::vector<int64_t> *output_hw, std::vector<int64_t> *pa
                        const std::vector<int64_t> &dilation, const int64_t &pad_mode,
                        const std::vector<int64_t> &padding) {
   if (pad_mode == PadMode::VALID) {
-    output_hw->push_back(std::ceil(((x_h * 1.0) - dilation[0] * (kernel[0] - 1)) / stride[0]));
-    output_hw->push_back(std::ceil(((x_w * 1.0) - dilation[1] * (kernel[1] - 1)) / stride[1]));
-    pad_list->insert(pad_list->begin(), 4, 0);
+    output_hw->push_back(static_cast<int64_t>(std::ceil(((x_h * 1.0) - dilation[0] * (kernel[0] - 1)) / stride[0])));
+    output_hw->push_back(static_cast<int64_t>(std::ceil(((x_w * 1.0) - dilation[1] * (kernel[1] - 1)) / stride[1])));
+    (void)pad_list->insert(pad_list->begin(), 4, 0);
   } else if (pad_mode == PadMode::SAME) {
-    output_hw->push_back(std::ceil((x_h * 1.0) / stride[0]));
-    output_hw->push_back(std::ceil((x_w * 1.0) / stride[1]));
+    output_hw->push_back(static_cast<int64_t>(std::ceil((x_h * 1.0) / stride[0])));
+    output_hw->push_back(static_cast<int64_t>(std::ceil((x_w * 1.0) / stride[1])));
     int64_t pad_needed_h = (output_hw->at(0) - 1) * stride[0] + dilation[0] * (kernel[0] - 1) + 1 - x_h;
     pad_needed_h = std::max((int64_t)0, pad_needed_h);
-    pad_list->push_back(std::floor(pad_needed_h / 2));
+    pad_list->push_back(static_cast<int64_t>(std::floor(pad_needed_h / 2)));
     pad_list->push_back(pad_needed_h - pad_list->at(0));
     int64_t pad_needed_w = (output_hw->at(1) - 1) * stride[1] + dilation[1] * (kernel[1] - 1) + 1 - x_w;
     pad_needed_w = std::max((int64_t)0, pad_needed_w);
-    pad_list->push_back(std::floor(pad_needed_w / 2));
+    pad_list->push_back(static_cast<int64_t>(std::floor(pad_needed_w / 2)));
     pad_list->push_back(pad_needed_w - pad_list->at(2));
   } else if (pad_mode == PadMode::PAD) {
-    pad_list->insert(pad_list->begin(), padding.begin(), padding.end());
-    output_hw->push_back(std::floor(
-      1 +
-      ((x_h * 1.0) + pad_list->at(0) + pad_list->at(1) - kernel[0] - (kernel[0] - 1) * (dilation[0] - 1)) / stride[0]));
-    output_hw->push_back(std::floor(
-      1 +
-      ((x_w * 1.0) + pad_list->at(2) + pad_list->at(3) - kernel[1] - (kernel[1] - 1) * (dilation[1] - 1)) / stride[1]));
+    (void)pad_list->insert(pad_list->begin(), padding.begin(), padding.end());
+    output_hw->push_back(static_cast<int64_t>(std::floor(
+      1 + ((x_h * 1.0) + pad_list->at(0) + pad_list->at(1) - kernel[0] - (kernel[0] - 1) * (dilation[0] - 1)) /
+            stride[0])));
+    output_hw->push_back(static_cast<int64_t>(std::floor(
+      1 + ((x_w * 1.0) + pad_list->at(2) + pad_list->at(3) - kernel[1] - (kernel[1] - 1) * (dilation[1] - 1)) /
+            stride[1])));
   }
 }
 
@@ -296,10 +267,10 @@ AbstractBasePtr InferImplConv2D(const AnalysisEnginePtr &, const PrimitivePtr &p
   CheckShapeAnyAndPositive(op_name + " w_shape", w_shape);
   CheckShapeAllPositive(op_name + " w_min_shape", w_min_shape);
   CheckShapeAllPositive(op_name + " w_max_shape", w_max_shape);
-  const int64_t n_axis = 0;
-  int64_t c_axis = 1;
-  int64_t h_axis = 2;
-  int64_t w_axis = 3;
+  const uint64_t n_axis = 0;
+  uint64_t c_axis = 1;
+  uint64_t h_axis = 2;
+  uint64_t w_axis = 3;
   int64_t data_format = GetAndCheckFormat(primitive->GetAttr("format"));
   if (data_format == Format::NHWC) {
     c_axis = 3;
@@ -399,7 +370,7 @@ AbstractBasePtr InferImplBiasAdd(const AnalysisEnginePtr &, const PrimitivePtr &
     MS_LOG(EXCEPTION) << "BiasAdd shape error, data format is " << data_format
                       << ", got bias_shape[0]: " << bias_shape[0] << ", x_channel: " << x_channel << ".";
   }
-  (void)CheckMinMaxShape(x_shape, &x_min_shape, &x_max_shape);
+  CheckMinMaxShape(x_shape, &x_min_shape, &x_max_shape);
   return std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(x_shape, x_min_shape, x_max_shape));
 }
 
@@ -426,11 +397,27 @@ AbstractBasePtr InferImplBiasAddGrad(const AnalysisEnginePtr &, const PrimitiveP
   return ret;
 }
 
-AbstractBasePtr InferImplRelu(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                              const AbstractBasePtrList &args_spec_list) {
+AbstractBasePtr InferImplHSigmoid(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                  const AbstractBasePtrList &args_spec_list) {
   // Inputs: a tensor.
   CheckArgsSize(primitive->name(), args_spec_list, 1);
+  // add check, types other than half and float are from cpu
+  auto tensor = CheckArg<AbstractTensor>(primitive->name(), args_spec_list, 0);
+  (void)CheckTensorDType(tensor, {kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32}, "Input of HSigmoid should be %s");
   return args_spec_list[0]->Broaden();
+}
+
+AbstractBasePtr InferImplHSigmoidGrad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                      const AbstractBasePtrList &args_spec_list) {
+  // Inputs: a tensor.
+  CheckArgsSize(primitive->name(), args_spec_list, 2);
+  // add check, types other than half and float are from cpu
+  auto dout = CheckArg<AbstractTensor>(primitive->name(), args_spec_list, 0);
+  auto x = CheckArg<AbstractTensor>(primitive->name(), args_spec_list, 1);
+  (void)CheckTensorDType(dout, {kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32},
+                         "Dout of HSigmoidGrad should be %s");
+  (void)CheckTensorDType(x, {kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32}, "X of HSigmoidGrad should be %s");
+  return args_spec_list[1]->Broaden();
 }
 
 AbstractBasePtr InferImplBpropCut(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -440,93 +427,6 @@ AbstractBasePtr InferImplBpropCut(const AnalysisEnginePtr &, const PrimitivePtr 
   for (size_t i = 0; i < args_spec_list.size() - 2; i++) {
     args_list.push_back(args_spec_list[i]->Broaden());
   }
-  return std::make_shared<AbstractTuple>(args_list);
-}
-
-AbstractBasePtr InferImplLayerNorm(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                   const AbstractBasePtrList &args_spec_list) {
-  // Inputs: three tensors(x, gamma, beta).
-  // outputs: y, mean, variance
-  const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 3);
-  auto input_x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
-  auto input_shape = input_x->shape();
-  auto const &input_shape_list = input_shape->shape();
-  const size_t input_rank = input_shape_list.size();
-  if (input_rank == 0) {
-    MS_LOG(EXCEPTION) << "input_rank should not be zero";
-  }
-
-  // begin_norm_axis and begin_params_axis should be smaller than the size of input_x and >= -1
-  ValuePtr bna_ptr = primitive->GetAttr("begin_norm_axis");
-  int64_t begin_norm_axis = CheckAxis(op_name, bna_ptr, -1, SizeToLong(input_rank) - 1);
-
-  ValuePtr bpa_ptr = primitive->GetAttr("begin_params_axis");
-  int64_t begin_params_axis = CheckAxis(op_name, bpa_ptr, -1, SizeToLong(input_rank) - 1);
-  begin_params_axis = GetPositiveAxis(begin_params_axis, input_rank);
-
-  // the beta and gama shape should be x_shape[begin_params_axis:]
-  auto tensor = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
-  auto gamma = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
-  auto beta = CheckArg<AbstractTensor>(op_name, args_spec_list, 2);
-  (void)CheckTensorDType(tensor, {kFloat16, kFloat32}, "input 0 of LayerNorm should be %s");
-  (void)CheckTensorDType(gamma, {kFloat16, kFloat32}, "input 1 of LayerNorm should be %s");
-  (void)CheckTensorDType(beta, {kFloat16, kFloat32}, "input 2 of LayerNorm should be %s");
-  auto gamma_shape = dyn_cast<Shape>(gamma->BuildShape());
-  auto beta_shape = dyn_cast<Shape>(beta->BuildShape());
-  MS_EXCEPTION_IF_NULL(gamma_shape);
-  MS_EXCEPTION_IF_NULL(beta_shape);
-
-  auto const &gamma_shape_list = gamma_shape->shape();
-  auto const &beta_shape_list = beta_shape->shape();
-  if (gamma_shape_list.empty() || beta_shape_list.empty()) {
-    MS_LOG(EXCEPTION) << "LayerNorm evaluator gamma or beta is a AbstractScalar that is not support.";
-  }
-
-  size_t begin_params_axis_u = LongToSize(begin_params_axis);
-  if ((begin_params_axis_u > input_shape_list.size()) ||
-      (gamma_shape_list.size() + begin_params_axis_u < input_shape_list.size()) ||
-      (beta_shape_list.size() + begin_params_axis_u < input_shape_list.size())) {
-    MS_LOG(EXCEPTION) << "Gamma and beta shape get wrong size.";
-  }
-  for (size_t i = begin_params_axis_u; i < input_shape_list.size(); ++i) {
-    size_t gamma_beta_shape_dim = i - begin_params_axis_u;
-    if ((gamma_shape_list[gamma_beta_shape_dim] != input_shape_list[i]) ||
-        (beta_shape_list[gamma_beta_shape_dim] != input_shape_list[i])) {
-      MS_LOG(EXCEPTION) << "Gamma or beta shape not match input shape, input_shape=" << input_shape->ToString()
-                        << ", gamma_shape=" << gamma_shape->ToString() << ", beta_shape=" << beta_shape->ToString();
-    }
-  }
-
-  auto mean_var_shape_value = input_shape->shape();
-  if (begin_norm_axis == -1) {
-    mean_var_shape_value[input_rank - 1] = 1;
-  } else {
-    for (size_t i = begin_norm_axis; i < input_rank; ++i) {
-      mean_var_shape_value[i] = 1;
-    }
-  }
-
-  auto mean = input_x->Broaden();
-  mean->set_shape(std::make_shared<Shape>(mean_var_shape_value));
-  auto var = input_x->Broaden();
-  var->set_shape(std::make_shared<Shape>(mean_var_shape_value));
-
-  AbstractBasePtrList args_list({input_x->Broaden(), mean, var});
-  return std::make_shared<AbstractTuple>(args_list);
-}
-
-AbstractBasePtr InferImplLayerNormGrad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                       const AbstractBasePtrList &args_spec_list) {
-  // Inputs: five tensors(y_backprob, x, variance, mean, gamma).
-  // Outputs: x_backprob, gamma_backprob, beta_backprob
-  CheckArgsSize(primitive->name(), args_spec_list, 5);
-
-  auto x_backprob = args_spec_list[0]->Broaden();
-  auto gamma_backprob = args_spec_list[4]->Broaden();
-  auto beta_backprob = args_spec_list[4]->Broaden();
-
-  AbstractBasePtrList args_list({x_backprob, gamma_backprob, beta_backprob});
   return std::make_shared<AbstractTuple>(args_list);
 }
 
@@ -540,61 +440,11 @@ AbstractBasePtr InferImplDropout(const AnalysisEnginePtr &, const PrimitivePtr &
   ShapeVector shape = x->shape()->shape();
   ShapeVector min_shape = x->shape()->min_shape();
   ShapeVector max_shape = x->shape()->max_shape();
-  (void)CheckMinMaxShape(shape, &min_shape, &max_shape);
+  CheckMinMaxShape(shape, &min_shape, &max_shape);
   auto output_shape =
     std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(shape, min_shape, max_shape));
   AbstractBasePtrList ret = {output_shape, output_shape};
   return std::make_shared<AbstractTuple>(ret);
-}
-
-AbstractBasePtr InferImplDropoutGenMask(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                        const AbstractBasePtrList &args_spec_list) {
-  // Inputs: a tuple and a tensor.
-  // Outputs: mask.
-  const std::string op_name = primitive->name();
-  CheckRequiredArgsSize(op_name, args_spec_list, 2);
-  AbstractTuplePtr x_shape = CheckArg<AbstractTuple>(op_name, args_spec_list, 0);
-  AbstractTensorPtr keep_prob = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
-
-  TypePtr prob_type = keep_prob->element()->BuildType();
-  if ((prob_type->type_id() != kNumberTypeFloat16) && (prob_type->type_id() != kNumberTypeFloat32)) {
-    MS_LOG(EXCEPTION) << op_name << " keep_prob type should be float16 or float32, but " << prob_type->ToString()
-                      << ".";
-  }
-
-  auto x_shape_data = x_shape->elements();
-  int64_t count = 1;
-  for (std::size_t i = 0; i < x_shape->size(); ++i) {
-    auto value_track = x_shape_data[i]->GetValueTrack();
-    MS_EXCEPTION_IF_NULL(value_track);
-    int64_t e_value = 0;
-    if (value_track->isa<Int64Imm>()) {
-      e_value = GetValue<int64_t>(value_track);
-    } else {
-      MS_LOG(EXCEPTION) << "DropOutGenMask input x_shape elements is not int64 or int32, but "
-                        << value_track->ToString() << ".";
-    }
-
-    if (e_value <= 0) {
-      MS_LOG(EXCEPTION) << "DropOutGenMask product of x_shape should be > 0";
-    }
-    if (std::numeric_limits<int64_t>::max() / count / e_value < 1) {
-      MS_LOG(EXCEPTION) << "integer multiply integer overflow";
-    }
-    count = count * e_value;
-  }
-
-  // convert to bytes(8 bits) mask, using round up
-  int64_t n128s = count / 128;
-  if ((count % 128) != 0) {
-    n128s++;
-  }
-  int64_t bytes_count = n128s * 16;
-  std::vector<int64_t> shape_y{bytes_count};
-
-  primitive->set_attr("T", kInt32);
-  return std::make_shared<AbstractTensor>(std::make_shared<AbstractScalar>(kAnyValue, kUInt8),
-                                          std::make_shared<Shape>(std::vector<int64_t>{shape_y}));
 }
 
 AbstractBasePtr InferImplSparseApplyFtrl(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -611,7 +461,8 @@ AbstractBasePtr InferImplSparseApplyProximalAdagrad(const AnalysisEnginePtr &, c
                                                     const AbstractBasePtrList &args_spec_list) {
   CheckRequiredArgsSize(primitive->name(), args_spec_list, 7);
   AbstractBasePtrList elements;
-  for (size_t i = 0; i < 2; ++i) {
+  const size_t args_size = 2;
+  for (size_t i = 0; i < args_size; ++i) {
     elements.push_back(args_spec_list[i]->Clone()->Broaden());
   }
   return std::make_shared<AbstractTuple>(elements);
@@ -703,7 +554,8 @@ AbstractBasePtr InferImplComputeAccidentalHits(const AnalysisEnginePtr &, const 
   AbstractTensorPtr input = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
 
   auto shape = input->shape();
-  if (shape->shape().size() != 2) {
+  const size_t shape_size = 2;
+  if (shape->shape().size() != shape_size) {
     MS_LOG(EXCEPTION) << "Rank of " << op_name << "'s input must be 2.";
   }
   ShapeVector indices_shape = {Shape::SHP_ANY};

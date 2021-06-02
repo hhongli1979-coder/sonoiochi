@@ -48,8 +48,8 @@ constexpr static uint32_t kLocalClientSupport = 1;
 constexpr static uint32_t kDataIsInSharedMemory = 2;
 /// \brief Size of each message used in message queue.
 constexpr static int32_t kSharedMessageSize = 2048;
-/// \brief Prefix for default cache spilling path and log path
-const char kDefaultPathPrefix[] = "/tmp/mindspore/cache";
+/// \brief The default common path for all users
+const char kDefaultCommonPath[] = "/tmp/mindspore/";
 
 /// \brief State of CacheService at the server.
 enum class CacheServiceState : int8_t {
@@ -69,11 +69,27 @@ inline void Status2CacheReply(const Status &rc, CacheReply *reply) {
   reply->set_rc(static_cast<int32_t>(rc.StatusCode()));
   reply->set_msg(rc.ToString());
 }
+
+/// Return the default cache path for a user
+inline std::string DefaultUserDir() {
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
+  char user[LOGIN_NAME_MAX];
+  int rc = getlogin_r(user, sizeof(user));
+  if (rc == 0) {
+    return kDefaultCommonPath + std::string(user);
+  } else {
+    return kDefaultCommonPath;
+  }
+#else
+  return kDefaultCommonPath;
+#endif
+}
+
 /// \brief Generate the unix socket file we use on both client/server side given a tcp/ip port number
 /// \param port
 /// \return unix socket url
 inline std::string PortToUnixSocketPath(int port) {
-  return kDefaultPathPrefix + std::string("/cache_server_p") + std::to_string(port);
+  return DefaultUserDir() + std::string("/cache_server_p") + std::to_string(port);
 }
 
 /// \brief Round up to the next 4k
@@ -92,8 +108,7 @@ using numa_id_t = int32_t;
 using cpu_id_t = int32_t;
 
 /// Return the default log dir for cache
-inline std::string DefaultLogDir() { return kDefaultPathPrefix + std::string("/log"); }
-
+inline std::string DefaultLogDir() { return DefaultUserDir() + std::string("/cache/log"); }
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_CACHE_COMMON_H_

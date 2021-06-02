@@ -46,7 +46,7 @@ int PReluOpenCLKernel::InitWeights() {
     int C_ = weight_tensor->ElementsNum();
     auto sizeof_FLT = enable_fp16_ ? sizeof(float16_t) : sizeof(float);
     size_t weight_size = UP_ROUND(C_, C4NUM) * sizeof_FLT;
-    weight_vector_ = allocator->Malloc(weight_size);
+    weight_vector_ = allocator->Malloc(weight_size, lite::opencl::MemType::BUF);
     allocator->MapBuffer(weight_vector_, CL_MAP_WRITE, nullptr, true);
     memset(weight_vector_, 0x00, weight_size);
     if (weight_tensor->data_type() == kNumberTypeFloat16) {
@@ -130,7 +130,8 @@ int PReluOpenCLKernel::Prepare() {
   std::string program_name = "PRelu";
   std::string kernel_name = "PRelu_" + std::string(weight_is_scalar ? "scalar" : "vector");
   ocl_runtime_->LoadSource(program_name, source);
-  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name);
+  auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
+  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
   InitWeights();
   MS_LOG(DEBUG) << program_name << " init Done!";
   MS_LOG(DEBUG) << "kernel_name=: " << kernel_name << " init Done!";

@@ -19,7 +19,7 @@
 
 #include <vector>
 #include <string>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
 #include "nnacl/fp32/one_hot_fp32.h"
 
@@ -43,6 +43,7 @@ class OneHotOpenCLKernel : public OpenCLKernel {
   int axis_{0};
   GpuTensorInfo in_shape_;
   GpuTensorInfo out_shape_;
+  OneHotParameter *param_;
 };
 }  // namespace mindspore::kernel
 

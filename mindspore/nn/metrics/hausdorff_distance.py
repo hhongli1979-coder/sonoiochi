@@ -20,7 +20,7 @@ from scipy.ndimage import morphology
 import numpy as np
 from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator as validator
-from .metric import Metric
+from .metric import Metric, rearrange_inputs
 
 
 class _ROISpatialData(metaclass=ABCMeta):
@@ -249,6 +249,7 @@ class HausdorffDistance(Metric):
         self.y_edges = 0
         self._is_update = False
 
+    @rearrange_inputs
     def update(self, *inputs):
         """
         Updates the internal evaluation result 'y_pred', 'y' and 'label_idx'.
@@ -258,7 +259,7 @@ class HausdorffDistance(Metric):
                     predicted binary image. 'y' is the actual binary image. 'label_idx', the data type of `label_idx`
                     is int.
 
-         Raises:
+        Raises:
             ValueError: If the number of the inputs is not 3.
         """
         self._is_update = True
@@ -287,6 +288,12 @@ class HausdorffDistance(Metric):
     def eval(self):
         """
         Calculate the no-directed or directed Hausdorff distance.
+
+        Returns:
+             A float with hausdorff_distance.
+
+        Raises:
+            RuntimeError: If the update method is not called first, an error will be reported.
         """
         if self._is_update is False:
             raise RuntimeError('Call the update method before calling eval.')

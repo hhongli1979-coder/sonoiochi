@@ -71,7 +71,6 @@ enum MsCtxParam : unsigned {
   MS_CTX_ENABLE_GRAPH_KERNEL,
   MS_CTX_ENABLE_HCCL,
   MS_CTX_ENABLE_LOOP_SINK,
-  MS_CTX_ENABLE_MEM_REUSE,
   MS_CTX_ENABLE_PYNATIVE_HOOK,
   MS_CTX_ENABLE_PYNATIVE_INFER,
   MS_CTX_ENABLE_REDUCE_PRECISION,
@@ -119,6 +118,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_ENV_CONFIG_PATH,
   MS_CTX_TUNE_MODE,
   MS_CTX_GRAPH_KERNEL_FLAGS,
+  MS_CTX_INFER_PRECISION_MODE,  // GPU inference precision mode configured by Serving or Unify API.
   MS_CTX_TYPE_STRING_END,
 
   // parameter numbers of each type

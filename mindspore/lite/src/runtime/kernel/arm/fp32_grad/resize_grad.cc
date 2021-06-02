@@ -71,9 +71,9 @@ int ResizeGradCPUKernel::Execute(int task_id) {
   auto channel = in_tensors_.at(0)->Channel();
 
   if (param->method == static_cast<int>(schema::ResizeMethod_NEAREST)) {
-    ResizeNearestNeighborGrad(in_addr, out_addr, batch_size, channel, param);
+    ResizeNearestNeighborGrad(in_addr, out_addr, batch_size, channel, in_tensors_.at(0)->format(), param);
   } else {
-    ResizeBiLinearGrad(in_addr, out_addr, batch_size, channel, param);
+    ResizeBiLinearGrad(in_addr, out_addr, batch_size, channel, in_tensors_.at(0)->format(), param);
   }
   return RET_OK;
 }
@@ -93,7 +93,7 @@ int ResizeGradCPUKernel::Run() {
   size_t elem_number = out_tensors_.at(0)->ElementsNum();
   std::fill(out_addr, out_addr + elem_number, 0.f);
   int error_code =
-    ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, ResizeGradRun, this, 1);
+    static_cast<const lite::InnerContext *>(this->context_)->thread_pool_->ParallelLaunch(ResizeGradRun, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "ResizeGradCPUKernel function error error_code[" << error_code << "]";
     return RET_ERROR;

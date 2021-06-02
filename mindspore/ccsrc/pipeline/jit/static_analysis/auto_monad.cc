@@ -32,9 +32,9 @@
 #include "base/core_ops.h"
 #include "abstract/abstract_value.h"
 
-namespace mindspore::pipeline {
+namespace mindspore {
+namespace pipeline {
 namespace {  // namespace anonymous
-
 using ClassTypePtr = std::shared_ptr<parse::ClassType>;
 using RefInputs = OrderedMap<AnfNodePtr, std::vector<size_t>>;
 
@@ -66,7 +66,7 @@ AnfNodePtr AddMonadParameter(const FuncGraphPtr &func_graph, const std::string &
   // If io monad parameter added before u monad parameter, should insert u monad before io monad in parameters
   if (io_monad_location != params_size && abs->isa<abstract::AbstractUMonad>()) {
     std::vector<AnfNodePtr> params = func_graph->parameters();
-    params.insert(params.begin() + io_monad_location, para);
+    (void)params.insert(params.begin() + SizeToInt(io_monad_location), para);
     func_graph->set_parameters(params);
   } else {
     func_graph->add_parameter(para);
@@ -216,7 +216,7 @@ class SccFinder {
   explicit SccFinder(FuncGraphPtr root) : root_(root) {}
   ~SccFinder() = default;
   void Run() { (void)Search(root_); }
-  const SccMap &scc_map() { return scc_map_; }
+  const SccMap &scc_map() const { return scc_map_; }
 
  private:
   // Save state of a func graph.
@@ -327,7 +327,7 @@ class SideEffectFinder {
     HandleSwitchLayerCalls();
   }
 
-  void UpdateOrderLists() {
+  void UpdateOrderLists() const {
     // Some cnodes used in current func graph but belong to other func graph, we have to
     // insert them into order list so that we can handle side effects for them.
     UpdateOrderList(root_);
@@ -434,7 +434,7 @@ class SideEffectFinder {
       // Setup branches according the merged effect info.
       SetupEffectBranches(info, branches);
       // Save the switch_layer call, so that we can add monad argument for it if need.
-      auto &call = switch_layer_calls.emplace_back();
+      auto &call = switch_layer_calls_.emplace_back();
       call.caller = caller_;
       call.effect_info = info;
       call.branches = move(branches);
@@ -443,7 +443,7 @@ class SideEffectFinder {
   }
 
   void HandleSwitchLayerCalls() {
-    for (auto &call : switch_layer_calls) {
+    for (auto &call : switch_layer_calls_) {
       const auto &info = call.effect_info;
       const auto &branches = call.branches;
       auto new_info = MergeEffectInfo(branches);
@@ -591,6 +591,10 @@ class SideEffectFinder {
     if (func_graph != nullptr) {
       return TraceTupleEffectInfo(func_graph->output(), tuple_indexes);
     }
+    // Tuple returned from a Switch call.
+    if (cnode->size() == 1 && IsPrimitiveCNode(cnode->input(0), prim::kPrimSwitch)) {
+      return TraceTupleFromSwitch(cnode->input(0)->cast<CNodePtr>(), *tuple_indexes);
+    }
     // Tuple is returned from J().
     //   %1 = J(primal)
     //   tuple = %1(args)
@@ -601,6 +605,18 @@ class SideEffectFinder {
     // Rare case.
     MS_LOG(WARNING) << "Tuple untraceable from: " << cnode->DebugString(2);
     return {EffectInfo::kDetected, false, false, false};
+  }
+
+  // Trace effect info from a Switch node that output is a tuple.
+  EffectInfo TraceTupleFromSwitch(const CNodePtr &switch_cnode, const std::stack<int64_t> &tuple_indexes) {
+    auto branches = GetSwitchBranches(switch_cnode);
+    EffectInfo info = {EffectInfo::kDetected, false, false, false};
+    for (auto &branch : branches) {
+      auto tuple_indexes_copy = tuple_indexes;
+      EffectInfo branch_info = TraceTupleEffectInfo(branch->output(), &tuple_indexes_copy);
+      info.Merge(branch_info);
+    }
+    return info;
   }
 
   // Setup all branches according the effect info.
@@ -860,13 +876,13 @@ class SideEffectFinder {
   const SccPtr &GetScc(const FuncGraphPtr &func_graph) const {
     auto found = scc_map_.find(func_graph);
     if (found == scc_map_.end()) {
-      MS_LOG(EXCEPTION) << "SCC not found for " << func_graph->ToString() << "." << func_graph->debug_info()->get_id();
+      MS_LOG(EXCEPTION) << "SCC not found for " << func_graph->ToString();
     }
     return found->second;
   }
 
   // Set effect info for all member graphs in the SCC.
-  void SetSccEffectInfo(const SccPtr &scc, const EffectInfo &info) {
+  void SetSccEffectInfo(const SccPtr &scc, const EffectInfo &info) const {
     for (auto &g : *scc) {
       g->SetEffectInfo(info);
     }
@@ -1003,7 +1019,7 @@ class SideEffectFinder {
 
   // switch_layer_calls save all switch_layer calls, so that
   // we can check whether monad argument should be added for them.
-  std::vector<SwitchLayerCall> switch_layer_calls;
+  std::vector<SwitchLayerCall> switch_layer_calls_;
 };  // class SideEffectFinder
 
 // --------------------------------------------------------------------
@@ -1051,7 +1067,7 @@ class AutoMonadConverter {
   }
 
   // Gets effect info for a cnode.
-  const EffectInfo &GetEffectInfo(const CNodePtr &cnode) {
+  const EffectInfo &GetEffectInfo(const CNodePtr &cnode) const {
     auto &effect_info = cnode->GetEffectInfo();
     if (effect_info.state != EffectInfo::kDetected) {
       // Effect info should have been set by SideEffectFinder.
@@ -1100,7 +1116,7 @@ class AutoMonadConverter {
   //          return output
   //
   //   To:    return output
-  void ClearIsolatedNodes() {
+  void ClearIsolatedNodes() const {
     auto output = GetGraphOutput();
     if (IsPrimitiveCNode(output, prim::kPrimDepend) &&
         IsPrimitiveCNode(output->cast<CNodePtr>()->input(2), prim::kPrimStopGradient)) {
@@ -1268,7 +1284,7 @@ class AutoMonadConverter {
     manager_->AddEdge(cnode, monad);
   }
 
-  void InsertStateDepends() {
+  void InsertStateDepends() const {
     if (u_) {
       // Insert Depend node for UMonad,
       // Gradient is required for memory side effects.
@@ -1280,7 +1296,7 @@ class AutoMonadConverter {
     }
   }
 
-  void InsertStateDepend(const AnfNodePtr &state) {
+  void InsertStateDepend(const AnfNodePtr &state) const {
     auto output = GetGraphOutput();
     auto depend = NewValueNode(prim::kPrimDepend);
     // If isolated nodes dependencies exist.
@@ -1300,7 +1316,7 @@ class AutoMonadConverter {
     func_graph_->set_output(depend_cnode);
   }
 
-  AnfNodePtr GetGraphOutput() {
+  AnfNodePtr GetGraphOutput() const {
     auto output = func_graph_->output();
     if (output != nullptr) {
       return output;
@@ -1352,7 +1368,7 @@ class AutoMonadConverter {
   //   def side_effect_tail_call(args):
   //       a = pure_func(args)
   //       return side_effect_call(a)
-  bool NeedUpdateState() {
+  bool NeedUpdateState() const {
     // Search for the only one side effect cnode.
     CNodePtr side_effect_cnode = nullptr;
     for (auto &cnode : func_graph_->order_list()) {
@@ -1376,7 +1392,7 @@ class AutoMonadConverter {
     return func_graph_->output() != side_effect_cnode;
   }
 
-  bool HasSideEffect(const CNodePtr &cnode) {
+  bool HasSideEffect(const CNodePtr &cnode) const {
     const auto &info = GetEffectInfo(cnode);
     return (info.memory || info.load || info.io);
   }
@@ -1400,7 +1416,6 @@ class AutoMonadConverter {
   // Current IO state node, null if no IO side effects.
   AnfNodePtr io_;
 };  // class AutoMonadConverter
-
 }  // namespace
 
 // Entry point of the auto-monad phase,
@@ -1467,4 +1482,5 @@ bool ReAutoMonad(const FuncGraphPtr &func_graph) {
   }
   return changed;
 }
-}  // namespace mindspore::pipeline
+}  // namespace pipeline
+}  // namespace mindspore

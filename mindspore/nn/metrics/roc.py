@@ -15,7 +15,7 @@
 """ROC"""
 import numpy as np
 from mindspore._checkparam import Validator as validator
-from .metric import Metric
+from .metric import Metric, rearrange_inputs
 
 
 class ROC(Metric):
@@ -107,6 +107,7 @@ class ROC(Metric):
 
         return y_pred, y, class_num, pos_label
 
+    @rearrange_inputs
     def update(self, *inputs):
         """
         Update state with predictions and targets.
@@ -177,6 +178,10 @@ class ROC(Metric):
             - **tps** (np.array) - np.array with true positive rates. If multiclass, this is a list of such np.array,
               one for each class.
             - **thresholds** (np.array) - thresholds used for computing false- and true positive rates.
+
+        Raises:
+            RuntimeError: If the update method is not called first, an error will be reported.
+
         """
         if self._is_update is False:
             raise RuntimeError('Call the update method before calling eval.')

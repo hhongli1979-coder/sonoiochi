@@ -498,7 +498,13 @@ AbstractBasePtr InferImplCast(const AnalysisEnginePtr &, const PrimitivePtr &pri
   auto input_x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(input_x);
   MS_EXCEPTION_IF_NULL(input_x->shape());
-  auto input_type = primitive->GetAttr("dst_type")->cast<TypePtr>();
+  auto attr = primitive->GetAttr("dst_type");
+  if (attr == nullptr) {
+    attr = args_spec_list[1]->BuildValue();
+    MS_EXCEPTION_IF_NULL(attr);
+    primitive->set_attr("dst_type", attr);
+  }
+  auto input_type = attr->cast<TypePtr>();
   auto ret = std::make_shared<AbstractTensor>(input_type, input_x->shape()->shape());
   return ret;
 }
@@ -513,7 +519,7 @@ AbstractBasePtr InferImplExpandDims(const AnalysisEnginePtr &, const PrimitivePt
 
   std::vector<int64_t> shape;
   std::vector<int64_t> x_shape = x->shape()->shape();
-  shape.insert(shape.end(), x_shape.begin(), x_shape.end());
+  (void)shape.insert(shape.end(), x_shape.begin(), x_shape.end());
   auto axis = primitive->GetAttr("axis");
   auto value = GetValue<int64_t>(axis);
   if (value < -(SizeToInt(x_shape.size()) + 1) || value > SizeToInt(x_shape.size())) {
@@ -523,7 +529,7 @@ AbstractBasePtr InferImplExpandDims(const AnalysisEnginePtr &, const PrimitivePt
   if (value < 0) {
     value = value + SizeToInt(x_shape.size()) + 1;
   }
-  shape.insert(shape.begin() + value, 1);
+  (void)shape.insert(shape.begin() + value, 1);
 
   auto ret = std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(shape));
   return ret;
@@ -545,22 +551,6 @@ AbstractBasePtr InferImplGpuConvertToDynamicShape(const AnalysisEnginePtr &, con
   return std::make_shared<AbstractTensor>(input->element(), shape);
 }
 
-AbstractBasePtr InferImplDType(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                               const AbstractBasePtrList &args_spec_list) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 1);
-  MS_EXCEPTION_IF_NULL(args_spec_list[0]);
-  auto type = args_spec_list[0]->BuildType();
-  MS_EXCEPTION_IF_NULL(type);
-  auto tensor_type = type->cast<TensorTypePtr>();
-  MS_EXCEPTION_IF_NULL(tensor_type);
-  auto value = tensor_type->element();
-  auto abstract = std::make_shared<abstract::AbstractType>(value);
-  abstract->set_value(value);
-  return abstract;
-}
-
 AbstractBasePtr InferImplLoad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const AbstractBasePtrList &args_spec_list) {
   // Inputs: Ref/Tensor, universal
@@ -571,20 +561,6 @@ AbstractBasePtr InferImplLoad(const AnalysisEnginePtr &, const PrimitivePtr &pri
     return ref_abs->CloneAsTensor();
   }
   return args_spec_list[0]->Broaden();
-}
-
-AbstractBasePtr InferImplAssign(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const AbstractBasePtrList &args_spec_list) {
-  // Inputs: Ref, value, [universal]
-  CheckRequiredArgsSize(primitive->name(), args_spec_list, 2);
-
-  MS_LOG(DEBUG) << "InferImplAssign " << args_spec_list[0];
-  auto type = args_spec_list[0]->BuildType();
-  if (type->type_id() == kObjectTypeRefKey) {
-    return args_spec_list[1]->Broaden();
-  } else {
-    return args_spec_list[0];
-  }
 }
 }  // namespace abstract
 }  // namespace mindspore

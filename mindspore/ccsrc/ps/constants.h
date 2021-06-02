@@ -25,6 +25,8 @@
 #include <map>
 #include <string>
 
+#include "ps/core/communicator/request_process_result_code.h"
+
 namespace mindspore {
 namespace ps {
 constexpr char kEnvCommType[] = "MS_COMM_TYPE";
@@ -33,6 +35,7 @@ constexpr char kEnvPServerNum[] = "MS_SERVER_NUM";
 constexpr char kEnvWorkerNum[] = "MS_WORKER_NUM";
 constexpr char kEnvSchedulerHost[] = "MS_SCHED_HOST";
 constexpr char kEnvSchedulerPort[] = "MS_SCHED_PORT";
+constexpr char kEnvSchedulerManagePort[] = "MS_SCHED_MANAGE_PORT";
 
 constexpr char kCommTypeOfIBVerbs[] = "ibverbs";
 constexpr char kRoleOfPServer[] = "server";
@@ -52,7 +55,8 @@ constexpr char kSparseLazyAdamOp[] = "LazyAdam";
 constexpr char kSparseFtrlOp[] = "FTRL";
 
 constexpr char kCertificateChain[] = "server.crt";
-constexpr char kPrivateKey[] = "server.key.unsecure";
+constexpr char kPrivateKey[] = "server.key";
+constexpr char kCAcrt[] = "ca.crt";
 
 constexpr int64_t kInitWeightsCmd = 10;
 constexpr int64_t kInitWeightToOptimIdCmd = 11;
@@ -69,6 +73,18 @@ constexpr int64_t kPullCmd = 51;
 
 constexpr size_t kInvalidKey = UINT64_MAX;
 constexpr int64_t kInvalidID = -1;
+
+constexpr uint32_t kMaxMessageSize = static_cast<uint32_t>(100 * (uint32_t(1) << 20));
+constexpr char kServerNum[] = "server_num";
+constexpr char kWorkerNum[] = "worker_num";
+
+constexpr int64_t kSubmitTaskIntervalInMs = 1;
+constexpr int64_t kMaxTaskNum = 10240;
+constexpr int64_t kSubmitTimeOutInMs = 30000;
+constexpr int64_t kRetryCount = 60;
+constexpr int64_t kRetryIntervalInMs = 10;
+
+constexpr int64_t kThreadNum = 32;
 
 using DataPtr = std::shared_ptr<unsigned char[]>;
 using VectorPtr = std::shared_ptr<std::vector<unsigned char>>;
@@ -129,6 +145,10 @@ const std::map<std::string, OptimOriginIdx> kOptimToPSSendIdx = {{kApplyMomentum
                         << " is out of bound.";                                                 \
     }                                                                                           \
   }
+
+#define ERROR_STATUS(result, code, message) \
+  MS_LOG(ERROR) << message;                 \
+  result = RequestProcessResult(code, message)
 }  // namespace ps
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PS_CONSTANTS_H_

@@ -23,8 +23,13 @@ namespace lite {
 namespace {
 OpParameter *PopulateTileParameter(const void *prim) {
   auto *primitive = static_cast<const schema::v0::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
   auto tile_prim = primitive->value_as_Tile();
-  TileParameter *tile_param = reinterpret_cast<TileParameter *>(malloc(sizeof(TileParameter)));
+  if (tile_prim == nullptr) {
+    MS_LOG(ERROR) << "tile_prim is nullptr";
+    return nullptr;
+  }
+  auto *tile_param = reinterpret_cast<TileParameter *>(malloc(sizeof(TileParameter)));
   if (tile_param == nullptr) {
     MS_LOG(ERROR) << "malloc TileParameter failed.";
     return nullptr;
@@ -40,12 +45,16 @@ OpParameter *PopulateTileParameter(const void *prim) {
 #else
   if (tile_prim->dims() != nullptr) {
     auto dims = tile_prim->dims();
-    if (dims != nullptr) {
-      for (size_t i = 0; i < dims->size(); i++) {
-        tile_param->dims_[i] = static_cast<int>(dims->Get(i));
-      }
+    if (dims == nullptr) {
+      MS_LOG(ERROR) << "dims is nullptr";
+      free(tile_param);
+      return nullptr;
     }
-    tile_param->dims_size_ = tile_prim->dims()->size();
+
+    for (size_t i = 0; i < dims->size(); i++) {
+      tile_param->dims_[i] = static_cast<int>(dims->Get(i));
+    }
+    tile_param->dims_size_ = dims->size();
   }
 
 #endif

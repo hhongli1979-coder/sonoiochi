@@ -17,11 +17,9 @@
 #include <algorithm>
 #include <vector>
 #include <stdexcept>
-#include <utility>
-#include "utils/ms_utils.h"
 #include "minddata/dataset/kernels/image/lite_cv/lite_mat.h"
 #include "minddata/dataset/kernels/image/lite_cv/image_process.h"
-#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/core/tensor.h"
 #include "minddata/dataset/core/tensor_shape.h"
 #include "minddata/dataset/util/random.h"
@@ -307,8 +305,8 @@ Status GetJpegImageInfo(const std::shared_ptr<Tensor> &input, int *img_width, in
   return Status::OK();
 }
 
-Status Normalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output,
-                 const std::shared_ptr<Tensor> &mean, const std::shared_ptr<Tensor> &std) {
+Status Normalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, std::vector<float> vec_mean,
+                 std::vector<float> vec_std) {
   if (input->Rank() != 3) {
     RETURN_STATUS_UNEXPECTED("Normalize: image shape is not <H,W,C>.");
   }
@@ -317,28 +315,7 @@ Status Normalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *
     RETURN_STATUS_UNEXPECTED("Normalize: image datatype is not uint8 or float32.");
   }
 
-  mean->Squeeze();
-  if (mean->type() != DataType::DE_FLOAT32 || mean->Rank() != 1 || mean->shape()[0] != 3) {
-    std::string err_msg = "Normalize: mean should be of size 3 and type float.";
-    return Status(StatusCode::kMDShapeMisMatch, err_msg);
-  }
-  std->Squeeze();
-  if (std->type() != DataType::DE_FLOAT32 || std->Rank() != 1 || std->shape()[0] != 3) {
-    std::string err_msg = "Normalize: std should be of size 3 and type float.";
-    return Status(StatusCode::kMDShapeMisMatch, err_msg);
-  }
-  // convert mean, std back to vector
-  std::vector<float> vec_mean;
-  std::vector<float> vec_std;
   try {
-    for (uint8_t i = 0; i < 3; i++) {
-      float mean_c, std_c;
-      RETURN_IF_NOT_OK(mean->GetItemAt<float>(&mean_c, {i}));
-      RETURN_IF_NOT_OK(std->GetItemAt<float>(&std_c, {i}));
-      vec_mean.push_back(mean_c);
-      vec_std.push_back(std_c);
-    }
-
     LiteMat lite_mat_norm;
     bool ret = false;
     LiteMat lite_mat_rgb(input->shape()[1], input->shape()[0], input->shape()[2],
@@ -730,6 +707,41 @@ Status Affine(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
     return Status::OK();
   } catch (std::runtime_error &e) {
     RETURN_STATUS_UNEXPECTED("Affine: " + std::string(e.what()));
+  }
+}
+
+Status GaussianBlur(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t kernel_x,
+                    int32_t kernel_y, float sigma_x, float sigma_y) {
+  try {
+    LiteMat lite_mat_input;
+    if (input->Rank() == 3) {
+      if (input->shape()[2] != 1 && input->shape()[2] != 3) {
+        RETURN_STATUS_UNEXPECTED("GaussianBlur: input image is not in channel of 1 or 3");
+      }
+      lite_mat_input = LiteMat(input->shape()[1], input->shape()[0], input->shape()[2],
+                               const_cast<void *>(reinterpret_cast<const void *>(input->GetBuffer())),
+                               GetLiteCVDataType(input->type()));
+    } else if (input->Rank() == 2) {
+      lite_mat_input = LiteMat(input->shape()[1], input->shape()[0],
+                               const_cast<void *>(reinterpret_cast<const void *>(input->GetBuffer())),
+                               GetLiteCVDataType(input->type()));
+    } else {
+      RETURN_STATUS_UNEXPECTED("GaussianBlur: input image is not in shape of <H,W,C> or <H,W>");
+    }
+
+    std::shared_ptr<Tensor> output_tensor;
+    RETURN_IF_NOT_OK(Tensor::CreateEmpty(input->shape(), input->type(), &output_tensor));
+    uint8_t *buffer = reinterpret_cast<uint8_t *>(&(*output_tensor->begin<uint8_t>()));
+    LiteMat lite_mat_output;
+    lite_mat_output.Init(lite_mat_input.width_, lite_mat_input.height_, lite_mat_input.channel_,
+                         reinterpret_cast<void *>(buffer), GetLiteCVDataType(input->type()));
+    bool ret = GaussianBlur(lite_mat_input, lite_mat_output, {kernel_x, kernel_y}, static_cast<double>(sigma_x),
+                            static_cast<double>(sigma_y));
+    CHECK_FAIL_RETURN_UNEXPECTED(ret, "GaussianBlur: GaussianBlur failed.");
+    *output = output_tensor;
+    return Status::OK();
+  } catch (std::runtime_error &e) {
+    RETURN_STATUS_UNEXPECTED("GaussianBlur: " + std::string(e.what()));
   }
 }
 

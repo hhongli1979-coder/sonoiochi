@@ -192,6 +192,7 @@ CL_DEFINE_FUNC_PTR(clReleaseKernel);
 CL_DEFINE_FUNC_PTR(clCreateProgramWithSource);
 CL_DEFINE_FUNC_PTR(clCreateBuffer);
 CL_DEFINE_FUNC_PTR(clCreateImage2D);
+CL_DEFINE_FUNC_PTR(clImportMemoryARM);
 CL_DEFINE_FUNC_PTR(clCreateImage3D);
 CL_DEFINE_FUNC_PTR(clRetainKernel);
 CL_DEFINE_FUNC_PTR(clCreateKernel);

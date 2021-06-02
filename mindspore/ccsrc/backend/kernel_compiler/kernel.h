@@ -35,7 +35,8 @@ enum KernelType : int {
   RT_KERNEL,
   HCCL_KERNEL,
   TBE_KERNEL,
-  HOST_KERNEL
+  HOST_KERNEL,
+  CPU_KERNEL,
 };
 
 namespace kernel {
@@ -53,7 +54,6 @@ enum OpPattern {
   kFormatAgnosticPattern = 1,
   kBroadcastPattern = 2,
   kReducePattern = 3,
-  kDynamicFormatPattern = 4,
 };
 
 // Backend processor

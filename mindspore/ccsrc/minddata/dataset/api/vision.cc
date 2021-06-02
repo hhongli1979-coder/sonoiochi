@@ -14,17 +14,62 @@
  * limitations under the License.
  */
 
-#include "minddata/dataset/include/vision.h"
+#include "minddata/dataset/include/dataset/vision.h"
 #ifdef ENABLE_ACL
-#include "minddata/dataset/include/vision_ascend.h"
+#include "minddata/dataset/include/dataset/vision_ascend.h"
 #include "minddata/dataset/kernels/ir/vision/ascend_vision_ir.h"
 #endif
 
-#include "minddata/dataset/include/transforms.h"
-#include "minddata/dataset/kernels/ir/vision/vision_ir.h"
+#include "minddata/dataset/include/dataset/transforms.h"
+#include "minddata/dataset/kernels/ir/vision/affine_ir.h"
+#include "minddata/dataset/kernels/ir/vision/auto_contrast_ir.h"
+#include "minddata/dataset/kernels/ir/vision/bounding_box_augment_ir.h"
+#include "minddata/dataset/kernels/ir/vision/center_crop_ir.h"
+#include "minddata/dataset/kernels/ir/vision/crop_ir.h"
+#include "minddata/dataset/kernels/ir/vision/cutmix_batch_ir.h"
+#include "minddata/dataset/kernels/ir/vision/cutout_ir.h"
+#include "minddata/dataset/kernels/ir/vision/decode_ir.h"
+#include "minddata/dataset/kernels/ir/vision/equalize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/gaussian_blur_ir.h"
+#include "minddata/dataset/kernels/ir/vision/hwc_to_chw_ir.h"
+#include "minddata/dataset/kernels/ir/vision/invert_ir.h"
+#include "minddata/dataset/kernels/ir/vision/mixup_batch_ir.h"
+#include "minddata/dataset/kernels/ir/vision/normalize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/normalize_pad_ir.h"
+#include "minddata/dataset/kernels/ir/vision/pad_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_affine_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_color_adjust_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_color_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_crop_decode_resize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_crop_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_crop_with_bbox_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_horizontal_flip_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_horizontal_flip_with_bbox_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_posterize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_resized_crop_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_resized_crop_with_bbox_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_resize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_resize_with_bbox_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_rotation_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_select_subpolicy_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_sharpness_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_solarize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_vertical_flip_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_vertical_flip_with_bbox_ir.h"
+#include "minddata/dataset/kernels/ir/vision/rescale_ir.h"
+#include "minddata/dataset/kernels/ir/vision/resize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/resize_preserve_ar_ir.h"
+#include "minddata/dataset/kernels/ir/vision/resize_with_bbox_ir.h"
+#include "minddata/dataset/kernels/ir/vision/rgba_to_bgr_ir.h"
+#include "minddata/dataset/kernels/ir/vision/rgba_to_rgb_ir.h"
+#include "minddata/dataset/kernels/ir/vision/rgb_to_gray_ir.h"
+#include "minddata/dataset/kernels/ir/vision/rotate_ir.h"
+#include "minddata/dataset/kernels/ir/vision/softdvpp_decode_random_crop_resize_jpeg_ir.h"
+#include "minddata/dataset/kernels/ir/vision/softdvpp_decode_resize_jpeg_ir.h"
+#include "minddata/dataset/kernels/ir/vision/swap_red_blue_ir.h"
+#include "minddata/dataset/kernels/ir/vision/uniform_aug_ir.h"
 
 #ifndef ENABLE_ANDROID
-#include "minddata/dataset/kernels/image/image_utils.h"
 #include "utils/log_adapter.h"
 #else
 #include "mindspore/lite/src/common/log_adapter.h"
@@ -252,6 +297,24 @@ std::shared_ptr<TensorOperation> DvppDecodePng::Parse(const MapTargetDevice &env
 Equalize::Equalize() {}
 
 std::shared_ptr<TensorOperation> Equalize::Parse() { return std::make_shared<EqualizeOperation>(); }
+#endif  // not ENABLE_ANDROID
+
+// GaussianBlur Transform Operation.
+struct GaussianBlur::Data {
+  Data(const std::vector<int32_t> &kernel_size, const std::vector<float> &sigma)
+      : kernel_size_(kernel_size), sigma_(sigma) {}
+  std::vector<int32_t> kernel_size_;
+  std::vector<float> sigma_;
+};
+
+GaussianBlur::GaussianBlur(const std::vector<int32_t> &kernel_size, const std::vector<float> &sigma)
+    : data_(std::make_shared<Data>(kernel_size, sigma)) {}
+
+std::shared_ptr<TensorOperation> GaussianBlur::Parse() {
+  return std::make_shared<GaussianBlurOperation>(data_->kernel_size_, data_->sigma_);
+}
+
+#ifndef ENABLE_ANDROID
 // HwcToChw Transform Operation.
 HWC2CHW::HWC2CHW() {}
 
@@ -568,13 +631,9 @@ std::shared_ptr<TensorOperation> RandomResizedCropWithBBox::Parse() {
 
 // RandomRotation Transform Operation.
 struct RandomRotation::Data {
-  Data(const std::vector<float> &degrees, InterpolationMode interpolation_mode, bool expand,
-       const std::vector<float> &center, const std::vector<uint8_t> &fill_value)
-      : degrees_(degrees),
-        interpolation_mode_(interpolation_mode),
-        expand_(expand),
-        center_(center),
-        fill_value_(fill_value) {}
+  Data(const std::vector<float> &degrees, InterpolationMode resample, bool expand, const std::vector<float> &center,
+       const std::vector<uint8_t> &fill_value)
+      : degrees_(degrees), interpolation_mode_(resample), expand_(expand), center_(center), fill_value_(fill_value) {}
   std::vector<float> degrees_;
   InterpolationMode interpolation_mode_;
   std::vector<float> center_;
@@ -582,9 +641,9 @@ struct RandomRotation::Data {
   std::vector<uint8_t> fill_value_;
 };
 
-RandomRotation::RandomRotation(std::vector<float> degrees, InterpolationMode interpolation_mode, bool expand,
+RandomRotation::RandomRotation(std::vector<float> degrees, InterpolationMode resample, bool expand,
                                std::vector<float> center, std::vector<uint8_t> fill_value)
-    : data_(std::make_shared<Data>(degrees, interpolation_mode, expand, center, fill_value)) {}
+    : data_(std::make_shared<Data>(degrees, resample, expand, center, fill_value)) {}
 
 std::shared_ptr<TensorOperation> RandomRotation::Parse() {
   return std::make_shared<RandomRotationOperation>(data_->degrees_, data_->interpolation_mode_, data_->expand_,

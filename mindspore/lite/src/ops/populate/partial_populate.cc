@@ -14,29 +14,32 @@
  * limitations under the License.
  */
 #include "src/ops/populate/populate_register.h"
+#include "nnacl/partial_fusion_parameter.h"
 using mindspore::schema::PrimitiveType_PartialFusion;
 
 namespace mindspore {
 namespace lite {
-typedef struct PartialParameter {
-  OpParameter op_parameter_;
-  int sub_graph_index_;
-} PartialParameter;
-
 OpParameter *PopulatePartialParameter(const void *prim) {
-  PartialParameter *partial_parameter = reinterpret_cast<PartialParameter *>(malloc(sizeof(PartialParameter)));
-  if (partial_parameter == nullptr) {
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
+  auto value = primitive->value_as_PartialFusion();
+  if (value == nullptr) {
+    MS_LOG(ERROR) << "value is nullptr";
+    return nullptr;
+  }
+
+  auto *param = reinterpret_cast<PartialParameter *>(malloc(sizeof(PartialParameter)));
+  if (param == nullptr) {
     MS_LOG(ERROR) << "malloc partial parameter failed.";
     return nullptr;
   }
-  memset(partial_parameter, 0, sizeof(PartialParameter));
-  auto primitive = static_cast<const schema::Primitive *>(prim);
-  auto value = primitive->value_as_PartialFusion();
-  partial_parameter->op_parameter_.type_ = primitive->value_type();
-  partial_parameter->sub_graph_index_ = value->sub_graph_index();
+  memset(param, 0, sizeof(PartialParameter));
 
-  return reinterpret_cast<OpParameter *>(partial_parameter);
+  param->op_parameter_.type_ = primitive->value_type();
+  param->sub_graph_index_ = value->sub_graph_index();
+  return reinterpret_cast<OpParameter *>(param);
 }
+
 REG_POPULATE(PrimitiveType_PartialFusion, PopulatePartialParameter, SCHEMA_CUR)
 }  // namespace lite
 }  // namespace mindspore

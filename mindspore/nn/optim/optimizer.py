@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """optimizer"""
+import inspect
 from typing import Iterable
 
 import numpy as np
@@ -33,7 +34,18 @@ from mindspore.context import ParallelMode
 from mindspore import context
 from mindspore.nn.learning_rate_schedule import LearningRateSchedule
 
-__all__ = ['Optimizer']
+__all__ = ['Optimizer', 'opt_init_args_register']
+
+def opt_init_args_register(fn):
+    def deco(self, *args, **kwargs):
+        bound_args = inspect.signature(fn).bind(self, *args, **kwargs)
+        bound_args.apply_defaults()
+        arguments = bound_args.arguments
+        arguments.pop('self')
+        arguments.pop('params')
+        setattr(self, 'init_args', arguments)
+        fn(self, *args, **kwargs)
+    return deco
 
 
 class Optimizer(Cell):
@@ -109,14 +121,9 @@ class Optimizer(Cell):
 
     def __init__(self, learning_rate, parameters, weight_decay=0.0, loss_scale=1.0):
         super(Optimizer, self).__init__(auto_prefix=False)
-        if parameters is not None and not isinstance(parameters, list):
-            parameters = list(parameters)
-
-        if not parameters:
-            raise ValueError("Optimizer got an empty parameter list.")
-
-        if not isinstance(parameters[0], (dict, Parameter)):
-            raise TypeError("Only a list of Parameter or dict can be supported.")
+        parameters = self._parameters_base_check(parameters, "parameters")
+        if not all(isinstance(x, Parameter) for x in parameters) and not all(isinstance(x, dict) for x in parameters):
+            raise TypeError("All elements of the optimizer parameters must be of type `Parameter` or `dict`.")
 
         if isinstance(loss_scale, int):
             loss_scale = float(loss_scale)
@@ -361,6 +368,17 @@ class Optimizer(Cell):
             return _IteratorLearningRate(learning_rate, name)
         return learning_rate
 
+    def _parameters_base_check(self, parameters, param_info):
+        if parameters is None:
+            raise ValueError(f"Optimizer {param_info} can not be None.")
+        if not isinstance(parameters, Iterable):
+            raise TypeError(f"Optimizer {param_info} must be Iterable.")
+        parameters = list(parameters)
+
+        if not parameters:
+            raise ValueError(f"Optimizer got an empty {param_info} list.")
+        return parameters
+
     def _check_group_params(self, parameters):
         """Check group params."""
         parse_keys = ['params', 'lr', 'weight_decay', 'order_params', 'grad_centralization']
@@ -377,12 +395,9 @@ class Optimizer(Cell):
                     raise TypeError("The value of 'order_params' should be an Iterable type.")
                 continue
 
-            if not group_param['params']:
-                raise ValueError("Optimizer got an empty group parameter list.")
-
-            for param in group_param['params']:
-                if not isinstance(param, Parameter):
-                    raise TypeError("The group param should be an iterator of Parameter type.")
+            parameters = self._parameters_base_check(group_param['params'], "group `params`")
+            if not all(isinstance(x, Parameter) for x in parameters):
+                raise TypeError("The group `params` should be an iterator of Parameter type.")
 
     def _parse_group_params(self, parameters, learning_rate):
         """Parse group params."""

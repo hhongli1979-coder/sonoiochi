@@ -16,7 +16,7 @@
 from collections import Counter
 import numpy as np
 from mindspore._checkparam import Validator as validator
-from .metric import Metric
+from .metric import Metric, rearrange_inputs
 
 
 class BleuScore(Metric):
@@ -26,6 +26,9 @@ class BleuScore(Metric):
     Args:
         n_gram (int): The n_gram value ranged from 1 to 4. Default: 4.
         smooth (bool): Whether or not to apply smoothing. Default: False.
+
+    Raises:
+        ValueError: If the value range of n_gram is not 1 to 4.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -82,6 +85,7 @@ class BleuScore(Metric):
 
         return ngram_counter
 
+    @rearrange_inputs
     def update(self, *inputs):
         """
         Updates the internal evaluation result with `candidate_corpus` and `reference_corpus`.
@@ -132,6 +136,9 @@ class BleuScore(Metric):
 
          Returns:
              A numpy with bleu score.
+
+         Raises:
+            RuntimeError: If the update method is not called first, an error will be reported.
 
         """
         if self._is_update is False:

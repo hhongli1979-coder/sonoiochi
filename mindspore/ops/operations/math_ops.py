@@ -15,8 +15,6 @@
 
 """Operators for math."""
 
-import copy
-
 import numpy as np
 from ... import context
 from .. import signature as sig
@@ -721,7 +719,7 @@ class CumProd(PrimitiveWithInfer):
         ValueError: If `axis` is None.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> a, b, c, = 1, 2, 3
@@ -831,6 +829,7 @@ class MatMul(PrimitiveWithCheck):
         if np.all(np.array(x1) != -1) and np.all(np.array(x2) != -1):
             if x1_col != x2_row:
                 raise ValueError(f'For \'{cls_name}\' evaluator shapes of inputs can not do this operator,'
+                                 f' dimensions must be equal,'
                                  + f' got {x1_col} and {x2_row}, with x1 shape {x1}(transpose_a={self.transpose_a})'
                                  + f', x2 shape {x2}(transpose_b={self.transpose_b}).')
         # set attribute
@@ -977,7 +976,7 @@ class CumSum(PrimitiveWithInfer):
                 'value': None}
 
 
-class AddN(PrimitiveWithInfer):
+class AddN(Primitive):
     """
     Computes addition of all input tensors element-wise.
 
@@ -1023,43 +1022,6 @@ class AddN(PrimitiveWithInfer):
         if isinstance(inputs[0], Tensor):
             return (True, inputs[0])
         raise TypeError("Expecting Tensor, got : {}".format(type(inputs[0])))
-
-    def infer_shape(self, inputs):
-        cls_name = self.name
-        validator.check_int(len(inputs), 1, Rel.GE, "inputs", cls_name)
-        self.add_prim_attr('n', len(inputs))
-        shp0 = inputs[0]
-        for i, shp in enumerate(inputs):
-            validator.check(f"shape of inputs[{i}]", shp, 'shape of inputs[0]', shp0, Rel.EQ, cls_name)
-        return shp0
-
-    def infer_dtype(self, inputs):
-        cls_name = self.name
-        validator.check_value_type("inputs", inputs, [tuple, list], cls_name)
-        validator.check_int(len(inputs), 1, Rel.GE, "inputs", cls_name)
-        args = {}
-        contains_undetermined = False
-        for i, dtype in enumerate(inputs):
-            args[f"inputs[{i}]"] = dtype
-            if dtype == mstype.undetermined:
-                contains_undetermined = True
-        if not contains_undetermined:
-            validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type + (mstype.bool_,), cls_name)
-        return inputs[0]
-
-    def infer_value(self, inputs):
-        if inputs is None:
-            return None
-
-        for x in inputs:
-            if x is None:
-                return None
-
-        added = copy.deepcopy(inputs[0].asnumpy())
-        for x in inputs[1:]:
-            added += x.asnumpy()
-        out = np.array(added, inputs[0].asnumpy().dtype)
-        return Tensor(out)
 
 
 class AccumulateNV2(PrimitiveWithInfer):
@@ -1420,6 +1382,10 @@ class SquaredDifference(_MathBinaryOp):
     dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
+
+    .. math::
+
+        out_{i} = (x_{i} - y_{i}) * (x_{i} - y_{i}) = (x_{i} - y_{i})^2
 
     Inputs:
         - **input_x** (Union[Tensor, Number, bool]) - The first input is a number, or a bool,
@@ -1878,7 +1844,8 @@ class Log1p(Primitive):
     Returns the natural logarithm of one plus the input tensor element-wise.
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor. With float16 or float32 data type. The value must be greater than -1.
+        - **input_x** (Tensor) - The input tensor. With float16 or float32 data type.
+          The value must be greater than -1.
 
     Outputs:
         Tensor, has the same shape as the `input_x`.
@@ -2417,7 +2384,7 @@ class Mod(_MathBinaryOp):
         ValueError: When `input_x` and `input_y` are not the same dtype.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([-4.0, 5.0, 6.0]), mindspore.float32)
@@ -2478,7 +2445,8 @@ class Floor(PrimitiveWithInfer):
 
 class FloorMod(_MathBinaryOp):
     """
-    Computes the remainder of division element-wise.
+    Computes the remainder of division element-wise. It's a flooring divide.
+    E.g. :math:`floor(x / y) * y + mod(x, y) = x`.
 
     Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
@@ -2501,7 +2469,7 @@ class FloorMod(_MathBinaryOp):
         TypeError: If neither `input_x` nor `input_y` is a Tensor.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([2, 4, -1]), mindspore.int32)
@@ -2637,7 +2605,7 @@ class Xlogy(_MathBinaryOp):
 
 class Acosh(PrimitiveWithInfer):
     """
-    Computes inverse hyperbolic cosine of the input element-wise.
+    Computes inverse hyperbolic cosine of the inputs element-wise.
 
     .. math::
 
@@ -2654,11 +2622,15 @@ class Acosh(PrimitiveWithInfer):
         TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``GPU``
 
     Examples:
+        >>> import numpy as np
+        >>> import mindspore.ops as ops
+        >>> from mindspore import Tensor
+        >>> from mindspore.common import dtype as mstype
         >>> acosh = ops.Acosh()
-        >>> input_x = Tensor(np.array([1.0, 1.5, 3.0, 100.0]), mindspore.float32)
+        >>> input_x = Tensor(np.array([1.0, 1.5, 3.0, 100.0]), mstype.float32)
         >>> output = acosh(input_x)
         >>> print(output)
         [0. 0.9624236 1.7627472 5.298292]
@@ -2731,7 +2703,7 @@ class Asinh(PrimitiveWithInfer):
         TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> asinh = ops.Asinh()
@@ -3321,7 +3293,7 @@ class IsNan(PrimitiveWithInfer):
         TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> is_nan = ops.IsNan()
@@ -3743,9 +3715,9 @@ class Asin(PrimitiveWithInfer):
 class NMSWithMask(PrimitiveWithInfer):
     r"""
     When object detection problem is performed in the computer vision field, object detection algorithm generates
-    a plurality of bounding boxes. Selects some bounding boxes in descending order of score. Use the box with the
-    highest score calculate the overlap between other boxes and the current box, and delete the box based on a
-    certain threshold(IOU). The IOU is as follows,
+    a plurality of bounding boxes. Selects some bounding boxes in descending order of score(Descending order is not
+    supported in Ascend platform currently). Use the box with the highest score calculate the overlap between other
+    boxes and the current box, and delete the box based on a certain threshold(IOU). The IOU is as follows,
 
     .. math::
         \text{IOU} = \frac{\text{Area of Overlap}}{\text{Area of Union}}
@@ -3879,7 +3851,7 @@ class Sign(PrimitiveWithInfer):
         TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
          >>> input_x = Tensor(np.array([[2.0, 0.0, -1.0]]), mindspore.float32)
@@ -3915,7 +3887,7 @@ class Round(PrimitiveWithInfer):
         TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
          >>> input_x = Tensor(np.array([0.8, 1.5, 2.3, 2.5, -4.5]), mindspore.float32)
@@ -3941,6 +3913,10 @@ class Round(PrimitiveWithInfer):
 class Tan(PrimitiveWithInfer):
     """
     Computes tangent of `input_x` element-wise.
+
+    .. math::
+
+        out_i = tan(x_i)
 
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`. Data type must be
@@ -4076,7 +4052,7 @@ class Atan2(_MathBinaryOp):
         TypeError: If `input_x` or `input_y` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> input_x = Tensor(np.array([0, 1]), mindspore.float32)

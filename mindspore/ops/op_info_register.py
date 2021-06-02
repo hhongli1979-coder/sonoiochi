@@ -213,6 +213,65 @@ class RegOp:
         return op_info
 
 
+class CpuRegOp(RegOp):
+    """Class for Cpu op info register"""
+
+    def __init__(self, op_name):
+        super(CpuRegOp, self).__init__(op_name)
+        self.imply_type = "CPU"
+
+    def input(self, index=None, name=None, param_type=None, **kwargs):
+        """
+        Register Cpu op input information.
+
+        Args:
+            index (int): Order of the input. Default: None.
+            name (str): Name of the input. Default: None.
+            param_type (str): Param type of the input. Default: None.
+            kwargs (dict): Other information of the input.
+        """
+        param_list = [index, name, param_type]
+        key_list = ["index", "name", "param_type"]
+        fn_list = [self._is_int, self._is_string, self._is_string]
+        input_dict = self._check_param(param_list, key_list, fn_list, kwargs)
+        self.inputs.append(input_dict)
+        return self
+
+    def output(self, index=None, name=None, param_type=None, **kwargs):
+        """
+        Register AiCPU op output information.
+
+        Args:
+            index (int): Order of the output. Default: None.
+            name (str): Name of the output. Default: None.
+            param_type (str): Param type of the output. Default: None.
+            kwargs (dict): Other information of the output.
+        """
+        param_list = [index, name, param_type]
+        key_list = ["index", "name", "param_type"]
+        fn_list = [self._is_int, self._is_string, self._is_string]
+        output_dict = self._check_param(param_list, key_list, fn_list, kwargs)
+        self.outputs.append(output_dict)
+        return self
+
+    def attr(self, name=None, value_type=None, value=None, **kwargs):
+        """
+        Register AiCPU op attribute information.
+
+        Args:
+            name (str): Name of the attribute. Default: None.
+            value_type (str): Value type of the attribute. Default: None.
+            value (str): Value of the attribute. Default: None.
+            kwargs (dict): Other information of the attribute.
+        """
+        param_list = [name, value_type, value]
+        key_list = ["name", "type", "value"]
+        fn_list = [self._is_string]
+        attr_dict = self._check_param(param_list, key_list, fn_list, kwargs)
+        self.attr_.append(attr_dict)
+        return self
+
+
 class AkgRegOp(RegOp):
     """Class for Akg op info register."""
 
@@ -353,9 +412,9 @@ class TBERegOp(RegOp):
         self.kernel_name_ = ''
         self.partial_flag_ = False
         self.reshape_type_ = ''
-        self.dynamic_format_ = False
         self.dynamic_shape_ = False
         self.need_check_supported_ = False
+        self.is_dynamic_format_ = False
         self.op_pattern_ = ""
 
     def async_flag(self, async_flag):
@@ -382,7 +441,8 @@ class TBERegOp(RegOp):
 
     def compute_cost(self, compute_cost):
         """
-        Define the calculation efficiency of operator, which refers to the value of the cost model in the tiling module.
+        Define the calculation efficiency of operator, which refers to the value of the cost model
+        in the tiling module.
 
         Args:
             compute_cost (int): Value of compute cost. Default: 10.
@@ -424,17 +484,6 @@ class TBERegOp(RegOp):
         self.reshape_type_ = reshape_type
         return self
 
-    def dynamic_format(self, dynamic_format):
-        """
-        Whether the operator supports dynamic selection of format and dtype or not.
-
-        Args:
-            dynamic_format (bool): Value of dynamic format. Default: false.
-        """
-        self._is_bool(dynamic_format)
-        self.dynamic_format_ = dynamic_format
-        return self
-
     def dynamic_shape(self, dynamic_shape):
         """
         Whether the operator supports dynamic shape.
@@ -451,10 +500,21 @@ class TBERegOp(RegOp):
         Whether the operator need check supports.
 
         Args:
-            :param need_check_supported: (bool): Value of need_check_supported. Default: false.
+            need_check_supported (bool): Value of need_check_supported. Default: false.
         """
         self._is_bool(need_check_supported)
         self.need_check_supported_ = need_check_supported
+        return self
+
+    def is_dynamic_format(self, is_dynamic_format):
+        """
+        Whether the operator need calop_select_format api.
+
+        Args:
+            is_dynamic_format (bool): Value of is_dynamic_format. Default: false.
+        """
+        self._is_bool(is_dynamic_format)
+        self.is_dynamic_format_ = is_dynamic_format
         return self
 
     def op_pattern(self, pattern=None):

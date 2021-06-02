@@ -19,6 +19,8 @@
 #include <unistd.h>
 #include <sys/time.h>
 #include <map>
+#include <iomanip>
+#include <thread>
 
 // namespace to support utils module definition
 namespace mindspore {
@@ -112,47 +114,13 @@ static int GetSlogLevel(MsLogLevel level) {
 }
 #endif
 
-static const char *GetSubModuleName(SubModuleId module_id) {
-  static const char *sub_module_names[NUM_SUBMODUES] = {
-    "UNKNOWN",           // SM_UNKNOWN
-    "CORE",              // SM_CORE
-    "ANALYZER",          // SM_ANALYZER
-    "COMMON",            // SM_COMMON
-    "DEBUG",             // SM_DEBUG
-    "OFFLINE_DEBUG",     // SM_OFFLINE_DEBUG
-    "DEVICE",            // SM_DEVICE
-    "GE_ADPT",           // SM_GE_ADPT
-    "IR",                // SM_IR
-    "KERNEL",            // SM_KERNEL
-    "MD",                // SM_MD
-    "ME",                // SM_ME
-    "EXPRESS",           // SM_EXPRESS
-    "OPTIMIZER",         // SM_OPTIMIZER
-    "PARALLEL",          // SM_PARALLEL
-    "PARSER",            // SM_PARSER
-    "PIPELINE",          // SM_PIPELINE
-    "PRE_ACT",           // SM_PRE_ACT
-    "PYNATIVE",          // SM_PYNATIVE
-    "SESSION",           // SM_SESSION
-    "UTILS",             // SM_UTILS
-    "VM",                // SM_VM
-    "PROFILER",          // SM_PROFILER
-    "PS",                // SM_PS
-    "LITE",              // SM_LITE
-    "HCCL_ADPT",         // SM_HCCL_ADPT
-    "MINDQUANTUM",       // SM_MINDQUANTUM
-    "RUNTIME_FRAMEWORK"  // SM_RUNTIME_FRAMEWORK
-  };
-
-  return sub_module_names[module_id % NUM_SUBMODUES];
-}
 void LogWriter::OutputLog(const std::ostringstream &msg) const {
 #ifdef USE_GLOG
 #define google mindspore_private
   auto submodule_name = GetSubModuleName(submodule_);
   google::LogMessage("", 0, GetGlogLevel(log_level_)).stream()
-    << "[" << GetLogLevel(log_level_) << "] " << submodule_name << "(" << getpid() << "," << GetProcName()
-    << "):" << GetTimeString() << " "
+    << "[" << GetLogLevel(log_level_) << "] " << submodule_name << "(" << getpid() << "," << std::hex
+    << std::this_thread::get_id() << std::dec << "," << GetProcName() << "):" << GetTimeString() << " "
     << "[" << location_.file_ << ":" << location_.line_ << "] " << location_.func_ << "] " << msg.str() << std::endl;
 #undef google
 #else
@@ -198,7 +166,7 @@ static std::string GetEnv(const std::string &envvar) {
   return std::string(value);
 }
 
-enum LogConfigToken {
+enum class LogConfigToken : size_t {
   INVALID,      // indicate invalid token
   LEFT_BRACE,   // '{'
   RIGHT_BRACE,  // '}'
@@ -210,7 +178,7 @@ enum LogConfigToken {
   NUM_LOG_CFG_TOKENS
 };
 
-static const char *g_tok_names[NUM_LOG_CFG_TOKENS] = {
+static const char *g_tok_names[(size_t)LogConfigToken::NUM_LOG_CFG_TOKENS] = {
   "invalid",        // indicate invalid token
   "{",              // '{'
   "}",              // '}'
@@ -227,10 +195,7 @@ static inline bool IsDigit(char ch) { return ch >= '0' && ch <= '9'; }
 
 class LogConfigLexer {
  public:
-  explicit LogConfigLexer(const std::string &text) : buffer_(text) {
-    cur_idx_ = 0;
-    cur_token_ = LogConfigToken::INVALID;
-  }
+  explicit LogConfigLexer(const std::string &text) : buffer_(text), cur_idx_(0) {}
   ~LogConfigLexer() = default;
 
   // skip white space, and return the first char after white space
@@ -304,9 +269,6 @@ class LogConfigLexer {
  private:
   std::string buffer_;
   size_t cur_idx_;
-
-  LogConfigToken cur_token_;
-  std::string cur_text_;
 };
 
 class LogConfigParser {
@@ -314,10 +276,10 @@ class LogConfigParser {
   explicit LogConfigParser(const std::string &cfg) : lexer(cfg) {}
   ~LogConfigParser() = default;
 
-  bool Expect(LogConfigToken expected, LogConfigToken tok) {
+  bool Expect(LogConfigToken expected, LogConfigToken tok) const {
     if (expected != tok) {
-      MS_LOG(WARNING) << "Parse submodule log configuration text error, expect `" << g_tok_names[expected]
-                      << "`, but got `" << g_tok_names[tok] << "`. The whole configuration will be ignored.";
+      MS_LOG(WARNING) << "Parse submodule log configuration text error, expect `" << g_tok_names[(size_t)expected]
+                      << "`, but got `" << g_tok_names[(size_t)tok] << "`. The whole configuration will be ignored.";
       return false;
     }
     return true;

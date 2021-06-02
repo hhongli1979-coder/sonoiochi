@@ -24,6 +24,7 @@
 #include <map>
 #include <unordered_map>
 #include <unordered_set>
+#include <atomic>
 
 namespace mindspore {
 
@@ -38,6 +39,10 @@ class Allocator {
   virtual ~Allocator() = default;
   virtual void *Malloc(size_t size) = 0;
   virtual void Free(void *ptr) = 0;
+  virtual int RefCount(void *ptr) = 0;
+  virtual int SetRefCount(void *ptr, int ref_count) = 0;
+  virtual int DecRefCount(void *ptr, int ref_count) = 0;
+  virtual int IncRefCount(void *ptr, int ref_count) = 0;
   virtual void SetContext(const AllocatorContext &ctx) {}
   virtual size_t total_size() = 0;
   static std::shared_ptr<Allocator> Create();
@@ -52,13 +57,19 @@ class DefaultAllocator : public Allocator {
   void SetContext(const AllocatorContext &ctx) override;
   void *Malloc(size_t size) override;
   void Free(void *ptr) override;
+  int RefCount(void *ptr) override;
+  int SetRefCount(void *ptr, int ref_count) override;
+  int DecRefCount(void *ptr, int ref_count) override;
+  int IncRefCount(void *ptr, int ref_count) override;
   size_t total_size() override { return this->total_size_; }
   void Clear();
 
  private:
   void Lock();
   void UnLock();
+  bool ReuseMemory(size_t free_size, size_t size);
   struct MemBuf {
+    std::atomic_int ref_count_ = 0;
     size_t size;
     void *buf;
   };
@@ -69,7 +80,7 @@ class DefaultAllocator : public Allocator {
   std::unordered_map<void *, MemBuf *> allocatedList_;
   std::multimap<size_t, MemBuf *> freeList_;
   // 6 is empirical value
-  int shiftFactor_ = 6;
+  unsigned shiftFactor_ = 6;
   bool lockFlag_ = true;
 };
 

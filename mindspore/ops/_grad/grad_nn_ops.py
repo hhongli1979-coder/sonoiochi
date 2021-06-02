@@ -15,9 +15,7 @@
 
 """Define the grad rules of neural network related operations."""
 import os
-from mindspore.ops import _selected_grad_ops as SG
 from mindspore.ops.primitive import constexpr
-from mindspore.common.tensor import Tensor
 from mindspore.ops.operations import nn_ops as nps
 from .grad_base import bprop_getters
 from .. import functional as F
@@ -27,6 +25,7 @@ from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations import _grad_ops as G
 from ..operations import _inner_ops as inner
 from ... import context
+from .._utils.utils import range_op, get_1d_shape
 
 env_force_bprop_seq = os.getenv("ENV_FORCE_BPROP_SEQ")
 
@@ -34,7 +33,7 @@ env_force_bprop_seq = os.getenv("ENV_FORCE_BPROP_SEQ")
 @bprop_getters.register(P.BiasAdd)
 def get_bprop_bias_add(self):
     """Grad definition for `BiasAdd` operation."""
-    bias_grad = SG.BiasAddGrad(self.data_format)
+    bias_grad = G.BiasAddGrad(self.data_format)
 
     def bprop(x, w, out, dout):
         return dout, bias_grad(dout)
@@ -316,6 +315,27 @@ def get_bprop_avg_pool_grad(self):
     return bprop
 
 
+@bprop_getters.register(P.AvgPool3D)
+def get_bprop_avg_pool_3d_grad(self):
+    """Grad definition for `AvgPool3D` operation."""
+    pad_list = self.get_attr_dict()['pad_list']
+    count_include_pad = self.get_attr_dict()['count_include_pad']
+    avgpool3d_grad = G.AvgPool3DGrad(kernel_size=self.kernel_size,
+                                     strides=self.strides,
+                                     pads=pad_list,
+                                     ceil_mode=self.ceil_mode,
+                                     count_include_pad=count_include_pad,
+                                     divisor_override=self.divisor_override,
+                                     data_format=self.data_format)
+
+    def bprop(x, out, dout):
+        x_shape = F.shape(x)
+        dx = avgpool3d_grad(x_shape, dout)
+        return (dx,)
+
+    return bprop
+
+
 @bprop_getters.register(P.DropoutGenMask)
 def get_bprop_dropout_gen_mask(self):
     """Grad definition for `DropoutGenMask` operation."""
@@ -341,7 +361,7 @@ def get_bprop_dropout_do_mask(self):
 def get_bprop_mish(self):
     """Grad definition for `Mish` operation."""
     tanh = P.Tanh()
-    tanh_grad = SG.TanhGrad()
+    tanh_grad = G.TanhGrad()
     softplus = P.Softplus()
     softplus_grad = G.SoftplusGrad()
 
@@ -580,7 +600,7 @@ def get_bprop_softsign(self):
 @bprop_getters.register(P.Tanh)
 def get_bprop_tanh(self):
     """Grad definition for `Tanh` operation."""
-    tanh_grad = SG.TanhGrad()
+    tanh_grad = G.TanhGrad()
 
     def bprop(x, out, dout):
         dx = tanh_grad(out, dout)
@@ -648,6 +668,7 @@ def get_bprop_fast_gelu_2(self):
         return (dx,)
 
     return bprop
+
 
 @bprop_getters.register(P.InstanceNorm)
 def get_bprop_instance_norm(self):
@@ -795,22 +816,6 @@ def get_bprop_onehot(self):
     return bprop
 
 
-@constexpr
-def _range_op(start, limit, delta, dtype):
-    """helper function for Grad TopK"""
-    output_tensor = Tensor(list(range(start, limit, delta)), dtype)
-    return output_tensor
-
-
-@constexpr
-def _get_1d_shape(in_shape):
-    """helper function for Grad TopK"""
-    out_shape = 1
-    for i in in_shape:
-        out_shape *= i
-    return (out_shape,)
-
-
 @bprop_getters.register(P.TopK)
 def get_bprop_top_kv2(self):
     """Grad definition for `TopK` operation."""
@@ -833,11 +838,11 @@ def get_bprop_top_kv2(self):
 
         # [0, outterdim, 2*outerdim, ..., (k-1)*outerdim]
         indices_dtype = dtype(indices)
-        range_flatten_index = _range_op(0, outerdim * in_lastdim, in_lastdim, indices_dtype)
+        range_flatten_index = range_op(0, outerdim * in_lastdim, in_lastdim, indices_dtype)
 
         # expand_dims to (k, 1), then broadcast
         ind = reshape_op(ind_2d + expand_dims(range_flatten_index, -1), (-1,))
-        in_shape_1d = _get_1d_shape(in_shape)
+        in_shape_1d = get_1d_shape(in_shape)
 
         out_grad = reshape_op(
             scatter(
@@ -1056,6 +1061,7 @@ def get_bprop_roi_align(self):
     return bprop
 
 
+@bprop_getters.register(P.Conv2DTranspose)
 @bprop_getters.register(P.Conv2DBackpropInput)
 def get_bprop_conv2d_backprop_input(self):
     """Grad definition for `Conv2DBackpropInput` operation."""

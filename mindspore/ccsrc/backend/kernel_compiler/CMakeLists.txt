@@ -29,30 +29,6 @@ if(ENABLE_D)
 endif()
 
 if(ENABLE_CPU)
-    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fPIC")
-    file(GLOB NNACL_C_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-        "cpu/nnacl/*.c"
-        "cpu/nnacl/fp32/*.c"
-        "cpu/nnacl/int8/*.c"
-        "cpu/nnacl/infer/*.c"
-        "cpu/nnacl/base/*.c"
-    )
-    if("${X86_64_SIMD}" STREQUAL "sse")
-        file(GLOB NNACL_ASM_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-            "cpu/nnacl/intrinsics/sse/*.c"
-        )
-        set_property(SOURCE ${NNACL_ASM_SRC} PROPERTY LANGUAGE C)
-    endif()
-    if("${X86_64_SIMD}" STREQUAL "avx")
-        file(GLOB NNACL_ASM_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-            "cpu/nnacl/intrinsics/sse/*.c"
-            "cpu/nnacl/intrinsics/avx/*.c"
-            "cpu/nnacl/assembly/avx/*.S"
-        )
-        set_property(SOURCE ${NNACL_ASM_SRC} PROPERTY LANGUAGE C)
-    endif()
-    set(NNACL_SRC ${NNACL_C_SRC} ${NNACL_ASM_SRC})
-
     file(GLOB CPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "cpu/*.cc"
         "cpu/mkldnn/*.cc"
@@ -85,9 +61,21 @@ if(ENABLE_CPU)
         message("not compiled quantum kernel_compiler")
         set(QUANTUM_SRC_LIST "")
     endif()
+
+    if("${ARM_SIMD}" STREQUAL "neon")
+        set(CPU_SIMD_SRC "${CMAKE_CURRENT_SOURCE_DIR}/cpu/adam_weight_decay_cpu_kernel.cc")
+        add_compile_definitions(ENABLE_NEON)
+        set_property(SOURCE ${CPU_SIMD_SRC} PROPERTY COMPILE_OPTIONS -O3 -ffast-math)
+    endif()
+
+    if("${X86_64_SIMD}" STREQUAL "avx")
+        set(CPU_SIMD_SRC "${CMAKE_CURRENT_SOURCE_DIR}/cpu/adam_weight_decay_cpu_kernel.cc")
+        add_compile_definitions(ENABLE_AVX512)
+        set_property(SOURCE ${CPU_SIMD_SRC} PROPERTY COMPILE_OPTIONS -O3 -fopenmp -mavx512f -ffast-math)
+    endif()
 endif()
 
-if(NOT (ENABLE_CPU AND (ENABLE_D OR ENABLE_GPU)))
+if(NOT ENABLE_CPU OR WIN32)
     list(REMOVE_ITEM CPU_SRC_LIST "cpu/ps/apply_momentum_ps_kernel.cc")
     list(REMOVE_ITEM CPU_SRC_LIST "cpu/ps/embedding_look_up_proxy_kernel.cc")
     list(REMOVE_ITEM CPU_SRC_LIST "cpu/ps/embedding_look_up_ps_kernel.cc")
@@ -129,7 +117,7 @@ if(ENABLE_GPU)
     # add_library(_mindspore_kernel_cuda_obj OBJECT ${CUDA_SRC_LIST})
 endif()
 
-set_property(SOURCE ${KERNEL_SRC_LIST} ${NNACL_SRC} ${CPU_SRC_LIST} ${GPU_SRC_LIST} ${D_SRC_LIST}
+set_property(SOURCE ${KERNEL_SRC_LIST} ${CPU_SRC_LIST} ${GPU_SRC_LIST} ${D_SRC_LIST}
     PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_KERNEL)
-add_library(_mindspore_backend_kernel_compiler_obj OBJECT ${KERNEL_SRC_LIST} ${NNACL_SRC} ${CPU_SRC_LIST}
+add_library(_mindspore_backend_kernel_compiler_obj OBJECT ${KERNEL_SRC_LIST} ${CPU_SRC_LIST}
     ${GPU_SRC_LIST} ${D_SRC_LIST} ${QUANTUM_SRC_LIST})

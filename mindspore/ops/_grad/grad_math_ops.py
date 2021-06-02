@@ -19,7 +19,6 @@ from functools import reduce
 import numpy as np
 import mindspore as ms
 from mindspore import nn
-from mindspore.ops import _selected_grad_ops as SG
 from .. import functional as F
 from .. import operations as P
 from ..operations import _grad_ops as G
@@ -418,6 +417,7 @@ def get_bprop_xlogy(self):
 
     return bprop
 
+
 @bprop_getters.register(P.SquareSumAll)
 def get_bprop_square_sum_all(self):
     """Grad definition for `Square` operation."""
@@ -492,7 +492,7 @@ def get_bprop_log(self):
     def bprop(x, out, dout):
         g = reciprocal(x)
         dx = g * dout
-        return dx, 0
+        return (dx,)
 
     return bprop
 
@@ -506,7 +506,7 @@ def get_bprop_log1p(self):
         x_1p = x + 1
         g = reciprocal(x_1p)
         dx = g * dout
-        return dx, 0
+        return (dx,)
 
     return bprop
 
@@ -554,7 +554,7 @@ def get_bprop_pow(self):
 
     def bprop(x, power, out, dout):
         bc_dx = power * pow_op(x, power - 1.0) * dout
-        x[x < 0] = 1
+        x = F.select(x < 0, F.fill(F.dtype(x), F.shape(x), 1), x)
         bc_dpower = out * ln(x) * dout
         return binop_grad_common(x, power, bc_dx, bc_dpower)
 
@@ -590,7 +590,7 @@ def get_bprop_expm1(self):
 @bprop_getters.register(P.Minimum)
 def get_bprop_minimum(self):
     """Grad definition for `Minimum` operation."""
-    input_grad = SG.MinimumGrad()
+    input_grad = G.MinimumGrad()
 
     def bprop(x, y, out, dout):
         dx, dy = input_grad(x, y, dout)
@@ -602,7 +602,7 @@ def get_bprop_minimum(self):
 @bprop_getters.register(P.Maximum)
 def get_bprop_maximum(self):
     """Grad definition for `Maximum` operation."""
-    input_grad = SG.MaximumGrad()
+    input_grad = G.MaximumGrad()
 
     def bprop(x, y, out, dout):
         dx, dy = input_grad(x, y, dout)
@@ -1107,7 +1107,7 @@ def get_bprop_cosh(self):
 @bprop_getters.register(P.Abs)
 def get_bprop_abs(self):
     """Grad definition for `Abs` operation."""
-    abs_grad = SG.AbsGrad()
+    abs_grad = G.AbsGrad()
 
     def bprop(x, out, dout):
         dx = abs_grad(x, dout)

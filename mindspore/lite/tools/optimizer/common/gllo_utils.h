@@ -25,6 +25,7 @@
 #include "ir/func_graph.h"
 #include "src/common/utils.h"
 #include "backend/optimizer/common/pattern_engine.h"
+#include "ops/fusion/conv2d_backprop_input_fusion.h"
 #include "schema/inner/model_generated.h"
 #include "tools/converter/converter_context.h"
 
@@ -36,6 +37,7 @@ namespace mindspore {
 namespace opt {
 inline const PrimitivePtr kPrimMakeTupleV2 = std::make_shared<Primitive>("make_tuple");
 inline const PrimitivePtr kPrimIdentity = std::make_shared<Primitive>("Identity");
+const PrimitivePtr kPrimConv2DBackpropInputFusion = std::make_shared<Primitive>(ops::kNameConv2DBackpropInputFusion);
 constexpr auto kWeightFormat = "weight_format";
 std::vector<int> CastToInt(const ValuePtr &value);
 
@@ -55,11 +57,17 @@ int CheckIfAnfNodeIsNull(const AnfNodePtr &node);
 
 int CheckIfCNodeIsNull(const CNodePtr &node);
 
+int CheckIfParameterIsNull(const ParameterPtr &node);
+
+int CheckIfValueNodeIsNull(const ValueNodePtr &node);
+
 int CheckIfVarIsNull(const VarPtr &var);
 
 int CheckInputSize(const CNodePtr &node, int size);
 
 int CheckIfNodeIsParam(const AnfNodePtr &node);
+
+int CheckIfNodeIsParamOrValue(const AnfNodePtr &node);
 
 int CheckLeastInputSize(const CNodePtr &node, int size);
 
@@ -68,7 +76,11 @@ ParameterPtr AddNewBiasNode(float *bias_data, const FuncGraphPtr &func_graph, in
 
 bool IsParamNode(const BaseRef &n);
 
+bool IsParamOrValueNodeWithData(const BaseRef &n);
+
 bool IsConvNode(const BaseRef &n);
+
+bool IsDwConvNode(const BaseRef &n);
 
 bool IsPoolingNode(const BaseRef &n);
 
@@ -76,13 +88,13 @@ bool IsQuantNode(const BaseRef &n);
 
 bool IsActivationNode(const BaseRef &n);
 
-bool IsSqueezeNode(const BaseRef &n);
-
 bool CheckIsAllInputsParam(const AnfNodePtr &node);
 
 size_t GetOutputTensorNum(const AnfNodePtr &node);
 
 bool IsMultiOutputTensors(const FuncGraphPtr &graph, const AnfNodePtr &node);
+
+bool IsConcatNode(const BaseRef &n);
 
 size_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item);
 
@@ -145,6 +157,11 @@ ParameterPtr BuildIntVec2DParameterNode(const FuncGraphPtr &func_graph, const st
 
 ParameterPtr BuildFloatValueParameterNode(const FuncGraphPtr &func_graph, const float &data,
                                           const std::string &node_name);
+
+CNodePtr GenTransposeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, const std::vector<int> &perm,
+                          const std::string &cnode_name);
+
+CNodePtr GenTupleGetItemNode(const FuncGraphPtr &func_graph, const CNodePtr &input, size_t index);
 
 template <const PrimitivePtr *prim = nullptr>
 inline bool IsSpecifiedNode(const BaseRef &n) {

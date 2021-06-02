@@ -19,10 +19,14 @@
 
 #include <utility>
 #include "mindrt/include/actor/op_actor.h"
+#include "backend/session/kernel_graph.h"
 #include "utils/log_adapter.h"
+#include "ir/tensor.h"
 
 namespace mindspore {
 namespace runtime {
+using tensor::TensorPtr;
+
 // The execution result of actor.
 constexpr int kSuccess = 0;
 constexpr int kFailure = 1;
@@ -43,6 +47,17 @@ constexpr int kFailure = 1;
 // Get the max available thread number of system.
 int64_t GetMaxThreadNum();
 
+bool IsDeviceQueueDSActor(const AnfNodePtr &node);
+bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph = nullptr,
+                        const TensorPtr &tensor = nullptr);
+bool IsKernelActor(const AnfNodePtr &node);
+
+// Internal parameter is not the origin parameter of func graph, it is the output of previous kernel graph which is
+// related to the input of this kernel graph.
+bool IsInternalParameter(const AnfNodePtr &node, const KernelGraphPtr &graph);
+
+// Judge whether the device tensor of the node is persistent or not.
+bool IsPersistentDeviceTensor(const AnfNodePtr &node);
 }  // namespace runtime
 }  // namespace mindspore
 

@@ -18,7 +18,7 @@
 #include <vector>
 #include <memory>
 #include "tools/converter/parser/onnx/onnx_model_parser.h"
-#include "ops/constant.h"
+#include "tools/converter/ops/ops_def.h"
 #include "tools/common/tensor_util.h"
 
 namespace mindspore {
@@ -34,7 +34,7 @@ STATUS OnnxConstantParser::AddDataInfoAttr(const onnx::TensorProto &onnx_const_t
   std::vector<int64_t> shape_vector(onnx_const_tensor.dims().begin(), onnx_const_tensor.dims().end());
   auto tensor_info = std::make_shared<tensor::Tensor>(data_type, shape_vector);
   if (tensor_info == nullptr) {
-    MS_LOG(ERROR) << "new a paramValueLite failed.";
+    MS_LOG(ERROR) << "new a tensor::Tensor failed.";
     return RET_ERROR;
   }
   if (OnnxModelParser::CopyOnnxTensorData(onnx_const_tensor, tensor_info) != RET_OK) {
@@ -46,7 +46,7 @@ STATUS OnnxConstantParser::AddDataInfoAttr(const onnx::TensorProto &onnx_const_t
 }
 
 ops::PrimitiveC *OnnxConstantParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto prim = std::make_unique<ops::Constant>();
+  auto prim = std::make_unique<lite::Constant>();
 
   for (const auto &attr : onnx_node.attribute()) {
     if (attr.name() == "sparse_value") {

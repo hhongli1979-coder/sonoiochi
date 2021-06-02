@@ -93,8 +93,8 @@ int FusedBatchnormCPUKernel::Run() {
 
     trained_ = true;  // trained at least once
   }
-  auto ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, BatchNormRun, this,
-                            op_parameter_->thread_num_);
+  auto ret = static_cast<const lite::InnerContext *>(this->context_)
+               ->thread_pool_->ParallelLaunch(BatchNormRun, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "BatchnormRun error error_code[" << ret << "]";
   }
@@ -103,7 +103,7 @@ int FusedBatchnormCPUKernel::Run() {
 }
 
 int FusedBatchnormCPUKernel::Eval() {
-  LiteKernel::Eval();
+  InnerKernel::Eval();
   if (trained_) {
     float *save_mean = static_cast<float *>(in_tensors_.at(3)->MutableData());
     float *save_var = static_cast<float *>(in_tensors_.at(4)->MutableData());

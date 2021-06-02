@@ -18,6 +18,7 @@ import inspect
 import copy
 from mindspore.common.api import _wrap_func
 from mindspore import context, log as logger
+from mindspore.parallel._utils import _is_in_auto_parallel_mode
 from .._c_expression import Primitive_, real_run_op, prim_type
 from .._checkparam import Validator
 from . import signature as sig
@@ -50,7 +51,7 @@ class Primitive(Primitive_):
         self.attrs = {}
         self.init_attrs = {"name": name}
         self._update_parameter = False
-        Primitive_.__init__(self, name, self)
+        Primitive_.__init__(self, name)
         if hasattr(self.__class__, '__mindspore_signature__'):
             out = self._fill_signature(self.__class__.__mindspore_signature__)
             self.set_signatures(out)
@@ -143,7 +144,7 @@ class Primitive(Primitive_):
             strategy (tuple): Strategy describes the distributed parallel mode of the current primitive.
         """
         mode = context.get_auto_parallel_context("parallel_mode")
-        if mode not in [context.ParallelMode.AUTO_PARALLEL, context.ParallelMode.SEMI_AUTO_PARALLEL]:
+        if not _is_in_auto_parallel_mode() and strategy:
             logger.warning(f"The shard strategy {strategy} of {self.name} is not valid in {mode}. "
                            f"Please use semi auto or auto parallel mode.")
         self.add_prim_attr("strategy", strategy)
@@ -248,8 +249,8 @@ class Primitive(Primitive_):
 
 class PrimitiveWithCheck(Primitive):
     """
-    PrimitiveWithCheck is the base class of primitives in python defines functions for checking operator input arguments
-    but used the infer method registered in c++ source codes.
+    PrimitiveWithCheck is the base class of primitives in python defines functions for checking operator
+    input arguments but used the infer method registered in c++ source codes.
 
     There are three methods can be override to define the check logic of the primitive: __check__(), check_shape(),
     check_dtype(). If __check__() is defined in primitive, the __check__() has highest priority to be called.
@@ -329,7 +330,8 @@ class PrimitiveWithCheck(Primitive):
 
 class PrimitiveWithInfer(Primitive):
     """
-    PrimitiveWithInfer is the base class of primitives in python and defines functions for tracking inference in python.
+    PrimitiveWithInfer is the base class of primitives in python and defines functions for tracking inference
+    in python.
 
     There are four method can be override to define the infer logic of the primitive: __infer__(), infer_shape(),
     infer_dtype(), and infer_value(). If __infer__() is defined in primitive, the __infer__() has highest priority

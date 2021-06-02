@@ -81,7 +81,7 @@ int SoftmaxGradRun(void *cdata, int task_id) {
 
 int SoftmaxGradCPUKernel::Run() {
   int error_code =
-    ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, SoftmaxGradRun, this, 1);
+    static_cast<const lite::InnerContext *>(this->context_)->thread_pool_->ParallelLaunch(SoftmaxGradRun, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "SoftmaxGradRun function error error_code[" << error_code << "]";
     return RET_ERROR;
@@ -89,10 +89,10 @@ int SoftmaxGradCPUKernel::Run() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuSoftmaxGradFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                                    const std::vector<lite::Tensor *> &outputs,
-                                                    OpParameter *opParameter, const lite::Context *ctx,
-                                                    const kernel::KernelKey &desc) {
+kernel::InnerKernel *CpuSoftmaxGradFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                     const std::vector<lite::Tensor *> &outputs,
+                                                     OpParameter *opParameter, const lite::Context *ctx,
+                                                     const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   auto *kernel =
     new (std::nothrow) SoftmaxGradCPUKernel(opParameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));

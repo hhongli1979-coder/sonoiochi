@@ -327,6 +327,13 @@ void Tensor::FreeData() {
   }
 }
 
+void *Tensor::ReallocData() {
+  if (this->data_ != nullptr) {
+    FreeData();
+  }
+  return this->MutableData();
+}
+
 void *Tensor::MutableData() {
   if (this->root_tensor_ != nullptr) {
     if (this->root_tensor_ != this && this->root_tensor_->data_ == nullptr) {
@@ -348,14 +355,29 @@ void *Tensor::MutableData() {
   return this->data_;
 }
 
+void Tensor::IncRefCount() {
+  ref_count_++;
+  if (allocator_ != nullptr) {
+    allocator_->IncRefCount(this->data_, 1);
+  }
+}
+
 void Tensor::DecRefCount() {
   if (this->IsConst() || this->IsGraphInput()) {
     return;
   }
-  bool free_data = --ref_count_ <= 0;
-  if (free_data) {
-    FreeData();
-    this->ref_count_ = 0;
+  int tensor_ref_count = --ref_count_;
+  int data_ref_count = tensor_ref_count;
+
+  if (allocator_ != nullptr) {
+    data_ref_count = allocator_->DecRefCount(this->data_, 1);
+  }
+  if (tensor_ref_count <= 0) {
+    if (data_ref_count <= 0) {
+      FreeData();
+    } else {
+      data_ = nullptr;
+    }
   }
 }
 
@@ -374,19 +396,5 @@ std::vector<tensor::MSTensor *> TensorVectorCast(const std::vector<Tensor *> &sr
 }
 
 }  // namespace lite
-
-tensor::MSTensor *tensor::MSTensor::CreateTensor(const std::string &name, TypeId type, const std::vector<int> &shape,
-                                                 const void *data, size_t data_len) {
-  auto tensor = new (std::nothrow) lite::Tensor();
-  if (tensor == nullptr) {
-    MS_LOG(ERROR) << "Failed to allocate tensor.";
-    return nullptr;
-  }
-  tensor->set_data(const_cast<void *>(data));
-  tensor->set_shape(shape);
-  tensor->set_tensor_name(name);
-  tensor->set_data_type(type);
-  return tensor;
-}
 
 }  // namespace mindspore

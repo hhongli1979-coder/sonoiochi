@@ -18,7 +18,6 @@
 import numpy as np
 import mindspore as ms
 from mindspore.ops import composite as C
-from mindspore.common.tensor import Tensor
 from .. import operations as P
 from ..operations import _grad_ops as G
 from ..operations import _inner_ops as inner
@@ -30,6 +29,7 @@ from ..primitive import constexpr
 from ... import context
 from ...common import dtype as mstype
 from ...common.tensor import RowTensor
+from .._utils.utils import range_op, get_1d_shape
 
 reduce_sum = P.ReduceSum()
 unsorted_segment_sum = P.UnsortedSegmentSum()
@@ -430,6 +430,36 @@ def get_bprop_gather_d(self):
 
     return bprop
 
+@bprop_getters.register(G.GatherDGrad)
+def get_bprop_gather_d_grad(self):
+    """Generate bprop for GatherDGrad"""
+    op = P.Gather()
+    dim = self.dim
+    x_shp = self.out_shape
+    def bprop(index, x, out, dout):
+        index_shp = shape_op(index)
+        dim_before_axis = 1
+        for i in range(dim):
+            dim_before_axis *= x_shp[i]
+        dim_at_axis_index = index_shp[dim]
+        dim_at_axis_output = x_shp[dim]
+        dim_after_axis = 1
+        for i in range(dim+1, len(x_shp)):
+            dim_after_axis *= x_shp[i]
+        element = dim_before_axis * dim_at_axis_index * dim_after_axis
+        id_ = _range_op(0, element, 1, index.dtype)
+        i = id_ // (dim_at_axis_index * dim_after_axis)
+        k = id_ % dim_after_axis
+        j = P.Cast()(index < 0, index.dtype)
+        j_read = dim_at_axis_index * j + index
+        j_read = P.Reshape()(j_read, (-1,))
+        read_id = i*dim_at_axis_output*dim_after_axis + j_read * dim_after_axis + k
+        dout = P.Reshape()(dout, (-1,))
+        dx = op(dout, read_id, 0)
+        dx = P.Reshape()(dx, shape_op(x))
+        return zeros_like(index), dx
+
+    return bprop
 
 @bprop_getters.register(P.SparseGatherV2)
 def get_bprop_sparse_gather_v2(self):
@@ -463,22 +493,6 @@ def get_bprop_sparse_gather_v2(self):
         return params_grad, zeros_like(indices), zeros_like(axis)
 
     return bprop
-
-
-@constexpr
-def _range_op(start, limit, delta, dtype):
-    """helper function for grad of Sort"""
-    output_tensor = Tensor(list(range(start, limit, delta)), dtype)
-    return output_tensor
-
-
-@constexpr
-def _get_1d_shape(in_shape):
-    """helper function for grad of Sort"""
-    out_shape = 1
-    for i in in_shape:
-        out_shape *= i
-    return (out_shape,)
 
 
 @constexpr
@@ -527,13 +541,12 @@ def get_bprop_sort(self):
         ind_2d = reshape_op(indices, (-1, ind_lastdim))
         outer_dim = ind_2d.shape[0]
 
-        # [0, outterdim, 2*outerdim, ..., (k-1)*outerdim]
         indices_dtype = dtype(indices)
-        range_flatten_index = _range_op(0, outer_dim * in_lastdim, in_lastdim, indices_dtype)
+        range_flatten_index = range_op(0, outer_dim * in_lastdim, in_lastdim, indices_dtype)
 
         # expand_dims to (k, 1), then broadcast
         ind = reshape_op(ind_2d + expand_dims(range_flatten_index, -1), (-1,))
-        x_shape_1d = _get_1d_shape(top_k_input_shape)
+        x_shape_1d = get_1d_shape(top_k_input_shape)
 
         if transposition is not None:
             dvalue = tranpose(dvalue, invert_permutation(transposition))
@@ -740,6 +753,18 @@ def get_bprop_tensor_scatter_update(self):
         x_grad = tensor_scatter_update(dout, indices, zeros_like(update))
         update_grad = gather_nd(dout, indices)
         return x_grad, zeros_like(indices), update_grad
+
+    return bprop
+
+
+@bprop_getters.register(P.TensorScatterAdd)
+def get_bprop_tensor_scatter_add(self):
+    """Generate bprop for TensorScatterAdd"""
+    gather_nd = P.GatherNd()
+
+    def bprop(x, indices, update, out, dout):
+        update_grad = gather_nd(dout, indices)
+        return dout, zeros_like(indices), update_grad
 
     return bprop
 
@@ -980,11 +1005,11 @@ def get_bprop_batch_to_space_nd(self):
 def get_bprop_broadcast_to(self):
     """Generate bprop for BroadcastTo"""
     reduce_keep_dim = P.ReduceSum(keep_dims=True)
-    broadcast_shape = self.shape
 
     def bprop(x, out, dout):
         x_shape = shape_op(x)
         dout_shape = shape_op(dout)
+        broadcast_shape = shape_op(out)
 
         if x_shape == dout_shape:
             return (dout,)

@@ -131,7 +131,7 @@ ms::Status StartServer(int argc, char **argv) {
     if (daemonize && !rc.ToString().empty()) {
       // If we have adjusted the number of workers provided by users, use the message queue to send the warning
       // message if this is the child daemon.
-      msg.SendStatus(rc);
+      (void)msg.SendStatus(rc);
     }
     // If all goes well, kick off the threads. Loop forever and never return unless error.
     ds::CacheServer &cs = ds::CacheServer::GetInstance();
@@ -145,8 +145,15 @@ ms::Status StartServer(int argc, char **argv) {
 }
 
 int main(int argc, char **argv) {
+  // Create the common path for all users
+  ds::Path common_dir = ds::Path(ds::kDefaultCommonPath);
+  ms::Status rc = common_dir.CreateCommonDirectories();
+  if (rc.IsError()) {
+    std::cerr << rc.ToString() << std::endl;
+    return 1;
+  }
   // This executable is not to be called directly, and should be invoked by cache_admin executable.
-  ms::Status rc = StartServer(argc, argv);
+  rc = StartServer(argc, argv);
   // Check result
   if (rc.IsError()) {
     auto errCode = rc.StatusCode();

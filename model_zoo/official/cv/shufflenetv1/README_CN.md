@@ -61,24 +61,30 @@ ShuffleNetV1的核心部分被分成三个阶段，每个阶段重复堆积了�
     ├─run_distribute_train.sh                 # Ascend环境下的八卡并行训练脚本
     ├─run_eval.sh                             # Ascend环境下的评估脚本
   ├─src
-    ├─config.py                               # 参数配置
     ├─dataset.py                              # 数据预处理
     ├─shufflenetv1.py                         # 网络模型定义
     ├─crossentropysmooth.py                   # 损失函数定义
     ├─lr_generator.py                         # 学习率生成函数
+    ├──model_utils
+      ├──config.py                            # 参数生成
+      ├──device_adapter.py                    # 设备相关信息
+      ├──local_adapter.py                     # 设备相关信息
+      ├──moxing_adapter.py                    # 装饰器(主要用于ModelArts数据拷贝)
+  ├─default_config.yaml                       # 参数文件
   ├─train.py                                  # 网络训练脚本
   ├─export.py                                 # 模型格式转换脚本
   └─eval.py                                   # 网络评估脚本
+  └─mindspore_hub_conf.py                     # hub配置脚本
 ```
 
 ## 脚本参数
 
-模型训练和评估过程中使用的参数可以在config.py中设置:
+模型训练和评估过程中使用的参数可以在default_config.yaml中设置:
 
-```python
+```default_config.yaml
 'epoch_size': 250,                  # 模型迭代次数  
 'keep_checkpoint_max': 5,           # 保存ckpt文件的最大数量
-'ckpt_path': "./checkpoint/",       # 保存ckpt文件的路径
+'save_ckpt_path': "./checkpoint/",       # 保存ckpt文件的路径
 'save_checkpoint_epochs': 1,        # 每迭代相应次数保存一个ckpt文件
 'save_checkpoint': True,            # 是否保存ckpt文件
 'amp_level': 'O3',                  # 训练精度
@@ -104,16 +110,22 @@ ShuffleNetV1的核心部分被分成三个阶段，每个阶段重复堆积了�
 ```shell
 # 训练示例
   python:
-      Ascend单卡训练示例：python train.py --device_id [DEVICE_ID] --dataset_path [DATA_DIR]
+      Ascend单卡训练示例：python train.py --train_dataset_path [DATA_DIR]
 
   shell:
       Ascend八卡并行训练: sh scripts/run_distribute_train.sh [RANK_TABLE_FILE] [DATA_DIR]
       Ascend单卡训练示例: sh scripts/run_standalone_train.sh [DEVICE_ID] [DATA_DIR]
 ```
 
+  分布式训练需要提前创建JSON格式的HCCL配置文件。
+
+  请遵循以下链接中的说明：
+
+  [链接](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools)
+
 ### 结果
 
-ckpt文件将存储在 `./checkpoint` 路径下，训练日志将被记录到 `log.txt` 中。训练日志部分示例如下：
+ckpt文件将存储在 `save_ckpt_path` 路径下，训练日志将被记录到 `log.txt` 中。训练日志部分示例如下：
 
 ```shell
 epoch time: 99854.980, per step time: 79.820, avg loss: 4.093
@@ -132,7 +144,7 @@ epoch time: 99864.092, per step time: 79.827, avg loss: 3.442
 ```shell
 # 评估示例
   python:
-      python eval.py --device_id [DEVICE_ID] --dataset_path [DATA_DIR] --checkpoint_path [PATH_CHECKPOINT]
+      python eval.py --eval_dataset_path [DATA_DIR] --ckpt_path [PATH_CHECKPOINT]
 
   shell:
       sh scripts/run_eval.sh [DEVICE_ID] [DATA_DIR] [PATH_CHECKPOINT]
@@ -146,6 +158,56 @@ epoch time: 99864.092, per step time: 79.827, avg loss: 3.442
 
 ```shell
 result:{'Loss': 2.0479587888106323, 'Top_1_Acc': 0.7385817307692307, 'Top_5_Acc': 0.9135817307692308}, ckpt:'/home/shufflenetv1/train_parallel0/checkpoint/shufflenetv1-250_1251.ckpt', time: 98560.63866615295
+```
+
+- 如果要在modelarts上进行模型的训练，可以参考modelarts的[官方指导文档](https://support.huaweicloud.com/modelarts/) 开始进行模型的训练和推理，具体操作如下：
+
+```ModelArts
+#  在ModelArts上使用分布式训练示例:
+#  数据集存放方式
+
+#  ├── ImageNet_Original         # dir
+#    ├── train                   # train dir
+#       ├── train_dataset        # train_dataset dir
+#       ├── train_predtrained    # predtrained dir
+#    ├── eval                    # eval dir
+#       ├── eval_dataset         # eval dataset dir
+#       ├── checkpoint           # ckpt files dir
+
+# (1) 选择a(修改yaml文件参数)或者b(ModelArts创建训练作业修改参数)其中一种方式。
+#       a. 设置 "enable_modelarts=True" 。
+#          设置 "save_ckpt_path=/cache/train/outputs_imagenet/"
+#          设置 "train_dataset_path=/cache/data/train/train_dataset/"
+#          设置 "resume=/cache/data/train/train_predtrained/pred file name" 如果没有预训练权重 resume=""
+
+#       b. 增加 "enable_modelarts=True" 参数在modearts的界面上。
+#          在modelarts的界面上设置方法a所需要的参数
+#          注意：路径参数不需要加引号
+
+# (2)设置网络配置文件的路径 "_config_path=/The path of config in default_config.yaml/"
+# (3) 在modelarts的界面上设置代码的路径 "/path/shufflenetv1"。
+# (4) 在modelarts的界面上设置模型的启动文件 "train.py" 。
+# (5) 在modelarts的界面上设置模型的数据路径 ".../ImageNet_Original"(选择ImageNet_Original文件夹路径) ,
+# 模型的输出路径"Output file path" 和模型的日志路径 "Job log path" 。
+# (6) 开始模型的训练。
+
+# 在modelarts上使用模型推理的示例
+# (1) 把训练好的模型地方到桶的对应位置。
+# (2) 选择a或者b其中一种方式。
+#        a.设置 "enable_modelarts=True"
+#          设置 "eval_dataset_path=/cache/data/eval/eval_dataset/"
+#          设置 "ckpt_files=/cache/data/eval/checkpoint/ckpt file"
+
+#       b. 增加 "enable_modelarts=True" 参数在modearts的界面上。
+#          在modelarts的界面上设置方法a所需要的参数
+#          注意：路径参数不需要加引号
+
+# (3) 设置网络配置文件的路径 "_config_path=/The path of config in default_config.yaml/"
+# (4) 在modelarts的界面上设置代码的路径 "/path/shufflenetv1"。
+# (5) 在modelarts的界面上设置模型的启动文件 "eval.py" 。
+# (6) 在modelarts的界面上设置模型的数据路径 "../ImageNet_Original"(选择ImageNet_Original文件夹路径) ,
+# 模型的输出路径"Output file path" 和模型的日志路径 "Job log path" 。
+# (7) 开始模型的推理。
 ```
 
 # 模型说明

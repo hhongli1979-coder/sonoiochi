@@ -85,7 +85,8 @@ int DepthwiseConv2dOpenCLKernel::Prepare() {
   std::string program_name = "DepthwiseConv2d";
   std::string source = depthwise_conv2d_source;
   ocl_runtime_->LoadSource(program_name, source);
-  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name);
+  auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
+  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
 #endif
   auto ret = InitWeights();
   if (ret != RET_OK) {
@@ -109,8 +110,8 @@ int DepthwiseConv2dOpenCLKernel::InitWeights() {
   size_t dtype_size = is_fp16 ? sizeof(int16_t) : sizeof(float);
   auto out_info = GpuTensorInfo(out_tensors_[0]);
   // weight: o, h, w, i; o == group, i == 1
-  void *origin_weight = in_tensors_.at(kWeightIndex)->data_c();
-  int CO4 = UP_DIV(out_info.C, C4NUM * block_size_.C);
+  void *origin_weight = stored_weight_ == nullptr ? in_tensors_.at(kWeightIndex)->data_c() : stored_weight_;
+  int CO4 = UP_DIV(out_info.C, C4NUM);
   int pack_weight_size = C4NUM * CO4 * parameter->kernel_h_ * parameter->kernel_w_;
 
   int plane_in = parameter->kernel_h_ * parameter->kernel_w_;
@@ -161,6 +162,7 @@ int DepthwiseConv2dOpenCLKernel::InitWeights() {
   if (packed_weight_ == nullptr) {
     return RET_ERROR;
   }
+  FreeStoredData(stored_weight_);
   return mindspore::lite::RET_OK;
 }
 
@@ -170,7 +172,7 @@ int DepthwiseConv2dOpenCLKernel::InitBias() {
 
   size_t dtype_size = is_fp16 ? sizeof(int16_t) : sizeof(float);
   auto out_info = GpuTensorInfo(out_tensors_[0]);
-  int CO4 = UP_DIV(out_info.C, C4NUM * block_size_.C);
+  int CO4 = UP_DIV(out_info.C, C4NUM);
   auto src_type = in_tensors_.at(kWeightIndex)->data_type();
   auto dst_type = is_fp16 ? kNumberTypeFloat16 : kNumberTypeFloat32;
 
@@ -195,12 +197,14 @@ int DepthwiseConv2dOpenCLKernel::InitBias() {
     src_type = in_tensors_.at(kBiasIndex)->data_type();
     dst_type = is_fp16 ? kNumberTypeFloat16 : kNumberTypeFloat32;
     auto element_size = in_tensors_.at(kBiasIndex)->ElementsNum();
-    ConvertBias(in_tensors_.at(kBiasIndex)->data_c(), temp_bias.data(), element_size, dtype_size, src_type, dst_type);
+    void *src_data = stored_bias_ == nullptr ? in_tensors_.at(kBiasIndex)->data_c() : stored_bias_;
+    ConvertBias(src_data, temp_bias.data(), element_size, dtype_size, src_type, dst_type);
   }
   bias_data_ = allocator->Malloc(bias_size, temp_bias.data());
   if (bias_data_ == nullptr) {
     return RET_ERROR;
   }
+  FreeStoredData(stored_bias_);
   return mindspore::lite::RET_OK;
 }
 
@@ -238,7 +242,7 @@ void DepthwiseConv2dOpenCLKernel::SetGlobalLocal() {
   // set global
   size_t CO4 = UP_DIV(out_info.C, C4NUM * block_size_.C);
   global_size_ = {CO4, (size_t)UP_DIV(out_info.W, block_size_.W),
-                  (size_t)UP_DIV(out_info.H * out_info.N, block_size_.H)};
+                  (size_t)UP_DIV(out_info.H, block_size_.H) * out_info.N};
   // set local
   const int max_group_size = ocl_runtime_->DeviceMaxWorkGroupSize();
   int z = global_size_[0];
@@ -247,6 +251,24 @@ void DepthwiseConv2dOpenCLKernel::SetGlobalLocal() {
   local_size_ = std::vector<size_t>({static_cast<size_t>(z), static_cast<size_t>(x), static_cast<size_t>(y)});
 
   OpenCLKernel::AlignGlobalLocal(global_size_, local_size_);
+}
+
+int DepthwiseConv2dOpenCLKernel::StoreConstData() {
+  if (!InferShapeDone()) {
+    stored_weight_ = StoreTensorData(in_tensors_.at(kWeightIndex));
+    if (stored_weight_ == nullptr) {
+      MS_LOG(ERROR) << "Store weight failed.";
+      return RET_ERROR;
+    }
+    if (in_tensors_.size() > kBiasIndex) {
+      stored_bias_ = StoreTensorData(in_tensors_.at(kBiasIndex));
+      if (stored_bias_ == nullptr) {
+        MS_LOG(ERROR) << "Store bias failed.";
+        return RET_ERROR;
+      }
+    }
+  }
+  return RET_OK;
 }
 
 int DepthwiseConv2dOpenCLKernel::Run() {

@@ -17,7 +17,7 @@ import numpy as np
 from mindspore import nn
 from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator as validator
-from .metric import Metric
+from .metric import Metric, rearrange_inputs
 
 try:
     from tqdm import trange
@@ -116,6 +116,7 @@ class OcclusionSensitivity(Metric):
             return np.vstack(scores)
         return np.vstack((sensitivity_im, scores))
 
+    @rearrange_inputs
     def update(self, *inputs):
         """
         Updates input, including `model`, `y_pred` and `label`.
@@ -129,6 +130,8 @@ class OcclusionSensitivity(Metric):
 
         Raises:
             ValueError: If the number of input is not 3.
+            RuntimeError: If the batch size is not 1.
+            RuntimeError: If the number of labels is different from the number of batches.
         """
         if len(inputs) != 3:
             raise ValueError('occlusion_sensitivity need 3 inputs (model, y_pred, y), but got {}'.format(len(inputs)))
@@ -189,6 +192,9 @@ class OcclusionSensitivity(Metric):
 
          Returns:
              A numpy ndarray.
+
+         Raises:
+            RuntimeError: If the update method is not called first, an error will be reported.
 
         """
         if not self._is_update:

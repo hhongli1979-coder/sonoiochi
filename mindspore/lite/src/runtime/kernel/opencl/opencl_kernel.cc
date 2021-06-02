@@ -70,15 +70,15 @@ int OpenCLKernel::GetImageSize(size_t idx, lite::opencl::ImageSize *img_size) {
   auto img_info = GpuTensorInfo(out_tensors_[idx]);
   size_t img_dtype = CL_FLOAT;
   switch (out_tensors_[idx]->data_type()) {
-    case kNumberTypeFloat32:
-    case kNumberTypeInt32:
-    case kNumberTypeUInt32: {
+    case kNumberTypeFloat32: {
       img_dtype = CL_FLOAT;
       break;
     }
-    case kNumberTypeFloat16:
-    case kNumberTypeInt16:
-    case kNumberTypeUInt16: {
+    case kNumberTypeInt32: {
+      img_dtype = CL_SIGNED_INT32;
+      break;
+    }
+    case kNumberTypeFloat16: {
       img_dtype = CL_HALF_FLOAT;
       break;
     }
@@ -151,7 +151,7 @@ void OpenCLKernel::PrintOutput(int print_num, const std::string &out_file) {
 }
 
 int OpenCLKernel::PreProcess() {
-  auto ret = RET_OK;
+  int ret = RET_OK;
   ret = ReSize();
   if (ret != RET_OK) {
     return ret;
@@ -182,34 +182,32 @@ int OpenCLKernel::PreProcess() {
     }
     output->set_allocator(allocator);
   }
+  for (auto *output : out_tensors_) {
+    MS_ASSERT(output != nullptr);
+    ret = output->MallocData();
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "group conv out tensor malloc data failed.";
+      return ret;
+    }
+  }
   return RET_OK;
 }
 
-int OpenCLKernel::PostProcess() {
-  for (auto *output : this->out_tensors()) {
-    MS_ASSERT(output != nullptr);
-    output->ResetRefCount();
-  }
-  return FreeInWorkTensor();
-}
-
 int OpenCLKernel::InferShape() {
-  if (op_parameter_->infer_flag_) {
+  if (InferShapeDone()) {
     return RET_OK;
   }
-  op_parameter_->infer_flag_ = true;
-  auto ret = lite::KernelInferShape(in_tensors_, &out_tensors_, op_parameter_);
+  auto ret = lite::KernelInferShape(in_tensors_, out_tensors_, op_parameter_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "InferShape failed, type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(Type()));
-    op_parameter_->infer_flag_ = false;
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(type()));
     return ret;
   }
   return RET_OK;
 }
 
 int OpenCLKernel::ReSize() {
-  if (op_parameter_->infer_flag_) {
+  if (InferShapeDone()) {
     return RET_OK;
   }
   auto ret = InferShape();

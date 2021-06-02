@@ -16,7 +16,7 @@
 import math
 import numpy as np
 from mindspore._checkparam import Validator as validator
-from .metric import Metric
+from .metric import Metric, rearrange_inputs
 
 
 class Perplexity(Metric):
@@ -25,8 +25,7 @@ class Perplexity(Metric):
     sample. A low perplexity indicates the model can predict the sample well. The function is shown as follows:
 
     .. math::
-        b^{\\big(-\\frac{1}{N} \\sum_{i=1}^N \\log_b q(x_i) \\big)}
-        = \\exp \\big(-\\frac{1}{N} \\sum_{i=1}^N \\log q(x_i)\\big)
+        PP(W)=P(w_{1}w_{2}...w_{N})^{-\frac{1}{N}}=\sqrt[N]{\frac{1}{P(w_{1}w_{2}...w_{N})}}
 
     Args:
         ignore_label (int): Index of an invalid label to be ignored when counting. If set to `None`, it will include all
@@ -34,6 +33,9 @@ class Perplexity(Metric):
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
+
+    Note:
+        The method `update` must be called with the form `update(preds, labels)`.
 
     Examples:
         >>> x = Tensor(np.array([[0.2, 0.5], [0.3, 0.1], [0.9, 0.6]]))
@@ -60,6 +62,7 @@ class Perplexity(Metric):
         self._sum_metric = 0.0
         self._num_inst = 0
 
+    @rearrange_inputs
     def update(self, *inputs):
         """
         Updates the internal evaluation result: math:preds and :math:labels.
@@ -71,6 +74,8 @@ class Perplexity(Metric):
 
         Raises:
             ValueError: If the number of the inputs is not 2.
+            RuntimeError: If preds and labels should have different length.
+            RuntimeError: If label shape should not be equal to pred shape.
         """
         if len(inputs) != 2:
             raise ValueError('Perplexity needs 2 inputs (preds, labels), but got {}.'.format(len(inputs)))

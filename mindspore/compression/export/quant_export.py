@@ -27,26 +27,27 @@ from ...nn.layer import quant
 from ...ops import operations as P
 from ...ops.operations import _inner_ops as inner
 from ..quant import quant_utils
-from ..quant.qat import QuantizationAwareTraining, _AddFakeQuantInput, _AddFakeQuantAfterSubCell
+from ..quant.qat import _AddFakeQuantInput, _AddFakeQuantAfterSubCell
 
 
-__all__ = ["ExportToQuantInferNetwork", "ExportManualQuantNetwork"]
+__all__ = ["ExportToQuantInferNetwork"]
 
 class ExportToQuantInferNetwork:
     """
     Convert quantization aware network to infer network.
 
     Args:
-        network (Cell): MindSpore network API `convert_quant_network`.
+        network (Cell): MindSpore quantization aware training network.
         inputs (Tensor): Input tensors of the `quantization aware training network`.
-        mean (int): Input data mean. Default: 127.5.
-        std_dev (int, float): Input data variance. Default: 127.5.
-        is_mindir (bool): Whether is MINDIR format. Default: False.
+        mean (int, float): The mean of input data after preprocessing, used for quantizing the first layer of network.
+          Default: 127.5.
+        std_dev (int, float): The variance of input data after preprocessing, used for quantizing the first layer
+          of network. Default: 127.5.
+        is_mindir (bool): Whether export MINDIR format. Default: False.
 
     Returns:
         Cell, Infer network.
     """
-    __quant_op_name__ = ["Add", "Sub", "Mul", "RealDiv"]
 
     def __init__(self, network, mean, std_dev, *inputs, is_mindir=False):
         network = Validator.check_isinstance('network', network, (nn.Cell,))
@@ -54,14 +55,17 @@ class ExportToQuantInferNetwork:
         self.input_zero_point = round(mean)
         self.data_type = mstype.int8
         self.network = copy.deepcopy(network)
+        self.network_bk = copy.deepcopy(network)
         self.all_parameters = {p.name: p for p in self.network.get_parameters()}
         self.get_inputs_table(inputs)
         self.mean = mean
         self.std_dev = std_dev
         self.is_mindir = is_mindir
+        self.upcell = None
+        self.upname = None
 
     def get_inputs_table(self, inputs):
-        """Get the support info for quant export."""
+        """Get the input quantization parameters of quantization cell for quant export."""
         phase_name = 'export_quant'
         graph_id, _ = _executor.compile(self.network, *inputs, phase=phase_name, do_convert=False)
         self.quant_info_table = _executor.fetch_info_for_quant_export(graph_id)
@@ -79,6 +83,7 @@ class ExportToQuantInferNetwork:
         """convert network's quant subcell to deploy subcell"""
         # Calculate the scale and zero point
         w_minq_name = cell_core.fake_quant_weight.minq.name
+        w_maxq_name = cell_core.fake_quant_weight.maxq.name
         np_type = mstype.dtype_to_nptype(self.data_type)
         param_dict = dict()
         param_dict["filter_maxq"] = None
@@ -98,16 +103,23 @@ class ExportToQuantInferNetwork:
                 quant_utils.scale_zp_max_min_from_fake_quant_cell(fake_quant_a_out, np_type)
 
         info = self.quant_info_table.get(w_minq_name, None)
+        if not info:
+            info = self.quant_info_table.get(w_maxq_name, None)
         if info:
-            fake_quant_a_in_op, minq_name = info
+            _, minq_name = info
             if minq_name == 'input':
                 scale_a_in, zp_a_in, param_dict["input_maxq"], param_dict["input_minq"] = \
                     self.input_scale, self.input_zero_point, 'None', 'None'
             else:
-                maxq = self.all_parameters[minq_name[:-4] + "maxq"]
-                minq = self.all_parameters[minq_name]
+                fake_quant_a_in_prefix = minq_name[:-5]
+                cells = self.network_bk.cells_and_names()
+                for cell in cells:
+                    if cell[0].endswith(fake_quant_a_in_prefix):
+                        fake_quant_a_in = cell[1]
+                        break
+
                 scale_a_in, zp_a_in, param_dict["input_maxq"], param_dict["input_minq"] = \
-                    quant_utils.scale_zp_max_min_from_data(fake_quant_a_in_op, minq, maxq, np_type)
+                    quant_utils.scale_zp_max_min_from_fake_quant_cell(fake_quant_a_in, np_type)
         else:
             # skip quant layer
             scale_a_in, zp_a_in = 1.0, 0.0
@@ -136,9 +148,8 @@ class ExportToQuantInferNetwork:
         weight_b = weight
         bias_b = bias
         # apply the quant
-        fake_quant_weight_op = cell_core.fake_quant_weight.fake_quant_infer
-        weight = quant_utils.weight2int(weight, scale_w, zp_w, np_type, fake_quant_weight_op.num_bits,
-                                        fake_quant_weight_op.narrow_range)
+        weight = quant_utils.weight2int(weight, scale_w, zp_w, np_type, cell_core.fake_quant_weight.num_bits,
+                                        cell_core.fake_quant_weight.narrow_range)
         if bias is not None:
             bias = Tensor(bias / scale_a_in / scale_w, mstype.int32)
 
@@ -151,7 +162,6 @@ class ExportToQuantInferNetwork:
         dequant_param = np.zeros(scale_length, dtype=np.uint64)
         for index in range(scale_length):
             dequant_param[index] += uint32_deq_scale[index]
-
         scale_deq = Tensor(dequant_param, mstype.uint64)
         # get op
         if isinstance(cell_core, quant.DenseQuant):
@@ -170,74 +180,14 @@ class ExportToQuantInferNetwork:
             block = quant.QuantBlock(op_core, weight, quant_op, dequant_op, scale_deq, bias, activation)
         return block
 
-    def _convert_quant2deploy(self, network):
-        """Convert network's all quant subcell to deploy subcell."""
-        cells = network.name_cells()
-        change = False
-        for name in cells:
-            subcell = cells[name]
-            if subcell == network:
-                continue
-            cell_core = None
-            fake_quant_act = None
-            activation = None
-            if isinstance(subcell, nn.Conv2dBnAct):
-                cell_core = subcell.conv
-                activation = subcell.activation
-                fake_quant_act = activation.fake_quant_act if hasattr(activation, "fake_quant_act") else None
-            elif isinstance(subcell, nn.DenseBnAct):
-                cell_core = subcell.dense
-                activation = subcell.activation
-                fake_quant_act = activation.fake_quant_act if hasattr(activation, "fake_quant_act") else None
-            if cell_core is not None:
-                new_subcell = self._get_quant_block(cell_core, activation, fake_quant_act)
-                if new_subcell:
-                    prefix = subcell.param_prefix
-                    new_subcell.update_parameters_name(prefix + '.')
-                    network.insert_child_to_cell(name, new_subcell)
-                    change = True
-            elif isinstance(subcell, _AddFakeQuantAfterSubCell):
-                op = subcell.subcell
-                if op.name in QuantizationAwareTraining.__quant_op_name__ and isinstance(op, ops.Primitive):
-                    if self.is_mindir:
-                        op.add_prim_attr('output_maxq', Tensor(subcell.fake_quant_act.maxq.data.asnumpy()))
-                        op.add_prim_attr('output_minq', Tensor(subcell.fake_quant_act.minq.data.asnumpy()))
-                    network.__delattr__(name)
-                    network.__setattr__(name, op)
-                    change = True
-            else:
-                self._convert_quant2deploy(subcell)
-        if isinstance(network, nn.SequentialCell) and change:
-            network.cell_list = list(network.cells())
-        return network
-
-class ExportManualQuantNetwork(ExportToQuantInferNetwork):
-    """
-        Convert manual quantization aware network to infer network.
-
-        Args:
-            network (Cell): MindSpore network API `convert_quant_network`.
-            inputs (Tensor): Input tensors of the `quantization aware training network`.
-            mean (int): Input data mean. Default: 127.5.
-            std_dev (int, float): Input data variance. Default: 127.5.
-            is_mindir (bool): Whether is MINDIR format. Default: False.
-
-        Returns:
-            Cell, Infer network.
-        """
-    __quant_op_name__ = ["Add", "Sub", "Mul", "RealDiv"]
-
-    def __init__(self, network, mean, std_dev, *inputs, is_mindir=False):
-        super(ExportManualQuantNetwork, self).__init__(network, mean, std_dev, *inputs, is_mindir=is_mindir)
-        self.upcell = None
-        self.upname = None
-
     def _add_output_min_max_for_op(self, origin_op, fake_quant_cell):
+        """add output quant info for quant op for export mindir."""
         if self.is_mindir:
-            np_type = mstype.dtype_to_nptype(self.data_type)
-            _, _, maxq, minq = quant_utils.scale_zp_max_min_from_fake_quant_cell(fake_quant_cell, np_type)
-            origin_op.add_prim_attr('output_maxq', Tensor(maxq))
-            origin_op.add_prim_attr('output_minq', Tensor(minq))
+            if isinstance(origin_op, ops.Primitive) and not hasattr(origin_op, 'output_minq'):
+                np_type = mstype.dtype_to_nptype(self.data_type)
+                _, _, maxq, minq = quant_utils.scale_zp_max_min_from_fake_quant_cell(fake_quant_cell, np_type)
+                origin_op.add_prim_attr('output_maxq', Tensor(maxq))
+                origin_op.add_prim_attr('output_minq', Tensor(minq))
 
     def _convert_quant2deploy(self, network):
         """Convert network's all quant subcell to deploy subcell."""
@@ -251,13 +201,17 @@ class ExportManualQuantNetwork(ExportToQuantInferNetwork):
                 network, change = self._convert_subcell(network, change, name, subcell)
             elif isinstance(subcell, nn.DenseBnAct):
                 network, change = self._convert_subcell(network, change, name, subcell, conv=False)
-            elif isinstance(subcell, (quant.Conv2dBnFoldQuant, quant.Conv2dBnWithoutFoldQuant,
-                                      quant.Conv2dQuant, quant.DenseQuant)):
+            elif isinstance(subcell, (quant.Conv2dBnFoldQuant, quant.Conv2dBnFoldQuantOneConv,
+                                      quant.Conv2dBnWithoutFoldQuant, quant.Conv2dQuant, quant.DenseQuant)):
                 network, change = self._convert_subcell(network, change, name, subcell, core=False)
             elif isinstance(subcell, nn.ActQuant) and hasattr(subcell, "get_origin"):
+                activation = subcell.get_origin()
+                if isinstance(activation, nn.ReLU):
+                    self._add_output_min_max_for_op(activation.relu, subcell.fake_quant_act)
+                elif isinstance(activation, nn.ReLU6):
+                    self._add_output_min_max_for_op(activation.relu6, subcell.fake_quant_act)
                 if self.upcell:
                     self._add_output_min_max_for_op(self.upcell.core_op, subcell.fake_quant_act)
-                activation = subcell.get_origin()
                 network.insert_child_to_cell(name, activation)
                 change = True
             elif isinstance(subcell, nn.TensorAddQuant):
@@ -266,8 +220,7 @@ class ExportManualQuantNetwork(ExportToQuantInferNetwork):
                     subcell.__delattr__("add")
                     subcell.__setattr__("add", add_op)
                 add_op = subcell.add
-                if add_op:
-                    self._add_output_min_max_for_op(add_op, subcell.fake_quant_act)
+                self._add_output_min_max_for_op(add_op, subcell.fake_quant_act)
                 subcell.__delattr__("fake_quant_act")
                 subcell.__setattr__("fake_quant_act", P.identity())
             elif isinstance(subcell, quant.FakeQuantWithMinMaxObserver):
@@ -277,11 +230,10 @@ class ExportManualQuantNetwork(ExportToQuantInferNetwork):
                 network.__setattr__(name, P.identity())
             elif isinstance(subcell, _AddFakeQuantAfterSubCell):
                 op = subcell.subcell
-                if op.name in QuantizationAwareTraining.__quant_op_name__ and isinstance(op, ops.Primitive):
-                    self._add_output_min_max_for_op(op, subcell.fake_quant_act)
-                    network.__delattr__(name)
-                    network.__setattr__(name, op)
-                    change = True
+                self._add_output_min_max_for_op(op, subcell.fake_quant_act)
+                network.__delattr__(name)
+                network.__setattr__(name, op)
+                change = True
             else:
                 self.upcell, self.upname = None, None
                 self._convert_quant2deploy(subcell)
@@ -292,16 +244,18 @@ class ExportManualQuantNetwork(ExportToQuantInferNetwork):
     def _convert_subcell(self, network, change, name, subcell, core=True, conv=True):
         """Convert subcell to ant subcell."""
         new_subcell = None
+        fake_quant_act = None
         if core:
             cell_core = subcell.conv if conv else subcell.dense
             activation = subcell.activation
-            if hasattr(activation, 'fake_quant_act'):
+            if hasattr(activation, 'fake_quant_act_before'):
+                fake_quant_act = activation.fake_quant_act_before
+            elif hasattr(activation, 'fake_quant_act'):
                 fake_quant_act = activation.fake_quant_act
-                new_subcell = self._get_quant_block(cell_core, activation, fake_quant_act)
         else:
             cell_core = subcell
             activation = None
-            fake_quant_act = None
+        if cell_core is not None and hasattr(cell_core, "fake_quant_weight"):
             new_subcell = self._get_quant_block(cell_core, activation, fake_quant_act)
         if new_subcell:
             prefix = subcell.param_prefix

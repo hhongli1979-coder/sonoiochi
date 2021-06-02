@@ -14,6 +14,7 @@
 # ============================================================================
 """Model and parameters serialization."""
 import os
+
 import sys
 import stat
 import math
@@ -21,6 +22,7 @@ import shutil
 import time
 import copy
 from threading import Thread, Lock
+from collections import defaultdict
 import numpy as np
 
 import mindspore.nn as nn
@@ -40,7 +42,7 @@ from mindspore._checkparam import check_input_data, Validator
 from mindspore.compression.export import quant_export
 from mindspore.parallel._tensor import _load_tensor
 from mindspore.parallel._utils import _infer_rank_list, _remove_repeated_slices
-from .._c_expression import load_mindir
+from .._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file
 
 
 tensor_to_ms_type = {"Int8": mstype.int8, "Uint8": mstype.uint8, "Int16": mstype.int16, "Uint16": mstype.uint16,
@@ -53,7 +55,10 @@ tensor_to_np_type = {"Int8": np.int8, "Uint8": np.uint8, "Int16": np.int16, "Uin
                      "Float16": np.float16, "Float32": np.float32, "Float64": np.float64, "Bool": np.bool_}
 
 _ckpt_mutex = Lock()
-SLICE_SIZE = 512 * 1024 * 1024
+
+# unit is KB
+SLICE_SIZE = 512 * 1024
+PROTO_LIMIT_SIZE = 1024 * 1024 * 2
 TOTAL_SAVE = 1024 * 1024
 
 
@@ -65,36 +70,39 @@ def _special_process_par(par, new_par):
     """
     par_shape_len = len(par.data.shape)
     new_par_shape_len = len(new_par.data.shape)
-    delta_len = new_par_shape_len - par_shape_len
-    delta_i = 0
-    for delta_i in range(delta_len):
-        if new_par.data.shape[par_shape_len + delta_i] != 1:
-            break
-    if delta_i == delta_len - 1:
-        new_val = new_par.data.asnumpy()
-        new_val = new_val.reshape(par.data.shape)
-        par.set_data(Tensor(new_val, par.data.dtype))
-        return True
-    return False
+    if new_par_shape_len <= par_shape_len:
+        return False
+
+    for i in range(new_par_shape_len - par_shape_len):
+        if new_par.data.shape[par_shape_len + i] != 1:
+            return False
+
+    new_val = new_par.data.asnumpy()
+    new_val = new_val.reshape(par.data.shape)
+    par.set_data(Tensor(new_val, par.data.dtype))
+    return True
 
 
-def _update_param(param, new_param):
+def _update_param(param, new_param, strict_load):
     """Updates param's data from new_param's data."""
-
     if isinstance(param.data, Tensor) and isinstance(new_param.data, Tensor):
-        if param.data.dtype != new_param.data.dtype:
-            logger.error("Failed to combine the net and the parameters for param %s.", param.name)
-            msg = ("Net parameters {} type({}) different from parameter_dict's({})"
-                   .format(param.name, param.data.dtype, new_param.data.dtype))
-            raise RuntimeError(msg)
-
         if param.data.shape != new_param.data.shape:
             if not _special_process_par(param, new_param):
                 logger.error("Failed to combine the net and the parameters for param %s.", param.name)
                 msg = ("Net parameters {} shape({}) different from parameter_dict's({})"
                        .format(param.name, param.data.shape, new_param.data.shape))
                 raise RuntimeError(msg)
-            return
+
+        if param.data.dtype != new_param.data.dtype:
+            if _type_convert(param, new_param, strict_load):
+                new_tensor = Tensor(new_param.data.asnumpy(), param.data.dtype)
+                param.set_data(new_tensor)
+                return
+
+            logger.error("Failed to combine the net and the parameters for param %s.", param.name)
+            msg = ("Net parameters {} type({}) different from parameter_dict's({})"
+                   .format(param.name, param.data.dtype, new_param.data.dtype))
+            raise RuntimeError(msg)
 
         param.set_data(new_param.data)
         return
@@ -117,16 +125,31 @@ def _update_param(param, new_param):
         param.set_data(type(param.data)(new_param.data))
 
 
-def _exec_save(ckpt_file_name, data_list):
-    """Execute the process of saving checkpoint into file."""
+def _type_convert(param, new_param, strict_load):
+    """Whether to convert parameter's type during load checkpoint into network."""
+    float_type = (mstype.float16, mstype.float32, mstype.float64)
+    int_type = (mstype.int8, mstype.int16, mstype.int32, mstype.int64)
+    if not strict_load and ({param.data.dtype, new_param.data.dtype}.issubset(float_type) or
+                            {param.data.dtype, new_param.data.dtype}.issubset(int_type)):
+        logger.warning("ckpt_dict parameter: {}'s type is {}, convert to {} in the network."
+                       .format(new_param.name, new_param.data.dtype, param.data.dtype))
+        return True
+    return False
 
+
+def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
+    """Execute the process of saving checkpoint into file."""
     try:
         with _ckpt_mutex:
             if os.path.exists(ckpt_file_name):
                 os.remove(ckpt_file_name)
             with open(ckpt_file_name, "ab") as f:
+                if enc_key is not None:
+                    plain_data = bytes(0)
+                    cipher_data = bytes(0)
+
                 for name, value in data_list.items():
-                    data_size = value[2].nbytes
+                    data_size = value[2].nbytes / 1024
                     if data_size > SLICE_SIZE:
                         slice_count = math.ceil(data_size / SLICE_SIZE)
                         param_slice_list = np.array_split(value[2], slice_count)
@@ -142,7 +165,21 @@ def _exec_save(ckpt_file_name, data_list):
                         param_tensor.tensor_type = value[1]
                         param_tensor.tensor_content = param_slice.tobytes()
 
-                        f.write(checkpoint_list.SerializeToString())
+                        if enc_key is None:
+                            f.write(checkpoint_list.SerializeToString())
+                        else:
+                            plain_data += checkpoint_list.SerializeToString()
+
+                            max_block_size = SLICE_SIZE*1024
+                            while len(plain_data) >= max_block_size:
+                                cipher_data += _encrypt(plain_data[0: max_block_size], max_block_size, enc_key,
+                                                        len(enc_key), enc_mode)
+                                plain_data = plain_data[max_block_size:]
+
+                if enc_key is not None:
+                    if plain_data:
+                        cipher_data += _encrypt(plain_data, len(plain_data), enc_key, len(enc_key), enc_mode)
+                    f.write(cipher_data)
 
         os.chmod(ckpt_file_name, stat.S_IRUSR)
 
@@ -151,7 +188,7 @@ def _exec_save(ckpt_file_name, data_list):
         raise e
 
 
-def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=False):
+def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=False, enc_key=None, enc_mode="AES-GCM"):
     """
     Saves checkpoint info to a specified file.
 
@@ -163,16 +200,28 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=F
         ckpt_file_name (str): Checkpoint file name. If the file name already exists, it will be overwritten.
         integrated_save (bool): Whether to integrated save in automatic model parallel scene. Default: True
         async_save (bool): Whether asynchronous execution saves the checkpoint to a file. Default: False
+        enc_key (Union[None, bytes]): Byte type key used for encryption. If the value is None, the encryption
+                                      is not required. Default: None.
+        enc_mode (str): This parameter is valid only when enc_key is not set to None. Specifies the encryption
+                        mode, currently supports 'AES-GCM' and 'AES-CBC'. Default: 'AES-GCM'.
 
     Raises:
         TypeError: If the parameter save_obj is not `nn.Cell` or list type. And if the parameter
                    `integrated_save` and `async_save` are not bool type.
+
+    Examples:
+        >>> from mindspore import save_checkpoint
+        >>>
+        >>> net = Net()
+        >>> save_checkpoint(net, "lenet.ckpt")
     """
 
     if not isinstance(save_obj, nn.Cell) and not isinstance(save_obj, list):
         raise TypeError("The parameter save_obj should be nn.Cell or list, but got {}".format(type(save_obj)))
     integrated_save = Validator.check_bool(integrated_save)
     async_save = Validator.check_bool(async_save)
+    enc_key = Validator.check_isinstance('enc_key', enc_key, (type(None), bytes))
+    enc_mode = Validator.check_isinstance('enc_mode', enc_mode, str)
 
     logger.info("Execute the process of saving checkpoint files.")
 
@@ -215,10 +264,10 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=F
             data_list[key].append(data)
 
     if async_save:
-        thr = Thread(target=_exec_save, args=(ckpt_file_name, data_list), name="asyn_save_ckpt")
+        thr = Thread(target=_exec_save, args=(ckpt_file_name, data_list, enc_key, enc_mode), name="asyn_save_ckpt")
         thr.start()
     else:
-        _exec_save(ckpt_file_name, data_list)
+        _exec_save(ckpt_file_name, data_list, enc_key, enc_mode)
 
     logger.info("Saving checkpoint process is finished.")
 
@@ -275,7 +324,7 @@ def load(file_name):
     return graph
 
 
-def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None):
+def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None, dec_key=None, dec_mode="AES-GCM"):
     """
     Loads checkpoint info from a specified file.
 
@@ -283,9 +332,14 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
         ckpt_file_name (str): Checkpoint file name.
         net (Cell): Cell network. Default: None
         strict_load (bool): Whether to strict load the parameter into net. If False, it will load parameter
-                           in the param_dict into net with the same suffix. Default: False
+                           in the param_dict into net with the same suffix and load
+                           parameter with different accuracy. Default: False.
         filter_prefix (Union[str, list[str], tuple[str]]): Parameters starting with the filter_prefix
             will not be loaded. Default: None.
+        dec_key (Union[None, bytes]): Byte type key used for decryption. If the value is None, the decryption
+                                      is not required. Default: None.
+        dec_mode (str): This parameter is valid only when dec_key is not set to None. Specifies the decryption
+                        mode, currently supports 'AES-GCM' and 'AES-CBC'. Default: 'AES-GCM'.
 
     Returns:
         Dict, key is parameter name, value is a Parameter.
@@ -300,15 +354,25 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
         >>> param_dict = load_checkpoint(ckpt_file_name, filter_prefix="conv1")
     """
     ckpt_file_name, filter_prefix = _check_checkpoint_param(ckpt_file_name, filter_prefix)
+    dec_key = Validator.check_isinstance('dec_key', dec_key, (type(None), bytes))
+    dec_mode = Validator.check_isinstance('dec_mode', dec_mode, str)
     logger.info("Execute the process of loading checkpoint files.")
     checkpoint_list = Checkpoint()
 
     try:
-        with open(ckpt_file_name, "rb") as f:
-            pb_content = f.read()
+        if dec_key is None:
+            with open(ckpt_file_name, "rb") as f:
+                pb_content = f.read()
+        else:
+            pb_content = _decrypt(ckpt_file_name, dec_key, len(dec_key), dec_mode)
         checkpoint_list.ParseFromString(pb_content)
     except BaseException as e:
-        logger.error("Failed to read the checkpoint file `%s`, please check the correct of the file.", ckpt_file_name)
+        if _is_cipher_file(ckpt_file_name):
+            logger.error("Failed to read the checkpoint file `%s`. The file may be encrypted, please pass in the "
+                         "dec_key.", ckpt_file_name)
+        else:
+            logger.error("Failed to read the checkpoint file `%s`, please check the correct of the file.", \
+                         ckpt_file_name)
         raise ValueError(e.__str__())
 
     parameter_dict = {}
@@ -428,12 +492,12 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
                 logger.error("Failed to combine the net and the parameters.")
                 msg = ("Argument parameter_dict element should be a Parameter, but got {}.".format(type(new_param)))
                 raise TypeError(msg)
-            _update_param(param, new_param)
+            _update_param(param, new_param, strict_load)
         else:
             param_not_load.append(param.name)
 
     if param_not_load and not strict_load:
-        _load_dismatch_prefix_params(net, parameter_dict, param_not_load)
+        _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_load)
 
     logger.debug("Params not matched(in net but not in parameter_dict):")
     for param_name in param_not_load:
@@ -442,10 +506,12 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
     logger.info("Loading parameters into net is finished.")
     if param_not_load:
         logger.warning("{} parameters in the net are not loaded.".format(len(param_not_load)))
+        for param_name in param_not_load:
+            logger.warning("{} is not loaded.".format(param_name))
     return param_not_load
 
 
-def _load_dismatch_prefix_params(net, parameter_dict, param_not_load):
+def _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_load):
     """When some net parameter did not load, try to continue load."""
     prefix_name = ""
     longest_name = param_not_load[0]
@@ -466,7 +532,7 @@ def _load_dismatch_prefix_params(net, parameter_dict, param_not_load):
                 new_param_name = prefix_name + param.name
                 if param.name in param_not_load and new_param_name in parameter_dict:
                     new_param = parameter_dict[new_param_name]
-                    _update_param(param, new_param)
+                    _update_param(param, new_param, strict_load)
                     param_not_load.remove(param.name)
 
 
@@ -540,7 +606,7 @@ def _get_merged_param_data(net, param_name, param_data, integrated_save):
                 allgather_net = get_allgather_cell(opt_shard_group, False)
                 net.parallel_parameter_merge_net_dict[param_name] = allgather_net
             param_data = allgather_net(param_data)
-    elif opt_shard_group:
+    elif opt_shard_group and context.get_auto_parallel_context("optimizer_weight_shard_integrated_save"):
         if allgather_net is None:
             allgather_net = get_allgather_cell(opt_shard_group, False)
             net.parallel_parameter_merge_net_dict[param_name] = allgather_net
@@ -577,8 +643,8 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
     """
     Export the MindSpore prediction model to a file in the specified format.
 
-    Notes:
-        When exporting to AIR format, the size of a single tensor can not exceed 2GB.
+    Note:
+        When exporting to AIR、ONNX format, the size of a single tensor can not exceed 2GB.
 
     Args:
         net (Cell): MindSpore network.
@@ -596,9 +662,20 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
 
         kwargs (dict): Configuration options dictionary.
 
-            - quant_mode: The mode of quant.
-            - mean: Input data mean. Default: 127.5.
-            - std_dev: Input data variance. Default: 127.5.
+            - quant_mode: If the network is quantization aware training network, the quant_mode should
+              be set to "QUANT", else the quant_mode should be set to "NONQUANT".
+            - mean: The mean of input data after preprocessing, used for quantizing the first layer of network.
+              Default: 127.5.
+            - std_dev: The variance of input data after preprocessing, used for quantizing the first layer of network.
+              Default: 127.5.
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import export, Tensor
+        >>>
+        >>> net = LeNet()
+        >>> input = Tensor(np.ones([1, 1, 32, 32]).astype(np.float32))
+        >>> export(net, Tensor(input), file_name='lenet', file_format='MINDIR')
     """
     logger.info("exporting model file:%s format:%s.", file_name, file_format)
     check_input_data(*inputs, data_class=Tensor)
@@ -636,6 +713,10 @@ def _export(net, file_name, file_format, *inputs):
             file_name += ".air"
         _executor.export(file_name, graph_id)
     elif file_format == 'ONNX':
+        total_size = _calculation_net_size(net)
+        if total_size > PROTO_LIMIT_SIZE:
+            raise RuntimeError('Export onnx model failed. Network size is: {}G, it exceeded the protobuf: {}G limit.'
+                               .format(total_size/1024/1024, PROTO_LIMIT_SIZE/1024/1024))
         phase_name = 'export.onnx'
         graph_id, _ = _executor.compile(net, *inputs, phase=phase_name, do_convert=False)
         onnx_stream = _executor._get_func_graph_proto(net, graph_id)
@@ -654,28 +735,17 @@ def _export(net, file_name, file_format, *inputs):
 def _save_mindir(net, file_name, *inputs):
     """Save MindIR format file."""
     model = mindir_model()
-    if net._auto_parallel_mode:
-        phase_name = "predict"
-    else:
-        phase_name = 'export.mindir'
+
+    phase_name = "predict" if net._auto_parallel_mode else "export.mindir"
+
     graph_id, _ = _executor.compile(net, *inputs, phase=phase_name,
                                     do_convert=False, auto_parallel_mode=net._auto_parallel_mode)
     mindir_stream = _executor._get_func_graph_proto(net, graph_id, 'mind_ir')
 
     net_dict = net.parameters_dict()
-    data_total = 0
-    save_together = True
-
     model.ParseFromString(mindir_stream)
-    for param_proto in model.graph.parameter:
-        name = param_proto.name[param_proto.name.find(":") + 1:]
-        if name in net_dict.keys():
-            data_total += sys.getsizeof(net_dict[name].data.asnumpy().tobytes()) / 1024
-        else:
-            raise RuntimeError('Graph parameter: {} Undefined in network.'.format(param_proto.name))
-        if data_total > TOTAL_SAVE:
-            save_together = False
-            break
+
+    save_together = _mindir_save_together(net_dict, model)
 
     if save_together:
         for param_proto in model.graph.parameter:
@@ -746,27 +816,53 @@ def _save_mindir(net, file_name, *inputs):
             f.write(model.SerializeToString())
 
 
+def _mindir_save_together(net_dict, model):
+    """Whether graph and parameter save together during save mindir model."""
+    data_total = 0
+    for param_proto in model.graph.parameter:
+        name = param_proto.name[param_proto.name.find(":") + 1:]
+        if name in net_dict.keys():
+            data_total += sys.getsizeof(net_dict[name].data.asnumpy().tobytes()) / 1024
+        else:
+            raise RuntimeError('Graph parameter: {} Undefined in network.'.format(param_proto.name))
+        if data_total > TOTAL_SAVE:
+            return False
+    return True
+
+def quant_mode_manage(func):
+    """
+    Inherit the quant_mode in old version.
+    """
+    def warpper(network, *inputs, file_format, **kwargs):
+        if 'quant_mode' not in kwargs:
+            return network
+        quant_mode = kwargs['quant_mode']
+        if not isinstance(quant_mode, str):
+            raise TypeError("The type of quant_mode should be str, but got {}.".format(type(quant_mode)))
+        if quant_mode in ('AUTO', 'MANUAL'):
+            kwargs['quant_mode'] = 'QUANT'
+        return func(network, *inputs, file_format=file_format, **kwargs)
+    return warpper
+
+@quant_mode_manage
 def _quant_export(network, *inputs, file_format, **kwargs):
     """
     Exports MindSpore quantization predict model to deploy with AIR and MINDIR.
     """
-    if not kwargs.get('quant_mode', None):
-        return network
-
     supported_device = ["Ascend", "GPU"]
     supported_formats = ['AIR', 'MINDIR']
-    quant_mode_formats = ['AUTO', 'MANUAL']
+    quant_mode_formats = ['QUANT', 'NONQUANT']
 
+    quant_mode = kwargs['quant_mode']
+    if quant_mode not in quant_mode_formats:
+        raise KeyError(f'Quant_mode input is wrong, Please choose the right mode of the quant_mode.')
+    if quant_mode == 'NONQUANT':
+        return network
     quant_net = copy.deepcopy(network)
     quant_net._create_time = int(time.time() * 1e9)
 
     mean = 127.5 if kwargs.get('mean', None) is None else kwargs['mean']
     std_dev = 127.5 if kwargs.get('std_dev', None) is None else kwargs['std_dev']
-
-    quant_mode = kwargs['quant_mode']
-    if quant_mode not in quant_mode_formats:
-        raise KeyError(f'Quant_mode input is wrong, Please choose the right mode of the quant_mode.')
-
     mean = Validator.check_value_type("mean", mean, (int, float))
     std_dev = Validator.check_value_type("std_dev", std_dev, (int, float))
 
@@ -778,15 +874,9 @@ def _quant_export(network, *inputs, file_format, **kwargs):
 
     quant_net.set_train(False)
     if file_format == "MINDIR":
-        if quant_mode == 'MANUAL':
-            exporter = quant_export.ExportManualQuantNetwork(quant_net, mean, std_dev, *inputs, is_mindir=True)
-        else:
-            exporter = quant_export.ExportToQuantInferNetwork(quant_net, mean, std_dev, *inputs, is_mindir=True)
+        exporter = quant_export.ExportToQuantInferNetwork(quant_net, mean, std_dev, *inputs, is_mindir=True)
     else:
-        if quant_mode == 'MANUAL':
-            exporter = quant_export.ExportManualQuantNetwork(quant_net, mean, std_dev, *inputs)
-        else:
-            exporter = quant_export.ExportToQuantInferNetwork(quant_net, mean, std_dev, *inputs)
+        exporter = quant_export.ExportToQuantInferNetwork(quant_net, mean, std_dev, *inputs)
     deploy_net = exporter.run()
     return deploy_net
 
@@ -1065,60 +1155,95 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
     return merged_parameter
 
 
-def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=None):
+def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=None,
+                                train_strategy_filename=None, dec_key=None, dec_mode='AES-GCM'):
     """
     Load checkpoint into net for distributed predication.
 
     Args:
         network (Cell): Network for distributed predication.
-        checkpoint_filenames (list(str)): The name of Checkpoint files
-            in order of rank id.
-        predict_strategy (Optional(dict)): Strategy of predication process, whose key
-            is parameter name, and value is a list or a tuple that the first four
-            elements are [dev_matrix, tensor_map, param_split_shape, field]. If None,
-            it means that the predication process just uses single device.
-            Default: None.
+        checkpoint_filenames (list[str]): The name of Checkpoint files in order of rank id.
+        predict_strategy (dict): Strategy of predication process, whose key is parameter name, and value is a list or
+            a tuple that the first four elements are [dev_matrix, tensor_map, param_split_shape, field]. If None,
+            it means that the predication process just uses single device. Default: None.
+        train_strategy_filename (str): Train strategy file. Default: None.
+        dec_key (Union[None, bytes]): Byte type key used for decryption. If the value is None, the decryption
+                                      is not required. Default: None.
+        dec_mode (str): This parameter is valid only when dec_key is not set to None. Specifies the decryption
+                        mode, currently supports 'AES-GCM' and 'AES-CBC'. Default: 'AES-GCM'.
 
     Raises:
         TypeError: The type of inputs do not match the requirements.
         ValueError: Failed to load checkpoint into net.
     """
     network = Validator.check_isinstance("network", network, nn.Cell)
+    _check_checkpoint_file(checkpoint_filenames)
+    _check_predict_strategy(predict_strategy)
 
-    for index, filename in enumerate(checkpoint_filenames):
-        if not isinstance(filename, str) or not os.path.exists(filename) \
-                or filename[-5:] != ".ckpt" or os.path.getsize(filename) == 0:
-            raise ValueError(f"Please make sure that the {filename} at index {index} is a valid checkpoint file.")
+    dec_key = Validator.check_isinstance('dec_key', dec_key, (type(None), bytes))
+    dec_mode = Validator.check_isinstance('dec_mode', dec_mode, str)
 
-    if not _check_predict_strategy(predict_strategy):
-        raise ValueError(f"Please make sure that the key of predict_strategy is str, "
-                         f"and the value is a list or a tuple that the first four elements are "
-                         f"dev_matrix (list[int]), tensor_map (list[int]), "
-                         f"param_split_shape (list[int]) and field_size (zero).")
-
-    train_strategy_filename = context.get_auto_parallel_context("strategy_ckpt_load_file")
+    if train_strategy_filename is None:
+        train_strategy_filename = context.get_auto_parallel_context("strategy_ckpt_load_file")
     _train_strategy = build_searched_strategy(train_strategy_filename)
     train_strategy = _convert_to_list(_train_strategy)
 
     train_dev_count = 1
+    ckpt_file_len = len(checkpoint_filenames)
     for dim in train_strategy[list(train_strategy.keys())[0]][0]:
         train_dev_count *= dim
-    if train_dev_count != len(checkpoint_filenames):
+    if train_dev_count != ckpt_file_len:
         raise ValueError(
             f"The length of checkpoint_filenames should be equal to the device count of training process. "
-            f"The length is {len(checkpoint_filenames)} but the device count is {train_dev_count}.")
+            f"The length is {ckpt_file_len} but the device count is {train_dev_count}.")
 
     rank_list = _infer_rank_list(train_strategy, predict_strategy)
 
+    param_total_dict = defaultdict(dict)
+    for file_index, file_name in enumerate(checkpoint_filenames):
+        ckpt_dict = load_checkpoint(file_name, dec_key=dec_key, dec_mode=dec_mode)
+        for param_name, param in ckpt_dict.items():
+            param_total_dict[param_name][file_index] = param
+
     param_dict = {}
+    param_not_in_strategy = []
+    param_not_in_ckpt = []
     for _, param in network.parameters_and_names():
         sliced_params = []
         if param.name not in rank_list.keys():
+            param_not_in_strategy.append(param.name)
             continue
+        if param.name not in param_total_dict:
+            param_not_in_ckpt.append(param.name)
+            continue
+
         param_rank = rank_list[param.name][0]
         skip_merge_split = rank_list[param.name][1]
+        shard_stride = train_strategy[param.name][4]
+        if train_strategy[param.name][5]:
+            shard_size = ckpt_file_len / shard_stride / train_strategy[param.name][5]
+        else:
+            shard_size = 0
         for rank in param_rank:
-            sliced_param = load_checkpoint(checkpoint_filenames[rank])[param.name]
+            param_total_list = list(range(0, ckpt_file_len))
+            if shard_size > 0:
+                shard_total_list = [param_total_list[i:i + shard_size] for i in
+                                    range(0, ckpt_file_len, shard_size)]
+                param_total_list = shard_total_list[rank // shard_size]
+            if shard_stride > 0:
+                param_stride = []
+                # merge pre parameter
+                param_index = param_total_list[0:param_total_list.index(rank) + 1][::-1][::shard_stride]
+                param_index.extend(param_total_list[param_total_list.index(rank):][::shard_stride])
+                param_index = list(set(param_index))
+                param_index.sort()
+                for rank_num in param_index:
+                    param_stride.append(param_total_dict[param.name][rank_num].data.asnumpy())
+
+                sliced_param = Parameter(Tensor(np.concatenate(param_stride)), name=param.name)
+            else:
+                sliced_param = param_total_dict[param.name][rank]
+
             sliced_params.append(sliced_param)
         if skip_merge_split:
             split_param = sliced_params[0]
@@ -1127,6 +1252,11 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
             _param_unique_strategy = _convert_to_layout(param.name, param_unique_strategy)
             split_param = _merge_and_split(sliced_params, _param_unique_strategy, predict_strategy)
         param_dict[param.name] = split_param
+
+    if param_not_in_strategy:
+        logger.warning("{} parameters in network are not in the sclice strategy.".format(param_not_in_strategy))
+    if param_not_in_ckpt:
+        logger.warning("{} parameters in sclice strategy but not in the checkpoint file.".format(param_not_in_ckpt))
 
     load_param_into_net(network, param_dict)
 
@@ -1142,19 +1272,33 @@ def _check_predict_strategy(predict_strategy):
         return True
 
     if predict_strategy is None:
-        return True
+        return
 
+    flag = True
     predict_strategy = Validator.check_isinstance("predict_strategy", predict_strategy, dict)
     for key in predict_strategy.keys():
         if not isinstance(key, str) or not isinstance(predict_strategy[key], (list, tuple)) \
                 or len(predict_strategy[key]) < 4:
-            return False
+            flag = False
         dev_matrix, tensor_map, param_split_shape, field_size = predict_strategy[key][:4]
         if not _check_int_list(dev_matrix) or not _check_int_list(tensor_map) or \
                 not (_check_int_list(param_split_shape) or not param_split_shape) or \
                 not (isinstance(field_size, int) and field_size == 0):
-            return False
-    return True
+            flag = False
+
+    if not flag:
+        raise ValueError(f"Please make sure that the key of predict_strategy is str, "
+                         f"and the value is a list or a tuple that the first four elements are "
+                         f"dev_matrix (list[int]), tensor_map (list[int]), "
+                         f"param_split_shape (list[int]) and field_size (zero).")
+
+
+def _check_checkpoint_file(checkpoint_filenames):
+    """Check checkpoint file name."""
+    for index, filename in enumerate(checkpoint_filenames):
+        if not isinstance(filename, str) or not os.path.exists(filename) \
+                or filename[-5:] != ".ckpt" or os.path.getsize(filename) == 0:
+            raise ValueError(f"Please make sure that the {filename} at index {index} is a valid checkpoint file.")
 
 
 def _convert_to_list(strategy):
@@ -1167,7 +1311,9 @@ def _convert_to_list(strategy):
             tensor_map = list(layout.tensor_map[0].dim)
             param_split_shape = list(layout.param_split_shape[0].dim)
             field_size = int(layout.field)
-            train_map[param_name] = [dev_mat, tensor_map, param_split_shape, field_size]
+            shard_stride = int(layout.opt_weight_shard_step)
+            shard_size = int(layout.opt_weight_shard_size)
+            train_map[param_name] = [dev_mat, tensor_map, param_split_shape, field_size, shard_stride, shard_size]
         except BaseException as e:
             raise ValueError(f"{e.__str__()}. Please make sure that strategy matches the node_strategy.proto.")
     return train_map
@@ -1210,3 +1356,13 @@ def _merge_and_split(sliced_params, train_strategy, predict_strategy):
     layerwise_parallel = merged_param.layerwise_parallel
     split_param = Parameter(split_tensor, param_name, requires_grad, layerwise_parallel)
     return split_param
+
+
+def _calculation_net_size(net):
+    """Calculate the size of parameters in the network."""
+    data_total = 0
+    net_dict = net.parameters_dict()
+    for name in net_dict:
+        data_total += sys.getsizeof(net_dict[name].data.asnumpy().tobytes()) / 1024
+
+    return data_total

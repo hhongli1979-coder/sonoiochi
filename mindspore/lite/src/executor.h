@@ -28,11 +28,18 @@ class Executor {
   Executor() = default;
   virtual ~Executor() = default;
 
-  virtual int Prepare(const std::vector<kernel::LiteKernel *> &kernels) { return RET_OK; }
+  virtual int Prepare(const std::vector<kernel::LiteKernel *> &kernels, const std::vector<Tensor *> &inputs,
+                      const std::vector<Tensor *> &outputs) {
+    ctx_ = static_cast<const lite::InnerContext *>(kernels[0]->Context());
+    return RET_OK;
+  }
 
   virtual int Run(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                   const std::vector<kernel::LiteKernel *> &kernels, mindspore::Allocator *allocator = nullptr,
                   const KernelCallBack &before = nullptr, const KernelCallBack &after = nullptr);
+
+ protected:
+  const lite::InnerContext *ctx_ = nullptr;
 };
 }  // namespace mindspore::lite
 #endif

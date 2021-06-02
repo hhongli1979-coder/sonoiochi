@@ -28,6 +28,8 @@ constexpr auto ENV_RDR_PATH = "MS_RDR_PATH";
 constexpr auto KEY_RDR_SETTINGS = "rdr";
 constexpr auto KEY_PATH = "path";
 constexpr auto KEY_ENABLE = "enable";
+constexpr auto KEY_MEM_REUSE_SETTINGS = "sys";
+constexpr auto KEY_MEM_REUSE = "mem_reuse";
 }  // namespace
 
 namespace mindspore {
@@ -64,7 +66,7 @@ std::optional<std::string> GetRdrPathFromEnv() {
 }
 
 bool EnvConfigParser::CheckJsonStringType(const nlohmann::json &content, const std::string &setting_key,
-                                          const std::string &key) {
+                                          const std::string &key) const {
   if (!content.is_string()) {
     MS_LOG(WARNING) << "Json Parse Failed. The '" << key << "' in '" << setting_key << "' should be string."
                     << " Please check the config file '" << config_file_ << "' set by 'env_config_path' in context.";
@@ -74,7 +76,7 @@ bool EnvConfigParser::CheckJsonStringType(const nlohmann::json &content, const s
 }
 
 std::optional<nlohmann::detail::iter_impl<const nlohmann::json>> EnvConfigParser::CheckJsonKeyExist(
-  const nlohmann::json &content, const std::string &setting_key, const std::string &key) {
+  const nlohmann::json &content, const std::string &setting_key, const std::string &key) const {
   auto iter = content.find(key);
   if (iter == content.end()) {
     MS_LOG(WARNING) << "Check json failed, '" << key << "' not found in '" << setting_key << "'."
@@ -84,7 +86,7 @@ std::optional<nlohmann::detail::iter_impl<const nlohmann::json>> EnvConfigParser
   return iter;
 }
 
-std::string EnvConfigParser::GetIfstreamString(const std::ifstream &ifstream) {
+std::string EnvConfigParser::GetIfstreamString(const std::ifstream &ifstream) const {
   std::stringstream buffer;
   buffer << ifstream.rdbuf();
   return buffer.str();
@@ -102,6 +104,9 @@ void EnvConfigParser::ParseFromEnv() {
     has_rdr_setting_ = true;
     std::string path = path_env.value();
     if (!path.empty()) {
+      if (path.back() != '/') {
+        path += '/';
+      }
       rdr_path_ = path;
     }
   }
@@ -140,6 +145,7 @@ void EnvConfigParser::ParseFromFile() {
 
   // Parse rdr seetings from file
   ParseRdrSetting(j);
+  ParseMemReuseSetting(j);
 
   ConfigToString();
 }
@@ -152,6 +158,28 @@ void EnvConfigParser::Parse() {
   already_parsed_ = true;
   ParseFromEnv();
   ParseFromFile();
+}
+
+void EnvConfigParser::ParseMemReuseSetting(const nlohmann::json &content) {
+  auto sys_setting = content.find(KEY_MEM_REUSE_SETTINGS);
+  if (sys_setting == content.end()) {
+    MS_LOG(INFO) << "The '" << KEY_MEM_REUSE_SETTINGS << "' isn't existed. Please check the config file '"
+                 << config_file_ << "' set by 'env_config_path' in context.";
+    return;
+  }
+  auto sys_memreuse = CheckJsonKeyExist(*sys_setting, KEY_MEM_REUSE_SETTINGS, KEY_MEM_REUSE);
+  if (sys_memreuse.has_value()) {
+    ParseSysMemReuse(**sys_memreuse);
+  }
+}
+
+void EnvConfigParser::ParseSysMemReuse(const nlohmann::json &content) {
+  if (!content.is_boolean()) {
+    MS_LOG(INFO) << "the json object parses failed. 'enable' in " << KEY_MEM_REUSE_SETTINGS << " should be boolean."
+                 << " Please check the config file '" << config_file_ << "' set by 'env_config_path' in context.";
+    return;
+  }
+  sys_memreuse_ = content;
 }
 
 void EnvConfigParser::ParseRdrSetting(const nlohmann::json &content) {

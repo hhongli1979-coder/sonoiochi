@@ -18,8 +18,10 @@
 #define MINDSPORE_LITE_SRC_KERNEL_REGISTRY_H_
 
 #include <string>
+#include <map>
 #include <unordered_map>
 #include <vector>
+#include <set>
 #include "src/lite_kernel.h"
 #include "schema/model_generated.h"
 
@@ -41,15 +43,10 @@ class KernelRegistry {
   void RegKernel(kernel::KernelKey desc, kernel::KernelCreator creator);
   void RegKernel(kernel::KERNEL_ARCH arch, TypeId data_type, int type, kernel::KernelCreator creator);
   bool Merge(const std::unordered_map<kernel::KernelKey, kernel::KernelCreator> &newCreators);
+  bool SupportKernel(const kernel::KernelKey &key);
   int GetKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                 const InnerContext *ctx, const kernel::KernelKey &key, OpParameter *op_parameter,
-                kernel::LiteKernel **kernel);
-  bool SupportKernel(const kernel::KernelKey &key);
-  kernel::LiteKernel *GetKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                                const InnerContext *ctx, const kernel::KernelKey &key, OpParameter *op_parameter);
-#ifdef MS_COMPILE_IOS
-  void IosRegisterAllKernels();
-#endif
+                kernel::LiteKernel **kernel, const void *primitive = nullptr);
 
  protected:
   static const int device_type_length_{kKernelArch_MAX - kKernelArch_MIN + 1};
@@ -75,15 +72,8 @@ class KernelRegistrar {
   }
 };
 
-#ifdef MS_COMPILE_IOS
-#define REG_KERNEL(arch, data_type, op_type, kernelCreater)                                  \
-  void _##arch##data_type##op_type() {                                                       \
-    lite::KernelRegistry::GetInstance()->RegKernel(arch, data_type, op_type, kernelCreater); \
-  }
-#else
 #define REG_KERNEL(arch, data_type, op_type, kernelCreater) \
   static KernelRegistrar g_##arch##data_type##op_type##kernelReg(arch, data_type, op_type, kernelCreater);
-#endif
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_SRC_KERNEL_REGISTRY_H_

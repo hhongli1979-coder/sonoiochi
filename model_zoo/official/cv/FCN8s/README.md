@@ -55,10 +55,10 @@ Dataset used:
 - running on Ascend with default parameters
 
   ```python
-  # run training example
+  # Ascend单卡训练示例
   python train.py --device_id device_id
 
-  # run evaluation example with default parameters
+  # Ascend评估示例
   python eval.py --device_id device_id
   ```
 
@@ -73,6 +73,7 @@ Dataset used:
         ├── README.md                 // descriptions about FCN
         ├── scripts
             ├── run_train.sh
+            ├── run_standalone_train.sh
             ├── run_eval.sh
             ├── build_data.sh
         ├── src
@@ -84,21 +85,27 @@ Dataset used:
         │   ├──loss
         │       ├──loss.py            // loss function
         │   ├──utils
-        │       ├──lr_scheduler.py            // getting learning_rateFCN-8s  
+        │       ├──lr_scheduler.py            // getting learning_rateFCN-8s
+        │   ├──model_utils
+        │       ├──config.py                     // getting config parameters
+        │       ├──device_adapter.py            // getting device info
+        │       ├──local_adapter.py            // getting device info
+        │       ├──moxing_adapter.py          // Decorator
+        ├── default_config.yaml               // Parameters config
         ├── train.py                 // training script
         ├── eval.py                  //  evaluation script
 ```
 
 ## [脚本参数](#contents)
 
-训练以及评估的参数可以在config.py中设置
+训练以及评估的参数可以在default_config.yaml中设置
 
 - config for FCN8s
 
-  ```python
+  ```default_config.yaml
      # dataset
     'data_file': '/data/workspace/mindspore_dataset/FCN/FCN/dataset/MINDRECORED_NAME.mindrecord', # path and name of one mindrecord file
-    'batch_size': 32,
+    'train_batch_size': 32,
     'crop_size': 512,
     'image_mean': [103.53, 116.28, 123.675],
     'image_std': [57.375, 57.120, 58.395],
@@ -114,16 +121,16 @@ Dataset used:
 
     # model
     'model': 'FCN8s',
-    'ckpt_vgg16': '/data/workspace/mindspore_dataset/FCN/FCN/model/0-150_5004.ckpt',
-    'ckpt_pre_trained': '/data/workspace/mindspore_dataset/FCN/FCN/model_new/FCN8s-500_82.ckpt',
+    'ckpt_vgg16': '',
+    'ckpt_pre_trained': '',
 
     # train
     'save_steps': 330,
-    'keep_checkpoint_max': 500,
-    'train_dir': '/data/workspace/mindspore_dataset/FCN/FCN/model_new/',
+    'keep_checkpoint_max': 5,
+    'ckpt_dir': './ckpt',
   ```
 
-如需获取更多信息，请查看`config.py`.
+如需获取更多信息，请查看`default_config.yaml`.
 
 ## [生成数据步骤](#contents)
 
@@ -151,10 +158,16 @@ Dataset used:
 - running on Ascend with default parameters
 
   ```python
+  # Ascend单卡训练示例
   python train.py --device_id device_id
+  or
+  sh scripts/run_standalone_train.sh [DEVICE_ID]
+
+  #Ascend八卡并行训练
+  sh scripts/run_train.sh [DEVICE_NUM] rank_table.json
   ```
 
-  训练时，训练过程中的epch和step以及此时的loss和精确度会呈现在终端上：
+  训练时，训练过程中的epch和step以及此时的loss和精确度会呈现log.txt中:
 
   ```python
   epoch: * step: **, loss is ****
@@ -162,6 +175,79 @@ Dataset used:
   ```
 
   此模型的checkpoint会在默认路径下存储
+
+- 如果要在modelarts上进行模型的训练，可以参考modelarts的[官方指导文档](https://support.huaweicloud.com/modelarts/) 开始进行模型的训练和推理，具体操作如下：
+
+```ModelArts
+#  在ModelArts上使用分布式训练示例:
+#  数据集存放方式
+
+#  ├── VOC2012                                                     # dir
+#    ├── VOCdevkit                                                 # VOCdevkit dir
+#      ├── Please refer to VOCdevkit structure  
+#    ├── benchmark_RELEASE                                         # benchmark_RELEASE dir
+#      ├── Please refer to benchmark_RELEASE structure
+#    ├── backbone                                                  # backbone dir
+#      ├── vgg_predtrained.ckpt
+#    ├── predtrained                                               # predtrained dir
+#      ├── FCN8s_1-133_300.ckpt
+#    ├── checkpoint                                                # checkpoint dir
+#      ├── FCN8s_1-133_300.ckpt
+#    ├── vocaug_mindrecords                                        # train dataset dir
+#      ├── voctrain.mindrecords0
+#      ├── voctrain.mindrecords0.db
+#      ├── voctrain.mindrecords1
+#      ├── voctrain.mindrecords1.db
+#      ├── voctrain.mindrecords2
+#      ├── voctrain.mindrecords2.db
+#      ├── voctrain.mindrecords3
+#      ├── voctrain.mindrecords3.db
+#      ├── voctrain.mindrecords4
+#      ├── voctrain.mindrecords4.db
+#      ├── voctrain.mindrecords5
+#      ├── voctrain.mindrecords5.db
+#      ├── voctrain.mindrecords6
+#      ├── voctrain.mindrecords6.db
+#      ├── voctrain.mindrecords7
+#      ├── voctrain.mindrecords7.db
+
+# (1) 选择a(修改yaml文件参数)或者b(ModelArts创建训练作业修改参数)其中一种方式
+#       a. 设置 "enable_modelarts=True"
+#          设置 "ckpt_dir=/cache/train/outputs_FCN8s/"
+#          设置 "ckpt_vgg16=/cache/data/backbone/vgg_predtrain file"  如果没有预训练 ckpt_vgg16=""
+#          设置 "ckpt_pre_trained=/cache/data/predtrained/pred file" 如果无需继续训练 ckpt_pre_trained=""
+#          设置 "data_file=/cache/data/vocaug_mindrecords/voctrain.mindrecords0"
+
+#       b. 增加 "enable_modelarts=True" 参数在modearts的界面上
+#          在modelarts的界面上设置方法a所需要的参数
+#          注意：路径参数不需要加引号
+
+# (2)设置网络配置文件的路径 "_config_path=/The path of config in default_config.yaml/"
+# (3) 在modelarts的界面上设置代码的路径 "/path/FCN8s"
+# (4) 在modelarts的界面上设置模型的启动文件 "train.py"
+# (5) 在modelarts的界面上设置模型的数据路径 ".../VOC2012"(选择VOC2012文件夹路径)
+# 模型的输出路径"Output file path" 和模型的日志路径 "Job log path"
+# (6) 开始模型的训练
+
+# 在modelarts上使用模型推理的示例
+# (1) 把训练好的模型地方到桶的对应位置
+# (2) 选择a或者b其中一种方式
+#       a. 设置 "enable_modelarts=True"
+#          设置 "data_root=/cache/data/VOCdevkit/VOC2012/"
+#          设置 "data_lst=./ImageSets/Segmentation/val.txt"
+#          设置 "ckpt_file=/cache/data/checkpoint/ckpt file name"
+
+#       b. 增加 "enable_modelarts=True" 参数在modearts的界面上
+#          在modelarts的界面上设置方法a所需要的参数
+#          注意：路径参数不需要加引号
+
+# (3) 设置网络配置文件的路径 "_config_path=/The path of config in default_config.yaml/"
+# (4) 在modelarts的界面上设置代码的路径 "/path/FCN8s"
+# (5) 在modelarts的界面上设置模型的启动文件 "eval.py"
+# (6) 在modelarts的界面上设置模型的数据路径 ".../VOC2012"(选择VOC2012文件夹路径) ,
+# 模型的输出路径"Output file path" 和模型的日志路径 "Job log path"
+# (7) 开始模型的推理
+```
 
 ## [评估步骤](#contents)
 
@@ -173,6 +259,10 @@ Dataset used:
 
   ```python
   python eval.py
+  ```
+
+  ```shell 评估
+  sh scripts/run_eval.sh DATA_ROOT DATA_LST CKPT_PATH
   ```
 
   以上的python命令会在终端上运行，你可以在终端上查看此次评估的结果。测试集的精确度会以如下方式呈现：
@@ -281,7 +371,7 @@ Dataset used:
   if args.rank == 0:
       config_ck = CheckpointConfig(save_checkpoint_steps=cfg.save_steps,
                                    keep_checkpoint_max=cfg.keep_checkpoint_max)
-      ckpoint_cb = ModelCheckpoint(prefix=cfg.model, directory=cfg.train_dir, config=config_ck)
+      ckpoint_cb = ModelCheckpoint(prefix=cfg.model, directory=cfg.ckpt_dir, config=config_ck)
       cbs.append(ckpoint_cb)
 
   model.train(cfg.train_epochs, dataset, callbacks=cbs)

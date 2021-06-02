@@ -438,6 +438,7 @@ class Model:
             cb_params (_InternalCallbackParam): Callback parameters. Default: None.
             sink_size (int): Control the amount of data in each sink. Default: -1.
         """
+        is_graph = (context.get_context("mode") == context.GRAPH_MODE)
         if sink_size == -1:
             epoch_num = epoch
         else:
@@ -449,7 +450,6 @@ class Model:
 
         run_context = RunContext(cb_params)
         list_callback.begin(run_context)
-        is_graph = (context.get_context("mode") == context.GRAPH_MODE)
         # used to stop training for early stop, such as stopAtTIme or stopATStep
         should_stop = False
         dataset_helper = None

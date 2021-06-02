@@ -22,7 +22,7 @@
 #include <vector>
 #include <utility>
 
-#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/core/data_type.h"
 #ifdef ENABLE_PYTHON
 #include "minddata/dataset/core/pybind_support.h"
@@ -125,73 +125,73 @@ Status FillHelper(const std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *
     case DataType::DE_BOOL: {
       bool value = 0;
       RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      (*out)->Fill<bool>(value);
+      RETURN_IF_NOT_OK((*out)->Fill<bool>(value));
       break;
     }
     case DataType::DE_INT8: {
       int8_t value = 0;
       RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      (*out)->Fill<int8_t>(value);
+      RETURN_IF_NOT_OK((*out)->Fill<int8_t>(value));
       break;
     }
     case DataType::DE_UINT8: {
       uint8_t value = 0;
       RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      (*out)->Fill<uint8_t>(value);
+      RETURN_IF_NOT_OK((*out)->Fill<uint8_t>(value));
       break;
     }
     case DataType::DE_UINT16: {
       uint16_t value = 0;
       RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      (*out)->Fill<uint16_t>(value);
+      RETURN_IF_NOT_OK((*out)->Fill<uint16_t>(value));
       break;
     }
     case DataType::DE_INT16: {
       int16_t value = 0;
       RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      (*out)->Fill<int16_t>(value);
+      RETURN_IF_NOT_OK((*out)->Fill<int16_t>(value));
       break;
     }
     case DataType::DE_UINT32: {
       uint32_t value = 0;
       RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      (*out)->Fill<uint32_t>(value);
+      RETURN_IF_NOT_OK((*out)->Fill<uint32_t>(value));
       break;
     }
     case DataType::DE_INT32: {
       int32_t value = 0;
       RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      (*out)->Fill<int32_t>(value);
+      RETURN_IF_NOT_OK((*out)->Fill<int32_t>(value));
       break;
     }
     case DataType::DE_UINT64: {
       uint64_t value = 0;
       RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      (*out)->Fill<uint64_t>(value);
+      RETURN_IF_NOT_OK((*out)->Fill<uint64_t>(value));
       break;
     }
     case DataType::DE_INT64: {
       int64_t value = 0;
       RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      (*out)->Fill<int64_t>(value);
+      RETURN_IF_NOT_OK((*out)->Fill<int64_t>(value));
       break;
     }
     case DataType::DE_FLOAT16: {
       int64_t value = 0;
       RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      (*out)->Fill<float>(value);
+      RETURN_IF_NOT_OK((*out)->Fill<float>(value));
       break;
     }
     case DataType::DE_FLOAT32: {
       float value = 0;
       RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      (*out)->Fill<float>(value);
+      RETURN_IF_NOT_OK((*out)->Fill<float>(value));
       break;
     }
     case DataType::DE_FLOAT64: {
       double value = 0;
       RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      (*out)->Fill<double>(value);
+      RETURN_IF_NOT_OK((*out)->Fill<double>(value));
       break;
     }
     case DataType::DE_STRING: {
@@ -386,7 +386,9 @@ Status PadEnd(const std::shared_ptr<Tensor> &src, std::shared_ptr<Tensor> *dst, 
     }
   }
   CHECK_FAIL_RETURN_UNEXPECTED(src->type().IsNumeric() == pad_val->type().IsNumeric(),
-                               "PadEnd: Source and pad_value are not of the same type.");
+                               "PadEnd: pad_value and item of dataset are not of the same type, type of pad_value is:" +
+                                 pad_val->type().ToString() +
+                                 ", and type of dataset item is:" + src->type().ToString() + ".");
   if (pad_val->type().IsNumeric()) {
     std::shared_ptr<Tensor> float_pad_value;
     RETURN_IF_NOT_OK(TypeCast(pad_val, &float_pad_value, DataType(DataType::DE_FLOAT32)));
@@ -789,8 +791,8 @@ Status UniqueHelper(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
   auto uniq_size = uniq.size();
   RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({static_cast<int32_t>(uniq_size)}), input->type(), output));
   auto out_iter = (*output)->begin<T>();
-  for (const auto &it : uniq) {
-    *(out_iter + static_cast<ptrdiff_t>(it.second)) = it.first;
+  for (const auto &item : uniq) {
+    *(out_iter + static_cast<ptrdiff_t>(item.second)) = item.first;
   }
   RETURN_IF_NOT_OK(
     Tensor::CreateEmpty(TensorShape({static_cast<int32_t>(uniq_size)}), DataType(DataType::DE_INT32), output_cnt));

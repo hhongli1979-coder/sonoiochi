@@ -142,6 +142,8 @@ class AnfRuntimeAlgorithm {
   static std::string GetPrevNodeOutputReshapeType(const AnfNodePtr &node, size_t input_idx);
   // get output shapes inferred by ME from input nodes.
   static std::vector<size_t> GetOutputInferShape(const AnfNodePtr &node, size_t output_idx);
+  static std::vector<size_t> GetOutputInferShape(const AnfNodePtr &node, const abstract::BaseShapePtr &base_shape,
+                                                 size_t output_idx);
   // get input shapes inferred by ME from input nodes.
   static std::vector<size_t> GetPrevNodeOutputInferShape(const AnfNodePtr &node, size_t input_idx);
   // get output shapes which will built and run in device
@@ -154,6 +156,7 @@ class AnfRuntimeAlgorithm {
   static std::string GetOutputReshapeType(const AnfNodePtr &node, size_t output_idx);
   // get output data type inferred by ME of anf node
   static TypeId GetOutputInferDataType(const AnfNodePtr &node, size_t output_idx);
+  static TypeId GetOutputInferDataType(const TypePtr &type_ptr, size_t output_idx);
   // get output original data type from prev node,input_index is the input index of current node related to prev node
   static TypeId GetPrevNodeOutputInferDataType(const AnfNodePtr &node, size_t input_idx);
   // get output select data type of anf node
@@ -186,6 +189,10 @@ class AnfRuntimeAlgorithm {
   // set infer shapes and types of anf node
   static void SetOutputInferTypeAndShape(const std::vector<TypeId> &types,
                                          const std::vector<std::vector<size_t>> &shapes, AnfNode *node);
+  // get and set output shape ptr
+  static abstract::BaseShapePtr GetOutputDetailShape(const AnfNodePtr &node, size_t output_idx);
+  static void SetOutputTypeAndDetailShape(const std::vector<TypeId> &types,
+                                          const std::vector<abstract::BaseShapePtr> &shapes, AnfNode *node);
   static void CopyAbstract(const AnfNodePtr &from_node, AnfNode *to_node);
   // get op pattern of the node
   static kernel::OpPattern GetOpPattern(const AnfNodePtr &node);
@@ -211,6 +218,8 @@ class AnfRuntimeAlgorithm {
   static bool IsGraphKernel(const AnfNodePtr &node);
   // checkout whether the anf node is an inner node of graph kernel.
   static bool IsNodeInGraphKernel(const AnfNodePtr &node);
+  // get the real output of GraphKernel.
+  static AnfNodePtr GetOutputOfGraphkernel(const KernelWithIndex &kernel_with_index);
   // check parameter is weight or data
   static bool IsParameterWeight(const ParameterPtr &node);
   // checkout whether the anf node is include the label_index.
@@ -266,6 +275,24 @@ class AnfRuntimeAlgorithm {
   // Find real input nodes.
   static void GetAllFatherRealNode(const AnfNodePtr &anf_node, std::vector<AnfNodePtr> *result,
                                    std::set<AnfNodePtr> *visited);
+  static void InsertMakeTupleForOutput(NotNull<KernelGraphPtr> root_graph);
+  static AnfNodeIndexSet GetUpdateStateUsers(const FuncGraphManagerPtr &manager, const AnfNodePtr &node);
+  // Get node real inputs, skip `MakeTuple`, `TupleGetItem`, `Depend`, `Load`, `UpdateState` etc.
+  static void GetRealInputs(const AnfNodePtr &anf_node, std::vector<session::KernelWithIndex> *inputs);
+  // Check whether tensors need broadcast or not.
+  static bool IsTensorBroadcast(const std::vector<size_t> &lhs, const std::vector<size_t> &rhs);
+  // Calc tensor size in byte.
+  template <typename T>
+  static size_t TensorSizeInByte(const std::vector<size_t> &shape) {
+    if (shape.size() == 0) {
+      return 0;
+    }
+    size_t result = sizeof(T);
+    for (size_t i = 0; i < shape.size(); i++) {
+      result *= shape[i];
+    }
+    return result;
+  }
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;

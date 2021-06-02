@@ -171,7 +171,7 @@ void TransposeDim6Fp32(const float *in_data, float *out_data, const int *strides
   }
 }
 
-void TransposeDimsFp32(const float *in_data, float *out_data, const int *output_shape, int *size, int *position,
+void TransposeDimsFp32(const float *in_data, float *out_data, const int *output_shape, const int *size, int *position,
                        TransposeParameter *transpose_param, int task_id, int thread_num) {
   int *perm = transpose_param->perm_;
   int *strides = transpose_param->strides_;
@@ -210,10 +210,6 @@ int DoTransposeFp32(const float *in_data, float *out_data, const int *output_sha
   int *out_strides = transpose_param->out_strides_;
   int data_size = transpose_param->data_size_;
   int num_axes = transpose_param->num_axes_;
-
-  if (num_axes < 2) {
-    return NNACL_ERR;
-  }
 
   // check if transpose is needed
   bool needTranspose = false;
