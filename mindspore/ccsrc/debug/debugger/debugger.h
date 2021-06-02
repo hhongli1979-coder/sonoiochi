@@ -222,9 +222,6 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   // Find if any operation overflow happened and return their names
   std::vector<std::string> CheckOpOverflow();
 
-  // Check if the heartbeat period is valid
-  bool CheckHeartbeatPeriod(const std::string &period) const;
-
   // Check if the port is valid
   bool CheckPort(const std::string &port) const;
 
