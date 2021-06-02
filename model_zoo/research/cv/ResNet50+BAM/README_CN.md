@@ -139,16 +139,6 @@ ResNet50+BAM的作者提出了一个简单但是有效的Attention模型——BA
 
   上述python命令将在后台运行，可以通过生成的train.log文件查看结果。
 
-  训练结束后，可以在默认脚本文件夹下找到检查点文件，采用以下方式得到损失值：
-
-  ```bash
-  # grep "loss is " train.log
-  ...
-  epoch: 9 step: 10009, loss is 3.129684
-  epoch: 10 step: 10009, loss is 3.1032815
-  ...
-  ```
-  
   若要运行CBAM，则需要将train.py中的“net = ResNet_BAM.ResidualNet("ImageNet", 50, cfg.num_classes, "BAM")”改成“net = ResNet_BAM.ResidualNet("ImageNet", 50, cfg.num_classes, "CBAM")”。
 
 ### 分布式训练
@@ -195,7 +185,6 @@ ResNet50+BAM的作者提出了一个简单但是有效的Attention模型——BA
 | 速度                      | 单卡：96毫秒/步                        |
 | 总时长                 | 单卡：45.2小时/160轮                                             |
 
-# ModelZoo主页  
+# ModelZoo主页
 
  请浏览官网[主页](https://gitee.com/mindspore/mindspore/tree/master/model_zoo)。
- 

@@ -33,7 +33,7 @@ imagenet_cfg = edict({
     'device_target': 'Ascend',
     'device_id': 0,
     'keep_checkpoint_max': 40,
-    'checkpoint_path': None,    
+    'checkpoint_path': None,
     'onnx_filename': 'resnet50+bam',
     'air_filename': 'resnet50+bam',
 

@@ -424,7 +424,7 @@ class ChannelGate_CBAM(nn.Cell):
     """
     ChannelGate_CBAM
     """
-    def __init__(self, gate_channels, reduction_ratio=16, pool_types=['avg', 'max']):
+    def __init__(self, gate_channels, reduction_ratio=16):
         super(ChannelGate_CBAM, self).__init__()
         self.gate_channels = gate_channels
         self.mlp = nn.SequentialCell([
@@ -434,7 +434,6 @@ class ChannelGate_CBAM(nn.Cell):
             nn.Dense(in_channels=gate_channels // reduction_ratio, out_channels=gate_channels)
             ])
         self.reducemax_ = P.ReduceMax(keep_dims=True)  # ////
-        self.pool_types = pool_types
 
     def construct(self, x):
         """
@@ -531,9 +530,9 @@ class CBAM(nn.Cell):
     """
     CBAM
     """
-    def __init__(self, gate_channels, reduction_ratio=16, pool_types=['avg', 'max'], no_spatial=False):
+    def __init__(self, gate_channels, reduction_ratio=16, no_spatial=False):
         super(CBAM, self).__init__()
-        self.ChannelGate_CBAM = ChannelGate_CBAM(gate_channels, reduction_ratio, pool_types)
+        self.ChannelGate_CBAM = ChannelGate_CBAM(gate_channels, reduction_ratio)
         self.no_spatial = no_spatial
         if not no_spatial:
             self.SpatialGate_CBAM = SpatialGate_CBAM()
