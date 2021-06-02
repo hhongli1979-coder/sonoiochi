@@ -49,7 +49,7 @@ class GrpcClient {
 
   EventReply WaitForCommand(const Metadata &metadata);
 
-  EventReply SendHeartbeat();
+  EventReply SendHeartbeat(const Heartbeat &heartbeat);
 
   EventReply SendMetadata(const Metadata &metadata);
 

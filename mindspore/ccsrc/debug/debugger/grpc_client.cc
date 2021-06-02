@@ -55,13 +55,11 @@ EventReply GrpcClient::WaitForCommand(const Metadata &metadata) {
   return reply;
 }
 
-EventReply GrpcClient::SendHeartbeat(){
+EventReply GrpcClient::SendHeartbeat(const Heartbeat &heartbeat){
   EventReply reply;
   grpc::ClientContext context;
-  Heartbeat message;
-  message.set_message("Debugger is alive.");
 
-  grpc::Status status = stub_->SendHeartbeat(&context, message, &reply);
+  grpc::Status status = stub_->SendHeartbeat(&context, heartbeat, &reply);
 
   if (!status.ok()) {
     MS_LOG(ERROR) << "RPC failed: SendHeartbeat";
