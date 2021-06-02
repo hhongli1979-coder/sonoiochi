@@ -584,7 +584,7 @@ EvalResultPtr AnalysisEngine::ExecuteEvaluators(const std::vector<EvaluatorPtr> 
     MS_EXCEPTION_IF_NULL(eval);
     return eval->Run(shared_from_this(), args_conf_list, out_conf);
   }
-  static bool enable_GingleThread = (common::GetEnv("ENV_GINGLE_EVAL") == "1");
+  static bool enable_GingleThread = !(common::GetEnv("ENV_GINGLE_EVAL") == "1");
   if (enable_GingleThread) {
     return ExecuteMultipleEvaluators(evaluators, out_conf, args_conf_list);
   } else {
