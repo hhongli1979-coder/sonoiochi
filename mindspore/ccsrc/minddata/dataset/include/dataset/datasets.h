@@ -1519,6 +1519,64 @@ std::shared_ptr<RandomDataDataset> RandomData(const int32_t &total_rows = 0, con
   return ds;
 }
 
+class SBUDataset : public Dataset {
+ public:
+  explicit SBUDataset(const std::vector<char> &dataset_dir, bool decode,
+                      const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
+  explicit SBUDataset(const std::vector<char> &dataset_dir, bool decode, const Sampler *sampler,
+                      const std::shared_ptr<DatasetCache> &cache);
+  explicit SBUDataset(const std::vector<char> &dataset_dir, bool decode,
+                      const std::reference_wrapper<Sampler> sampler, const std::shared_ptr<DatasetCache> &cache);
+  ~SBUDataset() = default;
+};
+
+/// \brief Function to create a SBUDataset
+/// \notes The generated dataset has two columns ["image", "caption"]
+/// \param[in] dataset_dir Path to the root directory that contains the dataset
+/// \param[in] decode, can be true or false.
+/// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset. If sampler is not
+/// given,
+///     a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler())
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current SBUDataset
+inline std::shared_ptr<SBUDataset> SBU(
+  const std::string &dataset_dir,
+  bool decode = false,
+  const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
+  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<SBUDataset>(StringToChar(dataset_dir), decode, sampler, cache);
+}
+
+/// \brief Function to create a SBUDataset
+/// \notes The generated dataset has two columns ["image", "caption"]
+/// \param[in] dataset_dir Path to the root directory that contains the dataset
+/// \param[in] decode, can be true or false.
+/// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current SBUDataset
+inline std::shared_ptr<SBUDataset> SBU(
+  const std::string &dataset_dir,
+  bool decode,
+  const Sampler *sampler,
+  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<SBUDataset>(StringToChar(dataset_dir), decode, sampler, cache);
+}
+
+/// \brief Function to create a SBUDataset
+/// \notes The generated dataset has two columns ["image", "label"]
+/// \param[in] dataset_dir Path to the root directory that contains the dataset
+/// \param[in] decode, can be true or false.
+/// \param[in] sampler Sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current SBUDataset
+inline std::shared_ptr<SBUDataset> SBU(
+  const std::string &dataset_dir,
+  bool decode,
+  const std::reference_wrapper<Sampler> sampler,
+  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<SBUDataset>(StringToChar(dataset_dir), decode, sampler, cache);
+}
+
 class TextFileDataset : public Dataset {
  public:
   explicit TextFileDataset(const std::vector<std::vector<char>> &dataset_files, int64_t num_samples,
