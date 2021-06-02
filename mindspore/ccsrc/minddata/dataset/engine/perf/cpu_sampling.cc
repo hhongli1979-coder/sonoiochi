@@ -17,8 +17,8 @@
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
 #include <sys/syscall.h>
 #endif
-#include <math.h>
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <memory>
@@ -49,6 +49,26 @@ BaseCpu::BaseCpu() {
   cpu_processor_num_ = 0;
 }
 
+Status BaseCpu::GetTotalCpuTime(uint64_t *total_stat) {
+  std::ifstream file("/proc/stat");
+  if (!file.is_open()) {
+    MS_LOG(INFO) << "Open CPU file failed when collect CPU information";
+    return Status::OK();
+  }
+  std::string str;
+  getline(file, str);
+  uint64_t user = 0, sys = 0, idle = 0, iowait = 0, nice = 0, irq = 0, softirq = 0;
+  if (sscanf_s(str.c_str(), "%*s %lu %lu %lu %lu %lu %lu %lu", &user, &nice, &sys, &idle, &iowait, &irq, &softirq) ==
+      EOF) {
+    file.close();
+    return Status(StatusCode::kMDUnexpectedError, "Get device CPU failed.");
+  }
+  file.close();
+  *total_stat = user + nice + sys + idle + iowait + irq + softirq;
+
+  return Status::OK();
+}
+
 Status DeviceCpu::ParseCpuInfo(const std::string &str) {
   CpuStat cpu_stat;
   uint64_t nice = 0;
@@ -64,18 +84,14 @@ Status DeviceCpu::ParseCpuInfo(const std::string &str) {
   // Calculate the utilization from the second sampling
   if (!first_collect_) {
     CpuUtil info;
-    info.user_utilization_ = floor((cpu_stat.user_stat_ - pre_cpu_stat_.user_stat_) * 1.0 /
-                                     (cpu_stat.total_stat_ - pre_cpu_stat_.total_stat_) * 100 +
-                                   0.5);
-    info.sys_utilization_ = floor((cpu_stat.sys_stat_ - pre_cpu_stat_.sys_stat_) * 1.0 /
-                                    (cpu_stat.total_stat_ - pre_cpu_stat_.total_stat_) * 100 +
-                                  0.5);
-    info.io_utilization_ = floor((cpu_stat.io_stat_ - pre_cpu_stat_.io_stat_) * 1.0 /
-                                   (cpu_stat.total_stat_ - pre_cpu_stat_.total_stat_) * 100 +
-                                 0.5);
-    info.idle_utilization_ = floor((cpu_stat.idle_stat_ - pre_cpu_stat_.idle_stat_) * 1.0 /
-                                     (cpu_stat.total_stat_ - pre_cpu_stat_.total_stat_) * 100 +
-                                   0.5);
+    info.user_utilization_ = round((cpu_stat.user_stat_ - pre_cpu_stat_.user_stat_) * 1.0 /
+                                   (cpu_stat.total_stat_ - pre_cpu_stat_.total_stat_) * 100);
+    info.sys_utilization_ = round((cpu_stat.sys_stat_ - pre_cpu_stat_.sys_stat_) * 1.0 /
+                                  (cpu_stat.total_stat_ - pre_cpu_stat_.total_stat_) * 100);
+    info.io_utilization_ = round((cpu_stat.io_stat_ - pre_cpu_stat_.io_stat_) * 1.0 /
+                                 (cpu_stat.total_stat_ - pre_cpu_stat_.total_stat_) * 100);
+    info.idle_utilization_ = round((cpu_stat.idle_stat_ - pre_cpu_stat_.idle_stat_) * 1.0 /
+                                   (cpu_stat.total_stat_ - pre_cpu_stat_.total_stat_) * 100);
     cpu_util_.emplace_back(info);
   }
   pre_cpu_stat_.user_stat_ = cpu_stat.user_stat_;
@@ -237,26 +253,6 @@ Status OperatorCpu::ParseCpuInfo(int32_t op_id, int64_t thread_id,
   return Status::OK();
 }
 
-Status OperatorCpu::GetTotalCpuTime(uint64_t *total_stat) {
-  std::ifstream file("/proc/stat");
-  if (!file.is_open()) {
-    MS_LOG(INFO) << "Open CPU file failed when collect CPU information";
-    return Status::OK();
-  }
-  std::string str;
-  getline(file, str);
-  uint64_t user = 0, sys = 0, idle = 0, iowait = 0, nice = 0, irq = 0, softirq = 0;
-  if (sscanf_s(str.c_str(), "%*s %lu %lu %lu %lu %lu %lu %lu", &user, &nice, &sys, &idle, &iowait, &irq, &softirq) ==
-      EOF) {
-    file.close();
-    return Status(StatusCode::kMDUnexpectedError, "Get device CPU failed.");
-  }
-  file.close();
-  *total_stat = user + nice + sys + idle + iowait + irq + softirq;
-
-  return Status::OK();
-}
-
 Status OperatorCpu::Collect(const ExecutionTree *tree) {
   if (first_collect_) {
     for (auto iter = tree->begin(); iter != tree->end(); ++iter) {
@@ -340,9 +336,9 @@ Status OperatorCpu::Collect(const ExecutionTree *tree) {
     // mainly obtain the init CPU execute time in first collect
     for (auto iter = op_thread.begin(); iter != op_thread.end(); iter++) {
       int32_t op_id = iter->first;
-      for (auto thread_id : iter->second) {
+      for (auto thread_id_ : iter->second) {
         // ignore errors in the first collect
-        (void)ParseCpuInfo(op_id, thread_id, &op_stat_);
+        (void)ParseCpuInfo(op_id, thread_id_, &op_stat_);
       }
     }
   }
@@ -360,15 +356,16 @@ Status OperatorCpu::Analyze(std::string *name, double *utilization, std::string 
 
   // Only analyze the middle half of the samples
   // Starting and ending may be impacted by startup or ending pipeline activities
-  int start_analyze = total_samples / 4;
-  int end_analyze = total_samples - start_analyze;
+  constexpr int64_t sample_sections = 4;
+  int64 start_analyze = total_samples / sample_sections;
+  int64 end_analyze = total_samples - start_analyze;
   double op_util = 0;
   *utilization = 0;
 
   // start loop from 0 was as don't want to analyze op -1
   for (auto op_id = 0; op_id < id_count_; op_id++) {
-    int sum = 0;
-    int index = op_id + 1;
+    int64 sum = 0;
+    int64 index = op_id + 1;
     for (int i = start_analyze; i < end_analyze; i++) {
       sum += cpu_op_util_[i][index].user_utilization_;
       sum += cpu_op_util_[i][index].sys_utilization_;
@@ -482,26 +479,6 @@ Status ProcessCpu::ParseCpuInfo() {
   return Status::OK();
 }
 
-Status ProcessCpu::GetTotalCpuTime(uint64_t *total_stat) {
-  std::ifstream file("/proc/stat");
-  if (!file.is_open()) {
-    MS_LOG(INFO) << "Open CPU file failed when collect CPU information";
-    return Status::OK();
-  }
-  std::string str;
-  getline(file, str);
-  uint64_t user = 0, sys = 0, idle = 0, iowait = 0, nice = 0, irq = 0, softirq = 0;
-  if (sscanf_s(str.c_str(), "%*s %lu %lu %lu %lu %lu %lu %lu", &user, &nice, &sys, &idle, &iowait, &irq, &softirq) ==
-      EOF) {
-    file.close();
-    return Status(StatusCode::kMDUnexpectedError, "Get device CPU failed.");
-  }
-  file.close();
-  *total_stat = user + nice + sys + idle + iowait + irq + softirq;
-
-  return Status::OK();
-}
-
 Status ProcessCpu::Collect(const ExecutionTree *tree) {
   if (first_collect_) {
 #if defined(USING_LINUX)
@@ -517,11 +494,12 @@ Status ProcessCpu::Analyze(std::string *name, double *utilization, std::string *
   name->clear();
   name->append("process_info");
   int total_samples = process_util_.size();
-  int sum = 0;
+  int64 sum = 0;
   // Only analyze the middle half of the samples
   // Starting and ending may be impacted by startup or ending pipeline activities
-  int start_analyze = total_samples / 4;
-  int end_analyze = total_samples - start_analyze;
+  constexpr int64_t sample_sections = 4;
+  int64 start_analyze = total_samples / sample_sections;
+  int64 end_analyze = total_samples - start_analyze;
 
   for (int i = start_analyze; i < end_analyze; i++) {
     sum += process_util_[i].user_utilization_;
@@ -614,7 +592,8 @@ Status CpuSampling::SaveSamplingItervalToFile() {
 Status CpuSampling::Analyze() {
   std::string name;
   double utilization = 0;
-
+  constexpr double total_cpu_thold = 90;
+  constexpr double op_cpu_thold = 80;
   // Keep track of specific information returned by differentn CPU sampling types
   double total_utilization = 0;
   double max_op_utilization = 0;
@@ -633,7 +612,7 @@ Status CpuSampling::Analyze() {
       detailed_op_cpu_message = extra_message;
     }
   }
-  if ((total_utilization < 90) && (max_op_utilization > 80)) {
+  if ((total_utilization < total_cpu_thold) && (max_op_utilization > op_cpu_thold)) {
     MS_LOG(WARNING) << "Operator " << max_op_name << " is using " << max_op_utilization << "% CPU per thread.  "
                     << "This operator may benefit from increasing num_parallel_workers."
                     << "Full Operator CPU utiliization for all operators: " << detailed_op_cpu_message << std::endl;

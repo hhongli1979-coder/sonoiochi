@@ -27,6 +27,7 @@ import numpy as np
 
 from mindspore import log as logger
 from mindspore.common.initializer import Zero
+from .._utils import get_broadcast_shape
 from .._utils import get_concat_offset
 from ..operations.math_ops import _infer_shape_reduce
 from ..primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
@@ -3469,6 +3470,8 @@ class TensorScatterUpdate(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['x', 'indices', 'value'], outputs=['y'])
 
     def infer_shape(self, x_shape, indices_shape, value_shape):
+        if indices_shape[-1] > len(x_shape):
+            raise ValueError("For 'TensorScatterUpdate', indies.shape[-1] is larger than the rank of x.")
         if indices_shape[:-1] + x_shape[indices_shape[-1]:] != value_shape:
             raise ValueError("For 'TensorScatterUpdate', input value are not match with input indices.")
         return x_shape
@@ -4874,7 +4877,7 @@ class ReverseSequence(PrimitiveWithInfer):
         TypeError: If `seq_dim` or `batch_dim` is not an int.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
@@ -5293,9 +5296,45 @@ class Range(PrimitiveWithCheck):
         validator.check_tensors_dtypes_same_and_valid(inputs, valid_dtypes, self.name)
 
     def infer_value(self, start_value, limit_value, delat_value):
+        """Infer the value of input for Range."""
         if start_value is not None and limit_value is not None and delat_value is not None:
             start = np.asscalar(start_value.asnumpy())
             limit = np.asscalar(limit_value.asnumpy())
             delat = np.asscalar(delat_value.asnumpy())
             return Tensor(np.arange(start, limit, delat), dtype=start_value.dtype)
         return None
+
+class MaskedSelect(PrimitiveWithCheck):
+    """
+    Returns a new 1-D Tensor which indexes the input tensor according to the boolean mask.
+
+    Inputs:
+        - **x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        - **mask** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+
+    Outputs:
+        Tensor, the shape of tensor is the same as `input_x`, :math:`(x_1, x_2, ..., x_R)`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1, 2, 3, 4]), mindspore.int64)
+        >>> mask = Tensor(np.array([1, 0, 1, 0]), mindspore.bool)
+        >>> output = ops.MaskedSelect()(x, mask)
+        >>> print(output)
+        [1 3]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['x', 'mask'], outputs=['output'])
+
+    def check_shape(self, x_shape, mask_shape):
+        get_broadcast_shape(x_shape, mask_shape, self.name)
+
+    def check_dtype(self, x_dtype, mask_dtype):
+        validator.check_tensor_dtype_valid('mask', mask_dtype, [mstype.bool_], self.name)

@@ -22,29 +22,20 @@
 namespace mindspore {
 namespace device {
 namespace cpu {
-bool CPUDeviceAddress::DumpMemToFile(const std::string &filepath, const std::string &host_fmt,
-                                     const ShapeVector &host_shape, TypeId host_type, bool trans_flag) const {
+bool CPUDeviceAddress::DumpMemToFile(const std::string &filepath, const std::string &, const ShapeVector &host_shape,
+                                     TypeId host_type, bool) const {
   bool ret = false;
   if (filepath.empty()) {
     MS_LOG(ERROR) << "Dump file path is null!";
     return ret;
   }
-  std::string shape = "shape";
-  if (host_shape.empty()) {
-    shape += "_0";
-  } else {
-    for (auto &value : host_shape) {
-      shape += '_' + std::to_string(value);
-    }
-  }
-  std::string path = filepath + '_' + shape + '_' + TypeIdToType(type_id_)->ToString() + '_' + format_;
+  std::string path = filepath + '.' + format_;
   MS_LOG(DEBUG) << "E2E Dump path is " << path;
   ret = DumpJsonParser::DumpToFile(path, ptr_, size_, host_shape, host_type);
   return ret;
 }
 
-bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector & /* shape */, size_t size, TypeId type,
-                                        void *host_ptr) const {
+bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId type, void *host_ptr) const {
   if (ptr_ == nullptr) {
     MS_LOG(ERROR) << "The pointer ptr_ is null!";
     return false;

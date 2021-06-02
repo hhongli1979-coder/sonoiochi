@@ -31,6 +31,7 @@
 #include "minddata/dataset/kernels/ir/vision/decode_ir.h"
 #include "minddata/dataset/kernels/ir/vision/equalize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/gaussian_blur_ir.h"
+#include "minddata/dataset/kernels/ir/vision/horizontal_flip_ir.h"
 #include "minddata/dataset/kernels/ir/vision/hwc_to_chw_ir.h"
 #include "minddata/dataset/kernels/ir/vision/invert_ir.h"
 #include "minddata/dataset/kernels/ir/vision/mixup_batch_ir.h"
@@ -68,6 +69,7 @@
 #include "minddata/dataset/kernels/ir/vision/softdvpp_decode_resize_jpeg_ir.h"
 #include "minddata/dataset/kernels/ir/vision/swap_red_blue_ir.h"
 #include "minddata/dataset/kernels/ir/vision/uniform_aug_ir.h"
+#include "minddata/dataset/kernels/ir/vision/vertical_flip_ir.h"
 
 #ifndef ENABLE_ANDROID
 #include "utils/log_adapter.h"
@@ -315,6 +317,11 @@ std::shared_ptr<TensorOperation> GaussianBlur::Parse() {
 }
 
 #ifndef ENABLE_ANDROID
+// HorizontalFlip Transform Operation.
+HorizontalFlip::HorizontalFlip() {}
+
+std::shared_ptr<TensorOperation> HorizontalFlip::Parse() { return std::make_shared<HorizontalFlipOperation>(); }
+
 // HwcToChw Transform Operation.
 HWC2CHW::HWC2CHW() {}
 
@@ -658,10 +665,10 @@ struct RandomSelectSubpolicy::Data {
 RandomSelectSubpolicy::RandomSelectSubpolicy(
   const std::vector<std::vector<std::pair<TensorTransform *, double>>> &policy)
     : data_(std::make_shared<Data>()) {
-  for (int32_t i = 0; i < policy.size(); i++) {
+  for (uint32_t i = 0; i < policy.size(); i++) {
     std::vector<std::pair<std::shared_ptr<TensorOperation>, double>> subpolicy;
 
-    for (int32_t j = 0; j < policy[i].size(); j++) {
+    for (uint32_t j = 0; j < policy[i].size(); j++) {
       TensorTransform *op = policy[i][j].first;
       std::shared_ptr<TensorOperation> operation = (op ? op->Parse() : nullptr);
       double prob = policy[i][j].second;
@@ -674,10 +681,10 @@ RandomSelectSubpolicy::RandomSelectSubpolicy(
 RandomSelectSubpolicy::RandomSelectSubpolicy(
   const std::vector<std::vector<std::pair<std::shared_ptr<TensorTransform>, double>>> &policy)
     : data_(std::make_shared<Data>()) {
-  for (int32_t i = 0; i < policy.size(); i++) {
+  for (uint32_t i = 0; i < policy.size(); i++) {
     std::vector<std::pair<std::shared_ptr<TensorOperation>, double>> subpolicy;
 
-    for (int32_t j = 0; j < policy[i].size(); j++) {
+    for (uint32_t j = 0; j < policy[i].size(); j++) {
       std::shared_ptr<TensorTransform> op = policy[i][j].first;
       std::shared_ptr<TensorOperation> operation = (op ? op->Parse() : nullptr);
       double prob = policy[i][j].second;
@@ -900,9 +907,10 @@ UniformAugment::UniformAugment(const std::vector<TensorTransform *> &transforms,
 
 UniformAugment::UniformAugment(const std::vector<std::shared_ptr<TensorTransform>> &transforms, int32_t num_ops)
     : data_(std::make_shared<Data>()) {
-  (void)std::transform(
-    transforms.begin(), transforms.end(), std::back_inserter(data_->transforms_),
-    [](std::shared_ptr<TensorTransform> op) -> std::shared_ptr<TensorOperation> { return op ? op->Parse() : nullptr; });
+  (void)std::transform(transforms.begin(), transforms.end(), std::back_inserter(data_->transforms_),
+                       [](const std::shared_ptr<TensorTransform> op) -> std::shared_ptr<TensorOperation> {
+                         return op ? op->Parse() : nullptr;
+                       });
   data_->num_ops_ = num_ops;
 }
 
@@ -916,6 +924,11 @@ UniformAugment::UniformAugment(const std::vector<std::reference_wrapper<TensorTr
 std::shared_ptr<TensorOperation> UniformAugment::Parse() {
   return std::make_shared<UniformAugOperation>(data_->transforms_, data_->num_ops_);
 }
+
+// VerticalFlip Transform Operation.
+VerticalFlip::VerticalFlip() {}
+
+std::shared_ptr<TensorOperation> VerticalFlip::Parse() { return std::make_shared<VerticalFlipOperation>(); }
 #endif  // not ENABLE_ANDROID
 
 }  // namespace vision

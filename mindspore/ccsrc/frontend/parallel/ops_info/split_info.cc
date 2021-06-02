@@ -29,8 +29,8 @@
 namespace mindspore {
 namespace parallel {
 Status SplitInfo::GetAttrs() {
-  int axis = 0;
-  int output_num = 0;
+  int64_t axis = 0;
+  int64_t output_num = 0;
 
   auto axis_iter = attrs_.find(AXIS);
   if (axis_iter != attrs_.end()) {
@@ -54,7 +54,7 @@ Status SplitInfo::GetAttrs() {
   if (axis < 0) {
     axis = axis + dim;
   }
-  axis_ = SizeToInt(axis);
+  axis_ = LongToSize(axis);
 
   auto output_num_iter = attrs_.find(OUTPUT_NUM);
   if (output_num_iter != attrs_.end()) {
@@ -69,7 +69,7 @@ Status SplitInfo::GetAttrs() {
     MS_LOG(ERROR) << name_ << ": Can not find the output_num attr";
     return FAILED;
   }
-  output_num_ = output_num;
+  output_num_ = LongToSize(output_num);
 
   return SUCCESS;
 }
@@ -135,15 +135,7 @@ Status SplitInfo::InferTensorMap() {
 
 Status SplitInfo::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
 
-Status SplitInfo::GenerateStrategies(int64_t stage_id) {
-  if (InferAttrs() != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Infer attrs failed";
-    return FAILED;
-  }
-  if (inputs_shape_.empty()) {
-    MS_LOG(ERROR) << name_ << ": The inputs shape is empty";
-    return FAILED;
-  }
+std::vector<StrategyPtr> SplitInfo::GenerateOpStrategies(int64_t stage_id) {
   Shape input_split;
   for (size_t i = 0; i < inputs_shape_[0].size(); ++i) {
     if (i == axis_) {
@@ -158,20 +150,10 @@ Status SplitInfo::GenerateStrategies(int64_t stage_id) {
 
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, tmp_inputs_shape, splittable_input, &sp_vector) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Generate strategies failed";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << ": Generate strategies failed";
   }
 
-  size_t success = 0;
-  for (auto &sp : sp_vector) {
-    PrintStrategy(sp);
-    if (SetCostUnderStrategy(sp) == SUCCESS) {
-      success++;
-      MS_LOG(INFO) << name_ << ": Successfully generated " << success << " strategy.";
-      PrintStrategy(sp);
-    }
-  }
-  return SUCCESS;
+  return sp_vector;
 }
 
 std::shared_ptr<Strategys> SplitInfo::GenerateBatchStrategies() {

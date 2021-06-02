@@ -38,6 +38,7 @@
 #include "ps/constants.h"
 #include "ps/core/cluster_metadata.h"
 #include "ps/core/communicator/http_server.h"
+#include "ps/core/leader_scaler.h"
 
 namespace mindspore {
 namespace ps {
@@ -51,7 +52,8 @@ class SchedulerNode : public Node {
         restful_thread_(nullptr),
         http_server_(nullptr),
         client_thread_(nullptr),
-        is_client_started_(false) {}
+        is_client_started_(false),
+        leader_scaler_(nullptr) {}
   ~SchedulerNode() override;
 
   typedef void (SchedulerNode::*ResponseHandler)(std::shared_ptr<TcpServer> server, std::shared_ptr<TcpConnection> conn,
@@ -77,10 +79,40 @@ class SchedulerNode : public Node {
   void ProcessFetchMetadata(std::shared_ptr<TcpServer> server, std::shared_ptr<TcpConnection> conn,
                             std::shared_ptr<MessageMeta> meta, const void *data, size_t size);
 
-  // After scheduler collects all registered message, it actively sends metadata to workers and servers.
+  // Process scale_out_done messages from workers/servers
+  void ProcessScaleOutDone(std::shared_ptr<TcpServer> server, std::shared_ptr<TcpConnection> conn,
+                           std::shared_ptr<MessageMeta> meta, const void *data, size_t size);
+  // Process scale_in_done messages from workers/servers
+  void ProcessScaleInDone(std::shared_ptr<TcpServer> server, std::shared_ptr<TcpConnection> conn,
+                          std::shared_ptr<MessageMeta> meta, const void *data, size_t size);
+
+  // After scheduler collects all registered message, it actively sends finish to the node connected by the client.
   void SendMetadata(const std::shared_ptr<TcpClient> &client);
-  // // After scheduler collects all finish message, it actively sends finish message to workers and servers.
+  // After scheduler collects all finish message, it actively sends finish to the node connected by the client.
   void SendFinish(const std::shared_ptr<TcpClient> &client);
+
+  // After scheduler collects all scale_out_done message, it actively sends scale_out_done to the node connected by the
+  // client.
+  void SendScaleOutDone(const std::shared_ptr<TcpClient> &client);
+
+  // After scheduler collects all scale_in_done message, it actively sends scale_out_done to the node connected by the
+  // client.
+  void SendScaleInDone(const std::shared_ptr<TcpClient> &client);
+
+  // Handle the scale out http request, then delegate to the leader scaler to process scale out asynchronously.
+  void ProcessScaleOut(std::shared_ptr<HttpMessageHandler> resp);
+
+  // Handle the scale in http request, then delegate to the leader scaler to process scale in asynchronously.
+  void ProcessScaleIn(std::shared_ptr<HttpMessageHandler> resp);
+
+  // Handle the get nodes info http request Synchronously.
+  void ProcessGetNodesInfo(std::shared_ptr<HttpMessageHandler> resp);
+
+  // check whether the cluster is in the ready state.
+  RequestProcessResult CheckIfClusterReady();
+
+  void StartRestfulServer(const std::string &address, std::uint16_t port, size_t thread_num = 10);
+  void StopRestfulServer();
 
   std::shared_ptr<TcpServer> server_;
   std::unique_ptr<std::thread> scheduler_thread_;
@@ -97,6 +129,10 @@ class SchedulerNode : public Node {
 
   std::unique_ptr<std::thread> client_thread_;
   std::atomic<bool> is_client_started_;
+
+  std::unique_ptr<LeaderScaler> leader_scaler_;
+
+  std::unordered_map<std::string, OnRequestReceive> callbacks_;
 };
 }  // namespace core
 }  // namespace ps

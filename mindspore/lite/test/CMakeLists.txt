@@ -11,7 +11,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/../../../cmake/external_libs/gtest.cmake)
 STRING(REPLACE " -fvisibility=hidden " " -fvisibility=default " CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
 STRING(REPLACE " -fvisibility=hidden " " -fvisibility=default " CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 
-if(ENABLE_CONVERTER)
+if(MSLITE_ENABLE_CONVERTER)
     set(CCSRC_SRC
             ## ccsrc
             ${CCSRC_DIR}/backend/optimizer/common/pattern_engine.cc
@@ -40,7 +40,7 @@ if(SUPPORT_TRAIN)
 endif()
 
 ### gpu kernel
-if(SUPPORT_GPU STREQUAL opencl)
+if(MSLITE_GPU_BACKEND STREQUAL opencl)
     file(GLOB GPU_KERNEL_OP_SRC
             ${LITE_DIR}/src/runtime/kernel/opencl/kernel/*.cc
             )
@@ -53,7 +53,7 @@ if(SUPPORT_GPU STREQUAL opencl)
             ${LITE_DIR}/src/runtime/kernel/opencl/utils.cc
             )
 endif()
-if(SUPPORT_GPU STREQUAL vulkan)
+if(MSLITE_GPU_BACKEND STREQUAL vulkan)
     file(GLOB GPU_KERNEL_OP_SRC
             ${LITE_DIR}/src/runtime/kernel/vulkan/kernel/*.cc
             )
@@ -67,7 +67,7 @@ endif()
 add_definitions(-DENABLE_V0)
 
 file(GLOB_RECURSE OPS_SRC ${LITE_DIR}/src/ops/*.cc)
-if(ENABLE_CONVERTER)
+if(MSLITE_ENABLE_CONVERTER)
     set(OPS_SRC ${OPS_SRC})
 endif()
 set(TEST_LITE_SRC
@@ -75,7 +75,7 @@ set(TEST_LITE_SRC
         ${CCSRC_SRC}
         ${OPS_SRC}
         ${KERNEL_OP_SRC}
-        ${LITE_DIR}/src/runtime/allocator.cc
+        ${LITE_DIR}/src/runtime/inner_allocator.cc
         ${LITE_DIR}/src/runtime/runtime_api.cc
         ${LITE_DIR}/src/runtime/parallel_executor.cc
         ${LITE_DIR}/src/runtime/infer_manager.cc
@@ -120,7 +120,7 @@ if(ENABLE_TOOLS)
 endif()
 
 ### gpu runtime
-if(SUPPORT_GPU STREQUAL opencl)
+if(MSLITE_GPU_BACKEND STREQUAL opencl)
     include_directories(${CMAKE_BINARY_DIR}/_deps/opencl-headers-src)
     include_directories(${CMAKE_BINARY_DIR}/_deps/opencl-clhpp-src/include)
     file(GLOB_RECURSE OPENCL_RUNTIME_SRC
@@ -131,7 +131,7 @@ if(SUPPORT_GPU STREQUAL opencl)
             ${OPENCL_RUNTIME_SRC}
             )
 endif()
-if(SUPPORT_GPU STREQUAL vulkan)
+if(MSLITE_GPU_BACKEND STREQUAL vulkan)
     include_directories(${LITE_DIR}/build/_deps/vulkan-headers-src/include)
     file(GLOB VULKAN_RUNTIME_SRC
             ${LITE_DIR}/src/runtime/gpu/*.cc
@@ -166,7 +166,7 @@ endif()
 
 
 ### converter
-if(ENABLE_CONVERTER)
+if(MSLITE_ENABLE_CONVERTER)
     add_definitions(-DPRIMITIVE_WRITEABLE)
     add_definitions(-DUSE_GLOG)
     file(GLOB_RECURSE TEST_CASE_TFLITE_PARSERS_SRC
@@ -176,6 +176,7 @@ if(ENABLE_CONVERTER)
             ${TEST_LITE_SRC}
             ${TEST_CASE_TFLITE_PARSERS_SRC}
             ${LITE_DIR}/tools/converter/ops/while.cc
+            ${LITE_DIR}/tools/converter/ops/attention.cc
             ${LITE_DIR}/tools/common/protobuf_utils.cc
             ${LITE_DIR}/tools/converter/optimizer.cc
             ${LITE_DIR}/tools/converter/anf_transform.cc
@@ -205,12 +206,13 @@ if(ENABLE_CONVERTER)
             ${LITE_DIR}/tools/optimizer/fusion/tf_bidirection_gru_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/matmul_add_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/mul_add_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/tf_multi_head_attention_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/tflite_rel_pos_multi_head_attention_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/glu_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/gelu_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/tf_gelu_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/onnx_gelu_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/squeeze_fusion.cc
-            ${LITE_DIR}/tools/optimizer/graph/weight_format_transform_pass.cc
-            ${LITE_DIR}/tools/optimizer/graph/weight_format_hardcode_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/conv1d_weight_expanding_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/clip_convert_activation_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/group_depthwise_op_convert_pass.cc
@@ -225,6 +227,8 @@ if(ENABLE_CONVERTER)
             ${LITE_DIR}/tools/optimizer/graph/unify_format_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/node_infershape.cc
             ${LITE_DIR}/tools/optimizer/graph/transpose_strategy.cc
+            ${LITE_DIR}/tools/optimizer/graph/reduce_same_act_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/split_one_pass.cc
             ${LITE_DIR}/tools/optimizer/fisson/eliminate_concat_split.cc
             ${LITE_DIR}/tools/optimizer/fisson/fisson_util.cc
             ${LITE_DIR}/tools/optimizer/fisson/iter_node_outputs.cc
@@ -295,9 +299,10 @@ set(TEST_SRC
         ${TEST_DIR}/ut/src/utils_test.cc
         ${TEST_DIR}/ut/src/dynamic_library_loader_test.cc
         ${TEST_DIR}/ut/src/scheduler_test.cc
+        ${TEST_DIR}/ut/src/lite_mindrt_test.cc
         )
 
-if(ENABLE_CONVERTER)
+if(MSLITE_ENABLE_CONVERTER)
     set(TEST_SRC
             ${TEST_SRC}
             ${TEST_DIR}/st/converter_test.cc
@@ -325,7 +330,7 @@ else()
             )
 endif()
 
-if(SUPPORT_GPU STREQUAL opencl)
+if(MSLITE_GPU_BACKEND STREQUAL opencl)
     file(GLOB_RECURSE TEST_CASE_KERNEL_GPU_SRC
             ${TEST_DIR}/ut/src/runtime/kernel/opencl/*.cc
             )
@@ -375,9 +380,9 @@ endif()
 
 if(SUPPORT_NPU)
     include_directories(${DDK_PATH})
-    target_link_libraries(lite-test npu_kernel_mid)
+    target_link_libraries(lite-test npu_kernel_mid c++_shared)
 endif()
-if(ENABLE_CONVERTER)
+if(MSLITE_ENABLE_CONVERTER)
     add_dependencies(lite-test fbs_inner_src)
     target_link_libraries(lite-test
             anf_exporter_mid

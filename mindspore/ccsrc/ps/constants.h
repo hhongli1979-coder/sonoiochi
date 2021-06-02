@@ -24,6 +24,7 @@
 #include <memory>
 #include <map>
 #include <string>
+#include <functional>
 
 #include "ps/core/communicator/request_process_result_code.h"
 
@@ -77,6 +78,7 @@ constexpr int64_t kInvalidID = -1;
 constexpr uint32_t kMaxMessageSize = static_cast<uint32_t>(100 * (uint32_t(1) << 20));
 constexpr char kServerNum[] = "server_num";
 constexpr char kWorkerNum[] = "worker_num";
+constexpr char kNodesIds[] = "node_ids";
 
 constexpr int64_t kSubmitTaskIntervalInMs = 1;
 constexpr int64_t kMaxTaskNum = 10240;
@@ -104,6 +106,8 @@ using InputsShapePtr = std::shared_ptr<std::vector<std::shared_ptr<std::vector<s
 constexpr size_t INDEX_NOT_SEND = UINT_MAX;
 using OptimOriginIdx = std::map<std::string, size_t>;
 using OptimPSSendIdx = std::map<std::string, size_t>;
+
+using EventCallback = std::function<void(void)>;
 
 const OptimOriginIdx kMomentumOriginIdx = {{"weight", 0}, {"accum", 1}, {"lr", 2}, {"grad", 3}, {"momentum", 4}};
 const OptimPSSendIdx kMomentumPSSendIdx = {
