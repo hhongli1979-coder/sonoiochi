@@ -26,6 +26,45 @@ class UNet3d(nn.Cell):
         self.n_classes = config.num_classes
 
         # down
+        self.down1 = Down(in_channel=self.n_channels, out_channel=16, dtype=mstype.float32)
+        self.down2 = Down(in_channel=16, out_channel=32, dtype=mstype.float32)
+        self.down3 = Down(in_channel=32, out_channel=64, dtype=mstype.float32)
+        self.down4 = Down(in_channel=64, out_channel=128, dtype=mstype.float32)
+        self.down5 = Down(in_channel=128, out_channel=256, stride=1, kernel_size=(1, 1, 1), \
+                          dtype=mstype.float32)
+
+        # up
+        self.up1 = Up(in_channel=256, down_in_channel=128, out_channel=64, \
+                      dtype=mstype.float32)
+        self.up2 = Up(in_channel=64, down_in_channel=64, out_channel=32, \
+                      dtype=mstype.float32)
+        self.up3 = Up(in_channel=32, down_in_channel=32, out_channel=16, \
+                      dtype=mstype.float32)
+        self.up4 = Up(in_channel=16, down_in_channel=16, out_channel=self.n_classes, \
+                      dtype=mstype.float32, is_output=True)
+
+
+    def construct(self, input_data):
+        x1 = self.down1(input_data)
+        x2 = self.down2(x1)
+        x3 = self.down3(x2)
+        x4 = self.down4(x3)
+        x5 = self.down5(x4)
+
+        x = self.up1(x5, x4)
+        x = self.up2(x, x3)
+        x = self.up3(x, x2)
+        x = self.up4(x, x1)
+        return x
+
+
+class UNet3d_Ascend(nn.Cell):
+    def __init__(self):
+        super(UNet3d_Ascend, self).__init__()
+        self.n_channels = config.in_channels
+        self.n_classes = config.num_classes
+
+        # down
         self.transpose = P.Transpose()
         self.down1 = Down(in_channel=self.n_channels, out_channel=16, dtype=mstype.float16).to_float(mstype.float16)
         self.down2 = Down(in_channel=16, out_channel=32, dtype=mstype.float16).to_float(mstype.float16)
