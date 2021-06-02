@@ -34,7 +34,7 @@
 namespace mindspore {
 namespace parse {
 FuncGraphPtr ParsePythonCode(const py::object &obj, const std::string &python_mod_get_parse_method) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   (void)python_adapter::set_python_scoped();
 
   if (!obj || py::isinstance<py::none>(obj)) {
@@ -61,7 +61,7 @@ FuncGraphPtr ParsePythonCode(const py::object &obj, const std::string &python_mo
 }
 
 TypePtr GetMixedPrecisionTargetType(const FuncGraphPtr &func_graph) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   if (func_graph->has_flag(GRAPH_FLAG_MIX_PRECISION_FP32)) {
     return kFloat32;
   } else if (func_graph->has_flag(GRAPH_FLAG_MIX_PRECISION_FP16)) {
@@ -73,7 +73,7 @@ TypePtr GetMixedPrecisionTargetType(const FuncGraphPtr &func_graph) {
 
 // If any mixed precision flag add a cast node after the parameter node.
 AnfNodePtr GetMixedPrecisionCastHelp(const FuncGraphPtr &func_graph, const AnfNodePtr &param) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   TypePtr dst_type;
   if (func_graph->has_flag(GRAPH_FLAG_MIX_PRECISION_FP32)) {
     dst_type = kFloat32;
@@ -90,7 +90,7 @@ AnfNodePtr GetMixedPrecisionCastHelp(const FuncGraphPtr &func_graph, const AnfNo
 FuncGraphWeakPtr Parser::top_func_graph_ = FuncGraphWeakPtr();
 
 Parser::Parser(const std::shared_ptr<ParseAst> &ast) : ast_(ast) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   max_for_loop_count_str_ = common::GetEnv("ENV_FOR_TO_WHILE_LOOP");
   errcode_ = PARSE_SUCCESS;
   BuildMethodMap();
@@ -136,20 +136,20 @@ void Parser::BuildMethodMap() {
 void Parser::UpdateTopFuncGraph(const FuncGraphPtr &func_graph) { top_func_graph_ = FuncGraphWeakPtr(func_graph); }
 
 void Parser::InitParserEnvironment(const py::object &obj) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   Parser::top_func_graph_ = FuncGraphWeakPtr();
   ScopeManager::GetInstance().ClearScope();
   (void)python_adapter::CallPyFn(PYTHON_MOD_PARSE_MODULE, PYTHON_PARSE_GENERATE_SCOPE, obj);
 }
 
 void Parser::CleanParserResource() {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   Parser::top_func_graph_ = FuncGraphWeakPtr();
   ScopeManager::GetInstance().ClearScope();
 }
 
 void CheckFuncReturn(const FuncGraphPtr &fn, const std::shared_ptr<ParseAst> &ast) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   // Check whether the functions referred by this function and itself are missing 'return' statement
   auto mng = Manage(fn, false);
   for (const auto &func_graph : mng->func_graphs()) {
@@ -165,7 +165,7 @@ void CheckFuncReturn(const FuncGraphPtr &fn, const std::shared_ptr<ParseAst> &as
 }
 
 FuncGraphPtr Parser::ParseFuncGraph() {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   // Get ast FunctionDef node
   py::object node = ast_->GetAstNode();
   FunctionBlockPtr pFnBlock = ParseFunction(node);
@@ -183,7 +183,7 @@ FuncGraphPtr Parser::ParseFuncGraph() {
 }
 
 void Parser::GenerateArgsNodeForFunction(const FunctionBlockPtr &block, const py::object &fn_node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   py::object func_args = python_adapter::GetPyObjAttr(fn_node, "args");
   py::object var_arg_node = python_adapter::GetPyObjAttr(func_args, "vararg");
   block->func_graph()->set_has_vararg(!py::isinstance<py::none>(var_arg_node));
@@ -216,7 +216,7 @@ void Parser::GenerateArgsNodeForFunction(const FunctionBlockPtr &block, const py
 }
 
 void Parser::GenerateArgsDefaultValueForFunction(const FunctionBlockPtr &block, const py::object &fn_node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   py::list defaults = ast_->GetArgsDefaultValues(fn_node);
   py::list args = ast_->GetArgs(fn_node);
   std::vector<std::string> namelist_for_default_value;
@@ -240,7 +240,7 @@ void Parser::GenerateArgsDefaultValueForFunction(const FunctionBlockPtr &block, 
 }
 
 ScopePtr Parser::GetScopeForParseFunction() {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   ScopePtr scope = ScopeManager::GetInstance().GetCurrentScope();
   if (ast()->target_type() == PARSE_TARGET_OBJECT_INSTANCE) {
     py::object scope_str = python_adapter::CallPyFn(PYTHON_MOD_PARSE_MODULE, PYTHON_PARSE_GET_SCOPE_NAME, ast_->obj());
@@ -253,7 +253,7 @@ ScopePtr Parser::GetScopeForParseFunction() {
 }
 
 FunctionBlockPtr Parser::ParseFunction(const py::object &node, const FunctionBlockPtr &block) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   ScopePtr scope = GetScopeForParseFunction();
   // The node created in the parsefunction context, will inherit the scope created using scope_guard
   ScopeGuard scope_guard(scope);
@@ -318,7 +318,7 @@ FunctionBlockPtr Parser::ParseFunction(const py::object &node, const FunctionBlo
 }
 
 FunctionBlockPtr Parser::ParseStatements(FunctionBlockPtr block, const py::object &nodes) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   auto node_list = py::cast<py::list>(nodes);
   size_t count = py::len(node_list);
   MS_LOG(DEBUG) << "The nodes count is " << count;
@@ -335,7 +335,7 @@ FunctionBlockPtr Parser::ParseStatements(FunctionBlockPtr block, const py::objec
 }
 
 FunctionBlockPtr Parser::ParseStatement(const FunctionBlockPtr &block, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   TraceGuard trace_guard(GetLocation(node));
   auto node_type = ast_->GetNodeType(node);
 
@@ -359,7 +359,7 @@ FunctionBlockPtr Parser::ParseStatement(const FunctionBlockPtr &block, const py:
 }
 
 AnfNodePtr Parser::ParseExprNode(const FunctionBlockPtr &block, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast expr";
   TraceGuard trace_guard(GetLocation(node));
   auto node_type = ast_->GetNodeType(node);
@@ -385,7 +385,7 @@ AnfNodePtr Parser::ParseExprNode(const FunctionBlockPtr &block, const py::object
 
 // Process the expr statement and expand it
 FunctionBlockPtr Parser::ParseExpr(const FunctionBlockPtr &block, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast Expr";
   // Expr only have value, no target
   py::tuple expand_info = ast_->CallParseModFunction(PYTHON_PARSE_EXPAND_EXPR_STATEMENT, node);
@@ -424,7 +424,7 @@ FunctionBlockPtr Parser::ParseExpr(const FunctionBlockPtr &block, const py::obje
 }
 
 LocationPtr Parser::GetLocation(const py::object &node) const {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_EXCEPTION_IF_NULL(ast_);
   py::list ret = ast_->CallParserObjMethod(PYTHON_PARSE_GET_LOCATION, node);
   constexpr size_t list_size = 5;
@@ -445,7 +445,7 @@ LocationPtr Parser::GetLocation(const py::object &node) const {
 
 void Parser::MakeConditionBlocks(const FunctionBlockPtr &pre_block, const FunctionBlockPtr &true_block,
                                  const FunctionBlockPtr &false_block) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   true_block->AddPrevBlock(pre_block);
   true_block->Mature();
 
@@ -454,7 +454,7 @@ void Parser::MakeConditionBlocks(const FunctionBlockPtr &pre_block, const Functi
 }
 
 FunctionBlockPtr Parser::ParseReturn(const FunctionBlockPtr &block, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast return";
   MS_EXCEPTION_IF_NULL(block);
   // Create return valuenode
@@ -472,7 +472,7 @@ FunctionBlockPtr Parser::ParseReturn(const FunctionBlockPtr &block, const py::ob
 
 // Process binary operators,eg: `a + b`, `a | b`, etc.
 AnfNodePtr Parser::ParseBinOp(const FunctionBlockPtr &block, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast BinOP";
 
   py::object left = python_adapter::GetPyObjAttr(node, "left");
@@ -496,7 +496,7 @@ AnfNodePtr Parser::ParseBinOp(const FunctionBlockPtr &block, const py::object &n
 }
 
 AnfNodePtr Parser::ParseName(const FunctionBlockPtr &block, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast Name";
   auto name_id = py::cast<std::string>(python_adapter::GetPyObjAttr(node, "id"));
   MS_LOG(DEBUG) << "The Name id is " << name_id;
@@ -507,19 +507,19 @@ AnfNodePtr Parser::ParseName(const FunctionBlockPtr &block, const py::object &no
 }
 
 AnfNodePtr Parser::ParseNone(const FunctionBlockPtr &, const py::object &) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast NoneType";
   return NewValueNode(kNone);
 }
 
 AnfNodePtr Parser::ParseEllipsis(const FunctionBlockPtr &, const py::object &) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast Ellipsis";
   return NewValueNode(kEllipsis);
 }
 
 AnfNodePtr Parser::ParseNum(const FunctionBlockPtr &, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast Num";
   py::object obj = python_adapter::GetPyObjAttr(node, "n");
   if (py::isinstance<py::int_>(obj)) {
@@ -539,14 +539,14 @@ AnfNodePtr Parser::ParseNum(const FunctionBlockPtr &, const py::object &node) {
 }
 
 AnfNodePtr Parser::ParseStr(const FunctionBlockPtr &, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast Str";
   auto str_s = py::cast<std::string>(python_adapter::GetPyObjAttr(node, "s"));
   return NewValueNode(str_s);
 }
 
 AnfNodePtr Parser::ParseConstant(const FunctionBlockPtr &, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast Constant";
   py::object obj = python_adapter::GetPyObjAttr(node, "value");
   if (py::isinstance<py::bool_>(obj)) {
@@ -574,7 +574,7 @@ AnfNodePtr Parser::ParseConstant(const FunctionBlockPtr &, const py::object &nod
 }
 
 AnfNodePtr Parser::ParseNameConstant(const FunctionBlockPtr &, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast NameConstant";
   py::object obj = python_adapter::GetPyObjAttr(node, "value");
   if (py::isinstance<py::bool_>(obj)) {
@@ -592,7 +592,7 @@ AnfNodePtr Parser::ParseNameConstant(const FunctionBlockPtr &, const py::object 
   }
 }
 AnfNodePtr Parser::GenerateMakeTuple(const FunctionBlockPtr &block, const std::vector<AnfNodePtr> &element_nodes) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   AnfNodePtr make_tuple_op = block->MakeResolveOperation(NAMED_PRIMITIVE_MAKETUPLE);
   std::vector<AnfNodePtr> make_tuple_nodes;
   make_tuple_nodes.push_back(make_tuple_op);
@@ -602,7 +602,7 @@ AnfNodePtr Parser::GenerateMakeTuple(const FunctionBlockPtr &block, const std::v
 }
 
 AnfNodePtr Parser::ParseSuper(const FunctionBlockPtr &block, const py::list &args) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   py::object father_class;
   const size_t expect_args_size = 2;
   if (args.empty()) {
@@ -625,7 +625,7 @@ AnfNodePtr Parser::ParseSuper(const FunctionBlockPtr &block, const py::list &arg
 
 // Process function call, eg : f1(x, y) ...
 AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast Call";
   // Process function call
   py::object function_ast_node = python_adapter::GetPyObjAttr(node, "func");
@@ -655,7 +655,7 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
 
 CNodePtr MakeUnpackCall(const FuncGraphPtr &func_graph, const AnfNodePtr &call_function_anf_node,
                         const std::vector<AnfNodePtr> &packed_arguments) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   std::vector<AnfNodePtr> unpack_call_nodes;
   auto unpack_call_op = NewValueNode(std::make_shared<prim::UnpackCall>(NAMED_METAGRAPH_UNPACKCALL));
   unpack_call_nodes.push_back(unpack_call_op);
@@ -669,7 +669,7 @@ CNodePtr MakeUnpackCall(const FuncGraphPtr &func_graph, const AnfNodePtr &call_f
 AnfNodePtr Parser::GenerateAnfNodeForCall(const FunctionBlockPtr &block, const AnfNodePtr &call_function_anf_node,
                                           const std::vector<AnfNodePtr> &packed_arguments,
                                           const std::vector<AnfNodePtr> &group_arguments, bool need_unpack) const {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   // If there is keyword arguments or starred, using an unpack_call op to unpack the argument
   if (need_unpack) {
     return MakeUnpackCall(block->func_graph(), call_function_anf_node, packed_arguments);
@@ -685,7 +685,7 @@ AnfNodePtr Parser::GenerateAnfNodeForCall(const FunctionBlockPtr &block, const A
 
 bool Parser::ParseArgsInCall(const FunctionBlockPtr &block, const py::list &args,
                              std::vector<AnfNodePtr> *packed_arguments, std::vector<AnfNodePtr> *group_arguments) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   bool need_unpack = false;
   for (size_t i = 0; i < args.size(); i++) {
     auto arg_node = AstSubType(py::cast<int32_t>(ast_->CallParseModFunction(PYTHON_PARSE_GET_AST_TYPE, args[i])));
@@ -708,7 +708,7 @@ bool Parser::ParseArgsInCall(const FunctionBlockPtr &block, const py::list &args
 
 bool Parser::ParseKeywordsInCall(const FunctionBlockPtr &block, const py::object &node,
                                  std::vector<AnfNodePtr> *packed_arguments) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   bool need_unpack = false;
   py::list keywords = python_adapter::GetPyObjAttr(node, "keywords");
   if (!keywords.empty()) {
@@ -740,7 +740,7 @@ bool Parser::ParseKeywordsInCall(const FunctionBlockPtr &block, const py::object
 
 // Process call attributes of class type define, eg: x.y()
 AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast Attribute";
 
   // Process class value,eg: self.xx
@@ -789,7 +789,7 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
 
 // Process comparison expression : a == b. a > b  etc.
 AnfNodePtr Parser::ParseCompare(const FunctionBlockPtr &block, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast Compare";
   TraceGuard guard(GetLocation(node));
 
@@ -813,7 +813,7 @@ AnfNodePtr Parser::ParseCompare(const FunctionBlockPtr &block, const py::object 
 }
 
 AnfNodePtr Parser::ProcessBoolOpValueList(const FunctionBlockPtr &block, const py::list &value_list, AstSubType mode) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   // If there is only one bool op now
   if (value_list.size() == 1) {
     AnfNodePtr first_node = ParseExprNode(block, value_list[0]);
@@ -868,7 +868,7 @@ AnfNodePtr Parser::ProcessBoolOpValueList(const FunctionBlockPtr &block, const p
 
 // Process comparison expression : a and b. a or b .
 AnfNodePtr Parser::ParseBoolOp(const FunctionBlockPtr &block, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast BoolOp";
   py::object op_node = python_adapter::GetPyObjAttr(node, "op");
   AstSubType op_type = ast_->GetOpType(op_node);
@@ -882,7 +882,7 @@ AnfNodePtr Parser::ParseBoolOp(const FunctionBlockPtr &block, const py::object &
 
 // Process a function def
 FunctionBlockPtr Parser::ParseFunctionDef(const FunctionBlockPtr &block, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast FunctionDef";
   FunctionBlockPtr function_block = ParseFunction(node, block);
   MS_EXCEPTION_IF_NULL(function_block);
@@ -897,7 +897,7 @@ FunctionBlockPtr Parser::ParseFunctionDef(const FunctionBlockPtr &block, const p
 
 // Process a lambda expression . like lambda x,y: x + y
 AnfNodePtr Parser::ParseLambda(const FunctionBlockPtr &block, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast Lambda";
   FunctionBlockPtr func_block = MakeFunctionBlock(*this);
   func_block->AddPrevBlock(block);
@@ -924,7 +924,7 @@ AnfNodePtr Parser::ParseLambda(const FunctionBlockPtr &block, const py::object &
 
 // Process a tuple
 AnfNodePtr Parser::ParseTuple(const FunctionBlockPtr &block, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast Tuple";
   MS_EXCEPTION_IF_NULL(block);
   py::tuple elts = python_adapter::GetPyObjAttr(node, "elts");
@@ -946,7 +946,7 @@ AnfNodePtr Parser::ParseTuple(const FunctionBlockPtr &block, const py::object &n
 
 // Process a list
 AnfNodePtr Parser::ParseList(const FunctionBlockPtr &block, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast List";
   MS_EXCEPTION_IF_NULL(block);
   py::list elts = python_adapter::GetPyObjAttr(node, "elts");
@@ -968,7 +968,7 @@ AnfNodePtr Parser::ParseList(const FunctionBlockPtr &block, const py::object &no
 
 // Process a subscript, such as x[y] , node expressed as value[slice]
 AnfNodePtr Parser::ParseSubscript(const FunctionBlockPtr &block, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast Subscript";
   MS_EXCEPTION_IF_NULL(block);
   AnfNodePtr op_getitem = block->MakeResolveOperation(NAMED_PRIMITIVE_GETITEM);
@@ -982,7 +982,7 @@ AnfNodePtr Parser::ParseSubscript(const FunctionBlockPtr &block, const py::objec
 
 // Process a slice, get the slice value
 AnfNodePtr Parser::ParseSlice(const FunctionBlockPtr &block, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast Slice";
   MS_EXCEPTION_IF_NULL(block);
   AnfNodePtr op_makeslice = block->MakeResolveOperation(NAMED_PRIMITIVE_MAKESLICE);
@@ -998,7 +998,7 @@ AnfNodePtr Parser::ParseSlice(const FunctionBlockPtr &block, const py::object &n
 
 // Process a extslice
 AnfNodePtr Parser::ParseExtSlice(const FunctionBlockPtr &block, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast ExtSlice";
   MS_EXCEPTION_IF_NULL(block);
   AnfNodePtr make_tuple_op = block->MakeResolveOperation(NAMED_PRIMITIVE_MAKETUPLE);
@@ -1016,7 +1016,7 @@ AnfNodePtr Parser::ParseExtSlice(const FunctionBlockPtr &block, const py::object
 
 // Process a index, get the index number
 AnfNodePtr Parser::ParseIndex(const FunctionBlockPtr &block, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast Index";
   py::object value_node = python_adapter::GetPyObjAttr(node, "value");
   return ParseExprNode(block, value_node);
@@ -1024,7 +1024,7 @@ AnfNodePtr Parser::ParseIndex(const FunctionBlockPtr &block, const py::object &n
 
 // Process a  UnaryOp, +a, -b
 AnfNodePtr Parser::ParseUnaryOp(const FunctionBlockPtr &block, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast UnaryOp";
   py::object op = python_adapter::GetPyObjAttr(node, "op");
 
@@ -1039,7 +1039,7 @@ AnfNodePtr Parser::ParseUnaryOp(const FunctionBlockPtr &block, const py::object 
 
 // Process a dict ast node expression
 AnfNodePtr Parser::ParseDict(const FunctionBlockPtr &block, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast Dict";
   py::list keys = node.attr("keys");
   py::list values = node.attr("values");
@@ -1058,7 +1058,7 @@ AnfNodePtr Parser::ParseDict(const FunctionBlockPtr &block, const py::object &no
 
 // Process a  augment assign such as a += b or mat[stride_slice] += b.
 FunctionBlockPtr Parser::ParseAugAssign(const FunctionBlockPtr &block, const py::object &node) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   MS_LOG(DEBUG) << "Process ast AugAssign";
   MS_EXCEPTION_IF_NULL(block);
   MS_EXCEPTION_IF_NULL(ast_);

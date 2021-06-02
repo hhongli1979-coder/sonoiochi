@@ -32,7 +32,7 @@ bool UseSignatureInResolve() { return use_signature_in_resolve_; }
 void set_python_env_flag(bool python_env) noexcept { python_env_ = python_env; }
 bool IsPythonEnv() { return python_env_; }
 void SetPythonPath(const std::string &path) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   // load the python module path
   (void)python_adapter::set_python_scoped();
   py::module sys = py::module::import("sys");
@@ -52,7 +52,7 @@ void SetPythonPath(const std::string &path) {
 }
 
 std::shared_ptr<py::scoped_interpreter> set_python_scoped() {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   // if start process from python, no need set the python scope.
   if (!python_env_) {
     if ((Py_IsInitialized() == 0) && (scoped_ == nullptr)) {
@@ -64,7 +64,7 @@ std::shared_ptr<py::scoped_interpreter> set_python_scoped() {
 
 // return the module of python
 py::module GetPyModule(const std::string &module) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   if (!module.empty()) {
     return py::module::import(module.c_str());
   } else {
@@ -74,7 +74,7 @@ py::module GetPyModule(const std::string &module) {
 
 // Get the obj of attr
 py::object GetPyObjAttr(const py::object &obj, const std::string &attr) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   if (!attr.empty() && !py::isinstance<py::none>(obj)) {
     if (py::hasattr(obj, attr.c_str())) {
       return obj.attr(attr.c_str());
@@ -85,7 +85,7 @@ py::object GetPyObjAttr(const py::object &obj, const std::string &attr) {
 }
 
 py::object GetPyFn(const std::string &module, const std::string &name) {
-  py::gil_scoped_acquire pyGuard;
+  // py::gil_scoped_acquire pyGuard;
   (void)python_adapter::set_python_scoped();
   if (!module.empty() && !name.empty()) {
     py::module mod = py::module::import(module.c_str());

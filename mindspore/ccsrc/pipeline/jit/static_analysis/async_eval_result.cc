@@ -59,7 +59,7 @@ const EvalResultPtr AsyncEvalResult::GetResult() {
     return nullptr;
   }
 
-  MS_LOG(DEBUG) << "wating for data of " << name_;
+  MS_LOG(DEBUG) << "waiting for data of " << name_;
   auto now = std::chrono::system_clock::now();
   now += std::chrono::seconds(30);
   auto condition = condition_var_.wait_until(lock, now, [this] { return merge_count_ > 0; });
