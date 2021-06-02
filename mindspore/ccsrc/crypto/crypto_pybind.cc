@@ -17,7 +17,7 @@
 #include "crypto/crypto_pybind.h"
 namespace mindspore {
 namespace crypto {
-py::bytes PyEncrypt(char *plain_data, const int64_t plain_len, char *key, const int32_t key_len, std::string enc_mode) {
+py::bytes PyEncrypt(char *plain_data, const int64_t plain_len, char *key, const size_t key_len, std::string enc_mode) {
   int64_t encrypt_len;
   char *encrypt_data;
   encrypt_data = reinterpret_cast<char *>(Encrypt(&encrypt_len, reinterpret_cast<Byte *>(plain_data), plain_len,
@@ -27,7 +27,7 @@ py::bytes PyEncrypt(char *plain_data, const int64_t plain_len, char *key, const 
   return py_encrypt_data;
 }
 
-py::bytes PyDecrypt(std::string encrypt_data_path, char *key, const int32_t key_len, std::string dec_mode) {
+py::bytes PyDecrypt(std::string encrypt_data_path, char *key, const size_t key_len, std::string dec_mode) {
   int64_t decrypt_len;
   char *decrypt_data;
   decrypt_data = reinterpret_cast<char *>(
@@ -36,6 +36,6 @@ py::bytes PyDecrypt(std::string encrypt_data_path, char *key, const int32_t key_
   delete[] decrypt_data;
   return py_decrypt_data;
 }
-bool PyIsCipherFile(std::string file_path) { return IsCipherFile(file_path); }
+bool PyIsCipherFile(const std::string &file_path) { return IsCipherFile(file_path); }
 }  // namespace crypto
 }  // namespace mindspore

@@ -24,9 +24,9 @@ namespace py = pybind11;
 
 namespace mindspore {
 namespace crypto {
-py::bytes PyEncrypt(char *plain_data, const int64_t plain_len, char *key, const int32_t key_len, std::string enc_mode);
-py::bytes PyDecrypt(std::string encrypt_data_path, char *key, const int32_t key_len, std::string dec_mode);
-bool PyIsCipherFile(std::string file_path);
+py::bytes PyEncrypt(char *plain_data, const int64_t plain_len, char *key, const size_t key_len, std::string enc_mode);
+py::bytes PyDecrypt(std::string encrypt_data_path, char *key, const size_t key_len, std::string dec_mode);
+bool PyIsCipherFile(const std::string &file_path);
 }  // namespace crypto
 }  // namespace mindspore
 #endif
