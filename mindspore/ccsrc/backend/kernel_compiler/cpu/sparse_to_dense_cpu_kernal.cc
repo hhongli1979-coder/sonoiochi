@@ -52,7 +52,7 @@ bool SparseToDenseCPUKernel<I, T>::Launch(const std::vector<kernel::AddressPtr> 
   auto output_addr = reinterpret_cast<T *>(outputs[0]->addr);
 
   size_t output_len = DenseGetTensorLen(output_shape_);
-  memset(output_addr, 0, output_len * sizeof(T));
+  memset(reinterpret_cast<void *>(output_addr), 0, output_len * sizeof(T));
   std::vector<size_t> cargo(output_shape_.size(), 0);
 
   size_t i = output_shape_.size() - 1;
