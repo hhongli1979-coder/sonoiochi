@@ -118,7 +118,7 @@ int ConvolutionDelegateCPUKernel::ReSize() {
       MS_LOG(ERROR) << "Selecting execute kernel failed for conv_kernel, got a nullptr.";
       return RET_ERROR;
     }
-    // conv_kernel_->set_name(this->name_);
+    // this->set_name(conv_kernel_->name());
   }
   FreeCopiedData();
   return conv_kernel_->ReSize();
@@ -159,17 +159,20 @@ kernel::InnerKernel *ConvolutionDelegateCPUKernel::CpuConvFp32KernelSelect() {
                                                                 static_cast<const lite::InnerContext *>(this->context_),
                                                                 origin_weight_, origin_bias_);
 #endif
+    kernel->set_name("1x1-");
   } else {
     int out_unit;
     if (CheckIfUseWinograd(&out_unit, conv_param)) {
       kernel = new (std::nothrow) kernel::ConvolutionWinogradCPUKernel(
         op_parameter_, in_tensors_, out_tensors_, static_cast<const lite::InnerContext *>(this->context_), out_unit,
         origin_weight_, origin_bias_);
+      this->set_name("wino-");
     } else {
       if (conv_param->input_channel_ / op_parameter_->thread_num_ > 64) {
         kernel = new (std::nothrow) kernel::ConvolutionCPUKernel(
           op_parameter_, in_tensors_, out_tensors_, static_cast<const lite::InnerContext *>(this->context_),
           origin_weight_, origin_bias_);
+        this->set_name("normal-");
       } else {
 #ifdef ENABLE_AVX
         kernel = new (std::nothrow) kernel::ConvolutionSWCPUKernel(
@@ -179,6 +182,7 @@ kernel::InnerKernel *ConvolutionDelegateCPUKernel::CpuConvFp32KernelSelect() {
         kernel = new (std::nothrow) kernel::ConvolutionCPUKernel(
           op_parameter_, in_tensors_, out_tensors_, static_cast<const lite::InnerContext *>(this->context_),
           origin_weight_, origin_bias_);
+        this->set_name("normal-");
 #endif
       }
     }
@@ -193,7 +197,6 @@ kernel::InnerKernel *ConvolutionDelegateCPUKernel::CpuConvFp32KernelSelect() {
     }
   }
 
-  kernel->set_name("act_" + name_);
   return kernel;
 }
 
@@ -214,15 +217,18 @@ kernel::InnerKernel *CpuConvDwFp32KernelCreator(const std::vector<lite::Tensor *
 #if defined(ENABLE_ARM) || (defined(ENABLE_SSE) && !defined(ENABLE_AVX))
     if (CheckConvDw1DWinograd(conv_param, ctx->thread_num_)) {
       kernel = new (std::nothrow) kernel::ConvolutionDepthwise3x3CPUKernel(opParameter, inputs, outputs, ctx);
+      kernel->set_name("dw3x3-");
     }
 #endif
 #if defined(ENABLE_ARM64)
     if (kernel == nullptr && CheckConvDwUseIndirectBuffer(conv_param)) {
       kernel = new (std::nothrow) kernel::ConvolutionDepthwiseIndirectCPUKernel(opParameter, inputs, outputs, ctx);
+      kernel->set_name("dw_indirect-");
     }
 #endif
     if (kernel == nullptr && conv_param->input_channel_ < 32) {
       kernel = new (std::nothrow) kernel::ConvolutionDepthwiseSWCPUKernel(opParameter, inputs, outputs, ctx);
+      kernel->set_name("dw_sw-");
     }
 #endif
   }
@@ -277,6 +283,7 @@ kernel::InnerKernel *CpuConvFp32KernelCreator(const std::vector<lite::Tensor *> 
     kernel = CpuConvDwFp32KernelCreator(inputs, outputs, op_parameter, static_cast<const lite::InnerContext *>(ctx));
   } else {
     kernel = CpuGroupConvFp32KernelCreator(inputs, outputs, op_parameter, static_cast<const lite::InnerContext *>(ctx));
+    kernel->set_name("group-");
   }
 
   if (kernel == nullptr) {

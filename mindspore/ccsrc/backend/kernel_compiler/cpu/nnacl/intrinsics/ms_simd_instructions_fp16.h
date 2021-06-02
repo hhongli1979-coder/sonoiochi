@@ -99,6 +99,20 @@ static inline float16x4_t ms_vcvt_f16_f32(float32x4_t in) {
 #define MS_MAXQ_F16 vmaxq_f16
 #define MS_LDQ_F16 vld1q_f16
 #define MS_ADDQ_F16 vaddq_f16
+#define MS_SUBQ_F16 vsubq_f16
+#define MS_MULQ_F16 vmulq_f16
+#define MS_FMAQ_F16 vfmaq_f16
+
+#define MS_FLOAT16X4 float16x4_t
+#define MS_MOV_F16 vmov_n_f16
+#define MS_ST_F16 vst1_f16
+#define MS_MIN_F16 vmin_f16
+#define MS_MAX_F16 vmax_f16
+#define MS_LD_F16 vld1_f16
+#define MS_ADD_F16 vadd_f16
+#define MS_SUB_F16 vsub_f16
+#define MS_MUL_F16 vmul_f16
+#define MS_FMA_F16 vfma_f16
 
 static inline float16x8_t MS_TANHX8_F16(float16x8_t src) {
   float32x4_t src_low = MS_CVT_F32_F16(vget_low_f16(src));

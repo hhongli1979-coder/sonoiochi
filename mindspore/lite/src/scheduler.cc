@@ -697,7 +697,7 @@ kernel::LiteKernel *Scheduler::ScheduleNodeToKernel(const lite::Model::Node *src
     return nullptr;
   }
   SetKernelTensorDataType(kernel);
-  kernel->set_name(src_node->name_);
+  kernel->set_name(kernel->name() + src_node->name_);
   return kernel;
 }
 
