@@ -17,10 +17,12 @@
 #include "ps/server/round.h"
 #include <memory>
 #include <string>
+#include "ps/server/server.h"
 
 namespace mindspore {
 namespace ps {
 namespace server {
+class Server;
 Round::Round(const std::string &name, bool check_timeout, size_t time_window, bool check_count, size_t threshold_count)
     : name_(name),
       check_timeout_(check_timeout),
@@ -28,8 +30,11 @@ Round::Round(const std::string &name, bool check_timeout, size_t time_window, bo
       check_count_(check_count),
       threshold_count_(threshold_count) {}
 
-void Round::Initialize(const std::shared_ptr<core::CommunicatorBase> &communicator, TimeOutCb timeout_cb,
+void Round::Initialize(const std::shared_ptr<core::ServerNode> server_node,
+                       const std::shared_ptr<core::CommunicatorBase> &communicator, TimeOutCb timeout_cb,
                        FinishIterCb finish_iteration_cb) {
+  MS_EXCEPTION_IF_NULL(server_node);
+  server_node_ = server_node;
   MS_EXCEPTION_IF_NULL(communicator);
   communicator_ = communicator;
 
@@ -82,6 +87,14 @@ void Round::BindRoundKernel(const std::shared_ptr<kernel::RoundKernel> &kernel) 
 void Round::LaunchRoundKernel(const std::shared_ptr<core::MessageHandler> &message) {
   if (message == nullptr) {
     MS_LOG(ERROR) << "Message is nullptr.";
+    return;
+  }
+
+  // If the server is still in the process of scaling, refuse the request.
+  if (Server::GetInstance().IsSafeMode()) {
+    MS_LOG(WARNING) << "The cluster is still in process of scaling, please retry " << name_ << " later.";
+    std::string reason = "The cluster is in safemode.";
+    communicator_->SendResponse(reason.c_str(), reason.size(), message);
     return;
   }
 

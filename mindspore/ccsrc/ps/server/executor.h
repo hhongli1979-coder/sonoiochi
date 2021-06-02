@@ -45,6 +45,13 @@ class Executor {
   // optimizer cnode's input. So we need to initialize server executor using func_graph.
   void Initialize(const FuncGraphPtr &func_graph, size_t aggregation_count);
 
+  bool ReinitializeForScale() {
+    for (const auto &param_aggr : param_aggrs_) {
+      param_aggr.second->ReinitializeForScale();
+    }
+    return true;
+  }
+
   // Called in parameter server training mode to do Push operation.
   // For the same trainable parameter, HandlePush method must be called aggregation_count_ times before it's considered
   // as completed.
