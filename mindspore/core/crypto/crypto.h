@@ -30,17 +30,17 @@
 #include "utils/log_adapter.h"
 
 typedef unsigned char Byte;
-
+// TODO(liuluobin): transfer int64_t to size_t
 namespace mindspore {
-namespace crypto {
 const int MAX_BLOCK_SIZE = 512 * 1024 * 1024;  // Maximum ciphertext segment, units is Byte
 const unsigned int MAGIC_NUM = 0x7F3A5ED8;     // Magic number
 
-Byte *Encrypt(int64_t *encrypt_len, Byte *plain_data, const int64_t plain_len, Byte *key, const int32_t key_len,
+Byte *Encrypt(size_t *encrypt_len, Byte *plain_data, const int64_t plain_len, const Byte *key, const size_t key_len,
               const std::string &enc_mode);
-Byte *Decrypt(int64_t *decrypt_len, const std::string &encrypt_data_path, Byte *key, const int32_t key_len,
+Byte *Decrypt(size_t *decrypt_len, const std::string &encrypt_data_path, const Byte *key, const size_t key_len,
               const std::string &dec_mode);
-bool IsCipherFile(const std::string file_path);
-}  // namespace crypto
+Byte *Decrypt(size_t *decrypt_len, const Byte *model_data, const size_t data_size, const Byte *key,
+              const size_t key_len, const std::string &dec_mode);
+bool IsCipherFile(const std::string &file_path);
 }  // namespace mindspore
 #endif

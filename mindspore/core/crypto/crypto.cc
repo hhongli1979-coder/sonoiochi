@@ -17,7 +17,6 @@
 #include "crypto/crypto.h"
 
 namespace mindspore {
-namespace crypto {
 int64_t Min(int64_t a, int64_t b) { return a < b ? a : b; }
 
 void *intToByte(Byte *byte, const int32_t &n) {
@@ -37,7 +36,7 @@ int32_t ByteToint(const Byte *byteArray) {
   return res;
 }
 
-bool IsCipherFile(std::string file_path) {
+bool IsCipherFile(const std::string &file_path) {
   std::ifstream fid(file_path, std::ios::in | std::ios::binary);
   if (!fid) {
     return false;
@@ -50,13 +49,18 @@ bool IsCipherFile(std::string file_path) {
   return flag == MAGIC_NUM;
 }
 #if defined(_WIN32)
-Byte *Encrypt(int64_t *encrypt_len, Byte *plain_data, const int64_t plain_len, Byte *key, const int32_t key_len,
+Byte *Encrypt(size_t *encrypt_len, Byte *plain_data, const int64_t plain_len, const Byte *key, const size_t key_len,
               const std::string &enc_mode) {
   MS_EXCEPTION(NotSupportError) << "Unsupported feature in Windows platform.";
 }
 
-Byte *Decrypt(int64_t *decrypt_len, const std::string &encrypt_data_path, Byte *key, const int32_t key_len,
+Byte *Decrypt(size_t *decrypt_len, const std::string &encrypt_data_path, const Byte *key, const size_t key_len,
               const std::string &dec_mode) {
+  MS_EXCEPTION(NotSupportError) << "Unsupported feature in Windows platform.";
+}
+
+Byte *Decrypt(size_t *decrypt_len, const Byte *model_data, const size_t data_size, const Byte *key,
+              const size_t key_len, const std::string &dec_mode) {
   MS_EXCEPTION(NotSupportError) << "Unsupported feature in Windows platform.";
 }
 #else
@@ -148,7 +152,7 @@ EVP_CIPHER_CTX *GetEVP_CIPHER_CTX(const std::string &work_mode, const Byte *key,
 }
 
 bool _BlockEncrypt(Byte *encrypt_data, const int64_t encrypt_data_buf_len, int64_t *encrypt_data_len, Byte *plain_data,
-                   const int64_t plain_len, Byte *key, const int32_t key_len, const std::string &enc_mode) {
+                   const int64_t plain_len, const Byte *key, const int32_t key_len, const std::string &enc_mode) {
   int32_t cipher_len = 0;
 
   int32_t iv_len = AES_BLOCK_SIZE;
@@ -209,7 +213,7 @@ bool _BlockEncrypt(Byte *encrypt_data, const int64_t encrypt_data_buf_len, int64
   return true;
 }
 
-bool _BlockDecrypt(Byte *plain_data, int32_t *plain_len, Byte *encrypt_data, const int64_t encrypt_len, Byte *key,
+bool _BlockDecrypt(Byte *plain_data, int32_t *plain_len, Byte *encrypt_data, const int64_t encrypt_len, const Byte *key,
                    const int32_t key_len, const std::string &dec_mode) {
   std::string alg_mode;
   std::string work_mode;
@@ -254,7 +258,7 @@ bool _BlockDecrypt(Byte *plain_data, int32_t *plain_len, Byte *encrypt_data, con
   return true;
 }
 
-Byte *Encrypt(int64_t *encrypt_len, Byte *plain_data, const int64_t plain_len, Byte *key, const int32_t key_len,
+Byte *Encrypt(size_t *encrypt_len, Byte *plain_data, const int64_t plain_len, const Byte *key, const size_t key_len,
               const std::string &enc_mode) {
   int64_t cur_pos = 0;
   int64_t block_enc_len = 0;
@@ -291,7 +295,7 @@ Byte *Encrypt(int64_t *encrypt_len, Byte *plain_data, const int64_t plain_len, B
   return encrypt_data;
 }
 
-Byte *Decrypt(int64_t *decrypt_len, const std::string &encrypt_data_path, Byte *key, const int32_t key_len,
+Byte *Decrypt(size_t *decrypt_len, const std::string &encrypt_data_path, const Byte *key, const size_t key_len,
               const std::string &dec_mode) {
   char *block_buf = new char[MAX_BLOCK_SIZE * 2];
   char *int_buf = new char[4];
@@ -342,6 +346,52 @@ Byte *Decrypt(int64_t *decrypt_len, const std::string &encrypt_data_path, Byte *
   delete[] decrypt_block_buf;
   return decrypt_data;
 }
+
+Byte *Decrypt(size_t *decrypt_len, const Byte *model_data, const size_t data_size, const Byte *key,
+              const size_t key_len, const std::string &dec_mode) {
+  char *block_buf = new char[MAX_BLOCK_SIZE * 2];
+  char *int_buf = new char[4];
+  Byte *decrypt_block_buf = new Byte[MAX_BLOCK_SIZE * 2];
+  int32_t decrypt_block_len;
+
+  Byte *decrypt_data = new Byte[data_size];
+
+  size_t cur_pos = 0;
+  *decrypt_len = 0;
+  while (cur_pos < data_size) {
+    memcpy_s(int_buf, 4, model_data + cur_pos, 4);
+    cur_pos += 4;
+    int cipher_flag = ByteToint(reinterpret_cast<Byte *>(int_buf));
+    if (cipher_flag != MAGIC_NUM) {
+      delete[] block_buf;
+      delete[] int_buf;
+      delete[] decrypt_block_buf;
+      delete[] decrypt_data;
+      MS_EXCEPTION(ValueError) << "File \"" << encrypt_data_path
+                               << "\"is not an encrypted file and cannot be decrypted";
+    }
+    memcpy_s(int_buf, 4, model_data + cur_pos, 4);
+    cur_pos += 4;
+
+    int32_t block_size = ByteToint(reinterpret_cast<Byte *>(int_buf));
+    memcpy_s(block_buf, MAX_BLOCK_SIZE * 2, model_data + cur_pos, block_size);
+    cur_pos += block_size;
+    if (!(_BlockDecrypt(decrypt_block_buf, &decrypt_block_len, reinterpret_cast<Byte *>(block_buf), block_size, key,
+                        key_len, dec_mode))) {
+      delete[] block_buf;
+      delete[] int_buf;
+      delete[] decrypt_block_buf;
+      delete[] decrypt_data;
+      MS_EXCEPTION(ValueError) << "Failed to decrypt data, please check if dec_key or dec_mode is valid";
+    }
+    auto destMax = Min(data_size - *decrypt_len, SECUREC_MEM_MAX_LEN);
+    memcpy_s(decrypt_data + *decrypt_len, destMax, decrypt_block_buf, decrypt_block_len);
+    *decrypt_len += decrypt_block_len;
+  }
+  delete[] block_buf;
+  delete[] int_buf;
+  delete[] decrypt_block_buf;
+  return decrypt_data;
+}
 #endif
-}  // namespace crypto
 }  // namespace mindspore

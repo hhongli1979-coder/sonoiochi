@@ -27,12 +27,26 @@
 #include "src/common/log_adapter.h"
 
 namespace mindspore {
-Status Serialization::Load(const void *model_data, size_t data_size, ModelType model_type, Graph *graph) {
+Status Serialization::Load(const void *model_data, size_t data_size, ModelType model_type, Graph *graph,
+                           const Key &dec_key, const std::string &dec_mode) {
   if (model_type != kMindIR) {
     MS_LOG(ERROR) << "Unsupported IR.";
     return kLiteInputParamInvalid;
   }
-  auto model = std::shared_ptr<lite::Model>(lite::Model::Import(static_cast<const char *>(model_data), data_size));
+  // TODO(liuluobin): Add decryption for model_data, and verification for dec_key
+  std::shared_ptr<lite::Model> model;
+  if (dec_key.len > dec_key.max_key_len) {
+    MS_LOG(ERROR) << "The key length exceeds maximum length: 32.";
+    return kMEInvalidInput;
+  } else if (dec_key.len > 0) {
+    size_t plain_data_size;
+    auto plain_data = mindspore::Decrypt(&plain_data_size, reinterpret_cast<const unsigned char *>(model_data),
+                                         data_size, dec_key.key, dec_key.len, dec_mode);
+    model = std::shared_ptr<lite::Model>(lite::Model::Import(static_cast<const char*>(plain_data), plain_data_size));
+  } else {
+    model = std::shared_ptr<lite::Model>(lite::Model::Import(static_cast<const char *>(model_data), data_size));
+  }
+
   if (model == nullptr) {
     MS_LOG(ERROR) << "New model failed.";
     return kLiteNullptr;
@@ -46,7 +60,8 @@ Status Serialization::Load(const void *model_data, size_t data_size, ModelType m
   return kSuccess;
 }
 
-Status Serialization::Load(const std::vector<char> &file, ModelType model_type, Graph *graph) {
+Status Serialization::Load(const std::vector<char> &file, ModelType model_type, Graph *graph, const Key &dec_key,
+                           const std::string &dec_mode) {
   MS_LOG(ERROR) << "Unsupported Feature.";
   return kLiteError;
 }
