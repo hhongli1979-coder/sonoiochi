@@ -21,7 +21,7 @@
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 #include "src/scheduler.h"
-#include "src/runtime/allocator.h"
+#include "src/runtime/inner_allocator.h"
 #include "src/executor.h"
 #include "src/common/utils.h"
 #include "src/common/prim_util.h"
@@ -45,6 +45,12 @@ namespace lite {
 namespace {
 int DecompressTensor(const schema::Tensor &src_tensor, Tensor *dst_tensor) {
   MS_ASSERT(dst_tensor != nullptr);
+  if (src_tensor.weightQunatCompressType() == schema::WeightQunatCompressType_INDEXING) {
+    return IndexingDecompress(src_tensor, dst_tensor);
+  } else if (src_tensor.weightQunatCompressType() == schema::WeightQunatCompressType_SPARSE) {
+    return SparseDecompress(src_tensor, dst_tensor);
+  }
+
   bool need_bit_unpack = src_tensor.quantParams() != nullptr && src_tensor.quantParams()->size() > 0 &&
                          src_tensor.quantParams()->Get(0) != nullptr && src_tensor.quantParams()->Get(0)->inited();
   if (need_bit_unpack) {
@@ -151,6 +157,12 @@ lite::Tensor *LiteSession::ConvertTensor(const schema::Tensor &src_tensor) {
   lite::Tensor *dst_tensor = nullptr;
   if (TypeId(src_tensor.dataType()) == kObjectTypeTensorType) {
     dst_tensor = new (std::nothrow) TensorList(shape, std::vector<int>(), src_category);
+    // set tensor list datatype
+    auto tensor_list = reinterpret_cast<TensorList *>(dst_tensor);
+    if (src_tensor.data() != nullptr) {
+      auto tensor_data_type = TypeId(reinterpret_cast<const int *>(src_tensor.data()->data())[0]);
+      tensor_list->set_tensors_data_type(tensor_data_type);
+    }
   } else {
     dst_tensor = new (std::nothrow) Tensor(TypeId(src_tensor.dataType()), shape, src_tensor.format(), src_category);
   }
@@ -345,13 +357,21 @@ void LiteSession::InitGraphInOutTensors(const lite::Model *model) {
   for (auto *tensor : this->inputs_) {
     tensor->set_category(Tensor::Category::GRAPH_INPUT);
   }
+  for (auto *tensor : this->outputs_) {
+    tensor->set_category(Tensor::Category::GRAPH_OUTPUT);
+  }
 }
 
-void LiteSession::FreePackOpWeight() {
-  for (auto *kernel : kernels_) {
+void LiteSession::FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kernels) {
+  for (auto *kernel : kernels) {
     MS_ASSERT(kernel != nullptr);
-    if (!IsPackedOp(kernel->Type())) {
-      continue;
+    if (kernel->subgraph_type() == kernel::kNotSubGraph) {
+      if (!IsPackedOp(kernel->type())) {
+        continue;
+      }
+    } else {
+      auto subgraph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
+      FreePackOpWeight(subgraph->nodes());
     }
     auto inputs = kernel->in_tensors();
     for (auto *tensor : inputs) {
@@ -399,6 +419,7 @@ int LiteSession::CompileGraph(Model *model) {
 #else
   Scheduler scheduler(context_, model, &tensors_, is_train_session_);
 #endif
+  scheduler.SetupSchedulerCb(std::move(sched_cb_));
   ret = scheduler.Schedule(&kernels_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Schedule kernels failed: " << ret;
@@ -438,14 +459,16 @@ int LiteSession::CompileGraph(Model *model) {
     return RET_ERROR;
   }
 
-  ret = executor_->Prepare(this->kernels_);
+  ret = executor_->Prepare(this->kernels_, this->inputs_, this->outputs_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Prepare executor failed: " << ret;
     is_running_.store(false);
     return ret;
   }
-  // For reducing runtime RAM, free packop weight because packop will pack weight and will not access to origin weight
-  FreePackOpWeight();
+  if (!is_train_session_) {
+    // For reducing runtime RAM, free packop weight because packop will pack weight and will not access to origin weight
+    FreePackOpWeight(kernels_);
+  }
   is_running_.store(false);
   return RET_OK;
 }  // namespace lite
@@ -548,7 +571,16 @@ int LiteSession::Init(const Context *context) {
     is_running_.store(false);
     return ret;
   }
+  CpuBindMode cpu_bind_mode = this->context_->device_list_.front().device_info_.cpu_device_info_.cpu_bind_mode_;
+  InterThreadPool *thread_pool = this->context_->thread_pool_;
+  if (thread_pool == nullptr) {
+    MS_LOG(ERROR) << "thread pool is nullptr";
+    is_running_.store(false);
+    return RET_NULL_PTR;
+  }
+  thread_pool->SetProcessAffinity(static_cast<BindMode>(cpu_bind_mode));
   ret = InitGPURuntime();
+  thread_pool->SetProcessAffinity(static_cast<BindMode>(NO_BIND));
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init GPU runtime failed.";
     is_running_.store(false);
@@ -588,7 +620,6 @@ LiteSession::~LiteSession() {
   output_node_map_.clear();
   output_tensor_map_.clear();
   input_vec_.clear();
-  delete this->context_;
   delete this->executor_;
   this->executor_ = nullptr;
 #if SUPPORT_NPU
@@ -602,6 +633,8 @@ LiteSession::~LiteSession() {
 #if GPU_OPENCL
   delete opencl_runtime_wrapper_;
 #endif
+  delete this->context_;
+  this->context_ = nullptr;
   delete (model_);
   is_running_.store(false);
 }
@@ -671,7 +704,6 @@ void LiteSession::ResetInputsShape(const std::vector<std::vector<int>> &dims) {
 }
 
 int LiteSession::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels) {
-  bool infer_shape_interrupt = false;
   for (auto kernel : kernels) {
     if (kernel == nullptr) {
       MS_LOG(ERROR) << "input kernel is nullptr!";
@@ -689,11 +721,10 @@ int LiteSession::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels)
 #endif
     } else {
       auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
-      ret = sub_graph->ReSize(infer_shape_interrupt);
+      ret = sub_graph->ReSize();
     }
     if (ret == RET_INFER_INVALID) {
       MS_LOG(INFO) << "InferShape is interrupted";
-      infer_shape_interrupt = true;
       continue;
     }
     if (ret != RET_OK) {
@@ -752,6 +783,12 @@ int LiteSession::InitGPURuntime() {
       MS_LOG(WARNING) << "Init OpenCL runtime failed, change to CPU mode.";
     } else {
       MS_LOG(INFO) << "Init OpenCL runtime success.";
+    }
+
+    /* check chip support shared memory */
+    auto enable_arm_import_memory = opencl_runtime->isExtensionEnable(EXT_ARM_IMPORT_MEMORY_HOST);
+    if (!enable_arm_import_memory) {
+      MS_LOG(WARNING) << "GPU do not support shared memory!";
     }
   }
 #elif GPU_VULKAN

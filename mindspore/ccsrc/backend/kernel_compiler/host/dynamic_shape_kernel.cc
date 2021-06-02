@@ -37,13 +37,14 @@ void DynamicShapeKernel::Execute() {
   auto data_ptr = static_cast<int64_t *>(output_tensor_for_sync->data_c());
   for (size_t i = 0; i < prev_output_shape.size(); ++i) {
     MS_LOG(INFO) << "DEBUG prev_output_shape[" << i << "]:" << prev_output_shape[i];
-    *(data_ptr + i) = prev_output_shape[i];
+    *(data_ptr + i) = SizeToLong(prev_output_shape[i]);
   }
 
   auto output_addr = AnfAlgo::GetOutputAddr(cnode, 0);
   MS_EXCEPTION_IF_NULL(output_addr);
   output_addr->SyncHostToDevice(output_shape, LongToSize(output_tensor_for_sync->data().nbytes()),
-                                output_tensor_for_sync->data_type(), output_tensor_for_sync->data_c());
+                                output_tensor_for_sync->data_type(), output_tensor_for_sync->data_c(),
+                                output_tensor_for_sync->device_info().host_format_);
   MS_LOG(INFO) << "Execute DynamicShapeKernel End";
 }
 

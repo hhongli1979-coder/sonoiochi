@@ -38,17 +38,18 @@
 #include "src/runtime/kernel/arm/fp32_grad/convolution.h"
 #include "src/runtime/kernel/arm/fp32/batchnorm_fp32.h"
 #include "src/common/tensor_util.h"
-#ifdef ENABLE_FP16
-#include "src/runtime/kernel/arm/fp16/fp16_op_handler.h"
-#endif
 #include "src/train/train_utils.h"
 #include "src/train/train_export.h"
+#include "src/common/prim_util.h"
 
 namespace mindspore {
 namespace lite {
+const char *kGradName = "Gradients";
+const char *kOptimizerName = "optimizer";
 
 TrainSession::TrainSession() {
   is_train_session_ = true;
+  InitCallBack();
 #ifdef ENABLE_V0
   if (VersionManager::GetInstance()->CheckV0Schema()) {
     kernel::PopulateTrainV0Parameters();
@@ -57,6 +58,13 @@ TrainSession::TrainSession() {
   if (!VersionManager::GetInstance()->CheckV0Schema()) {
     kernel::PopulateTrainParameters();
   }
+}
+
+int TrainSession::Init(const Context *context, const TrainCfg *train_cfg) {
+  if (train_cfg != nullptr) {
+    train_cfg_ = *train_cfg;
+  }
+  return lite::LiteSession::Init(context);
 }
 
 std::vector<CreatorOp> TrainSession::ReplaceOps() {
@@ -80,22 +88,89 @@ void TrainSession::RestoreOps(const std::vector<CreatorOp> &restore) {
   }
 }
 
-void TrainSession::AllocWorkSpace() {
+int TrainSession::AllocWorkSpace() {
   size_t workspace_size = 0;
+
   for (auto kernel : this->train_kernels_) {
-    if (workspace_size < kernel->workspace_size()) {
-      workspace_size = kernel->workspace_size();
+    if (workspace_size < static_cast<kernel::InnerKernel *>(kernel->kernel())->workspace_size()) {
+      workspace_size = static_cast<kernel::InnerKernel *>(kernel->kernel())->workspace_size();
     }
   }
-  mindspore::kernel::LiteKernel::AllocWorkspace(workspace_size);
+  workspace_ = malloc(workspace_size);
+  if (workspace_ == nullptr) {
+    MS_LOG(ERROR) << "cannot allocate " << workspace_size << " for workspace";
+    return RET_ERROR;
+  }
+  for (auto kernel : this->train_kernels_) {
+    static_cast<kernel::InnerKernel *>(kernel->kernel())->set_workspace(workspace_);
+  }
+  return RET_OK;
+}
+
+void TrainSession::FreeWorkSpace() {
+  free(workspace_);
+  for (auto kernel : this->train_kernels_) {
+    static_cast<kernel::InnerKernel *>(kernel->kernel())->FreeWorkspace();
+  }
+}
+
+int TrainSession::InitCallBack() {
+  sched_mix_precision_callback_ = [&](const Model::Node *node) {
+    auto node_type = GetPrimitiveType(node->primitive_);
+    if (node_type == schema::PrimitiveType_Cast) {
+      return false;
+    }
+    TensorPtrVector inputs;
+    auto in_size = node->input_indices_.size();
+    inputs.reserve(in_size);
+    for (size_t k = 0; k < in_size; ++k) {
+      inputs.emplace_back(model_->all_tensors_.at(node->input_indices_[k]));
+    }
+    bool force_fp16 = (inputs.size() > 0 && std::any_of(inputs.begin(), inputs.end(),
+                                                        [&](schema::Tensor *tensor) {
+                                                          return ((tensor->dataType() == kNumberTypeFloat16) &&
+                                                                  (tensor->nodeType() == NodeType_ValueNode));
+                                                        }))
+                        ? true
+                        : false;
+    inputs.clear();
+    auto node_name = node->name_;
+
+    bool is_fp16 = true;
+    if (!force_fp16) {
+      // optimizer runs in fp32
+      if (node_name.find(kOptimizerName) != std::string::npos) {
+        is_fp16 = false;
+      }
+      // loss function runs in fp32
+      if ((node_name.find(get_loss_name()) != std::string::npos) && (node_name.find(kGradName) == std::string::npos)) {
+        is_fp16 = false;
+      }
+      // run bn according to user configuration
+      auto type = GetPrimitiveType(node->primitive_);
+      if ((cfg_.mix_precision_cfg_.keep_batchnorm_fp32_) &&
+          (type == schema::PrimitiveType_FusedBatchNorm || type == schema::PrimitiveType_BatchNorm ||
+           type == schema::PrimitiveType_BatchNormGrad)) {
+        is_fp16 = false;
+      }
+    }
+    MS_LOG(DEBUG) << "Debug: " << node_name << ((is_fp16) ? " fp16" : " fp32");
+    return is_fp16;
+  };
+  return RET_OK;
 }
 
 int TrainSession::CompileGraph(lite::Model *model) { return lite::RET_ERROR; }
 
 int TrainSession::CompileTrainGraph(mindspore::lite::Model *model) {
   model_ = model;
-
   auto restore = ReplaceOps();
+  sched_cb_ = std::make_unique<SchedulerCb>(sched_mix_precision_callback_);
+  if (sched_cb_ == nullptr) {
+    MS_LOG(ERROR) << "Failed to create SchedulerCb node";
+    return RET_ERROR;
+  }
+
   auto ret = lite::LiteSession::CompileGraph(model);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "failed to compile train model";
@@ -111,13 +186,16 @@ int TrainSession::CompileTrainGraph(mindspore::lite::Model *model) {
   CompileTrainOutputs();      // prepare outputs in train mode
   CompileEvalOutputs();       // prepare outputs in eval mode
   CompileInferenceKernels();  // Prepare a list of eval kernels
-  AllocWorkSpace();
-
+  ret = AllocWorkSpace();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "failed to allocate space";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
 TrainSession::~TrainSession() {
-  mindspore::kernel::LiteKernel::FreeWorkspace();
+  FreeWorkSpace();
   if (model_ != nullptr) {
     delete model_;
     model_ = nullptr;
@@ -126,85 +204,15 @@ TrainSession::~TrainSession() {
 
 int TrainSession::ExecKernels(const KernelCallBack &before, const KernelCallBack &after,
                               std::vector<kernel::LiteKernel *> run_kernels) {
-  auto ret = CheckTensorsInvalid(inputs_);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "CheckInputs failed";
-    return ret;
-  }
-
   for (auto *kernel : run_kernels) {
     MS_ASSERT(nullptr != kernel);
-    ret = kernel->PreProcess();
+    auto ret = kernel->Execute(before, after);
     if (RET_OK != ret) {
-      MS_LOG(ERROR) << "PreProcess kernel failed, name: " << kernel->name();
-      return ret;
-    }
-    ret = kernel->Run(before, after);
-    if (RET_OK != ret) {
-      MS_LOG(ERROR) << "run kernel failed, name: " << kernel->name();
-      return ret;
-    }
-    ret = kernel->PostProcess();
-    if (RET_OK != ret) {
-      MS_LOG(ERROR) << "PostProcess kernel failed, name: " << kernel->name();
+      MS_LOG(ERROR) << "Execute kernel failed, name: " << kernel->name();
       return ret;
     }
   }
   return RET_OK;
-}
-
-int TrainSession::CopyTensor(Tensor *tensor, TypeId dst_data_type) {
-#ifdef ENABLE_FP16
-  MS_ASSERT(tensor != nullptr);
-  std::vector<TypeId> valid_type = {kNumberTypeFloat32, kNumberTypeFloat16, kNumberTypeFloat};
-  std::vector<TypeId> fp32_type = {kNumberTypeFloat32, kNumberTypeFloat};
-  if (!IsContain(valid_type, tensor->data_type())) {
-    MS_LOG(ERROR) << "source data type must be fp32 or fp16";
-    return RET_PARAM_INVALID;
-  }
-
-  if (!IsContain(valid_type, dst_data_type)) {
-    MS_LOG(ERROR) << "destination data type must be fp32 or fp16";
-    return RET_PARAM_INVALID;
-  }
-
-  auto origin_data = tensor->data_c();
-  MS_ASSERT(origin_data != nullptr);
-  auto restore_tensor = Tensor::CopyTensor(*tensor, false);
-  restore_tensor->set_data(origin_data);
-  restore_tensor->set_own_data(tensor->own_data());
-  if (IsContain(fp32_type, tensor->data_type()) && dst_data_type == kNumberTypeFloat16) {
-    tensor->set_data(nullptr);
-    tensor->set_data_type(kNumberTypeFloat16);
-    auto ret = tensor->MallocData();
-    auto new_tensor_data = tensor->data_c();
-    MS_ASSERT(new_tensor_data != nullptr);
-    if (RET_OK != ret) {
-      MS_LOG(ERROR) << "malloc data failed";
-      return ret;
-    }
-    MS_LOG(DEBUG) << "\tDebug: "
-                  << "Convert tensor to fp16 " << tensor->tensor_name();
-    Float32ToFloat16_fp16_handler(origin_data, new_tensor_data, tensor->ElementsNum());
-  } else {
-    tensor->set_data(nullptr);
-    tensor->set_data_type(kNumberTypeFloat32);
-    auto ret = tensor->MallocData();
-    if (RET_OK != ret) {
-      MS_LOG(ERROR) << "malloc data failed";
-      return ret;
-    }
-    auto new_tensor_data = tensor->data_c();
-    MS_ASSERT(new_tensor_data != nullptr);
-    MS_LOG(DEBUG) << "\tDebug: "
-                  << "Convert tensor to fp32 " << tensor->tensor_name();
-    Float16ToFloat32_fp16_handler(origin_data, new_tensor_data, tensor->ElementsNum());
-  }
-  restored_origin_tensors_[tensor] = restore_tensor;
-  return RET_OK;
-#else
-  return RET_ERROR;
-#endif
 }
 
 void TrainSession::RestoreTensorData() {
@@ -213,66 +221,156 @@ void TrainSession::RestoreTensorData() {
     auto *restored_tensor = restored_origin_tensor.second;
     MS_ASSERT(origin_tensor != nullptr);
     MS_ASSERT(restored_tensor != nullptr);
-    origin_tensor->FreeData();
+
+    bool own_data = restored_tensor->own_data();
+    if (origin_tensor->data_c() == nullptr) {
+      restored_tensor->FreeData();
+    } else {
+      origin_tensor->FreeData();
+    }
     origin_tensor->set_data_type(restored_tensor->data_type());
     origin_tensor->set_data(restored_tensor->data_c());
-    origin_tensor->set_own_data(restored_tensor->own_data());
+    origin_tensor->set_own_data(own_data);
   }
 }
 
 void TrainSession::FreeRestoreTensors() {
   for (auto &restored_origin_tensor : restored_origin_tensors_) {
-    restored_origin_tensor.second->set_data(nullptr);
-    delete (restored_origin_tensor.second);
+    auto *restored_tensor = restored_origin_tensor.second;
+    restored_tensor->set_data(nullptr);
+    delete (restored_tensor);
   }
   restored_origin_tensors_.clear();
 }
 
+bool TrainSession::IsLossTensor(Tensor *tensor) {
+  MS_ASSERT(tensor != nullptr);
+  auto t_n = tensor->tensor_name();
+  // return ((t_n.find(get_loss_name()) != std::string::npos) && !(t_n.find(kGradName) != std::string::npos));
+  return (t_n.find(get_loss_name()) != std::string::npos);
+}
+
+bool TrainSession::AllInputsNeedScale(kernel::LiteKernel *kernel) {
+  auto type = kernel->type();
+  auto is_scale = false;
+
+  for (auto &tensor : kernel->in_tensors()) {
+    is_scale |= tensor->IsScale();
+  }
+
+  switch (type) {
+    case schema::PrimitiveType_AbsGrad:
+    case schema::PrimitiveType_AddFusion:
+    case schema::PrimitiveType_SubFusion:
+    case schema::PrimitiveType_AddN:
+      return (true && is_scale);
+    default:
+      return false;
+  }
+  return false;
+}
+
+int TrainSession::MixPrecisionPreProcess(kernel::LiteKernel *kernel, float scale) {
+  auto kernel_type = kernel->desc().data_type;
+  auto all_scale = AllInputsNeedScale(kernel);
+
+  for (auto &tensor : kernel->in_tensors()) {
+    if ((tensor->IsScale() == false) && ((!IsLossKernel(kernel) && IsLossTensor(tensor)) || (all_scale == true))) {
+      ScaleTensor(tensor, scale);
+    }
+    // adjust tensor data type
+    if (tensor->data_type() != kernel_type) {
+      auto restore_tensor = CastTensor(tensor, kernel_type);
+      if (restore_tensor != nullptr) {
+        restored_origin_tensors_[tensor] = restore_tensor;
+      }
+    }
+  }
+  return RET_OK;
+}
+
+int TrainSession::MixPrecisionPostProcess(kernel::LiteKernel *kernel) {
+  RestoreTensorData();
+  FreeRestoreTensors();
+
+  float scale = 1.0f;
+  auto all_scale = AllInputsNeedScale(kernel);
+  for (auto &tensor : kernel->in_tensors()) {
+    if (tensor->IsScale()) {
+      scale *= tensor->get_scale();
+      if (all_scale) {
+        break;
+      }
+    }
+  }
+  for (auto &tensor : kernel->out_tensors()) {
+    tensor->set_scale(scale);
+  }
+
+  for (auto &tensor : kernel->in_tensors()) {
+    if ((tensor->IsScale() == true) && ((!IsLossKernel(kernel) && IsLossTensor(tensor)) || (all_scale == true))) {
+      ScaleTensor(tensor, 1.0f / scale);
+    }
+  }
+  return RET_OK;
+}
+
 int TrainSession::MixPrecisionExecKernels(const KernelCallBack &before, const KernelCallBack &after,
                                           std::vector<kernel::LiteKernel *> run_kernels) {
+  float scale = cfg_.mix_precision_cfg_.loss_scale_;
+  for (auto *kernel : run_kernels) {
+    MS_ASSERT(nullptr != kernel);
+    MixPrecisionPreProcess(kernel, scale);
+    auto ret = kernel->Execute(before, after);
+    if (RET_OK != ret) {
+      MixPrecisionPostProcess(kernel);
+      // decrease loss scale in case of nan or inf
+      if (ret == RET_OUT_OF_TENSOR_RANGE) {
+        bool is_dynamic_scale = cfg_.mix_precision_cfg_.dynamic_loss_scale_;
+        cfg_.mix_precision_cfg_.loss_scale_ = std::max(((is_dynamic_scale) ? (scale / 2.f) : scale), 1.0f);
+        num_of_not_nan_iter_ = 0;
+        return RET_OK;
+      }
+      MS_LOG(ERROR) << "Execute kernel failed, name: " << kernel->name();
+      return ret;
+    }
+    MixPrecisionPostProcess(kernel);
+  }
+  // increase dynamic loss scale if pass pass threshold
+  if (cfg_.mix_precision_cfg_.dynamic_loss_scale_) {
+    num_of_not_nan_iter_++;
+    if (num_of_not_nan_iter_ >= cfg_.mix_precision_cfg_.num_of_not_nan_iter_th_) {
+      cfg_.mix_precision_cfg_.loss_scale_ = std::min((cfg_.mix_precision_cfg_.loss_scale_ * 2.0f), 65536.0f);
+      num_of_not_nan_iter_ = 0;
+    }
+  }
+
+  // cast output to FP32
+  if (train_mode_ == false) {
+    for (auto t : this->outputs_) {
+      if (t->data_type() == kNumberTypeFloat16) {
+        auto restore = CastTensor(t, kNumberTypeFloat32);
+        delete restore;
+      }
+    }
+  }
+  return RET_OK;
+}
+
+int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &after) {
+  // check inputs
   auto ret = CheckTensorsInvalid(inputs_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "CheckInputs failed";
     return ret;
   }
 
-  for (auto *kernel : run_kernels) {
-    MS_ASSERT(nullptr != kernel);
-    MS_LOG(DEBUG) << "Debug: " << kernel->name() << " inputs conversion:";
-    auto kernel_type = kernel->desc().data_type;
-    for (auto &tensor : kernel->in_tensors()) {
-      if (tensor->data_type() != kernel_type) {
-        CopyTensor(tensor, kernel_type);
-      }
-    }
-    ret = kernel->PreProcess();
-    if (RET_OK != ret) {
-      MS_LOG(ERROR) << "PreProcess kernel failed, name: " << kernel->name();
-      return ret;
-    }
-    ret = kernel->Run(before, after);
-    if (RET_OK != ret) {
-      MS_LOG(ERROR) << "run kernel failed, name: " << kernel->name();
-      return ret;
-    }
-    ret = kernel->PostProcess();
-    if (RET_OK != ret) {
-      MS_LOG(ERROR) << "PostProcess kernel failed, name: " << kernel->name();
-      return ret;
-    }
-    RestoreTensorData();
-    FreeRestoreTensors();
-  }
-  return RET_OK;
-}
-
-int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &after) {
-  this->outputs_.clear();
-
   // build out tensor
+  this->outputs_.clear();
   for (auto ms_tensors : output_node_map_) {
     for (auto ms_tensor : ms_tensors.second) {
-      this->outputs_.push_back((static_cast<lite::Tensor *>(ms_tensor)));
+      auto lite_tensor = static_cast<lite::Tensor *>(ms_tensor);
+      this->outputs_.push_back(lite_tensor);
     }
   }
 
@@ -281,8 +379,7 @@ int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &a
     return lite::RET_NULL_PTR;
   }
   auto run_kernels = (train_mode_) ? train_kernels_ : inference_kernels_;
-  auto ret = RET_OK;
-  if (mindspore::lite::IsSupportFloat16() && context_->IsCpuFloat16Enabled()) {
+  if (context_->IsCpuFloat16Enabled()) {
     ret = MixPrecisionExecKernels(before, after, run_kernels);
   } else {
     ret = ExecKernels(before, after, run_kernels);
@@ -469,7 +566,7 @@ int TrainSession::SetLearningRate(float learning_rate) {
   }
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
-      auto optimizer = reinterpret_cast<kernel::OptimizerKernel *>(kernel);
+      auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
       auto ret = optimizer->SetLearningRate(learning_rate);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << kernel->name() << " failed to set learning rate";
@@ -483,7 +580,7 @@ int TrainSession::SetLearningRate(float learning_rate) {
 float TrainSession::GetLearningRate() {
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
-      auto optimizer = reinterpret_cast<kernel::OptimizerKernel *>(kernel);
+      auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
       return optimizer->GetLearningRate();
     }
   }
@@ -498,7 +595,7 @@ int TrainSession::AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr,
 
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
-      auto optimizer = reinterpret_cast<kernel::OptimizerKernel *>(kernel);
+      auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
       auto ret = optimizer->SetOptimizerMode(mod);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << kernel->name() << " failed to set optimizer mode";
@@ -517,7 +614,7 @@ int TrainSession::AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr,
     }
 
     if (IsBN(kernel) && kernel->is_trainable()) {
-      auto batchnorm = reinterpret_cast<kernel::BatchnormCPUKernel *>(kernel);
+      auto batchnorm = static_cast<kernel::BatchnormCPUKernel *>(kernel->kernel());
       auto ret = RET_OK;
       if (mod == kernel::OptimizerKernel::WeightUpdateMode::VIRTUAL_BATCH) {
         momentum = (momentum < 0.0f) ? (batchnorm->get_momentum() / virtual_batch_multiplier_) : momentum;
@@ -544,7 +641,7 @@ int TrainSession::SetupVirtualBatch(int virtual_batch_multiplier, float lr, floa
 int TrainSession::OptimizerStep() {
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
-      auto optimizer = reinterpret_cast<kernel::OptimizerKernel *>(kernel);
+      auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
       auto ret = optimizer->OptimizerStep();
       if (ret != RET_OK) {
         MS_LOG(ERROR) << kernel->name() << " failed to do optimize step";
@@ -556,75 +653,100 @@ int TrainSession::OptimizerStep() {
 }
 
 bool TrainSession::IsLossKernel(const kernel::LiteKernel *kernel) const {
-  return (kernel->Type() == schema::PrimitiveType_SoftmaxCrossEntropyWithLogits ||
-          kernel->Type() == schema::PrimitiveType_SparseSoftmaxCrossEntropyWithLogits ||
-          kernel->Type() == schema::PrimitiveType_SmoothL1Loss ||
-          kernel->Type() == schema::PrimitiveType_SmoothL1LossGrad ||
-          kernel->Type() == schema::PrimitiveType_SigmoidCrossEntropyWithLogits ||
-          kernel->Type() == schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad) ||
-         kernel->name().find(get_loss_name()) != std::string::npos;
+  return (kernel->type() == schema::PrimitiveType_SoftmaxCrossEntropyWithLogits ||
+          kernel->type() == schema::PrimitiveType_SparseSoftmaxCrossEntropyWithLogits ||
+          kernel->type() == schema::PrimitiveType_SmoothL1Loss ||
+          kernel->type() == schema::PrimitiveType_SmoothL1LossGrad ||
+          kernel->type() == schema::PrimitiveType_SigmoidCrossEntropyWithLogits ||
+          kernel->type() == schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad) ||
+         kernel->name().find(train_cfg_.loss_name_) != std::string::npos;
 }
 
 bool TrainSession::IsGradKernel(const kernel::LiteKernel *kernel) const {
-  return kernel->name().find("Gradients") != std::string::npos;
+  return kernel->name().find(kGradName) != std::string::npos;
 }
 
 bool TrainSession::IsOptimizer(kernel::LiteKernel *kernel) const {
-  return ((kernel->Type() == schema::PrimitiveType_Adam) || (kernel->Type() == schema::PrimitiveType_SGD) ||
-          (kernel->Type() == schema::PrimitiveType_ApplyMomentum));
+  return ((kernel->type() == schema::PrimitiveType_Adam) || (kernel->type() == schema::PrimitiveType_SGD) ||
+          (kernel->type() == schema::PrimitiveType_ApplyMomentum));
 }
 
 bool TrainSession::IsMaskOutput(kernel::LiteKernel *kernel) const {
-  return (IsOptimizer(kernel) || (kernel->Type() == schema::PrimitiveType_Assign));
+  return (IsOptimizer(kernel) || (kernel->type() == schema::PrimitiveType_Assign));
 }
 
 bool TrainSession::IsBN(kernel::LiteKernel *kernel) const {
-  return ((kernel->Type() == schema::PrimitiveType_BatchNorm) ||
-          (kernel->Type() == schema::PrimitiveType_FusedBatchNorm));
+  return ((kernel->type() == schema::PrimitiveType_BatchNorm) ||
+          (kernel->type() == schema::PrimitiveType_FusedBatchNorm));
 }
 
-int TrainSession::SetLossName(std::string loss_name) {
-  session::TrainSession::SetLossName(loss_name);
-  CompileEvalOutputs();
-  CompileInferenceKernels();
-  if (IsEval()) {
-    output_node_map_ = eval_output_node_map_;
-    output_tensor_map_ = eval_output_tensor_map_;
-    output_tensor_names_ = eval_output_tensor_names_;
+int TrainSession::Export(const std::string &file_name, ModelType model_type, QuantizationType quant_type,
+                         FormatType format) {
+  if (format != FT_FLATBUFFERS) {
+    MS_LOG(ERROR) << "Currently only flatbuffer format is supported";
+    return RET_ERROR;
   }
-  return RET_OK;
-}
 
-int TrainSession::ExportInference(std::string file_name) {
   bool orig_train_state = IsTrain();
   Eval();
-  TrainExport texport(file_name, model_);
-  int status = texport.Export(inference_kernels_, tensors_, GetOutputTensorNames());
+  TrainExport texport(file_name);
+  int status = texport.ExportInit(model_->name_, model_->version_);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "cannot init export";
+    return status;
+  }
+  status = texport.ExportNet((model_type == MT_TRAIN) ? train_kernels_ : inference_kernels_, tensors_,
+                             (model_type == MT_TRAIN) ? train_output_tensor_names_ : eval_output_tensor_names_, model_,
+                             quant_type);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "cannot export Network";
+    return status;
+  }
+  status = texport.SaveToFile();
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "failed to save to " << file_name;
+    return status;
+  }
   if (orig_train_state) Train();
   return status;
 }
 }  // namespace lite
 
-session::TrainSession *session::TrainSession::CreateSession(mindspore::lite::Model *model, lite::Context *context,
-                                                            bool train_mode) {
-  auto session = new (std::nothrow) lite::TrainSession();
+session::LiteSession *session::LiteSession::CreateTrainSession(const std::string &fn, const lite::Context *context,
+                                                               bool train_mode, const lite::TrainCfg *cfg) {
+  if (cfg != nullptr) {
+    // test legal configuration
+    if (cfg->mix_precision_cfg_.loss_scale_ <= 0) {
+      MS_LOG(ERROR) << "illegal loss scale configuration";
+      return nullptr;
+    }
+  }
+  auto session = std::make_unique<lite::TrainSession>();
   if (session == nullptr) {
-    delete model;
     MS_LOG(ERROR) << "create session failed";
     return nullptr;
   }
-  auto ret = session->Init(context);
+
+  auto ret = session->Init(context, cfg);
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "init session failed";
-    delete session;
-    delete model;
+    return nullptr;
+  }
+
+  std::string filename = fn;
+  if (filename.substr(filename.find_last_of(".") + 1) != "ms") {
+    filename = filename + ".ms";
+  }
+
+  auto *model = mindspore::lite::Model::Import(filename.c_str());
+  if (model == nullptr) {
+    MS_LOG(ERROR) << "create model for train session failed " << filename;
     return nullptr;
   }
 
   ret = session->CompileTrainGraph(model);
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "Compiling Train Graph session failed";
-    delete session;
     return nullptr;
   }
 
@@ -635,11 +757,10 @@ session::TrainSession *session::TrainSession::CreateSession(mindspore::lite::Mod
   }
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "Could not switch to Train Modei " << train_mode;
-    delete session;
     return nullptr;
   }
 
-  return session;
+  return session.release();
 }
 
 }  // namespace mindspore

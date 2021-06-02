@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.14)
 project(micro)
 
-option(BUILD_TESTCASES "if build testcase" on)
+option(MSLITE_ENABLE_TESTCASES "if build testcase" off)
 option(PLATFORM_ARM32 "build operator for android arm 32" off)
 option(PLATFORM_ARM64 "build operator for android arm 64" off)
 
@@ -12,7 +12,6 @@ include(${TOP_DIR}/cmake/utils.cmake)
 include(${TOP_DIR}/cmake/dependency_utils.cmake)
 include(${TOP_DIR}/cmake/dependency_securec.cmake)
 if(NOT PLATFORM_ARM64 AND NOT PLATFORM_ARM32)
-  set(ENABLE_CONVERTER ON)
   set(BUILD_LITE ON)
   include(${TOP_DIR}/cmake/external_libs/glog.cmake)
   ### flatbuffer
@@ -30,8 +29,6 @@ if(NOT PLATFORM_ARM64 AND NOT PLATFORM_ARM32)
     ${CMAKE_BINARY_DIR}/schema/inner
     "inner"
   )
-else()
-  set(ENABLE_CONVERTER OFF)
 endif()
 
 
@@ -54,6 +51,6 @@ if(NOT WIN32)
 endif()
 
 add_subdirectory(coder)
-if(BUILD_TESTCASES AND NOT PLATFORM_ARM64 AND NOT PLATFORM_ARM32)
+if(MSLITE_ENABLE_TESTCASES AND NOT PLATFORM_ARM64 AND NOT PLATFORM_ARM32)
   add_subdirectory(test)
 endif()

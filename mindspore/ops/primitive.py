@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -249,8 +249,8 @@ class Primitive(Primitive_):
 
 class PrimitiveWithCheck(Primitive):
     """
-    PrimitiveWithCheck is the base class of primitives in python defines functions for checking operator input arguments
-    but used the infer method registered in c++ source codes.
+    PrimitiveWithCheck is the base class of primitives in python defines functions for checking operator
+    input arguments but used the infer method registered in c++ source codes.
 
     There are three methods can be override to define the check logic of the primitive: __check__(), check_shape(),
     check_dtype(). If __check__() is defined in primitive, the __check__() has highest priority to be called.
@@ -330,7 +330,8 @@ class PrimitiveWithCheck(Primitive):
 
 class PrimitiveWithInfer(Primitive):
     """
-    PrimitiveWithInfer is the base class of primitives in python and defines functions for tracking inference in python.
+    PrimitiveWithInfer is the base class of primitives in python and defines functions for tracking inference
+    in python.
 
     There are four method can be override to define the infer logic of the primitive: __infer__(), infer_shape(),
     infer_dtype(), and infer_value(). If __infer__() is defined in primitive, the __infer__() has highest priority
@@ -537,6 +538,7 @@ def constexpr(fn=None, get_instance=True, name=None):
     """
 
     def deco(fn):
+        """Decorator for CompileOp."""
         class CompileOp(PrimitiveWithInfer):
             """
             CompileOp is a temporary operator used to execute the constexpr function.

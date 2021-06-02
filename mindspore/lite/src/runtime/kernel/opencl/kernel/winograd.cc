@@ -82,12 +82,8 @@ std::vector<float> GenerateWinogradFilter(void *src, TypeId dtype, size_t CO, si
 void WinogradOpenCLKernel::BuildKernel() {
   std::string program_name = "winograd";
   ocl_runtime_->LoadSource(program_name, GetActDefines() + winograd_source);
-  std::vector<std::string> build_options_ext;
-  if (desc_.data_type == kNumberTypeFloat32) {
-    build_options_ext = {" -DWRITE_IMAGE=write_imagef -DREAD_IMAGE=read_imagef "};
-  } else if (desc_.data_type == kNumberTypeFloat16) {
-    build_options_ext = {" -DWRITE_IMAGE=write_imageh -DREAD_IMAGE=read_imageh "};
-  }
+  auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
+
   ocl_runtime_->BuildKernel(kernel_4x4to36_, program_name, "Winograd4x4To36", build_options_ext);
   ocl_runtime_->BuildKernel(kernel_, program_name,
                             filter_type_ == MemType::IMG ? "WinogradConv2D_Img" : "WinogradConv2D", build_options_ext);
@@ -113,12 +109,13 @@ void WinogradOpenCLKernel::InitFilter() {
 
   // rearrange filter
   auto filter_tensor = in_tensors_.at(1);
+  void *src_filter_data = stored_filter_ == nullptr ? filter_tensor->data_c() : stored_filter_;
 #ifndef ENABLE_ARM64
-  auto winograd_filter = GenerateWinogradFilter(filter_tensor->data_c(), filter_tensor->data_type(), CO_, CI_);
+  auto winograd_filter = GenerateWinogradFilter(src_filter_data, filter_tensor->data_type(), CO_, CI_);
   void *src_data = winograd_filter.data();
 #else
   std::unique_ptr<float[]> winograd_filter(new float[CO_ * 6 * 6 * CI_]);
-  WinogradWeightTransform(reinterpret_cast<const float *>(filter_tensor->data_c()),
+  WinogradWeightTransform(reinterpret_cast<const float *>(src_filter_data),
                           reinterpret_cast<float *>(winograd_filter.get()), nullptr, Gt, 1, 6, 3, CI_, CO_, false);
 
   void *src_data = winograd_filter.get();
@@ -141,6 +138,7 @@ void WinogradOpenCLKernel::InitFilter() {
     memcpy(packed_filter_, tmp.data(), size);
     allocator->UnmapBuffer(packed_filter_);
   }
+  FreeStoredData(stored_filter_);
 }
 
 void WinogradOpenCLKernel::AllocateMemory() {
@@ -164,7 +162,8 @@ void WinogradOpenCLKernel::SetConstArgs() {
   ocl_runtime_->SetKernelArg(kernel_4x4to36_, arg_cn++, winograd_mem0_);
   ocl_runtime_->SetKernelArg(kernel_4x4to36_, arg_cn++, input_shape);
   ocl_runtime_->SetKernelArg(kernel_4x4to36_, arg_cn++, TILE_HW_);
-  ocl_runtime_->SetKernelArg(kernel_4x4to36_, arg_cn, param_->pad_u_);
+  ocl_runtime_->SetKernelArg(kernel_4x4to36_, arg_cn++, param_->pad_u_);
+  ocl_runtime_->SetKernelArg(kernel_4x4to36_, arg_cn, param_->pad_l_);
 
   arg_cn = 0;
   ocl_runtime_->SetKernelArg(kernel_, arg_cn++, winograd_mem0_);

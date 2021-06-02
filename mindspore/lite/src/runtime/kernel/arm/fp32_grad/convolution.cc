@@ -165,7 +165,7 @@ int ConvolutionTrainRun(void *cdata, int task_id) {
 
 int ConvolutionTrainCPUKernel::Run() {
   int error_code =
-    ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, ConvolutionTrainRun, this, 1);
+    static_cast<const lite::InnerContext *>(this->context_)->thread_pool_->ParallelLaunch(ConvolutionTrainRun, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "conv train function error error_code[" << error_code << "]";
     return RET_ERROR;
@@ -173,9 +173,9 @@ int ConvolutionTrainCPUKernel::Run() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuConvTrainFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                                  const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                                  const lite::Context *ctx, const kernel::KernelKey &desc) {
+kernel::InnerKernel *CpuConvTrainFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                   const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                                   const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2DFusion);
 

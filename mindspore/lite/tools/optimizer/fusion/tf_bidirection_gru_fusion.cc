@@ -256,11 +256,12 @@ ParameterPtr TfBidirectionGruFusion::AddDefaultParameter(const FuncGraphPtr &fun
   auto parameter = func_graph->add_parameter();
   parameter->set_name(name);
   std::vector<int64_t> shape_vector(shape.begin(), shape.end());
-  auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(TypeIdToType(type), shape_vector);
-  if (abstract_tensor == nullptr) {
+  auto abstract = lite::CreateTensorAbstract(shape_vector, type);
+  if (abstract == nullptr) {
+    MS_LOG(ERROR) << "Create tensor abstarct failed";
     return nullptr;
   }
-  parameter->set_abstract(abstract_tensor);
+  parameter->set_abstract(abstract);
 
   auto gate_weight_default = std::make_shared<tensor::Tensor>(type, shape_vector);
   if (gate_weight_default == nullptr) {
@@ -487,7 +488,7 @@ CNodePtr TfBidirectionGruFusion::CreateBiDirectionGruNode(const FuncGraphPtr &fu
                                              bias,       stacked_hidden, input_length};
   auto new_node = func_graph->NewCNode(new_node_inputs);
   auto prim = GetValueNode<PrimitivePtr>(new_node->input(0));
-  prim->AddAttr(opt::kWeightFormat, MakeValue<int64_t>(Format::NHWC));
+  prim->AddAttr(ops::kFormat, MakeValue<int64_t>(Format::NHWC));
   new_node->set_fullname_with_scope(base_name);
   return new_node;
 }

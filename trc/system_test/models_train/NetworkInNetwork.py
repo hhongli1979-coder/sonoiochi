@@ -4,7 +4,28 @@ import mindspore.nn as nn
 import mindspore.ops as ops
 import numpy as np
 from mindspore import Tensor
+from mindspore.ops import operations as P
 
+class GlobalAvgPooling(nn.Cell):
+    """
+    Global avg pooling definition.
+
+    Args:
+
+    Returns:
+        Tensor, output tensor.
+
+    Examples:
+        >>> GlobalAvgPooling()
+    """
+
+    def __init__(self):
+        super(GlobalAvgPooling, self).__init__()
+        self.mean = P.ReduceMean(keep_dims=False)
+
+    def construct(self, x):
+        x = self.mean(x, (2, 3))
+        return x
 
 # NiN block
 class NiN(nn.Cell):
@@ -19,7 +40,8 @@ class NiN(nn.Cell):
             nn.ReLU(),
             nn.Conv2d(in_channels=160, out_channels=96, kernel_size=1, stride=1, has_bias=True),
             nn.ReLU(),
-            nn.MaxPool2d(kernel_size=3, stride=2, pad_mode='same'),
+            #nn.MaxPool2d(kernel_size=3, stride=2, pad_mode='same'),
+            #nn.AvgPool2d(kernel_size=3, stride=2, pad_mode='same'),
             nn.Dropout(1.0)
         )
         self.block1 = nn.SequentialCell(
@@ -30,7 +52,8 @@ class NiN(nn.Cell):
             nn.ReLU(),
             nn.Conv2d(in_channels=192, out_channels=192, kernel_size=1, stride=1, has_bias=True),
             nn.ReLU(),
-            nn.MaxPool2d(kernel_size=3, stride=2, pad_mode='same'),
+            #nn.MaxPool2d(kernel_size=3, stride=2, pad_mode='same'),
+            #nn.AvgPool2d(kernel_size=3, stride=2, pad_mode='same'),
             nn.Dropout(1.0)
         )
         self.block2 = nn.SequentialCell(
@@ -41,7 +64,8 @@ class NiN(nn.Cell):
             nn.ReLU(),
             nn.Conv2d(in_channels=192, out_channels=num_classes, kernel_size=1, stride=1, has_bias=True),
             nn.ReLU(),
-            nn.AvgPool2d(kernel_size=8, stride=1, pad_mode='valid')
+            GlobalAvgPooling()
+            #nn.AvgPool2d(kernel_size=8, stride=1, pad_mode='valid')
         )
         # flatten
         self.flatten = nn.Flatten()

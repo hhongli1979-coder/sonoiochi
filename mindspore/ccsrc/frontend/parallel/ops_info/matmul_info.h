@@ -42,6 +42,7 @@ class MatMulBase : public OperatorInfo {
 
   // Generate all strategies and the corresponding cost for this MatMul operator
   Status GenerateStrategies(int64_t stage_id) override;
+  std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
   Status PrepareStrategy(int64_t stage_id, size_t dev_num, Dimensions combined_partitions, size_t input0_shape_size,
                          size_t input1_shape_size, StrategyPtr *sp);
@@ -50,7 +51,7 @@ class MatMulBase : public OperatorInfo {
 
  protected:
   Status InferForwardCommunication() override;
-  Status InferTensorInfo() override;
+  Status InferTensorInfo() override;  // the forward_reduce_scatter mode need to override this function
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
   Status InferTensorLayout(TensorLayouts *inputs_layout, TensorLayouts *outputs_layout);

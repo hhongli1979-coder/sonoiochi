@@ -22,6 +22,7 @@
 #include <string>
 #include <sstream>
 #include <thread>
+#include <vector>
 #include "minddata/dataset/util/status.h"
 #include "minddata/dataset/engine/cache/cache_client.h"
 
@@ -30,10 +31,8 @@ namespace dataset {
 
 class CacheAdminArgHandler {
  public:
-  static const int32_t kDefaultNumWorkers;
-  static constexpr int32_t kDefaultSharedMemorySizeInGB = 4;
-  static constexpr int32_t kDefaultLogLevel = 1;
-  static constexpr float kMemoryCapRatio = 0.8;
+  static constexpr int32_t kAlarmDeadline = 60;
+  static constexpr int32_t kMaxNumWorkers = 100;
   static const char kServerBinary[];
 
   // These are the actual command types to execute
@@ -94,6 +93,9 @@ class CacheAdminArgHandler {
   Status AssignArg(std::string option, float *out_arg, std::stringstream *arg_stream,
                    CommandId command_id = CommandId::kCmdUnknown);
 
+  Status AssignArg(std::string option, std::vector<uint32_t> *out_arg, std::stringstream *arg_stream,
+                   CommandId command_id = CommandId::kCmdUnknown);
+
   Status Validate();
 
   CommandId command_id_;
@@ -102,7 +104,7 @@ class CacheAdminArgHandler {
   int32_t shm_mem_sz_;
   int32_t log_level_;
   float memory_cap_ratio_;
-  session_id_type session_id_;
+  std::vector<session_id_type> session_ids_;
   std::string hostname_;
   std::string spill_dir_;
   std::string trailing_args_;

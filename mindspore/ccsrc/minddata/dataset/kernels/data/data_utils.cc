@@ -22,7 +22,7 @@
 #include <vector>
 #include <utility>
 
-#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/core/data_type.h"
 #ifdef ENABLE_PYTHON
 #include "minddata/dataset/core/pybind_support.h"
@@ -386,7 +386,9 @@ Status PadEnd(const std::shared_ptr<Tensor> &src, std::shared_ptr<Tensor> *dst, 
     }
   }
   CHECK_FAIL_RETURN_UNEXPECTED(src->type().IsNumeric() == pad_val->type().IsNumeric(),
-                               "PadEnd: Source and pad_value are not of the same type.");
+                               "PadEnd: pad_value and item of dataset are not of the same type, type of pad_value is:" +
+                                 pad_val->type().ToString() +
+                                 ", and type of dataset item is:" + src->type().ToString() + ".");
   if (pad_val->type().IsNumeric()) {
     std::shared_ptr<Tensor> float_pad_value;
     RETURN_IF_NOT_OK(TypeCast(pad_val, &float_pad_value, DataType(DataType::DE_FLOAT32)));
@@ -546,7 +548,7 @@ Status Mask(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outpu
 
   RETURN_IF_NOT_OK(Tensor::CreateEmpty(input->shape(), DataType(DataType::DE_BOOL), output));
 
-  std::unique_ptr<TypeCastOp> value_cast_op(new TypeCastOp(input->type()));
+  std::unique_ptr<TypeCastOp> value_cast_op = std::make_unique<TypeCastOp>(input->type());
   std::shared_ptr<Tensor> casted_value;
   if (input->type().IsNumeric()) {
     RETURN_IF_NOT_OK(value_cast_op->Compute(value, &casted_value));
@@ -789,8 +791,8 @@ Status UniqueHelper(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
   auto uniq_size = uniq.size();
   RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({static_cast<int32_t>(uniq_size)}), input->type(), output));
   auto out_iter = (*output)->begin<T>();
-  for (const auto &it : uniq) {
-    *(out_iter + static_cast<ptrdiff_t>(it.second)) = it.first;
+  for (const auto &item : uniq) {
+    *(out_iter + static_cast<ptrdiff_t>(item.second)) = item.first;
   }
   RETURN_IF_NOT_OK(
     Tensor::CreateEmpty(TensorShape({static_cast<int32_t>(uniq_size)}), DataType(DataType::DE_INT32), output_cnt));

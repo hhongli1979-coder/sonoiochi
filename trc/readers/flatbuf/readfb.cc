@@ -14,7 +14,6 @@ using namespace mindspore::schema;
 static const std::string g_empty = "";
 bool g_verbose = false;
 
-
 std::string fmt_str(int fmt) {
   switch (fmt) {
     case Format_NCHW:
@@ -32,15 +31,14 @@ std::string fmt_str(int fmt) {
   }
 }
 
-const std::string& QuantizationType(int type) {
-  static std::vector<std::string> quant_names = { "QUANT_NONE", "AwareTraining", "WeightQuant", "PostTraining", 
-                                           "QUANT_WEIGHT", "QUANT_ALL" };
+const std::string &QuantizationType(int type) {
+  static std::vector<std::string> quant_names = {"QUANT_NONE",   "AwareTraining", "WeightQuant",
+                                                 "PostTraining", "QUANT_WEIGHT",  "QUANT_ALL"};
   if (type >= QuantType_QUANT_NONE && type <= QuantType_QUANT_ALL) {
     return quant_names[type];
   }
   return g_empty;
 }
-
 
 std::string TensorType(int type) {
   std::string res;
@@ -87,6 +85,13 @@ std::string fmt_str(const MetaGraph *graph, int num) {
   return fmt_str(fmt);
 }
 
+static bool is_input(const MetaGraph *graph, int num) {
+  for (int i = 0; i < graph->inputIndex()->size(); i++) {
+    if (num == graph->inputIndex()->Get(i)) return true;
+  }
+  return false;
+}
+
 std::string tensor_name(const MetaGraph *graph, int index) { return graph->allTensors()->Get(index)->name()->str(); }
 
 std::string trim(std::string name) { return name.substr(name.find_last_of("/") + 1); }
@@ -111,7 +116,9 @@ void createDot(const MetaGraph *graph, std::fstream &outs) {
       int in = node->inputIndex()->Get(j);
       auto it = tree_out.find(in);
       if (tree_out.find(in) == tree_out.end()) {
-        outs << "\"" << tensor_name(graph, in) << "\" [shape=box label=\"" << in << "\\n"
+        std::string color = "";
+        if (is_input(graph, in)) color = "color=\"red\"";
+        outs << "\"" << tensor_name(graph, in) << "\" [shape=box " << color << " label=\"" << in << "\\n"
              << fmt_str(graph, in) << "\"]\n";
         outs << "\"" << tensor_name(graph, in) << "\"";
       } else
@@ -195,11 +202,13 @@ void printTensor(const Tensor *tensor) {
     std::cout << "\nQuantParam: #" << quant_params->size() << std::endl;
     if (g_verbose) {
       for (int i = 0; i < quant_params->size(); i++) {
-        std::cout << " zero point/scale/min/max=" << (*quant_params)[i]->zeroPoint() << "/" << (*quant_params)[i]->scale() << "/";
+        std::cout << " zero point/scale/min/max=" << (*quant_params)[i]->zeroPoint() << "/"
+                  << (*quant_params)[i]->scale() << "/";
         std::cout << (*quant_params)[i]->min() << "/" << (*quant_params)[i]->max() << std::endl;
       }
     }
-      //std::vector<float> min; std::vector<float> max; std::vector<float> scale; std::vector<int64_t> zero_point; QuantizationDetailsUnion details; int32_t quantized_dimension;
+    // std::vector<float> min; std::vector<float> max; std::vector<float> scale; std::vector<int64_t> zero_point;
+    // QuantizationDetailsUnion details; int32_t quantized_dimension;
   }
   std::cout << "\n";
 }

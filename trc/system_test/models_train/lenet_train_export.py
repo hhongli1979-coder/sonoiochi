@@ -15,7 +15,7 @@ sys.path.append(model_zoo_path)
 
 from official.cv.lenet.src.lenet import LeNet5
 
-M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="GPU", save_graphs=False)
+M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="CPU", save_graphs=False)
 
 
 def weight_variable():
@@ -107,7 +107,7 @@ class LeNet5WithBN(nn.Cell):
 
 
 #M.context.set_context(mode=M.context.GRAPH_MODE,device_target="CPU", save_graphs=False)
-M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="GPU", save_graphs=False)
+M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="CPU", save_graphs=False)
 # get epoch number
 epoch_num = 1
 if (len(sys.argv) > 1):
@@ -125,16 +125,24 @@ n = LeNet5()
 # optimizer = M.nn.Adam(n.trainable_params(), learning_rate=1e-2, beta1=0.5, beta2=0.7, eps=1e-2, use_locking=True, use_nesterov=False, weight_decay=0.0, loss_scale=0.3)
 # net = TrainWrap(n, loss_fn, optimizer)
 
-x=M.Tensor(np.random.randn(2,1,32,32), M.float32)
-label = M.Tensor(np.zeros([2, 10]).astype(np.float32))
+#x=M.Tensor(np.random.randn(32,1,32,32), M.float32)
+x=M.Tensor(np.random.normal(1., 1., (2,1,32,32)), M.float32)
+#label = M.Tensor(np.zeros([32, 10]).astype(np.float32))
 #"mean", "sum"
-#loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=False)
-loss_fn=M.nn.L1Loss(reduction='mean')
+#loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=False, reduction='mean')
+#loss_fn = P.SigmoidCrossEntropyWithLogits()  # not good
+label = M.Tensor(np.zeros([2]).astype(np.int32))
+loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean') # not good
+# loss_fn=M.nn.L1Loss(reduction='mean')
+# loss_fn=M.nn.L1Loss()
+# loss_fn=M.nn.MSELoss(reduction='mean')
+#loss_fn=M.nn.MSELoss()
+
 #optimizer = M.nn.Momentum(n.trainable_params(), 0.01, 0.9, use_nesterov=False)
 #optimizer = M.nn.SGD(n.trainable_params(), learning_rate=0.01, momentum=0.9, dampening=0.1, weight_decay=0.0, nesterov=False, loss_scale=1.0)
 #optimizer = M.nn.Adam(n.trainable_params(), learning_rate=1e-2, beta1=0.5, beta2=0.7, eps=1e-2, use_locking=True, use_nesterov=False, weight_decay=0, loss_scale=0.3)
-optimizer = M.nn.Adam(n.trainable_params(),eps=1e-2)
-
+optimizer = M.nn.Adam(n.trainable_params(),eps=1e-2, weight_decay=0.5, loss_scale=0.3)
+#optimizer = M.nn.Momentum(n.trainable_params(), 0.01, 0.9, use_nesterov=False, weight_decay=0.5, loss_scale=0.3)
 net = TrainWrap(n, loss_fn, optimizer)
 
 export(n,x,file_name="lenet_fwd", file_format='MINDIR')

@@ -22,6 +22,7 @@
 
 #include "debug/data_dump/dump_json_parser.h"
 #include "common/trans.h"
+#include "debug/common.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/ms_context.h"
 #include "runtime/device/kernel_runtime_manager.h"
@@ -40,12 +41,13 @@ bool E2eDump::IsDeviceTargetGPU() {
 
 void E2eDump::DumpGPUMemToFile(const std::string &file_path, const std::string &original_kernel_name,
                                NotNull<const device::DeviceAddress *> addr, const ShapeVector &int_shapes,
-                               const TypeId &type, bool trans_flag, size_t slot, const Debugger *debugger) {
+                               const TypeId &host_type, const TypeId &device_type, bool trans_flag, size_t slot,
+                               const Debugger *debugger) {
 #ifdef ENABLE_DEBUGGER
   auto format = kOpFormat_DEFAULT;
   MS_EXCEPTION_IF_NULL(debugger);
-  auto ret = debugger->DumpTensorToFile(original_kernel_name, trans_flag, file_path, format, int_shapes, type,
-                                        addr->type_id(), addr->format(), slot);
+  auto ret = debugger->DumpTensorToFile(original_kernel_name, trans_flag, file_path, format, int_shapes, host_type,
+                                        device_type, addr->format(), slot);
   if (!ret) {
     MS_LOG(ERROR) << "DumpTensorToFile Failed: flag:" << std::to_string(trans_flag) << ", path:" << file_path
                   << ", host_format:" << format;
@@ -53,7 +55,7 @@ void E2eDump::DumpGPUMemToFile(const std::string &file_path, const std::string &
 #endif
 }
 
-void E2eDump::DumpOutput(const session::KernelGraph *graph, const std::string &dump_path, Debugger *debugger) {
+void E2eDump::DumpOutput(const session::KernelGraph *graph, const std::string &dump_path, const Debugger *debugger) {
   MS_EXCEPTION_IF_NULL(graph);
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   if (!dump_json_parser.OutputNeedDump()) {
@@ -74,7 +76,7 @@ void E2eDump::DumpOutput(const session::KernelGraph *graph, const std::string &d
 }
 
 void E2eDump::DumpOutputImpl(const CNodePtr &node, bool trans_flag, const std::string &dump_path,
-                             std::string *kernel_name, Debugger *debugger) {
+                             std::string *kernel_name, const Debugger *debugger) {
   MS_EXCEPTION_IF_NULL(node);
   GetFileKernelName(NOT_NULL(kernel_name));
   auto output_size = AnfAlgo::GetOutputTensorNum(node);
@@ -86,17 +88,30 @@ void E2eDump::DumpOutputImpl(const CNodePtr &node, bool trans_flag, const std::s
     ShapeVector int_shapes;
     GetDumpIntShape(node, j, NOT_NULL(&int_shapes), trans_flag);
     auto type = AnfAlgo::GetOutputInferDataType(node, j);
-    std::string file_path = dump_path + '/' + *kernel_name + '_' + "output_" + std::to_string(j);
+    auto device_type = AnfAlgo::GetOutputDeviceDataType(node, j);
+    std::string op_type = AnfAlgo::GetCNodeName(node);
+    uint32_t task_id = 0;
+    uint32_t stream_id = 0;
+    uint64_t timestamp = GetTimeStamp();
+    std::string file_path = dump_path + '/' + op_type + '.' + *kernel_name + '.' + std::to_string(task_id) + '.' +
+                            std::to_string(stream_id) + '.' + std::to_string(timestamp) + ".output." +
+                            std::to_string(j);
     if (IsDeviceTargetGPU()) {
-      DumpGPUMemToFile(file_path, node->fullname_with_scope(), NOT_NULL(addr), int_shapes, type, trans_flag, j,
-                       debugger);
+      DumpGPUMemToFile(file_path, node->fullname_with_scope(), NOT_NULL(addr), int_shapes, type, device_type,
+                       trans_flag, j, debugger);
     } else {
       DumpMemToFile(file_path, NOT_NULL(addr), int_shapes, type, trans_flag);
     }
   }
 }
 
-void E2eDump::DumpInput(const session::KernelGraph *graph, const std::string &dump_path, Debugger *debugger) {
+uint64_t E2eDump::GetTimeStamp() {
+  auto cur_sys_time = std::chrono::system_clock::now();
+  uint64_t timestamp = std::chrono::duration_cast<std::chrono::microseconds>(cur_sys_time.time_since_epoch()).count();
+  return timestamp;
+}
+
+void E2eDump::DumpInput(const session::KernelGraph *graph, const std::string &dump_path, const Debugger *debugger) {
   MS_EXCEPTION_IF_NULL(graph);
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   if (!dump_json_parser.InputNeedDump()) {
@@ -117,7 +132,7 @@ void E2eDump::DumpInput(const session::KernelGraph *graph, const std::string &du
 }
 
 void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::string &dump_path,
-                            std::string *kernel_name, Debugger *debugger) {
+                            std::string *kernel_name, const Debugger *debugger) {
   MS_EXCEPTION_IF_NULL(node);
   GetFileKernelName(NOT_NULL(kernel_name));
   auto input_size = AnfAlgo::GetInputTensorNum(node);
@@ -141,13 +156,19 @@ void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::st
       tensor_name = node->fullname_with_scope();
       slot = j;
     }
-
     ShapeVector int_shapes;
     GetDumpIntShape(input, index, NOT_NULL(&int_shapes), trans_flag);
     auto type = AnfAlgo::GetOutputInferDataType(input, index);
-    std::string file_path = dump_path + '/' + *kernel_name + '_' + "input_" + std::to_string(j);
+    auto device_type = AnfAlgo::GetOutputDeviceDataType(input, index);
+    std::string op_type = AnfAlgo::GetCNodeName(node);
+    uint64_t timestamp = GetTimeStamp();
+    uint32_t task_id = 0;
+    uint32_t stream_id = 0;
+    std::string file_path = dump_path + '/' + op_type + '.' + *kernel_name + '.' + std::to_string(task_id) + '.' +
+                            std::to_string(stream_id) + '.' + std::to_string(timestamp) + ".input." + std::to_string(j);
     if (IsDeviceTargetGPU()) {
-      DumpGPUMemToFile(file_path, tensor_name, NOT_NULL(addr), int_shapes, type, trans_flag, slot, debugger);
+      DumpGPUMemToFile(file_path, tensor_name, NOT_NULL(addr), int_shapes, type, device_type, trans_flag, slot,
+                       debugger);
     } else {
       DumpMemToFile(file_path, NOT_NULL(addr), int_shapes, type, trans_flag);
     }
@@ -155,7 +176,7 @@ void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::st
 }
 
 void E2eDump::DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_index, const std::string &dump_path,
-                                bool trans_flag, std::map<std::string, size_t> *const_map, Debugger *debugger) {
+                                bool trans_flag, std::map<std::string, size_t> *const_map, const Debugger *debugger) {
   MS_EXCEPTION_IF_NULL(anf_node);
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   if (!anf_node->isa<Parameter>() && !anf_node->isa<ValueNode>()) {
@@ -185,17 +206,17 @@ void E2eDump::DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_
   ShapeVector int_shapes;
   GetDumpIntShape(anf_node, output_index, NOT_NULL(&int_shapes), trans_flag);
   auto type = AnfAlgo::GetOutputInferDataType(anf_node, output_index);
-
-  std::string file_path = dump_path + '/' + dump_name + '_' + "output_0";
+  auto device_type = AnfAlgo::GetOutputDeviceDataType(anf_node, output_index);
+  std::string file_path = dump_path + '/' + dump_name + "_output_0";
   if (IsDeviceTargetGPU()) {
-    DumpGPUMemToFile(file_path, node_name, NOT_NULL(addr), int_shapes, type, trans_flag, 0, debugger);
+    DumpGPUMemToFile(file_path, node_name, NOT_NULL(addr), int_shapes, type, device_type, trans_flag, 0, debugger);
   } else {
     DumpMemToFile(file_path, NOT_NULL(addr), int_shapes, type, trans_flag);
   }
 }
 
 void E2eDump::DumpParametersAndConst(const session::KernelGraph *graph, const std::string &dump_path,
-                                     Debugger *debugger) {
+                                     const Debugger *debugger) {
   MS_EXCEPTION_IF_NULL(graph);
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   MS_LOG(INFO) << "Start e2e dump parameters and Const values";
@@ -215,19 +236,109 @@ void E2eDump::DumpParametersAndConst(const session::KernelGraph *graph, const st
   }
 }
 
-bool E2eDump::DumpData(const session::KernelGraph *graph, uint32_t device_id, Debugger *debugger) {
+void E2eDump::DumpSetup(const session::KernelGraph *graph, uint32_t device_id) {
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  uint32_t cur_iter = dump_json_parser.cur_dump_iter();
+  if (dump_json_parser.AsyncDumpEnabled() && dump_json_parser.IsDumpIter(cur_iter)) {
+    auto zero_dir_dump_path =
+      dump_json_parser.path() + "/rank_" + std::to_string(device_id) + "/_/" + std::to_string(graph->graph_id()) + "/0";
+
+    auto root_cur_iter_dump_path = dump_json_parser.path() + "/rank_" + std::to_string(device_id) + "/" +
+                                   dump_json_parser.net_name() + "/" + std::to_string(graph->graph_id());
+
+    auto cur_iter_dump_path = root_cur_iter_dump_path + "/" + std::to_string(cur_iter);
+
+    MS_LOG(INFO) << "zero_dir_dump_path: " << zero_dir_dump_path;
+    MS_LOG(INFO) << "root_cur_iter_dump_path: " << root_cur_iter_dump_path;
+    MS_LOG(INFO) << "cur_iter_dump_path: " << cur_iter_dump_path;
+
+    // create cur_iter_dump_path dirs
+    bool status = Common::CreateNotExistDirs(root_cur_iter_dump_path);
+    if (!status) {
+      MS_LOG(EXCEPTION) << "Failed at CreateNotExistDirs for " << root_cur_iter_dump_path;
+      return;
+    }
+
+    // test if cur_iter_dump_path dir already exists
+    std::string command = "test -d " + cur_iter_dump_path;
+    MS_LOG(INFO) << "test command: " << command;
+    if (system(command.c_str())) {
+      // create symlink to active dump dir for the iteration in final dump dir
+      command = "ln -fs " + zero_dir_dump_path + " " + cur_iter_dump_path;
+      MS_LOG(INFO) << "ln command: " << command;
+      if (system(command.c_str())) {
+        MS_LOG(EXCEPTION) << "did not create symlink to active dump dir for the iteration in final dump dir.";
+      }
+    } else {
+      MS_LOG(INFO) << "final dump dir already exists";
+    }
+  }
+}
+
+bool E2eDump::DumpData(const session::KernelGraph *graph, uint32_t device_id, const Debugger *debugger) {
   MS_EXCEPTION_IF_NULL(graph);
   auto &dump_json_parser = DumpJsonParser::GetInstance();
-  dump_json_parser.UpdateDumpIter();
-  if (!dump_json_parser.GetIterDumpFlag()) {
+  uint32_t graph_id = graph->graph_id();
+  if (starting_graph_id == INT32_MAX) {
+    starting_graph_id = graph_id;
+  }
+  if (starting_graph_id == graph_id) {
+    dump_json_parser.UpdateDumpIter();
+  }
+
+  if (dump_json_parser.GetIterDumpFlag()) {
+    MS_LOG(INFO) << "Start e2e dump. Current iteration is " << dump_json_parser.cur_dump_iter();
+    MS_LOG(INFO) << "Current graph id is " << graph_id;
+    std::string dump_path = GenerateDumpPath(graph_id, &device_id);
+
+    DumpInput(graph, dump_path, debugger);
+    DumpOutput(graph, dump_path, debugger);
+    DumpParametersAndConst(graph, dump_path, debugger);
+    return true;
+  } else if (dump_json_parser.AsyncDumpEnabled()) {
+    uint32_t prev_dump_iter = dump_json_parser.cur_dump_iter() - 1;
+
+    auto zero_dir_dump_path =
+      dump_json_parser.path() + "/rank_" + std::to_string(device_id) + "/_/" + std::to_string(graph->graph_id()) + "/0";
+
+    auto cur_iter_dump_path = dump_json_parser.path() + "/rank_" + std::to_string(device_id) + "/" +
+                              dump_json_parser.net_name() + "/" + std::to_string(graph->graph_id()) + "/" +
+                              std::to_string(prev_dump_iter);
+
+    MS_LOG(INFO) << "zero_dir_dump_path: " << zero_dir_dump_path;
+    MS_LOG(INFO) << "cur_iter_dump_path: " << cur_iter_dump_path;
+
+    if (dump_json_parser.IsDumpIter(prev_dump_iter)) {
+      // remove symlink to active dump dir
+      std::string command = "rm -f " + cur_iter_dump_path;
+      MS_LOG(INFO) << "rm command: " << command;
+      if (system(command.c_str())) {
+        MS_LOG(WARNING) << "did not remove symlink to active dump dir, likely an actual dir";
+      }
+
+      // create actual dir for iteration in final dump dir
+      bool status = Common::CreateNotExistDirs(cur_iter_dump_path);
+      if (!status) {
+        MS_LOG(EXCEPTION) << "failed at CreateNotExistDirs for " << cur_iter_dump_path;
+      }
+
+      // move contents from active dump dir to final dump dir
+      command = "mv " + zero_dir_dump_path + "/* " + cur_iter_dump_path + "/.";
+      MS_LOG(INFO) << "mv command: " << command;
+      if (system(command.c_str())) {
+        MS_LOG(EXCEPTION) << "Ascend runtime has changed the dump dir structure!!!";
+      }
+    } else {
+      // delete contents from active dump dir
+      std::string command = "rm -f " + zero_dir_dump_path + "/*";
+      MS_LOG(INFO) << "rm command: " << command;
+      if (system(command.c_str())) {
+        MS_LOG(EXCEPTION) << "Ascend runtime has changed the dump dir structure!!!";
+      }
+    }
+
     return true;
   }
-  MS_LOG(INFO) << "Start e2e dump. Current iteration is " << dump_json_parser.cur_dump_iter();
-  std::string dump_path = GenerateDumpPath(&device_id);
-
-  DumpInput(graph, dump_path, debugger);
-  DumpOutput(graph, dump_path, debugger);
-  DumpParametersAndConst(graph, dump_path, debugger);
-  return true;
+  return false;
 }
 }  // namespace mindspore

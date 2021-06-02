@@ -114,14 +114,7 @@ int GatherOpenCLKernel::Prepare() {
 #else
   std::string program_name = "gather";
   ocl_runtime_->LoadSource(program_name, gather_source);
-  std::vector<std::string> build_options_ext;
-  if (desc_.data_type == kNumberTypeInt32) {
-    build_options_ext = {" -DTYPE=int -DTYPE4=int4  -DWRITE_IMAGE=write_imagei  -DREAD_IMAGE=read_imagei "};
-  } else if (desc_.data_type == kNumberTypeFloat32) {
-    build_options_ext = {" -DTYPE=float -DTYPE4=float4 -DWRITE_IMAGE=write_imagef -DREAD_IMAGE=read_imagef "};
-  } else if (desc_.data_type == kNumberTypeFloat16) {
-    build_options_ext = {" -DTYPE=half -DTYPE4=half4 -DWRITE_IMAGE=write_imageh -DREAD_IMAGE=read_imageh "};
-  }
+  auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
   ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
 #endif
   if (in_tensors_.at(1)->IsConst()) {
@@ -156,7 +149,7 @@ int GatherOpenCLKernel::ConvertTensorToweight() {
     }
   } else {
     MS_LOG(ERROR) << "Gather Only supported The DataType Of Intensor1 is Int32  "
-                  << " But Your Type is :" << data_type;
+                  << " But Your type is :" << data_type;
     return RET_ERROR;
   }
   allocator->UnmapBuffer(indices_data_);
@@ -197,7 +190,7 @@ int GatherOpenCLKernel::InitWeights() {
 }
 
 int GatherOpenCLKernel::PreProcess() {
-  if (!op_parameter_->infer_flag_) {
+  if (!InferShapeDone()) {
     auto indices_tensor = in_tensors_[1];
     if (!indices_tensor->IsConst()) {
       ocl_runtime_->SyncCommandQueue();

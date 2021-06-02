@@ -27,7 +27,7 @@ x = M.Tensor(np.random.randn(2, 3, 224, 224).astype(np.float32) * 0.01)
 label = M.Tensor(np.zeros([2,10]).astype(np.float32))
 
 loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=True)
-optimizer = M.nn.SGD(self.weights, learning_rate=0.01, momentum=0.9, dampening=0.0, weight_decay=0.0, nesterov=True, loss_scale=1.0)
+optimizer = M.nn.SGD(network.trainable_params(), learning_rate=0.01, momentum=0.9, dampening=0.0, weight_decay=0.0, nesterov=True, loss_scale=1.0)
 net = TrainWrap(network, loss_fn, optimizer)
 
 export(net, x, label, file_name="alexnet_train", file_format='MINDIR')

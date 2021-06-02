@@ -212,7 +212,7 @@ if(ENABLE_GPU)
     )
 endif()
 
-if(ENABLE_CPU AND (ENABLE_D OR ENABLE_GPU))
+if(ENABLE_CPU AND NOT WIN32)
     install(
         TARGETS ps_cache
         DESTINATION ${INSTALL_LIB_DIR}
@@ -248,11 +248,17 @@ if(NOT ENABLE_GE)
                 DESTINATION ${INSTALL_LIB_DIR}
                 COMPONENT mindspore
             )
+
+            install(
+              TARGETS hccl_plugin
+              DESTINATION ${INSTALL_LIB_DIR}
+              COMPONENT mindspore
+            )
+
             install(
                 FILES
                     ${CMAKE_BINARY_DIR}/graphengine/metadef/graph/libgraph.so
                     ${CMAKE_BINARY_DIR}/graphengine/ge/common/libge_common.so
-                    ${CMAKE_BINARY_DIR}/graphengine/ge/ge_runtime/libge_runtime.so
                 DESTINATION ${INSTALL_LIB_DIR}
                 COMPONENT mindspore
             )
@@ -367,13 +373,15 @@ install(
 
 ## Public header files for minddata
 install(
-    FILES ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/constants.h
-          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/transforms.h
-          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/vision.h
-          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/vision_lite.h
-          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/vision_ascend.h
-          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/execute.h
-    DESTINATION ${INSTALL_BASE_DIR}/include/minddata/dataset/include
+    FILES ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/config.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/constants.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/execute.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/text.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/transforms.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/vision.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/vision_lite.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/vision_ascend.h
+    DESTINATION ${INSTALL_BASE_DIR}/include/dataset
     COMPONENT mindspore
 )
 

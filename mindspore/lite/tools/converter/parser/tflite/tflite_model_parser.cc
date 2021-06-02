@@ -16,21 +16,28 @@
 #include "tools/converter/parser/tflite/tflite_model_parser.h"
 #include <string>
 #include <vector>
+#include <set>
 #include <memory>
 #include <algorithm>
 #include <utility>
-#include "tools/converter/converter_flags.h"
-#include "src/common/file_utils.h"
-#include "ops/return.h"
-#include "ops/make_tuple.h"
-#include "ops/tuple_get_item.h"
 #include "ops/primitive_c.h"
 #include "ir/func_graph.h"
+#include "src/common/file_utils.h"
+#include "tools/converter/ops/ops_def.h"
+#include "tools/common/graph_util.h"
+#include "tools/converter/quant_param_holder.h"
+#include "tools/converter/converter_context.h"
+#include "tools/converter/converter_flags.h"
+#include "tools/converter/parser/tflite/tflite_inputs_adjust.h"
+#include "tools/converter/parser/parser_utils.h"
 
 namespace mindspore::lite {
-std::unique_ptr<tflite::ModelT> TfliteModelParser::ReadTfliteModel(const char *model_path) {
+namespace {
+constexpr size_t kConvWeightIndex = 2;
+}  // namespace
+std::unique_ptr<tflite::ModelT> TfliteModelParser::ReadTfliteModel(const std::string &model_path) {
   size_t size = 0;
-  tflite_model_buf_ = ReadFile(model_path, &size);
+  tflite_model_buf_ = ReadFile(model_path.c_str(), &size);
   if (tflite_model_buf_ == nullptr) {
     MS_LOG(ERROR) << "the file buffer is nullptr";
     return nullptr;
@@ -43,10 +50,11 @@ std::unique_ptr<tflite::ModelT> TfliteModelParser::ReadTfliteModel(const char *m
   return tflite::UnPackModel(tflite_model_buf_);
 }
 
-FuncGraphPtr TfliteModelParser::Parse(const std::string &model_file, const std::string &weight_file,
-                                      const QuantType &quant_type) {
+FuncGraphPtr TfliteModelParser::Parse(const converter::Flags &flag) {
+  auto model_file = flag.modelFile;
+  quant_type_ = flag.quantType;
   // load graph
-  tflite_model_ = ReadTfliteModel(model_file.c_str());
+  tflite_model_ = ReadTfliteModel(model_file);
   if (tflite_model_ == nullptr) {
     MS_LOG(ERROR) << "read tflite model failed";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_GRAPH_FILE_ERR);
@@ -58,8 +66,8 @@ FuncGraphPtr TfliteModelParser::Parse(const std::string &model_file, const std::
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_GRAPH_FILE_ERR);
     return nullptr;
   }
-  func_graph_ = std::make_shared<FuncGraph>();
-  func_graph_->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_TFLITE)));
+  res_graph_ = std::make_shared<FuncGraph>();
+  res_graph_->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_TFLITE)));
 
   auto status = ConvertGraphInputs();
   if (status != RET_OK) {
@@ -81,8 +89,135 @@ FuncGraphPtr TfliteModelParser::Parse(const std::string &model_file, const std::
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
-  func_graph_->set_attr("graph_name", MakeValue("main_graph"));
-  return func_graph_;
+  res_graph_->set_attr("graph_name", MakeValue("main_graph"));
+  std::set<FuncGraphPtr> all_func_graphs = {};
+  GetAllFuncGraph(res_graph_, &all_func_graphs);
+
+  if (PostAdjust(all_func_graphs) != RET_OK) {
+    MS_LOG(ERROR) << "AdjustForAnf failed.";
+    return nullptr;
+  }
+  if (TfliteModelPostAdjust(all_func_graphs) != RET_OK) {
+    MS_LOG(ERROR) << "AdjustForOnnxModel failed.";
+    return nullptr;
+  }
+  status = WeightFormatTransform(res_graph_);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "WeightFormatTransform failed.";
+    return nullptr;
+  }
+  return res_graph_;
+}
+STATUS TfliteModelParser::WeightFormatTransform(const FuncGraphPtr &graph) {
+  MS_ASSERT(graph != nullptr);
+  auto node_list = TopoSort(graph->get_return());
+  for (auto &node : node_list) {
+    if (!utils::isa<CNodePtr>(node)) {
+      continue;
+    }
+    auto conv_cnode = node->cast<CNodePtr>();
+    if (!opt::CheckPrimitiveType(node, prim::kPrimConv2DFusion) &&
+        !opt::CheckPrimitiveType(node, opt::kPrimConv2DBackpropInputFusion) &&
+        !opt::CheckPrimitiveType(node, prim::kPrimConv2dTransposeFusion)) {
+      continue;
+    }
+    MS_ASSERT(conv_cnode->inputs().size() > kConvWeightIndex);
+    auto weight_node = conv_cnode->input(kConvWeightIndex);
+    MS_ASSERT(weight_node != nullptr);
+    auto tensor_info = opt::GetTensorInfo(weight_node);
+    lite::STATUS status;
+    status = HardCodeTflite(conv_cnode, tensor_info, graph);
+    if (status != lite::RET_OK) {
+      MS_LOG(ERROR) << "Format hard code failed: " << status << ", node: " << node->fullname_with_scope();
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
+
+STATUS TfliteModelParser::HardCodeTflite(const CNodePtr &conv_node, const tensor::TensorPtr &tensor_info,
+                                         const FuncGraphPtr &graph) {
+  MS_ASSERT(conv_cnode != nullptr);
+  auto prim = GetValueNode<PrimitivePtr>(conv_node->input(0));
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "Invalid anfnode, which don't have primitive.";
+    return lite::RET_ERROR;
+  }
+  bool is_depth_wise = prim->GetAttr(ops::kIsDepthWise) != nullptr && GetValue<bool>(prim->GetAttr(ops::kIsDepthWise));
+  schema::Format weight_dst_format = schema::Format::Format_KHWC;
+  STATUS status = RET_OK;
+  schema::Format weight_src_format = Format_NUM_OF_FORMAT;
+  auto weight_node = conv_node->input(kConvWeightIndex);
+  int64_t format = prim->GetAttr(ops::kFormat) != nullptr ? GetValue<int64_t>(prim->GetAttr(ops::kFormat)) : 0;
+  switch (quant_type_) {
+    case QuantType_AwareTraining:
+    case QuantType_PostTraining:
+    case QuantType_WeightQuant:
+    case QuantType_QUANT_NONE: {
+      if (format == KHWC) {
+        weight_src_format = schema::Format::Format_KHWC;
+      } else if (opt::CheckPrimitiveType(conv_node, prim::kPrimConv2DFusion)) {
+        if (!is_depth_wise) {
+          weight_src_format = schema::Format::Format_KHWC;
+        } else {
+          weight_src_format = schema::Format::Format_CHWK;
+        }
+      } else if (opt::CheckPrimitiveType(conv_node, prim::kPrimConv2dTransposeFusion) && !is_depth_wise) {
+        weight_src_format = schema::Format::Format_CHWK;
+      }
+    } break;
+    default: {
+      MS_LOG(ERROR) << "Unsupported quantType: " << EnumNameQuantType(quant_type_)
+                    << ", node: " << conv_node->fullname_with_scope();
+      return RET_ERROR;
+    }
+  }
+  status = DoWeightFormatTransform(conv_node, weight_node, graph, weight_src_format, weight_dst_format);
+  if (status != RET_OK) {
+    return RET_ERROR;
+  }
+  return lite::RET_OK;
+}
+
+int TfliteModelParser::DoWeightFormatTransform(const CNodePtr &conv_node, const AnfNodePtr &weight_node,
+                                               const FuncGraphPtr &graph, schema::Format weight_src_format,
+                                               schema::Format weight_dst_format) {
+  if (utils::isa<CNodePtr>(weight_node)) {
+    auto status =
+      HandleWeightConst(graph, conv_node, weight_node->cast<CNodePtr>(), weight_src_format, weight_dst_format);
+    if (status != lite::RET_OK) {
+      MS_LOG(ERROR) << "handle weight-const failed.";
+      return RET_ERROR;
+    }
+  }
+  auto weight_value = opt::GetTensorInfo(weight_node);
+  if (weight_value != nullptr) {
+    auto status = opt::TransFilterFormat(weight_value, weight_src_format, weight_dst_format);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "TransFilter " << EnumNameFormat(schema::EnumValuesFormat()[weight_dst_format]) << "To"
+                    << EnumNameFormat(weight_dst_format) << " failed, node : " << conv_node->fullname_with_scope()
+                    << "quant type:" << quant_type_;
+      return RET_ERROR;
+    }
+    auto type_id = static_cast<TypeId>(weight_value->data_type());
+    auto shape = weight_value->shape();
+    std::vector<int64_t> shape_vector(shape.begin(), shape.end());
+    auto abstract = lite::CreateTensorAbstract(shape_vector, type_id);
+    if (abstract == nullptr) {
+      MS_LOG(ERROR) << "Create tensor abstarct failed";
+      return RET_ERROR;
+    }
+    weight_node->set_abstract(abstract);
+  }
+  if (utils::isa<ParameterPtr>(weight_node)) {
+    auto status =
+      HandleWeightSharing(graph, KHWC, weight_node->cast<ParameterPtr>(), weight_src_format, weight_dst_format);
+    if (status != lite::RET_OK) {
+      MS_LOG(ERROR) << "handle weight-sharing failed.";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
 }
 
 std::string GetTensorName(size_t index, const tflite::BuiltinOperator &op_type, const std::string &op_name) {
@@ -158,7 +293,7 @@ STATUS TfliteModelParser::ConvertOps() {
       } else {
         tensor_name = GetTensorName(i, tflite_op_type, op_name);
       }
-      auto parameter = func_graph_->add_parameter();
+      auto parameter = res_graph_->add_parameter();
       status = ConvertConstTensor(input_tensor.get(), parameter, tensor_name);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "convert " << op_name << " node: " << input_idx << " const node failed.";
@@ -168,7 +303,7 @@ STATUS TfliteModelParser::ConvertOps() {
       op_inputs.emplace_back(parameter);
       nodes_.insert(std::pair(input_idx, parameter));
     }
-    auto new_cnode = func_graph_->NewCNode(op_inputs);
+    auto new_cnode = res_graph_->NewCNode(op_inputs);
     new_cnode->set_fullname_with_scope(op_name);
 
     // parse outputs
@@ -219,6 +354,7 @@ STATUS TfliteModelParser::SetTensorQuantParam(const tflite::TensorT *tflite_tens
     if (!tflite_tensor->quantization->max.empty()) {
       quant_param->max = tflite_tensor->quantization->max[i];
     }
+    quant_param->dstDtype = GetTfliteDataType(tflite_tensor->type);
     quant_param->inited = true;
     quant_param->roundType = round_type;
     quant_param->multiplier = 1;
@@ -284,13 +420,17 @@ STATUS TfliteModelParser::ConvertGraphInputs() {
     if (tflite_graph_input < 0) {
       tflite_graph_input = tflite_graph_input + tflite_subgraph->tensors.size();
     }
-    auto parameter = func_graph_->add_parameter();
+    auto parameter = res_graph_->add_parameter();
     const auto &tensor = tflite_subgraph->tensors.at(tflite_graph_input);
     std::vector<int64_t> shape_vector;
     (void)std::transform(tensor->shape.begin(), tensor->shape.end(), std::back_inserter(shape_vector),
                          [](const int32_t &value) { return static_cast<int64_t>(value); });
-    auto type_ptr = TypeIdToType(GetTfliteDataType(tensor->type));
-    auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector);
+    auto dtype = GetTfliteDataType(tensor->type);
+    auto abstract_tensor = CreateTensorAbstract(shape_vector, dtype);
+    if (abstract_tensor == nullptr) {
+      MS_LOG(ERROR) << "Create tensor abstarct failed";
+      return RET_ERROR;
+    }
     parameter->set_abstract(abstract_tensor);
     parameter->set_name("graph_input-" + std::to_string(tflite_graph_input));
     nodes_.insert(std::pair(tflite_graph_input, parameter));
@@ -302,27 +442,27 @@ STATUS TfliteModelParser::ConvertGraphOutputs() {
   const auto &tflite_subgraph = tflite_model_->subgraphs.front();
   if (tflite_subgraph->outputs.size() > 1) {
     std::vector<AnfNodePtr> make_tuple_inputs;
-    auto make_tuple_prim_ptr = std::make_shared<ops::MakeTuple>();
+    auto make_tuple_prim_ptr = std::make_shared<lite::MakeTuple>();
     if (make_tuple_prim_ptr == nullptr) {
       MS_LOG(ERROR) << "new MakeTuple failed";
       return RET_NULL_PTR;
     }
     auto make_tuple_prim = NewValueNode(make_tuple_prim_ptr);
     make_tuple_inputs.emplace_back(make_tuple_prim);
-    for (auto outputNode : tflite_subgraph->outputs) {
-      outputNode = outputNode < 0 ? outputNode + tflite_subgraph->tensors.size() : outputNode;
-      auto cnode = nodes_.at(outputNode);
+    for (auto output_idx : tflite_subgraph->outputs) {
+      output_idx = output_idx < 0 ? output_idx + tflite_subgraph->tensors.size() : output_idx;
+      auto cnode = nodes_.at(output_idx);
       if (nullptr == cnode) {
         MS_LOG(ERROR) << "Can't find input node.";
         return RET_NOT_FIND_OP;
       }
       make_tuple_inputs.emplace_back(cnode);
     }
-    auto make_tuple_cnode = func_graph_->NewCNode(make_tuple_inputs);
+    auto make_tuple_cnode = res_graph_->NewCNode(make_tuple_inputs);
     make_tuple_cnode->set_fullname_with_scope("return tuple");
 
     std::vector<AnfNodePtr> op_inputs;
-    auto return_prim_ptr = std::make_shared<ops::Return>();
+    auto return_prim_ptr = std::make_shared<lite::Return>();
     if (return_prim_ptr == nullptr) {
       MS_LOG(ERROR) << "new Return failed";
       return RET_NULL_PTR;
@@ -330,11 +470,11 @@ STATUS TfliteModelParser::ConvertGraphOutputs() {
     auto value_node = NewValueNode(return_prim_ptr);
     op_inputs.emplace_back(value_node);
     op_inputs.emplace_back(make_tuple_cnode);
-    auto cnode = func_graph_->NewCNode(op_inputs);
+    auto cnode = res_graph_->NewCNode(op_inputs);
     cnode->set_fullname_with_scope("Return");
-    func_graph_->set_return(cnode);
+    res_graph_->set_return(cnode);
   } else {
-    auto returnPrim = std::make_shared<ops::Return>();
+    auto returnPrim = std::make_shared<lite::Return>();
     if (returnPrim == nullptr) {
       MS_LOG(ERROR) << "new Return failed";
       return RET_NULL_PTR;
@@ -350,9 +490,9 @@ STATUS TfliteModelParser::ConvertGraphOutputs() {
       return RET_NOT_FIND_OP;
     }
     op_inputs.emplace_back(cnode);
-    auto returnCnode = func_graph_->NewCNode(op_inputs);
+    auto returnCnode = res_graph_->NewCNode(op_inputs);
     returnCnode->set_fullname_with_scope("Return");
-    func_graph_->set_return(returnCnode);
+    res_graph_->set_return(returnCnode);
   }
   return RET_OK;
 }
@@ -436,8 +576,12 @@ STATUS TfliteModelParser::ConvertOutputTensor(const tflite::OperatorT *op, const
     std::vector<int64_t> shape_vector;
     (void)std::transform(tensor->shape.begin(), tensor->shape.end(), std::back_inserter(shape_vector),
                          [](const int32_t &value) { return static_cast<int64_t>(value); });
-    auto type_ptr = TypeIdToType(GetTfliteDataType(tensor->type));
-    dst_cnode->set_abstract(std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector));
+    auto abstract_tensor = CreateTensorAbstract(shape_vector, GetTfliteDataType(tensor->type));
+    if (abstract_tensor == nullptr) {
+      MS_LOG(ERROR) << "Create tensor abstarct failed";
+      return RET_ERROR;
+    }
+    dst_cnode->set_abstract(abstract_tensor);
     nodes_.insert(std::pair(op->outputs.front(), dst_cnode));
   } else {
     AbstractBasePtrList abstract_list;
@@ -450,9 +594,13 @@ STATUS TfliteModelParser::ConvertOutputTensor(const tflite::OperatorT *op, const
       std::vector<int64_t> shape_vector;
       (void)std::transform(tensor->shape.begin(), tensor->shape.end(), std::back_inserter(shape_vector),
                            [](const int32_t &value) { return static_cast<int64_t>(value); });
-      auto type_ptr = TypeIdToType(GetTfliteDataType(tensor->type));
-      abstract_list.emplace_back(std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector));
-      auto tuple_get_item_prim_ptr = std::make_shared<ops::TupleGetItem>();
+      auto abstract_tensor = CreateTensorAbstract(shape_vector, GetTfliteDataType(tensor->type));
+      if (abstract_tensor == nullptr) {
+        MS_LOG(ERROR) << "Create tensor abstarct failed";
+        return RET_ERROR;
+      }
+      abstract_list.emplace_back(abstract_tensor);
+      auto tuple_get_item_prim_ptr = std::make_shared<lite::TupleGetItem>();
       if (tuple_get_item_prim_ptr == nullptr) {
         MS_LOG(ERROR) << "new TupleGetItem failed";
         return RET_NULL_PTR;
@@ -460,7 +608,7 @@ STATUS TfliteModelParser::ConvertOutputTensor(const tflite::OperatorT *op, const
       auto tuple_get_item_prim = NewValueNode(tuple_get_item_prim_ptr);
       auto get_item_value = NewValueNode(MakeValue<int>(op_idx));
       std::vector<AnfNodePtr> inputs{tuple_get_item_prim, dst_cnode, get_item_value};
-      CNodePtr get_item_cnode = func_graph_->NewCNode(inputs);
+      CNodePtr get_item_cnode = res_graph_->NewCNode(inputs);
       get_item_cnode->set_fullname_with_scope(dst_cnode->fullname_with_scope() + "_getitem_" + std::to_string(op_idx));
       nodes_.insert(std::pair(output_idx, get_item_cnode));
       op_idx++;
@@ -469,4 +617,17 @@ STATUS TfliteModelParser::ConvertOutputTensor(const tflite::OperatorT *op, const
   }
   return RET_OK;
 }
+
+int TfliteModelParser::TfliteModelPostAdjust(const std::set<FuncGraphPtr> &all_func_graphs) {
+  for (auto func_graph : all_func_graphs) {
+    auto tflite_inputs_adjust = std::make_shared<TfliteInputsAdjust>();
+    if (!tflite_inputs_adjust->Run(func_graph)) {
+      MS_LOG(ERROR) << "adjust input failed.";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
+
+REG_MODEL_PARSER(TFLITE, LiteModelParserCreator<TfliteModelParser>)
 }  // namespace mindspore::lite

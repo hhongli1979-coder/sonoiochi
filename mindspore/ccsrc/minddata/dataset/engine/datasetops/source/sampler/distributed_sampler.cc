@@ -23,13 +23,13 @@
 
 namespace mindspore {
 namespace dataset {
-DistributedSamplerRT::DistributedSamplerRT(int64_t num_samples, int64_t num_dev, int64_t dev_id, bool shuffle,
+DistributedSamplerRT::DistributedSamplerRT(int64_t num_shards, int64_t shard_id, bool shuffle, int64_t num_samples,
                                            uint32_t seed, int64_t offset, bool even_dist)
     : SamplerRT(num_samples, std::numeric_limits<int64_t>::max()),
       cnt_(0),
       seed_(seed == std::numeric_limits<uint32_t>::max() ? GetSeed() : seed),
-      device_id_(dev_id),
-      num_devices_(num_dev),
+      device_id_(shard_id),
+      num_devices_(num_shards),
       shuffle_(shuffle),
       even_dist_(even_dist),
       offset_(offset),
@@ -199,21 +199,12 @@ void DistributedSamplerRT::SamplerPrint(std::ostream &out, bool show_all) const 
 
 Status DistributedSamplerRT::to_json(nlohmann::json *out_json) {
   nlohmann::json args;
+  RETURN_IF_NOT_OK(SamplerRT::to_json(&args));
   args["sampler_name"] = "DistributedSampler";
   args["num_shards"] = num_devices_;
   args["shard_id"] = device_id_;
   args["shuffle"] = shuffle_;
-  args["num_samples"] = num_samples_;
   args["offset"] = offset_;
-  if (this->HasChildSampler()) {
-    std::vector<nlohmann::json> children_args;
-    for (auto child : child_) {
-      nlohmann::json child_arg;
-      RETURN_IF_NOT_OK(child->to_json(&child_arg));
-      children_args.push_back(child_arg);
-    }
-    args["child_sampler"] = children_args;
-  }
   *out_json = args;
   return Status::OK();
 }

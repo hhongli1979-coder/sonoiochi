@@ -18,27 +18,32 @@
 #include <string>
 
 #include "common/common_test.h"
-#include "ps/core/cluster_metadata.h"
+#include "ps/core/cluster_config.h"
+#include "ps/ps_context.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace ps {
 namespace core {
-class TestClusterMetadata : public UT::Common {
+class TestClusterConfig : public UT::Common {
  public:
-  TestClusterMetadata() = default;
-  virtual ~TestClusterMetadata() = default;
-
+  TestClusterConfig() = default;
+  virtual ~TestClusterConfig() = default;
   void SetUp() override {}
   void TearDown() override {}
 };
 
-TEST_F(TestClusterMetadata, HeartbeatInterval) {
-  ClusterMetadata::instance()->Init(2, 2, "127.0.0.1", 8080);
-  EXPECT_TRUE(ClusterMetadata::instance()->heartbeat_interval() == 3);
-  ClusterMetadata::instance()->set_heartbeat_interval(100);
-  EXPECT_TRUE(ClusterMetadata::instance()->heartbeat_interval() == 100);
-  EXPECT_STREQ(ClusterMetadata::instance()->scheduler_host().c_str(), "127.0.0.1");
-  EXPECT_TRUE(ClusterMetadata::instance()->scheduler_port() == 8080);
+TEST_F(TestClusterConfig, HeartbeatInterval) {
+  std::string worker_num = "1";
+  std::string server_num = "1";
+  std::string host = "127.0.0.1";
+  std::string port = "9999";
+  common::SetEnv(kEnvWorkerNum, worker_num.c_str());
+  common::SetEnv(kEnvPServerNum, server_num.c_str());
+  common::SetEnv(kEnvSchedulerHost, host.c_str());
+  common::SetEnv(kEnvSchedulerPort, port.c_str());
+  PSContext::instance()->SetPSEnable(true);
+  EXPECT_EQ(300, PSContext::instance()->cluster_config().cluster_available_timeout);
 }
 }  // namespace core
 }  // namespace ps

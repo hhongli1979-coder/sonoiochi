@@ -19,6 +19,10 @@
         - [分布式训练](#分布式训练)
         - [参数服务器](#参数服务器)
     - [评估过程](#评估过程)
+    - [推理过程](#推理过程)
+        - [导出MindIR](#导出mindir)
+        - [在Ascend310执行推理](#在ascend310执行推理)
+        - [结果](#结果)
 - [模型描述](#模型描述)
     - [性能](#性能)
         - [训练性能](#训练性能)
@@ -36,7 +40,7 @@ Wide&Deep模型是推荐和点击预测领域的经典模型。  [Wide&Deep推�
 
 Wide&Deep模型训练了宽线性模型和深度学习神经网络，结合了推荐系统的记忆和泛化的优点。
 
-目前我们支持列式分区的主机设备模式和参数服务器模式。
+目前我们支持embedding多维度切分并行的主机设备模式和参数服务器模式，且已和诺亚实验室合作实现了超大规模推荐网络的缓存方案（[ScaleFreeCTR](https://arxiv.org/abs/2104.08542)）。
 
 # 数据集
 
@@ -176,6 +180,7 @@ optional arguments:
   --host_device_mix                   Enable host device mode or not.(Default:0)
   --dataset_type                      The data type of the training files, chosen from tfrecord/mindrecord/hd5.(Default:tfrecord)
   --parameter_server                  Open parameter server of not.(Default:0)
+  --vocab_cache_size                  Enable cache mode.(Default:0)
 ```
 
 ### 预处理脚本参数
@@ -260,6 +265,14 @@ python src/preprocess_data.py --data_path=./syn_data/  --dense_dim=13 --slot_dim
 python train_and_eval.py
 ```
 
+### 单机训练缓存模式
+
+运行如下命令训练和评估模型：
+
+```bash
+python train_and_eval.py  --vocab_size=200000  --vocab_cache_size=160000
+```
+
 ### 分布式训练
 
 运行如下命令进行分布式模型训练：
@@ -308,6 +321,46 @@ bash run_parameter_server_train.sh RANK_SIZE EPOCHS DATASET RANK_TABLE_FILE SERV
 
 ```bash
 python eval.py
+```
+
+## [Evaluation Process](#contents)
+
+To evaluate the model, command as follows:
+
+```python
+python eval.py
+```
+
+## 推理过程
+
+### [导出MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+参数ckpt_file为必填项，
+`EXPORT_FORMAT` 必须在 ["AIR", "MINDIR"]中选择。
+
+### 在Ascend310执行推理
+
+在执行推理前，mindir文件必须通过`export.py`脚本导出。以下展示了使用minir模型执行推理的示例。
+
+```shell
+# Ascend310 推理
+bash run_infer_310.sh [MINDIR_PATH] [DATASET_PATH] [DATA_TYPE] [NEED_PREPROCESS] [DEVICE_ID]
+```
+
+- `DATA_TYPE` 表示数据类型, 取值范围为 ['tfrecord', 'mindrecord', 'hd5']。
+- `NEED_PREPROCESS` 表示数据是否需要预处理，取值范围为 'y' 或者 'n'。
+- `DEVICE_ID` 可选，默认值为0。
+
+### result
+
+推理结果保存在脚本执行的当前路径，你可以在acc.log中看到以下精度计算结果。
+
+```bash
+================================================================================ auc : 0.8080494136248402
 ```
 
 # 模型描述

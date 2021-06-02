@@ -380,6 +380,15 @@ int PadCPUKernel::HandleMirrorPad() {
 }
 
 int PadCPUKernel::Run() {
+  if (in_tensors_.size() == 3) {
+    auto pad_value = in_tensors_.at(2);
+    auto value_num = pad_value->ElementsNum();
+    if (value_num != 1) {
+      MS_LOG(ERROR) << "The number of padding value should be only one, but got " << value_num;
+      return RET_ERROR;
+    }
+    pad_param_->constant_value_ = *(reinterpret_cast<float *>(pad_value->data_c()));
+  }
   int error_code;
   if (pad_param_->pad_mode_ == static_cast<int>(schema::PaddingMode_CONSTANT)) {
     if (in_tensors_.size() == kPadMaxInputSize) {
@@ -395,8 +404,8 @@ int PadCPUKernel::Run() {
         output_data[i] = pad_param_->constant_value_;
       }
     }
-    error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, PadImpl, this,
-                                context_->thread_num_);
+    error_code = static_cast<const lite::InnerContext *>(this->context_)
+                   ->thread_pool_->ParallelLaunch(PadImpl, this, context_->thread_num_);
     if (error_code != RET_OK) {
       MS_LOG(ERROR) << "Pad run error, error_code[" << error_code << "]";
       return RET_ERROR;
@@ -409,8 +418,8 @@ int PadCPUKernel::Run() {
       return error_code;
     }
 
-    error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, MirrorPadImpl,
-                                this, context_->thread_num_);
+    error_code = static_cast<const lite::InnerContext *>(this->context_)
+                   ->thread_pool_->ParallelLaunch(MirrorPadImpl, this, context_->thread_num_);
     if (error_code != RET_OK) {
       MS_LOG(ERROR) << "Pad Reflect or Symmetric mode run error, error_code[" << error_code << "]";
       return RET_ERROR;

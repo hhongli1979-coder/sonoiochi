@@ -22,7 +22,7 @@
 
 namespace mindspore {
 namespace dataset {
-RandomSamplerRT::RandomSamplerRT(int64_t num_samples, bool replacement, bool reshuffle_each_epoch,
+RandomSamplerRT::RandomSamplerRT(bool replacement, int64_t num_samples, bool reshuffle_each_epoch,
                                  int64_t samples_per_tensor)
     : SamplerRT(num_samples, samples_per_tensor),
       seed_(GetSeed()),
@@ -128,19 +128,11 @@ void RandomSamplerRT::SamplerPrint(std::ostream &out, bool show_all) const {
 
 Status RandomSamplerRT::to_json(nlohmann::json *out_json) {
   nlohmann::json args;
+  RETURN_IF_NOT_OK(SamplerRT::to_json(&args));
   args["sampler_name"] = "RandomSampler";
   args["replacement"] = replacement_;
-  args["num_samples"] = num_samples_;
   args["reshuffle_each_epoch"] = reshuffle_each_epoch_;
-  if (this->HasChildSampler()) {
-    std::vector<nlohmann::json> children_args;
-    for (auto child : child_) {
-      nlohmann::json child_arg;
-      RETURN_IF_NOT_OK(child->to_json(&child_arg));
-      children_args.push_back(child_arg);
-    }
-    args["child_sampler"] = children_args;
-  }
+
   *out_json = args;
   return Status::OK();
 }

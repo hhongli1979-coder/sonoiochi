@@ -86,7 +86,11 @@ int LRelu(const float *src, int length, float *dst, float alpha) {
   for (; i < length - 4; i += 4) {
     MS_FLOAT32X4 src_tmp = MS_LDQ_F32(src + i);
     MS_FLOAT32X4 mul_tmp = MS_MULQ_N_F32(src_tmp, alpha);
+#ifdef ENABLE_ARM
+    MS_UINT32X4 mask = MS_CMPGTQ_F32(src_tmp, MS_MOVQ_F32(0.0f));
+#else
     MS_FLOAT32X4 mask = MS_CMPGTQ_F32(src_tmp, MS_MOVQ_F32(0.0f));
+#endif
     MS_STQ_F32(dst + i, MS_BLENDQ_F32(mul_tmp, src_tmp, mask));
   }
 #endif
@@ -228,7 +232,7 @@ int Gelu(const float *src, int length, float *dst, bool approximate) {
   if (approximate) {
     // dst = 0.5 * x * (1 + tanh((2 / pi) ^ 0.5 * (x + 0.044715x^3)))
 #if defined(ENABLE_AVX)
-    int C8 = UP_ROUND(length, C8NUM);
+    int C8 = DOWN_ROUND(length, C8NUM);
     for (; i < C8; i += C8NUM) {
       MS_FLOAT32X8 in = MS_LD256_F32(src + i);
       MS_FLOAT32X8 res = 0.5 * in * (1.0 + MS_TANHX8_F32((0.79788456080287f + 0.035677408136f * in * in) * in));
@@ -236,7 +240,7 @@ int Gelu(const float *src, int length, float *dst, bool approximate) {
     }
 #endif
 #if defined(ENABLE_SSE) || defined(ENABLE_ARM)
-    int C4 = UP_ROUND(length, C4NUM);
+    int C4 = DOWN_ROUND(length, C4NUM);
     for (; i < C4; i += C4NUM) {
       MS_FLOAT32X4 in = MS_LDQ_F32(src + i);
       MS_FLOAT32X4 res = 0.5 * in * (1.0 + MS_TANHX4_F32((0.79788456080287f + 0.035677408136f * in * in) * in));
@@ -248,7 +252,7 @@ int Gelu(const float *src, int length, float *dst, bool approximate) {
     }
   } else {
 #if defined(ENABLE_AVX) || defined(ENABLE_SSE) || defined(ENABLE_ARM)
-    int C4 = UP_ROUND(length, C4NUM);
+    int C4 = DOWN_ROUND(length, C4NUM);
     for (; i < C4; i += C4NUM) {
       MS_FLOAT32X4 in = MS_LDQ_F32(src + i);
       MS_FLOAT32X4 res = 0.5 * in * (1.0 + MS_ERFX4_F32(in / 1.4142135623730951f));
@@ -258,6 +262,15 @@ int Gelu(const float *src, int length, float *dst, bool approximate) {
     for (; i < length; i++) {
       dst[i] = 0.5 * src[i] * (1.0 + erf(src[i] / 1.4142135623730951f));
     }
+  }
+  return NNACL_OK;
+}
+
+int Softplus(const float *src, int length, float *dst) {
+  int i = 0;
+  for (; i < length; ++i) {
+    single_exp(src[i], dst + i);
+    dst[i] = log1p(dst[i]);
   }
   return NNACL_OK;
 }

@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include <utility>
 #include "schema/inner/model_generated.h"
 #include "ops/primitive_c.h"
 #include "ir/func_graph.h"
@@ -57,9 +58,9 @@ class AnfExporter {
   int SetGraphInputIndex(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, const size_t &subgraph_index);
   int SetGraphoutputIndex(const CNodePtr &cnode, size_t subgraph_index,
                           const std::unique_ptr<schema::MetaGraphT> &meta_graphT, schema::CNodeT *return_node);
-  static int SetQuantOutputTensorType(const std::unique_ptr<schema::MetaGraphT> &meta_graph,
-                                      const std::shared_ptr<mindspore::Primitive> &primitive,
-                                      const std::unique_ptr<schema::CNodeT> &dst_node);
+  static int SetPostTrainOutputTensorType(const std::unique_ptr<schema::MetaGraphT> &meta_graph,
+                                          const std::shared_ptr<mindspore::Primitive> &primitive,
+                                          const std::unique_ptr<schema::CNodeT> &dst_node);
   static int ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &meta_graph,
                                const std::shared_ptr<mindspore::Primitive> &primitive,
                                const std::unique_ptr<schema::CNodeT> &dst_node);
@@ -74,7 +75,8 @@ class AnfExporter {
   bool HasExported(const FuncGraphPtr &func_graph);
 
  private:
-  std::map<std::string, int> node_id_map_;
+  std::map<std::pair<AnfNodePtr, int>, int> node_id_map_;
+  // Key is a pair of node and its output id. Value is the mapped tensor id of meta_graph.
   std::vector<schema::CNodeT *> graph_input_nodes_;
   // The first item is FuncGraph which has been exported, the second item is the subgraph index in meta_graph
   std::map<FuncGraphPtr, int> fg_subgraph_map_;

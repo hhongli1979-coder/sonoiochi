@@ -18,6 +18,16 @@ def TrainWrap(net, loss_fn=None, optimizer=None, weights=None):
 
   return train_net
 
+class wrapFp16Layer(nn.Cell):
+    def __init__(self, layer):
+        super().__init__()
+        self.cast = P.Cast() 
+        self.layer = layer
+
+    def construct(self, x):
+        x = self.layer(x)
+        x = self.cast(x, M.float32)
+        return x
 
 class TrainStepWrap(nn.Cell):
     """

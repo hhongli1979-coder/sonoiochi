@@ -37,7 +37,7 @@ class GPUSession : public SessionBasic {
   void SyncStream() override;
 
  protected:
-  void UnifyMindIR(const KernelGraphPtr &graph) override { return; }
+  void UnifyMindIR(const KernelGraphPtr &graph) override { SessionBasic::UnifyMindIR(graph); }
   GraphId CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) override;
   GraphId CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) override;
   void PreExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph, const std::vector<tensor::TensorPtr> &inputs,
@@ -79,6 +79,8 @@ class GPUSession : public SessionBasic {
   void RunOpAllocateMemory(const std::vector<tensor::TensorPtr> &input_tensors, KernelGraph *kernel_graph) const;
 
   void RunOpClearMemory(KernelGraph *kernel_graph) const;
+
+  void RunOpGenKernelEvent(const KernelGraph *graph) const;
 
   void Execute(const std::shared_ptr<KernelGraph> &kernel_graph) const;
 

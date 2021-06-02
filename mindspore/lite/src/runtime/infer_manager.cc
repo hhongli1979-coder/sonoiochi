@@ -14,15 +14,53 @@
  * limitations under the License.
  */
 #include "src/runtime/infer_manager.h"
+#include <algorithm>
+#include <set>
+#include <string>
+#include "src/common/prim_util.h"
 #include "src/common/tensor_util.h"
 #include "schema/model_generated.h"
 #include "include/errorcode.h"
 #include "nnacl/errorcode.h"
 #include "src/tensorlist.h"
+#include "include/registry/kernel_interface.h"
+#include "src/kernel_registry.h"
 
 namespace mindspore {
 namespace lite {
-int KernelInferShape(const std::vector<lite::Tensor *> &inputs, std::vector<lite::Tensor *> *outputs,
+int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
+                     const void *primitive, std::set<std::string> &&providers) {
+  std::vector<tensor::MSTensor *> in_tensors(inputs.begin(), inputs.end());
+  std::vector<tensor::MSTensor *> out_tensors(outputs.begin(), outputs.end());
+  if (primitive == nullptr) {
+    return RET_NOT_SUPPORT;
+  }
+  auto prim_type = GetPrimitiveType(primitive);
+  std::shared_ptr<kernel::KernelInterface> kernel_interface = nullptr;
+  if (prim_type == schema::PrimitiveType_Custom) {
+    kernel_interface =
+      kernel::RegisterKernelInterface::GetKernelInterface("", static_cast<const schema::Primitive *>(primitive));
+  } else {
+    for (auto &&provider : providers) {
+      kernel_interface = kernel::RegisterKernelInterface::GetKernelInterface(
+        provider, static_cast<const schema::Primitive *>(primitive));
+      if (kernel_interface != nullptr) {
+        break;
+      }
+    }
+  }
+  if (kernel_interface == nullptr) {
+    return RET_NOT_SUPPORT;
+  }
+  auto ret = kernel_interface->Infer(in_tensors, out_tensors, static_cast<const schema::Primitive *>(primitive));
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "op_type: " << PrimitiveTypeName(prim_type) << " infer fail!ret: " << ret;
+    return ret;
+  }
+  return RET_OK;
+}
+
+int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
                      OpParameter *parameter) {
   std::vector<TensorC *> in_tensors;
   std::vector<TensorC *> out_tensors;
@@ -55,7 +93,7 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, std::vector<lite
     }
     if (reinterpret_cast<TensorListC *>(out_tensors.at(i))->data_type_ == TypeIdC::kObjectTypeTensorType) {
       auto *tensor_list_c = reinterpret_cast<TensorListC *>(out_tensors.at(i));
-      auto *tensor_list = reinterpret_cast<TensorList *>(outputs->at(i));
+      auto *tensor_list = reinterpret_cast<TensorList *>(outputs.at(i));
       tensor_list->set_shape({static_cast<int>(tensor_list_c->element_num_)});
       auto tensor_shape = std::vector<std::vector<int>>(
         tensor_list_c->element_num_,
@@ -64,7 +102,10 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, std::vector<lite
       tensor_list->MallocTensorListData(static_cast<TypeId>(tensor_list_c->data_type_), tensor_shape);
       TensorListC2TensorList(tensor_list_c, tensor_list);
     } else {
-      TensorC2Tensor(out_tensors.at(i), outputs->at(i));
+      TensorC2Tensor(out_tensors.at(i), outputs.at(i));
+    }
+    if (ret == NNACL_INFER_INVALID) {
+      outputs.at(i)->set_shape({-1});
     }
   }
 

@@ -28,18 +28,6 @@ using mindspore::schema::ActivationType_RELU6;
 using mindspore::schema::ActivationType_SIGMOID;
 using mindspore::schema::ActivationType_TANH;
 
-namespace mindspore::lite {
-kernel::LiteKernel *GetOpenCLKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                                    OpParameter *parameter, const InnerContext *ctx, const kernel::KernelKey &key) {
-  auto creator = KernelRegistry::GetInstance()->GetCreator(key);
-  if (creator != nullptr) {
-    auto kernel = creator(in_tensors, out_tensors, parameter, nullptr, key);
-    return kernel;
-  }
-  return nullptr;
-}
-}  // namespace mindspore::lite
-
 namespace mindspore::kernel {
 
 const std::set<schema::PrimitiveType> ArithmeticPrimitives = {schema::PrimitiveType_MulFusion,
@@ -301,30 +289,34 @@ int CheckParamLikeTensor(const std::string &kernel_name, const std::string &tens
   return RET_OK;
 }
 
-static std::set<void *> tmp_weights;
-
-void StoreTmpWeight(lite::Tensor *tensor) {
-  MS_LOG(WARNING) << "store weight when kernel don't infer shape!";
+void *StoreTensorData(lite::Tensor *tensor) {
   if ((tensor != nullptr) && (tensor->data_c() != nullptr) && (tensor->Size() > 0)) {
-    void *new_data = malloc(tensor->Size());
-    MS_ASSERT(new_data);
-    if (new_data == nullptr) {
-      return;
+    void *stored_data = malloc(tensor->Size());
+    if (stored_data == nullptr) {
+      MS_LOG(ERROR) << "StoreTensorData Malloc Failed.";
+      return nullptr;
     }
-    memcpy(new_data, tensor->data_c(), tensor->Size());
-    tensor->set_data(new_data);
-    tmp_weights.insert(new_data);
+    memcpy(stored_data, tensor->data_c(), tensor->Size());
+    return stored_data;
   }
+  return nullptr;
 }
 
-void FreeTmpWeight(lite::Tensor *tensor) {
-  MS_ASSERT(tensor != nullptr);
-  auto data = tensor->data_c();
-  if (tmp_weights.count(data)) {
-    tmp_weights.erase(data);
+void FreeStoredData(void *data) {
+  if (data != nullptr) {
     free(data);
-    tensor->set_data(nullptr);
   }
 }
 
+std::vector<std::string> CreateBuildOptionsExtByDType(TypeId type_id) {
+  std::vector<std::string> build_options_ext;
+  if (type_id == kNumberTypeInt32) {
+    build_options_ext = {" -DDTYPE=int -DDTYPE4=int4 -DWRITE_IMAGE=write_imagei  -DREAD_IMAGE=read_imagei "};
+  } else if (type_id == kNumberTypeFloat32) {
+    build_options_ext = {" -DDTYPE=float -DDTYPE4=float4 -DWRITE_IMAGE=write_imagef -DREAD_IMAGE=read_imagef "};
+  } else if (type_id == kNumberTypeFloat16) {
+    build_options_ext = {" -DDTYPE=half -DDTYPE4=half4 -DWRITE_IMAGE=write_imageh -DREAD_IMAGE=read_imageh "};
+  }
+  return build_options_ext;
+}
 }  // namespace mindspore::kernel

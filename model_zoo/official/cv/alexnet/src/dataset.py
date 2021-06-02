@@ -17,7 +17,6 @@ Produce the dataset
 """
 
 import os
-
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as C
 import mindspore.dataset.vision.c_transforms as CV
@@ -26,7 +25,7 @@ from mindspore.communication.management import get_rank, get_group_size
 from .config import alexnet_cifar10_cfg, alexnet_imagenet_cfg
 
 
-def create_dataset_cifar10(data_path, batch_size=32, repeat_size=1, status="train", target="Ascend"):
+def create_dataset_cifar10(data_path, cfg, batch_size=32, repeat_size=1, training=True, target="Ascend"):
     """
     create dataset for train or test
     """
@@ -46,13 +45,13 @@ def create_dataset_cifar10(data_path, batch_size=32, repeat_size=1, status="trai
     resize_op = CV.Resize((cfg.image_height, cfg.image_width))
     rescale_op = CV.Rescale(rescale, shift)
     normalize_op = CV.Normalize((0.4914, 0.4822, 0.4465), (0.2023, 0.1994, 0.2010))
-    if status == "train":
+    if training:
         random_crop_op = CV.RandomCrop([32, 32], [4, 4, 4, 4])
         random_horizontal_op = CV.RandomHorizontalFlip()
     channel_swap_op = CV.HWC2CHW()
     typecast_op = C.TypeCast(mstype.int32)
     cifar_ds = cifar_ds.map(input_columns="label", operations=typecast_op, num_parallel_workers=8)
-    if status == "train":
+    if training:
         cifar_ds = cifar_ds.map(input_columns="image", operations=random_crop_op, num_parallel_workers=8)
         cifar_ds = cifar_ds.map(input_columns="image", operations=random_horizontal_op, num_parallel_workers=8)
     cifar_ds = cifar_ds.map(input_columns="image", operations=resize_op, num_parallel_workers=8)
@@ -66,7 +65,7 @@ def create_dataset_cifar10(data_path, batch_size=32, repeat_size=1, status="trai
     return cifar_ds
 
 
-def create_dataset_imagenet(dataset_path, batch_size=32, repeat_num=1, training=True,
+def create_dataset_imagenet(dataset_path, cfg, batch_size=32, repeat_num=1, training=True,
                             num_parallel_workers=None, shuffle=None, sampler=None, class_indexing=None):
     """
     create a train or eval imagenet2012 dataset for resnet50

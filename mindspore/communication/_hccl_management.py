@@ -15,16 +15,17 @@
 # ============================================================================
 """HCCL management API"""
 import ctypes
+import os
 
 MAX_GROUP_NAME_LEN = 127
 MAX_RANK_NUM = 4096
-HCCL_LIB = 'libhccl.so'
+HCCL_LIB = 'libhccl_plugin.so'
 HCCL_LIB_CTYPES = ""
 
 
 def check_group(group):
     """
-    A function that check if a collection communication group is leagal.
+    A function that check if a collection communication group is legal.
 
     Returns:
         None
@@ -39,7 +40,7 @@ def check_group(group):
 
 def check_rank_num(rank_num):
     """
-    A function that check if a collection communication rank number is leagal.If not raise error.
+    A function that check if a collection communication rank number is legal.If not raise error.
 
     Returns:
         None
@@ -53,7 +54,7 @@ def check_rank_num(rank_num):
 
 def check_rank_id(rank_id):
     """
-    A function that check if a collection communication rank id is leagal.If not raise error.
+    A function that check if a collection communication rank id is legal.If not raise error.
 
     Returns:
         None
@@ -66,10 +67,14 @@ def check_rank_id(rank_id):
 
 
 def load_lib():
+    """load hccl lib"""
     try:
-        hccl_lib = ctypes.CDLL(HCCL_LIB)
+        base_dir = os.path.dirname(os.path.realpath(__file__))
+        lib_path = os.path.join(base_dir, "../lib", HCCL_LIB)
+        hccl_lib = ctypes.CDLL(lib_path)
     except Exception:
         raise RuntimeError('Get hccl lib error.')
+
     global HCCL_LIB_CTYPES
     HCCL_LIB_CTYPES = hccl_lib
 
@@ -112,7 +117,7 @@ def create_group(group, rank_num, rank_ids):
         c_group = c_str(group)
         ret = HCCL_LIB_CTYPES.HcomCreateGroup(c_group, c_rank_num, c_array_rank_ids)
         if ret != 0:
-            raise RuntimeError('Create group error.')
+            raise RuntimeError('Create group error, the error code is ' + str(ret))
     else:
         raise TypeError('Rank ids must be a python list.')
 

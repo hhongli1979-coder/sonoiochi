@@ -150,21 +150,15 @@ class Float : public Number {
   }
 };
 
-// Complex
-class Complex : public Number {
+// Complex64
+class Complex64 : public Number {
  public:
-  Complex() : Number(kNumberTypeComplex64, 0) {}
-  explicit Complex(const int nbits);
-  ~Complex() override {}
-  MS_DECLARE_PARENT(Complex, Number)
+  Complex64() : Number(kNumberTypeComplex64, 64, false) {}
+  ~Complex64() override {}
+  MS_DECLARE_PARENT(Complex64, Number)
 
   TypeId generic_type_id() const override { return kNumberTypeComplex64; }
-  TypePtr DeepCopy() const override {
-    if (nbits() == 0) {
-      return std::make_shared<Complex>();
-    }
-    return std::make_shared<Complex>(nbits());
-  }
+  TypePtr DeepCopy() const override { return std::make_shared<Complex64>(); }
   std::string ToString() const override { return GetTypeName("Complex64"); }
   std::string ToReprString() const override { return nbits() == 0 ? "complex64_" : GetTypeName("complex64"); }
   std::string DumpText() const override {
@@ -172,23 +166,23 @@ class Complex : public Number {
   }
 };
 
-extern const TypePtr kBool;
-extern const TypePtr kInt8;
-extern const TypePtr kInt16;
-extern const TypePtr kInt32;
-extern const TypePtr kInt64;
-extern const TypePtr kUInt8;
-extern const TypePtr kUInt16;
-extern const TypePtr kUInt32;
-extern const TypePtr kUInt64;
-extern const TypePtr kFloat16;
-extern const TypePtr kFloat32;
-extern const TypePtr kFloat64;
-extern const TypePtr kInt;
-extern const TypePtr kUInt;
-extern const TypePtr kFloat;
-extern const TypePtr kNumber;
-extern const TypePtr kComplex64;
+inline const TypePtr kBool = std::make_shared<Bool>();
+inline const TypePtr kInt8 = std::make_shared<Int>(8);
+inline const TypePtr kInt16 = std::make_shared<Int>(16);
+inline const TypePtr kInt32 = std::make_shared<Int>(32);
+inline const TypePtr kInt64 = std::make_shared<Int>(64);
+inline const TypePtr kUInt8 = std::make_shared<UInt>(8);
+inline const TypePtr kUInt16 = std::make_shared<UInt>(16);
+inline const TypePtr kUInt32 = std::make_shared<UInt>(32);
+inline const TypePtr kUInt64 = std::make_shared<UInt>(64);
+inline const TypePtr kFloat16 = std::make_shared<Float>(16);
+inline const TypePtr kFloat32 = std::make_shared<Float>(32);
+inline const TypePtr kFloat64 = std::make_shared<Float>(64);
+inline const TypePtr kInt = std::make_shared<Int>();
+inline const TypePtr kUInt = std::make_shared<UInt>();
+inline const TypePtr kFloat = std::make_shared<Float>();
+inline const TypePtr kNumber = std::make_shared<Number>();
+inline const TypePtr kComplex64 = std::make_shared<Complex64>();
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_IR_DTYPE_NUMBER_H_

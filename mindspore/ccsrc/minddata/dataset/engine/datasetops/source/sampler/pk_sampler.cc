@@ -20,12 +20,12 @@
 
 namespace mindspore {
 namespace dataset {
-PKSamplerRT::PKSamplerRT(int64_t num_samples, int64_t val, bool shuffle, int64_t samples_per_tensor)
+PKSamplerRT::PKSamplerRT(int64_t num_val, bool shuffle, int64_t num_samples, int64_t samples_per_tensor)
     : SamplerRT(num_samples, samples_per_tensor),
       shuffle_(shuffle),
       seed_(GetSeed()),
       next_id_(0),
-      samples_per_class_(val) {}
+      samples_per_class_(num_val) {}
 
 Status PKSamplerRT::InitSampler() {
   if (is_initialized) {
@@ -129,19 +129,10 @@ void PKSamplerRT::SamplerPrint(std::ostream &out, bool show_all) const {
 
 Status PKSamplerRT::to_json(nlohmann::json *out_json) {
   nlohmann::json args;
+  RETURN_IF_NOT_OK(SamplerRT::to_json(&args));
   args["sampler_name"] = "PKSampler";
   args["num_val"] = samples_per_class_;
   args["shuffle"] = shuffle_;
-  args["num_samples"] = num_samples_;
-  if (this->HasChildSampler()) {
-    std::vector<nlohmann::json> children_args;
-    for (auto child : child_) {
-      nlohmann::json child_arg;
-      RETURN_IF_NOT_OK(child->to_json(&child_arg));
-      children_args.push_back(child_arg);
-    }
-    args["child_sampler"] = children_args;
-  }
   *out_json = args;
   return Status::OK();
 }

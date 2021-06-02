@@ -86,7 +86,7 @@ class IteratorConsumer : public TreeConsumer {
 
  private:
   int32_t num_epochs_;
-  std::vector<std::pair<std::string, int32_t>> column_order_;  // key: column name, val: column id
+  std::map<int32_t, std::string> column_order_;  // key: column id, val: column name
 };
 
 #ifndef ENABLE_ANDROID
@@ -135,6 +135,12 @@ class SaveToDisk : public TreeConsumer {
 
   Status FetchItemData(std::shared_ptr<Tensor> tensor, std::string column_name, nlohmann::json *row_raw_data,
                        std::map<std::string, std::unique_ptr<std::vector<uint8_t>>> *row_bin_data);
+
+  template <typename T>
+  bool map_compare(T const &lhs, T const &rhs);
+
+  Status CheckTensorRowShapes(const std::unordered_map<std::string, int32_t> &column_name_id_map, const TensorRow &row,
+                              std::map<std::string, std::vector<int>> *PreTensorRowShapes_ptr);
 
   std::string dataset_path_;
   int32_t num_files_;

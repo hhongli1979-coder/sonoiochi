@@ -84,9 +84,15 @@ sh run_standalone_eval_ascend.sh [DATA_PATH] [CKPT_NAME]
         ├── src
         │   ├──dataset.py             // creating dataset
         │   ├──alexnet.py              // alexnet architecture
-        │   ├──config.py            // parameter configuration
+        │   └──model_utils
+        │       ├──config.py               // Processing configuration parameters
+        │       ├──device_adapter.py       // Get cloud ID
+        │       ├──local_adapter.py        // Get local ID
+        │       └──moxing_adapter.py       // Parameter processing
+        ├── default_config.yaml            // Training parameter profile(cifar10)
+        ├── config_imagenet.yaml           // Training parameter profile(imagenet)
         ├── train.py               // training script
-        ├── eval.py               //  evaluation script
+        ├── eval.py                // evaluation script
 ```
 
 ### [Script Parameters](#contents)
@@ -184,6 +190,40 @@ Before running the command below, please check the checkpoint path used for eval
   # grep "Accuracy: " eval_log
   'Accuracy': 0.88512
   ```
+
+## Inference Process
+
+### [Export MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+The ckpt_file parameter is required,
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+### Infer on Ascend310
+
+Before performing inference, the mindir file must be exported by `export.py` script. We only provide an example of inference using MINDIR model.
+Current batch_Size for imagenet2012 dataset can only be set to 1.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATASET_PATH] [NEED_PREPROCESS] [DEVICE_ID]
+```
+
+- `MINDIR_PATH` specifies path of used "MINDIR" OR "AIR" model.
+- `DATASET_PATH` specifies path of cifar10 datasets
+- `NEED_PREPROCESS` means weather need preprocess or not, it's value is 'y' or 'n', if you choose y, the cifar10 dataset will be processed in bin format, the imagenet2012 dataset will generate label json file.  
+- `DEVICE_ID` is optional, default value is 0.
+
+### result
+
+Inference result is saved in current path, you can find result like this in acc.log file.
+
+```bash
+'acc': 0.88772
+```
 
 ## [Model Description](#contents)
 

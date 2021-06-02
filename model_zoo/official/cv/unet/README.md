@@ -53,7 +53,58 @@ Dataset used: [ISBI Challenge](http://brainiac2.mit.edu/isbi_challenge/home)
 - Data format：binary files(TIF file)
     - Note：Data will be processed in src/data_loader.py
 
-We also support cell nuclei dataset which is used in [Unet++ original paper](https://arxiv.org/abs/1912.05074). If you want to use the dataset, please add `'dataset': 'Cell_nuclei'` in `src/config.py`.
+We also support Multi-Class dataset which get image path and mask path from a tree of directories.
+Images within one folder is an image, the image file named `"image.png"`, the mask file named `"mask.png"`.
+The directory structure is as follows:
+
+```path
+.
+└─dataset
+  └─0001
+    ├─image.png
+    └─mask.png
+  └─0002
+    ├─image.png
+    └─mask.png
+    ...
+  └─xxxx
+    ├─image.png
+    └─mask.png
+```
+
+When you set `split` in (0, 1) in config, all images will be split to train dataset and val dataset by split value, and the `split` default is 0.8.
+If set `split`=1.0, you should split train dataset and val dataset by directories, the directory structure is as follows:
+
+```path
+.
+└─dataset
+  └─train
+    └─0001
+      ├─image.png
+      └─mask.png
+      ...
+    └─xxxx
+      ├─image.png
+      └─mask.png
+  └─val
+    └─0001
+      ├─image.png
+      └─mask.png
+      ...
+    └─xxxx
+      ├─image.png
+      └─mask.png
+```
+
+We support script to convert COCO and a Cell_Nuclei dataset used in used in [Unet++ original paper](https://arxiv.org/abs/1912.05074) to mulyi-class dataset format.
+
+1. Change `cfg_unet` in `src/config.py`, you can refer to `cfg_unet_nested_cell` and `cfg_unet_simple_coco` in `src/config.py` for detail.
+
+2. run script to convert to mulyi-class dataset format:
+
+```shell
+python preprocess_dataset.py -d /data/save_data_path
+```
 
 ## [Environment Requirements](#contents)
 
@@ -109,6 +160,35 @@ bash scripts/docker_start.sh unet:20.1.0 [DATA_DIR] [MODEL_DIR]
 
 Then you can run everything just like on ascend.
 
+If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start training and evaluation as follows:
+
+```python
+# run distributed training on modelarts example
+# (1) First, Perform a or b.
+#       a. Set "enable_modelarts=True" on yaml file.
+#          Set other parameters on yaml file you need.
+#       b. Add "enable_modelarts=True" on the website UI interface.
+#          Add other parameters on the website UI interface.
+# (2) Set the config directory to "config_path=/The path of config in S3/"
+# (3) Set the code directory to "/path/unet" on the website UI interface.
+# (4) Set the startup file to "train.py" on the website UI interface.
+# (5) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+# (6) Create your job.
+
+# run evaluation on modelarts example
+# (1) Copy or upload your trained model to S3 bucket.
+# (2) Perform a or b.
+#       a. Set "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" on yaml file.
+#          Set "checkpoint_url=/The path of checkpoint in S3/" on yaml file.
+#       b. Add "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" on the website UI interface.
+#          Add "checkpoint_url=/The path of checkpoint in S3/" on the website UI interface.
+# (3) Set the config directory to "config_path=/The path of config in S3/"
+# (4) Set the code directory to "/path/unet" on the website UI interface.
+# (5) Set the startup file to "eval.py" on the website UI interface.
+# (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+# (7) Create your job.
+```
+
 ## [Script Description](#contents)
 
 ### [Script and Sample Code](#contents)
@@ -139,12 +219,23 @@ Then you can run everything just like on ascend.
                 ├──__init__.py              // init file
                 ├──unet_model.py            // unet model
                 ├──unet_parts.py            // unet part
+                ├── model_utils
+                │   ├── config.py          // parameter configuration
+                │   ├── device_adapter.py  // device adapter
+                │   ├── local_adapter.py   // local adapter
+                │   ├── moxing_adapter.py  // moxing adapter
+        ├── unet_medical_config.yaml        // parameter configuration
+        ├── unet_nested_cell_config.yaml    // parameter configuration
+        ├── unet_nested_config.yaml         // parameter configuration
+        ├── unet_simple_config.yaml         // parameter configuration
+        ├── unet_simple_coco_config.yaml    // parameter configuration
         ├── train.py                        // training script
         ├── eval.py                         // evaluation script
         ├── export.py                       // export script
         ├── mindspore_hub_conf.py           // hub config file
         ├── postprocess.py                  // unet 310 infer postprocess.
         ├── preprocess.py                   // unet 310 infer preprocess dataset
+        ├── preprocess_dataset.py           // the script to adapt MultiClass dataset
         ├── requirements.txt                // Requirements of third party package.
 ```
 

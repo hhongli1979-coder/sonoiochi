@@ -28,33 +28,19 @@ class AdamCPUKernel : public CPUKernel {
   AdamCPUKernel() = default;
   ~AdamCPUKernel() override = default;
   template <typename T>
-  void LaunchAdam(T *var, T *m, T *v, float lr, float beta1, float beta2, float epsilon, const T *gradient,
-                  size_t size);
-  void InitKernel(const CNodePtr &kernel_node) override;
+  void LaunchAdam(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
+  void LaunchAdamNnacl(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
+  void InitKernel(const CNodePtr &kernel_node) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-  bool use_nesterov{false};
+  bool use_nesterov_{false};
+  TypeId dtype_{kTypeUnknown};
 };
 
-MS_REG_CPU_KERNEL(Adam,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddOutputAttr(kNumberTypeFloat32)
-                    .AddOutputAttr(kNumberTypeFloat32)
-                    .AddOutputAttr(kNumberTypeFloat32),
-                  AdamCPUKernel)
+MS_REG_CPU_KERNEL(Adam, KernelAttr(), AdamCPUKernel);
 }  // namespace kernel
 }  // namespace mindspore
 

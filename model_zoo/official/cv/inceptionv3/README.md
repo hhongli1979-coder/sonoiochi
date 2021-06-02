@@ -74,25 +74,34 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 .
 └─Inception-v3
   ├─README.md
+  ├─ascend310_infer                           # application for 310 inference
   ├─scripts
     ├─run_standalone_train_cpu.sh             # launch standalone training with cpu platform
     ├─run_standalone_train_gpu.sh             # launch standalone training with gpu platform(1p)
     ├─run_distribute_train_gpu.sh             # launch distributed training with gpu platform(8p)
     ├─run_standalone_train.sh                 # launch standalone training with ascend platform(1p)
     ├─run_distribute_train.sh                 # launch distributed training with ascend platform(8p)
+    ├─run_infer_310.sh                        # shell script for 310 inference
     ├─run_eval_cpu.sh                         # launch evaluation with cpu platform
     ├─run_eval_gpu.sh                         # launch evaluation with gpu platform
     └─run_eval.sh                             # launch evaluating with ascend platform
   ├─src
-    ├─config.py                       # parameter configuration
     ├─dataset.py                      # data preprocessing
     ├─inception_v3.py                 # network definition
     ├─loss.py                         # Customized CrossEntropy loss function
     ├─lr_generator.py                 # learning rate generator
+    └─model_utils
+      ├─config.py               # Processing configuration parameters
+      ├─device_adapter.py       # Get cloud ID
+      ├─local_adapter.py        # Get local ID
+      └─moxing_adapter.py       # Parameter processing
+  ├─default_config.yaml             # Training parameter profile(ascend)
+  ├─default_config_cpu.yaml         # Training parameter profile(cpu)
+  ├─default_config_gpu.yaml         # Training parameter profile(gpu)
   ├─eval.py                           # eval net
   ├─export.py                         # convert checkpoint
+  ├─postprogress.py                   # post process for 310 inference
   └─train.py                          # train net
-
 ```
 
 ## [Script Parameters](#contents)
@@ -236,6 +245,35 @@ Evaluation result will be stored in the example path, you can find result like t
 
 ```python
 metric: {'Loss': 1.778, 'Top1-Acc':0.788, 'Top5-Acc':0.942}
+```
+
+## Model Export
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --device_target [DEVICE_TARGET] --file_format[EXPORT_FORMAT]
+```
+
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+## Inference Process
+
+### Usage
+
+Before performing inference, the model file must be exported by export script on the Ascend910 environment.
+
+```shell
+# Ascend310 inference
+sh run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANN_FILE] [DEVICE_ID]
+```
+
+-NOTE: Ascend310 inference use Imagenet dataset . The label of the image is the number of folder which is started from 0 after sorting.
+
+### result
+
+Inference result is saved in current path, you can find result like this in acc.log file.
+
+```python
+accuracy:78.742
 ```
 
 # [Model description](#contents)

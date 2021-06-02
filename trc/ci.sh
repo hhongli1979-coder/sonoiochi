@@ -1,15 +1,12 @@
 branch=`git branch --show-current`
 if [ "$1" = "pr" ]; then
- git fetch upstream master
  repo=upstream/master
 else
- git fetch origin ${branch}
  repo=origin/${branch}
 fi
 list="$(git diff --name-only ${repo} mindspore/lite) "
 list+="$(git diff --name-only ${repo} mindspore/core) "
 list+="$(git diff --name-only ${repo} mindspore/ccsrc)"
-echo "list=${list}"
 if [ -z "${list// }" ]; then
   echo "not change in files"
   exit 0
@@ -17,7 +14,7 @@ fi
 echo "=====CLANG========="
 clang-format --verbose -i $(ls ${list} | grep '**/*\.cc$\|**/*\.c$\|**/*\.h$\|**/*\.cpp$')
 echo "=====CPPCHECK=========="
-cppcheck --quiet --force --enable=style --xml --inline-suppr --xml-version=2  $(ls ${list} | grep -v '**/*\.sh$') 
+cppcheck --quiet --force --enable=style --xml --inline-suppr --xml-version=2  $(ls ${list} | grep '**/*\.cc$\|**/*\.cpp$') 
 echo "=====LIZARD=========="
 lizard -L 100 -C 50 -w ${list}
 echo "=====CPPLINT========="
@@ -38,5 +35,5 @@ echo "===== GIT ====="
 grep "<<< HEAD" ${list}
 
 if [ "$1" = "pr" ]; then
- echo "${list}" > tod_m.add
+ echo "${list}" > ${branch}.add
 fi

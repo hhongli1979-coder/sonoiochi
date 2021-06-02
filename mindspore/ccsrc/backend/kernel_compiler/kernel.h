@@ -35,7 +35,8 @@ enum KernelType : int {
   RT_KERNEL,
   HCCL_KERNEL,
   TBE_KERNEL,
-  HOST_KERNEL
+  HOST_KERNEL,
+  CPU_KERNEL,
 };
 
 namespace kernel {
@@ -121,6 +122,13 @@ struct Address {
   size_t size;
 };
 using AddressPtr = std::shared_ptr<Address>;
+
+// The memory info of kernel launch.
+struct KernelLaunchInfo {
+  std::vector<AddressPtr> inputs_;
+  std::vector<AddressPtr> outputs_;
+  std::vector<AddressPtr> workspaces_;
+};
 
 class KernelMod {
  public:

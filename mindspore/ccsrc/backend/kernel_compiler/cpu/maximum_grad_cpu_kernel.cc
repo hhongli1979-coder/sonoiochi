@@ -34,7 +34,7 @@ void MaximumGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
 }
 
 bool MaximumGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                  const std::vector<kernel::AddressPtr> & /*workspace*/,
+                                  const std::vector<kernel::AddressPtr> &,
                                   const std::vector<kernel::AddressPtr> &outputs) {
   if (dtype_ == kNumberTypeInt32) {
     LaunchKernel<int>(inputs, outputs);
@@ -53,7 +53,7 @@ bool MaximumGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
 }
 
 template <typename T>
-void MaximumGradRecTask(T *x, T *y, T *dout, T *dx, T *dy, size_t dim, size_t x_index, size_t y_index,
+void MaximumGradRecTask(const T *x, const T *y, const T *dout, T *dx, T *dy, size_t dim, size_t x_index, size_t y_index,
                         size_t dout_index, const std::vector<size_t> &x_cargo, const std::vector<size_t> &y_cargo,
                         const std::vector<size_t> &dout_cargo, const std::vector<size_t> &x_shape,
                         const std::vector<size_t> &y_shape, const std::vector<size_t> &dout_shape) {
@@ -113,9 +113,13 @@ void MaximumGradCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, c
 
   size_t x_tensor_len = GetTensorLen(x_shape_);
   size_t y_tensor_len = GetTensorLen(y_shape_);
-  memset(dx_addr, 0, x_tensor_len * sizeof(T));
-  memset(dy_addr, 0, y_tensor_len * sizeof(T));
-
+  size_t x_tensor_size = x_tensor_len * sizeof(T);
+  size_t y_tensor_size = y_tensor_len * sizeof(T);
+  auto res_dx = memset_s(dx_addr, x_tensor_size, 0, x_tensor_size);
+  auto res_dy = memset_s(dy_addr, y_tensor_size, 0, y_tensor_size);
+  if (res_dx != EOK || res_dy != EOK) {
+    MS_LOG(EXCEPTION) << "MaximumGradCPUKernel LaunchKernel task memset failed.";
+  }
   std::vector<size_t> x_shape(dout_shape.size(), 1);
   std::vector<size_t> y_shape(dout_shape.size(), 1);
   std::vector<size_t> x_cargo(dout_shape.size(), 0);

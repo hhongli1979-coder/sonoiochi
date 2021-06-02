@@ -36,6 +36,8 @@ from mindspore.profiler.parser.integrator import Integrator
 from mindspore.profiler.parser.integrator import GpuTimelineGenerator, AscendTimelineGenerator
 from mindspore.profiler.parser.memory_usage_parser import MemoryUsageParser
 from mindspore.profiler.parser.minddata_parser import MinddataParser
+from mindspore.profiler.parser.minddata_analyzer import MinddataProfilingAnalyzer
+from mindspore.profiler.parser.flops_parser import FlopsParser
 from mindspore.profiler.parser.minddata_pipeline_parser import \
     MinddataPipelineParser
 from mindspore.profiler.parser.optime_parser import OPComputeTimeParser
@@ -97,6 +99,8 @@ class Profiler:
         ...
         ...     # Init Profiler
         ...     # Note that the Profiler should be initialized after context.set_context and before model.train
+        ...     # If you are running in parallel mode on Ascend, the Profiler should be initialized before HCCL
+        ...     # initialized.
         ...     profiler = Profiler()
         ...
         ...     # Train Model
@@ -238,6 +242,10 @@ class Profiler:
         aicpu_data_parser = DataPreProcessParser(source_path, output_data_preprocess_aicpu)
         aicpu_data_parser.execute()
 
+        # get op FLOPs from aicore.data.x.slice.0 file, and compute FLOPS, write output_op_flops_x.txt
+        flops_parser = FlopsParser(source_path, self._output_path, op_task_dict, self._dev_id)
+        flops_parser.execute()
+
         # Parsing minddata AICPU profiling
         MinddataParser.execute(source_path, self._output_path, self._dev_id)
 
@@ -245,6 +253,14 @@ class Profiler:
         try:
             pipeline_parser = MinddataPipelineParser(self._output_path, self._dev_id, self._output_path)
             pipeline_parser.parse()
+        except ProfilerException as err:
+            logger.warning(err.message)
+
+        # Analyze minddata information
+        try:
+            md_analyzer = MinddataProfilingAnalyzer(self._output_path, self._device_target, self._dev_id,
+                                                    self._output_path)
+            md_analyzer.analyze()
         except ProfilerException as err:
             logger.warning(err.message)
 
@@ -288,6 +304,14 @@ class Profiler:
         try:
             pipeline_parser = MinddataPipelineParser(self._output_path, self._dev_id, self._output_path)
             pipeline_parser.parse()
+        except ProfilerException as err:
+            logger.warning(err.message)
+
+        # Analyze minddata information
+        try:
+            md_analyzer = MinddataProfilingAnalyzer(self._output_path, self._device_target, self._dev_id,
+                                                    self._output_path)
+            md_analyzer.analyze()
         except ProfilerException as err:
             logger.warning(err.message)
 
@@ -394,7 +418,7 @@ class Profiler:
         min_cycle_counter = min(aicpu_parser.min_cycle_counter, optime_parser.min_cycle_counter)
         timeline_analyser.init_timeline(all_reduce_info, framework_info, aicpu_info,
                                         min_cycle_counter, source_path)
-        size_limit = 20 * 1024 * 1024  # 20MB
+        size_limit = 100 * 1024 * 1024  # 100MB
         timeline_analyser.write_timeline(size_limit)
         timeline_analyser.write_timeline_summary()
 

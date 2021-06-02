@@ -16,19 +16,21 @@
 #ifndef MINDSPORE_LITE_SRC_TRAIN_OPTIMIZER_KERNEL_H_
 #define MINDSPORE_LITE_SRC_TRAIN_OPTIMIZER_KERNEL_H_
 #include <vector>
+#include <cmath>
+#include <cfloat>
 #include "src/lite_kernel.h"
 #include "include/errorcode.h"
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
-
+using mindspore::lite::RET_OUT_OF_TENSOR_RANGE;
 namespace mindspore::kernel {
 
-class OptimizerKernel : public LiteKernel {
+class OptimizerKernel : public InnerKernel {
  public:
   OptimizerKernel() = default;
   OptimizerKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                   const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx, int lr_idx, int grad_idx)
-      : LiteKernel(parameter, inputs, outputs, ctx), lr_idx_(lr_idx), grad_idx_(grad_idx) {}
+      : InnerKernel(parameter, inputs, outputs, ctx), lr_idx_(lr_idx), grad_idx_(grad_idx) {}
   ~OptimizerKernel() = default;
 
   enum class WeightUpdateMode { NORMAL, VIRTUAL_BATCH };
@@ -100,7 +102,31 @@ class OptimizerKernel : public LiteKernel {
 
   int Eval() override {
     OptimizerStep();
-    return LiteKernel::Eval();
+    return InnerKernel::Eval();
+  }
+
+  int PreProcess() override {
+    auto ret = InnerKernel::PreProcess();
+    if (ret != RET_OK) {
+      return ret;
+    }
+
+    auto t = in_tensors_.at(grad_idx_);
+    auto gradient = reinterpret_cast<float *>(t->data_c());
+    int length = in_tensors_.at(grad_idx_)->ElementsNum();
+    auto is_scale = t->IsScale();
+    auto scale = t->get_scale();
+    if (is_scale) {
+      t->set_scale(1.0f / scale);
+      for (int i = 0; i < length; ++i) {
+        gradient[i] *= (1.0f / scale);
+        if (std::isnan(gradient[i]) || std::isinf(gradient[i])) {
+          MS_LOG(INFO) << "optimizer grad is nan or inf";
+          return RET_OUT_OF_TENSOR_RANGE;
+        }
+      }
+    }
+    return RET_OK;
   }
 
  protected:
@@ -110,6 +136,7 @@ class OptimizerKernel : public LiteKernel {
   int grad_idx_ = 0;
   float *grad_sum_ = nullptr;
   bool valid_grad_sum_ = false;
+  float scale_ = 1.0f;
 
  private:
   WeightUpdateMode weight_update_mod_ = WeightUpdateMode::NORMAL;

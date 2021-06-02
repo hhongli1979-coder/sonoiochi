@@ -166,7 +166,7 @@ def check_pad_end(method):
 
         if pad_value is not None:
             type_check(pad_value, (str, float, bool, int, bytes), "pad_value")
-        type_check(pad_shape, (list,), "pad_end")
+        type_check(pad_shape, (list,), "pad_shape")
 
         for dim in pad_shape:
             if dim is not None:
@@ -271,8 +271,9 @@ def check_random_apply(method):
 
         for i, transform in enumerate(transforms):
             if str(transform).find("c_transform") >= 0:
-                raise ValueError("transforms[{}] is not a py transforms. Should not use a c transform in py transform" \
-                                 .format(i))
+                raise ValueError(
+                    "transforms[{}] is not a py transforms. Should not use a c transform in py transform" \
+                        .format(i))
 
         if prob is not None:
             type_check(prob, (float, int,), "prob")
@@ -293,8 +294,9 @@ def check_transforms_list(method):
         type_check(transforms, (list,), "transforms")
         for i, transform in enumerate(transforms):
             if str(transform).find("c_transform") >= 0:
-                raise ValueError("transforms[{}] is not a py transforms. Should not use a c transform in py transform" \
-                                 .format(i))
+                raise ValueError(
+                    "transforms[{}] is not a py transforms. Should not use a c transform in py transform" \
+                        .format(i))
         return method(self, *args, **kwargs)
 
     return new_method

@@ -18,15 +18,15 @@ ${adb} -s ${device_id} shell "mkdir -p ${work_dir}"
 #push application
 ${adb} -s ${device_id} push ${app_path} ${work_dir}
 #push input data
-${adb} -s ${device_id} push "${in_folder}/${model_name}_input1.bin" ${work_dir}
-${adb} -s ${device_id} push "${in_folder}/${model_name}_input2.bin" ${work_dir}
-${adb} -s ${device_id} push "${in_folder}/${model_name}_output1.bin" ${work_dir}
+${adb} -s ${device_id} push ${in_folder}/${model_name}_input*.bin ${work_dir}
+${adb} -s ${device_id} push ${in_folder}/${model_name}_output*.bin ${work_dir}
 #push model
 ${adb} -s ${device_id} push ${model_path} ${work_dir}
 #push libraries
+${adb} -s ${device_id} push ${base}/mindspore/lite/build/src/registry/libmslite_kernel_reg.so ${work_dir}
 ${adb} -s ${device_id} push ${base}/mindspore/lite/build/src/libmindspore-lite-train.so ${work_dir}
 ${adb} -s ${device_id} push ${base}/mindspore/lite/build//minddata/libminddata-lite.so ${work_dir}
-${adb} -s ${device_id} push ${base}/./mindspore/lite/build/_deps/jpeg_turbo-src/_build/libjpeg.so ${work_dir}
+${adb} -s ${device_id} push ${base}/mindspore/lite/build/_deps/jpeg_turbo-src/_build/libjpeg.so ${work_dir}
 ${adb} -s ${device_id} push ${base}/mindspore/lite/build/_deps/jpeg_turbo-src/_build/libturbojpeg.so ${work_dir}
 
 ${adb} -s ${device_id} push /opt/tools/hwhiai-ddk-100.500.010.010/sample/huawei-hiaifoundation-ironline-android-cpp-demo/IR_Demo_Soure_Code/app/libs/arm64-v8a/libhiai.so ${work_dir}
@@ -37,10 +37,10 @@ adb_cmd=$(cat <<-ENDM
         LD_LIBRARY_PATH=. ./benchmark_train \
         --epochs=${epoch_num} \
         --modelFile=${model_name}_train.ms \
-        --inDataFile=${model_name}_input1.bin,${model_name}_input2.bin \
+        --inDataFile=${model_name}_input \
         --expectedDataFile=${model_name}_output \
         --exportFile="" \
-        --timeProfiling=false \
+        --timeProfiling=true \
         --layerCheckSum=false \
 	      --enableFp16=${enableFp16} \
         --inferenceFile="${inference}" \
@@ -52,22 +52,26 @@ ${adb} -s ${device_id} shell "${adb_cmd}"
 }
 
 function run_arm_lock() {
+    if [ "$device_id" = "66J0218B22000854" ]; then
     (
         echo "wait for lock..."
         flock --verbose 200
         run_arm
     ) 200> /var/lock/mylock
+    else
+    run_arm
+    fi
 }
 
 
 function run_pc() {
-   if [ "${save_inference}" = "1" ]]; then
+   if [ "${save_inference}" = "1" ]; then
    inference=${base}/mindspore/lite/test/benchmark_train_test/${model_name}_infer
    fi
    ${debug} ${app_path} \
    --epochs=${epoch_num} \
    --modelFile=${model_path} \
-   --inDataFile="${in_folder}/${model_name}_input1.bin,${in_folder}/${model_name}_input2.bin" \
+   --inDataFile="${in_folder}/${model_name}_input" \
    --expectedDataFile="${in_folder}/${model_name}_output" \
    --layerCheckSum=true \
    --timeProfiling=true \

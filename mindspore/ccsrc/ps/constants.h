@@ -24,6 +24,7 @@
 #include <memory>
 #include <map>
 #include <string>
+#include <functional>
 
 #include "ps/core/communicator/request_process_result_code.h"
 
@@ -35,6 +36,7 @@ constexpr char kEnvPServerNum[] = "MS_SERVER_NUM";
 constexpr char kEnvWorkerNum[] = "MS_WORKER_NUM";
 constexpr char kEnvSchedulerHost[] = "MS_SCHED_HOST";
 constexpr char kEnvSchedulerPort[] = "MS_SCHED_PORT";
+constexpr char kEnvSchedulerManagePort[] = "MS_SCHED_MANAGE_PORT";
 
 constexpr char kCommTypeOfIBVerbs[] = "ibverbs";
 constexpr char kRoleOfPServer[] = "server";
@@ -54,7 +56,8 @@ constexpr char kSparseLazyAdamOp[] = "LazyAdam";
 constexpr char kSparseFtrlOp[] = "FTRL";
 
 constexpr char kCertificateChain[] = "server.crt";
-constexpr char kPrivateKey[] = "server.key.unsecure";
+constexpr char kPrivateKey[] = "server.key";
+constexpr char kCAcrt[] = "ca.crt";
 
 constexpr int64_t kInitWeightsCmd = 10;
 constexpr int64_t kInitWeightToOptimIdCmd = 11;
@@ -75,6 +78,15 @@ constexpr int64_t kInvalidID = -1;
 constexpr uint32_t kMaxMessageSize = static_cast<uint32_t>(100 * (uint32_t(1) << 20));
 constexpr char kServerNum[] = "server_num";
 constexpr char kWorkerNum[] = "worker_num";
+constexpr char kNodesIds[] = "node_ids";
+
+constexpr int64_t kSubmitTaskIntervalInMs = 1;
+constexpr int64_t kMaxTaskNum = 10240;
+constexpr int64_t kSubmitTimeOutInMs = 30000;
+constexpr int64_t kRetryCount = 60;
+constexpr int64_t kRetryIntervalInMs = 10;
+
+constexpr int64_t kThreadNum = 32;
 
 using DataPtr = std::shared_ptr<unsigned char[]>;
 using VectorPtr = std::shared_ptr<std::vector<unsigned char>>;
@@ -94,6 +106,8 @@ using InputsShapePtr = std::shared_ptr<std::vector<std::shared_ptr<std::vector<s
 constexpr size_t INDEX_NOT_SEND = UINT_MAX;
 using OptimOriginIdx = std::map<std::string, size_t>;
 using OptimPSSendIdx = std::map<std::string, size_t>;
+
+using EventCallback = std::function<void(void)>;
 
 const OptimOriginIdx kMomentumOriginIdx = {{"weight", 0}, {"accum", 1}, {"lr", 2}, {"grad", 3}, {"momentum", 4}};
 const OptimPSSendIdx kMomentumPSSendIdx = {

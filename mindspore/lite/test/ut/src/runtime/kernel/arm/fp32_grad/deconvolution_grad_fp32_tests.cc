@@ -98,7 +98,7 @@ TEST_F(TestDeConvolutionGradFp32, DeConvFp32FilterGrad) {
   ASSERT_NE(creator, nullptr);
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(conv_param), &context, desc);
   ASSERT_NE(kernel, nullptr);
-  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->workspace_size());
+  kernel->AllocWorkspace();
 
   // warm up loop
   for (int i = 0; i < 3; i++) {
@@ -131,7 +131,7 @@ TEST_F(TestDeConvolutionGradFp32, DeConvFp32FilterGrad) {
   dw_tensor.set_data(nullptr);
   x_tensor.set_data(nullptr);
   dy_tensor.set_data(nullptr);
-  mindspore::kernel::LiteKernel::FreeWorkspace();
+
   MS_LOG(INFO) << "TestDeConvolutionGradFp32 Filter Grad passed";
 }
 
@@ -204,7 +204,7 @@ TEST_F(TestDeConvolutionGradFp32, DeConvFp32Dilation2FilterGrad) {
   ASSERT_NE(creator, nullptr);
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(conv_param), &context, desc);
   ASSERT_NE(kernel, nullptr);
-  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->workspace_size());
+  kernel->AllocWorkspace();
   for (int i = 0; i < 3; i++) {
   }
 
@@ -234,7 +234,6 @@ TEST_F(TestDeConvolutionGradFp32, DeConvFp32Dilation2FilterGrad) {
   dw_tensor.set_data(nullptr);
   x_tensor.set_data(nullptr);
   dy_tensor.set_data(nullptr);
-  mindspore::kernel::LiteKernel::FreeWorkspace();
   MS_LOG(INFO) << "TestDeConvolutionGradFp32 Filter Grad passed";
 }
 
@@ -310,7 +309,7 @@ TEST_F(TestDeConvolutionGradFp32, DeConvFp32Dilation2Group3FilterGrad) {
   ASSERT_NE(creator, nullptr);
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(conv_param), &context, desc);
   ASSERT_NE(kernel, nullptr);
-  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->workspace_size());
+  kernel->AllocWorkspace();
 
   // warm up loop
   for (int i = 0; i < 3; i++) {
@@ -340,7 +339,6 @@ TEST_F(TestDeConvolutionGradFp32, DeConvFp32Dilation2Group3FilterGrad) {
   dw_tensor.set_data(nullptr);
   x_tensor.set_data(nullptr);
   dy_tensor.set_data(nullptr);
-  mindspore::kernel::LiteKernel::FreeWorkspace();
   MS_LOG(INFO) << "TestDeConvolutionGradFp32 Filter Grad passed";
 }
 
@@ -413,7 +411,7 @@ TEST_F(TestDeConvolutionGradFp32, DeConvFp32Dilation2Group3Stride1FilterGrad) {
   ASSERT_NE(creator, nullptr);
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(conv_param), &context, desc);
   ASSERT_NE(kernel, nullptr);
-  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->workspace_size());
+  kernel->AllocWorkspace();
 
   // warm up loop
   for (int i = 0; i < 3; i++) {
@@ -446,7 +444,6 @@ TEST_F(TestDeConvolutionGradFp32, DeConvFp32Dilation2Group3Stride1FilterGrad) {
   dw_tensor.set_data(nullptr);
   x_tensor.set_data(nullptr);
   dy_tensor.set_data(nullptr);
-  mindspore::kernel::LiteKernel::FreeWorkspace();
   MS_LOG(INFO) << "TestDeConvolutionGradFp32 Filter Grad passed";
 }
 
@@ -519,7 +516,7 @@ TEST_F(TestDeConvolutionGradFp32, DeConvFp32Dilation2Group2Stride2FilterGrad) {
   ASSERT_NE(creator, nullptr);
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(conv_param), &context, desc);
   ASSERT_NE(kernel, nullptr);
-  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->workspace_size());
+  kernel->AllocWorkspace();
 
   // warm up loop
   for (int i = 0; i < 3; i++) {
@@ -552,7 +549,6 @@ TEST_F(TestDeConvolutionGradFp32, DeConvFp32Dilation2Group2Stride2FilterGrad) {
   dw_tensor.set_data(nullptr);
   x_tensor.set_data(nullptr);
   dy_tensor.set_data(nullptr);
-  mindspore::kernel::LiteKernel::FreeWorkspace();
   MS_LOG(INFO) << "TestDeConvolutionGradFp32 Filter Grad passed";
 }
 
@@ -629,7 +625,7 @@ TEST_F(TestDeConvolutionGradFp32, DeConvFp32Dilation2Group12Stride2FilterGrad) {
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(conv_param), &context, desc);
   ASSERT_NE(kernel, nullptr);
 
-  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->workspace_size());
+  kernel->AllocWorkspace();
 
   // warm up loop
   for (int i = 0; i < 3; i++) {
@@ -659,7 +655,6 @@ TEST_F(TestDeConvolutionGradFp32, DeConvFp32Dilation2Group12Stride2FilterGrad) {
   dw_tensor.set_data(nullptr);
   x_tensor.set_data(nullptr);
   dy_tensor.set_data(nullptr);
-  mindspore::kernel::LiteKernel::FreeWorkspace();
   MS_LOG(INFO) << "TestDeConvolutionGradFp32 Filter Grad passed";
 }
 

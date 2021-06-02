@@ -20,9 +20,12 @@
 #include <utility>
 #include <vector>
 #include <map>
+#include <memory>
 #include "src/sub_graph_kernel.h"
 #include "src/inner_context.h"
 #include "include/model.h"
+#include "src/schedeler_cb.h"
+
 #if SUPPORT_NPU
 #include "src/runtime/agent/npu/optimizer/npu_pass_manager.h"
 #endif
@@ -45,27 +48,33 @@ class Scheduler {
   ~Scheduler() = default;
 
   int Schedule(std::vector<kernel::LiteKernel *> *dst_kernels);
+  void SetupSchedulerCb(std::unique_ptr<SchedulerCb> cb) { sched_cb_ = std::move(cb); }
 
  private:
   void FindNodeInoutTensors(const lite::Model::Node &node, std::vector<Tensor *> *inputs,
                             std::vector<Tensor *> *outputs);
   // infer shape for a partial node
-  int InferPartialShape(const lite::Model::Node *node, bool *infer_shape_interrupt);
+  int InferPartialShape(const lite::Model::Node *node);
   // infer shape for a node
-  int InferNodeShape(const lite::Model::Node *node, bool *infer_shape_interrupt);
+  int InferNodeShape(const lite::Model::Node *node);
   // infer shape for a subgraph
-  int InferSubGraphShape(size_t subgraph_index, bool *infer_shape_interrupt);
+  int InferSubGraphShape(size_t subgraph_index);
 
   // schedule a node to kernel according to context and kernels registered
   kernel::LiteKernel *FindBackendKernel(const std::vector<Tensor *> &in_tensors,
                                         const std::vector<Tensor *> &out_tensors, const Model::Node *node,
                                         TypeId prefer_data_type = kTypeUnknown);
-  kernel::LiteKernel *FindCpuKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                                    OpParameter *op_parameter, const kernel::KernelKey &desc, TypeId kernel_data_type);
-  kernel::LiteKernel *FindGpuKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                                    OpParameter *op_parameter, const kernel::KernelKey &desc);
-  kernel::LiteKernel *FindNpuKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                                    OpParameter *op_parameter, const kernel::KernelKey &desc);
+
+  int FindCpuKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
+                    OpParameter *op_parameter, const kernel::KernelKey &desc, TypeId kernel_data_type,
+                    kernel::LiteKernel **kernel);
+  int FindGpuKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
+                    OpParameter *op_parameter, const kernel::KernelKey &desc, kernel::LiteKernel **kernel);
+  int FindNpuKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
+                    OpParameter *op_parameter, const kernel::KernelKey &desc, kernel::LiteKernel **kernel);
+
+  int FindProviderKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
+                         const Model::Node *node, TypeId data_type, kernel::LiteKernel **kernel);
   // schedule a partial node to a subgraph_kernel
   kernel::LiteKernel *SchedulePartialToKernel(const lite::Model::Node *src_node);
   // schedule a node to a kernel
@@ -104,8 +113,6 @@ class Scheduler {
 
   int RunPass(std::vector<kernel::LiteKernel *> *dst_kernels);
 
-  bool IsFp16TrainingKernel(const Model::Node *node);
-
  protected:
   const InnerContext *context_ = nullptr;
   Model *src_model_ = nullptr;
@@ -117,6 +124,7 @@ class Scheduler {
   std::vector<size_t> graph_output_node_indexes_;
   std::map<int, OpParameter *> op_parameters_;
   bool is_train_session_ = false;
+  std::unique_ptr<SchedulerCb> sched_cb_;
 };
 }  // namespace mindspore::lite
 
