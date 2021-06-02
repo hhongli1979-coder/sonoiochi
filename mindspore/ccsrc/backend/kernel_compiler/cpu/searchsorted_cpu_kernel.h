@@ -31,15 +31,13 @@ class SearchSortedCPUKernel : public CPUKernel {
 
   void InitKernel(const CNodePtr &kernel_node) override;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> & /*workspace*/,
+  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs) override;
 
  private:
   const S *CustomizedLowerBound(const S *seq_start, const S *seq_end, const S key);
-  void CheckShape(const CNodePtr &kernel_node);
   void CheckParam(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
-  bool out_int32_{false};
   bool right_{false};
   std::vector<size_t> sequence_shape_;
   std::vector<size_t> values_shape_;

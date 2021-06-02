@@ -33,9 +33,7 @@ void SearchSortedCPUKernel<S, T>::InitKernel(const CNodePtr &kernel_node) {
   right_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, "right");
   sequence_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
   values_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  output_shape_ = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
   search_len = sequence_shape_.back();
-  CheckShape(kernel_node);
 }
 
 template <typename S, typename T>
@@ -53,8 +51,9 @@ const S *SearchSortedCPUKernel<S, T>::CustomizedLowerBound(const S *seq_start, c
 
 template <typename S, typename T>
 bool SearchSortedCPUKernel<S, T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                         const std::vector<kernel::AddressPtr> & /*workspace*/,
+                                         const std::vector<kernel::AddressPtr> &,
                                          const std::vector<kernel::AddressPtr> &outputs) {
+  CheckParam(inputs, outputs);
   auto sequence = reinterpret_cast<S *>(inputs[0]->addr);
   auto values = reinterpret_cast<S *>(inputs[1]->addr);
   auto output = reinterpret_cast<T *>(outputs[0]->addr);
@@ -71,20 +70,6 @@ bool SearchSortedCPUKernel<S, T>::Launch(const std::vector<kernel::AddressPtr> &
   };
   CPUKernelUtils::ParallelFor(task, elem_num);
   return true;
-}
-
-template <typename S, typename T>
-void SearchSortedCPUKernel<S, T>::CheckShape(const CNodePtr &kernel_node) {
-  std::vector<size_t> sequence_dims = sequence_shape_;
-  std::vector<size_t> values_dims = values_shape_;
-  size_t dim_num = sequence_dims.size();
-  sequence_dims.pop_back();
-  values_dims.pop_back();
-  if (sequence_dims != values_dims && dim_num != 1) {
-    MS_LOG(EXCEPTION) << "Sorted sequence should be 1 dimensional or has all but the last dimesion matching "
-                      << "the dimensions of values, but we got sorted sequence's dimensions: " << sequence_shape_
-                      << " and values' dimensions: " << values_shape_;
-  }
 }
 
 template <typename S, typename T>

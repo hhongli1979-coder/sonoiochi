@@ -5293,6 +5293,7 @@ class Range(PrimitiveWithCheck):
         validator.check_tensors_dtypes_same_and_valid(inputs, valid_dtypes, self.name)
 
     def infer_value(self, start_value, limit_value, delat_value):
+        """Infer the value of input for Range."""
         if start_value is not None and limit_value is not None and delat_value is not None:
             start = np.asscalar(start_value.asnumpy())
             limit = np.asscalar(limit_value.asnumpy())
@@ -5300,9 +5301,45 @@ class Range(PrimitiveWithCheck):
             return Tensor(np.arange(start, limit, delat), dtype=start_value.dtype)
         return None
 
+class MaskedSelect(PrimitiveWithCheck):
+    """
+    Returns a new 1-D Tensor which indexes the input tensor according to the boolean mask.
+
+    Inputs:
+        - **x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        - **mask** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+
+    Outputs:
+        Tensor, the shape of tensor is the same as `input_x`, :math:`(x_1, x_2, ..., x_R)`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1, 2, 3, 4]), mindspore.int64)
+        >>> mask = Tensor(np.array([1, 0, 1, 0]), mindspore.bool)
+        >>> output = ops.MaskedSelect()(x, mask)
+        >>> print(output)
+        [1 3]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['x', 'mask'], outputs=['output'])
+
+    def check_shape(self, x_shape, mask_shape):
+        get_broadcast_shape(x_shape, mask_shape, self.name)
+
+    def check_dtype(self, x_dtype, mask_dtype):
+        validator.check_tensor_dtype_valid('mask', mask_dtype, [mstype.bool_], self.name)
+
 class SearchSorted(PrimitiveWithInfer):
     """
-    The definition of the SearchSorted primitive.
+    Find the indices from the innermost dimension of `sequence` such that the order of the innermost dimension
+    within `sequence` would be preserved when the corresponding values in `values` were inserted before the indices.
 
     Args:
         out_int32 (bool): Output datatype. Optional. If True, the output datatype will be int32;
@@ -5339,8 +5376,14 @@ class SearchSorted(PrimitiveWithInfer):
         self.right = validator.check_value_type("right", right, [bool], self.name)
         self.init_prim_io_names(inputs=['sequence', 'values'], outputs=['positions'])
 
-    def infer_shape(self, sequence, values):
-        return values
+    def infer_shape(self, sequence_shape, values_shape):
+        if len(sequence_shape) != 1 and sequence_shape[:-1] != values_shape[:-1]:
+            raise ValueError(f"Sequence should be 1 dimensional or has all but the last dimension matching "
+                             f" the dimensions of values, but got sequence's dimensions: {sequence_shape} "
+                             f"and values' dimensions: {values_shape}.")
+        return values_shape
 
-    def infer_dtype(self, sequence, values):
+    def infer_dtype(self, sequence_dtype, values_dtype):
+        args = {"sequence_dtype": sequence_dtype, "values_dtype": values_dtype}
+        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
         return mstype.tensor_type(mstype.int32) if self.out_int32 else mstype.tensor_type(mstype.int64)
