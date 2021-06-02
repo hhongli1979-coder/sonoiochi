@@ -79,10 +79,11 @@ class TensorStrideUpdateGpuKernel : public GpuKernel {
     slice_ = GetAttr<std::vector<int64_t>>(kernel_node, "slice");
     dim_ = GetAttr<std::vector<int64_t>>(kernel_node, "dim");
 
-    if (dim_.size() + 1 != input_shapes_.size()) {
-      MS_LOG(EXCEPTION) << "Invalid input_shape:" << input_shapes_ << " dim:" << dim_;
+    if (dim_.size() + update_shapes_.size() != input_shapes_.size()) {
+      MS_LOG(EXCEPTION) << "Invalid input_shape:" << input_shapes_
+                        << " dim:" << dim_ << " update shape:" << update_shapes_;
     }
-    if (slice_.size() != 2 || slice_[0] > slice_[1]) {
+    if (slice_.size() != 3 || slice_[0] > slice_[1]) {
       MS_LOG(EXCEPTION) << "Invalid slice:" << slice_;
     }
 
@@ -104,7 +105,7 @@ class TensorStrideUpdateGpuKernel : public GpuKernel {
     }
     offset_ += slice_[0];
 
-    copy_size_ = static_cast<size_t>(slice_[1] - slice_[0]) * sizeof(T);
+    copy_size_ = std::accumulate(update_shapes_.begin(), update_shapes_.end(), sizeof(T), std::multiplies<size_t>());
     return true;
   }
 

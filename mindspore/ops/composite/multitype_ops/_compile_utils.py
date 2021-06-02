@@ -21,6 +21,7 @@ from ...composite import base
 from ....common.tensor import Tensor
 from ....common import dtype as mstype
 from ....common._register_for_tensor import tensor_operator_registry
+import itertools
 
 hyper_map = base.HyperMap()
 stack = P.Stack(axis=-1)
@@ -464,6 +465,50 @@ def _generate_indices_from_tuple_of_tensor(tuple_index, op_name):
     indices = stack(new_broadcast_tensors)
     return indices
 
+def _copy_continus_data_to_tensor(data, value, tuple_index, op_name, fancy_position):
+    last_slice = None
+    data_shape = F.shape(data)
+    indexes_types = hyper_map(F.typeof, tuple_index)
+    slice_positions, _, _, int_positions, _, tensor_positions, sequence_positions = \
+        const_utils.get_pos_of_indexes_types(indexes_types, op_name)
+    tuple_index_new, slice_shapes = (), ()
+
+    tuple_last_index = len(tuple_index) - 1
+    for i, (index, dim_size) in enumerate(zip(tuple_index, data_shape)):
+        if i in int_positions:
+            int_index = const_utils.check_range(index, dim_size)
+            tensor_index = [int_index]
+            tuple_index_new += (tensor_index,)
+            tensor_positions += (i,)
+        elif i in sequence_positions:
+            tensor_index = const_utils.sequence_to_index(index, dim_size)
+            tuple_index_new += (tensor_index,)
+            tensor_positions += (i,)
+        elif i in tensor_positions:
+            const_utils.check_type_valid(F.dtype(index), mstype.int_type, op_name)
+            tensor_index = F.cast(index, mstype.int64)
+            tuple_index_new += ([tensor_index.asnumpy().tolist()],)
+        elif i in slice_positions:
+            start, stop, step = const_utils.normalize_slice(index, dim_size)
+            if const_utils.check_slice_empty(start, stop, step):
+                return False
+
+            if i == tuple_last_index:
+                last_slice = (start, stop, step)
+            else:
+                slice_ele_list_index = const_utils.transform_slice_to_ele_list(index, dim_size)
+                slice_shapes += (len(slice_ele_list_index),)
+                tuple_index_new += (slice_ele_list_index,)
+
+    if last_slice is not None:
+        dims = itertools.product(*tuple_index_new)
+        for dim in dims:
+            data = P.TensorStrideUpdate(dim, last_slice)(data, value)
+    else:
+        """debug"""
+        raise ValueError("Not support")
+
+    return data
 
 def _generate_indices_from_tuple(data, tuple_index, op_name, fancy_position):
     """Generate an indices tensor from a tuple that contains slice, int, ellipsis, tensor."""
@@ -674,12 +719,8 @@ def tensor_setitem_by_slice_with_tensor(data, input_slice, value):
     check_result = const_utils.check_tensor_setitem_index(input_slice)
     if check_result:
         data_shape = F.shape(data)
-        indices = const_utils.slice2indices(input_slice, data_shape)
-        if indices is False:
-            return data
-        value_shape = const_utils.tuple_slice(F.shape(indices), None, -1)
-        value = _broadcast(value_shape, value)
-        result = F.tensor_scatter_update(data, indices, value.astype(F.dtype(data)))
+        start, stop, step = const_utils.normalize_slice(input_slice, data_shape[0])
+        result = P.TensorStrideUpdate([], (start, stop, step))(data, value)
     return result
 
 
@@ -707,9 +748,7 @@ def tensor_setitem_by_tuple_with_tensor(data, tuple_index, value):
     if contain_type == const_utils.ALL_TENSOR:
         indices = _generate_indices_from_tuple_of_tensor(tuple_index, op_name)
     else:
-        indices = _generate_indices_from_tuple(data, tuple_index, op_name, idx_advanced)
-        if indices is False:
-            return data
+        return _copy_continus_data_to_tensor(data, value, tuple_index, op_name, idx_advanced)
     updates = _generate_updates_from_tensor(data, indices, value, const_utils.SET_ITEM_BY_TUPLE_OF_TENSOR)
     return F.tensor_scatter_update(data, indices, updates)
 
