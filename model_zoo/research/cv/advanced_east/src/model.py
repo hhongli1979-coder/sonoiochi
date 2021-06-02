@@ -22,7 +22,7 @@ from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 from mindspore.ops import ResizeNearestNeighbor
 from mindspore import Tensor, ParameterTuple, Parameter
-from mindspore.common.initializer import initializer
+from mindspore.common.initializer import initializer, TruncatedNormal
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 import numpy as np
 
@@ -73,8 +73,9 @@ class AdvancedEast(nn.Cell):
         if self.device_target == 'GPU':
 
             self.vgg16 = vgg16()
-            param_dict = load_checkpoint(cfg.vgg_weights)
-            load_param_into_net(self.vgg16, param_dict)
+            if args.is_train:
+                param_dict = load_checkpoint(cfg.vgg_weights)
+                load_param_into_net(self.vgg16, param_dict)
 
             self.bn1 = nn.BatchNorm2d(1024, momentum=0.99, eps=1e-3)
             self.conv1 = nn.Conv2d(1024, 128, 1, weight_init='XavierUniform', has_bias=True)
@@ -135,9 +136,9 @@ class AdvancedEast(nn.Cell):
                     out_channels, in_channels, filter_size, _ = filters.shape
                     self.conv2d = P.Conv2D(out_channels, filter_size, pad_mode='same', mode=1)
                     self.bias_add = P.BiasAdd()
-                    self.weight = Parameter(initializer(filters, [out_channels, in_channels, filter_size, filter_size]),
+                    self.weight = Parameter(initializer(filters if args.is_train else TruncatedNormal(), [out_channels, in_channels, filter_size, filter_size]),
                                             name='weight')
-                    self.bias = Parameter(initializer(conv_biases, [out_channels]), name='bias')
+                    self.bias = Parameter(initializer(conv_biases if args.is_train else TruncatedNormal(), [out_channels]), name='bias')
                     self.relu = P.ReLU()
                     self.gn = nn.GroupNorm(32, out_channels)
 
