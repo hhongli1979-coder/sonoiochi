@@ -20,14 +20,30 @@ from mindspore.nn.cell import Cell
 from mindspore.nn.optim import Optimizer
 from mindspore.common import Tensor, Parameter
 from mindspore.common import dtype as mstype
+from mindspore.nn.optim import LARS
 
 __all__ = ['CONTINUOUS_STRATEGY', 'INTERVAL_STRATEGY',
            'split_parameters_groups', 'generate_freeze_index_sequence',
-           'FreezeOpt']
+           'FreezeOpt', 'ParameterSplitGroup']
 
 CONTINUOUS_STRATEGY = 0
 INTERVAL_STRATEGY = 1
 
+class ParameterSplitGroup:
+    def __init__(self):
+        self._parameter_indices = 1
+
+    def assign_parameter_group(self, parameters):
+        if not isinstance(parameters, (list, tuple)) or not parameters:
+            return parameters
+        
+        parameter_len = len(parameters)
+        split_parameter_index = parameter_len // 2
+        for i in range(parameter_len):
+            if i == split_parameter_index:
+                self._parameter_indices += 1
+            parameters[i].comm_fusion = self._parameter_indices
+        return parameters
 
 def split_parameters_groups(net, freeze_para_groups_number):
     """Split parameter groups for gradients freezing training."""
@@ -50,9 +66,9 @@ def split_parameters_groups(net, freeze_para_groups_number):
     return freeze_grouped_params
 
 
-def generate_freeze_index_sequence(parameter_groups_number, freeze_strategy, freeze_p, steps_per_epoch, max_epoch):
+def generate_freeze_index_sequence(parameter_groups_number, freeze_strategy, freeze_p, total_steps):
     """Generate index sequence for gradient freezing training."""
-    total_step = steps_per_epoch * max_epoch * 1.01
+    total_step = total_steps * 1.01
     # local continuous freezing training strategy, as '00001234'
     if freeze_strategy == CONTINUOUS_STRATEGY:
         zero_cnt = int(freeze_p * (parameter_groups_number - 1) / (1 - freeze_p) + 0.5)
@@ -99,8 +115,15 @@ class FreezeOpt(Cell):
         if train_strategy is not None and train_parameter_groups is None:
             raise ValueError("When the 'train_strategy' is specified, the value of 'train_parameter_groups' "
                              "must also be specified")
-        opt_class = type(opt)
-        opt_init_args = opt.init_args
+        if isinstance(opt, LARS):
+            self.is_lars = True
+            self.opt_class = type(opt.opt)
+            self.opt_init_args = opt.opt.init_args
+            self.lars_init_args = opt.init_args
+        else:
+            self.is_lars = False
+            self.opt_class = type(opt)
+            self.opt_init_args = opt.init_args
         self.opts = []
 
         if train_parameter_groups is None:
@@ -108,7 +131,7 @@ class FreezeOpt(Cell):
             step = 6
             parameters = opt.parameters
             para_groups = (parameters[(i * step):] for i in range(groups_num))
-            self.opts = [opt_class(params=params, **opt_init_args) for params in para_groups]
+            self.opts = [self._generate_new_optimizer(params) for params in para_groups]
         else:
             if not isinstance(train_parameter_groups, (tuple, list)):
                 raise TypeError("The specified 'train_parameter_groups' should be tuple or list")
@@ -116,12 +139,9 @@ class FreezeOpt(Cell):
                 if not isinstance(params, (tuple, list)):
                     raise TypeError("The each element of 'train_parameter_groups' should be tuple or list "
                                     "to store the Parameter")
-                for para in params:
-                    if not isinstance(para, Parameter):
-                        raise TypeError("The element of each group should be the Parameter")
 
                 # generate one-to-one opt corresponding to the parameter group
-                self.opts.append(opt_class(params=params, **opt_init_args))
+                self.opts.append(self._generate_new_optimizer(params))
 
         if isinstance(train_strategy, (tuple, list)):
             for ele in train_strategy:
@@ -137,3 +157,11 @@ class FreezeOpt(Cell):
             self.train_strategy = None
         else:
             raise TypeError("The specified 'train_strategy' should be None, tuple, list or Tensor")
+
+    def _generate_new_optimizer(self, params):
+        if not self.is_lars:
+            opt = self.opt_class(params=params, **self.opt_init_args)
+        else:
+            opt = LARS(self.opt_class(params=params, **self.opt_init_args), **self.lars_init_args)
+
+        return opt

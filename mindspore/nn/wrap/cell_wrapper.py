@@ -399,11 +399,12 @@ class TrainOneStepCell(Cell):
             self.mean = _get_gradients_mean()
             self.degree = _get_device_num()
             if self.freeze:
-                self.grad_reducers = (DistributedGradReducer(opt.parameters, self.mean, self.degree)
-                                      for opt in self.optimizer.opts)
+                split_group = acc.ParameterSplitGroup()
+                self.grad_reducers = (DistributedGradReducer(split_group.assign_parameter_group(opt.parameters),
+                                      self.mean, self.degree, param_fusion=True) for opt in self.optimizer.opts)
                 self.freeze_nets = tuple(_TrainFreezeCell(self.network, self.sens, self.grad, reducer,
                                                           self.use_grad_accumulation, self.max_accumulation_step, opt)
-                                         for reducer, opt in zip(self.grad_reducers, self.optimizer))
+                                         for reducer, opt in zip(self.grad_reducers, self.optimizer.opts))
             else:
                 self.grad_reducer = DistributedGradReducer(self.optimizer.parameters, self.mean, self.degree)
         else:

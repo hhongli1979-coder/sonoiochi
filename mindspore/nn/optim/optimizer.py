@@ -42,7 +42,12 @@ def opt_init_args_register(fn):
         bound_args.apply_defaults()
         arguments = bound_args.arguments
         arguments.pop('self')
-        arguments.pop('params')
+        if 'params' in arguments.keys():
+            setattr(self, 'init_params', arguments['params'])
+            arguments.pop('params')
+        if 'optimizer' in arguments.keys():
+            setattr(self, 'init_params', arguments['optimizer'].init_params)
+            arguments.pop('optimizer')
         setattr(self, 'init_args', arguments)
         fn(self, *args, **kwargs)
     return deco
