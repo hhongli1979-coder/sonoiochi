@@ -20,34 +20,44 @@
 #include "runtime/device/gpu/cuda_common.h"
 
 template <typename T>
-void CalPad(const size_t size, const T* input, const int num, const int channels, const int old_height,
+void CalPad(const size_t size, const T *input, const int num, const int channels, const int old_height,
             const int old_width, const int padded_height, const int padded_width, const int pad_top, const int pad_left,
-            float pad_value, T* output, cudaStream_t cuda_stream);
+            float pad_value, T *output, cudaStream_t cuda_stream);
 template <typename T>
-void CalPadGrad(const size_t size, const T* dy, const int num, const int channels, const int old_height,
+void CalPadGrad(const size_t size, const T *dy, const int num, const int channels, const int old_height,
                 const int old_width, const int padded_height, const int padded_width, const int pad_top,
-                const int pad_left, T* dx, cudaStream_t cuda_stream);
+                const int pad_left, T *dx, cudaStream_t cuda_stream);
 template <typename T>
-void CalPadNHWC(const size_t size, const T* input, const int num, const int old_height, const int old_width,
-             const int channels, const int padded_height, const int padded_width, const int pad_top, const int pad_left,
-            float pad_value, T* output, cudaStream_t cuda_stream);
-template <typename T>
-void CalPadGradNHWC(const size_t size, const T* input, const int num, const int old_height, const int old_width,
+void CalPadNHWC(const size_t size, const T *input, const int num, const int old_height, const int old_width,
                 const int channels, const int padded_height, const int padded_width, const int pad_top,
-                const int pad_left, T* output, cudaStream_t cuda_stream);
+                const int pad_left, float pad_value, T *output, cudaStream_t cuda_stream);
+template <typename T>
+void CalPadGradNHWC(const size_t size, const T *input, const int num, const int old_height, const int old_width,
+                    const int channels, const int padded_height, const int padded_width, const int pad_top,
+                    const int pad_left, T *output, cudaStream_t cuda_stream);
 template <typename T>
 void CalPadGeneral(const size_t size, const T *input, const int num, const int channels_orig,
                    const int pad_channel_before, const int pad_channel_after, const int old_height, const int old_width,
                    const int padded_height, const int padded_width, const int pad_top, const int pad_left,
                    const T pad_value, T *output, cudaStream_t cuda_stream);
 template <typename T>
-void CalPad3d(const size_t size, const T* input, const int num, const int channels, const int old_depth,
+void CalPad3d(const size_t size, const T *input, const int num, const int channels, const int old_depth,
               const int old_height, const int old_width, const int padded_depth, const int padded_height,
               const int padded_width, const int pad_head, const int pad_top, const int pad_left, const float pad_value,
-              T* output, cudaStream_t cuda_stream);
+              T *output, cudaStream_t cuda_stream);
 template <typename T>
-void CalPadGrad3d(const size_t size, const T* dy, const int num, const int channels, const int old_depth,
+void CalPadGrad3d(const size_t size, const T *dy, const int num, const int channels, const int old_depth,
                   const int old_height, const int old_width, const int padded_depth, const int padded_height,
-                  const int padded_width, const int pad_head, const int pad_top, const int pad_left, T* dx,
+                  const int padded_width, const int pad_head, const int pad_top, const int pad_left, T *dx,
                   cudaStream_t cuda_stream);
+template <typename T>
+void CalPadNDHWC(const size_t size, const T *input, const int num, const int old_depth, const int old_height,
+                 const int old_width, const int channels, const int padded_depth, const int padded_height,
+                 const int padded_width, const int pad_head, const int pad_top, const int pad_left,
+                 const float pad_value, T *output, cudaStream_t cuda_stream);
+template <typename T>
+void CalPadGradNDHWC(const size_t size, const T *dy, const int num, const int old_depth, const int old_height,
+                     const int old_width, const int channels, const int padded_depth, const int padded_height,
+                     const int padded_width, const int pad_head, const int pad_top, const int pad_left, T *dx,
+                     cudaStream_t cuda_stream);
 #endif  // MINDSPORE_CCSRC_KERNEL_GPU_CUDA_IMPL_PADIMPL_H_
