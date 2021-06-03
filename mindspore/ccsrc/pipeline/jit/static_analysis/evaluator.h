@@ -49,7 +49,8 @@ class Evaluator : public Base {
   // difference between Run() and Eval():
   // Run() will be called with ConfigPtrList, but Eval() will be called with AbstractBasePtr.
   // Run() will modify cache_ member, so it cannot marked as const;
-  virtual EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list, AnfNodeConfigPtr out_conf);
+  virtual EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
+                            const AnfNodeConfigPtr &out_conf);
 
   virtual EvalResultPtr Eval(AnalysisEnginePtr engine, const AbstractBasePtrList &args_spec_list) = 0;
 
@@ -86,8 +87,8 @@ class Evaluator : public Base {
 
   virtual void set_bound_node(const AnfNodePtr &node) { bound_node_ = AnfNodeWeakPtr(node); }
 
-  EvaluatorCacheMgrPtr evaluator_cache_mgr() { return evaluator_cache_mgr_; }
-  EvaluatorAttrCachePtr attr_cache() { return attr_cache_; }
+  EvaluatorCacheMgrPtr evaluator_cache_mgr() const { return evaluator_cache_mgr_; }
+  EvaluatorAttrCachePtr attr_cache() const { return attr_cache_; }
 
   EvaluatorCacheMgrPtr evaluator_cache_mgr_;
   EvaluatorAttrCachePtr attr_cache_;
@@ -113,7 +114,8 @@ class TrivialPrimEvaluator : public PrimEvaluator {
   explicit TrivialPrimEvaluator(const std::string &id) : PrimEvaluator(id) {}
   ~TrivialPrimEvaluator() override = default;
   MS_DECLARE_PARENT(TrivialPrimEvaluator, PrimEvaluator);
-  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list, AnfNodeConfigPtr out_conf) final;
+  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
+                    const AnfNodeConfigPtr &out_conf) final;
   virtual EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_spec_list) = 0;
 };
 
@@ -122,7 +124,8 @@ class TransitionPrimEvaluator : public PrimEvaluator {
   explicit TransitionPrimEvaluator(const std::string &id) : PrimEvaluator(id) {}
   ~TransitionPrimEvaluator() override = default;
   MS_DECLARE_PARENT(TransitionPrimEvaluator, PrimEvaluator);
-  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list, AnfNodeConfigPtr out_conf) final;
+  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
+                    const AnfNodeConfigPtr &out_conf) final;
   // Parameter in_conf0 : the first element in args_conf_list;
   virtual EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_spec_list,
                                  const ConfigPtr &in_conf0, const AnfNodeConfigPtr &out_conf) = 0;
@@ -133,7 +136,8 @@ class SymbolicPrimEvaluator : public PrimEvaluator {
   explicit SymbolicPrimEvaluator(const std::string &id) : PrimEvaluator(id) {}
   ~SymbolicPrimEvaluator() override = default;
   MS_DECLARE_PARENT(SymbolicPrimEvaluator, PrimEvaluator);
-  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list, AnfNodeConfigPtr out_conf) final;
+  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
+                    const AnfNodeConfigPtr &out_conf) final;
   virtual EvalResultPtr EvalPrim(const ConfigPtrList &args_conf_list) = 0;
 };
 
@@ -174,7 +178,8 @@ class TrackedEvaluator : public Evaluator {
   EvalResultPtr Eval(AnalysisEnginePtr, const AbstractBasePtrList &) override {
     MS_LOG(EXCEPTION) << "Eval() should not be called, Run() method should be called";
   }
-  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list, AnfNodeConfigPtr out_conf) override;
+  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
+                    const AnfNodeConfigPtr &out_conf) override;
   std::string ToString() const override { return identifier_ + "_" + sub_evaluator_->ToString(); }
 
  private:
@@ -212,9 +217,9 @@ class BaseFuncGraphEvaluator : public Evaluator {
   AbstractBasePtr LaunchRecursiveEval(const AnalysisEnginePtr &engine, const FuncGraphPtr &fg);
   // Add functions for stack frame routine.
   AbstractBasePtr LaunchStackFrame(const AnalysisEnginePtr &engine, const FuncGraphPtr &fg);
-  void EnterStackFrame(const AnalysisEnginePtr &engine, const StackFramePtr &current_stack_frame,
-                       const StackFramePtr &new_stack_frame);
-  void LeaveStackFrame(const AnalysisEnginePtr &engine, const StackFramePtr &current_stack_frame);
+  static void EnterStackFrame(const AnalysisEnginePtr &engine, const StackFramePtr &current_stack_frame,
+                              const StackFramePtr &new_stack_frame);
+  static void LeaveStackFrame(const AnalysisEnginePtr &engine, const StackFramePtr &current_stack_frame);
 
   AnalysisContextPtr context_;
 };
@@ -288,7 +293,8 @@ class PartialAppEvaluator : public Evaluator {
     MS_LOG(EXCEPTION) << "Should not be called, Run() method should be called";
   }
 
-  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list, AnfNodeConfigPtr out_conf) override;
+  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
+                    const AnfNodeConfigPtr &out_conf) override;
   std::string ToString() const override { return identifier_ + "_" + evaluator_->ToString(); }
 
  private:
@@ -334,7 +340,8 @@ class JEvaluator : public Evaluator {
   EvalResultPtr Eval(AnalysisEnginePtr, const AbstractBasePtrList &) override {
     MS_LOG(EXCEPTION) << "Should not be called, Run() method should be called";
   }
-  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list, AnfNodeConfigPtr out_conf) override;
+  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
+                    const AnfNodeConfigPtr &out_conf) override;
   std::string ToString() const override { return identifier_ + "_" + evaluator_->ToString(); }
 
  private:

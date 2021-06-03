@@ -1221,7 +1221,7 @@ class PartialEvaluator : public Evaluator {
   PartialEvaluator() : Evaluator("PartialEvaluator") {}
   ~PartialEvaluator() override = default;
   EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
-                    AnfNodeConfigPtr out_conf = nullptr) override {
+                    const AnfNodeConfigPtr &out_conf = nullptr) override {
     if (args_conf_list.size() == 0) {
       MS_LOG(EXCEPTION) << "Args size should be greater than 0";
     }

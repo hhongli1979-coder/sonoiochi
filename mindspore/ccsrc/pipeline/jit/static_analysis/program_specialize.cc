@@ -617,7 +617,7 @@ namespace {
 void DumpEvaluatorCache(EvaluatorCacheMgrPtr &evaluator_cache_mgr, const AbstractBasePtrList &argvals) {
   MS_LOG(DEBUG) << "Find unique argvals failed: " << argvals.size() << ", " << argvals << ". Check cache all items.";
   int64_t i = 0;
-  AsyncEvalResultCache &map = evaluator_cache_mgr->GetCache();
+  const AsyncEvalResultCache &map = evaluator_cache_mgr->GetCache();
   for (const auto &item : map) {
     MS_LOG(DEBUG) << "evaluator_cache[" << i++ << "]: " << item.first;
   }

@@ -24,10 +24,11 @@
 
 namespace mindspore {
 namespace abstract {
-thread_local static std::string local_threadid = "main";
-thread_local AsyncEvalResultPtr local_caller_asyncResult;
+thread_local static std::string local_threadid;
+thread_local static AsyncEvalResultPtr local_caller_asyncResult;
+thread_local static AnfNodeConfigPtr local_caller_NodeConf;
 
-AsyncEvalResult::AsyncEvalResult(AsyncEvalResultPtr parent, const std::string &name, int type)
+AsyncEvalResult::AsyncEvalResult(const AsyncEvalResultPtr &parent, const std::string &name, int type)
     : parent_(parent), type_(type), name_(name) {
   if (parent != nullptr) {
     parent->IncCount();
@@ -36,9 +37,9 @@ AsyncEvalResult::AsyncEvalResult(AsyncEvalResultPtr parent, const std::string &n
   branch_count_ = 0;
 }
 
-const EvalResultPtr AsyncEvalResult::TryGetResult(int ms) {
+EvalResultPtr AsyncEvalResult::TryGetResult(int ms) {
   std::unique_lock<std::mutex> lock(lock_);
-  if (merge_count_ > 0) {
+  if (merge_count_ > 0 || ms == 0) {
     return result_;
   }
   auto now = std::chrono::system_clock::now();
@@ -48,7 +49,7 @@ const EvalResultPtr AsyncEvalResult::TryGetResult(int ms) {
   return result_;
 };
 
-const EvalResultPtr AsyncEvalResult::GetResult() {
+EvalResultPtr AsyncEvalResult::GetResult() {
   std::unique_lock<std::mutex> lock(lock_);
   if (merge_count_ > 0) {
     return result_;
@@ -64,8 +65,8 @@ const EvalResultPtr AsyncEvalResult::GetResult() {
   now += std::chrono::seconds(30);
   auto condition = condition_var_.wait_until(lock, now, [this] { return merge_count_ > 0; });
   if (condition) {
-    MS_BEGINTRACE() << "graph_: " << this->first_setter_ << ":TrigData()->"
-                    << AnalysisResultCacheMgr::GetInstance().GetThreadid() << ":GetData()[style = dotted];";
+    MS_BEGINTRACE() << "graph_: " << this->first_setter_ << ":TrigData()->" << AnalysisResultCacheMgr::GetThreadid()
+                    << ":GetData()[style = dotted];";
     return result_;
   }
   MS_LOG(ERROR) << "Get data of " << name_ << " is time out.";
@@ -83,7 +84,7 @@ std::string AsyncEvalResult::ToString() {
 void AsyncEvalResult::JoinResult(const EvalResultPtr &result) {
   MS_EXCEPTION_IF_NULL(result);
   std::lock_guard<std::mutex> lock(lock_);
-  last_setter_ = AnalysisResultCacheMgr::GetInstance().GetThreadid();
+  last_setter_ = AnalysisResultCacheMgr::GetThreadid();
   if (result_ == nullptr) {
     first_setter_ = last_setter_;
   }
@@ -136,21 +137,19 @@ void AnalysisResultCacheMgr::SetValue(const AnfNodeConfigPtr &conf, const EvalRe
     async_eval_result->JoinResult(arg);
   }
   // Set intermediate abstract value.
-  auto result = arg;
-  if (IsIntermediateAbstract_(result->abstract())) {
+  if (IsIntermediateAbstract_(arg->abstract())) {
     if (conf->node()->intermediate_abstract() == nullptr) {
-      conf->node()->set_intermediate_abstract(result->abstract());
-      MS_LOG(DEBUG) << "Set intermediate abstract: " << result->abstract()->ToString();
+      conf->node()->set_intermediate_abstract(arg->abstract());
+      MS_LOG(DEBUG) << "Set intermediate abstract: " << arg->abstract()->ToString();
     } else {
       auto old_spec = conf->node()->intermediate_abstract();
-      auto joined_spec = IntermediateJoin_(result->abstract(), old_spec);
+      auto joined_spec = IntermediateJoin_(arg->abstract(), old_spec);
       conf->node()->set_intermediate_abstract(joined_spec);
       MS_LOG(DEBUG) << "Set joined intermediate abstract:\nold_spec:\t\t" << old_spec->ToString() << "\nnew_spec:\t\t"
-                    << result->abstract()->ToString() << "\njoined_spec:\t"
+                    << arg->abstract()->ToString() << "\njoined_spec:\t"
                     << (joined_spec != nullptr ? joined_spec->ToString() : "nullptr");
     }
   }
-  return;
 }
 
 void AnalysisResultCacheMgr::InitValue(const AnfNodeConfigPtr &conf, const AsyncEvalResultPtr &parent) {
@@ -160,28 +159,36 @@ void AnalysisResultCacheMgr::InitValue(const AnfNodeConfigPtr &conf, const Async
     cache_.set(conf, async_eval_result);
   }
 }
-
+void AnalysisResultCacheMgr::SetCallerNodeConf(const AnfNodeConfigPtr &conf) { local_caller_NodeConf = conf; }
 EvalResultPtr AnalysisResultCacheMgr::GetValue(const AnfNodeConfigPtr &conf, const bool &wait) {
   AsyncEvalResultPtr async_eval_result = cache_.get(conf);
+
+  // Conf has been visited and set value.
   if (async_eval_result != nullptr) {
-    auto result = async_eval_result->TryGetResult(10);
-    if (result == nullptr) {
+    auto tryResult = async_eval_result->TryGetResult();
+    // has been inited,but not set value.
+    if (tryResult == nullptr) {
       // Not ready...
-      MS_LOG(DEBUG) << "graph_: " << AnalysisResultCacheMgr::GetInstance().GetThreadid() << ":GetData()->"
-                    << AnalysisResultCacheMgr::GetInstance().GetThreadid() << ": "
-                    << conf->context()->func_graph()->ToString() << "()";
+      MS_LOG(DEBUG) << "graph_: " << AnalysisResultCacheMgr::GetThreadid() << ":GetData()->"
+                    << AnalysisResultCacheMgr::GetThreadid() << ": " << conf->context()->func_graph()->ToString()
+                    << "()";
       if (!wait) {
         return nullptr;
       }
+
+      // wait for the switch node value; and the value will be set by the other thread.
+      if (local_caller_NodeConf != nullptr) {
+        (void)this->GetValue(local_caller_NodeConf);
+      }
       // notify spawn thread . It will be blocked.
       if (local_caller_asyncResult != nullptr) {
-        auto result = std::make_shared<EvalResult>(std::make_shared<AbstractInit>(), nullptr);
-        local_caller_asyncResult->JoinResult(result);
+        auto initAbs = std::make_shared<EvalResult>(std::make_shared<AbstractInit>(), nullptr);
+        local_caller_asyncResult->JoinResult(initAbs);
       }
     }
 
     // Maybe blocked for waiting. AsyncEvalResult maybe null, if time out.
-    result = async_eval_result->GetResult();
+    auto result = async_eval_result->GetResult();
     if (result == nullptr) {
       MS_LOG(EXCEPTION) << "AsyncEvalResult for NodeConfig " << conf->ToString() << " is nullptr, maybe timeout.";
     }
@@ -215,13 +222,15 @@ void AnalysisResultCacheMgr::DumpCache(const std::string &filename) {
   ChangeFileMode(realpath.value(), S_IRUSR);
 }
 
-void AnalysisResultCacheMgr::SetCallerAsync(AsyncEvalResultPtr asyncCaller) { local_caller_asyncResult = asyncCaller; }
+void AnalysisResultCacheMgr::SetCallerAsync(const AsyncEvalResultPtr &asyncCaller) {
+  local_caller_asyncResult = asyncCaller;
+}
 void AnalysisResultCacheMgr::UpdateCaller(const std::string &caller) {
   std::ostringstream buffer;
   buffer << caller << "." << std::this_thread::get_id();
   local_threadid = buffer.str();
-};
-std::string AnalysisResultCacheMgr::GetThreadid() { return local_threadid; }
+}
+std::string &AnalysisResultCacheMgr::GetThreadid() { return local_threadid; }
 
 void AnalysisResultCacheMgr::PushTowait(std::future<void> &&future) {
   std::lock_guard<std::recursive_mutex> lock(lock_);
@@ -247,7 +256,7 @@ void AnalysisResultCacheMgr::Wait() {
 std::string ArgsToString(const AbstractBasePtrList &args_spec_list) {
   std::ostringstream buffer;
   buffer << "(";
-  for (auto item : args_spec_list) {
+  for (const auto &item : args_spec_list) {
     buffer << item->ToString() << " # ";
   }
   buffer << " )";

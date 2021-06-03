@@ -64,7 +64,7 @@ class AsyncCache {
 
   bool empty() { return size() == 0; }
 
-  const std::string dump() {
+  std::string dump() {
     std::ostringstream buf;
     for (auto &item : cache_) {
       buf << "{" << item.first->ToString() << ":" << item.second->ToString() << "}" << std::endl;
@@ -95,18 +95,18 @@ using AsyncEvalResultCache = AsyncCache<AbstractBasePtrList, AsyncEvalResultPtr,
 
 class AsyncEvalResult {
  public:
-  AsyncEvalResult(AsyncEvalResultPtr parent = nullptr, const std::string &name = std::string(""), int type = 0);
+  explicit AsyncEvalResult(const AsyncEvalResultPtr &parent = nullptr, const std::string &name = std::string(""),
+                           int type = 0);
   ~AsyncEvalResult() = default;
   // wait
-  const EvalResultPtr GetResult();
+  EvalResultPtr GetResult();
   // not wait
-  const EvalResultPtr TryGetResult(int ms = 0);
+  EvalResultPtr TryGetResult(int ms = 0);
   void IncCount();
   void JoinResult(const EvalResultPtr &result);
   std::string ToString();
 
  private:
-  static size_t globale_loop_;
   std::string first_setter_;
   std::string last_setter_;
   AsyncEvalResultPtr parent_;
@@ -128,13 +128,6 @@ class EvaluatorCacheMgr {
 
   AsyncEvalResultCache &GetCache() { return async_eval_result_cache_; }
 
-  void InitValue(const AbstractBasePtrList &key) {
-    AsyncEvalResultPtr async_eval_result = async_eval_result_cache_.get(key);
-    if (async_eval_result == nullptr) {
-      async_eval_result = std::make_shared<AsyncEvalResult>();
-      async_eval_result_cache_.set(key, async_eval_result);
-    }
-  }
   EvalResultPtr GetValue(const AbstractBasePtrList &key) {
     AsyncEvalResultPtr async_eval_result = async_eval_result_cache_.get(key);
     if (async_eval_result != nullptr) {
@@ -178,9 +171,10 @@ class AnalysisResultCacheMgr {
   void Wait();
 
   void PushTowait(std::future<void> &&future);
-  void UpdateCaller(const std::string &caller);
-  void SetCallerAsync(AsyncEvalResultPtr asyncCaller);
-  std::string GetThreadid();
+  static void UpdateCaller(const std::string &caller);
+  static void SetCallerAsync(const AsyncEvalResultPtr &asyncCaller);
+  static void SetCallerNodeConf(const AnfNodeConfigPtr &conf);
+  static std::string &GetThreadid();
   void Clear();
 
   // Init the conf Data
@@ -195,8 +189,7 @@ class AnalysisResultCacheMgr {
 };
 std::string ArgsToString(const AbstractBasePtrList &args_spec_list);
 
-#define MS_BEGINTRACE() MS_LOG(DEBUG) << " INFER:" << AnalysisResultCacheMgr::GetInstance().GetThreadid() << ": "
-#define MS_ENDTRACE() ""
+#define MS_BEGINTRACE() MS_LOG(DEBUG) << " INFER:" << AnalysisResultCacheMgr::GetThreadid() << ": "
 }  // namespace abstract
 }  // namespace mindspore
 #endif  // MINDSPORE_MSMSResult_H
