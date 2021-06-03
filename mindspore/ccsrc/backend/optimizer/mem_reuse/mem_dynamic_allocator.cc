@@ -147,10 +147,9 @@ size_t DynamicMemPoolBestFit::CalMemBlockAllocSize(size_t size) {
     return 0;
   }
   auto alloc_mem_size = mem_alloc_unit_size();
-  // Growing at twice of alloc size
-  constexpr size_t kDouble = 2;
+  // Growing at increase of certain size
   while (alloc_mem_size < size) {
-    alloc_mem_size = alloc_mem_size * kDouble;
+    alloc_mem_size = alloc_mem_size + DYNAMIC_MEM_ALLOC_UNIT_SIZE_FOR_GRAPH;
   }
   alloc_mem_size = std::min(alloc_mem_size, device_free_mem_size);
   return alloc_mem_size;
