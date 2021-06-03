@@ -147,10 +147,9 @@ int TrainSession::InitCallBack() {
         is_fp16 = false;
       }
       // run bn according to user configuration
-      auto type = GetPrimitiveType(node->primitive_);
       if ((cfg_.mix_precision_cfg_.keep_batchnorm_fp32_) &&
-          (type == schema::PrimitiveType_FusedBatchNorm || type == schema::PrimitiveType_BatchNorm ||
-           type == schema::PrimitiveType_BatchNormGrad)) {
+          (node_type == schema::PrimitiveType_FusedBatchNorm || node_type == schema::PrimitiveType_BatchNorm ||
+           node_type == schema::PrimitiveType_BatchNormGrad)) {
         is_fp16 = false;
       }
     }
