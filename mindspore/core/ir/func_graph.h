@@ -391,6 +391,7 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
 
   bool dropped() const { return dropped_; }
   void set_dropped(bool dropped) { dropped_ = dropped; }
+  static std::recursive_mutex fun_graph_loc_;
 
  private:
   // Only used for func_graph manager to control resource free.
