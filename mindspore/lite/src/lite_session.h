@@ -40,7 +40,7 @@
 #elif GPU_VULKAN
 #include "src/runtime/gpu/vulkan/vulkan_runtime.h"
 #endif
-#include "src/schedeler_cb.h"
+#include "src/scheduler_cb.h"
 
 namespace mindspore {
 namespace lite {
