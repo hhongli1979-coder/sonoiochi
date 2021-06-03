@@ -62,7 +62,7 @@ TrainSession::TrainSession() {
 
 int TrainSession::Init(const Context *context, const TrainCfg *train_cfg) {
   if (train_cfg != nullptr) {
-    train_cfg_ = *train_cfg;
+    cfg_ = *train_cfg;
   }
   return lite::LiteSession::Init(context);
 }
@@ -658,7 +658,7 @@ bool TrainSession::IsLossKernel(const kernel::LiteKernel *kernel) const {
           kernel->type() == schema::PrimitiveType_SmoothL1LossGrad ||
           kernel->type() == schema::PrimitiveType_SigmoidCrossEntropyWithLogits ||
           kernel->type() == schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad) ||
-         kernel->name().find(train_cfg_.loss_name_) != std::string::npos;
+         kernel->name().find(cfg_.loss_name_) != std::string::npos;
 }
 
 bool TrainSession::IsGradKernel(const kernel::LiteKernel *kernel) const {

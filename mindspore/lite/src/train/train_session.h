@@ -108,7 +108,7 @@ class TrainSession : virtual public lite::LiteSession {
   virtual void CompileEvalOutputs();
   virtual int InitCallBack();
   Model *model_ = nullptr;
-  TrainCfg train_cfg_;
+  // TrainCfg train_cfg_;
   std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> orig_output_node_map_;
   std::unordered_map<std::string, mindspore::tensor::MSTensor *> orig_output_tensor_map_;
   std::vector<std::string> orig_output_tensor_names_;
@@ -123,7 +123,7 @@ class TrainSession : virtual public lite::LiteSession {
 
   std::vector<kernel::LiteKernel *> inference_kernels_;
   std::vector<kernel::LiteKernel *> train_kernels_;
-  lite::TrainCfg cfg_;
+  TrainCfg cfg_;
 
  private:
   std::string get_loss_name() const { return cfg_.loss_name_; }

@@ -97,9 +97,6 @@ function Run_x86() {
             accuracy_limit=${line_array[2]}
         elif [[ "${line_array[1]}" == "fp16" ]]; then
             continue
-        else
-            export_file="${ms_models_path}/${model_name}_tod"
-            rm -f ${export_file}"*"
         fi
         export_file="${ms_models_path}/${model_name}_tod"
         inference_file="${ms_models_path}/${model_name}_infer"
