@@ -80,121 +80,6 @@ Then you can test your model
 SLOG_PRINT_TO_STDOUT=1 python eval.py --device_id 0
 ```
 
-- Running on [ModelArts](https://support.huaweicloud.com/modelarts/)
-
-    ```bash
-    # Train 8p with Ascend
-    # (1) Perform a or b.
-    #       a. Set "enable_modelarts=True" on default_config.yaml file.
-    #          Set "distribute=True" on default_config.yaml file.
-    #          Set "need_modelarts_dataset_unzip=True" on default_config.yaml file.
-    #          Set "modelarts_dataset_unzip_name='coco'" on default_config.yaml file.
-    #          Set "lr=0.005" on default_config.yaml file.
-    #          Set "mindrecord_dir='/cache/data/coco/Mindrecord_train'" on default_config.yaml file.
-    #          Set "image_dir='/cache/data'" on default_config.yaml file.
-    #          Set "anno_path='/cache/data/coco/train_Person+Face-coco-20190118.txt'" on default_config.yaml file.
-    #          Set "epoch_size=160" on default_config.yaml file.
-    #          (optional)Set "pre_trained_epoch_size=YOUR_SIZE" on default_config.yaml file.
-    #          (optional)Set "checkpoint_url='s3://dir_to_your_pretrained/'" on default_config.yaml file.
-    #          (optional)Set "pre_trained=/cache/checkpoint_path/model.ckpt" on default_config.yaml file.
-    #          Set other parameters on default_config.yaml file you need.
-    #       b. Add "enable_modelarts=True" on the website UI interface.
-    #          Add "need_modelarts_dataset_unzip=True" on the website UI interface.
-    #          Add "modelarts_dataset_unzip_name='coco'" on the website UI interface.
-    #          Add "distribute=True" on the website UI interface.
-    #          Add "lr=0.005" on the website UI interface.
-    #          Add "mindrecord_dir=/cache/data/coco/Mindrecord_train" on the website UI interface.
-    #          Add "image_dir=/cache/data" on the website UI interface.
-    #          Add "anno_path=/cache/data/coco/train_Person+Face-coco-20190118.txt" on the website UI interface.
-    #          Add "epoch_size=160" on the website UI interface.
-    #          (optional)Add "pre_trained_epoch_size=YOUR_SIZE" on the website UI interface.
-    #          (optional)Add "checkpoint_url='s3://dir_to_your_pretrained/'" on the website UI interface.
-    #          (optional)Add "pre_trained=/cache/checkpoint_path/model.ckpt" on the website UI interface.
-    #          Add other parameters on the website UI interface.
-    # (3) Upload or copy your pretrained model to S3 bucket if you want to finetune.
-    # (4) Perform a or b. (suggested option a)
-    #       a. First, run "train.py" like the following to create MindRecord dataset locally from coco2017.
-    #             "python train.py --only_create_dataset=True --mindrecord_dir=$MINDRECORD_DIR --image_dir=$IMAGE_DIR --anno_path=$ANNO_PATH"
-    #          Second, zip MindRecord dataset to one zip file.
-    #          Finally, Upload your zip dataset to S3 bucket.(you could also upload the origin mindrecord dataset, but it can be so slow.)
-    #       b. Upload the original coco dataset to S3 bucket.
-    #           (Data set conversion occurs during training process and costs a lot of time. it happens every time you train.)
-    # (5) Set the code directory to "/path/yolov3_resnet18" on the website UI interface.
-    # (6) Set the startup file to "train.py" on the website UI interface.
-    # (7) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
-    # (8) Create your job.
-    #
-    # Train 1p with Ascend
-    # (1) Perform a or b.
-    #       a. Set "enable_modelarts=True" on default_config.yaml file.
-    #          Set "need_modelarts_dataset_unzip=True" on default_config.yaml file.
-    #          Set "modelarts_dataset_unzip_name='coco'" on default_config.yaml file.
-    #          Set "mindrecord_dir='/cache/data/coco/Mindrecord_train'" on default_config.yaml file.
-    #          Set "image_dir='/cache/data'" on default_config.yaml file.
-    #          Set "anno_path='/cache/data/coco/train_Person+Face-coco-20190118.txt'" on default_config.yaml file.
-    #          Set "epoch_size=160" on default_config.yaml file.
-    #          (optional)Set "pre_trained_epoch_size=YOUR_SIZE" on default_config.yaml file.
-    #          (optional)Set "checkpoint_url='s3://dir_to_your_pretrained/'" on default_config.yaml file.
-    #          (optional)Set "pre_trained=/cache/checkpoint_path/model.ckpt" on default_config.yaml file.
-    #          Set other parameters on default_config.yaml file you need.
-    #       b. Add "enable_modelarts=True" on the website UI interface.
-    #          Add "need_modelarts_dataset_unzip=True" on the website UI interface.
-    #          Add "modelarts_dataset_unzip_name='coco'" on the website UI interface.
-    #          Add "mindrecord_dir='/cache/data/coco/Mindrecord_train'" on the website UI interface.
-    #          Add "image_dir='/cache/data'" on the website UI interface.
-    #          Add "anno_path='/cache/data/coco/train_Person+Face-coco-20190118.txt'" on the website UI interface.
-    #          Add "epoch_size=160" on the website UI interface.
-    #          (optional)Add "pre_trained_epoch_size=YOUR_SIZE" on the website UI interface.
-    #          (optional)Add "checkpoint_url='s3://dir_to_your_pretrained/'" on the website UI interface.
-    #          (optional)Add "pre_trained=/cache/checkpoint_path/model.ckpt" on the website UI interface.
-    #          Add other parameters on the website UI interface.
-    # (3) Upload or copy your pretrained model to S3 bucket if you want to finetune.
-    # (4) Perform a or b. (suggested option a)
-    #       a. First, run "train.py" like the following to create MindRecord dataset locally from coco2017.
-    #             "python train.py --only_create_dataset=True --mindrecord_dir=$MINDRECORD_DIR --image_dir=$IMAGE_DIR --anno_path=$ANNO_PATH"
-    #          Second, zip MindRecord dataset to one zip file.
-    #          Finally, Upload your zip dataset to S3 bucket.(you could also upload the origin mindrecord dataset, but it can be so slow.)
-    #       b. Upload the original coco dataset to S3 bucket.
-    #           (Data set conversion occurs during training process and costs a lot of time. it happens every time you train.)
-    # (5) Set the code directory to "/path/yolov3_resnet18" on the website UI interface.
-    # (6) Set the startup file to "train.py" on the website UI interface.
-    # (7) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
-    # (8) Create your job.
-    #
-    # Eval 1p with Ascend
-    # (1) Perform a or b.
-    #       a. Set "enable_modelarts=True" on default_config.yaml file.
-    #          Set "need_modelarts_dataset_unzip=True" on default_config.yaml file.
-    #          Set "modelarts_dataset_unzip_name='coco'" on default_config.yaml file.
-    #          Set "checkpoint_url='s3://dir_to_your_trained_model/'" on base_config.yaml file.
-    #          Set "ckpt_path='/cache/checkpoint_path/yolov3-160_156.ckpt'" on default_config.yaml file.
-    #          Set "eval_mindrecord_dir='/cache/data/coco/Mindrecord_eval'" on default_config.yaml file.
-    #          Set "image_dir='/cache/data'" on default_config.yaml file.
-    #          Set "anno_path='/cache/data/coco/test_Person+Face-coco-20190118.txt'" on default_config.yaml file.
-    #          Set other parameters on default_config.yaml file you need.
-    #       b. Add "enable_modelarts=True" on the website UI interface.
-    #          Add "need_modelarts_dataset_unzip=True" on the website UI interface.
-    #          Add "modelarts_dataset_unzip_name='coco'" on the website UI interface.
-    #          Add "checkpoint_url='s3://dir_to_your_trained_model/'" on the website UI interface.
-    #          Add "ckpt_path='/cache/checkpoint_path/yolov3-160_156.ckpt'" on the website UI interface.
-    #          Add "eval_mindrecord_dir='/cache/data/coco/Mindrecord_eval'" on the website UI interface.
-    #          Add "image_dir='/cache/data'" on the website UI interface.
-    #          Add "anno_path='/cache/data/coco/test_Person+Face-coco-20190118.txt'" on the website UI interface.
-    #          Add other parameters on the website UI interface.
-    # (3) Upload or copy your trained model to S3 bucket.
-    # (4) Perform a or b. (suggested option a)
-    #       a. First, run "eval.py" like the following to create MindRecord dataset locally from coco2017.
-    #             "python eval.py --only_create_dataset=True --eval_mindrecord_dir=$EVAL_MINDRECORD_DIR --image_dir=$EVAL_IMAGE_DIR --anno_path=$EVAL_ANNO_PATH"
-    #          Second, zip MindRecord dataset to one zip file.
-    #          Finally, Upload your zip dataset to S3 bucket.(you could also upload the origin mindrecord dataset, but it can be so slow.)
-    #       b. Upload the original coco dataset to S3 bucket.
-    #           (Data set conversion occurs during training process and costs a lot of time. it happens every time you train.)
-    # (5) Set the code directory to "/path/yolov3_resnet18" on the website UI interface.
-    # (6) Set the startup file to "eval.py" on the website UI interface.
-    # (7) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
-    # (8) Create your job.
-    ```
-
 ## [Script Description](#contents)
 
 ### [Script and Sample Code](#contents)
@@ -228,7 +113,7 @@ SLOG_PRINT_TO_STDOUT=1 python eval.py --device_id 0
 
 ### [Script Parameters](#contents)
 
-Parameters for both training and evaluation can be set in defult_config.yaml
+Parameters for both training and evaluation can be set in config.py
 
 - config for FCN-4
 
