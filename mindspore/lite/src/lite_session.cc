@@ -21,7 +21,7 @@
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 #include "src/scheduler.h"
-#include "src/runtime/allocator.h"
+#include "src/runtime/inner_allocator.h"
 #include "src/executor.h"
 #include "src/common/utils.h"
 #include "src/common/prim_util.h"
@@ -376,7 +376,7 @@ void LiteSession::FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kern
     auto inputs = kernel->in_tensors();
     for (auto *tensor : inputs) {
       MS_ASSERT(tensor != nullptr);
-      if (!tensor->IsConst() || tensor->init_ref_count() != 1) {
+      if (!tensor->IsConst()) {
         continue;
       }
       tensor->FreeData();
@@ -464,10 +464,10 @@ int LiteSession::CompileGraph(Model *model) {
     is_running_.store(false);
     return ret;
   }
-#ifndef SUPPORT_TRAIN
-  // For reducing runtime RAM, free packop weight because packop will pack weight and will not access to origin weight
-  FreePackOpWeight(kernels_);
-#endif
+  if (!is_train_session_) {
+    // For reducing runtime RAM, free packop weight because packop will pack weight and will not access to origin weight
+    FreePackOpWeight(kernels_);
+  }
   is_running_.store(false);
   return RET_OK;
 }  // namespace lite

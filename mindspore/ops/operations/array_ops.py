@@ -27,6 +27,7 @@ import numpy as np
 
 from mindspore import log as logger
 from mindspore.common.initializer import Zero
+from .._utils import get_broadcast_shape
 from .._utils import get_concat_offset
 from ..operations.math_ops import _infer_shape_reduce
 from ..primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
@@ -3469,6 +3470,8 @@ class TensorScatterUpdate(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['x', 'indices', 'value'], outputs=['y'])
 
     def infer_shape(self, x_shape, indices_shape, value_shape):
+        if indices_shape[-1] > len(x_shape):
+            raise ValueError("For 'TensorScatterUpdate', indies.shape[-1] is larger than the rank of x.")
         if indices_shape[:-1] + x_shape[indices_shape[-1]:] != value_shape:
             raise ValueError("For 'TensorScatterUpdate', input value are not match with input indices.")
         return x_shape
@@ -4874,7 +4877,7 @@ class ReverseSequence(PrimitiveWithInfer):
         TypeError: If `seq_dim` or `batch_dim` is not an int.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)

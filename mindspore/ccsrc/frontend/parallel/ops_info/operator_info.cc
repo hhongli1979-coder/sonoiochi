@@ -519,7 +519,7 @@ Status OperatorInfo::CreateGroupForOptShard(TensorLayout *const tensor_layout, s
   if (optimizer_weight_shard_size != -1) {
     // not fully use opt shard
     int64_t index = std::find(group_devices.begin(), group_devices.end(), rank) - group_devices.begin();
-    int64_t repeated_size = group_devices.size();
+    int64_t repeated_size = SizeToLong(group_devices.size());
     if (repeated_size % optimizer_weight_shard_size != 0) {
       MS_LOG(WARNING) << "Parallel optimizer: optimizer_weight_shard_size " << optimizer_weight_shard_size
                       << " can not be applied. The repeated size of Operator " << name_ << " is " << repeated_size;
@@ -559,9 +559,10 @@ Status OperatorInfo::CreateGroupForOptShard(TensorLayout *const tensor_layout, s
   // save in tensor_layout for strategy ckpt
   auto integrated_save = ParallelContext::GetInstance()->optimizer_weight_shard_integrated_save();
   if (!integrated_save) {
-    tensor_layout->set_opt_weight_shard_size(optimizer_weight_shard_size);
-    int32_t opt_weight_shard_step = (group_devices.back() - group_devices.front()) / (group_devices.size() - 1);
-    tensor_layout->set_opt_weight_shard_step(opt_weight_shard_step);
+    tensor_layout->set_opt_weight_shard_size(LongToInt(optimizer_weight_shard_size));
+    int64_t opt_weight_shard_step =
+      (group_devices.back() - group_devices.front()) / (SizeToLong(group_devices.size()) - 1);
+    tensor_layout->set_opt_weight_shard_step(LongToInt(opt_weight_shard_step));
     MS_LOG(INFO) << "Parallel optimizer: save opt_weight_shard_step " << opt_weight_shard_step << " in strategy ckpt";
   }
   return SUCCESS;
@@ -855,35 +856,35 @@ std::vector<std::shared_ptr<Edge>> OperatorInfo::GetAlivePrevEdges() {
   return ret;
 }
 
-void OperatorInfo::ReplacePreEdge(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &new_edge) {
+void OperatorInfo::ReplacePreEdge(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &replace_edge) {
   if (op == nullptr) {
     MS_LOG(ERROR) << name_ << ": ReplacePreEdge: the op is null.";
     return;
   }
   for (auto &edge : prev_edges_) {
     if (edge->prev_operator() == op) {
-      edge = new_edge;
+      edge = replace_edge;
       return;
     }
   }
   MS_LOG(EXCEPTION) << name_ << ": Replace edge failed: no edge has been replaced";
 }
 
-void OperatorInfo::ReplaceSuccEdge(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &new_edge) {
+void OperatorInfo::ReplaceSuccEdge(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &replace_edge) {
   if (op == nullptr) {
     MS_LOG(ERROR) << name_ << ": ReplaceSuccEdge: the op is null.";
     return;
   }
   for (auto &edge : succ_edges_) {
     if (edge->next_operator() == op) {
-      edge = new_edge;
+      edge = replace_edge;
       return;
     }
   }
   MS_LOG(EXCEPTION) << name_ << ": Replace edge failed: no edge has been replaced";
 }
 
-void OperatorInfo::ReplacePreEdges(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &new_edge) {
+void OperatorInfo::ReplacePreEdges(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &replace_edge) {
   if (op == nullptr) {
     MS_LOG(ERROR) << name_ << ": ReplacePreEdges: the op is null.";
     return;
@@ -894,11 +895,12 @@ void OperatorInfo::ReplacePreEdges(const std::shared_ptr<OperatorInfo> &op, cons
       new_pre_edges.push_back(edge);
     }
   }
-  new_pre_edges.push_back(new_edge);
+  new_pre_edges.push_back(replace_edge);
   prev_edges_ = new_pre_edges;
 }
 
-void OperatorInfo::ReplaceSuccEdges(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &new_edge) {
+void OperatorInfo::ReplaceSuccEdges(const std::shared_ptr<OperatorInfo> &op,
+                                    const std::shared_ptr<Edge> &replace_edge) {
   if (op == nullptr) {
     MS_LOG(ERROR) << name_ << ": ReplaceSuccEdges: the op is null";
     return;
@@ -909,7 +911,7 @@ void OperatorInfo::ReplaceSuccEdges(const std::shared_ptr<OperatorInfo> &op, con
       new_succ_edges.push_back(edge);
     }
   }
-  new_succ_edges.push_back(new_edge);
+  new_succ_edges.push_back(replace_edge);
   succ_edges_ = new_succ_edges;
 }
 
@@ -1533,7 +1535,7 @@ int64_t ComputeRepeatDeviceNumByTensorMap(const Shape &dev_matrix_shape, const S
     }
   }
 
-  return (int64_t)device_num;
+  return device_num;
 }
 
 Status OperatorInfo::InferAsLossDivisor() {
@@ -1670,6 +1672,26 @@ void OperatorInfo::CheckSelectedStrategy(const StrategyPtr &s_strategy) {
 
 void OperatorInfo::SetStrategyCost(const std::vector<std::shared_ptr<StrategyWithCost>> &stra_cost) {
   strategy_cost_ = stra_cost;
+}
+
+Status OperatorInfo::GenerateStrategies(int64_t stage_id) {
+  if (InferAttrs() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": Infer attrs failed";
+    return FAILED;
+  }
+
+  std::vector<StrategyPtr> sp_vector = GenerateOpStrategies(stage_id);
+
+  size_t success = 0;
+  for (auto &sp : sp_vector) {
+    PrintStrategy(sp);
+    if (SetCostUnderStrategy(sp) == SUCCESS) {
+      success++;
+      MS_LOG(INFO) << name_ << ": Successfully generated " << success << " strategy.";
+      PrintStrategy(sp);
+    }
+  }
+  return SUCCESS;
 }
 }  // namespace parallel
 }  // namespace mindspore

@@ -19,7 +19,6 @@ from ..primitive import prim_attr_register, PrimitiveWithInfer
 from ...common import dtype as mstype
 from ..._checkparam import Validator as validator
 from ..operations.nn_ops import _check_positive_int_or_tuple
-from ..._checkparam import Rel
 
 __all__ = ["CusBatchMatMul",
            "CusCholeskyTrsm",
@@ -130,7 +129,7 @@ class CusFusedAbsMax1(PrimitiveWithInfer):
         """Initialize CusFusedAbsMax1"""
         self.init_prim_io_names(inputs=['x1'], outputs=['y'])
         self.origin_shape = origin_shape
-        from mindspore.ops._op_impl._custom_op.fused_abs_max1_impl import CusFusedAbsMax1
+        from mindspore.ops._op_impl._custom_op.fused_abs_max1_impl import cus_fused_abs_max1
 
     def infer_shape(self, data1_shape):
         ll = []
@@ -169,7 +168,7 @@ class CusImg2Col(PrimitiveWithInfer):
         self.strides = strides
         self.dilates = dilates
         self.mode = mode
-        from mindspore.ops._op_impl._custom_op.img2col_impl import CusImg2Col
+        from mindspore.ops._op_impl._custom_op.img2col_impl import cus_img2col
 
     def infer_shape(self, data1_shape):
         bs, c, h, w = data1_shape
@@ -362,6 +361,7 @@ class CusTranspose02314(PrimitiveWithInfer):
         from mindspore.ops._op_impl._custom_op.transpose02314_impl import cus_transpose02314
 
     def get_bprop(self):
+        """Get backprop for CusTranspose02314."""
         def bprop(x, out, dout):
             return (C.zeros_like(x),)
 
@@ -560,7 +560,7 @@ class UpdateThorGradient(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, split_dim=0):
+    def __init__(self, split_dim=1):
         """Initialize UpdateThorGradient"""
         self.init_prim_io_names(inputs=['x1', 'x2', 'x3'], outputs=['y'])
         self.split_dim = split_dim

@@ -38,7 +38,8 @@ using OpRunInfo = session::OpRunInfo;
 using DeviceContext = device::DeviceContext;
 using ActorInfo = runtime::ActorInfo;
 using GraphCompilerInfo = runtime::GraphCompilerInfo;
-
+using ControlNodeParser = runtime::ControlNodeParser;
+using FrontToBackendNodeWithContext = runtime::FrontToBackendNodeWithContext;
 enum SwitchCondStatus {
   kCondOk = 0,
   kCondAlreadyRun,
@@ -112,7 +113,7 @@ class MindRTBackend : public Backend {
   VectorRef RunGraph(const ActorInfo &actor_info, const VectorRef &args);
 
   // Run Graph in the pyNative mode.
-  VectorRef RunGraph(const ActorInfo &actor_info, const std::vector<int64_t> *tensors_mask,
+  VectorRef RunGraph(const ActorInfo &actor_info, OpRunInfo *op_run_info, const std::vector<int64_t> *tensors_mask,
                      const std::vector<tensor::TensorPtr> *input_tensors);
 
  private:

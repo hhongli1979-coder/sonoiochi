@@ -329,6 +329,14 @@ AnfNodePtr SexpToNode(const BaseRef &sexp, const BaseRef &graph, PrimitiveVarMap
   return value_node;
 }
 
+bool IsOpType(const BaseRef &n, const PrimitivePtr &prim) {
+  if (utils::isa<AnfNodePtr>(n)) {
+    auto anf_node = utils::cast<AnfNodePtr>(n);
+    return CheckPrimitiveType(anf_node, prim);
+  }
+  return false;
+}
+
 bool IsRealCNodeKernel(const AnfNodePtr &node) {
   if (node == nullptr) {
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
@@ -583,6 +591,31 @@ bool IsParamOrValueNodeWithData(const BaseRef &n) {
       return false;
     }
     return true;
+  }
+  return false;
+}
+
+bool IsParallelSplitConvNode(const BaseRef &n) {
+  if (utils::isa<AnfNodePtr>(n)) {
+    auto anf_node = utils::cast<AnfNodePtr>(n);
+    PrimitivePtr prim;
+    if (utils::isa<CNodePtr>(anf_node)) {
+      prim = GetValueNode<PrimitivePtr>(anf_node->cast<CNodePtr>()->input(kAnfPrimitiveIndex));
+    }
+    if (utils::isa<ValueNodePtr>(anf_node)) {
+      prim = GetValueNode<PrimitivePtr>(anf_node);
+    }
+    if (prim == nullptr) {
+      return false;
+    }
+
+    bool is_depth_wise =
+      prim->GetAttr(ops::kIsDepthWise) != nullptr && GetValue<bool>(prim->GetAttr(ops::kIsDepthWise));
+    if (is_depth_wise) {
+      return false;
+    }
+    return CheckPrimitiveType(anf_node, prim::kPrimConv2DFusion) ||
+           (CheckPrimitiveType(anf_node, prim::kPrimConv2dTransposeFusion) && !is_depth_wise);
   }
   return false;
 }

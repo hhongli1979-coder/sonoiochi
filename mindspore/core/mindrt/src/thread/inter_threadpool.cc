@@ -67,8 +67,7 @@ void InterThreadPool::EnqueReadyActor(const ActorReference &actor) {
   THREAD_INFO("actor enqueue success");
 }
 
-InterThreadPool *InterThreadPool::CreateThreadPool(size_t inter_thread_num, size_t intra_thread_num,
-                                                   BindMode bind_mode) {
+InterThreadPool *InterThreadPool::CreateThreadPool(size_t inter_thread_num, size_t intra_thread_num) {
   InterThreadPool *pool = new (std::nothrow) InterThreadPool(inter_thread_num);
   if (pool == nullptr) {
     return nullptr;
@@ -80,7 +79,7 @@ InterThreadPool *InterThreadPool::CreateThreadPool(size_t inter_thread_num, size
     return nullptr;
   }
 #ifdef BIND_CORE
-  ret = pool->InitAffinityInfo(bind_mode);
+  ret = pool->InitAffinityInfo();
   if (ret != THREAD_OK) {
     delete pool;
     return nullptr;
