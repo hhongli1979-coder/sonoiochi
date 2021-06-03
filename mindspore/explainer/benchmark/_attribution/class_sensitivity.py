@@ -44,6 +44,9 @@ class ClassSensitivity(LabelAgnosticMetric):
         Returns:
             numpy.ndarray, 1D array of shape :math:`(N,)`, result of class sensitivity evaluated on `explainer`.
 
+        Raises:
+            TypeError: Be raised for any argument type problem.
+
         Examples:
             >>> import numpy as np
             >>> import mindspore as ms
