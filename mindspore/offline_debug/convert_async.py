@@ -93,6 +93,7 @@ if __name__ == "__main__":
         convert = DumpDataParser(args)
     if args.file_list == "":
         file_list = os.listdir(args.dump_path)
+    full_file_list = file_list
     handle_multi_process(convert, file_list)
     if os.path.exists(dump_failed):
         with open(dump_failed, newline='') as failed_ops:
@@ -101,3 +102,6 @@ if __name__ == "__main__":
         args.format = None
         convert = DumpDataParser(args)
         handle_multi_process(convert, file_list)
+        os.remove(dump_failed)
+    for file_to_delete in full_file_list:
+        os.remove(file_to_delete)

@@ -16,6 +16,7 @@
 
 #include "debug/data_dump/e2e_dump.h"
 
+#include <dirent.h>
 #include <algorithm>
 #include <map>
 #include <vector>
@@ -24,6 +25,7 @@
 #include "common/trans.h"
 #include "debug/common.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "pybind11/embed.h"
 #include "utils/ms_context.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #ifdef ENABLE_DEBUGGER
@@ -31,6 +33,8 @@
 #include "debug/tensor_load.h"
 #include "debug/debugger/debugger.h"
 #endif
+
+namespace py = pybind11;
 
 namespace mindspore {
 bool E2eDump::IsDeviceTargetGPU() {
@@ -328,6 +332,39 @@ bool E2eDump::DumpData(const session::KernelGraph *graph, uint32_t device_id, co
       MS_LOG(INFO) << "mv command: " << command;
       if (system(command.c_str())) {
         MS_LOG(EXCEPTION) << "Ascend runtime has changed the dump dir structure!!!";
+      }
+
+      // get the files in the current iteration dump directory to be converted to npy format.
+      std::string files_to_convert;
+      DIR *d = opendir(cur_iter_dump_path.c_str());
+      if (d != nullptr) {
+        struct dirent *dir = nullptr;
+        while ((dir = readdir(d)) != NULL) {
+          if (dir->d_type == DT_REG) {
+            files_to_convert += (cur_iter_dump_path + "/" + dir->d_name + " ");
+          }
+        }
+        closedir(d);
+        MS_LOG(INFO) << "Ops to convert: " << files_to_convert;
+      }
+      if (!files_to_convert.empty()) {
+        MS_LOG(INFO) << "Start to convert npy file in async mode.";
+        try {
+          // Look for the installation path to the conver_async package. And convert the files into npy format.
+          py::gil_scoped_acquire gil_acquire;
+          auto pkg = py::module::import("mindspore.offline_debug.convert_async");
+          std::string convert_pkg_path = pkg.attr("__file__").cast<std::string>();
+          MS_LOG(INFO) << "The file for converting async dump data is in " << convert_pkg_path;
+          std::string convert_command = "python " + convert_pkg_path + " -out " + cur_iter_dump_path + " -t npy -d " +
+                                        cur_iter_dump_path + " -f NCHW -l " + files_to_convert;
+          if (system(convert_command.c_str())) {
+            MS_LOG(ERROR) << "Failed to convert the async dump data to npy format";
+          }
+        } catch (py::error_already_set &e) {
+          MS_LOG(ERROR) << "Can't find package mindspore.offline_debug.convert_async. Failed to convert the dump data "
+                           "to npy format. Please convert it manually.";
+        }
+        MS_LOG(INFO) << "Finish to convert npy file in async mode.";
       }
     } else {
       // delete contents from active dump dir
