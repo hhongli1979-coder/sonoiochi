@@ -203,7 +203,7 @@ TrainSession::~TrainSession() {
 }
 
 int TrainSession::ExecKernels(const KernelCallBack &before, const KernelCallBack &after,
-                              std::vector<kernel::LiteKernel *> run_kernels) {
+                              const std::vector<kernel::LiteKernel *> &run_kernels) {
   for (auto *kernel : run_kernels) {
     MS_ASSERT(nullptr != kernel);
     auto ret = kernel->Execute(before, after);
@@ -316,7 +316,7 @@ int TrainSession::MixPrecisionPostProcess(kernel::LiteKernel *kernel) {
 }
 
 int TrainSession::MixPrecisionExecKernels(const KernelCallBack &before, const KernelCallBack &after,
-                                          std::vector<kernel::LiteKernel *> run_kernels) {
+                                          const std::vector<kernel::LiteKernel *> &run_kernels) {
   float scale = cfg_.mix_precision_cfg_.loss_scale_;
   for (auto *kernel : run_kernels) {
     MS_ASSERT(nullptr != kernel);
@@ -367,8 +367,8 @@ int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &a
 
   // build out tensor
   this->outputs_.clear();
-  for (auto ms_tensors : output_node_map_) {
-    for (auto ms_tensor : ms_tensors.second) {
+  for (auto &ms_tensors : output_node_map_) {
+    for (auto &ms_tensor : ms_tensors.second) {
       auto lite_tensor = static_cast<lite::Tensor *>(ms_tensor);
       this->outputs_.push_back(lite_tensor);
     }
@@ -378,7 +378,7 @@ int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &a
     MS_LOG(ERROR) << "context is null";
     return lite::RET_NULL_PTR;
   }
-  auto run_kernels = (train_mode_) ? train_kernels_ : inference_kernels_;
+  auto &run_kernels = (train_mode_) ? train_kernels_ : inference_kernels_;
   if (context_->IsCpuFloat16Enabled()) {
     ret = MixPrecisionExecKernels(before, after, run_kernels);
   } else {
@@ -407,7 +407,7 @@ int TrainSession::Train() {
   // shift kernels to train mode
   train_mode_ = true;
   virtual_batch_idx_ = 0;
-  for (auto kernel : this->train_kernels_) {
+  for (auto &kernel : this->train_kernels_) {
     MS_ASSERT(nullptr != kernel);
     auto ret = kernel->Train();
     if (ret != RET_OK) {
@@ -426,7 +426,7 @@ int TrainSession::Eval() {
   // shift kernels to eval mode
   train_mode_ = false;
   virtual_batch_idx_ = 0;
-  for (auto kernel : this->train_kernels_) {
+  for (auto &kernel : this->train_kernels_) {
     MS_ASSERT(kernel != nullptr);
     auto ret = kernel->Eval();
     if (ret != RET_OK) {
