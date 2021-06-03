@@ -60,6 +60,52 @@ class Rescaler : public mindspore::session::TrainLoopCallBack {
   float scale_ = 1.0;
 };
 
+class Measurement : public mindspore::session::TrainLoopCallBack {
+ public:
+  explicit Measurement(unsigned int epochs) {
+    epochs_ = epochs;
+    time_avg_ = std::chrono::duration<double, std::milli>(0);
+  }
+  ~Measurement() override = default;
+  void EpochBegin(const mindspore::session::TrainLoopCallBackData &cb_data) override {
+    start_time_ = std::chrono::high_resolution_clock::now();
+  }
+  int EpochEnd(const mindspore::session::TrainLoopCallBackData &cb_data) override {
+    end_time_ = std::chrono::high_resolution_clock::now();
+    auto time = std::chrono::duration<double, std::milli>(end_time_-start_time_);
+    time_avg_ += time;
+    return mindspore::session::RET_CONTINUE;
+  }
+  void End(const mindspore::session::TrainLoopCallBackData &cb_data) override {
+    if (epochs_ > 0) {
+      std::cout << "AvgRunTime: " << time_avg_.count() / epochs_ << " ms" << std::endl;
+    }
+
+    struct mallinfo info = mallinfo();
+    std::cout << "Memory usage:"                           << std::endl;
+    std::cout << "------------------------------------------------:"     << std::endl;
+    std::cout << "Total non-mmapped bytes (arena):       " << info.arena << std::endl;
+    std::cout << "# of free chunks (ordblks):            " << info.ordblks << std::endl;
+    std::cout << "# of free fastbin blocks (smblks):     " << info.smblks << std::endl;
+    std::cout << "# of mapped regions (hblks):           " << info.hblks << std::endl;
+    std::cout << "Bytes in mapped regions (hblkhd):      " << info.hblkhd << std::endl;
+    std::cout << "Max. total allocated space (usmblks):  " << info.usmblks << std::endl;
+    std::cout << "Free bytes held in fastbins (fsmblks): " << info.fsmblks << std::endl;
+    std::cout << "Total allocated space (uordblks):      " << info.uordblks << std::endl;
+    std::cout << "Total free space (fordblks):           " << info.fordblks << std::endl;
+    std::cout << "Topmost releasable block (keepcost):   " << info.keepcost << std::endl;
+    std::cout << "Total allocation: " << info.arena + info.hblkhd << std::endl;
+    std::cout << "-------------------------------------------------"     << std::endl;
+    std::cout << std::endl;
+  }
+
+ private:
+  std::chrono::time_point<std::chrono::high_resolution_clock> start_time_; // std::chrono::time_point
+  std::chrono::time_point<std::chrono::high_resolution_clock> end_time_;
+  std::chrono::duration<double, std::milli> time_avg_;
+  unsigned int epochs_;
+};
+
 // Definition of verbose callback function after forwarding operator.
 bool after_callback(const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
                     const std::vector<mindspore::tensor::MSTensor *> &after_outputs,
@@ -96,13 +142,14 @@ NetRunner::~NetRunner() {
 void NetRunner::InitAndFigureInputs() {
   mindspore::lite::Context context;
   context.device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_ = mindspore::lite::NO_BIND;
-  context.device_list_[0].device_info_.cpu_device_info_.enable_float16_ = false;
+  context.device_list_[0].device_info_.cpu_device_info_.enable_float16_ = enable_fp16_;
   context.device_list_[0].device_type_ = mindspore::lite::DT_CPU;
   context.thread_num_ = 2;
 
   session_ = mindspore::session::TrainSession::CreateSession(ms_file_, &context, true);
-
   MS_ASSERT(nullptr != session_);
+
+  session_->SetupVirtualBatch(virtual_batch_);
   loop_ = mindspore::session::TrainLoop::CreateTrainLoop(session_);
 
   if (verbose_) {
@@ -169,8 +216,9 @@ int NetRunner::TrainLoop() {
   mindspore::lite::ClassificationTrainAccuracyMonitor am(1);
   mindspore::lite::CkptSaver cs(1000, std::string("lenet"));
   Rescaler rescale(255.0);
+  Measurement measure(epochs_);
 
-  loop_->Train(epochs_, train_ds_.get(), std::vector<TrainLoopCallBack *>{&rescale, &lm, &cs, &am, &step_lr_sched});
+  loop_->Train(epochs_, train_ds_.get(), std::vector<TrainLoopCallBack *>{&rescale, &lm, &cs, &am, &step_lr_sched, &measure});
   return 0;
 }
 
@@ -197,7 +245,7 @@ void NetRunner::Usage() {
 
 bool NetRunner::ReadArgs(int argc, char *argv[]) {
   int opt;
-  while ((opt = getopt(argc, argv, "f:e:d:s:ihc:v")) != -1) {
+  while ((opt = getopt(argc, argv, "f:e:d:s:ihc:vob:")) != -1) {
     switch (opt) {
       case 'f':
         ms_file_ = std::string(optarg);
@@ -213,6 +261,12 @@ bool NetRunner::ReadArgs(int argc, char *argv[]) {
         break;
       case 's':
         save_checkpoint_ = atoi(optarg);
+        break;
+      case 'o':
+        enable_fp16_ = true;
+        break;
+      case 'b':
+        virtual_batch_ = atoi(optarg);
         break;
       case 'h':
       default:

@@ -2,7 +2,7 @@
 
 display_usage()
 {
-  echo -e "\nUsage: prepare_and_run.sh -D dataset_path [-d mindspore_docker] [-r release.tar.gz] [-t arm64|x86] [-q]\n"
+  echo -e "\nUsage: prepare_and_run.sh -D dataset_path [-d mindspore_docker] [-r release.tar.gz] [-t arm64|x86] [-q] [-o]\n"
 }
 
 checkopts()
@@ -11,7 +11,8 @@ checkopts()
   DOCKER=""
   MNIST_DATA_PATH=""
   QUANTIZE=""
-  while getopts 'D:d:r:t:q' opt
+  ENABLEFP16=false
+  while getopts 'D:d:r:t:qo' opt
   do
     case "${opt}" in
       D)
@@ -35,6 +36,9 @@ checkopts()
       q)
         QUANTIZE="QUANTIZE"
         ;;
+      o)
+        ENABLEFP16=true
+        ;;  
       *)
         echo "Unknown option ${opt}!"
         display_usage
@@ -111,11 +115,21 @@ if [ "${TARGET}" == "arm64" ]; then
   adb push ${PACKAGE} /data/local/tmp/
 
   echo "========Training on Device====="
-  adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh train.sh"
+  if "$ENABLEFP16"; then
+    echo "Training fp16.."
+    adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh train.sh -o"
+  else
+    adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh train.sh"
+  fi   
 
   echo
   echo "===Evaluating trained Model====="
-  adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh eval.sh"
+  if "$ENABLEFP16"; then
+    echo "Evaluating fp16 Model.."
+    adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh eval.sh -o"
+  else
+    adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh eval.sh"
+  fi
   echo
 else
   cd ${PACKAGE} || exit 1
@@ -124,6 +138,7 @@ else
 
   echo "===Evaluating trained Model====="
   ./eval.sh
+  
   cd ..
 fi
 
