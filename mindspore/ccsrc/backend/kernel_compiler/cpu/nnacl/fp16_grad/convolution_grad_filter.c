@@ -305,7 +305,7 @@ static int FilterGradLeftoverArm(const float16_t *x, const float16_t *dy, int i_
       dw[(i_c + l) * k_spatial + k_idx] = sum_0[l];
     }
   }
-  return i_c + leftover;
+  return out_ch;
 }
 
 #endif

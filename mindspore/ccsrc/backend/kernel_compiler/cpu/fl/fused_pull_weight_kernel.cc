@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,11 +14,12 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_JAVA_SRC_COMMON_JNI_UTILS_H
-#define MINDSPORE_LITE_JAVA_SRC_COMMON_JNI_UTILS_H
+#include "backend/kernel_compiler/cpu/fl/fused_pull_weight_kernel.h"
 
-#include <jni.h>
-
-char *JstringToChar(JNIEnv *env, jstring jstr);
-
-#endif  // MINDSPORE_LITE_JAVA_SRC_COMMON_JNI_UTILS_H
+namespace mindspore {
+namespace kernel {
+MS_REG_CPU_KERNEL_T(
+  FusedPullWeight, KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+  FusedPullWeightKernel, float);
+}  // namespace kernel
+}  // namespace mindspore

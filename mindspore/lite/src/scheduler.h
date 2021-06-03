@@ -24,7 +24,7 @@
 #include "src/sub_graph_kernel.h"
 #include "src/inner_context.h"
 #include "include/model.h"
-#include "src/schedeler_cb.h"
+#include "src/scheduler_cb.h"
 
 #if SUPPORT_NPU
 #include "src/runtime/agent/npu/optimizer/npu_pass_manager.h"
