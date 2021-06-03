@@ -49,9 +49,7 @@ class InnerKernel : public Kernel {
     if (op_parameter_ != nullptr) {
       free(op_parameter_);
       op_parameter_ = nullptr;
-#ifdef SUPPORT_TRAIN
       FreeWorkspace();
-#endif
     }
   }
 
