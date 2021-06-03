@@ -1674,6 +1674,12 @@ py::object ForwardExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info, Pynativ
                                     op_exec_info->next_input_index};
 #endif
   VectorRef outputs;
+  MS_LOG(WARNING) << "lzy_log run forward kernel: " << op_run_info.op_name;
+  struct timeval start_time, end_time;
+  const uint64_t kUSecondInSecond = 1000000;
+  uint64_t cost = 0;
+  (void)gettimeofday(&start_time, nullptr);
+
   if (!compile::IsMindRTUsed()) {
     kSession->RunOp(&op_run_info, graph_info, &input_tensors, &outputs, tensors_mask);
   } else {
@@ -1684,8 +1690,14 @@ py::object ForwardExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info, Pynativ
     }
     const compile::ActorInfo &actor_info =
       mind_rt_backend->CompileGraph(op_run_info, graph_info, &tensors_mask, &input_tensors);
-    outputs = mind_rt_backend->RunGraph(actor_info, &op_run_info, &tensors_mask, &input_tensors);
+    mind_rt_backend->RunGraph(actor_info, &op_run_info, &tensors_mask, &input_tensors, &outputs);
   }
+
+  (void)gettimeofday(&end_time, nullptr);
+
+  cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
+  cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
+  MS_LOG(WARNING) << "end to end RunOp: " << (double)((double)cost / 1000) << " ms";
 
   if (op_exec_info->is_dynamic_shape) {
     op_exec_info->abstract = op_run_info.abstract;

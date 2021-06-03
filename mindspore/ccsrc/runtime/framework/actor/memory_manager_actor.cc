@@ -24,25 +24,66 @@ namespace mindspore {
 namespace runtime {
 void MemoryManagerActor::AllocateMemory(std::vector<DeviceTensor *> *alloc_list, const DeviceContext *device_context,
                                         OpContext<DeviceTensor> *op_context, const AID from_aid) {
+  // auto to = GetHostTimeStamp();
+  // std::cout.setf(std::ios::fixed, std::ios::floatfield);
+  // std::cout << to << std::endl;
+  // MS_LOG(WARNING) << "lzy_log time stub to AllocateMemory :" << to << " us";
   MS_EXCEPTION_IF_NULL(alloc_list);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(op_context);
-
-  for (auto &device_tensor : *alloc_list) {
-    MS_EXCEPTION_IF_NULL(device_tensor);
-    if ((device_tensor->GetPtr() != nullptr) || (device_tensor->GetSize() == 0)) {
-      continue;
-    }
-    // Allocate memory through the device context.
-    if (!device_context->AllocateMemory(device_tensor, device_tensor->GetSize())) {
-      std::string error_info = "Device memory isn't enough and alloc failed, actor name: " + from_aid.Name() +
-                               ", alloc size: " + std::to_string(device_tensor->GetSize());
-      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
-    }
-  }
+  PROFILE_TIME_COST(
+    for (auto &device_tensor
+         : *alloc_list) {
+      MS_EXCEPTION_IF_NULL(device_tensor);
+      if ((device_tensor->GetPtr() != nullptr) || (device_tensor->GetSize() == 0)) {
+        continue;
+      }
+      // Allocate memory through the device context.
+      if (!device_context->AllocateMemory(device_tensor, device_tensor->GetSize())) {
+        std::string error_info = "Device memory isn't enough and alloc failed, actor name: " + from_aid.Name() +
+                                 ", alloc size: " + std::to_string(device_tensor->GetSize());
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
+      }
+    },
+    "lzy_log AllocateMemory time");
 
   // Call back to the from actor to process after memory allocation finished.
   Async(from_aid, &MemoryAwareActor::OnMemoryAllocFinish, op_context);
+  // auto from = GetHostTimeStamp();
+  // std::cout.setf(std::ios::fixed, std::ios::floatfield);
+  // std::cout << from << std::endl;
+  // MS_LOG(WARNING) << "lzy_log time stub from OnMemoryAllocFinish :" << from<< " us";
+}
+
+void MemoryManagerActor::AllocateMemoryNew(std::vector<DeviceTensor *> *alloc_list, const DeviceContext *device_context,
+                                           OpContext<DeviceTensor> *op_context, const AID *from_aid) {
+  // auto to = GetHostTimeStamp();
+  // std::cout.setf(std::ios::fixed, std::ios::floatfield);
+  // std::cout << to << std::endl;
+  // MS_LOG(WARNING) << "lzy_log time stub to AllocateMemory: " << to << " us";
+  MS_EXCEPTION_IF_NULL(alloc_list);
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(op_context);
+  PROFILE_TIME_COST(
+    for (auto &device_tensor
+         : *alloc_list) {
+      MS_EXCEPTION_IF_NULL(device_tensor);
+      if ((device_tensor->GetPtr() != nullptr) || (device_tensor->GetSize() == 0)) {
+        continue;
+      }
+      // Allocate memory through the device context.
+      if (!device_context->AllocateMemory(device_tensor, device_tensor->GetSize())) {
+        std::string error_info = "Device memory isn't enough and alloc failed, actor name: " + from_aid->Name() +
+                                 ", alloc size: " + std::to_string(device_tensor->GetSize());
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
+      }
+    }
+
+    // Call back to the from actor to process after memory allocation finished.
+    Async(*from_aid, &MemoryAwareActor::OnMemoryAllocFinish, op_context);
+    // auto from = GetHostTimeStamp();  // std::cout << from << std::endl;
+    // MS_LOG(WARNING) << "lzy_log time stub from OnMemoryAllocFinish: " << from << " us";
+    , "lzy_log AllocateMemory time");
 }
 
 void MemoryManagerActor::AllocateBatchMemory(std::vector<DeviceTensor *> *alloc_list,
@@ -79,23 +120,30 @@ void MemoryManagerActor::AllocateBatchMemory(std::vector<DeviceTensor *> *alloc_
 
 void MemoryManagerActor::FreeMemory(std::vector<DeviceTensor *> *free_list, const DeviceContext *device_context,
                                     OpContext<DeviceTensor> *) {
+  // auto to = GetHostTimeStamp();
+  // std::cout.setf(std::ios::fixed, std::ios::floatfield);
+  // std::cout << to << std::endl;
+  // MS_LOG(WARNING) << "lzy_log time stub to FreeMemory: " << to << " us";
   MS_EXCEPTION_IF_NULL(free_list);
   MS_EXCEPTION_IF_NULL(device_context);
-  for (auto &device_tensor : *free_list) {
-    MS_EXCEPTION_IF_NULL(device_tensor);
-    if (device_tensor->original_ref_count() == SIZE_MAX) {
-      continue;
-    }
-    // The reference count is decremented to zero to free memory, and reset to the original count.
-    device_tensor->DecreaseRefCount();
-    if (device_tensor->ref_count() == 0) {
-      // Free memory through the device context.
-      if (device_tensor->GetPtr() != nullptr) {
-        device_context->FreeMemory(device_tensor);
+  PROFILE_TIME_COST(
+    for (auto &device_tensor
+         : *free_list) {
+      MS_EXCEPTION_IF_NULL(device_tensor);
+      if (device_tensor->original_ref_count() == SIZE_MAX) {
+        continue;
       }
-      device_tensor->ResetRefCount();
-    }
-  }
+      // The reference count is decremented to zero to free memory, and reset to the original count.
+      device_tensor->DecreaseRefCount();
+      if (device_tensor->ref_count() == 0) {
+        // Free memory through the device context.
+        if (device_tensor->GetPtr() != nullptr) {
+          device_context->FreeMemory(device_tensor);
+        }
+        device_tensor->ResetRefCount();
+      }
+    },
+    "lzy_log FreeMemory time");
 }
 
 void MemoryManagerActor::FreeBatchMemory(std::vector<DeviceTensor *> *free_list,

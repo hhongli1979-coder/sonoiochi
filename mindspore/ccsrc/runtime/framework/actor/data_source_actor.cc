@@ -36,6 +36,7 @@ void DataSourceActor::Init() {
 }
 
 void DataSourceActor::FetchData(OpContext<DeviceTensor> *context) {
+  // MS_LOG(WARNING) << "lzy_log time stub to FetchData";
   MS_LOG(INFO) << "Data source actor(" << GetAID().Name() << ") fetches data.";
   MS_EXCEPTION_IF_NULL(context);
   // Pop the data of last time.

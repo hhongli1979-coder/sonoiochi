@@ -523,7 +523,15 @@ FinalVMPtr CompileGraphs::CompileAndLink(const FuncGraphPtr &graph) {
 
 // Judge whether to use mindRT. GPU and CPU use mindRT currently, and other hardwares will use it in the future.
 // Return false in the transitional stage.
-bool IsMindRTUsed() { return false; }
+bool IsMindRTUsed() {
+  auto env = std::getenv("MINDRT");
+  auto mindrt_num = std::stoi(env);
+  MS_LOG(WARNING) << "mindrt_num:" << mindrt_num;
+  if (mindrt_num > 0) {
+    return true;
+  }
+  return false;
+}
 
 BackendPtr CreateBackend() {
   auto context_ptr = MsContext::GetInstance();

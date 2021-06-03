@@ -156,7 +156,8 @@ void RunOpTask::Run() {
 
 void RunOpsInGraphTask::Run() {
   MS_EXCEPTION_IF_NULL(session_);
-  session_->RunOpsInGraphImpl(graph_id_, input_tensors_, &outputs_);
+  PROFILE_TIME_COST_ERROR(session_->RunOpsInGraphImpl(graph_id_, input_tensors_, &outputs_),
+                          "lzy_log old run pynative bp time");
 }
 
 void CreateCommGroupTask::Run() { result_ = CommManager::GetInstance().CreateGroupSync(group_name_, ranks_); }

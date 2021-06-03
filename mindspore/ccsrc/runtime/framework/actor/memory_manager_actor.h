@@ -38,6 +38,8 @@ class MemoryManagerActor : public ActorBase {
   // The process entry of memory alloc.
   void AllocateMemory(std::vector<DeviceTensor *> *alloc_list, const DeviceContext *device_context,
                       OpContext<DeviceTensor> *op_context, const AID from_aid);
+  void AllocateMemoryNew(std::vector<DeviceTensor *> *alloc_list, const DeviceContext *device_context,
+                         OpContext<DeviceTensor> *op_context, const AID *from_aid);
   // device_contexts is from different device, the size of device_contexts must be equal to the alloc_list.
   void AllocateBatchMemory(std::vector<DeviceTensor *> *alloc_list, std::vector<const DeviceContext *> *device_contexts,
                            OpContext<DeviceTensor> *op_context, const AID from_aid);

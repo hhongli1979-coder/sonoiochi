@@ -263,6 +263,7 @@ void GPUKernelRuntime::ReleaseDeviceRes() {
     }
   }
 
+  MS_LOG(ERROR) << "lzy_log old runtime begin ReleaseDevice ";
   GPUDeviceManager::GetInstance().ReleaseDevice();
   if (mem_manager_ != nullptr) {
     mem_manager_->FreeDeviceMemory();

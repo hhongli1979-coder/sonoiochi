@@ -335,6 +335,8 @@ void MindRTBackend::CompileGraph(const FuncGraphPtr &func_graph) {
     }
   }
 }
+size_t total_op_num = 0;   // lzy_log
+size_t cache_hit_num = 0;  // lzy_log
 
 const ActorInfo &MindRTBackend::CompileGraph(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
                                              const std::vector<int64_t> *tensors_mask,
@@ -348,7 +350,13 @@ const ActorInfo &MindRTBackend::CompileGraph(const OpRunInfo &op_run_info, const
   bool single_op_cache_hit;
   (void)graph_compiler_->CompileGraph(op_run_info, graph_info, tensors_mask, input_tensors, &single_op_cache_hit,
                                       device_context);
+  if (op_run_info.op_name != "ApplyMomentum") {  // lzy_log
+    total_op_num++;                              // lzy_log
+  }                                              // lzy_log
   if (single_op_cache_hit) {
+    if (op_run_info.op_name != "ApplyMomentum") {  // lzy_log
+      cache_hit_num++;                             // lzy_log
+    }                                              // lzy_log
     return graph_info;
   }
 
@@ -392,8 +400,9 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
 
       const ActorInfo &actor_info =
         CompileGraph(op_run_info, graph_info, &input_tensor_info.input_tensors_mask, &input_tensor_info.input_tensors);
-      VectorRef op_outputs =
-        RunGraph(actor_info, &op_run_info, &input_tensor_info.input_tensors_mask, &input_tensor_info.input_tensors);
+      VectorRef op_outputs;
+      RunGraph(actor_info, &op_run_info, &input_tensor_info.input_tensors_mask, &input_tensor_info.input_tensors,
+               &op_outputs);
 
       std::vector<tensor::TensorPtr> new_output_tensors;
       graph_compiler_->RecoverGraphOutput(kernel, op_outputs, output_indexes, &op_output_map, outputs,
@@ -405,15 +414,19 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
       }
     }
   }
+  MS_LOG(WARNING) << "lzy_log cache hit rate: " << (double)cache_hit_num / total_op_num
+                  << " % cache hit num: " << cache_hit_num << ", total num: " << total_op_num;
+  total_op_num = 0;   // lzy_log
+  cache_hit_num = 0;  // lzy_log
 }
 
-VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args) {
+void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs) {
   MS_LOG(INFO) << "Run actor begin, actor name: " << actor_info;
   const auto &context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   if (context_ptr->get_param<bool>(MS_CTX_PRECOMPILE_ONLY)) {
     MS_LOG(INFO) << "PrecompileOnly, stop run graph";
-    return VectorRef();
+    return;
   }
 
   // Fetch the graph compiler info.
@@ -448,12 +461,12 @@ VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &
   input_tensors.emplace_back(input_tensor);
 
   // Run in the pynative mode.
-  VectorRef outputs;
   auto ms_context = MsContext::GetInstance();
   const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
   if (pynative_mode) {
-    RunGraphBySingleOp(graph_compiler_info.graphs_, input_tensors, &outputs);
-    return outputs;
+    PROFILE_TIME_COST_ERROR(RunGraphBySingleOp(graph_compiler_info.graphs_, input_tensors, outputs),
+                            "lzy_log run bp graph time");
+    return;
   }
 
   mindspore::ScopedLongRunning long_running;
@@ -485,14 +498,13 @@ VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &
     VectorRef tmp;
     (void)std::transform(output_tensors.begin(), output_tensors.end(), std::back_inserter(tmp.elements_),
                          [](tensor::TensorPtr &tensor) { return std::move(tensor); });
-    outputs.emplace_back(std::move(tmp));
+    outputs->emplace_back(std::move(tmp));
   } else if (output_tensors.size() == 1) {
-    outputs.emplace_back(std::move(output_tensors.front()));
+    outputs->emplace_back(std::move(output_tensors.front()));
   }
   MS_LOG(INFO) << "Run actor end, actor name: " << actor_info;
 
   graph_compiler_->Summary(graph_compiler_info.graphs_);
-  return outputs;
 }
 
 std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(const FuncGraphPtr &root_graph) {
@@ -600,9 +612,9 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(
     HostParameterToWeight(), std::vector<AnfNodePtr>(), outputs_order.size(), name);
 }
 
-VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, OpRunInfo *op_run_info,
-                                  const std::vector<int64_t> *tensors_mask,
-                                  const std::vector<tensor::TensorPtr> *input_tensors) {
+void MindRTBackend::RunGraph(const ActorInfo &actor_info, OpRunInfo *op_run_info,
+                             const std::vector<int64_t> *tensors_mask,
+                             const std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs) {
   const auto &graph_iter = actor_to_graph_compiler_info_.find(actor_info);
   if (graph_iter == actor_to_graph_compiler_info_.end()) {
     MS_LOG(EXCEPTION) << "Can't find the graph compiler info.";
@@ -614,42 +626,51 @@ VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, OpRunInfo *op_run
 
   // Erase value node tensor.
   std::vector<tensor::TensorPtr> tensors_without_value_node;
-  if (input_tensors->size() != tensors_mask->size()) {
-    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors->size() << " should be equal to tensors mask size "
-                      << tensors_mask->size();
-  }
-  for (size_t index = 0; index < tensors_mask->size(); ++index) {
-    if (tensors_mask->at(index) != kValueNodeTensorMask) {
-      tensors_without_value_node.emplace_back(input_tensors->at(index));
-    }
-  }
+  static uint64_t accu1 = 0;
+  static uint64_t accu2 = 0;
+  PROFILE_TIME_COST_ACCU(
+    if (input_tensors->size() != tensors_mask->size()) {
+      MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors->size() << " should be equal to tensors mask size "
+                        << tensors_mask->size();
+    } for (size_t index = 0; index < tensors_mask->size(); ++index) {
+      if (tensors_mask->at(index) != kValueNodeTensorMask) {
+        tensors_without_value_node.emplace_back(input_tensors->at(index));
+      }
+    },
+    accu1);
+  MS_LOG(ERROR) << "accu erase value time: " << (double)((double)accu1 / 1000.0) << " ms";
 
   mindspore::ScopedLongRunning long_running;
+  PROFILE_TIME_COST_ACCU(
+    for (auto &tensor
+         : tensors_without_value_node) {
+      if (tensor->NeedWaitDevice()) {
+        tensor->WaitDevice();
+      }
+    },
+    accu2);
+  MS_LOG(ERROR) << "accu wait tensor time: " << (double)((double)accu2 / 1000.0) << " ms";
 
-  for (auto &tensor : tensors_without_value_node) {
-    if (tensor->NeedWaitDevice()) {
-      tensor->WaitDevice();
-    }
-  }
+  // runtime::GraphScheduler::GetInstance().PrepareRun(actor_set, graph_compiler_info, {tensors_without_value_node},
+  //                                                   runtime::GraphExecutionStrategy::kStep);
 
-  runtime::GraphScheduler::GetInstance().PrepareRun(actor_set, graph_compiler_info, {tensors_without_value_node});
-  if (!runtime::GraphScheduler::GetInstance().Run(actor_set, runtime::GraphExecutionStrategy::kStep, input_tensors)) {
-    MS_LOG(EXCEPTION) << "The actor runs failed, actor name: " << actor_set->name_;
-  }
+  runtime::GraphScheduler::GetInstance().PrepareRun(actor_set, graph_compiler_info, {tensors_without_value_node},
+                                                    runtime::GraphExecutionStrategy::kStep);
+  PROFILE_TIME_COST(
+    if (!runtime::GraphScheduler::GetInstance().Run(actor_set, runtime::GraphExecutionStrategy::kStep, input_tensors)) {
+      MS_LOG(EXCEPTION) << "The actor runs failed, actor name: " << actor_set->name_;
+    },
+    "lzy_log run actor time");
 
   // Fetch outputs.
-  MS_EXCEPTION_IF_NULL(actor_set->output_actor_);
-  auto &output_tensors = actor_set->output_actor_->outputs();
-  VectorRef outputs;
-  (void)std::transform(output_tensors.begin(), output_tensors.end(), std::back_inserter(outputs.elements_),
-                       [](tensor::TensorPtr &tensor) { return std::move(tensor); });
+  PROFILE_TIME_COST(
+    MS_EXCEPTION_IF_NULL(actor_set->output_actor_); auto &output_tensors = actor_set->output_actor_->outputs();
+    (void)std::transform(output_tensors.begin(), output_tensors.end(), std::back_inserter(outputs->elements_),
+                         [](tensor::TensorPtr &tensor) { return std::move(tensor); });
 
-  // update output abstract of dynamic op to op_run_info
-  if (op_run_info->is_dynamic_shape) {
-    UpdateOutputAbstract(graph_compiler_info.graphs_.front(), op_run_info);
-  }
-
-  return outputs;
+    // update output abstract of dynamic op to op_run_info
+    if (op_run_info->is_dynamic_shape) { UpdateOutputAbstract(graph_compiler_info.graphs_.front(), op_run_info); },
+    "lzy_log after run actor time:");
 }
 }  // namespace compile
 }  // namespace mindspore

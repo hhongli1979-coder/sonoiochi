@@ -41,8 +41,8 @@ class ActorMgr {
   static inline std::shared_ptr<IOMgr> &GetIOMgrRef(const AID &to) { return GetIOMgrRef(to.GetProtocol()); }
 
   static void Receive(std::unique_ptr<MessageBase> &&msg) {
-    auto to = msg->To().Name();
-    (void)ActorMgr::GetActorMgrRef()->Send(AID(to), std::move(msg));
+    auto to_actor = msg->To().Name();
+    (void)ActorMgr::GetActorMgrRef()->Send(AID(to_actor), std::move(msg));
   }
 
   ActorMgr();

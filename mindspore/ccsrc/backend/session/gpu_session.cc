@@ -540,13 +540,21 @@ void GPUSession::Execute(const std::shared_ptr<KernelGraph> &kernel_graph) const
     MS_LOG(EXCEPTION) << "GPU execute graph failed!";
   }
 }
+size_t old_total_op_sum = 0;
+size_t old_cache_op_sum = 0;
 
 void GPUSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
                              const std::vector<tensor::TensorPtr> &input_tensors,
                              const std::vector<int64_t> &tensors_mask) {
+  if (op_run_info.op_name != "ApplyMomentum") {  // lzy_log
+    old_total_op_sum++;                          // lzy_log
+  }                                              // lzy_log
   // Check if the graph cache exists.
   if (run_op_graphs_.find(graph_info) != run_op_graphs_.end() &&
       kOpCacheAllowList.find(op_run_info.op_name) == kOpCacheAllowList.end()) {
+    if (op_run_info.op_name != "ApplyMomentum") {  // lzy_log
+      old_cache_op_sum++;                          // lzy_log
+    }                                              // lzy_log
     return;
   }
   // Prepare the graph
@@ -565,7 +573,13 @@ void GPUSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
                            const std::vector<int64_t> &tensors_mask) {
   MS_EXCEPTION_IF_NULL(input_tensors);
   MS_EXCEPTION_IF_NULL(op_run_info);
-  BuildOpImpl(*op_run_info, graph_info, *input_tensors, tensors_mask);
+  if (op_run_info->op_name == "ApplyMomentum" && old_total_op_sum != 0 && old_cache_op_sum != 0) {       // lzy_log
+    MS_LOG(WARNING) << "lzy_log old cache hit rate: " << (double)old_cache_op_sum / old_total_op_sum     // lzy_log
+                    << " % cache hit num: " << old_cache_op_sum << ", total num: " << old_total_op_sum;  // lzy_log
+    old_cache_op_sum = 0;                                                                                // lzy_log
+    old_total_op_sum = 0;                                                                                // lzy_log
+  }
+  PROFILE_TIME_COST(BuildOpImpl(*op_run_info, graph_info, *input_tensors, tensors_mask), "lzy_log build op time");
   EraseValueNodeTensor(tensors_mask, input_tensors);
   // wait for allreduce
   for (auto &tensor : *input_tensors) {
@@ -580,10 +594,10 @@ void GPUSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
   RunOpAllocateMemory(*input_tensors, kernel_graph.get());
   RunOpGenKernelEvent(kernel_graph.get());
   // Execute the computation
-  LoadInputData(kernel_graph, *input_tensors);
-  Execute(kernel_graph);
+  PROFILE_TIME_COST(LoadInputData(kernel_graph, *input_tensors), "lzy_log old LoadInputData time");
+  PROFILE_TIME_COST(Execute(kernel_graph), "lzy_log old Execute time");
   // Fetch outputs
-  UpdateOutputs(kernel_graph, outputs, *input_tensors);
+  PROFILE_TIME_COST(UpdateOutputs(kernel_graph, outputs, *input_tensors), "lzy_log old UpdateOutputs");
   // update output abstract of dynamic op to op_run_info
   if (op_run_info->is_dynamic_shape) {
     UpdateOutputAbstract(kernel_graph, op_run_info);

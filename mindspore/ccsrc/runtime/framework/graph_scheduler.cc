@@ -22,6 +22,7 @@
 #include "mindrt/src/actor/actormgr.h"
 #include "mindrt/include/async/async.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include <iostream>
 #include "backend/optimizer/common/helper.h"
 #include "utils/config_manager.h"
 #include "utils/log_adapter.h"
@@ -401,9 +402,13 @@ void GraphScheduler::Initialize() {
   actorMgr->Initialize();
 
   // Create the thread pool of actor runtime.
-  auto max_thread_num = GetMaxThreadNum();
+  // auto max_thread_num = GetMaxThreadNum();
+  auto env = std::getenv("MAX_THREAD_NUM");
+  auto max_thread_num = std::stol(env);
+  MS_LOG(WARNING) << "mindrt_num:" << max_thread_num;
+
   MS_LOG(INFO) << "Max available thread number: " << max_thread_num;
-  thread_pool_ = InterThreadPool::CreateThreadPool(max_thread_num);
+  thread_pool_ = InterThreadPool::CreateThreadPool(LongToSize(max_thread_num));
   MS_EXCEPTION_IF_NULL(thread_pool_);
 
   // Create and schedule memory manager actor.
@@ -440,7 +445,9 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
 
   PersistDeviceTensor(graph_compiler_info);
   const auto &actor_set = Build(graph_compiler_info, strategy);
-  CacheGraphOutputToActor(graph_compiler_info);
+  if (strategy == GraphExecutionStrategy::kPipeline) {
+    CacheGraphOutputToActor(graph_compiler_info);
+  }
   Link(actor_set.get(), graph_compiler_info, strategy);
   // The copy actors are built in the link, so need push into the actor set after link.
   actor_set->copy_actors_ = copy_actors_;
@@ -497,7 +504,8 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
 }
 
 void GraphScheduler::PrepareRun(const ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info,
-                                const std::vector<std::vector<TensorPtr>> &input_tensors) {
+                                const std::vector<std::vector<TensorPtr>> &input_tensors,
+                                GraphExecutionStrategy strategy) {
   MS_EXCEPTION_IF_NULL(actor_set);
   std::vector<TensorPtr> host_tensors;
   std::string actor_name = actor_set->name_ + "_HostDSActor";
@@ -529,7 +537,8 @@ void GraphScheduler::PrepareRun(const ActorSet *actor_set, const GraphCompilerIn
         // Prepare the device data for weights.
         const auto front_node = FetchFrontNodeByBackendNode(input_node, graph);
         PrepareDataForWeightNode(input_node, front_node, input_tensor, device_context);
-      } else if (IsHostQueueDSActor(input_node, graph, input_tensor, graph_compiler_info.origin_parameters_order_)) {
+      } else if (IsHostQueueDSActor(input_node, graph, input_tensor, graph_compiler_info.origin_parameters_order_,
+                                    strategy)) {
         MS_EXCEPTION_IF_NULL(host_data_source_actor);
         PrepareDataForHostDataSourceActor(host_data_source_actor->data_node_position_map_, input_node, input_tensor,
                                           &host_tensors);
@@ -580,8 +589,16 @@ void GraphScheduler::PrepareRun(const ActorSet *actor_set, const GraphCompilerIn
 
 bool GraphScheduler::Run(const ActorSet *actor_set, GraphExecutionStrategy strategy,
                          const std::vector<TensorPtr> *input_tensors) {
+  // auto from1 = GetHostTimeStamp();
+  // auto from2 = GetHostTimeStamp();
+  // std::cout.setf(std::ios::fixed, std::ios::floatfield);
+
+  // MS_LOG(WARNING) << "lzy_log check log 1";
+  // std::cout << from1 << std::endl;
+  // std::cout << from2 << std::endl;
   MS_EXCEPTION_IF_NULL(actor_set);
   // Construct OpContext.
+
   OpContext<DeviceTensor> op_context;
   uuids::uuid sequential_num;
   std::vector<Promise<int>> result(1);
@@ -589,6 +606,7 @@ bool GraphScheduler::Run(const ActorSet *actor_set, GraphExecutionStrategy strat
   op_context.sequential_num_ = (strategy == GraphExecutionStrategy::kPipeline) ? &sequential_num : nullptr;
   op_context.results_ = &result;
 
+  
   // Trigger no input kernel actor running.
   for (auto &no_input_kernel_actor : actor_set->no_input_kernel_actors_) {
     MS_EXCEPTION_IF_NULL(no_input_kernel_actor);
@@ -599,6 +617,11 @@ bool GraphScheduler::Run(const ActorSet *actor_set, GraphExecutionStrategy strat
   for (auto &data_source_actor : actor_set->data_source_actors_) {
     MS_EXCEPTION_IF_NULL(data_source_actor);
     Async(data_source_actor->GetAID(), &DataSourceActor::FetchData, &op_context);
+    // std::cout.setf(std::ios::fixed, std::ios::floatfield);
+    // auto from = GetHostTimeStamp();
+    // std::cout << from << std::endl;
+
+    // MS_LOG(WARNING) << "lzy_log time stub from FetchData: " << from << " us";
   }
 
   // Trigger kernel actor running in the step execution strategy.
@@ -607,6 +630,10 @@ bool GraphScheduler::Run(const ActorSet *actor_set, GraphExecutionStrategy strat
     for (auto &kernel_actor : actor_set->kernel_actors_) {
       MS_EXCEPTION_IF_NULL(kernel_actor);
       Async(kernel_actor->GetAID(), &KernelActor::RunOpControlWithInputTensor, nullptr, &op_context, input_tensors);
+      // std::cout.setf(std::ios::fixed, std::ios::floatfield);
+      // auto from = GetHostTimeStamp();
+      // std::cout << from << std::endl;
+      // MS_LOG(WARNING) << "lzy_log time stub from RunOpControlWithInputTensor: " << from << " us";
     }
   }
 
@@ -636,7 +663,7 @@ ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info, 
 
   auto host_queue = std::make_shared<HostTensorQueue>();
   actor_to_host_queue_.emplace(actor_set->name_, host_queue);
-  actor_set->data_source_actors_ = BuildDataSourceActor(graph_compiler_info, host_queue);
+  actor_set->data_source_actors_ = BuildDataSourceActor(graph_compiler_info, host_queue, strategy);
   actor_set->kernel_actors_ = BuildKernelActor(graph_compiler_info);
   actor_set->loop_count_actor_ = BuildLoopCountActor(graph_compiler_info, strategy);
   actor_set->output_actor_ = BuildOutputActor(graph_compiler_info, strategy);
@@ -721,7 +748,7 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
         const auto &tensor = FetchInputTensor(graph_compiler_info, index, i);
         // The gather of linking data allows of kernel by the different from kernel type.
         LinkDataArrow(kernel_actor, graph_compiler_info, graph, from_kernel_with_output_idx, to_kernel_with_input_idx,
-                      tensor);
+                      tensor, strategy);
       }
     }
     // Link the control arrows for allreduce kernel by the send/recv nodes in the kernel graph.
@@ -744,11 +771,16 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
   LinkControlArrowForLoopCountActor(actor_set->loop_count_actor_.get(), actor_set, strategy);
 
   // Link the output result arrows for output actors.
-  LinkOutputResultArrowForOutputActor(actor_set->output_actor_.get(), graph_compiler_info);
+  LinkOutputResultArrowForOutputActor(actor_set->output_actor_.get(), graph_compiler_info, strategy);
 }
 
 std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const GraphCompilerInfo &graph_compiler_info,
-                                                                     const HostTensorQueuePtr &host_queue) {
+                                                                     const HostTensorQueuePtr &host_queue,
+                                                                     GraphExecutionStrategy strategy) {
+  // if (strategy == GraphExecutionStrategy::kStep) {
+  //   return std::vector<DataSourceActorPtr>();
+  // }
+
   std::vector<DataSourceActorPtr> data_source_actors;
   HostQueueDSActorPtr host_queue_ds_actor = nullptr;
   size_t data_node_position = 0;
@@ -992,7 +1024,8 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
 
 void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const GraphCompilerInfo &graph_compiler_info,
                                    const KernelGraphPtr &graph, KernelWithIndex from_kernel_with_output_idx,
-                                   KernelWithIndex to_kernel_with_input_idx, const TensorPtr &tensor) {
+                                   KernelWithIndex to_kernel_with_input_idx, const TensorPtr &tensor,
+                                   GraphExecutionStrategy strategy) {
   MS_EXCEPTION_IF_NULL(to_actor);
   MS_EXCEPTION_IF_NULL(graph);
 
@@ -1012,7 +1045,7 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const GraphCompilerInf
     auto actor_name = func_graph->ToString();
     const auto &from_actor = dynamic_cast<GatherActor *>(FetchActor(actor_name));
     LinkDataArrowForGatherActor(from_actor, to_actor, from_kernel_with_output_idx, to_kernel_with_input_idx);
-  } else if (IsHostQueueDSActor(from_kernel, graph, tensor, graph_compiler_info.origin_parameters_order_)) {
+  } else if (IsHostQueueDSActor(from_kernel, graph, tensor, graph_compiler_info.origin_parameters_order_, strategy)) {
     // Link the data arrows of host queue data source actor.
     std::string actor_name = graph_compiler_info.name_ + "_HostDSActor";
     const auto &from_actor = dynamic_cast<HostQueueDataSourceActor *>(FetchActor(actor_name));
@@ -1420,7 +1453,8 @@ void GraphScheduler::LinkControlArrowForLoopCountActor(LoopCountActor *loop_coun
 }
 
 void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
-                                                         const GraphCompilerInfo &graph_compiler_info) {
+                                                         const GraphCompilerInfo &graph_compiler_info,
+                                                         GraphExecutionStrategy strategy) {
   MS_EXCEPTION_IF_NULL(to_actor);
 
   size_t number = 0;
@@ -1461,7 +1495,8 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
       std::string actor_name;
       DataSourceActor *from_actor = nullptr;
       size_t from_actor_output_index = 0;
-      if (IsHostQueueDSActor(output_with_index.first, graph, nullptr, graph_compiler_info.origin_parameters_order_)) {
+      if (IsHostQueueDSActor(output_with_index.first, graph, nullptr, graph_compiler_info.origin_parameters_order_,
+                             strategy)) {
         actor_name = graph_compiler_info.name_ + "_HostDSActor";
         const auto &host_queue_ds_actor = dynamic_cast<HostQueueDataSourceActor *>(FetchActor(actor_name));
         from_actor_output_index = host_queue_ds_actor->FetchDataNodePosition(output_with_index.first);

@@ -21,6 +21,7 @@
 #include <string>
 #include <memory>
 #include <utility>
+#include <iostream>
 #include <algorithm>
 #include "runtime/framework/device_tensor_store.h"
 #include "runtime/framework/actor/actor_common.h"

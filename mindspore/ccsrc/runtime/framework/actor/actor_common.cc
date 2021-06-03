@@ -16,6 +16,7 @@
 
 #include "runtime/framework/actor/actor_common.h"
 #include <unistd.h>
+#include <chrono>
 #ifdef __WIN32__
 #include <windows.h>
 #endif
@@ -44,8 +45,20 @@ bool IsDeviceQueueDSActor(const AnfNodePtr &node) {
   return false;
 }
 
+uint64_t GetHostTimeStamp() {
+  if (true) {
+    return 0;
+  }
+  auto cur_sys_clock = std::chrono::system_clock::now();
+  uint64_t cur_time_stamp =
+    std::chrono::duration_cast<std::chrono::nanoseconds>(cur_sys_clock.time_since_epoch()).count();
+  // std::cout.setf(std::ios::fixed, std::ios::floatfield);
+  // // std::cout << "GetHostTimeStamp: " << cur_time_stamp << std::endl;
+  return cur_time_stamp / 1000;
+}
+
 bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph, const TensorPtr &tensor,
-                        const std::vector<AnfNodePtr> &host_parameters) {
+                        const std::vector<AnfNodePtr> &host_parameters, GraphExecutionStrategy strategy) {
   MS_EXCEPTION_IF_NULL(node);
   if (node->isa<Parameter>() && (!AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>()))) {
     // There is device address in tensor, indicating the input tensor is certain kernel's output,

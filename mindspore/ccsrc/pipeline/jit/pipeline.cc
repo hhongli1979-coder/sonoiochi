@@ -1096,7 +1096,8 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
     auto &actor_info = mindrt_backend->CompileGraphs(func_graph);
     VectorRef args;
     if (need_run) {
-      (void)mindrt_backend->RunGraph(actor_info, args);
+      VectorRef outputs;
+      (void)mindrt_backend->RunGraph(actor_info, args, &outputs);
     }
     ConfigManager::GetInstance().set_iter_num(size);
     return true;

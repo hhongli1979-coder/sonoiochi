@@ -103,6 +103,10 @@ void KernelActor::RunOpControl(AID *input_control, OpContext<DeviceTensor> *cont
 
 void KernelActor::RunOpControlWithInputTensor(AID *input_control, OpContext<DeviceTensor> *context,
                                               const std::vector<TensorPtr> *input_tensors) {
+  // std::cout.setf(std::ios::fixed, std::ios::floatfield);
+  // auto to = GetHostTimeStamp();
+  // std::cout << to << std::endl;
+  // MS_LOG(WARNING) << "lzy_log time stub to RunOpControlWithInputTensor: " << to << " us";
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(input_tensors);
   auto &sequential_num = context->sequential_num_;
@@ -117,21 +121,39 @@ void KernelActor::RunOpControlWithInputTensor(AID *input_control, OpContext<Devi
 }
 
 void KernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *context) {
-  Async(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &memory_alloc_list_, device_context_, context,
-        GetAID());
+  Async(memory_manager_aid_, &MemoryManagerActor::AllocateMemoryNew, &memory_alloc_list_, device_context_, context,
+        &GetAID());
+  // auto from = GetHostTimeStamp();
+  // std::cout.setf(std::ios::fixed, std::ios::floatfield);
+  // std::cout << from << std::endl;
+  // MS_LOG(WARNING) << "lzy_log time stub from AllocateMemory: " << from << " us";
 }
 
 void KernelActor::SendMemoryFreeReq(OpContext<DeviceTensor> *context) {
   Async(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &memory_free_list_, device_context_, context);
+  // auto from = GetHostTimeStamp();
+  // std::cout.setf(std::ios::fixed, std::ios::floatfield);
+  // std::cout << from << std::endl;
+  // MS_LOG(WARNING) << "lzy_log time stub from FreeMemory : " << from << " us";
 }
 
 void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
+  // auto to = GetHostTimeStamp();
+  // std::cout.setf(std::ios::fixed, std::ios::floatfield);
+  // std::cout << to << std::endl;
+  // MS_LOG(WARNING) << "lzy_log time stub to OnMemoryAllocFinish :" << to << " us";
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(kernel_);
   MS_EXCEPTION_IF_NULL(device_context_);
 
+  // PROFILE_TIME_COST(
   PreLaunchKernel(context);
 
+  struct timeval start_time, end_time;
+  const uint64_t kUSecondInSecond = 1000000;
+  uint64_t cost = 0;
+  uint64_t cost1 = 0;
+  (void)gettimeofday(&start_time, nullptr);
   auto ret = device_context_->LaunchKernel(kernel_, launch_info_.inputs_, launch_info_.workspaces_,
                                            launch_info_.outputs_, is_dynamic_shape_);
   if (!ret) {
@@ -139,13 +161,24 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
   }
 
+  (void)gettimeofday(&end_time, nullptr);
+  cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
+  cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
+
   // Debug actor is blocked, must wait debug actor callback message to process continue.
   if (debug_aid_ != nullptr) {
     SendDebugReq(context);
     return;
   }
 
+  (void)gettimeofday(&start_time, nullptr);
   PostLaunchKernel(context);
+  (void)gettimeofday(&end_time, nullptr);
+
+  cost1 = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
+  cost1 += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
+  MS_LOG(WARNING) << "launch kernel time: " << (double)((double)cost / 1000.0)
+                  << " ms, PostLaunch time: " << (double)((double)cost1 / 1000.0) << " ms";
 }
 
 void KernelActor::SendDebugReq(OpContext<DeviceTensor> *context) {
@@ -287,6 +320,7 @@ void KernelActor::PostLaunchKernel(OpContext<DeviceTensor> *context) {
   // current actor is in front of SendMemoryAllocReq of the next actor.  One is to reuse the memory more fully, the
   // other is to ensure the execution order and avoid the illegal memory timing problem.
   SendMemoryFreeReq(context);
+
   SendOutput(context);
 }
 
@@ -303,6 +337,10 @@ void KernelActor::SendOutput(OpContext<DeviceTensor> *context) const {
     MS_EXCEPTION_IF_NULL(result_arrow);
     Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, kernel_, result_arrow->from_output_index_,
           result_arrow->to_input_index_, context);
+    // auto from = GetHostTimeStamp();
+    // std::cout.setf(std::ios::fixed, std::ios::floatfield);
+    // std::cout << from << std::endl;
+    // MS_LOG(WARNING) << "lzy_log time stub from CollectOutput: " << from << " us";
   }
 
   // Send output control.

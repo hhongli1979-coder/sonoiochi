@@ -98,26 +98,29 @@ void OutputActor::CollectLoopCount(size_t loop_count, OpContext<DeviceTensor> *c
 
 void OutputActor::CollectOutput(const AnfNodePtr &output_node, size_t output_index, size_t output_position,
                                 OpContext<DeviceTensor> *context) {
+  // auto to = GetHostTimeStamp();
+  // std::cout.setf(std::ios::fixed, std::ios::floatfield);
+  // std::cout << to << std::endl;
+  // MS_LOG(WARNING) << "lzy_log time stub to CollectOutput: " << to << " us";
   MS_EXCEPTION_IF_NULL(output_node);
   MS_EXCEPTION_IF_NULL(context);
+  PROFILE_TIME_COST(
+    // Collect the output result in the last loop which is represented by "loop_count_ - current_count_ == 1".
+    if (loop_count_ - current_count_ != 1) { return; }
 
-  // Collect the output result in the last loop which is represented by "loop_count_ - current_count_ == 1".
-  if (loop_count_ - current_count_ != 1) {
-    return;
-  }
+    if (output_position >= outputs_.size()) {
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "The input index is of range.");
+    } outputs_[output_position] = CreateOutputTensor(output_node, output_index, output_position);
+    current_outputs_num_++;
 
-  if (output_position >= outputs_.size()) {
-    SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "The input index is of range.");
-  }
-  outputs_[output_position] = CreateOutputTensor(output_node, output_index, output_position);
-  current_outputs_num_++;
-
-  // Save the output nodes to clear the device tensor in the running end.
-  output_nodes_[output_position] = KernelWithIndex(output_node, output_index);
-  // There is no loop count actor in step mode, need trigger call CollectLoopCount to replace old output device tensors.
-  if (!need_loop_count_ && (current_outputs_num_ + device_tensor_store_keys_.size() == outputs_num_)) {
-    CollectLoopCount(++current_count_, context);
-  }
+    // Save the output nodes to clear the device tensor in the running end.
+    output_nodes_[output_position] = KernelWithIndex(output_node, output_index);
+    // There is no loop count actor in step mode, need trigger call CollectLoopCount to replace old output device
+    // tensors.
+    if (!need_loop_count_ && (current_outputs_num_ + device_tensor_store_keys_.size() == outputs_num_)) {
+      CollectLoopCount(++current_count_, context);
+    },
+    "lzy_log CollectOutput time");
 }
 }  // namespace runtime
 }  // namespace mindspore

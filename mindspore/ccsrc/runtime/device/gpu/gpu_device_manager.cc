@@ -43,6 +43,10 @@ void GPUDeviceManager::InitDevice() {
 }
 
 void GPUDeviceManager::ReleaseDevice() {
+  if (!dev_alive_) {
+    return;
+  }
+  MS_LOG(ERROR) << "lzy_log ReleaseDevice ";
   for (CudaDeviceStream stream : gpu_streams_) {
     if (stream != nullptr) {
       CHECK_OP_RET_WITH_ERROR(CudaDriver::DestroyStream(stream), "Failed to destroy CUDA stream.");

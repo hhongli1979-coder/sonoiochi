@@ -91,10 +91,14 @@ bool GPUDeviceAddress::SyncHostToDevice(const ShapeVector &, size_t size, TypeId
   if (!need_sync) {
     return true;
   }
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kGPUDevice, device_id);
-  MS_EXCEPTION_IF_NULL(runtime_instance);
-  return runtime_instance->MemcpyAsync(ptr_, host_ptr, size, 0);
+  // auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  // auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kGPUDevice, device_id);
+  // MS_EXCEPTION_IF_NULL(runtime_instance);
+  // return runtime_instance->MemcpyAsync(ptr_, host_ptr, size, 0);
+
+  auto &stream = GPUDeviceManager::GetInstance().default_stream();
+  MS_EXCEPTION_IF_NULL(stream);
+  return GPUDeviceManager::GetInstance().CopyHostMemToDeviceAsync(ptr_, host_ptr, size, stream);
 }
 
 void GPUDeviceAddress::ClearDeviceMemory() {

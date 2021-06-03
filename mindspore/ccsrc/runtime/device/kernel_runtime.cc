@@ -991,7 +991,10 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph) {
       if (AnfAlgo::IsCommunicationOp(kernel)) {
         ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, communication_stream_);
       } else {
-        ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_);
+        static int64_t accu = 0;
+        PROFILE_TIME_COST_ACCU(ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_),
+                               accu);
+        MS_LOG(ERROR) << "accu time: " << (double)((double)accu / 1000.0) << " ms";
       }
       if (!ret) {
         MS_LOG(ERROR) << "Launch kernel failed.";

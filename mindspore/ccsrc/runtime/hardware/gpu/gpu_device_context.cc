@@ -124,6 +124,7 @@ void GPUDeviceContext::Destroy() {
   }
 
   // Release stream, cudnn and cublas handle, etc.
+  MS_LOG(ERROR) << "lzy_log context begin ReleaseDevice ";
   GPUDeviceManager::GetInstance().ReleaseDevice();
 
   // Release device memory
@@ -309,7 +310,7 @@ bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
   MS_EXCEPTION_IF_NULL(kernel);
   if (!BindDeviceToCurrentThread()) {
     return false;
-  }
+  };
 
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
@@ -317,7 +318,7 @@ bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
   MS_EXCEPTION_IF_NULL(profiler_inst);
   bool ret = true;
   if (!profiler_inst->GetEnableFlag()) {
-    ret = DoLaunchKernel(kernel_mod, inputs, workspace, outputs);
+    PROFILE_TIME_COST(ret = DoLaunchKernel(kernel_mod, inputs, workspace, outputs), "lzy_log new DoLaunchKernel time");
   } else {
     ret = LaunchKernelWithProfiling(kernel, inputs, workspace, outputs);
   }
@@ -372,8 +373,11 @@ bool GPUDeviceContext::DoLaunchKernel(KernelMod *kernel_mod, const std::vector<A
                                       const std::vector<AddressPtr> &workspace,
                                       const std::vector<AddressPtr> &outputs) const {
   MS_EXCEPTION_IF_NULL(kernel_mod);
-  std::lock_guard<std::mutex> locker(launch_mutex_);
-  return kernel_mod->Launch(inputs, workspace, outputs, streams_.front());
+  static int64_t accu = 0;
+  // std::lock_guard<std::mutex> locker(launch_mutex_);
+  PROFILE_TIME_COST_ACCU(kernel_mod->Launch(inputs, workspace, outputs, streams_.front()), accu);
+  MS_LOG(ERROR) << "accu time: " << (double)((double)accu / 1000.0) << " ms";
+  return true;
 }
 
 bool GPUDeviceContext::SyncStream(size_t stream_id) const {
