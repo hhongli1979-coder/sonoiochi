@@ -131,9 +131,9 @@ class TrainSession : virtual public lite::LiteSession {
   int AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr, float momentum);
   int OptimizerStep();
   int ExecKernels(const KernelCallBack &before, const KernelCallBack &after,
-                  std::vector<kernel::LiteKernel *> run_kernel);
+                  const std::vector<kernel::LiteKernel *> &run_kernel);
   int MixPrecisionExecKernels(const KernelCallBack &before, const KernelCallBack &after,
-                              std::vector<kernel::LiteKernel *> run_kernel);
+                              const std::vector<kernel::LiteKernel *> &run_kernel);
   int MixPrecisionPreProcess(kernel::LiteKernel *kernel, float scale);
   int MixPrecisionPostProcess(kernel::LiteKernel *kernel);
   bool IsLossTensor(Tensor *tensor);

@@ -25,6 +25,8 @@ cmakelint --filter=+convention/filename,+linelength,+package/consistency,+readab
 -readability/wonkycase,-syntax,+whitespace/eol,+whitespace/extra,+whitespace/indent\
 ,+whitespace/mismatch,+whitespace/newline,+whitespace/tabs \
 --spaces=2 --linelength=120 --quiet $(ls ${list} | grep  '**/CMakeLists.txt\|**/*\.cmake') 
+echo "======SHELLCHECK======="
+shellcheck --severity=warning --exclude=SC2086,SC1090,SC1091,SC2155,SC2164,SC1003 --format=tty $(ls ${list} | grep '**/*\.sh$')
 echo "======TABTEST======"
 git grep -I -n $'\t' -- ${list}
 echo "=======CODESPELL===="
