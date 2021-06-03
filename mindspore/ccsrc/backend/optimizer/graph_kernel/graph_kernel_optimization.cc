@@ -58,9 +58,6 @@ PassManagerPtr GraphKernelOptimizer::PreProcess() const {
   // Change Assign(p, a, U) to Assign(Depend(p, U), a)
   pm->AddPass(std::make_shared<SplitAssign>(), OptLevel_1);
 
-  // Remove redundant Cast(bias, fp16) for Matmul input
-  pm->AddPass(std::make_shared<CastMatmulFusion>(), OptLevel_2, is_ascend);
-
   // Spread the MakeTuple input of UpdateState
   pm->AddPass(std::make_shared<SpreadUpdateState>(), OptLevel_1);
   // Eliminate the common nodes that generated in SpreadUpdateState
@@ -132,6 +129,9 @@ PassManagerPtr GraphKernelOptimizer::Split() const {
 
 PassManagerPtr GraphKernelOptimizer::HighLevelOpt2() const {
   auto pm = std::make_shared<GraphKernelPassManager>(4, "highlevelopt2");
+  // Remove redundant Cast(bias, fp16) for Matmul input
+  pm->AddPass(std::make_shared<CastMatmulFusion>(), OptLevel_2, is_ascend);
+
   // Enable atomic add
   pm->AddPass(std::make_shared<AtomicCleanInsertter>(), OptLevel_2);
 
