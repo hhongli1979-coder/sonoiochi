@@ -17,10 +17,49 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_AUDIO_IR_KERNELS_AUDIO_IR_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_AUDIO_IR_KERNELS_AUDIO_IR_H_
 
+#include <map>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "include/api/status.h"
+#include "minddata/dataset/include/dataset/constants.h"
+#include "minddata/dataset/include/dataset/transforms.h"
+#include "minddata/dataset/kernels/ir/tensor_operation.h"
+
+
 namespace mindspore {
 namespace dataset {
 
-namespace audio {}  // namespace audio
+namespace audio {
+// Char arrays storing name of corresponding classes (in alphabetical order)
+constexpr char kLowpassBiquadOperation[] = "LowpassBiquad";
+
+
+
+/* ####################################### Derived TensorOperation classes ################################# */
+class LowpassBiquadOperation : public TensorOperation {
+ public:
+  explicit LowpassBiquadOperation(int32_t sample_rate, float_t cutoff_freq, float_t Q);
+
+  ~LowpassBiquadOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  Status ValidateParams() override;
+
+  std::string Name() const override { return kLowpassBiquadOperation; }
+
+  Status to_json(nlohmann::json *out_json) override;
+
+ private:
+  int32_t sample_rate_;
+  float_t cutoff_freq_;
+  float_t Q_;
+}; // class LowpassBiquad
+
+}  // namespace audio
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_AUDIO_IR_KERNELS_AUDIO_IR_H_

@@ -110,6 +110,8 @@ constexpr char kSwapRedBlueOp[] = "SwapRedBlueOp";
 constexpr char kUniformAugOp[] = "UniformAugOp";
 constexpr char kVerticalFlipOp[] = "VerticalFlipOp";
 
+//audio
+constexpr char kLowpassBiquadOp[] = "LowpassBiquadOp";
 // text
 constexpr char kBasicTokenizerOp[] = "BasicTokenizerOp";
 constexpr char kBertTokenizerOp[] = "BertTokenizerOp";

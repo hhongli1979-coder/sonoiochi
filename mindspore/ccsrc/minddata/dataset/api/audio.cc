@@ -21,6 +21,24 @@
 namespace mindspore {
 namespace dataset {
 
-namespace audio {}  // namespace audio
+namespace audio {
+    struct LowpassBiquad::Data {
+  Data(int32_t sample_rate, float_t cutoff_freq, float_t Q)
+            : sample_rate_(sample_rate),
+              cutoff_freq_(cutoff_freq),
+              Q_(Q) {}
+        int32_t sample_rate_;
+        float_t cutoff_freq_;
+        float_t Q_;
+
+};
+
+LowpassBiquad::LowpassBiquad(int32_t sample_rate, float_t cutoff_freq, float_t Q)
+    : data_(std::make_shared<Data>(sample_rate, cutoff_freq, Q)) {}
+
+std::shared_ptr<TensorOperation> LowpassBiquad::Parse() {
+    return std::make_shared<LowpassBiquadOperation>(data_->sample_rate_, data_->cutoff_freq_, data_->Q_);
+}
+}  // namespace audio
 }  // namespace dataset
 }  // namespace mindspore
