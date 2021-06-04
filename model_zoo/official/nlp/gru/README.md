@@ -46,8 +46,8 @@ In this model, we use the Multi30K dataset as our train and test dataset.As trai
 
 # [Environment Requirements](#content)
 
-- Hardware（Ascend）
-    - Prepare hardware environment with Ascend processor.
+- Hardware（Ascend or GPU）
+    - Prepare hardware environment with Ascend processor or Nvidia GPU.
 - Framework
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - For more information, please check the resources below：
@@ -81,13 +81,14 @@ After dataset preparation, you can start training and evaluation as follows:
 ```bash
 # run training example
 cd ./scripts
-sh run_standalone_train.sh [TRAIN_DATASET_PATH]
+bash run_standalone_train_{platform}.sh [TRAIN_DATASET_PATH]
 
 # run distributed training example
-sh run_distribute_train_ascend.sh [RANK_TABLE_FILE] [TRAIN_DATASET_PATH]
+bash run_distribute_train_ascend.sh [RANK_TABLE_FILE] [TRAIN_DATASET_PATH]
 
 # run evaluation example
-sh run_eval.sh [CKPT_FILE] [DATASET_PATH]
+bash run_eval_{platform}.sh [CKPT_FILE] [DATASET_PATH]
+# platform: gpu or ascend
 ```
 
 # [Script Description](#content)
@@ -98,7 +99,9 @@ The GRU network script and code result are as follows:
 ├── gru
   ├── README.md                              // Introduction of GRU model.
   ├── src
-  |   ├──gru.py                              // gru cell architecture.
+  │   ├──rnn_cells.py                        // rnn cell architecture, include rnn, lstm, gru cell.
+  │   ├──rnns.py                             // rnn operators.
+  │   ├──utils.py                            // utils for GPU version model, include operators like Reverse and ReverseSequence.
   │   ├──config.py                           // Configuration instance definition.
   │   ├──create_data.py                      // Dataset preparation.
   │   ├──dataset.py                          // Dataset loader to feed into model.
@@ -115,9 +118,11 @@ The GRU network script and code result are as follows:
   │   ├──create_dataset.sh                   // shell script for create dataset.
   │   ├──parse_output.sh                     // shell script for parse eval output file to calculate BLEU.
   │   ├──preprocess.sh                       // shell script for preprocess dataset.
-  │   ├──run_distributed_train.sh            // shell script for distributed train on ascend.
-  │   ├──run_eval.sh                         // shell script for standalone eval on ascend.
-  │   ├──run_standalone_train.sh             // shell script for standalone eval on ascend.
+  │   ├──run_distributed_train_ascend.sh     // shell script for distributed train on ascend.
+  │   ├──run_eval_gpu.sh                     // shell script for standalone eval on GPU.
+  │   ├──run_standalone_train_gpu.sh         // shell script for standalone eval on GPU.
+  │   ├──run_eval_ascend.sh                  // shell script for standalone eval on ascend.
+  │   ├──run_standalone_train_ascend.sh      // shell script for standalone eval on ascend.
   ├── eval.py                                // Infer API entry.
   ├── requirements.txt                       // Requirements of third party package.
   ├── train.py                               // Train API entry.
@@ -187,14 +192,19 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 
     ```bash
     cd ./scripts
-    sh run_standalone_train.sh [DATASET_PATH]
+    sh run_standalone_train_{platform}.sh [DATASET_PATH]
+    # platform: gpu or ascend
     ```
 
 - Running scripts for distributed training of GRU. Task training on multiple device and run the following command in bash to be executed in `scripts/`:
 
     ``` bash
+    # if you use Ascend platform
     cd ./scripts
-    sh run_distributed_train.sh [RANK_TABLE_PATH] [DATASET_PATH]
+    sh run_distributed_train_ascend.sh [RANK_TABLE_PATH] [DATASET_PATH]
+    # if you use GPU platform
+    cd ./scripts
+    sh run_distributed_train_gpu.sh [DATASET_PATH]
     ```
 
 ## [Inference Process](#content)
@@ -203,7 +213,7 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 
     ``` bash
     cd ./scripts
-    sh run_eval.sh [CKPT_FILE] [DATASET_PATH]
+    sh run_eval_{platform}.sh [CKPT_FILE] [DATASET_PATH]
     ```
 
 - After evalulation, we will get eval/target.txt and eval/output.txt.Then we can use scripts/parse_output.sh to get the translation.
@@ -264,35 +274,35 @@ perl multi-bleu.perl target.txt.forbleu < output.txt.forbleu
 
 ### Training Performance
 
-| Parameters                 | Ascend                                                         |
-| -------------------------- | -------------------------------------------------------------- |
-| Resource                   | Ascend 910; OS Euler2.8                                                     |
-| uploaded Date              | 01/18/2021 (month/day/year)                                    |
-| MindSpore Version          | 1.1.0                                                          |
-| Dataset                    | Multi30k Dataset                                |
-| Training Parameters        | epoch=30, batch_size=16                                        |
-| Optimizer                  | Adam                                                           |
-| Loss Function              | NLLLoss                                                        |
-| outputs                    | probability                                                    |
-| Speed                      | 50ms/step (1pcs)                                              |
-| Epoch Time                 | 13.4s (1pcs)                                                   |
-| Loss                       | 2.5984                                                          |
-| Params (M)                 | 21                                                            |
-| Checkpoint for inference   | 272M (.ckpt file)                                              |
-| Scripts                    | [gru](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/gru) |
+| Parameters                 | Ascend                        | GPU                       |
+| -------------------------- | ----------------------------- |---------------------------|
+| Resource                   | Ascend 910; OS Euler2.8       | GTX1080Ti, Ubuntu 18.04   |
+| uploaded Date              | 06/05/2021 (month/day/year)   | 06/05/2021 (month/day/year) |
+| MindSpore Version          | 1.2.0                         |1.2.0                      |
+| Dataset                    | Multi30k Dataset              | Multi30k Dataset          |
+| Training Parameters        | epoch=30, batch_size=16       | epoch=30, batch_size=16   |
+| Optimizer                  | Adam                          | Adam                      |
+| Loss Function              | NLLLoss                       | NLLLoss                   |
+| outputs                    | probability                   | probability               |
+| Speed                      | 35ms/step (1pcs)              | 200ms/step (1pcs)         |
+| Epoch Time                 | 64.4s (1pcs)                  | 361.5s (1pcs)             |
+| Loss                       | 3.86888                       |2.533958                   |
+| Params (M)                 | 21                            | 21                        |
+| Checkpoint for inference   | 272M (.ckpt file)             | 272M (.ckpt file)         |
+| Scripts                    | [gru](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/gru) |[gru](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/gru) |
 
 ### Inference Performance
 
-| Parameters          | Ascend                      |
-| ------------------- | --------------------------- |
-| Resource            | Ascend 910; OS Euler2.8                   |
-| Uploaded Date       | 01/18/2020 (month/day/year) |
-| MindSpore Version   | 1.1.0                       |
-| Dataset             | Multi30K                    |
-| batch_size          | 1                         |
-| outputs             | label index                 |
-| Accuracy            | BLEU: 30.30                        |
-| Model for inference | 272M (.ckpt file)           |
+| Parameters          | Ascend                      | GPU |
+| ------------------- | --------------------------- |---------------------------|
+| Resource            | Ascend 910; OS Euler2.8     | GTX1080Ti, Ubuntu 18.04   |
+| Uploaded Date       | 06/05/2021 (month/day/year) | 06/05/2021 (month/day/year)|
+| MindSpore Version   | 1.2.0                       | 1.2.0                     |
+| Dataset             | Multi30K                    | Multi30K                  |
+| batch_size          | 1                           | 1                         |
+| outputs             | label index                 | label index               |
+| Accuracy            | BLEU: 31.26                 | BLEU: 29.30               |
+| Model for inference | 272M (.ckpt file)           | 272M (.ckpt file)         |
 
 # [Random Situation Description](#content)
 

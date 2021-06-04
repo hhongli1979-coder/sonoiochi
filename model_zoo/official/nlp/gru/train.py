@@ -17,9 +17,11 @@ import os
 import time
 import argparse
 import ast
+import mindspore.common.dtype as mstype
 from mindspore.context import ParallelMode
 from mindspore import context
-from mindspore.communication.management import init
+from mindspore import log as logger
+from mindspore.communication.management import init, get_rank
 from mindspore.train.callback import Callback, CheckpointConfig, ModelCheckpoint, TimeMonitor
 from mindspore.train import Model
 from mindspore.common import set_seed
@@ -33,6 +35,8 @@ from src.lr_schedule import dynamic_lr
 set_seed(1)
 
 parser = argparse.ArgumentParser(description="GRU training")
+parser.add_argument("--device_target", type=str, default="Ascend",
+                    help="device where the code will be implemented, default is Ascend")
 parser.add_argument("--run_distribute", type=ast.literal_eval, default=False, help="Run distribute, default: false.")
 parser.add_argument("--dataset_path", type=str, default=None, help="Dataset path")
 parser.add_argument("--pre_trained", type=str, default=None, help="Pretrained file path.")
@@ -42,8 +46,6 @@ parser.add_argument("--rank_id", type=int, default=0, help="Rank id, default: 0.
 parser.add_argument('--ckpt_path', type=str, default='outputs/', help='Checkpoint save location. Default: outputs/')
 parser.add_argument('--outputs_dir', type=str, default='./', help='Checkpoint save location. Default: outputs/')
 args = parser.parse_args()
-
-context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=args.device_id, save_graphs=False)
 
 def get_ms_timestamp():
     t = time.time()
@@ -90,15 +92,34 @@ class LossCallBack(Callback):
             f.write('\n')
 
 if __name__ == '__main__':
+    context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target, \
+    device_id=args.device_id, save_graphs=False)
+    if args.device_target == "GPU":
+        if config.compute_type != mstype.float32:
+            logger.warning('GPU only support fp32 temporarily, run with fp32.')
+            config.compute_type = mstype.float32
     if args.run_distribute:
-        rank = args.rank_id
-        device_num = args.device_num
-        context.set_auto_parallel_context(device_num=device_num, parallel_mode=ParallelMode.DATA_PARALLEL,
-                                          gradients_mean=True)
-        init()
+        if args.device_target == "Ascend":
+            rank = args.rank_id
+            device_num = args.device_num
+            context.set_auto_parallel_context(device_num=device_num,
+                                              parallel_mode=ParallelMode.DATA_PARALLEL,
+                                              gradients_mean=True)
+            init()
+        elif args.device_target == "GPU":
+            init("nccl")
+            rank = get_rank()
+            device_num = args.device_num
+            context.set_auto_parallel_context(device_num=device_num,
+                                              parallel_mode=ParallelMode.DATA_PARALLEL,
+                                              gradients_mean=True)
+        else:
+            raise ValueError(args.device_target)
+        save_ckpt_path = os.path.join(args.outputs_dir, 'ckpt_'+str(get_rank())+'/')
     else:
         rank = 0
         device_num = 1
+        save_ckpt_path = os.path.join(args.outputs_dir, 'ckpt_'+str(args.rank_id)+'/')
     mindrecord_file = args.dataset_path
     if not os.path.exists(mindrecord_file):
         print("dataset file {} not exists, please check!".format(mindrecord_file))
@@ -122,9 +143,8 @@ if __name__ == '__main__':
     cb = [time_cb, loss_cb]
     #Save Checkpoint
     if config.save_checkpoint:
-        ckpt_config = CheckpointConfig(save_checkpoint_steps=config.ckpt_epoch*dataset_size,
+        ckpt_config = CheckpointConfig(save_checkpoint_steps=config.ckpt_epoch * dataset_size,
                                        keep_checkpoint_max=config.keep_checkpoint_max)
-        save_ckpt_path = os.path.join(args.outputs_dir, 'ckpt_'+str(args.rank_id)+'/')
         ckpt_cb = ModelCheckpoint(config=ckpt_config,
                                   directory=save_ckpt_path,
                                   prefix='{}'.format(args.rank_id))
