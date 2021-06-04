@@ -102,7 +102,6 @@ void AsyncEvalResult::IncCount() {
 }
 
 void AnalysisResultCacheMgr::Clear() {
-  py::gil_scoped_acquire pyGuard;
   cache_.clear();
 }
 

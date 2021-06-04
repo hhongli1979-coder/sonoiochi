@@ -142,8 +142,6 @@ bool judgeLengthValid(const size_t str_len, const aclDataType &acl_data_type) {
 }
 
 bool ConvertDataset2Tensor(acltdtDataset *acl_dataset) {
-  //  Acquire Python GIL
-  py::gil_scoped_acquire gil_acquire;
   std::ostringstream buf;
   bool ret_end_sequence = false;
 

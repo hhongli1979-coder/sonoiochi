@@ -85,9 +85,6 @@ static TensorPtr GetMeTensorTransformed(uint32_t graph_id, const std::string &pa
 }
 
 uint32_t CheckpointSaveCallback(uint32_t graph_id, const std::map<std::string, ge::Tensor> &params_list) {
-  // Acquire GIL before calling Python code
-  py::gil_scoped_acquire acquire;
-
   MS_LOG(DEBUG) << "Start the checkpoint save callback function in checkpoint save process.";
   py::list parameter_list = py::list();
   for (auto &item : params_list) {
@@ -156,9 +153,6 @@ static TensorPtr GetMeTensorForSummary(const std::string &name, const std::share
 // Cache the summary callback data
 // Output Format: [{"name": tag_name, "data": tensor}, {"name": tag_name, "data": tensor},...]
 uint32_t MS_EXPORT SummarySaveCallback(uint32_t graph_id, const std::map<std::string, ge::Tensor> &params_list) {
-  // Acquire GIL before calling Python code
-  py::gil_scoped_acquire acquire;
-
   MS_LOG(DEBUG) << "Start the summary save callback function for graph " << graph_id << ".";
   py::list summary_list = py::list();
   MS_LOG(DEBUG) << "Param list size = " << params_list.size();
