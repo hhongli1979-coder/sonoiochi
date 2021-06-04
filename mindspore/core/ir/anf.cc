@@ -483,7 +483,8 @@ std::string GetCNodeTarget(const AnfNodePtr &node) {
     }
   } else if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
     return GetMaketupleNodeTarget(cnode);
-  } else if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
+  } else if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem) &&
+             !IsPrimitiveCNode(cnode->input(1), prim::kPrimMakeTuple)) {
     return GetCNodeTarget(cnode->input(1));
   }
   return default_target;

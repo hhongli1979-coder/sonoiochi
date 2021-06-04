@@ -45,7 +45,7 @@ class NetWithLoss(nn.Cell):
         return self.loss(predict)
 
 class Net(nn.Cell):
-    def __init__(self, shape, offset, strategy1=None, strategy2=None, target="Device"):
+    def __init__(self, shape, offset, strategy1=None, strategy2=None, target="CPU"):
         super().__init__()
         self.index = Tensor(np.ones(shape), dtype=ms.int32)
         self.offset = offset

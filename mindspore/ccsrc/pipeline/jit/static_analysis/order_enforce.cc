@@ -244,7 +244,6 @@ class OrderEnforcer {
     return load_users;
   }
 
- private:
   const FuncGraphPtr &func_graph_;
   FuncGraphManagerPtr manager_;
   std::unordered_map<AnfNodePtr, size_t> topo_sort_map_;
