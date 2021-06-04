@@ -133,7 +133,7 @@ class LstmGpuKernel : public GpuKernel {
                                 "set rnn_desc failed");
     CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_, cudnnSetRNNBiasMode(rnn_desc_, bias_mode), "set bias_mode failed");
 #else
-    cudnnMathType_t math_type = (cudnn_data_type_ == CUDNN_DATA_HALF) ? CUDNN_TENSOR_OP_MATH : CUDNN_FMA_MATH;
+    cudnnMathType_t math_type = CUDNN_TENSOR_OP_MATH_ALLOW_CONVERSION;
     CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_,
                                 cudnnSetRNNDescriptor_v8(rnn_desc_, algo, rnn_mode, bias_mode, direction, input_mode,
                                                          cudnn_data_type_, cudnn_data_type_, math_type, input_size_,

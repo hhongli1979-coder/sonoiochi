@@ -46,7 +46,8 @@ class GPUEnvChecker(EnvChecker):
 
     def __init__(self):
         self.version = ["10.1", "11.1"]
-        self.lib_key_to_lib_name = {'libcu': 'libcuda.so'}
+        self.lib_key_to_lib_name = {
+            'libcu': 'libcuda.so', 'libcudnn': 'libcudnn.so'}
         # env
         self.path = os.getenv("PATH")
         self.ld_lib_path = os.getenv("LD_LIBRARY_PATH")
@@ -102,7 +103,8 @@ class GPUEnvChecker(EnvChecker):
             ls_cudnn = subprocess.run(["ls " + path + "/lib*/libcudnn.so.*.*"], timeout=10, text=True,
                                       capture_output=True, check=False, shell=True)
             if ls_cudnn.returncode == 0:
-                cudnn_version = ls_cudnn.stdout.split('/')[-1].strip('libcudnn.so.').strip().split('.')
+                cudnn_version = ls_cudnn.stdout.split(
+                    '/')[-1].strip('libcudnn.so.').strip().split('.')
                 if len(cudnn_version) == 2:
                     cudnn_version.append('0')
                 break
@@ -115,7 +117,8 @@ class GPUEnvChecker(EnvChecker):
             ls_cudart = subprocess.run(["ls " + path + "/lib*/libcudart.so.*.*.*"], timeout=10, text=True,
                                        capture_output=True, check=False, shell=True)
             if ls_cudart.returncode == 0:
-                self.v = ls_cudart.stdout.split('/')[-1].strip('libcudart.so.').strip()
+                self.v = ls_cudart.stdout.split(
+                    '/')[-1].strip('libcudart.so.').strip()
                 break
         return self.v
 
@@ -287,11 +290,13 @@ class AscendEnvChecker(EnvChecker):
                                             "_check_deps_version.py")
         call_cmd = [sys.executable, deps_version_checker] + input_args
         try:
-            process = subprocess.run(call_cmd, timeout=3, text=True, capture_output=True, check=False)
+            process = subprocess.run(
+                call_cmd, timeout=3, text=True, capture_output=True, check=False)
             if process.stdout.strip() != "":
                 logger.warning(process.stdout.strip())
         except subprocess.TimeoutExpired:
-            logger.info("Package te, topi, hccl version check timed out, skip.")
+            logger.info(
+                "Package te, topi, hccl version check timed out, skip.")
 
     def set_env(self):
         if not self.tbe_path:
@@ -299,12 +304,13 @@ class AscendEnvChecker(EnvChecker):
             return
 
         try:
-            import te # pylint: disable=unused-import
+            import te  # pylint: disable=unused-import
         # pylint: disable=broad-except
         except Exception:
             if Path(self.tbe_path).is_dir():
                 if os.getenv('LD_LIBRARY_PATH'):
-                    os.environ['LD_LIBRARY_PATH'] = self.tbe_path + ":" + os.environ['LD_LIBRARY_PATH']
+                    os.environ['LD_LIBRARY_PATH'] = self.tbe_path + \
+                        ":" + os.environ['LD_LIBRARY_PATH']
                 else:
                     os.environ['LD_LIBRARY_PATH'] = self.tbe_path
             else:
@@ -318,7 +324,8 @@ class AscendEnvChecker(EnvChecker):
         if Path(self.op_impl_path).is_dir():
             # python path for sub process
             if os.getenv('PYTHONPATH'):
-                os.environ['PYTHONPATH'] = self.op_impl_path + ":" + os.environ['PYTHONPATH']
+                os.environ['PYTHONPATH'] = self.op_impl_path + \
+                    ":" + os.environ['PYTHONPATH']
             else:
                 os.environ['PYTHONPATH'] = self.op_impl_path
             # sys path for this process
@@ -387,13 +394,14 @@ def check_version_and_env_config():
     elif __package_name__.lower() == "mindspore-gpu":
         env_checker = GPUEnvChecker()
     else:
-        logger.info(f"Package version {__package_name__} does not need to check any environment variable, skipping.")
+        logger.info(
+            f"Package version {__package_name__} does not need to check any environment variable, skipping.")
         return
 
     try:
         # check version of ascend site or cuda
         env_checker.check_version()
-        from .. import _c_expression # pylint: disable=unused-import
+        from .. import _c_expression  # pylint: disable=unused-import
         env_checker.set_env()
     except ImportError as e:
         env_checker.check_env(e)
