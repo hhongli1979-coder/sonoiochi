@@ -8450,3 +8450,47 @@ class Conv3DTranspose(PrimitiveWithInfer):
             'dtype': x['dtype'],
         }
         return out
+
+class SoftShrink(Primitive):
+    r"""
+    Applies the soft shrinkage function elementwise.
+
+    .. math::
+        \text{SoftShrinkage}(x) =
+        \begin{cases}
+        x - \lambda, & \text{ if } x > \lambda \\
+        x + \lambda, & \text{ if } x < -\lambda \\
+        0, & \text{ otherwise }
+        \end{cases}
+
+
+    Args:
+        lambd – the \lambdaλ (must be no less than zero) value for the Softshrink formulation. Default: 0.5
+
+    Inputs:
+        input_x (Tensor) - The input of SoftShrink with data type of float16 or float32.Any number of additional dimensions
+
+    Outputs:
+        output - Tensor, has the same shape and data type as input_x.
+
+    Raises:
+        TypeError: If lambd is not a float.
+        TypeError: If dtype of input_x is neither float16 nor float32.
+        ValueError: If lambd is not greater or equal to 0
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[ 0.5297,  0.7871,  1.1754], [ 0.7836,  0.6218, -1.1542]]), mstype.float32)
+        >>> softshrink = ops.SoftShrink()
+        >>> output = softshrink(input_x)
+        >>> print(output)
+         [[ 0.0297,  0.2871,  0.6754],
+        [ 0.2836,  0.1218, -0.6542]]
+    """
+    @prim_attr_register
+    def __init__(self, lambd=0.5):
+        """Initialize SoftShrink"""
+        validator.check_value_type("lambd", lambd, [float], self.name)
+        validator.check_number("lambd", lambd, 0, Rel.GE, self.name)

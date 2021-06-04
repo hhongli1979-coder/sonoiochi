@@ -39,6 +39,7 @@ __all__ = ['Softmax',
            'HSwish',
            'ELU',
            'LogSigmoid',
+           'SoftShrink',
            ]
 
 
@@ -716,6 +717,50 @@ class LogSigmoid(Cell):
         ret = self.log(rec_exp_neg_input_1)
         return ret
 
+class SoftShrink(Cell):
+    r"""
+    Applies the soft shrinkage function elementwise.
+
+    .. math::
+        \text{SoftShrinkage}(x) =
+        \begin{cases}
+        x - \lambda, & \text{ if } x > \lambda \\
+        x + \lambda, & \text{ if } x < -\lambda \\
+        0, & \text{ otherwise }
+        \end{cases}
+
+
+    Args:
+        lambd – the \lambdaλ (must be no less than zero) value for the Softshrink formulation. Default: 0.5
+
+    Inputs:
+        input_x (Tensor) - The input of SoftShrink with data type of float16 or float32.Any number of additional dimensions
+
+    Outputs:
+        output - Tensor, has the same shape and data type as input_x.
+
+    Raises:
+        TypeError: If lambd is not a float.
+        TypeError: If dtype of input_x is neither float16 nor float32.
+        ValueError: If lambd is not greater or equal to 0
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[ 0.5297,  0.7871,  1.1754], [ 0.7836,  0.6218, -1.1542]]), mstype.float32)
+        >>> softshrink = nn.SoftShrink()
+        >>> output = softshrink(input_x)
+        >>> print(output)
+         [[ 0.0297,  0.2871,  0.6754],
+        [ 0.2836,  0.1218, -0.6542]]
+    """
+    def __init__(self, lambd=0.5):
+        super(SoftShrink, self).__init__()
+        self.soft_shrink = P.SoftShrink(lambd)
+    def construct(self, input_x):
+        output = self.soft_shrink(input_x)
+        return output
 
 _activation = {
     'softmax': Softmax,
@@ -732,6 +777,7 @@ _activation = {
     'hswish': HSwish,
     'hsigmoid': HSigmoid,
     'logsigmoid': LogSigmoid,
+    'soft_shrink':SoftShrink,
 }
 
 
