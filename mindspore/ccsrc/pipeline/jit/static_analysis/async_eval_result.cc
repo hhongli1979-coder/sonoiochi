@@ -175,14 +175,6 @@ EvalResultPtr AnalysisResultCacheMgr::GetValue(const AnfNodeConfigPtr &conf, con
       if (!wait) {
         return nullptr;
       }
-
-      // wait for the switch node value; and the value will be set by the other thread.
-      if (local_caller_NodeConf != nullptr && local_caller_NodeConf != conf) {
-        AsyncEvalResultPtr local_eval_result = cache_.get(local_caller_NodeConf);
-        if (local_eval_result != nullptr) {
-          (void)local_eval_result->GetResult();
-        }
-      }
       // notify spawn thread . It will be blocked.
       if (local_caller_asyncResult != nullptr) {
         auto initAbs = std::make_shared<EvalResult>(std::make_shared<AbstractInit>(), nullptr);

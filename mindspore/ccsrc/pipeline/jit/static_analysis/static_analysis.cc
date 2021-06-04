@@ -648,7 +648,7 @@ EvaluatorPtr AnalysisEngine::HandleNestedRecursion(const std::vector<EvaluatorPt
       break;
     }
   }
-  if (has_undetermined == false) {
+  if (!has_undetermined) {
     MS_LOG(DEBUG) << eval->ToString() << "has no undetermined.";
     *continue_flag = true;
     return latest_entry;
@@ -739,7 +739,13 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
   if (result1 != nullptr && !result1->abstract()->isa<AbstractInit>()) {
     out_specs.push_back(result1->abstract());
   }
-
+  if (out_specs.empty()) {
+    MS_BEGINTRACE() << "async finish: Two branches were  blocked. NodeConf= " << out_conf->ToString();
+    auto blockValue = AnalysisResultCacheMgr::GetInstance().GetValue(out_conf);
+    MS_BEGINTRACE() << "async finish: The result  of " << out_conf->ToString() << " = "
+                    << (blockValue == nullptr ? " nullptr." : blockValue->abstract()->ToString());
+    return blockValue;
+  }
   MS_BEGINTRACE() << "async finish.";
   auto ret = ProcessEvalResults(out_specs);
   if (ret == nullptr) {
