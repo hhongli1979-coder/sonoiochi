@@ -107,6 +107,7 @@ class MemoryProfiling {
     return instance;
   }
 
+  bool IsMemoryProfilingEnable() const;
   MemoryProto &GetMemProto() { return memory_proto_; }
   std::shared_ptr<GraphMemory> AddGraphMemoryNode(uint32_t graph_id);
   std::shared_ptr<GraphMemory> GetGraphMemoryNode(uint32_t graph_id);
