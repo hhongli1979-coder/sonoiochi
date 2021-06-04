@@ -170,22 +170,30 @@ class AnalysisResultCacheMgr {
   // Wait for async Eval(conf) to finish.
   void Wait();
 
-  void PushTowait(std::future<void> &&future);
+  void PushTowait(const std::shared_future<EvalResultPtr> &future);
+  void PushTodo(const AnfNodeConfigPtr &conf);
+  void Todo();
   static void UpdateCaller(const std::string &caller);
   static void SetCallerAsync(const AsyncEvalResultPtr &asyncCaller);
+  static void NotifyAsyncCaller(const EvalResultPtr &result);
   static void SetCallerNodeConf(const AnfNodeConfigPtr &conf);
   static std::string &GetThreadid();
   void Clear();
 
   // Init the conf Data
   void InitValue(const AnfNodeConfigPtr &conf, const AsyncEvalResultPtr &parent = nullptr);
+  void InitSwitchValue(const AnfNodeConfigPtr &conf);
+  EvalResultPtr GetSwitchValue(const AnfNodeConfigPtr &conf);
+  void SetSwitchValue(const AnfNodeConfigPtr &conf, const EvalResultPtr vale);
 
  private:
   AnalysisResultCacheMgr() = default;
 
-  std::list<std::future<void>> waiting_;
+  std::list<std::shared_future<EvalResultPtr>> waiting_;
+  std::list<AnfNodeConfigPtr> todo_;
   std::recursive_mutex lock_;
   AnalysisConfigAsyncResultCache cache_;
+  AnalysisConfigAsyncResultCache switch_cache_;
 };
 std::string ArgsToString(const AbstractBasePtrList &args_spec_list);
 

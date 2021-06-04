@@ -17,10 +17,12 @@
  */
 
 #include "pipeline/jit/static_analysis/async_eval_result.h"
+#include <chrono>
 #include "utils/symbolic.h"
 #include "debug/common.h"
 #include "pipeline/jit/base.h"
 #include "utils/utils.h"
+#include "abstract/utils.h"
 
 namespace mindspore {
 namespace abstract {
@@ -42,31 +44,25 @@ EvalResultPtr AsyncEvalResult::TryGetResult(int ms) {
   if (merge_count_ > 0 || ms == 0) {
     return result_;
   }
-  auto now = std::chrono::system_clock::now();
-  now += std::chrono::microseconds(ms);
+  auto time = std::chrono::microseconds(ms);
   // wait for ms.
-  (void)condition_var_.wait_until(lock, now, [this] { return merge_count_ > 0; });
+  (void)condition_var_.wait_for(lock, time, [this] { return merge_count_ > 0; });
   return result_;
 }
 
 EvalResultPtr AsyncEvalResult::GetResult() {
   std::unique_lock<std::mutex> lock(lock_);
-  if (++branch_count_ > 1000) {
-    MS_LOG(WARNING) << name_ << " GetResult has been visited fow 1000.";
+  static int maxCout = 10000;
+  if (++branch_count_ > maxCout) {
+    MS_LOG(WARNING) << " The Node has been visited for " << maxCout << "  conf: " << name_;
+    maxCout *= 2;
   }
   if (merge_count_ > 0) {
     return result_;
   }
-  // std::cout << "wait for " << name << std::endl;
-  if (type_ != 0) {
-    // return wait;
-    return nullptr;
-  }
-
   MS_LOG(DEBUG) << "waiting for data of " << name_;
-  auto now = std::chrono::system_clock::now();
-  now += std::chrono::seconds(30);
-  auto condition = condition_var_.wait_until(lock, now, [this] { return merge_count_ > 0; });
+  auto time = std::chrono::seconds(30);
+  auto condition = condition_var_.wait_for(lock, time, [this] { return merge_count_ > 0; });
   if (condition) {
     MS_BEGINTRACE() << "graph_: " << this->first_setter_ << ":TrigData()->" << AnalysisResultCacheMgr::GetThreadid()
                     << ":GetData()[style = dotted];";
@@ -86,13 +82,15 @@ std::string AsyncEvalResult::ToString() {
 
 void AsyncEvalResult::JoinResult(const EvalResultPtr &result) {
   MS_EXCEPTION_IF_NULL(result);
-  std::lock_guard<std::mutex> lock(lock_);
-  last_setter_ = AnalysisResultCacheMgr::GetThreadid();
-  if (result_ == nullptr) {
-    first_setter_ = last_setter_;
+  {
+    std::lock_guard<std::mutex> lock(lock_);
+    last_setter_ = AnalysisResultCacheMgr::GetThreadid();
+    if (result_ == nullptr) {
+      first_setter_ = last_setter_;
+    }
+    result_ = result;
+    ++merge_count_;
   }
-  result_ = result;
-  ++merge_count_;
   condition_var_.notify_all();
   if (parent_ != nullptr) {
     parent_->JoinResult(result_);
@@ -105,8 +103,9 @@ void AsyncEvalResult::IncCount() {
 }
 
 void AnalysisResultCacheMgr::Clear() {
-  py::gil_scoped_acquire pyGuard;
   cache_.clear();
+  switch_cache_.clear();
+  todo_.clear();
 }
 
 bool IsIntermediateAbstract_(const AbstractBasePtr &arg_spec) {
@@ -165,31 +164,12 @@ void AnalysisResultCacheMgr::InitValue(const AnfNodeConfigPtr &conf, const Async
 void AnalysisResultCacheMgr::SetCallerNodeConf(const AnfNodeConfigPtr &conf) { local_caller_NodeConf = conf; }
 EvalResultPtr AnalysisResultCacheMgr::GetValue(const AnfNodeConfigPtr &conf, const bool &wait) {
   AsyncEvalResultPtr async_eval_result = cache_.get(conf);
-
   // Conf has been visited and set value.
   if (async_eval_result != nullptr) {
-    auto tryResult = async_eval_result->TryGetResult(5);
-    // has been inited,but not set value.
-    if (tryResult == nullptr) {
-      // Not ready...
-      MS_LOG(DEBUG) << "graph_: " << AnalysisResultCacheMgr::GetThreadid() << ":GetData()->"
-                    << AnalysisResultCacheMgr::GetThreadid() << ": " << conf->context()->func_graph()->ToString()
-                    << "()";
-      if (!wait) {
-        return nullptr;
-      }
-      // notify spawn thread . It will be blocked.
-      if (local_caller_asyncResult != nullptr) {
-        auto initAbs = std::make_shared<EvalResult>(std::make_shared<AbstractInit>(), nullptr);
-        local_caller_asyncResult->JoinResult(initAbs);
-      }
+    if (!wait) {
+      return async_eval_result->TryGetResult();
     }
-    // Maybe blocked for waiting. AsyncEvalResult maybe null, if time out.
-    auto result = async_eval_result->GetResult();
-    if (result == nullptr) {
-      MS_LOG(EXCEPTION) << "AsyncEvalResult for NodeConfig " << conf->ToString() << " is nullptr, maybe timeout.";
-    }
-    return result;
+    return async_eval_result->GetResult();
   }
   return nullptr;
 }
@@ -222,6 +202,11 @@ void AnalysisResultCacheMgr::DumpCache(const std::string &filename) {
 void AnalysisResultCacheMgr::SetCallerAsync(const AsyncEvalResultPtr &asyncCaller) {
   local_caller_asyncResult = asyncCaller;
 }
+void AnalysisResultCacheMgr::NotifyAsyncCaller(const EvalResultPtr &result) {
+  if (local_caller_asyncResult != nullptr) {
+    local_caller_asyncResult->JoinResult(result);
+  }
+}
 void AnalysisResultCacheMgr::UpdateCaller(const std::string &caller) {
   std::ostringstream buffer;
   buffer << caller << "." << std::this_thread::get_id();
@@ -229,25 +214,119 @@ void AnalysisResultCacheMgr::UpdateCaller(const std::string &caller) {
 }
 std::string &AnalysisResultCacheMgr::GetThreadid() { return local_threadid; }
 
-void AnalysisResultCacheMgr::PushTowait(std::future<void> &&future) {
+void AnalysisResultCacheMgr::PushTowait(const std::shared_future<EvalResultPtr> &future) {
   std::lock_guard<std::recursive_mutex> lock(lock_);
-  waiting_.push_back(std::move(future));
+  waiting_.push_back(future);
+}
+void AnalysisResultCacheMgr::PushTodo(const AnfNodeConfigPtr &conf) {
+  std::lock_guard<std::recursive_mutex> lock(lock_);
+  todo_.push_back(conf);
 }
 
+void AnalysisResultCacheMgr::InitSwitchValue(const AnfNodeConfigPtr &conf) {
+  std::lock_guard<std::recursive_mutex> lock(lock_);
+  AsyncEvalResultPtr async_eval_result = switch_cache_.get(conf);
+  if (async_eval_result == nullptr) {
+    async_eval_result = std::make_shared<AsyncEvalResult>(nullptr, conf->ToString());
+    switch_cache_.set(conf, async_eval_result);
+  }
+}
+EvalResultPtr AnalysisResultCacheMgr::GetSwitchValue(const AnfNodeConfigPtr &conf) {
+  AsyncEvalResultPtr async_eval_result = switch_cache_.get(conf);
+  // Conf has been visited and set value.
+  if (async_eval_result != nullptr) {
+    auto tryResult = async_eval_result->TryGetResult(1);
+    // has been inited,but not set value.
+    if (tryResult == nullptr) {
+      // Not ready...
+      MS_LOG(DEBUG) << "graph_: " << AnalysisResultCacheMgr::GetThreadid() << ":GetData()->"
+                    << AnalysisResultCacheMgr::GetThreadid() << ": " << conf->context()->func_graph()->ToString()
+                    << "()";
+      // notify spawn thread . It will be blocked.
+      auto initAbs = std::make_shared<EvalResult>(std::make_shared<AbstractInit>(), nullptr);
+      NotifyAsyncCaller(initAbs);
+      MS_LOG(DEBUG) << "INFER: Recursive function " << conf->ToString() << "----trigger----"
+                    << (local_caller_NodeConf ? local_caller_NodeConf->ToString() : "");
+    }
+    // Maybe blocked for waiting. AsyncEvalResult maybe null, if time out.
+    auto result = async_eval_result->GetResult();
+    if (result == nullptr) {
+      result = std::make_shared<EvalResult>(std::make_shared<AbstractTimeOut>(), nullptr);
+      MS_LOG(ERROR) << "AsyncEvalResult for NodeConfig " << conf->ToString() << " is nullptr, maybe timeout.";
+    }
+    return result;
+  }
+  return nullptr;
+}
+void AnalysisResultCacheMgr::SetSwitchValue(const AnfNodeConfigPtr &conf, const EvalResultPtr arg) {
+  MS_EXCEPTION_IF_NULL(conf);
+  if (arg == nullptr || arg->abstract() == nullptr) {
+    MS_LOG(WARNING) << conf->ToString() << " value is nullptr";
+  }
+  std::lock_guard<std::recursive_mutex> lock(lock_);
+  AsyncEvalResultPtr async_eval_result = switch_cache_.get(conf);
+  if (async_eval_result == nullptr) {
+    MS_LOG(EXCEPTION) << conf->ToString() << " Not key.";
+    async_eval_result = std::make_shared<AsyncEvalResult>(nullptr, conf->ToString());
+    async_eval_result->JoinResult(arg);
+    switch_cache_.set(conf, async_eval_result);
+  } else {
+    auto ab1 = async_eval_result->TryGetResult();
+    AbstractBasePtrList absList;
+    if (ab1 != nullptr) {
+      absList.push_back(arg->abstract());
+      absList.push_back(ab1->abstract());
+      // join two branches's result
+      auto joined_spec = AbstractJoin(absList);
+      MS_EXCEPTION_IF_NULL(joined_spec);
+      MS_LOG(DEBUG) << "Multiple evaluators joined: " << joined_spec->ToString();
+      auto joined_result = std::make_shared<EvalResult>(joined_spec, std::make_shared<AttrValueMap>());
+      async_eval_result->JoinResult(joined_result);
+      // save two branches's joinResult to cache.
+      // SetValue(conf, joined_result);
+      if (joined_result != ab1) {
+        PushTodo(conf);
+      }
+    } else {
+      async_eval_result->JoinResult(arg);
+    }
+  }
+}
+void AnalysisResultCacheMgr::Todo() {
+  while (true) {
+    AnfNodeConfigPtr conf;
+    lock_.lock();
+    if (!todo_.empty()) {
+      conf = todo_.front();
+    } else {
+      lock_.unlock();
+      break;
+    }
+    todo_.pop_front();
+    lock_.unlock();
+    if (!(*(GetValue(conf)->abstract()) == *(GetSwitchValue(conf)->abstract()))) {
+      // recaculate
+      MS_LOG(WARNING) << " Switch Value is not eq. "
+                      << " switchCache: " << GetSwitchValue(conf)->abstract()->ToString()
+                      << " globleCache: " << GetValue(conf)->abstract()->ToString() << "\t\tConf: " << conf->ToString();
+    }
+  }
+}
 void AnalysisResultCacheMgr::Wait() {
   while (true) {
-    std::shared_future<void> future;
+    std::shared_future<EvalResultPtr> future;
     lock_.lock();
     if (!waiting_.empty()) {
       future = std::move(waiting_.front());
     } else {
       lock_.unlock();
-      return;
+      break;
     }
-    waiting_.erase(waiting_.begin());
+    waiting_.pop_front();
     lock_.unlock();
     future.wait();
   }
+  Todo();
 }
 
 std::string ArgsToString(const AbstractBasePtrList &args_spec_list) {

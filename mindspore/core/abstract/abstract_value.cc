@@ -93,6 +93,10 @@ AbstractBasePtr AbstractScalar::Broaden(uint8_t config) const {
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) || config == kBroadenScalarParameterOnly) {
     return AbstractBase::Broaden(config);
   } else {
+    auto type = this->BuildType()->type_id();
+    if (type < kNumberTypeBegin || type > kNumberTypeEnd) {
+      return AbstractBase::Broaden(config);
+    }
     return Clone();
   }
 }
