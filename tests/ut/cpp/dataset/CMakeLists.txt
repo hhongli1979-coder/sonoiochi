@@ -66,6 +66,7 @@ SET(DE_UT_SRCS
         datatype_test.cc
         decode_op_test.cc
         distributed_sampler_test.cc
+        detect_pitch_frequency_op_test.cc
         equalize_op_test.cc
         execution_tree_test.cc
         fill_op_test.cc
