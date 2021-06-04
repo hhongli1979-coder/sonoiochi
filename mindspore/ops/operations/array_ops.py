@@ -4698,6 +4698,58 @@ class BroadcastTo(Primitive):
         self.shape = shape
 
 
+class BroadcastGradientArgs(PrimitiveWithCheck):
+    """
+    Broadcast the two input shapes, return the dimensions that each need to be broadcast.
+
+    Input shape `s0` and shape `s1` can be broadcast to a common shape if for each dimension pair they are either equal
+    or input is one or the target dimension is -1. In case of -1 in target shape, it will be replaced by the input
+    shape's value in that dimension.
+
+    Inputs:
+        - **s0** (tuple(int)) - A tuple describes the shape with data types: int32, int64.
+        - **s1** (tuple(int)) - A tuple describes the shape with the same type as `s0`.
+
+    Outputs:
+        Tuple(Tuple(int)), tuple of 2 tuple, r0 and r1.
+
+        - **r0** (tuple(int)) - The dimensions that 's0' need to be broadcast, with the same type as s0.
+        - **r1** (tuple(int)) - The dimensions that 's1' need to be broadcast, with the same type as s0.
+
+    Raises:
+        ValueError: if the `s0` and `s1` are incompatible, or if a - 1 in the target shape is in an invalid
+                    location.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> shape0 = (4, 2, 1)
+        >>> shape1 = (2, 7)
+        >>> args = ops.BroadcastGradientArgs()
+        >>> r0, r1 = args(shape0, shape1)
+        >>> print(r0, r1)
+        (2,), (0,)
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Init BroadcastGradientArgs"""
+
+    def check_shape(self, s0_shape, s1_shape):
+        validator.check_int(len(s0_shape), 0, Rel.GE, "len of s0", self.name)
+        return (-1,), (-1,)
+
+    def check_dtype(self, s0_type, s1_type):
+        types_list = [mstype.int32, mstype.int64]
+        validator.check_subclass("s0[0]", s0_type[0], types_list, self.name)
+        for i, each_type in enumerate(s0_type):
+            validator.check(f"type of s0[{i}]", each_type, "type of s0[0]", s0_type[0], Rel.EQ, self.name)
+        for i, each_type in enumerate(s1_type):
+            validator.check(f"type of s1[{i}]", each_type, "type of s0[0]", s0_type[0], Rel.EQ, self.name)
+        return s0_type, s0_type
+
+
 class Meshgrid(PrimitiveWithInfer):
     """
     Generates coordinate matrices from given coordinate tensors.
