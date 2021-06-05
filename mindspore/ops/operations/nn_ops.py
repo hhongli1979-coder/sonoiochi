@@ -8463,23 +8463,23 @@ class SoftShrink(Primitive):
         0, & \text{ otherwise }
         \end{cases}
 
-
     Args:
-        lambd – the \lambdaλ (must be no less than zero) value for the Softshrink formulation. Default: 0.5
+        lambd (float): The \lambdaλ (must be no less than zero) value for the SoftShrink formulation. Default: 0.5
 
     Inputs:
-        input_x (Tensor) - The input of SoftShrink with data type of float16 or float32.Any number of additional dimensions
+        - **input_x** (Tensor) - The input of SoftShrink with data type of float16 or float32. Any number of additional dimensions.
 
     Outputs:
-        output - Tensor, has the same shape and data type as input_x.
+        Tensor, has the same shape and data type as input_x.
 
     Raises:
         TypeError: If lambd is not a float.
+        ValueError: If lambd is not greater or equal to 0.
+        TypeError: If input_x is not a Tensor.
         TypeError: If dtype of input_x is neither float16 nor float32.
-        ValueError: If lambd is not greater or equal to 0
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[ 0.5297,  0.7871,  1.1754], [ 0.7836,  0.6218, -1.1542]]), mstype.float32)
