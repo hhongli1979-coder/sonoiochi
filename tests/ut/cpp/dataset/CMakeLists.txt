@@ -25,6 +25,7 @@ SET(DE_UT_SRCS
         c_api_dataset_ops_test.cc
         c_api_dataset_randomdata_test.cc
         c_api_dataset_save.cc
+        c_api_dataset_sbu_test.cc
         c_api_dataset_textfile_test.cc
         c_api_dataset_tfrecord_test.cc
         c_api_dataset_voc_test.cc
@@ -123,6 +124,7 @@ SET(DE_UT_SRCS
         resize_with_bbox_op_test.cc
         rgba_to_bgr_op_test.cc
         rgba_to_rgb_op_test.cc
+        sbu_op_test.cc
         schema_test.cc
         sentence_piece_vocab_op_test.cc
         shuffle_op_test.cc
