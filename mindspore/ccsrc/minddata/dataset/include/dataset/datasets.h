@@ -1617,6 +1617,64 @@ std::shared_ptr<TFRecordDataset> TFRecord(const std::vector<std::string> &datase
   return ds;
 }
 
+class USPSDataset : public Dataset {
+ public:
+  explicit USPSDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                       const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
+  explicit USPSDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, const Sampler *sampler,
+                       const std::shared_ptr<DatasetCache> &cache);
+  explicit USPSDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                       const std::reference_wrapper<Sampler> sampler, const std::shared_ptr<DatasetCache> &cache);
+  ~USPSDataset() = default;
+};
+
+/// \brief Function to create a USPSDataset
+/// \notes The generated dataset has two columns ["image", "label"]
+/// \param[in] dataset_dir Path to the root directory that contains the dataset
+/// \param[in] usage of USPS, can be "train" or "test" (default = "train").
+/// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset. If sampler is not
+/// given,
+///     a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler())
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current USPSDataset
+inline std::shared_ptr<USPSDataset> USPS(
+  const std::string &dataset_dir,
+  const std::string &usage = "train",
+  const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
+  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<USPSDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
+}
+
+/// \brief Function to create a USPSDataset
+/// \notes The generated dataset has two columns ["image", "label"]
+/// \param[in] dataset_dir Path to the root directory that contains the dataset
+/// \param[in] usage of USPS, can be "train" or "test"
+/// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current USPSDataset
+inline std::shared_ptr<USPSDataset> USPS(
+  const std::string &dataset_dir,
+  const std::string &usage,
+  const Sampler *sampler,
+  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<USPSDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
+}
+
+/// \brief Function to create a USPSDataset
+/// \notes The generated dataset has two columns ["image", "label"]
+/// \param[in] dataset_dir Path to the root directory that contains the dataset
+/// \param[in] usage of USPS, can be "train" or "test"
+/// \param[in] sampler Sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current USPSDataset
+inline std::shared_ptr<USPSDataset> USPS(
+  const std::string &dataset_dir,
+  const std::string &usage,
+  const std::reference_wrapper<Sampler> sampler,
+  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<USPSDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
+}
+
 class VOCDataset : public Dataset {
  public:
   explicit VOCDataset(const std::vector<char> &dataset_dir, const std::vector<char> &task,
