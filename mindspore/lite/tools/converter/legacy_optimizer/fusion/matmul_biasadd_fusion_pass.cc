@@ -27,10 +27,13 @@
 
 namespace mindspore {
 namespace lite {
-#define MATMUL_BIASADD_MATCH_PATH_LEN 2
-#define BIASADD_OP_BIAS_INDEX 1
-#define BIASADD_OP_INPUT_NUM 2
-
+namespace {
+constexpr size_t MATMUL_BIASADD_MATCH_PATH_LEN = 2;
+constexpr size_t BIASADD_OP_BIAS_INDEX = 1;
+constexpr size_t BIASADD_OP_INPUT_NUM = 2;
+constexpr size_t BIASADD_WEIGHT_SHAPE_SIZE = 1;
+constexpr size_t BIASADD_BIAS_DIM_INDEX = 0;
+}  // namespace
 STATUS MatMulBiasAddFusionPass::Run(MetaGraphT *graph) { return FusionPass::Run(graph); }
 
 STATUS MatMulBiasAddFusionPass::DefinePattern() {
@@ -42,7 +45,7 @@ STATUS MatMulBiasAddFusionPass::DefinePattern() {
   baOp->types = {schema::PrimitiveType_BiasAdd};
   baOp->left = matMulOp;
 
-  std::unique_ptr<FusionPattern> fusionPattern(new (std::nothrow) FusionPattern("MatMulBiasAddFusion"));
+  auto fusionPattern = std::make_unique<FusionPattern>("MatMulBiasAddFusion");
   if (fusionPattern == nullptr) {
     MS_LOG(ERROR) << "new fusionPattern failed";
     return RET_ERROR;
@@ -94,7 +97,7 @@ STATUS MatMulBiasAddFusionPass::DoFusion(MetaGraphT *graph, const std::string &p
 
   // 2. change matmul to full connection op
   matMulNode->name += "-fc";
-  std::unique_ptr<FullConnectionT> fcAttr(new (std::nothrow) FullConnectionT());
+  auto fcAttr = std::make_unique<FullConnectionT>();
   if (fcAttr == nullptr) {
     MS_LOG(ERROR) << "new FullConnectionT node failed";
     return RET_ERROR;
@@ -156,7 +159,7 @@ STATUS MatMulBiasAddFusionPass::InsertTransposeNode(MetaGraphT *graph, const std
   size_t index = graph->allTensors.size();
   graph->allTensors.push_back(std::move(perm_tensor));
   for (auto needInsertIdx : insertNodeIdxList) {
-    auto transNode = std::unique_ptr<CNodeT>(new (std::nothrow) CNodeT);
+    auto transNode = std::make_unique<CNodeT>();
     if (transNode == nullptr) {
       MS_LOG(ERROR) << "new TransNode failed";
       return RET_ERROR;
@@ -177,9 +180,6 @@ STATUS MatMulBiasAddFusionPass::InsertTransposeNode(MetaGraphT *graph, const std
   graph->allTensors.at(index)->refCount = insertNodeIdxList.size();
   return RET_OK;
 }
-
-#define BIASADD_WEIGHT_SHAPE_SIZE 1
-#define BIASADD_BIAS_DIM_INDEX 0
 
 STATUS MatMulBiasAddFusionPass::AddFullConnectionBiasTensor(const std::shared_ptr<Path> &matMulPath,
                                                             const std::shared_ptr<Path> &baPath, MetaGraphT *graph) {

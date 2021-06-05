@@ -26,12 +26,14 @@
 
 namespace mindspore {
 namespace lite {
-#define MUL_ADD_MATCH_PATH_LEN 2
-#define ADD_OP_BIAS_INDEX 1
-#define MUL_OP_INPUT_INDEX 0
-#define MUL_OP_BIAS_INDEX 1
-#define MUL_OP_INPUT_NUM 2
-#define ADD_OP_INPUT_NUM 2
+namespace {
+constexpr size_t MUL_ADD_MATCH_PATH_LEN = 2;
+constexpr size_t ADD_OP_BIAS_INDEX = 1;
+constexpr size_t MUL_OP_INPUT_INDEX = 0;
+constexpr size_t MUL_OP_BIAS_INDEX = 1;
+constexpr size_t MUL_OP_INPUT_NUM = 2;
+constexpr size_t ADD_OP_INPUT_NUM = 2;
+}  // namespace
 
 STATUS MulAddFusionPass::Run(MetaGraphT *graph) { return FusionPass::Run(graph); }
 
@@ -44,7 +46,7 @@ STATUS MulAddFusionPass::DefinePattern() {
   baOp->types = {schema::PrimitiveType_AddFusion};
   baOp->left = mulOp;
 
-  std::unique_ptr<FusionPattern> fusionPattern(new (std::nothrow) FusionPattern("MulAddFusion"));
+  auto fusionPattern = std::make_unique<FusionPattern>("MulAddFusion");
   if (fusionPattern == nullptr) {
     MS_LOG(ERROR) << "new fusionPattern failed";
     return RET_ERROR;
@@ -105,7 +107,7 @@ STATUS MulAddFusionPass::DoFusion(MetaGraphT *graph, const std::string &patternN
   // add node the second tensor is not constant tensor, don't fusion
   auto addNodeInputIndex = addNode->inputIndex;
   if (addNodeInputIndex.size() != ADD_OP_INPUT_NUM) {
-    MS_LOG(ERROR) << "add node input tensors number is invalid! ";  // baNode->name.c_str());
+    MS_LOG(ERROR) << "add node input tensors number is invalid! ";
     return RET_ERROR;
   }
   MS_ASSERT(graph->allTensors.size() > addNodeInputIndex.at(ADD_OP_BIAS_INDEX));
@@ -137,7 +139,7 @@ STATUS MulAddFusionPass::AddNewScaleNode(MetaGraphT *graph, const std::unique_pt
   MS_ASSERT(addNode != nullptr);
   // replace mulNode as scale
   mulNode->primitive->value.type = schema::PrimitiveType_ScaleFusion;
-  std::unique_ptr<ScaleFusionT> scaleParam(new (std::nothrow) ScaleFusionT());
+  auto scaleParam = std::make_unique<ScaleFusionT>();
   if (scaleParam == nullptr) {
     MS_LOG(ERROR) << "new transposeParam failed";
     return RET_ERROR;
@@ -160,7 +162,7 @@ STATUS MulAddFusionPass::AddNewScaleNode(MetaGraphT *graph, const std::unique_pt
     }
   } else {
     // replace addnode as activation
-    std::unique_ptr<ActivationT> activationParam(new ActivationT());
+    auto activationParam = std::make_unique<ActivationT>();
     MS_ASSERT(addNode->primitive != nullptr);
     MS_ASSERT(addNode->primitive->value.AsAddFusion() != nullptr);
     activationParam->activation_type = addNode->primitive->value.AsAddFusion()->activation_type;
