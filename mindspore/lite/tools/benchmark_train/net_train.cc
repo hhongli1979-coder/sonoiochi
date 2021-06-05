@@ -34,6 +34,13 @@
 namespace mindspore {
 namespace lite {
 static const char *DELIM_SLASH = "/";
+constexpr size_t kStringBufSplitLen = 4;
+constexpr size_t kNumStringBufDim0 = 0;
+constexpr size_t kNumStringBufDim1 = 1;
+constexpr size_t kNumStringBufDim2 = 2;
+constexpr size_t kNumStringBufDim3 = 3;
+constexpr size_t kNumStringBufDim4 = 4;
+constexpr int kNumBufLen = 5;
 constexpr int RET_TOO_BIG = -9;
 
 namespace {
@@ -147,7 +154,11 @@ int NetTrain::ReadInputFile(std::vector<mindspore::tensor::MSTensor *> *ms_input
         return RET_ERROR;
       }
       auto input_data = cur_tensor->MutableData();
-      memcpy(input_data, bin_buf, tensor_data_size);
+      if (memcpy_s(input_data, tensor_data_size, bin_buf, tensor_data_size) != EOK) {
+        MS_LOG(ERROR) << "memcpy failed";
+        delete bin_buf;
+        return RET_ERROR;
+      }
       delete[](bin_buf);
     }
   }
@@ -631,53 +642,69 @@ int NetTrain::PrintResult(const std::vector<std::string> &title,
     size_t len;
 
     len = iter.first.size();
-    if (len > columnLenMax.at(0)) {
-      columnLenMax.at(0) = len + 4;
+    if (len > columnLenMax.at(kNumStringBufDim0)) {
+      columnLenMax.at(kNumStringBufDim0) = len + kStringBufSplitLen;
     }
     columns.push_back(iter.first);
 
-    len = snprintf(stringBuf[1], sizeof(stringBuf[1]), "%f", iter.second.second / flags_->epochs_);
-    if (len > columnLenMax.at(1)) {
-      columnLenMax.at(1) = len + 4;
+    len = snprintf_s(stringBuf[kNumStringBufDim1], sizeof(stringBuf[kNumStringBufDim1]),
+                     sizeof(stringBuf[kNumStringBufDim1]) - 1, "%f", iter.second.second / flags_->epochs_);
+    if (len < 0) {
+      MS_LOG(ERROR) << "snprintf_s failed";
     }
-    columns.emplace_back(stringBuf[1]);
+    if (len > columnLenMax.at(kNumStringBufDim1)) {
+      columnLenMax.at(kNumStringBufDim1) = len + kStringBufSplitLen;
+    }
+    columns.emplace_back(stringBuf[kNumStringBufDim1]);
 
-    len = snprintf(stringBuf[2], sizeof(stringBuf[2]), "%f", iter.second.second / op_cost_total_);
-    if (len > columnLenMax.at(2)) {
-      columnLenMax.at(2) = len + 4;
+    len = snprintf_s(stringBuf[kNumStringBufDim2], sizeof(stringBuf[kNumStringBufDim2]),
+                     sizeof(stringBuf[kNumStringBufDim2]) - 1, "%f", iter.second.second / op_cost_total_);
+    if (len < 0) {
+      MS_LOG(ERROR) << "snprintf_s failed";
     }
-    columns.emplace_back(stringBuf[2]);
+    if (len > columnLenMax.at(kNumStringBufDim2)) {
+      columnLenMax.at(kNumStringBufDim2) = len + kStringBufSplitLen;
+    }
+    columns.emplace_back(stringBuf[kNumStringBufDim2]);
 
-    len = snprintf(stringBuf[3], sizeof(stringBuf[3]), "%d", iter.second.first);
-    if (len > columnLenMax.at(3)) {
-      columnLenMax.at(3) = len + 4;
+    len = snprintf_s(stringBuf[kNumStringBufDim3], sizeof(stringBuf[kNumStringBufDim3]),
+                     sizeof(stringBuf[kNumStringBufDim3]) - 1, "%d", iter.second.first);
+    if (len < 0) {
+      MS_LOG(ERROR) << "snprintf_s failed";
     }
-    columns.emplace_back(stringBuf[3]);
+    if (len > columnLenMax.at(kNumStringBufDim3)) {
+      columnLenMax.at(kNumStringBufDim3) = len + kStringBufSplitLen;
+    }
+    columns.emplace_back(stringBuf[kNumStringBufDim3]);
 
-    len = snprintf(stringBuf[4], sizeof(stringBuf[4]), "%f", iter.second.second);
-    if (len > columnLenMax.at(4)) {
-      columnLenMax.at(4) = len + 4;
+    len = snprintf_s(stringBuf[kNumStringBufDim4], sizeof(stringBuf[kNumStringBufDim4]),
+                     sizeof(stringBuf[kNumStringBufDim4]) - 1, "%f", iter.second.second);
+    if (len < 0) {
+      MS_LOG(ERROR) << "snprintf_s failed";
     }
-    columns.emplace_back(stringBuf[4]);
+    if (len > columnLenMax.at(kNumStringBufDim4)) {
+      columnLenMax.at(kNumStringBufDim4) = len + kStringBufSplitLen;
+    }
+    columns.emplace_back(stringBuf[kNumStringBufDim4]);
 
     rows.push_back(columns);
   }
 
   printf("-------------------------------------------------------------------------\n");
-  for (int i = 0; i < 5; i++) {
-    auto printBuf = title[i];
-    if (printBuf.size() > columnLenMax.at(i)) {
-      columnLenMax.at(i) = printBuf.size();
+  for (int i = 0; i < kNumBufLen; i++) {
+    auto print_title_buf = title[i];
+    if (print_title_buf.size() > columnLenMax.at(i)) {
+      columnLenMax.at(i) = print_title_buf.size();
     }
-    printBuf.resize(columnLenMax.at(i), ' ');
-    printf("%s\t", printBuf.c_str());
+    print_title_buf.resize(columnLenMax.at(i), ' ');
+    printf("%s\t", print_title_buf.c_str());
   }
   printf("\n");
   for (size_t i = 0; i < rows.size(); i++) {
-    for (int j = 0; j < 5; j++) {
-      auto printBuf = rows[i][j];
-      printBuf.resize(columnLenMax.at(j), ' ');
-      printf("%s\t", printBuf.c_str());
+    for (int j = 0; j < kNumBufLen; j++) {
+      auto print_buf = rows[i][j];
+      print_buf.resize(columnLenMax.at(j), ' ');
+      printf("%s\t", print_buf.c_str());
     }
     printf("\n");
   }

@@ -39,10 +39,15 @@ class GraphDefTransform {
   void SetGraphDef(schema::MetaGraphT *dst_def);
   inline schema::MetaGraphT *GetOutput() const { return graph_defT_; }
 
+  STATUS FormatTransOptimizer();
+  STATUS PostConvertOptimizer();
+  STATUS QuantOptimizer();
+
  protected:
   std::vector<schema::CNodeT *> GetGraphNodes();
   schema::MetaGraphT *graph_defT_ = nullptr;
   Optimizer *optimizer = nullptr;
+  converter::Flags *ctx_;
 };
 }  // namespace lite
 }  // namespace mindspore
