@@ -41,6 +41,7 @@ TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBaseP
   //                                        kNumberTypeUInt16,  kNumberTypeUInt32,  kNumberTypeUInt64,
   //                                        kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat64,
   //                                        kNumberTypeBool};
+  MS_EXCEPTION_IF_NULL(primitive);
   auto infer_type = input_args[0]->BuildType();
   CheckAndConvertUtils::CheckTensorTypeValid("infer_type", infer_type, common_valid_types, "OnesLike");
   return infer_type;
