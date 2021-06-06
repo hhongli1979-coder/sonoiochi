@@ -18,7 +18,6 @@
 #include "nnacl/fp16/pack_fp16.h"
 #include "nnacl/fp16/cast_fp16.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -120,7 +119,6 @@ int ConvolutionDepthwiseFp16CPUKernel::Run() {
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvDwFp16Run error: error_code[" << ret << "]";
   }
-
   return ret;
 }
 

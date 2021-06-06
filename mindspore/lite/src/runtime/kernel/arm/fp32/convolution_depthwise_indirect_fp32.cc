@@ -16,7 +16,6 @@
 
 #include "src/runtime/kernel/arm/fp32/convolution_depthwise_indirect_fp32.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_INFER_INVALID;
@@ -225,5 +224,4 @@ int ConvolutionDepthwiseIndirectCPUKernel::Eval() {
   }
   return RET_OK;
 }
-
 }  // namespace mindspore::kernel

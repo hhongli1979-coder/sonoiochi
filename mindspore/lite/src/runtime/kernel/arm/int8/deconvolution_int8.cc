@@ -16,11 +16,10 @@
 
 #include "src/runtime/kernel/arm/int8/deconvolution_int8.h"
 #include "src/runtime/kernel/arm/int8/deconvolution_depthwise_int8.h"
-#include "src/runtime/runtime_api.h"
 #include "src/common/utils.h"
 #include "src/runtime/kernel/arm/int8/opt_op_handler.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_MEMORY_FAILED;
@@ -132,7 +131,7 @@ int DeConvInt8CPUKernel::InitBiasWeight() {
     return RET_ERROR;
   }
   memset(bias_data_, 0, size);
-  if (in_tensors_.size() == 3) {
+  if (in_tensors_.size() == kInputSize2) {
     memcpy(bias_data_, in_tensors_.at(0)->MutableData(), conv_param_->output_channel_ * sizeof(int32_t));
   }
 

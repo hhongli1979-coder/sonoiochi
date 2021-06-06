@@ -99,7 +99,7 @@ void AbstractNode::set_ready_for_scale_in() {
     connected_nodes_.clear();
   } else {
     current_cluster_state_ = ClusterState::CLUSTER_SCALE_IN;
-    node_info_.rank_id_ = UINT_MAX;
+    node_info_.rank_id_ = UINT32_MAX;
     MS_LOG(WARNING) << "Trigger cluster scale in done event.";
     OnEventCallback(ClusterEvent::CLUSTER_SCALE_IN_DONE);
   }
@@ -326,6 +326,37 @@ bool AbstractNode::CollectiveWait(std::pair<uint32_t, uint64_t> request_id, cons
   return res;
 }
 
+bool AbstractNode::InitFollowerScaler() {
+  follower_scaler_ = std::make_unique<FollowerScaler>(this);
+  MS_EXCEPTION_IF_NULL(follower_scaler_);
+  follower_scaler_->RegisterScaleEventCallbacks();
+  return true;
+}
+
+void AbstractNode::RegisterFollowerScalerBarrierBeforeScaleOut(const std::string &module,
+                                                               const BarrierBeforeScaleOut &barrier) {
+  MS_EXCEPTION_IF_NULL(follower_scaler_);
+  follower_scaler_->RegisterBarrierBeforeScaleOut(module, barrier);
+}
+
+void AbstractNode::RegisterFollowerScalerBarrierBeforeScaleIn(const std::string &module,
+                                                              const BarrierBeforeScaleIn &barrier) {
+  MS_EXCEPTION_IF_NULL(follower_scaler_);
+  follower_scaler_->RegisterBarrierBeforeScaleIn(module, barrier);
+}
+
+void AbstractNode::RegisterFollowerScalerHandlerAfterScaleOut(const std::string &module,
+                                                              const HandlerAfterScaleOut &handler) {
+  MS_EXCEPTION_IF_NULL(follower_scaler_);
+  follower_scaler_->RegisterHandlerAfterScaleOut(module, handler);
+}
+
+void AbstractNode::RegisterFollowerScalerHandlerAfterScaleIn(const std::string &module,
+                                                             const HandlerAfterScaleIn &handler) {
+  MS_EXCEPTION_IF_NULL(follower_scaler_);
+  follower_scaler_->RegisterHandlerAfterScaleIn(module, handler);
+}
+
 int32_t AbstractNode::worker_num() const { return worker_num_; }
 
 int32_t AbstractNode::server_num() const { return server_num_; }
@@ -403,10 +434,10 @@ void AbstractNode::ProcessHeartbeatResp(std::shared_ptr<MessageMeta> meta, const
     wait_start_cond_.notify_all();
   }
 
-  if (current_cluster_state_ == ClusterState::CLUSTER_TIMEOUT) {
+  if (current_cluster_state_ == ClusterState::NODE_TIMEOUT) {
     is_ready_ = true;
     wait_start_cond_.notify_all();
-    OnEventCallback(ClusterEvent::CLUSTER_TIMEOUT);
+    OnEventCallback(ClusterEvent::NODE_TIMEOUT);
   }
 }
 
@@ -604,7 +635,7 @@ bool AbstractNode::InitClientToScheduler() {
   return client_to_scheduler_->WaitConnected();
 }
 
-const std::shared_ptr<TcpClient> &AbstractNode::GetOrCreateTcpClient(const int &rank_id) {
+const std::shared_ptr<TcpClient> &AbstractNode::GetOrCreateTcpClient(const uint32_t &rank_id) {
   std::lock_guard<std::mutex> lock(client_mutex_);
   if (connected_nodes_.find(rank_id) != connected_nodes_.end()) {
     return connected_nodes_[rank_id];

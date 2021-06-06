@@ -17,7 +17,6 @@
 #include "src/runtime/kernel/arm/fp32_grad/smooth_l1_loss_grad.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -25,7 +24,6 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_SmoothL1LossGrad;
 
 namespace mindspore::kernel {
-
 int SmoothL1LossGradCPUKernel::ReSize() { return RET_OK; }
 
 int SmoothL1LossGradCPUKernel::Execute(int task_id) {

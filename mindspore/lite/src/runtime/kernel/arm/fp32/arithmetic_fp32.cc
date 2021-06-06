@@ -16,7 +16,7 @@
 #include "src/runtime/kernel/arm/fp32/arithmetic_fp32.h"
 #include "src/kernel_registry.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -412,7 +412,6 @@ int ArithmeticCPUKernel::Run() {
     MS_LOG(ERROR) << "ArithmeticCPUKernel check dataType failed, kernel name: " << this->name();
     return RET_ERROR;
   }
-  data_type_len_ = lite::DataTypeSize(in_tensors_.at(0)->data_type());
   if (!input0_broadcast_) {
     input0_ptr_ = in_tensors_[0]->data_c();
   }

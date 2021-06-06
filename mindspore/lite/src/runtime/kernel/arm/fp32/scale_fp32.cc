@@ -15,12 +15,11 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/scale_fp32.h"
-#include <string.h>
+#include <cstring>
 #include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;

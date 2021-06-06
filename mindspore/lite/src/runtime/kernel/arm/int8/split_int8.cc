@@ -19,10 +19,9 @@
 #include "nnacl/split_parameter.h"
 #include "nnacl/int8/split_int8.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
@@ -30,7 +29,6 @@ using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Split;
 
 namespace mindspore::kernel {
-
 int SplitInt8CPUKernel::Init() {
   auto ret = SplitBaseCPUKernel::Init();
   if (ret != RET_OK) {

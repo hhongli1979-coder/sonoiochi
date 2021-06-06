@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include <string.h>
+#include <cstring>
 #include <vector>
 #include "src/runtime/kernel/arm/fp16/softmax_fp16.h"
 #include "src/runtime/kernel/arm/fp16/common_fp16.h"
@@ -24,7 +24,7 @@
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;

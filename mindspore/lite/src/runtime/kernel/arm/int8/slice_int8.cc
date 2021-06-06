@@ -19,7 +19,6 @@
 #include "src/kernel_registry.h"
 #include "nnacl/int8/slice_int8.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -27,7 +26,6 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_SliceFusion;
 
 namespace mindspore::kernel {
-
 int SliceInt8CPUKernel::Init() {
   auto input = in_tensors_.at(0);
   auto output = out_tensors_.at(0);

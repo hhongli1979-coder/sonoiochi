@@ -69,6 +69,7 @@ int FcTestInit1(std::vector<lite::Tensor *> *inputs_, std::vector<lite::Tensor *
   matmal_param->has_bias_ = true;
   matmal_param->act_type_ = ActType_No;
   matmal_param->op_parameter_.type_ = 67;
+  matmal_param->op_parameter_.is_train_session_ = false;
   KernelInferShape(*inputs_, *outputs_, reinterpret_cast<OpParameter *>(matmal_param));
   return out_t->ElementsNum();
 }
@@ -147,9 +148,12 @@ TEST_F(TestFcFp32, FcTest2) {
   ASSERT_EQ(lite::RET_OK, ctx->Init());
   auto *fc = new kernel::FullconnectionCPUKernel(reinterpret_cast<OpParameter *>(matmul_param), inputs_, outputs_, ctx);
   fc->Init();
+<<<<<<< HEAD
 #ifdef SUPPORT_TRAIN
   fc->AllocWorkspace();
 #endif
+=======
+>>>>>>> b0a1963aa22a8be4a6eafc1853ea60597cd1eb94
   fc->Run();
   ASSERT_EQ(0, CompareOutputData(reinterpret_cast<float *>(outputs_[0]->MutableData()), correct, total_size, 0.0001));
   delete fc;
@@ -200,9 +204,12 @@ TEST_F(TestFcFp32, FcTest3) {
   ASSERT_EQ(lite::RET_OK, ctx->Init());
   auto *fc = new kernel::FullconnectionCPUKernel(reinterpret_cast<OpParameter *>(matmul_param), inputs_, outputs_, ctx);
   fc->Init();
+<<<<<<< HEAD
 #ifdef SUPPORT_TRAIN
   fc->AllocWorkspace();
 #endif
+=======
+>>>>>>> b0a1963aa22a8be4a6eafc1853ea60597cd1eb94
   struct timeval start, end;
   gettimeofday(&start, nullptr);
   for (int i = 0; i < 100000; ++i) fc->Run();
