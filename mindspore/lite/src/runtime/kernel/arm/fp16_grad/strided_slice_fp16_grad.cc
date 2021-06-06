@@ -22,7 +22,6 @@
 #include "nnacl/fp16_grad/strided_slice_grad.h"
 #include "src/ops/populate/strided_slice_populate.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;

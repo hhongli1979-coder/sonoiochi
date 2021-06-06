@@ -21,7 +21,6 @@
 #include "src/kernel_registry.h"
 #include "nnacl/fp16_grad/unsorted_segment_sum.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;

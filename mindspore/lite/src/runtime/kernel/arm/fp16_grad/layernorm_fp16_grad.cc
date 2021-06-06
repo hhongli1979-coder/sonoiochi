@@ -22,7 +22,6 @@
 #include "nnacl/fp16_grad/layernorm_grad.h"
 #include "nnacl/fp32_grad/layernormgrad_parameter.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
