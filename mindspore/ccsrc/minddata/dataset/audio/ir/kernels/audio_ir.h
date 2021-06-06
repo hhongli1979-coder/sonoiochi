@@ -17,10 +17,36 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_AUDIO_IR_KERNELS_AUDIO_IR_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_AUDIO_IR_KERNELS_AUDIO_IR_H_
 
+#include "include/api/status.h"
+#include "minddata/dataset/include/dataset/constants.h"
+#include "minddata/dataset/include/dataset/transforms.h"
+#include "minddata/dataset/kernels/ir/tensor_operation.h"
+
 namespace mindspore {
 namespace dataset {
 
-namespace audio {}  // namespace audio
+namespace audio {
+
+// 定义中间表示类名称
+constexpr char kMagphaseOperation[] = "Magphase";
+
+// MagphaseOperation 的定义
+class MagphaseOperation : public TensorOperation {
+ public:
+  explicit MagphaseOperation(float power);
+
+  ~ MagphaseOperation() = default;
+// （必选）通过重载 Build 函数，返回真正的 TensorOp -> MagphaseOp
+  std::shared_ptr<TensorOp> Build() override;
+// （必选）参数校验函数
+  Status ValidateParams() override;
+// （必选）中间表示类的名称
+  std::string Name() const override { return kMagphaseOperation; }
+ private:
+  float power_;
+}; // class MagphaseOperation
+
+}  // namespace audio
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_AUDIO_IR_KERNELS_AUDIO_IR_H_
