@@ -412,6 +412,7 @@ int ArithmeticCPUKernel::Run() {
     MS_LOG(ERROR) << "ArithmeticCPUKernel check dataType failed, kernel name: " << this->name();
     return RET_ERROR;
   }
+  data_type_len_ = lite::DataTypeSize(in_tensors_.at(0)->data_type());
   if (!input0_broadcast_) {
     input0_ptr_ = in_tensors_[0]->data_c();
   }
