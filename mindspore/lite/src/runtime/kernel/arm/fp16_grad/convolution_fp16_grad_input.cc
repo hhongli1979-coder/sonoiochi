@@ -20,7 +20,6 @@
 #include "nnacl/fp16_grad/pack_fp16_ext.h"
 #include "nnacl/fp16_grad/gemm_fp16.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;

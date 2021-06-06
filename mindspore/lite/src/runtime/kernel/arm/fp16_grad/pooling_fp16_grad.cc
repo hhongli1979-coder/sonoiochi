@@ -20,7 +20,6 @@
 #include "nnacl/fp16/pooling_fp16.h"
 #include "nnacl/fp16_grad/pooling_grad.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;

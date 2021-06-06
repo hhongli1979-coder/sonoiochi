@@ -26,7 +26,6 @@
 #include "src/kernel_registry.h"
 #include "nnacl/fp16_grad/batch_norm.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
