@@ -54,8 +54,8 @@ DeviceQueueOp::DeviceQueueOp(std::string channel_name, DeviceType device_type, i
   // and we suggest num_workers_ * queue_capacity_ not greater than 16, because
   // one worker one circular_pool with 1G pin memory, so num_workers_ * queue_capacity_
   // must limit to avoid memory overload
-  num_workers_ = 2;
-  queue_capacity_ = 8;
+  num_workers_ = kDeviceQueGpuNumThreads;
+  queue_capacity_ = kDeviceQueGpuQueueCapacity;
 #endif
 #ifdef ENABLE_TDTQUE
   ascend_keep_waiting_ = true;
@@ -82,13 +82,6 @@ void DeviceQueueOp::ReleaseData(void *addr, int32_t worker_id) {
   }
 }
 #endif
-
-DeviceQueueOp::Builder::Builder(int32_t prefetch_size)
-    : builder_prefetch_size_(prefetch_size),
-      builder_device_id_(0),
-      builder_device_type_(DeviceType::CPU),
-      builder_channel_name_(""),
-      builder_total_batch_(0) {}
 
 Status DeviceQueueOp::EoeReceived(int32_t worker_id) {
   state_ = OpState::kDeOpIdle;
@@ -176,6 +169,9 @@ Status DeviceQueueOp::SendDataToAscend() {
   int32_t connector_capacity = 0;
   bool is_break_loop = false;
 
+  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
+  int64_t sending_num = cfg->sending_batches();  // Get the current sending_num
+
   std::shared_ptr<DeviceQueueTracing> profiling_node;
   bool isProfilingEnable = tree_->GetProfilingManager()->IsProfilingEnable();
   if (isProfilingEnable) {
@@ -219,6 +215,9 @@ Status DeviceQueueOp::SendDataToAscend() {
         is_break_loop = true;
         break;
       }
+
+      // wait when sending num is not 0, and sending num no larger than already sending batch
+      LimitSendingBatches(send_batch, &sending_num, cfg);
 
       if (isProfilingEnable) {
         connector_size = ChildOpConnectorSize();
@@ -267,6 +266,18 @@ void DeviceQueueOp::WaitContinueSignal() const {
   while (stop_send_ && ascend_keep_waiting_) {
     MS_LOG(DEBUG) << "stop_send flag is set, waiting for continue signal...";
     std::this_thread::sleep_for(std::chrono::microseconds(100));
+  }
+}
+
+void DeviceQueueOp::LimitSendingBatches(int64_t send_batch, int64_t *sending_num, std::shared_ptr<ConfigManager> cfg) {
+  while (send_batch >= *sending_num) {
+    *sending_num = cfg->sending_batches();
+    if (*sending_num == 0) {
+      break;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    MS_LOG(INFO) << "Wait for 10 milliseconds, as needed send batch is: " << *sending_num
+                 << ", and current sending batch is:" << send_batch;
   }
 }
 
@@ -340,7 +351,7 @@ Status DeviceQueueOp::LaunchParallelCopyThread() {
   // CircularPool may not safe under multi-threads scenario, so one worker with one pool
   for (int i = 0; i < num_workers_; i++) {
     std::shared_ptr<MemoryPool> pool;
-    RETURN_IF_NOT_OK(CircularPool::CreateCircularPool(&pool, -1, 1024, false, true));
+    RETURN_IF_NOT_OK(CircularPool::CreateCircularPool(&pool, -1, kDeviceQueGpuThreadMemory, false, true));
     pool_.push_back(pool);
   }
   gpu_item_connector_ = std::make_unique<GpuItemConnector>(num_workers_, 1, queue_capacity_);

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,7 +26,6 @@
 #include "src/kernel_registry.h"
 #include "nnacl/fp16_grad/batch_norm.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -127,7 +126,7 @@ int BNGradCPUKernelFp16::Execute(int task_id) {
   return RET_OK;
 }
 
-int BNGradFp16Run(void *cdata, int task_id) {
+int BNGradFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   MS_ASSERT(cdata != nullptr);
   auto bn_kernel = reinterpret_cast<BNGradCPUKernelFp16 *>(cdata);
   auto error_code = bn_kernel->Execute(task_id);

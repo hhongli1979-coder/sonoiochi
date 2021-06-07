@@ -24,6 +24,7 @@
 #include "unicode/errorcode.h"
 #include "unicode/uchar.h"
 #include "unicode/uscript.h"
+#include "minddata/dataset/text/kernels/data_utils.h"
 
 using cppjieba::DecodeRunesInString;
 using cppjieba::RuneStrArray;
@@ -63,7 +64,7 @@ Status UnicodeScriptTokenizerOp::Tokenize(std::string_view str, std::vector<std:
         offsets_start->push_back(static_cast<uint32_t>(start));
         offsets_limit->push_back(static_cast<uint32_t>(start + len));
         std::string temp(str.substr(start, len));
-        splits->emplace_back(std::move(temp));
+        (void)splits->emplace_back(std::move(temp));
       }
       start = runes[i].offset;
       len = runes[i].len;
@@ -78,7 +79,7 @@ Status UnicodeScriptTokenizerOp::Tokenize(std::string_view str, std::vector<std:
     offsets_start->push_back(static_cast<uint32_t>(start));
     offsets_limit->push_back(static_cast<uint32_t>(start + len));
     std::string temp(str.substr(start, len));
-    splits->emplace_back(std::move(temp));
+    (void)splits->emplace_back(std::move(temp));
   }
 
   return Status::OK();

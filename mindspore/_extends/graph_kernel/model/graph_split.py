@@ -19,6 +19,7 @@ from mindspore import log as logger
 from .model import PrimLib, Graph, Tensor
 from .model import DataFormat as DF
 
+
 class GraphSplitByPattern:
     """Graph splitter"""
     class ReachTable:
@@ -44,9 +45,13 @@ class GraphSplitByPattern:
             """fuse y to x"""
             for i in self.alive:
                 if self.map[y][i] and not self.map[x][i]:
-                    self.map[x][i] = True
+                    for pre in self.alive:
+                        if self.map[pre][x] and not self.map[pre][i]:
+                            self.map[pre][i] = True
                 if self.map[i][y] and not self.map[i][x]:
-                    self.map[i][x] = True
+                    for suc in self.alive:
+                        if self.map[x][suc] and not self.map[i][suc]:
+                            self.map[i][suc] = True
             self.alive.remove(y)
 
     class Area:
@@ -266,7 +271,7 @@ class GraphSplitByPattern:
                 os.makedirs(dirname)
             graphname = self.graph.name
             filename = dirname + '/' + graphname + '.log'
-            with open(filename, 'w') as f:
+            with os.fdopen(os.open(filename, os.O_RDWR | os.O_CREAT), 'w+') as f:
                 f.write(subgraphs_str)
 
     def do_split(self):
@@ -312,6 +317,8 @@ class GraphSplitByPattern:
             self.areas += new_areas
 
 use_poly_reduce = True
+
+
 class GraphSplitGpu(GraphSplitByPattern):
     """Graph splitter"""
     BORADCAST_FUSE_DEPTH = 20
@@ -560,6 +567,7 @@ class GraphSplitGpu(GraphSplitByPattern):
                     changed = self.fuse(_reduce_stitch) or changed
         self.fuse(_transpose)
 
+
 class GraphSplitAscend(GraphSplitByPattern):
     """Graph splitter"""
     BORADCAST_FUSE_DEPTH = 6
@@ -750,6 +758,7 @@ class GraphSplitAscend(GraphSplitByPattern):
             changed = self.fuse(_matmul_depth) or changed
             changed = self.fuse(_reduce_output) or changed
         self.fuse(_transdata)
+
 
 
 def split(graph, target, flags):

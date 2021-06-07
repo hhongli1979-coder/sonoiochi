@@ -17,7 +17,6 @@
 #include "nnacl/fp32/cumsum_fp32.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -27,7 +26,7 @@ using mindspore::schema::PrimitiveType_CumSum;
 
 namespace mindspore::kernel {
 namespace {
-int CumsumLaunch(void *cdata, int task_id) {
+int CumsumLaunch(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   if (cdata == nullptr) {
     MS_LOG(ERROR) << "cdata is nullptr!";
     return RET_NULL_PTR;

@@ -16,7 +16,6 @@
 
 #include <utility>
 #include "src/runtime/parallel_executor.h"
-#include "src/runtime/runtime_api.h"
 #include "src/lite_kernel_util.h"
 
 namespace mindspore::lite {
@@ -31,7 +30,7 @@ int ParallelExecutor::Prepare(const std::vector<mindspore::kernel::LiteKernel *>
   return RET_OK;
 }
 
-static int RunKernel(void *data, int index) {
+static int RunKernel(void *data, int index, float lhs_scale, float rhs_scale) {
   auto *executor = reinterpret_cast<ParallelExecutor *>(data);
   auto kernel = executor->GetReadyKernel(index);
   auto ret = kernel->Execute();

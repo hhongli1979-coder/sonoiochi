@@ -16,9 +16,8 @@
 #include "src/runtime/kernel/arm/base/split_base.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -107,7 +106,7 @@ int SplitBaseCPUKernel::Split(int task_id) {
   return RET_OK;
 }
 
-static int SplitRun(void *cdata, int task_id) {
+static int SplitRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto g_kernel = reinterpret_cast<SplitBaseCPUKernel *>(cdata);
   auto ret = g_kernel->Split(task_id);
   if (ret != RET_OK) {

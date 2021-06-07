@@ -15,7 +15,6 @@
  */
 
 #include "src/runtime/kernel/arm/fp16/deconvolution_winograd_fp16.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_NULL_PTR;
@@ -175,7 +174,6 @@ int DeConvWinogradFp16CPUKernel::InitParameter() {
       if (unit.tmp_buffer_ == nullptr) {
         return RET_NULL_PTR;
       }
-
     } else {
       unit.tmp_buffer_ = malloc(deconv_param_->thread_num_ * deconv_param_->oc_div4_ * unit.w_size_ * unit.h_size_ *
                                 DECONV_WINOGRAD_DEFAULT_TILE * C4NUM * sizeof(float16_t));
@@ -184,7 +182,6 @@ int DeConvWinogradFp16CPUKernel::InitParameter() {
       }
     }
   }
-
   return RET_OK;
 }
 
@@ -223,13 +220,13 @@ int DeConvWinogradFp16CPUKernel::DeDeconvPost(int task_id) {
   return RET_OK;
 }
 
-int DeConvWgFp16Run(void *cdata, int task_id) {
+int DeConvWgFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto deconvWg = reinterpret_cast<DeConvWinogradFp16CPUKernel *>(cdata);
   deconvWg->DoDeconv(task_id);
   return RET_OK;
 }
 
-int DeConvWgPostFp16Run(void *cdata, int task_id) {
+int DeConvWgPostFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto deconvWg = reinterpret_cast<DeConvWinogradFp16CPUKernel *>(cdata);
   deconvWg->DeDeconvPost(task_id);
   return RET_OK;
@@ -315,7 +312,7 @@ int DeConvWinogradFp16CPUKernel::InitComputeParam() {
 }
 
 int DeConvWinogradFp16CPUKernel::InitDataParam() {
-  /* unit data : weight & winograd data*/
+  /* unit data : weight & winograd data */
   auto weight_tensor = in_tensors_.at(kWeightIndex);
   auto origin_weight = reinterpret_cast<float16_t *>(weight_tensor->data_c());
 
@@ -395,7 +392,7 @@ int DeConvWinogradFp16CPUKernel::Run() {
     static_cast<const lite::InnerContext *>(this->context_)
       ->thread_pool_->ParallelLaunch(DeConvWgFp16Run, this, deconv_param_->thread_num_);
 
-    /*post bias activate and nhwc */
+    // post bias activate and nhwc
     static_cast<const lite::InnerContext *>(this->context_)
       ->thread_pool_->ParallelLaunch(DeConvWgPostFp16Run, this, thread_num_hw_);
   }

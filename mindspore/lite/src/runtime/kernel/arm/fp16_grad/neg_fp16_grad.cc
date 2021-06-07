@@ -18,7 +18,6 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 #include "nnacl/fp16/arithmetic_self_fp16.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
@@ -29,7 +28,7 @@ using mindspore::schema::PrimitiveType_NegGrad;
 
 namespace mindspore::kernel {
 namespace {
-int NegGradRun(void *cdata, int task_id) {
+int NegGradRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   MS_ASSERT(cdata != nullptr);
   auto kernel = reinterpret_cast<NegGradCPUKernelFp16 *>(cdata);
   MS_ASSERT(kernel != nullptr);

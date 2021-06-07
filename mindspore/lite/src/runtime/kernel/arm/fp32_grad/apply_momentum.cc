@@ -19,9 +19,8 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -30,7 +29,7 @@ using mindspore::schema::PrimitiveType_ApplyMomentum;
 namespace mindspore::kernel {
 int ApplyMomentumCPUKernel::ReSize() { return RET_OK; }
 
-static int DoApplyMomentum(float *weight, float *accumulate, float learning_rate, float *gradient, float moment,
+static int DoApplyMomentum(float *weight, float *accumulate, float learning_rate, const float *gradient, float moment,
                            bool nesterov, int start, int end) {
   if (nesterov) {
     for (int i = start; i < end; i++) {
@@ -65,7 +64,7 @@ int ApplyMomentumCPUKernel::Execute(int task_id) {
   return RET_OK;
 }
 
-int ApplyMomentumRun(void *cdata, int task_id) {
+int ApplyMomentumRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   MS_ASSERT(cdata != nullptr);
   auto applyMomentum_kernel = reinterpret_cast<ApplyMomentumCPUKernel *>(cdata);
   auto error_code = RET_OK;

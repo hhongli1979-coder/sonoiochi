@@ -77,6 +77,11 @@ else()
     add_library(nnacl STATIC $<TARGET_OBJECTS:nnacl_mid>)
     add_dependencies(nnacl_mid fbs_src)
 endif()
+
+if("${CMAKE_BUILD_TYPE}" STREQUAL "Debug")
+    target_compile_definitions(nnacl PRIVATE ENABLE_DEBUG)
+endif()
+
 ########################### arm fp16 build optimize library ########################
 if(ENABLE_FP16)
     add_subdirectory(${NNACL_DIR}/optimize)

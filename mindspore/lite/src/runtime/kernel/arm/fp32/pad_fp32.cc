@@ -17,9 +17,8 @@
 #include "src/runtime/kernel/arm/fp32/pad_fp32.h"
 #include "src/kernel_registry.h"
 #include "schema/model_generated.h"
-#include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_NULL_PTR;
@@ -85,7 +84,7 @@ void PadCPUKernel::InitMirrorPadBlock() {
   int cur_input = 1;
   int cur_output = 1;
   for (size_t i = 0; i < COMM_SHAPE_SIZE; ++i) {
-    if (1 < cur_input) {
+    if (cur_input > 1) {
       input_separate_dims.emplace_back(cur_input);
       output_separate_dims.emplace_back(cur_output);
       separate_offset.emplace_back(0);
@@ -212,7 +211,7 @@ int PadCPUKernel::ExtendPaddings(int *paddings, int length, const int *ori_paddi
   return RET_OK;
 }
 
-int PadImpl(void *cdata, int task_id) {
+int PadImpl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto padKernel = reinterpret_cast<PadCPUKernel *>(cdata);
   int error_code = padKernel->RunImpl(task_id);
   if (error_code != NNACL_OK) {
@@ -236,7 +235,7 @@ int PadCPUKernel::RunImpl(int task_id) {
   return RET_OK;
 }
 
-int MirrorPadImpl(void *cdata, int task_id) {
+int MirrorPadImpl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto padKernel = reinterpret_cast<PadCPUKernel *>(cdata);
   int error_code = padKernel->RunMirrorPadImpl(task_id);
   if (error_code != NNACL_OK) {
@@ -355,20 +354,21 @@ void PadCPUKernel::CalculateStrides() {
 }
 
 int PadCPUKernel::HandleMirrorPad() {
+  int ret;
   if (in_tensors_.size() == 1) {
     auto input_shape = in_tensors_.at(0)->shape();
     int rank = static_cast<int>(input_shape.size());
-    auto ret = ExtendShape(in_, COMM_SHAPE_SIZE, input_shape.data(), rank);
+    ret = ExtendShape(in_, COMM_SHAPE_SIZE, input_shape.data(), rank);
     if (ret != RET_OK) {
       return ret;
     }
   } else {
-    auto ret = CopyPaddingFromInput();
+    ret = CopyPaddingFromInput();
     if (ret != RET_OK) {
       return ret;
     }
   }
-  auto ret = CheckPaddings(pad_param_->paddings_, COMM_SHAPE_SIZE, in_, pad_param_->pad_mode_);
+  ret = CheckPaddings(pad_param_->paddings_, COMM_SHAPE_SIZE, in_, pad_param_->pad_mode_);
   if (ret != RET_OK) {
     return ret;
   }

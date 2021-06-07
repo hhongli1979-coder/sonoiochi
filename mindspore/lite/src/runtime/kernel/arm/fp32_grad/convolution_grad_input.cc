@@ -21,12 +21,8 @@
 #include "nnacl/fp32_grad/gemm.h"
 #include "nnacl/fp32_grad/convolution_grad_input.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
-#ifdef ENABLE_ARM
-#include <arm_neon.h>
-#endif
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -95,8 +91,8 @@ int ConvolutionGradInputCPUKernel::Execute(int task_id) {
   int in_ch = conv_param->input_channel_;
   int in_h = conv_param->input_h_;
   int in_w = conv_param->input_w_;
-  int k_h = conv_param->kernel_h_;  // out_dw->shape()[1];
-  int k_w = conv_param->kernel_w_;  // out_dw->shape()[2];
+  int k_h = conv_param->kernel_h_;
+  int k_w = conv_param->kernel_w_;
   int batch = conv_param->output_batch_;
   int out_ch = conv_param->output_channel_;
   int groups = conv_param->group_;
@@ -161,7 +157,7 @@ int ConvolutionGradInputCPUKernel::Execute(int task_id) {
   return RET_OK;
 }
 
-int ConvolutionGradInputRun(void *cdata, int task_id) {
+int ConvolutionGradInputRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   MS_ASSERT(cdata != nullptr);
   auto convinput_kernel = reinterpret_cast<ConvolutionGradInputCPUKernel *>(cdata);
   auto error_code = convinput_kernel->Execute(task_id);

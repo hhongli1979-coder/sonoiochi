@@ -124,4 +124,20 @@ void DumpMemToFile(const std::string &file_path, NotNull<const device::DeviceAdd
                   << ".!";
   }
 }
+
+uint64_t GetTimeStamp() {
+  auto cur_sys_time = std::chrono::system_clock::now();
+  uint64_t timestamp = std::chrono::duration_cast<std::chrono::microseconds>(cur_sys_time.time_since_epoch()).count();
+  return timestamp;
+}
+
+std::string GetOpNameWithoutScope(const std::string &fullname_with_scope) {
+  std::size_t found = fullname_with_scope.rfind("--");
+  std::string op_name;
+  if (found != std::string::npos) {
+    op_name = fullname_with_scope.substr(found + 2);
+  }
+  return op_name;
+}
+
 }  // namespace mindspore

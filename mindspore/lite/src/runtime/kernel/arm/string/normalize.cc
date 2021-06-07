@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "src/runtime/kernel/arm/string/normalize.h"
+#include <cctype>
 #include <string>
 #include <map>
 #include <regex>
@@ -37,7 +38,6 @@ const std::map<std::string, std::string> *kRegexTransforms = new (std::nothrow) 
   {"i'm", "i am"},
 });
 const int32_t kMaxStringLength = 300;
-
 }  // namespace
 
 int NormalizeCPUKernel::Init() {
@@ -49,7 +49,7 @@ int NormalizeCPUKernel::Init() {
 
 int NormalizeCPUKernel::ReSize() { return RET_OK; }
 
-std::string NormalizeCPUKernel::Trim(const std::string &str, const std::string &pattern /*= " \t\n\v\f\r"*/) {
+std::string NormalizeCPUKernel::Trim(const std::string &str, const std::string &pattern /* = " \t\n\v\f\r" */) {
   auto begin = str.find_first_not_of(pattern);
   if (begin == std::string::npos) {
     MS_LOG(WARNING) << "Meaningless input string!";

@@ -15,7 +15,6 @@
  */
 
 #include "src/runtime/kernel/arm/int8/convolution_1x1_int8.h"
-#include "src/runtime/runtime_api.h"
 #include "src/common/file_utils.h"
 #include "src/runtime/kernel/arm/int8/opt_op_handler.h"
 
@@ -61,7 +60,7 @@ void Convolution1x1Int8CPUKernel::FreeResizeBuf() {
   return;
 }
 
-int Convolution1x1Int8HwRun(void *cdata, int task_id) {
+int Convolution1x1Int8HwRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto conv = reinterpret_cast<Convolution1x1Int8CPUKernel *>(cdata);
   auto error_code = conv->HwRun(task_id);
   if (error_code != RET_OK) {
@@ -71,7 +70,7 @@ int Convolution1x1Int8HwRun(void *cdata, int task_id) {
   return RET_OK;
 }
 
-int Convolution1x1Int8OcRun(void *cdata, int task_id) {
+int Convolution1x1Int8OcRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto conv = reinterpret_cast<Convolution1x1Int8CPUKernel *>(cdata);
   auto error_code = conv->OcRun(task_id);
   if (error_code != RET_OK) {
@@ -81,7 +80,7 @@ int Convolution1x1Int8OcRun(void *cdata, int task_id) {
   return RET_OK;
 }
 
-int Convolution1x1Int8OcOptPre(void *cdata, int task_id) {
+int Convolution1x1Int8OcOptPre(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto conv = reinterpret_cast<Convolution1x1Int8CPUKernel *>(cdata);
   auto error_code = conv->OcOptPre(task_id);
   if (error_code != RET_OK) {
@@ -238,7 +237,7 @@ int Convolution1x1Int8CPUKernel::InitWeightBias() {
     return RET_ERROR;
   }
   memset(bias_data_, 0, size * sizeof(int32_t));
-  if (in_tensors_.size() == 3) {
+  if (in_tensors_.size() == kInputSize2) {
     memcpy(bias_data_, in_tensors_.at(kBiasIndex)->data_c(), output_channel * sizeof(int32_t));
   }
 
@@ -270,7 +269,7 @@ int Convolution1x1Int8CPUKernel::InitWeightBiasArm32() {
     return RET_ERROR;
   }
   memset(bias_data_, 0, col2 * sizeof(int32_t));
-  if (in_tensors_.size() == 3) {
+  if (in_tensors_.size() == kInputSize2) {
     memcpy(bias_data_, in_tensors_.at(kBiasIndex)->data_c(), output_channel * sizeof(int32_t));
   }
 

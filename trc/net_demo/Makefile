@@ -1,6 +1,6 @@
 BASE_DIR=$(realpath ../..)
 APP:=net_runner
-MSLIB:=mindspore-lite
+MSLIB:=mindspore-lite-train
 MSDIR:=$(BASE_DIR)/mindspore/lite/build/src
 
 SRC:=net_runner.cc  dataset.cc
@@ -10,9 +10,10 @@ OBJ:=$(SRC:.cc=.o)
 
 
 
-CFLAGS := -g -Ofast -std=c++17  \
+CFLAGS := -g -O0 -std=c++17  \
 	-I $(BASE_DIR)/mindspore/lite \
 	-I $(BASE_DIR)/mindspore/lite/build \
+	-I $(BASE_DIR)/mindspore/ccsrc/backend/kernel_compiler/cpu \
 	-I $(BASE_DIR)/mindspore/core \
 	-I $(BASE_DIR)/third_party/flatbuffers/include \
 	-I $(BASE_DIR)/third_party/securec/include  \

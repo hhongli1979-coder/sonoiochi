@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,7 +19,6 @@
 #include "src/kernel_registry.h"
 #include "nnacl/fp16_grad/arithmetic_grad.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -64,7 +63,7 @@ int ArithmeticGradCPUKernelFp16::Execute(int task_id) {
   return RET_OK;
 }
 
-int ArithmeticGradRunFp16(void *cdata, int task_id) {
+int ArithmeticGradRunFp16(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   MS_ASSERT(cdata != nullptr);
   auto Arithmetic_kernel = reinterpret_cast<ArithmeticGradCPUKernelFp16 *>(cdata);
   auto error_code = Arithmetic_kernel->Execute(task_id);

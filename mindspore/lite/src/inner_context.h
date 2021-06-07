@@ -19,7 +19,6 @@
 #include <set>
 #include <string>
 #include "include/context.h"
-#include "src/runtime/runtime_api.h"
 #include "src/runtime/inner_allocator.h"
 #include "thread/inter_threadpool.h"
 #ifdef ENABLE_ARM
@@ -83,11 +82,15 @@ struct InnerContext : public Context {
   bool fp16_flag_ = false;
 
 #ifdef ENABLE_ARM
+#ifndef MS_COMPILE_IOS
   CpuInfo *cpu_info_ = nullptr;
+#endif
 #endif
 
 #if SUPPORT_NPU
+#ifndef MS_COMPILE_IOS
   NPUManager *npu_manager_ = nullptr;
+#endif
 #endif
 };
 }  // namespace mindspore::lite

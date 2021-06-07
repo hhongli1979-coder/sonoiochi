@@ -35,6 +35,8 @@
 #include "profiler/device/gpu/gpu_profiling_utils.h"
 #include "backend/session/kernel_graph.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
+#include "debug/rdr/recorder_manager.h"
+#include "debug/rdr/mem_address_recorder.h"
 
 namespace mindspore {
 namespace device {
@@ -304,34 +306,31 @@ void GPUDeviceContext::UpdateKernelDynamicShape(const CNodePtr &kernel) const {
 }
 
 bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
-                                    const std::vector<AddressPtr> &workspace,
-                                    const std::vector<AddressPtr> &outputs) const {
+                                    const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
+                                    bool is_dynamic_shape) const {
   MS_EXCEPTION_IF_NULL(kernel);
   if (!BindDeviceToCurrentThread()) {
     return false;
   }
 
-  std::lock_guard<std::mutex> locker(launch_mutex_);
-
-  bool ret = true;
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
-
-  auto profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
+  const auto &profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
-
+  bool ret = true;
   if (!profiler_inst->GetEnableFlag()) {
     ret = DoLaunchKernel(kernel_mod, inputs, workspace, outputs);
   } else {
     ret = LaunchKernelWithProfiling(kernel, inputs, workspace, outputs);
   }
+
   if (!ret) {
     MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
     return false;
   }
 
   // Processing after execution of dynamic kernel to update output shape.
-  if (AnfAlgo::IsDynamicShape(kernel)) {
+  if (is_dynamic_shape) {
     kernel::GpuKernel *gpu_kernel = dynamic_cast<kernel::GpuKernel *>(kernel_mod);
     MS_EXCEPTION_IF_NULL(gpu_kernel);
     gpu_kernel->PostExecute();
@@ -343,6 +342,8 @@ bool GPUDeviceContext::LaunchKernelWithProfiling(const CNodePtr &kernel, const s
                                                  const std::vector<AddressPtr> &workspace,
                                                  const std::vector<AddressPtr> &outputs) const {
   MS_EXCEPTION_IF_NULL(kernel);
+  std::lock_guard<std::mutex> locker(launch_mutex_);
+
   auto kernel_graph = std::dynamic_pointer_cast<KernelGraph>(kernel->func_graph());
   MS_EXCEPTION_IF_NULL(kernel_graph);
 
@@ -365,7 +366,6 @@ bool GPUDeviceContext::LaunchKernelWithProfiling(const CNodePtr &kernel, const s
   if (profiler_inst->GetSyncEnableFlag()) {
     CHECK_RET_WITH_RETURN_ERROR(SyncStream(), "Profiler SyncStream failed.");
   }
-
   return ret;
 }
 
@@ -373,6 +373,7 @@ bool GPUDeviceContext::DoLaunchKernel(KernelMod *kernel_mod, const std::vector<A
                                       const std::vector<AddressPtr> &workspace,
                                       const std::vector<AddressPtr> &outputs) const {
   MS_EXCEPTION_IF_NULL(kernel_mod);
+  std::lock_guard<std::mutex> locker(launch_mutex_);
   return kernel_mod->Launch(inputs, workspace, outputs, streams_.front());
 }
 
@@ -380,7 +381,23 @@ bool GPUDeviceContext::SyncStream(size_t stream_id) const {
   if (stream_id >= streams_.size()) {
     MS_LOG(EXCEPTION) << "The stream_id: " << stream_id << " is greater than stream array size: " << streams_.size();
   }
-  return GPUDeviceManager::GetInstance().SyncStream(streams_[stream_id]);
+  bool result = GPUDeviceManager::GetInstance().SyncStream(streams_[stream_id]);
+#ifdef ENABLE_DUMP_IR
+  if (!result) {
+    RecorderManager::Instance().TriggerAll();
+  }
+  // clear RDR gpu memory info
+  if (RecorderManager::Instance().CheckRdrGPUMemIsRecord()) {
+    std::string name = "mem_address_list";
+    std::string submodule_name = "KERNEL";
+    auto recorder = RecorderManager::Instance().GetRecorder(submodule_name, name);
+    if (recorder != nullptr) {
+      auto mem_recorder = std::dynamic_pointer_cast<GPUMemAddressRecorder>(recorder);
+      mem_recorder->CleanUp();
+    }
+  }
+#endif
+  return result;
 }
 
 std::shared_ptr<Bucket> GPUDeviceContext::CreateBucket(uint32_t bucket_id, uint32_t bucket_size) const {

@@ -21,7 +21,6 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_INFER_INVALID;
@@ -123,7 +122,7 @@ int ConvolutionSWCPUKernel::RunImpl(int task_id) {
   return RET_OK;
 }
 
-int ConvolutionSWImpl(void *cdata, int task_id) {
+int ConvolutionSWImpl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto conv = reinterpret_cast<ConvolutionSWCPUKernel *>(cdata);
   auto error_code = conv->RunImpl(task_id);
   if (error_code != RET_OK) {
