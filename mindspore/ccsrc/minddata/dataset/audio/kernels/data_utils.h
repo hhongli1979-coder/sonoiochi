@@ -1,6 +1,11 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_AUDIO_KERNELS_DATA_UTILS_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_KERNELS_IMAGE_IMAGE_UTILS_H_
 
+<<<<<<< HEAD
+=======
+//#include <setjmp.h>
+
+>>>>>>> 9e0e6d644e552e076a24811146618f90cbce9ca6
 #include <memory>
 #include <random>
 #include <string>

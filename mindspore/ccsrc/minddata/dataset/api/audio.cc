@@ -19,8 +19,12 @@
 #include "minddata/dataset/include/transforms.h"
 =======
 #include "minddata/dataset/include/dataset/audio.h"
+<<<<<<< HEAD
 
 >>>>>>> f526fcfe6a6111419fafeb8c4281aef5d1da0b1f
+=======
+#include "minddata/dataset/include/dataset/transforms.h"
+>>>>>>> 9e0e6d644e552e076a24811146618f90cbce9ca6
 #include "minddata/dataset/audio/ir/kernels/audio_ir.h"
 
 namespace mindspore {
@@ -33,11 +37,21 @@ struct Magphase::Data {
       : power_(power) {}
   float power_;
 };
+<<<<<<< HEAD
 
+=======
+// 构造函数，将参数赋值给私有变量
+//Magphase::Magphase(std::vector<float> power)
+//    : data_(std::make_shared<Data>(power)) {}
+>>>>>>> 9e0e6d644e552e076a24811146618f90cbce9ca6
 Magphase::Magphase(float power)
     : data_(std::make_shared<Data>(power)) {}
 
 std::shared_ptr<TensorOperation> Magphase::Parse() {
+<<<<<<< HEAD
+=======
+//  return std::make_shared<MagphaseOperation>(arg1_, arg2_, arg3_);
+>>>>>>> 9e0e6d644e552e076a24811146618f90cbce9ca6
   return std::make_shared<MagphaseOperation>(data_->power_);
 }
 
