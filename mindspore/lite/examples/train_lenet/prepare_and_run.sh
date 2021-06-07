@@ -2,7 +2,7 @@
 
 display_usage()
 {
-  echo -e "\nUsage: prepare_and_run.sh -D dataset_path [-d mindspore_docker] [-r release.tar.gz] [-t arm64|x86] [-q] [-o]\n"
+  echo -e "\nUsage: prepare_and_run.sh -D dataset_path [-d mindspore_docker] [-r release.tar.gz] [-t arm64|x86] [-q] [-o] [-b virtual_batch]\n"
 }
 
 checkopts()
@@ -12,7 +12,8 @@ checkopts()
   MNIST_DATA_PATH=""
   QUANTIZE=""
   ENABLEFP16=false
-  while getopts 'D:d:r:t:qo' opt
+  VIRTUAL_BATCH=-1
+  while getopts 'D:d:r:t:qob:' opt
   do
     case "${opt}" in
       D)
@@ -38,7 +39,10 @@ checkopts()
         ;;
       o)
         ENABLEFP16=true
-        ;;  
+        ;; 
+      b)
+        VIRTUAL_BATCH=$OPTARG
+        ;;    
       *)
         echo "Unknown option ${opt}!"
         display_usage
@@ -117,9 +121,9 @@ if [ "${TARGET}" == "arm64" ]; then
   echo "========Training on Device====="
   if "$ENABLEFP16"; then
     echo "Training fp16.."
-    adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh train.sh -o"
+    adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh train.sh -o -b ${VIRTUAL_BATCH}"
   else
-    adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh train.sh"
+    adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh train.sh -b ${VIRTUAL_BATCH}"
   fi   
 
   echo

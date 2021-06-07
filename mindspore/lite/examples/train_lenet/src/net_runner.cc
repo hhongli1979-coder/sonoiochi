@@ -218,7 +218,7 @@ int NetRunner::TrainLoop() {
   Rescaler rescale(255.0);
   Measurement measure(epochs_);
 
-  loop_->Train(epochs_, train_ds_.get(), std::vector<TrainLoopCallBack *>{&rescale, &lm, &cs, &am, &step_lr_sched, &measure});
+  loop_->Train(epochs_, train_ds_.get(), std::vector<TrainLoopCallBack *>{&rescale, &lm, &cs, &am, &measure});
   return 0;
 }
 
@@ -267,6 +267,7 @@ bool NetRunner::ReadArgs(int argc, char *argv[]) {
         break;
       case 'b':
         virtual_batch_ = atoi(optarg);
+        std::cout << "virtual_batch_: " << virtual_batch_ << std::endl;
         break;
       case 'h':
       default:
