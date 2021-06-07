@@ -28,7 +28,7 @@ int ReluFp16Grad(const float16_t *src0, const float16_t *src1, int length, float
   int i = 0;
 #ifdef ENABLE_NEON
   float16x8_t zero_8 = vdupq_n_f16(0);
-  for (; i < length - 8; i += 8) {
+  for (; i <= length - 8; i += 8) {
     float16x8_t src0_8 = vld1q_f16(src0 + i);
     float16x8_t src1_8 = vld1q_f16(src1 + i);
     uint16x8_t mask_8 = vcgtq_f16(src1_8, zero_8);

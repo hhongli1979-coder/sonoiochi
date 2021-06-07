@@ -158,8 +158,7 @@ int ReshapeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC 
     }
 
     if (shape_tensor->data_ == NULL) {
-      SetShapeArray(output, out_shape, out_shape_size);
-      return NNACL_OK;
+      return NNACL_INFER_INVALID;
     }
     size_t shape_size = GetElementNum(shape_tensor);
     int calRet = CalShapeByType(inputs, shape_size, out_shape, &out_shape_size);

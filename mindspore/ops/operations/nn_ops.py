@@ -371,7 +371,7 @@ class Softsign(PrimitiveWithInfer):
         return input_x
 
 
-class ReLU(PrimitiveWithCheck):
+class ReLU(Primitive):
     r"""
     Computes ReLU (Rectified Linear Unit) of input tensors element-wise.
 
@@ -403,12 +403,6 @@ class ReLU(PrimitiveWithCheck):
     def __init__(self):
         """Initialize ReLU"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
-    def check_shape(self, input_x):
-        pass
-
-    def check_dtype(self, input_x):
-        validator.check_tensor_dtype_valid('input_x', input_x, mstype.number_type, self.name)
 
 
 class Mish(PrimitiveWithInfer):
@@ -965,7 +959,7 @@ class InstanceNorm(PrimitiveWithInfer):
 
 class BNTrainingReduce(PrimitiveWithInfer):
     """
-    For the BatchNorm operation this operator update the moving averages for training and is used in conjunction with
+    For the BatchNorm operation this operator updates the moving averages for training and is used in conjunction with
     BNTrainingUpdate.
 
     Inputs:
@@ -973,7 +967,7 @@ class BNTrainingReduce(PrimitiveWithInfer):
 
     Outputs:
         - **sum** (Tensor) - A 1-D Tensor with float32 data type. Tensor of shape :math:`(C,)`.
-        - **square_sum** (Tensor) - A 1-D Tensor with float32 data type. Tensor of shape :math:`(C,)`.
+        - **square_sum** (Tensor) - A 1-D Tensor with float16 or float32 data type. Tensor of shape :math:`(C,)`.
 
     Raises:
         TypeError: If `x`, `sum` or `square_sum` is not a Tensor.
@@ -983,7 +977,11 @@ class BNTrainingReduce(PrimitiveWithInfer):
         ``Ascend``
 
     Examples:
-        >>> input_x = Tensor(np.ones([128, 3, 32, 3]), mindspore.float32)
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> import mindspore.ops as ops
+        >>> from mindspore.common import dtype as mstype
+        >>> input_x = Tensor(np.ones([128, 3, 32, 3]), mstype.float32)
         >>> bn_training_reduce = ops.BNTrainingReduce()
         >>> output = bn_training_reduce(input_x)
         >>> print(output)
@@ -1007,18 +1005,19 @@ class BNTrainingReduce(PrimitiveWithInfer):
 
 class BNTrainingUpdate(PrimitiveWithInfer):
     """
-    For the BatchNorm operation, this operator update the moving averages for training and is used in conjunction with
-    BNTrainingReduce.
+    For the BatchNorm operation, this operator updates the moving averages for training and is used in conjunction with
+    BNTrainingReduce. Where the moving averages is a method of analyzing data points by creating a series of averages
+    of different subsets of the entire data set.
 
     Args:
-        isRef (bool): If a ref. Default: True.
+        isRef (bool): If a ref. Default: True. Ref indicates whether to enable the output multiplexing input address.
         epsilon (float): A small value added to variance avoid dividing by zero. Default: 1e-5.
         factor (float): A weight for updating the mean and variance. Default: 0.1.
 
     Inputs:
-        - **x** (Tensor) - A 4-D Tensor with float16 or float32 data type. Tensor of shape :math:`(N, C, A, B)`.
-        - **sum** (Tensor) - A 1-D Tensor with float16 or float32 data type for the output of operator
-          BNTrainingReduce. Tensor of shape :math:`(C,)`.
+        - **input_x** (Tensor) - A 4-D Tensor with float16 or float32 data type. Tensor of shape :math:`(N, C, A, B)`.
+        - **sum** (Tensor) - A 1-D Tensor with float16 or float32 data type for the output of operator BNTrainingReduce.
+          Tensor of shape :math:`(C,)`.
         - **square_sum** (Tensor) - A 1-D Tensor with float16 or float32 data type for the output of operator
           BNTrainingReduce. Tensor of shape :math:`(C,)`.
         - **scale** (Tensor) - A 1-D Tensor with float16 or float32, for the scaling factor.
@@ -1051,13 +1050,17 @@ class BNTrainingUpdate(PrimitiveWithInfer):
         ``Ascend``
 
     Examples:
-        >>> input_x = Tensor(np.ones([1, 2, 2, 2]), mindspore.float32)
-        >>> sum = Tensor(np.ones([2]), mindspore.float32)
-        >>> square_sum = Tensor(np.ones([2]), mindspore.float32)
-        >>> scale = Tensor(np.ones([2]), mindspore.float32)
-        >>> offset = Tensor(np.ones([2]), mindspore.float32)
-        >>> mean = Tensor(np.ones([2]), mindspore.float32)
-        >>> variance = Tensor(np.ones([2]), mindspore.float32)
+        >>> import numpy as np
+        >>> import mindspore.ops as ops
+        >>> from mindspore import Tensor
+        >>> from mindspore.common import dtype as mstype
+        >>> input_x = Tensor(np.ones([1, 2, 2, 2]), mstype.float32)
+        >>> sum = Tensor(np.ones([2]), mstype.float32)
+        >>> square_sum = Tensor(np.ones([2]), mstype.float32)
+        >>> scale = Tensor(np.ones([2]), mstype.float32)
+        >>> offset = Tensor(np.ones([2]), mstype.float32)
+        >>> mean = Tensor(np.ones([2]), mstype.float32)
+        >>> variance = Tensor(np.ones([2]), mstype.float32)
         >>> bn_training_update = ops.BNTrainingUpdate()
         >>> output = bn_training_update(input_x, sum, square_sum, scale, offset, mean, variance)
         >>> print(output)
@@ -1110,16 +1113,17 @@ class BatchNorm(PrimitiveWithInfer):
     Batch Normalization for input data and updated parameters.
 
     Batch Normalization is widely used in convolutional neural networks. This operation
-    applies Batch Normalization over input to avoid internal covariate shift as described
+    applies Batch Normalization over inputs to avoid internal covariate shift as described
     in the paper `Batch Normalization: Accelerating Deep Network Training by Reducing Internal
     Covariate Shift <https://arxiv.org/abs/1502.03167>`_. It rescales and recenters the
-    features using a mini-batch of data and the learned parameters which can be described
+    features using a mini-batch of data and the learned parameters can be described
     in the following formula,
 
     .. math::
         y = \frac{x - mean}{\sqrt{variance + \epsilon}} * \gamma + \beta
 
-    where :math:`\gamma` is scale, :math:`\beta` is bias, :math:`\epsilon` is epsilon.
+    where :math:`\gamma` is scale, :math:`\beta` is bias, :math:`\epsilon` is epsilon, :math:`mean` is the mean of x,
+    :math:`variance` is the variance of x.
 
     Args:
         is_training (bool): If `is_training` is True, `mean` and `variance` are computed during training.
@@ -1149,7 +1153,7 @@ class BatchNorm(PrimitiveWithInfer):
         - **variance** (Parameter) - Parameter of shape :math:`(C,)`, has the same data type with `scale`.
 
     Outputs:
-        Tuple of 5 Tensor, the normalized inputs and the updated parameters.
+        Tuple of 5 Tensors, the normalized inputs and the updated parameters.
 
         - **output_x** (Tensor) - The same type and shape as the input_x. The shape is :math:`(N, C)`.
         - **updated_scale** (Tensor) - Tensor of shape :math:`(C,)`.
@@ -1168,11 +1172,15 @@ class BatchNorm(PrimitiveWithInfer):
         ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
-        >>> input_x = Tensor(np.ones([2, 2]), mindspore.float32)
-        >>> scale = Tensor(np.ones([2]), mindspore.float32)
-        >>> bias = Tensor(np.ones([2]), mindspore.float32)
-        >>> mean = Tensor(np.ones([2]), mindspore.float32)
-        >>> variance = Tensor(np.ones([2]), mindspore.float32)
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore.common import dtype as mstype
+        >>> import mindspore.ops as ops
+        >>> input_x = Tensor(np.ones([2, 2]), mstype.float32)
+        >>> scale = Tensor(np.ones([2]), mstype.float32)
+        >>> bias = Tensor(np.ones([2]), mstype.float32)
+        >>> mean = Tensor(np.ones([2]), mstype.float32)
+        >>> variance = Tensor(np.ones([2]), mstype.float32)
         >>> batch_norm = ops.BatchNorm()
         >>> output = batch_norm(input_x, scale, bias, mean, variance)
         >>> print(output)
@@ -1230,8 +1238,9 @@ class Conv2D(Primitive):
     2D convolution layer.
 
     Applies a 2D convolution over an input tensor which is typically of shape :math:`(N, C_{in}, H_{in}, W_{in})`,
-    where :math:`N` is batch size and :math:`C_{in}` is channel number. For each batch of shape
-    :math:`(C_{in}, H_{in}, W_{in})`, the formula is defined as:
+    where :math:`N` is batch size, :math:`C` is channel number, :math:`H` is height, :math:`W` is width, :math:`X_i` is
+    the :math:`i^{th}` input value and :math:`b_i` indicates the deviation value of the :math:`i^{th}` input value.
+    For each batch of shape :math:`(C_{in}, H_{in}, W_{in})`, the formula is defined as:
 
     .. math::
 
@@ -1250,6 +1259,8 @@ class Conv2D(Primitive):
     (\text{ks_h} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor` and
     :math:`\left \lfloor{1 + \frac{W_{in} + 2 \times \text{padding} - \text{ks_w} -
     (\text{ks_w} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor` respectively.
+    Where :math:`dialtion` is Spacing between kernel elements, :math:`stride` is The step length of each step,
+    :math:`padding` is zero-padding added to both sides of the input.
 
 
     The first introduction can be found in paper `Gradient Based Learning Applied to Document Recognition
@@ -1272,8 +1283,8 @@ class Conv2D(Primitive):
 
     Inputs:
         - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
-        - **weight** (Tensor) - Set size of kernel is :math:`(K_1, K_2)`, then the shape is
-          :math:`(C_{out}, C_{in}, K_1, K_2)`.
+        - **weight** (Tensor) - Set size of kernel is :math:`(\text{ks_h}, \text{ks_w})`, then the shape is
+          :math:`(C_{out}, C_{in}, \text{ks_h}, \text{ks_w})`.
 
     Outputs:
         Tensor, the value that applied 2D convolution. The shape is :math:`(N, C_{out}, H_{out}, W_{out})`.
@@ -1291,8 +1302,12 @@ class Conv2D(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> input_tensor = Tensor(np.ones([10, 32, 32, 32]), mindspore.float32)
-        >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore.common import dtype as mstype
+        >>> import mindspore.ops as ops
+        >>> input_tensor = Tensor(np.ones([10, 32, 32, 32]), mstype.float32)
+        >>> weight = Tensor(np.ones([32, 32, 3, 3]), mstype.float32)
         >>> conv2d = ops.Conv2D(out_channel=32, kernel_size=3)
         >>> output = conv2d(input_tensor, weight)
         >>> print(output.shape)
@@ -1347,11 +1362,13 @@ class DepthwiseConv2dNative(PrimitiveWithInfer):
     Returns the depth-wise convolution value for the input.
 
     Applies depthwise conv2d for the input, which will generate more channels with channel_multiplier.
-    Given an input tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})` where :math:`N` is the batch size and a
-    filter tensor with kernel size :math:`(ks_{h}, ks_{w})`, containing :math:`C_{in} * \text{channel_multiplier}`
+    Given an input tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})` where :math:`N` is the batch size,
+    :math:`C` is the channels, :math:`H` is height, :math:`W` is width and a filter tensor with kernel size
+    :math:`(ks_{h}, ks_{w})`, where :math:`ks_{h}` indicates the kernel_size of height,
+    :math:`ks_{w}` indicates the kernel_size of width, containing :math:`C_{in} * \text{channel_multiplier}`
     convolutional filters of depth 1; it applies different filters to each input channel (channel_multiplier channels
     for each input channel has the default value 1), then concatenates the results together. The output has
-    :math:`\text{in_channels} * \text{channel_multiplier}` channels.
+    :math:`C_{in} * \text{channel_multiplier}` channels.
 
     Args:
         channel_multiplier (int): The multiplier for the original output convolution. Its value must be greater than 0.
@@ -1369,8 +1386,8 @@ class DepthwiseConv2dNative(PrimitiveWithInfer):
 
     Inputs:
         - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
-        - **weight** (Tensor) - Set the size of kernel as :math:`(K_1, K_2)`, then the shape is
-          :math:`(K, C_{in}, K_1, K_2)`, `K` must be 1.
+        - **weight** (Tensor) - Set the size of kernel as :math:`(ks_{h}, ks_{w})`, then the shape is
+          :math:`(K, C_{in}, ks_{h}, ks_{w})`, `K` must be 1.
 
     Outputs:
         Tensor of shape :math:`(N, C_{in} * \text{channel_multiplier}, H_{out}, W_{out})`.
@@ -1886,7 +1903,7 @@ class AvgPool(_Pool):
         super(AvgPool, self).__init__(kernel_size, strides, pad_mode, data_format)
 
 
-class Conv2DBackpropInput(Primitive):
+class Conv2DBackpropInput(PrimitiveWithInfer):
     """
     Computes the gradients of convolution with respect to the input.
 
@@ -1903,19 +1920,20 @@ class Conv2DBackpropInput(Primitive):
         dilation (Union[int. tuple[int]]): Specifies the dilation rate to be used for the dilated convolution.
             Default: 1.
         group (int): Splits input into groups. Default: 1.
-        data_format (str) - The format of input and output data. It should be 'NHWC' or 'NCHW'，\
+        data_format (str): The format of input and output data. It should be 'NHWC' or 'NCHW'，\
             default is 'NCHW'.
 
     Inputs:
-        - **dout** (Tensor) - the gradients w.r.t the output of the convolution. The shape conforms to the default
-          data_format :math:`(N, C_{out}, H_{out}, W_{out})`.
-        - **weight** (Tensor) - Set size of kernel is :math:`(K_1, K_2)`, then the shape is
-          :math:`(C_{out}, C_{in}, K_1, K_2)`.
+        - **dout** (Tensor) - the gradients write respect to the output of the convolution. The shape conforms
+          to the default data_format :math:`(N, C_{out}, H_{out}, W_{out})`.
+        - **weight** (Tensor) - Set size of kernel is :math:`(\text{ks_w}, \text{ks_h})`, where :math:`\text{ks_w}`
+          and :math:`\text{ks_h}` are the height and width of the convolution kerenel, then the shape is
+          :math:`(C_{out}, C_{in}, \text{ks_w}, \text{ks_h})`.
         - **input_size** (Tensor) - A tuple describes the shape of the input which conforms to the format
           :math:`(N, C_{in}, H_{in}, W_{in})`.
 
     Outputs:
-        Tensor, the gradients w.r.t the input of convolution. It has the same shape as the input.
+        Tensor, the gradients with respect to the input of convolution. It has the same shape as the input.
 
     Raises:
         TypeError: If `kernel_size`, `stride`, `pad` or `dilation` is neither an int nor a tuple.
@@ -1930,11 +1948,16 @@ class Conv2DBackpropInput(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> dout = Tensor(np.ones([10, 32, 30, 30]), mindspore.float32)
-        >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
-        >>> x = Tensor(np.ones([10, 32, 32, 32]))
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore.common import dtype as mstype
+        >>> import mindspore.ops.functional as F
+        >>> import mindspore.ops as ops
+        >>> dout = Tensor(np.ones([10, 32, 30, 30]), mstype.float32)
+        >>> weight = Tensor(np.ones([32, 32, 3, 3]), mstype.float32)
+        >>> input_x = Tensor(np.ones([10, 32, 32, 32]))
         >>> conv2d_backprop_input = ops.Conv2DBackpropInput(out_channel=32, kernel_size=3)
-        >>> output = conv2d_backprop_input(dout, weight, F.shape(x))
+        >>> output = conv2d_backprop_input(dout, weight, F.shape(input_x))
         >>> print(output.shape)
         (10, 32, 32, 32)
     """
@@ -1994,6 +2017,108 @@ class Conv2DBackpropInput(Primitive):
                 validator.check_non_negative_int(x, 'element of pad_list', self.name)
             self.pad_list = pad_list
 
+    def __infer__(self, doutput, w, x_size):
+        x_size_v = x_size['value']
+        validator.check_value_type('x_size', x_size_v, [tuple], self.name)
+        for i, dim_len in enumerate(x_size_v):
+            validator.check_value_type("x_size[%d]" % i, dim_len, [int], self.name)
+        args = {'doutput': doutput['dtype'], 'w': w['dtype']}
+        valid_dtypes = [mstype.int8, mstype.int32, mstype.float16, mstype.float32]
+        validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
+
+        # infer shape
+        dout_shape = doutput['shape']
+        dout_shape_norm = dout_shape if self.format == "NCHW" else \
+            [dout_shape[0], dout_shape[2], dout_shape[3], dout_shape[1]]
+        kernel_h = self.kernel_size[0]
+        kernel_w = self.kernel_size[1]
+        stride_h = self.stride[2]
+        stride_w = self.stride[3]
+        dilation_h = self.dilation[2]
+        dilation_w = self.dilation[3]
+        # default pad mode is valid
+        pad_list = (0, 0, 0, 0)
+        if self.pad_list:
+            pad_list = tuple(self.pad_list)
+        elif self.pad_mode == "SAME":
+            pad_needed_h = max(0, (dout_shape_norm[2] - 1) * stride_h + dilation_h * (kernel_h - 1) + 1 - x_size_v[2])
+            pad_top = math.floor(pad_needed_h / 2)
+            pad_bottom = pad_needed_h - pad_top
+
+            pad_needed_w = max(0, (dout_shape_norm[3] - 1) * stride_w + dilation_w * (kernel_w - 1) + 1 - x_size_v[3])
+            pad_left = math.floor(pad_needed_w / 2)
+            pad_right = pad_needed_w - pad_left
+            pad_list = (pad_top, pad_bottom, pad_left, pad_right)
+        elif self.pad_mode == 'PAD':
+            pad_list = self.padding
+        self.add_prim_attr('pad_list', pad_list)
+        out = {
+            'value': None,
+            'shape': x_size_v,
+            'dtype': doutput['dtype'],
+        }
+        return out
+
+
+class Conv2DTranspose(Conv2DBackpropInput):
+    """
+    Compute a 2D transposed convolution, which is also known as a deconvolution
+    (although it is not an actual deconvolution).
+
+    Args:
+        out_channel (int): The dimensionality of the output space.
+        kernel_size (Union[int, tuple[int]]): The size of the convolution window.
+        pad_mode (str): Modes to fill padding. It could be "valid", "same", or "pad". Default: "valid".
+        pad (Union[int, tuple[int]]): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings of
+                    top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of four integers, the
+                    padding of top, bottom, left and right equal to pad[0], pad[1], pad[2], and pad[3] correspondingly.
+        mode (int): Modes for different convolutions. 0 Math convolutiuon, 1 cross-correlation convolution ,
+                       2 deconvolution, 3 depthwise convolution. Default: 1.
+        stride (Union[int. tuple[int]]): The stride to be applied to the convolution filter. Default: 1.
+        dilation (Union[int. tuple[int]]): Specifies the dilation rate to be used for the dilated convolution.
+            Default: 1.
+        group (int): Splits input into groups. Default: 1.
+        data_format (str) - The format of input and output data. It should be 'NHWC' or 'NCHW'，\
+            default is 'NCHW'.
+
+    Inputs:
+        - **dout** (Tensor) - the gradients w.r.t the output of the convolution. The shape conforms to the default
+          data_format :math:`(N, C_{out}, H_{out}, W_{out})`.
+        - **weight** (Tensor) - Set size of kernel is :math:`(K_1, K_2)`, then the shape is
+          :math:`(C_{out}, C_{in}, K_1, K_2)`.
+        - **input_size** (Tensor) - A tuple describes the shape of the input which conforms to the format
+          :math:`(N, C_{in}, H_{in}, W_{in})`.
+
+    Outputs:
+        Tensor, the gradients w.r.t the input of convolution. It has the same shape as the input.
+
+    Raises:
+        TypeError: If `kernel_size`, `stride`, `pad` or `dilation` is neither an int nor a tuple.
+        TypeError: If `out_channel` or `group` is not an int.
+        ValueError: If `kernel_size`, `stride` or `dilation` is less than 1.
+        ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
+        ValueError: If `padding` is a tuple whose length is not equal to 4.
+        ValueError: If `pad_mode` it not equal to 'pad' and `pad` is not equal to (0, 0, 0, 0).
+        ValueError: If `data_format` is neither 'NCHW' not 'NHWC'.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> dout = Tensor(np.ones([10, 32, 30, 30]), mindspore.float32)
+        >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
+        >>> x = Tensor(np.ones([10, 32, 32, 32]))
+        >>> conv2d_transpose_input = ops.Conv2DTranspose(out_channel=32, kernel_size=3)
+        >>> output = conv2d_transpose_input(dout, weight, F.shape(x))
+        >>> print(output.shape)
+        (10, 32, 32, 32)
+    """
+    @prim_attr_register
+    def __init__(self, out_channel, kernel_size, pad_mode="valid", pad=0,
+                 pad_list=None, mode=1, stride=1, dilation=1, group=1, data_format="NCHW"):
+        super(Conv2DTranspose, self).__init__(out_channel, kernel_size, pad_mode, pad,
+                                              pad_list, mode, stride, dilation, group, data_format)
+
 
 class BiasAdd(PrimitiveWithCheck):
     r"""
@@ -2003,16 +2128,16 @@ class BiasAdd(PrimitiveWithCheck):
     except for the channel axis.
 
     Args:
-        data_format (str): The format of input and output data. It should be 'NHWC', 'NCHW' or 'NCDHW'，
-            default is 'NCHW'.
+        data_format (str): The format of input and output data. It should be 'NHWC', 'NCHW' or 'NCDHW'.
+            Default is 'NCHW'.
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor. The shape can be 2-5 dimensions.
+        - **input_x** (Tensor) - The input tensor. The shape can be 2-5 dimensions. The data type should be Number
         - **bias** (Tensor) - The bias tensor, with shape :math:`(C)`. The shape of
-          `bias` must be the same as `input_x`'s channel dimension.
+          `bias` must be the same as `input_x`'s channel dimension. The data type should be Number
 
     Outputs:
-        Tensor, with the same shape and type as `input_x`.
+        Tensor, with the same shape and data type as `input_x`.
 
     Raises:
         TypeError: If `data_format`, `input_x` or `bias` is not a Tensor.
@@ -2021,8 +2146,12 @@ class BiasAdd(PrimitiveWithCheck):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> input_x = Tensor(np.arange(6).reshape((2, 3)), mindspore.float32)
-        >>> bias = Tensor(np.random.random(3).reshape((3,)), mindspore.float32)
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> import mindspore.ops as ops
+        >>> from mindspore.common import dtype as mstype
+        >>> input_x = Tensor(np.arange(6).reshape((2, 3)), mstype.float32)
+        >>> bias = Tensor(np.random.random(3).reshape((3,)), mstype.float32)
         >>> bias_add = ops.BiasAdd()
         >>> output = bias_add(input_x, bias)
         >>> print(output.shape)
@@ -2532,15 +2661,18 @@ class DataFormatDimMap(PrimitiveWithInfer):
     Returns the dimension index in the destination data format given in the source data format.
 
     Args:
-        src_format (string): An optional value for source data format. Default: 'NHWC'.
-        dst_format (string): An optional value for destination data format. Default: 'NCHW'.
+        src_format (string): An optional value for source data format. The format can be 'NHWC' and 'NCHW'.
+            Default: 'NHWC'.
+        dst_format (string): An optional value for destination data format. The format can be 'NHWC' and 'NCHW'.
+            Default: 'NCHW'.
 
     Inputs:
         - **input_x** (Tensor) - A Tensor with each element as a dimension index in source data format.
-          The suggested values is in the range [-4, 4). It's type is int32.
+          The suggested values is in the range [-4, 4). Only supports int32.
 
     Outputs:
-        Tensor, has the same type as the `input_x`.
+        Tensor, Return the dimension index in the given target data format,
+        has the same data type and shape as the `input_x`.
 
     Raises:
         TypeError: If `src_format` or `dst_format` is not a str.
@@ -2550,9 +2682,9 @@ class DataFormatDimMap(PrimitiveWithInfer):
         ``Ascend``
 
     Examples:
-        >>> x = Tensor([0, 1, 2, 3], mindspore.int32)
+        >>> input_x = Tensor([0, 1, 2, 3], mindspore.int32)
         >>> dfdm = ops.DataFormatDimMap()
-        >>> output = dfdm(x)
+        >>> output = dfdm(input_x)
         >>> print(output)
         [0 3 1 2]
     """
@@ -3048,6 +3180,13 @@ class DropoutGenMask(Primitive):
     """
     Generates the mask value for the input shape.
 
+    Droupt means tha neural network units are temporarily dropped from the network according to a certain probability
+    during the deep learning network training. Generally, The effect of Dropout is the same as that of DropoutGenMask
+    and DropoutDoMask. The DropoutGenMask generates a mask shape that is specified based on the input. Next,
+    The DropoutDoMask is a mask generated using DropoutGenMask.
+    The input tensor is randomly set to zero based on the probability p.
+
+
     Args:
         Seed0 (int): Seed0 value for random generating. Default: 0.
         Seed1 (int): Seed1 value for random generating. Default: 0.
@@ -3058,7 +3197,7 @@ class DropoutGenMask(Primitive):
           means dropping out 10% of input units.
 
     Outputs:
-        Tensor, the value of generated mask for input shape.
+        Tensor, the value of generated mask for Inputs `shape`.
 
     Raises:
         TypeError: If neither `seed0` nor `seed1` is an int.
@@ -3086,20 +3225,26 @@ class DropoutGenMask(Primitive):
         self.add_prim_attr('side_effect_mem', True)
 
 
-class DropoutDoMask(PrimitiveWithInfer):
+class DropoutDoMask(Primitive):
     """
     Applies dropout mask on the input tensor.
 
     Take the mask output of DropoutGenMask as input, and apply dropout on the input.
 
+    Droupt means tha neural network units are temporarily dropped from the network according to a certain probability
+    during the deep learning network training. Generally, The effect of Dropout is the same as that of DropoutGenMask
+    and DropoutDoMask. The DropoutGenMask generates a mask shape that is specified based on the input. Next,
+    The DropoutDoMask is a mask generated using DropoutGenMask.
+    The input tensor is randomly set to zero based on the probability p.
+
     Inputs:
-        - **input_x** (Tensor) - The input tensor.
+        - **input_x** (Tensor) - The input tensor. The data type should be float32, float16 or int32
         - **mask** (Tensor) - The mask to be applied on `input_x`, which is the output of `DropoutGenMask`. And the
           shape of `input_x` must be the same as the value of `DropoutGenMask`'s input `shape`. If input wrong `mask`,
           the output of `DropoutDoMask` are unpredictable.
         - **keep_prob** (Union[Tensor, float]) - The keep rate, greater than 0 and less equal than 1, e.g. keep_prob =
           0.9, means dropping out 10% of input units. The value of `keep_prob` is the same as the input `keep_prob` of
-          `DropoutGenMask`.
+          the operator `DropoutGenMask`.
 
     Outputs:
         Tensor, the value that applied dropout on.
@@ -3113,13 +3258,13 @@ class DropoutDoMask(PrimitiveWithInfer):
         ``Ascend``
 
     Examples:
-        >>> x = Tensor(np.ones([2, 2, 3]), mindspore.float32)
+        >>> input_x = Tensor(np.ones([2, 2, 3]), mindspore.float32)
         >>> shape = (2, 2, 3)
         >>> keep_prob = Tensor(0.5, mindspore.float32)
         >>> dropout_gen_mask = ops.DropoutGenMask()
         >>> dropout_do_mask = ops.DropoutDoMask()
         >>> mask = dropout_gen_mask(shape, keep_prob)
-        >>> output = dropout_do_mask(x, mask, keep_prob)
+        >>> output = dropout_do_mask(input_x, mask, keep_prob)
         >>> print(output.shape)
         (2, 2, 3)
     """
@@ -3127,36 +3272,6 @@ class DropoutDoMask(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         pass
-
-    def __infer__(self, input_x, mask, keep_prob):
-        input_x_shape = input_x['shape']
-        mask_shape = mask['shape']
-        keep_prob_shape = keep_prob['shape']
-        validator.check("keep_prob's dim", len(keep_prob_shape), '0(scalar)', 0, Rel.EQ, self.name)
-        size_x = reduce(lambda x, y: x * y, input_x_shape)
-        if len(mask_shape) != 1:
-            raise ValueError("DropoutDoMask mask shape should be 1-dimension.")
-        size_y = mask_shape[0] * 8
-        if size_x > size_y:
-            raise ValueError(f"DropoutDoMask y mask do not math input input_x shape:"
-                             "{input_x_shape}, mask shape: {mask_shape}.")
-
-        validator.check_tensor_dtype_valid("input_x", input_x['dtype'], [mstype.float32, mstype.float16, mstype.int32],
-                                           self.name)
-        validator.check_tensor_dtype_valid("input_mask", mask['dtype'], [mstype.uint8], self.name)
-
-        keep_prob_v = keep_prob['value']
-        if keep_prob_v is not None:
-            if isinstance(keep_prob['dtype'], type(mstype.tensor)):
-                validator.check_float_range(keep_prob_v.asnumpy(), 0, 1, Rel.INC_BOTH, 'keep_prob', self.name)
-            else:
-                validator.check_value_type("keep_prob", keep_prob_v, [float], self.name)
-                validator.check_float_range(keep_prob_v, 0, 1, Rel.INC_BOTH, 'keep_prob', self.name)
-
-        out = {'shape': input_x_shape,
-               'dtype': input_x['dtype'],
-               'value': None}
-        return out
 
 
 class ResizeBilinear(PrimitiveWithInfer):
@@ -3712,7 +3827,7 @@ class BCEWithLogitsLoss(PrimitiveWithInfer):
     .. math::
         L_{ij} = -[Y_{ij} * log(p_{ij}) + (1 - Y_{ij})log(1 - p_{ij})]
 
-    Then,
+    :math:`i` indicates the :math:`i^{th}` sample, :math:`j` indicates the category. Then,
 
     .. math::
         \ell(x, y) = \begin{cases}
@@ -3721,18 +3836,23 @@ class BCEWithLogitsLoss(PrimitiveWithInfer):
         \operatorname{sum}(L),  & \text{if reduction} = \text{'sum'.}
         \end{cases}
 
+    :math:`l` indicates the method of calculating the loss. There are three methods:
+    the first method is to provide the loss value directly,
+    the second method is to calculate the average value of all losses,
+    and the third method is to calculate the sum of all losses
+
     Args:
         reduction (str): Type of reduction to be applied to loss. The optional values are 'mean', 'sum', and 'none'.
             If 'none', do not perform reduction. Default:'mean'.
 
     Inputs:
         - **predict** (Tensor) - Input logits. Data type must be float16 or float32.
-        - **target** (Tensor) - Ground truth label. Has the same shape with `predict`.
+        - **target** (Tensor) - Ground truth label, has the same shape as `predict`.
           Data type must be float16 or float32.
-        - **weight** (Tensor) - A rescaling weight applied to the loss of each batch element. It must can be
+        - **weight** (Tensor) - A rescaling weight applied to the loss of each batch element. It can be
           broadcast to a tensor with shape of `predict`. Data type must be float16 or float32.
         - **pos_weight** (Tensor) - A weight of positive examples. Must be a vector with length equal to the
-          number of classes. It must can be broadcast to a tensor with shape of `predict`.
+          number of classes. It can be broadcast to a tensor with shape of `predict`.
           Data type must be float16 or float32.
 
     Outputs:
@@ -3747,10 +3867,14 @@ class BCEWithLogitsLoss(PrimitiveWithInfer):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> predict = Tensor(np.array([[-0.8, 1.2, 0.7], [-0.1, -0.4, 0.7]]).astype(np.float32))
-        >>> target = Tensor(np.array([[0.3, 0.8, 1.2], [-0.6, 0.1, 2.2]]).astype(np.float32))
-        >>> weight = Tensor(np.array([1.0, 1.0, 1.0]).astype(np.float32))
-        >>> pos_weight = Tensor(np.array([1.0, 1.0, 1.0]).astype(np.float32))
+        >>> import numpy as np
+        >>> import mindspore.ops as ops
+        >>> from mindspore import Tensor
+        >>> from mindspore.common import dtype as mstype
+        >>> predict = Tensor(np.array([[-0.8, 1.2, 0.7], [-0.1, -0.4, 0.7]]), mstype.float32)
+        >>> target = Tensor(np.array([[0.3, 0.8, 1.2], [-0.6, 0.1, 2.2]]), mstype.float32)
+        >>> weight = Tensor(np.array([1.0, 1.0, 1.0]), mstype.float32)
+        >>> pos_weight = Tensor(np.array([1.0, 1.0, 1.0]), mstype.float32)
         >>> loss = ops.BCEWithLogitsLoss()
         >>> output = loss(predict, target, weight, pos_weight)
         >>> print(output)
@@ -3940,12 +4064,12 @@ class MirrorPad(PrimitiveWithInfer):
 
 class ComputeAccidentalHits(PrimitiveWithCheck):
     """
-    Compute accidental hits of sampled classes which happen to match target classes.
+    Compute accidental hits of sampled classes which match target classes.
 
     When a target class matches the sample class, we call it "accidental hit".
-    The result of calculating accidental hit contains three parts (index, id, weight),
+    The result of calculating accidental hits contain three parts (index, id, weight),
     where index represents the row number in true_classes, and id represents the position in sampled_candidates,
-    the weight is -FLOAT_MAX.
+    the weight is -FLOAT_MAX. FLOAT_MAX indicates the max value in the type of Float
 
     Args:
         num_true (int): The number of target classes per training example.
@@ -3953,7 +4077,7 @@ class ComputeAccidentalHits(PrimitiveWithCheck):
     Inputs:
         - **true_classes** (Tensor) - The target classes. With data type of int32 or int64
           and shape [batch_size, num_true].
-        - **sampled_candidates** (Tensor) - The sampled_candidates output of CandidateSampler,
+        - **sampled_candidates** (Tensor) - The Candidate sampling results of operators, types of training samples,
           with data type of int32 or int64 and shape [num_sampled].
 
     Outputs:
@@ -3972,11 +4096,14 @@ class ComputeAccidentalHits(PrimitiveWithCheck):
         ``Ascend``
 
     Examples:
-        >>> x = np.array([[1, 2], [0, 4], [3, 3]])
-        >>> y = np.array([0, 1, 2, 3, 4])
+        >>> import numpy as np
+        >>> import mindspore.ops as ops
+        >>> from mindspore import Tensor
+        >>> true_classes = np.array([[1, 2], [0, 4], [3, 3]])
+        >>> sampled_candidates = np.array([0, 1, 2, 3, 4])
         >>> sampler = ops.ComputeAccidentalHits(2)
-        >>> output1, output2, output3 = sampler(Tensor(x), Tensor(y))
-        >>> print(output1, output2, output3)
+        >>> indices, ids, weights = sampler(Tensor(true_classes), Tensor(sampled_candidates))
+        >>> print(indices, ids, weights)
         [0 0 1 1 2 2]
         [1 2 0 4 3 3]
         [-3.4028235e+38 -3.4028235e+38 -3.4028235e+38 -3.4028235e+38 -3.4028235e+38 -3.4028235e+38]
@@ -4918,7 +5045,8 @@ class BinaryCrossEntropy(PrimitiveWithInfer):
         L = \{l_1,\dots,l_N\}^\top, \quad
         l_n = - w_n \left[ y_n \cdot \log x_n + (1 - y_n) \cdot \log (1 - x_n) \right]
 
-    Then,
+    In which, :math:`L` indicates the loss of all batch_sizes, :math:`l` indicates the loss of one batch_size,
+    and n indicates one batch_size in the 1-N range. Then,
 
     .. math::
         \ell(x, y) = \begin{cases}
@@ -4932,7 +5060,8 @@ class BinaryCrossEntropy(PrimitiveWithInfer):
             Its value must be one of 'none', 'mean', 'sum'. Default: 'mean'.
 
     Inputs:
-        - **input_x** (Tensor) - The input Tensor. The data type must be float16 or float32.
+        - **input_x** (Tensor) - The input Tensor. The data type must be float16 or float32,
+          ths shape should be in the range of [0,8].
         - **input_y** (Tensor) - The label Tensor which has same shape and data type as `input_x`.
         - **weight** (Tensor, optional) - A rescaling weight applied to the loss of each batch element.
           And it must have same shape and data type as `input_x`. Default: None.
@@ -6828,11 +6957,11 @@ class Dropout2D(PrimitiveWithInfer):
             means dropping out 20% of channels. Default: 0.5.
 
     Inputs:
-        - **input** (Tensor) - A 4-D tensor with shape :math:`(N, C, H, W)`.
-
+        - **input_x** (Tensor) - A 4-D tensor with shape :math:`(N, C, H, W)`. The data type should be int8, int16,
+            int32, int64, float16 or float32
     Outputs:
-        - **output** (Tensor) - with the same shape and data type as the input tensor.
-        - **mask** (Tensor[bool]) - with the same shape as the input tensor.
+        - **output** (Tensor) - with the same shape and data type as the `input_x` tensor.
+        - **mask** (Tensor[bool]) - with the same shape as the `input_x` tensor.
 
     Raises:
         TypeError: If the data type of `keep_prob` is not float.
@@ -6844,8 +6973,8 @@ class Dropout2D(PrimitiveWithInfer):
 
     Examples:
         >>> dropout = ops.Dropout2D(keep_prob=0.5)
-        >>> x = Tensor(np.random.randn(2, 1, 2, 3), mindspore.float32)
-        >>> output, mask = dropout(x)
+        >>> input_x = Tensor(np.random.randn(2, 1, 2, 3), mindspore.float32)
+        >>> output, mask = dropout(input_x)
         >>> print(output)
         [[[[0. 0. 0.]
            [0. 0. 0.]]]
@@ -6884,11 +7013,12 @@ class Dropout3D(PrimitiveWithInfer):
             means dropping out 20% of channels. Default: 0.5.
 
     Inputs:
-        - **input** (Tensor) - A 5-D tensor with shape :math:`(N, C, D, H, W)`.
+        - **input_x** (Tensor) - A 5-D tensor with shape :math:`(N, C, D, H, W)`. The data type should be int8, int16,
+            int32, int64, float16 or float32
 
     Outputs:
-        - **output** (Tensor) - with the same shape and data type as the input tensor.
-        - **mask** (Tensor[bool]) - with the same shape as the input tensor.
+        - **output** (Tensor) - with the same shape and data type as the `input_x` tensor.
+        - **mask** (Tensor[bool]) - with the same shape as the `input_x` tensor.
 
     Raises:
         TypeError: If the data type of `keep_prob` is not float.
@@ -6900,8 +7030,8 @@ class Dropout3D(PrimitiveWithInfer):
 
     Examples:
         >>> dropout = ops.Dropout3D(keep_prob=0.5)
-        >>> x = Tensor(np.random.randn(2, 1, 2, 1, 2), mindspore.float32)
-        >>> output, mask = dropout(x)
+        >>> input_x = Tensor(np.random.randn(2, 1, 2, 1, 2), mindspore.float32)
+        >>> output, mask = dropout(input_x)
         >>> print(output)
         [[[[[0. 0.]]
            [[0. 0.]]]]
@@ -6967,6 +7097,7 @@ class CTCLoss(Primitive):
         TypeError: If `preprocess_collapse_repeated`, `ctc_merge_repeated` or `ignore_longer_outputs_than_inputs`
                    is not a bool.
         TypeError: If `inputs`, `labels_indices`, `labels_values` or `sequence_length` is not a Tensor.
+        ValueError: If rank of `labels_indices` is not equal 2.
         TypeError: If dtype of `inputs` is not one of the following: float16, float32 or float64.
         TypeError: If dtype of `labels_indices` is not int64.
         TypeError: If dtype of `labels_values` or `sequence_length` is not int32.
@@ -6980,7 +7111,7 @@ class CTCLoss(Primitive):
         >>> from mindspore import Tensor
         >>> from mindspore.ops import operations as ops
         >>> inputs = Tensor(np.array([[[0.3, 0.6, 0.6],
-        ...                            [0.4, 0.3, 0.9],
+        ...                            [0.4, 0.3, 0.9]],
         ...
         ...                           [[0.9, 0.4, 0.2],
         ...                            [0.9, 0.9, 0.1]]]).astype(np.float32))
@@ -7032,7 +7163,7 @@ class CTCGreedyDecoder(PrimitiveWithCheck):
           Data type is int64.
         - **decoded_values** (Tensor) - A tensor with shape of (`total_decoded_outputs`),
           it stores the decoded classes. Data type is int64.
-        - **decoded_shape** (Tensor) - The value of tensor is [`batch_size`, `max_decoded_legth`].
+        - **decoded_shape** (Tensor) - A tensor with shape of (`batch_size`, `max_decoded_legth`).
           Data type is int64.
         - **log_probability** (Tensor) - A tensor with shape of (`batch_size`, 1),
           containing sequence log-probability, has the same type as `inputs`.
@@ -7049,8 +7180,9 @@ class CTCGreedyDecoder(PrimitiveWithCheck):
         >>> inputs = Tensor(np.random.random((2, 2, 3)), mindspore.float32)
         >>> sequence_length = Tensor(np.array([2, 2]), mindspore.int32)
         >>> ctc_greedy_decoder = ops.CTCGreedyDecoder()
-        >>> out1, out2, out3, out4 = ctc_greedy_decoder(inputs, sequence_length)
-        >>> print(out1, out2, out3, out4)
+        >>> decoded_indices, decoded_values, decoded_shape, log_probability
+        ... = ctc_greedy_decoder(inputs, sequence_length)
+        >>> print(decoded_indices, decoded_values, decoded_shape, log_probability)
         [[0 0] [0 1] [1 0]]
         [0 1 0]
         [2 2]
@@ -7298,6 +7430,7 @@ class DynamicGRUV2(PrimitiveWithInfer):
     at time `t+1`, :math:`h_{t}` is the hidden state of the layer
     at time `t` or the initial hidden state at time `0`, and :math:`r_{t+1}`,
     :math:`z_{t+1}`, :math:`n_{t+1}` are the reset, update, and new gates, respectively.
+    :math:`W`, :math:`b` are the weight parameter and the deviation parameter respectively.
     :math:`\sigma` is the sigmoid function, and :math:`*` is the Hadamard product.
 
     Args:
@@ -7325,15 +7458,15 @@ class DynamicGRUV2(PrimitiveWithInfer):
         - **weight_hidden** (Tensor) - Hidden-hidden weight.
           Tensor of shape :math:`(\text{hidden_size}, 3 \times \text{hidden_size})`.
           The data type must be float16.
+        - **init_h** (Tensor) - Hidden state of initial time.
+          Tensor of shape :math:`(\text{batch_size}, \text{hidden_size})`.
+          The data type must be float16 or float32.
         - **bias_input** (Tensor) - Input-hidden bias. Tensor of shape :math:`(3 \times \text{hidden_size})`, or None.
           Has the same data type with input `init_h`.
         - **bias_hidden** (Tensor) - Hidden-hidden bias. Tensor of shape :math:`(3 \times \text{hidden_size})`,
           or None. Has the same data type with input `init_h`.
         - **seq_length** (Tensor) - The length of each batch. Tensor of shape :math:`(\text{batch_size})`.
           Only `None` is currently supported.
-        - **init_h** (Tensor) - Hidden state of initial time.
-          Tensor of shape :math:`(\text{batch_size}, \text{hidden_size})`.
-          The data type must be float16 or float32.
 
     Outputs:
         - **y** (Tensor) - A Tensor of shape :math:
@@ -7597,18 +7730,20 @@ class AvgPool3D(Primitive):
             is an int number that represents depth, height and width are both kernel_size, or a tuple
             of three int numbers that represent depth, height and width respectively. Default: 1.
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
-            the height and width of movement are both strides, or a tuple of two int numbers that
+            the depth, height and width of movement are both strides, or a tuple of three int numbers that
             represent height and width of movement respectively. Default: 1.
         pad_mode (str): The optional value for pad mode, is "same", "valid", "pad", not case sensitive.
             Default: "valid".
 
-            - same: Adopts the way of completion. The height and width of the output will be the same as
-              the input. The total number of padding will be calculated in horizontal and vertical
-              directions and evenly distributed to top and bottom, left and right if possible.
-              Otherwise, the last extra padding will be done from the bottom and the right side.
+            - same: Adopts the way of completion. The depth, height and width of the output will be the same as
+              the input. The total number of padding will be calculated in depth, horizontal and vertical
+              directions and evenly distributed to head and tail, top and bottom, left and right if possible.
+              Otherwise, the last extra padding will be done from the tail, bottom and the right side.
+              If this mode is set, `pad` must be 0.
 
             - valid: Adopts the way of discarding. The possible largest height and width of output
-              will be returned without padding. Extra pixels will be discarded.
+              will be returned without padding. Extra pixels will be discarded. If this mode is set, `pad`
+              must be 0.
 
             - pad: Implicit paddings on both sides of the input in depth, height, width. The number of `pad` will
               be padded to the input Tensor borders. `pad` must be greater than or equal to 0.
@@ -7639,7 +7774,7 @@ class AvgPool3D(Primitive):
         ValueError: If `pad_mode` is not one of 'same', 'valid' or 'pad'.
         ValueError: If `pad` is a tuple whose length is not equal to 6.
         ValueError: If element of `pad` is less than 0.
-        ValueError: If `pad_mode` is not equal to 'pad' and `pad` is not equal to (0, 0, 0, 0, 0, 0).
+        ValueError: If `pad_mode` is not equal to 'pad' and `pad` is not equal to 0 or (0, 0, 0, 0, 0, 0).
         ValueError: If `data_format` is not 'NCDHW'.
 
     Supported Platforms:
@@ -7665,9 +7800,12 @@ class AvgPool3D(Primitive):
         self.add_prim_attr('strides', self.strides)
         if isinstance(pad, int):
             pad = (pad,) * 6
-        validator.check_equal_int(len(pad), 6, 'pad size', self.name)
+        if len(pad) != 6:
+            raise ValueError(f"For `AvgPool3D` attr 'pad' should be an positive int number or a tuple of "
+                             f"six positive int numbers, but got `{len(pad)}`.")
         self.pad_list = pad
         self.add_prim_attr('pad_list', self.pad_list)
+        validator.check_value_type('pad_mode', pad_mode, [str], self.name)
         self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME', 'PAD'], 'pad_mode', self.name)
         self.add_prim_attr('pad_mode', self.pad_mode)
 
@@ -7675,7 +7813,7 @@ class AvgPool3D(Primitive):
             raise ValueError(f"For '{self.name}', when pad is not 0, pad_mode should be set as 'pad'.")
         if self.pad_mode == 'PAD':
             for item in pad:
-                validator.check_non_negative_int(item, 'pad item', self.name)
+                validator.check_non_negative_int(item, 'pad or item of pad', self.name)
         self.ceil_mode = validator.check_value_type('ceil_mode', ceil_mode, bool, self.name)
         self.count_include_pad = validator.check_value_type('count_include_pad', count_include_pad, bool, self.name)
         self.divisor_override = validator.check_non_negative_int(divisor_override, 'divisor_override', self.name)
@@ -7688,7 +7826,8 @@ class Conv3D(PrimitiveWithInfer):
 
     Applies a 3D convolution over an input tensor which is typically of shape
     :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})` and output shape
-    :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`. where :math:`N` is batch size. :math:`C` is channel number.
+    :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`. Where :math:`N` is batch size, :math:`C` is channel number,
+    :math:`D` is depth, :math:`H` is height, :math:`W` is width.
     the formula is defined as:
 
     .. math::
@@ -7697,23 +7836,25 @@ class Conv3D(PrimitiveWithInfer):
         \sum_{k=0}^{C_{in}-1} ccor(\text {weight}\left(C_{\text {out}_j}, k\right),
         \operatorname{input}\left(N_{i}, k\right))
 
-    where :math:`ccor` is the cross-correlation operator.
+    where :math:`k` is kernel, :math:`ccor` is the cross-correlation operator.
 
-    If the 'pad_mode' is set to be "valid", the output height and width will be
+    If the 'pad_mode' is set to be "valid", the output depth, height and width will be
     :math:`\left \lfloor{1 + \frac{D_{in} + 2 \times \text{padding} - \text{ks_d} -
     (\text{ks_d} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor` and
     :math:`\left \lfloor{1 + \frac{H_{in} + 2 \times \text{padding} - \text{ks_h} -
     (\text{ks_h} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor` and
     :math:`\left \lfloor{1 + \frac{W_{in} + 2 \times \text{padding} - \text{ks_w} -
-    (\text{ks_w} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor` respectively.
+    (\text{ks_w} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor` respectively. Where
+    :math:`dialtion` is Spacing between kernel elements, :math:`stride` is The step length of each step,
+    :math:`padding` is zero-padding added to both sides of the input.
 
     Args:
         out_channels (int): The number of output channel :math:`C_{out}`.
-        kernel_size (Union[int, tuple[int]]): The data type is int or a tuple of 3 integers. Specifies the depth,
-            height and width of the 3D convolution window. Single int means the value is for the depth, height
-            and the width of the kernel. A tuple of 3 ints means the first value is for the depth, height and
-            the other is for the width of the kernel.
-        mode (int): Modes for different convolutions. Not currently used.
+        kernel_size (Union[int, tuple[int]]): The data type is int or a tuple of 3 integers. Specifies the depth, height
+            and width of the 3D convolution window. Single int means the value is for the depth, height and the width
+            of the kernel. A tuple of 3 ints means the first value is for the depth, height and the other is for the
+            width of the kernel.
+        mode (int): Modes for different convolutions. It is currently not used
         stride (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the depth, height and width of movement are both strides, or a tuple of three int numbers that
             represent depth, height and width of movement respectively. Default: 1.
@@ -7741,7 +7882,7 @@ class Conv3D(PrimitiveWithInfer):
                                       : math:`(dilation_d, dilation_h, dilation_w)`.
                                       Currently, dilation on depth only supports the case of 1.
                                       Specifies the dilation rate to use for dilated convolution.
-                                      If set to be :math:`k > 1`, there will be :math:`k - 1` pixels skipped
+                                      If set :math:`k > 1`, there will be :math:`k - 1` pixels skipped
                                       for each sampling location. Its value must be greater or equal to 1 and
                                       bounded by the height and width of the input. Default: 1.
         group (int): Splits filter into groups, `in_ channels` and `out_channels` must be
@@ -7773,9 +7914,13 @@ class Conv3D(PrimitiveWithInfer):
         ``Ascend``
 
     Examples:
-        >>> input_tensor = Tensor(np.ones([16, 3, 10, 32, 32]), mindspore.float16)
-        >>> weight = Tensor(np.ones([32, 3, 4, 3, 3]), mindspore.float16)
-        >>> conv3d = P.Conv3D(out_channel=32, kernel_size=(4, 3, 3))
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore.common import dtype as mstype
+        >>> import mindspore.ops as ops
+        >>> input_tensor = Tensor(np.ones([16, 3, 10, 32, 32]), mstype.float16)
+        >>> weight = Tensor(np.ones([32, 3, 4, 3, 3]), mstype.float16)
+        >>> conv3d = ops.Conv3D(out_channel=32, kernel_size=(4, 3, 3))
         >>> output = conv3d(input_tensor, weight)
         >>> print(output.shape)
         (16, 32, 7, 30, 30)
@@ -7933,14 +8078,15 @@ class Conv3DBackpropInput(PrimitiveWithInfer):
     Inputs:
         - **weight** (Tensor) - Set size of kernel is :math:`(D_in, K_h, K_w)`, then the shape is
           :math:`(C_{out}, C_{in}, D_{in}, K_h, K_w)`. Currently weight data type only support float16 and float32.
-        - **dout** (Tensor) - the gradients w.r.t the output of the convolution. The shape conforms to the default
+        - **dout** (Tensor) - the gradients with respect to the output of the convolution.
+          The shape conforms to the default.
           data_format :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`. Currently dout data type only support float16
           and float32.
         - **input_size** (tuple(int)) - A tuple describes the shape of the input which conforms to the format
           :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`.
 
     Outputs:
-        Tensor, the gradients w.r.t the input of convolution 3D. It has the same shape as the input.
+        Tensor, the gradients with respect to the input of convolution 3D. It has the same shape as the input.
 
     Raises:
         TypeError: If `out_channel` or `group` is not an int.
@@ -7956,10 +8102,15 @@ class Conv3DBackpropInput(PrimitiveWithInfer):
         ``Ascend``
 
     Examples:
-        >>> dout = Tensor(np.ones([16, 32, 10, 32, 32]), mindspore.float16)
-        >>> weight = Tensor(np.ones([32, 32, 4, 6, 2]), mindspore.float16)
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore.common import dtype as mstype
+        >>> import mindspore.ops.functional as F
+        >>> import mindspore.ops as ops
+        >>> dout = Tensor(np.ones([16, 32, 10, 32, 32]), mstype.float16)
+        >>> weight = Tensor(np.ones([32, 32, 4, 6, 2]), mstype.float16)
         >>> x = Tensor(np.ones([16, 32, 13, 37, 33]))
-        >>> conv3d_backprop_input = P.Conv3DBackpropInput(out_channel=4, kernel_size=(4, 6, 2))
+        >>> conv3d_backprop_input = ops.Conv3DBackpropInput(out_channel=4, kernel_size=(4, 6, 2))
         >>> output = conv3d_backprop_input(dout, weight, F.shape(x))
         >>> print(output.shape)
         (16, 32, 13, 37, 33)
@@ -8069,12 +8220,13 @@ def _deconv_output_length(input_length, kernel_size, stride_size, dilation_size)
 
 class Conv3DTranspose(PrimitiveWithInfer):
     r"""
-    Compute a 3D transposed convolution, which is also known as a deconvolution
+    Computes a 3D transposed convolution, which is also known as a deconvolution
     (although it is not an actual deconvolution).
 
-    Input is typically of shape :math:`(N, C, D, H, W)`, where :math:`N` is batch size and :math:`C` is channel number.
+    Input is typically of shape :math:`(N, C, D, H, W)`, where :math:`N` is batch size, :math:`C` is channel number,
+    :math:`D` is depth, :math:`H` is height, :math:`W` is width.
 
-    If the 'pad_mode' is set to be "pad", the height and width of output are defined as:
+    If the 'pad_mode' is set to be "pad", the depth, height and width of output are defined as:
 
     .. math::
         D_{out} = (D_{in} - 1) \times \text{stride_d} - 2 \times \text{padding_d} + \text{dilation_d} \times
@@ -8086,11 +8238,17 @@ class Conv3DTranspose(PrimitiveWithInfer):
         W_{out} = (W_{in} - 1) \times \text{stride_w} - 2 \times \text{padding_w} + \text{dilation_w} \times
         (\text{kernel_size_w} - 1) + \text{output_padding_w} + 1
 
+    Where :math:`kernel_size_d` is kernel size of depth, :math:`kernel_size_h` is kernel size of height
+    and :math:`kernel_size_w` is kernel size of width. The same below:
+    :math:`dialtion` is Spacing between kernel elements,
+    :math:`stride` is The step length of each step,
+    :math:`padding` is zero-padding added to both sides of the input.
+
     Args:
         in_channel (int): The channel of the input x.
         out_channel (int): The channel of the weight x.
         kernel_size (Union[int, tuple[int]]): The kernel size of the 3D convolution.
-        mode (int): Modes for different convolutions. Default is 1. Not currently used.
+        mode (int): Modes for different convolutions. Default is 1. It is currently not used.
         pad_mode (str): Specifies padding mode. The optional values are
             "same", "valid", "pad". Default: "valid".
 
@@ -8115,19 +8273,22 @@ class Conv3DTranspose(PrimitiveWithInfer):
         dilation (Union(int, tuple[int])): Specifies the space to use between kernel elements. Default: 1.
         group (int): Splits input into groups. Default: 1. Only 1 is currently supported.
         output_padding (Union(int, tuple[int])): Add extra size to each dimension of the output. Default: 0.
-        data_format (str): The optional value for data format. Currently only support 'NCDHW'.
+        data_format (str): The optional value for data format. Currently only 'NCDHW' is supported.
 
     Inputs:
-        - **dout** (Tensor) - the gradients w.r.t the output of the convolution. The shape conforms to the default
-          data_format :math:`(N, C_{in}, D_{out}, H_{out}, W_{out})`. Currently dout data type only support float16
+        - **dout** (Tensor) - the gradients with respect to the output of the convolution.
+          The shape conforms to the default.
+          data_format :math:`(N, C_{in}, D_{out}, H_{out}, W_{out})`. Currently dout data type only supports float16
           and float32.
-        - **weight** (Tensor) - Set size of kernel is :math:`(k_d, K_h, K_w)`, then the shape is
-          :math:`(C_{in}, C_{out}//groups, k_d, K_h, K_w)`. Currently weight data type only support float16
-          and float32.
+        - **weight** (Tensor) - Set size of kernel is :math:`(K_d, K_h, K_w)`, then the shape is
+          :math:`(C_{in}, C_{out}//group, K_d, K_h, K_w)`. Where :math:`group` is the Args parameter.
+          Currently weight data type only supports float16 and float32.
         - **bias** (Tensor) - Tensor of shape :math:`C_{out}`. Currently, only support none.
 
     Outputs:
-        Tensor, the gradients w.r.t the input of convolution 3D. It has the same shape as the input.
+        Tensor, the gradients with respect to the input of convolution 3D.
+        Tensor of shape math:`(N, C_{out}//group, D_{out}, H_{out}, W_{out})`,
+        where :math:`group` is the Args parameter.
 
     Supported Platforms:
         ``Ascend``
@@ -8141,13 +8302,17 @@ class Conv3DTranspose(PrimitiveWithInfer):
         ValueError: If `pad` is a tuple whose length is not equal to 6.
         ValueError: If `pad_mode` is not equal to 'pad' and `pad` is not equal to (0, 0, 0, 0, 0, 0).
         ValueError: If `data_format` is not 'NCDHW'.
-        TypeError: If dout and weight data type not float16.
-        ValueError: If bias not none. The rank of dout and weight is not 5.
+        TypeError: If dout and weight data type is not float16.
+        ValueError: If bias is not none. The rank of dout and weight is not 5.
 
     Examples:
-        >>> input_x = Tensor(np.ones([32, 16, 10, 32, 32]), mindspore.float16)
-        >>> weight = Tensor(np.ones([16, 3, 4, 6, 2]), mindspore.float16)
-        >>> conv3d_transpose = P.Conv3DTranspose(in_channel=16, out_channel=3, kernel_size=(4, 6, 2))
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore.common import dtype as mstype
+        >>> import mindspore.ops as ops
+        >>> input_x = Tensor(np.ones([32, 16, 10, 32, 32]), mstype.float16)
+        >>> weight = Tensor(np.ones([16, 3, 4, 6, 2]), mstype.float16)
+        >>> conv3d_transpose = ops.Conv3DTranspose(in_channel=16, out_channel=3, kernel_size=(4, 6, 2))
         >>> output = conv3d_transpose(input_x, weight)
         >>> print(output.shape)
         (32, 3, 13, 37, 33)

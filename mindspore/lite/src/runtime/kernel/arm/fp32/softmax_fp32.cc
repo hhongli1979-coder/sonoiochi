@@ -15,14 +15,14 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/softmax_fp32.h"
-#include <string.h>
+#include <cstring>
 #include <vector>
 #include "nnacl/fp32/softmax_fp32.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -84,7 +84,7 @@ int SoftmaxCPUKernel::DoSoftmaxLastAxis(int task_id) {
   return RET_OK;
 }
 
-int SoftmaxLastAxisRun(void *cdata, int task_id) {
+int SoftmaxLastAxisRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<SoftmaxCPUKernel *>(cdata);
   auto ret = kernel->DoSoftmaxLastAxis(task_id);
   if (ret != RET_OK) {

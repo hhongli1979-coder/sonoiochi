@@ -40,6 +40,7 @@ void FreeTensors(std::vector<Tensor *> *input_tensors, std::vector<Tensor *> *ou
     return;
   }
   for (auto &tensor : *input_tensors) {
+    tensor->set_data(nullptr);
     delete tensor;
     tensor = nullptr;
   }
@@ -47,6 +48,7 @@ void FreeTensors(std::vector<Tensor *> *input_tensors, std::vector<Tensor *> *ou
     return;
   }
   for (auto &tensor : *output_tensors) {
+    tensor->set_data(nullptr);
     delete tensor;
     tensor = nullptr;
   }
@@ -134,10 +136,10 @@ void ConvertOtherTensor(MetaGraphT *graph, uint32_t index, bool *convert_succ, s
     *convert_succ = false;
     return;
   }
-  if (memcpy_s(lite_tensor->data_c(), lite_tensor->Size(), tensorT->data.data(), tensorT->data.size()) != EOK) {
-    MS_LOG(ERROR) << "memcpy_s failed";
-    *convert_succ = false;
-    return;
+  if (lite_tensor->root_tensor() != nullptr) {
+    lite_tensor->root_tensor()->set_data(tensorT->data.data());
+  } else {
+    lite_tensor->set_data(tensorT->data.data());
   }
   lite_tensors->emplace_back(lite_tensor.release());
 }
@@ -176,22 +178,27 @@ STATUS NodeInferShape(const std::unique_ptr<schema::CNodeT> &node, const std::ve
     fbb.Clear();
     return RET_ERROR;
   }
-  auto parameter_gen = lite::PopulateRegistry::GetInstance()->GetParameterCreator(prim->value_type(), SCHEMA_CUR);
-  if (parameter_gen == nullptr) {
-    fbb.Clear();
-    MS_LOG(ERROR) << "PopulateParameter return nullptr, type: " << schema::EnumNamePrimitiveType(prim->value_type());
-    return RET_ERROR;
+
+  auto ret = KernelInferShape(inputs, *outputs, prim, {});
+  if (ret == lite::RET_NOT_SUPPORT) {
+    auto parameter_gen = lite::PopulateRegistry::GetInstance()->GetParameterCreator(prim->value_type(), SCHEMA_CUR);
+    if (parameter_gen == nullptr) {
+      fbb.Clear();
+      MS_LOG(ERROR) << "PopulateParameter return nullptr, type: " << schema::EnumNamePrimitiveType(prim->value_type());
+      return RET_ERROR;
+    }
+    auto parameter = parameter_gen(prim);
+    if (parameter == nullptr) {
+      fbb.Clear();
+      MS_LOG(ERROR) << "parameter is nullptr.";
+      return RET_ERROR;
+    }
+    parameter->quant_type_ = node->quantType;
+    ret = KernelInferShape(inputs, *outputs, parameter);
+    free(parameter);
   }
-  auto parameter = parameter_gen(prim);
-  if (parameter == nullptr) {
-    fbb.Clear();
-    MS_LOG(ERROR) << "parameter is nullptr.";
-    return RET_ERROR;
-  }
-  parameter->quant_type_ = node->quantType;
-  auto ret = KernelInferShape(inputs, *outputs, parameter);
+
   fbb.Clear();
-  free(parameter);
   return ret;
 }
 

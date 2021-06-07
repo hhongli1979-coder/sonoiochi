@@ -47,19 +47,12 @@ class Node {
   Node()
       : is_ready_(false),
         is_finish_(false),
-        is_node_ready_scale_out_(false),
-        is_node_ready_scale_in_(false),
-        is_cluster_ready_scale_out_(false),
-        is_cluster_ready_scale_in_(false),
-        update_local_servers_(false),
         is_already_stopped_(true),
         is_already_finished_(false),
         next_request_id_(0),
         current_node_state_(NodeState::NODE_STARTING),
         current_cluster_state_(ClusterState::ClUSTER_STARTING) {}
   virtual ~Node() = default;
-
-  using OnNodeEventMessage = std::function<void(const ClusterEvent &event)>;
 
   using MessageCallback = std::function<void()>;
 
@@ -73,14 +66,15 @@ class Node {
 
   bool Wait(uint64_t request_id, const uint32_t &timeout = kCommTimeoutInSeconds);
 
+  bool SendMessageSync(const std::shared_ptr<TcpClient> &client, std::shared_ptr<MessageMeta>, const Protos &,
+                       const void *, size_t size, const uint32_t &timeout = kCommTimeoutInSeconds);
+
  protected:
   bool WaitForStart(const uint32_t &timeout);
 
   // Send data synchronously
   bool SendMessageSync(const std::shared_ptr<TcpClient> &client, const CommMessage &message,
                        const uint32_t &timeout = kCommTimeoutInSeconds);
-  bool SendMessageSync(const std::shared_ptr<TcpClient> &client, std::shared_ptr<MessageMeta>, const Protos &,
-                       const void *, size_t size, const uint32_t &timeout = kCommTimeoutInSeconds);
   // Send data asynchronously
   uint64_t SendMessageAsync(const std::shared_ptr<TcpClient> &client, std::shared_ptr<MessageMeta> meta,
                             const Protos &protos, const void *data, size_t size);
@@ -92,15 +86,6 @@ class Node {
   NodeInfo node_info_;
   std::atomic<bool> is_ready_;
   std::atomic<bool> is_finish_;
-
-  std::atomic<bool> is_node_ready_scale_out_;
-  std::atomic<bool> is_node_ready_scale_in_;
-
-  std::atomic<bool> is_cluster_ready_scale_out_;
-  std::atomic<bool> is_cluster_ready_scale_in_;
-
-  // Determine whether to update the ip and port of the locally cached servers.
-  std::atomic<bool> update_local_servers_;
 
   std::atomic<bool> is_already_stopped_;
   std::atomic<bool> is_already_finished_;
@@ -117,6 +102,7 @@ class Node {
   std::mutex message_tracker_mutex_;
   std::condition_variable message_tracker_cond_;
 
+  // Worker and server receive the node state and cluster state from the scheduler.
   NodeState current_node_state_;
   ClusterState current_cluster_state_;
 };

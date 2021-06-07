@@ -415,9 +415,15 @@ LocationPtr Parser::GetLocation(const py::object &node) const {
   if (ret.size() < list_size) {
     MS_LOG(EXCEPTION) << "List size should not be less than 5.";
   }
+  const size_t file_name_index = 0;
+  const size_t line_index = 1;
+  const size_t column_index = 2;
+  const size_t line_end_index = 3;
+  const size_t column_end_index = 4;
   // Refer to Location::Location() for each member of ret: line, column, line_end, column_end.
-  auto location = std::make_shared<Location>(ret[0].cast<std::string>(), ret[1].cast<int64_t>(), ret[2].cast<int64_t>(),
-                                             ret[3].cast<int64_t>(), ret[4].cast<int64_t>());
+  auto location = std::make_shared<Location>(ret[file_name_index].cast<std::string>(), ret[line_index].cast<int64_t>(),
+                                             ret[column_index].cast<int64_t>(), ret[line_end_index].cast<int64_t>(),
+                                             ret[column_end_index].cast<int64_t>());
   return location;
 }
 
@@ -570,9 +576,10 @@ AnfNodePtr Parser::GenerateMakeTuple(const FunctionBlockPtr &block, const std::v
 
 AnfNodePtr Parser::ParseSuper(const FunctionBlockPtr &block, const py::list &args) {
   py::object father_class;
+  const size_t expect_args_size = 2;
   if (args.empty()) {
     father_class = py::none();
-  } else if (args.size() == 2) {
+  } else if (args.size() == expect_args_size) {
     father_class = args[0];
     auto arg_type = AstSubType(py::cast<int32_t>(ast_->CallParseModFunction(PYTHON_PARSE_GET_AST_TYPE, args[1])));
     if (arg_type != AST_SUB_TYPE_NAME || py::cast<std::string>(python_adapter::GetPyObjAttr(args[1], "id")) != "self") {
@@ -749,13 +756,14 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
 // Process comparison expression : a == b. a > b  etc.
 AnfNodePtr Parser::ParseCompare(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Compare";
+  TraceGuard guard(GetLocation(node));
 
   // For python comparison ,there may be if x>y>5 ,
   // Which there is two ops , but we only support one now
   py::list ops = python_adapter::GetPyObjAttr(node, "ops");
   if (ops.size() > MAX_COMPARISON_OPS_SUPPORTED) {
-    MS_LOG(ERROR) << "MindSpore does not support comparison with operators more than one now, ops size =" << ops.size();
-    return nullptr;
+    MS_EXCEPTION(NotSupportError)
+      << "MindSpore does not support comparison with operators more than one now, ops size =" << ops.size();
   }
 
   py::object left = python_adapter::GetPyObjAttr(node, "left");
@@ -1187,10 +1195,8 @@ int64_t Parser::GetForTransToWhileLoop() {
 // for x in xs:
 //    body
 // It is compiled to be following statement
-// if len(xs) < max_loop_cnt:
-//    ParseForIter()  // use iter to implement for loop, which always unroll loop
-// else:
-//    ParseForLoop()  // use loop var to implement for loop, which always sink loop
+// if len(xs) < max_loop_cnt, ParseForIter. Use iter to implement for loop, which always unroll loop
+// else, ParseForLoop. Use loop var to implement for loop, which always sink loop
 FunctionBlockPtr Parser::ParseFor(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast For, create an if else statement";
   MS_EXCEPTION_IF_NULL(block);
@@ -1495,14 +1501,17 @@ void Parser::HandleAssignClassMember(const FunctionBlockPtr &block, const py::ob
 
   // Now only support the self.xxx = yyy, where self.xxx must be a defined Parameter type
   if (!py::hasattr(ast()->obj(), common::SafeCStr(attr_name))) {
-    MS_EXCEPTION(TypeError) << "'" << var_name << "' should be a Parameter, but not defined.";
+    MS_EXCEPTION(TypeError) << "'" << var_name << "' should be defined in the class '__init__' function. \n\n"
+                            << trace::GetDebugInfo(target_node->debug_info());
   }
   auto obj = ast()->obj().attr(common::SafeCStr(attr_name));
   auto obj_type = obj.attr("__class__").attr("__name__");
   if (!py::hasattr(obj, "__parameter__")) {
-    MS_EXCEPTION(TypeError) << "'" << var_name << "' should be a Parameter, but got '"
+    MS_EXCEPTION(TypeError) << "'" << var_name
+                            << "' should be defined with a Parameter type in the class '__init__' function, but got '"
                             << py::str(obj).cast<std::string>() << "' with type '"
-                            << py::str(obj_type).cast<std::string>() << ".";
+                            << py::str(obj_type).cast<std::string>() << ".\n\n"
+                            << trace::GetDebugInfo(target_node->debug_info());
   }
 
   MS_EXCEPTION_IF_NULL(block);
@@ -1525,14 +1534,17 @@ void Parser::HandleAssignSubscript(const FunctionBlockPtr &block, const py::obje
     auto attr_name = value_obj.attr("attr").cast<std::string>();
     var_name = "self." + attr_name;
     if (!py::hasattr(ast()->obj(), common::SafeCStr(attr_name))) {
-      MS_EXCEPTION(TypeError) << "'" << var_name << "' was not defined in the class '__init__' function.";
+      MS_EXCEPTION(TypeError) << "'" << var_name << "' was not defined in the class '__init__' function.\n\n"
+                              << trace::GetDebugInfo(value_node->debug_info());
     }
     auto obj = ast()->obj().attr(common::SafeCStr(attr_name));
     auto obj_type = obj.attr("__class__").attr("__name__");
     if (!py::hasattr(obj, "__parameter__")) {
-      MS_EXCEPTION(TypeError) << "'" << var_name << "' should be a Parameter, but got '"
+      MS_EXCEPTION(TypeError) << "'" << var_name
+                              << "' should be defined with a Parameter in the class '__init__' function, but got '"
                               << py::str(obj).cast<std::string>() << "' with type '"
-                              << py::str(obj_type).cast<std::string>() << "'.";
+                              << py::str(obj_type).cast<std::string>() << "'.\n\n"
+                              << trace::GetDebugInfo(value_node->debug_info());
     }
     block->WriteVariable(var_name, setitem_app);
     return;
@@ -1543,7 +1555,8 @@ void Parser::HandleAssignSubscript(const FunctionBlockPtr &block, const py::obje
     return;
   }
   if (!py::hasattr(value_obj, "id")) {
-    MS_EXCEPTION(TypeError) << "Attribute id not found in " << py::str(value_obj).cast<std::string>();
+    MS_EXCEPTION(TypeError) << "Attribute id not found in " << py::str(value_obj).cast<std::string>() << "\n\n"
+                            << trace::GetDebugInfo(value_node->debug_info());
   }
   var_name = value_obj.attr("id").cast<std::string>();
   block->WriteVariable(var_name, setitem_app);
@@ -1562,11 +1575,11 @@ void Parser::WriteAssignVars(const FunctionBlockPtr &block, const py::object &ta
   } else if (ast_->IsClassMember(targ)) {
     HandleAssignClassMember(block, targ, value_node);
   } else if (ast_type == AST_SUB_TYPE_ATTRIBUTE) {
-    MS_LOG(EXCEPTION) << "The subnet attributes cannot be changed in the network"
-                      << " NodeInfo: " << trace::GetDebugInfo(value_node->debug_info());
+    MS_LOG(EXCEPTION) << "The subnet attributes cannot be changed in the network. \n\n"
+                      << trace::GetDebugInfo(value_node->debug_info());
   } else {
-    MS_LOG(EXCEPTION) << "Not supported assign type: " << ast_type
-                      << " NodeInfo: " << trace::GetDebugInfo(value_node->debug_info());
+    MS_LOG(EXCEPTION) << "Not support this assign type: " << ast_type << "\n\n"
+                      << trace::GetDebugInfo(value_node->debug_info());
   }
 }
 
@@ -1748,7 +1761,8 @@ py::list ParseAst::GetArgsDefaultValues(const py::object &func_node) {
 
 AstNodeTypePtr ParseAst::GetNodeType(const py::object &node) {
   py::list list_value = python_adapter::CallPyModFn(module_, PYTHON_PARSE_GET_NODE_TYPE, node);
-  if (list_value.size() < 2) {
+  const size_t list_value_size = 2;
+  if (list_value.size() < list_value_size) {
     MS_LOG(ERROR) << "The node of python method must has 2 values.";
     return nullptr;
   }
@@ -1851,6 +1865,7 @@ FuncGraphPtr MakeTopGraph(const py::object &cell, const ValuePtr &cell_ptr) {
 
   auto func_graph = std::make_shared<FuncGraph>();
   func_graph->debug_info()->set_name(current_graph->debug_info()->name() + "_wrapper");
+  func_graph->debug_info()->set_location(current_graph->debug_info()->location());
 
   // Copy all parameters information
   for (auto &para : current_graph->parameters()) {
@@ -1859,6 +1874,7 @@ FuncGraphPtr MakeTopGraph(const py::object &cell, const ValuePtr &cell_ptr) {
     auto name = orig_param->name();
     param->set_name(name);
     param->debug_info()->set_name(name);
+    param->debug_info()->set_location(param->debug_info()->location());
   }
   func_graph->set_has_vararg(current_graph->has_vararg());
   func_graph->set_has_kwarg(current_graph->has_kwarg());
@@ -1877,6 +1893,7 @@ FuncGraphPtr MakeTopGraph(const py::object &cell, const ValuePtr &cell_ptr) {
   }
 
   auto unpacking = func_graph->has_vararg() || func_graph->has_kwarg();
+  TraceGuard guard(current_graph->get_return()->debug_info()->location());
   if (!unpacking) {
     std::vector<AnfNodePtr> inputs;
     inputs.emplace_back(NewValueNode(cell_ptr));

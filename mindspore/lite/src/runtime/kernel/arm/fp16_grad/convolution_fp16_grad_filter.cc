@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,7 +21,6 @@
 #include "nnacl/fp16_grad/pack_fp16_ext.h"
 #include "nnacl/fp16_grad/gemm_fp16.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -177,7 +176,7 @@ int ConvolutionGradFilterCPUKernelFp16::Execute(int task_id) {
   return RET_OK;
 }
 
-int ConvolutionGradFilterFp16Run(void *cdata, int task_id) {
+int ConvolutionGradFilterFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   MS_ASSERT(cdata != nullptr);
   auto convfilter_kernel = reinterpret_cast<ConvolutionGradFilterCPUKernelFp16 *>(cdata);
   auto error_code = convfilter_kernel->Execute(task_id);
@@ -193,7 +192,7 @@ int ConvolutionGradFilterCPUKernelFp16::Run() {
   auto dw_addr = reinterpret_cast<float16_t *>(out_dw->data_c());
   memset(dw_addr, 0, out_dw->Size());
   int error_code = static_cast<const lite::InnerContext *>(this->context_)
-                 ->thread_pool_->ParallelLaunch(ConvolutionGradFilterFp16Run, this, context_->thread_num_);
+                     ->thread_pool_->ParallelLaunch(ConvolutionGradFilterFp16Run, this, context_->thread_num_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "conv filter function error error_code[" << error_code << "]";
     return RET_ERROR;

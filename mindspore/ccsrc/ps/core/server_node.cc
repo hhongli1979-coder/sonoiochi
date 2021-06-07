@@ -77,13 +77,15 @@ void ServerNode::CreateTcpServer() {
     MS_LOG(INFO) << "The server node start a tcp server!";
     this->server_->Start();
   });
+  server_thread_->detach();
 }
 
 void ServerNode::Initialize() {
   InitServerHandler();
   CreateTcpServer();
   is_already_stopped_ = false;
-  InitNode(NodeRole::SERVER);
+  InitNodeInfo(NodeRole::SERVER);
+  InitNodeNum();
   InitCommandHandler();
   if (!InitClientToScheduler()) {
     MS_LOG(EXCEPTION) << "Server node init client timeout!";
@@ -140,6 +142,10 @@ std::shared_ptr<CommunicatorBase> ServerNode::GetOrCreateTcpComm(const std::stri
     MS_LOG(INFO) << "Create Tcp communicator.";
     auto tcp_comm = std::make_shared<TcpCommunicator>(task_executor, this);
     MS_EXCEPTION_IF_NULL(tcp_comm);
+    PSContext::instance()->cluster_config().scheduler_host = scheduler_ip;
+    PSContext::instance()->cluster_config().scheduler_port = scheduler_port;
+    PSContext::instance()->cluster_config().initial_worker_num = worker_num;
+    PSContext::instance()->cluster_config().initial_server_num = server_num;
     MS_LOG(INFO) << "Initialize cluster metadata for server. Worker number:" << worker_num
                  << ", Server number:" << server_num << ", Scheduler ip:" << scheduler_ip
                  << ", Scheduler port:" << scheduler_port;
@@ -153,20 +159,13 @@ bool ServerNode::Stop() {
   if (!is_already_stopped_.load()) {
     is_already_stopped_ = true;
     is_finish_ = true;
-    if (heart_beat_thread_->joinable()) {
-      heart_beat_thread_->join();
-    }
     client_to_scheduler_->Stop();
     if (!connected_nodes_.empty()) {
       for (auto &connected_node : connected_nodes_) {
         connected_node.second->Stop();
       }
     }
-    if (client_to_scheduler_thread_->joinable()) {
-      client_to_scheduler_thread_->join();
-    }
     server_->Stop();
-    server_thread_->join();
   }
   return true;
 }

@@ -20,6 +20,11 @@
 namespace mindspore {
 namespace ps {
 namespace core {
+CommunicatorBase::~CommunicatorBase() {
+  running_ = false;
+  Join();
+}
+
 bool CommunicatorBase::SendResponse(const void *rsp_data, size_t rsp_len, std::shared_ptr<MessageHandler> msg_handler) {
   // The rsp_len could be 0 because of ProtoBuffer's feature.
   if (rsp_data == nullptr || msg_handler == nullptr) {
@@ -30,7 +35,7 @@ bool CommunicatorBase::SendResponse(const void *rsp_data, size_t rsp_len, std::s
 }
 void CommunicatorBase::Join() {
   if (!running_thread_.joinable()) {
-    MS_LOG(EXCEPTION) << "The running thread of communicator is not joinable.";
+    MS_LOG(WARNING) << "The running thread of communicator is not joinable.";
     return;
   }
   running_thread_.join();

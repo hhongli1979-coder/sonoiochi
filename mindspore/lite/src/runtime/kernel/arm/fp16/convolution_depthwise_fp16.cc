@@ -18,7 +18,6 @@
 #include "nnacl/fp16/pack_fp16.h"
 #include "nnacl/fp16/cast_fp16.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -45,7 +44,7 @@ int ConvolutionDepthwiseFp16CPUKernel::InitWeightBias() {
     }
   }
   PackNCHWToNHWCFp16(origin_weight, packed_weight_, 1, weight_tensor->Height() * weight_tensor->Width(),
-                     weight_tensor->Batch());
+                     weight_tensor->Batch(), 0, 0);
 
   if (bias_data_ == nullptr) {
     bias_data_ = reinterpret_cast<float16_t *>(malloc(channel * sizeof(float16_t)));
@@ -96,7 +95,7 @@ int ConvolutionDepthwiseFp16CPUKernel::Execute(int task_id) {
   return RET_OK;
 }
 
-static int ConvDwFp16Run(void *cdata, int task_id) {
+static int ConvDwFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto conv_dw_fp16 = reinterpret_cast<ConvolutionDepthwiseFp16CPUKernel *>(cdata);
   auto ret = conv_dw_fp16->Execute(task_id);
   if (ret != RET_OK) {
@@ -120,7 +119,6 @@ int ConvolutionDepthwiseFp16CPUKernel::Run() {
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvDwFp16Run error: error_code[" << ret << "]";
   }
-
   return ret;
 }
 

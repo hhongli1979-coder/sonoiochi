@@ -18,7 +18,6 @@
 #include "nnacl/fp16/pack_fp16.h"
 #include "nnacl/fp16/cast_fp16.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -126,7 +125,7 @@ int ConvolutionDepthwiseSWFp16CPUKernel::Execute(int task_id) {
   return RET_OK;
 }
 
-static int ConvDwSWFp16Run(void *cdata, int task_id) {
+static int ConvDwSWFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto conv_dw_fp16 = reinterpret_cast<ConvolutionDepthwiseSWFp16CPUKernel *>(cdata);
   auto ret = conv_dw_fp16->Execute(task_id);
   if (ret != RET_OK) {
@@ -168,7 +167,7 @@ int ConvolutionDepthwiseSWFp16CPUKernel::Run() {
     is_repack_ = false;
   }
   ret = static_cast<const lite::InnerContext *>(this->context_)
-               ->thread_pool_->ParallelLaunch(ConvDwSWFp16Run, this,conv_param_->thread_num_);
+          ->thread_pool_->ParallelLaunch(ConvDwSWFp16Run, this, conv_param_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvDwSWFp16Run error: error_code[" << ret << "]";
   }

@@ -17,7 +17,6 @@
 #include "src/runtime/kernel/arm/fp32/embedding_lookup_fp32.h"
 #include "include/errorcode.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -58,7 +57,7 @@ int EmbeddingLookupCPUKernel::DoExcute(int task_id) {
   return RET_OK;
 }
 
-int EmbeddingLookupRun(void *cdata, int task_id) {
+int EmbeddingLookupRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<EmbeddingLookupCPUKernel *>(cdata);
   auto ret = kernel->DoExcute(task_id);
   if (ret != RET_OK) {

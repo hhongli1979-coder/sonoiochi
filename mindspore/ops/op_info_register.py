@@ -213,6 +213,65 @@ class RegOp:
         return op_info
 
 
+class CpuRegOp(RegOp):
+    """Class for Cpu op info register"""
+
+    def __init__(self, op_name):
+        super(CpuRegOp, self).__init__(op_name)
+        self.imply_type = "CPU"
+
+    def input(self, index=None, name=None, param_type=None, **kwargs):
+        """
+        Register Cpu op input information.
+
+        Args:
+            index (int): Order of the input. Default: None.
+            name (str): Name of the input. Default: None.
+            param_type (str): Param type of the input. Default: None.
+            kwargs (dict): Other information of the input.
+        """
+        param_list = [index, name, param_type]
+        key_list = ["index", "name", "param_type"]
+        fn_list = [self._is_int, self._is_string, self._is_string]
+        input_dict = self._check_param(param_list, key_list, fn_list, kwargs)
+        self.inputs.append(input_dict)
+        return self
+
+    def output(self, index=None, name=None, param_type=None, **kwargs):
+        """
+        Register AiCPU op output information.
+
+        Args:
+            index (int): Order of the output. Default: None.
+            name (str): Name of the output. Default: None.
+            param_type (str): Param type of the output. Default: None.
+            kwargs (dict): Other information of the output.
+        """
+        param_list = [index, name, param_type]
+        key_list = ["index", "name", "param_type"]
+        fn_list = [self._is_int, self._is_string, self._is_string]
+        output_dict = self._check_param(param_list, key_list, fn_list, kwargs)
+        self.outputs.append(output_dict)
+        return self
+
+    def attr(self, name=None, value_type=None, value=None, **kwargs):
+        """
+        Register AiCPU op attribute information.
+
+        Args:
+            name (str): Name of the attribute. Default: None.
+            value_type (str): Value type of the attribute. Default: None.
+            value (str): Value of the attribute. Default: None.
+            kwargs (dict): Other information of the attribute.
+        """
+        param_list = [name, value_type, value]
+        key_list = ["name", "type", "value"]
+        fn_list = [self._is_string]
+        attr_dict = self._check_param(param_list, key_list, fn_list, kwargs)
+        self.attr_.append(attr_dict)
+        return self
+
+
 class AkgRegOp(RegOp):
     """Class for Akg op info register."""
 
@@ -273,11 +332,13 @@ class AkgRegOp(RegOp):
 
 
 class AkgGpuRegOp(AkgRegOp):
+    """Class for AkgGpu op info register"""
     def __init__(self, op_name):
         super(AkgGpuRegOp, self).__init__(op_name, "CUDA")
 
 
 class AkgAscendRegOp(AkgRegOp):
+    """Class for AkgAscend op info register"""
     def __init__(self, op_name):
         super(AkgAscendRegOp, self).__init__(op_name, "AiCore")
 
@@ -546,6 +607,7 @@ class DataType:
     BOOL_NHWC = ("bool", "NHWC")
     BOOL_HWCN = ("bool", "HWCN")
     BOOL_NDHWC = ("bool", "NDHWC")
+    BOOL_ChannelLast = ("bool", "ChannelLast")
 
     I8_None = ("int8", "")
     I8_Default = ("int8", "DefaultFormat")
@@ -557,6 +619,7 @@ class DataType:
     I8_NHWC = ("int8", "NHWC")
     I8_HWCN = ("int8", "HWCN")
     I8_NDHWC = ("int8", "NDHWC")
+    I8_ChannelLast = ("int8", "ChannelLast")
 
     U8_None = ("uint8", "")
     U8_Default = ("uint8", "DefaultFormat")
@@ -568,6 +631,7 @@ class DataType:
     U8_NHWC = ("uint8", "NHWC")
     U8_HWCN = ("uint8", "HWCN")
     U8_NDHWC = ("uint8", "NDHWC")
+    U8_ChannelLast = ("uint8", "ChannelLast")
 
     I16_None = ("int16", "")
     I16_Default = ("int16", "DefaultFormat")
@@ -579,6 +643,7 @@ class DataType:
     I16_NHWC = ("int16", "NHWC")
     I16_HWCN = ("int16", "HWCN")
     I16_NDHWC = ("int16", "NDHWC")
+    I16_ChannelLast = ("int16", "ChannelLast")
 
     U16_None = ("uint16", "")
     U16_Default = ("uint16", "DefaultFormat")
@@ -590,6 +655,7 @@ class DataType:
     U16_NHWC = ("uint16", "NHWC")
     U16_HWCN = ("uint16", "HWCN")
     U16_NDHWC = ("uint16", "NDHWC")
+    U16_ChannelLast = ("uint16", "ChannelLast")
 
     I32_None = ("int32", "")
     I32_Default = ("int32", "DefaultFormat")
@@ -601,6 +667,7 @@ class DataType:
     I32_NHWC = ("int32", "NHWC")
     I32_HWCN = ("int32", "HWCN")
     I32_NDHWC = ("int32", "NDHWC")
+    I32_ChannelLast = ("int32", "ChannelLast")
 
     U32_None = ("uint32", "")
     U32_Default = ("uint32", "DefaultFormat")
@@ -612,6 +679,7 @@ class DataType:
     U32_NHWC = ("uint32", "NHWC")
     U32_HWCN = ("uint32", "HWCN")
     U32_NDHWC = ("uint32", "NDHWC")
+    U32_ChannelLast = ("uint32", "ChannelLast")
 
     I64_None = ("int64", "")
     I64_Default = ("int64", "DefaultFormat")
@@ -623,6 +691,7 @@ class DataType:
     I64_NHWC = ("int64", "NHWC")
     I64_HWCN = ("int64", "HWCN")
     I64_NDHWC = ("int64", "NDHWC")
+    I64_ChannelLast = ("int64", "ChannelLast")
 
     U64_None = ("uint64", "")
     U64_Default = ("uint64", "DefaultFormat")
@@ -634,6 +703,7 @@ class DataType:
     U64_NHWC = ("uint64", "NHWC")
     U64_HWCN = ("uint64", "HWCN")
     U64_NDHWC = ("uint64", "NDHWC")
+    U64_ChannelLast = ("uint64", "ChannelLast")
 
     F16_None = ("float16", "")
     F16_Default = ("float16", "DefaultFormat")
@@ -650,6 +720,7 @@ class DataType:
     F16_NDC1HWC0 = ("float16", "NDC1HWC0")
     F16_FRACTAL_Z_3D = ("float16", "FRACTAL_Z_3D")
     F16_FracZNLSTM = ("float16", "FRACTAL_ZN_LSTM")
+    F16_ChannelLast = ("float16", "ChannelLast")
 
     F32_None = ("float32", "")
     F32_Default = ("float32", "DefaultFormat")
@@ -666,6 +737,7 @@ class DataType:
     F32_NDC1HWC0 = ("float32", "NDC1HWC0")
     F32_FRACTAL_Z_3D = ("float32", "FRACTAL_Z_3D")
     F32_FracZNLSTM = ("float32", "FRACTAL_ZN_LSTM")
+    F32_ChannelLast = ("float32", "ChannelLast")
 
     F64_None = ("float64", "")
     F64_Default = ("float64", "DefaultFormat")
@@ -677,3 +749,4 @@ class DataType:
     F64_NHWC = ("float64", "NHWC")
     F64_HWCN = ("float64", "HWCN")
     F64_NDHWC = ("float64", "NDHWC")
+    F64_ChannelLast = ("float64", "ChannelLast")

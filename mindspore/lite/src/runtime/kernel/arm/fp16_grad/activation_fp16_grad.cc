@@ -18,10 +18,9 @@
 #include "nnacl/fp16_grad/activation_grad.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -83,7 +82,7 @@ int ActivationGradCPUKernelFp16::DoActivation(int task_id) {
   return RET_OK;
 }
 
-int ActivationGradRunFp16(void *cdata, int task_id) {
+int ActivationGradRunFp16(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   MS_ASSERT(cdata != nullptr);
   auto activationGrad_kernel = reinterpret_cast<ActivationGradCPUKernelFp16 *>(cdata);
   auto error_code = activationGrad_kernel->DoActivation(task_id);

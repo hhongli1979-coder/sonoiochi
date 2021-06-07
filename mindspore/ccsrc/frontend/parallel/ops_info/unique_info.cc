@@ -107,35 +107,21 @@ Status UniqueInfo::InitForCostModel(const StrategyPtr &strategy) {
 
 Status UniqueInfo::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
 
-Status UniqueInfo::GenerateStrategies(int64_t stage_id) {
-  if (inputs_shape_.size() != UNIQUE_INPUTS_SIZE) {
-    return FAILED;
-  }
-  if (inputs_shape_[0].size() != UNIQUE_INPUT_SIZE) {
-    return FAILED;
-  }
+std::vector<StrategyPtr> UniqueInfo::GenerateOpStrategies(int64_t stage_id) {
   Shape input0_split;
   input0_split.emplace_back(0);
   Shapes splittable_inputs = {input0_split};
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, inputs_shape_, splittable_inputs, &sp_vector) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": GenerateStrategiesForIndependentInputs failed";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << ": GenerateStrategiesForIndependentInputs failed";
   }
-  size_t success = 0;
-  for (auto &sp : sp_vector) {
-    if (SetCostUnderStrategy(sp) == SUCCESS) {
-      success++;
-      MS_LOG(INFO) << name_ << ": Successfully generated " << success << " strategy.";
-      PrintStrategy(sp);
-    }
-  }
-  return SUCCESS;
+
+  return sp_vector;
 }
 
 #if (ENABLE_CPU && !_WIN32)
 Status UniqueInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
-  GenerateGraph gen_g = GenerateGraph();
+  GenerateGraph gen_g = GenerateGraph(attrs_);
   if (gen_g.Init(cnode) != SUCCESS) {
     MS_LOG(ERROR) << "GenerateGraph Init failed";
     return FAILED;
@@ -158,8 +144,7 @@ Status UniqueInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
 
   Attr attr_op = std::make_pair(OP, MakeValue(REDUCE_OP_SUM));
   OperatorAttrs attrs = {attr_op};
-  AnfNodePtr reduce_op;
-  reduce_op = gen_g.PushBack({gen_g.NewOpInst(ALL_REDUCE, attrs), mul});
+  AnfNodePtr reduce_op = gen_g.PushBack({gen_g.NewOpInst(ALL_REDUCE, attrs), mul});
   // Use name of make_tuple instance in mindspore.ops.functional, not the Primitive name
   const std::string &make_tuple_op = "make_tuple";
   auto make_tuple = gen_g.PushBack({gen_g.NewOpInst(make_tuple_op), tuple_getitem_0, reduce_op});

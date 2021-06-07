@@ -16,7 +16,7 @@
 #include "src/runtime/kernel/arm/fp32/arithmetic_fp32.h"
 #include "src/kernel_registry.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -398,7 +398,7 @@ int ArithmeticCPUKernel::DoArithmetic(int task_id) {
                  static_cast<uint8_t *>(output_ptr_) + offset, count, false);
 }
 
-int ArithmeticsRun(void *cdata, int task_id) {
+int ArithmeticsRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<ArithmeticCPUKernel *>(cdata);
   auto ret = kernel->DoArithmetic(task_id);
   if (ret != RET_OK) {

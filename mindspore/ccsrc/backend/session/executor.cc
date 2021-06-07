@@ -17,6 +17,7 @@
 #include "backend/session/executor_manager.h"
 #include <algorithm>
 #include <exception>
+#include <set>
 #include "runtime/device/kernel_runtime_manager.h"
 #include "utils/comm_manager.h"
 #include "utils/scoped_long_running.h"
@@ -29,16 +30,16 @@ using mindspore::tensor::TensorPy;
 namespace mindspore {
 namespace session {
 namespace {
-void SetOutputTensorsWaitStatus(const VectorRef *outputs) {
+void GetNeedNotifyTensors(const VectorRef *outputs, std::set<TensorPtr> *result) {
   MS_EXCEPTION_IF_NULL(outputs);
+  MS_EXCEPTION_IF_NULL(result);
   for (auto &item : *outputs) {
     if (utils::isa<VectorRefPtr>(item)) {
       auto vector_ref = utils::cast<VectorRef>(item);
-      SetOutputTensorsWaitStatus(&vector_ref);
+      GetNeedNotifyTensors(&vector_ref, result);
     } else if (utils::isa<tensor::TensorPtr>(item)) {
       auto tensor = utils::cast<tensor::TensorPtr>(item);
-      MS_EXCEPTION_IF_NULL(tensor);
-      tensor->SetNeedWait(false);
+      result->emplace(tensor);
     }
   }
 }
@@ -138,10 +139,13 @@ void RunGraphTask::Run() {
   }
   MS_LOG(INFO) << "End run graph " << graph_id_;
   graph->OnRunGraphFinished();
-  for (auto &tensor : input_need_lock_tensors_) {
-    tensor->SetNeedWait(false);
+  std::set<TensorPtr> need_notify_tensors(input_need_lock_tensors_.begin(), input_need_lock_tensors_.end());
+  GetNeedNotifyTensors(&outputs_, &need_notify_tensors);
+  for (auto &tensor : need_notify_tensors) {
+    if (tensor != nullptr) {
+      tensor->SetNeedWait(false);
+    }
   }
-  SetOutputTensorsWaitStatus(&outputs_);
   ExecutorManager::Instance().OnEvent(ExecutorEvent::kRunGraphFinished);
 }
 
@@ -165,7 +169,13 @@ Executor::Executor(const std::string &device_name, uint32_t device_id) {
   worker_ = std::make_shared<std::thread>(&Executor::WorkerLoop, this);
 }
 
-Executor::~Executor() { WorkerJoin(); }
+Executor::~Executor() {
+  try {
+    WorkerJoin();
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Executor call destructor failed: " << e.what();
+  }
+}
 
 void Executor::WorkerJoin() {
   // Avoid worker thread join itself which will cause deadlock
@@ -217,7 +227,7 @@ std::vector<std::shared_ptr<RunGraphTask>> Executor::GetReadyTasksFromPendingLis
   for (auto iter = pending_tasks_.begin(); iter != pending_tasks_.end();) {
     auto task = *iter;
     if (IsTaskReady(task)) {
-      ready_tasks.emplace_back(task);
+      (void)ready_tasks.emplace_back(task);
       pending_tasks_.erase(iter++);
     } else {
       ++iter;
@@ -246,13 +256,13 @@ void Executor::OnException() {
   {
     std::lock_guard<std::mutex> lock(task_mutex_);
     while (!ready_tasks_.empty()) {
-      done_tasks.emplace_back(ready_tasks_.front());
+      (void)done_tasks.emplace_back(ready_tasks_.front());
       ready_tasks_.pop();
     }
   }
   {
     std::lock_guard<std::mutex> lock(pending_task_mutex_);
-    std::copy(pending_tasks_.begin(), pending_tasks_.end(), std::back_inserter(done_tasks));
+    (void)std::copy(pending_tasks_.begin(), pending_tasks_.end(), std::back_inserter(done_tasks));
     pending_tasks_.clear();
   }
   {
@@ -426,7 +436,7 @@ void Executor::RunOpsInGraph(const SessionPtr &session, const GraphId &graph_id,
   *outputs = task->outputs_;
 }
 
-bool Executor::CreateCommGroup(const std::string &group_name, std::vector<uint32_t> ranks) {
+bool Executor::CreateCommGroup(const std::string &group_name, const std::vector<uint32_t> &ranks) {
   auto task = std::make_shared<CreateCommGroupTask>();
   task->group_name_ = group_name;
   task->ranks_ = ranks;

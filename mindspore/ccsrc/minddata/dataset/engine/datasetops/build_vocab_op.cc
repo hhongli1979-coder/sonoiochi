@@ -41,7 +41,7 @@ BuildVocabOp::BuildVocabOp(std::shared_ptr<Vocab> vocab, std::vector<std::string
   // init two queues for thread sync
   distributor_queue_ = std::make_unique<Queue<TensorRow>>(num_workers * op_conn_size);
   collector_queue_ =
-    std::make_unique<Queue<std::unique_ptr<std::unordered_map<std::string, int64_t>>>>(num_workers * op_conn_size);
+    std::make_unique<Queue<std::unique_ptr<std::unordered_map<std::string, int64_t>>>>((num_workers * op_conn_size));
 }
 
 Status BuildVocabOp::WorkerEntry(int32_t worker_id) {
@@ -56,7 +56,7 @@ Status BuildVocabOp::WorkerEntry(int32_t worker_id) {
       CHECK_FAIL_RETURN_UNEXPECTED(!new_row[col]->type().IsNumeric(),
                                    "Invalid data, build_vocab only works on string data, but got numeric data type: " +
                                      new_row[col]->type().ToString());
-      for (auto itr = new_row[col]->begin<std::string_view>(); itr != new_row[col]->end<std::string_view>(); itr++) {
+      for (auto itr = new_row[col]->begin<std::string_view>(); itr != new_row[col]->end<std::string_view>(); ++itr) {
         (*wrkr_map)[std::string(*itr)] += 1;
       }
     }
@@ -189,30 +189,6 @@ Status BuildVocabOp::CollectorThread() {
   RETURN_IF_NOT_OK(out_connector_->SendEOF());
   // then use std::nth_element to partial sort
   return Status::OK();
-}
-
-Status BuildVocabOp::Builder::Build(std::shared_ptr<BuildVocabOp> *op) {
-  CHECK_FAIL_RETURN_UNEXPECTED(
-    builder_num_workers_ > 0,
-    "Invalid parameter, num_parallel_workers must be greater than 0, but got " + std::to_string(builder_num_workers_));
-  CHECK_FAIL_RETURN_UNEXPECTED(
-    builder_top_k_ > 0, "Invalid parameter, top_k must be greater than 0, but got " + std::to_string(builder_top_k_));
-  CHECK_FAIL_RETURN_UNEXPECTED(builder_max_freq_ >= builder_min_freq_ && builder_min_freq_ >= 0,
-                               "Invalid parameter, frequency range [a,b] must be 0 <= a <= b (a,b are inclusive).");
-  (*op) = std::make_shared<BuildVocabOp>(
-    builder_vocab_, builder_col_names_, std::make_pair(builder_min_freq_, builder_max_freq_), builder_top_k_,
-    builder_speical_tokens_, builder_special_first_, builder_num_workers_, builder_connector_size_);
-  return Status::OK();
-}
-
-BuildVocabOp::Builder::Builder()
-    : builder_top_k_(std::numeric_limits<int64_t>::max()),
-      builder_min_freq_(0),
-      builder_max_freq_(std::numeric_limits<int64_t>::max()),
-      builder_special_first_(true) {
-  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
-  builder_num_workers_ = cfg->num_parallel_workers();
-  builder_connector_size_ = cfg->op_connector_size();
 }
 
 // A print method typically used for debugging

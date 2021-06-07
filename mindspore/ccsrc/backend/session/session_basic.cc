@@ -20,6 +20,7 @@
 #include <queue>
 #include <unordered_map>
 #include <utility>
+#include <functional>
 
 #include "ops/primitive_c.h"
 #include "ir/manager.h"
@@ -50,9 +51,12 @@
 #include "ps/ps_context.h"
 #include "abstract/abstract_value.h"
 #endif
+#include "backend/session/session_factory.h"
 
 namespace mindspore {
 namespace session {
+MS_REG_SESSION(kSessionBasic, SessionBasic);
+
 namespace {
 const int kSummaryGetItem = 2;
 const size_t max_depth = 128;
@@ -288,22 +292,6 @@ ValueNodePtr CreateNewValueNode(const AnfNodePtr &anf, KernelGraph *graph) {
   return new_value_node;
 }
 
-ValueNodePtr ConstructRunOpValueNode(const std::shared_ptr<KernelGraph> &graph, const tensor::TensorPtr &input_tensor) {
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(input_tensor);
-  auto value_node = std::make_shared<ValueNode>(input_tensor);
-  MS_EXCEPTION_IF_NULL(value_node);
-  // construct abstract of value node
-  auto type_of_tensor = input_tensor->Dtype();
-  auto shape_of_tensor = input_tensor->shape();
-  auto abstract = std::make_shared<abstract::AbstractTensor>(type_of_tensor, shape_of_tensor);
-  value_node->set_abstract(abstract);
-  // add value node to graph
-  auto input_value_node = graph->NewValueNode(value_node);
-  graph->AddValueNodeToGraph(input_value_node);
-  return input_value_node;
-}
-
 ParameterPtr ConstructRunOpParameter(const std::shared_ptr<KernelGraph> &graph, const tensor::TensorPtr &input_tensor,
                                      int64_t tensor_mask) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -481,14 +469,12 @@ void HandleOpInputs(const std::set<KernelWithIndex> &input_kernel, std::map<Kern
 }
 
 void HandleOpOutputs(const AnfNodePtr &kernel, const VectorRef &op_outputs,
-                     const std::map<KernelWithIndex, std::vector<std::vector<size_t>>> &output_indexes,
                      const std::map<KernelWithIndex, size_t> &ref_count,
-                     std::map<KernelWithIndex, tensor::TensorPtr> *op_output_map, VectorRef *outputs,
-                     std::vector<TensorPtr> *runop_output_tensors) {
+                     std::map<KernelWithIndex, tensor::TensorPtr> *op_output_map, GraphOutputInfo *graph_output_info) {
   MS_EXCEPTION_IF_NULL(kernel);
   MS_EXCEPTION_IF_NULL(op_output_map);
-  MS_EXCEPTION_IF_NULL(outputs);
-  MS_EXCEPTION_IF_NULL(runop_output_tensors);
+  MS_EXCEPTION_IF_NULL(graph_output_info);
+  MS_EXCEPTION_IF_NULL(graph_output_info->graph_outputs);
   auto output_tensors = TransformVectorRefToMultiTensor(op_outputs);
   if (output_tensors.size() > op_outputs.size()) {
     MS_LOG(EXCEPTION) << "Op output contains tuple, node = " << kernel->DebugString();
@@ -499,14 +485,14 @@ void HandleOpOutputs(const AnfNodePtr &kernel, const VectorRef &op_outputs,
     if (ref_count.find(kernel_with_index) != ref_count.end()) {
       (*op_output_map)[kernel_with_index] = output_tensor;
     }
-    const auto &iter = output_indexes.find(kernel_with_index);
-    if (iter == output_indexes.end()) {
+    const auto &iter = graph_output_info->output_indexes.find(kernel_with_index);
+    if (iter == graph_output_info->output_indexes.end()) {
       continue;
     }
     const std::vector<std::vector<size_t>> &multiple_ref_indexes = iter->second;
     for (const auto &ref_indexes : multiple_ref_indexes) {
       size_t n = 0;
-      const VectorRef *cur_vector_ref = outputs;
+      const VectorRef *cur_vector_ref = graph_output_info->graph_outputs;
       for (; n < ref_indexes.size() - 1; n += 1) {
         size_t index = ref_indexes.at(n);
         if (index >= cur_vector_ref->size()) {
@@ -521,7 +507,7 @@ void HandleOpOutputs(const AnfNodePtr &kernel, const VectorRef &op_outputs,
       }
       BaseRef &tensor_ref = (*const_cast<VectorRef *>(cur_vector_ref))[ref_indexes.at(n)];
       tensor_ref = output_tensor;
-      runop_output_tensors->emplace_back(output_tensor);
+      graph_output_info->graph_output_tensors.emplace_back(output_tensor);
     }
   }
 }
@@ -722,7 +708,8 @@ void SessionBasic::GetNewCNodeInputs(const CNodePtr &cnode, KernelGraph *graph, 
     if (graph->GetBackendAnfByFrontAnf(anf) != nullptr) {
       (void)cnode_inputs->emplace_back(graph->GetBackendAnfByFrontAnf(anf));
       continue;
-    } else if ((is_depend && input_idx > 1) || (is_updatestate && input_idx > 2)) {
+    } else if ((is_depend && input_idx > kRealInputIndexInDepend) ||
+               (is_updatestate && input_idx > kUpdateStateRealInput)) {
       cnode_inputs->push_back(NewValueNode(MakeValue(SizeToInt(input_idx))));
       continue;
     } else if (other_graph_cnode->find(anf) != other_graph_cnode->end()) {
@@ -781,8 +768,8 @@ CNodePtr SessionBasic::CreateSwitchInput(const CNodePtr &cnode, const AnfNodePtr
   // switch input generalizes partial
   std::vector<AnfNodePtr> partial_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimPartial->name()))};
   if (AnfAlgo::CheckPrimitiveType(node_input, prim::kPrimPartial)) {
-    auto partial_node = graph->GetBackendAnfByFrontAnf(node_input);
-    return partial_node->cast<CNodePtr>();
+    auto backend_node = graph->GetBackendAnfByFrontAnf(node_input);
+    return backend_node->cast<CNodePtr>();
   } else if (node_input->isa<ValueNode>() && IsValueNode<FuncGraph>(node_input)) {
     partial_inputs.emplace_back(graph->GetBackendAnfByFrontAnf(node_input));
   } else {
@@ -812,8 +799,7 @@ std::vector<AnfNodePtr> SessionBasic::CreateCallSwitchInputs(const CNodePtr &cno
   auto cnode_input = graph->GetBackendAnfByFrontAnf(attr_input);
   auto switch_cnode = cnode_input->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(switch_cnode);
-  constexpr size_t cnode_size = 2;
-  if (cnode->inputs().size() < cnode_size) {
+  if (cnode->inputs().size() <= 1) {
     cnode_inputs = switch_cnode->inputs();
     return cnode_inputs;
   }
@@ -1181,7 +1167,6 @@ KernelGraphPtr SessionBasic::ConstructKernelGraph(const AnfNodePtrList &lst, con
   }
   // add a make_tuple at the end of graph as output
   graph->set_output(ConstructOutput(outputs, graph));
-  MS_EXCEPTION_IF_NULL(context_);
   FuncGraphManagerPtr manager = MakeManager({graph});
   if (manager) {
     manager->AddFuncGraph(graph);
@@ -1192,9 +1177,9 @@ KernelGraphPtr SessionBasic::ConstructKernelGraph(const AnfNodePtrList &lst, con
     graph->set_summary_node_exist(true);
   }
 
+  UnifyMindIR(graph);
   // Update Graph Dynamic Shape Attr
   UpdateGraphDynamicShapeAttr(NOT_NULL(graph));
-  UnifyMindIR(graph);
   opt::BackendCommonOptimization(graph);
   graph->SetInputNodes();
   SetInputNodeUsage(graph, manager);
@@ -1635,7 +1620,6 @@ void SessionBasic::GetModelInputsInfo(uint32_t graph_id, std::vector<tensor::Ten
   MS_EXCEPTION_IF_NULL(inputs);
   MS_EXCEPTION_IF_NULL(inputs_name);
   auto kernel_graph_inputs = kernel_graph->inputs();
-  vector<ParameterPtr> paras;
   // find parameters of graph inputs
   for (size_t i = 0; i < kernel_graph_inputs.size(); ++i) {
     if (!kernel_graph_inputs[i]->isa<Parameter>()) {
@@ -1820,8 +1804,8 @@ AnfNodePtr GetSupportedInternalNode(const AnfNodePtr &front_node) {
     auto cnode = front_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     auto &inputs = cnode->inputs();
-    if (inputs.size() > 2) {
-      return GetSupportedInternalNode(inputs[1]);
+    if (inputs.size() >= kDependInputSize) {
+      return GetSupportedInternalNode(inputs[kRealInputIndexInDepend]);
     }
   }
   return nullptr;
@@ -2005,7 +1989,7 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const OpRunInf
   }
   for (size_t i = 0; i < input_tensors.size(); ++i) {
     if (tensors_mask[i] == kValueNodeTensorMask) {
-      auto value_node = ConstructRunOpValueNode(graph, input_tensors[i]);
+      auto value_node = graph->NewValueNode(input_tensors[i]);
       inputs.push_back(value_node);
       continue;
     }
@@ -2029,7 +2013,6 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const OpRunInf
   // set execution order
   std::vector<CNodePtr> exe_order = {cnode};
   graph->set_execution_order(exe_order);
-  graph->UpdateGraphDynamicAttr();
   // set output
   if (is_ascend) {
     graph->set_output(cnode);
@@ -2047,6 +2030,7 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const OpRunInf
   if (ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
     UnifyMindIR(graph);
   }
+  graph->UpdateGraphDynamicAttr();
   return graph;
 }
 
@@ -2136,8 +2120,9 @@ void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<
   MS_EXCEPTION_IF_NULL(kernel_graph);
   std::map<AnfNodePtr, size_t> parameter_index;
   GetParameterIndex(kernel_graph.get(), inputs, &parameter_index);
-  std::map<KernelWithIndex, std::vector<std::vector<size_t>>> output_indexes;
-  CreateOutputPlaceholder(kernel_graph, inputs, outputs, &output_indexes);
+  GraphOutputInfo graph_output_info;
+  graph_output_info.graph_outputs = outputs;
+  CreateOutputPlaceholder(kernel_graph, inputs, graph_output_info.graph_outputs, &graph_output_info.output_indexes);
   std::map<KernelWithIndex, size_t> cnode_refcount;
   GetRefCount(kernel_graph.get(), &cnode_refcount);
   BuildOpsInGraph(graph_id, parameter_index, inputs, cnode_refcount);
@@ -2163,14 +2148,13 @@ void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<
     RunOpImpl(graph_info, &run_info, &input_tensor_info.input_tensors, &op_outputs,
               input_tensor_info.input_tensors_mask);
 
-    std::vector<tensor::TensorPtr> new_output_tensors;
-
+    graph_output_info.graph_output_tensors.clear();
     // Handle inputs and outputs of current op
     HandleOpInputs(input_tensor_info.input_kernel, &cnode_refcount, &op_output_map);
-    HandleOpOutputs(kernel, op_outputs, output_indexes, cnode_refcount, &op_output_map, outputs, &new_output_tensors);
+    HandleOpOutputs(kernel, op_outputs, cnode_refcount, &op_output_map, &graph_output_info);
     // Save grad node to Bucket
     if (kernel_graph->is_bprop()) {
-      AddGradAddrToBucket(graph_id, new_output_tensors);
+      AddGradAddrToBucket(graph_id, graph_output_info.graph_output_tensors);
     }
   }
   MS_LOG(INFO) << "Finish!";
@@ -2426,6 +2410,8 @@ void SessionBasic::DumpGraph(const std::shared_ptr<KernelGraph> &kernel_graph) {
   }
 #endif
 }
+
+void SessionBasic::UnifyMindIR(const KernelGraphPtr &graph) { opt::CommonUnifyMindIROptimization(graph); }
 
 #if (ENABLE_CPU && !_WIN32)
 void SessionBasic::InitPsWorker(const KernelGraphPtr &kernel_graph) {

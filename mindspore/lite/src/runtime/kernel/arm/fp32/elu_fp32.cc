@@ -17,7 +17,6 @@
 #include "src/runtime/kernel/arm/fp32/elu_fp32.h"
 #include "include/errorcode.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -44,7 +43,7 @@ int EluCPUKernel::DoExcute(int task_id) {
   return RET_OK;
 }
 
-int EluRun(void *cdata, int task_id) {
+int EluRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto EluData = reinterpret_cast<EluCPUKernel *>(cdata);
   auto ret = EluData->DoExcute(task_id);
   if (ret != RET_OK) {

@@ -21,7 +21,6 @@
 #include "src/kernel_registry.h"
 #include "nnacl/fp16_grad/unsorted_segment_sum.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -56,7 +55,7 @@ int UnsortedSegmentSumCPUKernelFp16::Init() {
 
 int UnsortedSegmentSumCPUKernelFp16::ReSize() { return RET_OK; }
 
-int UnsortedSegmentSumFp16Run(void *cdata, int task_id) {
+int UnsortedSegmentSumFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   MS_ASSERT(cdata != nullptr);
   auto kernel = reinterpret_cast<UnsortedSegmentSumCPUKernelFp16 *>(cdata);
   auto error_code = kernel->Execute(task_id);
@@ -69,7 +68,7 @@ int UnsortedSegmentSumFp16Run(void *cdata, int task_id) {
 
 int UnsortedSegmentSumCPUKernelFp16::Run() {
   int error_code = static_cast<const lite::InnerContext *>(this->context_)
-                 ->thread_pool_->ParallelLaunch(UnsortedSegmentSumFp16Run, this, 1);
+                     ->thread_pool_->ParallelLaunch(UnsortedSegmentSumFp16Run, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Strided slice error error_code[" << error_code << "]";
     return RET_ERROR;

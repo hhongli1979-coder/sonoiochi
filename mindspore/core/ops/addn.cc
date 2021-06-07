@@ -33,15 +33,16 @@ abstract::ShapePtr AddNInferShape(const PrimitivePtr &primitive, const std::vect
   auto elements = input_args[0]->isa<abstract::AbstractTuple>()
                     ? input_args[0]->cast<abstract::AbstractTuplePtr>()->elements()
                     : input_args[0]->cast<abstract::AbstractListPtr>()->elements();
-  CheckAndConvertUtils::CheckInteger("concat element num", elements.size(), kGreaterEqual, 1, primitive->name());
+  CheckAndConvertUtils::CheckInteger("concat element num", SizeToLong(elements.size()), kGreaterEqual, 1,
+                                     primitive->name());
   primitive->AddAttr("n", MakeValue(SizeToLong(elements.size())));
   auto shape_0 = elements[0]->BuildShape();
   auto element0_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(shape_0);
   for (size_t i = 0; i < elements.size(); ++i) {
     auto shape = elements[i]->BuildShape();
     if (*shape != *shape_0) {
-      MS_LOG(EXCEPTION) << primitive->name() << "Shape of input[" << i << "]: " << shape->ToString()
-                        << " are not consistent with the shape of input[0]" << shape_0->ToString();
+      MS_EXCEPTION(ValueError) << primitive->name() << "Shape of input[" << i << "]: " << shape->ToString()
+                               << " are not consistent with the shape of input[0]" << shape_0->ToString();
     }
   }
   auto in_shape = element0_shape_map[kShape];
@@ -59,10 +60,10 @@ TypePtr AddNInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
   auto elements = input_args[0]->isa<abstract::AbstractTuple>()
                     ? input_args[0]->cast<abstract::AbstractTuplePtr>()->elements()
                     : input_args[0]->cast<abstract::AbstractListPtr>()->elements();
-  CheckAndConvertUtils::CheckInteger("concat element num", elements.size(), kGreaterEqual, 1, prim->name());
+  CheckAndConvertUtils::CheckInteger("concat element num", SizeToLong(elements.size()), kGreaterEqual, 1, prim->name());
   std::map<std::string, TypePtr> types;
   types.emplace("element_0", elements[0]->BuildType());
-  for (size_t i = 1; i < elements.size(); ++i) {
+  for (size_t i = 0; i < elements.size(); ++i) {
     if (elements[i]->BuildType()->type_id() == kObjectTypeUndeterminedType) {
       return elements[0]->BuildType();
     }
@@ -71,19 +72,19 @@ TypePtr AddNInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
   }
   std::set<TypePtr> valid_types = common_valid_types;
   valid_types.insert(kBool);
-  return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim_name);
+  CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim_name);
+  return elements[0]->BuildType();
 }
 }  // namespace
 AbstractBasePtr AddNInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kGreaterEqual, 1, prim_name);
+  CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, 1, prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  return std::make_shared<abstract::AbstractTensor>(AddNInferType(primitive, input_args),
-                                                    AddNInferShape(primitive, input_args));
+  return abstract::MakeAbstract(AddNInferShape(primitive, input_args), AddNInferType(primitive, input_args));
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(AddN, prim::kPrimAddN, AddNInfer, nullptr, true);
 }  // namespace ops

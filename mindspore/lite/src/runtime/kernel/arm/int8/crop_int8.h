@@ -23,7 +23,6 @@
 #include "include/context.h"
 #include "nnacl/int8/crop_int8.h"
 #include "src/inner_kernel.h"
-#include "src/runtime/runtime_api.h"
 #include "src/runtime/kernel/arm/base/crop_base.h"
 
 namespace mindspore::kernel {
@@ -40,7 +39,7 @@ class CropInt8CPUKernel : public CropBaseCPUKernel {
   int DoExecute(int task_id);
 };
 
-int CropInt8Run(void *cdata, int task_id);
+int CropInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale);
 void PadOffset(int input_dim, CropParameter *crop_para);
 }  // namespace mindspore::kernel
 

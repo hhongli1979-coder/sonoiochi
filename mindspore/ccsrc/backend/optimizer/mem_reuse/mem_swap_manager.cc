@@ -108,7 +108,8 @@ void MemSwapManager::RetreatSwapThreshold() {
     if (update_one_decay_step) {
       distance_threshold_ -= distance_decay_step_;
     } else if (distance_threshold_ >= kDistanceLowerBound) {
-      size_t new_distance_decay_step = (distance_threshold_ - kDistanceLowerBound) / 4;
+      static constexpr size_t kDistanceDecayStepFactor = 4;
+      size_t new_distance_decay_step = (distance_threshold_ - kDistanceLowerBound) / kDistanceDecayStepFactor;
       if (new_distance_decay_step < 1) {
         new_distance_decay_step = 1;
       }
@@ -210,7 +211,7 @@ bool MemSwapManager::IsInplaceRelevantOp(const TensorInfo &tensor) {
       continue;
     }
 
-    auto kernel_with_index = AnfAlgo::GetPrevNodeOutput(user.first, user.second);
+    auto kernel_with_index = AnfAlgo::GetPrevNodeOutput(user.first, IntToSize(user.second));
     if (tensor.output_idx_ == kernel_with_index.second) {
       MS_LOG(INFO) << " [inplace optimizer] tensor: " << tensor.kernel_->DebugString()
                    << "output idx: " << tensor.output_idx_ << " used by aggregate node: " << user.first->DebugString();

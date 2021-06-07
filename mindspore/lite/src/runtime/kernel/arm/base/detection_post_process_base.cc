@@ -20,7 +20,7 @@
 #include "include/errorcode.h"
 #include "nnacl/int8/quant_dtype_cast_int8.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_DetectionPostProcess;
@@ -88,7 +88,7 @@ DetectionPostProcessBaseCPUKernel::~DetectionPostProcessBaseCPUKernel() { delete
 
 int DetectionPostProcessBaseCPUKernel::ReSize() { return RET_OK; }
 
-int NmsMultiClassesFastCoreRun(void *cdata, int task_id) {
+int NmsMultiClassesFastCoreRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto KernelData = reinterpret_cast<DetectionPostProcessBaseCPUKernel *>(cdata);
   int ret = NmsMultiClassesFastCore(KernelData->num_boxes_, KernelData->num_classes_with_bg_, KernelData->input_scores_,
                                     PartialArgSort, KernelData->params_, task_id, KernelData->thread_num_);

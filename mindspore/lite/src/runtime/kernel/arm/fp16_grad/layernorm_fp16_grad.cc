@@ -22,7 +22,6 @@
 #include "nnacl/fp16_grad/layernorm_grad.h"
 #include "nnacl/fp32_grad/layernormgrad_parameter.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -85,7 +84,7 @@ int LayerNormGradCPUKernelFp16::Execute(int task_id) {
   return RET_OK;
 }
 
-int LayerNormF16GradRun(void *cdata, int task_id) {
+int LayerNormF16GradRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   MS_ASSERT(cdata != nullptr);
   auto ln_kernel = reinterpret_cast<LayerNormGradCPUKernelFp16 *>(cdata);
   auto error_code = ln_kernel->Execute(task_id);
@@ -97,8 +96,8 @@ int LayerNormF16GradRun(void *cdata, int task_id) {
 }
 
 int LayerNormGradCPUKernelFp16::Run() {
-  int error_code = static_cast<const lite::InnerContext *>(this->context_)
-                 ->thread_pool_->ParallelLaunch(LayerNormF16GradRun, this, 1);
+  int error_code =
+    static_cast<const lite::InnerContext *>(this->context_)->thread_pool_->ParallelLaunch(LayerNormF16GradRun, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "LayerNorm function error error_code[" << error_code << "]";
     return RET_ERROR;

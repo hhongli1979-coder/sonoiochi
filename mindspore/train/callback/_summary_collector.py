@@ -34,7 +34,7 @@ from mindspore.train.callback import Callback, ModelCheckpoint
 from mindspore.train import lineage_pb2
 from mindspore.train.callback._dataset_graph import DatasetGraph
 from mindspore.nn.optim.optimizer import Optimizer
-from mindspore.nn.loss.loss import _Loss
+from mindspore.nn.loss.loss import Loss
 from mindspore.train._utils import check_value_type
 
 HYPER_CONFIG_ENV_NAME = "MINDINSIGHT_HYPER_CONFIG"
@@ -285,14 +285,16 @@ class SummaryCollector(Callback):
 
         return custom_lineage_data
 
-    def _check_custom_lineage_type(self, param_name, custom_lineage):
+    @staticmethod
+    def _check_custom_lineage_type(param_name, custom_lineage):
         """Check custom lineage type."""
         check_value_type(param_name, custom_lineage, [dict, type(None)])
         for key, value in custom_lineage.items():
             check_value_type(f'{param_name} -> {key}', key, str)
             check_value_type(f'the value of {param_name} -> {key}', value, (int, str, float))
 
-    def _collect_optimizer_custom_lineage_data(self):
+    @staticmethod
+    def _collect_optimizer_custom_lineage_data():
         """Collect custom lineage data if mindoptimizer has set the hyper config"""
         auto_custom_lineage_data = {}
 
@@ -907,7 +909,7 @@ class SummaryCollector(Callback):
             network = cb_params.eval_network
 
         for _, cell in network.cells_and_names():
-            if isinstance(cell, _Loss):
+            if isinstance(cell, Loss):
                 loss_fn = cell
                 break
         return loss_fn

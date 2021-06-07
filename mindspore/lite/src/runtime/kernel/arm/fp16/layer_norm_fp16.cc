@@ -20,7 +20,7 @@
 #include "include/errorcode.h"
 #include "nnacl/fp16/layer_norm_fp16.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -70,7 +70,7 @@ int LayerNormFp16CPUKernel::DoLayerNormFp16(int thread_id) {
   return RET_OK;
 }
 
-int LayerNormFp16Run(void *cdata, int task_id) {
+int LayerNormFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<LayerNormFp16CPUKernel *>(cdata);
   auto ret = kernel->DoLayerNormFp16(task_id);
   if (ret != RET_OK) {

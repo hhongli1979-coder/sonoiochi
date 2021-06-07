@@ -27,6 +27,7 @@ import numpy as np
 
 from mindspore import log as logger
 from mindspore.common.initializer import Zero
+from .._utils import get_broadcast_shape
 from .._utils import get_concat_offset
 from ..operations.math_ops import _infer_shape_reduce
 from ..primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
@@ -73,7 +74,7 @@ class _ScatterOp(PrimitiveWithInfer):
         return x_dtype
 
 
-class _ScatterOp_Dynamic(PrimitiveWithCheck):
+class _ScatterOpDynamic(PrimitiveWithCheck):
     """
     Defines Scatter operators with dynamic shape
     """
@@ -97,7 +98,7 @@ class _ScatterOp_Dynamic(PrimitiveWithCheck):
 
     @prim_attr_register
     def __init__(self, use_locking=False):
-        """Initialize _ScatterOp_Dynamic"""
+        """Initialize _ScatterOpDynamic"""
         validator.check_value_type('use_locking', use_locking, [bool], self.name)
         self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
         self.add_prim_attr('side_effect_mem', True)
@@ -2671,10 +2672,21 @@ class ReverseV2(PrimitiveWithInfer):
         self.axis = axis
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
+
     def infer_shape(self, x_shape):
         dim = len(x_shape)
         for i, each in enumerate(self.axis):
             validator.check_int_range(each, -dim, dim, Rel.INC_LEFT, f'axis[{i}]', self.name)
+        normalized_axis = []
+        for i, v in enumerate(self.axis):
+            if v < 0:
+                normalized_axis.append(v + dim)
+            else:
+                normalized_axis.append(v)
+
+        if len(normalized_axis) != len(set(normalized_axis)):
+            raise ValueError('axis cannot contain duplicate dimensions.')
+
         return x_shape
 
     def infer_dtype(self, x_dtype):
@@ -3469,8 +3481,8 @@ class TensorScatterUpdate(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['x', 'indices', 'value'], outputs=['y'])
 
     def infer_shape(self, x_shape, indices_shape, value_shape):
-        validator.check('the dimension of x', len(x_shape),
-                        'the dimension of indices', indices_shape[-1], Rel.GE)
+        if indices_shape[-1] > len(x_shape):
+            raise ValueError("For 'TensorScatterUpdate', indies.shape[-1] is larger than the rank of x.")
         if indices_shape[:-1] + x_shape[indices_shape[-1]:] != value_shape:
             raise ValueError("For 'TensorScatterUpdate', input value are not match with input indices.")
         return x_shape
@@ -3482,7 +3494,67 @@ class TensorScatterUpdate(PrimitiveWithInfer):
         return x_dtype
 
 
-class ScatterUpdate(_ScatterOp_Dynamic):
+class TensorScatterAdd(PrimitiveWithInfer):
+    """
+    Creates a new tensor by adding the values from the positions in `input_x` indicicated by
+    `indices`, with values from `update`. When multiple values are given for the same
+    index, the updated result will be the sum of all values. This operation is almost
+    equivalent to using ScatterNdAdd, except that the updates are applied on `Tensor`
+    instead of `Parameter`.
+
+    The last axis of `indices` is the depth of each index vectors. For each index vector,
+    there must be a corresponding value in `update`. The shape of `update` should be
+    equal to the shape of `input_x[indices]`.
+
+    Inputs:
+        - **input_x** (Tensor) - The target tensor. The dimension of input_x must be no less than indices.shape[-1].
+        - **indices** (Tensor) - The index of input tensor whose data type is int32 or int64.
+          The rank must be at least 2.
+        - **update** (Tensor) - The tensor to update the input tensor, has the same type as input,
+          and update.shape should be equal to indices.shape[:-1] + input_x.shape[indices.shape[-1]:].
+
+    Outputs:
+        Tensor, has the same shape and type as `input_x`.
+
+    Raises:
+        TypeError: If dtype of `indices` is neither int32 nor int64.
+        ValueError: If length of shape of `input_x` is less than the last dimension of shape of `indices`.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
+        >>> indices = Tensor(np.array([[0, 0], [0, 0]]), mindspore.int32)
+        >>> update = Tensor(np.array([1.0, 2.2]), mindspore.float32)
+        >>> op = ops.TensorScatterAdd()
+        >>> output = op(input_x, indices, update)
+        >>> print(output)
+        [[ 3.1  0.3  3.6]
+         [ 0.4  0.5 -3.2]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize TensorScatterAdd"""
+        self.init_prim_io_names(inputs=['x', 'indices', 'value'], outputs=['y'])
+
+    def infer_shape(self, x_shape, indices_shape, value_shape):
+        if len(indices_shape) < 2:
+            raise ValueError("For 'TensorScatterAdd', the rank of the indices must > 2.")
+        update_shape = indices_shape[:-1] + x_shape[indices_shape[-1]:]
+        if update_shape != value_shape:
+            raise ValueError("For 'TensorScatterAdd', input value are not match with input indices.")
+        return x_shape
+
+    def infer_dtype(self, x_dtype, indices_dtype, value_dtype):
+        validator.check_tensor_dtype_valid('indices', indices_dtype, [mstype.int32, mstype.int64], self.name)
+        args = {"x": x_dtype, "value": value_dtype}
+        validator.check_tensors_dtypes_same_and_valid(args, (mstype.bool_,) + mstype.number_type, self.name)
+        return x_dtype
+
+
+class ScatterUpdate(_ScatterOpDynamic):
     r"""
     Updates tensor values by using input indices and value.
 
@@ -3576,7 +3648,7 @@ class ScatterNdUpdate(_ScatterNdOp):
         TypeError: If `use_locking` is not a bool.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> np_x = np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]])
@@ -3704,7 +3776,7 @@ class ScatterMin(_ScatterOp):
     """
 
 
-class ScatterAdd(_ScatterOp_Dynamic):
+class ScatterAdd(_ScatterOpDynamic):
     r"""
     Updates the value of the input tensor through the addition operation.
 
@@ -4816,7 +4888,7 @@ class ReverseSequence(PrimitiveWithInfer):
         TypeError: If `seq_dim` or `batch_dim` is not an int.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
@@ -5235,9 +5307,100 @@ class Range(PrimitiveWithCheck):
         validator.check_tensors_dtypes_same_and_valid(inputs, valid_dtypes, self.name)
 
     def infer_value(self, start_value, limit_value, delat_value):
+        """Infer the value of input for Range."""
         if start_value is not None and limit_value is not None and delat_value is not None:
             start = np.asscalar(start_value.asnumpy())
             limit = np.asscalar(limit_value.asnumpy())
             delat = np.asscalar(delat_value.asnumpy())
             return Tensor(np.arange(start, limit, delat), dtype=start_value.dtype)
         return None
+
+class MaskedSelect(PrimitiveWithCheck):
+    """
+    Returns a new 1-D Tensor which indexes the input tensor according to the boolean mask.
+
+    Inputs:
+        - **x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        - **mask** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+
+    Outputs:
+        Tensor, the shape of tensor is the same as `input_x`, :math:`(x_1, x_2, ..., x_R)`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1, 2, 3, 4]), mindspore.int64)
+        >>> mask = Tensor(np.array([1, 0, 1, 0]), mindspore.bool)
+        >>> output = ops.MaskedSelect()(x, mask)
+        >>> print(output)
+        [1 3]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['x', 'mask'], outputs=['output'])
+
+    def check_shape(self, x_shape, mask_shape):
+        get_broadcast_shape(x_shape, mask_shape, self.name)
+
+    def check_dtype(self, x_dtype, mask_dtype):
+        validator.check_tensor_dtype_valid('mask', mask_dtype, [mstype.bool_], self.name)
+
+class SearchSorted(PrimitiveWithInfer):
+    """
+    Find the indices from the innermost dimension of `sequence` such that the order of the innermost dimension
+    within `sequence` would be preserved when the corresponding values in `values` were inserted before the indices.
+
+    Args:
+        out_int32 (bool): Output datatype. Optional. If True, the output datatype will be int32;
+                          if False, the output datatype will be int64. Default is False.
+        right (bool): Search Strategy. Optional. If True, return the last suitable index found.
+                      If False, return the first such index. Default is False.
+
+    Inputs:
+        - **sequence** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R-1, x_R)` or `(x_1)`.
+                                  It must contain monitonically increasing sequence on the innermost dimension.
+        - **values** (Tensor) - The shape of tensor is : math:`(x_1, x_2, ..., x_R-1, x_S)`.
+
+    Outputs:
+        Tensor containing the indices from the innermost dimension of the input sequence such that,
+        if insert the corresponding value in the values tensor, the order of the tensor sequence would be preserved.
+        The shape of tensor is :math:`(x_1, x_2, ..., x_R-1, x_S)`,
+        whose datatype is int32 if out_int32 is True, otherwise int64, and shape is the same as the shape of values.
+
+    Raises:
+        ValueError: If `sequence` and `values` do not have proper shapes.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> sequence = Tensor(np.array([[0, 1, 3, 5, 7], [2, 4, 6, 8, 10]]), mindspore.float32)
+        >>> values = Tensor(np.array([[3, 6, 9], [3, 6, 9]]), mindspore.float32)
+        >>> output = ops.SearchSorted()(sequence, values)
+        >>> print(output)
+        [[2, 4, 5]
+         [1, 2, 4]]
+    """
+    @prim_attr_register
+    def __init__(self, out_int32=False, right=False):
+        """Initialize SearchSorted"""
+        self.out_int32 = validator.check_value_type("out_int32", out_int32, [bool], self.name)
+        self.right = validator.check_value_type("right", right, [bool], self.name)
+        self.init_prim_io_names(inputs=['sequence', 'values'], outputs=['positions'])
+
+    def infer_shape(self, sequence_shape, values_shape):
+        if len(sequence_shape) != 1 and sequence_shape[:-1] != values_shape[:-1]:
+            raise ValueError(f"Sequence should be 1 dimensional or has all but the last dimension matching "
+                             f" the dimensions of values, but got sequence's dimensions: {sequence_shape} "
+                             f"and values' dimensions: {values_shape}.")
+        return values_shape
+
+    def infer_dtype(self, sequence_dtype, values_dtype):
+        args = {"sequence_dtype": sequence_dtype, "values_dtype": values_dtype}
+        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
+        return mstype.tensor_type(mstype.int32) if self.out_int32 else mstype.tensor_type(mstype.int64)

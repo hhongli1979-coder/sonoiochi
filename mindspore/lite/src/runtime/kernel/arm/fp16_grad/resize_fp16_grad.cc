@@ -20,7 +20,6 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -78,7 +77,7 @@ int ResizeGradCPUKernelFp16::Execute(int task_id) {
   return RET_OK;
 }
 
-int ResizeFp16GradRun(void *cdata, int task_id) {
+int ResizeFp16GradRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto resize_grad_kernel = reinterpret_cast<ResizeGradCPUKernelFp16 *>(cdata);
   auto error_code = resize_grad_kernel->Execute(task_id);
   if (error_code != RET_OK) {
@@ -93,8 +92,7 @@ int ResizeGradCPUKernelFp16::Run() {
   size_t elem_number = out_tensors_.at(0)->ElementsNum();
   std::fill(out_addr, out_addr + elem_number, 0.f);
   int error_code =
-    static_cast<const lite::InnerContext *>(this->context_)
-                 ->thread_pool_->ParallelLaunch(ResizeFp16GradRun, this, 1);
+    static_cast<const lite::InnerContext *>(this->context_)->thread_pool_->ParallelLaunch(ResizeFp16GradRun, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "ResizeGradCPUKernelFp16 function error error_code[" << error_code << "]";
     return RET_ERROR;

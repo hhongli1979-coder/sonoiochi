@@ -15,12 +15,11 @@
  */
 
 #include "src/runtime/kernel/arm/fp32_grad/softmax_grad.h"
-#include <string.h>
+#include <cstring>
 #include <vector>
 #include "nnacl/fp32_grad/softmax_grad.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
@@ -69,7 +68,7 @@ int SoftmaxGradCPUKernel::Execute(int task_id) {
   return RET_OK;
 }
 
-int SoftmaxGradRun(void *cdata, int task_id) {
+int SoftmaxGradRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto softmax_kernel = reinterpret_cast<SoftmaxGradCPUKernel *>(cdata);
   auto error_code = softmax_kernel->Execute(task_id);
   if (error_code != RET_OK) {

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,7 +18,6 @@
 #include "src/runtime/kernel/arm/fp16_grad/dropout_fp16_grad.h"
 #include "nnacl/fp16_grad/dropout_grad.h"
 #include "schema/model_generated.h"
-#include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "nnacl/fp32_grad/dropout_parameter.h"
@@ -72,7 +71,7 @@ int DropoutGradCPUKernelFp16::Execute(int task_id) {
   return RET_OK;
 }
 
-int RunDropoutFp16Grad(void *cdata, int task_id) {
+int RunDropoutFp16Grad(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto dropout = reinterpret_cast<DropoutGradCPUKernelFp16 *>(cdata);
   auto error_code = dropout->Execute(task_id);
   if (error_code != RET_OK) {
@@ -84,7 +83,7 @@ int RunDropoutFp16Grad(void *cdata, int task_id) {
 
 int DropoutGradCPUKernelFp16::Run() {
   int error_code = static_cast<const lite::InnerContext *>(this->context_)
-                 ->thread_pool_->ParallelLaunch(RunDropoutFp16Grad, this, thread_count_);
+                     ->thread_pool_->ParallelLaunch(RunDropoutFp16Grad, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Dropout Grad function error error_code[" << error_code << "]";
     return RET_ERROR;

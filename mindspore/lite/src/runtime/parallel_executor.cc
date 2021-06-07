@@ -16,14 +16,13 @@
 
 #include <utility>
 #include "src/runtime/parallel_executor.h"
-#include "src/runtime/runtime_api.h"
 #include "src/lite_kernel_util.h"
 
 namespace mindspore::lite {
 ParallelExecutor::~ParallelExecutor() { delete thread_pool_; }
 int ParallelExecutor::Prepare(const std::vector<mindspore::kernel::LiteKernel *> &kernels,
                               const std::vector<Tensor *> &inputs, const std::vector<Tensor *> &outputs) {
-  thread_pool_ = InterThreadPool::CreateThreadPool(1, max_thread_num_, static_cast<BindMode>(NO_BIND));
+  thread_pool_ = InterThreadPool::CreateThreadPool(1, max_thread_num_);
   if (thread_pool_ == nullptr) {
     MS_LOG(ERROR) << "Memory error: fail to new ThreadPool";
     return RET_ERROR;
@@ -31,7 +30,7 @@ int ParallelExecutor::Prepare(const std::vector<mindspore::kernel::LiteKernel *>
   return RET_OK;
 }
 
-static int RunKernel(void *data, int index) {
+static int RunKernel(void *data, int index, float lhs_scale, float rhs_scale) {
   auto *executor = reinterpret_cast<ParallelExecutor *>(data);
   auto kernel = executor->GetReadyKernel(index);
   auto ret = kernel->Execute();

@@ -398,8 +398,9 @@ ShapeMap CheckAndConvertUtils::ConvertShapePtrToShapeMap(const BaseShapePtr &sha
   return shape_map;
 }
 
-abstract::ShapePtr CheckAndConvertUtils::GetTensorInputShape(const std::vector<AbstractBasePtr> &input_args,
-                                                             int64_t index, const std::string &prim_name) {
+abstract::ShapePtr CheckAndConvertUtils::GetTensorInputShape(const std::string &prim_name,
+                                                             const std::vector<AbstractBasePtr> &input_args,
+                                                             int64_t index) {
   auto abstract = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, index);
   MS_EXCEPTION_IF_NULL(abstract);
   auto base_shape = abstract->BuildShape();
@@ -412,9 +413,8 @@ abstract::ShapePtr CheckAndConvertUtils::GetTensorInputShape(const std::vector<A
   return shape;
 }
 
-void CheckAndConvertUtils::Check(const string &arg_name, int64_t arg_value, CompareEnum compare_type,
-                                 const string &value_name, int64_t value, const string &prim_name,
-                                 ExceptionType exception_type) {
+void CheckAndConvertUtils::Check(const string &arg_name, int64_t arg_value, CompareEnum compare_type, const string &,
+                                 int64_t value, const string &prim_name, ExceptionType exception_type) {
   auto iter = kCompareMap<float>.find(compare_type);
   if (iter == kCompareMap<float>.end()) {
     MS_EXCEPTION(NotExistsError) << "the compare type :" << compare_type << " is not in the compare map";

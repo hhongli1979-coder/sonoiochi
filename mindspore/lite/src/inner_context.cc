@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "src/inner_context.h"
+#include <algorithm>
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 #include "src/common/utils.h"
@@ -34,8 +35,10 @@ InnerContext::InnerContext(const Context *context) {
     this->device_list_.push_back(device_ctx);
   }
 #ifdef ENABLE_ARM
+#ifndef MS_COMPILE_IOS
   cpu_info_ = new CpuInfo;
   fp16_flag_ = cpu_info_->ArmIsSupportFp16();
+#endif
 #endif
 }
 
@@ -60,8 +63,10 @@ InnerContext::InnerContext(const Context *context, NPUManager *npu_manager) {
   }
   this->npu_manager_ = npu_manager;
 #ifdef ENABLE_ARM
+#ifndef MS_COMPILE_IOS
   cpu_info_ = new CpuInfo;
   fp16_flag_ = cpu_info_->ArmIsSupportFp16();
+#endif
 #endif
 }
 #endif
@@ -72,11 +77,16 @@ int InnerContext::Init() {
     return RET_NOT_SUPPORT;
   }
   if (this->thread_pool_ == nullptr && this->IsCpuEnabled()) {
-    thread_pool_ = InterThreadPool::CreateThreadPool(
-      1, this->thread_num_, static_cast<BindMode>(this->device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_));
+    thread_pool_ = InterThreadPool::CreateThreadPool(1, this->thread_num_);
     if (thread_pool_ == nullptr) {
       MS_LOG(ERROR) << "Create ThreadPool failed";
       return RET_NULL_PTR;
+    }
+    if (this->affinity_core_list_.empty()) {
+      thread_pool_->SetCpuAffinity(
+        static_cast<BindMode>(this->device_list_.front().device_info_.cpu_device_info_.cpu_bind_mode_));
+    } else {
+      thread_pool_->SetCpuAffinity(this->affinity_core_list_);
     }
   }
   if (this->allocator == nullptr) {
@@ -110,11 +120,14 @@ int InnerContext::Init() {
 
 InnerContext::~InnerContext() {
   if (this->thread_pool_ != nullptr) {
+    thread_pool_->SetCpuAffinity(static_cast<BindMode>(NO_BIND));
     delete thread_pool_;
     this->thread_pool_ = nullptr;
   }
 #ifdef ENABLE_ARM
+#ifndef MS_COMPILE_IOS
   delete cpu_info_;
+#endif
 #endif
 }
 
@@ -127,10 +140,25 @@ int InnerContext::IsValid() const {
     MS_LOG(ERROR) << "Not support device list more than 2.";
     return RET_NOT_SUPPORT;
   }
+  if (thread_num_ < 1) {
+    MS_LOG(ERROR) << "Thread num smaller than 1 is not allowed.";
+    return RET_NOT_SUPPORT;
+  }
+  if (!IsAllDeviceTypeValid()) {
+    MS_LOG(ERROR) << "Device type should be one of DT_CPU, DT_GPU or DT_NPU.";
+    return RET_NOT_SUPPORT;
+  }
+
   if (!IsUserSetCpu()) {
     MS_LOG(ERROR) << "CPU context should be set.";
     return RET_NOT_SUPPORT;
   }
+
+  if (IsCpuBindModeInvalid()) {
+    MS_LOG(ERROR) << "CPU bind mode should be one of NO_BIND, HIGHER_CPU or MID_CPU.";
+    return RET_NOT_SUPPORT;
+  }
+
 #ifndef SUPPORT_GPU
   if (IsUserSetGpu()) {
     MS_LOG(ERROR) << "GPU is not supported.";
@@ -194,6 +222,20 @@ bool InnerContext::IsProviderEnabled() const {
   return this->device_list_.end() !=
          std::find_if(this->device_list_.begin(), this->device_list_.end(),
                       [](const DeviceContext &device) { return !device.provider_.empty(); });
+}
+
+bool InnerContext::IsAllDeviceTypeValid() const {
+  return std::all_of(this->device_list_.begin(), this->device_list_.end(), [](const DeviceContext &device) {
+    return device.device_type_ >= DT_CPU && device.device_type_ <= DT_NPU;
+  });
+}
+
+bool InnerContext::IsCpuBindModeInvalid() const {
+  return this->device_list_.end() !=
+         std::find_if(this->device_list_.begin(), this->device_list_.end(), [](const DeviceContext &device) {
+           return device.device_type_ == DT_CPU && (device.device_info_.cpu_device_info_.cpu_bind_mode_ < NO_BIND ||
+                                                    device.device_info_.cpu_device_info_.cpu_bind_mode_ > MID_CPU);
+         });
 }
 
 bool InnerContext::IsUserSetCpu() const {

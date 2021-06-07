@@ -224,7 +224,7 @@ class SyncBatchNormGrad(PrimitiveWithInfer):
         return (x_type, scale_type, scale_type)
 
 
-class BiasAddGrad(PrimitiveWithInfer):
+class BiasAddGrad(Primitive):
     """Computes gradients of BiasAdd."""
 
     @prim_attr_register
@@ -236,13 +236,6 @@ class BiasAddGrad(PrimitiveWithInfer):
         if self.format == "NCDHW":
             self.format = "NCHW"
         self.add_prim_attr('data_format', self.format)
-
-    def infer_shape(self, d_output):
-        channel = d_output[-1] if self.format == "NHWC" else d_output[1]
-        return (channel,)
-
-    def infer_dtype(self, dout_dtype):
-        return dout_dtype
 
 
 class KLDivLossGrad(PrimitiveWithInfer):
@@ -448,7 +441,7 @@ class Conv3DBackpropFilter(PrimitiveWithInfer):
         return out
 
 
-class Conv2DBackpropFilter(Primitive):
+class Conv2DBackpropFilter(PrimitiveWithInfer):
     """
     Computes the gradients of convolution with respect to the filter.
 
@@ -506,6 +499,21 @@ class Conv2DBackpropFilter(Primitive):
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError("NHWC format only support in GPU target.")
         self.add_prim_attr('data_format', self.format)
+
+    def __infer__(self, doutput, x, w_size):
+        w_size_v = w_size['value']
+        validator.check_value_type('w_size', w_size_v, [tuple], self.name)
+        for i, dim_len in enumerate(w_size_v):
+            validator.check_value_type("w_size[%d]" % i, dim_len, [int], self.name)
+        args = {"x": x['dtype'], "doutput": doutput['dtype']}
+        validator.check_tensors_dtypes_same_and_valid(args, [mstype.int8, mstype.int32, mstype.float16, mstype.float32],
+                                                      self.name)
+        out = {
+            'value': None,
+            'shape': w_size_v,
+            'dtype': doutput['dtype'],
+        }
+        return out
 
 
 class DepthwiseConv2dNativeBackpropFilter(PrimitiveWithInfer):
@@ -1606,7 +1614,7 @@ class ReLU6Grad(PrimitiveWithInfer):
         return x_dtype
 
 
-class ReluGradV2(PrimitiveWithInfer):
+class ReluGradV2(Primitive):
     """Performs grad of ReLUV2 operation."""
 
     @prim_attr_register
@@ -1615,14 +1623,6 @@ class ReluGradV2(PrimitiveWithInfer):
 
     def __call__(self, gradients, mask):
         raise NotImplementedError
-
-    def infer_shape(self, gradients_shape, mask_shape):
-        return gradients_shape
-
-    def infer_dtype(self, gradients_dtype, mask_dtype):
-        validator.check_tensor_dtype_valid('gradients', gradients_dtype, mstype.number_type, self.name)
-        validator.check_tensor_dtype_valid('mask', mask_dtype, (mstype.uint8,), self.name)
-        return gradients_dtype
 
 
 class EluGrad(PrimitiveWithInfer):
@@ -2193,4 +2193,18 @@ class LRNGrad(PrimitiveWithInfer):
         return x
 
     def infer_shape(self, grads, x, y):
+        return x
+
+
+class MaskedSelectGrad(PrimitiveWithInfer):
+    """Computes gradient for MaskedSelect."""
+
+    @prim_attr_register
+    def __init__(self):
+        pass
+
+    def infer_shape(self, x, mask, grad):
+        return x
+
+    def infer_dtype(self, x, mask, grad):
         return x

@@ -1,0 +1,113 @@
+@startuml
+
+hide empty members
+hide empty fields
+hide stereotype
+
+title A class diagram of an optimal API
+
+
+rectangle "Data Handling" {
+    class Dataset
+    class MapOperation
+    class AlbumDataset
+}
+
+rectangle "Cells" as cells {
+    class CellBase
+    class ParameterCell
+    class OpCell
+    class LossCell
+    class Graph
+}
+
+rectangle "Optimizers" as "optmizer" {
+    class Optimizer
+    class Adam
+    class SGD
+}
+
+rectangle "Models and Serialization" {
+    class Model
+    class Serialization
+    class Trainer
+}
+
+abstract class CellBase {
+    type
+
+    Run() //use input parameter
+    std::vector<Tensor> operator[](const std::vector<Tensor>& input)
+}
+
+CellBase <|-- ParameterCell
+CellBase <|-- OpCell
+OpCell <|-- LossCell
+OpCell <|-- Graph
+
+
+class Graph {
+    std::vector<CellBase*> cells 
+    std::vector<Tensors*> tensors
+    GraphOperators().....
+    AddCell()
+    RemoveCell(cell)
+}
+Graph *-- CellBase 
+Graph *-- CellBase 
+
+
+
+class Optimizer {
+  Optimizer(Graph)
+  step()
+}
+Optimizer <|-- Adam
+Optimizer <|-- SGD
+
+class Model {
+    graph
+    implementation
+    Build(Graph)
+    GetGraph()
+    GetInputs()
+    GetOutputs()
+    Run(const std::vector<Tensor>& input) //Do only inference
+    Eval()
+    Train()
+}
+
+class Serialization {
+    LoadModel(filename, flags)
+    SaveModel(Model, filename, flags)
+}
+
+class Trainer {
+    Model
+    optimizer
+    Trainer(Model, optimizer)
+    Train(database, epoch, callbacks)
+    Evaluate(database, callbacks)
+}
+
+class Adam {
+    learning_rate
+    beta1
+    beta2
+    epsilon
+}
+class SGD {
+    learning_rate
+}
+
+abstract class Dataset {
+  ApplyMapOps(std::vector<MapOp*>)
+  GetNext()
+}
+
+Model <|-- hide1
+hide1 <|-- Dataset
+Dataset <|-- AlbumDataset
+hide hide1
+
+@enduml

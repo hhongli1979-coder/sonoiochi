@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "src/registry/register_kernel_impl.h"
-#include "src/registry/register_kernel.h"
+#include "include/registry/register_kernel.h"
 #include "include/errorcode.h"
 #include "src/common/version_manager.h"
 #include "src/common/log_adapter.h"
@@ -52,7 +52,8 @@ int RegistryKernelImpl::RegCustomKernel(const std::string &arch, const std::stri
       MS_LOG(ERROR) << "malloc custom kernel creator fail!provider: " << provider << ", arch: " << arch;
       return RET_ERROR;
     }
-    memset(reinterpret_cast<void *>(custom_kernel_creators_[provider][arch][type]), 0, data_type_length_ * sizeof(CreateKernel));
+    memset(reinterpret_cast<void *>(custom_kernel_creators_[provider][arch][type]), 0,
+           data_type_length_ * sizeof(CreateKernel));
   }
 
   int data_type_index = data_type - kNumberTypeBegin - 1;

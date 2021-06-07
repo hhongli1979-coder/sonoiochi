@@ -32,7 +32,6 @@
 #include "src/sub_graph_kernel.h"
 #include "src/train/train_populate_parameter.h"
 #include "src/train/train_populate_parameter_v0.h"
-#include "src/runtime/runtime_api.h"
 #include "src/executor.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/fp32_grad/convolution.h"
@@ -62,7 +61,7 @@ TrainSession::TrainSession() {
 
 int TrainSession::Init(const Context *context, const TrainCfg *train_cfg) {
   if (train_cfg != nullptr) {
-    train_cfg_ = *train_cfg;
+    cfg_ = *train_cfg;
   }
   return lite::LiteSession::Init(context);
 }
@@ -88,14 +87,30 @@ void TrainSession::RestoreOps(const std::vector<CreatorOp> &restore) {
   }
 }
 
-void TrainSession::AllocWorkSpace() {
+int TrainSession::AllocWorkSpace() {
   size_t workspace_size = 0;
+
   for (auto kernel : this->train_kernels_) {
     if (workspace_size < static_cast<kernel::InnerKernel *>(kernel->kernel())->workspace_size()) {
       workspace_size = static_cast<kernel::InnerKernel *>(kernel->kernel())->workspace_size();
     }
   }
-  mindspore::kernel::InnerKernel::AllocWorkspace(workspace_size);
+  workspace_ = malloc(workspace_size);
+  if (workspace_ == nullptr) {
+    MS_LOG(ERROR) << "cannot allocate " << workspace_size << " for workspace";
+    return RET_ERROR;
+  }
+  for (auto kernel : this->train_kernels_) {
+    static_cast<kernel::InnerKernel *>(kernel->kernel())->set_workspace(workspace_);
+  }
+  return RET_OK;
+}
+
+void TrainSession::FreeWorkSpace() {
+  free(workspace_);
+  for (auto kernel : this->train_kernels_) {
+    static_cast<kernel::InnerKernel *>(kernel->kernel())->FreeWorkspace();
+  }
 }
 
 int TrainSession::InitCallBack() {
@@ -148,7 +163,7 @@ int TrainSession::CompileGraph(lite::Model *model) { return lite::RET_ERROR; }
 int TrainSession::CompileTrainGraph(mindspore::lite::Model *model) {
   model_ = model;
   auto restore = ReplaceOps();
-  sched_cb_ =  std::make_unique<SchedulerCb>(sched_mix_precision_callback_);
+  sched_cb_ = std::make_unique<SchedulerCb>(sched_mix_precision_callback_);
   if (sched_cb_ == nullptr) {
     MS_LOG(ERROR) << "Failed to create SchedulerCb node";
     return RET_ERROR;
@@ -169,12 +184,16 @@ int TrainSession::CompileTrainGraph(mindspore::lite::Model *model) {
   CompileTrainOutputs();      // prepare outputs in train mode
   CompileEvalOutputs();       // prepare outputs in eval mode
   CompileInferenceKernels();  // Prepare a list of eval kernels
-  AllocWorkSpace();
+  ret = AllocWorkSpace();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "failed to allocate space";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
 TrainSession::~TrainSession() {
-  mindspore::kernel::InnerKernel::FreeWorkspace();
+  FreeWorkSpace();
   if (model_ != nullptr) {
     delete model_;
     model_ = nullptr;
@@ -182,7 +201,7 @@ TrainSession::~TrainSession() {
 }
 
 int TrainSession::ExecKernels(const KernelCallBack &before, const KernelCallBack &after,
-                              std::vector<kernel::LiteKernel *> run_kernels) {
+                              const std::vector<kernel::LiteKernel *> &run_kernels) {
   for (auto *kernel : run_kernels) {
     MS_ASSERT(nullptr != kernel);
     auto ret = kernel->Execute(before, after);
@@ -295,7 +314,7 @@ int TrainSession::MixPrecisionPostProcess(kernel::LiteKernel *kernel) {
 }
 
 int TrainSession::MixPrecisionExecKernels(const KernelCallBack &before, const KernelCallBack &after,
-                                          std::vector<kernel::LiteKernel *> run_kernels) {
+                                          const std::vector<kernel::LiteKernel *> &run_kernels) {
   float scale = cfg_.mix_precision_cfg_.loss_scale_;
   for (auto *kernel : run_kernels) {
     MS_ASSERT(nullptr != kernel);
@@ -346,8 +365,8 @@ int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &a
 
   // build out tensor
   this->outputs_.clear();
-  for (auto ms_tensors : output_node_map_) {
-    for (auto ms_tensor : ms_tensors.second) {
+  for (auto &ms_tensors : output_node_map_) {
+    for (auto &ms_tensor : ms_tensors.second) {
       auto lite_tensor = static_cast<lite::Tensor *>(ms_tensor);
       this->outputs_.push_back(lite_tensor);
     }
@@ -357,7 +376,7 @@ int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &a
     MS_LOG(ERROR) << "context is null";
     return lite::RET_NULL_PTR;
   }
-  auto run_kernels = (train_mode_) ? train_kernels_ : inference_kernels_;
+  auto &run_kernels = (train_mode_) ? train_kernels_ : inference_kernels_;
   if (context_->IsCpuFloat16Enabled()) {
     ret = MixPrecisionExecKernels(before, after, run_kernels);
   } else {
@@ -386,7 +405,7 @@ int TrainSession::Train() {
   // shift kernels to train mode
   train_mode_ = true;
   virtual_batch_idx_ = 0;
-  for (auto kernel : this->train_kernels_) {
+  for (auto &kernel : this->train_kernels_) {
     MS_ASSERT(nullptr != kernel);
     auto ret = kernel->Train();
     if (ret != RET_OK) {
@@ -405,7 +424,7 @@ int TrainSession::Eval() {
   // shift kernels to eval mode
   train_mode_ = false;
   virtual_batch_idx_ = 0;
-  for (auto kernel : this->train_kernels_) {
+  for (auto &kernel : this->train_kernels_) {
     MS_ASSERT(kernel != nullptr);
     auto ret = kernel->Eval();
     if (ret != RET_OK) {
@@ -638,7 +657,7 @@ bool TrainSession::IsLossKernel(const kernel::LiteKernel *kernel) const {
           kernel->type() == schema::PrimitiveType_SmoothL1LossGrad ||
           kernel->type() == schema::PrimitiveType_SigmoidCrossEntropyWithLogits ||
           kernel->type() == schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad) ||
-         kernel->name().find(train_cfg_.loss_name_) != std::string::npos;
+         kernel->name().find(cfg_.loss_name_) != std::string::npos;
 }
 
 bool TrainSession::IsGradKernel(const kernel::LiteKernel *kernel) const {
@@ -659,8 +678,9 @@ bool TrainSession::IsBN(kernel::LiteKernel *kernel) const {
           (kernel->type() == schema::PrimitiveType_FusedBatchNorm));
 }
 
-int TrainSession::Export(const std::string &file_name, ModelType model_type, QuantType quant_type, FormatType format) {
-  if (format != FT_FLATBUFFER) {
+int TrainSession::Export(const std::string &file_name, ModelType model_type, QuantizationType quant_type,
+                         FormatType format) {
+  if (format != FT_FLATBUFFERS) {
     MS_LOG(ERROR) << "Currently only flatbuffer format is supported";
     return RET_ERROR;
   }
@@ -690,8 +710,8 @@ int TrainSession::Export(const std::string &file_name, ModelType model_type, Qua
 }
 }  // namespace lite
 
-session::TrainSession *session::TrainSession::CreateSession(const std::string &fn, const lite::Context *context,
-                                                            bool train_mode, const lite::TrainCfg *cfg) {
+session::LiteSession *session::LiteSession::CreateTrainSession(const std::string &fn, const lite::Context *context,
+                                                               bool train_mode, const lite::TrainCfg *cfg) {
   if (cfg != nullptr) {
     // test legal configuration
     if (cfg->mix_precision_cfg_.loss_scale_ <= 0) {
@@ -699,7 +719,7 @@ session::TrainSession *session::TrainSession::CreateSession(const std::string &f
       return nullptr;
     }
   }
-  auto session = new (std::nothrow) lite::TrainSession(cfg);
+  auto session = std::make_unique<lite::TrainSession>();
   if (session == nullptr) {
     MS_LOG(ERROR) << "create session failed";
     return nullptr;
@@ -708,7 +728,6 @@ session::TrainSession *session::TrainSession::CreateSession(const std::string &f
   auto ret = session->Init(context, cfg);
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "init session failed";
-    delete session;
     return nullptr;
   }
 
@@ -720,14 +739,12 @@ session::TrainSession *session::TrainSession::CreateSession(const std::string &f
   auto *model = mindspore::lite::Model::Import(filename.c_str());
   if (model == nullptr) {
     MS_LOG(ERROR) << "create model for train session failed " << filename;
-    delete session;
     return nullptr;
   }
 
   ret = session->CompileTrainGraph(model);
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "Compiling Train Graph session failed";
-    delete session;
     return nullptr;
   }
 
@@ -738,11 +755,10 @@ session::TrainSession *session::TrainSession::CreateSession(const std::string &f
   }
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "Could not switch to Train Modei " << train_mode;
-    delete session;
     return nullptr;
   }
 
-  return session;
+  return session.release();
 }
 
 }  // namespace mindspore

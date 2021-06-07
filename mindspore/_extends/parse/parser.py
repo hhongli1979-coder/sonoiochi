@@ -101,14 +101,13 @@ def get_parse_method_of_class(obj, parse_method=None):
     method_name = None
     if parse_method is not None:
         method_name = parse_method
-    else:
-        if isinstance(obj, nn.Cell):
-            if obj.enable_hook:
-                if context.get_context("mode") == context.GRAPH_MODE:
-                    raise ValueError("The graph mode does not support hook function.")
-                method_name = "_hook_construct"
-            else:
-                method_name = "construct"
+    elif isinstance(obj, nn.Cell):
+        if obj.enable_hook:
+            if context.get_context("mode") == context.GRAPH_MODE:
+                raise ValueError("The graph mode does not support hook function.")
+            method_name = "_hook_construct"
+        else:
+            method_name = "construct"
     if method_name is not None:
         if hasattr(obj, method_name):
             method = getattr(obj, method_name)
@@ -165,7 +164,7 @@ def resolve_symbol(namespace, symbol):
             resolve_ = convert_object_map.get(resolve_)
             logger.debug("convert resolve = %r", resolve_)
             if resolve_ == NO_IMPLEMENT:
-                raise NotImplementedError("not implemented for ", str(symbol))
+                raise NotImplementedError(f"Not support for `{symbol}`")
     except Exception as e:
         if isinstance(e, NotImplementedError):
             raise e
@@ -249,7 +248,7 @@ def get_obj_type(obj):
     else:
         # here for ndarray, just print its shape (in case of the array to large and print many data in screen)
         is_ndarray = type(obj).__name__ == 'ndarray' and hasattr(obj, 'shape')
-        raise TypeError(f'Invalid object with type `{type(obj)}` and {"shape" if is_ndarray else "value"} '
+        raise TypeError(f'Not support for this object with type `{type(obj)}` and {"shape" if is_ndarray else "value"} '
                         f'`{obj.shape if is_ndarray else obj}`.')
     return obj_type
 

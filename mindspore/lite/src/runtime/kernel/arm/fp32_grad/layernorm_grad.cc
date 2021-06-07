@@ -23,9 +23,8 @@
 #include "nnacl/fp32_grad/layernormgrad_parameter.h"
 #include "nnacl/errorcode.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -90,7 +89,7 @@ int LayerNormGradCPUKernel::Execute(int task_id) {
   return RET_OK;
 }
 
-int LayerNormGradRun(void *cdata, int task_id) {
+int LayerNormGradRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   MS_ASSERT(cdata != nullptr);
   auto ln_kernel = reinterpret_cast<LayerNormGradCPUKernel *>(cdata);
   auto error_code = ln_kernel->Execute(task_id);

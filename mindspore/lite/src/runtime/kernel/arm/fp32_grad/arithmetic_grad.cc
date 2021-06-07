@@ -20,15 +20,13 @@
 #include "nnacl/fp32_grad/reduce_grad.h"
 #include "nnacl/fp32_grad/arithmetic_grad.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
-
 int ArithmeticGradCPUKernel::Init() {
   auto dx1 = out_tensors_[0];
   auto dx2 = out_tensors_[1];
@@ -215,7 +213,7 @@ int ArithmeticGradCPUKernel::Execute(int task_id) {
   return RET_OK;
 }
 
-int ArithmeticGradRun(void *cdata, int task_id) {
+int ArithmeticGradRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   MS_ASSERT(cdata != nullptr);
   auto Arithmetic_kernel = reinterpret_cast<ArithmeticGradCPUKernel *>(cdata);
   auto error_code = Arithmetic_kernel->Execute(task_id);
@@ -240,7 +238,7 @@ kernel::InnerKernel *CpuArithmeticGradFp32KernelCreator(const std::vector<lite::
                                                         const std::vector<lite::Tensor *> &outputs,
                                                         OpParameter *opParameter, const lite::Context *ctx,
                                                         const kernel::KernelKey &desc) {
-  MS_ASSERT(nullptr != opParameter);
+  MS_ASSERT(opParameter != nullptr);
   if (opParameter == nullptr) {
     return nullptr;
   }

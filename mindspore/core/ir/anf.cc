@@ -36,7 +36,10 @@ CNode::CNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_gra
       inputs_(inputs),
       stop_gradient_(false),
       output_value_(std::make_pair(nullptr, "")),
-      input_tensor_num_(-1) {}
+      input_tensor_num_(-1) {
+  primal_attrs_ = PrimalAttrManager::GetInstance().GetCurrentPrimalAttr();
+  primal_debug_infos_ = PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo();
+}
 
 // Check if CNode is an apply with the specific Primitive.
 bool CNode::IsApply(const PrimitivePtr &value) const {
@@ -453,8 +456,9 @@ std::string GetCNodeTarget(const AnfNodePtr &node) {
     return GetAttrTarget(primitive, att_target, attr_input, primitive_target, default_target);
   }
   if (IsPrimitiveCNode(node, prim::kPrimDepend)) {
+    const size_t depend_node_inputs_num = 3;
     auto &inputs = cnode->inputs();
-    if (inputs.size() >= 3) {
+    if (inputs.size() >= depend_node_inputs_num) {
       size_t use_index = 1;
       if (!inputs[use_index]->isa<CNode>()) {
         use_index = 2;
@@ -464,8 +468,9 @@ std::string GetCNodeTarget(const AnfNodePtr &node) {
       }
     }
   } else if (IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
+    const size_t update_state_node_inputs_num = 3;
     auto &inputs = cnode->inputs();
-    if (inputs.size() >= 3 && !IsPrimitiveCNode(inputs[2], prim::kPrimMakeTuple)) {
+    if (inputs.size() >= update_state_node_inputs_num && !IsPrimitiveCNode(inputs[2], prim::kPrimMakeTuple)) {
       return GetCNodeTarget(inputs[2]);
     }
   } else if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {

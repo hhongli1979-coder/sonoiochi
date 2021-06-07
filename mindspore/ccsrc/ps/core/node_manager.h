@@ -54,7 +54,7 @@ class NodeManager {
 
   // When initializing nodes, the initial number of nodes will be assigned to the total number of nodes.
   void InitNode();
-  int NextRankId(const RegisterMessage &register_message);
+  uint32_t NextRankId(const RegisterMessage &register_message);
 
   void UpdateHeartbeat(const std::string &node_id);
   bool CheckNodesScaluOutState();
@@ -66,22 +66,42 @@ class NodeManager {
   void CheckClusterTimeout();
   void AddFinishNode(const std::string &finish_message);
 
+  // After the scheduler receives the scale_out_done node, it will save this node.
+  void AddScaleOutDoneNode(const std::string &node_id);
+  // After the scheduler receives the scale_in_done node, it will save this node.
+  void AddScaleInDoneNode(const std::string &node_id);
+
   // When workers and servers registered to scheduler, the scheduler will collect the number of registered
   // nodes and Determine whether the registered number of worker and server is equal to total_node_num_.
-  bool CheckRegisterNum();
+  bool IsAllNodesRegistered();
   // When workers and servers send a finish message to the scheduler, the scheduler will collect the number of
   // finish nodes and Determine whether the finished nodes are equal to total_node_num_.
-  bool CheckFinishNum();
+  bool IsAllNodesFinished();
+
+  // When workers and servers send a scale_out_done message to the scheduler, the scheduler will collect the number of
+  // nodes and Determine whether the nodes are equal to total_node_num_.
+  bool IsAllNodesScaleOutDone();
+  // When workers and servers send a scale_in_done message to the scheduler, the scheduler will collect the number of
+  // nodes and Determine whether the nodes are equal to total_node_num_.
+  bool IsAllNodesScaleInDone();
 
   std::unordered_map<std::string, NodeInfo> &nodes_info();
 
   void set_total_node_num(const int32_t &node_num);
   const int32_t &total_node_num();
+  void set_worker_num(const int32_t &worker_num);
+  void set_server_num(const int32_t &server_num);
+  int32_t worker_num() const;
+  int32_t server_num() const;
 
   void UpdateNodeState(const NodeState &state);
   void UpdateClusterState(const ClusterState &state);
   NodeState GetNodeState();
   ClusterState GetClusterState();
+
+  // When the scheduler receives the scale out or scale in message, the metadata needs to be reset, because all nodes
+  // will re-register.
+  void ResetMetadata();
 
  private:
   std::mutex node_mutex_;
@@ -107,6 +127,12 @@ class NodeManager {
   std::unordered_map<std::string, NodeInfo> timeout_nodes_info_;
   std::unordered_set<std::string> finish_nodes_id_;
 
+  // The scheduler aggregates scale_out_done messages from workers/servers
+  std::unordered_set<std::string> scale_out_done_nodes_id_;
+  // The scheduler aggregates scale_in_done messages from workers/servers
+  std::unordered_set<std::string> scale_in_done_nodes_id_;
+
+  // Cluster metadata information can be dynamically changed
   std::unique_ptr<ClusterMetadata> meta_data_;
 
   NodeState node_state_;

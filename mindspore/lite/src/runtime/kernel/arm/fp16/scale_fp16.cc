@@ -15,12 +15,11 @@
  */
 
 #include "src/runtime/kernel/arm/fp16/scale_fp16.h"
-#include <string.h>
+#include <cstring>
 #include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 #include "src/runtime/kernel/arm/fp16/common_fp16.h"
 #include "nnacl/fp16/scale_fp16.h"
 #include "nnacl/fp16/cast_fp16.h"
@@ -31,7 +30,6 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_ScaleFusion;
 
 namespace mindspore::kernel {
-
 int ScaleFp16CPUKernel::InitScaleOffset() {
   auto scale_tensor = in_tensors_.at(1);
   malloc_scale_ = scale_tensor->data_type() == kNumberTypeFloat32;
@@ -86,7 +84,7 @@ int ScaleFp16CPUKernel::Scale(int task_id) {
   return RET_OK;
 }
 
-int ScaleFp16Run(void *cdata, int task_id) {
+int ScaleFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto scale = reinterpret_cast<ScaleFp16CPUKernel *>(cdata);
   auto ret = scale->Scale(task_id);
   if (ret != RET_OK) {

@@ -17,14 +17,20 @@
  */
 
 #include "abstract/primitive_infer_map.h"
-
 #include <map>
 #include <string>
 #include <vector>
+#include "ops/exp.h"
+#include "ops/log.h"
+#include "ops/reciprocal.h"
 #include "ops/real_div.h"
 #include "ops/add.h"
+#include "ops/equal.h"
+#include "ops/not_equal.h"
+#include "ops/neg.h"
 #include "abstract/abstract_function.h"
 #include "abstract/infer_functions.h"
+#include "ops/tile.h"
 
 namespace mindspore {
 namespace abstract {
@@ -90,12 +96,14 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimCacheSwapTable, {InferImplCacheSwapTable, nullptr, true}},
     {prim::kPrimUpdateCache, {InferImplUpdateCache, nullptr, true}},
     {prim::kPrimComputeAccidentalHits, {InferImplComputeAccidentalHits, nullptr, true}},
+    {prim::kPrimDynamicStitch, {InferImplDynamicStitch, nullptr, true}},
     {prim::kPrimPadAndShift, {InferImplPadAndShift, nullptr, true}},
     {prim::kPrimDynamicShape, {InferImplDynamicShape, nullptr, true}},
     {prim::kPrimMapUniform, {InferImplMapUniform, nullptr, true}},
     {prim::kPrimSplit, {InferImplSplit, nullptr, true}},
     {prim::kPrimSequenceMask, {InferImplSequenceMask, nullptr, true}},
     {prim::kPrimSort, {InferImplSort, nullptr, true}},
+    {prim::kPrimMaskedSelect, {InferImplMaskedSelect, nullptr, true}},
     // Structure
     {prim::kPrimMakeTuple, {InferImplMakeTuple, nullptr, true}},
     {prim::kPrimMakeList, {InferImplMakeList, nullptr, true}},
@@ -123,7 +131,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimBiasAdd, {InferImplBiasAdd, nullptr, true}},
     {prim::kPrimBpropCut, {InferImplBpropCut, nullptr, true}},
     {prim::kPrimDropout, {InferImplDropout, nullptr, true}},
-    {prim::kPrimDropoutGenMask, {InferImplDropoutGenMask, nullptr, true}},
     {prim::kPrimSparseApplyFtrl, {InferImplSparseApplyFtrl, nullptr, true}},
     {prim::kPrimSparseApplyProximalAdagrad, {InferImplSparseApplyProximalAdagrad, nullptr, true}},
     {prim::kPrimSGD, {InferImplSGD, nullptr, true}},
@@ -164,6 +171,8 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     // Comm Ops
     {prim::kPrimAllSwap, {InferImplAllSwap, nullptr, true}},
     {prim::kPrimMemCpyAsync, {InferImplMemCpyAsync, nullptr, true}},
+    {prim::kPrimFusedPushWeight, {nullptr, nullptr, true}},
+    {prim::kPrimFusedPullWeight, {nullptr, nullptr, true}},
   };
   return prim_eval_implement_map;
 }
@@ -174,8 +183,13 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimAdd, {ops::AddInfer, nullptr, false}},
     {prim::kPrimSqrtGrad, {InferImplSqrtGrad, nullptr, true}},
     {prim::kPrimSub, {InferImplSub, nullptr, false}},
+    {prim::kPrimNeg, {ops::NegInfer, nullptr, false}},
     {prim::kPrimEqual, {InferImplEqual, nullptr, true}},
-    {prim::kPrimTile, {InferImplTile, nullptr, false}},
+    {prim::kPrimTile, {ops::TileInfer, nullptr, true}},
+    {prim::kPrimEqual, {ops::EqualInfer, nullptr, true}},
+    {prim::kPrimNotEqual, {ops::NotEqualInfer, nullptr, true}},
+    {prim::kPrimLog, {ops::LogInfer, nullptr, true}},
+    {prim::kPrimReciprocal, {ops::ReciprocalInfer, nullptr, true}},
     {prim::kPrimReduceSum, {InferImplReduceFunc, nullptr, true}},
     {prim::kPrimReduceMean, {InferImplReduceFunc, nullptr, true}},
     {prim::kPrimReduceAll, {InferImplReduceFunc, nullptr, true}},
@@ -185,6 +199,7 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimBiasAddGrad, {InferImplBiasAddGrad, nullptr, true}},
     {prim::kPrimReduceScatter, {InferImplReduceScatter, nullptr, true}},
     {prim::kPrimCast, {InferImplCast, nullptr, true}},
+    {prim::kPrimExp, {ops::ExpInfer, nullptr, true}},
     {prim::kPrimExpandDims, {InferImplExpandDims, nullptr, true}},
     {prim::kPrimAllReduce, {InferImplAllReduce, nullptr, true}},
     {prim::kPrimBroadcast, {InferImplBroadcast, nullptr, true}},

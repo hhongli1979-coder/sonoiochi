@@ -90,8 +90,8 @@ void TbeUtils::SaveJsonInfo(const std::string &json_name, const std::string &inf
 void TbeUtils::LoadCache() {
   static bool has_load = false;
   if (!has_load) {
-    KernelMeta *bin_map = KernelMeta::GetInstance();
-    if (bin_map != nullptr && !bin_map->ReadIndex(kCceKernelMeta)) {
+    auto bin_map = KernelMeta::GetInstance();
+    if (!bin_map->ReadIndex(kCceKernelMeta)) {
       MS_LOG(INFO) << "Cache initialize failed[" << kCceKernelMeta << "]";
     }
     has_load = true;
@@ -216,13 +216,14 @@ bool KernelMeta::ReadIndex(const std::string &bin_dir) {
     dir = opendir(bin_dir.c_str());
   }
   struct dirent *entry;
+  constexpr size_t SUFFIX_LENS = 5;
   while ((entry = readdir(dir)) != nullptr) {
     string bin_dir_tmp = bin_dir;
     std::string cce_json = entry->d_name;
-    if (cce_json.length() <= 5) {
+    if (cce_json.length() <= SUFFIX_LENS) {
       continue;
     }
-    std::string suffix = cce_json.substr(cce_json.length() - 5);
+    std::string suffix = cce_json.substr(cce_json.length() - SUFFIX_LENS);
     if (suffix != kJsonSuffix) {
       continue;
     }

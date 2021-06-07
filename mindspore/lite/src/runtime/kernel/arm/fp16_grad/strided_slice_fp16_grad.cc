@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,7 +22,6 @@
 #include "nnacl/fp16_grad/strided_slice_grad.h"
 #include "src/ops/populate/strided_slice_populate.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -112,7 +111,7 @@ void StridedSliceGradCPUKernelFp16::FillOutputDim() {
 
 int StridedSliceGradCPUKernelFp16::ReSize() { return RET_OK; }
 
-int StridedSliceFp16GradImpl(void *cdata, int task_id) {
+int StridedSliceFp16GradImpl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   MS_ASSERT(cdata != nullptr);
   auto slice = reinterpret_cast<StridedSliceGradCPUKernelFp16 *>(cdata);
   auto error_code = slice->Execute(task_id);
@@ -125,7 +124,7 @@ int StridedSliceFp16GradImpl(void *cdata, int task_id) {
 
 int StridedSliceGradCPUKernelFp16::Run() {
   int error_code = static_cast<const lite::InnerContext *>(this->context_)
-                 ->thread_pool_->ParallelLaunch(StridedSliceFp16GradImpl, this, 1);
+                     ->thread_pool_->ParallelLaunch(StridedSliceFp16GradImpl, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Strided slice error error_code[" << error_code << "]";
     return RET_ERROR;

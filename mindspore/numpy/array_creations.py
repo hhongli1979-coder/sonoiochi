@@ -1277,15 +1277,15 @@ def meshgrid(*xi, sparse=False, indexing='xy'):
             grids.append(ravel(x))
     ndim = len(grids)
 
-    Cartesian = indexing == 'xy'
+    cartesian = indexing == 'xy'
     shape_out = ()
     for i in range(len(grids)):
-        grid_index = _index(i, ndim, cartesian=Cartesian)
+        grid_index = _index(i, ndim, cartesian=cartesian)
         shape_out += (F.shape(grids[grid_index])[0],)
 
     res = []
     for i, x in enumerate(grids):
-        grid_index = _index(i, ndim, cartesian=Cartesian)
+        grid_index = _index(i, ndim, cartesian=cartesian)
         shape_expanded = _expanded_shape(ndim, shape_out[grid_index], grid_index)
         x = x.reshape(shape_expanded)
         if not sparse:
@@ -1294,11 +1294,11 @@ def meshgrid(*xi, sparse=False, indexing='xy'):
     return res
 
 
-class nd_grid:
+class NdGrid:
     """
     Construct a multi-dimensional "meshgrid".
 
-    ``grid = nd_grid()`` creates an instance which will return a mesh-grid
+    ``grid = NdGrid()`` creates an instance which will return a mesh-grid
     when indexed.
     If instantiated with an argument of ``sparse=True``, the mesh-grid is
     open (or not fleshed out) so that only one-dimension of each
@@ -1349,9 +1349,9 @@ class nd_grid:
         return res
 
 
-class MGridClass(nd_grid):
+class MGridClass(NdGrid):
     """
-    mgrid is an :class:`nd_grid` instance with ``sparse=False``.
+    mgrid is an :class:`NdGrid` instance with ``sparse=False``.
 
     The dimension and number of the output arrays are equal to the number
     of indexing dimensions. If the step length is not a complex number,
@@ -1397,9 +1397,9 @@ class MGridClass(nd_grid):
         super(MGridClass, self).__init__(sparse=False)
 
 
-class OGridClass(nd_grid):
+class OGridClass(NdGrid):
     """
-    ogrid is an :class:`nd_grid` instance with ``sparse=True``.
+    ogrid is an :class:`NdGrid` instance with ``sparse=True``.
 
     The dimension and number of the output arrays are equal to the number
     of indexing dimensions. If the step length is not a complex number,
@@ -2060,6 +2060,10 @@ def histogram_bin_edges(a, bins=10, range=None, weights=None): # pylint: disable
             not provided, `range` is simply ``(a.min(), a.max())``. Values outside
             the range are ignored. The first element of the range must be less than
             or equal to the second.
+        weights(Union[int, float, bool, list, tuple, Tensor], optional):  An array of weights,
+            of the same shape as `a`. Each value in `a` only contributes its associated weight
+            towards the bin count (instead of 1). This is currently not used by any of the bin
+            estimators, but may be in the future.
 
     Returns:
         Tensor, the edges to pass into `histogram`.
@@ -2076,6 +2080,11 @@ def histogram_bin_edges(a, bins=10, range=None, weights=None): # pylint: disable
         >>> print(np.histogram_bin_edges(arr, bins=2))
         [0.  2.5 5. ]
     """
+    a = _to_tensor(a)
+    if weights is not None:
+        weights = _to_tensor(weights)
+        if F.shape(a) != F.shape(weights):
+            _raise_value_error('weights should have the same shape as a')
     if isinstance(bins, (tuple, list, Tensor)):
         bins = _to_tensor(bins)
         if F.rank(bins) != 1:
@@ -2084,12 +2093,15 @@ def histogram_bin_edges(a, bins=10, range=None, weights=None): # pylint: disable
     if isinstance(bins, str):
         # linspace does not support Tensor for num
         _raise_unimplemented_error('string value for `bins` not implemented')
-    a = _to_tensor(a).ravel().astype(mstype.float32)
+    a = a.ravel().astype(mstype.float32)
     if range is None:
         start = F.reduce_min(a)
         end = F.reduce_max(a)
     else:
-        start, end = _to_tensor(*range)
+        start, end = range
+        if start > end:
+            _raise_value_error('max must be larger than min in range parameter')
+        start, end = _to_tensor(start, end)
     no_range = (end - start) == 0
     start = where(no_range, start - 0.5, start)
     end = where(no_range, end + 0.5, end)

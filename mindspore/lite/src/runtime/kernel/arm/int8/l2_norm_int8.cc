@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "src/runtime/kernel/arm/int8/l2_norm_int8.h"
-#include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 
@@ -49,7 +48,7 @@ int L2NormInt8CPUKernel::Init() {
   return ReSize();
 }
 
-int L2NormInt8Run(void *cdata, int task_id) {
+int L2NormInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<L2NormInt8CPUKernel *>(cdata);
   kernel->DoExecute(task_id);
   return lite::RET_OK;

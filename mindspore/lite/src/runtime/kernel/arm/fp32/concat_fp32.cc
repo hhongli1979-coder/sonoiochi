@@ -18,7 +18,7 @@
 #include "src/kernel_registry.h"
 #include "schema/model_generated.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -58,7 +58,7 @@ int ConcatCPUKernel::DoConcat(int task_id) {
   return RET_OK;
 }
 
-int ConcatRun(void *cdata, int task_id) {
+int ConcatRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto concat_kernel = reinterpret_cast<ConcatCPUKernel *>(cdata);
   auto error_code = concat_kernel->DoConcat(task_id);
   if (error_code != RET_OK) {
