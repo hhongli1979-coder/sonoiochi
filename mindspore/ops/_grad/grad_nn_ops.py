@@ -166,6 +166,39 @@ def get_bprop_extract_image_patches(self):
     return bprop
 
 
+@bprop_getters.register(inner.Col2im)
+def get_bprop_col2im(self):
+    """Grad definition for `Col2im` operation."""
+    padding = [self.padding[0], self.padding[0], self.padding[1], self.padding[1]]
+    im2col = inner.Im2col(kernel_size=self.kernel_size,
+                          stride=self.stride,
+                          dilation=self.dilation,
+                          padding_mode="pad",
+                          padding=padding)
+
+    def bprop(x, output_size, out, dout):
+        dx = im2col(dout)
+        return dx, zeros_like(output_size)
+
+    return bprop
+
+
+@bprop_getters.register(inner.Im2col)
+def get_bprop_im2col(self):
+    """Grad definition for `Col2im` operation."""
+    padding = [self.padding[0], self.padding[2]]
+    col2im = inner.Col2im(kernel_size=self.kernel_size,
+                          stride=self.stride,
+                          dilation=self.dilation,
+                          padding=padding)
+
+    def bprop(x, out, dout):
+        dx = col2im(dout)
+        return (dx,)
+
+    return bprop
+
+
 @bprop_getters.register(P.DepthwiseConv2dNative)
 def get_bprop_depthwise_conv2d_native(self):
     """Grad definition for `DepthwiseConv2dNative` operation."""

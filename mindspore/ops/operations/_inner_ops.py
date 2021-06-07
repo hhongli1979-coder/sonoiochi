@@ -114,6 +114,150 @@ class ExtractImagePatches(PrimitiveWithInfer):
         return input_x
 
 
+def _check_tuple_with_non_negative_int(arg_value, arg_name, prim_name, tuple_len=2):
+    validator.check_value_type(arg_name, arg_value, (int, tuple, list), prim_name)
+    if (isinstance(arg_value, tuple) or isinstance(arg_value, list)) and len(arg_value) != tuple_len:
+        raise ValueError(f"when {prim_name} attr {arg_name} is a tuple, it must be composed of {tuple_len} int")
+    if isinstance(arg_value, int):
+        arg_value = [arg_value for _ in range(tuple_len)]
+    for item in arg_value:
+        validator.check_non_negative_int(item, arg_name, prim_name)
+    return arg_value
+
+
+class Col2im(PrimitiveWithInfer):
+    r"""
+    Combines patches to images. It is contrary to unfold operation.
+
+    The input tensor must be a 3-D tensor.
+
+    Args:
+        kernel_size (Union[tuple[int], list[int]]): The size of sliding window, must be a tuple or a list of integers,
+            and the format is [ksize_row, ksize_col].
+        stride (Union[tuple[int], list[int]]): Distance between the centers of the two consecutive patches,
+            must be a tuple or list of int, and the format is [stride_row, stride_col].
+        dilation (Union[tuple[int], list[int]]): In each extracted patch, the gap between the corresponding dimension
+            pixel positions, must be a tuple or a list of integers, and the format is [rate_row, rate_col].
+        padding (Union[tuple[int], list[int]]): The type of padding algorithm.
+
+    Inputs:
+        - **input_x** (Tensor) - A 4-D tensor whose shape is [in_batch, in_depth, in_row, in_col] and
+            data type is number.
+        - **output_size** (Union[tuple[int], list[int]]) - The size of sliding window, must be a tuple or a list of
+            integers, and the format is [N, C, output_size_h, output_size_w].
+
+    Outputs:
+        Tensor, a 4-D tensor whose data type is same as `input_x`,
+        and the shape is [N, C, output_size_h, output_size_w].
+
+        .. math::
+
+            L=\prod_{d}\left[\frac{\text { output_size }[d]+2 \times \text { padding }[d]-\operatorname{dilation}[d]
+            \times(\text { kernel_size }[d]-1)-1}{\operatorname{stride}[d]}+1\right],
+
+    Raises:
+        TypeError: If `ksizes`, `strides` or `rates` is not a int, tuple or list.
+        ValueError: If the second and third element of `ksizes`, `strides` or `rates` is less than 1.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> net = Col2im(ksizes=[2, 2], strides=[1, 1], dilation=[1, 1], padding=[0, 0])
+        >>> input_x = Tensor(np.ones([4, 2, 4, 12]), dtype=mstype.float32)
+        >>> output_size = Tensor(np.array([4, 5]), dtype=mstype.int32)
+        >>> output = net(input_x, output_size)
+        >>> print(output.shape)
+        (4, 2, 4, 5)
+    """
+
+    @prim_attr_register
+    def __init__(self, kernel_size, stride=1, dilation=1, padding=0):
+        self.init_prim_io_names(inputs=['x', 'output_size'], outputs=['y'])
+        self.kernel_size = _check_tuple_with_non_negative_int(kernel_size, "kernel_size", self.name)
+        self.add_prim_attr("kernel_size", self.kernel_size)
+
+        self.stride = _check_tuple_with_non_negative_int(stride, "stride", self.name)
+        self.add_prim_attr("stride", self.stride)
+
+        self.dilation = _check_tuple_with_non_negative_int(dilation, "dilation", self.name)
+        self.add_prim_attr("dilation", self.dilation)
+
+        self.padding = _check_tuple_with_non_negative_int(padding, "padding", self.name)
+        self.add_prim_attr("padding", self.padding)
+
+
+class Im2col(PrimitiveWithInfer):
+    r"""
+        Combines patches to images. It is contrary to unfold operation.
+
+        The input tensor must be a 4-D tensor.
+
+        Args:
+            output_size (Union[int, tuple[int], list[int]]) - The size of sliding window, must be a tuple or a list of
+                integers, and the format is [output], [output_size_h, output_size_w].
+            ksizes (Union[int, tuple[int], list[int]]): The size of sliding window, must be a int, tuple or list,
+                and the format is ksize, [ksize_row, ksize_col].
+            strides (Union[int, tuple[int], list[int]]): Distance between the centers of the two consecutive patches,
+                must be a int, tuple or list, and the format is stride,
+                [ksize_row, ksize_col].
+            rates (Union[int, tuple[int], list[int]]): In each extracted patch, the gap between the corresponding dimension
+                pixel positions, must be a int, tuple or list, and the format is
+                rate, [rate_row, rate_col].
+            padding (Union[int, tuple[int], list[int]]): The type of padding algorithm. it must be a int, tuple or list and
+               format is padding, [padding_h, padding_w], currently only support 0. Default: 0
+
+        Inputs:
+            - **input_x** (Tensor) - A 4-D tensor whose shape is [in_batch, in_depth, in_row, in_col] and
+              data type is number.
+
+        Outputs:
+            Tensor, a 4-D tensor whose data type is same as `input_x`,
+            and the shape is [N, C, output_size_h, output_size_w].
+
+            .. math::
+
+                L=\prod_{d}\left[\frac{\text { output_size }[d]+2 \times \text { padding }[d]-\operatorname{dilation}[d]
+                \times(\text { kernel_size }[d]-1)-1}{\operatorname{stride}[d]}+1\right],
+
+        Raises:
+            TypeError: If `ksizes`, `strides` or `rates` is neither a tuple nor list.
+            ValueError: When shape of `ksizes`, `strides` or `rates` is 4 but format not (1, x_row, x_col, 1).
+            ValueError: If the second and third element of `ksizes`, `strides` or `rates` is less than 1. And padding not 0.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> net = Im2col(ksizes=[2, 3], strides=[1, 1], dilation=[1, 1], padding=[0, 0])
+            >>> image = Tensor(np.ones([2, 5, 3, 4]), dtype=mstype.float32)
+            >>> output = net(image)
+            >>> print(output.shape)
+            (2, 30, 2, 2)
+        """
+
+
+    @prim_attr_register
+    def __init__(self, kernel_size, stride=1, dilation=1, padding_mode="pad", padding=0):
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+        self.kernel_size = _check_tuple_with_non_negative_int(kernel_size, "kernel_size", self.name)
+        self.add_prim_attr("ksizes", self.kernel_size)
+
+        self.stride = _check_tuple_with_non_negative_int(stride, "stride", self.name)
+        self.add_prim_attr("strides", self.stride)
+
+        self.dilation = _check_tuple_with_non_negative_int(dilation, "dilation", self.name)
+        self.add_prim_attr("dilations", self.dilation)
+
+        self.padding_mode = padding_mode.lower()
+        if self.padding_mode not in ("valid", "same", "pad"):
+            raise ValueError("padding mode should be is 'valid', 'same' or 'pad'.")
+        self.add_prim_attr("padding_mode", self.padding_mode)
+
+        self.padding = _check_tuple_with_non_negative_int(padding, "padding", self.name, tuple_len=4)
+        self.add_prim_attr("pads", self.padding)
+
+
 class Range(PrimitiveWithInfer):
     r"""
     Creates a sequence of numbers.
