@@ -77,16 +77,17 @@ int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
     return ret;
   }
 
-#ifdef SUBGRAPH_SPLIT
-  auto search_sub_graph =
-    SearchSubGraph(context_, src_model_, this->src_tensors_, &(this->op_parameters_), this->graph_output_node_indexes_);
-  bool offline_parallel_enable = src_model_->all_nodes_.front()->device_type_ != kDefaultDeviceType;
-  if (offline_parallel_enable) {
-    search_sub_graph.SubGraphSplitByOffLineParallel();
-  } else {
+  if (context_->enable_parallel_) {
+    auto search_sub_graph =
+      SearchSubGraph(context_, src_model_, src_tensors_, &op_parameters_, &graph_output_node_indexes_);
     search_sub_graph.SubGraphSplitByOutput();
+    bool offline_parallel_enable = src_model_->all_nodes_.front()->device_type_ != kDefaultDeviceType;
+    if (offline_parallel_enable) {
+      search_sub_graph.SubGraphSplitByOffLineParallel();
+    } else {
+      search_sub_graph.SubGraphSplitByOutput();
+    }
   }
-#endif
 
   ret = ScheduleSubGraphToKernels(kMainSubGraphIndex, dst_kernels, nullptr, nullptr);
   op_parameters_.clear();
@@ -742,7 +743,7 @@ int Scheduler::ConstructSubGraphs(std::vector<kernel::LiteKernel *> src_kernel,
     (*is_kernel_finish)[kernel] = false;
   }
   while (true) {
-    std::vector<kernel::LiteKernel *> head_kernels;
+    std::vector<kernel::LiteKernel *> head_kernels; /* support one-head-kernel in subgraph */
     auto head_kernel_iter = std::find_if(src_kernel.begin(), src_kernel.end(), [&](const kernel::LiteKernel *kernel) {
       auto kernel_inputs = kernel->in_kernels();
       if ((*is_kernel_finish)[kernel]) {

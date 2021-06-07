@@ -68,28 +68,20 @@ class SearchSubGraph {
 
  public:
   SearchSubGraph(const InnerContext *context, Model *model, std::vector<lite::Tensor *> *src_tensors,
-                 const std::map<int, OpParameter *> *op_parameters, std::vector<size_t> output_nodes)
-      : context_(context), src_tensors_(src_tensors), op_parameters_(op_parameters) {
-    output_nodes_.insert(output_nodes_.end(), output_nodes.begin(), output_nodes.end());
-    node_list_ = model->all_nodes_;
-    model_ = reinterpret_cast<LiteModel *>(model);
-    major_dt_ = DT_CPU;
-    minor_dt_ = DT_CPU;
-    if (context_->IsNpuEnabled()) {
-      major_dt_ = DT_NPU;
-    } else if (context_->IsGpuEnabled()) {
-      major_dt_ = DT_GPU;
-    }
-  }
+                 const std::map<int, OpParameter *> *op_parameters, std::vector<size_t> *output_nodes);
   ~SearchSubGraph() = default;
 
  public:
   void SubGraphSplitByOutput();
+  void SubGraphSplitByMiddle();
   void SubGraphSplitByOffLineParallel();
 
  private:
+  void InitSearchSubGraphByOutput();
+  void InitSearchSubGraphByMiddle();
+
+ private:
   void InitSearchTensor();
-  void InitSearchSubGraph();
   void InitSearchParallelSubGraph();
   void ConvertSubGraphToModel();
   void InsertNode(uint32_t index, Subgraph *subgraph);
@@ -105,13 +97,13 @@ class SearchSubGraph {
            std::vector<bool> *cor_group);
 
  private:
+  std::vector<size_t> *output_nodes_ = nullptr;
   const InnerContext *context_ = nullptr;
-  LiteModel *model_ = nullptr;
   std::vector<lite::Tensor *> *src_tensors_ = nullptr;
   const std::map<int, OpParameter *> *op_parameters_ = nullptr;
+  LiteModel *model_ = nullptr;
   std::vector<Tensor> tensors_;
   std::vector<Subgraph> sub_graphs_;
-  std::vector<size_t> output_nodes_;
   std::vector<Model::Node *> node_list_;
   DeviceType major_dt_;
   DeviceType minor_dt_;
