@@ -61,11 +61,13 @@ constexpr auto kDropout3D = "Dropout3D";
 constexpr auto kMaskedSelect = "MaskedSelect";
 constexpr auto kMaskedSelectGrad = "MaskedSelectGrad";
 constexpr auto kDynamicStitch = "DynamicStitch";
+constexpr auto kBroadcastGradientArgs = "BroadcastGradientArgs";
 constexpr auto kSearchSorted = "SearchSorted";
 const std::set<std::string> kCustAiCpuKernelOps{kIdentity, kMaskedSelect, kMaskedSelectGrad, kDynamicStitch,
                                                 kSearchSorted};
 const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable, kSubAndFilter,
-                                            kPadAndShift, kDropout3D,      kDropout2D};
+                                            kPadAndShift, kDropout3D,      kDropout2D,
+                                            kBroadcastGradientArgs};
 
 struct AicpuParamHead {
   uint32_t length;         // Total length: include cunstom message
