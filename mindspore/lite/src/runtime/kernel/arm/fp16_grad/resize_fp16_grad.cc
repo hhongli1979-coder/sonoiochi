@@ -77,7 +77,7 @@ int ResizeGradCPUKernelFp16::Execute(int task_id) {
   return RET_OK;
 }
 
-int ResizeFp16GradRun(void *cdata, int task_id) {
+int ResizeFp16GradRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto resize_grad_kernel = reinterpret_cast<ResizeGradCPUKernelFp16 *>(cdata);
   auto error_code = resize_grad_kernel->Execute(task_id);
   if (error_code != RET_OK) {

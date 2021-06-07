@@ -86,7 +86,7 @@ int PoolingGradCPUKernelFp16::Execute(int task_id) {
   return RET_OK;
 }
 
-int PoolingFp16GradImpl(void *cdata, int task_id) {
+int PoolingFp16GradImpl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   MS_ASSERT(cdata != nullptr);
   auto pooling = reinterpret_cast<PoolingGradCPUKernelFp16 *>(cdata);
   auto error_code = pooling->Execute(task_id);

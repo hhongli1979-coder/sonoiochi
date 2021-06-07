@@ -72,7 +72,7 @@ int BiasGradCPUKernelFp16::Execute(int task_id) {
   return RET_OK;
 }
 
-int BiasGradFp16Run(void *cdata, int task_id) {
+int BiasGradFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto bias_kernel = reinterpret_cast<BiasGradCPUKernelFp16 *>(cdata);
   auto error_code = bias_kernel->Execute(task_id);
   if (error_code != RET_OK) {

@@ -138,7 +138,7 @@ int ConvolutionGradInputCPUKernelFp16::Execute(int task_id) {
   return RET_OK;
 }
 
-int ConvolutionGradInputFp16Run(void *cdata, int task_id) {
+int ConvolutionGradInputFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   MS_ASSERT(cdata != nullptr);
   auto convinput_kernel = reinterpret_cast<ConvolutionGradInputCPUKernelFp16 *>(cdata);
   auto error_code = convinput_kernel->Execute(task_id);

@@ -84,7 +84,7 @@ int LayerNormGradCPUKernelFp16::Execute(int task_id) {
   return RET_OK;
 }
 
-int LayerNormF16GradRun(void *cdata, int task_id) {
+int LayerNormF16GradRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   MS_ASSERT(cdata != nullptr);
   auto ln_kernel = reinterpret_cast<LayerNormGradCPUKernelFp16 *>(cdata);
   auto error_code = ln_kernel->Execute(task_id);

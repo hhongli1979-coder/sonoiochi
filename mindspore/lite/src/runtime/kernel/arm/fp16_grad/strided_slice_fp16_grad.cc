@@ -111,7 +111,7 @@ void StridedSliceGradCPUKernelFp16::FillOutputDim() {
 
 int StridedSliceGradCPUKernelFp16::ReSize() { return RET_OK; }
 
-int StridedSliceFp16GradImpl(void *cdata, int task_id) {
+int StridedSliceFp16GradImpl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   MS_ASSERT(cdata != nullptr);
   auto slice = reinterpret_cast<StridedSliceGradCPUKernelFp16 *>(cdata);
   auto error_code = slice->Execute(task_id);

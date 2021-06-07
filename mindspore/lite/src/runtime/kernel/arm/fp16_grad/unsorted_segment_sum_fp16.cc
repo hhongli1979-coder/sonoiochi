@@ -55,7 +55,7 @@ int UnsortedSegmentSumCPUKernelFp16::Init() {
 
 int UnsortedSegmentSumCPUKernelFp16::ReSize() { return RET_OK; }
 
-int UnsortedSegmentSumFp16Run(void *cdata, int task_id) {
+int UnsortedSegmentSumFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   MS_ASSERT(cdata != nullptr);
   auto kernel = reinterpret_cast<UnsortedSegmentSumCPUKernelFp16 *>(cdata);
   auto error_code = kernel->Execute(task_id);
