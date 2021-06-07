@@ -21,6 +21,7 @@ file(GLOB_RECURSE CORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
   "ir/*.cc"
   "utils/*.cc"
   "load_mindir/*.cc"
+  "crypto/*.cc"
   )
 
 file(GLOB_RECURSE PROTO_FILE RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "proto/*.proto")
@@ -47,4 +48,8 @@ endif()
 
 if(USE_GLOG)
   target_link_libraries(mindspore_core PRIVATE mindspore::glog)
+endif()
+
+if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
+    target_link_libraries(mindspore_core PRIVATE mindspore::crypto -pthread)
 endif()

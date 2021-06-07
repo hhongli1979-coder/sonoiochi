@@ -92,6 +92,8 @@ class Flags : public virtual mindspore::lite::FlagParser {
   bool trainModel = false;
   std::vector<std::string> pluginsPath;
   bool disableFusion = false;
+  std::string dec_key = "";
+  std::string dec_mode = "AES-GCM";
 };
 
 bool CheckOfflineParallelConfig(const std::string &file, std::vector<int64_t> *compute_rates,

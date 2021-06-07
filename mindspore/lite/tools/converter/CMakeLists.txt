@@ -8,6 +8,7 @@ set(CCSRC_SRC
         )
 
 include(${TOP_DIR}/cmake/external_libs/glog.cmake)
+include(${TOP_DIR}/cmake/external_libs/openssl.cmake)
 include_directories(${TOP_DIR}/mindspore/ccsrc/backend/kernel_compiler/cpu)
 
 file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
