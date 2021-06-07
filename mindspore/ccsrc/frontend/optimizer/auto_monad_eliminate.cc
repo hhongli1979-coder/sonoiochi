@@ -85,6 +85,11 @@ std::vector<std::vector<size_t>> SplitGroup(const std::vector<AnfNodePtr> &topos
         if (IsPrimitiveCNode(node, prim::kPrimLoad)) {
           return false;
         }
+        // if Call/Switch/SwitchLayer, do not replace load.
+        if (IsPrimitiveCNode(node, prim::kPrimCall) || IsPrimitiveCNode(node, prim::kPrimSwitch) ||
+            IsPrimitiveCNode(node, prim::kPrimSwitchLayer)) {
+          return true;
+        }
         auto cnode = node->cast<CNodePtr>();
         auto &inputs = cnode->inputs();
         return std::any_of(inputs.begin(), inputs.end(),
@@ -108,7 +113,7 @@ std::vector<std::vector<size_t>> SplitGroup(const std::vector<AnfNodePtr> &topos
 // ...
 // b = Load(para1, u2)
 // u3 = UpdateState(u2, b)
-//==>
+// ==>
 // delete the UpdateState
 void DeleteLoadUserUpdateState(const FuncGraphManagerPtr &manager, const AnfNodePtr &load_user) {
   const auto &update_state_cnode = load_user->cast<CNodePtr>();

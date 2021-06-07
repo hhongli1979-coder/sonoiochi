@@ -19,6 +19,7 @@
 #include <iomanip>
 #include <iostream>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <vector>
 #include <utility>
@@ -26,7 +27,7 @@
 #include "minddata/dataset/core/type_id.h"
 
 #include "utils/ms_utils.h"
-#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/core/cv_tensor.h"
@@ -38,6 +39,7 @@
 #include "minddata/dataset/core/pybind_support.h"
 namespace py = pybind11;
 #endif
+
 #include "minddata/dataset/core/tensor_shape.h"
 
 namespace mindspore {
@@ -259,6 +261,10 @@ Status Tensor::CreateFromByteList(const dataengine::BytesList &bytes_list, const
 #endif
 
 Status Tensor::CreateFromFile(const std::string &path, std::shared_ptr<Tensor> *out) {
+  Path file(path);
+  if (file.IsDirectory()) {
+    RETURN_STATUS_UNEXPECTED("Invalid file found: " + path + ", should be file, but got directory.");
+  }
   std::ifstream fs;
   fs.open(path, std::ios::binary | std::ios::in);
   CHECK_FAIL_RETURN_UNEXPECTED(!fs.fail(), "Fail to open file: " + path);
@@ -443,6 +449,13 @@ void Tensor::Print(std::ostream &out) const {
     out << "[Data area is null]";
   }
 }
+
+void Tensor::PrintData(std::ostream &out) const {
+  if (data_) {
+    PrintRecursive(out, 0, std::vector<dsize_t>{});
+  }
+}
+
 Status Tensor::AllocateBuffer(const dsize_t &length) {
   RETURN_UNEXPECTED_IF_NULL(data_allocator_);
   if (data_ == nullptr) {
@@ -614,6 +627,17 @@ Status Tensor::GetBufferInfo(Tensor *t, py::buffer_info *out) {
   return Status::OK();
 }
 #endif
+
+Status Tensor::to_json(nlohmann::json *out_json) {
+  nlohmann::json args;
+  args["shape"] = shape_.ToString();
+  args["type"] = type_.ToString();
+  std::stringstream ss;
+  this->PrintData(ss);
+  args["data"] = ss.str();
+  *out_json = args;
+  return Status::OK();
+}
 
 template <typename T>
 Status Tensor::GetItemAt(T *o, const std::vector<dsize_t> &index) const {
@@ -910,24 +934,24 @@ Status Tensor::GetSliceOption(const SliceOption &slice_option, const int32_t &sl
 Status Tensor::Slice(std::shared_ptr<Tensor> *out, const std::vector<SliceOption> slice_options_) {
   std::vector<SliceOption> converted_slice_objects;
 
-  for (int i = 0; i < slice_options_.size(); i++) {
-    SliceOption slice_option = slice_options_[i];
+  for (int k = 0; k < slice_options_.size(); k++) {
+    SliceOption slice_option = slice_options_[k];
 
     if (slice_option.all_) {
-      mindspore::dataset::Slice slice = mindspore::dataset::Slice(shape_[i]);
+      mindspore::dataset::Slice slice = mindspore::dataset::Slice(shape_[k]);
       converted_slice_objects.push_back(SliceOption(slice));
       continue;
     }
 
     SliceOption slice_option_item(false);
-    RETURN_IF_NOT_OK(GetSliceOption(slice_option, i, &slice_option_item));
+    RETURN_IF_NOT_OK(GetSliceOption(slice_option, k, &slice_option_item));
     converted_slice_objects.emplace_back(slice_option_item);
   }
 
   // partial slices, pass in the rest
   if (slice_options_.size() != Rank()) {
-    for (int i = slice_options_.size(); i < Rank(); i++) {
-      mindspore::dataset::Slice slice = mindspore::dataset::Slice(0, shape_[i]);
+    for (int j = slice_options_.size(); j < Rank(); j++) {
+      mindspore::dataset::Slice slice = mindspore::dataset::Slice(0, shape_[j]);
       converted_slice_objects.emplace_back(SliceOption(slice));
     }
   }

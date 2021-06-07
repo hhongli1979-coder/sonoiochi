@@ -24,6 +24,7 @@ import json
 import math
 import os
 import signal
+import stat
 import time
 import uuid
 import multiprocessing
@@ -50,16 +51,20 @@ import mindspore.dataset.transforms.py_transforms as py_transforms
 from . import samplers
 from .iterators import DictIterator, TupleIterator, DummyIterator, check_iterator_cleanup, _set_iterator_cleanup, \
     ITERATORS_LIST, _unset_iterator_cleanup
+from .queue import _SharedQueue
 from .validators import check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, \
-    check_rename, check_numpyslicesdataset, check_device_send, \
-    check_take, check_project, check_imagefolderdataset, check_mnist_cifar_dataset, check_manifestdataset, \
-    check_tfrecorddataset, check_vocdataset, check_cocodataset, check_celebadataset, check_minddataset, \
-    check_generatordataset, check_sync_wait, check_zip_dataset, check_add_column, check_textfiledataset, check_concat, \
-    check_random_dataset, check_split, check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset, \
-    check_paddeddataset, check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send
-from ..core.config import get_callback_timeout, _init_device_info
+    check_rename, check_numpyslicesdataset, check_device_send, check_take, check_project, check_imagefolderdataset, \
+    check_mnist_cifar_dataset, check_manifestdataset, check_tfrecorddataset, check_vocdataset, check_cocodataset, \
+    check_celebadataset, check_minddataset, check_generatordataset, check_sync_wait, check_zip_dataset, \
+    check_add_column, check_textfiledataset, check_concat, check_random_dataset, check_split, \
+    check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset, check_paddeddataset, \
+    check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send
+from ..core.config import get_callback_timeout, _init_device_info, get_enable_shared_mem, get_num_parallel_workers, \
+    get_prefetch_size, get_dynamic_columns
 from ..core.datatypes import mstype_to_detype, mstypelist_to_detypelist
 from ..core.validator_helpers import replace_none
+from ..core.py_util_helpers import ExceptionHandler
+from ..transforms.py_transforms_util import FuncWrapper
 
 try:
     context = import_module("mindspore.context")
@@ -69,7 +74,41 @@ except ModuleNotFoundError:
 
 class Shuffle(str, Enum):
     GLOBAL: str = "global"
-    FILES: str = "file"
+    FILES: str = "files"
+    INFILE: str = "infile"
+
+
+ShuffleToShuffleMode = {Shuffle.FILES: cde.ShuffleMode.FILES,
+                        Shuffle.GLOBAL: cde.ShuffleMode.GLOBAL,
+                        Shuffle.INFILE: cde.ShuffleMode.INFILE}
+
+
+def shuffle_to_shuffle_mode(shuffle):
+    """class Shuffle Enum to int"""
+    shuffle_mode = cde.ShuffleMode.GLOBAL  # Global shuffle
+    if not isinstance(shuffle, Shuffle):
+        if shuffle is None or shuffle:
+            shuffle_mode = cde.ShuffleMode.GLOBAL  # Global shuffle
+        else:
+            shuffle_mode = cde.ShuffleMode.FALSE  # No shuffle
+    else:
+        shuffle_mode = ShuffleToShuffleMode[shuffle]
+    return shuffle_mode
+
+
+def shuffle_to_bool(shuffle):
+    """class Shuffle Enum to bool"""
+    shuffle_bool = True
+    if not isinstance(shuffle, Shuffle):
+        if shuffle is None:
+            shuffle_bool = None
+        elif shuffle:
+            shuffle_bool = True
+        else:
+            shuffle_bool = False
+    else:
+        shuffle_bool = True
+    return shuffle_bool
 
 
 @check_zip
@@ -120,6 +159,25 @@ def _get_operator_process():
     return op_process, fetched_all
 
 
+def _set_dataset_permissions(file_name, num_files):
+    """
+    set saved dataset files' permissions to 600
+    the rule of dataset filenames should be the same as those in C++.
+    """
+    num_digits = len(str(num_files - 1))
+    if num_files == 1:
+        paths = [file_name]
+    else:
+        paths = ["{}{}".format(file_name, str(x).rjust(num_digits, '0')) for x in range(num_files)]
+
+    for item in paths:
+        if os.path.exists(item):
+            os.chmod(item, stat.S_IRUSR | stat.S_IWUSR)
+            index_file = item + ".db"
+            if os.path.exists(index_file):
+                os.chmod(index_file, stat.S_IRUSR | stat.S_IWUSR)
+
+
 class Dataset:
     """
     Abstract class to represent a dataset in DataEngine's data pipeline.
@@ -157,6 +215,9 @@ class Dataset:
         self._num_classes = None
         self._repeat_count = None
         self._class_indexing = None
+        self.min_shapes = None
+        self.max_shapes = None
+        self.dynamic_shapes = None
         self._sync = False
 
     def create_ir_tree(self):
@@ -207,9 +268,8 @@ class Dataset:
                 for d in item.children:
                     temp.append(d)
                     op_name[str(d)] = operator_id
-                    if isinstance(d, GeneratorDataset) and d.sample_fn:
-                        if d.sample_fn.pid:
-                            generator_process[operator_id] = [d.num_parallel_workers, set(d.sample_fn.pid)]
+                    if isinstance(d, GeneratorDataset) and d.sample_fn and d.sample_fn.pid:
+                        generator_process[operator_id] = [d.num_parallel_workers, set(d.sample_fn.pid)]
 
             operator_id = operator_id + 1
             return process_name(temp, operator_id)
@@ -1290,7 +1350,8 @@ class Dataset:
             1. To save the samples in order, set dataset's shuffle to False and num_files to 1.
             2. Before calling the function, do not use batch operator, repeat operator or data augmentation operators
                with random attribute in map operator.
-            3. Can not save number type tensor whose shape is dynamic.
+            3. When array dimension is variable, one-dimensional arrays or
+               multi-dimensional arrays with variable dimension 0 are supported.
             4. Mindrecord does not support DE_UINT64, multi-dimensional DE_UINT8(drop dimension) nor
                multi-dimensional DE_STRING.
 
@@ -1309,6 +1370,7 @@ class Dataset:
         runtime_context.AssignConsumer(consumer)
 
         consumer.Save()
+        _set_dataset_permissions(file_name, num_files)
         del api_tree
 
     @check_tuple_iterator
@@ -1433,7 +1495,7 @@ class Dataset:
         runtime_context.AssignConsumer(getter)
         return getter, runtime_context, api_tree
 
-    def _init_size_getter(self):
+    def __init_size_getter(self):
         """
         Get pipeline information.
         """
@@ -1495,10 +1557,86 @@ class Dataset:
             int, number of batches.
         """
         if self.dataset_size is None:
-            runtime_getter = self._init_size_getter()
+            runtime_getter = self.__init_size_getter()
             self.dataset_size = runtime_getter[0].GetDatasetSize(False)
             self.close_pool()
         return self.dataset_size
+
+    def get_dynamic_min_max_shape(self):
+        """
+        Get dynamic information of source data.
+
+        Returns:
+            lists, min_shapes, max_shapes, dynamic_shapes of source data.
+        """
+        # Assume data1 shape is dynamic, data2 shape is fix
+        # {"data1": [batch_size, None, feat_len], "data2": [batch_size, feat_len]}
+        dynamic_columns = get_dynamic_columns()
+        if not dynamic_columns:
+            raise RuntimeError("dynamic_columns is not set, call set_dynamic_columns() first.")
+
+        if self.min_shapes is not None and self.max_shapes is not None and self.dynamic_shapes is not None:
+            return self.min_shapes, self.max_shapes, self.dynamic_shapes
+
+        logger.warning("Calculating dynamic shape of input data, this will take a few minutes...")
+
+        # ["data1", "data2"]
+        dataset_columns = self.get_col_names()
+        for column in dynamic_columns:
+            if column not in dataset_columns:
+                raise RuntimeError("dynamic column [" + column + "] does not match any column in dataset: " +
+                                   str(dataset_columns))
+
+        # Shape[1] of data1 is variable
+        # {"data1": {(batch_size, 100, feat_len), (16, 200, 83)}, "data2": {(batch_size, feat_len)}}
+        column_shape_set = {col: set() for col in dataset_columns}
+        dataset_size_counter = 0
+        for data in self.create_dict_iterator(num_epochs=1, output_numpy=True):
+            dataset_size_counter += 1
+            for col in data.keys():
+                if col in dynamic_columns:
+                    shape_mismatch = "dynamic column [" + col + "] with shape " + str(dynamic_columns[col]) + \
+                    " does not match dataset column [" + col + "] with shape " + str(list(data[col].shape))
+                    if data[col].ndim != len(dynamic_columns[col]):
+                        raise RuntimeError(shape_mismatch)
+                    for dim in range(len(dynamic_columns[col])):
+                        if dynamic_columns[col][dim] is not None and dynamic_columns[col][dim] != data[col].shape[dim]:
+                            raise RuntimeError(shape_mismatch)
+                column_shape_set[col].add(tuple(data[col].shape))
+
+        # we get dataset_size after dryrun
+        self.dataset_size = dataset_size_counter
+
+        min_shapes, max_shapes, dynamic_shapes = list(), list(), list()
+        for col, shape_set in column_shape_set.items():
+            if len(shape_set) > 1:
+                if col not in dynamic_columns:
+                    raise RuntimeError("column [" + col + "] has dynamic shape but not set by set_dynamic_columns()" +
+                                       ", shapes of [" + col + "]: " + str(list(shape_set)))
+                shape_npy = np.array(list(shape_set))
+                max_shape = shape_npy.max(axis=0)
+                min_shape = shape_npy.min(axis=0)
+
+                # Set min shape to 1 due to unknown shuffle
+                min_shape = np.where(np.equal(dynamic_columns[col], None), 1, min_shape)
+                # Set dynamic dim to -1 for ME
+                dynamic_shape = np.where(np.equal(dynamic_columns[col], None), -1, dynamic_columns[col])
+
+                max_shapes.append(max_shape.tolist())
+                min_shapes.append(min_shape.tolist())
+                dynamic_shapes.append(dynamic_shape.tolist())
+            else:
+                # Also append fix shape to keep order of column shape
+                if col in dynamic_columns:
+                    logger.warning("column [" + col + "] has no dynamic shape but set by set_dynamic_columns()")
+                fix_shape = list(list(shape_set)[0])
+                max_shapes.append(fix_shape)
+                min_shapes.append(fix_shape)
+                dynamic_shapes.append(fix_shape)
+        self.min_shapes = min_shapes
+        self.max_shapes = max_shapes
+        self.dynamic_shapes = dynamic_shapes
+        return self.min_shapes, self.max_shapes, self.dynamic_shapes
 
     def num_classes(self):
         """
@@ -1638,8 +1776,8 @@ class SourceDataset(Dataset):
         self.shard_id = replace_none(shard_id, 0)
 
         if shuffle is not None and not isinstance(shuffle, (bool, Shuffle)):
-            raise TypeError(
-                "shuffle must be of boolean or enum of 'Shuffle' values like 'Shuffle.GLOBAL' or 'Shuffle.FILES'.")
+            raise TypeError("shuffle must be of boolean or enum of 'Shuffle' values like 'Shuffle.GLOBAL' or "
+                            "'Shuffle.FILES' or 'Shuffle.INFILE'.")
 
         self.shuffle_flag = 2  # Global shuffle
         if not isinstance(shuffle, Shuffle):
@@ -1652,6 +1790,8 @@ class SourceDataset(Dataset):
                 self.shuffle_flag = 2  # Global shuffle
             elif shuffle == Shuffle.FILES:
                 self.shuffle_flag = 1  # Files shuffle
+            elif shuffle == Shuffle.INFILE:
+                self.shuffle_flag = 3  # Infile shuffle
 
     def parse(self, children=None):
         raise NotImplementedError("Dataset has to implement parse method.")
@@ -1713,6 +1853,7 @@ class MappableDataset(SourceDataset):
         self.sampler = samplers.select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
 
     def add_sampler(self, new_sampler):
+        """ add a sampler """
         # note: By adding a sampler, the sampled IDs will flow to new_sampler
         # after first passing through the current samplers attached to this dataset.
         self.dataset_size = None
@@ -1897,12 +2038,14 @@ class BatchDataset(Dataset):
             same).
         pad_info (dict, optional): Whether to perform padding on selected columns. pad_info={"col1":([224,224],0)}
             will pad column with name "col1" to a tensor of size [224,224] and fill the missing with 0.
+        max_rowsize(int, optional): Maximum size of row in MB that is used for shared memory allocation to copy
+            data between processes.  This is only used if python_multiprocessing is set to True (default 16 MB).
 
     """
 
     def __init__(self, input_dataset, batch_size, drop_remainder=False, num_parallel_workers=None, per_batch_map=None,
                  input_columns=None, output_columns=None, column_order=None, pad_info=None,
-                 python_multiprocessing=False):
+                 python_multiprocessing=False, max_rowsize=16):
         super().__init__(children=input_dataset, num_parallel_workers=num_parallel_workers)
 
         if BatchDataset._is_ancestor_of_repeat(input_dataset):
@@ -1928,6 +2071,7 @@ class BatchDataset(Dataset):
         self.python_multiprocessing = python_multiprocessing
         self.process_pool = None
         self.hook = None
+        self.max_rowsize = max_rowsize
 
     def parse(self, children=None):
         return cde.BatchNode(children[0], self.batch_size, self.drop_remainder, self.pad, self.input_columns,
@@ -1977,10 +2121,25 @@ class BatchDataset(Dataset):
         Per iterator bootstrap callback.
         """
         if self.python_multiprocessing:
+            arg_q_list = []
+            res_q_list = []
+
+            # If user didn't specify num_parallel_workers, set it to default
+            if self.num_parallel_workers is not None:
+                num_parallel = self.num_parallel_workers
+            else:
+                num_parallel = get_num_parallel_workers()
+
+            if get_enable_shared_mem():
+                for _ in range(num_parallel):
+                    arg_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize * self.batch_size))
+                    res_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize * self.batch_size))
+
             # Construct pool with the callable list
             # The callable list and _pyfunc_worker_init are used to pass lambda function in to subprocesses
-            self.process_pool = multiprocessing.Pool(processes=self.num_parallel_workers,
-                                                     initializer=_pyfunc_worker_init, initargs=([self.per_batch_map],))
+            self.process_pool = multiprocessing.Pool(processes=num_parallel,
+                                                     initializer=_pyfunc_worker_init,
+                                                     initargs=([self.per_batch_map], arg_q_list, res_q_list))
 
             idx = 0
             global _OP_NAME, _OP_PROCESS, _LOCK
@@ -1993,12 +2152,15 @@ class BatchDataset(Dataset):
                 _OP_PROCESS.update(process_id)
 
             # Wrap per_batch_map into _PythonCallable
-            self.per_batch_map = _PythonCallable(self.per_batch_map, idx, self.process_pool)
+            self.per_batch_map = _PythonCallable(self.per_batch_map, idx, self.process_pool, arg_q_list, res_q_list)
             self.hook = _ExceptHookHandler()
             atexit.register(_mp_pool_exit_preprocess)
             # If python version greater than 3.8, we need to close ThreadPool in atexit for unclean pool teardown.
             if sys.version_info >= (3, 8):
                 atexit.register(self.process_pool.close)
+        else:
+            if self.per_batch_map is not None:
+                self.per_batch_map = FuncWrapper(self.per_batch_map)
 
     def __del__(self):
         if hasattr(self, 'process_pool') and self.process_pool is not None:
@@ -2191,6 +2353,8 @@ class ShuffleDataset(Dataset):
 # Pyfunc collection for multiprocess pyfunc
 # This global variable will only be used within subprocesses
 _GLOBAL_PYFUNC_LIST = []
+_ARGS_QUEUE = []
+_RET_QUEUE = []
 _OP_NAME = dict()
 _OP_PROCESS = dict()
 _LOCK = threading.Lock()
@@ -2199,21 +2363,45 @@ _LOCK = threading.Lock()
 # Pyfunc worker init function
 # Python multiprocessing library forbid sending lambda function through pipe.
 # This init function allow us to add all Python function to a global collection and then fork afterwards.
-def _pyfunc_worker_init(pyfunc_list):
+def _pyfunc_worker_init(pyfunc_list, args_queue, ret_queue):
     global _GLOBAL_PYFUNC_LIST
+    global _ARGS_QUEUE
+    global _RET_QUEUE
     _GLOBAL_PYFUNC_LIST = pyfunc_list
+    _ARGS_QUEUE = args_queue
+    _RET_QUEUE = ret_queue
 
 
 # Pyfunc worker execution function
 # All exceptions will be raised to main processes
-def _pyfunc_worker_exec(index, *args):
+def _pyfunc_worker_exec(index, qid, *args):
     """
     Internal function for call certain pyfunc in Python process.
     """
     # Some threads in multiprocess.pool can't process sigint signal,
     # and will occur hang problem, so ctrl+c will pass to parent process.
     signal.signal(signal.SIGINT, signal.SIG_IGN)
-    return _GLOBAL_PYFUNC_LIST[index](*args)
+
+    if qid != -1:
+        # Pass arguments through the Queue instead of directly to remote process
+        args = _ARGS_QUEUE[qid].get()
+        try:
+            r = _GLOBAL_PYFUNC_LIST[index](*args)
+        except Exception:
+            return ExceptionHandler(where="in map(or batch) worker and execute python function")
+        if isinstance(r, tuple):
+            _RET_QUEUE[qid].put(r)
+        else:
+            _RET_QUEUE[qid].put((r,))
+        return [qid]
+    # not using shared memory for passing arguments, call function directly
+    result = None
+    try:
+        result = _GLOBAL_PYFUNC_LIST[index](*args)
+    except Exception:
+        result = ExceptionHandler(where="in map(or batch) worker and execute python function")
+    return result
+
 
 
 # PythonCallable wrapper for multiprocess pyfunc
@@ -2222,7 +2410,7 @@ class _PythonCallable:
     Internal Python function wrapper for multiprocessing pyfunc.
     """
 
-    def __init__(self, py_callable, idx, pool=None):
+    def __init__(self, py_callable, idx, pool=None, arg_q=None, res_q=None):
         # Original Python callable from user.
         self.py_callable = py_callable
         # Process pool created for current iterator.
@@ -2230,20 +2418,48 @@ class _PythonCallable:
         # Python callable index for subprocess _GLOBAL_PYFUNC_LIST
         self.idx = idx
 
+        if pool is not None:
+            self.queuemap = {}
+            self.arg_q = arg_q
+            self.res_q = res_q
+            self.next_queue = 0
+
     def __call__(self, *args):
-        # note here: the RUN state of python3.7 and python3.8 is different:
-        # python3.7: RUN = 0
-        # python3.8: RUN = "RUN"
-        # so we use self.pool._state == RUN instead and we can't use _state == 0 any more.
-        if self.pool is not None and self.pool._state == RUN and check_iterator_cleanup() is False:  # pylint: disable=W0212
-            # This call will send the tensors along with Python callable index to the process pool.
-            # Block, yield GIL. Current thread will reacquire GIL once result is returned.
-            result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, *args])
+        if self._pool_is_running() and check_iterator_cleanup() is False:
+            # arg_q will have 0 size if we are not using shared memory
+            # if using multi-processing shared queue instead of multiprocess arg passing
+            if self.arg_q != []:
+                tid = threading.get_ident()
+                # Need to register each thread to use a different queue to send data to pool
+                if not tid in self.queuemap:
+                    qid = self.next_queue
+                    self.next_queue = self.next_queue + 1
+                    self.queuemap[tid] = qid
+                else:
+                    qid = self.queuemap[tid]
+                self.arg_q[qid].put(args)
+
+                # This call will send the tensors along with Python callable index to the process pool.
+                # Block, yield GIL. Current thread will reacquire GIL once result is returned.
+                result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, qid, []])
+            else:
+                result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, -1, *args])
 
             # todo this check might be wrong
             while check_iterator_cleanup() is False:
                 try:
-                    return result.get(30)
+                    if self.arg_q != []:
+                        r = result.get(30)
+                        if isinstance(r, ExceptionHandler):
+                            r.reraise()
+                        if r[0] != qid:
+                            raise Exception("In PyCallable, got results from wrong thread")
+                        r = self.res_q[qid].get()
+                        return r
+                    r = result.get(30)
+                    if isinstance(r, ExceptionHandler):
+                        r.reraise()
+                    return r
                 except multiprocessing.TimeoutError:
                     continue
                 except KeyboardInterrupt:
@@ -2254,6 +2470,15 @@ class _PythonCallable:
             return (None,)
         # Invoke original Python callable in master process in case the pool is gone.
         return self.py_callable(*args)
+
+    def _pool_is_running(self):
+        # note here: the RUN state of python3.7 and python3.8 is different:
+        # python3.7: RUN = 0
+        # python3.8: RUN = "RUN"
+        # so we use self.pool._state == RUN instead and we can't use _state == 0 any more.
+        if self.pool is not None and self.pool._state == RUN:  # pylint: disable=W0212
+            return True
+        return False
 
 
 def _mp_pool_exit_preprocess():
@@ -2298,13 +2523,15 @@ class MapDataset(Dataset):
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
         callbacks: (DSCallback, list[DSCallback], optional): List of Dataset callbacks to be called (Default=None)
+        max_rowsize(int, optional): Maximum size of row in MB that is used for shared memory allocation to copy
+            data between processes.  This is only used if python_multiprocessing is set to True (default 16 MB).
 
         Raises:
             ValueError: If len(input_columns) != len(output_columns) and column_order is not specified.
     """
 
     def __init__(self, input_dataset, operations=None, input_columns=None, output_columns=None, column_order=None,
-                 num_parallel_workers=None, python_multiprocessing=False, cache=None, callbacks=None):
+                 num_parallel_workers=None, python_multiprocessing=False, cache=None, callbacks=None, max_rowsize=16):
         super().__init__(children=input_dataset, num_parallel_workers=num_parallel_workers, cache=cache)
         self.operations = to_list(operations)
         self.operations = py_transforms.Compose.reduce(self.operations)
@@ -2315,7 +2542,6 @@ class MapDataset(Dataset):
         #  If output_columns were not provided then use input_columns
         self.output_columns = self.input_columns if not self.output_columns else self.output_columns
 
-        # todo(crc): move to @check_map
         if self.input_columns and self.output_columns \
                 and len(self.input_columns) != len(self.output_columns) \
                 and not self.column_order:
@@ -2327,6 +2553,7 @@ class MapDataset(Dataset):
         self.hook = None
 
         self.callbacks = to_list(callbacks)
+        self.max_rowsize = max_rowsize
 
     def parse(self, children=None):
         operations = []
@@ -2354,6 +2581,19 @@ class MapDataset(Dataset):
         if self.python_multiprocessing:
             iter_specific_operations = []
             callable_list = []
+            arg_q_list = []
+            res_q_list = []
+
+            # If user didn't specify num_parallel_workers, set it to default
+            if self.num_parallel_workers is not None:
+                num_parallel = self.num_parallel_workers
+            else:
+                num_parallel = get_num_parallel_workers()
+
+            if get_enable_shared_mem():
+                for _ in range(num_parallel):
+                    arg_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize))
+                    res_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize))
 
             # Pass #1, look for Python callables and build list
             for op in self.operations:
@@ -2364,8 +2604,9 @@ class MapDataset(Dataset):
             if callable_list:
                 # Construct pool with the callable list
                 # The callable list and _pyfunc_worker_init are used to pass lambda function in to subprocesses
-                self.process_pool = multiprocessing.Pool(processes=self.num_parallel_workers,
-                                                         initializer=_pyfunc_worker_init, initargs=(callable_list,))
+                self.process_pool = multiprocessing.Pool(processes=num_parallel,
+                                                         initializer=_pyfunc_worker_init,
+                                                         initargs=(callable_list, arg_q_list, res_q_list))
 
                 # Pass #2
                 idx = 0
@@ -2381,7 +2622,8 @@ class MapDataset(Dataset):
                     # our c transforms is now callable and should not be run in Python multithreading
                     if callable(op) and str(op).find("c_transform") < 0:
                         # Wrap Python callable into _PythonCallable
-                        iter_specific_operations.append(_PythonCallable(op, idx, self.process_pool))
+                        iter_specific_operations.append(_PythonCallable(op, idx, self.process_pool,
+                                                                        arg_q_list, res_q_list))
                         idx += 1
                     else:
                         # CPP ops remain the same
@@ -2624,6 +2866,8 @@ class RenameDataset(Dataset):
 def to_list(items):
     if items is None:
         return []
+    if isinstance(items, tuple):
+        return list(items)
     if not isinstance(items, list):
         return [items]
     return items
@@ -2674,6 +2918,9 @@ class _ToDevice:
         self._to_device.ContinueSend()
 
     def get_data_info(self):
+        """
+        Get type and shape of current batch.
+        """
         return self._to_device.GetDataInfo()
 
     def release(self):
@@ -2993,8 +3240,8 @@ class MnistDataset(MappableDataset):
     """
 
     @check_mnist_cifar_dataset
-    def __init__(self, dataset_dir, usage=None, num_samples=None, num_parallel_workers=None, shuffle=None, sampler=None,
-                 num_shards=None, shard_id=None, cache=None):
+    def __init__(self, dataset_dir, usage=None, num_samples=None, num_parallel_workers=None, shuffle=None,
+                 sampler=None, num_shards=None, shard_id=None, cache=None):
         super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
                          shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
 
@@ -3016,8 +3263,18 @@ class MindDataset(MappableDataset):
             it represents for a list of dataset files to be read directly.
         columns_list (list[str], optional): List of columns to be read (default=None).
         num_parallel_workers (int, optional): The number of readers (default=None).
-        shuffle (bool, optional): Whether or not to perform shuffle on the dataset
-            (default=None, performs shuffle).
+        shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
+            (default=None, performs global shuffle).
+            If shuffle is False, no shuffling will be performed;
+            If shuffle is True, the behavior is the same as setting shuffle to be Shuffle.GLOBAL
+            Otherwise, there are three levels of shuffling:
+
+            - Shuffle.GLOBAL: Global shuffle of all rows of data in dataset.
+
+            - Shuffle.FILES: Shuffle the file sequence but keep the order of data within each file.
+
+            - Shuffle.INFILE: Keep the file sequence the same but shuffle the data within each file.
+
         num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
             When this argument is specified, 'num_samples' reflects the max sample number of per shard.
         shard_id (int, optional): The shard ID within num_shards (default=None). This
@@ -3032,6 +3289,8 @@ class MindDataset(MappableDataset):
             plus num_padded should be divisible by num_shards.
         num_samples (int, optional): The number of samples to be included in the dataset
             (default=None, all samples).
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None, which means no cache is used).
 
     Raises:
         ValueError: If num_shards is specified but shard_id is None.
@@ -3044,20 +3303,23 @@ class MindDataset(MappableDataset):
 
     def parse(self, children=None):
         return cde.MindDataNode(self.dataset_file, self.columns_list, self.sampler, self.new_padded_sample,
-                                self.num_padded)
+                                self.num_padded, shuffle_to_shuffle_mode(self.shuffle_option))
 
     @check_minddataset
     def __init__(self, dataset_file, columns_list=None, num_parallel_workers=None, shuffle=None, num_shards=None,
-                 shard_id=None, sampler=None, padded_sample=None, num_padded=None, num_samples=None):
+                 shard_id=None, sampler=None, padded_sample=None, num_padded=None, num_samples=None, cache=None):
+        if shuffle is not None and not isinstance(shuffle, (bool, Shuffle)):
+            raise TypeError("shuffle must be of boolean or enum of 'Shuffle' values like 'Shuffle.GLOBAL' or "
+                            "'Shuffle.FILES' or 'Shuffle.INFILE'.")
+        self.shuffle_option = shuffle
         super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
-                         shuffle=shuffle, num_shards=num_shards, shard_id=shard_id)
+                         shuffle=shuffle_to_bool(shuffle), num_shards=num_shards, shard_id=shard_id, cache=cache)
         if isinstance(dataset_file, list):
             self.load_dataset = False
         else:
             self.load_dataset = True
         self.dataset_file = dataset_file
         self.columns_list = replace_none(columns_list, [])
-        self.shuffle_option = shuffle
 
         if shuffle is False:
             logger.warning("WARN: global shuffle is not used.")
@@ -3164,7 +3426,7 @@ class SamplerFn:
     Multiprocessing or multithread generator function wrapper master process.
     """
 
-    def __init__(self, dataset, num_worker, multi_process):
+    def __init__(self, dataset, num_worker, multi_process, max_rowsize):
         self.workers = []
         self.num_worker = num_worker
         self.multi_process = multi_process
@@ -3177,9 +3439,15 @@ class SamplerFn:
         else:
             self.eof = threading.Event()
         # Create workers
+
+        # get default queue size and adjust queuesize per worker if there are large # workers
+        queue_size = get_prefetch_size()
+        queue_size = min(queue_size, queue_size * 4 // num_worker)
+        queue_size = max(2, queue_size)
+
         for _ in range(num_worker):
             if multi_process is True:
-                worker = _GeneratorWorkerMp(dataset, self.eof)
+                worker = _GeneratorWorkerMp(dataset, self.eof, max_rowsize, queue_size)
                 worker.daemon = True
                 # When multi processes fork a subprocess, the lock of the main process is copied to the subprocess,
                 # which may cause deadlock. Therefore, the subprocess startup is performed in che initialization phase.
@@ -3217,6 +3485,8 @@ class SamplerFn:
             # Fetch result and put index
             try:
                 result = self.workers[i % self.num_worker].get()
+                if isinstance(result, ExceptionHandler):
+                    result.reraise()
             except queue.Empty:
                 self._stop_subprocess()
                 raise Exception("Generator worker process timeout.")
@@ -3281,7 +3551,10 @@ def _generator_worker_loop(dataset, idx_queue, result_queue, eof, is_multiproces
                 result_queue.cancel_join_thread()
             return
         # Fetch data, any exception from __getitem__ will terminate worker and timeout master process
-        result = dataset[idx]
+        try:
+            result = dataset[idx]
+        except Exception:
+            result = ExceptionHandler(where="in GeneratorDataset worker process")
         # Send data, block
         while True:
             try:
@@ -3341,9 +3614,12 @@ class _GeneratorWorkerMp(multiprocessing.Process):
     Worker process for multiprocess Generator.
     """
 
-    def __init__(self, dataset, eof):
-        self.idx_queue = multiprocessing.Queue(16)
-        self.res_queue = multiprocessing.Queue(16)
+    def __init__(self, dataset, eof, max_rowsize, queue_size):
+        self.idx_queue = multiprocessing.Queue(queue_size)
+        if get_enable_shared_mem():
+            self.res_queue = _SharedQueue(queue_size, max_rowsize=max_rowsize)
+        else:
+            self.res_queue = multiprocessing.Queue(queue_size)
         super().__init__(target=_generator_worker_loop, args=(dataset, self.idx_queue, self.res_queue, eof, True))
 
     def put(self, item):
@@ -3431,6 +3707,8 @@ class GeneratorDataset(MappableDataset):
             when num_shards is also specified. Random accessible input is required.
         python_multiprocessing (bool, optional): Parallelize Python operations with multiple worker process. This
             option could be beneficial if the Python operation is computational heavy (default=True).
+        max_rowsize(int, optional): Maximum size of row in MB that is used for shared memory allocation to copy
+            data between processes.  This is only used if python_multiprocessing is set to True (default 6 MB).
 
     Examples:
         >>> import numpy as np
@@ -3494,7 +3772,7 @@ class GeneratorDataset(MappableDataset):
     @check_generatordataset
     def __init__(self, source, column_names=None, column_types=None, schema=None, num_samples=None,
                  num_parallel_workers=1, shuffle=None, sampler=None, num_shards=None, shard_id=None,
-                 python_multiprocessing=True):
+                 python_multiprocessing=True, max_rowsize=6):
         super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
                          shuffle=shuffle, num_shards=num_shards, shard_id=shard_id)
         self.source = source
@@ -3520,6 +3798,8 @@ class GeneratorDataset(MappableDataset):
         if hasattr(self.source, "__len__"):
             self.source_len = len(self.source)
 
+        self.max_rowsize = max_rowsize
+
     def __deepcopy__(self, memodict):
         if id(self) in memodict:
             return memodict[id(self)]
@@ -3527,12 +3807,18 @@ class GeneratorDataset(MappableDataset):
 
         sample_fn = None
         if new_op.sampler is not None and hasattr(self.source, "__getitem__"):
-            if new_op.num_parallel_workers > 1:
-                sample_fn = SamplerFn(self.source, new_op.num_parallel_workers, self.python_multiprocessing)
-                new_op.prepared_source = (lambda sample_ids: _cpp_sampler_fn_mp(sample_ids, sample_fn))
-            else:
-                new_op.prepared_source = (lambda sample_ids: _cpp_sampler_fn(sample_ids, self.source))
-            new_op.sample_fn = sample_fn
+            # The reason why there is a try catch here is because when the new op is being constructed with shared
+            # memory enabled, there will be an exception thrown if there is not enough shared memory available
+            try:
+                if new_op.num_parallel_workers > 1:
+                    sample_fn = SamplerFn(self.source, new_op.num_parallel_workers, self.python_multiprocessing,
+                                          self.max_rowsize)
+                    new_op.prepared_source = (lambda sample_ids: _cpp_sampler_fn_mp(sample_ids, sample_fn))
+                else:
+                    new_op.prepared_source = (lambda sample_ids: _cpp_sampler_fn(sample_ids, self.source))
+                new_op.sample_fn = sample_fn
+            except RuntimeError as e:
+                raise Exception("Init failed during deepcopy, reason is", e.message)
         else:
             try:
                 new_op.sampler = None
@@ -3846,8 +4132,8 @@ class Cifar10Dataset(MappableDataset):
     """
 
     @check_mnist_cifar_dataset
-    def __init__(self, dataset_dir, usage=None, num_samples=None, num_parallel_workers=None, shuffle=None, sampler=None,
-                 num_shards=None, shard_id=None, cache=None):
+    def __init__(self, dataset_dir, usage=None, num_samples=None, num_parallel_workers=None, shuffle=None,
+                 sampler=None, num_shards=None, shard_id=None, cache=None):
         super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
                          shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
 
@@ -3950,8 +4236,8 @@ class Cifar100Dataset(MappableDataset):
     """
 
     @check_mnist_cifar_dataset
-    def __init__(self, dataset_dir, usage=None, num_samples=None, num_parallel_workers=None, shuffle=None, sampler=None,
-                 num_shards=None, shard_id=None, cache=None):
+    def __init__(self, dataset_dir, usage=None, num_samples=None, num_parallel_workers=None, shuffle=None,
+                 sampler=None, num_shards=None, shard_id=None, cache=None):
         super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
                          shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
 
@@ -4117,8 +4403,8 @@ class VOCDataset(MappableDataset):
 
     The generated dataset has multiple columns :
 
-    - task='Detection', column: [['image', dtype=uint8], ['bbox', dtype=float32], ['label', dtype=uint32],
-      ['difficult', dtype=uint32], ['truncate', dtype=uint32]].
+    - task='Detection', column: [['image', dtype=uint8], ['bbox', dtype=float32],
+      ['label', dtype=uint32], ['difficult', dtype=uint32], ['truncate', dtype=uint32]].
     - task='Segmentation', column: [['image', dtype=uint8], ['target',dtype=uint8]].
 
     This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive. The table
@@ -4175,7 +4461,10 @@ class VOCDataset(MappableDataset):
         dataset_dir (str): Path to the root directory that contains the dataset.
         task (str): Set the task type of reading voc data, now only support "Segmentation" or "Detection"
             (default="Segmentation").
-        usage (str): The type of data list text file to be read (default="train").
+        usage (str): Set the task type of ImageSets(default="train"). If task is "Segmentation", image and annotation
+            list will be loaded in ./ImageSets/Segmentation/usage + ".txt"; If task is "Detection", image and
+            annotation list will be loaded in ./ImageSets/Main/usage + ".txt"; if task and usage is not set, image and
+            annotation list will be loaded in ./ImageSets/Segmentation/train.txt as default.
         class_indexing (dict, optional): A str-to-int mapping from label name to index, only valid in
             "Detection" task (default=None, the folder names will be sorted alphabetically and each
             class will be given a unique index starting from 0).
@@ -4195,6 +4484,11 @@ class VOCDataset(MappableDataset):
             argument can only be specified when num_shards is also specified.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
+        extra_metadata(bool, optional): Flag to add extra meta-data to row. If True, an additional column will be
+            output at the end ['_meta-filename', dtype=string] (default=False).
+
+    Note:
+        '_meta-filename' won't be output unless an explicit rename dataset op is added to remove the prefix('_meta-').
 
     Raises:
         RuntimeError: If xml of Annotations is an invalid format.
@@ -4233,7 +4527,7 @@ class VOCDataset(MappableDataset):
     @check_vocdataset
     def __init__(self, dataset_dir, task="Segmentation", usage="train", class_indexing=None, num_samples=None,
                  num_parallel_workers=None, shuffle=None, decode=False, sampler=None, num_shards=None, shard_id=None,
-                 cache=None):
+                 cache=None, extra_metadata=False):
         super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
                          shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
         self.dataset_dir = dataset_dir
@@ -4241,9 +4535,11 @@ class VOCDataset(MappableDataset):
         self.usage = replace_none(usage, "train")
         self.class_indexing = replace_none(class_indexing, {})
         self.decode = replace_none(decode, False)
+        self.extra_metadata = extra_metadata
 
     def parse(self, children=None):
-        return cde.VOCNode(self.dataset_dir, self.task, self.usage, self.class_indexing, self.decode, self.sampler)
+        return cde.VOCNode(self.dataset_dir, self.task, self.usage, self.class_indexing, self.decode, self.sampler,
+                           self.extra_metadata)
 
     def get_class_indexing(self):
         """
@@ -4273,13 +4569,14 @@ class CocoDataset(MappableDataset):
 
     The generated dataset has multi-columns :
 
-    - task='Detection', column: [['image', dtype=uint8], ['bbox', dtype=float32], ['category_id', dtype=uint32],
-      ['iscrowd', dtype=uint32]].
-    - task='Stuff', column: [['image', dtype=uint8], ['segmentation',dtype=float32], ['iscrowd',dtype=uint32]].
+    - task='Detection', column: [['image', dtype=uint8], ['bbox', dtype=float32],
+      ['category_id', dtype=uint32], ['iscrowd', dtype=uint32]].
+    - task='Stuff', column: [['image', dtype=uint8], ['segmentation',dtype=float32],
+      ['iscrowd',dtype=uint32]].
     - task='Keypoint', column: [['image', dtype=uint8], ['keypoints', dtype=float32],
       ['num_keypoints', dtype=uint32]].
-    - task='Panoptic', column: [['image', dtype=uint8], ['bbox', dtype=float32], ['category_id', dtype=uint32],
-      ['iscrowd', dtype=uint32], ['area', dtype=uint32]].
+    - task='Panoptic', column: [['image', dtype=uint8], ['bbox', dtype=float32],
+      ['category_id', dtype=uint32], ['iscrowd', dtype=uint32], ['area', dtype=uint32]].
 
     This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive. CocoDataset doesn't support
     PKSampler. The table below shows what input arguments are allowed and their expected behavior.
@@ -4355,6 +4652,11 @@ class CocoDataset(MappableDataset):
             argument can only be specified when num_shards is also specified.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
+        extra_metadata(bool, optional): Flag to add extra meta-data to row. If True, an additional column will be
+            output at the end ['_meta-filename', dtype=string] (default=False).
+
+    Note:
+        '_meta-filename' won't be output unless an explicit rename dataset op is added to remove the prefix('_meta-').
 
     Raises:
         RuntimeError: If sampler and shuffle are specified at the same time.
@@ -4396,16 +4698,19 @@ class CocoDataset(MappableDataset):
 
     @check_cocodataset
     def __init__(self, dataset_dir, annotation_file, task="Detection", num_samples=None, num_parallel_workers=None,
-                 shuffle=None, decode=False, sampler=None, num_shards=None, shard_id=None, cache=None):
+                 shuffle=None, decode=False, sampler=None, num_shards=None, shard_id=None, cache=None,
+                 extra_metadata=False):
         super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
                          shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
         self.dataset_dir = dataset_dir
         self.annotation_file = annotation_file
         self.task = replace_none(task, "Detection")
         self.decode = replace_none(decode, False)
+        self.extra_metadata = extra_metadata
 
     def parse(self, children=None):
-        return cde.CocoNode(self.dataset_dir, self.annotation_file, self.task, self.decode, self.sampler)
+        return cde.CocoNode(self.dataset_dir, self.annotation_file, self.task, self.decode, self.sampler,
+                            self.extra_metadata)
 
     def get_class_indexing(self):
         """
@@ -4496,8 +4801,8 @@ class CelebADataset(MappableDataset):
 
     def parse(self, children=None):
         if self.usage != "all":
-            dir = os.path.realpath(self.dataset_dir)
-            partition_file = os.path.join(dir, "list_eval_partition.txt")
+            dataset_dir = os.path.realpath(self.dataset_dir)
+            partition_file = os.path.join(dataset_dir, "list_eval_partition.txt")
             if os.path.exists(partition_file) is False:
                 raise RuntimeError("Partition file can not be found when usage is not 'all'.")
         return cde.CelebANode(self.dataset_dir, self.usage, self.sampler, self.decode, self.extensions)
@@ -4565,82 +4870,7 @@ class CLUEDataset(SourceDataset):
         super().__init__(num_parallel_workers=num_parallel_workers, num_samples=num_samples, shuffle=shuffle,
                          num_shards=num_shards, shard_id=shard_id, cache=cache)
         self.dataset_files = self._find_files(dataset_files)
-
-        self.task_dict = {
-            'AFQMC': {
-                'train': {
-                    'sentence1': 'sentence1', 'sentence2': 'sentence2', 'label': 'label'
-                },
-                'test': {
-                    'id': 'id', 'sentence1': 'sentence1', 'sentence2': 'sentence2'
-                },
-                'eval': {
-                    'sentence1': 'sentence1', 'sentence2': 'sentence2', 'label': 'label'
-                }
-            },
-            'CMNLI': {
-                'train': {
-                    'sentence1': 'sentence1', 'sentence2': 'sentence2', 'label': 'label'
-                },
-                'test': {
-                    'id': 'id', 'sentence1': 'sentence1', 'sentence2': 'sentence2'
-                },
-                'eval': {
-                    'sentence1': 'sentence1', 'sentence2': 'sentence2', 'label': 'label'
-                }
-            },
-            'CSL': {
-                'train': {
-                    'id': 'id', 'abst': 'abst', 'keyword': 'keyword', 'label': 'label'
-                },
-                'test': {
-                    'id': 'id', 'abst': 'abst', 'keyword': 'keyword'
-                },
-                'eval': {
-                    'id': 'id', 'abst': 'abst', 'keyword': 'keyword', 'label': 'label'
-                }
-            },
-            'IFLYTEK': {
-                'train': {
-                    'label': 'label', 'label_des': 'label_des', 'sentence': 'sentence'
-                },
-                'test': {
-                    'id': 'id', 'sentence': 'sentence',
-                },
-                'eval': {
-                    'label': 'label', 'label_des': 'label_des', 'sentence': 'sentence'
-                }
-            },
-            'TNEWS': {
-                'train': {
-                    'label': 'label', 'label_desc': 'label_desc', 'sentence': 'sentence', 'keywords': 'keywords'
-                },
-                'test': {
-                    'id': 'id', 'sentence': 'sentence', 'keywords': 'keywords'
-                },
-                'eval': {
-                    'label': 'label', 'label_desc': 'label_desc', 'sentence': 'sentence', 'keywords': 'keywords'
-                }
-            },
-            'WSC': {
-                'train': {
-                    'span1_index': 'target/span1_index', 'span2_index': 'target/span2_index',
-                    'span1_text': 'target/span1_text', 'span2_text': 'target/span2_text', 'idx': 'idx',
-                    'label': 'label', 'text': 'text'
-                },
-                'test': {
-                    'span1_index': 'target/span1_index', 'span2_index': 'target/span2_index',
-                    'span1_text': 'target/span1_text', 'span2_text': 'target/span2_text', 'idx': 'idx', 'text': 'text'
-                },
-                'eval': {
-                    'span1_index': 'target/span1_index', 'span2_index': 'target/span2_index',
-                    'span1_text': 'target/span1_text', 'span2_text': 'target/span2_text', 'idx': 'idx',
-                    'label': 'label', 'text': 'text'
-                }
-            }
-        }
         self.usage = replace_none(usage, 'train')
-        self.cols_to_keyword = self.task_dict[task][self.usage]
         self.task = replace_none(task, 'AFQMC')
 
     def parse(self, children=None):
@@ -4745,7 +4975,8 @@ class TextFileDataset(SourceDataset):
         self.dataset_files.sort()
 
     def parse(self, children=None):
-        return cde.TextFileNode(self.dataset_files, self.num_samples, self.shuffle_flag, self.num_shards, self.shard_id)
+        return cde.TextFileNode(self.dataset_files, self.num_samples, self.shuffle_flag, self.num_shards,
+                                self.shard_id)
 
 
 class _NumpySlicesDataset:

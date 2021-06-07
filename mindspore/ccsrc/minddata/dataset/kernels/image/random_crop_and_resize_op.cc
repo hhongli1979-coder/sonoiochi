@@ -31,7 +31,7 @@ const int32_t RandomCropAndResizeOp::kDefMaxIter = 10;
 
 RandomCropAndResizeOp::RandomCropAndResizeOp(int32_t target_height, int32_t target_width, float scale_lb,
                                              float scale_ub, float aspect_lb, float aspect_ub,
-                                             InterpolationMode interpolation, int32_t max_iter)
+                                             InterpolationMode interpolation, int32_t max_attempts)
     : target_height_(target_height),
       target_width_(target_width),
       rnd_scale_(scale_lb, scale_ub),
@@ -39,7 +39,7 @@ RandomCropAndResizeOp::RandomCropAndResizeOp(int32_t target_height, int32_t targ
       interpolation_(interpolation),
       aspect_lb_(aspect_lb),
       aspect_ub_(aspect_ub),
-      max_iter_(max_iter) {
+      max_iter_(max_attempts) {
   rnd_.seed(GetSeed());
   is_deterministic_ = false;
 }
@@ -101,8 +101,9 @@ Status RandomCropAndResizeOp::GetCropBox(int h_in, int w_in, int *x, int *y, int
       *crop_height = h_in;
     }
   }
-  *x = static_cast<int32_t>(std::round((w_in - *crop_width) / 2.0));
-  *y = static_cast<int32_t>(std::round((h_in - *crop_height) / 2.0));
+  constexpr float crop_ratio = 2.0;
+  *x = static_cast<int32_t>(std::round((w_in - *crop_width) / crop_ratio));
+  *y = static_cast<int32_t>(std::round((h_in - *crop_height) / crop_ratio));
   return Status::OK();
 }
 }  // namespace dataset

@@ -14,8 +14,13 @@
  * limitations under the License.
  */
 
+<<<<<<< HEAD
 #include "minddata/dataset/include/audio.h"
 #include "minddata/dataset/include/transforms.h"
+=======
+#include "minddata/dataset/include/dataset/audio.h"
+
+>>>>>>> f526fcfe6a6111419fafeb8c4281aef5d1da0b1f
 #include "minddata/dataset/audio/ir/kernels/audio_ir.h"
 
 namespace mindspore {

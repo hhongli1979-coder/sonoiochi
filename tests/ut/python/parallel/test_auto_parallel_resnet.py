@@ -23,7 +23,7 @@ from mindspore import context
 from mindspore.common.api import _executor
 from mindspore.common.initializer import TruncatedNormal
 from mindspore.communication.management import init
-from mindspore.nn.loss.loss import _Loss
+from mindspore.nn.loss.loss import Loss
 from mindspore.nn.optim.momentum import Momentum
 from mindspore.ops import operations as P
 from mindspore.parallel import _cost_model_context as cost_model_context
@@ -31,11 +31,13 @@ from mindspore.parallel import set_algo_parameters
 from mindspore.parallel._utils import _reset_op_id as resset_op_id
 from mindspore.train.model import Model
 from mindspore.context import ParallelMode
+from mindspore.communication._comm_helper import GlobalComm
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 context.set_context(device_id=0)
+GlobalComm.CHECK_ENVS = False
 init()
-
+GlobalComm.CHECK_ENVS = True
 
 def weight_variable():
     return TruncatedNormal(0.02)
@@ -213,7 +215,7 @@ def resnet50(class_num=10):
                   class_num)
 
 
-class SoftmaxCrossEntropyExpand(_Loss):
+class SoftmaxCrossEntropyExpand(Loss):
     def __init__(self, sparse=False):
         super(SoftmaxCrossEntropyExpand, self).__init__()
         self.exp = P.Exp()

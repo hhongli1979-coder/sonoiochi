@@ -513,13 +513,14 @@ def _check_target_specific_cfgs(device, arg_key):
                  save_dump_path=str, enable_reduce_precision=bool, variable_memory_max_size=str,
                  enable_profiling=bool, profiling_options=str, enable_auto_mixed_precision=bool,
                  enable_graph_kernel=bool, check_bprop=bool, max_device_memory=str, print_file_path=str,
-                 enable_sparse=bool, max_call_depth=int, env_config_path=str, graph_kernel_flags=str)
+                 enable_sparse=bool, max_call_depth=int, env_config_path=str, graph_kernel_flags=str,
+                 save_compile_cache=bool, load_compile_cache=bool)
 def set_context(**kwargs):
     """
     Set context for running environment.
 
     Context should be configured before running your program. If there is no configuration,
-    the "Ascend" device target will be used by default. GRAPH_MODE or
+    it will automatic acquisition according to device target by default. GRAPH_MODE or
     PYNATIVE_MODE can be set by `mode` attribute and both modes support all backends, default
     mode is PYNATIVE_MODE.
 
@@ -549,11 +550,15 @@ def set_context(**kwargs):
     save_graphs_path             auto_tune_mode
     env_config_path              graph_kernel_flags
     grad_for_scalar
+    save_compile_cache
+    load_compile_cache
     ===========================  ===========================  =================
 
     Args:
         mode (int): Running in GRAPH_MODE(0) or PYNATIVE_MODE(1). Default: PYNATIVE_MODE(1).
-        device_target (str): The target device to run, support "Ascend", "GPU", and "CPU". Default: "Ascend".
+        precompile_only (bool): Whether to only precompile the network. If set, the network will only be compiled and
+             not executed. Default: False.
+        device_target (str): The target device to run, support "Ascend", "GPU", and "CPU".
         device_id (int): ID of the target device, the value must be in [0, device_num_per_host-1],
                     while device_num_per_host should be no more than 4096. Default: 0.
         save_graphs (bool): Whether to save graphs. Default: False.
@@ -568,6 +573,10 @@ def set_context(**kwargs):
             compiled into a fused kernel automatically. Default: False.
         graph_kernel_flags (str): Set graph_kernel flags.
         reserve_class_name_in_scope (bool) : Whether to save the network class name in the scope. Default: True.
+             Each node has a scope. A scope of a subnode is the name of its parent node. If reserve_class_name_in_scope
+             is set, the class name will be saved after keyword 'net-' in the scope. For example:
+             Default/net-Net1/net-Net2 (reserve_class_name_in_scope=True)
+             Default/net/net (reserve_class_name_in_scope=False)
         enable_reduce_precision (bool): Whether to enable precision reduction. Default: True.
         enable_dump (bool): Whether to enable dump. Default: False.
         save_dump_path (str): When the program is executed on Ascend, operators can dump data in this path.
@@ -616,14 +625,16 @@ def set_context(**kwargs):
 
             The profiling_options is like '{"output":'/home/data/output','training_trace':'on'}'
 
-        check_bprop (bool): Whether to check bprop. Default: False.
+        check_bprop (bool): Whether to check back propagation nodes. The checking ensures that the shape and dtype
+             of back propagation node outputs is the same as input parameters. Default: False.
         max_device_memory (str): Sets the maximum memory available for devices.
             Currently, it is only supported on GPU. The format is "xxGB". Default: "1024GB".
         print_file_path (str): The path of saving print data. If this parameter is set, print data is saved to
             a file by default, and turns off printing to the screen. If the file already exists, add a timestamp
             suffix to the file. Default: ''.
         enable_sparse (bool): Whether to enable sparsity feature. Default: False.
-        max_call_depth (int): Specify the maximum depth of function call. Default: 1000.
+            For details of sparsity and sparse tensor, please check `<https://www.mindspore.cn/doc/programming_guide/zh-CN/master/tensor.html>`_.
+        max_call_depth (int): Specify the maximum depth of function call. Must be positive integer. Default: 1000.
         env_config_path (str): Config path for DFX.
         auto_tune_mode (str): The mode of auto tune when op building, get the best tiling performance,
             default: NO_TUNE. The value must be in ['RL', 'GA', 'RL,GA'].
@@ -632,7 +643,13 @@ def set_context(**kwargs):
             RL,GA: rl_tune/ga_tune(Automatic selection).
             - rl_tune: Reinforecement Learning tune.
             - ga_tune: Genetic Algorithm tune.
-        grad_for_scalar (bool): Whether to get gradient for scalar. Default: False.
+        grad_for_scalar (bool): Whether to get gradient for scalar. If set, the gradient of scalar input parameter
+            can be calculated. Now, only part of the scalar operators support this calculation. Default: False.
+        save_compile_cache (bool): Experimental. Whether to cache the graph compiled by frontend. Default: False.
+        load_compile_cache (bool): Experimental. Whether to use the cache of the graph compiled by frontend.
+            When it is true, the graph compilation will skip the frontend compilation process. It means that
+            you should make sure the network has not been changed since the last execution. Currently we have
+            not support automatic checking the changes yet. Default: False.
 
     Raises:
         ValueError: If input key is not an attribute in context.
@@ -685,6 +702,7 @@ def set_context(**kwargs):
 def get_context(attr_key):
     """
     Get context attribute value according to the input key.
+    If some attribute are not set, it will be automatically obtained.
 
     Args:
         attr_key (str): The key of the attribute.
@@ -739,15 +757,14 @@ def set_ps_context(**kwargs):
         Some other environment variables should also be set for parameter server training mode.
         These environment variables are listed below:
 
-        MS_SERVER_NUM  # Server number
-        MS_WORKER_NUM  # Worker number
-        MS_SCHED_HOST  # Scheduler IP address
-        MS_SCHED_PORT  # Scheduler port
-        MS_ROLE        # The role of this process:
-        MS_SCHED       #represents the scheduler,
-        MS_WORKER      #represents the worker,
-        MS_PSERVER     #represents the Server
-
+    - MS_SERVER_NUM: Server number
+    - MS_WORKER_NUM: Worker number
+    - MS_SCHED_HOST: Scheduler IP address
+    - MS_SCHED_PORT: Scheduler port
+    - MS_ROLE: The role of this process:
+    - MS_SCHED: represents the scheduler,
+    - MS_WORKER: represents the worker,
+    - MS_PSERVER: represents the Server
 
     Args:
         enable_ps (bool): Whether to enable parameter server training mode.
@@ -770,6 +787,8 @@ def get_ps_context(attr_key):
     Args:
         attr_key (str): The key of the attribute.
 
+        - "enable_ps": Whether to enable parameter server training mode.
+
     Returns:
         Returns attribute value according to the key.
 
@@ -786,3 +805,62 @@ def reset_ps_context():
     - enable_ps: False.
     """
     _reset_ps_context()
+
+def set_fl_context(**kwargs):
+    """
+    Set federated learning training mode context.
+
+    Args:
+        enable_fl (bool): Whether to enable federated learning training mode.
+                          Default: False.
+        server_mode (string): Describe the server mode, which must one of 'FEDERATED_LEARNING' and 'HYBRID_TRAINING'.
+                              Default: 'FEDERATED_LEARNING'.
+        ms_role (string): The process's role in the federated learning mode,
+                          which must be one of 'MS_SERVER', 'MS_WORKER' and 'MS_SCHED'.
+                          Default: 'MS_NOT_PS'.
+        worker_num (int): The number of workers. Default: 0.
+        server_num (int): The number of federated learning servers. Default: 0.
+        scheduler_ip (string): The scheduler IP. Default: ''.
+        scheduler_port (int): The scheduler port. Default: 0.
+        fl_server_port (int): The http port of the federated learning server.
+                              Normally for each server this should be set to the same value. Default: 0.
+        enable_fl_client (bool): Whether this process is federated learning client. Default: False.
+        start_fl_job_threshold (int): The threshold count of startFLJob. Default: 0.
+        start_fl_job_time_window (int): The time window duration for startFLJob in millisecond. Default: 3000.
+        update_model_ratio (float): The ratio for computing the threshold count of updateModel
+                                    which will be multiplied by start_fl_job_threshold. Default: 1.0.
+        update_model_time_window (int): The time window duration for updateModel in millisecond. Default: 3000.
+        fl_name (string): The federated learning job name. Default: ''.
+        fl_iteration_num (int): Iteration number of federeated learning,
+                                which is the number of interactions between client and server. Default: 20.
+        client_epoch_num (int): Client training epoch number. Default: 25.
+        client_batch_size (int): Client training data batch size. Default: 32.
+        client_learning_rate (float): Client training learning rate. Default: 0.001.
+
+    Raises:
+        ValueError: If input key is not the attribute in federated learning mode context.
+
+    Examples:
+        >>> context.set_fl_context(enable_fl=True, server_mode='FEDERATED_LEARNING')
+    """
+    _set_ps_context(**kwargs)
+
+
+def get_fl_context(attr_key):
+    """
+    Get federated learning mode context attribute value according to the key.
+
+    Args:
+        attr_key (str): The key of the attribute.
+                        Please refer to `set_fl_context`'s parameters to decide which key should passed.
+
+    Returns:
+        Returns attribute value according to the key.
+
+    Raises:
+        ValueError: If input key is not attribute in federated learning mode context.
+
+    Examples:
+        >>> context.get_fl_context("server_mode")
+    """
+    return _get_ps_context(attr_key)

@@ -32,6 +32,7 @@ namespace mindspore {
 // op name. Op which not exists in operator/ops.h, so define it's name here
 constexpr auto kConcatOpName = "Concat";
 constexpr auto kUniqueOpName = "Unique";
+constexpr auto kMaskedSelectOpName = "MaskedSelect";
 constexpr auto kComputeAccidentalHitsOpName = "ComputeAccidentalHits";
 constexpr auto kCTCGreedyDecoderOpName = "CTCGreedyDecoder";
 constexpr auto kFour2FiveOpName = "Four2Five";
@@ -119,6 +120,7 @@ constexpr auto kTransDataOpName = "TransData";
 constexpr auto kStackInitOpName = "StackInit";
 constexpr auto kStackPushOpName = "StackPush";
 constexpr auto kStackPopOpName = "StackPop";
+constexpr auto kStackOpName = "Stack";
 constexpr auto kStackDestroyOpName = "StackDestroy";
 constexpr auto kBNTrainingUpdateGradOpName = "BNTrainingUpdateGrad";
 constexpr auto kBNTrainingReduceGradOpName = "BNTrainingReduceGrad";
@@ -174,6 +176,7 @@ constexpr auto kSpaceToBatchOpName = "SpaceToBatch";
 constexpr auto kBatchToSpaceOpName = "BatchToSpace";
 constexpr auto kSpaceToDepthOpName = "SpaceToDepth";
 constexpr auto kPadOpName = "Pad";
+constexpr auto kConv2DTransposeOpName = "Conv2DTranspose";
 constexpr auto kConv2DBackpropInputOpName = "Conv2DBackpropInput";
 constexpr auto kConv2DBackpropFilterOpName = "Conv2DBackpropFilter";
 constexpr auto kDepthwiseConv2dNativeOpName = "DepthwiseConv2dNative";
@@ -199,6 +202,7 @@ constexpr auto kStridedWriteOpName = "StridedWrite";
 constexpr auto kFusedAdamWeightDecayName = "FusedAdamWeightDecay";
 constexpr auto kFusedAdamName = "FusedAdam";
 constexpr auto kFusedSparseAdamName = "FusedSparseAdam";
+constexpr auto kFusedMatMulBiasAddName = "FusedMatMulBiasAdd";
 constexpr auto kApplyAdagradV2OpName = "ApplyAdagradV2";
 constexpr auto kSparseApplyAdagradV2OpName = "SparseApplyAdagradV2";
 constexpr auto kSparseApplyFtrlOpName = "SparseApplyFtrl";
@@ -213,6 +217,10 @@ constexpr auto kTensorScatterUpdateOpName = "TensorScatterUpdate";
 constexpr auto kScatterNdUpdateOpName = "ScatterNdUpdate";
 constexpr auto kPushOpName = "Push";
 constexpr auto kPullOpName = "Pull";
+constexpr auto kPushWeightOpName = "PushWeight";
+constexpr auto kPullWeightOpName = "PullWeight";
+constexpr auto kFusedPushWeightOpName = "FusedPushWeight";
+constexpr auto kFusedPullWeightOpName = "FusedPullWeight";
 constexpr auto kUpdateCacheOpName = "UpdateCache";
 constexpr auto kCacheSwapTableOpName = "CacheSwapTable";
 constexpr auto kEmbeddingLookupOpName = "EmbeddingLookup";
@@ -425,6 +433,10 @@ constexpr auto kAttrRecursiveStart = "recursive_start";
 constexpr auto kAttrRecursiveEnd = "recursive_end";
 constexpr auto kAttrRecursive = "recursive";
 constexpr auto kAttrMultiCallEnd = "multicall_end";
+constexpr auto kAttrProfilingIterEnd = "PROFILING_ITER_END";
+
+// primal attr key name
+constexpr auto kPrimalAttrForwardNodeName = "forward_node_name";
 
 // attr value
 constexpr auto kValueTargetSwitch = "target_switch";
@@ -468,8 +480,11 @@ constexpr auto kUpdateStateRealInput = 2;
 // index define of Load
 constexpr auto kLoadRealInput = 1;
 constexpr auto kLoadStateInput = 2;
+
 // format
 constexpr auto kOpFormat_DEFAULT = "DefaultFormat";
+constexpr auto kOpFormat_ChannelFirst = "ChannelFirst";
+constexpr auto kOpFormat_ChannelLast = "ChannelLast";
 constexpr auto kOpFormat_NC1KHKWHWC0 = "NC1KHKWHWC0";
 constexpr auto kOpFormat_ND = "ND";
 constexpr auto kOpFormat_NCHW = "NCHW";
@@ -545,8 +560,9 @@ const std::set<std::string> kHWSpecialFormatSet = {
 
 const std::set<TypeId> kFloatDataTypeSet = {kNumberTypeFloat16, kNumberTypeFloat32};
 
-const std::set<std::string> kComputeDepend = {kUniqueOpName, kComputeAccidentalHitsOpName, kSubAndFilterOpName,
-                                              kPadAndShiftOpName, kCTCGreedyDecoderOpName};
+const std::set<std::string> kComputeDepend = {kUniqueOpName,      kComputeAccidentalHitsOpName, kSubAndFilterOpName,
+                                              kPadAndShiftOpName, kCTCGreedyDecoderOpName,      kDropoutGenMaskOpName,
+                                              kMaskedSelectOpName};
 
 const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
                                             kOpFormat_NDHWC, kOpFormat_DHWCN,    kOpFormat_DHWNC};

@@ -35,12 +35,30 @@ using mindspore::lite::opencl::MemType;
 using mindspore::schema::PrimitiveType_ScaleFusion;
 
 namespace mindspore::kernel {
-
 int ScaleOpenCLKernel::CheckSpecs() {
   auto *param = reinterpret_cast<const ScaleParameter *>(op_parameter_);
   if (param->activation_type_ != ActType_No && param->activation_type_ != ActType_Relu &&
       param->activation_type_ != ActType_Relu6) {
     return RET_ERROR;
+  }
+  auto *scale_param = reinterpret_cast<const ScaleParameter *>(op_parameter_);
+  auto in_tensor = in_tensors_.at(0);
+  auto in_shape = in_tensor->shape();
+  auto scale_tensor = in_tensors_.at(1);
+  auto scale_shape = scale_tensor->shape();
+  auto axis = scale_param->axis_;
+  if (axis < 0) {
+    axis += in_shape.size();
+  }
+  bool isBroadCast = scale_shape.size() != in_shape.size();
+  if (isBroadCast) {
+    bool isScalar = scale_tensor->ElementsNum() == 1;
+    bool isScaleC = (in_shape.size() == 4 && axis == 3) || (in_shape.size() == 2 && axis == 1);
+    bool isScaleH = in_shape.size() == 4 && axis == 1;
+    if (isScalar || !(isScaleC || isScaleH)) {
+      MS_LOG(ERROR) << "unsupported scale axis " << axis << ", in shape " << in_shape << ", scale shape" << scale_shape;
+      return RET_ERROR;
+    }
   }
   return RET_OK;
 }
@@ -133,12 +151,12 @@ int ScaleOpenCLKernel::Prepare() {
     if (scale_tensor->ElementsNum() == 1) {
       weight_vector_flag_ = false;
       kernel_name = "BoardcastScale";
-    } else if (scale_shape.size() == 1) {
+    } else if (scale_shape.size() == DIMENSION_1D) {
       weight_vector_flag_ = true;
       broadcast_flag_ = true;
-      if ((in_shape.size() == 4 && axis_ == 3) || (in_shape.size() == 2 && axis_ == 1)) {
+      if ((in_shape.size() == DIMENSION_4D && axis_ == 3) || (in_shape.size() == DIMENSION_2D && axis_ == 1)) {
         kernel_name = "Scale_C";
-      } else if (in_shape.size() == 4 && axis_ == 1) {
+      } else if (in_shape.size() == DIMENSION_4D && axis_ == 1) {
         kernel_name = "Scale_H";
         broadcast_H_flag_ = true;
       } else {
@@ -166,7 +184,8 @@ int ScaleOpenCLKernel::Prepare() {
   std::string program_name = "Scale";
   std::string source = GetActDefines() + scale_source;
   ocl_runtime_->LoadSource(program_name, source);
-  error_code = ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name);
+  auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
+  error_code = ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
 #endif
   if (error_code != RET_OK) {
     return error_code;

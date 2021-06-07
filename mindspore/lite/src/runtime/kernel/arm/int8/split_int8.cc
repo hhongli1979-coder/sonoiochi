@@ -22,7 +22,7 @@
 #include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
@@ -30,7 +30,6 @@ using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Split;
 
 namespace mindspore::kernel {
-
 int SplitInt8CPUKernel::Init() {
   auto ret = SplitBaseCPUKernel::Init();
   if (ret != RET_OK) {
@@ -98,8 +97,8 @@ int SplitInt8CPUKernel::Run() {
     output_ptr_[i] = reinterpret_cast<int8_t *>(out_tensors_.at(i)->data_c());
   }
 
-  auto ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, SplitInt8Run, this,
-                            thread_n_num_);
+  auto ret = static_cast<const lite::InnerContext *>(this->context_)
+               ->thread_pool_->ParallelLaunch(SplitInt8Run, this, thread_n_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Scale error error_code[" << ret << "]";
     return RET_ERROR;

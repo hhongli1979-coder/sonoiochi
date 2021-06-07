@@ -25,7 +25,7 @@
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -103,7 +103,7 @@ int LayerNormGradRun(void *cdata, int task_id) {
 
 int LayerNormGradCPUKernel::Run() {
   int error_code =
-    ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, LayerNormGradRun, this, 1);
+    static_cast<const lite::InnerContext *>(this->context_)->thread_pool_->ParallelLaunch(LayerNormGradRun, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "LayerNorm function error error_code[" << error_code << "]";
     return RET_ERROR;

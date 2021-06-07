@@ -15,7 +15,7 @@
  */
 
 #include "src/runtime/kernel/arm/fp32_grad/sigmoid_cross_entropy_with_logits.h"
-#include <math.h>
+#include <cmath>
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
@@ -26,7 +26,6 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_SigmoidCrossEntropyWithLogits;
 
 namespace mindspore::kernel {
-
 int SigmoidCrossEntropyWithLogitsCPUKernel::ReSize() { return RET_OK; }
 
 int SigmoidCrossEntropyWithLogitsCPUKernel::Execute(int task_id) {
@@ -61,8 +60,8 @@ int SigmoidCrossEntropyWithLogitsRun(void *cdata, int task_id) {
 }
 
 int SigmoidCrossEntropyWithLogitsCPUKernel::Run() {
-  int error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_,
-                                  SigmoidCrossEntropyWithLogitsRun, this, 1);
+  int error_code = static_cast<const lite::InnerContext *>(this->context_)
+                     ->thread_pool_->ParallelLaunch(SigmoidCrossEntropyWithLogitsRun, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "SigmoidCrossEntropyWithLogits function error error_code[" << error_code << "]";
     return RET_ERROR;
@@ -72,11 +71,11 @@ int SigmoidCrossEntropyWithLogitsCPUKernel::Run() {
 
 int SigmoidCrossEntropyWithLogitsCPUKernel::Init() { return RET_OK; }
 
-kernel::LiteKernel *CpuSigmoidCrossEntropyWithLogitsFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                                                      const std::vector<lite::Tensor *> &outputs,
-                                                                      OpParameter *opParameter,
-                                                                      const lite::Context *ctx,
-                                                                      const kernel::KernelKey &desc) {
+kernel::InnerKernel *CpuSigmoidCrossEntropyWithLogitsFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                                       const std::vector<lite::Tensor *> &outputs,
+                                                                       OpParameter *opParameter,
+                                                                       const lite::Context *ctx,
+                                                                       const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_SigmoidCrossEntropyWithLogits);
   auto *kernel = new (std::nothrow)

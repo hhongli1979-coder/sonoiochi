@@ -22,7 +22,7 @@
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -68,7 +68,6 @@ int PoolingGradCPUKernel::Execute(int task_id) {
   auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
   int stride = UP_DIV(pool_param->output_batch_, thread_num_);
   int count = MSMIN(stride, pool_param->output_batch_ - stride * task_id);
-
   if (count > 0) {
     int in_batch_size = pool_param->input_h_ * pool_param->input_w_ * pool_param->input_channel_;
     int out_batch_size = pool_param->output_h_ * pool_param->output_w_ * pool_param->input_channel_;
@@ -100,8 +99,8 @@ int PoolingGradImpl(void *cdata, int task_id) {
 
 int PoolingGradCPUKernel::Run() {
   thread_num_ = context_->thread_num_;
-  int error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_,
-                                  PoolingGradImpl, this, thread_num_);
+  int error_code = static_cast<const lite::InnerContext *>(this->context_)
+                     ->thread_pool_->ParallelLaunch(PoolingGradImpl, this, thread_num_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "pooling error error_code[" << error_code << "]";
     return RET_ERROR;
@@ -109,10 +108,10 @@ int PoolingGradCPUKernel::Run() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuPoolingGradFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                                    const std::vector<lite::Tensor *> &outputs,
-                                                    OpParameter *opParameter, const lite::Context *ctx,
-                                                    const kernel::KernelKey &desc) {
+kernel::InnerKernel *CpuPoolingGradFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                     const std::vector<lite::Tensor *> &outputs,
+                                                     OpParameter *opParameter, const lite::Context *ctx,
+                                                     const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
 
   auto *kernel =

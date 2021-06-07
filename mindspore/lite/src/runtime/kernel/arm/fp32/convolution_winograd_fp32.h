@@ -18,7 +18,7 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_CONVOLUTION_WINOGRAD_FP32_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "nnacl/fp32/winograd_transform.h"
 #include "nnacl/base/minimal_filtering_generator.h"
 #include "nnacl/fp32/conv_winograd_fp32.h"
@@ -48,7 +48,7 @@ class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
   int InitWeightBias();
   int InitTmpBuffer();
   int ConfigInputOutput();
-  int WinogradFilterTransform(const float *weight_data, float *matrix_g, float *matrix_gt, int oc_block);
+  int WinogradFilterTransform(const float *weight_data, float *matrix_g, const float *matrix_gt, int oc_block);
 
  private:
   void FreeTmpBuffer() {
@@ -81,9 +81,9 @@ class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
   float *gemm_out_ = nullptr;
   float *col_buffer_ = nullptr;
   float *trans_weight_ = nullptr;
-  TmpBufferAddress tmp_buffer_address_list_[4];
-  InputTransFunc in_func_;
-  OutputTransFunc out_func_;
+  TmpBufferAddress tmp_buffer_address_list_[4] = {nullptr};
+  InputTransFunc in_func_ = nullptr;
+  OutputTransFunc out_func_ = nullptr;
 };
 
 }  // namespace mindspore::kernel

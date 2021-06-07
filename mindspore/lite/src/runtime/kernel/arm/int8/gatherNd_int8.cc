@@ -15,7 +15,7 @@
  */
 
 #include "src/runtime/kernel/arm/int8/gatherNd_int8.h"
-#include <string.h>
+#include <cstring>
 #include <limits>
 #include <vector>
 #include "schema/model_generated.h"
@@ -24,7 +24,7 @@
 #include "src/runtime/runtime_api.h"
 #include "nnacl/int8/gatherNd_int8.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -135,8 +135,8 @@ int GatherNdInt8CPUKernel::Run() {
   in_ptr_ = reinterpret_cast<int8_t *>(in_tensors_.front()->MutableData());
   out_ptr_ = reinterpret_cast<int8_t *>(out_tensors_.front()->MutableData());
   InitOffset();
-  auto ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, GatherNdInt8Run,
-                            this, thread_sz_count_);
+  auto ret = static_cast<const lite::InnerContext *>(this->context_)
+               ->thread_pool_->ParallelLaunch(GatherNdInt8Run, this, thread_sz_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "gatherNd error error_code[" << ret << "]";
     return ret;

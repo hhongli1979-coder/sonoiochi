@@ -18,16 +18,15 @@
 using mindspore::schema::PrimitiveType_DivFusion;
 namespace mindspore {
 namespace lite {
-
 OpParameter *PopulateDivParameter(const void *prim) {
-  ArithmeticParameter *param = PopulateArithmeticCommonPara(prim);
+  auto *param = PopulateArithmeticCommonPara(prim);
   if (param == nullptr) {
-    MS_LOG(ERROR) << "PopulateArithmeticCommonPara failed.";
+    MS_LOG(ERROR) << "get PopulateArithmeticCommonPara failed.";
     return nullptr;
   }
+
   return reinterpret_cast<OpParameter *>(param);
 }
-
 REG_POPULATE(PrimitiveType_DivFusion, PopulateDivParameter, SCHEMA_CUR)
 }  // namespace lite
 }  // namespace mindspore

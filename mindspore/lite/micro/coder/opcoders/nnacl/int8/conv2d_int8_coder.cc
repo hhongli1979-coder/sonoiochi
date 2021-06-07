@@ -33,7 +33,6 @@
 using mindspore::schema::PrimitiveType_Conv2DFusion;
 
 namespace mindspore::lite::micro::nnacl {
-
 int Conv2DINT8Coder::InitTmpBuffer(CoderContext *const context) {
   int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
   int tmp_size;
@@ -238,7 +237,7 @@ int Conv2DINT8Coder::DoCode(CoderContext *const context) {
   }
 
   if (support_parallel_) {
-    code.CodeFunction(kParallelLaunch, gThreadPool, "ConvolutionInt8Run", kRunArgsAddr, gThreadNum);
+    code.CodeFunction(kParallelLaunch, "ConvolutionInt8Run", kRunArgsAddr, gThreadNum);
   } else {
     code.CodeFunction("ConvolutionInt8Run", kRunArgsAddr, kDefaultTaskId);
   }

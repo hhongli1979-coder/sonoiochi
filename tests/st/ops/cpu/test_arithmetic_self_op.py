@@ -41,6 +41,15 @@ class FloorNet(nn.Cell):
         return self.floor(x)
 
 
+class RoundNet(nn.Cell):
+    def __init__(self):
+        super(RoundNet, self).__init__()
+        self.round = P.Round()
+
+    def construct(self, x):
+        return self.round(x)
+
+
 class ReciprocalNet(nn.Cell):
     def __init__(self):
         super(ReciprocalNet, self).__init__()
@@ -48,6 +57,24 @@ class ReciprocalNet(nn.Cell):
 
     def construct(self, x):
         return self.reciprocal(x)
+
+
+class RintNet(nn.Cell):
+    def __init__(self):
+        super(RintNet, self).__init__()
+        self.rint = P.Rint()
+
+    def construct(self, x):
+        return self.rint(x)
+
+
+class IdentityNet(nn.Cell):
+    def __init__(self):
+        super(IdentityNet, self).__init__()
+        self.identity = P.Identity()
+
+    def construct(self, x):
+        return self.identity(x)
 
 
 @pytest.mark.level0
@@ -121,6 +148,40 @@ def test_floor():
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
+def test_rint():
+    net = RintNet()
+    prop = 100 if np.random.random() > 0.5 else -100
+    x = np.random.randn(3, 4, 5, 6).astype(np.float16) * prop
+    output = net(Tensor(x))
+    expect_output = np.rint(x).astype(np.float16)
+    np.testing.assert_almost_equal(output.asnumpy(), expect_output)
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.float32) * prop
+    output = net(Tensor(x))
+    expect_output = np.rint(x).astype(np.float32)
+    np.testing.assert_almost_equal(output.asnumpy(), expect_output)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_round():
+    net = RoundNet()
+
+    x = np.array([0.9920, -0.4077, 0.9734, -1.0362, 1.5, -2.5, 4.5]).astype(np.float16)
+    output = net(Tensor(x))
+    expect_output = np.round(x).astype(np.float16)
+    np.testing.assert_almost_equal(output.asnumpy(), expect_output)
+
+    x = np.array([0.9920, -0.4077, 0.9734, -1.0362, 1.5, -2.5, 4.5]).astype(np.float32)
+    output = net(Tensor(x))
+    expect_output = np.round(x).astype(np.float32)
+    np.testing.assert_almost_equal(output.asnumpy(), expect_output)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_reciprocal():
     net = ReciprocalNet()
     prop = 100 if np.random.random() > 0.5 else -100
@@ -138,6 +199,162 @@ def test_reciprocal():
     error = np.ones(shape=expect_output.shape) * 1.0e-5
     assert np.all(np.abs(diff) < error)
 
-test_square()
-test_floor()
-test_reciprocal()
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_identity_pynative():
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
+    net = IdentityNet()
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.float64)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.float32)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.float16)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.uint64)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.int64)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.uint32)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.int32)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.uint16)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.int16)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.uint8)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.int8)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.bool)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_identity_graph():
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    net = IdentityNet()
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.float64)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.float32)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.float16)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.uint64)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.int64)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.uint32)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.int32)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.uint16)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.int16)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.uint8)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.int8)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)
+
+    x = np.random.randn(3, 4, 5, 6).astype(np.bool)
+    input_tensor = Tensor(x)
+    output = net(input_tensor)
+    np.testing.assert_almost_equal(output.asnumpy(), input_tensor.asnumpy())
+    assert id(input_tensor) != id(output)

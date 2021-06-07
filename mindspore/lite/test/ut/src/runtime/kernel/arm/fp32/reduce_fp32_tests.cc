@@ -20,7 +20,7 @@
 #include "schema/inner/model_generated.h"
 #include "src/tensor.h"
 #include "mindspore/lite/src/kernel_registry.h"
-#include "mindspore/lite/src/runtime/allocator.h"
+#include "mindspore/lite/src/runtime/inner_allocator.h"
 
 using mindspore::lite::Tensor;
 using mindspore::schema::ReduceMode;
@@ -55,7 +55,7 @@ class TestReduceFp32 : public mindspore::CommonTest {
   kernel::KernelKey desc_ = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_ReduceFusion};
   kernel::KernelCreator creator_ = nullptr;
   lite::InnerContext *ctx_ = nullptr;
-  kernel::LiteKernel *kernel_ = nullptr;
+  kernel::InnerKernel *kernel_ = nullptr;
 };
 
 void TestReduceFp32::TearDown() {

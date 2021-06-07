@@ -16,8 +16,9 @@
 
 #ifndef MINDSPORE_LITE_SRC_LITE_KERNEL_UTIL_H_
 #define MINDSPORE_LITE_SRC_LITE_KERNEL_UTIL_H_
-#include "src/lite_kernel.h"
 #include <vector>
+#include "src/lite_kernel.h"
+
 namespace mindspore::kernel {
 
 class LiteKernelUtil {
@@ -35,6 +36,13 @@ class LiteKernelUtil {
   static void InitTensorInitRefCount(const std::vector<kernel::LiteKernel *> &kernels);
 
   static int SetInput(const LiteKernel &kernelMod, const std::vector<lite::Tensor *> &inputs);
+
+  static bool IsSwitchCall(kernel::LiteKernel *kernel);
+
+  static kernel::LiteKernel *GetInputsSpecificNode(const kernel::LiteKernel *kernel,
+                                                   const schema::PrimitiveType &primitive_type);
+
+  static bool InputsContainsSpecificNode(const kernel::LiteKernel *kernel, const schema::PrimitiveType &primitive_type);
 };
 
 }  // namespace mindspore::kernel

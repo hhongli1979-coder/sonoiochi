@@ -27,8 +27,10 @@ using mindspore::memreuse::MemReuseUtilPtr;
 
 namespace mindspore {
 namespace device {
+constexpr size_t kAlignBytes = 32;
+
 size_t MemoryManager::GetCommonAlignSize(size_t input_size) {
-  return (input_size + kMemAlignSize + 31) / kMemAlignSize * kMemAlignSize;
+  return (input_size + kMemAlignSize + kAlignBytes - 1) / kMemAlignSize * kMemAlignSize;
 }
 
 size_t MemoryManager::GetCommunicationAlignSize(size_t input_size) const {
@@ -214,6 +216,7 @@ bool MemoryManager::MallocContinuousMemFromMemPool(const DeviceAddressPtrList ad
     MS_EXCEPTION_IF_NULL(device_ptr_list[i]);
     MS_EXCEPTION_IF_NULL(addr_list[i]);
     addr_list[i]->ptr_ = device_ptr_list[i];
+    addr_list[i]->size_ = size_list[i];
     addr_list[i]->from_mem_pool_ = true;
   }
   return true;

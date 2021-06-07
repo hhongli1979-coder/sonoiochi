@@ -23,7 +23,7 @@
 #include "nnacl/fp32/reduce_fp32.h"
 #include "src/runtime/kernel/arm/base/reduce_base.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_NULL_PTR;
@@ -64,7 +64,7 @@ int ReduceCPUKernel::CallReduceUnit(int task_id) {
     }
     reducer_(outer_size_, inner_size_, axis_size_, static_cast<const float *>(src_data_),
              static_cast<float *>(dst_data_), task_id, context_->thread_num_);
-  } else if (data_type_ == KDataTypeBool) {
+  } else if (data_type_ == kDataTypeBool) {
     if (!bool_reducer_) {
       MS_LOG(ERROR) << "function bool_reducer_ is null.";
       return RET_NULL_PTR;
@@ -96,7 +96,7 @@ int ReduceCPUKernel::Run() {
   if (in_tensors().at(0)->data_type() == kNumberTypeFloat32) {
     data_type_ = kDataTypeFloat;
   } else if (in_tensors().at(0)->data_type() == kNumberTypeBool) {
-    data_type_ = KDataTypeBool;
+    data_type_ = kDataTypeBool;
   } else {
     data_type_ = kDataTypeInt;
   }
@@ -117,8 +117,12 @@ int ReduceCPUKernel::Run() {
     outer_size_ = outer_sizes_.at(i);
     inner_size_ = inner_sizes_.at(i);
     axis_size_ = axis_sizes_.at(i);
-    auto error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, ReduceImpl,
-                                     this, context_->thread_num_);
+    if (axis_size_ == 0) {
+      MS_LOG(ERROR) << "axis_size_ is must not be zero!";
+      return RET_ERROR;
+    }
+    auto error_code = static_cast<const lite::InnerContext *>(this->context_)
+                        ->thread_pool_->ParallelLaunch(ReduceImpl, this, context_->thread_num_);
     if (error_code != RET_OK) {
       MS_LOG(ERROR) << "Reduce run error, error_code[" << error_code << "]";
       FreeTmpBuffer();
@@ -183,7 +187,7 @@ int ReduceCPUKernel::MallocTmpBuffer() {
     void *buffer = nullptr;
     if (data_type_ == kDataTypeFloat) {
       buffer = context_->allocator->Malloc(size * sizeof(float));
-    } else if (data_type_ == KDataTypeBool) {
+    } else if (data_type_ == kDataTypeBool) {
       buffer = context_->allocator->Malloc(size * sizeof(bool));
     } else {
       buffer = context_->allocator->Malloc(size * sizeof(int));

@@ -13,7 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "MDToDApi.h"  //NOLINT
+
+#include "MDToDApi.h"  // NOLINT
 
 #include <string>
 #include <fstream>
@@ -24,12 +25,12 @@
 #include <vector>
 #include <set>
 
-#include "album_op_android.h"  //NOLINT
-#include "minddata/dataset/include/execute.h"
-#include "minddata/dataset/include/type_id.h"
+#include "album_op_android.h"  // NOLINT
+#include "minddata/dataset/include/dataset/execute.h"
+#include "minddata/dataset/include/dataset/type_id.h"
 #include "minddata/dataset/util/path.h"
-#include "minddata/dataset/include/vision.h"
-#include "minddata/dataset/include/data_helper.h"
+#include "minddata/dataset/include/dataset/vision.h"
+#include "minddata/dataset/include/dataset/data_helper.h"
 #include "minddata/dataset/core/de_tensor.h"
 #include "include/api/types.h"
 #if defined(__ANDROID__) || defined(ANDROID)
@@ -125,7 +126,7 @@ extern "C" MDToDApi *MDToDApi_createPipeLine(MDToDConf_t MDConf) {
       MS_LOG(INFO) << "Push back resize";
       mapOperations.push_back(resize_op);
     }
-    if (1 == MDConf.fixOrientation) {
+    if (MDConf.fixOrientation == 1) {
       std::shared_ptr<TensorOperation> rotate_op = mindspore::dataset::vision::Rotate();
       MS_LOG(INFO) << "Push back rotate";
       mapOperations.push_back(rotate_op);

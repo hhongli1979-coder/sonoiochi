@@ -85,12 +85,12 @@ std::string AbstractBase::ToString() const {
   MS_EXCEPTION_IF_NULL(type_);
   MS_EXCEPTION_IF_NULL(shape_);
   buffer << type_name() << "("
-         << "Type: " << type_->ToString() << " Value: " << value << " Shape: " << shape_->ToString() << ")";
+         << "Type: " << type_->ToString() << ", Value: " << value << ", Shape: " << shape_->ToString() << ")";
   return buffer.str();
 }
 
 AbstractBasePtr AbstractScalar::Broaden(uint8_t config) const {
-  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR)) {
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) || config == kBroadenScalarParameterOnly) {
     return AbstractBase::Broaden(config);
   } else {
     return Clone();
@@ -106,8 +106,9 @@ AbstractBasePtr AbstractScalar::Join(const AbstractBasePtr &other) {
   MS_EXCEPTION_IF_NULL(value_self);
   TypePtr res_type = TypeJoin(GetTypeTrack(), other->GetTypeTrack());
   if (res_type == kAnyType) {
-    MS_EXCEPTION(TypeError) << "Type join failed, type1 = " << GetTypeTrack()->ToString()
-                            << ", type2 = " << other->GetTypeTrack()->ToString();
+    MS_LOG(ERROR) << "Type join failed, type1 = " << GetTypeTrack()->ToString()
+                  << ", type2 = " << other->GetTypeTrack()->ToString();
+    return nullptr;
   }
   ValuePtr res_value = ValueJoin(value_self, other->GetValueTrack());
   if (res_value == value_self) {
@@ -289,13 +290,14 @@ std::size_t AbstractSequeue::hash() const {
   std::size_t hash_sum = hash_combine(tid(), std::hash<size_t>{}(elements_.size()));
   // Hashing all elements is costly, so only take at most 4 elements into account based on
   // some experiments.
-  for (size_t i = 0; (i < elements_.size()) && (i < 4); i++) {
+  size_t max_elements_cnt = 4;
+  for (size_t i = 0; (i < elements_.size()) && (i < max_elements_cnt); i++) {
     hash_sum = hash_combine(hash_sum, elements_[i]->hash());
   }
   return hash_sum;
 }
 
-bool AbstractTuple::operator==(const AbstractTuple &other) const {
+bool AbstractSequeue::operator==(const AbstractSequeue &other) const {
   if (&other == this) {
     return true;
   }
@@ -310,6 +312,8 @@ bool AbstractTuple::operator==(const AbstractTuple &other) const {
   }
   return true;
 }
+
+bool AbstractTuple::operator==(const AbstractTuple &other) const { return AbstractSequeue::operator==(other); }
 
 bool AbstractTuple::operator==(const AbstractBase &other) const {
   if (&other == this) {
@@ -324,21 +328,7 @@ bool AbstractTuple::operator==(const AbstractBase &other) const {
   return false;
 }
 
-bool AbstractList::operator==(const AbstractList &other) const {
-  if (&other == this) {
-    return true;
-  }
-
-  if (elements_.size() != other.elements_.size()) {
-    return false;
-  }
-  for (size_t i = 0; i < elements_.size(); i++) {
-    if (!(*(elements_[i]) == *(other.elements_[i]))) {
-      return false;
-    }
-  }
-  return true;
-}
+bool AbstractList::operator==(const AbstractList &other) const { return AbstractSequeue::operator==(other); }
 
 bool AbstractList::operator==(const AbstractBase &other) const {
   if (&other == this) {
@@ -458,11 +448,12 @@ BaseShapePtr AbstractTensor::BuildShape() const {
 
 AbstractBasePtr AbstractTensor::Join(const AbstractBasePtr &other) {
   if (other->BuildType()->type_id() == kObjectTypeUndeterminedType) {
-    auto other_tensor = dyn_cast<AbstractUndetermined>(other);
-    auto element = element_->Join(other_tensor->element());
-    auto shape = ShapeJoin(this->shape(), other_tensor->shape());
-    auto ret = std::make_shared<AbstractUndetermined>(element, shape);
-    return ret;
+    auto other_undetermined_tensor = dyn_cast<AbstractUndetermined>(other);
+    auto element = element_->Join(other_undetermined_tensor->element());
+    if (element == nullptr) {
+      return nullptr;
+    }
+    return std::make_shared<AbstractUndetermined>(element, ShapeJoin(shape(), other_undetermined_tensor->shape()));
   }
   auto other_tensor = dyn_cast<AbstractTensor>(other);
   if (other_tensor == nullptr) {
@@ -472,8 +463,10 @@ AbstractBasePtr AbstractTensor::Join(const AbstractBasePtr &other) {
     return shared_from_base<AbstractBase>();
   }
   auto element = element_->Join(other_tensor->element_);
-  auto shape = ShapeJoin(this->shape(), other_tensor->shape());
-  return std::make_shared<AbstractTensor>(element, shape);
+  if (element == nullptr) {
+    return nullptr;
+  }
+  return std::make_shared<AbstractTensor>(element, ShapeJoin(this->shape(), other_tensor->shape()));
 }
 
 bool AbstractTensor::equal_to(const AbstractTensor &other) const {
@@ -881,6 +874,7 @@ AbstractBasePtr AbstractRef::Join(const AbstractBasePtr &other) {
   }
   auto ref_key = ref_key_->Join(other_ref->ref_key_);
   auto ref = AbstractTensor::Join(other_ref->ref())->cast<AbstractTensorPtr>();
+  MS_EXCEPTION_IF_NULL(ref);
   return std::make_shared<AbstractRef>(ref_key, ref);
 }
 
@@ -1067,7 +1061,8 @@ std::size_t AbstractBasePtrListHash(const AbstractBasePtrList &args_spec_list) {
   std::size_t hash_value = 0;
   // Hashing all elements is costly, so only take at most 4 elements into account based on
   // some experiments.
-  for (size_t i = 0; (i < args_spec_list.size()) && (i < 4); i++) {
+  constexpr auto kMaxElementsNum = 4;
+  for (size_t i = 0; (i < args_spec_list.size()) && (i < kMaxElementsNum); i++) {
     MS_EXCEPTION_IF_NULL(args_spec_list[i]);
     hash_value = hash_combine(hash_value, args_spec_list[i]->hash());
   }
@@ -1253,6 +1248,5 @@ bool AbstractIOMonad::operator==(const AbstractBase &other) const {
   }
   return other.isa<AbstractIOMonad>();
 }
-
 }  // namespace abstract
 }  // namespace mindspore

@@ -19,12 +19,11 @@
 
 #include <vector>
 
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "nnacl/transpose.h"
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
 
 namespace mindspore::kernel {
-
 enum class TransposeType { AXIS0312, AXIS0231, GENERAL };
 
 class TransposeOpenCLKernel : public OpenCLKernel {

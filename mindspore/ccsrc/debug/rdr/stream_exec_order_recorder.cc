@@ -30,7 +30,7 @@ std::string Vector2String(const std::vector<uint32_t> &v) {
   return str;
 }
 
-json ExecNode::ExecNode2Json() {
+json ExecNode::ExecNode2Json() const {
   json exec_node;
   exec_node[kAttrIndex] = index_;
   exec_node[kAttrNodeName] = node_name_;
@@ -64,7 +64,8 @@ void StreamExecOrderRecorder::Export() {
     MS_LOG(WARNING) << "Open file for saving stream execute order failed. File path: '" << real_file_path << "'.";
     return;
   }
-  fout << exec_order_json.dump(2);
+  const size_t space_num = 2;
+  fout << exec_order_json.dump(space_num);
   fout.close();
   ChangeFileMode(real_file_path, S_IRUSR);
 }

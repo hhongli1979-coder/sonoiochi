@@ -184,6 +184,10 @@ class DeviceQueueOp : public PipelineOp {
   std::string Name() const override { return kDeviceQueueOp; }
 
  private:
+  // Name: FilterMetadata(TensorRow *);
+  // Description: Auto filter metadata column before sending to device.
+  Status FilterMetadata(TensorRow *row);
+
   //  Name: checkExceptions(TensorRow);
   //  Description: Check whether the TensorRow meets the condition for performing DeviceQueueOp
   Status CheckExceptions(const TensorRow &row) const;
@@ -192,6 +196,7 @@ class DeviceQueueOp : public PipelineOp {
 #ifdef ENABLE_TDTQUE
   void WaitContinueSignal() const;
   Status SendDataToAscend();
+  void LimitSendingBatches(int64_t send_batch, int64_t *sending_num, std::shared_ptr<ConfigManager> cfg);
   Status SendRowToTdt(TensorRow currRow, bool isProfilingEnable, int32_t *tdt_cost);
   bool ascend_keep_waiting_;
 #endif
@@ -209,6 +214,9 @@ class DeviceQueueOp : public PipelineOp {
   QueueList<TensorRow> receive_queues_;
   std::vector<std::shared_ptr<MemoryPool>> pool_;
   std::unique_ptr<GpuItemConnector> gpu_item_connector_;
+  const uint32_t kDeviceQueGpuNumThreads = 2;
+  const uint32_t kDeviceQueGpuQueueCapacity = 8;
+  const uint32_t kDeviceQueGpuThreadMemory = 1024;
   uint32_t num_workers_;
   uint32_t queue_capacity_;
   // This rank_id is for device_queue, one process work with only one rank_id,

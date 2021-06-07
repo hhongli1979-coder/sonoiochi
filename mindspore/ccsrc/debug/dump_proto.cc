@@ -489,7 +489,9 @@ void ProtoExporter::ExportFuncGraphOutput(const FuncGraphPtr &func_graph, const 
   if (ret_node == nullptr || !ret_node->isa<CNode>()) {
     MS_LOG(EXCEPTION) << "Graph return node is illegal";
   }
-  if (ret_node->inputs().size() != 2) {
+  // ret node has two input 1 ret op + 1 value
+  const size_t ret_input_size = 2;
+  if (ret_node->inputs().size() != ret_input_size) {
     return;
   }
   AnfNodePtr arg = ret_node->input(1);
@@ -552,7 +554,7 @@ void DumpIRProto(const FuncGraphPtr &func_graph, const std::string &suffix) {
 #else
   real_path_ret = realpath(file_path.c_str(), real_path);
 #endif
-  if (nullptr == real_path_ret) {
+  if (real_path_ret == nullptr) {
     MS_LOG(DEBUG) << "dir " << file_path << " does not exit.";
   } else {
     std::string path_string = real_path;

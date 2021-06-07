@@ -16,9 +16,9 @@
 
 #include "minddata/dataset/kernels/image/lite_cv/image_process.h"
 
-#include <float.h>
-#include <limits.h>
-#include <string.h>
+#include <cfloat>
+#include <climits>
+#include <cstring>
 #include <cmath>
 #include <limits>
 #include <vector>
@@ -747,7 +747,7 @@ bool SubStractMeanNormalize(const LiteMat &src, LiteMat &dst, const std::vector<
         uint32_t src_start = (h * src.width_ + w) * src.channel_;
         for (int c = 0; c < src.channel_; c++) {
           uint32_t index = src_start + c;
-          dst_start_p[index] = (src_start_p[index] - mean[c]) / std[c];
+          dst_start_p[index] = (src_start_p[index] / std[c]) - mean[c];
         }
       }
     }
@@ -1876,7 +1876,7 @@ bool ResizePreserveARWithFiller(LiteMat &src, LiteMat &dst, int h, int w, float 
   if (dst.IsEmpty()) {
     dst.Init(w, h, src.channel_, LDataType::FLOAT32);
   }
-  //  uint8_t *dst_ptr = dst;
+
   float varM[2][3] = {{1.0, 0, 0}, {0, 1.0, 0}};
   const float divisor = 2.0;
   int rotationDstWidth = src.width_;

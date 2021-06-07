@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#include <string.h>
 #include <dirent.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <cstring>
 #include <memory>
 #include <algorithm>
 #include <fstream>
@@ -25,6 +25,7 @@
 
 #include "load_mindir/load_model.h"
 #include "load_mindir/anf_model_parser.h"
+#include "proto/mind_ir.pb.h"
 
 using std::string;
 using std::vector;
@@ -128,7 +129,7 @@ std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite
   vector<string> files;
 
 #ifdef _WIN32
-  _fullpath(abs_path_buff, file_path, 1024);
+  _fullpath(abs_path_buff, file_path, PATH_MAX);
 #else
   if (!realpath(file_path, abs_path_buff)) {
     MS_LOG(ERROR) << "Load MindIR get absolute path failed";
@@ -138,7 +139,11 @@ std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite
   std::fstream input_graph(abs_path_buff, std::ios::in | std::ios::binary);
   mind_ir::ModelProto origin_model;
 
-  if (!input_graph || !origin_model.ParseFromIstream(&input_graph)) {
+  if (!input_graph) {
+    MS_LOG(ERROR) << "Failed to open file: " << file_name;
+    return nullptr;
+  }
+  if (!origin_model.ParseFromIstream(&input_graph)) {
     MS_LOG(ERROR) << "Load MindIR file failed, please check the correctness of the file.";
     return nullptr;
   }
@@ -146,7 +151,11 @@ std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite
   // Load parameter into graph
   if (endsWith(abs_path_buff, "_graph.mindir") && origin_model.graph().parameter_size() == 0) {
     int path_len = strlen(abs_path_buff) - strlen("graph.mindir");
-    memcpy_s(abs_path, sizeof(abs_path), abs_path_buff, path_len);
+    int ret = memcpy_s(abs_path, sizeof(abs_path), abs_path_buff, path_len);
+    if (ret != 0) {
+      MS_LOG(ERROR) << "Load MindIR occur memcpy_s error.";
+      return nullptr;
+    }
     abs_path[path_len] = '\0';
     snprintf(abs_path + path_len, sizeof(abs_path), "variables");
     std::ifstream ifs(abs_path);
@@ -207,5 +216,4 @@ std::shared_ptr<FuncGraph> ConvertStreamToFuncGraph(const char *buf, const size_
   FuncGraphPtr dstgraph_ptr = model_parser.Parse(model_);
   return dstgraph_ptr;
 }
-
 }  // namespace mindspore

@@ -27,30 +27,28 @@
 namespace mindspore::kernel {
 class OpenCLSubGraph : public SubGraphKernel {
  public:
-  OpenCLSubGraph(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
-                 const std::vector<kernel::LiteKernel *> &inKernels,
+  OpenCLSubGraph(const std::vector<kernel::LiteKernel *> &inKernels,
                  const std::vector<kernel::LiteKernel *> &outKernels, const std::vector<kernel::LiteKernel *> &nodes,
-                 const lite::InnerContext *ctx = nullptr)
-      : SubGraphKernel(inputs, outputs, inKernels, outKernels, nodes, ctx) {
+                 Kernel *kernel)
+      : SubGraphKernel(inKernels, outKernels, nodes, kernel) {
     ocl_runtime_ = ocl_runtime_wrap_.GetInstance();
     subgraph_type_ = kGpuSubGraph;
     desc_.arch = kernel::KERNEL_ARCH::kGPU;
-    this->name_ = "GpuSubGraph";
+    static std::atomic_int index = 0;
+    this->set_name("GpuSubGraph" + std::to_string(index++));
     nodes_set_.insert(nodes.begin(), nodes.end());
     all_kernels_infer_done_ = std::all_of(nodes_.begin(), nodes_.end(), [](const kernel::LiteKernel *kernel) {
-      return kernel && kernel->op_parameter() && kernel->op_parameter()->infer_flag_;
+      return kernel && kernel->InferShapeDone();
     });
   }
   ~OpenCLSubGraph() override;
 
-  int PreProcess() override { return mindspore::lite::RET_OK; }
-  int PostProcess() override { return mindspore::lite::RET_OK; }
   int Prepare() override;
   int Init() override;
   int ReSize() override;
   int ReSize(bool interrupt);
-  int Run() override;
-  int Run(const KernelCallBack &before, const KernelCallBack &after) override;
+  int Execute() override;
+  int Execute(const KernelCallBack &before, const KernelCallBack &after) override;
   int InsertOpsPass();
 
  private:

@@ -30,9 +30,8 @@ using mindspore::lite::RET_OK;
 using mindspore::lite::opencl::MemType;
 
 namespace mindspore::kernel {
-
 int ToFormatOpenCLKernel::CheckSpecs() {
-  if (in_tensors_.size() != 1 || out_tensors_.size() != 1) {
+  if (in_tensors_.size() != INPUT_TENSOR_SIZE_1 || out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
     MS_LOG(ERROR) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
     return RET_ERROR;
   }
@@ -101,8 +100,7 @@ int ToFormatOpenCLKernel::Run() {
 }
 
 int ToFormatOpenCLKernel::InferShape() {
-  if (!op_parameter_->infer_flag_) {
-    op_parameter_->infer_flag_ = true;
+  if (!InferShapeDone()) {
     out_tensors_.front()->set_shape(in_tensors_.front()->shape());
   }
   return RET_OK;

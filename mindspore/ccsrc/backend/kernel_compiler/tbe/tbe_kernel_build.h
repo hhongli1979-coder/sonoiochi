@@ -34,7 +34,7 @@ namespace kernel {
 // kernel operate type used for generate json
 
 class TbeKernelBuild {
-  enum FusionDataType { kFusionNormal = 0, kFusionAddN, kFusionReLUGradV2 };
+  enum FusionDataType { kFusionNormal = 0, kFusionAddN, kFusionReLUGradV2, kFusionAdd };
 
  public:
   static bool GetIOSize(const nlohmann::json &kernel_json, std::vector<size_t> *input_size_list,
@@ -45,6 +45,10 @@ class TbeKernelBuild {
                                  std::string *fusion_kernel_name);
   static bool GetIOSize(const nlohmann::json &fusion_op_list, const std::vector<AnfNodePtr> &output_nodes,
                         std::vector<size_t> *input_size_list, std::vector<size_t> *output_size_list);
+  static void CalInputSize(const nlohmann::json &fusion_op_list, std::vector<size_t> *input_size_list);
+  static bool CalOutputSize(const nlohmann::json &fusion_op_list,
+                            const std::vector<mindspore::AnfNodePtr> &output_nodes,
+                            std::vector<size_t> *output_size_list);
 
  private:
   TbeKernelBuild() = default;
@@ -93,7 +97,7 @@ class TbeKernelJsonCreator {
   ~TbeKernelJsonCreator() = default;
   bool GenTbeSingleKernelJson(const std::shared_ptr<AnfNode> &anf_node, nlohmann::json *kernel_json);
   std::string json_name() { return json_name_; }
-  bool GenTbeAttrJson(const std::shared_ptr<AnfNode> &anf_node, const std::shared_ptr<OpInfo> &op_info,
+  void GenTbeAttrJson(const std::shared_ptr<AnfNode> &anf_node, const std::shared_ptr<OpInfo> &op_info,
                       nlohmann::json *attrs_json);
   static string GetSocVersion();
 
@@ -103,7 +107,7 @@ class TbeKernelJsonCreator {
   bool GenTbeOutputsJson(const std::shared_ptr<AnfNode> &anf_node, const std::shared_ptr<OpInfo> &op_info,
                          nlohmann::json *outputs_json);
   void GenSocInfo(nlohmann::json *soc_info_json);
-  static void ParseAttrValue(const std::string &type, const ValuePtr &value, nlohmann::json *attr_obj);
+  static bool ParseAttrValue(const std::string &type, const ValuePtr &value, nlohmann::json *attr_obj);
   static void ParseAttrDefaultValue(const std::string &type, const std::string &value, nlohmann::json *attr_obj);
   bool GenInputDescJson(const std::shared_ptr<AnfNode> &anf_node, size_t real_input_index, bool value,
                         const std::shared_ptr<OpIOInfo> &input_ptr, const string &op_input_name, size_t input_i,

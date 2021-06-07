@@ -88,46 +88,13 @@ Status DropoutDoMaskInfo::InferTensorMap() {
   return SUCCESS;
 }
 
-Status DropoutDoMaskInfo::InferTensorInfo() {
-  if (inputs_shape_.size() != 3) {
-    MS_LOG(ERROR) << name_ << ": Invalid inputs shape size " << inputs_shape_.size();
-    return FAILED;
-  }
-
-  if (strategy_ == nullptr) {
-    MS_LOG(ERROR) << name_ << ": The strategy is null";
-    return FAILED;
-  }
-
-  Shape input_0_shape = inputs_shape_[0];
-
-  if (inputs_tensor_map_.empty()) {
-    MS_LOG(ERROR) << name_ << ": The inputs tensor map is empty";
-    return FAILED;
-  }
-
-  TensorLayout input_0_tensor_layout;
-  if (input_0_tensor_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[0], input_0_shape) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Init tensor layout failed";
-    return FAILED;
-  }
-
-  TensorInfo input_0_tensor_info(input_0_tensor_layout);
-
-  // input_1 do not need tensor info
-  inputs_tensor_info_.push_back(input_0_tensor_info);   // input_0
-  outputs_tensor_info_.push_back(input_0_tensor_info);  // output
-  return SUCCESS;
-}
-
 Status DropoutDoMaskInfo::SetCostUnderStrategy(const StrategyPtr &strategy) {
   return SetCostUnderStrategyBase(strategy);
 }
 
-Status DropoutDoMaskInfo::GenerateStrategies(int64_t stage_id) {
+std::vector<StrategyPtr> DropoutDoMaskInfo::GenerateOpStrategies(int64_t stage_id) {
   if (inputs_shape_.empty()) {
-    MS_LOG(ERROR) << name_ << ": The inputs shape is empty";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << ": The inputs shape is empty";
   }
 
   Shape input0_split(inputs_shape_[0].size(), 1);
@@ -136,18 +103,9 @@ Status DropoutDoMaskInfo::GenerateStrategies(int64_t stage_id) {
 
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, used_inputs_shape, splittable_inputs, &sp_vector) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Generate strategies failed";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << ": Generate strategies failed";
   }
-  size_t success = 0;
-  for (auto &sp : sp_vector) {
-    if (SetCostUnderStrategy(sp) == SUCCESS) {
-      success++;
-      MS_LOG(INFO) << name_ << ": Successfully generated " << success << " strategy";
-      PrintStrategy(sp);
-    }
-  }
-  return SUCCESS;
+  return sp_vector;
 }
 
 std::shared_ptr<Strategys> DropoutDoMaskInfo::GenerateBatchStrategies() {

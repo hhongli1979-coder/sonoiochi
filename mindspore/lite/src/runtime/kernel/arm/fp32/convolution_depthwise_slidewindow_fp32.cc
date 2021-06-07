@@ -163,15 +163,15 @@ int ConvolutionDepthwiseSWCPUKernel::Run() {
     packed_output_ = output_ptr;
   }
 
-  ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, ConvDwSWRun, this,
-                       conv_param_->thread_num_);
+  ret = static_cast<const lite::InnerContext *>(this->context_)
+          ->thread_pool_->ParallelLaunch(ConvDwSWRun, this, conv_param_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvDwSWRun error: error_code[" << ret << "]";
   }
 
   if (need_align_) {
-    PackNHWC4ToNHWCFp32(packed_output_, output_ptr, conv_param_->output_batch_,
-                        conv_param_->output_h_ * conv_param_->output_w_, conv_param_->output_channel_);
+    PackNHWCXToNHWCFp32(packed_output_, output_ptr, conv_param_->output_batch_,
+                        conv_param_->output_h_ * conv_param_->output_w_, conv_param_->output_channel_, C4NUM);
   }
   FreePackedInputOutput();
   return ret;
@@ -194,11 +194,10 @@ void ConvolutionDepthwiseSWCPUKernel::PackWeight() {
 }
 
 int ConvolutionDepthwiseSWCPUKernel::Eval() {
-  LiteKernel::Eval();
+  InnerKernel::Eval();
   if (is_trainable()) {
     PackWeight();
   }
   return RET_OK;
 }
-
 }  // namespace mindspore::kernel

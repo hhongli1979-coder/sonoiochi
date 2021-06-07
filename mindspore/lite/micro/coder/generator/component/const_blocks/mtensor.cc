@@ -17,8 +17,7 @@
 #include "coder/generator/component/const_blocks/mtensor.h"
 
 namespace mindspore::lite::micro {
-
-const char *tensor_header = R"RAW(
+const char tensor_header[] = R"RAW(
 /**
  * Copyright 2021 Huawei Technologies Co., Ltd
  *
@@ -61,7 +60,10 @@ class MTensor : public mindspore::tensor::MSTensor {
   MTensor(String name, TypeId type, Vector<int32_t> shape) : tensor_name_(name), data_type_(type), shape_(shape) {}
   ~MTensor() override;
 
+  void set_allocator(mindspore::Allocator *allocator) override {}
+  mindspore::Allocator *allocator() const override { return nullptr; }
   TypeId data_type() const override { return data_type_; }
+  void set_data_type(TypeId data_type) override { data_type_ = data_type; }
   Vector<int> shape() const override { return shape_; }
   void set_shape(const Vector<int> &shape) override { shape_ = shape; }
   int ElementsNum() const override;
@@ -83,9 +85,10 @@ class MTensor : public mindspore::tensor::MSTensor {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_MICRO_LIBRARY_SOURCE_TENSOR_H_
+
 )RAW";
 
-const char *tensor_source = R"RAW(
+const char tensor_source[] = R"RAW(
 /**
  * Copyright 2021 Huawei Technologies Co., Ltd
  *
@@ -168,6 +171,6 @@ void *MTensor::MutableData() {
 }
 }  // namespace lite
 }  // namespace mindspore
-)RAW";
 
+)RAW";
 }  // namespace mindspore::lite::micro

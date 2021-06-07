@@ -41,33 +41,32 @@ using mindspore::schema::PrimitiveType_Conv2DFusion;
 using mindspore::schema::PrimitiveType_FullConnection;
 
 namespace mindspore::kernel {
-
 int Conv2DOpenCLKernel::CheckSpecs() {
   int inputs_num = in_tensors_.size();
-  if (inputs_num != 2 && inputs_num != 3) {
+  if (inputs_num != INPUT_TENSOR_SIZE_2 && inputs_num != INPUT_TENSOR_SIZE_3) {
     MS_LOG(ERROR) << "Conv2D only supports 2 or 3 input Tensor but get " << inputs_num;
     return RET_ERROR;
   }
   int outputs_num = out_tensors_.size();
-  if (outputs_num != 1) {
+  if (outputs_num != OUTPUT_TENSOR_SIZE_1) {
     MS_LOG(ERROR) << "Conv2D only supports 1 output Tensor but get " << outputs_num;
     return RET_ERROR;
   }
 
   int input_ndim = in_tensors_.at(kInputIndex)->shape().size();
-  if (input_ndim != 4) {
+  if (input_ndim != DIMENSION_4D) {
     MS_LOG(ERROR) << "Conv2D only supports 4D input Tensor but get " << input_ndim << "D.";
     return RET_ERROR;
   }
   int output_ndim = out_tensors_.at(kOutputIndex)->shape().size();
-  if (output_ndim != 4) {
+  if (output_ndim != DIMENSION_4D) {
     MS_LOG(ERROR) << "Conv2D only supports 4D output Tensor but get " << output_ndim << "D.";
     return RET_ERROR;
   }
 
   auto *filter_tensor = in_tensors_.at(kWeightIndex);
   int filter_ndim = filter_tensor->shape().size();
-  if (filter_ndim != 4) {
+  if (filter_ndim != DIMENSION_4D) {
     MS_LOG(ERROR) << "Conv2D only supports 4D filter Tensor but get " << filter_ndim << "D.";
     return RET_ERROR;
   }
@@ -76,7 +75,7 @@ int Conv2DOpenCLKernel::CheckSpecs() {
     return RET_ERROR;
   }
 
-  auto *bias_tensor = in_tensors_.size() >= 3 ? in_tensors_.at(kBiasIndex) : nullptr;
+  auto *bias_tensor = in_tensors_.size() >= INPUT_TENSOR_SIZE_3 ? in_tensors_.at(kBiasIndex) : nullptr;
   if (bias_tensor != nullptr && !bias_tensor->IsConst()) {
     MS_LOG(ERROR) << "Conv2D don't support non-constant bias yet.";
     return RET_ERROR;
@@ -130,7 +129,7 @@ void Conv2DOpenCLKernel::InitAttrs() {
   CO_SLICES_ = UP_DIV(CO_, CO_TILE);
   KH_ = param_->kernel_h_;
   KW_ = param_->kernel_w_;
-  has_bias_ = in_tensors_.size() == 3;
+  has_bias_ = in_tensors_.size() == INPUT_TENSOR_SIZE_3;
   // note: TILE_HW_ is only used when use_winograd_=true
   TILE_HW_ = UP_DIV(OW_, 4) * UP_DIV(OH_, 4);
 }
@@ -143,8 +142,16 @@ void Conv2DOpenCLKernel::BuildKernel() {
   if (filter_type_ == MemType::IMG) {
     kernel_name << "_Img";
   }
+  if (KW_ == 1 && KH_ == 1) {
+    kernel_name << "_1x1";
+  }
   ocl_runtime_->LoadSource(program_name, GetActDefines() + conv2d_source);
-  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name.str());
+  auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
+
+  std::string exceed_max_image_width_option =
+    (OW_ * CO_SLICES_ <= ocl_runtime_->GetMaxImage2DWidth()) ? "" : " -DEXCEDD_MAX_IMAGE2D_WIDTH";
+  build_options_ext.push_back(exceed_max_image_width_option);
+  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name.str(), build_options_ext);
 }
 
 void Conv2DOpenCLKernel::SetBlockSize() {
@@ -154,23 +161,61 @@ void Conv2DOpenCLKernel::SetBlockSize() {
   }
   auto task_size = static_cast<float>(batch_size_ * OH_ * OW_ * CO_SLICES_);
   auto task_size_per_cu = task_size / ocl_runtime_->DeviceComputeUnits();
+  bool w_kernel_is_1 =
+    KW_ == 1 && param_->stride_w_ == 1 && param_->dilation_w_ == 1 && param_->pad_l_ == 0 && param_->pad_r_ == 0;
+  bool h_kernel_is_1 =
+    KH_ == 1 && param_->stride_h_ == 1 && param_->dilation_h_ == 1 && param_->pad_u_ == 0 && param_->pad_d_ == 0;
+  if (use_fp16_) {
+    SetMaliFp16BlockSize(task_size_per_cu, w_kernel_is_1, h_kernel_is_1);
+  } else {
+    SetMaliFp32BlockSize(task_size_per_cu, w_kernel_is_1, h_kernel_is_1);
+  }
+}
+
+void Conv2DOpenCLKernel::SetMaliFp32BlockSize(int task_size_per_cu, bool w_kernel_is_1, bool h_kernel_is_1) {
   int block_size;
   if (task_size_per_cu <= 256) {
     block_size = 1;
   } else if (task_size_per_cu <= 256 * 4) {
     block_size = 2;
-  } else if (task_size_per_cu <= (use_fp16_ ? 256 * 8 : FLT_MAX)) {
+  } else if (task_size_per_cu <= FLT_MAX) {
     block_size = 4;
   } else {
     block_size = 8;
   }
 
-  bool w_kernel_is_1 =
-    KW_ == 1 && param_->stride_w_ == 1 && param_->dilation_w_ == 1 && param_->pad_l_ == 0 && param_->pad_r_ == 0;
-  bool h_kernel_is_1 =
-    KH_ == 1 && param_->stride_h_ == 1 && param_->dilation_h_ == 1 && param_->pad_u_ == 0 && param_->pad_d_ == 0;
   if (!w_kernel_is_1 || !h_kernel_is_1) {
     block_size = std::min(block_size, 4);
+  }
+
+  if (block_size == 8) {
+    block_size_ = {2, 2, 2};
+  } else if (block_size == 4) {
+    block_size_ = {2, 2, 1};
+  } else if (block_size == 2) {
+    block_size_ = {2, 1, 1};
+  } else {
+    block_size_ = {1, 1, 1};
+  }
+}
+void Conv2DOpenCLKernel::SetMaliFp16BlockSize(int task_size_per_cu, bool w_kernel_is_1, bool h_kernel_is_1) {
+  int block_size;
+  if (task_size_per_cu <= 256) {
+    block_size = 1;
+  } else if (task_size_per_cu <= 256 * 4) {
+    block_size = 2;
+  } else if (task_size_per_cu <= 256 * 8) {
+    block_size = 4;
+  } else {
+    block_size = 8;
+  }
+
+  if (!w_kernel_is_1 || !h_kernel_is_1) {
+    block_size = std::min(block_size, 4);
+  }
+
+  if (CO_SLICES_ >= 128 && OH_ >= 10 && OW_ >= 10) {
+    block_size = 8;
   }
 
   if (block_size == 8) {
@@ -259,7 +304,7 @@ void Conv2DOpenCLKernel::InitFilter() {
 
   // rearrange filter
   auto filter_tensor = in_tensors_.at(1);
-  void *src_data = filter_tensor->data_c();
+  void *src_data = stored_filter_ == nullptr ? filter_tensor->data_c() : stored_filter_;
   auto src_dtype = filter_tensor->data_type();
   auto dst_dtype = use_fp16_ ? kNumberTypeFloat16 : kNumberTypeFloat32;
   std::vector<char> tmp(size, 0);
@@ -278,7 +323,7 @@ void Conv2DOpenCLKernel::InitFilter() {
     allocator->UnmapBuffer(packed_filter_);
   }
 
-  FreeTmpWeight(in_tensors_.at(kWeightIndex));
+  FreeStoredData(stored_filter_);
 }
 
 void Conv2DOpenCLKernel::InitBias() {
@@ -286,6 +331,7 @@ void Conv2DOpenCLKernel::InitBias() {
 
   // align bias from C to C4
   auto bias_tensor = in_tensors_.at(2);
+  void *src_data = stored_bias_ == nullptr ? bias_tensor->data_c() : stored_bias_;
   size_t packed_bias_size = UP_ROUND(CO_SLICES_, block_size_.C) * CO_TILE * sizeof_FLT_;
   packed_bias_ = allocator->Malloc(packed_bias_size, lite::opencl::MemType::BUF);
 
@@ -293,10 +339,10 @@ void Conv2DOpenCLKernel::InitBias() {
   memset(packed_bias_, 0x00, packed_bias_size);
   if (bias_tensor->data_type() == kNumberTypeFloat16) {
     if (use_fp16_) {
-      memcpy(packed_bias_, bias_tensor->data_c(), CO_ * sizeof_FLT_);
+      memcpy(packed_bias_, src_data, CO_ * sizeof_FLT_);
     } else {
       auto packed_bias_fp32 = reinterpret_cast<float *>(packed_bias_);
-      auto origin_bias_fp16 = reinterpret_cast<float16_t *>(bias_tensor->data_c());
+      auto origin_bias_fp16 = reinterpret_cast<float16_t *>(src_data);
       MS_ASSERT(origin_bias_fp16);
       for (int i = 0; i < CO_; ++i) {
         packed_bias_fp32[i] = static_cast<float>(origin_bias_fp16[i]);
@@ -305,17 +351,17 @@ void Conv2DOpenCLKernel::InitBias() {
   } else {
     if (use_fp16_) {
       auto packed_bias_fp16 = reinterpret_cast<float16_t *>(packed_bias_);
-      auto origin_bias_fp32 = reinterpret_cast<float *>(bias_tensor->data_c());
+      auto origin_bias_fp32 = reinterpret_cast<float *>(src_data);
       MS_ASSERT(origin_bias_fp32);
       for (int i = 0; i < CO_; ++i) {
         packed_bias_fp16[i] = static_cast<float16_t>(origin_bias_fp32[i]);
       }
     } else {
-      memcpy(packed_bias_, bias_tensor->data_c(), CO_ * sizeof_FLT_);
+      memcpy(packed_bias_, src_data, CO_ * sizeof_FLT_);
     }
   }
   allocator->UnmapBuffer(packed_bias_);
-  FreeTmpWeight(in_tensors_.at(kBiasIndex));
+  FreeStoredData(stored_bias_);
 }
 
 void Conv2DOpenCLKernel::SetConstArgs() {
@@ -402,6 +448,24 @@ std::vector<BaseTuningParameter> Conv2DOpenCLKernel::GenerateTuningParam() {
   return tuning_params;
 }
 
+int Conv2DOpenCLKernel::StoreConstData() {
+  if (!InferShapeDone()) {
+    stored_filter_ = StoreTensorData(in_tensors_.at(kWeightIndex));
+    if (stored_filter_ == nullptr) {
+      MS_LOG(ERROR) << "Store weight failed.";
+      return RET_ERROR;
+    }
+    if (in_tensors_.size() > kBiasIndex) {
+      stored_bias_ = StoreTensorData(in_tensors_.at(kBiasIndex));
+      if (stored_bias_ == nullptr) {
+        MS_LOG(ERROR) << "Store bias failed.";
+        return RET_ERROR;
+      }
+    }
+  }
+  return RET_OK;
+}
+
 bool UseFcReplaceConv(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
                       ConvParameter *param) {
   MS_ASSERT(param);
@@ -425,7 +489,6 @@ OpParameter *CreateFcParam(const ConvParameter *conv_param, const std::vector<li
     return nullptr;
   }
   fc_param->op_parameter_.type_ = PrimitiveType_FullConnection;
-  fc_param->op_parameter_.infer_flag_ = true;
   fc_param->a_transpose_ = false;
   fc_param->b_transpose_ = true;
   fc_param->act_type_ = conv_param->act_type_;
@@ -471,9 +534,9 @@ bool UseWinograd4x4To6x6(const ConvParameter *param, const std::vector<lite::Ten
   return attr_valid && shape_valid && channel_good && hw_good;
 }
 
-kernel::LiteKernel *OpenCLConv2DCreator(const std::vector<lite::Tensor *> &inputs,
-                                        const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                        const lite::Context *ctx, const kernel::KernelKey &desc) {
+kernel::InnerKernel *OpenCLConv2DCreator(const std::vector<lite::Tensor *> &inputs,
+                                         const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                         const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(!inputs.empty());
   MS_ASSERT(!outputs.empty());
   MS_ASSERT(opParameter);
@@ -497,7 +560,8 @@ kernel::LiteKernel *OpenCLConv2DCreator(const std::vector<lite::Tensor *> &input
 
   // case 3: common conv2d
   kernel::OpenCLKernel *kernel = nullptr;
-  bool infer_shape_done = opParameter->infer_flag_;
+  auto shape = outputs.front()->shape();
+  bool infer_shape_done = std::find(shape.begin(), shape.end(), -1) == shape.end();
   if (infer_shape_done && UseFcReplaceConv(inputs, outputs, conv_param)) {
     auto *fc_param = CreateFcParam(conv_param, inputs);
     kernel = new (std::nothrow)
@@ -527,11 +591,12 @@ kernel::LiteKernel *OpenCLConv2DCreator(const std::vector<lite::Tensor *> &input
     }
   }
   if (!infer_shape_done) {
-    StoreTmpWeight(inputs.at(kWeightIndex));
-    if (inputs.size() > kBiasIndex) {
-      StoreTmpWeight(inputs.at(kBiasIndex));
+    auto ret = reinterpret_cast<Conv2DOpenCLKernel *>(kernel)->StoreConstData();
+    if (ret != mindspore::lite::RET_OK) {
+      MS_LOG(ERROR) << "Store " << opParameter->name_ << " const data failed!";
+      delete kernel;
+      return nullptr;
     }
-    MS_LOG(WARNING) << "kernel don't infer shape yet!";
     return kernel;
   }
   if (kernel->CheckSpecs() != RET_OK || kernel->OpenCLKernel::CheckSpecs() != RET_OK) {

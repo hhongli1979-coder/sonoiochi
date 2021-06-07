@@ -18,7 +18,7 @@ import argparse
 import ast
 from mindspore import context
 from mindspore import Tensor
-from mindspore.nn.optim import Momentum, THOR
+from mindspore.nn.optim import Momentum, thor
 from mindspore.train.model import Model
 from mindspore.context import ParallelMode
 from mindspore.train.train_thor import ConvertModelUtils
@@ -63,6 +63,8 @@ parser.add_argument("--eval_interval", type=int, default=1,
 parser.add_argument('--enable_cache', type=ast.literal_eval, default=False,
                     help='Caching the eval dataset in memory to speedup evaluation, default is False.')
 parser.add_argument('--cache_session_id', type=str, default="", help='The session id for cache service.')
+parser.add_argument('--mode', type=str, default='GRAPH', choices=('GRAPH', 'PYNATIVE'),
+                    help="Graph mode or PyNative mode, default is Graph mode")
 args_opt = parser.parse_args()
 
 set_seed(1)
@@ -77,7 +79,10 @@ if args_opt.net in ("resnet18", "resnet50"):
         from src.dataset import create_dataset1 as create_dataset
     else:
         from src.config import config2 as config
-        from src.dataset import create_dataset2 as create_dataset
+        if args_opt.mode == "GRAPH":
+            from src.dataset import create_dataset2 as create_dataset
+        else:
+            from src.dataset import create_dataset_pynative as create_dataset
 
 elif args_opt.net == "resnet101":
     from src.resnet import resnet101 as resnet
@@ -111,6 +116,10 @@ def apply_eval(eval_param):
     res = eval_model.eval(eval_ds)
     return res[metrics_name]
 
+def set_graph_kernel_context(run_platform, net_name):
+    if run_platform == "GPU" and net_name == "resnet101":
+        context.set_context(enable_graph_kernel=True, graph_kernel_flags="--enable_parallel_fusion")
+
 if __name__ == '__main__':
     target = args_opt.device_target
     if target == "CPU":
@@ -119,7 +128,11 @@ if __name__ == '__main__':
     ckpt_save_dir = config.save_checkpoint_path
 
     # init context
-    context.set_context(mode=context.GRAPH_MODE, device_target=target, save_graphs=False)
+    if args_opt.mode == 'GRAPH':
+        context.set_context(mode=context.GRAPH_MODE, device_target=target, save_graphs=False)
+        set_graph_kernel_context(target, args_opt.net)
+    else:
+        context.set_context(mode=context.PYNATIVE_MODE, device_target=target, save_graphs=False)
     if args_opt.parameter_server:
         context.set_ps_context(enable_ps=True)
     if args_opt.run_distribute:
@@ -210,7 +223,7 @@ if __name__ == '__main__':
     metrics = {"acc"}
     if args_opt.run_distribute:
         metrics = {'acc': DistAccuracy(batch_size=config.batch_size, device_num=args_opt.device_num)}
-    if (args_opt.net not in ("resnet18", "resnet50", "resnet101")) or \
+    if (args_opt.net not in ("resnet18", "resnet50", "resnet101", "se-resnet50")) or \
         args_opt.parameter_server or target == "CPU":
         ## fp32 training
         model = Model(net, loss_fn=loss, optimizer=opt, metrics=metrics, eval_network=dist_eval_network)
@@ -222,12 +235,11 @@ if __name__ == '__main__':
         from src.lr_generator import get_thor_damping
         damping = get_thor_damping(0, config.damping_init, config.damping_decay, 70, step_size)
         split_indices = [26, 53]
-        opt = THOR(net, lr, Tensor(damping), config.momentum, config.weight_decay, config.loss_scale,
-                   config.batch_size, split_indices=split_indices)
+        opt = thor(net, lr, Tensor(damping), config.momentum, config.weight_decay, config.loss_scale,
+                   config.batch_size, split_indices=split_indices, frequency=config.frequency)
         model = ConvertModelUtils().convert_to_thor_model(model=model, network=net, loss_fn=loss, optimizer=opt,
                                                           loss_scale_manager=loss_scale, metrics={'acc'},
-                                                          amp_level="O2", keep_batchnorm_fp32=False,
-                                                          frequency=config.frequency)
+                                                          amp_level="O2", keep_batchnorm_fp32=False)
         args_opt.run_eval = False
         logger.warning("Thor optimizer not support evaluation while training.")
 
@@ -258,3 +270,6 @@ if __name__ == '__main__':
     dataset_sink_mode = (not args_opt.parameter_server) and target != "CPU"
     model.train(config.epoch_size - config.pretrain_epoch_size, dataset, callbacks=cb,
                 sink_size=dataset.get_dataset_size(), dataset_sink_mode=dataset_sink_mode)
+
+    if args_opt.run_eval and args_opt.enable_cache:
+        print("Remember to shut down the cache server via \"cache_admin --stop\"")

@@ -32,6 +32,7 @@
 #include "frontend/operator/composite/composite.h"
 #include "ir/tensor.h"
 #include "debug/anf_ir_utils.h"
+#include "debug/common.h"
 #include "pipeline/jit/static_analysis/evaluator.h"
 #include "utils/log_adapter.h"
 
@@ -92,7 +93,7 @@ void DumpInferStack(std::ostringstream &oss) {
       infer_vec.clear();
       break;
     }
-    auto graph_context = graph_infer->graph_context();
+    auto graph_context = graph_infer->context();
     if (graph_context == nullptr) {
       MS_LOG(INFO) << "Null context continue";
       continue;
@@ -155,9 +156,9 @@ std::unordered_map<FuncGraphPtr, TaggedNodeMap> CalcTaggedFuncGraphs() {
   return tagged_func_graphs;
 }
 
-void OutputAnalyzedGraphWithType() {
+void OutputAnalyzedGraphWithType(const string &file_path) {
   AnalyzedFuncGraphExporter exporter;
-  exporter.ExportFuncGraph("analyze_fail.dat", GetCNodeDebugStack());
+  exporter.ExportFuncGraph(file_path, GetCNodeDebugStack());
 }
 
 std::string AnalyzedFuncGraphExporter::GetNodeType(const AnfNodePtr &node) {
@@ -252,7 +253,7 @@ std::vector<AnalysisContextPtr> AnalyzedFuncGraphExporter::ProcessFuncGraphCall(
     }
 
     auto base_fg_evaluator = dyn_cast<abstract::BaseFuncGraphEvaluator>(evaluator);
-    auto ctx = base_fg_evaluator->graph_context();
+    auto ctx = base_fg_evaluator->context();
     if (ctx != nullptr && context_map_.insert({ctx, false}).second) {
       MS_LOG(DEBUG) << "Add new context, ctx.addr = " << ctx.get() << "ctx = " << ctx->ToString();
       context_vec_.push_back(ctx);
@@ -297,7 +298,7 @@ void AnalyzedFuncGraphExporter::OutputStatementComment(std::ofstream &ofs, const
     }
     FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(arg);
     std::string func_graph_id = fg->debug_info()->get_id();
-    comment << " fg_" << func_graph_id << "=" << fg->ToString() << "." << func_graph_id;
+    comment << " fg_" << func_graph_id << "=" << fg->ToString();
     if (ctxs.size() > i && ctxs[i] != nullptr) {
       comment << "(@ctx.addr=" << ctxs[i].get() << ")";
     }
@@ -391,8 +392,7 @@ void AnalyzedFuncGraphExporter::ExportOneFuncGraph(std::ofstream &ofs, const Fun
   std::vector<AnfNodePtr> parameters = func_graph->parameters();
   OrderedMap<AnfNodePtr, int, ParamPtrHasher, ParamPtrEqual> param_map;
 
-  ofs << "# [No." << (exported.size() + 1) << "] " << func_graph->DumpText() << "."
-      << func_graph->debug_info()->get_id();
+  ofs << "# [No." << (exported.size() + 1) << "] " << func_graph->DumpText();
   if (cur_ctx_ != nullptr) {
     ofs << " @ctx.addr=" << cur_ctx_.get();
   }
@@ -494,8 +494,19 @@ void GetEvalStackInfo(std::ostringstream &oss) {
     return;
   }
 
-  OutputAnalyzedGraphWithType();
-  oss << "\nThe function call stack (See file 'analyze_fail.dat' for details):\n";
+  string file_name = "analyze_fail.dat";
+  auto ms_om_path = common::GetEnv("MS_OM_PATH");
+  if (!ms_om_path.empty()) {
+    auto path = ms_om_path + "/" + "analyze_fail.dat";
+    auto realpath = Common::GetRealPath(path);
+    if (!realpath.has_value()) {
+      MS_EXCEPTION(ValueError) << "Get real path failed. path=" << path;
+    }
+    file_name = realpath.value();
+  }
+
+  OutputAnalyzedGraphWithType(file_name);
+  oss << "\nThe function call stack (See file '" << file_name << "' for more details):\n";
 
   int index = 0;
   std::string last_location_info = "";

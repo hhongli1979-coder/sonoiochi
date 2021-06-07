@@ -20,18 +20,19 @@ using mindspore::schema::PrimitiveType_SubFusion;
 
 namespace mindspore {
 namespace lite {
-
 OpParameter *PopulateSubParameter(const void *prim) {
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
+
   ArithmeticParameter *param = PopulateArithmeticCommonPara(prim);
   if (param == nullptr) {
-    MS_LOG(ERROR) << "PopulateArithmeticCommonPara failed.";
+    MS_LOG(ERROR) << "get PopulateArithmeticCommonPara failed.";
     return nullptr;
   }
-  auto primitive = static_cast<const schema::Primitive *>(prim);
+
   param->op_parameter_.type_ = primitive->value_type();
   return reinterpret_cast<OpParameter *>(param);
 }
-
 REG_POPULATE(PrimitiveType_SubFusion, PopulateSubParameter, SCHEMA_CUR)
 }  // namespace lite
 }  // namespace mindspore

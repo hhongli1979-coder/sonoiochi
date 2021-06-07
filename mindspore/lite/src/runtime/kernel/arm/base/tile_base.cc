@@ -50,6 +50,11 @@ int TileCPUKernel::ReSize() {
       MS_LOG(ERROR) << "tile's input1 data_num cannot be larger than input0's shape_size.";
       return false;
     }
+    if (in_tensors_[1]->data_type() != kNumberTypeInt && in_tensors_[1]->data_type() != kNumberTypeInt32) {
+      MS_LOG(ERROR) << "in_tensors_[1]->data_type():" << in_tensors_[1]->data_type()
+                    << " must be kNumberTypeInt32 or kNumberTypeInt!";
+      return RET_ERROR;
+    }
     auto input1_addr = reinterpret_cast<int *>(in_tensors_[1]->data_c());
     for (int i = 0; i < in_tensors_[1]->ElementsNum(); ++i) {
       tile_parameter_->dims_[i] = i;
@@ -91,8 +96,8 @@ int SimpleTile(void *cdata, int task_id) {
 void TileCPUKernel::FillOneDimTileParam() {
   // check if tile exact one dim
   int large_one_multiple_count = 0;
-  int multiple;
-  int mul_index;
+  int multiple = 0;
+  int mul_index = 0;
   for (auto i = 0; i < tile_parameter_->in_dim_; ++i) {
     if (tile_parameter_->multiples_[i] > 1) {
       large_one_multiple_count++;
@@ -123,8 +128,8 @@ int TileCPUKernel::SimpleTileImpl(int task_id) {
 }
 
 int TileCPUKernel::RunSimpleTile() {
-  auto ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, SimpleTile, this,
-                            context_->thread_num_);
+  auto ret = static_cast<const lite::InnerContext *>(this->context_)
+               ->thread_pool_->ParallelLaunch(SimpleTile, this, context_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "RunSimpleTile error code[" << ret << "]";
     return ret;

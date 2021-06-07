@@ -34,7 +34,7 @@ uint32_t ConvertPhysicalDeviceId(uint32_t device_id) {
   return kernel_runtime->device_id();
 }
 
-std::string GenerateDumpPath(uint32_t *device_id) {
+std::string GenerateDumpPath(uint32_t graph_id, const uint32_t *device_id) {
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   std::string net_name = dump_json_parser.net_name();
   std::string iterator = std::to_string(dump_json_parser.cur_dump_iter());
@@ -42,12 +42,8 @@ std::string GenerateDumpPath(uint32_t *device_id) {
   if (dump_path.back() != '/') {
     dump_path += "/";
   }
-  if (device_id == nullptr) {
-    dump_path += (net_name + "/iteration_" + iterator);
-  } else {
-    auto physical_device = ConvertPhysicalDeviceId(*device_id);
-    dump_path += (net_name + "/device_" + std::to_string(physical_device) + "/iteration_" + iterator);
-  }
+  dump_path +=
+    ("rank_" + std::to_string(*device_id) + "/" + net_name + "/" + std::to_string(graph_id) + "/" + iterator);
   return dump_path;
 }
 
@@ -74,8 +70,7 @@ void SetConstNodeId(const AnfNodePtr &node, std::map<std::string, size_t> *const
   }
 }
 
-void GetCNodeConstantId(const session::KernelGraph *graph, const CNodePtr &node,
-                        std::map<std::string, size_t> *const_map) {
+void GetCNodeConstantId(const CNodePtr &node, std::map<std::string, size_t> *const_map) {
   auto &inputs = node->inputs();
   if (inputs.empty()) {
     MS_LOG(EXCEPTION) << "Inputs of apply node is empty";
@@ -102,7 +97,7 @@ void GetConstantId(const session::KernelGraph *graph, std::map<std::string, size
     }
     auto cnode = node->cast<CNodePtr>();
     if (cnode != graph->get_return()) {
-      GetCNodeConstantId(graph, cnode, const_map);
+      GetCNodeConstantId(cnode, const_map);
     } else {
       SetConstNodeId(cnode->input(1), const_map);
     }
@@ -128,4 +123,20 @@ void DumpMemToFile(const std::string &file_path, NotNull<const device::DeviceAdd
                   << ".!";
   }
 }
+
+uint64_t GetTimeStamp() {
+  auto cur_sys_time = std::chrono::system_clock::now();
+  uint64_t timestamp = std::chrono::duration_cast<std::chrono::microseconds>(cur_sys_time.time_since_epoch()).count();
+  return timestamp;
+}
+
+std::string GetOpNameWithoutScope(const std::string &fullname_with_scope) {
+  std::size_t found = fullname_with_scope.rfind("--");
+  std::string op_name;
+  if (found != std::string::npos) {
+    op_name = fullname_with_scope.substr(found + 2);
+  }
+  return op_name;
+}
+
 }  // namespace mindspore

@@ -57,8 +57,6 @@ const MindrtAddress &GetMindrtAddress() {
   return *local::g_mindrtAddress;
 }
 
-void SetThreadCount(int threadCount) { ActorMgr::GetActorMgrRef()->Initialize(threadCount); }
-
 class MindrtExit {
  public:
   MindrtExit() { MS_LOG(DEBUG) << "trace: enter MindrtExit()---------"; }
@@ -71,10 +69,7 @@ class MindrtExit {
 int InitializeImp(const std::string &tcpUrl, const std::string &tcpUrlAdv, const std::string &udpUrl,
                   const std::string &udpUrlAdv, int threadCount) {
   MS_LOG(DEBUG) << "mindrt starts ......";
-
-  // start actor's thread
-  SetThreadCount(threadCount);
-
+  ActorMgr::GetActorMgrRef()->Initialize();
   MS_LOG(DEBUG) << "mindrt has started.";
   return MINDRT_OK;
 }
@@ -107,7 +102,7 @@ void Await(const ActorReference &actor) { ActorMgr::GetActorMgrRef()->Wait(actor
 void Await(const AID &actor) { ActorMgr::GetActorMgrRef()->Wait(actor); }
 
 // brief get actor with aid
-ActorReference GetActor(const AID &actor) { return ActorMgr::GetActorMgrRef()->GetActor(actor); }
+ActorBase *GetActor(const AID &actor) { return ActorMgr::GetActorMgrRef()->GetActor(actor); }
 
 void Terminate(const AID &actor) { ActorMgr::GetActorMgrRef()->Terminate(actor); }
 

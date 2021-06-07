@@ -7,6 +7,7 @@ set(WRAPPER_SRC
         ${WRAPPER_DIR}/base/optimize_handler_wrapper.c
         ${WRAPPER_DIR}/fp32/matmul_fp32_wrapper.c
         ${WRAPPER_DIR}/fp32/arithmetic_fp32_wrapper.c
+        ${WRAPPER_DIR}/fp32/deconvolution_fp32_wrapper.c
         ${WRAPPER_DIR}/int8/matmul_int8_wrapper.c
         ${WRAPPER_DIR}/int8/add_int8_wrapper.c
         ${WRAPPER_DIR}/int8/concat_int8_wrapper.c
@@ -19,6 +20,8 @@ set(WRAPPER_SRC
         ${WRAPPER_DIR}/int8/resize_int8_wrapper.c
         ${WRAPPER_DIR}/int8/slice_int8_wrapper.c
         ${WRAPPER_DIR}/int8/batchnorm_int8_wrapper.c
+        ${WRAPPER_DIR}/thread/thread_wrapper.cc
+        ### mindrt
+        ${CORE_DIR}/mindrt/src/thread/threadpool.cc
+        ${CORE_DIR}/mindrt/src/thread/core_affinity.cc
         )
-
-list(APPEND FILE_SET ${WRAPPER_SRC})

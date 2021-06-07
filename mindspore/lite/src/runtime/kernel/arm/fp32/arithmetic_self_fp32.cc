@@ -23,10 +23,11 @@ using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
 namespace {
-typedef struct {
-  int primitive_type_;
-  ArithmeticSelfFunc func_;
-} TYPE_FUNC_INFO;
+struct TYPE_FUNC_INFO {
+  int primitive_type_ = 0;
+  ArithmeticSelfFunc func_ = nullptr;
+};
+using TYPE_FUNC_INFO = TYPE_FUNC_INFO;
 }  // namespace
 
 ArithmeticSelfFunc ArithmeticSelfCPUKernel::GetArithmeticSelfFun(int primitive_type) {
@@ -113,8 +114,8 @@ int ArithmeticSelfRun(void *cdata, int task_id) {
 }
 
 int ArithmeticSelfCPUKernel::Run() {
-  auto ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, ArithmeticSelfRun,
-                            this, op_parameter_->thread_num_);
+  auto ret = static_cast<const lite::InnerContext *>(this->context_)
+               ->thread_pool_->ParallelLaunch(ArithmeticSelfRun, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ArithmeticSelfRun error error_code[" << ret << "]";
   }

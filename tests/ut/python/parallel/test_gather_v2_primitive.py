@@ -22,13 +22,14 @@ from mindspore.common import dtype as mstype
 from mindspore.common.parameter import ParameterTuple
 from mindspore.communication.management import init
 from mindspore.nn import Dense, Cell
-from mindspore.nn.loss.loss import _Loss
+from mindspore.nn.loss.loss import Loss
 from mindspore.nn.optim import Momentum
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.train import Model
 from mindspore.context import ParallelMode
+from mindspore.communication._comm_helper import GlobalComm
 
 context.set_context(mode=context.GRAPH_MODE)
 device_number = 32
@@ -63,7 +64,7 @@ class Dataset():
         return self
 
 
-class GatherV2(_Loss):
+class GatherV2(Loss):
     def __init__(self, index_dim, strategy, index_size=16):
         super(GatherV2, self).__init__()
         self.pow = P.Pow()
@@ -124,7 +125,9 @@ class TrainOneStepCell(Cell):
 
 
 def net_trains(criterion, rank):
+    GlobalComm.CHECK_ENVS = False
     init()
+    GlobalComm.CHECK_ENVS = True
     lr = 0.1
     momentum = 0.9
     max_epoch = 20
@@ -192,7 +195,7 @@ def test_strategy3():
     net_trains(criterion, rank)
 
 
-class GatherV2Axis1(_Loss):
+class GatherV2Axis1(Loss):
     def __init__(self, index_dim, strategy, index_size=16):
         super(GatherV2Axis1, self).__init__()
         self.pow = P.Pow()

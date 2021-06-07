@@ -20,15 +20,21 @@
 namespace mindspore {
 namespace lite {
 namespace {
-typedef struct PartialParameter {
+struct PartialParameter {
   OpParameter op_parameter_;
-  int sub_graph_index_;
-} PartialParameter;
+  int sub_graph_index_ = 0;
+};
+using PartialParameter = PartialParameter;
 
 OpParameter *PopulatePartialParameter(const void *prim) {
   auto *primitive = static_cast<const schema::v0::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
   auto partial_prim = primitive->value_as_Partial();
-  PartialParameter *partial_parameter = reinterpret_cast<PartialParameter *>(malloc(sizeof(PartialParameter)));
+  if (partial_prim == nullptr) {
+    MS_LOG(ERROR) << "partial_prim is nullptr";
+    return nullptr;
+  }
+  auto *partial_parameter = reinterpret_cast<PartialParameter *>(malloc(sizeof(PartialParameter)));
   if (partial_parameter == nullptr) {
     MS_LOG(ERROR) << "malloc partial parameter failed.";
     return nullptr;

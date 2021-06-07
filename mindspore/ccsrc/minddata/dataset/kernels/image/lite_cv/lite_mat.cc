@@ -132,7 +132,7 @@ LiteMat::LiteMat(const LiteMat &m) {
   dims_ = m.dims_;
   data_type_ = m.data_type_;
   ref_count_ = m.ref_count_;
-  size_ = 0;
+  size_ = m.size_;
   setSteps(m.steps_[0], m.steps_[1], m.steps_[2]);
   if (ref_count_) {
     addRef(ref_count_, 1);
@@ -217,7 +217,7 @@ void LiteMat::Init(int width, int height, void *p_data, LDataType data_type) {
   steps_[0] = width_ * steps_[1];
 }
 
-void LiteMat::Init(int width, int height, int channel, LDataType data_type) {
+void LiteMat::Init(int width, int height, int channel, LDataType data_type, bool align_memory) {
   Release();
   data_type_ = data_type;
   InitElemSize(data_type);
@@ -225,7 +225,11 @@ void LiteMat::Init(int width, int height, int channel, LDataType data_type) {
   height_ = height;
   dims_ = 3;
   channel_ = channel;
-  c_step_ = ((height_ * width_ * elem_size_ + ALIGN - 1) & (-ALIGN)) / elem_size_;
+  if (align_memory) {
+    c_step_ = ((height_ * width_ * elem_size_ + ALIGN - 1) & (-ALIGN)) / elem_size_;
+  } else {
+    c_step_ = height_ * width_;
+  }
   size_ = c_step_ * channel_ * elem_size_;
   data_ptr_ = AlignMalloc(size_);
   ref_count_ = new int[1];

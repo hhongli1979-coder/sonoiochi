@@ -22,17 +22,16 @@
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_SGD;
 
 namespace mindspore::kernel {
-
 int SgdCPUKernel::ReSize() { return RET_OK; }
 
-int DoSgd(float *weight, float *accumulate, float *gradient, float learning_rate, float dampening, float moment,
+int DoSgd(float *weight, float *accumulate, const float *gradient, float learning_rate, float dampening, float moment,
           bool nesterov, int start, int end) {
   if (moment > 0.f) {
     if (nesterov) {
@@ -54,8 +53,8 @@ int DoSgd(float *weight, float *accumulate, float *gradient, float learning_rate
   return RET_OK;
 }
 
-int DoSgdInit(float *weight, float *accumulate, float *gradient, float *stat, float learning_rate, float dampening,
-              float moment, bool nesterov, int start, int end) {
+int DoSgdInit(float *weight, float *accumulate, float *gradient, float *stat, float learning_rate, float moment,
+              bool nesterov, int start, int end) {
   std::copy(&(gradient[start]), &(gradient[end]), &(accumulate[start]));
   if (nesterov) {
     for (int i = start; i < end; ++i) {
@@ -106,8 +105,7 @@ int SgdCPUKernel::ExecuteInit(int task_id) {
   int end = start + count;
 
   if (count > 0) {
-    DoSgdInit(weight, accumulate, gradient, stat, learning_rate, sgd_param_->dampening_, moment,
-              sgd_param_->use_nesterov_, start, end);
+    DoSgdInit(weight, accumulate, gradient, stat, learning_rate, moment, sgd_param_->use_nesterov_, start, end);
   }
   return RET_OK;
 }
@@ -146,11 +144,11 @@ int SgdCPUKernel::Run() {
   auto stat = reinterpret_cast<float *>(in_tensors_.at(5)->MutableData());
   auto error_code = RET_OK;
   if (*stat > 0.0f) {
-    error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, SgdRunInit, this,
-                                thread_count_);
+    error_code = static_cast<const lite::InnerContext *>(this->context_)
+                   ->thread_pool_->ParallelLaunch(SgdRunInit, this, thread_count_);
   } else {
-    error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, SgdRun, this,
-                                thread_count_);
+    error_code = static_cast<const lite::InnerContext *>(this->context_)
+                   ->thread_pool_->ParallelLaunch(SgdRun, this, thread_count_);
   }
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "SGD function error error_code[" << error_code << "]";
@@ -192,8 +190,7 @@ int SgdCPUKernel::OptimizerStep() {
       DoSgd(weight, accumulate, grad_sum_, learning_rate, sgd_param_->dampening_, moment, sgd_param_->use_nesterov_,
             start, end);
     } else {
-      DoSgdInit(weight, accumulate, grad_sum_, stat, learning_rate, sgd_param_->dampening_, moment,
-                sgd_param_->use_nesterov_, start, end);
+      DoSgdInit(weight, accumulate, grad_sum_, stat, learning_rate, moment, sgd_param_->use_nesterov_, start, end);
     }
     std::fill(grad_sum_, grad_sum_ + length, 0);
     OptimizerKernel::OptimizerStep();
@@ -202,9 +199,9 @@ int SgdCPUKernel::OptimizerStep() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuSgdFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                            const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                            const lite::Context *ctx, const kernel::KernelKey &desc) {
+kernel::InnerKernel *CpuSgdFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                             const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                             const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(desc.type == schema::PrimitiveType_SGD);
   auto *kernel =
     new (std::nothrow) SgdCPUKernel(opParameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));

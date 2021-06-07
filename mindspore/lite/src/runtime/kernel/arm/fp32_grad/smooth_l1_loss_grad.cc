@@ -25,7 +25,6 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_SmoothL1LossGrad;
 
 namespace mindspore::kernel {
-
 int SmoothL1LossGradCPUKernel::ReSize() { return RET_OK; }
 
 int SmoothL1LossGradCPUKernel::Execute(int task_id) {
@@ -70,8 +69,8 @@ int SmoothL1LossGradRun(void *cdata, int task_id) {
 }
 
 int SmoothL1LossGradCPUKernel::Run() {
-  int error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_,
-                                  SmoothL1LossGradRun, this, thread_count_);
+  int error_code = static_cast<const lite::InnerContext *>(this->context_)
+                     ->thread_pool_->ParallelLaunch(SmoothL1LossGradRun, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "SmoothL1LossGrad function error error_code[" << error_code << "]";
     return RET_ERROR;
@@ -81,10 +80,10 @@ int SmoothL1LossGradCPUKernel::Run() {
 
 int SmoothL1LossGradCPUKernel::Init() { return RET_OK; }
 
-kernel::LiteKernel *CpuSmoothL1LossGradFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                                         const std::vector<lite::Tensor *> &outputs,
-                                                         OpParameter *opParameter, const lite::Context *ctx,
-                                                         const kernel::KernelKey &desc) {
+kernel::InnerKernel *CpuSmoothL1LossGradFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                          const std::vector<lite::Tensor *> &outputs,
+                                                          OpParameter *opParameter, const lite::Context *ctx,
+                                                          const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_SmoothL1LossGrad);
   auto *kernel = new (std::nothrow)

@@ -38,7 +38,6 @@ namespace opt {
 inline const PrimitivePtr kPrimMakeTupleV2 = std::make_shared<Primitive>("make_tuple");
 inline const PrimitivePtr kPrimIdentity = std::make_shared<Primitive>("Identity");
 const PrimitivePtr kPrimConv2DBackpropInputFusion = std::make_shared<Primitive>(ops::kNameConv2DBackpropInputFusion);
-constexpr auto kWeightFormat = "weight_format";
 std::vector<int> CastToInt(const ValuePtr &value);
 
 std::vector<std::vector<int>> CastToVec2DInt(const ValuePtr &value);
@@ -57,6 +56,10 @@ int CheckIfAnfNodeIsNull(const AnfNodePtr &node);
 
 int CheckIfCNodeIsNull(const CNodePtr &node);
 
+int CheckIfParameterIsNull(const ParameterPtr &node);
+
+int CheckIfValueNodeIsNull(const ValueNodePtr &node);
+
 int CheckIfVarIsNull(const VarPtr &var);
 
 int CheckInputSize(const CNodePtr &node, int size);
@@ -74,7 +77,11 @@ bool IsParamNode(const BaseRef &n);
 
 bool IsParamOrValueNodeWithData(const BaseRef &n);
 
+bool IsParallelSplitConvNode(const BaseRef &n);
+
 bool IsConvNode(const BaseRef &n);
+
+bool IsDwConvNode(const BaseRef &n);
 
 bool IsPoolingNode(const BaseRef &n);
 
@@ -82,13 +89,15 @@ bool IsQuantNode(const BaseRef &n);
 
 bool IsActivationNode(const BaseRef &n);
 
-bool IsSqueezeNode(const BaseRef &n);
+bool IsOpType(const BaseRef &n, const PrimitivePtr &prim);
 
 bool CheckIsAllInputsParam(const AnfNodePtr &node);
 
 size_t GetOutputTensorNum(const AnfNodePtr &node);
 
 bool IsMultiOutputTensors(const FuncGraphPtr &graph, const AnfNodePtr &node);
+
+bool IsConcatNode(const BaseRef &n);
 
 size_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item);
 

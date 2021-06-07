@@ -28,7 +28,7 @@
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/context.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+#if (ENABLE_CPU && !_WIN32)
 #include "ps/ps_cache/ps_cache_manager.h"
 #endif
 
@@ -49,42 +49,6 @@ Status UniqueInfo::InferTensorMap() {
     inputs_tensor_map_.push_back(in_tensor_map);
     outputs_tensor_map_.push_back(out_tensor_map);
     outputs_tensor_map_.push_back(out_tensor_map);
-  }
-  return SUCCESS;
-}
-
-Status UniqueInfo::InferTensorLayout(TensorLayouts *inputs_layout, TensorLayouts *outputs_layout) {
-  if (inputs_layout == nullptr || outputs_layout == nullptr) {
-    MS_LOG(ERROR) << name_ << " : The layout is null.";
-    return FAILED;
-  }
-  TensorLayout input_layout;
-  TensorLayout output_layout;
-  TensorLayout index_layout;
-  if ((input_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[0], inputs_shape_[0]) != SUCCESS) ||
-      (output_layout.InitFromVector(dev_matrix_shape_, outputs_tensor_map_[0], outputs_shape_[0]) != SUCCESS) ||
-      (index_layout.InitFromVector(dev_matrix_shape_, outputs_tensor_map_[1], outputs_shape_[1]) != SUCCESS)) {
-    return FAILED;
-  }
-  inputs_layout->push_back(input_layout);
-  outputs_layout->push_back(output_layout);
-  outputs_layout->push_back(index_layout);
-  return SUCCESS;
-}
-
-Status UniqueInfo::InferTensorInfo() {
-  TensorLayouts inputs_layout;
-  TensorLayouts outputs_layout;
-  if (InferTensorLayout(&inputs_layout, &outputs_layout) != SUCCESS) {
-    return FAILED;
-  }
-  for (size_t i = 0; i < inputs_layout.size(); ++i) {
-    TensorInfo input_tensor_info(inputs_layout[i]);
-    inputs_tensor_info_.push_back(input_tensor_info);
-  }
-  for (size_t i = 0; i < outputs_layout.size(); ++i) {
-    TensorInfo output_tensor_info(outputs_layout[i]);
-    outputs_tensor_info_.push_back(output_tensor_info);
   }
   return SUCCESS;
 }
@@ -132,29 +96,6 @@ Status UniqueInfo::GetAttrs() {
   return SUCCESS;
 }
 
-Status UniqueInfo::InferMirrorOps() {
-  mirror_ops_.clear();
-
-  Shape tensor_map = inputs_tensor_map_[0];
-  std::vector<Group> group;
-  if (CreateGroupByTensorMap(tensor_map, &group) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << " : Create group failed.";
-    return FAILED;
-  }
-  OperatorVector mirror_op;
-  if (group.empty()) {
-    MS_LOG(INFO) << name_ << " : The mirror ops is empty.";
-    return SUCCESS;
-  } else {
-    mirror_op = CreateMirrorOps(group[0].name(), group[0].GetDevNum());
-    mirror_ops_.push_back(mirror_op);
-    std::string group_name = group[0].name();
-    MS_LOG(INFO) << name_ << " : Create the mirror ops success, the group name is " << group_name;
-  }
-
-  return SUCCESS;
-}
-
 Status UniqueInfo::InitForCostModel(const StrategyPtr &strategy) {
   if (InitForCostModelWithAutoRepeatCalc(strategy) != SUCCESS) {
     MS_LOG(ERROR) << name_ << " : Init for cost model failed.";
@@ -166,35 +107,21 @@ Status UniqueInfo::InitForCostModel(const StrategyPtr &strategy) {
 
 Status UniqueInfo::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
 
-Status UniqueInfo::GenerateStrategies(int64_t stage_id) {
-  if (inputs_shape_.size() != UNIQUE_INPUTS_SIZE) {
-    return FAILED;
-  }
-  if (inputs_shape_[0].size() != UNIQUE_INPUT_SIZE) {
-    return FAILED;
-  }
+std::vector<StrategyPtr> UniqueInfo::GenerateOpStrategies(int64_t stage_id) {
   Shape input0_split;
   input0_split.emplace_back(0);
   Shapes splittable_inputs = {input0_split};
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, inputs_shape_, splittable_inputs, &sp_vector) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": GenerateStrategiesForIndependentInputs failed";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << ": GenerateStrategiesForIndependentInputs failed";
   }
-  size_t success = 0;
-  for (auto &sp : sp_vector) {
-    if (SetCostUnderStrategy(sp) == SUCCESS) {
-      success++;
-      MS_LOG(INFO) << name_ << ": Successfully generated " << success << " strategy.";
-      PrintStrategy(sp);
-    }
-  }
-  return SUCCESS;
+
+  return sp_vector;
 }
 
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+#if (ENABLE_CPU && !_WIN32)
 Status UniqueInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
-  GenerateGraph gen_g = GenerateGraph();
+  GenerateGraph gen_g = GenerateGraph(attrs_);
   if (gen_g.Init(cnode) != SUCCESS) {
     MS_LOG(ERROR) << "GenerateGraph Init failed";
     return FAILED;
@@ -217,8 +144,7 @@ Status UniqueInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
 
   Attr attr_op = std::make_pair(OP, MakeValue(REDUCE_OP_SUM));
   OperatorAttrs attrs = {attr_op};
-  AnfNodePtr reduce_op;
-  reduce_op = gen_g.PushBack({gen_g.NewOpInst(ALL_REDUCE, attrs), mul});
+  AnfNodePtr reduce_op = gen_g.PushBack({gen_g.NewOpInst(ALL_REDUCE, attrs), mul});
   // Use name of make_tuple instance in mindspore.ops.functional, not the Primitive name
   const std::string &make_tuple_op = "make_tuple";
   auto make_tuple = gen_g.PushBack({gen_g.NewOpInst(make_tuple_op), tuple_getitem_0, reduce_op});
@@ -230,7 +156,7 @@ Status UniqueInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
 #endif
 
 ReplaceGraphPtr UniqueInfo::replace_graph(const CNodePtr &cnode) {
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+#if (ENABLE_CPU && !_WIN32)
   if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
     auto inputs = cnode->inputs();
     if (inputs.empty()) {

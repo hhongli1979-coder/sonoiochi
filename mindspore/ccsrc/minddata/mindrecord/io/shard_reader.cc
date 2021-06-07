@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -46,7 +46,7 @@ ShardReader::ShardReader()
       num_padded_(0),
       num_rows_(0),
       total_blob_size_(0),
-      task_id_(0),
+      sample_id_position_(0),
       deliver_id_(0),
       lazy_load_(false),
       shard_sample_count_() {}
@@ -75,16 +75,11 @@ MSRStatus ShardReader::Init(const std::vector<std::string> &file_paths, bool loa
     return FAILED;
   }
   if (file_paths.size() == 1 && load_dataset == true) {
-    auto ret2 = GetParentDir(file_path);
+    auto ret2 = GetDatasetFiles(file_path, ret.second);
     if (SUCCESS != ret2.first) {
       return FAILED;
     }
-    std::vector<std::string> real_addresses;
-    for (const auto &path : ret.second) {
-      std::string abs_path = ret2.second + string(path);
-      real_addresses.emplace_back(abs_path);
-    }
-    file_paths_ = real_addresses;
+    file_paths_ = ret2.second;
   } else if (file_paths.size() >= 1 && load_dataset == false) {
     file_paths_ = file_paths;
   } else {
@@ -102,35 +97,11 @@ MSRStatus ShardReader::Init(const std::vector<std::string> &file_paths, bool loa
       return FAILED;
     }
     sqlite3 *db = nullptr;
-    // sqlite3_open create a database if not found, use sqlite3_open_v2 instead of it
-    int rc = sqlite3_open_v2(common::SafeCStr(file + ".db"), &db, SQLITE_OPEN_READONLY, nullptr);
-    if (rc != SQLITE_OK) {
-      MS_LOG(ERROR) << "Invalid file, failed to open database: " << file + ".db, error: " << sqlite3_errmsg(db);
+    auto ret3 = VerifyDataset(&db, file);
+    if (ret3 != SUCCESS) {
       return FAILED;
     }
-    MS_LOG(DEBUG) << "Opened database successfully";
 
-    string sql = "select NAME from SHARD_NAME;";
-    std::vector<std::vector<std::string>> name;
-    char *errmsg = nullptr;
-    rc = sqlite3_exec(db, common::SafeCStr(sql), SelectCallback, &name, &errmsg);
-    if (rc != SQLITE_OK) {
-      MS_LOG(ERROR) << "Error in select statement, sql: " << sql << ", error: " << errmsg;
-      sqlite3_free(errmsg);
-      sqlite3_close(db);
-      db = nullptr;
-      return FAILED;
-    } else {
-      MS_LOG(DEBUG) << "Get " << static_cast<int>(name.size()) << " records from index.";
-      string shardName = GetFileName(file).second;
-      if (name.empty() || name[0][0] != shardName) {
-        MS_LOG(ERROR) << "Invalid file, DB file can not match file: " << file;
-        sqlite3_free(errmsg);
-        sqlite3_close(db);
-        db = nullptr;
-        return FAILED;
-      }
-    }
     database_paths_.push_back(db);
   }
   ShardHeader sh = ShardHeader();
@@ -148,6 +119,10 @@ MSRStatus ShardReader::Init(const std::vector<std::string> &file_paths, bool loa
   }
   num_rows_ = 0;
   auto row_group_summary = ReadRowGroupSummary();
+
+  // clear the shard_sample_count_, because it will be insert when Launch func
+  shard_sample_count_.clear();
+
   for (const auto &rg : row_group_summary) {
     num_rows_ += std::get<3>(rg);
   }
@@ -169,6 +144,37 @@ MSRStatus ShardReader::Init(const std::vector<std::string> &file_paths, bool loa
 
   MS_LOG(INFO) << "Get meta from mindrecord file & index file successfully.";
 
+  return SUCCESS;
+}
+
+MSRStatus ShardReader::VerifyDataset(sqlite3 **db, const string &file) {
+  // sqlite3_open create a database if not found, use sqlite3_open_v2 instead of it
+  auto rc = sqlite3_open_v2(common::SafeCStr(file + ".db"), db, SQLITE_OPEN_READONLY, nullptr);
+  if (rc != SQLITE_OK) {
+    MS_LOG(ERROR) << "Invalid file, failed to open database: " << file + ".db, error: " << sqlite3_errmsg(*db);
+    return FAILED;
+  }
+  MS_LOG(DEBUG) << "Opened database successfully";
+
+  string sql = "SELECT NAME from SHARD_NAME;";
+  std::vector<std::vector<std::string>> name;
+  char *errmsg = nullptr;
+  rc = sqlite3_exec(*db, common::SafeCStr(sql), SelectCallback, &name, &errmsg);
+  if (rc != SQLITE_OK) {
+    MS_LOG(ERROR) << "Error in select statement, sql: " << sql << ", error: " << errmsg;
+    sqlite3_free(errmsg);
+    sqlite3_close(*db);
+    return FAILED;
+  } else {
+    MS_LOG(DEBUG) << "Get " << static_cast<int>(name.size()) << " records from index.";
+    string shardName = GetFileName(file).second;
+    if (name.empty() || name[0][0] != shardName) {
+      MS_LOG(ERROR) << "Invalid file, DB file can not match file: " << file;
+      sqlite3_free(errmsg);
+      sqlite3_close(*db);
+      return FAILED;
+    }
+  }
   return SUCCESS;
 }
 
@@ -305,6 +311,7 @@ std::vector<std::tuple<int, int, int, uint64_t>> ShardReader::ReadRowGroupSummar
       shard_sample_count_.push_back(total_count);
     }
   }
+
   return row_group_summary;
 }
 
@@ -438,7 +445,7 @@ MSRStatus ShardReader::GetAllClasses(const std::string &category_field,
 
 void ShardReader::GetClassesInShard(sqlite3 *db, int shard_id, const std::string &sql,
                                     std::shared_ptr<std::set<std::string>> category_ptr) {
-  if (nullptr == db) {
+  if (db == nullptr) {
     return;
   }
   std::vector<std::vector<std::string>> columns;
@@ -629,7 +636,6 @@ std::pair<MSRStatus, std::vector<uint64_t>> ShardReader::GetPagesByCategory(
 
   if (!criteria.first.empty()) {
     auto schema = shard_header_->GetSchemas()[0]->GetSchema();
-
     if (kNumberFieldTypeSet.find(schema["schema"][criteria.first]["type"]) != kNumberFieldTypeSet.end()) {
       sql +=
         " AND " + criteria.first + "_" + std::to_string(column_schema_id_[criteria.first]) + " = " + criteria.second;
@@ -1088,9 +1094,8 @@ MSRStatus ShardReader::CreateTasksByCategory(const std::shared_ptr<ShardOperator
       i++;
     }
   }
-
-  // Generate task list, a task will create a batch
-  std::vector<ShardTask> categoryTasks(categories.size());
+  // Generate a vector of task lists.  Each catogory has a list of tasks.
+  std::vector<ShardTaskList> categoryTasks(categories.size());
   for (uint32_t categoryNo = 0; categoryNo < categories.size(); ++categoryNo) {
     int category_index = 0;
     for (int shard_id = 0; shard_id < shard_count_ && category_index < num_elements; ++shard_id) {
@@ -1122,7 +1127,9 @@ MSRStatus ShardReader::CreateTasksByCategory(const std::shared_ptr<ShardOperator
       }
     }
   }
-  tasks_ = ShardTask::Combine(categoryTasks, category_op->GetReplacement(), num_elements, num_samples);
+  tasks_ = ShardTaskList::Combine(categoryTasks, category_op->GetReplacement(), num_elements, num_samples);
+
+  tasks_.InitSampleIds();
   if (SUCCESS != (*category_op)(tasks_)) {
     return FAILED;
   }
@@ -1223,6 +1230,7 @@ MSRStatus ShardReader::CreateTasks(const std::vector<std::tuple<int, int, int, u
       break;
     }
   }
+
   if (-1 == category_operator) {
     if (lazy_load_ == false) {
       if (SUCCESS != CreateTasksByRow(row_group_summary, operators)) {
@@ -1246,9 +1254,18 @@ MSRStatus ShardReader::CreateTasks(const std::vector<std::tuple<int, int, int, u
     }
   }
 
+  MS_LOG(DEBUG) << "Created initial list of tasks. There are " << tasks_.Size() << " to start with before sampling.";
+
+  tasks_.InitSampleIds();
+
   for (uint32_t operator_no = 0; operator_no < operators.size(); operator_no++) {
     const auto &op = operators[operator_no];
     if (std::dynamic_pointer_cast<ShardCategory>(op)) continue;
+
+    if (std::dynamic_pointer_cast<ShardDistributedSample>(op) || std::dynamic_pointer_cast<ShardShuffle>(op)) {
+      op->SetShardSampleCount(shard_sample_count_);
+    }
+
     if (SUCCESS != (*op)(tasks_)) {
       return FAILED;
     }
@@ -1256,7 +1273,9 @@ MSRStatus ShardReader::CreateTasks(const std::vector<std::tuple<int, int, int, u
 
   if (tasks_.permutation_.empty()) tasks_.MakePerm();
   num_rows_ = tasks_.Size();
-  MS_LOG(INFO) << "Total rows is " << num_rows_;
+  MS_LOG(INFO) << "Total rows is " << num_rows_
+               << " and total amount sampled initially is: " << tasks_.sample_ids_.size();
+
   return SUCCESS;
 }
 
@@ -1272,9 +1291,9 @@ TASK_RETURN_CONTENT ShardReader::ConsumerOneTask(int task_id, uint32_t consumer_
   uint32_t blob_start = 0;
   uint32_t blob_end = 0;
   json var_fields;
-
   // Pick up task from task list
-  auto task = tasks_.GetTaskByID(tasks_.permutation_[task_id]);
+  ShardTask task;
+  task = tasks_.GetTaskByID(task_id);
 
   // check task type
   auto task_type = std::get<0>(task);
@@ -1354,16 +1373,16 @@ MSRStatus ShardReader::ConsumerByRow(int consumer_id) {
 
   // Loop forever
   for (;;) {
-    int task_id = 0;
+    int sample_id_pos = 0;
 
     // Get next task ID
-    task_id = task_id_++;
+    sample_id_pos = sample_id_position_++;
 
     // All tasks are done
-    if (task_id >= static_cast<int>(tasks_.Size())) {
+    if (sample_id_pos >= static_cast<int>(tasks_.sample_ids_.size())) {
       return FAILED;
     }
-    const auto &ret = ConsumerOneTask(task_id, consumer_id);
+    const auto &ret = ConsumerOneTask(tasks_.sample_ids_[sample_id_pos], consumer_id);
     if (SUCCESS != ret.first) {
       return FAILED;
     }
@@ -1372,11 +1391,13 @@ MSRStatus ShardReader::ConsumerByRow(int consumer_id) {
     //   otherwise, set batch data in map
     {
       std::unique_lock<std::mutex> lck(mtx_delivery_);
-      cv_delivery_.wait(lck, [task_id, this] { return interrupt_ || task_id <= deliver_id_ + kNumBatchInMap; });
+      cv_delivery_.wait(lck,
+                        [sample_id_pos, this] { return interrupt_ || sample_id_pos <= deliver_id_ + kNumBatchInMap; });
       if (interrupt_) {
         return SUCCESS;
       }
-      delivery_map_[task_id] = std::make_shared<std::vector<std::tuple<std::vector<uint8_t>, json>>>(std::move(batch));
+      delivery_map_[sample_id_pos] =
+        std::make_shared<std::vector<std::tuple<std::vector<uint8_t>, json>>>(std::move(batch));
     }
     cv_iterator_.notify_one();
   }
@@ -1386,7 +1407,7 @@ std::vector<std::tuple<std::vector<uint8_t>, json>> ShardReader::GetNext() {
   if (interrupt_) {
     return std::vector<std::tuple<std::vector<uint8_t>, json>>();
   }
-  if (deliver_id_ >= static_cast<int>(tasks_.Size())) {
+  if (deliver_id_ >= static_cast<int>(tasks_.sample_ids_.size())) {
     return std::vector<std::tuple<std::vector<uint8_t>, json>>();
   }
 
@@ -1458,7 +1479,7 @@ std::vector<std::tuple<std::vector<std::vector<uint8_t>>, pybind11::object>> Sha
 void ShardReader::Reset() {
   {
     std::lock_guard<std::mutex> lck(mtx_delivery_);
-    task_id_ = 0;
+    sample_id_position_ = 0;
     deliver_id_ = 0;
   }
   cv_delivery_.notify_all();
@@ -1484,6 +1505,11 @@ void ShardReader::ShuffleTask() {
     }
   }
   if (tasks_.permutation_.empty()) tasks_.MakePerm();
+}
+
+const std::vector<int> *ShardReader::GetSampleIds() {
+  // return const reference to private sample id list.
+  return &(this->tasks_.sample_ids_);
 }
 
 }  // namespace mindrecord

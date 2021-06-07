@@ -32,11 +32,9 @@ class EluGradCPUKernel : public CPUKernel {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
   template <typename T>
-  void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
+  void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) const;
 
  private:
-  template <typename T>
-  void EluGrad(const T *input1, const T *input2, T *out, size_t start, size_t end);
   TypeId dtype_{kTypeUnknown};
 };
 

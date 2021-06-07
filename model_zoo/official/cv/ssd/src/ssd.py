@@ -25,7 +25,6 @@ from mindspore.communication.management import get_group_size
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops import composite as C
-
 from .fpn import mobilenet_v1_fpn, resnet50_fpn
 from .vgg16 import vgg16
 
@@ -134,7 +133,6 @@ class InvertedResidual(nn.Cell):
             _bn(oup),
         ])
         self.conv = nn.SequentialCell(layers)
-        self.add = P.Add()
         self.cast = P.Cast()
         self.last_relu = last_relu
         self.relu = nn.ReLU6()
@@ -143,7 +141,7 @@ class InvertedResidual(nn.Cell):
         identity = x
         x = self.conv(x)
         if self.use_res_connect:
-            x = self.add(identity, x)
+            x = identity + x
         if self.last_relu:
             x = self.relu(x)
         return x

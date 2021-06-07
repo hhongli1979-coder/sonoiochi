@@ -27,7 +27,7 @@ namespace mindspore {
 static const size_t PARAMETER_OUTPUT_INDEX = 0;
 static const size_t VALUE_NODE_OUTPUT_INDEX = 0;
 
-std::string GenerateDumpPath(uint32_t *device_id = nullptr);
+std::string GenerateDumpPath(uint32_t graph_id, const uint32_t *device_id = nullptr);
 
 void GetFileKernelName(NotNull<std::string *> kernel_name);
 
@@ -37,6 +37,9 @@ void GetDumpIntShape(const AnfNodePtr &node, size_t index, NotNull<ShapeVector *
 
 void DumpMemToFile(const std::string &file_path, NotNull<const device::DeviceAddress *> addr,
                    const ShapeVector &int_shapes, const TypeId &type, bool trans_flag = false);
+// Get time stamp since epoch in microseconds
+uint64_t GetTimeStamp();
+std::string GetOpNameWithoutScope(const std::string &fullname_with_scope);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_MINDSPORE_CCSRC_DEBUG_DATA_DUMP_DUMP_UTILS_H_

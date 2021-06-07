@@ -17,6 +17,7 @@ import os
 from mindspore import log as logger
 from mindspore._extends.parallel_compile.akg_compiler.akg_process import create_akg_parallel_process
 
+
 class AkgBuilder:
     """Akg building wrapper"""
 
@@ -32,7 +33,9 @@ class AkgBuilder:
     def compile(self):
         return self.akg_builder.compile()
 
+
 class Messager:
+
     '''Messager'''
 
     def __init__(self, fdin, fdout):
@@ -60,7 +63,7 @@ class Messager:
                 logger.debug("[TRACE] read nothing...")
                 self.exit()
             if res[len(res) - 1] == '\n':
-                res = res[0:len(res)-1]
+                res = res[0:len(res) - 1]
             self.message = res
             logger.debug(f"[IN] {self.message}")
         except (EOFError, KeyboardInterrupt):
@@ -84,7 +87,7 @@ class Messager:
             res_str = str(res).replace('\n', '[LF]').replace('\r', '[CR]').replace(' ', '[SP]')
         else:
             res_str = str(res).replace('\n', '').replace('\r', '').replace(' ', '')
-        tag = '[~]' # The same as client kTAG
+        tag = '[~]'  # The same as client kTAG
 
         # Not write by print(tag + res_str, flush=True) any more
         try:
@@ -135,6 +138,7 @@ class Messager:
             All subclasses should override this interface.
         """
         raise NotImplementedError
+
 
 def get_logger():
     return logger

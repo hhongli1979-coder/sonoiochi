@@ -22,7 +22,7 @@
 #include "nnacl/fp16/cast_fp16.h"
 #include "src/runtime/infer_manager.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_MEMORY_FAILED;
@@ -56,10 +56,8 @@ int GatherFp16CPUKernel::ReSize() { return RET_OK; }
 
 int GatherFp16CPUKernel::PreProcess() {
   if (!InferShapeDone()) {
-    op_parameter_->infer_flag_ = true;
-    auto ret = lite::KernelInferShape(in_tensors_, &out_tensors_, op_parameter_);
+    auto ret = lite::KernelInferShape(in_tensors_, out_tensors_, op_parameter_);
     if (ret != 0) {
-      op_parameter_->infer_flag_ = false;
       MS_LOG(ERROR) << "InferShape fail!";
       return ret;
     }
@@ -70,16 +68,15 @@ int GatherFp16CPUKernel::PreProcess() {
     }
     out_tensors_[0]->set_data_type(kNumberTypeFloat16);
   }
-
-  for (auto *output : this->out_tensors()) {
+  for (auto *output : out_tensors_) {
     MS_ASSERT(output != nullptr);
+    auto ret = output->MallocData();
     if (output->ElementsNum() >= MAX_MALLOC_SIZE / static_cast<int>(sizeof(int64_t))) {
       MS_LOG(ERROR) << "The size of output tensor is too big";
       return RET_ERROR;
     }
-    auto ret = output->MallocData();
     if (ret != RET_OK) {
-      MS_LOG(ERROR) << "MallocData failed";
+      MS_LOG(ERROR) << "gather out tensor malloc data failed.";
       return ret;
     }
   }
@@ -151,8 +148,8 @@ int GatherFp16CPUKernel::Run() {
       Float32ToFloat16(reinterpret_cast<float *>(input_tensor->data_c()), input_data_, input_tensor->ElementsNum());
     }
   }
-  ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, GatherRunFp16, this,
-                       op_parameter_->thread_num_);
+  ret = static_cast<const lite::InnerContext *>(this->context_)
+          ->thread_pool_->ParallelLaunch(GatherRunFp16, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Gather function error error_code[" << ret << "]";
   }

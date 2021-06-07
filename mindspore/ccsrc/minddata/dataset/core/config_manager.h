@@ -23,7 +23,7 @@
 
 #include <nlohmann/json.hpp>
 
-#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/util/path.h"
 #include "minddata/dataset/util/status.h"
 
@@ -83,6 +83,10 @@ class ConfigManager {
   int32_t op_connector_size() const { return op_connector_size_; }
 
   // getter function
+  // @return The sending batches that will send to device
+  int64_t sending_batches() const { return sending_batches_; }
+
+  // getter function
   // @return The internal worker-to-master connector queue size
   int32_t worker_connector_size() const { return worker_connector_size_; }
 
@@ -110,7 +114,8 @@ class ConfigManager {
 
   // setter function
   // @param num_parallel_workers - The setting to apply to the config
-  void set_num_parallel_workers(int32_t num_parallel_workers);
+  // @return Status error code
+  Status set_num_parallel_workers(int32_t num_parallel_workers);
 
   // setter function
   // @param connector_size - The setting to apply to the config
@@ -119,6 +124,10 @@ class ConfigManager {
   // setter function
   // @param connector_size - The setting to apply to the config
   void set_op_connector_size(int32_t connector_size);
+
+  // setter function
+  // @param sending_batches - The setting to apply to the config
+  void set_sending_batches(int64_t sending_batches);
 
   // setter function
   // @param cache_host - The hostname of cache server
@@ -221,10 +230,19 @@ class ConfigManager {
   // @return The experimental config used by AutoNumWorker, each 1 refers to a different setup configuration
   void set_auto_worker_config_(uint8_t cfg) { auto_worker_config_ = cfg; }
 
+  // setter function
+  // @param enable - To enable multiprocessing to use shared memory
+  void set_enable_shared_mem(bool enable) { enable_shared_mem_ = enable; }
+
+  // getter function
+  // @return - Flag to indicate whether shared memory for multi-processing is enabled
+  bool enable_shared_mem() { return enable_shared_mem_; }
+
  private:
   int32_t num_parallel_workers_;
   int32_t worker_connector_size_;
   int32_t op_connector_size_;
+  int64_t sending_batches_;
   // This rank_id is for numa and device_queue, one process work with only one rank_id,
   // for standalone scenario, this rank_id may come from env 'CUDA_VISIBLE_DEVICES',
   // but for distribute scenario, this rank_id come from _get_global_rank() in python
@@ -240,9 +258,10 @@ class ConfigManager {
   bool numa_enable_;
   int32_t prefetch_size_;
   bool auto_num_workers_;
-  const int32_t num_cpu_threads_;
+  int32_t num_cpu_threads_;
   int32_t auto_num_workers_num_shards_;
   uint8_t auto_worker_config_;
+  bool enable_shared_mem_;
   // Private helper function that takes a nlohmann json format and populates the settings
   // @param j - The json nlohmann json info
   Status FromJson(const nlohmann::json &j);

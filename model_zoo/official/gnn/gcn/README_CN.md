@@ -17,6 +17,10 @@
         - [用法](#用法-1)
         - [启动](#启动-1)
         - [结果](#结果)
+    - [推理过程](#推理过程)
+        - [导出MindIR](#导出mindir)
+        - [在Ascend310执行推理](#在ascend310执行推理)
+        - [结果](#结果)
 - [模型描述](#模型描述)
     - [性能](#性能)
 - [随机情况说明](#随机情况说明)
@@ -91,6 +95,49 @@ sh run_process_data.sh ./data cora
 sh run_process_data.sh ./data citeseer
 ```
 
+- Running on local with Ascend
+
+```bash
+# 在 cora 或 citeseer 数据集上训练, DATASET_NAME 设置为 cora 或 citeseer
+sh run_train.sh [DATASET_NAME]
+```
+
+- Running on [ModelArts](https://support.huaweicloud.com/modelarts/)
+
+```bash
+# 在 ModelArts 上使用 单卡训练 cora 数据集
+# (1) 执行a或者b
+#       a. 在 default_config.yaml 文件中设置 "enable_modelarts=True"
+#          在 default_config.yaml 文件中设置 "data_dir='/cache/data/cora'"
+#          在 default_config.yaml 文件中设置 "train_nodes_num=140"
+#          在 default_config.yaml 文件中设置 其他参数
+#       b. 在网页上设置 "enable_modelarts=True"
+#          在网页上设置 "data_dir='/cache/data/cora'"
+#          在网页上设置 "train_nodes_num=140"
+#          在网页上设置 其他参数
+# (2) 上传你的数据集到 S3 桶上
+# (3) 在网页上设置你的代码路径为 "/path/gcn"
+# (4) 在网页上设置启动文件为 "train.py"
+# (5) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+# (6) 创建训练作业
+#
+# 在 ModelArts 上使用 单卡训练 citeseer 数据集
+# (1) 执行a或者b
+#       a. 在 default_config.yaml 文件中设置 "enable_modelarts=True"
+#          在 default_config.yaml 文件中设置 "data_dir='/cache/data/citeseer'"
+#          在 default_config.yaml 文件中设置 "train_nodes_num=120"
+#          在 default_config.yaml 文件中设置 其他参数
+#       b. 在网页上设置 "enable_modelarts=True"
+#          在网页上设置 "data_dir='/cache/data/citeseer'"
+#          在网页上设置 "train_nodes_num=120"
+#          在网页上设置 其他参数
+# (2) 上传你的数据集到 S3 桶上
+# (3) 在网页上设置你的代码路径为 "/path/gcn"
+# (4) 在网页上设置启动文件为 "train.py"
+# (5) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+# (6) 创建训练作业
+```
+
 ## 脚本说明
 
 ### 脚本及样例代码
@@ -99,7 +146,16 @@ sh run_process_data.sh ./data citeseer
 .
 └─gcn
   ├─README.md
+  ├─README_CN.md
+  ├─model_utils
+  | ├─__init__.py       # 初始化文件
+  | ├─config.py         # 参数配置
+  | ├─device_adapter.py # ModelArts的设备适配器
+  | ├─local_adapter.py  # 本地适配器
+  | └─moxing_adapter.py # ModelArts的模型适配器
+  |
   ├─scripts
+  | ├─run_infer_310.sh     # Ascend310 推理shell脚本
   | ├─run_process_data.sh  # 生成MindRecord格式的数据集
   | └─run_train.sh         # 启动训练，目前只支持Ascend后端
   |
@@ -109,6 +165,11 @@ sh run_process_data.sh ./data citeseer
   | ├─gcn.py               # GCN骨干
   | └─metrics.py           # 损失和准确率
   |
+  ├─default_config.py      # 配置文件
+  ├─export.py              # 导出脚本
+  ├─mindspore_hub_conf.py  # mindspore hub 脚本
+  ├─postprocess.py         # 后处理脚本
+  ├─preprocess.py          # 预处理脚本
   └─train.py               # 训练网络，每个训练轮次后评估验证结果收敛后，训练停止，然后进行测试。
 ```
 
@@ -159,6 +220,38 @@ Epoch:0200 train_loss= 0.57948 train_acc= 0.96429 val_loss= 1.04753 val_acc= 0.7
 Optimization Finished!
 Test set results: cost= 1.00983 accuracy= 0.81300 time= 0.39083
 ...
+```
+
+## 推理过程
+
+### [导出MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+参数ckpt_file为必填项，
+`EXPORT_FORMAT` 必须在 ["AIR", "MINDIR"]中选择。
+
+### 在Ascend310执行推理
+
+在执行推理前，mindir文件必须通过`export.py`脚本导出。以下展示了使用minir模型执行推理的示例。
+
+```shell
+# Ascend310 推理
+bash run_infer_310.sh [MINDIR_PATH] [DATASET_NAME] [DATASET_PATH] [NEED_PREPROCESS] [DEVICE_ID]
+```
+
+- `DATASET_NAME` 表示数据集名称，取值范围： ['cora', 'citeseer']。
+- `NEED_PREPROCESS` 表示数据是否需要预处理，取值范围：'y' 或者 'n'。
+- `DEVICE_ID` 可选，默认值为0。
+
+### result
+
+推理结果保存在脚本执行的当前路径，你可以在acc.log中看到以下精度计算结果。
+
+```bash
+Test set results: accuracy= 0.81300
 ```
 
 ## 模型描述

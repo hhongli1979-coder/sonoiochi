@@ -20,7 +20,7 @@
 #include "src/runtime/runtime_api.h"
 #include "nnacl/fp32/resize_fp32.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_INVALID_OP_ATTR;
@@ -113,6 +113,14 @@ int CropAndResizeCPUKernel::RunImpl(int task_id) {
   if (input_data == nullptr) {
     return RET_NULL_PTR;
   }
+  auto boxes = reinterpret_cast<float *>(in_tensors_.at(1)->data_c());
+  if (boxes == nullptr) {
+    return RET_NULL_PTR;
+  }
+  auto box_idx = reinterpret_cast<int32_t *>(in_tensors_.at(2)->data_c());
+  if (box_idx == nullptr) {
+    return RET_NULL_PTR;
+  }
   auto output_data = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
   if (output_data == nullptr) {
     return RET_NULL_PTR;
@@ -127,9 +135,9 @@ int CropAndResizeCPUKernel::RunImpl(int task_id) {
   int c = in_tensors_.at(0)->shape().at(3);
   float *line0 = line_buffer_ + new_width_ * c * 2 * task_id;
   float *line1 = line0 + new_width_ * c;
-  auto ret = CropAndResizeBilinear(input_data, output_data, input_shape.data(), out_tensors_.at(0)->shape().data(),
-                                   y_bottoms_, y_tops_, x_lefts_, x_rights_, y_bottom_weights_, x_left_weights_, line0,
-                                   line1, h_begin, h_end);
+  auto ret = CropAndResizeBilinear(input_data, output_data, box_idx, boxes, param_, input_shape.data(),
+                                   out_tensors_.at(0)->shape().data(), y_bottoms_, y_tops_, x_lefts_, x_rights_,
+                                   y_bottom_weights_, x_left_weights_, line0, line1, h_begin, h_end);
   return ret;
 }
 
@@ -151,8 +159,8 @@ int CropAndResizeCPUKernel::Run() {
     return ret;
   }
 
-  int error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_,
-                                  CropAndResizeImpl, this, context_->thread_num_);
+  int error_code = static_cast<const lite::InnerContext *>(this->context_)
+                     ->thread_pool_->ParallelLaunch(CropAndResizeImpl, this, context_->thread_num_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "CropAndResize run error, error_code[" << error_code << "]";
     FreeTmpBuffer();

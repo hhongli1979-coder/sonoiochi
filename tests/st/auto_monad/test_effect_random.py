@@ -29,6 +29,7 @@ class Sampling(nn.Cell):
     """
     Test class: sample of Normal distribution.
     """
+
     def __init__(self, shape, seed=0):
         super(Sampling, self).__init__()
         self.n1 = msd.Normal(0, 1, seed=seed, dtype=dtype.float32)
@@ -148,7 +149,7 @@ class CompositePoissonNet(nn.Cell):
         return s1, s2, s3
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -203,7 +204,7 @@ class StandardNormalNet(nn.Cell):
         return s1, s2, s3
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -259,7 +260,7 @@ class GammaNet(nn.Cell):
         return s1, s2, s3
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -288,7 +289,7 @@ class PoissonNet(nn.Cell):
         return s1, s2, s3
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -316,7 +317,7 @@ class UniformIntNet(nn.Cell):
         return s1, s2, s3
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -345,7 +346,7 @@ class UniformRealNet(nn.Cell):
         return s1, s2, s3
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -400,6 +401,8 @@ class RandomChoiceWithMaskNet(nn.Cell):
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_random_choice_with_mask():
+    mode = context.get_context('mode')
+    assert (mode == context.GRAPH_MODE), 'GRAPH_MODE required but got ' + str(mode)
     net = RandomChoiceWithMaskNet()
     x = Tensor(np.array([[1, 0, 1, 0], [0, 0, 0, 1], [1, 1, 1, 1], [0, 0, 0, 1]]).astype(np.bool))
     index1, index2, index3 = net(x)
@@ -420,7 +423,7 @@ class RandomCategoricalNet(nn.Cell):
         return s1, s2, s3
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

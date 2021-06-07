@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,6 +22,7 @@
 #include <map>
 #include <numeric>
 #include <unordered_set>
+#include "pybind11/embed.h"
 #ifdef ONLINE_DBG_MODE
 #include "backend/session/anf_runtime_algorithm.h"
 #endif
@@ -29,11 +30,7 @@
 #ifdef ONLINE_DBG_MODE
 namespace mindspore {
 #endif
-DebugServices::DebugServices() {
-  tensor_loader_ = new TensorLoader();
-  uint32_t iter_num = -1;
-  tensor_loader_->set_iter_num(iter_num);
-}
+DebugServices::DebugServices() { tensor_loader_ = std::make_shared<TensorLoader>(); }
 
 DebugServices::DebugServices(const DebugServices &other) {
   tensor_loader_ = other.tensor_loader_;
@@ -47,8 +44,6 @@ DebugServices &DebugServices::operator=(const DebugServices &other) {
   }
   return *this;
 }
-
-DebugServices::~DebugServices() { delete tensor_loader_; }
 
 void DebugServices::AddWatchpoint(
   unsigned int id, unsigned int watch_condition, float parameter,
@@ -77,8 +72,9 @@ void DebugServices::RemoveWatchpoint(unsigned int id) {
   watchpoint_table.erase(id);
 }
 
-std::unique_ptr<ITensorSummary> GetSummaryPtr(const std::shared_ptr<TensorData> &tensor, void *previous_tensor_ptr,
-                                              uint32_t num_elements, int tensor_dtype) {
+std::unique_ptr<ITensorSummary> GetSummaryPtr(const std::shared_ptr<TensorData> &tensor,
+                                              void *const previous_tensor_ptr, uint32_t num_elements,
+                                              int tensor_dtype) {
   switch (tensor_dtype) {
     case DbgDataType::DT_UINT8: {
       return std::make_unique<TensorSummary<uint8_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
@@ -156,8 +152,8 @@ void *DebugServices::GetPrevTensor(const std::shared_ptr<TensorData> &tensor, bo
 
 void DebugServices::AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, bool recheck,
                                           const std::string &tensor_name, const std::string &tensor_name_no_slot,
-                                          bool *previous_iter_tensor_needed, std::string *qualified_tensor_name,
-                                          std::vector<watchpoint_t> *watchpoints_to_check) {
+                                          bool *previous_iter_tensor_needed, std::string *const qualified_tensor_name,
+                                          std::vector<watchpoint_t> *const watchpoints_to_check) {
   for (auto w_table_item : watchpoint_table) {
     auto wp = std::get<1>(w_table_item);
     // check ONLY init conditions on initial suspended state.
@@ -191,17 +187,19 @@ void DebugServices::AddAnalyzedTensorToCache(const bool recheck, const unsigned 
   }
 }
 
-void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector<std::string> *slot,
-                                     std::vector<int> *condition, std::vector<unsigned int> *watchpoint_id,
-                                     std::vector<std::vector<parameter_t>> *parameters,
-                                     std::vector<int32_t> *error_codes, const std::vector<std::string> &op_overflows,
+void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::vector<std::string> *const slot,
+                                     std::vector<int> *const condition, std::vector<unsigned int> *const watchpoint_id,
+                                     std::vector<std::vector<parameter_t>> *const parameters,
+                                     std::vector<int32_t> *const error_codes,
+                                     const std::vector<std::string> &op_overflows,
                                      const std::vector<std::string> &async_file_pool,
                                      std::vector<std::shared_ptr<TensorData>> *tensor_list, const bool init_dbg_suspend,
                                      const bool step_end, const bool recheck, std::vector<unsigned int> *device_id,
                                      std::vector<unsigned int> *root_graph_id) {
   std::lock_guard<std::mutex> lg(lock_);
   if (watchpoint_table.empty()) return;
-
+  // vector to store execution order of tensors hit
+  std::vector<int> exec_order;
   for (auto &tensor : *tensor_list) {
 #ifdef OFFLINE_DBG_MODE
     // read data in offline mode
@@ -216,7 +214,6 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
       continue;
     }
 #endif
-
     const auto tensor_name = tensor->GetName();
     const auto tensor_name_no_slot = tensor_name.substr(0, tensor_name.find_first_of(':'));
     const auto tensor_slot = std::to_string(tensor->GetSlot());
@@ -232,7 +229,6 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
                           &previous_iter_tensor_needed, &qualified_tensor_name, &watchpoints_to_check);
     // no wp set on current tensor
     if (watchpoints_to_check.empty()) continue;
-
     uint32_t num_elements = tensor->GetNumElements();
 
 #ifdef OFFLINE_DBG_MODE
@@ -241,7 +237,6 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
     void *previous_tensor_ptr =
       tensor_loader_->GetPrevTensor(tensor_name) ? tensor_loader_->GetPrevTensor(tensor_name)->GetDataPtr() : nullptr;
 #endif
-
     std::unique_ptr<ITensorSummary> base_summary_ptr;
     if (!(watchpoints_to_check.size() == 1 && watchpoints_to_check[0].condition.type == IS_OVERFLOW)) {
       base_summary_ptr = GetSummaryPtr(tensor, previous_tensor_ptr, num_elements, tensor_dtype);
@@ -257,28 +252,31 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
         is_hit = (std::find(op_overflows.begin(), op_overflows.end(), tensor_name_no_slot) != op_overflows.end());
       } else if (base_summary_ptr != nullptr) {
         auto item = base_summary_ptr->IsWatchpointHit(wp);
-        is_hit = std::get<0>(item);
-        error_code = std::get<1>(item);
-        parameter_list = std::get<2>(item);
+        is_hit = std::get<ITensorSummary::eHitPos>(item);
+        error_code = std::get<ITensorSummary::eErrorCodePos>(item);
+        parameter_list = std::get<ITensorSummary::eParamListPos>(item);
       }
       AddAnalyzedTensorToCache(recheck, wp.id, tensor_name);
-
       if (is_hit || error_code) {
-        name->push_back(qualified_tensor_name);
-        slot->push_back(tensor_slot);
-        condition->push_back(wp.condition.type);
-        watchpoint_id->push_back(wp.id);
+        std::vector<int>::iterator iter;
+        // if the execution order is repeated, inserts the new one before the others with same execution order.
+        iter = std::lower_bound(exec_order.begin(), exec_order.end(), tensor->GetExecutionOrder());
+        int position = iter - exec_order.begin();
+        exec_order.insert(iter, tensor->GetExecutionOrder());
+        name->insert(name->begin() + position, qualified_tensor_name);
+        slot->insert(slot->begin() + position, tensor_slot);
+        condition->insert(condition->begin() + position, wp.condition.type);
+        watchpoint_id->insert(watchpoint_id->begin() + position, wp.id);
         if (device_id != nullptr) {
-          device_id->push_back(tensor->GetDeviceId());
+          device_id->insert(device_id->begin() + position, tensor->GetDeviceId());
         }
         if (root_graph_id != nullptr) {
-          root_graph_id->push_back(tensor->GetRootGraphId());
+          root_graph_id->insert(root_graph_id->begin() + position, tensor->GetRootGraphId());
         }
-        parameters->push_back(parameter_list);
-        error_codes->push_back(error_code);
+        parameters->insert(parameters->begin() + position, parameter_list);
+        error_codes->insert(error_codes->begin() + position, error_code);
       }
     }
-
 #ifdef OFFLINE_DBG_MODE
     // in offline mode remove the need for the data
     tensor.reset();
@@ -355,10 +353,6 @@ void DebugServices::ConvertToHostFormat(const std::map<std::string, std::vector<
         files_to_convert_in_dir.push_back(dump_key + "/" + file_name);
       }
     }
-    std::string current_working_dir(__FILE__);
-    std::size_t pos = current_working_dir.find_last_of("\\/");
-    current_working_dir = (std::string::npos == pos) ? "" : current_working_dir.substr(0, pos);
-    MS_LOG(INFO) << current_working_dir;
     std::ostringstream input_file_o;
     const char *const delim = " ";
     std::copy(files_to_convert_in_dir.begin(), files_to_convert_in_dir.end(),
@@ -366,9 +360,19 @@ void DebugServices::ConvertToHostFormat(const std::map<std::string, std::vector<
     std::string input_files = input_file_o.str();
     MS_LOG(INFO) << "Ops to convert: " << input_files;
     if (input_files != "") {
-      std::string convert_command = "python " + current_working_dir + "/convert_async.py -out " + dump_key + " -t " +
-                                    file_format + " -d " + dump_key + " -f NCHW -l " + input_files;
-      (void)(system(convert_command.c_str()) + 1);
+      // Look for the installation path to the conver_async package. If not found, throw exception and terminate the
+      // later task.
+      try {
+        auto pkg = pybind11::module::import("mindspore.offline_debug.convert_async");
+        std::string convert_pkg_path = pkg.attr("__file__").cast<std::string>();
+        MS_LOG(INFO) << "The file for converting async dump data is in " << convert_pkg_path;
+        std::string convert_command = "python " + convert_pkg_path + " -out " + dump_key + " -t " + file_format +
+                                      " -d " + dump_key + " -f NCHW -l " + input_files;
+        (void)(system(convert_command.c_str()) + 1);
+      } catch (pybind11::error_already_set &e) {
+        MS_LOG(EXCEPTION) << "Can't find package mindspore.offline_debug.convert_async";
+      }
+
       DIR *d_handle;
       d_handle = opendir(dump_key.c_str());
       if (d_handle != nullptr) {
@@ -632,6 +636,7 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std:
       d = opendir(specific_dump_dir.c_str());
       if (d != nullptr) {
         struct dirent *dir = nullptr;
+        bool found_file = false;
         while ((dir = readdir(d)) != NULL) {
           if (dir->d_type == DT_REG) {
             std::string file_name = dir->d_name;
@@ -662,22 +667,34 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std:
             infile.close();
             AddToTensorData(backend_name[i], slot[i], iteration[i], device_id[i], root_graph_id[i], data_size,
                             type_name, shape, buffer, result_list);
+            found_file = true;
           }
+        }
+        if (!found_file) {
+          AddToTensorData(backend_name[i], slot[i], iteration[i], device_id[i], root_graph_id[i], 0, type_name, shape,
+                          buffer, result_list);
         }
       } else {
         MS_LOG(INFO) << "directory does not exist!";
       }
       closedir(d);
     } else {
+      bool found = false;
       // if async mode
       for (const std::string &file_path : async_file_pool) {
         if (file_path.find(prefix_dump_file_name) != std::string::npos &&
             file_path.find(".output." + std::to_string(slot[i])) != std::string::npos) {
+          found = true;
           shape.clear();
           ReadTensorFromNpy(file_path, &type_name, &data_size, &shape, &buffer);
           AddToTensorData(backend_name[i], slot[i], iteration[i], device_id[i], root_graph_id[i], data_size, type_name,
                           shape, buffer, result_list);
         }
+      }
+      // If no npy file is found, add empty tensor data.
+      if (!found) {
+        AddToTensorData(backend_name[i], slot[i], iteration[i], device_id[i], root_graph_id[i], 0, type_name, shape,
+                        buffer, result_list);
       }
     }
   }
@@ -818,9 +835,10 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
 }
 #endif
 
-void DebugServices::ReadNodesTensors(std::vector<std::string> name, std::vector<std::string> *ret_name,
-                                     std::vector<char *> *data_ptr, std::vector<ssize_t> *data_size,
-                                     std::vector<unsigned int> *dtype, std::vector<std::vector<int64_t>> *shape) {
+void DebugServices::ReadNodesTensors(const std::vector<std::string> &name, std::vector<std::string> *const ret_name,
+                                     std::vector<char *> *const data_ptr, std::vector<ssize_t> *const data_size,
+                                     std::vector<unsigned int> *const dtype,
+                                     std::vector<std::vector<int64_t>> *const shape) {
   std::vector<std::tuple<std::string, std::shared_ptr<TensorData>>> result_list;
   tensor_loader_->SearchTensors(name, &result_list);
 
@@ -890,10 +908,10 @@ void DebugServices::EmptyCurrentTensor() { tensor_loader_->EmptyCurrentTensor();
 #ifdef ONLINE_DBG_MODE
 bool DebugServices::DumpTensorToFile(const std::string &tensor_name, bool trans_flag, const std::string &filepath,
                                      const std::string &host_fmt, const std::vector<int64_t> &host_shape,
-                                     TypeId host_type, TypeId addr_type_id, const std::string &addr_format,
+                                     TypeId host_type, TypeId device_type, const std::string &addr_format,
                                      size_t slot) const {
   return tensor_loader_->DumpTensorToFile(tensor_name, trans_flag, filepath, host_fmt, host_shape, host_type,
-                                          addr_type_id, addr_format, slot);
+                                          device_type, addr_format, slot);
 }
 #endif
 
@@ -929,10 +947,10 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::GetNodeTensor(const CNod
 }
 #endif
 
-bool DebugServices::TensorExistsInCurrent(std::string tensor_name) {
+bool DebugServices::TensorExistsInCurrent(const std::string &tensor_name) {
   return tensor_loader_->TensorExistsInCurrent(tensor_name);
 }
-void DebugServices::MoveTensorCurrentToPrev(std::string tensor_name) {
+void DebugServices::MoveTensorCurrentToPrev(const std::string &tensor_name) {
   tensor_loader_->MoveTensorCurrentToPrev(tensor_name);
 }
 
