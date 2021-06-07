@@ -69,8 +69,8 @@ int ElementSqrt(const float *input, float *output, const int element_size) {
 int ElementRsqrt(const float *input, float *output, const int element_size) {
   for (int i = 0; i < element_size; i++) {
     if (input[i] <= 0) {
-      printf("*******************************************************got zero\n");
-      return NNACL_ERRCODE_RSQRT_NEGATIVE;
+      continue;
+      // return NNACL_ERRCODE_RSQRT_NEGATIVE;
     }
     output[i] = 1.f / sqrtf(input[i]);
   }
