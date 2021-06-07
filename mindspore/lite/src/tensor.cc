@@ -47,7 +47,11 @@ int Tensor::CopyTensorData(const Tensor &src_tensor, Tensor *dst_tensor) {
     MS_LOG(ERROR) << "Malloc memory failed";
     return RET_ERROR;
   }
-  memcpy(dst_tensor->data_, src_tensor.data_, data_size);
+  if (memcpy_s(dst_tensor->data_, data_size, src_tensor.data_, data_size) != EOK) {
+    MS_LOG(ERROR) << "memcpy data failed";
+    free(dst_tensor->data_);
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 

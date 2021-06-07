@@ -36,9 +36,20 @@
 
 namespace mindspore {
 namespace lite {
+namespace {
+constexpr size_t kStringBufSplitLen = 4;
+constexpr size_t kNumStringBufDim0 = 0;
+constexpr size_t kNumStringBufDim1 = 1;
+constexpr size_t kNumStringBufDim2 = 2;
+constexpr size_t kNumStringBufDim3 = 3;
+constexpr size_t kNumStringBufDim4 = 4;
+constexpr int kNumBufLen = 5;
+constexpr size_t kNumBufSize = 100;
+constexpr int kNumRowLen = 5;
 static const char *DELIM_COLON = ":";
 static const char *DELIM_COMMA = ",";
 static const char *DELIM_SLASH = "/";
+}  // namespace
 static const std::unordered_map<TypeId, std::string> TYPE_ID_MAP{
   {kNumberTypeFloat16, "Float16"}, {kNumberTypeFloat, "Float32"},    {kNumberTypeFloat32, "Float32"},
   {kNumberTypeInt8, "Int8"},       {kNumberTypeInt16, "Int16"},      {kNumberTypeInt, "Int32"},
@@ -176,10 +187,15 @@ int Benchmark::ReadInputFile() {
         }
         auto input_data = cur_tensor->MutableData();
         if (input_data == nullptr) {
+          delete[] bin_buf;
           MS_LOG(ERROR) << "input_data is nullptr.";
           return RET_ERROR;
         }
-        memcpy(input_data, bin_buf, tensor_data_size);
+        if (memcpy_s(input_data, tensor_data_size, bin_buf, tensor_data_size) != EOK) {
+          MS_LOG(ERROR) << "memcpy data failed";
+          delete[] bin_buf;
+          return RET_ERROR;
+        }
       }
       delete[] bin_buf;
     }
@@ -690,7 +706,10 @@ int Benchmark::RunBenchmark() {
 
 void BenchmarkFlags::InitInputDataList() {
   char *input_list = new char[this->in_data_file_.length() + 1];
-  snprintf(input_list, this->in_data_file_.length() + 1, "%s", this->in_data_file_.c_str());
+  if (snprintf_s(input_list, this->in_data_file_.length() + 1, this->in_data_file_.length(), "%s",
+                 this->in_data_file_.c_str()) < 0) {
+    MS_LOG(ERROR) << "snprintf_s failed";
+  }
   char *cur_input;
   const char *split_c = ",";
   cur_input = strtok(input_list, split_c);
@@ -776,8 +795,14 @@ int Benchmark::InitPerfProfilingCallbackParameter() {
   return RET_ERROR;
 #else
   struct perf_event_attr pe, pe2;
-  memset(&pe, 0, sizeof(struct perf_event_attr));
-  memset(&pe2, 0, sizeof(struct perf_event_attr));
+  if (memset_s(&pe, sizeof(struct perf_event_attr), 0, sizeof(struct perf_event_attr)) != EOK) {
+    MS_LOG(ERROR) << "memset data failed";
+    return RET_ERROR;
+  }
+  if (memset_s(&p2e, sizeof(struct perf_event_attr), 0, sizeof(struct perf_event_attr)) != EOK) {
+    MS_LOG(ERROR) << "memset data failed";
+    return RET_ERROR;
+  }
   pe.type = PERF_TYPE_HARDWARE;
   pe2.type = PERF_TYPE_HARDWARE;
   pe.size = sizeof(struct perf_event_attr);
@@ -1210,30 +1235,45 @@ int Benchmark::PrintResult(const std::vector<std::string> &title,
     }
     columns.push_back(iter.first);
 
-    len =
-      snprintf(stringBuf[1], sizeof(stringBuf[1]), "%f", iter.second.second / static_cast<float>(flags_->loop_count_));
-    if (len > columnLenMax.at(1)) {
-      columnLenMax.at(1) = len + 4;
+    len = snprintf_s(stringBuf[kNumStringBufDim1], sizeof(stringBuf[kNumStringBufDim1]),
+                     sizeof(stringBuf[kNumStringBufDim1]) - 1, "%f", iter.second.second / float_t(flags_->loop_count_));
+    if (len < 0) {
+      MS_LOG(ERROR) << "snprintf_s failed";
     }
-    columns.emplace_back(stringBuf[1]);
+    if (len > columnLenMax.at(kNumStringBufDim1)) {
+      columnLenMax.at(kNumStringBufDim1) = len + kStringBufSplitLen;
+    }
+    columns.emplace_back(stringBuf[kNumStringBufDim1]);
 
-    len = snprintf(stringBuf[2], sizeof(stringBuf[2]), "%f", iter.second.second / op_cost_total_);
-    if (len > columnLenMax.at(2)) {
-      columnLenMax.at(2) = len + 4;
+    len = snprintf_s(stringBuf[kNumStringBufDim2], sizeof(stringBuf[kNumStringBufDim2]),
+                     sizeof(stringBuf[kNumStringBufDim2]) - 1, "%f", iter.second.second / op_cost_total_);
+    if (len < 0) {
+      MS_LOG(ERROR) << "snprintf_s failed";
     }
-    columns.emplace_back(stringBuf[2]);
+    if (len > columnLenMax.at(kNumStringBufDim2)) {
+      columnLenMax.at(kNumStringBufDim2) = len + kStringBufSplitLen;
+    }
+    columns.emplace_back(stringBuf[kNumStringBufDim2]);
 
-    len = snprintf(stringBuf[3], sizeof(stringBuf[3]), "%d", iter.second.first);
-    if (len > columnLenMax.at(3)) {
-      columnLenMax.at(3) = len + 4;
+    len = snprintf_s(stringBuf[kNumStringBufDim3], sizeof(stringBuf[kNumStringBufDim3]),
+                     sizeof(stringBuf[kNumStringBufDim3]) - 1, "%d", iter.second.first);
+    if (len < 0) {
+      MS_LOG(ERROR) << "snprintf_s failed";
     }
-    columns.emplace_back(stringBuf[3]);
+    if (len > columnLenMax.at(kNumStringBufDim3)) {
+      columnLenMax.at(kNumStringBufDim3) = len + kStringBufSplitLen;
+    }
+    columns.emplace_back(stringBuf[kNumStringBufDim3]);
 
-    len = snprintf(stringBuf[4], sizeof(stringBuf[4]), "%f", iter.second.second);
-    if (len > columnLenMax.at(4)) {
-      columnLenMax.at(4) = len + 4;
+    len = snprintf_s(stringBuf[kNumStringBufDim4], sizeof(stringBuf[kNumStringBufDim4]),
+                     sizeof(stringBuf[kNumStringBufDim4]) - 1, "%f", iter.second.second);
+    if (len < 0) {
+      MS_LOG(ERROR) << "snprintf_s failed";
     }
-    columns.emplace_back(stringBuf[4]);
+    if (len > columnLenMax.at(kNumStringBufDim4)) {
+      columnLenMax.at(kNumStringBufDim4) = len + kStringBufSplitLen;
+    }
+    columns.emplace_back(stringBuf[kNumStringBufDim4]);
 
     rows.push_back(columns);
   }
@@ -1277,36 +1317,52 @@ int Benchmark::PrintPerfResult(const std::vector<std::string> &title,
     columns.push_back(iter.first);
 
     float tmp = float_t(flags_->num_threads_) * iter.second.second.value[0] / float_t(flags_->loop_count_) / 1000.0f;
-    len = snprintf(stringBuf[1], sizeof(stringBuf[1]), "%.2f", tmp);
-    if (len > columnLenMax.at(1)) {
-      columnLenMax.at(1) = len + 4;
+    len = snprintf_s(stringBuf[kNumStringBufDim1], sizeof(stringBuf[kNumStringBufDim1]),
+                     sizeof(stringBuf[kNumStringBufDim1]) - 1, "%.2f", tmp);
+    if (len < 0) {
+      MS_LOG(ERROR) << "snprintf_s failed";
     }
-    columns.emplace_back(stringBuf[1]);
+    if (len > columnLenMax.at(kNumStringBufDim1)) {
+      columnLenMax.at(kNumStringBufDim1) = len + kStringBufSplitLen;
+    }
+    columns.emplace_back(stringBuf[kNumStringBufDim1]);
 
-    len = snprintf(stringBuf[2], sizeof(stringBuf[2]), "%f", iter.second.second.value[0] / op_cost_total_);
-    if (len > columnLenMax.at(2)) {
-      columnLenMax.at(2) = len + 4;
+    len = snprintf_s(stringBuf[kNumStringBufDim2], sizeof(stringBuf[kNumStringBufDim2]),
+                     sizeof(stringBuf[kNumStringBufDim2]) - 1, "%f", iter.second.second.value[0] / op_cost_total_);
+    if (len < 0) {
+      MS_LOG(ERROR) << "snprintf_s failed";
     }
-    columns.emplace_back(stringBuf[2]);
+    if (len > columnLenMax.at(kNumStringBufDim2)) {
+      columnLenMax.at(kNumStringBufDim2) = len + kStringBufSplitLen;
+    }
+    columns.emplace_back(stringBuf[kNumStringBufDim2]);
 
     tmp = float_t(flags_->num_threads_) * iter.second.second.value[1] / float_t(flags_->loop_count_) / 1000.0f;
-    len = snprintf(stringBuf[3], sizeof(stringBuf[3]), "%.2f", tmp);
-    if (len > columnLenMax.at(3)) {
-      columnLenMax.at(3) = len + 4;
+    len = snprintf_s(stringBuf[kNumStringBufDim3], sizeof(stringBuf[kNumStringBufDim3]),
+                     sizeof(stringBuf[kNumStringBufDim3]) - 1, "%.2f", tmp);
+    if (len < 0) {
+      MS_LOG(ERROR) << "snprintf_s failed";
+    }
+    if (len > columnLenMax.at(kNumStringBufDim3)) {
+      columnLenMax.at(kNumStringBufDim3) = len + kStringBufSplitLen;
     }
     columns.emplace_back(stringBuf[3]);
 
-    len = snprintf(stringBuf[4], sizeof(stringBuf[4]), "%f", iter.second.second.value[1] / op_cost2_total_);
-    if (len > columnLenMax.at(4)) {
-      columnLenMax.at(4) = len + 4;
+    len = snprintf_s(stringBuf[kNumStringBufDim4], sizeof(stringBuf[kNumStringBufDim4]),
+                     sizeof(stringBuf[kNumStringBufDim4]) - 1, "%f", iter.second.second.value[1] / op_cost2_total_);
+    if (len < 0) {
+      MS_LOG(ERROR) << "snprintf_s failed";
     }
-    columns.emplace_back(stringBuf[4]);
+    if (len > columnLenMax.at(kNumStringBufDim4)) {
+      columnLenMax.at(kNumStringBufDim4) = len + kStringBufSplitLen;
+    }
+    columns.emplace_back(stringBuf[kNumStringBufDim4]);
 
     rows.push_back(columns);
   }
 
   printf("-------------------------------------------------------------------------\n");
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < kNumBufLen; i++) {
     auto printBuf = title[i];
     if (printBuf.size() > columnLenMax.at(i)) {
       columnLenMax.at(i) = printBuf.size();
@@ -1316,7 +1372,7 @@ int Benchmark::PrintPerfResult(const std::vector<std::string> &title,
   }
   printf("\n");
   for (auto &row : rows) {
-    for (int j = 0; j < 5; j++) {
+    for (int j = 0; j < kNumRowLen; j++) {
       auto printBuf = row[j];
       printBuf.resize(columnLenMax.at(j), ' ');
       printf("%s\t", printBuf.c_str());
