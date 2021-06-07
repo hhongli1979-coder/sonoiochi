@@ -23,7 +23,6 @@
 #include <fstream>
 #include <memory>
 #include "include/errorcode.h"
-#include "src/common/utils.h"
 #include "src/tensor.h"
 #include "src/lite_model.h"
 #include "src/train/loss_kernel.h"
@@ -31,7 +30,7 @@
 #include "src/sub_graph_kernel.h"
 #include "src/train/train_populate_parameter.h"
 #include "src/train/train_populate_parameter_v0.h"
-#include "src/executor.h"
+  #include "src/executor.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/fp32_grad/convolution.h"
 #include "src/runtime/kernel/arm/fp32/batchnorm_fp32.h"
@@ -176,7 +175,7 @@ int TrainSession::Train() {
   train_mode_ = true;
   virtual_batch_idx_ = 0;
   for (auto kernel : this->train_kernels_) {
-    MS_ASSERT(nullptr != kernel);
+    MS_ASSERT(kernel != nullptr);
     auto ret = kernel->Train();
     if (ret != RET_OK) {
       MS_LOG(ERROR) << kernel->name() << " failed to set train mode";

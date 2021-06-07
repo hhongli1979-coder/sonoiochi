@@ -321,18 +321,6 @@ OpParameter *PopulateConvolutionGradInputParameter(const void *prim) {
   param->pad_l_ = value->pad_list()->Get(2);
   param->pad_r_ = value->pad_list()->Get(3);
   param->group_ = value->group();
-  param->act_type_ = ActType_No;
-  switch (value->activation_type()) {
-    case schema::ActivationType_RELU:
-      param->act_type_ = ActType_Relu;
-      break;
-    case schema::ActivationType_RELU6:
-      param->act_type_ = ActType_Relu6;
-      break;
-    default:
-      break;
-  }
-
   return reinterpret_cast<OpParameter *>(param);
 }
 
