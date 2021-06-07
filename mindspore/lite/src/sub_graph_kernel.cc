@@ -227,6 +227,29 @@ int CpuSubGraph::Execute(const KernelCallBack &before, const KernelCallBack &aft
   return RET_OK;
 }
 #ifdef ENABLE_FP16
+int CpuFp16SubGraph::Prepare() {
+  auto ret = CpuSubGraph::Prepare();
+  if (ret != RET_OK) {
+    return ret;
+  }
+  for (auto kernel : this->nodes_) {
+    for (auto tensor : kernel->out_tensors()) {
+      if (kernel->type() == schema::PrimitiveType_Cast) {
+        continue;
+      }
+      if (tensor->data_type() == kNumberTypeFloat32) {
+        tensor->set_data_type(kNumberTypeFloat16);
+      } else if (tensor->data_type() == kObjectTypeTensorType) {
+        auto tensorlist = reinterpret_cast<lite::TensorList *>(tensor);
+        if (tensorlist->tensors_data_type() == kNumberTypeFloat32) {
+          tensorlist->set_tensors_data_type(kNumberTypeFloat16);
+        }
+      }
+    }
+  }
+  return RET_OK;
+}
+
 void CpuFp16SubGraph::FreeOriginInputData() {
   for (auto &iter : this->origin_input_data_) {
     auto *data_store = iter.second;
@@ -347,21 +370,6 @@ int CpuFp16SubGraph::PreProcess() {
             this->FreeOriginInputData();
             return ret;
           }
-        }
-      }
-    }
-  }
-  for (auto kernel : this->nodes_) {
-    for (auto tensor : kernel->out_tensors()) {
-      if (kernel->type() == schema::PrimitiveType_Cast) {
-        continue;
-      }
-      if (tensor->data_type() == kNumberTypeFloat32) {
-        tensor->set_data_type(kNumberTypeFloat16);
-      } else if (tensor->data_type() == kObjectTypeTensorType) {
-        auto tensorlist = reinterpret_cast<lite::TensorList *>(tensor);
-        if (tensorlist->tensors_data_type() == kNumberTypeFloat32) {
-          tensorlist->set_tensors_data_type(kNumberTypeFloat16);
         }
       }
     }
