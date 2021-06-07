@@ -51,7 +51,7 @@ constexpr int kNCHWDims = 4;
 constexpr int kNCHWCDim = 2;
 constexpr int kPrintTimes = 100;
 constexpr int kSaveSteps = 1000;
-constexpr float kLearningRate = 0.7f;
+constexpr float kGammaFactor = 0.7f;
 class Rescaler : public mindspore::session::TrainLoopCallBack {
  public:
   explicit Rescaler(float scale) : scale_(scale) {
@@ -144,7 +144,8 @@ void NetRunner::InitAndFigureInputs() {
 
   session_ = mindspore::session::LiteSession::CreateTrainSession(ms_file_, &context, true);
   MS_ASSERT(session_ != nullptr);
-  session_->SetupVirtualBatch(virtual_batch_);
+
+  session_->SetupVirtualBatch(virtual_batch_, 0.0035f);
   loop_ = mindspore::session::TrainLoop::CreateTrainLoop(session_);
 
   if (verbose_) {
@@ -176,7 +177,7 @@ float NetRunner::CalculateAccuracy(int max_tests) {
   Rescaler rescale(kScalePoint);
 
   loop_->Eval(test_ds_.get(), std::vector<TrainLoopCallBack *>{&rescale});
-  std::cout << "Eval Accuracy is " << acc_metrics_->Eval() << std::endl;
+  std::cout << "Accuracy is " << acc_metrics_->Eval() << std::endl;
 
   return 0.0;
 }
@@ -204,9 +205,6 @@ int NetRunner::InitDB() {
 }
 
 int NetRunner::TrainLoop() {
-  struct mindspore::lite::StepLRLambda step_lr_lambda(1, kLearningRate);
-  mindspore::lite::LRScheduler step_lr_sched(mindspore::lite::StepLRLambda, static_cast<void *>(&step_lr_lambda), 1);
-
   mindspore::lite::LossMonitor lm(kPrintTimes);
   mindspore::lite::ClassificationTrainAccuracyMonitor am(1);
 
@@ -214,7 +212,14 @@ int NetRunner::TrainLoop() {
   Rescaler rescale(kScalePoint);
   Measurement measure(epochs_);
 
-  loop_->Train(epochs_, train_ds_.get(), std::vector<TrainLoopCallBack *>{&rescale, &lm, &cs, &am, &measure});
+  if (virtual_batch_ > 0) {
+    loop_->Train(epochs_, train_ds_.get(), std::vector<TrainLoopCallBack *>{&rescale, &lm, &cs, &am, &measure});
+  } else {
+    struct mindspore::lite::StepLRLambda step_lr_lambda(1, kGammaFactor);
+    mindspore::lite::LRScheduler step_lr_sched(mindspore::lite::StepLRLambda, static_cast<void *>(&step_lr_lambda), 1);
+    loop_->Train(epochs_, train_ds_.get(), std::vector<TrainLoopCallBack *>{&rescale, &lm, &cs, &am, &step_lr_sched, &measure});
+  }
+
   return 0;
 }
 
