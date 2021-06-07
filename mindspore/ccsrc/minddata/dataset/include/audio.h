@@ -35,26 +35,13 @@ class TensorOperation;
 
 namespace audio {
 
-// 添加 Magphase 的 API 接口类，其继承自 TensorTransform 基类，主要作用是通过 Parse 接口返回中间表示 MagphaseOperation
-/// \brief Magphase TensorTransform.
-/// \notes what does example op do.
 class Magphase final : public TensorTransform {
  public:
-  /// \brief Constructor.
-  /// \param[in] arg1 xxxxxxxxxxxx.
-  /// \param[in] arg2 xxxxxxxxxxxx.
-  /// \param[in] arg3 xxxxxxxxxxxx.
-//  explicit Magphase(std::vector<float> power);
   explicit Magphase(float power);
 
-  /// \brief Destructor.
   ~ Magphase() = default;
-  /// \brief Function to convert TensorTransform object into a TensorOperation object.
-  /// \return Shared pointer to TensorOperation object.
 
  protected:
-  /// \brief Function to convert TensorTransform object into a TensorOperation object.
-  /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:

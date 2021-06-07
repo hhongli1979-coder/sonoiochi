@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace dataset {
 
-// 使用 PYBIND_REGISTER 宏来构建 Pybind 类
+
 PYBIND_REGISTER(MagphaseOperation, 1, ([](const py::module *m) {
                   (void)py::class_<audio::MagphaseOperation, TensorOperation, std::shared_ptr<audio::MagphaseOperation>>(
                     *m, "MagphaseOperation")

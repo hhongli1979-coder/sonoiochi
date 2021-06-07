@@ -34,30 +34,23 @@ def test_magphase_pipeline():
     sourse = AudioDataset(AUDIO_SET)
     dataset = ds.GeneratorDataset(sourse, ["wavaform", "sample_rate", "label"], shuffle=False, num_samples=2)
     for data in dataset.create_dict_iterator():
-        # data["wavaform"] = data["wavaform"].reshape(-1, 2)
         print(data["wavaform"])
     magpahse_window = audio.MagphaseOperation(power=1.0)
     dataset = dataset.map(operations=magpahse_window, input_columns=["wavaform"])
 
     num_iter = 0
     for data in dataset.create_dict_iterator():
-        # wavaform = data["wavaform"]
         print(data)
         num_iter += 1
-    # assert num_iter == 10
-    # print(num_iter)
     logger.info("test_magphase_op0")
 
 
 def test_magphase_time():
     a = np.array([41, 67, 34, 0, 69, 24, 78, 58]).reshape(4, 2).astype("double")
-    # b = np.arange(3, 11).reshape(4, 2).astype("double")
     start1=time.perf_counter()
     magpahse_window = audio.MagphaseOperation(power=1.0)
     b = magpahse_window(a)
     end1=time.perf_counter()
-    # print("mag,phase")
-    # print(b)
     print("mind:",end1-start1)
 
     result=[
@@ -87,7 +80,6 @@ def test_magphase_time():
 
 def test_magphase_parameter2():
     a = np.array([41, 67, 34, 0, 69, 24, 78, 58]).reshape(4, 2).astype("double")
-    # b = np.arange(3, 11).reshape(4, 2).astype("double")
     magpahse_window = audio.MagphaseOperation(power=2.0)
     b = magpahse_window(a)
     print("mag,phase")
@@ -114,7 +106,6 @@ def test_magphase_parameter2():
 
 def test_magphase_parameter_default():
     a = np.array([41, 67, 34, 0, 69, 24, 78, 58]).reshape(4, 2).astype("double")
-    # b = np.arange(3, 11).reshape(4, 2).astype("double")
     magpahse_window = audio.MagphaseOperation()
     b = magpahse_window(a)
     print("mag,phase")
@@ -141,7 +132,6 @@ def test_magphase_parameter_default():
 
 def test_magphase_parameter4():
     a = np.array([41, 67, 34, 0, 69, 24, 78, 58]).reshape(4, 2).astype("double")
-    # b = np.arange(3, 11).reshape(4, 2).astype("double")
     magpahse_window = audio.MagphaseOperation(power=4.0)
     b = magpahse_window(a)
     print("mag,phase")
@@ -168,7 +158,6 @@ def test_magphase_parameter4():
 
 def test_magphase_op_f1():
     a = np.array([41, 67, 34, 0, 69, 24, 78, 58]).reshape(4, 2).astype("double")
-    # b = np.arange(3, 11).reshape(4, 2).astype("double")
     magpahse_window = audio.MagphaseOperation(power=int(1.0))
     b = magpahse_window(a)
     print("mag,phase")
@@ -195,7 +184,6 @@ def test_magphase_op_f1():
 
 def test_magphase_op_f2():
     a = np.array([41, 67, 34, 0, 69, 24, 78, 58]).reshape(4, 2).astype("int")
-    # b = np.arange(3, 11).reshape(4, 2).astype("double")
     magpahse_window = audio.MagphaseOperation(power=float(1.0))
     b = magpahse_window(a)
     print("mag,phase")

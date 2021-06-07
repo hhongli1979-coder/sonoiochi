@@ -28,14 +28,11 @@ struct Magphase::Data {
       : power_(power) {}
   float power_;
 };
-// 构造函数，将参数赋值给私有变量
-//Magphase::Magphase(std::vector<float> power)
-//    : data_(std::make_shared<Data>(power)) {}
+
 Magphase::Magphase(float power)
     : data_(std::make_shared<Data>(power)) {}
 
 std::shared_ptr<TensorOperation> Magphase::Parse() {
-//  return std::make_shared<MagphaseOperation>(arg1_, arg2_, arg3_);
   return std::make_shared<MagphaseOperation>(data_->power_);
 }
 

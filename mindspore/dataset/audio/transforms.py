@@ -47,13 +47,13 @@ class MagphaseOperation(TensorOperation):
         >>> # [97.20082304  0.63938591]]
     """
 
-    # 函数装饰器，用于校验 example 的入参是否符合预期
+
     @check_magphase
     def __init__(self, power=1.0):
         self.power = power
 
 
-    # parse 函数必须要重写，用于返回一个中间表示类 ExampleOperation
+
     def parse(self):
-        # cde.ExampleOperation 为上述 pybind 文件编译后导出的接口
+
         return cde.MagphaseOperation(self.power)
