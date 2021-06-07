@@ -113,7 +113,7 @@ int ConvolutionGradInputCPUKernel::Execute(int task_id) {
   count = (count < 0) ? 0 : count;
   int start = stride * task_id;
   int end = start + count;
-//do_dw_ = 0;
+
   if (do_dw_) {
     stride = UP_DIV(groups, thread_num);
     count = MSMIN(stride, groups - stride * task_id);
@@ -123,65 +123,6 @@ int ConvolutionGradInputCPUKernel::Execute(int task_id) {
     for (i = 0; i < batch; ++i) {
       ConvDwInputGrad(dy_addr + (i * groups) * m * k, w_addr, dx_addr + (i * groups) * in_h * in_w, start, count,
                       conv_param);
-      //   for (j = start; j < (end & ~3); j+=4) {
-      //     float *mat_c = dx_addr + (i * groups) * in_h * in_w + j;
-      //     float *mat_b_0 = w_addr + (j + 0) * nweights / groups;
-      //     float *mat_b_1 = w_addr + (j + 1) * nweights / groups;
-      //     float *mat_b_2 = w_addr + (j + 2) * nweights / groups;
-      //     float *mat_b_3 = w_addr + (j + 3) * nweights / groups;
-
-      //     for (int ci = 0; ci < m; ci++) {
-      //       float *a = dy_addr + (i * groups) * m * k + (j + 0) + ci * out_ch;
-      //       float32x4_t mat_a = vld1q_f32(a);
-      //       int output_row = (ci) / out_w;
-      //       int output_col = (ci) % out_w;
-      //       int row_stride_offset = output_row * conv_param->stride_h_;
-      //       int col_stride_offset = output_col * conv_param->stride_w_;
-      //       for (int k = 0; k < k_w * k_h; k++) {
-      //         int kernel_row = k / k_w;
-      //         int kernel_col = k % k_w;
-      //         int input_row = -conv_param->pad_u_ + kernel_row * conv_param->dilation_h_ + row_stride_offset;
-      //         int input_col = -conv_param->pad_l_ + kernel_col * conv_param->dilation_w_ + col_stride_offset;
-      //         if (((unsigned)(input_row) < (unsigned)(in_h)) && ((unsigned)(input_col) < (unsigned)(in_w))) {
-      //           int offset = (input_row * in_w + input_col) * in_ch;
-      //           float32x4_t mat_b_4 = {mat_b_0[k], mat_b_1[k], mat_b_2[k], mat_b_3[k]};
-      //           float32x4_t mat_c_4 = vld1q_f32(mat_c + offset);
-      //           mat_c_4 = vmlaq_f32(mat_c_4, mat_b_4, mat_a);
-      //           vst1q_f32(mat_c + offset, mat_c_4);
-      //           // mat_c[offset + 0] += a[0] * mat_b_0[k];
-      //           // mat_c[offset + 1] += a[1] * mat_b_1[k];
-      //           // mat_c[offset + 2] += a[2] * mat_b_2[k];
-      //           // mat_c[offset + 3] += a[3] * mat_b_3[k];
-      //         }
-      //       }
-      //     }
-      //   }
-      // }
-
-      // for (i = 0; i < batch; ++i) {
-      //   for (; j < end; ++j) {
-      //     float *mat_c = dx_addr + (i * groups) * (in_ch / groups) * in_h * in_w + j * (in_ch / groups);
-      //     float *mat_b = w_addr + j * nweights / groups;
-      //     for (int ci = 0; ci < m; ci++) {
-      //         float *mat_a = dy_addr + (i * groups) * m * k + j * (out_ch / groups) + ci * out_ch;
-      //         int output_row = (ci) / out_w;
-      //         int output_col = (ci) % out_w;
-      //         int row_stride_offset = output_row * conv_param->stride_h_;
-      //         int col_stride_offset = output_col * conv_param->stride_w_;
-
-      //       for (int k = 0; k < k_w * k_h; k++) {
-      //         int kernel_row = k / k_w;
-      //         int kernel_col = k % k_w;
-      //         int input_row = -conv_param->pad_u_ + kernel_row * conv_param->dilation_h_ + row_stride_offset;
-      //         int input_col = -conv_param->pad_l_ + kernel_col * conv_param->dilation_w_ + col_stride_offset;
-      //         if (((unsigned)(input_row) < (unsigned)(in_h)) && ((unsigned)(input_col) < (unsigned)(in_w))) {
-      //           int offset = (input_row * in_w + input_col) * in_ch;
-      //           mat_c[offset] += mat_a[0] * mat_b[k];
-      //         }
-      //       }
-      //     }
-      //   }
-      // }
     }
     return RET_OK;
   }
@@ -230,40 +171,6 @@ int ConvolutionGradInputRun(void *cdata, int task_id) {
   }
   return RET_OK;
 }
-
-// if (do_dw_) {
-//     stride = UP_DIV(groups, thread_num);
-//     count = MSMIN(stride, groups - stride * task_id);
-//     count = (count < 0) ? 0 : count;
-//     start = stride * task_id;
-//     end = start + count;
-//     for (i = 0; i < batch; ++i) {
-//       for (j = start; j < end; ++j) {
-//         float *mat_c = dx_addr + (i * groups) * (in_ch / groups) * in_h * in_w + j * (in_ch / groups);
-//         float *mat_b = w_addr + j * nweights / groups;
-//         for (int ci = 0; ci < m; ci++) {
-//             float *mat_a = dy_addr + (i * groups) * m * k + j * (out_ch / groups) + ci * out_ch;
-//             int output_row = (ci) / out_w;
-//             int output_col = (ci) % out_w;
-//             int row_stride_offset = output_row * conv_param->stride_h_;
-//             int col_stride_offset = output_col * conv_param->stride_w_;
-
-//           for (int k = 0; k < k_w * k_h; k++) {
-//             int kernel_row = k / k_w;
-//             int kernel_col = k % k_w;
-//             int input_row = -conv_param->pad_u_ + kernel_row * conv_param->dilation_h_ + row_stride_offset;
-//             int input_col = -conv_param->pad_l_ + kernel_col * conv_param->dilation_w_ + col_stride_offset;
-//             if (((unsigned)(input_row) < (unsigned)(in_h)) && ((unsigned)(input_col) < (unsigned)(in_w))) {
-//               int offset = (input_row * in_w + input_col) * in_ch;
-//               mat_c[offset] += mat_a[0] * mat_b[k];
-//             }
-//           }
-//         }
-//       }
-//     }
-
-//     return RET_OK;
-//   }
 
 int ConvolutionGradInputCPUKernel::Run() {
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
