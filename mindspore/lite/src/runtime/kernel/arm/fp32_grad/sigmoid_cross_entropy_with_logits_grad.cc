@@ -15,10 +15,9 @@
  */
 
 #include "src/runtime/kernel/arm/fp32_grad/sigmoid_cross_entropy_with_logits_grad.h"
-#include <math.h>
+#include <cmath>
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -26,7 +25,6 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad;
 
 namespace mindspore::kernel {
-
 int SigmoidCrossEntropyWithLogitsGradCPUKernel::ReSize() { return RET_OK; }
 
 int SigmoidCrossEntropyWithLogitsGradCPUKernel::Execute(int task_id) {
@@ -49,7 +47,7 @@ int SigmoidCrossEntropyWithLogitsGradCPUKernel::Execute(int task_id) {
   return RET_OK;
 }
 
-int SigmoidCrossEntropyWithLogitsGradRun(void *cdata, int task_id) {
+int SigmoidCrossEntropyWithLogitsGradRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto sig_crs_ent_kernel = reinterpret_cast<SigmoidCrossEntropyWithLogitsGradCPUKernel *>(cdata);
   auto error_code = sig_crs_ent_kernel->Execute(task_id);
   if (error_code != RET_OK) {

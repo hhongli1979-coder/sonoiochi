@@ -35,21 +35,22 @@
 #include "tools/optimizer/fusion/tflite_lstm_cell_fusion.h"
 #include "tools/optimizer/fusion/tf_lstm_cell_fusion.h"
 #include "tools/optimizer/fusion/tf_bidirection_gru_fusion.h"
+#include "tools/optimizer/fusion/tf_multi_head_attention_fusion.h"
+#include "tools/optimizer/fusion/tflite_rel_pos_multi_head_attention_fusion.h"
 #include "tools/optimizer/fusion/matmul_add_fusion.h"
 #include "tools/optimizer/fusion/tf_gelu_fusion.h"
 #include "tools/optimizer/fusion/onnx_gelu_fusion.h"
 #include "tools/optimizer/fusion/squeeze_fusion.h"
 #include "tools/optimizer/graph/redundant_op_remove_pass.h"
-#include "tools/optimizer/graph/weight_format_hardcode_pass.h"
-#include "tools/optimizer/graph/weight_format_transform_pass.h"
 #include "tools/optimizer/graph/clip_convert_activation_pass.h"
-#include "tools/optimizer/graph/group_depthwise_op_convert_pass.h"
 #include "tools/optimizer/graph/update_conv2d_param_pass.h"
 #include "tools/optimizer/graph/unused_cast_node_remove_pass.h"
 #include "tools/optimizer/graph/infershape_pass.h"
 #include "tools/optimizer/graph/slice_prepose_pass.h"
 #include "tools/optimizer/graph/while_pass.h"
 #include "tools/optimizer/graph/if_pass.h"
+#include "tools/optimizer/graph/reduce_same_act_pass.h"
+#include "tools/optimizer/graph/split_one_pass.h"
 #include "tools/optimizer/graph/unify_format_pass.h"
 #include "tools/converter/quantizer/post_training_quantizer.h"
 #include "tools/converter/quantizer/quant_cast.h"
@@ -94,6 +95,9 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const converter::
     fusion_pm->AddPass(std::make_shared<opt::TfBidirectionGruFusion>());
     fusion_pm->AddPass(std::make_shared<opt::TfGeLUFusion>());
     fusion_pm->AddPass(std::make_shared<opt::OnnxGeLUFusion>());
+    fusion_pm->AddPass(std::make_shared<opt::TfMultiHeadAttentionFusion>());
+    fusion_pm->AddPass(std::make_shared<opt::TfliteRelPosMultiHeadAttentionFusion>());
+    fusion_pm->AddPass(std::make_shared<opt::ConstFoldPass>(config->fmk));
   }
   if (config->fmk == lite::converter::FmkType_MS) {
     auto remove_unused_cast_pass = std::make_shared<opt::RemoveUnusedCastOpPass>();
@@ -122,8 +126,27 @@ int AnfTransform::RunParallelPass(const FuncGraphPtr &old_graph, const converter
     return RET_OK;
   }
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
+
+  auto graph_inputs = old_graph->get_inputs();
+  opt::SplitMode split_mode = opt::NoSplit;
+  for (const auto &graph_input : graph_inputs) {
+    if (utils::isa<Parameter>(graph_input)) {
+      auto input_parameter = dyn_cast<Parameter>(graph_input);
+      MSLITE_CHECK_PTR(input_parameter->Shape());
+      auto shape_ptr = input_parameter->Shape()->cast<abstract::ShapePtr>();
+      MSLITE_CHECK_PTR(shape_ptr);
+      auto batch = shape_ptr->shape().front();
+      if (batch > opt::kDefaultBatch) {
+        split_mode = opt::SplitN;
+      } else {
+        split_mode = opt::SplitH;
+      }
+    }
+  }
+
   // 1. deal with split strategy
-  std::unordered_map<std::string, opt::SplitStrategy> split_strategys = opt::ParserSplitStrategy();
+  std::unordered_map<std::string, opt::SplitStrategy> split_strategys =
+    opt::ParserSplitStrategy(config->parallel_compute_rates_, config->parallel_devices_, split_mode);
   if (split_strategys.empty()) {
     MS_LOG(ERROR) << "parse split_strategy error.";
     return RET_OK;
@@ -133,7 +156,8 @@ int AnfTransform::RunParallelPass(const FuncGraphPtr &old_graph, const converter
   parallel_pm->AddPass(std::make_shared<opt::IterNodeOutputs>());
   parallel_pm->AddPass(std::make_shared<opt::NodeOutShapes>());
   // 3. multi_conv parallel pass
-  parallel_pm->AddPass(std::make_shared<opt::MultiConvSplitPass>(split_strategys, config->fmk, 3));
+  parallel_pm->AddPass(
+    std::make_shared<opt::MultiConvSplitPass>(split_strategys, config->fmk, opt::kMaxMultiConvNodeNums));
   parallel_pm->AddPass(std::make_shared<opt::NodeOutShapes>());
   // 4. single conv parallel pass
   parallel_pm->AddPass(std::make_shared<opt::ParallelPass>(split_strategys, config->fmk));
@@ -154,14 +178,6 @@ int AnfTransform::RunGraphPass(const FuncGraphPtr &old_graph, const converter::F
     graph_pm->AddPass(std::make_shared<opt::WhilePass>());
     graph_pm->AddPass(std::make_shared<opt::IfPass>());
   }
-  auto weight_format_hardcode_pass = std::make_shared<opt::WeightFormatHardCodePass>();
-  weight_format_hardcode_pass->SetFmkType(config->fmk);
-  weight_format_hardcode_pass->SetQuantType(config->quantType);
-  graph_pm->AddPass(weight_format_hardcode_pass);
-  auto weight_format_transform_pass = std::make_shared<opt::WeightFormatTransformPass>();
-  weight_format_transform_pass->SetFmkType(config->fmk);
-  weight_format_transform_pass->SetQuantType(config->quantType);
-  graph_pm->AddPass(weight_format_transform_pass);
   auto slice_prepose_pass = std::make_shared<opt::SlicePreposePass>();
   slice_prepose_pass->SetFmkType(config->fmk);
   graph_pm->AddPass(slice_prepose_pass);
@@ -177,9 +193,6 @@ int AnfTransform::RunConvertPass(const FuncGraphPtr &old_graph, const converter:
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto convert_pm = std::make_shared<opt::PassManager>("anf graph convert pass manager", true);
   convert_pm->AddPass(std::make_shared<opt::ClipConvertActivationPass>());
-  if (config->fmk == lite::converter::FmkType_TFLITE) {
-    convert_pm->AddPass(std::make_shared<opt::GroupDepthwiseOpConvertPass>());
-  }
   optimizer->AddPassManager(convert_pm);
   if (optimizer->Optimize(old_graph) == nullptr) {
     MS_LOG(ERROR) << "run graph convert pass failed.";
@@ -198,10 +211,6 @@ int AnfTransform::RunConstFoldPass(const FuncGraphPtr &old_graph, const converte
   auto update_conv2d_param_pass = std::make_shared<opt::UpdateConv2DParamPass>();
   update_conv2d_param_pass->SetFmkType(config->fmk);
   const_fold_pm->AddPass(update_conv2d_param_pass);
-  auto weight_format_hardcode_pass = std::make_shared<opt::WeightFormatHardCodePass>();
-  weight_format_hardcode_pass->SetFmkType(config->fmk);
-  weight_format_hardcode_pass->SetQuantType(config->quantType);
-  const_fold_pm->AddPass(weight_format_hardcode_pass);
   auto infershape_pass = std::make_shared<opt::InferShapePass>();
   infershape_pass->SetFmkType(config->fmk);
   const_fold_pm->AddPass(infershape_pass);
@@ -290,6 +299,22 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, con
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Run plugin pass failed.";
     return nullptr;
+  }
+
+  auto reduce_act_pass = std::make_shared<opt::ReduceSameActPass>();
+  for (auto &fg : func_graphs_) {
+    if (!reduce_act_pass->Run(fg)) {
+      MS_LOG(ERROR) << "Run reduce same act pass failed.";
+      return nullptr;
+    }
+  }
+
+  auto split_one_pass = std::make_shared<opt::SplitOnePass>();
+  for (auto &fg : func_graphs_) {
+    if (!split_one_pass->Run(fg)) {
+      MS_LOG(ERROR) << "Run split one pass failed.";
+      return nullptr;
+    }
   }
 
   for (auto &fg : func_graphs_) {

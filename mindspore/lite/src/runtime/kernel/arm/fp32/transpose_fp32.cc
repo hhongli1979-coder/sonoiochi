@@ -16,7 +16,6 @@
 #include "src/runtime/kernel/arm/fp32/transpose_fp32.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 #include "nnacl/pack.h"
 
 using mindspore::lite::KernelRegistrar;
@@ -62,7 +61,7 @@ int TransposeCPUKernel::ReSize() {
   auto out_shape = outTensor->shape();
   param_->strides_[param_->num_axes_ - 1] = 1;
   param_->out_strides_[param_->num_axes_ - 1] = 1;
-  param_->data_size_ = inTensor->Size();
+  param_->data_num_ = inTensor->ElementsNum();
   for (int i = param_->num_axes_ - 2; i >= 0; i--) {
     param_->strides_[i] = in_shape.at(i + 1) * param_->strides_[i + 1];
     param_->out_strides_[i] = out_shape.at(i + 1) * param_->out_strides_[i + 1];
@@ -88,9 +87,17 @@ TransposeCPUKernel::~TransposeCPUKernel() {
   }
 }
 
-void TransposeCPUKernel::GetNchwToNhwcFunc() { NHNCTransposeFunc_ = PackNCHWToNHWCFp32; }
+void TransposeCPUKernel::GetNchwToNhwcFunc(TypeId dtype) {
+  if (dtype == kNumberTypeFloat32) {
+    NHNCTransposeFunc_ = PackNCHWToNHWCFp32;
+  }
+}
 
-void TransposeCPUKernel::GetNhwcToNchwFunc() { NHNCTransposeFunc_ = PackNHWCToNCHWFp32; }
+void TransposeCPUKernel::GetNhwcToNchwFunc(TypeId dtype) {
+  if (dtype == kNumberTypeFloat32) {
+    NHNCTransposeFunc_ = PackNHWCToNCHWFp32;
+  }
+}
 
 int TransposeCPUKernel::TransposeDim2to6() {
   return DoTransposeFp32(static_cast<const float *>(in_data_), static_cast<float *>(out_data_), out_shape_, param_);
@@ -111,17 +118,13 @@ void TransposeCPUKernel::GetNHNCTransposeFunc(lite::Tensor *in_tensor, lite::Ten
     nhnc_param_[0] = out_shape[0];
     nhnc_param_[1] = out_shape[1] * out_shape[2];
     nhnc_param_[2] = out_shape[3];
-    if (in_tensor->data_type() == kNumberTypeFloat32) {
-      GetNchwToNhwcFunc();
-    }
+    GetNchwToNhwcFunc(in_tensor->data_type());
   }
   if (param_->perm_[0] == 0 && param_->perm_[1] == 3 && param_->perm_[2] == 1 && param_->perm_[3] == 2) {
     nhnc_param_[0] = out_shape[0];
     nhnc_param_[1] = out_shape[2] * out_shape[3];
     nhnc_param_[2] = out_shape[1];
-    if (in_tensor->data_type() == kNumberTypeFloat32) {
-      GetNhwcToNchwFunc();
-    }
+    GetNhwcToNchwFunc(in_tensor->data_type());
   }
 }
 
@@ -135,7 +138,7 @@ int TransposeCPUKernel::RunImpl(int task_id) {
   return RET_OK;
 }
 
-int TransposeImpl(void *kernel, int task_id) {
+int TransposeImpl(void *kernel, int task_id, float lhs_scale, float rhs_scale) {
   auto transpose = reinterpret_cast<TransposeCPUKernel *>(kernel);
   auto ret = transpose->RunImpl(task_id);
   if (ret != RET_OK) {

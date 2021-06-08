@@ -19,9 +19,8 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -66,7 +65,7 @@ int FillCPUKernel::DoFill(int task_id) {
   return RET_OK;
 }
 
-int FillRun(void *cdata, int task_id) {
+int FillRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto g_kernel = reinterpret_cast<FillCPUKernel *>(cdata);
   auto ret = g_kernel->DoFill(task_id);
   if (ret != RET_OK) {

@@ -285,6 +285,35 @@ bool GatherPInfo::ShardBatchAndAxis(const Strategys &strategy) {
   return true;
 }
 
+Status GatherPInfo::SetAttribute(const StrategyPtr &strategy) {
+  auto param_strategy = strategy->GetInputDim().at(0);
+  // axis=0, index_shape(0)%param_strategy(0) must be 0
+  Shape index_shape = inputs_shape_.at(1);
+  if ((axis_ == 0) && (index_shape.at(0) % param_strategy.at(0) != 0) && !dynamic_shape_indices_) {
+    MS_LOG(INFO) << name_ << ": index_shape(0) can't be divided by param_strategy(0), use allreduce in forward";
+    axis_split_forward_allreduce_ = true;
+  } else if (is_auto_parallel_) {
+    // in auto parallel mode, this function will be called many times, so need to reset the flags
+    axis_split_forward_allreduce_ = false;
+  }
+
+  auto product_param = std::accumulate(param_strategy.begin(), param_strategy.end(), 1, std::multiplies<int>());
+  // Cast 1: If repeated calculation, need to set repeated num to the left of dev-matrix. For example,
+  // parameter strategy is [8, 1], indices strategy is [1, 1], dev num is 16,
+  // and dev_matrix is [2, 1, 8, 1, 1], the communication groups are [0, 8] and [0, 1, 2, 3, 4, 5, 6, 7], they
+  // can communicate normally, and dev0 to dev7 have the all parameters.
+  // Cast 2: If not repeated calculation(such as data parallel), need to set repeated num to the right,
+  // as it's easy to introduce the redistribution after or before gather operation, influencing the performance.
+  if (product_param == stage_device_size_ || product_param == 1) {
+    repeated_num_in_dev_matrix_right_ = true;
+  } else {
+    repeated_num_in_dev_matrix_right_ = false;
+  }
+  MS_LOG(INFO) << "Set repeated_num_in_dev_matrix_right for gather to " << repeated_num_in_dev_matrix_right_;
+
+  return SUCCESS;
+}
+
 Status GatherPInfo::CheckStrategy(const StrategyPtr &strategy) {
   if (CheckStrategyValue(strategy, inputs_shape_) != SUCCESS) {
     return FAILED;
@@ -322,16 +351,6 @@ Status GatherPInfo::CheckStrategy(const StrategyPtr &strategy) {
     axis_split_forward_allreduce_ = false;
   }
 
-  // axis=0, index_shape(0)%param_strategy(0) must be 0
-  Shape index_shape = inputs_shape_.at(1);
-  if ((axis_ == 0) && (index_shape.at(0) % param_strategy.at(0) != 0) && !dynamic_shape_indices_) {
-    MS_LOG(INFO) << name_ << ": index_shape(0) can't be divided by param_strategy(0), use allreduce in forward";
-    axis_split_forward_allreduce_ = true;
-  } else if (is_auto_parallel_) {
-    // in auto parallel mode, this function will be called many times, so need to reset the flags
-    axis_split_forward_allreduce_ = false;
-  }
-
   if (manual_split_) {
     if (CheckManualSplit(strategy->GetInputDim()) != SUCCESS) {
       return FAILED;
@@ -350,11 +369,11 @@ Status GatherPInfo::CheckStrategy(const StrategyPtr &strategy) {
     return FAILED;
   }
 
-  // If repeated calculation, need to set repeated num to the left of dev-matrix. For example,
-  // parameter strategy is [8, 1], indices strategy is [1, 1], dev num is 16,
-  // and dev_matrix is [2, 1, 8, 1, 1], the communication groups are [0, 8] and [0, 1, 2, 3, 4, 5, 6, 7], they
-  // can communicate normally, and dev0 to dev7 have the all parameters.
-  repeated_num_in_dev_matrix_right_ = false;
+  // According to the strategy, set the private members.
+  if (SetAttribute(strategy) != SUCCESS) {
+    return FAILED;
+  }
+
   return SUCCESS;
 }
 
@@ -412,13 +431,13 @@ Status GatherPInfo::InferDevMatrixShape() {
 
   dev_matrix_shape_ = param_strategy;
 
-  // param_strategy(axis)==1,
+  // param_strategy(axis) is 1
   if (param_strategy.at(LongToSize(axis_)) == 1) {
     dev_matrix_shape_.insert(dev_matrix_shape_.end(), index_strategy.begin(), index_strategy.end());
   }
 
   // infer out dev_matrix_shape
-  // axis!=0, split axis
+  // axis is not 0, split axis
   if (axis_ != 0 && param_strategy.at(LongToSize(axis_)) != 1) {
     for (size_t i = 1; i < param_strategy.size(); ++i) {
       if (i == LongToSize(axis_)) {
@@ -447,7 +466,7 @@ Status GatherPInfo::InferDevMatrixShape() {
 
 void GatherPInfo::InferInputsTensorMap() {
   // infer input tensor map
-  // param_strategy(axis) != 1
+  // param_strategy(axis) is not 1
   size_t param_size = inputs_shape_.at(0).size();
   size_t index_size = inputs_shape_.at(1).size();
   size_t total_size = param_size + index_size;
@@ -460,7 +479,7 @@ void GatherPInfo::InferInputsTensorMap() {
       tensor_map_params.push_back(SizeToLong(param_size - i - 1));
     }
   } else {
-    // param_strategy(axis) == 1
+    // param_strategy(axis) is 1
     for (size_t i = 0; i < param_size; ++i) {
       tensor_map_params.push_back(SizeToLong(total_size - i - 1));
     }
@@ -480,7 +499,7 @@ void GatherPInfo::InferOutputsTensorMap() {
   Shape tensor_map_out;
   auto param_strategy = strategy_->GetInputDim().at(0);
   if (param_strategy.at(LongToSize(axis_)) == 1) {
-    // param_strategy(axis) == 1
+    // param_strategy(axis) is 1
     for (size_t i = 0; i < param_size; ++i) {
       if (i == LongToSize(axis_)) {
         for (size_t j = 0; j < index_size; ++j) {
@@ -491,7 +510,7 @@ void GatherPInfo::InferOutputsTensorMap() {
       }
     }
   } else {
-    // param_strategy(axis) != 1
+    // param_strategy(axis) is not 1
     if (axis_ == 0) {
       if ((dynamic_shape_indices_ && target_ != CPU) || axis_split_forward_allreduce_) {
         // the output is repeat calculation
@@ -516,7 +535,7 @@ void GatherPInfo::InferOutputsTensorMap() {
       }
     }
   }
-  outputs_tensor_map_.emplace_back(std::move(tensor_map_out));
+  (void)outputs_tensor_map_.emplace_back(std::move(tensor_map_out));
 }
 
 Status GatherPInfo::InferTensorMap() {
@@ -524,9 +543,9 @@ Status GatherPInfo::InferTensorMap() {
     Shape param_map = {1, 0};
     Shape indices_map = {-1, 1};
     Shape out_map = {-1, 1, 0};
-    inputs_tensor_map_.emplace_back(std::move(param_map));
-    inputs_tensor_map_.emplace_back(std::move(indices_map));
-    outputs_tensor_map_.emplace_back(std::move(out_map));
+    (void)inputs_tensor_map_.emplace_back(std::move(param_map));
+    (void)inputs_tensor_map_.emplace_back(std::move(indices_map));
+    (void)outputs_tensor_map_.emplace_back(std::move(out_map));
     return SUCCESS;
   }
 
@@ -589,7 +608,7 @@ Status GatherPInfo::InferBias() {
   }
 
   // axis don't split
-  if (params_strategy.at(LongToSize(axis_) == 1)) {
+  if (params_strategy.at(LongToSize(axis_)) == 1) {
     bias_ = 0;
     return SUCCESS;
   }
@@ -727,7 +746,7 @@ Status GatherPInfo::InferForwardCommunication() {
 }
 
 Status GatherPInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
-  GenerateGraph gen_g = GenerateGraph();
+  GenerateGraph gen_g = GenerateGraph(attrs_);
   if (gen_g.Init(cnode) != SUCCESS) {
     MS_LOG(ERROR) << "GenerateGraph Init failed";
     return FAILED;
@@ -737,12 +756,14 @@ Status GatherPInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
       MS_LOG(ERROR) << name_ << ": Infer Bias failed.";
       return FAILED;
     }
-    auto sub = gen_g.PushBack({gen_g.NewOpInst(SUB), gen_g.virtual_input_node(), CreateInt32Tensor(index_offset_)});
-    auto gather_v2 =
-      gen_g.PushBack({gen_g.NewOpInst(replace_op_name_), gen_g.virtual_input_node(), sub, CreatInt64Imm(axis_)});
-    std::vector<std::pair<AnfNodePtr, int64_t>> input_nodes = {std::make_pair(sub, 2), std::make_pair(gather_v2, 1)};
+    auto sub_node =
+      gen_g.PushBack({gen_g.NewOpInst(SUB), gen_g.virtual_input_node(), CreateInt32Tensor(index_offset_)});
+    auto gather_v2_node =
+      gen_g.PushBack({gen_g.NewOpInst(replace_op_name_), gen_g.virtual_input_node(), sub_node, CreatInt64Imm(axis_)});
+    std::vector<std::pair<AnfNodePtr, int64_t>> input_nodes = {std::make_pair(sub_node, 2),
+                                                               std::make_pair(gather_v2_node, 1)};
     replace_graph_ = std::make_shared<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>(
-      std::make_pair(input_nodes, gather_v2));
+      std::make_pair(input_nodes, gather_v2_node));
     return SUCCESS;
   }
   if (InferBias() != SUCCESS) {
@@ -864,13 +885,9 @@ Status GatherPInfo::InitForCostModel(const StrategyPtr &strategy) {
 
 Status GatherPInfo::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
 
-Status GatherPInfo::GenerateStrategies(int64_t stage_id) {
-  if (GetAttrs() != SUCCESS) {
-    return FAILED;
-  }
+std::vector<StrategyPtr> GatherPInfo::GenerateOpStrategies(int64_t stage_id) {
   if (manual_split_) {
-    MS_LOG(ERROR) << name_ << ": Manual split does not support to search strategy";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << ": Manual split does not support to search strategy";
   }
   is_auto_parallel_ = true;
   Shape input0_split(inputs_shape_[0].size(), 1);
@@ -879,18 +896,9 @@ Status GatherPInfo::GenerateStrategies(int64_t stage_id) {
 
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, inputs_shape_, splittable_inputs, &sp_vector) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Generate strategies for independent inputs() failed.";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << ": Generate strategies for independent inputs() failed.";
   }
-  size_t success = 0;
-  for (auto &sp : sp_vector) {
-    if (SetCostUnderStrategy(sp) == SUCCESS) {
-      success++;
-      MS_LOG(INFO) << name_ << ": Successfully generated " << success << " strategy";
-      PrintStrategy(sp);
-    }
-  }
-  return SUCCESS;
+  return sp_vector;
 }
 
 std::shared_ptr<Strategys> GatherPInfo::GenerateBatchStrategies() {

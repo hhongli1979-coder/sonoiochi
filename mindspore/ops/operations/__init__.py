@@ -33,7 +33,7 @@ from .array_ops import (Argmax, Argmin, Cast, Concat, Pack, Stack, Unpack, Unsta
                         Transpose, TruncatedNormal, TupleToArray, UnsortedSegmentMin, UnsortedSegmentMax,
                         UnsortedSegmentProd, UnsortedSegmentSum, SpaceToDepth, DepthToSpace, SpaceToBatch,
                         BatchToSpace, SpaceToBatchND, BatchToSpaceND, BroadcastTo, InplaceUpdate, ReverseSequence,
-                        EmbeddingLookup, Unique, GatherD, Identity, Range)
+                        EmbeddingLookup, Unique, GatherD, Identity, Range, MaskedSelect, SearchSorted)
 from .comm_ops import (AllGather, AllReduce, _AlltoAll, AllSwap, ReduceScatter, Broadcast,
                        _MirrorOperator, _MirrorMiniStepOperator, _MiniStepAllGather, ReduceOp, _VirtualDataset,
                        _VirtualOutput, _VirtualDiv, _GetTensorSlice, _VirtualAdd,
@@ -90,7 +90,7 @@ from . import _quant_ops
 from ._quant_ops import *
 from .other_ops import (Assign, InplaceAssign, IOU, BoundingBoxDecode, BoundingBoxEncode,
                         ConfusionMatrix, PopulationCount, UpdateState, Load,
-                        CheckValid, Partial, Depend, identity, CheckBprop, Push, Pull)
+                        CheckValid, Partial, Depend, identity, CheckBprop, Push, Pull, PullWeight, PushWeight)
 from ._thor_ops import (CusBatchMatMul, CusCholeskyTrsm, CusFusedAbsMax1, CusImg2Col, CusMatMulCubeDenseLeft,
                         CusMatMulCubeFraczRightMul, CusMatMulCube, CusMatrixCombine, CusTranspose02314,
                         CusMatMulCubeDenseRight,
@@ -431,11 +431,14 @@ __all__ = [
     "ParallelConcat",
     "Push",
     "Pull",
+    "PullWeight",
+    "PushWeight",
     "ReLUV2",
     "SparseToDense",
     "SparseTensorDenseMatmul",
     "MatrixInverse",
     "Range",
+    "SearchSorted",
     "IndexAdd",
     "PQC",
     "Evolution",

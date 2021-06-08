@@ -17,8 +17,12 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_ACTOR_COMMON_H_
 #define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_ACTOR_COMMON_H_
 
+#include <string>
+#include <vector>
+#include <unordered_map>
 #include <utility>
 #include "mindrt/include/actor/op_actor.h"
+#include "runtime/device/device_address.h"
 #include "backend/session/kernel_graph.h"
 #include "utils/log_adapter.h"
 #include "ir/tensor.h"
@@ -26,6 +30,7 @@
 namespace mindspore {
 namespace runtime {
 using tensor::TensorPtr;
+using DeviceTensor = mindspore::device::DeviceAddress;
 
 // The execution result of actor.
 constexpr int kSuccess = 0;
@@ -48,9 +53,14 @@ constexpr int kFailure = 1;
 int64_t GetMaxThreadNum();
 
 bool IsDeviceQueueDSActor(const AnfNodePtr &node);
+
+// Host parameters are parameters of root funcgraph, in control flow, only the parameters of the root funcgraph are
+// in the host data source.
 bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph = nullptr,
-                        const TensorPtr &tensor = nullptr);
+                        const TensorPtr &tensor = nullptr, const std::vector<AnfNodePtr> &host_parameters = {});
 bool IsKernelActor(const AnfNodePtr &node);
+// The skip kernel doesn't run, it exists in the inplace optimizer.
+bool IsSkippedKernelActor(const AnfNodePtr &node);
 
 // Internal parameter is not the origin parameter of func graph, it is the output of previous kernel graph which is
 // related to the input of this kernel graph.
@@ -58,6 +68,10 @@ bool IsInternalParameter(const AnfNodePtr &node, const KernelGraphPtr &graph);
 
 // Judge whether the device tensor of the node is persistent or not.
 bool IsPersistentDeviceTensor(const AnfNodePtr &node);
+
+// Judge whether the front node is in a gather actor.
+bool IsGatherActor(const AnfNodePtr &front_node,
+                   const std::unordered_map<std::string, OpActor<DeviceTensor> *> &actor_name_to_actor_);
 }  // namespace runtime
 }  // namespace mindspore
 

@@ -22,7 +22,6 @@
 
 using mindspore::schema::PrimitiveType_Transpose;
 namespace mindspore::lite::micro::nnacl {
-
 int TransposeFp32Coder::Resize() {
   if (input_tensors_.size() == 2) {
     param_->num_axes_ = input_tensors_.at(1)->ElementsNum();
@@ -31,7 +30,7 @@ int TransposeFp32Coder::Resize() {
     return RET_OK;
   }
   // get perm data
-  MS_ASSERT(input_tensors_.size() == 2);
+  MS_ASSERT(input_tensors_.size() == DIMENSION_2D);
   auto perm_tensor = input_tensors_.at(1);
   int *perm_data = reinterpret_cast<int *>(perm_tensor->data_c());
   MS_ASSERT(perm_data != nullptr);
@@ -42,7 +41,7 @@ int TransposeFp32Coder::Resize() {
   auto out_shape = output_tensor_->shape();
   param_->strides_[param_->num_axes_ - 1] = 1;
   param_->out_strides_[param_->num_axes_ - 1] = 1;
-  param_->data_size_ = input_tensor_->Size();
+  param_->data_num_ = input_tensor_->ElementsNum();
   for (int i = param_->num_axes_ - 2; i >= 0; i--) {
     param_->strides_[i] = in_shape.at(i + 1) * param_->strides_[i + 1];
     param_->out_strides_[i] = out_shape.at(i + 1) * param_->out_strides_[i + 1];

@@ -24,7 +24,7 @@
 #include <functional>
 #include <atomic>
 #include "include/ms_tensor.h"
-#include "src/runtime/allocator.h"
+#include "src/runtime/inner_allocator.h"
 
 #include "src/common/log_adapter.h"
 #include "schema/model_generated.h"
@@ -81,7 +81,7 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   TypeId data_type() const override { return data_type_; }
 
-  void set_data_type(TypeId data_type) { data_type_ = data_type; }
+  void set_data_type(TypeId data_type) override { data_type_ = data_type; }
 
   std::vector<int> shape() const override { return shape_; }
 
@@ -103,9 +103,9 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   size_t Size() const override;
 
-  void set_allocator(mindspore::Allocator *allocator) { allocator_ = allocator; }
+  void set_allocator(mindspore::Allocator *allocator) override { allocator_ = allocator; }
 
-  mindspore::Allocator *allocator() const { return this->allocator_; }
+  mindspore::Allocator *allocator() const override { return this->allocator_; }
 
   virtual int MallocData(const mindspore::Allocator *allocator = nullptr);
 
@@ -196,6 +196,27 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   void set_own_data(bool own_data) { this->own_data_ = own_data; }
 
+  template <typename T>
+  int Scale(float scale) {
+    T cast_scale = static_cast<T>(scale);
+    auto data = reinterpret_cast<T *>(data_c());
+    if (data == nullptr) {
+      return RET_ERROR;
+    }
+    int length = ElementsNum();
+    for (int i = 0; i < length; i++) {
+      data[i] *= cast_scale;
+    }
+    scale_ *= scale;
+    return RET_OK;
+  }
+
+  float get_scale() const { return this->scale_; }
+
+  void set_scale(float scale) { this->scale_ = scale; }
+
+  bool IsScale() const { return (std::abs(this->scale_ - 1.0f) > 1.0e-05); }
+
  private:
   template <typename T>
   std::string DataToString(void *data, size_t data_number) const {
@@ -224,6 +245,7 @@ class Tensor : public mindspore::tensor::MSTensor {
   mindspore::Allocator *allocator_ = nullptr;
   Tensor *root_tensor_ = nullptr;
   bool own_data_{false};
+  float scale_ = 1.0f;
 };
 
 inline size_t DataTypeSize(const TypeId type) {

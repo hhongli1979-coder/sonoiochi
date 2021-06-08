@@ -28,7 +28,6 @@
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
 
 namespace mindspore::kernel {
-
 struct GpuTensorInfo;
 
 // for fusion
@@ -48,8 +47,6 @@ int GetMaxDivisorStrategy0(int x, int divisor);
 int GetMaxDivisorStrategy1(int x, int divisor);
 
 std::string CLErrorCode(cl_int error_code);
-
-int WriteToBin(const std::string &file_path, void *data, size_t size);
 
 int GetBroadcastGpuAxis(int ndim, int ori_axis);
 

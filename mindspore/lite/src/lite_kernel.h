@@ -32,7 +32,7 @@
 #include "include/errorcode.h"
 #include "schema/model_generated.h"
 #include "include/context.h"
-#include "src/kernel.h"
+#include "include/kernel.h"
 #include "src/inner_kernel.h"
 
 namespace mindspore::kernel {
@@ -217,6 +217,16 @@ class LiteKernel {
     } else {
       std::vector<mindspore::tensor::MSTensor *> ms_tensors(out_tensors.begin(), out_tensors.end());
       kernel_->set_outputs(ms_tensors);
+    }
+  }
+
+  virtual void set_out_tensor(lite::Tensor *out_tensor, int index) {
+    MS_ASSERT(kernel_ != nullptr);
+    if (desc_.provider == kBuiltin) {
+      std::static_pointer_cast<InnerKernel>(kernel_)->set_out_tensor(out_tensor, index);
+    } else {
+      mindspore::tensor::MSTensor *ms_tensors(out_tensor);
+      kernel_->set_output(ms_tensors, index);
     }
   }
 

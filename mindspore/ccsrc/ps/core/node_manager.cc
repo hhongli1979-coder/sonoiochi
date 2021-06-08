@@ -27,9 +27,9 @@ void NodeManager::InitNode() {
   total_node_num_ = initial_total_node_num_;
 }
 
-int NodeManager::NextRankId(const RegisterMessage &register_message) {
+uint32_t NodeManager::NextRankId(const RegisterMessage &register_message) {
   std::lock_guard<std::mutex> lock(assign_rank_id_mutex_);
-  int rank_id = -1;
+  uint32_t rank_id = UINT_MAX;
 
   const std::string &node_id = register_message.node_id();
   if (nodes_info_.find(node_id) != nodes_info_.end()) {
@@ -43,9 +43,9 @@ int NodeManager::NextRankId(const RegisterMessage &register_message) {
     uint32_t port = register_message.port();
 
     rank_id = ++next_server_rank_id_;
-    if (IntToUint(rank_id) >= meta_data_->server_num) {
+    if (rank_id >= meta_data_->server_num) {
       MS_LOG(WARNING) << "The rank id is greater than the number of servers:" << meta_data_->server_num;
-      rank_id = -1;
+      rank_id = UINT_MAX;
       --next_server_rank_id_;
     }
     NodeInfo node_info;
@@ -61,9 +61,9 @@ int NodeManager::NextRankId(const RegisterMessage &register_message) {
     const std::string &ip = register_message.ip();
     uint32_t port = register_message.port();
     rank_id = ++next_worker_rank_id_;
-    if (IntToUint(rank_id) >= meta_data_->worker_num) {
+    if (rank_id >= meta_data_->worker_num) {
       MS_LOG(WARNING) << "The rank id is greater than the number of workers:" << meta_data_->worker_num;
-      rank_id = -1;
+      rank_id = UINT_MAX;
       --next_worker_rank_id_;
     }
     NodeInfo node_info;
@@ -112,14 +112,14 @@ void NodeManager::UpdateCluster() {
   timeout_nodes_info_.clear();
   for (auto it = heartbeats_.begin(); it != heartbeats_.end(); ++it) {
     if (it->second.tv_sec + PSContext::instance()->cluster_config().heartbeat_timeout < current_time.tv_sec) {
-      MS_LOG(WARNING) << "The node id:" << it->first << " is timeout!";
       if (nodes_info_.count(it->first)) {
+        MS_LOG(WARNING) << "The node id:" << it->first << " is timeout!";
         timeout_nodes_info_[it->first] = nodes_info_[it->first];
       }
     }
   }
   if (!timeout_nodes_info_.empty()) {
-    UpdateClusterState(ClusterState::CLUSTER_TIMEOUT);
+    UpdateClusterState(ClusterState::NODE_TIMEOUT);
     for (auto it = timeout_nodes_info_.begin(); it != timeout_nodes_info_.end(); ++it) {
       finish_nodes_id_.insert(it->first);
     }
@@ -128,7 +128,7 @@ void NodeManager::UpdateCluster() {
   // 2. update cluster finish state
   if (SizeToInt(finish_nodes_id_.size()) == total_node_num_ ||
       SizeToInt(finish_nodes_id_.size()) == current_node_num_) {
-    UpdateClusterState(ClusterState::CLUSTER_FINISH);
+    UpdateClusterState(ClusterState::CLUSTER_EXIT);
   }
 }
 
@@ -139,15 +139,23 @@ void NodeManager::CheckClusterTimeout() {
                     << " seconds,so finish the cluster, and change total node number from " << total_node_num_ << " to "
                     << nodes_info_.size();
     current_node_num_ = nodes_info_.size();
-    UpdateClusterState(ClusterState::CLUSTER_TIMEOUT);
+    UpdateClusterState(ClusterState::NODE_TIMEOUT);
   }
 }
 
 void NodeManager::AddFinishNode(const std::string &finish_message) { finish_nodes_id_.insert(finish_message); }
 
+void NodeManager::AddScaleOutDoneNode(const std::string &node_id) { scale_out_done_nodes_id_.insert(node_id); }
+
+void NodeManager::AddScaleInDoneNode(const std::string &node_id) { scale_in_done_nodes_id_.insert(node_id); }
+
 bool NodeManager::IsAllNodesRegistered() { return SizeToInt(nodes_info_.size()) == total_node_num_; }
 
 bool NodeManager::IsAllNodesFinished() { return SizeToInt(finish_nodes_id_.size()) == total_node_num_; }
+
+bool NodeManager::IsAllNodesScaleOutDone() { return SizeToInt(scale_out_done_nodes_id_.size()) == total_node_num_; }
+
+bool NodeManager::IsAllNodesScaleInDone() { return SizeToInt(scale_in_done_nodes_id_.size()) == total_node_num_; }
 
 std::unordered_map<std::string, NodeInfo> &NodeManager::nodes_info() { return nodes_info_; }
 
@@ -174,6 +182,7 @@ ClusterState NodeManager::GetClusterState() {
 void NodeManager::ResetMetadata() {
   MS_LOG(WARNING) << "Reset metadata.";
   nodes_info_.clear();
+  heartbeats_.clear();
   next_worker_rank_id_ = -1;
   next_server_rank_id_ = -1;
 }
@@ -186,9 +195,9 @@ void NodeManager::set_worker_num(const int32_t &worker_num) { meta_data_->worker
 
 void NodeManager::set_server_num(const int32_t &server_num) { meta_data_->server_num = server_num; }
 
-int32_t NodeManager::worker_num() { return UintToInt(meta_data_->worker_num); }
+int32_t NodeManager::worker_num() const { return UintToInt(meta_data_->worker_num); }
 
-int32_t NodeManager::server_num() { return UintToInt(meta_data_->server_num); }
+int32_t NodeManager::server_num() const { return UintToInt(meta_data_->server_num); }
 }  // namespace core
 }  // namespace ps
 }  // namespace mindspore

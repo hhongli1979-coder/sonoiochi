@@ -71,8 +71,7 @@ void SetConstNodeId(const AnfNodePtr &node, std::map<std::string, size_t> *const
   }
 }
 
-void GetCNodeConstantId(const session::KernelGraph *graph, const CNodePtr &node,
-                        std::map<std::string, size_t> *const_map) {
+void GetCNodeConstantId(const CNodePtr &node, std::map<std::string, size_t> *const_map) {
   auto &inputs = node->inputs();
   if (inputs.empty()) {
     MS_LOG(EXCEPTION) << "Inputs of apply node is empty";
@@ -99,7 +98,7 @@ void GetConstantId(const session::KernelGraph *graph, std::map<std::string, size
     }
     auto cnode = node->cast<CNodePtr>();
     if (cnode != graph->get_return()) {
-      GetCNodeConstantId(graph, cnode, const_map);
+      GetCNodeConstantId(cnode, const_map);
     } else {
       SetConstNodeId(cnode->input(1), const_map);
     }
@@ -125,4 +124,20 @@ void DumpMemToFile(const std::string &file_path, NotNull<const device::DeviceAdd
                   << ".!";
   }
 }
+
+uint64_t GetTimeStamp() {
+  auto cur_sys_time = std::chrono::system_clock::now();
+  uint64_t timestamp = std::chrono::duration_cast<std::chrono::microseconds>(cur_sys_time.time_since_epoch()).count();
+  return timestamp;
+}
+
+std::string GetOpNameWithoutScope(const std::string &fullname_with_scope) {
+  std::size_t found = fullname_with_scope.rfind("--");
+  std::string op_name;
+  if (found != std::string::npos) {
+    op_name = fullname_with_scope.substr(found + 2);
+  }
+  return op_name;
+}
+
 }  // namespace mindspore

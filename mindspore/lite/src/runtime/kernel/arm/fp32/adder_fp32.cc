@@ -16,19 +16,18 @@
 
 #include "src/runtime/kernel/arm/fp32/adder_fp32.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
 #include "schema/model_generated.h"
 #include "nnacl/fp32/adder_fp32.h"
 #include "nnacl/fp32/matmul_fp32.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_INFER_INVALID;
 using mindspore::lite::RET_OK;
+using mindspore::schema::Format;
 using mindspore::schema::PrimitiveType_AdderFusion;
-using mindspore::schema::Format::Format_NHWC;
 
 namespace mindspore::kernel {
 int AdderCPUKernel::Init() {
@@ -105,7 +104,7 @@ int AdderCPUKernel::RunImpl(int task_id) {
   return RET_OK;
 }
 
-int AdderImpl(void *cdata, int task_id) {
+int AdderImpl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto adder = reinterpret_cast<AdderCPUKernel *>(cdata);
   auto error_code = adder->RunImpl(task_id);
   if (error_code != RET_OK) {

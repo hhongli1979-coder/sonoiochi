@@ -19,7 +19,6 @@ from ..primitive import prim_attr_register, PrimitiveWithInfer
 from ...common import dtype as mstype
 from ..._checkparam import Validator as validator
 from ..operations.nn_ops import _check_positive_int_or_tuple
-from ..._checkparam import Rel
 
 __all__ = ["CusBatchMatMul",
            "CusCholeskyTrsm",
@@ -126,7 +125,7 @@ class CusFusedAbsMax1(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, origin_shape=[-1, -1]):
+    def __init__(self, origin_shape=(-1, -1)):
         """Initialize CusFusedAbsMax1"""
         self.init_prim_io_names(inputs=['x1'], outputs=['y'])
         self.origin_shape = origin_shape
@@ -362,6 +361,7 @@ class CusTranspose02314(PrimitiveWithInfer):
         from mindspore.ops._op_impl._custom_op.transpose02314_impl import cus_transpose02314
 
     def get_bprop(self):
+        """Get backprop for CusTranspose02314."""
         def bprop(x, out, dout):
             return (C.zeros_like(x),)
 
@@ -560,7 +560,7 @@ class UpdateThorGradient(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, split_dim=0):
+    def __init__(self, split_dim=1):
         """Initialize UpdateThorGradient"""
         self.init_prim_io_names(inputs=['x1', 'x2', 'x3'], outputs=['y'])
         self.split_dim = split_dim
@@ -589,10 +589,8 @@ class _Cholesky(PrimitiveWithInfer):
 
     def infer_shape(self, x1_shape):
         if self.split_dim != 0:
-            assert len(x1_shape) == 2
             height = x1_shape[0]
             width = x1_shape[1]
-            assert height == width
             if height <= self.split_dim:
                 out_shape = [1, height, width]
             else:

@@ -20,10 +20,9 @@
 #include "nnacl/fp16/cast_fp16.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -146,7 +145,7 @@ int ArithmeticCompareFP16CPUKernel::DoArithmetic(int task_id) {
   return ret;
 }
 
-static int ArithmeticsRunFp16(void *cdata, int task_id) {
+static int ArithmeticsRunFp16(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto arithmetic_kernel = reinterpret_cast<ArithmeticCompareFP16CPUKernel *>(cdata);
   auto ret = arithmetic_kernel->DoArithmetic(task_id);
   if (ret != RET_OK) {

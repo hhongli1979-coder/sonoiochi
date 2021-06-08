@@ -22,6 +22,7 @@
 #include <memory>
 #include <utility>
 #include <unordered_map>
+#include <unordered_set>
 #include <map>
 #include <algorithm>
 #include <fstream>
@@ -65,6 +66,10 @@ enum class GraphExecutionStrategy {
 // The origin parameters order is used to correspond to the input args.
 // The origin outputs order is used to correspond to the output args.
 // The front to backend parameters is used to build and link the host data source actor in the control flow scenario.
+// The funcgraph to parameters map records the input parameters of funcgraph and is used to initialize
+// the input node of gather,
+// host parameter to weights records the weights in the subgraph corresponding to the node in the root funcgraph.
+// When initializing the weights, all related weights need to be recorded as the same device tensor.
 // The front output_node is used to link the output actor in multi-branch output scenario.
 struct GraphCompilerInfo {
   GraphCompilerInfo(
@@ -72,6 +77,7 @@ struct GraphCompilerInfo {
     const std::vector<std::vector<int64_t> *> &tensors_mask, const std::vector<std::vector<TensorPtr> *> &input_tensors,
     const std::vector<AnfNodePtr> &control_nodes, const std::vector<AnfNodePtr> &origin_parameters_order,
     const KernelMapPosition &origin_outputs_order, const FrontToBackendNodeWithContext &front_to_backend_parameters,
+    const FuncGraphToParameter &func_graph_to_parameters, const HostParameterToWeight &host_parameter_to_weights,
     const std::vector<AnfNodePtr> &front_output_nodes, const size_t outputs_num, const std::string &name)
       : graphs_(graphs),
         device_contexts_(device_contexts),
@@ -81,6 +87,8 @@ struct GraphCompilerInfo {
         origin_parameters_order_(origin_parameters_order),
         origin_outputs_order_(origin_outputs_order),
         front_to_backend_parameters_(front_to_backend_parameters),
+        func_graph_to_parameters_(func_graph_to_parameters),
+        host_parameter_to_weights_(host_parameter_to_weights),
         front_output_nodes_(front_output_nodes),
         outputs_num_(outputs_num),
         name_(name) {}
@@ -92,6 +100,8 @@ struct GraphCompilerInfo {
   std::vector<AnfNodePtr> origin_parameters_order_;
   KernelMapPosition origin_outputs_order_;
   FrontToBackendNodeWithContext front_to_backend_parameters_;
+  FuncGraphToParameter func_graph_to_parameters_;
+  HostParameterToWeight host_parameter_to_weights_;
   std::vector<AnfNodePtr> front_output_nodes_;
   size_t outputs_num_;
   std::string name_;
@@ -132,8 +142,11 @@ class GraphScheduler {
   }
 
   // 1. Thread pool creating.
-  // 2. The memory manager creating and scheduling.
+  // 2. The global actors creating and scheduling.
   void Initialize();
+
+  // Clear the members.
+  void Clear();
 
   // Transform graph to actor DAG, contains build and link.
   ActorSet *Transform(const GraphCompilerInfo &graph_compiler_info,
@@ -159,7 +172,7 @@ class GraphScheduler {
 
  private:
   GraphScheduler() = default;
-  ~GraphScheduler();
+  ~GraphScheduler() = default;
   DISABLE_COPY_AND_ASSIGN(GraphScheduler);
 
   // Transform the nodes of graph to actors.
@@ -183,11 +196,13 @@ class GraphScheduler {
 
   // The processing of actors link statically.
   // The gather of linking data allows of kernel, it will call following functions by the different from actor type.
-  void LinkDataArrow(KernelActor *to_actor, const ActorSet *actor_set, const KernelGraphPtr &graph,
+  void LinkDataArrow(KernelActor *to_actor, const GraphCompilerInfo &graph_compiler_info, const KernelGraphPtr &graph,
                      KernelWithIndex from_kernel_with_output_idx, KernelWithIndex to_kernel_with_input_idx,
                      const TensorPtr &tensor);
+
   // Link data arrows for internal parameter, convert internal parameter to actor by internal parameter cache to link.
-  void LinkDataArrowForInternalParameter(const AnfNodePtr &internal_parameter, const KernelGraphPtr &graph,
+  void LinkDataArrowForInternalParameter(const AnfNodePtr &internal_parameter,
+                                         const std::vector<AnfNodePtr> &host_parameters, const KernelGraphPtr &graph,
                                          KernelActor *to_actor, KernelWithIndex to_kernel_with_input_idx);
   // Link data arrows in the copy actor scene, insert the copy actor between from_actor and to_actor.
   void LinkDataArrowForCopyActor(OpActor<DeviceTensor> *from_actor, KernelActor *to_actor,
@@ -206,8 +221,31 @@ class GraphScheduler {
   void LinkControlArrowForLoopCountActor(LoopCountActor *loop_count_actor, const ActorSet *actor_set,
                                          GraphExecutionStrategy strategy);
   void LinkControlArrowByAutoMonad(KernelActor *to_actor, const AnfNodePtr &from_node);
+  // The skipped node doesn't run, so need link the control arrow between the inputs and user of skipped node.
+  void LinkControlArrowBySkippedNode(KernelActor *to_actor, const AnfNodePtr &skipped_node);
+  // Link the control arrows for allreduce kernel by the send/recv nodes in the kernel graph.
+  void LinkControlArrowBySendRecvNodes(const KernelGraphPtr &graph);
   void LinkOutputResultArrowForOutputActor(OutputActor *to_actor, const GraphCompilerInfo &graph_compiler_info);
   void LinkDeviceTensorStoreForAutoMonadActor(const std::vector<KernelActor *> &auto_monad_actors);
+
+  // Control flow link interface.
+  void LinkArrowByControlNode(const GraphCompilerInfo &graph_compiler_info, ActorSet *actor_set);
+  void LinkDataArrowForGatherActor(GatherActor *from_actor, KernelActor *to_actor,
+                                   KernelWithIndex from_kernel_with_output_idx,
+                                   KernelWithIndex to_kernel_with_input_idx);
+  void LinkDataArrowForSwitchActor(const GraphCompilerInfo &graph_compiler_info, SwitchActor *actor);
+  // Connect the input of the actor.
+  void LinkDataArrowByControlNode(const GraphCompilerInfo &graph_compiler_info, const AnfNodePtr &input_node,
+                                  OpActor<DeviceTensor> *to_actor, const size_t to_index);
+  // When the input of the actor is a call node, the output of the funcgraph called by the call node needs to be
+  // connected.
+  void LinkDataArrowByCallInput(const GraphCompilerInfo &graph_compiler_info, const AnfNodePtr &call_node,
+                                OpActor<DeviceTensor> *to_actor, const size_t to_index);
+  void LinkControlArrowForGatherActor(std::vector<GatherActorPtr> *from_actors, LoopCountActor *to_actor);
+  // In control flow, there are scenarios where there are multi-branch outputs, and the gather actor needs to
+  // send the branch id to the loop count actor.
+  void LinkBranchArrowForGatherActor(const GraphCompilerInfo &graph_compiler_info, const ActorSet *actor_set);
+  void LinkOutputResultArrowForGatherActor(const GraphCompilerInfo &graph_compiler_info, const ActorSet *actor_set);
 
   // The processing of actors link dynamically.
   // Analyze necessary input data of current actor, generate and cache op arrow
@@ -241,7 +279,6 @@ class GraphScheduler {
   void DumpOutputActor(const OutputActor *actor, std::ofstream &ofs) const;
   void DumpCopyActor(const CopyActor *actor, std::ofstream &ofs) const;
   void DumpDeviceTensorStore(const GraphCompilerInfo &graph_compiler_info, std::ofstream &ofs) const;
-
   // The global maps, only be cleared in the deconstruction.
   std::unordered_map<ActorInfo, ActorSetPtr> actors_;
   std::unordered_map<std::string, OpActor<DeviceTensor> *> actor_name_to_actor_;
@@ -249,15 +286,20 @@ class GraphScheduler {
   // The second element of pair represents the output index of op actor corresponding to the device tensor.
   std::unordered_map<DeviceTensorPtr, GraphOutputPair> device_tensor_to_actor_;
 
-  // The local maps and vectors, will be cleared at the beginning of each graph transform.
-  // The second element of pair represents the output index of op actor corresponding to the graph output front node.
+  // The local maps and vectors, will be cleared at the beginning of each graph transform:
+  // 1.The second element of pair represents the output index of op actor corresponding to the graph output front node.
   std::map<KernelWithIndex, GraphOutputPair, session::KernelWithIndexCmp> graph_output_to_actor_;
-  // Beaceuse the copy actors are built in the link, so need record the all copy actors in the link process to push into
-  // the actor set after link.
+  // 2.Since the control node does not have a backend node, it can only be connected through the relationship between
+  // the front node, so the mapping relationship between the front node and the actor needs to be recorded.
+  std::unordered_map<AnfNodePtr, KernelActorPtr> front_node_to_actor_;
+  // 3.Beaceuse the copy actors are built in the link, so need record the all copy actors in the link process to push
+  // into the actor set after link.
   std::vector<CopyActorPtr> copy_actors_;
 
-  // The id of memory manager actor.
+  // The id of global actor.
   AID memory_manager_aid_;
+  const AID *recorder_aid_{nullptr};
+  const AID *debug_aid_{nullptr};
 
   InterThreadPool *thread_pool_{nullptr};
 

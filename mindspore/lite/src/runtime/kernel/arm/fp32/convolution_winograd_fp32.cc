@@ -18,7 +18,6 @@
 #include "nnacl/fp32/conv_winograd_fp32.h"
 #include "nnacl/pack.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_MEMORY_FAILED;
@@ -198,7 +197,7 @@ int ConvolutionWinogradCPUKernel::RunImpl(int task_id) {
   return RET_OK;
 }
 
-int ConvolutionWinogradImpl(void *cdata, int task_id) {
+int ConvolutionWinogradImpl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto conv = reinterpret_cast<ConvolutionWinogradCPUKernel *>(cdata);
   auto error_code = conv->RunImpl(task_id);
   if (error_code != RET_OK) {
@@ -236,5 +235,4 @@ int ConvolutionWinogradCPUKernel::Eval() {
   }
   return RET_OK;
 }
-
 }  // namespace mindspore::kernel

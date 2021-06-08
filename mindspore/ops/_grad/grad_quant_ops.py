@@ -138,13 +138,14 @@ def get_bprop_BatchNormFold(self):
 
 @bprop_getters.register(P.BNTrainingReduce)
 def get_bprop_BNTrainingReduce(self):
+    """Generate bprop for BNTrainingReduce for Ascend"""
     def bprop(x, out, dout):
         return (zeros_like(x),)
 
     return bprop
 
 
-@bprop_getters.register(Q.BatchNormFold2_D)
+@bprop_getters.register(Q.BatchNormFold2D)
 def get_bprop_batchnorm_fold2_(self):
     """Generate bprop for BatchNormFold2 for Ascend"""
     op_reduce = Q.BatchNormFold2GradReduce(freeze_bn=self.freeze_bn)

@@ -93,7 +93,7 @@ namespace mindspore {
 namespace device {
 namespace ascend {
 const int FLOAT_LEN = sizeof(float);
-const int FLOAT16_LEN = 2;  // sizeof(float16);
+const int FLOAT16_LEN = 2;
 const std::set<std::string> kOpNeedTransFormat = {
   kOpFormat_NHWC,    kOpFormat_HWCN,        kOpFormat_NC1HWC0,       kOpFormat_FRAC_Z,   kOpFormat_C1HWNCoC0,
   kOpFormat_FRAC_NZ, kOpFormat_NC1HWC0_C04, kOpFormat_FRACTAL_Z_C04, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D};
@@ -424,8 +424,7 @@ kernel::KernelModPtr AscendDeviceAddress::CompileTransDataAndObtainKernelMod(con
   // search cache
   auto cached_kernel_pack = TbeUtils::SearchCache(json_name, processor);
   MS_EXCEPTION_IF_NULL(cached_kernel_pack);
-  auto kernel_mod_ptr =
-    build_manager->GenKernelMod(json_name, processor, input_size_list, output_size_list, cached_kernel_pack);
+  auto kernel_mod_ptr = build_manager->GenKernelMod(input_size_list, output_size_list, cached_kernel_pack);
   return kernel_mod_ptr;
 }
 
@@ -693,9 +692,9 @@ bool AscendDeviceAddress::DumpMemToFile(const std::string &filepath, const std::
 }
 
 #ifdef ENABLE_DEBUGGER
-bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int execution_order,
-                                        const std::string &host_fmt, const ShapeVector &host_shape, TypeId host_type,
-                                        size_t slot, bool keep_prev) const {
+bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &,
+                                        const ShapeVector &host_shape, TypeId host_type, size_t slot,
+                                        bool keep_prev) const {
   bool ret = false;
   if (Debugger::GetInstance()->TensorExistsInCurrent(tensor_name)) {
     MS_LOG(INFO) << tensor_name << " already loaded for this step so not loading it again.";

@@ -101,7 +101,7 @@ AnfNodePtr FunctionBlock::ReadVariable(const std::string &var) {
     }
     return node;
   }
-  // Get var from predecessor block ,if can't get the make a resolve node to it
+  // Get var from predecessor block ,if can't get then make a resolve node to it
   if (matured_) {
     // If only one predecessor block, read the definition of var from it.
     if (prev_blocks_.size() == 1) {
@@ -261,7 +261,7 @@ AnfNodePtr FunctionBlock::SearchReplaceNode(const std::string &var, const Parame
 // 1. when this function is called, not all usage of this phi node had bound to the
 // graph of this function block, some may stay in vars_ in other blocks.
 // 2. it's costly to iterate the graph to replace the phi for each phi.
-// phi  : This parameter node is functioning as a phi node.
+// Args: phi: This parameter node is functioning as a phi node.
 bool FunctionBlock::CollectRemovablePhi(const ParameterPtr &phi) {
   MS_EXCEPTION_IF_NULL(phi);
   std::string var = phi_nodes_[phi];
@@ -317,7 +317,7 @@ void FunctionBlock::Mature() {
   matured_ = true;
 }
 
-// Force the conditIon node to bool using bool operation
+// Force the condition node to bool using bool operation
 CNodePtr FunctionBlock::ForceToBoolNode(const AnfNodePtr &cond) {
   TraceGuard trace_guard(std::make_shared<TraceForceBool>(cond->debug_info()));
   CNodePtr op_apply_node = func_graph()->NewCNodeInOrder({MakeResolveOperation(NAMED_PRIMITIVE_BOOL), cond});

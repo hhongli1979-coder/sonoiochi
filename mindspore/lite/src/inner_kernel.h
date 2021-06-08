@@ -29,7 +29,7 @@
 #include "include/errorcode.h"
 #include "schema/model_generated.h"
 #include "include/context.h"
-#include "src/kernel.h"
+#include "include/kernel.h"
 
 namespace mindspore::kernel {
 class InnerKernel : public Kernel {
@@ -49,6 +49,7 @@ class InnerKernel : public Kernel {
     if (op_parameter_ != nullptr) {
       free(op_parameter_);
       op_parameter_ = nullptr;
+      FreeWorkspace();
     }
   }
 
@@ -80,7 +81,7 @@ class InnerKernel : public Kernel {
 
     ret = PostProcess();
     if (lite::RET_OK != ret) {
-      MS_LOG(ERROR) << "run kernel PreProcess failed, name: " << this->name();
+      MS_LOG(ERROR) << "run kernel PostProcess failed, name: " << this->name();
       return ret;
     }
     return lite::RET_OK;
@@ -155,9 +156,17 @@ class InnerKernel : public Kernel {
 
   void set_in_tensors(const std::vector<lite::Tensor *> &in_tensors) { this->in_tensors_ = in_tensors; }
 
-  void set_in_tensor(lite::Tensor *in_tensor, int index) { this->in_tensors_[index] = in_tensor; }
+  virtual void set_in_tensor(lite::Tensor *in_tensor, int index) {
+    MS_ASSERT(index < in_tensors_.size());
+    this->in_tensors_[index] = in_tensor;
+  }
 
   void set_out_tensors(const std::vector<lite::Tensor *> &out_tensors) { this->out_tensors_ = out_tensors; }
+
+  virtual void set_out_tensor(lite::Tensor *out_tensor, int index) {
+    MS_ASSERT(index < out_tensors_.size());
+    this->out_tensors_[index] = out_tensor;
+  }
 
   const std::vector<lite::Tensor *> &in_tensors() const { return in_tensors_; }
 
@@ -185,13 +194,17 @@ class InnerKernel : public Kernel {
 
   void set_registry_data_type(TypeId data_type) { registry_data_type_ = data_type; }
 
-#ifdef SUPPORT_TRAIN
   void set_workspace_size(size_t value) { workspace_size_ = value; }
   size_t workspace_size() { return workspace_size_; }
-  static void AllocWorkspace(size_t size);
-  static void FreeWorkspace();
+  void AllocWorkspace();
+  void FreeWorkspace();
   void *workspace() { return workspace_; }
-#endif
+  void set_workspace(void *ws) {
+    if (ws_allocated_ == false) {
+      workspace_ = ws;
+    }
+  }
+  bool ws_allocated_ = false;
 
  protected:
   OpParameter *op_parameter_ = nullptr;
@@ -201,10 +214,8 @@ class InnerKernel : public Kernel {
   bool train_mode_ = false;
   bool trainable_ = false;  // parameters of this Kernel are trained in Train Session
   TypeId registry_data_type_ = kTypeUnknown;
-#ifdef SUPPORT_TRAIN
   size_t workspace_size_ = 0;
-  static void *workspace_;
-#endif
+  void *workspace_ = nullptr;
 };
 }  // namespace mindspore::kernel
 

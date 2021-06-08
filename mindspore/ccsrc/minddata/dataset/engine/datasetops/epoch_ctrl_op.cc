@@ -21,14 +21,6 @@
 
 namespace mindspore {
 namespace dataset {
-
-// The builder "build" method creates the final object.
-Status EpochCtrlOp::Builder::Build(std::shared_ptr<EpochCtrlOp> *ptr) {
-  RETURN_IF_NOT_OK(SanityCheck());
-  *ptr = std::make_shared<EpochCtrlOp>(build_num_repeats_);
-  return Status::OK();
-}
-
 // Constructor
 EpochCtrlOp::EpochCtrlOp(int32_t num_epoch) : RepeatOp(num_epoch) { MS_LOG(INFO) << "Welcome to Epoch Ctrl Op."; }
 
@@ -44,18 +36,7 @@ void EpochCtrlOp::Print(std::ostream &out, bool show_all) const {
     out << " [epochs: " << num_repeats_ << "]\n";
   } else {
     // Call the super class for displaying any common detailed info
-    PipelineOp::Print(out, show_all);
-    // Then show any custom derived-internal stuff
-    out << "\nCurrent epoch count: " << repeat_count_ << "\nMax epoch count: " << num_repeats_
-        << "\nLeaf Nodes in execution path:";
-    if (!eoe_ops_.empty()) {
-      for (size_t i = 0; i < eoe_ops_.size(); i++) {
-        out << "\n  Operator: " << eoe_ops_[i]->id();
-      }
-    } else {
-      out << " None.";
-    }
-    out << "\n\n";
+    RepeatOp::Print(out, show_all);
   }
 }
 

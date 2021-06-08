@@ -18,7 +18,6 @@
 #include "thread/core_affinity.h"
 
 namespace mindspore {
-
 InterThreadPool::~InterThreadPool() {
   {
     THREAD_INFO("wait util actor queue is empty");
@@ -29,6 +28,17 @@ InterThreadPool::~InterThreadPool() {
   alive_ = false;
   actor_cond_var_.notify_all();
   DestructThreads();
+}
+
+void InterThreadPool::ThreadAsyncRun(Worker *worker) {
+  THREAD_RETURN_IF_NULL(worker);
+  while (alive_) {
+    if (worker->type == kKernelThread) {
+      KernelThreadRun(worker);
+    } else if (worker->type == kActorThread) {
+      ActorThreadRun();
+    }
+  }
 }
 
 void InterThreadPool::ActorThreadRun() {
@@ -46,18 +56,6 @@ void InterThreadPool::ActorThreadRun() {
   finish_cond_var_.notify_one();
 }
 
-void InterThreadPool::ThreadAsyncRun(Worker *worker) {
-  THREAD_RETURN_IF_NULL(worker);
-  sem_post(&worker->init);
-  while (alive_) {
-    if (worker->type == kKernelThread) {
-      KernelThreadRun(worker);
-    } else if (worker->type == kActorThread) {
-      ActorThreadRun();
-    }
-  }
-}
-
 void InterThreadPool::EnqueReadyActor(const ActorReference &actor) {
   {
     std::lock_guard<std::mutex> _l(actor_mutex_);
@@ -67,8 +65,7 @@ void InterThreadPool::EnqueReadyActor(const ActorReference &actor) {
   THREAD_INFO("actor enqueue success");
 }
 
-InterThreadPool *InterThreadPool::CreateThreadPool(size_t inter_thread_num, size_t intra_thread_num,
-                                                   BindMode bind_mode) {
+InterThreadPool *InterThreadPool::CreateThreadPool(size_t inter_thread_num, size_t intra_thread_num) {
   InterThreadPool *pool = new (std::nothrow) InterThreadPool(inter_thread_num);
   if (pool == nullptr) {
     return nullptr;
@@ -80,7 +77,7 @@ InterThreadPool *InterThreadPool::CreateThreadPool(size_t inter_thread_num, size
     return nullptr;
   }
 #ifdef BIND_CORE
-  ret = pool->InitAffinityInfo(bind_mode);
+  ret = pool->InitAffinityInfo();
   if (ret != THREAD_OK) {
     delete pool;
     return nullptr;

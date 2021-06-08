@@ -49,6 +49,7 @@ FuncGraphPtr KPrim::GetBprop(const PrimitivePtr &prim) {
   auto scope = std::make_shared<Scope>(gradients_scope + ScopeManager::GetInstance().GetCurrentScope()->name() +
                                        grad_op_child_scope_prefix + prim->name());
   ScopeGuard scope_guard(scope);
+
   py::function fn;
   if (prim->is_base()) {
     fn = GetBpropFunction(prim->name());
@@ -196,18 +197,22 @@ FuncGraphPtr KPrim::KPrimitive(const CNodePtr &cnode, const ValueNodePtr &value_
     }
   }
 
-  if (cnode != nullptr) {
-    Manage({cnode->func_graph(), bprop_fg}, false);
-    const auto &bprop_fg_cnodes = bprop_fg->GetOrderedCnodes();
-    const auto forward_node_primal_attr = prim->name() + "_" + cnode->UniqueId();
-    for (auto &bprop_fg_cnode : bprop_fg_cnodes) {
-      bprop_fg_cnode->set_primal_attrs(cnode->primal_attrs());
-      bprop_fg_cnode->AddPrimalAttr(kPrimalAttrForwardNodeName, MakeValue(forward_node_primal_attr));
+  AdjustForAutoMonad(prim, bprop_fg);
+  std::unordered_map<std::string, ValuePtr> primal_attrs;
+  std::vector<NodeDebugInfoPtr> primal_debug_infos;
+  if (resources != nullptr) {
+    auto manager = resources->manager();
+    auto &users = manager->node_users()[value_node];
+    for (auto user_iter = users.begin(); user_iter != users.end(); user_iter++) {
+      primal_debug_infos.push_back(user_iter->first->debug_info());
     }
   }
-
-  AdjustForAutoMonad(prim, bprop_fg);
-  auto expanded_fg = BpropToK(prim, bprop_fg, nullptr, cnode);
+  if (cnode != nullptr) {
+    primal_attrs = cnode->primal_attrs();
+    const auto forward_node_primal_attr = prim->name() + "_" + cnode->UniqueId();
+    primal_attrs[kPrimalAttrForwardNodeName] = MakeValue(forward_node_primal_attr);
+  }
+  auto expanded_fg = BpropToK(prim, bprop_fg, nullptr, cnode, primal_attrs, primal_debug_infos);
   if (expanded_fg == nullptr) {
     MS_LOG(EXCEPTION) << "Failed convert " << prim->name()
                       << " prim bprop function to J expanded func graph. NodeInfo: "
@@ -269,7 +274,8 @@ static void TransformNormalArgs(const FuncGraphManagerPtr &mng, const FuncGraphP
                                 std::vector<AnfNodePtr> *const transf_args) {
   // bprop_fg has been checked in caller
   // transform except the last 2 parameters: out, dout.
-  auto bprop_fg_param_size = bprop_fg->parameters().size() - 2;
+  const size_t last_parameter_sizes = 2;
+  auto bprop_fg_param_size = bprop_fg->parameters().size() - last_parameter_sizes;
   for (size_t i = 0; i < bprop_fg_param_size; ++i) {
     auto p = bprop_fg->parameters()[i];
     MS_EXCEPTION_IF_NULL(p);
@@ -369,7 +375,7 @@ FuncGraphPtr KPrim::KUserDefinedCellBprop(const FuncGraphPtr &bprop_fg, const Fu
   // primal_fg is FuncGraph just after convert. Refer ConvertCellObjToFuncGraph.
   // current_primal_fg is specalized and AutoMoaded primal_fg;
   auto primal_fg = bprop_fg->transforms().find("primal")->second.func_graph();
-  auto expanded_fg = BpropToK(primal_fg, bprop_fg, current_primal_fg, nullptr);
+  auto expanded_fg = BpropToK(primal_fg, bprop_fg, current_primal_fg, nullptr, {}, {});
   if (expanded_fg == nullptr) {
     MS_LOG(EXCEPTION) << "Failed convert " << primal_fg->ToString()
                       << " Cell bprop function to K expanded func graph. NodeInfo: "

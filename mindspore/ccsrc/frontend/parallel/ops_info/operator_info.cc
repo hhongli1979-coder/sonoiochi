@@ -856,62 +856,63 @@ std::vector<std::shared_ptr<Edge>> OperatorInfo::GetAlivePrevEdges() {
   return ret;
 }
 
-void OperatorInfo::ReplacePreEdge(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &new_edge) {
+void OperatorInfo::ReplacePreEdge(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &replace_edge) {
   if (op == nullptr) {
     MS_LOG(ERROR) << name_ << ": ReplacePreEdge: the op is null.";
     return;
   }
   for (auto &edge : prev_edges_) {
     if (edge->prev_operator() == op) {
-      edge = new_edge;
+      edge = replace_edge;
       return;
     }
   }
   MS_LOG(EXCEPTION) << name_ << ": Replace edge failed: no edge has been replaced";
 }
 
-void OperatorInfo::ReplaceSuccEdge(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &new_edge) {
+void OperatorInfo::ReplaceSuccEdge(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &replace_edge) {
   if (op == nullptr) {
     MS_LOG(ERROR) << name_ << ": ReplaceSuccEdge: the op is null.";
     return;
   }
   for (auto &edge : succ_edges_) {
     if (edge->next_operator() == op) {
-      edge = new_edge;
+      edge = replace_edge;
       return;
     }
   }
   MS_LOG(EXCEPTION) << name_ << ": Replace edge failed: no edge has been replaced";
 }
 
-void OperatorInfo::ReplacePreEdges(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &new_edge) {
+void OperatorInfo::ReplacePreEdges(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &replace_edge) {
   if (op == nullptr) {
     MS_LOG(ERROR) << name_ << ": ReplacePreEdges: the op is null.";
     return;
   }
-  std::vector<std::shared_ptr<Edge>> new_pre_edges;
+  std::vector<std::shared_ptr<Edge>> update_pre_edges;
   for (auto &edge : prev_edges_) {
     if (edge->prev_operator() != op) {
-      new_pre_edges.push_back(edge);
+      update_pre_edges.push_back(edge);
     }
   }
-  new_pre_edges.push_back(new_edge);
-  prev_edges_ = new_pre_edges;
+  update_pre_edges.push_back(replace_edge);
+  prev_edges_ = update_pre_edges;
 }
 
-void OperatorInfo::ReplaceSuccEdges(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &new_edge) {
+void OperatorInfo::ReplaceSuccEdges(const std::shared_ptr<OperatorInfo> &op,
+                                    const std::shared_ptr<Edge> &replace_edge) {
   if (op == nullptr) {
     MS_LOG(ERROR) << name_ << ": ReplaceSuccEdges: the op is null";
     return;
   }
-  std::vector<std::shared_ptr<Edge>> new_succ_edges;
+  std::vector<std::shared_ptr<Edge>> update_pre_edges;
   for (auto &edge : succ_edges_) {
     if (edge->next_operator() != op) {
-      new_succ_edges.push_back(edge);
+      update_pre_edges.push_back(edge);
     }
   }
-  new_succ_edges.push_back(new_edge);
-  succ_edges_ = new_succ_edges;
+  update_pre_edges.push_back(replace_edge);
+  succ_edges_ = update_pre_edges;
 }
 
 std::shared_ptr<Strategys> GenerateBatchStrategiesBySplitFlag(const Shapes &shapes,
@@ -1534,7 +1535,7 @@ int64_t ComputeRepeatDeviceNumByTensorMap(const Shape &dev_matrix_shape, const S
     }
   }
 
-  return (int64_t)device_num;
+  return device_num;
 }
 
 Status OperatorInfo::InferAsLossDivisor() {
@@ -1671,6 +1672,26 @@ void OperatorInfo::CheckSelectedStrategy(const StrategyPtr &s_strategy) {
 
 void OperatorInfo::SetStrategyCost(const std::vector<std::shared_ptr<StrategyWithCost>> &stra_cost) {
   strategy_cost_ = stra_cost;
+}
+
+Status OperatorInfo::GenerateStrategies(int64_t stage_id) {
+  if (InferAttrs() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": Infer attrs failed";
+    return FAILED;
+  }
+
+  std::vector<StrategyPtr> sp_vector = GenerateOpStrategies(stage_id);
+
+  size_t success = 0;
+  for (auto &sp : sp_vector) {
+    PrintStrategy(sp);
+    if (SetCostUnderStrategy(sp) == SUCCESS) {
+      success++;
+      MS_LOG(INFO) << name_ << ": Successfully generated " << success << " strategy.";
+      PrintStrategy(sp);
+    }
+  }
+  return SUCCESS;
 }
 }  // namespace parallel
 }  // namespace mindspore

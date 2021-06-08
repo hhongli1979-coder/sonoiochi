@@ -41,33 +41,32 @@ using mindspore::schema::PrimitiveType_Conv2DFusion;
 using mindspore::schema::PrimitiveType_FullConnection;
 
 namespace mindspore::kernel {
-
 int Conv2DOpenCLKernel::CheckSpecs() {
   int inputs_num = in_tensors_.size();
-  if (inputs_num != 2 && inputs_num != 3) {
+  if (inputs_num != INPUT_TENSOR_SIZE_2 && inputs_num != INPUT_TENSOR_SIZE_3) {
     MS_LOG(ERROR) << "Conv2D only supports 2 or 3 input Tensor but get " << inputs_num;
     return RET_ERROR;
   }
   int outputs_num = out_tensors_.size();
-  if (outputs_num != 1) {
+  if (outputs_num != OUTPUT_TENSOR_SIZE_1) {
     MS_LOG(ERROR) << "Conv2D only supports 1 output Tensor but get " << outputs_num;
     return RET_ERROR;
   }
 
   int input_ndim = in_tensors_.at(kInputIndex)->shape().size();
-  if (input_ndim != 4) {
+  if (input_ndim != DIMENSION_4D) {
     MS_LOG(ERROR) << "Conv2D only supports 4D input Tensor but get " << input_ndim << "D.";
     return RET_ERROR;
   }
   int output_ndim = out_tensors_.at(kOutputIndex)->shape().size();
-  if (output_ndim != 4) {
+  if (output_ndim != DIMENSION_4D) {
     MS_LOG(ERROR) << "Conv2D only supports 4D output Tensor but get " << output_ndim << "D.";
     return RET_ERROR;
   }
 
   auto *filter_tensor = in_tensors_.at(kWeightIndex);
   int filter_ndim = filter_tensor->shape().size();
-  if (filter_ndim != 4) {
+  if (filter_ndim != DIMENSION_4D) {
     MS_LOG(ERROR) << "Conv2D only supports 4D filter Tensor but get " << filter_ndim << "D.";
     return RET_ERROR;
   }
@@ -76,7 +75,7 @@ int Conv2DOpenCLKernel::CheckSpecs() {
     return RET_ERROR;
   }
 
-  auto *bias_tensor = in_tensors_.size() >= 3 ? in_tensors_.at(kBiasIndex) : nullptr;
+  auto *bias_tensor = in_tensors_.size() >= INPUT_TENSOR_SIZE_3 ? in_tensors_.at(kBiasIndex) : nullptr;
   if (bias_tensor != nullptr && !bias_tensor->IsConst()) {
     MS_LOG(ERROR) << "Conv2D don't support non-constant bias yet.";
     return RET_ERROR;
@@ -130,7 +129,7 @@ void Conv2DOpenCLKernel::InitAttrs() {
   CO_SLICES_ = UP_DIV(CO_, CO_TILE);
   KH_ = param_->kernel_h_;
   KW_ = param_->kernel_w_;
-  has_bias_ = in_tensors_.size() == 3;
+  has_bias_ = in_tensors_.size() == INPUT_TENSOR_SIZE_3;
   // note: TILE_HW_ is only used when use_winograd_=true
   TILE_HW_ = UP_DIV(OW_, 4) * UP_DIV(OH_, 4);
 }
@@ -143,8 +142,15 @@ void Conv2DOpenCLKernel::BuildKernel() {
   if (filter_type_ == MemType::IMG) {
     kernel_name << "_Img";
   }
+  if (KW_ == 1 && KH_ == 1) {
+    kernel_name << "_1x1";
+  }
   ocl_runtime_->LoadSource(program_name, GetActDefines() + conv2d_source);
   auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
+
+  std::string exceed_max_image_width_option =
+    (OW_ * CO_SLICES_ <= ocl_runtime_->GetMaxImage2DWidth()) ? "" : " -DEXCEDD_MAX_IMAGE2D_WIDTH";
+  build_options_ext.push_back(exceed_max_image_width_option);
   ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name.str(), build_options_ext);
 }
 
@@ -155,23 +161,61 @@ void Conv2DOpenCLKernel::SetBlockSize() {
   }
   auto task_size = static_cast<float>(batch_size_ * OH_ * OW_ * CO_SLICES_);
   auto task_size_per_cu = task_size / ocl_runtime_->DeviceComputeUnits();
+  bool w_kernel_is_1 =
+    KW_ == 1 && param_->stride_w_ == 1 && param_->dilation_w_ == 1 && param_->pad_l_ == 0 && param_->pad_r_ == 0;
+  bool h_kernel_is_1 =
+    KH_ == 1 && param_->stride_h_ == 1 && param_->dilation_h_ == 1 && param_->pad_u_ == 0 && param_->pad_d_ == 0;
+  if (use_fp16_) {
+    SetMaliFp16BlockSize(task_size_per_cu, w_kernel_is_1, h_kernel_is_1);
+  } else {
+    SetMaliFp32BlockSize(task_size_per_cu, w_kernel_is_1, h_kernel_is_1);
+  }
+}
+
+void Conv2DOpenCLKernel::SetMaliFp32BlockSize(int task_size_per_cu, bool w_kernel_is_1, bool h_kernel_is_1) {
   int block_size;
   if (task_size_per_cu <= 256) {
     block_size = 1;
   } else if (task_size_per_cu <= 256 * 4) {
     block_size = 2;
-  } else if (task_size_per_cu <= (use_fp16_ ? 256 * 8 : FLT_MAX)) {
+  } else if (task_size_per_cu <= FLT_MAX) {
     block_size = 4;
   } else {
     block_size = 8;
   }
 
-  bool w_kernel_is_1 =
-    KW_ == 1 && param_->stride_w_ == 1 && param_->dilation_w_ == 1 && param_->pad_l_ == 0 && param_->pad_r_ == 0;
-  bool h_kernel_is_1 =
-    KH_ == 1 && param_->stride_h_ == 1 && param_->dilation_h_ == 1 && param_->pad_u_ == 0 && param_->pad_d_ == 0;
   if (!w_kernel_is_1 || !h_kernel_is_1) {
     block_size = std::min(block_size, 4);
+  }
+
+  if (block_size == 8) {
+    block_size_ = {2, 2, 2};
+  } else if (block_size == 4) {
+    block_size_ = {2, 2, 1};
+  } else if (block_size == 2) {
+    block_size_ = {2, 1, 1};
+  } else {
+    block_size_ = {1, 1, 1};
+  }
+}
+void Conv2DOpenCLKernel::SetMaliFp16BlockSize(int task_size_per_cu, bool w_kernel_is_1, bool h_kernel_is_1) {
+  int block_size;
+  if (task_size_per_cu <= 256) {
+    block_size = 1;
+  } else if (task_size_per_cu <= 256 * 4) {
+    block_size = 2;
+  } else if (task_size_per_cu <= 256 * 8) {
+    block_size = 4;
+  } else {
+    block_size = 8;
+  }
+
+  if (!w_kernel_is_1 || !h_kernel_is_1) {
+    block_size = std::min(block_size, 4);
+  }
+
+  if (CO_SLICES_ >= 128 && OH_ >= 10 && OW_ >= 10) {
+    block_size = 8;
   }
 
   if (block_size == 8) {

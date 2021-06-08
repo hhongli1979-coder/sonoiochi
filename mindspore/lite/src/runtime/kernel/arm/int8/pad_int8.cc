@@ -15,7 +15,6 @@
  */
 
 #include "src/runtime/kernel/arm/int8/pad_int8.h"
-#include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
 
 using mindspore::lite::RET_ERROR;
@@ -26,7 +25,6 @@ using mindspore::lite::RET_OK;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_PadFusion;
 namespace mindspore::kernel {
-
 namespace {
 constexpr size_t kMirrorPadInputSize = 2;
 }
@@ -131,7 +129,7 @@ int PadInt8CPUKernel::RunImpl(int task_id) {
   return PadConstant4D(in_data_, out_data_, in_dims_, out_dims_, pad_param_->paddings_, task_id, context_->thread_num_);
 }
 
-int PadInt8Impl(void *cdata, int task_id) {
+int PadInt8Impl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto resize = reinterpret_cast<PadInt8CPUKernel *>(cdata);
   auto error_code = resize->RunImpl(task_id);
   if (error_code != RET_OK) {
@@ -199,7 +197,7 @@ int PadInt8CPUKernel::RunMirrorPadImpl(int task_id) {
   return RET_OK;
 }
 
-int MirrorPadImplInt8(void *cdata, int task_id) {
+int MirrorPadImplInt8(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto padKernel = reinterpret_cast<PadInt8CPUKernel *>(cdata);
   int error_code = padKernel->RunMirrorPadImpl(task_id);
   if (error_code != NNACL_OK) {

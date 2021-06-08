@@ -28,6 +28,7 @@
 #include "runtime/framework/control_node_parser.h"
 #include "runtime/hardware/device_context.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "backend/session/kernel_graph.h"
 #include "ir/tensor.h"
 
 namespace mindspore {
@@ -51,6 +52,11 @@ class GatherActor : public OpActor<DeviceTensor> {
  private:
   friend class GraphScheduler;
 
+  // Collect the inputs of gather actor.
+  void FetchBackendInputNode(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr> &origin_parameters_order,
+                             const FrontToBackendNodeWithContext &front_to_backend_parameters,
+                             const FuncGraphToParameter &func_graph_to_parameters,
+                             const std::unordered_map<AnfNodePtr, AnfNodePtr> &front_to_backend_kernel);
   void FetchInputDeviceTensor(OpContext<DeviceTensor> *context);
   // Check whether satisfy the condition for launch.
   bool CheckLaunchCondition(OpContext<DeviceTensor> *context) const;
@@ -66,6 +72,11 @@ class GatherActor : public OpActor<DeviceTensor> {
   // Parameters of sub funcgraph, which is the front node.
   std::vector<AnfNodePtr> data_nodes_;
 
+  // When the output is a parameter of the subgraph, the gather actor needs to send the anfnode to the output actor,
+  // so all the nodes that may send the device tensor to gather actor are recorded. When the anfnode needs to be sent
+  // to the output actor, the corresponding backend node will be found from the map.
+  std::unordered_map<AnfNodePtr, std::vector<KernelWithIndex>> front_to_backend_parameter_;
+
   // The dependent input data number.
   size_t input_datas_num_{0};
   // The dependent input controls number.
@@ -80,7 +91,7 @@ class GatherActor : public OpActor<DeviceTensor> {
 
   // When the result of the graph is sent to the output actor, the gather actor of the graph needs
   // to send branch_id to the output actor to determine the corresponding weight.
-  int branch_id_;
+  int branch_id_{kInvalidBranchID};
 };
 
 using GatherActorPtr = std::shared_ptr<GatherActor>;

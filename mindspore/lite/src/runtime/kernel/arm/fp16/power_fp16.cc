@@ -17,7 +17,6 @@
 #include "src/runtime/kernel/arm/fp16/power_fp16.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
@@ -69,7 +68,7 @@ int PowerFp16CPUKernel::GetExpData() {
   return RET_OK;
 }
 
-int PowerImplFp16(void *cdata, int task_id) {
+int PowerImplFp16(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<PowerFp16CPUKernel *>(cdata);
   auto ret = kernel->RunImpl(task_id);
   if (ret != RET_OK) {

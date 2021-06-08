@@ -20,7 +20,6 @@
 #include "nnacl/fp16/pack_fp16.h"
 #include "src/runtime/kernel/arm/fp16/layout_transform_fp16.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_MEMORY_FAILED;
@@ -83,24 +82,31 @@ int Convolution1x1FP16CPUKernel::InitWeightBias() {
   if (in_tensors_.size() == 3) {
     size_t size = UP_ROUND(output_channel, col_tile_) * sizeof(float16_t);
     size_t bias_size = output_channel * sizeof(float16_t);
-    bias_data_ = malloc(size);
     if (bias_data_ == nullptr) {
-      MS_LOG(ERROR) << "Conv1x1 Malloc bias_ptr_ error!";
-      return RET_ERROR;
+      bias_data_ = malloc(size);
+      if (bias_data_ == nullptr) {
+        MS_LOG(ERROR) << "Conv1x1 Malloc bias_ptr_ error!";
+        return RET_ERROR;
+      }
     }
-    memcpy(bias_data_, origin_bias_, output_channel * sizeof(float16_t));
+    void *bias_origin_tmp = is_trainable() ? in_tensors_.at(2)->data_c() : origin_bias_;
+    memcpy(bias_data_, bias_origin_tmp, output_channel * sizeof(float16_t));
     memset(reinterpret_cast<char *>(bias_data_) + bias_size, 0, size - bias_size);
   }
 
   size_t size = input_channel * UP_ROUND(output_channel, col_tile_) * sizeof(float16_t);
   size_t down_size = input_channel * DOWN_DIV(output_channel, col_tile_) * col_tile_ * sizeof(float16_t);
-  weight_ptr_ = reinterpret_cast<float16_t *>(malloc(size));
   if (weight_ptr_ == nullptr) {
-    MS_LOG(ERROR) << "Conv1x1 Malloc weight_ptr_ error!";
-    return RET_ERROR;
+    weight_ptr_ = reinterpret_cast<float16_t *>(malloc(size));
+    if (weight_ptr_ == nullptr) {
+      MS_LOG(ERROR) << "Conv1x1 Malloc weight_ptr_ error!";
+      return RET_ERROR;
+    }
   }
+  void *weight_origin_tmp = is_trainable() ? weight_tensor->data_c() : origin_weight_;
   memset(reinterpret_cast<char *>(weight_ptr_) + down_size, 0, size - down_size);
-  ColMajor2Row8MajorFp16(origin_weight_, weight_ptr_, input_channel, output_channel, true);
+  ColMajor2Row8MajorFp16(weight_origin_tmp, weight_ptr_, input_channel, output_channel, true);
+
   return RET_OK;
 }
 
@@ -190,7 +196,7 @@ int Convolution1x1FP16CPUKernel::RunHw(int task_id) {
   return RET_OK;
 }
 
-static int Convolution1x1Fp16RunOc(void *cdata, int task_id) {
+static int Convolution1x1Fp16RunOc(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto conv = reinterpret_cast<Convolution1x1FP16CPUKernel *>(cdata);
   auto error_code = conv->RunOc(task_id);
   if (error_code != RET_OK) {
@@ -200,7 +206,7 @@ static int Convolution1x1Fp16RunOc(void *cdata, int task_id) {
   return RET_OK;
 }
 
-static int Convolution1x1Fp16RunHw(void *cdata, int task_id) {
+static int Convolution1x1Fp16RunHw(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto conv = reinterpret_cast<Convolution1x1FP16CPUKernel *>(cdata);
   auto error_code = conv->RunHw(task_id);
   if (error_code != RET_OK) {
@@ -222,6 +228,15 @@ int Convolution1x1FP16CPUKernel::Run() {
   if (pack_input_ == nullptr) {
     MS_LOG(ERROR) << "Conv1x1 Malloc pack_input_ error!";
     return RET_MEMORY_FAILED;
+  }
+
+  if (is_trainable() && (IsTrain() || is_repack())) {
+    auto ret = InitWeightBias();
+    if (ret != 0) {
+      MS_LOG(ERROR) << "Convolution 1x1 fp16 repack weight failure";
+      return RET_ERROR;
+    }
+    is_repack_ = false;
   }
 
   for (int batch_index = 0; batch_index < conv_param_->input_batch_; batch_index++) {
@@ -254,9 +269,17 @@ int Convolution1x1FP16CPUKernel::Run() {
       return ret;
     }
   }
-
   ctx_->allocator->Free(pack_input_);
   pack_input_ = nullptr;
   return RET_OK;
 }
+
+int Convolution1x1FP16CPUKernel::Eval() {
+  InnerKernel::Eval();
+  if (is_trainable()) {
+    is_repack_ = true;
+  }
+  return RET_OK;
+}
+
 }  // namespace mindspore::kernel

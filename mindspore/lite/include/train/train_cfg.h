@@ -42,10 +42,10 @@ class MixPrecisionCfg {
     this->num_of_not_nan_iter_th_ = rhs.num_of_not_nan_iter_th_;
     return *this;
   }
-  bool dynamic_loss_scale_;    /**< Enable\disable dynamic loss scale during mix precision training */
-  float loss_scale_;           /**< Initial loss scale factor  */
-  bool keep_batchnorm_fp32_;   /**< Keep batch norm in FP32 while training */
-  int num_of_not_nan_iter_th_; /**< a threshold for modifying loss scale when dynamic loss scale is enabled */
+  bool dynamic_loss_scale_;         /**< Enable\disable dynamic loss scale during mix precision training */
+  float loss_scale_;                /**< Initial loss scale factor  */
+  bool keep_batchnorm_fp32_;        /**< Keep batch norm in FP32 while training */
+  uint32_t num_of_not_nan_iter_th_; /**< a threshold for modifying loss scale when dynamic loss scale is enabled */
 };
 
 /// \brief TrainCfg defined for holding train configuration.
@@ -64,22 +64,6 @@ class TrainCfg {
   std::string loss_name_;             /**< Set part of the name that identify a loss kernel */
   MixPrecisionCfg mix_precision_cfg_; /**< Mix precision configuration */
 };
-
-typedef enum {
-  FT_FLATBUFFER,  // Flatbuffer format
-  FT_MIBDIR       // MINDIR format
-} FormatType;
-
-typedef enum {
-  QT_DEFAULT,  // the quantization of the original model will apply
-  QT_NONE,     // apply no quantization
-  QT_WEIGHT    // apply weight quantization
-} QuantType;
-
-typedef enum {
-  MT_TRAIN,     // Both Train and Inference part of the compiled model are serialized
-  MT_INFERENCE  // Only the Inference part of the compiled model is serialized
-} ModelType;
 
 }  // namespace lite
 }  // namespace mindspore

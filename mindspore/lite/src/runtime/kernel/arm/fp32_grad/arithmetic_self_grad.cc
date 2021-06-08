@@ -18,11 +18,10 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 #include "nnacl/fp32/arithmetic_fp32.h"
 #include "nnacl/fp32_grad/arithmetic_grad.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -33,7 +32,7 @@ using mindspore::schema::PrimitiveType_SqrtGrad;
 
 namespace mindspore::kernel {
 namespace {
-int ArithmeticSelfGradRun(void *cdata, int thread_id) {
+int ArithmeticSelfGradRun(void *cdata, int thread_id, float lhs_scale, float rhs_scale) {
   MS_ASSERT(cdata != nullptr);
   auto kernel = reinterpret_cast<ArithmeticSelfGradCPUKernel *>(cdata);
   return kernel->DoArithmeticSelfGrad(thread_id);

@@ -131,7 +131,7 @@ def _set_graph_kernel_context(device_target, enable_graph_kernel, is_auto_enable
         if device_target == 'GPU':
             if cfg.bert_network == 'base':
                 context.set_context(enable_graph_kernel=True,
-                                    graph_kernel_flags="--enable_stitch_fusion=false --enable_parallel_fusion=true")
+                                    graph_kernel_flags="--enable_stitch_fusion=true --enable_parallel_fusion=true")
             else:
                 context.set_context(enable_graph_kernel=True)
         else:
@@ -272,7 +272,11 @@ def run_pretrain():
                                                    accumulation_steps=accumulation_steps,
                                                    enable_global_norm=enable_global_norm)
     else:
-        net_with_grads = BertTrainOneStepCell(net_with_loss, optimizer=optimizer, enable_clip_grad=False)
+        net_with_grads = BertTrainOneStepCell(net_with_loss, optimizer=optimizer, enable_clip_grad=True)
+        if cfg.optimizer == "Thor":
+            net_with_grads = BertTrainOneStepCell(net_with_loss, optimizer=optimizer, sens=cfg.Thor.loss_scale,
+                                                  enable_clip_grad=False)
+
 
     model = Model(net_with_grads)
     model = ConvertModelUtils().convert_to_thor_model(model, network=net_with_grads, optimizer=optimizer)

@@ -74,8 +74,11 @@ def cal_quantization_params(input_min,
     scale = (input_max - input_min) / (quant_max - quant_min)
 
     # calculate zero point
-    zp_double = quant_min - input_min / scale
-    zp = np.floor(zp_double + 0.5)
+    if data_type == np.int8 and symmetric and not neg_trunc:
+        zp = np.zeros(input_min.shape)
+    else:
+        zp_double = quant_min - input_min / scale
+        zp = np.floor(zp_double + 0.5)
 
     return scale, zp
 
@@ -138,6 +141,10 @@ def scale_zp_max_min_from_fake_quant_cell(cell, data_type):
     """Get calculate quantization params for scale, zero point, max and min from `FakeQuantWithMinMaxObserver`."""
     minq = cell.minq.data.asnumpy()
     maxq = cell.maxq.data.asnumpy()
+    # make sure maxq > 0 and minq <= 0
+    if cell.mode == 'LEARNED_SCALE':
+        maxq = np.abs(maxq)
+        minq = -np.abs(minq)
 
     scale, zp = cal_quantization_params(
         minq, maxq, data_type,

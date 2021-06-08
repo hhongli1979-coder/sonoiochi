@@ -67,6 +67,7 @@ class ExceptionThread(threading.Thread):
             self.exception = e
             self.exc_traceback = ''.join(traceback.format_exception(*sys.exc_info()))
 
+
 def check_filename(path, arg_name=""):
     """
     check the filename in the path.
@@ -106,6 +107,7 @@ def check_filename(path, arg_name=""):
 
     return True
 
+
 def check_parameter(func):
     """
     decorator for parameter check
@@ -123,18 +125,18 @@ def check_parameter(func):
                 else:
                     check_filename(value)
             if name == 'num_consumer':
-                if value is not None:
-                    if isinstance(value, int):
-                        if value < MIN_CONSUMER_COUNT or value > MAX_CONSUMER_COUNT():
-                            raise ParamValueError("Consumer number should between {} and {}."
-                                                  .format(MIN_CONSUMER_COUNT, MAX_CONSUMER_COUNT()))
-                    else:
-                        raise ParamValueError("Consumer number is illegal.")
+                if value is None:
+                    raise ParamValueError("Consumer number is illegal.")
+                if isinstance(value, int):
+                    if value < MIN_CONSUMER_COUNT or value > MAX_CONSUMER_COUNT():
+                        raise ParamValueError("Consumer number should between {} and {}."
+                                              .format(MIN_CONSUMER_COUNT, MAX_CONSUMER_COUNT()))
                 else:
                     raise ParamValueError("Consumer number is illegal.")
         return func(*args, **kw)
 
     return wrapper
+
 
 def populate_data(raw, blob, columns, blob_fields, schema):
     """

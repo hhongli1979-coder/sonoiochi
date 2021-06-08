@@ -16,10 +16,9 @@
 #include "src/runtime/kernel/arm/base/split_with_over_lap_base.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 #include "src/tensor.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -73,7 +72,7 @@ int SplitWithOverlapBaseCPUKernel::Split(int task_id) {
   return RET_OK;
 }
 
-int SplitWithOverlapRun(void *cdata, int task_id) {
+int SplitWithOverlapRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto g_kernel = reinterpret_cast<SplitWithOverlapBaseCPUKernel *>(cdata);
   auto ret = g_kernel->Split(task_id);
   if (ret != RET_OK) {
@@ -118,8 +117,8 @@ int SplitWithOverlapBaseCPUKernel::Run() {
     inner_stride_ *= input_shape[i];
   }
 
-  auto ret = static_cast<const lite::InnerContext *>(this->context_)
-               ->thread_pool_->ParallelLaunch(SplitWithOverlapRun, this, param_->num_split_);
+  auto ret =
+    static_cast<const lite::InnerContext *>(this->context_)->thread_pool_->ParallelLaunch(SplitWithOverlapRun, this, 1);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ParallelLaunch for SplitWIthOverlapRun run fail. errorcode:[" << ret << "]";
     return RET_ERROR;

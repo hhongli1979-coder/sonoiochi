@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "src/runtime/kernel/arm/int8/layer_norm_int8.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -122,7 +121,7 @@ int LayerNormInt8CPUKernel::DoExecute(int task_id) {
   return RET_OK;
 }
 
-int LayerNormInt8Run(void *cdata, int task_id) {
+int LayerNormInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<LayerNormInt8CPUKernel *>(cdata);
   kernel->DoExecute(task_id);
   return RET_OK;

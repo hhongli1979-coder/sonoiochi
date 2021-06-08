@@ -19,8 +19,7 @@
 #include <set>
 #include <string>
 #include "include/context.h"
-#include "src/runtime/runtime_api.h"
-#include "src/runtime/allocator.h"
+#include "src/runtime/inner_allocator.h"
 #include "thread/inter_threadpool.h"
 #ifdef ENABLE_ARM
 #include "src/cpu_info.h"
@@ -68,6 +67,10 @@ struct InnerContext : public Context {
   virtual ~InnerContext();
 
  private:
+  bool IsAllDeviceTypeValid() const;
+
+  bool IsCpuBindModeInvalid() const;
+
   bool IsUserSetCpu() const;
 
   bool IsUserSetGpu() const;
@@ -79,11 +82,15 @@ struct InnerContext : public Context {
   bool fp16_flag_ = false;
 
 #ifdef ENABLE_ARM
+#ifndef MS_COMPILE_IOS
   CpuInfo *cpu_info_ = nullptr;
+#endif
 #endif
 
 #if SUPPORT_NPU
+#ifndef MS_COMPILE_IOS
   NPUManager *npu_manager_ = nullptr;
+#endif
 #endif
 };
 }  // namespace mindspore::lite

@@ -207,9 +207,9 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   MS_EXCEPTION_IF_NULL(fg);
   std::size_t nargs = fg->parameters().size();
   if (args_abs_list.size() != nargs) {
-    MS_EXCEPTION(TypeError) << "Function " << fg->ToString() << ", The number of parameters of this function is "
+    MS_EXCEPTION(TypeError) << "For function " << fg->ToString() << ", the number of parameters of this function is "
                             << fg->parameters().size() << ", but the number of provided arguments is "
-                            << args_abs_list.size() << ". NodeInfo: " << trace::GetDebugInfo(fg->debug_info());
+                            << args_abs_list.size() << ".";
   }
   MS_EXCEPTION_IF_NULL(parent_context_);
   context_ = parent_context_->NewFuncGraphContext(fg, args_abs_list);
@@ -252,7 +252,9 @@ AbstractBasePtrList FuncGraphEvaluator::NormalizeArgs(const AbstractBasePtrList 
     (void)std::transform(args_spec_list.begin(), args_spec_list.end(), std::back_inserter(broaded_list),
                          [](const AbstractBasePtr &arg) -> AbstractBasePtr {
                            MS_EXCEPTION_IF_NULL(arg);
-                           if (arg->isa<AbstractScalar>()) {
+                           // Only broaden scalar that data type is number, such as float16,int32 and so on.
+                           auto type = arg->BuildType()->type_id();
+                           if (arg->isa<AbstractScalar>() && type > kNumberTypeBegin && type < kNumberTypeEnd) {
                              auto config = abstract::AbstractBase::kBroadenScalarParameterOnly;
                              return arg->Broaden(config);
                            } else if (arg->GetValueTrack() != kAnyValue) {

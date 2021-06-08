@@ -19,7 +19,7 @@
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -69,7 +69,7 @@ int LayerNormCPUKernel::DoLayerNorm(int thread_id) {
   return RET_OK;
 }
 
-int LayerNormRun(void *cdata, int task_id) {
+int LayerNormRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<LayerNormCPUKernel *>(cdata);
   auto ret = kernel->DoLayerNorm(task_id);
   if (ret != RET_OK) {

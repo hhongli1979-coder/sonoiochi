@@ -15,7 +15,6 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/convolution_1x1_fp32.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_MEMORY_FAILED;
@@ -156,7 +155,7 @@ int Convolution1x1CPUKernel::Init() {
 }
 
 void Convolution1x1CPUKernel::PackMatmulInput(const float *src_ptr, float *dst_ptr, int row, int col) {
-#if ENABLE_AVX
+#ifdef ENABLE_AVX
   RowMajor2Col6Major(src_ptr, dst_ptr, row, col);
 #elif defined(ENABLE_SSE)
   RowMajor2Col4Major(src_ptr, dst_ptr, row, col);
@@ -178,7 +177,7 @@ int Convolution1x1CPUKernel::DoConv1x1(int task_id) {
   return RET_OK;
 }
 
-int Convolution1x1Run(void *cdata, int task_id) {
+int Convolution1x1Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto conv1x1 = reinterpret_cast<Convolution1x1CPUKernel *>(cdata);
   auto error_code = conv1x1->DoConv1x1(task_id);
   if (error_code != RET_OK) {
@@ -213,7 +212,7 @@ int Convolution1x1CPUKernel::DoConv1x1Hw(int task_id) {
   return RET_OK;
 }
 
-int Convolution1x1RunHw(void *cdata, int task_id) {
+int Convolution1x1RunHw(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto conv1x1 = reinterpret_cast<Convolution1x1CPUKernel *>(cdata);
   auto error_code = conv1x1->DoConv1x1Hw(task_id);
   if (error_code != RET_OK) {
@@ -290,5 +289,4 @@ int Convolution1x1CPUKernel::Eval() {
   }
   return RET_OK;
 }
-
 }  // namespace mindspore::kernel
