@@ -81,13 +81,13 @@ class _CombConvLayer(nn.Cell):
     combconvlayer
     """
     def __init__(self, in_channels, out_channels, kernel=1, stride=1, dropout=0.9, bias=False):
-        super(CombConvLayer, self).__init__()
+        super(_CombConvLayer, self).__init__()
         self.CombConvLayer_Conv = _ConvLayer(in_channels, out_channels, kernel=kernel)
         self.CombConvLayer_DWConv = _DWConvLayer(out_channels, out_channels, stride=stride)
 
     def construct(self, x):
-        out = CombConvLayer_Conv(x)
-        out = CombConvLayer_DWConv(out)
+        out = self.CombConvLayer_Conv(x)
+        out = self.CombConvLayer_DWConv(out)
 
         return out
 
@@ -219,7 +219,7 @@ class HarDNet(nn.Cell):
             gr = [24, 24, 28, 36, 48, 256]
             n_layers = [8, 16, 16, 16, 16, 4]
             downSamp = [1, 0, 1, 0, 1, 0]
-            drop_rate = 0.2
+            drop_rate = 0.8
         elif arch == 39:
             # HarDNet39
             first_ch = [24, 48]
@@ -232,7 +232,7 @@ class HarDNet(nn.Cell):
         if depth_wise:
             second_kernel = 1
             max_pool = False
-            drop_rate = 0.05
+            drop_rate = 0.95
 
         blks = len(n_layers)
         self.layers = nn.CellList()

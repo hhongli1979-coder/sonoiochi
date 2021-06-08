@@ -21,7 +21,7 @@ from mindspore import Tensor
 def replace_self(name1, str1, str2):
     return name1.replace(str1, str2)
 
-parser = argparse.ArgumentParser(description='')
+parser = argparse.ArgumentParser(description='Image classification with HarDNet on Imagenet')
 parser.add_argument('--pth_path', type=str, default='/disk3/pth2ckpt/hardnet85.pth',
                     help='pth path')
 parser.add_argument('--device_target', type=str, default='cpu',
