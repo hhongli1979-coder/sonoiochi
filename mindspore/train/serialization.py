@@ -707,6 +707,7 @@ def _export(net, file_name, file_format, *inputs):
         graph_id, _ = _executor.compile(net, *inputs, phase=phase_name)
         if not file_name.endswith('.air'):
             file_name += ".air"
+        Validator.check_file_name(file_name)
         _executor.export(file_name, graph_id)
     elif file_format == 'ONNX':
         total_size = _calculation_net_size(net)
@@ -718,8 +719,9 @@ def _export(net, file_name, file_format, *inputs):
         onnx_stream = _executor._get_func_graph_proto(net, graph_id)
         if not file_name.endswith('.onnx'):
             file_name += ".onnx"
+        Validator.check_file_name(file_name)
         with open(file_name, 'wb') as f:
-            os.chmod(file_name, stat.S_IRUSR | stat.S_IWUSR)
+            os.chmod(file_name, stat.S_IRUSR)
             f.write(onnx_stream)
     elif file_format == 'MINDIR':
         _save_mindir(net, file_name, *inputs)
@@ -754,11 +756,13 @@ def _save_mindir(net, file_name, *inputs):
                 raise ValueError("The parameter in the graph must in the network.")
         if not file_name.endswith('.mindir'):
             file_name += ".mindir"
+        Validator.check_file_name(file_name)
         current_path = os.path.abspath(file_name)
         dirname = os.path.dirname(current_path)
+        Validator.check_path_name(dirname)
         os.makedirs(dirname, exist_ok=True)
         with open(file_name, 'wb') as f:
-            os.chmod(file_name, stat.S_IRUSR | stat.S_IWUSR)
+            os.chmod(file_name, stat.S_IRUSR)
             f.write(model.SerializeToString())
     else:
         logger.warning("Parameters in the net capacity exceeds 1G, save MindIR model and parameters separately.")
@@ -768,11 +772,12 @@ def _save_mindir(net, file_name, *inputs):
             file_prefix = file_prefix[:-7]
         current_path = os.path.abspath(file_name)
         dirname = os.path.dirname(current_path)
+        Validator.check_path_name(dirname)
         data_path = dirname + "/" + file_prefix + "_variables"
         if os.path.exists(data_path):
             shutil.rmtree(data_path)
         os.makedirs(data_path, exist_ok=True)
-        os.chmod(data_path, stat.S_IRUSR | stat.S_IWUSR | stat.S_IXUSR)
+        os.chmod(data_path, stat.S_IRUSR)
         index = 0
         graphproto = graph_proto()
         data_size = 0
@@ -792,7 +797,7 @@ def _save_mindir(net, file_name, *inputs):
             if data_size > TOTAL_SAVE:
                 data_file_name = data_path + "/" + "data_" + str(index)
                 with open(data_file_name, "ab") as f:
-                    os.chmod(data_file_name, stat.S_IRUSR | stat.S_IWUSR)
+                    os.chmod(data_file_name, stat.S_IRUSR)
                     f.write(graphproto.SerializeToString())
                 index += 1
                 data_size = 0
@@ -801,14 +806,14 @@ def _save_mindir(net, file_name, *inputs):
         if graphproto.parameter:
             data_file_name = data_path + "/" + "data_" + str(index)
             with open(data_file_name, "ab") as f:
-                os.chmod(data_file_name, stat.S_IRUSR | stat.S_IWUSR)
+                os.chmod(data_file_name, stat.S_IRUSR)
                 f.write(graphproto.SerializeToString())
 
         # save graph
         del model.graph.parameter[:]
         graph_file_name = dirname + "/" + file_prefix + "_graph.mindir"
         with open(graph_file_name, 'wb') as f:
-            os.chmod(graph_file_name, stat.S_IRUSR | stat.S_IWUSR)
+            os.chmod(graph_file_name, stat.S_IRUSR)
             f.write(model.SerializeToString())
 
 

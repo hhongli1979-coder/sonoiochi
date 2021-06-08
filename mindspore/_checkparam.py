@@ -835,6 +835,20 @@ class Validator:
             new_axes += (ax,)
         return new_axes
 
+    @staticmethod
+    def check_file_name(file_name):
+        if not isinstance(file_name, str):
+            raise TypeError("The file_name must be str.")
+        if len(file_name) > 255:
+            raise ValueError("The length of the file name must be less than 256.")
+
+    @staticmethod
+    def check_path_name(path_name):
+        if not isinstance(path_name, str):
+            raise TypeError("The path_name must be str")
+        if len(path_name) > 4095:
+            raise ValueError("The length of the file name must be less than 4095.")
+
 
 def check_input_format(input_param):
     """Judge input format."""

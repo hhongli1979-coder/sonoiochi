@@ -262,7 +262,7 @@ class ModelCheckpoint(Callback):
             self._directory = _make_directory(directory)
         else:
             self._directory = _cur_dir
-
+        Validator.check_path_name(self._directory)
         if config is None:
             self._config = CheckpointConfig()
         else:
