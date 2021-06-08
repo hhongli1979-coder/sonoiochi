@@ -43,7 +43,7 @@ int ConvDwInputGrad(const float *dy, const float *w, float *dx, int start, int c
 
     for (int si = 0; si < out_spatial; si++) {
       const float *a = dy + j + si * out_ch;
-#ifdef ENABLE_ARM0
+#ifdef ENABLE_ARM
       float32x4_t mat_a = vld1q_f32(a);
 #else
       float mat_a[4] = {a[0], a[1], a[2], a[3]};
@@ -59,7 +59,7 @@ int ConvDwInputGrad(const float *dy, const float *w, float *dx, int start, int c
         int input_col = -conv_param->pad_l_ + kernel_col * conv_param->dilation_w_ + col_stride_offset;
         if (((unsigned)(input_row) < (unsigned)(in_h)) && ((unsigned)(input_col) < (unsigned)(in_w))) {
           int offset = (input_row * in_w + input_col) * in_ch;
-#ifdef ENABLE_ARM0
+#ifdef ENABLE_ARM
           float32x4_t mat_b = {mat_b_0[k], mat_b_1[k], mat_b_2[k], mat_b_3[k]};
           float32x4_t mat_c = vld1q_f32(c + offset);
           mat_c = vmlaq_f32(mat_c, mat_b, mat_a);
