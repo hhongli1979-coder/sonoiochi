@@ -24,7 +24,8 @@ fi
 
 mpirun --allow-run-as-root -n $RANK_SIZE --output-filename log_output --merge-stderr-to-stdout \
     python train.py  \
-    --is_distribute \
-    --platform="GPU" \
+    --run_distribute \
+    --device_target="GPU" \
     --pretrained=$PATH_CHECKPOINT \
-    --data_dir=$DATA_DIR > log.txt 2>&1 &
+    --data_path=$DATA_DIR \
+    --output_path './output' > log.txt 2>&1 &
