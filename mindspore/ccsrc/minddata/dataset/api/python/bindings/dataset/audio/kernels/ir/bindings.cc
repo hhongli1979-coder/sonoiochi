@@ -19,21 +19,12 @@
 #include "minddata/dataset/api/python/pybind_conversion.h"
 #include "minddata/dataset/api/python/pybind_register.h"
 
-<<<<<<< HEAD
-#include "minddata/dataset/include/audio.h"
-=======
 #include "minddata/dataset/include/dataset/audio.h"
->>>>>>> 9e0e6d644e552e076a24811146618f90cbce9ca6
 #include "minddata/dataset/audio/ir/kernels/audio_ir.h"
 
 namespace mindspore {
 namespace dataset {
 
-<<<<<<< HEAD
-
-=======
-// 使用 PYBIND_REGISTER 宏来构建 Pybind 类
->>>>>>> 9e0e6d644e552e076a24811146618f90cbce9ca6
 PYBIND_REGISTER(MagphaseOperation, 1, ([](const py::module *m) {
                   (void)py::class_<audio::MagphaseOperation, TensorOperation, std::shared_ptr<audio::MagphaseOperation>>(
                     *m, "MagphaseOperation")

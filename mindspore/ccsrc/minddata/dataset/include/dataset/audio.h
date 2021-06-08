@@ -28,17 +28,6 @@
 #include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/include/dataset/transforms.h"
 
-#include <map>
-#include <memory>
-#include <string>
-#include <utility>
-#include <vector>
-
-#include "include/api/dual_abi_helper.h"
-#include "include/api/status.h"
-#include "minddata/dataset/include/constants.h"
-#include "minddata/dataset/include/transforms.h"
-
 namespace mindspore {
 namespace dataset {
 
@@ -46,36 +35,18 @@ class TensorOperation;
 
 namespace audio {
 
-<<<<<<< HEAD
+
 class Magphase final : public TensorTransform {
  public:
+
   explicit Magphase(float power);
+
 
   ~ Magphase() = default;
 
- protected:
-=======
-// 添加 Magphase 的 API 接口类，其继承自 TensorTransform 基类，主要作用是通过 Parse 接口返回中间表示 MagphaseOperation
-/// \brief Magphase TensorTransform.
-/// \notes what does example op do.
-class Magphase final : public TensorTransform {
- public:
-  /// \brief Constructor.
-  /// \param[in] arg1 xxxxxxxxxxxx.
-  /// \param[in] arg2 xxxxxxxxxxxx.
-  /// \param[in] arg3 xxxxxxxxxxxx.
-//  explicit Magphase(std::vector<float> power);
-  explicit Magphase(float power);
-
-  /// \brief Destructor.
-  ~ Magphase() = default;
-  /// \brief Function to convert TensorTransform object into a TensorOperation object.
-  /// \return Shared pointer to TensorOperation object.
 
  protected:
-  /// \brief Function to convert TensorTransform object into a TensorOperation object.
-  /// \return Shared pointer to TensorOperation object.
->>>>>>> 9e0e6d644e552e076a24811146618f90cbce9ca6
+
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
