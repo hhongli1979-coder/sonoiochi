@@ -145,7 +145,7 @@ void NetRunner::InitAndFigureInputs() {
   session_ = mindspore::session::LiteSession::CreateTrainSession(ms_file_, &context, true);
   MS_ASSERT(session_ != nullptr);
 
-  session_->SetupVirtualBatch(virtual_batch_, 0.0035f);
+  session_->SetupVirtualBatch(virtual_batch_);
   loop_ = mindspore::session::TrainLoop::CreateTrainLoop(session_);
 
   if (verbose_) {

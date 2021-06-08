@@ -73,10 +73,18 @@ if [ "$TARBALL" == "" ]; then
   fi
 fi
 
+
 # Prepare the model
+if [[ "${VIRTUAL_BATCH}" == "-1" ]]; then
+  BATCH=32
+else
+  BATCH=1
+fi
+
+
 cd model/ || exit 1
 rm -f *.ms
-QUANTIZE=${QUANTIZE} ./prepare_model.sh $DOCKER || exit 1
+QUANTIZE=${QUANTIZE} ./prepare_model.sh $BATCH $DOCKER || exit 1
 cd ../
 
 # Copy the .ms model to the package folder
