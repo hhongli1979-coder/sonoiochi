@@ -19,6 +19,7 @@
 #include "nnacl/pack.h"
 #include "nnacl/fp32_grad/pack_ext.h"
 #include "nnacl/fp32_grad/gemm.h"
+#include "nnacl/fp32_grad/convolution_grad_input.h"
 #include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH;
@@ -64,6 +65,12 @@ int ConvolutionGradInputCPUKernel::ReSize() {
                   ? false
                   : true;
 
+  do_dw_ = (conv_param->output_channel_ == conv_param->group_) &&
+               (conv_param->input_channel_ == conv_param->output_channel_) && (conv_param->dilation_h_ == 1) &&
+               (conv_param->dilation_w_ == 1)
+             ? true
+             : false;
+
   return RET_OK;
 }
 
@@ -102,6 +109,19 @@ int ConvolutionGradInputCPUKernel::Execute(int task_id) {
   count = (count < 0) ? 0 : count;
   int start = stride * task_id;
   int end = start + count;
+
+  if (do_dw_) {
+    stride = UP_DIV(groups, thread_num);
+    count = MSMIN(stride, groups - stride * task_id);
+    count = (count < 0) ? 0 : count;
+    start = stride * task_id;
+    end = start + count;
+    for (i = 0; i < batch; ++i) {
+      ConvDwInputGrad(dy_addr + (i * groups) * m * k, w_addr, dx_addr + (i * groups) * in_h * in_w, start, count,
+                      conv_param);
+    }
+    return RET_OK;
+  }
 
   for (i = start; i < end; ++i) {
     for (j = 0; j < groups; ++j) {

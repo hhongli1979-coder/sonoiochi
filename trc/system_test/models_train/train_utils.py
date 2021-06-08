@@ -111,6 +111,7 @@ def saveInOut(name, x, l, net, net_train, sparse=False, epoch=1):
   #save Y after training
   net.set_train(False)
   y=net(x)
+  print("y:\n",y)
   if isinstance(y,tuple):
     i = 1
     for t in y:
