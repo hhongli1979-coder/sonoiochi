@@ -113,13 +113,6 @@ int BiasAddCPUFp16Kernel::GetBiasData() {
 int BiasAddCPUFp16Kernel::Init() {
   bias_tensor_ = in_tensors_.at(1);
   MS_ASSERT(bias_tensor_ != nullptr);
-  if (bias_tensor_->IsConst()) {
-    auto ret = GetBiasData();
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "GetBiasData is error in Init()!";
-      return ret;
-    }
-  }
   if (!InferShapeDone()) {
     return RET_OK;
   }

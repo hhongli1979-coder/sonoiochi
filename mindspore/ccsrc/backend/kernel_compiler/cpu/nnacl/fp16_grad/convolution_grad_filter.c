@@ -40,7 +40,7 @@ static int FilterGrad32Arm(const float16_t *x, const float16_t *dy, int i_c, int
   int k_spatial = k_w * k_h;
   int i_kh = k_idx / k_w;
   int i_kw = k_idx % k_w;
-  for (; i_c < (out_ch & ~31); i_c += 32) {
+  for (; i_c < (out_ch - 32); i_c += 32) {
     float32x4_t sum_0 = vdupq_n_f32(0.0f);
     float32x4_t sum_1 = vdupq_n_f32(0.0f);
     float32x4_t sum_2 = vdupq_n_f32(0.0f);
@@ -118,7 +118,7 @@ static int FilterGrad16Arm(const float16_t *x, const float16_t *dy, int i_c, int
   int k_spatial = k_w * k_h;
   int i_kh = k_idx / k_w;
   int i_kw = k_idx % k_w;
-  for (; i_c < (out_ch & ~15); i_c += 16) {
+  for (; i_c < (out_ch - 16); i_c += 16) {
     float32x4_t sum_0 = vdupq_n_f32(0.0f);
     float32x4_t sum_1 = vdupq_n_f32(0.0f);
     float32x4_t sum_2 = vdupq_n_f32(0.0f);
@@ -176,7 +176,7 @@ static int FilterGrad8Arm(const float16_t *x, const float16_t *dy, int i_c, int 
   int k_spatial = k_w * k_h;
   int i_kh = k_idx / k_w;
   int i_kw = k_idx % k_w;
-  for (; i_c < (out_ch & ~7); i_c += 8) {
+  for (; i_c < (out_ch - 8); i_c += 8) {
     float32x4_t sum_0 = vdupq_n_f32(0.0f);
     float32x4_t sum_1 = vdupq_n_f32(0.0f);
 
@@ -225,7 +225,7 @@ static int FilterGrad4Arm(const float16_t *x, const float16_t *dy, int i_c, int 
   int k_spatial = k_w * k_h;
   int i_kh = k_idx / k_w;
   int i_kw = k_idx % k_w;
-  for (; i_c < (out_ch & ~3); i_c += 4) {
+  for (; i_c < (out_ch - 4); i_c += 4) {
     float32x4_t sum_0 = vdupq_n_f32(0.0f);
 
     for (int b = 0; b < batch; ++b) {
