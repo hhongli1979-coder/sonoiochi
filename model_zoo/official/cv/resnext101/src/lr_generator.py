@@ -18,6 +18,7 @@ learning rate generator.
 import math
 from collections import Counter
 import numpy as np
+from src.model_utils.config import config
 
 
 def linear_warmup_lr(current_step, warmup_steps, base_lr, init_lr):
@@ -120,23 +121,23 @@ def step_lr(lr, epoch_size, steps_per_epoch, max_epoch, gamma=0.1):
     return multi_step_lr(lr, lr_epochs, steps_per_epoch, max_epoch, gamma=gamma)
 
 
-def get_lr(args):
+def get_lr():
     """generate learning rate array."""
-    if args.lr_scheduler == 'exponential':
-        lr = warmup_step_lr(args.lr,
-                            args.lr_epochs,
-                            args.steps_per_epoch,
-                            args.warmup_epochs,
-                            args.max_epoch,
-                            gamma=args.lr_gamma,
+    if config.lr_scheduler == 'exponential':
+        lr = warmup_step_lr(config.lr,
+                            config.lr_epochs,
+                            config.steps_per_epoch,
+                            config.warmup_epochs,
+                            config.max_epoch,
+                            gamma=config.lr_gamma,
                             )
-    elif args.lr_scheduler == 'cosine_annealing':
-        lr = warmup_cosine_annealing_lr(args.lr,
-                                        args.steps_per_epoch,
-                                        args.warmup_epochs,
-                                        args.max_epoch,
-                                        args.T_max,
-                                        args.eta_min)
+    elif config.lr_scheduler == 'cosine_annealing':
+        lr = warmup_cosine_annealing_lr(config.lr,
+                                        config.steps_per_epoch,
+                                        config.warmup_epochs,
+                                        config.max_epoch,
+                                        config.T_max,
+                                        config.eta_min)
     else:
-        raise NotImplementedError(args.lr_scheduler)
+        raise NotImplementedError(config.lr_scheduler)
     return lr

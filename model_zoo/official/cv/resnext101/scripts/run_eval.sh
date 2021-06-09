@@ -26,4 +26,4 @@ fi
 python eval.py  \
     --pretrained=$PATH_CHECKPOINT \
     --platform=$PLATFORM \
-    --data_dir=$DATA_DIR > log.txt 2>&1 &
+    --data_path=$DATA_DIR > log.txt 2>&1 &
