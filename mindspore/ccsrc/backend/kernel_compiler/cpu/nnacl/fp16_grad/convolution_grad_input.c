@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "nnacl/fp32_grad/convolution_grad_input.h"
+#include "nnacl/fp16_grad/convolution_grad_input.h"
 #ifdef ENABLE_ARM
 #include <arm_neon.h>
 #endif

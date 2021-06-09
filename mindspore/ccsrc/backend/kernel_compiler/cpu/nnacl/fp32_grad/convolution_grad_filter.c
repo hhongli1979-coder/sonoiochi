@@ -319,6 +319,7 @@ static int Filtergrad2Arm(const float *x, const float *dy, int i_c, int k_idx, f
     }
     dw[(i_c + 0) * k_spatial + k_idx] = sum_2[0];
     dw[(i_c + 1) * k_spatial + k_idx] = sum_2[1];
+    i_c += 2;
   }
   return i_c;
 }
