@@ -18,6 +18,7 @@
 #define MINDSPORE_CORE_MINDRT_RUNTIME_THREADPOOL_LOG_H_
 
 namespace mindspore {
+#define THREAD_POOL_DEBUG
 #ifdef THREAD_POOL_DEBUG
 #include <stdio.h>
 #define THREAD_INFO(content, args...) \
