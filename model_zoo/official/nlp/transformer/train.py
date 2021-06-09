@@ -34,7 +34,8 @@ from mindspore import context
 from mindspore.common import set_seed
 
 from src.transformer_for_train import TransformerTrainOneStepCell, TransformerNetworkWithLoss, \
-                                      TransformerTrainOneStepWithLossScaleCell
+                                      TransformerTrainOneStepWithLossScaleCell, \
+                                      TransformerTrainAccumulationAllReducePostWithLossScaleCell
 from src.config import cfg, transformer_net_cfg, transformer_net_cfg_gpu
 from src.dataset import create_transformer_dataset
 from src.lr_schedule import create_dynamic_lr
@@ -194,8 +195,13 @@ def run_transformer_train():
                                                 scale_factor=cfg.scale_factor,
                                                 scale_window=cfg.scale_window)
         update_cell = scale_manager.get_update_cell()
-        netwithgrads = TransformerTrainOneStepWithLossScaleCell(netwithloss, optimizer=optimizer,
-                                                                scale_update_cell=update_cell)
+        if device_num == 1:
+            netwithgrads = TransformerTrainAccumulationAllReducePostWithLossScaleCell(netwithloss, optimizer,
+                                                                                      update_cell,
+                                                                                      cfg.accumulation_steps)
+        else:
+            netwithgrads = TransformerTrainOneStepWithLossScaleCell(netwithloss, optimizer=optimizer,
+                                                                    scale_update_cell=update_cell)
     else:
         netwithgrads = TransformerTrainOneStepCell(netwithloss, optimizer=optimizer)
 

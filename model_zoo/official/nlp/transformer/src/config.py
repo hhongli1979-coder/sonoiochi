@@ -22,6 +22,7 @@ cfg = edict({
     'init_loss_scale_value': 1024,
     'scale_factor': 2,
     'scale_window': 2000,
+    'accumulation_steps': 8,
     'optimizer': 'Adam',
     'optimizer_adam_beta2': 0.997,
     'lr_schedule': edict({
