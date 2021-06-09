@@ -27,7 +27,7 @@ namespace mindspore {
 static const size_t PARAMETER_OUTPUT_INDEX = 0;
 static const size_t VALUE_NODE_OUTPUT_INDEX = 0;
 
-std::string GenerateDumpPath(uint32_t graph_id, const uint32_t *device_id = nullptr);
+std::string GenerateDumpPath(uint32_t graph_id, uint32_t rank_id = 0);
 
 void GetFileKernelName(NotNull<std::string *> kernel_name);
 
@@ -35,8 +35,8 @@ void GetConstantId(const session::KernelGraph *graph, std::map<std::string, size
 
 void GetDumpIntShape(const AnfNodePtr &node, size_t index, NotNull<ShapeVector *> int_shapes, bool trans_flag = false);
 
-void DumpMemToFile(const std::string &file_path, NotNull<const device::DeviceAddress *> addr,
-                   const ShapeVector &int_shapes, const TypeId &type, bool trans_flag = false);
+void DumpMemToFile(const std::string &file_path, const device::DeviceAddress &addr, const ShapeVector &int_shapes,
+                   const TypeId &type, bool trans_flag = false);
 // Get time stamp since epoch in microseconds
 uint64_t GetTimeStamp();
 std::string GetOpNameWithoutScope(const std::string &fullname_with_scope);

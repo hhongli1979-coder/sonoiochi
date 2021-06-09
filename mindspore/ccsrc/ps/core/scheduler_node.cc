@@ -81,6 +81,7 @@ void SchedulerNode::InitCommandHandler() {
   handlers_[NodeCommand::FETCH_METADATA] = &SchedulerNode::ProcessFetchMetadata;
   handlers_[NodeCommand::SCALE_OUT_DONE] = &SchedulerNode::ProcessScaleOutDone;
   handlers_[NodeCommand::SCALE_IN_DONE] = &SchedulerNode::ProcessScaleInDone;
+  handlers_[NodeCommand::SEND_EVENT] = &SchedulerNode::ProcessSendEvent;
 }
 
 void SchedulerNode::CreateTcpServer() {
@@ -126,7 +127,6 @@ void SchedulerNode::ProcessRegister(std::shared_ptr<TcpServer> server, std::shar
 
   RegisterRespMessage register_resp_message;
   register_resp_message.set_node_id(node_id);
-  register_resp_message.set_rank_id(rank_id);
 
   server->SendMessage(conn, meta, Protos::PROTOBUF, register_resp_message.SerializeAsString().data(),
                       register_resp_message.ByteSizeLong());
@@ -136,8 +136,9 @@ void SchedulerNode::ProcessRegister(std::shared_ptr<TcpServer> server, std::shar
     auto node_infos = node_manager_.nodes_info();
     for (const auto &kvs : node_infos) {
       auto client = GetOrCreateClient(kvs.second);
-      SendMetadata(client);
-      MS_LOG(INFO) << "Send meta data to" << kvs.first;
+      SendMetadata(client, kvs.second.rank_id_);
+      MS_LOG(INFO) << "Send meta data to node id:" << kvs.first
+                   << ", The rank id of the node that received this message is:" << kvs.second.rank_id_;
     }
     wait_start_cond_.notify_all();
   }
@@ -230,7 +231,28 @@ void SchedulerNode::ProcessScaleInDone(std::shared_ptr<TcpServer> server, std::s
   }
 }
 
-void SchedulerNode::SendMetadata(const std::shared_ptr<TcpClient> &client) {
+void SchedulerNode::ProcessSendEvent(std::shared_ptr<TcpServer> server, std::shared_ptr<TcpConnection> conn,
+                                     std::shared_ptr<MessageMeta> meta, const void *data, size_t size) {
+  MS_EXCEPTION_IF_NULL(server);
+  MS_EXCEPTION_IF_NULL(conn);
+  MS_EXCEPTION_IF_NULL(meta);
+  MS_EXCEPTION_IF_NULL(data);
+  EventMessage event_message;
+  event_message.ParseFromArray(data, size);
+  std::string node_id = event_message.node_id();
+  uint32_t event = event_message.event();
+  MS_LOG(INFO) << "The scheduler process a event message from node id:" << node_id;
+
+  server->SendMessage(conn, meta, Protos::PROTOBUF, data, size);
+
+  auto node_infos = node_manager_.nodes_info();
+  for (const auto &kvs : node_infos) {
+    auto client = GetOrCreateClient(kvs.second);
+    SendEvent(client, event);
+  }
+}
+
+void SchedulerNode::SendMetadata(const std::shared_ptr<TcpClient> &client, uint32_t rank_id) {
   MS_EXCEPTION_IF_NULL(client);
   auto message_meta = std::make_shared<MessageMeta>();
   message_meta->set_cmd(NodeCommand::SEND_METADATA);
@@ -239,6 +261,8 @@ void SchedulerNode::SendMetadata(const std::shared_ptr<TcpClient> &client) {
   std::vector<ServersMeta> servers_meta_list = node_manager_.FetchServersMeta();
   send_metadata_message.set_worker_num(node_manager_.worker_num());
   send_metadata_message.set_server_num(node_manager_.server_num());
+  send_metadata_message.set_cluster_state(node_manager_.GetClusterState());
+  send_metadata_message.set_rank_id(rank_id);
 
   *send_metadata_message.mutable_servers_meta() = {servers_meta_list.begin(), servers_meta_list.end()};
 
@@ -301,6 +325,24 @@ void SchedulerNode::SendScaleInDone(const std::shared_ptr<TcpClient> &client) {
 
   MS_LOG(INFO) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
                << " the node id:" << node_info_.node_id_ << "is sending scale_in_done to workers and servers!";
+}
+
+void SchedulerNode::SendEvent(const std::shared_ptr<TcpClient> &client, const uint32_t &event) {
+  MS_EXCEPTION_IF_NULL(client);
+  auto message_meta = std::make_shared<MessageMeta>();
+  message_meta->set_cmd(NodeCommand::SEND_EVENT);
+
+  EventRespMessage event_resp_message;
+  event_resp_message.set_event(event);
+
+  if (!SendMessageSync(client, message_meta, Protos::PROTOBUF, event_resp_message.SerializeAsString().data(),
+                       event_resp_message.ByteSizeLong())) {
+    MS_LOG(EXCEPTION) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
+                      << " the node id:" << node_info_.node_id_ << " send event resp timeout!";
+  }
+
+  MS_LOG(INFO) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
+               << " the node id:" << node_info_.node_id_ << "is sending event resp to workers and servers!";
 }
 
 void SchedulerNode::StartUpdateClusterStateTimer() {

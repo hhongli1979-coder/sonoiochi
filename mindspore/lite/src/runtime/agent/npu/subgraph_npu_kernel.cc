@@ -183,7 +183,7 @@ int SubGraphNpuKernel::BuildNPUOutputOp() {
   for (auto node : out_nodes_) {
     for (auto tensor : node->out_tensors()) {
       if (std::find(out_tensors.begin(), out_tensors.end(), tensor) != out_tensors.end()) {
-        tensor->set_allocator(Context()->allocator.get());
+        tensor->set_allocator(Context()->allocator);
         this->out_tensor_sorted_[i++] = tensor;
       }
     }
@@ -219,7 +219,7 @@ int SubGraphNpuKernel::Init() {
 }
 
 int SubGraphNpuKernel::Prepare() {
-  if (executor_->Prepare(nodes_, in_tensors(), out_tensors()) != RET_OK) {
+  if (executor_->Prepare(nodes_, in_tensors(), out_tensors(), nullptr) != RET_OK) {
     MS_LOG(ERROR) << "NPU executor prepare failed.";
     return RET_ERROR;
   }

@@ -34,7 +34,7 @@ uint32_t ConvertPhysicalDeviceId(uint32_t device_id) {
   return kernel_runtime->device_id();
 }
 
-std::string GenerateDumpPath(uint32_t graph_id, const uint32_t *device_id) {
+std::string GenerateDumpPath(uint32_t graph_id, uint32_t rank_id) {
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   std::string net_name = dump_json_parser.net_name();
   std::string iterator = std::to_string(dump_json_parser.cur_dump_iter());
@@ -42,9 +42,7 @@ std::string GenerateDumpPath(uint32_t graph_id, const uint32_t *device_id) {
   if (dump_path.back() != '/') {
     dump_path += "/";
   }
-  uint32_t physical_device = device_id == nullptr ? 0 : ConvertPhysicalDeviceId(*device_id);
-  dump_path +=
-    ("rank_" + std::to_string(physical_device) + "/" + net_name + "/" + std::to_string(graph_id) + "/" + iterator);
+  dump_path += ("rank_" + std::to_string(rank_id) + "/" + net_name + "/" + std::to_string(graph_id) + "/" + iterator);
   return dump_path;
 }
 
@@ -115,10 +113,10 @@ void GetDumpIntShape(const AnfNodePtr &node, size_t index, NotNull<ShapeVector *
   }
 }
 
-void DumpMemToFile(const std::string &file_path, NotNull<const device::DeviceAddress *> addr,
-                   const ShapeVector &int_shapes, const TypeId &type, bool trans_flag) {
+void DumpMemToFile(const std::string &file_path, const device::DeviceAddress &addr, const ShapeVector &int_shapes,
+                   const TypeId &type, bool trans_flag) {
   auto format = kOpFormat_DEFAULT;
-  auto ret = addr->DumpMemToFile(file_path, format, int_shapes, type, trans_flag);
+  auto ret = addr.DumpMemToFile(file_path, format, int_shapes, type, trans_flag);
   if (!ret) {
     MS_LOG(ERROR) << "DumpMemToFile Failed: flag:" << trans_flag << ", path:" << file_path << ", host_format:" << format
                   << ".!";

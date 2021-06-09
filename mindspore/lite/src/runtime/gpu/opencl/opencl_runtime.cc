@@ -286,7 +286,7 @@ int OpenCLRuntime::Init() {
     return ms_ret;
   }
 
-  allocator_ = new (std::nothrow) OpenCLAllocator(this);
+  allocator_ = std::make_shared<OpenCLAllocator>(this);
   if (allocator_ == nullptr) {
     delete device_;
     delete context_;
@@ -312,7 +312,6 @@ int OpenCLRuntime::Uninit() {
   }
   StoreCache();
   program_map_.clear();
-  delete allocator_;
   delete default_command_queue_;
   delete profiling_command_queue_;
   delete context_;
@@ -463,25 +462,17 @@ int OpenCLRuntime::RunKernel(const cl::Kernel &kernel, const cl::NDRange &global
 // get gpu divce type
 GpuInfo OpenCLRuntime::ParseGpuInfo(std::string device_name, std::string device_version) {
   GpuInfo info;
-
   if (device_name == "QUALCOMM Adreno(TM)") {
     info.type = ADRENO;
-    sscanf(device_version.c_str(), "%*s%f%*s%d", &info.opencl_version, &info.model_num);
-
   } else if (device_name.find("Mali") != std::string::npos) {
     info.type = MALI;
-
     // Mali type MALI-G or MALI_T
     if (device_name.find("Mali-G") != std::string::npos) {
       info.type = MALI_G;
-      sscanf(device_name.c_str(), "Mali-G%d", &info.model_num);
     } else if (device_name.find("Mali-T") != std::string::npos) {
       info.type = MALI_T;
-      sscanf(device_name.c_str(), "Mali-T%d", &info.model_num);
     }
-    sscanf(device_version.c_str(), "%*s%f%*s", &info.opencl_version);
   }
-
   return info;
 }
 
@@ -785,5 +776,4 @@ cl::Buffer *OpenCLRuntime::CreateSharedMemoryBuffer(size_t size, void *host_ptr)
   }
   return buffer;
 }
-
 }  // namespace mindspore::lite::opencl

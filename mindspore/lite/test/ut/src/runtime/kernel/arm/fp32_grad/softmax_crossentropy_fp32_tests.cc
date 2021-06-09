@@ -76,9 +76,11 @@ TEST_F(TestSoftmaxCrossEntropyFp32, SoftmaxCrossEntropyFp32) {
   ASSERT_NE(creator, nullptr);
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(sce_param), &context, desc);
   ASSERT_NE(kernel_obj, nullptr);
+  auto ret = kernel_obj->Init();
+  EXPECT_EQ(0, ret);
   kernel_obj->AllocWorkspace();
-  kernel_obj->Run();
-
+  ret = kernel_obj->Run();
+  EXPECT_EQ(0, ret);
   printf("==================total loss=================\n");
   std::cout << loss[0] << " ," << std::endl;
 

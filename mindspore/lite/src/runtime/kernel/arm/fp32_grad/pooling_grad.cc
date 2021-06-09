@@ -97,7 +97,7 @@ int PoolingGradImpl(void *cdata, int task_id, float lhs_scale, float rhs_scale) 
 }
 
 int PoolingGradCPUKernel::Run() {
-  thread_num_ = context_->thread_num_;
+  thread_num_ = op_parameter_->thread_num_;
   int error_code = static_cast<const lite::InnerContext *>(this->context_)
                      ->thread_pool_->ParallelLaunch(PoolingGradImpl, this, thread_num_);
   if (error_code != RET_OK) {
@@ -118,14 +118,6 @@ kernel::InnerKernel *CpuPoolingGradFp32KernelCreator(const std::vector<lite::Ten
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new PoolingGradCPUKernel fail!";
     free(opParameter);
-    return nullptr;
-  }
-
-  auto ret = kernel->Init();
-  if (RET_OK != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    delete kernel;
     return nullptr;
   }
   return kernel;
