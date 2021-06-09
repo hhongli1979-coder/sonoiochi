@@ -42,6 +42,8 @@ class KernelGraph : public FuncGraph {
     inputs_ = std::make_shared<std::vector<AnfNodePtr>>();
     execution_order_ = {};
     mem_reuse_exec_order_ = {};
+    section_order_ = {};
+    section_to_times_ = {};
     executable_ = true;
     summary_node_exist_ = false;
     stream_distinction_label_ = kInvalidDistincLabel;
@@ -52,6 +54,8 @@ class KernelGraph : public FuncGraph {
     child_graph_result_ = graph.child_graph_result_;
     execution_order_ = graph.execution_order_;
     mem_reuse_exec_order_ = graph.mem_reuse_exec_order_;
+    section_order_ = graph.section_order_;
+    section_to_times_ = graph.section_to_times_;
     graph_id_ = graph.graph_id_;
     stream_distinction_label_ = graph.stream_distinction_label_;
     front_backend_anf_map_ = graph.front_backend_anf_map_;

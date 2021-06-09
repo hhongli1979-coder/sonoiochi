@@ -1100,7 +1100,6 @@ static void GetSubGraphExecOrder(const KernelGraph *kernel_graph, uint32_t index
   times++;
   auto kernel_cnodes = kernel_graph->execution_order();
   for (auto i = index; i < kernel_cnodes.size(); i++) {
-    mem_reuse_order->emplace_back(kernel_cnodes[i]);
     mem_reuse_order->mem_reuse_order.emplace_back(kernel_cnodes[i]);
     mem_reuse_order->section_order.emplace_back(times);
     if (AnfAlgo::IsLabelIndexInNode(kernel_cnodes[i], label_id)) {

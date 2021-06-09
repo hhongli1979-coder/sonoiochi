@@ -124,6 +124,8 @@ GraphId CPUSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtr
   auto execution_order = graph->execution_order();
   Reorder(&execution_order);
   graph->set_execution_order(execution_order);
+  std::vector<size_t> section_order(execution_order.size(), 0);
+  graph->set_mem_reuse_section_order(section_order);
 
 #ifdef ENABLE_DUMP_IR
   std::string name = "graph_build." + std::to_string(graph->graph_id());
