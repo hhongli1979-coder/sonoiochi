@@ -37,37 +37,37 @@ from mindspore.train.serialization import load_checkpoint, load_param_into_net
 
 parser = argparse.ArgumentParser(description='MindSpore SimCLR')
 parser.add_argument('--device_target', type=str, default='Ascend',
-                    help='Device target, Currently only Ascend is supported.')
+                    help='Device target, Currently GPU,Ascend are supported.')
 parser.add_argument('--run_cloudbrain', type=ast.literal_eval, default=True,
                     help='Whether it is running on CloudBrain platform.')
 parser.add_argument('--run_distribute', type=ast.literal_eval, default=True, help='Run distributed training.')
 parser.add_argument('--device_num', type=int, default=1, help='Device num.')
-parser.add_argument("--device_id", type=int, default=0, help="device id, default is 0.")
-parser.add_argument('--dataset_name', type=str, default="cifar10", help='Dataset, Currently only cifar10 is supported.')
+parser.add_argument('--device_id', type=int, default=0, help='device id, default is 0.')
+parser.add_argument('--dataset_name', type=str, default='cifar10', help='Dataset, Currently only cifar10 is supported.')
 parser.add_argument('--train_url', default=None, help='Cloudbrain Location of training outputs.\
                     This parameter needs to be set when running on the cloud brain platform.')
 parser.add_argument('--data_url', default=None, help='Cloudbrain Location of data.\
                     This parameter needs to be set when running on the cloud brain platform.')
-parser.add_argument('--train_dataset_path', type=str, default="./cifar/train",
+parser.add_argument('--train_dataset_path', type=str, default='./cifar/train',
                     help='Dataset path for training classifier. '
                          'This parameter needs to be set when running on the host.')
-parser.add_argument('--train_output_path', type=str, default="./outputs", help='Location of ckpt and log.\
+parser.add_argument('--train_output_path', type=str, default='./outputs', help='Location of ckpt and log.\
                     This parameter needs to be set when running on the host.')
 parser.add_argument('--batch_size', type=int, default=128, help='batch_size, default is 128.')
-parser.add_argument('--epoch_size', type=int, default=100, help='epoch size for training, default is 200.')
+parser.add_argument('--epoch_size', type=int, default=100, help='epoch size for training, default is 100.')
 parser.add_argument('--projection_dimension', type=int, default=128,
                     help='Projection output dimensionality, default is 128.')
 parser.add_argument('--width_multiplier', type=int, default=1, help='width_multiplier for ResNet50')
-parser.add_argument("--temperature", type=float, default=0.5, help="temperature for loss")
+parser.add_argument('--temperature', type=float, default=0.5, help='temperature for loss')
 parser.add_argument('--pre_trained_path', type=str, default=None, help='Pretrained checkpoint path')
-parser.add_argument("--pretrain_epoch_size", type=int, default=0,
-                    help="real_epoch_size = epoch_size - pretrain_epoch_size.")
-parser.add_argument("--save_checkpoint_epochs", type=int, default=1, help="Save checkpoint epochs, default is 1.")
+parser.add_argument('--pretrain_epoch_size', type=int, default=0,
+                    help='real_epoch_size = epoch_size - pretrain_epoch_size.')
+parser.add_argument('--save_checkpoint_epochs', type=int, default=1, help='Save checkpoint epochs, default is 1.')
 parser.add_argument('--save_graphs', type=ast.literal_eval, default=False,
                     help='whether save graphs, default is False.')
-parser.add_argument('--optimizer', type=str, default="Adam", help='Optimizer, Currently only Adam is supported.')
-parser.add_argument("--weight_decay", type=float, default=3e-4, help="weight decay")
-parser.add_argument("--warmup_epochs", type=int, default=15, help="warmup epochs.")
+parser.add_argument('--optimizer', type=str, default='Adam', help='Optimizer, Currently only Adam is supported.')
+parser.add_argument('--weight_decay', type=float, default=3e-4, help='weight decay')
+parser.add_argument('--warmup_epochs', type=int, default=15, help='warmup epochs.')
 parser.add_argument('--use_crop', type=ast.literal_eval, default=True, help='RandomResizedCrop')
 parser.add_argument('--use_flip', type=ast.literal_eval, default=True, help='RandomHorizontalFlip')
 parser.add_argument('--use_color_jitter', type=ast.literal_eval, default=True, help='RandomColorAdjust')
@@ -80,12 +80,18 @@ local_data_url = './cache/data'
 local_train_url = './cache/train'
 _local_train_url = local_train_url
 
-if args.device_target != "Ascend":
+if args.device_target != "Ascend" and args.device_target != "GPU":
     raise ValueError("Unsupported device target.")
-if args.run_distribute:
-    args.device_id = int(os.getenv("DEVICE_ID"))
-    if args.device_num > int(os.getenv("RANK_SIZE")) or args.device_num == 1:
-        args.device_num = int(os.getenv("RANK_SIZE"))
+if args.run_distribute and args.device_target == "Ascend":
+    device_id = os.getenv("DEVICE_ID", default=None)
+    if device_id is None:
+        raise ValueError("Unsupported device id.")
+    args.device_id = int(device_id)
+    rank_size = os.getenv("RANK_SIZE", default=None)
+    if rank_size is None:
+        raise ValueError("Unsupported rank size.")
+    if args.device_num > int(rank_size) or args.device_num == 1:
+        args.device_num = int(rank_size)
     context.set_context(device_id=args.device_id)
     context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target, save_graphs=args.save_graphs)
     context.reset_auto_parallel_context()
@@ -96,6 +102,14 @@ if args.run_distribute:
     local_data_url = os.path.join(local_data_url, str(args.device_id))
     local_train_url = os.path.join(local_train_url, str(args.device_id))
     args.train_output_path = os.path.join(args.train_output_path, str(args.device_id))
+elif args.run_distribute and args.device_target == "GPU":
+    # GPU target
+    context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target, save_graphs=args.save_graphs)
+    init()
+    context.set_auto_parallel_context(device_num=args.device_num, parallel_mode=ParallelMode.DATA_PARALLEL,
+                                      gradients_mean=True)
+    context.set_auto_parallel_context(all_reduce_fusion_config=[85, 160])
+    args.train_output_path = os.path.join(args.train_output_path, str(get_rank()))
 else:
     context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target,
                         save_graphs=args.save_graphs, device_id=args.device_id)
