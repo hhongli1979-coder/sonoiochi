@@ -21,7 +21,6 @@
 #include <vector>
 #include <memory>
 #include <map>
-#include <memory>
 #include "src/sub_graph_kernel.h"
 #include "src/inner_context.h"
 #include "include/model.h"

@@ -14,13 +14,14 @@
 # ============================================================================
 """lenet_export."""
 
+import sys
 import numpy as np
 from mindspore import context, Tensor
 import mindspore.common.dtype as mstype
 from mindspore.train.serialization import export
 from lenet import LeNet5
 from train_utils import train_wrap
-import sys
+
 
 n = LeNet5()
 n.set_train()
