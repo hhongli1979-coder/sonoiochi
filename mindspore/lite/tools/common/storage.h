@@ -22,14 +22,18 @@
 #include "include/errorcode.h"
 #include "flatbuffers/flatbuffers.h"
 #include "schema/inner/model_generated.h"
+#include "include/api/serialization.h"
+#include "crypto/crypto.h"
 
 namespace mindspore {
 namespace lite {
 class Storage {
  public:
-  static int Save(const schema::MetaGraphT &graph, const std::string &outputPath);
+  static int Save(const schema::MetaGraphT &graph, const std::string &outputPath, const Key &enc_key = Key(),
+                  const std::string &enc_mode = std::string("AES-GCM"));
 
-  static schema::MetaGraphT *Load(const std::string &inputPath);
+  static schema::MetaGraphT *Load(const std::string &inputPath, const Key &dec_key = Key(),
+                                  const std::string &dec_mode = std::string("AES-GCM"));
 };
 }  // namespace lite
 }  // namespace mindspore

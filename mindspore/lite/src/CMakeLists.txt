@@ -6,6 +6,7 @@ include_directories(${CCSRC_DIR}/backend/kernel_compiler/cpu)
 set(LITE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/..)
 include_directories(${LITE_DIR}/nnacl/)
 include_directories(${LITE_DIR}/nnacl/optimize)
+include_directories(${CORE_DIR})
 
 if(PLATFORM_ARM32 OR PLATFORM_ARM64)
     #for performance
@@ -143,6 +144,8 @@ add_subdirectory(ops)
 add_subdirectory(runtime/kernel/arm)
 
 add_library(lite_src_mid OBJECT ${LITE_SRC})
+# target_link_libraries(lite_src_mid mindspore::crypto)
+target_link_libraries(lite_src_mid -Wl --no-whole-archive mindspore_core)
 add_dependencies(lite_src_mid fbs_src)
 
 add_library(mindspore-lite SHARED $<TARGET_OBJECTS:lite_src_mid>)
@@ -269,3 +272,4 @@ if(ENABLE_MODEL_OBF)
     target_link_libraries(mindspore-lite ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
     target_link_libraries(mindspore-lite_static ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
 endif()
+

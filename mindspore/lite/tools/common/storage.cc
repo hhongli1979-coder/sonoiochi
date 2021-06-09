@@ -23,7 +23,8 @@
 
 namespace mindspore {
 namespace lite {
-int Storage::Save(const schema::MetaGraphT &graph, const std::string &outputPath) {
+int Storage::Save(const schema::MetaGraphT &graph, const std::string &outputPath, const Key &enc_key,
+                  const std::string &enc_mode) {
   flatbuffers::FlatBufferBuilder builder(1024);
   auto offset = schema::MetaGraph::Pack(builder, &graph);
   builder.Finish(offset);
@@ -47,13 +48,26 @@ int Storage::Save(const schema::MetaGraphT &graph, const std::string &outputPath
     return RET_ERROR;
   }
 
-  output.write((const char *)content, size);
+  if (enc_key.len == 0) {
+    output.write((const char *)content, size);
+  } else {
+    if (enc_key.len > enc_key.max_key_len) {
+      MS_LOG(ERROR) << "the key length exceeds maximum length: " << enc_key.max_key_len;
+      return RET_ERROR;
+    } else {
+      size_t encrypt_len;
+      auto encrypt_data = mindspore::Encrypt(&encrypt_len, reinterpret_cast<unsigned char *>(content), size,
+                                             enc_key.key, enc_key.len, enc_mode);
+      output.write(reinterpret_cast<const char *>(encrypt_data), encrypt_len);
+      delete[] encrypt_data;
+    }
+  }
   output.close();
   chmod(filename.c_str(), S_IRUSR);
   return RET_OK;
 }
 
-schema::MetaGraphT *Storage::Load(const std::string &inputPath) {
+schema::MetaGraphT *Storage::Load(const std::string &inputPath, const Key &dec_key, const std::string &dec_mode) {
   size_t size = 0;
   std::string filename = inputPath;
   if (filename.substr(filename.find_last_of(".") + 1) != "ms") {
@@ -65,14 +79,33 @@ schema::MetaGraphT *Storage::Load(const std::string &inputPath) {
     return nullptr;
   }
 
-  flatbuffers::Verifier verify((const uint8_t *)buf, size);
-  if (!schema::VerifyMetaGraphBuffer(verify)) {
-    MS_LOG(ERROR) << "the buffer is invalid and fail to create meta graph";
-    return nullptr;
-  }
+  if (dec_key.len > 0) {
+    if (dec_key.len > dec_key.max_key_len) {
+      MS_LOG(ERROR) << "the key length exceeds maximum length: " << dec_key.max_key_len;
+      return nullptr;
+    } else {
+      size_t plain_data_size;
+      auto plain_data = mindspore::Decrypt(&plain_data_size, reinterpret_cast<const unsigned char *>(buf), size,
+                                           dec_key.key, dec_key.len, dec_mode);
+      flatbuffers::Verifier verify((const uint8_t *)plain_data, plain_data_size);
+      if (!schema::VerifyMetaGraphBuffer(verify)) {
+        MS_LOG(ERROR) << "the buffer is invalid and failed to create meta graph, please check the dec_key and dec_mode";
+        return nullptr;
+      }
+      auto graphDefT = schema::UnPackMetaGraph(plain_data);
+      delete[] plain_data;
+      return graphDefT.release();
+    }
+  } else {
+    flatbuffers::Verifier verify((const uint8_t *)buf, size);
+    if (!schema::VerifyMetaGraphBuffer(verify)) {
+      MS_LOG(ERROR) << "the buffer is invalid and fail to create meta graph";
+      return nullptr;
+    }
 
-  auto graphDefT = schema::UnPackMetaGraph(buf);
-  return graphDefT.release();
+    auto graphDefT = schema::UnPackMetaGraph(buf);  // TODO(liuluobin): buf_len?
+    return graphDefT.release();
+  }
 }
 }  // namespace lite
 }  // namespace mindspore
