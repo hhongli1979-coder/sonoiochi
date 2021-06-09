@@ -142,7 +142,7 @@ int TrainSession::InitCallBack() {
         is_fp16 = false;
       }
       // loss function runs in fp32
-      if ((node_name.find(get_loss_name()) != std::string::npos) && (node_name.find(kGradName) == std::string::npos)) {
+      if ((node_name.find(get_loss_name()) != std::string::npos)) {
         is_fp16 = false;
       }
       // run bn according to user configuration
