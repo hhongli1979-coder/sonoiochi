@@ -37,7 +37,11 @@
 #include "include/delegate.h"
 
 namespace mindspore::kernel {
+<<<<<<< HEAD
 enum KERNEL_ARCH { kCPU, kGPU, kAPU, kNPU, kCustom, kDelegate, kKernelArch_MIN = kCPU, kKernelArch_MAX = kDelegate };
+=======
+enum KERNEL_ARCH { kCPU, kGPU, kAPU, kNPU, kCustom, kKernelArch_MIN = kCPU, kKernelArch_MAX = kNPU };
+>>>>>>> support custom subgraph
 static const char *const kBuiltin = "Builtin";
 
 struct KernelKey {
