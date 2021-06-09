@@ -470,6 +470,12 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
   }
 
   mindspore::ScopedLongRunning long_running;
+
+   // preExecuteGraph
+  auto debugger_ = Debugger::GetInstance();
+  MS_LOG(INFO) << "call PreExecuteGraphDebugger in RunGraph";
+  debugger_->Debugger::PreExecuteGraphDebugger(graph_compiler_info.graphs_, input_tensors, &outputs);
+
   // Run actor DAG.
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
   MS_EXCEPTION_IF_NULL(actor_set);
@@ -477,6 +483,11 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
   if (!runtime::GraphScheduler::GetInstance().Run(actor_set)) {
     MS_LOG(EXCEPTION) << "The actor runs failed, actor name: " << actor_set->name_;
   }
+
+  //PostExecuteGraph
+  MS_LOG(INFO) << "call PostExecuteGraphDebugger in RunGraph";
+  debugger_->Debugger::PostExecuteGraphDebugger(graph_compiler_info.graphs_, input_tensors, &outputs);
+
 
   // Sync device stream.
   const auto &first_device_context = graph_compiler_info.device_contexts_[0];
