@@ -41,9 +41,9 @@ void backwardAllFp16(const float16_t *restrict in, const float16_t *restrict yt,
     }
   }
   float N = (float)size;
-  for (int i = 0; i < size; i++) {
+   for (int i = 0; i < size; i++) {
     for (int c = 0; c < ch; c++) {
-      // dx_2
+    // dx_2
       int ix = i * ch + c;
       float16_t x_hat = (in[ix] - mean[c]) * invar[c];
       float16_t dx_hat = yt[ix] * scale[c];

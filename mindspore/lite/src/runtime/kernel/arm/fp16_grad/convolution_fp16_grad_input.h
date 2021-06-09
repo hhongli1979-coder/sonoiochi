@@ -38,11 +38,7 @@ class ConvolutionGradInputCPUKernelFp16 : public InnerKernel {
   size_t mat_alloc_ = 0;
   bool do_img2col_ = true;
   bool do_dw_ = false;
-  #ifdef ENABLE_ARM32
-    const int chunk_ = C4NUM;
-  #else
-    const int chunk_ = C12NUM;
-  #endif
+  const int chunk_ = C12NUM;
 };
 }  // namespace mindspore::kernel
 

@@ -27,13 +27,13 @@
 int ReluFp16Grad(const float16_t *src0, const float16_t *src1, int length, float16_t *dst) {
   int i = 0;
 #ifdef ENABLE_NEON
-  float16x8_t zero_8 = vdupq_n_f16(0);
-  for (; i <= length - 8; i += 8) {
-    float16x8_t src0_8 = vld1q_f16(src0 + i);
-    float16x8_t src1_8 = vld1q_f16(src1 + i);
-    uint16x8_t mask_8 = vcgtq_f16(src1_8, zero_8);
-    float16x8_t dst_8 = vbslq_f16(mask_8, src0_8, zero_8);
-    vst1q_f16(dst + i, dst_8);
+  float16x8_t zero_v = vdupq_n_f16(0);
+  for (; i <= length - C8NUM; i += C8NUM) {
+    float16x8_t src0_v = vld1q_f16(src0 + i);
+    float16x8_t src1_v = vld1q_f16(src1 + i);
+    uint16x8_t mask_v = vcgtq_f16(src1_v, zero_v);
+    float16x8_t dst_v = vbslq_f16(mask_v, src0_v, zero_v);
+    vst1q_f16(dst + i, dst_v);
   }
 #endif
   for (; i < length; i++) {
