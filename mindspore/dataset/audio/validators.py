@@ -1,0 +1,18 @@
+from functools import wraps
+
+from mindspore.dataset.core.validator_helpers import parse_user_args, type_check
+
+
+def check_magphase(method):
+    """Wrapper method to check the parameters of example operation."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+
+        [power], _ = parse_user_args(method, *args, **kwargs)
+
+        type_check(power, (float, float), "power")
+
+        return method(self, *args, **kwargs)
+
+    return new_method

@@ -15,10 +15,27 @@
  */
 
 #include "minddata/dataset/audio/ir/kernels/audio_ir.h"
+#include "minddata/dataset/audio/kernels/magphase_op.h"
 
 namespace mindspore {
 namespace dataset {
 
-namespace audio {}  // namespace audio
+namespace audio {
+
+MagphaseOperation::MagphaseOperation(float power)
+    : power_(power) {}
+
+Status MagphaseOperation::ValidateParams() {
+
+    return Status::OK();
+}
+
+
+std::shared_ptr<TensorOp> MagphaseOperation::Build(){
+
+    return std::make_shared<MagphaseOp>(power_);
+}
+
+}  // namespace audio
 }  // namespace dataset
 }  // namespace mindspore
