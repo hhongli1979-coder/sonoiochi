@@ -135,6 +135,9 @@ class Range(Cell):
     Outputs:
         Tensor, the dtype is int if the dtype of `start`, `limit` and `delta` all are int. Otherwise, dtype is float.
 
+    Raises:
+        ValueError: If `delta` is equal to 0.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -360,7 +363,7 @@ class DiGamma(Cell):
             for i in range(8):
                 num = num - k_lanczos_coefficients[i] / ((z + i + 1) * (z + i + 1))
                 denom = denom + k_lanczos_coefficients[i] / (z + i + 1)
-            return  num, denom
+            return num, denom
         num, denom = _calculate_num_denom(z, self.k_base_lanczos_coeff, self.k_lanczos_coefficients)
 
         t = z + self.lanczos_gamma_plus_one_half
@@ -840,6 +843,7 @@ class MatMul(Cell):
         TypeError: If `transpose_x1` or `transpose_x2` is not a bool.
         ValueError: If the column of matrix dimensions of `input_x1` is not equal to
                     the row of matrix dimensions of `input_x2`.
+
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

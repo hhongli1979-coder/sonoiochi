@@ -72,7 +72,7 @@ def _get_prefix_and_index(cells):
     return prefix, index
 
 
-class _CellListBase():
+class _CellListBase:
     """
     An interface for base the cell as list.
 

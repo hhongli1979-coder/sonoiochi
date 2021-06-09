@@ -235,6 +235,8 @@ class SSIM(Cell):
         TypeError: If `filter_size` is not an int.
         ValueError: If `max_val` or `filter_sigma` is less than or equal to 0.
         ValueError: If `filter_size` is less than 0.
+        TypeError: If `img1` is neither float32 nor float16.
+        ValueError: if the dimension of `img1` is not equal to 4.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -330,6 +332,7 @@ class MSSSIM(Cell):
         ValueError: If `max_val` or `filter_sigma` is less than or equal to 0.
         ValueError: If `filter_size` is less than 0.
         ValueError: If length of shape of `img1` or `img2` is not equal to 4.
+        TypeError: If the type `img1` is not float64, float32, float16 or uint8.
 
     Supported Platforms:
         ``Ascend``
@@ -512,6 +515,7 @@ class CentralCrop(Cell):
     Raises:
         TypeError: If `central_fraction` is not a float.
         ValueError: If `central_fraction` is not in range (0, 1.0].
+        ValueError: If the rank of input image is neither 3 or 4.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

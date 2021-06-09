@@ -33,6 +33,7 @@ __all__ = ['LSTM', 'LSTMCell']
 
 @constexpr
 def _create_sequence_length(shape):
+    """create sequence length"""
     num_step, batch_size, _ = shape
     sequence_length = Tensor(np.ones(batch_size, np.int32) * num_step, mstype.int32)
     return sequence_length
@@ -40,11 +41,13 @@ def _create_sequence_length(shape):
 
 @constexpr
 def _check_input_dtype(input_dtype, param_name, allow_dtypes, cls_name):
+    """check input dtype"""
     validator.check_type_name(param_name, input_dtype, allow_dtypes, cls_name)
 
 
 @constexpr
 def _check_input_3d(input_shape, param_name, func_name):
+    """check if the length of input shape is equal to 3"""
     if len(input_shape) != 3:
         raise ValueError(f"{func_name} {param_name} should be 3d, but got shape {input_shape}")
 
