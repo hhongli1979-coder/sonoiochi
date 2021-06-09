@@ -214,7 +214,7 @@ def transformer_infer_ppl(config, dataset):
     tfm_infer = TransformerInferPPLCell(config=config)
     tfm_infer.init_parameters_data()
 
-    parameter_dict = load_checkpoint(config.existed_ckpt)
+    parameter_dict = load_checkpoint(config.checkpoint_file_path)
     load_param_into_net(tfm_infer, parameter_dict)
 
     model = Model(tfm_infer)
