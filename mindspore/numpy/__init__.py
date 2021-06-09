@@ -42,7 +42,7 @@ from .array_creations import (array, asarray, asfarray, ones, zeros, full, arang
                               hanning, bartlett, blackman, triu_indices, tril_indices,
                               triu_indices_from, tril_indices_from, histogram_bin_edges, pad)
 from .dtypes import (int_, int8, int16, int32, int64, uint, uint8, uint16,
-                     uint32, uint64, float_, float16, float32, float64, bool_, inf, nan, pi,
+                     uint32, uint64, float_, float16, float32, float64, bool_, inf, nan, pi, e, euler_gamma,
                      numeric_types, PINF, NINF)
 from .math_ops import (mean, inner, add, subtract, multiply, divide, true_divide, power,
                        dot, outer, tensordot, absolute, std, var, average, minimum,
