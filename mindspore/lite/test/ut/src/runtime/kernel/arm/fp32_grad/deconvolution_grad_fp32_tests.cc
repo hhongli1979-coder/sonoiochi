@@ -417,7 +417,7 @@ TEST_F(TestDeConvolutionGradFp32, DeConvFp32Dilation2Group3Stride1FilterGrad) {
   ASSERT_NE(kernel, nullptr);
   auto ret = kernel->Init();
   EXPECT_EQ(0, ret);
-   kernel->AllocWorkspace();
+  kernel->AllocWorkspace();
 
   // warm up loop
   for (int i = 0; i < 3; i++) {

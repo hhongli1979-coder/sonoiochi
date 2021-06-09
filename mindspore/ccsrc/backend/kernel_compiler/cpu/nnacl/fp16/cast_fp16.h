@@ -47,7 +47,7 @@ inline void Float16ToInt64(const float16_t *input, int64_t *output, int number) 
 }
 
 #ifdef ENABLE_ARM64
-inline void Float32ToFloat16(const float * __restrict input, float16_t * __restrict output, int number) {
+inline void Float32ToFloat16(const float *__restrict input, float16_t *__restrict output, int number) {
   int count = (number & ~7);
   int i = 0;
   for (; i < count; i += 8) {
@@ -63,7 +63,7 @@ inline void Float32ToFloat16(const float * __restrict input, float16_t * __restr
   }
 }
 
-inline void Float16ToFloat32(const float16_t * __restrict input, float * __restrict output, int number) {
+inline void Float16ToFloat32(const float16_t *__restrict input, float *__restrict output, int number) {
   int count = number & ~7;
   int i = 0;
   for (; i < count; i += 8) {

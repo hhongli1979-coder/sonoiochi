@@ -41,13 +41,13 @@ void backwardAllFp16(const float16_t *restrict in, const float16_t *restrict yt,
     }
   }
   float N = (float)size;
-   for (int i = 0; i < size; i++) {
+  for (int i = 0; i < size; i++) {
     for (int c = 0; c < ch; c++) {
-    // dx_2
+      // dx_2
       int ix = i * ch + c;
       float16_t x_hat = (in[ix] - mean[c]) * invar[c];
       float16_t dx_hat = yt[ix] * scale[c];
-      dx[ix] = (float16_t)((float)((invar[c]) * (N * dx_hat - dxhat_sum[c] - x_hat * dxhathat_sum[c]))/N);
+      dx[ix] = (float16_t)((float)((invar[c]) * (N * dx_hat - dxhat_sum[c] - x_hat * dxhathat_sum[c])) / N);
     }
   }
 }
@@ -80,7 +80,7 @@ void backwardP2Fp16(const float16_t *restrict in, const float16_t *restrict yt, 
       int ix = i * ch + c;
       float x_hat = (float)((in[ix] - mean[c]) * invar[c]);
       float dx_hat = (float)(yt[ix] * scale[c]);
-      dx[ix] = (float16_t)(((float)(invar[c]) * (N * dx_hat - dxhat_sum[c] - x_hat * dxhathat_sum[c]))/N);
+      dx[ix] = (float16_t)(((float)(invar[c]) * (N * dx_hat - dxhat_sum[c] - x_hat * dxhathat_sum[c])) / N);
     }
   }
 }

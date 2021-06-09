@@ -72,17 +72,15 @@ class Rescaler : public mindspore::session::TrainLoopCallBack {
 
 class Measurement : public mindspore::session::TrainLoopCallBack {
  public:
-  explicit Measurement(unsigned int epochs) {
-    epochs_ = epochs;
-    time_avg_ = std::chrono::duration<double, std::milli>(0);
-  }
+  explicit Measurement(unsigned int epochs)
+      : epochs_(epochs), time_avg_(std::chrono::duration<double, std::milli>(0)) {}
   ~Measurement() override = default;
   void EpochBegin(const mindspore::session::TrainLoopCallBackData &cb_data) override {
     start_time_ = std::chrono::high_resolution_clock::now();
   }
   int EpochEnd(const mindspore::session::TrainLoopCallBackData &cb_data) override {
     end_time_ = std::chrono::high_resolution_clock::now();
-    auto time = std::chrono::duration<double, std::milli>(end_time_-start_time_);
+    auto time = std::chrono::duration<double, std::milli>(end_time_ - start_time_);
     time_avg_ += time;
     return mindspore::session::RET_CONTINUE;
   }
@@ -217,7 +215,8 @@ int NetRunner::TrainLoop() {
   } else {
     struct mindspore::lite::StepLRLambda step_lr_lambda(1, kGammaFactor);
     mindspore::lite::LRScheduler step_lr_sched(mindspore::lite::StepLRLambda, static_cast<void *>(&step_lr_lambda), 1);
-    loop_->Train(epochs_, train_ds_.get(), std::vector<TrainLoopCallBack *>{&rescale, &lm, &cs, &am, &step_lr_sched, &measure});
+    loop_->Train(epochs_, train_ds_.get(),
+                 std::vector<TrainLoopCallBack *>{&rescale, &lm, &cs, &am, &step_lr_sched, &measure});
   }
 
   return 0;

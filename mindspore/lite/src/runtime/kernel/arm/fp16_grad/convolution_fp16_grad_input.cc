@@ -64,12 +64,12 @@ int ConvolutionGradInputCPUKernelFp16::ReSize() {
                     (conv_param->stride_w_ == 1) && (conv_param->group_ == 1)
                   ? false
                   : true;
-  
+
   do_dw_ = (conv_param->output_channel_ == conv_param->group_) &&
-              (conv_param->input_channel_ == conv_param->output_channel_) && (conv_param->dilation_h_ == 1) &&
-              (conv_param->dilation_w_ == 1)
-            ? true
-            : false;
+               (conv_param->input_channel_ == conv_param->output_channel_) && (conv_param->dilation_h_ == 1) &&
+               (conv_param->dilation_w_ == 1)
+             ? true
+             : false;
   return RET_OK;
 }
 
@@ -114,10 +114,9 @@ int ConvolutionGradInputCPUKernelFp16::Execute(int task_id) {
     count = MSMIN(stride, groups - stride * task_id);
     count = (count < 0) ? 0 : count;
     start = stride * task_id;
-    end = start + count;
     for (i = 0; i < batch; ++i) {
       ConvDwInputGradFp16(dy_addr + (i * groups) * m * k, w_addr, dx_addr + (i * groups) * in_h * in_w, start, count,
-                      conv_param);
+                          conv_param);
     }
     return RET_OK;
   }

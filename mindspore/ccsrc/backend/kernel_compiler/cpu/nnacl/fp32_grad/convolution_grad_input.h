@@ -24,8 +24,7 @@
 extern "C" {
 #endif
 
-int ConvDwInputGrad(const float *dy, const float *w, float *dx, int start, int count,
-                     const ConvParameter *conv_param);
+int ConvDwInputGrad(const float *dy, const float *w, float *dx, int start, int count, const ConvParameter *conv_param);
 #ifdef __cplusplus
 }
 #endif

@@ -199,7 +199,7 @@ TEST_F(TestConvolutionGradFp32, ConvFp32InputGrad) {
   ASSERT_NE(kernel, nullptr);
   auto ret = kernel->Init();
   EXPECT_EQ(0, ret);
-   kernel->AllocWorkspace();
+  kernel->AllocWorkspace();
   // warm up loop
   for (int i = 0; i < 3; i++) {
     kernel->Run();

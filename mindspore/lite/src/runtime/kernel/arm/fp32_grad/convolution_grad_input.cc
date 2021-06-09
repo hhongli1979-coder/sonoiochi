@@ -115,7 +115,6 @@ int ConvolutionGradInputCPUKernel::Execute(int task_id) {
     count = MSMIN(stride, groups - stride * task_id);
     count = (count < 0) ? 0 : count;
     start = stride * task_id;
-    end = start + count;
     for (i = 0; i < batch; ++i) {
       ConvDwInputGrad(dy_addr + (i * groups) * m * k, w_addr, dx_addr + (i * groups) * in_h * in_w, start, count,
                       conv_param);

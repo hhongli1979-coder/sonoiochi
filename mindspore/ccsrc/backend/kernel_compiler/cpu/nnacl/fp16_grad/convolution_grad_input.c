@@ -19,9 +19,8 @@
 #include <arm_neon.h>
 #endif
 
-
 int ConvDwInputGradFp16(const float16_t *dy, const float16_t *w, float16_t *dx, int start, int count,
-                     const ConvParameter *conv_param) {
+                        const ConvParameter *conv_param) {
   int in_h = conv_param->input_h_;
   int in_w = conv_param->input_w_;
   int out_w = conv_param->output_w_;
@@ -51,8 +50,8 @@ int ConvDwInputGradFp16(const float16_t *dy, const float16_t *w, float16_t *dx, 
       int output_row = (si) / out_w;
       int output_col = (si) % out_w;
       for (int k = 0; k < k_spatial; k++) {
-      int row_stride_offset = output_row * conv_param->stride_h_;
-      int col_stride_offset = output_col * conv_param->stride_w_;
+        int row_stride_offset = output_row * conv_param->stride_h_;
+        int col_stride_offset = output_col * conv_param->stride_w_;
         int kernel_row = k / k_w;
         int kernel_col = k % k_w;
         int input_row = -conv_param->pad_u_ + kernel_row * conv_param->dilation_h_ + row_stride_offset;
