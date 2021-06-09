@@ -26,63 +26,117 @@ namespace dataset {
 using uchar = unsigned char;
 using dsize_t = int64_t;
 
-// Target devices to perform map operation
-enum class MapTargetDevice { kCpu, kGpu, kAscend310 };
+/// \brief Target devices to perform map operation.
+enum class MapTargetDevice {
+  kCpu,       ///< CPU Device.
+  kGpu,       ///< Gpu Device.
+  kAscend310  ///< Ascend310 Device.
+};
 
-// Possible dataset types for holding the data and client type
-enum class DatasetType { kUnknown, kArrow, kTf };
+/// \brief The initial type of tensor implementation.
+enum class TensorImpl {
+  kNone,      ///< None type tensor.
+  kFlexible,  ///< Flexible type tensor, can be converted to any type.
+  kCv,        ///< CV type tensor.
+  kNP         ///< Numpy type tensor.
+};
 
-// Possible flavours of Tensor implementations
-enum class TensorImpl { kNone, kFlexible, kCv, kNP };
+/// \brief The mode for shuffling data.
+enum class ShuffleMode {
+  kFalse = 0,   ///< No shuffling is performed.
+  kFiles = 1,   ///< Shuffle files only.
+  kGlobal = 2,  ///< Shuffle both the files and samples.
+  kInfile = 3   ///< Shuffle data within each file.
+};
 
-// Possible values for shuffle
-enum class ShuffleMode { kFalse = 0, kFiles = 1, kGlobal = 2, kInfile = 3 };
+/// \brief The method of padding.
+enum class BorderType {
+  kConstant = 0,  ///< Fills the border with constant values.
+  kEdge = 1,      ///< Fills the border with the last value on the edge.
+  kReflect = 2,   ///< Reflects the values on the edge omitting the last value of edge.
+  kSymmetric = 3  ///< Reflects the values on the edge repeating the last value of edge.
+};
 
-// Possible values for Border types
-enum class BorderType { kConstant = 0, kEdge = 1, kReflect = 2, kSymmetric = 3 };
+/// \brief Possible options for Image format types in a batch.
+enum class ImageBatchFormat {
+  kNHWC = 0,  ///< Indicate the input batch is of NHWC format.
+  kNCHW = 1   ///< Indicate the input batch is of NCHW format.
+};
 
-// Possible values for Image format types in a batch
-enum class ImageBatchFormat { kNHWC = 0, kNCHW = 1 };
+/// \brief Possible options for Image format types.
+enum class ImageFormat {
+  HWC = 0,  ///< Indicate the input batch is of NHWC format
+  CHW = 1,  ///< Indicate the input batch is of NHWC format
+  HW = 2    ///< Indicate the input batch is of NHWC format
+};
 
-// Possible values for Image format types
-enum class ImageFormat { HWC = 0, CHW = 1, HW = 2 };
+/// \brief Possible options for interpolation method.
+enum class InterpolationMode {
+  kLinear = 0,            ///< Interpolation method is linear interpolation.
+  kNearestNeighbour = 1,  ///< Interpolation method is nearest-neighbor interpolation.
+  kCubic = 2,             ///< Interpolation method is bicubic interpolation.
+  kArea = 3,              ///< Interpolation method is pixel area interpolation.
+  kCubicPil = 4           ///< Interpolation method is bicubic interpolation like implemented in pillow.
+};
 
-// Possible interpolation modes
-enum class InterpolationMode { kLinear = 0, kNearestNeighbour = 1, kCubic = 2, kArea = 3, kCubicPil = 4 };
+/// \brief Possible tokenize modes for JiebaTokenizer.
+enum class JiebaMode {
+  kMix = 0,  ///< Tokenize with MPSegment algorithm.
+  kMp = 1,   ///< Tokenize with Hiddel Markov Model Segment algorithm.
+  kHmm = 2   ///< Tokenize with a mix of MPSegment and HMMSegment algorithm.
+};
 
-// Possible JiebaMode modes
-enum class JiebaMode { kMix = 0, kMp = 1, kHmm = 2 };
+/// \brief Possible options for SPieceTokenizerOutType.
+enum class SPieceTokenizerOutType {
+  kString = 0,  ///< Output of sentencepiece tokenizer is string type.
+  kInt = 1      ///< Output of sentencepiece tokenizer is int type.
+};
 
-// Possible values for SPieceTokenizerOutType
-enum class SPieceTokenizerOutType { kString = 0, kInt = 1 };
+/// \brief Possible options for SPieceTokenizerLoadType.
+enum class SPieceTokenizerLoadType {
+  kFile = 0,  ///< Load sentencepiece tokenizer from local sentencepiece vocab file.
+  kModel = 1  ///< Load sentencepiece tokenizer from sentencepiece vocab instance.
+};
 
-// Possible values for SPieceTokenizerLoadType
-enum class SPieceTokenizerLoadType { kFile = 0, kModel = 1 };
+/// \brief Type options for SentencePiece Model.
+enum class SentencePieceModel {
+  kUnigram = 0,  ///< Based on Unigram model.
+  kBpe = 1,      ///< Based on Byte Pair Encoding (BPE) model.
+  kChar = 2,     ///< Based on Char model.
+  kWord = 3      ///< Based on Word model.
+};
 
-// Possible values for SentencePieceModel
-enum class SentencePieceModel { kUnigram = 0, kBpe = 1, kChar = 2, kWord = 3 };
-
-// Possible values for NormalizeForm
+/// \brief Possible options to specify a specific normalize mode.
 enum class NormalizeForm {
-  kNone = 0,
-  kNfc,
-  kNfkc,
-  kNfd,
-  kNfkd,
+  kNone = 0,  ///< Do nothing for input string tensor.
+  kNfc,       ///< Normalize with Normalization Form C.
+  kNfkc,      ///< Normalize with Normalization Form KC.
+  kNfd,       ///< Normalize with Normalization Form D.
+  kNfkd,      ///< Normalize with Normalization Form KD.
 };
 
-// Possible values for Mask
+/// \brief Possible options for Mask.
 enum class RelationalOp {
-  kEqual = 0,     // ==
-  kNotEqual,      // !=
-  kLess,          // <
-  kLessEqual,     // <=
-  kGreater,       // >
-  kGreaterEqual,  // >=
+  kEqual = 0,     ///< equal to `==`
+  kNotEqual,      ///< equal to `!=`
+  kLess,          ///< equal to `<`
+  kLessEqual,     ///< equal to `<=`
+  kGreater,       ///< equal to `>`
+  kGreaterEqual,  ///< equal to `>=`
 };
 
-// Possible values for SamplingStrategy
-enum class SamplingStrategy { kRandom = 0, kEdgeWeight = 1 };
+/// \brief Possible options for SamplingStrategy.
+enum class SamplingStrategy {
+  kRandom = 0,     ///< Random sampling with replacement.
+  kEdgeWeight = 1  ///< Sampling with edge weight as probability.
+};
+
+/// \brief Possible values for output format in get all neighbors function of gnn dataset
+enum class OutputFormat {
+  kNormal = 0,  ///< Normal format>
+  kCoo = 1,     ///< COO format>
+  kCsr = 2      ///< CSR format>
+};
 
 // convenience functions for 32bit int bitmask
 inline bool BitTest(uint32_t bits, uint32_t bitMask) { return (bits & bitMask) == bitMask; }
@@ -100,16 +154,20 @@ constexpr uint32_t kCfgRowsPerBuffer = 1;
 constexpr uint32_t kCfgParallelWorkers = 8;
 constexpr uint32_t kCfgWorkerConnectorSize = 16;
 constexpr uint32_t kCfgOpConnectorSize = 16;
+constexpr uint32_t kCfgSendingBatch = 0;
 constexpr int32_t kCfgDefaultRankId = -1;
 constexpr uint32_t kCfgDefaultSeed = std::mt19937::default_seed;
-constexpr uint32_t kCfgMonitorSamplingInterval = 10;
-constexpr uint32_t kCfgCallbackTimeout = 60;  // timeout value for callback in seconds
+constexpr uint32_t kCfgMonitorSamplingInterval = 1000;  // timeout value for sampling interval in milliseconds
+constexpr uint32_t kCfgCallbackTimeout = 60;            // timeout value for callback in seconds
 constexpr int32_t kCfgDefaultCachePort = 50052;
 constexpr char kCfgDefaultCacheHost[] = "127.0.0.1";
 constexpr int32_t kDftPrefetchSize = 20;
 constexpr int32_t kDftNumConnections = 12;
 constexpr int32_t kDftAutoNumWorkers = false;
 constexpr char kDftMetaColumnPrefix[] = "_meta-";
+constexpr int32_t kDecimal = 10;  // used in strtol() to convert a string value according to decimal numeral system
+constexpr int32_t kMinLegalPort = 1025;
+constexpr int32_t kMaxLegalPort = 65535;
 
 // Invalid OpenCV type should not be from 0 to 7 (opencv4/opencv2/core/hal/interface.h)
 constexpr uint8_t kCVInvalidType = 255;

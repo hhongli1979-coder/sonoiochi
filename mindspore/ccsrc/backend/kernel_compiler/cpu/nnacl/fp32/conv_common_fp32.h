@@ -25,6 +25,11 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+typedef void (*Row2ColMajorFuncPtr)(const float *src_ptr, float *dst_ptr, size_t row, size_t col);
+#ifdef ENABLE_ARM64
+typedef void (*MatmulFloatOptFuncPtr)(const float *a, const float *b, float *c, const float *bias, int act_type,
+                                      int depth, int row, int col, size_t stride, size_t write_mode);
+#endif
 
 // fp32 convolution common (im2col+gemm)
 void ConvFp32(const float *input_data, float *packed_input, const float *packed_weight, const float *bias_data,
@@ -42,7 +47,6 @@ void SWBorder(float *dst, const float *src, const float *weight, const float *bi
 
 void ConvSWFp32(const float *input_data, const float *packed_weight, const float *bias_data, float *output_data,
                 int task_id, ConvParameter *conv_param, SlidingWindowParam *sw_param);
-
 void SWCenter(float *dst, const float *src, const float *weight, const float *bias, int height, int width, int kernel_h,
               int kernel_w, bool is_relu, bool is_relu6, SlidingWindowParam *sw_param);
 

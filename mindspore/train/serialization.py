@@ -42,6 +42,7 @@ from mindspore._checkparam import check_input_data, Validator
 from mindspore.compression.export import quant_export
 from mindspore.parallel._tensor import _load_tensor
 from mindspore.parallel._utils import _infer_rank_list, _remove_repeated_slices
+from mindspore.communication.management import get_rank, get_group_size
 from .._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file
 
 
@@ -70,17 +71,17 @@ def _special_process_par(par, new_par):
     """
     par_shape_len = len(par.data.shape)
     new_par_shape_len = len(new_par.data.shape)
-    delta_len = new_par_shape_len - par_shape_len
-    delta_i = 0
-    for delta_i in range(delta_len):
-        if new_par.data.shape[par_shape_len + delta_i] != 1:
-            break
-    if delta_i == delta_len - 1:
-        new_val = new_par.data.asnumpy()
-        new_val = new_val.reshape(par.data.shape)
-        par.set_data(Tensor(new_val, par.data.dtype))
-        return True
-    return False
+    if new_par_shape_len <= par_shape_len:
+        return False
+
+    for i in range(new_par_shape_len - par_shape_len):
+        if new_par.data.shape[par_shape_len + i] != 1:
+            return False
+
+    new_val = new_par.data.asnumpy()
+    new_val = new_val.reshape(par.data.shape)
+    par.set_data(Tensor(new_val, par.data.dtype))
+    return True
 
 
 def _update_param(param, new_param, strict_load):
@@ -208,6 +209,12 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=F
     Raises:
         TypeError: If the parameter save_obj is not `nn.Cell` or list type. And if the parameter
                    `integrated_save` and `async_save` are not bool type.
+
+    Examples:
+        >>> from mindspore import save_checkpoint
+        >>>
+        >>> net = Net()
+        >>> save_checkpoint(net, "lenet.ckpt")
     """
 
     if not isinstance(save_obj, nn.Cell) and not isinstance(save_obj, list):
@@ -500,6 +507,8 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
     logger.info("Loading parameters into net is finished.")
     if param_not_load:
         logger.warning("{} parameters in the net are not loaded.".format(len(param_not_load)))
+        for param_name in param_not_load:
+            logger.warning("{} is not loaded.".format(param_name))
     return param_not_load
 
 
@@ -558,7 +567,7 @@ def _get_merged_param_data(net, param_name, param_data, integrated_save):
         Tensor, the combined tensor which with the whole data value.
     """
     from mindspore.parallel._cell_wrapper import get_allgather_cell
-    from mindspore.parallel._tensor import _reshape_param_data, _reshape_param_data_with_weight
+    from mindspore.parallel._tensor import _reshape_param_data
     layout = net.parameter_layout_dict[param_name]
     if len(layout) < 6:
         logger.info("layout dict does not contain the key %s", param_name)
@@ -566,43 +575,38 @@ def _get_merged_param_data(net, param_name, param_data, integrated_save):
 
     dev_mat = layout[0]
     tensor_map = layout[1]
-    field_size = layout[3]
     uniform_split = layout[4]
     opt_shard_group = layout[5]
 
     allgather_net = None
+    mp_weight = False
+    for dim in tensor_map:
+        if dim != -1:
+            mp_weight = True
+            break
     if param_name in net.parallel_parameter_merge_net_dict:
         allgather_net = net.parallel_parameter_merge_net_dict[param_name]
     else:
         logger.info("need to create allgather net for %s", param_name)
-
-    if integrated_save:
-        if uniform_split == 0:
-            raise RuntimeError("Integrated save checkpoint only support uniform split tensor now.")
-        # while any dim is not equal to -1, means param is split and needs to be merged
-        # pipeline parallel need to be supported here later
-        for dim in tensor_map:
-            if dim != -1:
-                if allgather_net is None:
-                    if opt_shard_group:
-                        allgather_net = get_allgather_cell(opt_shard_group, True)
-                    else:
-                        allgather_net = get_allgather_cell(opt_shard_group, False)
-                    net.parallel_parameter_merge_net_dict[param_name] = allgather_net
-                param_data = allgather_net(param_data)
-                if field_size:
-                    return _reshape_param_data_with_weight(param_data, dev_mat, field_size)
-                return _reshape_param_data(param_data, dev_mat, tensor_map)
-        if opt_shard_group:
-            if allgather_net is None:
+        if integrated_save:
+            if uniform_split == 0:
+                raise RuntimeError("Integrated save checkpoint only support uniform split tensor now.")
+            # while any dim is not equal to -1, means param is split and needs to be merged
+            # pipeline parallel need to be supported here later
+            if mp_weight:
+                if opt_shard_group:
+                    allgather_net = get_allgather_cell(opt_shard_group, True)
+                else:
+                    allgather_net = get_allgather_cell(opt_shard_group, False)
+            elif opt_shard_group:
                 allgather_net = get_allgather_cell(opt_shard_group, False)
-                net.parallel_parameter_merge_net_dict[param_name] = allgather_net
-            param_data = allgather_net(param_data)
-    elif opt_shard_group and context.get_auto_parallel_context("optimizer_weight_shard_integrated_save"):
-        if allgather_net is None:
+        elif opt_shard_group and context.get_auto_parallel_context("optimizer_weight_shard_aggregated_save"):
             allgather_net = get_allgather_cell(opt_shard_group, False)
-            net.parallel_parameter_merge_net_dict[param_name] = allgather_net
+        net.parallel_parameter_merge_net_dict[param_name] = allgather_net
+    if allgather_net:
         param_data = allgather_net(param_data)
+    if mp_weight and integrated_save:
+        param_data = _reshape_param_data(param_data, dev_mat, tensor_map)
     return param_data
 
 
@@ -635,8 +639,8 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
     """
     Export the MindSpore prediction model to a file in the specified format.
 
-    Notes:
-        When exporting to AIR format, the size of a single tensor can not exceed 2GB.
+    Note:
+        When exporting to AIR、ONNX format, the size of a single tensor can not exceed 2GB.
 
     Args:
         net (Cell): MindSpore network.
@@ -660,6 +664,14 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
               Default: 127.5.
             - std_dev: The variance of input data after preprocessing, used for quantizing the first layer of network.
               Default: 127.5.
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import export, Tensor
+        >>>
+        >>> net = LeNet()
+        >>> input = Tensor(np.ones([1, 1, 32, 32]).astype(np.float32))
+        >>> export(net, Tensor(input), file_name='lenet', file_format='MINDIR')
     """
     logger.info("exporting model file:%s format:%s.", file_name, file_format)
     check_input_data(*inputs, data_class=Tensor)
@@ -1235,6 +1247,19 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
             param_unique_strategy = _remove_repeated_slices(train_strategy[param.name])
             _param_unique_strategy = _convert_to_layout(param.name, param_unique_strategy)
             split_param = _merge_and_split(sliced_params, _param_unique_strategy, predict_strategy)
+        opt_shard_group = predict_strategy[param.name][5]
+        if opt_shard_group:
+            data = split_param.data.asnumpy()
+            rank = get_rank(opt_shard_group)
+            size = get_group_size(opt_shard_group)
+            try:
+                data_slice = np.split(data, size)[rank]
+            except BaseException as e:
+                logger.error("Failed to load opt shard slice in load distributed checkpoint for {}. Data shape is {}"
+                             " and group is {}".format(param.name, split_param.data.shape, opt_shard_group))
+                raise RuntimeError(e.__str__())
+            split_param = Parameter(Tensor(data_slice), param.name,
+                                    split_param.requires_grad, split_param.layerwise_parallel)
         param_dict[param.name] = split_param
 
     if param_not_in_strategy:

@@ -17,11 +17,10 @@
 #include "src/runtime/kernel/arm/fp16/activation_fp16.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
 #include "src/runtime/kernel/arm/fp16/common_fp16.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -83,7 +82,7 @@ int ActivationFp16CPUKernel::DoActivation(int task_id) {
   return error_code;
 }
 
-int ActivationFp16Run(void *cdata, int task_id) {
+int ActivationFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto activation_kernel = reinterpret_cast<ActivationFp16CPUKernel *>(cdata);
   auto error_code = activation_kernel->DoActivation(task_id);
   if (error_code != RET_OK) {
@@ -100,8 +99,8 @@ int ActivationFp16CPUKernel::Run() {
   fp16_input_ = reinterpret_cast<float16_t *>(input_tensor->data_c());
   fp16_output_ = reinterpret_cast<float16_t *>(output_tensor->data_c());
 
-  int error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_,
-                                  ActivationFp16Run, this, thread_count_);
+  int error_code = static_cast<const lite::InnerContext *>(this->context_)
+                     ->thread_pool_->ParallelLaunch(ActivationFp16Run, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Activation function error error_code[" << error_code << "]";
     return RET_ERROR;
@@ -110,5 +109,34 @@ int ActivationFp16CPUKernel::Run() {
   return RET_OK;
 }
 
-REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_Activation, LiteKernelCreator<ActivationFp16CPUKernel>)
+/* creator func */
+kernel::InnerKernel *CpuActivationFp16KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                    const std::vector<lite::Tensor *> &outputs,
+                                                    OpParameter *opParameter, const lite::Context *ctx,
+                                                    const kernel::KernelKey &desc) {
+  MS_ASSERT(opParameter != nullptr);
+  MS_ASSERT(desc.type == schema::PrimitiveType_Activation);
+
+  auto act_param = reinterpret_cast<ActivationParameter *>(opParameter);
+  auto type = act_param->type_;
+  if (type != schema::ActivationType_RELU && type != schema::ActivationType_RELU6 &&
+      type != schema::ActivationType_LEAKY_RELU && type != schema::ActivationType_SIGMOID &&
+      type != schema::ActivationType_TANH && type != schema::ActivationType_HSWISH &&
+      type != schema::ActivationType_SWISH && type != schema::ActivationType_HARD_TANH) {
+    MS_LOG(ERROR) << "Activation fp16 not support type: " << type;
+    return nullptr;
+  }
+
+  kernel::InnerKernel *kernel = nullptr;
+  kernel = new (std::nothrow)
+    kernel::ActivationFp16CPUKernel(opParameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
+  if (kernel == nullptr) {
+    MS_LOG(DEBUG) << "Create activation fp16 kernel failed.";
+    free(opParameter);
+    return nullptr;
+  }
+  return kernel;
+}
+
+REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_Activation, CpuActivationFp16KernelCreator)
 }  // namespace mindspore::kernel

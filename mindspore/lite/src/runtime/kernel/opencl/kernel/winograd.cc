@@ -23,7 +23,6 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
-
 namespace {
 void Align(const std::vector<int> &global, const std::vector<int> &local, cl::NDRange *global_range,
            cl::NDRange *local_range) {
@@ -76,7 +75,6 @@ std::vector<float> GenerateWinogradFilter(void *src, TypeId dtype, size_t CO, si
   return dst;
 }
 #endif
-
 }  // namespace
 
 void WinogradOpenCLKernel::BuildKernel() {
@@ -114,7 +112,7 @@ void WinogradOpenCLKernel::InitFilter() {
   auto winograd_filter = GenerateWinogradFilter(src_filter_data, filter_tensor->data_type(), CO_, CI_);
   void *src_data = winograd_filter.data();
 #else
-  std::unique_ptr<float[]> winograd_filter(new float[CO_ * 6 * 6 * CI_]);
+  auto winograd_filter = std::make_unique<float[]>(CO_ * 6 * 6 * CI_);
   WinogradWeightTransform(reinterpret_cast<const float *>(src_filter_data),
                           reinterpret_cast<float *>(winograd_filter.get()), nullptr, Gt, 1, 6, 3, CI_, CO_, false);
 
@@ -162,7 +160,8 @@ void WinogradOpenCLKernel::SetConstArgs() {
   ocl_runtime_->SetKernelArg(kernel_4x4to36_, arg_cn++, winograd_mem0_);
   ocl_runtime_->SetKernelArg(kernel_4x4to36_, arg_cn++, input_shape);
   ocl_runtime_->SetKernelArg(kernel_4x4to36_, arg_cn++, TILE_HW_);
-  ocl_runtime_->SetKernelArg(kernel_4x4to36_, arg_cn, param_->pad_u_);
+  ocl_runtime_->SetKernelArg(kernel_4x4to36_, arg_cn++, param_->pad_u_);
+  ocl_runtime_->SetKernelArg(kernel_4x4to36_, arg_cn, param_->pad_l_);
 
   arg_cn = 0;
   ocl_runtime_->SetKernelArg(kernel_, arg_cn++, winograd_mem0_);

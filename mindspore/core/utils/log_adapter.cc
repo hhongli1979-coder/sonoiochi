@@ -28,11 +28,11 @@ namespace mindspore {
 #define google mindspore_private
 static std::string GetProcName() {
 #if defined(__APPLE__) || defined(__FreeBSD__)
-  const char *appname = getprogname();
+  const std::string appname = getprogname();
 #elif defined(_GNU_SOURCE)
-  const char *appname = program_invocation_name;
+  const std::string appname = program_invocation_name;
 #else
-  const char *appname = "?";
+  const std::string appname = "?";
 #endif
   // some times, the appname is an absolute path, its too long
   std::string app_name(appname);
@@ -76,7 +76,7 @@ static int GetGlogLevel(MsLogLevel level) {
 }
 
 // get threshold level
-static int GetThresholdLevel(std::string threshold) {
+static int GetThresholdLevel(const std::string &threshold) {
   if (threshold.empty()) {
     return google::GLOG_WARNING;
   } else if (threshold == std::to_string(DEBUG) || threshold == std::to_string(INFO)) {
@@ -166,7 +166,7 @@ static std::string GetEnv(const std::string &envvar) {
   return std::string(value);
 }
 
-enum LogConfigToken {
+enum class LogConfigToken : size_t {
   INVALID,      // indicate invalid token
   LEFT_BRACE,   // '{'
   RIGHT_BRACE,  // '}'
@@ -178,7 +178,7 @@ enum LogConfigToken {
   NUM_LOG_CFG_TOKENS
 };
 
-static const char *g_tok_names[NUM_LOG_CFG_TOKENS] = {
+static const char *g_tok_names[static_cast<size_t>(LogConfigToken::NUM_LOG_CFG_TOKENS)] = {
   "invalid",        // indicate invalid token
   "{",              // '{'
   "}",              // '}'
@@ -195,10 +195,7 @@ static inline bool IsDigit(char ch) { return ch >= '0' && ch <= '9'; }
 
 class LogConfigLexer {
  public:
-  explicit LogConfigLexer(const std::string &text) : buffer_(text) {
-    cur_idx_ = 0;
-    cur_token_ = LogConfigToken::INVALID;
-  }
+  explicit LogConfigLexer(const std::string &text) : buffer_(text), cur_idx_(0) {}
   ~LogConfigLexer() = default;
 
   // skip white space, and return the first char after white space
@@ -272,9 +269,6 @@ class LogConfigLexer {
  private:
   std::string buffer_;
   size_t cur_idx_;
-
-  LogConfigToken cur_token_;
-  std::string cur_text_;
 };
 
 class LogConfigParser {
@@ -282,10 +276,11 @@ class LogConfigParser {
   explicit LogConfigParser(const std::string &cfg) : lexer(cfg) {}
   ~LogConfigParser() = default;
 
-  bool Expect(LogConfigToken expected, LogConfigToken tok) {
+  bool Expect(LogConfigToken expected, LogConfigToken tok) const {
     if (expected != tok) {
-      MS_LOG(WARNING) << "Parse submodule log configuration text error, expect `" << g_tok_names[expected]
-                      << "`, but got `" << g_tok_names[tok] << "`. The whole configuration will be ignored.";
+      MS_LOG(WARNING) << "Parse submodule log configuration text error, expect `"
+                      << g_tok_names[static_cast<size_t>(expected)] << "`, but got `"
+                      << g_tok_names[static_cast<size_t>(tok)] << "`. The whole configuration will be ignored.";
       return false;
     }
     return true;

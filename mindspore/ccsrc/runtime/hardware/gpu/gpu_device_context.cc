@@ -31,10 +31,17 @@
 #include "common/trans.h"
 #include "utils/context/graph_kernel_flags.h"
 #include "runtime/device/gpu/gpu_bucket.h"
+#include "profiler/device/gpu/gpu_profiling.h"
+#include "profiler/device/gpu/gpu_profiling_utils.h"
+#include "backend/session/kernel_graph.h"
+#include "backend/kernel_compiler/gpu/gpu_kernel.h"
+#include "debug/rdr/running_data_recorder.h"
 
 namespace mindspore {
 namespace device {
 namespace gpu {
+using KernelGraph = mindspore::session::KernelGraph;
+
 static thread_local bool cur_thread_device_inited{false};
 
 bool GPUDeviceContext::Initialize() {
@@ -176,10 +183,23 @@ void GPUDeviceContext::OptimizeGraph(const KernelGraphPtr &graph) const {
   // Optimization pass which is irrelevant to device type or format.
   OptimizeGraphWithoutDeviceInfo(graph);
 
+  FormatTransformChecker::GetInstance().CheckSupportFormatTransform(graph);
   SetOperatorInfo(graph->execution_order());
 
   // Optimization pass which is relevant to device type or format.
   OptimizeGraphWithDeviceInfo(graph);
+
+  // Run final optimization.
+  opt::CommonFinalOptimization(graph);
+
+  // Graph kernel fusion optimization
+  if (context::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
+    opt::GraphKernelOptimize(graph);
+    graph->SetExecOrderByDefault();
+  }
+
+  // Assign the stream and insert the send/recv node for all reduce kernel, so must be the last in the optimizer.
+  device::gpu::AssignGpuStream(graph);
 }
 
 void GPUDeviceContext::OptimizeGraphWithoutDeviceInfo(const KernelGraphPtr &graph) const {
@@ -187,13 +207,13 @@ void GPUDeviceContext::OptimizeGraphWithoutDeviceInfo(const KernelGraphPtr &grap
   // Operator fusion optimization.
   FuseOperators(graph);
 
-  device::gpu::AssignGpuStream(graph);
-
   // Update Graph Dynamic Shape Attr.
   UpdateGraphDynamicShapeAttr(NOT_NULL(graph));
 }
 
 void GPUDeviceContext::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph) const {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
   // Graph optimization relevant to device data format
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
@@ -205,7 +225,9 @@ void GPUDeviceContext::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph) 
   pm->AddPass(std::make_shared<opt::InsertFormatTransformOp>());
   pm->AddPass(std::make_shared<opt::RemoveFormatTransformPair>());
   pm->AddPass(std::make_shared<opt::RemoveRedundantFormatTransform>());
-  pm->AddPass(std::make_shared<opt::CudnnInplaceAggregate>());
+  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
+    pm->AddPass(std::make_shared<opt::CudnnInplaceAggregate>());
+  }
   pm->AddPass(std::make_shared<opt::ReluV2Pass>());
   pm->AddPass(std::make_shared<opt::AddReluV2Fusion>());
   pm->AddPass(std::make_shared<opt::AddReluGradV2Fusion>());
@@ -220,6 +242,7 @@ void GPUDeviceContext::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph) 
 void GPUDeviceContext::FuseOperators(const KernelGraphPtr &graph) const {
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
+  pm->AddPass(std::make_shared<opt::MatMulBiasAddFusion>());
   pm->AddPass(std::make_shared<opt::AdamWeightDecayFusion>());
   pm->AddPass(std::make_shared<opt::AdamFusion>());
   pm->AddPass(std::make_shared<opt::ApplyMomentumWeightDecayScaleFusion>());
@@ -232,15 +255,10 @@ void GPUDeviceContext::FuseOperators(const KernelGraphPtr &graph) const {
   pm->AddPass(std::make_shared<opt::ReplaceMomentumCastFusion>());
   pm->AddPass(std::make_shared<opt::ReplaceAddNFusion>());
   pm->AddPass(std::make_shared<opt::PrintReduceFusion>("print_reduce"));
+  pm->AddPass(std::make_shared<opt::BCEWithLogitsLossFusion>());
   optimizer->AddPassManager(pm);
   (void)optimizer->Optimize(graph);
   graph->SetExecOrderByDefault();
-
-  // Graph kernel fusion optimization
-  if (context::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
-    opt::GraphKernelOptimize(graph);
-    graph->SetExecOrderByDefault();
-  }
 }
 
 void GPUDeviceContext::UpdateGraphDynamicShapeAttr(const NotNull<KernelGraphPtr> &graph) const {
@@ -255,6 +273,7 @@ void GPUDeviceContext::UpdateGraphDynamicShapeAttr(const NotNull<KernelGraphPtr>
 
 void GPUDeviceContext::OptimizeSingleOpGraph(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
+  FormatTransformChecker::GetInstance().CheckSupportFormatTransform(graph);
   SetOperatorInfo(graph->execution_order());
 
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
@@ -273,13 +292,91 @@ void GPUDeviceContext::SetOperatorInfo(const std::vector<CNodePtr> &nodes) const
 
 void GPUDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const { CreateGPUKernel(nodes); }
 
-bool GPUDeviceContext::LaunchKernel(KernelMod *kernel_mod, const std::vector<AddressPtr> &inputs,
-                                    const std::vector<AddressPtr> &workspace,
-                                    const std::vector<AddressPtr> &outputs) const {
+void GPUDeviceContext::UpdateKernelDynamicShape(const CNodePtr &kernel) const {
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
+
+  if (session::AnfRuntimeAlgorithm::GetKernelType(kernel) == KernelType::AKG_KERNEL) {
+    MS_LOG(EXCEPTION) << "Akg kernels do not support dynamic shape by now.";
+  }
+
+  kernel::GpuKernel *gpu_kernel = dynamic_cast<kernel::GpuKernel *>(kernel_mod);
+  MS_EXCEPTION_IF_NULL(gpu_kernel);
+  device::DynamicKernelPtr dynamic_kernel = gpu_kernel->DynamicKernel();
+  MS_EXCEPTION_IF_NULL(dynamic_kernel);
+
+  dynamic_kernel->InferShape();
+  dynamic_kernel->UpdateArgs();
+}
+
+bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
+                                    const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
+                                    bool is_dynamic_shape) const {
+  MS_EXCEPTION_IF_NULL(kernel);
   if (!BindDeviceToCurrentThread()) {
     return false;
   }
+
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  const auto &profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
+  MS_EXCEPTION_IF_NULL(profiler_inst);
+  bool ret = true;
+  if (!profiler_inst->GetEnableFlag()) {
+    ret = DoLaunchKernel(kernel_mod, inputs, workspace, outputs);
+  } else {
+    ret = LaunchKernelWithProfiling(kernel, inputs, workspace, outputs);
+  }
+
+  if (!ret) {
+    MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
+    return false;
+  }
+
+  // Processing after execution of dynamic kernel to update output shape.
+  if (is_dynamic_shape) {
+    kernel::GpuKernel *gpu_kernel = dynamic_cast<kernel::GpuKernel *>(kernel_mod);
+    MS_EXCEPTION_IF_NULL(gpu_kernel);
+    gpu_kernel->PostExecute();
+  }
+  return ret;
+}
+
+bool GPUDeviceContext::LaunchKernelWithProfiling(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
+                                                 const std::vector<AddressPtr> &workspace,
+                                                 const std::vector<AddressPtr> &outputs) const {
+  MS_EXCEPTION_IF_NULL(kernel);
+  std::lock_guard<std::mutex> locker(launch_mutex_);
+
+  auto kernel_graph = std::dynamic_pointer_cast<KernelGraph>(kernel->func_graph());
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+
+  auto profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
+  MS_EXCEPTION_IF_NULL(profiler_inst);
+
+  if (profiler::gpu::ProfilingUtils::IsFirstStep(kernel_graph->graph_id())) {
+    profiler::gpu::ProfilingTraceInfo profiling_trace =
+      profiler::gpu::ProfilingUtils::GetProfilingTraceFromEnv(NOT_NULL(kernel_graph.get()));
+    profiler_inst->SetStepTraceOpName(profiling_trace);
+  }
+
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+
+  profiler_inst->OpDataProducerBegin(kernel->fullname_with_scope(), streams_.front());
+  bool ret = DoLaunchKernel(kernel_mod, inputs, workspace, outputs);
+  profiler_inst->OpDataProducerEnd();
+
+  if (profiler_inst->GetSyncEnableFlag()) {
+    CHECK_RET_WITH_RETURN_ERROR(SyncStream(), "Profiler SyncStream failed.");
+  }
+  return ret;
+}
+
+bool GPUDeviceContext::DoLaunchKernel(KernelMod *kernel_mod, const std::vector<AddressPtr> &inputs,
+                                      const std::vector<AddressPtr> &workspace,
+                                      const std::vector<AddressPtr> &outputs) const {
+  MS_EXCEPTION_IF_NULL(kernel_mod);
   std::lock_guard<std::mutex> locker(launch_mutex_);
   return kernel_mod->Launch(inputs, workspace, outputs, streams_.front());
 }
@@ -288,7 +385,15 @@ bool GPUDeviceContext::SyncStream(size_t stream_id) const {
   if (stream_id >= streams_.size()) {
     MS_LOG(EXCEPTION) << "The stream_id: " << stream_id << " is greater than stream array size: " << streams_.size();
   }
-  return GPUDeviceManager::GetInstance().SyncStream(streams_[stream_id]);
+  bool result = GPUDeviceManager::GetInstance().SyncStream(streams_[stream_id]);
+#ifdef ENABLE_DUMP_IR
+  if (!result) {
+    mindspore::RDR::TriggerAll();
+  }
+  // clear RDR gpu memory info
+  mindspore::RDR::ClearGPUMemAddressInfo();
+#endif
+  return result;
 }
 
 std::shared_ptr<Bucket> GPUDeviceContext::CreateBucket(uint32_t bucket_id, uint32_t bucket_size) const {

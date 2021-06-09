@@ -20,7 +20,6 @@
 #include "nnacl/fp16/pack_fp16.h"
 #include "src/runtime/kernel/arm/fp16/layout_transform_fp16.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_MEMORY_FAILED;
@@ -190,7 +189,7 @@ int Convolution1x1FP16CPUKernel::RunHw(int task_id) {
   return RET_OK;
 }
 
-static int Convolution1x1Fp16RunOc(void *cdata, int task_id) {
+static int Convolution1x1Fp16RunOc(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto conv = reinterpret_cast<Convolution1x1FP16CPUKernel *>(cdata);
   auto error_code = conv->RunOc(task_id);
   if (error_code != RET_OK) {
@@ -200,7 +199,7 @@ static int Convolution1x1Fp16RunOc(void *cdata, int task_id) {
   return RET_OK;
 }
 
-static int Convolution1x1Fp16RunHw(void *cdata, int task_id) {
+static int Convolution1x1Fp16RunHw(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto conv = reinterpret_cast<Convolution1x1FP16CPUKernel *>(cdata);
   auto error_code = conv->RunHw(task_id);
   if (error_code != RET_OK) {
@@ -236,16 +235,16 @@ int Convolution1x1FP16CPUKernel::Run() {
 
     int ret = RET_ERROR;
     if (multi_thread_by_hw_) {
-      ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_,
-                           Convolution1x1Fp16RunHw, this, thread_count_);
+      ret = static_cast<const lite::InnerContext *>(this->context_)
+              ->thread_pool_->ParallelLaunch(Convolution1x1Fp16RunHw, this, thread_count_);
     } else {
 #ifdef ENABLE_ARM64
       RowMajor2Col16MajorFp16Opt(input_ptr_, pack_input_, matmul_param_->row_, matmul_param_->deep_);
 #else
       RowMajor2Col12MajorFp16Opt(input_ptr_, pack_input_, matmul_param_->row_, matmul_param_->deep_);
 #endif
-      ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_,
-                           Convolution1x1Fp16RunOc, this, thread_count_);
+      ret = static_cast<const lite::InnerContext *>(this->context_)
+              ->thread_pool_->ParallelLaunch(Convolution1x1Fp16RunOc, this, thread_count_);
     }
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "ParallelLaunch failed.";

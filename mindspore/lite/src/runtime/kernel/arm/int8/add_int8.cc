@@ -16,7 +16,6 @@
 
 #include "src/runtime/kernel/arm/int8/add_int8.h"
 #include "nnacl/int8/quantize.h"
-#include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "src/common/file_utils.h"
@@ -27,6 +26,10 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_AddFusion;
 
 namespace mindspore::kernel {
+namespace {
+constexpr int kBaseShift = 20;
+}  // namespace
+
 QuantizedAddCPUKernel::~QuantizedAddCPUKernel() {
   if (para_ != nullptr) {
     free(para_);
@@ -52,7 +55,7 @@ int QuantizedAddCPUKernel::Init() {
   const double in1_scale = input1->quant_params().front().scale;
   const double out_scale = output->quant_params().front().scale;
 
-  para_->left_shift_ = 20;
+  para_->left_shift_ = kBaseShift;
   const double twice_max_input_scale = 2 * std::max(in0_scale, in1_scale);
   const double in0_multiplier = in0_scale / twice_max_input_scale;
   const double in1_multiplier = in1_scale / twice_max_input_scale;
@@ -140,7 +143,7 @@ int QuantizedAddCPUKernel::ReSize() {
   return RET_OK;
 }
 
-int AddInt8Run(void *cdata, int task_id) {
+int AddInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto add = reinterpret_cast<QuantizedAddCPUKernel *>(cdata);
   add->DoExecute(task_id);
   return RET_OK;
@@ -217,8 +220,8 @@ int QuantizedAddCPUKernel::Run() {
   input1_data_ = static_cast<int8_t *>(in_tensors_.at(1)->data_c());
   output_data_ = static_cast<int8_t *>(out_tensors_.at(0)->data_c());
 
-  ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, AddInt8Run, this,
-                 thread_count_);
+  static_cast<const lite::InnerContext *>(this->context_)
+    ->thread_pool_->ParallelLaunch(AddInt8Run, this, thread_count_);
 
   return RET_OK;
 }

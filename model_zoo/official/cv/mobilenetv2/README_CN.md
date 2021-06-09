@@ -73,24 +73,30 @@ MobileNetV2总体网络架构如下：
 
 ```python
 ├── MobileNetV2
-  ├── README.md                   # MobileNetV2相关描述
-  ├── ascend310_infer   # 用于310推理
+  ├── README.md                  # MobileNetV2相关描述
+  ├── ascend310_infer            # 用于310推理
   ├── scripts
   │   ├──run_train.sh            # 使用CPU、GPU或Ascend进行训练、微调或增量学习的shell脚本
   │   ├──run_eval.sh             # 使用CPU、GPU或Ascend进行评估的shell脚本
   │   ├──cache_util.sh           # 包含一些使用cache的帮助函数
   │   ├──run_train_nfs_cache.sh  # 使用NFS的数据集进行训练并利用缓存服务进行加速的shell脚本
-  │   ├──run_infer_310.sh   # 使用Dvpp 或CPU算子进行推理的shell脚本
+  │   ├──run_infer_310.sh        # 使用Dvpp 或CPU算子进行推理的shell脚本
   ├── src
   │   ├──aipp.cfg                # aipp配置
-  │   ├──args.py                 # 参数解析
-  │   ├──config.py               # 参数配置
   │   ├──dataset.py              # 创建数据集
   │   ├──launch.py               # 启动python脚本
   │   ├──lr_generator.py         # 配置学习率
   │   ├──mobilenetV2.py          # MobileNetV2架构
   │   ├──models.py               # 加载define_net、Loss、及Monitor
   │   ├──utils.py                # 加载ckpt_file进行微调或增量学习
+  │   └──model_utils
+  │      ├──config.py             # 获取.yaml配置参数
+  │      ├──device_adapter.py     # 获取云上id
+  │      ├──local_adapter.py      # 获取本地id
+  │      └──moxing_adapter.py     # 云上数据准备
+  ├── default_config.yaml         # 训练配置参数(ascend)
+  ├── default_config_cpu.yaml     # 训练配置参数(cpu)
+  ├── default_config_gpu.yaml     # 训练配置参数(gpu)
   ├── train.py                    # 训练脚本
   ├── eval.py                     # 评估脚本
   ├── export.py                   # 模型导出脚本
@@ -254,14 +260,15 @@ python export.py --platform [PLATFORM] --ckpt_file [CKPT_PATH] --file_format [EX
 
 ### 在Ascend310执行推理
 
-在执行推理前，mindir文件必须通过`export.py`脚本导出。以下展示了使用minir模型执行推理的示例。
-目前仅支持batch_Size为1的推理。
+在执行推理前，mindir文件必须通过`export.py`脚本导出。以下展示了使用mindir模型执行推理的示例。
+目前仅支持batch_size为1的推理。
 
 ```shell
 # Ascend310 inference
-bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DVPP] [DEVICE_ID]
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [LABEL_PATH] [DVPP] [DEVICE_ID]
 ```
 
+- `LABEL_PATH` label.txt存放的路径，写一个py脚本对数据集下的类别名进行排序，对类别下的文件名和类别排序值做映射，例如[文件名:排序值]，将映射结果写到labe.txt文件中。
 - `DVPP` 为必填项，需要在["DVPP", "CPU"]选择，大小写均可。Mobilenetv2执行推理的图片尺寸为[224, 224]，DVPP硬件限制宽为16整除，高为2整除，网络符合标准，网络可以通过DVPP对图像进行前处理。
 - `DEVICE_ID` 可选，默认值为0。
 

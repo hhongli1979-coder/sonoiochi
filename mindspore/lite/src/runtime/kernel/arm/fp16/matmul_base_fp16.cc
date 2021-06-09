@@ -17,7 +17,6 @@
 #include "src/runtime/kernel/arm/fp16/matmul_base_fp16.h"
 #include "nnacl/fp16/matmul_fp16.h"
 #include "nnacl/fp16/cast_fp16.h"
-#include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::RET_ERROR;
@@ -26,7 +25,7 @@ using mindspore::lite::RET_MEMORY_FAILED;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
-int MatmulBaseFP16Run(void *cdata, int task_id) {
+int MatmulBaseFP16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto op = reinterpret_cast<MatmulBaseFP16CPUKernel *>(cdata);
   auto error_code = op->RunImpl(task_id);
   if (error_code != RET_OK) {
@@ -77,13 +76,13 @@ int MatmulBaseFP16CPUKernel::InitBias() {
       return RET_ERROR;
     }
     memset(bias_ptr_, 0, max_bias_data * sizeof(float16_t));
-    if (in_tensors_[2]->data_type() == kNumberTypeFloat32) {
+    if (bias_tensor->data_type() == kNumberTypeFloat32) {
       MS_LOG(ERROR) << "Matmul fp16 only support fp16 weight";
       return RET_ERROR;
-    } else if (in_tensors_[2]->data_type() == kNumberTypeFloat16) {
-      memcpy(bias_ptr_, in_tensors_[2]->data_c(), max_bias_data * sizeof(float16_t));
+    } else if (bias_tensor->data_type() == kNumberTypeFloat16) {
+      memcpy(bias_ptr_, bias_tensor->data_c(), bias_tensor->ElementsNum() * sizeof(float16_t));
     } else {
-      MS_LOG(ERROR) << "Unsupported bias data type : " << in_tensors_[2]->data_type();
+      MS_LOG(ERROR) << "Unsupported bias data type : " << bias_tensor->data_type();
       return RET_ERROR;
     }
   }
@@ -294,8 +293,8 @@ int MatmulBaseFP16CPUKernel::Run() {
       batch_b_ptr_ = b_pack_ptr_ + i * params_->deep_ * params_->col_align_;
       batch_c_ptr_ = c_ptr + i * params_->row_ * params_->col_;
     }
-    auto ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, MatmulBaseFP16Run,
-                              this, thread_count_);
+    auto ret = static_cast<const lite::InnerContext *>(this->context_)
+                 ->thread_pool_->ParallelLaunch(MatmulBaseFP16Run, this, thread_count_);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "MatmulBaseFloatRun failed";
       return ret;
@@ -311,5 +310,4 @@ int MatmulBaseFP16CPUKernel::Run() {
   }
   return RET_OK;
 }
-
 }  // namespace mindspore::kernel

@@ -20,6 +20,7 @@ from mindspore import log as logger
 from .common.exceptions import MRMOpenError, MRMLaunchError
 __all__ = ['ShardReader']
 
+
 class ShardReader:
     """
     Wrapper class which is represent ShardReader class in c++ module.
@@ -55,6 +56,7 @@ class ShardReader:
         ret = self._reader.open(file_name, load_dataset, num_consumer, columns, operator)
         if ret != ms.MSRStatus.SUCCESS:
             logger.error("Failed to open {}.".format(file_name))
+            self.close()
             raise MRMOpenError
         return ret
 

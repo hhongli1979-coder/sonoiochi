@@ -15,7 +15,7 @@
  */
 
 #include "load_mindir/anf_model_parser.h"
-#include <limits.h>
+#include <climits>
 #include <functional>
 #include <map>
 #include <memory>
@@ -170,7 +170,6 @@ std::string ParseCNodeName(const string &name) {
   string delimiter = ":";
   size_t pos = name.find(delimiter);
   size_t end_pos = name.find_last_of(delimiter);
-
   if (pos != string::npos && end_pos != string::npos && pos != end_pos) {
     return name.substr(pos + 1, end_pos - (pos + 1));
   }
@@ -270,7 +269,8 @@ bool MSANFModelParser::BuildParameterForFuncGraph(const ParameterPtr &node,
   MS_EXCEPTION_IF_NULL(tensor_data_buf);
   auto ret = memcpy_s(tensor_data_buf, tensor_info->data().nbytes(), initial_data.data(), initial_data.size());
   if (ret != 0) {
-    MS_LOG(EXCEPTION) << "memcpy_s error for build parameter, errorno " << ret;
+    MS_LOG(ERROR) << "Build parameter occur memcpy_s error.";
+    return false;
   }
 
   node->set_default_param(tensor_info);
@@ -467,7 +467,8 @@ bool MSANFModelParser::ObtainCNodeAttrInTensorForm(const PrimitivePtr &prim,
   auto *tensor_data_buf = reinterpret_cast<uint8_t *>(tensor_info->data_c());
   auto ret = memcpy_s(tensor_data_buf, tensor_info->data().nbytes(), tensor_buf.data(), tensor_buf.size());
   if (ret != 0) {
-    MS_LOG(EXCEPTION) << "memcpy_s error, errorno" << ret;
+    MS_LOG(ERROR) << "Obtain CNode in TensorForm occur memcpy_s error.";
+    return false;
   }
   prim->AddAttr(attr_proto.name(), MakeValue(tensor_info));
   return true;
@@ -543,7 +544,8 @@ bool MSANFModelParser::ObtainValueNodeInTensorForm(const std::string &value_node
   auto *tensor_data_buf = reinterpret_cast<uint8_t *>(tensor_info->data_c());
   auto ret = memcpy_s(tensor_data_buf, tensor_info->data().nbytes(), tensor_buf.data(), tensor_buf.size());
   if (ret != 0) {
-    MS_LOG(EXCEPTION) << "memcpy_s error, errorno" << ret;
+    MS_LOG(ERROR) << "Obtain ValueNode in TensorForm occur memcpy_s error.";
+    return false;
   }
 
   auto new_value_node = NewValueNode(MakeValue(tensor_info));
@@ -788,7 +790,7 @@ CNodePtr MSANFModelParser::BuildCNodeForFuncGraph(const FuncGraphPtr &outputFunc
   auto cnode_ptr = outputFuncGraph->NewCNode(prim, inputs);
   MS_EXCEPTION_IF_NULL(cnode_ptr);
 
-  if (0 == kv.size()) {
+  if (kv.size() == 0) {
     if (node_type == "UpdateState") {
       const ValuePtr kUMonad = std::make_shared<UMonad>();
       auto monad_abs = kUMonad->ToAbstract();
@@ -800,7 +802,7 @@ CNodePtr MSANFModelParser::BuildCNodeForFuncGraph(const FuncGraphPtr &outputFunc
       }
       cnode_ptr->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
     }
-  } else if (1 == kv.size()) {
+  } else if (kv.size() == 1) {
     std::unordered_map<std::string, abstract::AbstractBasePtr>::iterator iter = kv.begin();
     cnode_ptr->set_abstract(iter->second);
   } else {

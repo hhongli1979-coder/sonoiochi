@@ -23,14 +23,13 @@
 #include "nnacl/mul_parameter.h"
 #include "nnacl/int8/mul_int8.h"
 #include "nnacl/int8/arithmetic_int8.h"
-#include "src/runtime/runtime_api.h"
 
 namespace mindspore::kernel {
 class MulInt8CPUKernel : public InnerKernel {
  public:
   explicit MulInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                             const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : InnerKernel(parameter, inputs, outputs, ctx), ctx_(ctx), thread_count_(ctx_->thread_num_) {
+      : InnerKernel(parameter, inputs, outputs, ctx), ctx_(ctx), thread_count_(op_parameter_->thread_num_) {
     tile_para = reinterpret_cast<ArithmeticParameter *>(parameter);
   }
   ~MulInt8CPUKernel() override;
@@ -57,8 +56,8 @@ class MulInt8CPUKernel : public InnerKernel {
   int8_t *output_data_ = nullptr;
 };
 
-int MulInt8Run(void *cdata, int task_id);
-int FastHWBroadcatMulInt8Run(void *cdata, int task_id);
+int MulInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale);
+int FastHWBroadcatMulInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_MUL_INT8_H_

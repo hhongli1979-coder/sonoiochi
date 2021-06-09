@@ -32,11 +32,6 @@ bool ServerNode::Start(const uint32_t &timeout) {
   }
   MS_LOG(INFO) << "The cluster is ready to use!";
 
-  // If the cluster is ready to use, then Get the address of all the servers
-  if (!is_timeout_.load()) {
-    FetchServers(client_to_scheduler_);
-    MS_LOG(INFO) << "Server node get all the servers address successful!";
-  }
   MsException::Instance().CheckException();
   MS_LOG(INFO) << "Start the node is successful!";
   return true;
@@ -63,34 +58,34 @@ void ServerNode::CreateTcpServer() {
   server_ = std::make_shared<TcpServer>(server_ip, 0);
   server_->SetMessageCallback([&](std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta,
                                   const Protos &protos, const void *data, size_t size) {
-    switch (meta->cmd()) {
-      case NodeCommand::SEND_DATA:
-        ProcessSendData(conn, meta, protos, data, size);
-        break;
-      case NodeCommand::COLLECTIVE_SEND_DATA:
-        ProcessCollectiveSendData(conn, meta, data, size);
-        RunReceiveCallback(meta, protos, data, size);
-        break;
-      default:
-        MS_LOG(EXCEPTION) << "The cmd:" << meta->cmd() << " is not supported!";
+    if (server_handler_.count(meta->cmd()) == 0) {
+      MS_LOG(EXCEPTION) << "The cmd:" << meta->cmd() << " is not supported!";
+    }
+
+    if (meta->cmd() == NodeCommand::COLLECTIVE_SEND_DATA) {
+      ProcessCollectiveSendData(conn, meta, data, size);
+      RunReceiveCallback(meta, protos, data, size);
+    } else if (meta->cmd() == NodeCommand::SEND_DATA) {
+      ProcessSendData(conn, meta, protos, data, size);
+    } else {
+      const auto &handler_ptr = server_handler_[meta->cmd()];
+      (this->*handler_ptr)(conn, meta, protos, data, size);
     }
   });
   server_->Init();
-  server_thread_ = std::make_unique<std::thread>([&]() {
+  server_thread_ = std::make_unique<std::thread>([this]() {
     MS_LOG(INFO) << "The server node start a tcp server!";
-    server_->Start();
+    this->server_->Start();
   });
+  server_thread_->detach();
 }
 
 void ServerNode::Initialize() {
+  InitServerHandler();
   CreateTcpServer();
   is_already_stopped_ = false;
-  node_info_.node_id_ = CommUtil::GenerateUUID();
-  node_info_.node_role_ = NodeRole::SERVER;
-  node_info_.ip_ = server_->BoundIp();
-  node_info_.port_ = server_->BoundPort();
-  MS_LOG(INFO) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
-               << " is generate uuid is:" << node_info_.node_id_;
+  InitNodeInfo(NodeRole::SERVER);
+  InitNodeNum();
   InitCommandHandler();
   if (!InitClientToScheduler()) {
     MS_LOG(EXCEPTION) << "Server node init client timeout!";
@@ -147,6 +142,10 @@ std::shared_ptr<CommunicatorBase> ServerNode::GetOrCreateTcpComm(const std::stri
     MS_LOG(INFO) << "Create Tcp communicator.";
     auto tcp_comm = std::make_shared<TcpCommunicator>(task_executor, this);
     MS_EXCEPTION_IF_NULL(tcp_comm);
+    PSContext::instance()->cluster_config().scheduler_host = scheduler_ip;
+    PSContext::instance()->cluster_config().scheduler_port = scheduler_port;
+    PSContext::instance()->cluster_config().initial_worker_num = worker_num;
+    PSContext::instance()->cluster_config().initial_server_num = server_num;
     MS_LOG(INFO) << "Initialize cluster metadata for server. Worker number:" << worker_num
                  << ", Server number:" << server_num << ", Scheduler ip:" << scheduler_ip
                  << ", Scheduler port:" << scheduler_port;
@@ -160,20 +159,13 @@ bool ServerNode::Stop() {
   if (!is_already_stopped_.load()) {
     is_already_stopped_ = true;
     is_finish_ = true;
-    if (heart_beat_thread_->joinable()) {
-      heart_beat_thread_->join();
-    }
     client_to_scheduler_->Stop();
     if (!connected_nodes_.empty()) {
       for (auto &connected_node : connected_nodes_) {
         connected_node.second->Stop();
       }
     }
-    if (client_to_scheduler_thread_->joinable()) {
-      client_to_scheduler_thread_->join();
-    }
     server_->Stop();
-    server_thread_->join();
   }
   return true;
 }

@@ -73,50 +73,32 @@ Status ActivationOther::GetAttrs() {
   return SUCCESS;
 }
 
-Status Activation::GenerateStrategies(int64_t stage_id) {
+std::vector<StrategyPtr> Activation::GenerateOpStrategies(int64_t stage_id) {
+  std::vector<StrategyPtr> sp_vector;
   if ((inputs_shape_.size() != ACTIVATION_INPUTS_SIZE) || (outputs_shape_.size() != ACTIVATION_OUTPUTS_SIZE)) {
-    MS_LOG(ERROR) << name_ << " : Inputs shape size(" << inputs_shape_.size() << ") or outputs shape size("
-                  << outputs_shape_.size() << "is wrong.";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << " : Inputs shape size(" << inputs_shape_.size() << ") or outputs shape size("
+                      << outputs_shape_.size() << "is wrong.";
   }
 
   Shape input0_split(inputs_shape_[0].size(), 1);
   Shapes splittable_inputs = {input0_split};
 
-  std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, inputs_shape_, splittable_inputs, &sp_vector) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << " : Generate strategies for independent inputs() failed.";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << " : Generate strategies for independent inputs() failed.";
   }
-  size_t success = 0;
-  for (auto &sp : sp_vector) {
-    if (SetCostUnderStrategy(sp) == SUCCESS) {
-      success++;
-      MS_LOG(INFO) << name_ << " : Successfully generated " << success << " strategy";
-      PrintStrategy(sp);
-    }
-  }
-  return SUCCESS;
+
+  return sp_vector;
 }
 
-Status DropoutInfo::GenerateStrategies(int64_t stage_id) {
+std::vector<StrategyPtr> DropoutInfo::GenerateOpStrategies(int64_t stage_id) {
   Shape input0_split(inputs_shape_[0].size(), 1);
   Shapes splittable_inputs = {input0_split};
 
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, inputs_shape_, splittable_inputs, &sp_vector) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << " : Generate strategies for independent inputs() failed.";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << " : Generate strategies for independent inputs() failed.";
   }
-  size_t success = 0;
-  for (auto &sp : sp_vector) {
-    if (SetCostUnderStrategy(sp) == SUCCESS) {
-      success++;
-      MS_LOG(INFO) << name_ << " : Successfully generated " << success << " strategy";
-      PrintStrategy(sp);
-    }
-  }
-  return SUCCESS;
+  return sp_vector;
 }
 
 Status Softmax::CheckStrategy(const StrategyPtr &strategy) {
@@ -189,7 +171,7 @@ Status Softmax::GetAttrs() {
   auto it =
     std::find_if(axis_.begin(), axis_.end(), [dim](int64_t element) { return ((element >= dim) || (element < -dim)); });
   if (it != axis_.end()) {
-    MS_LOG(ERROR) << name_ << " : The axis(" << *it << ") is out of range[" << -dim << ", " << dim - 1 << "].";
+    MS_LOG(ERROR) << name_ << " : The axis(" << *it << ") is out of range[" << (-dim) << ", " << (dim - 1) << "].";
     return FAILED;
   }
 
@@ -198,14 +180,9 @@ Status Softmax::GetAttrs() {
 
 Status Softmax::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
 
-Status Softmax::GenerateStrategies(int64_t stage_id) {
-  if (GetAttrs() != SUCCESS) {
-    MS_LOG(ERROR) << name_ << " : GetAttrs failed.";
-    return FAILED;
-  }
+std::vector<StrategyPtr> Softmax::GenerateOpStrategies(int64_t stage_id) {
   if ((inputs_shape_.size() != ACTIVATION_INPUTS_SIZE) || (outputs_shape_.size() != ACTIVATION_OUTPUTS_SIZE)) {
-    MS_LOG(ERROR) << name_ << " : Inputs shape size or outputs shape size is wrong.";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << " : Inputs shape size or outputs shape size is wrong.";
   }
 
   Shape input0_split;
@@ -222,18 +199,9 @@ Status Softmax::GenerateStrategies(int64_t stage_id) {
 
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, inputs_shape_, splittable_inputs, &sp_vector) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << " : Generate strategies for independent inputs failed.";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << " : Generate strategies for independent inputs failed.";
   }
-  size_t success = 0;
-  for (auto &sp : sp_vector) {
-    if (SetCostUnderStrategy(sp) == SUCCESS) {
-      success++;
-      MS_LOG(INFO) << name_ << " : Successfully generated " << success << " strategy.";
-      PrintStrategy(sp);
-    }
-  }
-  return SUCCESS;
+  return sp_vector;
 }
 
 Status ActivationBase::InferDevMatrixShape() {
@@ -287,23 +255,6 @@ Status ActivationBase::InferTensorMap() {
   return SUCCESS;
 }
 
-Status ActivationBase::InferTensorInfo() {
-  TensorLayout input_tensor_layout, output_tensor_layout;
-  if ((input_tensor_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[0], inputs_shape_[0]) != SUCCESS) ||
-      (output_tensor_layout.InitFromVector(dev_matrix_shape_, outputs_tensor_map_[0], outputs_shape_[0]))) {
-    MS_LOG(ERROR) << name_ << ": init tensor layout failed";
-    return FAILED;
-  }
-
-  TensorInfo input_tensor_info(input_tensor_layout);
-  TensorInfo output_tensor_info(output_tensor_layout);
-
-  inputs_tensor_info_.push_back(input_tensor_info);
-  outputs_tensor_info_.push_back(output_tensor_info);
-
-  return SUCCESS;
-}
-
 Status DropoutInfo::GetAttrs() {
   auto iter0 = attrs_.find(SEED0);
   if (iter0 != attrs_.end()) {
@@ -328,33 +279,33 @@ Status DropoutInfo::GetAttrs() {
   return SUCCESS;
 }
 
-Status DropoutInfo::InferTensorInfo() {
-  // infer tensor shape
-  Shape input_shape = inputs_shape_.at(0);
-
-  // infer slice shape
-  Shapes inputs_slice_shape, outputs_slice_shape;
-  Strategys inputs_strategy = strategy_->GetInputDim();
-  // dropout has two outputs
-  Strategys outputs_strategy = {inputs_strategy.at(0), inputs_strategy.at(0)};
-  if (InferSliceShape(inputs_strategy, outputs_strategy, &inputs_slice_shape, &outputs_slice_shape) != SUCCESS) {
-    return FAILED;
+Status DropoutInfo::InferTensorMap() {
+  Shape tensor_map_in;
+  size_t size = inputs_shape_.at(0).size();
+  // such as 4: tensor_map_index [3,2,1,0]
+  for (size_t i = 0; i < size; ++i) {
+    tensor_map_in.push_back((int64_t)(size - i - 1));
   }
-  Shape input_slice_shape = inputs_slice_shape.at(0);
-  TensorLayout input_tensor_layout;
-  if (input_tensor_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[0], input_shape) != SUCCESS) {
-    return FAILED;
-  }
-  TensorInfo input_tensor_info(input_tensor_layout, input_shape, input_slice_shape);
-  inputs_tensor_info_.push_back(input_tensor_info);
-  // the two outputs of dropout all have the same tensor_info as input
-  outputs_tensor_info_.push_back(input_tensor_info);
-  outputs_tensor_info_.push_back(input_tensor_info);
 
+  inputs_tensor_map_.push_back(tensor_map_in);
+  outputs_tensor_map_.push_back(tensor_map_in);
+  outputs_tensor_map_.push_back(tensor_map_in);  // the dropout has two outputs
   return SUCCESS;
 }
 
-Status DropoutInfo::InferReplaceOps(const StrategyPtr &) {
+Status DropoutInfo::InferAsLossDivisor() {
+  if (outputs_tensor_map_.empty()) {
+    MS_LOG(ERROR) << name_ << ": The size of outputs tensor map is empty";
+    return FAILED;
+  }
+  as_loss_divisor_ = ComputeRepeatDeviceNumByTensorMap(dev_matrix_shape_, outputs_tensor_map_[0]);
+  MS_LOG(INFO) << name_ << " : The dev matrix shape is " << ShapeToString(dev_matrix_shape_)
+               << ", the output[0]'s tensor map is " << ShapeToString(outputs_tensor_map_[0])
+               << ", as_loss_divisor_ is " << as_loss_divisor_;
+  return SUCCESS;
+}
+
+Status DropoutInfo::InferReplaceOps() {
   if ((seed0_ != 0) || (seed1_ != 0) || (repeated_calc_num_ == 1)) {
     return SUCCESS;
   }
@@ -376,10 +327,8 @@ Status DropoutInfo::Init(const StrategyPtr &strategy) {
     MS_LOG(ERROR) << name_ << " : Init failed";
     return FAILED;
   }
-  if (InferReplaceOps(strategy) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << " : Infer replace Ops failed";
-    return FAILED;
-  }
+  (void)InferReplaceOps();
+
   MS_LOG(INFO) << name_ << " : Init success";
   return SUCCESS;
 }
@@ -450,7 +399,7 @@ Status ExpandDimsInfo::GetAttrs() {
 
   int64_t dim = SizeToLong(inputs_shape_[0].size());
   if ((axis > dim) || (axis < -dim - 1)) {
-    MS_LOG(ERROR) << name_ << ": The axis(" << axis << ") is out of range[" << -dim - 1 << ", " << dim << "]";
+    MS_LOG(ERROR) << name_ << ": The axis(" << axis << ") is out of range[" << (-dim - 1) << ", " << dim << "]";
     return FAILED;
   }
 
@@ -511,58 +460,6 @@ Status ExpandDimsInfo::InferTensorStrategy() {
   }
   (void)output_strategy.insert(output_strategy.begin() + positive_axis_, NO_SPLIT_STRATEGY);
   outputs_strategy_ = {output_strategy};
-  return SUCCESS;
-}
-
-Status ExpandDimsInfo::InferTensorInfo() {
-  if (inputs_shape_.empty() || outputs_shape_.empty()) {
-    MS_LOG(ERROR) << name_ << ": The shape of inputs or outputs is empty";
-    return FAILED;
-  }
-
-  if (inputs_tensor_map_.empty() || outputs_tensor_map_.empty()) {
-    MS_LOG(ERROR) << name_ << ": The tensor map of inputs or outputs is empty";
-    return FAILED;
-  }
-
-  Shape input_shape = inputs_shape_[0];
-  Shape output_shape = outputs_shape_[0];
-
-  // infer slice shape
-  if (InferTensorStrategy() != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Infer tensor strategy failed";
-    return FAILED;
-  }
-  Shapes inputs_slice_shape, outputs_slice_shape;
-  if (InferSliceShape(inputs_strategy_, outputs_strategy_, &inputs_slice_shape, &outputs_slice_shape) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Infer slice shape failed";
-    return FAILED;
-  }
-
-  if (inputs_slice_shape.empty() || outputs_slice_shape.empty()) {
-    MS_LOG(ERROR) << name_ << ": The slice shape of inputs or outputs is empty";
-    return FAILED;
-  }
-
-  Shape input_slice_shape = inputs_slice_shape[0];
-  Shape output_slice_shape = outputs_slice_shape[0];
-
-  TensorLayout input_tensor_layout, output_tensor_layout;
-  if (input_tensor_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[0], input_shape) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Init tensor layout for input failed";
-    return FAILED;
-  }
-
-  if (output_tensor_layout.InitFromVector(dev_matrix_shape_, outputs_tensor_map_[0], output_shape) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Init tensor layout for output failed";
-    return FAILED;
-  }
-
-  TensorInfo input_tensor_info(input_tensor_layout, input_shape, input_slice_shape);
-  TensorInfo output_tensor_info(output_tensor_layout, output_shape, output_slice_shape);
-
-  inputs_tensor_info_.push_back(input_tensor_info);
-  outputs_tensor_info_.push_back(output_tensor_info);
   return SUCCESS;
 }
 
@@ -641,7 +538,7 @@ Status SqueezeInfo::GetAttrs() {
   return SUCCESS;
 }
 
-Status SqueezeInfo::InferReplaceOps(const StrategyPtr &strategy) {
+Status SqueezeInfo::InferReplaceOps() {
   Attr attr = std::make_pair(AXIS, axis_);
   OperatorAttrs attrs = {attr};
   OperatorParams params;
@@ -676,73 +573,12 @@ Status SqueezeInfo::InferTensorMap() {
   return SUCCESS;
 }
 
-Status SqueezeInfo::InferTensorInfo() {
-  if (inputs_shape_.empty() || outputs_shape_.empty()) {
-    MS_LOG(ERROR) << name_ << ": The shape of inputs or outputs is empty";
-    return FAILED;
-  }
-
-  if (inputs_tensor_map_.empty() || outputs_tensor_map_.empty()) {
-    MS_LOG(ERROR) << name_ << ": The tensor map of inputs or outputs is empty";
-    return FAILED;
-  }
-
-  Shape input_shape = inputs_shape_[0];
-  Shape output_shape = outputs_shape_[0];
-
-  // infer slice shape
-  Shapes inputs_slice_shape, outputs_slice_shape;
-  Strategys inputs_strategy = strategy_->GetInputDim();
-  Dimensions output_strategy;
-  std::vector<int64_t> axis = GetValue<const std::vector<int64_t>>(axis_);
-  for (size_t i = 0; i < inputs_shape_[0].size(); ++i) {
-    auto iter = std::find(axis.begin(), axis.end(), SizeToLong(i));
-    if (iter == axis.end()) {
-      output_strategy.push_back(inputs_strategy[0].at(i));
-    }
-  }
-  Strategys outputs_strategy = {output_strategy};
-  if (InferSliceShape(inputs_strategy, outputs_strategy, &inputs_slice_shape, &outputs_slice_shape) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Infer slice shape failed";
-    return FAILED;
-  }
-
-  if (inputs_slice_shape.empty() || outputs_slice_shape.empty()) {
-    MS_LOG(ERROR) << name_ << ": The slice shape of inputs or outputs is empty";
-    return FAILED;
-  }
-
-  Shape input_slice_shape = inputs_slice_shape[0];
-  Shape output_slice_shape = outputs_slice_shape[0];
-
-  // infer tensor layout
-  TensorLayout input_tensor_layout, output_tensor_layout;
-  if (input_tensor_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[0], input_shape) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Init tensor layout for input failed";
-    return FAILED;
-  }
-
-  if (output_tensor_layout.InitFromVector(dev_matrix_shape_, outputs_tensor_map_[0], output_shape) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Init tensor layout for output failed";
-    return FAILED;
-  }
-
-  TensorInfo input_tensor_info(input_tensor_layout, input_shape, input_slice_shape);
-  TensorInfo output_tensor_info(output_tensor_layout, output_shape, output_slice_shape);
-
-  inputs_tensor_info_.push_back(input_tensor_info);
-  outputs_tensor_info_.push_back(output_tensor_info);
-  return SUCCESS;
-}
-
 Status SqueezeInfo::Init(const StrategyPtr &strategy) {
   if (InitWithAutoRepeatCalc(strategy) != SUCCESS) {
     MS_LOG(ERROR) << name_ << " : Init failed.";
   }
 
-  if (InferReplaceOps(strategy) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << " : Infer replace ops failed";
-  }
+  (void)InferReplaceOps();
 
   MS_LOG(INFO) << name_ << " : Init success.";
   return SUCCESS;

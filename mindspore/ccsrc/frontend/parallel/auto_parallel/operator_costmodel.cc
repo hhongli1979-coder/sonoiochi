@@ -55,7 +55,7 @@ double OperatorCost::GetInputMemoryCost(const std::vector<TensorInfo> &inputs, c
   return result;
 }
 
-double OperatorCost::GetOutputMemoryCost(const std::vector<TensorInfo> &inputs,
+double OperatorCost::GetOutputMemoryCost(const std::vector<TensorInfo> &,
                                          const std::vector<TensorInfo> &outputs) const {
   double result = 0.0;
   if (is_output_should_in_memory_) {
@@ -243,7 +243,7 @@ double CastCost::GetBackwardComputationCost(const std::vector<TensorInfo> &, con
 void CastCost::CalculateOutputInMemory() { is_output_should_in_memory_ = false; }
 
 // Not taking account of input
-void CastCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
+void CastCost::CalculateInputsInMemory(const std::map<size_t, bool> &) {
   is_inputs_should_in_memory_[0] = is_parameter_[0];
 }
 
@@ -314,7 +314,7 @@ double SoftmaxCost::GetBackwardComputationCost(const std::vector<mindspore::para
 void SoftmaxCost::CalculateOutputInMemory() { is_output_should_in_memory_ = is_parameter_involve_[0]; }
 
 // Not taking account of input
-void SoftmaxCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
+void SoftmaxCost::CalculateInputsInMemory(const std::map<size_t, bool> &) {
   is_inputs_should_in_memory_[0] = is_parameter_[0];
 }
 
@@ -322,7 +322,7 @@ void SoftmaxCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_out
 void PackCost::CalculateOutputInMemory() { is_output_should_in_memory_ = false; }
 
 // Not taking account of input
-void PackCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
+void PackCost::CalculateInputsInMemory(const std::map<size_t, bool> &) {
   is_inputs_should_in_memory_[0] = is_parameter_[0];
 }
 
@@ -351,7 +351,7 @@ void TileCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output
 // Not taking account of output
 void BroadcastToCost::CalculateOutputInMemory() { is_output_should_in_memory_ = false; }
 
-void BroadcastToCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
+void BroadcastToCost::CalculateInputsInMemory(const std::map<size_t, bool> &) {
   is_inputs_should_in_memory_[0] = is_parameter_[0];
 }
 
@@ -418,7 +418,7 @@ double TmpIdentityCost::GetBackwardComputationCost(const std::vector<mindspore::
 void TmpIdentityCost::CalculateOutputInMemory() { is_output_should_in_memory_ = false; }
 
 // Not taking account of input
-void TmpIdentityCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
+void TmpIdentityCost::CalculateInputsInMemory(const std::map<size_t, bool> &) {
   is_inputs_should_in_memory_[0] = is_parameter_[0];
 }
 
@@ -494,8 +494,7 @@ void SparseSoftmaxCrossEntropyWithLogitsCost::CalculateOutputInMemory() {
   is_output_should_in_memory_ = is_parameter_involve_[0];
 }
 
-void SparseSoftmaxCrossEntropyWithLogitsCost::CalculateInputsInMemory(
-  const std::map<size_t, bool> &prev_output_in_mem) {
+void SparseSoftmaxCrossEntropyWithLogitsCost::CalculateInputsInMemory(const std::map<size_t, bool> &) {
   is_inputs_should_in_memory_[0] = is_parameter_[0];
   is_inputs_should_in_memory_[1] = is_parameter_[1];
 }
@@ -614,11 +613,11 @@ double OneHotCost::GetBackwardComputationCost(const std::vector<TensorInfo> &, c
 void OneHotCost::CalculateOutputInMemory() { is_output_should_in_memory_ = false; }
 
 // Not taking account of input
-void OneHotCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
+void OneHotCost::CalculateInputsInMemory(const std::map<size_t, bool> &) {
   is_inputs_should_in_memory_[0] = is_parameter_[0];
   is_inputs_should_in_memory_[1] = is_parameter_[1];
-  is_inputs_should_in_memory_[2] = is_parameter_[2];
-  is_inputs_should_in_memory_[3] = is_parameter_[3];
+  is_inputs_should_in_memory_[ONEHOT_INPUTS_SIZE - 2] = is_parameter_[ONEHOT_INPUTS_SIZE - 2];
+  is_inputs_should_in_memory_[ONEHOT_INPUTS_SIZE - 1] = is_parameter_[ONEHOT_INPUTS_SIZE - 1];
 }
 
 // return the per device communication cost in the forward phase.
@@ -659,7 +658,7 @@ void SoftmaxCrossEntropyWithLogitsCost::CalculateOutputInMemory() {
   is_output_should_in_memory_ = is_parameter_involve_[0];
 }
 
-void SoftmaxCrossEntropyWithLogitsCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
+void SoftmaxCrossEntropyWithLogitsCost::CalculateInputsInMemory(const std::map<size_t, bool> &) {
   is_inputs_should_in_memory_[0] = is_parameter_[0];
   is_inputs_should_in_memory_[1] = is_parameter_[1];
 }
@@ -727,16 +726,15 @@ double ReshapeCost::GetBackwardComputationCost(const std::vector<mindspore::para
 
 void ReshapeCost::CalculateOutputInMemory() { is_output_should_in_memory_ = false; }
 
-void ReshapeCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
+void ReshapeCost::CalculateInputsInMemory(const std::map<size_t, bool> &) {
   is_inputs_should_in_memory_[0] = is_parameter_[0];
   is_inputs_should_in_memory_[1] = is_parameter_[1];
 }
 
 double SubCost::GetForwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &,
                                           int64_t) const {
-  double result;
-  result = ListProduct(inputs[0].slice_shape()) * static_cast<double>(inputs_type_lengths_[0]) +
-           ListProduct(inputs[1].slice_shape()) * static_cast<double>(inputs_type_lengths_[1]);
+  double result = ListProduct(inputs[0].slice_shape()) * static_cast<double>(inputs_type_lengths_[0]) +
+                  ListProduct(inputs[1].slice_shape()) * static_cast<double>(inputs_type_lengths_[1]);
   return result;
 }
 
@@ -815,7 +813,7 @@ double SubCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, const
 void SubCost::CalculateOutputInMemory() { is_output_should_in_memory_ = false; }
 
 // Not taking account of input
-void SubCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
+void SubCost::CalculateInputsInMemory(const std::map<size_t, bool> &) {
   is_inputs_should_in_memory_[0] = is_parameter_[0];
   is_inputs_should_in_memory_[1] = is_parameter_[1];
 }
@@ -999,23 +997,25 @@ void SliceCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_outpu
     if ((prev_output_in_mem.find(1) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(1))) {
       is_inputs_should_in_memory_[1] = true;
     }
-    if ((prev_output_in_mem.find(2) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(2))) {
-      is_inputs_should_in_memory_[2] = true;
+    if ((prev_output_in_mem.find(SLICE_INPUTS_SIZE - 1) == prev_output_in_mem.end()) ||
+        (!prev_output_in_mem.at(SLICE_INPUTS_SIZE - 1))) {
+      is_inputs_should_in_memory_[SLICE_INPUTS_SIZE - 1] = true;
     }
   } else if (is_parameter_involve_[0]) {
     if ((prev_output_in_mem.find(1) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(1))) {
       is_inputs_should_in_memory_[1] = true;
     }
-    if ((prev_output_in_mem.find(2) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(2))) {
-      is_inputs_should_in_memory_[2] = true;
+    if ((prev_output_in_mem.find(SLICE_INPUTS_SIZE - 1) == prev_output_in_mem.end()) ||
+        (!prev_output_in_mem.at(SLICE_INPUTS_SIZE - 1))) {
+      is_inputs_should_in_memory_[SLICE_INPUTS_SIZE - 1] = true;
     }
   }
 
   if (!is_inputs_should_in_memory_[1]) {
     is_inputs_should_in_memory_[1] = is_parameter_[1];
   }
-  if (!is_inputs_should_in_memory_[2]) {
-    is_inputs_should_in_memory_[2] = is_parameter_[2];
+  if (!is_inputs_should_in_memory_[SLICE_INPUTS_SIZE - 1]) {
+    is_inputs_should_in_memory_[SLICE_INPUTS_SIZE - 1] = is_parameter_[SLICE_INPUTS_SIZE - 1];
   }
 }
 
@@ -1026,32 +1026,36 @@ void StridedSliceCost::CalculateInputsInMemory(const std::map<size_t, bool> &pre
     if ((prev_output_in_mem.find(1) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(1))) {
       is_inputs_should_in_memory_[1] = true;
     }
-    if ((prev_output_in_mem.find(2) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(2))) {
-      is_inputs_should_in_memory_[2] = true;
+    if ((prev_output_in_mem.find(STRIDED_SLICE_INPUTS_SIZE - 2) == prev_output_in_mem.end()) ||
+        (!prev_output_in_mem.at(STRIDED_SLICE_INPUTS_SIZE - 2))) {
+      is_inputs_should_in_memory_[STRIDED_SLICE_INPUTS_SIZE - 2] = true;
     }
-    if ((prev_output_in_mem.find(3) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(3))) {
-      is_inputs_should_in_memory_[3] = true;
+    if ((prev_output_in_mem.find(STRIDED_SLICE_INPUTS_SIZE - 1) == prev_output_in_mem.end()) ||
+        (!prev_output_in_mem.at(STRIDED_SLICE_INPUTS_SIZE - 1))) {
+      is_inputs_should_in_memory_[STRIDED_SLICE_INPUTS_SIZE - 1] = true;
     }
   } else if (is_parameter_involve_[0]) {
     if ((prev_output_in_mem.find(1) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(1))) {
       is_inputs_should_in_memory_[1] = true;
     }
-    if ((prev_output_in_mem.find(2) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(2))) {
-      is_inputs_should_in_memory_[2] = true;
+    if ((prev_output_in_mem.find(STRIDED_SLICE_INPUTS_SIZE - 2) == prev_output_in_mem.end()) ||
+        (!prev_output_in_mem.at(STRIDED_SLICE_INPUTS_SIZE - 2))) {
+      is_inputs_should_in_memory_[STRIDED_SLICE_INPUTS_SIZE - 2] = true;
     }
-    if ((prev_output_in_mem.find(3) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(3))) {
-      is_inputs_should_in_memory_[3] = true;
+    if ((prev_output_in_mem.find(STRIDED_SLICE_INPUTS_SIZE - 1) == prev_output_in_mem.end()) ||
+        (!prev_output_in_mem.at(STRIDED_SLICE_INPUTS_SIZE - 1))) {
+      is_inputs_should_in_memory_[STRIDED_SLICE_INPUTS_SIZE - 1] = true;
     }
   }
 
   if (!is_inputs_should_in_memory_[1]) {
     is_inputs_should_in_memory_[1] = is_parameter_[1];
   }
-  if (!is_inputs_should_in_memory_[2]) {
-    is_inputs_should_in_memory_[2] = is_parameter_[2];
+  if (!is_inputs_should_in_memory_[STRIDED_SLICE_INPUTS_SIZE - 2]) {
+    is_inputs_should_in_memory_[STRIDED_SLICE_INPUTS_SIZE - 2] = is_parameter_[STRIDED_SLICE_INPUTS_SIZE - 2];
   }
-  if (!is_inputs_should_in_memory_[3]) {
-    is_inputs_should_in_memory_[3] = is_parameter_[3];
+  if (!is_inputs_should_in_memory_[STRIDED_SLICE_INPUTS_SIZE - 1]) {
+    is_inputs_should_in_memory_[STRIDED_SLICE_INPUTS_SIZE - 1] = is_parameter_[STRIDED_SLICE_INPUTS_SIZE - 1];
   }
 }
 
@@ -1075,7 +1079,7 @@ void DropOutDoMaskCost::CalculateInputsInMemory(const std::map<size_t, bool> &pr
   if (!is_inputs_should_in_memory_[1]) {
     is_inputs_should_in_memory_[1] = is_parameter_[1];
   }
-  is_inputs_should_in_memory_[2] = is_parameter_[2];
+  is_inputs_should_in_memory_[DROPOUTDOMASK_INPUTS_SIZE - 1] = is_parameter_[DROPOUTDOMASK_INPUTS_SIZE - 1];
 }
 
 bool IsDataParallel(const Shape &shape, const Shape &slice_shape, int64_t stage_id) {
@@ -1098,8 +1102,7 @@ double ReduceSumCost::GetForwardCommCost(const std::vector<TensorInfo> &inputs, 
     return result;
   }
   std::vector<int64_t> dim_list = input0.reduce_dim();
-  std::vector<int64_t>::iterator pos;
-  pos = std::find_if(dim_list.begin(), dim_list.end(), [input0_shape, input0_slice_shape](int64_t index) {
+  auto pos = std::find_if(dim_list.begin(), dim_list.end(), [input0_shape, input0_slice_shape](int64_t index) {
     return input0_shape[LongToSize(index)] != input0_slice_shape[LongToSize(index)];
   });
   if (pos != dim_list.end()) {
@@ -1141,8 +1144,7 @@ double ReduceSumCost::GetForwardComputationCost(const std::vector<TensorInfo> &i
   Shape input0_slice_shape = input0.slice_shape();
   Shape input0_shape = input0.shape();
   if (!cross_batch_ || !IsDataParallel(input0_shape, input0_slice_shape, stage_id)) {
-    std::vector<int64_t>::iterator pos;
-    pos = std::find_if(dim_list.begin(), dim_list.end(), [input0_shape, input0_slice_shape](int64_t index) {
+    auto pos = std::find_if(dim_list.begin(), dim_list.end(), [input0_shape, input0_slice_shape](int64_t index) {
       return input0_shape[LongToSize(index)] != input0_slice_shape[LongToSize(index)];
     });
     if (pos != dim_list.end()) {
@@ -1187,8 +1189,7 @@ double ReduceMeanCost::GetForwardComputationCost(const std::vector<TensorInfo> &
   Shape input0_slice_shape = input0.slice_shape();
   Shape input0_shape = input0.shape();
   if (!cross_batch_ || !IsDataParallel(input0_shape, input0_slice_shape, stage_id)) {
-    std::vector<int64_t>::iterator pos;
-    pos = std::find_if(dim_list.begin(), dim_list.end(), [input0_shape, input0_slice_shape](int64_t index) {
+    auto pos = std::find_if(dim_list.begin(), dim_list.end(), [input0_shape, input0_slice_shape](int64_t index) {
       return input0_shape[LongToSize(index)] != input0_slice_shape[LongToSize(index)];
     });
     if (pos != dim_list.end()) {
@@ -1306,29 +1307,31 @@ void GatherV2Cost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_ou
     if ((prev_output_in_mem.find(1) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(1))) {
       is_inputs_should_in_memory_[1] = true;
     }
-    if ((prev_output_in_mem.find(2) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(2))) {
-      is_inputs_should_in_memory_[2] = true;
+    if ((prev_output_in_mem.find(GATHERV2_INPUTS_SIZE - 1) == prev_output_in_mem.end()) ||
+        (!prev_output_in_mem.at(GATHERV2_INPUTS_SIZE - 1))) {
+      is_inputs_should_in_memory_[GATHERV2_INPUTS_SIZE - 1] = true;
     }
   } else if (is_parameter_involve_[0]) {
     if ((prev_output_in_mem.find(1) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(1))) {
       is_inputs_should_in_memory_[1] = true;
     }
-    if ((prev_output_in_mem.find(2) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(2))) {
-      is_inputs_should_in_memory_[2] = true;
+    if ((prev_output_in_mem.find(GATHERV2_INPUTS_SIZE - 1) == prev_output_in_mem.end()) ||
+        (!prev_output_in_mem.at(GATHERV2_INPUTS_SIZE - 1))) {
+      is_inputs_should_in_memory_[GATHERV2_INPUTS_SIZE - 1] = true;
     }
   }
 
   if (!is_inputs_should_in_memory_[1]) {
     is_inputs_should_in_memory_[1] = is_parameter_[1];
   }
-  if (!is_inputs_should_in_memory_[2]) {
-    is_inputs_should_in_memory_[2] = is_parameter_[2];
+  if (!is_inputs_should_in_memory_[GATHERV2_INPUTS_SIZE - 1]) {
+    is_inputs_should_in_memory_[GATHERV2_INPUTS_SIZE - 1] = is_parameter_[GATHERV2_INPUTS_SIZE - 1];
   }
 }
 
 void GetNextCost::CalculateOutputInMemory() { is_output_should_in_memory_ = false; }
 
-void GetNextCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
+void GetNextCost::CalculateInputsInMemory(const std::map<size_t, bool> &) {
   if (is_inputs_should_in_memory_.size() == 0) {
     return;
   }
@@ -1337,7 +1340,7 @@ void GetNextCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_out
 
 void UniqueCost::CalculateOutputInMemory() { is_output_should_in_memory_ = is_parameter_involve_[0]; }
 
-void UniqueCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
+void UniqueCost::CalculateInputsInMemory(const std::map<size_t, bool> &) {
   is_inputs_should_in_memory_[0] = is_parameter_[0];
 }
 
@@ -1390,7 +1393,8 @@ double LayerNormCost::GetForwardComputationCost(const std::vector<TensorInfo> &i
 }
 
 void LayerNormCost::CalculateOutputInMemory() {
-  is_output_should_in_memory_ = is_parameter_involve_[0] || is_parameter_involve_[1] || is_parameter_involve_[2];
+  is_output_should_in_memory_ =
+    is_parameter_involve_[0] || is_parameter_involve_[1] || is_parameter_involve_[LAYERNORM_INPUTS_SIZE - 1];
 }
 
 void LayerNormCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
@@ -1404,14 +1408,13 @@ void LayerNormCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_o
       is_inputs_should_in_memory_[1] = true;
     }
   }
-  is_inputs_should_in_memory_[2] = is_parameter_[2];
+  is_inputs_should_in_memory_[LAYERNORM_INPUTS_SIZE - 1] = is_parameter_[LAYERNORM_INPUTS_SIZE - 1];
 }
 
-double UniqueCost::GetForwardCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
-                                      int64_t stage_id) const {
+double UniqueCost::GetForwardCommCost(const std::vector<TensorInfo> &, const std::vector<TensorInfo> &, int64_t) const {
   return 0.0;
 }
-double UniqueCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
+double UniqueCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &,
                                        int64_t stage_id) const {
   double result = 0.0;
   if (is_parameter_[0]) {
@@ -1431,15 +1434,15 @@ double UniqueCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, co
   }
   return result;
 }
-double UniqueCost::GetForwardComputationCost(const std::vector<TensorInfo> &inputs,
-                                             const std::vector<TensorInfo> &outputs, int64_t stage_id) const {
+double UniqueCost::GetForwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &,
+                                             int64_t) const {
   // In forward phase, the computation cost = slice(A) + slice(B)
   Shape input_slice_shape = inputs[0].slice_shape();
   double result = ListProduct(input_slice_shape) * static_cast<double>(inputs_type_lengths_[0]);
   return result;
 }
-double UniqueCost::GetBackwardComputationCost(const std::vector<TensorInfo> &inputs,
-                                              const std::vector<TensorInfo> &outputs, int64_t stage_id) const {
+double UniqueCost::GetBackwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &,
+                                              int64_t stage_id) const {
   // In backward phase, the computation cost = (0 or 1) allreduce(slice(B))
   double result = 0.0;
   if (is_parameter_[0]) {
@@ -1463,7 +1466,7 @@ double UniqueCost::GetBackwardComputationCost(const std::vector<TensorInfo> &inp
 }
 
 double GatherV2PCost::GetForwardCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
-                                         int64_t stage_id) const {
+                                         int64_t) const {
   double result = 0.0;
   if (outputs_type_lengths_.size() != outputs.size()) {
     MS_LOG(EXCEPTION) << "Invalid inputs type size " << inputs_type_lengths_.size() << " for gatherv2 cost";
@@ -1478,13 +1481,13 @@ double GatherV2PCost::GetForwardCommCost(const std::vector<TensorInfo> &inputs, 
   auto index_shape = inputs[1].slice_shape();
   Shape reducescatter_shape = index_shape;
   if (param_shape.size() == 2) {
-    reducescatter_shape.push_back(param_shape.at(1 - axis_));
+    reducescatter_shape.push_back(param_shape.at(LongToSize(1 - axis_)));
   }
   result += ListProduct(reducescatter_shape) * static_cast<double>(outputs_type_lengths_[0]);
   return result;
 }
 
-double GatherV2PCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
+double GatherV2PCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &,
                                           int64_t stage_id) const {
   double result = 0.0;
   CheckGlobalDeviceManager();
@@ -1510,8 +1513,7 @@ double GatherV2PCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs,
 }
 
 double UniformCandidateSamplerCost::GetForwardComputationCost(const std::vector<TensorInfo> &inputs,
-                                                              const std::vector<TensorInfo> &outputs,
-                                                              int64_t stage_id) const {
+                                                              const std::vector<TensorInfo> &, int64_t) const {
   Shape input0_slice_shape = inputs[0].slice_shape();
   if (inputs_type_lengths_.size() != inputs.size()) {
     MS_LOG(EXCEPTION) << "Invalid inputs type size " << inputs_type_lengths_.size()
@@ -1525,12 +1527,12 @@ double UniformCandidateSamplerCost::GetForwardComputationCost(const std::vector<
 
 void UniformCandidateSamplerCost::CalculateOutputInMemory() { is_output_should_in_memory_ = false; }
 
-void UniformCandidateSamplerCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
+void UniformCandidateSamplerCost::CalculateInputsInMemory(const std::map<size_t, bool> &) {
   is_inputs_should_in_memory_[0] = is_parameter_[0];
 }
 
-double GatherV2PCost::GetForwardComputationCost(const std::vector<TensorInfo> &inputs,
-                                                const std::vector<TensorInfo> &outputs, int64_t stage_id) const {
+double GatherV2PCost::GetForwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &,
+                                                int64_t) const {
   double result = 0.0;
   Shape input0_slice_shape = inputs[0].slice_shape();
   Shape input1_slice_shape = inputs[1].slice_shape();
@@ -1570,7 +1572,7 @@ double GatherV2PCost::GetBackwardComputationCost(const std::vector<TensorInfo> &
 // The forward communication is determined by whether the slice is column split or row split
 // The number of segments is actually the shape[0] of the output, which is the cost of the AllReduce
 double UnsortedSegmentSumCost::GetForwardCommCost(const std::vector<TensorInfo> &inputs,
-                                                  const std::vector<TensorInfo> &outputs, int64_t stage_id) const {
+                                                  const std::vector<TensorInfo> &outputs, int64_t) const {
   TensorInfo input0 = inputs[0];
   TensorInfo input1 = inputs[1];
   TensorInfo output0 = outputs[0];
@@ -1591,7 +1593,7 @@ double UnsortedSegmentSumCost::GetForwardCommCost(const std::vector<TensorInfo> 
 }
 
 double UnsortedSegmentSumCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs,
-                                                   const std::vector<TensorInfo> &outputs, int64_t stage_id) const {
+                                                   const std::vector<TensorInfo> &outputs, int64_t) const {
   TensorInfo input0 = inputs[0];
   TensorInfo input1 = inputs[1];
   TensorInfo output0 = outputs[0];
@@ -1644,11 +1646,11 @@ void UnsortedSegmentSumCost::CalculateInputsInMemory(const std::map<size_t, bool
   if (!is_inputs_should_in_memory_[1]) {
     is_inputs_should_in_memory_[1] = is_parameter_[1];
   }
-  is_inputs_should_in_memory_[2] = is_parameter_[2];
+  is_inputs_should_in_memory_[UNSORTEDSEGMENTSUM_INPUTS_SIZE - 1] = is_parameter_[UNSORTEDSEGMENTSUM_INPUTS_SIZE - 1];
 }
 
 double UnsortedSegmentMinCost::GetForwardCommCost(const std::vector<TensorInfo> &inputs,
-                                                  const std::vector<TensorInfo> &outputs, int64_t stage_id) const {
+                                                  const std::vector<TensorInfo> &outputs, int64_t) const {
   TensorInfo input0 = inputs[0];
   TensorInfo input1 = inputs[1];
   TensorInfo output0 = outputs[0];
@@ -1671,7 +1673,7 @@ double UnsortedSegmentMinCost::GetForwardCommCost(const std::vector<TensorInfo> 
 }
 
 double UnsortedSegmentMinCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs,
-                                                   const std::vector<TensorInfo> &outputs, int64_t stage_id) const {
+                                                   const std::vector<TensorInfo> &outputs, int64_t) const {
   TensorInfo input0 = inputs[0];
   TensorInfo input1 = inputs[1];
   TensorInfo output0 = outputs[0];
@@ -1720,15 +1722,16 @@ void UnsortedSegmentMinCost::CalculateInputsInMemory(const std::map<size_t, bool
     if ((prev_output_in_mem.find(1) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(1))) {
       is_inputs_should_in_memory_[1] = true;
     }
-    if ((prev_output_in_mem.find(2) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(2))) {
-      is_inputs_should_in_memory_[2] = true;
+    if ((prev_output_in_mem.find(UNSORTEDSEGMENTSUM_INPUTS_SIZE - 1) == prev_output_in_mem.end()) ||
+        (!prev_output_in_mem.at(UNSORTEDSEGMENTSUM_INPUTS_SIZE - 1))) {
+      is_inputs_should_in_memory_[UNSORTEDSEGMENTSUM_INPUTS_SIZE - 1] = true;
     }
   }
   if (!is_inputs_should_in_memory_[1]) {
     is_inputs_should_in_memory_[1] = is_parameter_[1];
   }
-  if (!is_inputs_should_in_memory_[2]) {
-    is_inputs_should_in_memory_[2] = is_parameter_[2];
+  if (!is_inputs_should_in_memory_[UNSORTEDSEGMENTSUM_INPUTS_SIZE - 1]) {
+    is_inputs_should_in_memory_[UNSORTEDSEGMENTSUM_INPUTS_SIZE - 1] = is_parameter_[UNSORTEDSEGMENTSUM_INPUTS_SIZE - 1];
   }
 }
 
@@ -1736,7 +1739,7 @@ void UnsortedSegmentMinCost::CalculateInputsInMemory(const std::map<size_t, bool
 void VirtualDatasetCost::CalculateOutputInMemory() { is_output_should_in_memory_ = false; }
 
 // Not taking account of input
-void VirtualDatasetCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
+void VirtualDatasetCost::CalculateInputsInMemory(const std::map<size_t, bool> &) {
   for (size_t i = 0; i < is_inputs_should_in_memory_.size(); ++i) {
     is_inputs_should_in_memory_[i] = is_parameter_[i];
   }

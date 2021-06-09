@@ -39,14 +39,12 @@ class CommunicatorBase {
  public:
   using MessageCallback = std::function<void(std::shared_ptr<MessageHandler>)>;
   using HttpMsgCallback = std::function<void(std::shared_ptr<HttpMessageHandler>)>;
-  using OnNodeEventCallback = std::function<void(const NodeEvent &)>;
+  using OnNodeEventCallback = std::function<void(const ClusterEvent &)>;
   using TcpMsgCallback = std::function<void(std::shared_ptr<core::TcpConnection> conn,
                                             std::shared_ptr<core::MessageMeta> meta, DataPtr data, size_t size)>;
-  using CertainEventCallback = std::function<void(void)>;
+  CommunicatorBase() : running_(false) {}
 
-  CommunicatorBase() = default;
-
-  virtual ~CommunicatorBase() = default;
+  virtual ~CommunicatorBase();
 
   virtual bool Start() = 0;
   virtual bool Stop() = 0;
@@ -61,6 +59,7 @@ class CommunicatorBase {
  protected:
   std::unordered_map<std::string, MessageCallback> msg_callbacks_;
   std::thread running_thread_;
+  bool running_;
 };
 }  // namespace core
 }  // namespace ps

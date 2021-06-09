@@ -50,7 +50,6 @@ else()
     include_directories(${JAVA_HOME}/include/linux) ## jni
 endif()
 set(JNI_SRC
-        ${CMAKE_CURRENT_SOURCE_DIR}/common/jni_utils.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/model.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/version.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/ms_config.cpp
@@ -60,14 +59,6 @@ set(JNI_SRC
 
 set(LITE_SO_NAME mindspore-lite)
 
-if(SUPPORT_TRAIN)
-  set(LITE_SO_NAME mindspore-lite-train)
-  set(JNI_SRC
-  ${JNI_SRC}
-  ${CMAKE_CURRENT_SOURCE_DIR}/runtime/train_session.cpp
-  )
-endif()
-
 add_library(mindspore-lite-jni SHARED ${JNI_SRC})
 
 if(PLATFORM_ARM64 OR PLATFORM_ARM32)
@@ -76,3 +67,16 @@ if(PLATFORM_ARM64 OR PLATFORM_ARM32)
 else()
     target_link_libraries(mindspore-lite-jni ${LITE_SO_NAME})
 endif()
+
+if(SUPPORT_TRAIN)
+  set(LITE_TRAIN_SO_NAME mindspore-lite-train minddata-lite)
+  set(JNI_TRAIN_SRC ${CMAKE_CURRENT_SOURCE_DIR}/runtime/train_session.cpp)
+  add_library(mindspore-lite-train-jni SHARED ${JNI_TRAIN_SRC})
+  if(PLATFORM_ARM64 OR PLATFORM_ARM32)
+    find_library(log-lib log)
+    target_link_libraries(mindspore-lite-train-jni ${LITE_TRAIN_SO_NAME} ${log-lib})
+  else()
+    target_link_libraries(mindspore-lite-train-jni ${LITE_TRAIN_SO_NAME})
+  endif()
+endif()
+

@@ -14,17 +14,12 @@
  * limitations under the License.
  */
 
-#include "src/registry/register_kernel.h"
+#include "include/registry/register_kernel.h"
 #include <set>
 #include "src/registry/register_kernel_impl.h"
 
 namespace mindspore {
 namespace kernel {
-RegisterKernel *RegisterKernel::GetInstance() {
-  static RegisterKernel instance;
-  return &instance;
-}
-
 int RegisterKernel::RegCustomKernel(const std::string &arch, const std::string &provider, TypeId data_type,
                                     const std::string &type, CreateKernel creator) {
   return lite::RegistryKernelImpl::GetInstance()->RegCustomKernel(arch, provider, data_type, type, creator);

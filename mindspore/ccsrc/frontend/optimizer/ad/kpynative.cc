@@ -36,9 +36,9 @@
 
 namespace mindspore {
 namespace ad {
-extern KPrim g_k_prims;
 using CacheKey = std::pair<std::string, size_t>;
 
+static KPrim g_k_prims_pynative;
 static ValuePtr add_ops;
 static ValuePtr ones_like_ops;
 static ValuePtr zeros_like_ops;
@@ -47,9 +47,6 @@ static std::map<CacheKey, FuncGraphPtr> bprop_func_graph_cache;
 static std::unordered_map<abstract::AbstractBasePtrList, FuncGraphPtr, abstract::AbstractBasePtrListHasher,
                           abstract::AbstractBasePtrListEqual>
   zeros_like_funcgraph_cache;
-static std::unordered_map<abstract::AbstractBasePtrList, FuncGraphPtr, abstract::AbstractBasePtrListHasher,
-                          abstract::AbstractBasePtrListEqual>
-  add_backward_funcgraph_cache;
 static std::unordered_map<abstract::AbstractBasePtrList, FuncGraphPtr, abstract::AbstractBasePtrListHasher,
                           abstract::AbstractBasePtrListEqual>
   ones_like_funcgraph_cache;
@@ -101,11 +98,6 @@ FuncGraphPtr GetHyperAdd(const abstract::AbstractBasePtrList &args_spec) {
   if (add_ops == nullptr) {
     add_ops = prim::GetPythonOps("hyper_add");
   }
-  auto iter = add_backward_funcgraph_cache.find(args_spec);
-  if (iter != add_backward_funcgraph_cache.end()) {
-    MS_LOG(DEBUG) << "Cache hit for hyper_add: " << mindspore::ToString(args_spec);
-    return BasicClone(iter->second);
-  }
   if (!add_ops->isa<MetaFuncGraph>()) {
     MS_LOG(EXCEPTION) << "add is not a MetaFuncGraph";
   }
@@ -115,8 +107,7 @@ FuncGraphPtr GetHyperAdd(const abstract::AbstractBasePtrList &args_spec) {
   pipeline::ResourcePtr resource = std::make_shared<pipeline::Resource>();
   auto specialized_add_fg = pipeline::Renormalize(resource, add_fg, args_spec);
   MS_EXCEPTION_IF_NULL(specialized_add_fg);
-  add_backward_funcgraph_cache[args_spec] = specialized_add_fg;
-  return BasicClone(specialized_add_fg);
+  return specialized_add_fg;
 }
 
 AnfNodePtr BuildZerosLikeNode(const FuncGraphPtr &tape, const AnfNodePtr &node) {
@@ -298,6 +289,7 @@ class KPynativeCellImpl : public KPynativeCell {
   void BuildAdjointForInput(const CNodePtr &cnode, const ValuePtrList &op_args);
   void PropagateStopGradient();
   bool AllReferencesStopped(const CNodePtr &curr_cnode);
+  OrderedMap<AnfNodePtr, PynativeAdjointPtr>::reverse_iterator GetLastNodeReverseIter();
   // Back propagate for all node;
   // if by_value is true, in bprop_app cnode, every input is value node;
   // if by_value is false, in bprop_app cnode, input is the k mapped node, so it can be grad again.
@@ -395,7 +387,7 @@ bool KPynativeCellImpl::KPynativeOp(const CNodePtr &cnode, const ValuePtrList &o
   } else if (IsPrimitiveEquals(prim, prim::kPrimMakeTuple) || IsPrimitiveEquals(prim, prim::kPrimMakeList)) {
     bprop_fg = BuildMakeSequenceBprop(prim, cnode);
   } else {
-    bprop_fg = g_k_prims.GetPossibleBprop(prim);
+    bprop_fg = g_k_prims_pynative.GetPossibleBprop(prim);
     if (bprop_fg == nullptr) {
       MS_LOG(DEBUG) << "Cannot find defined bprop for cnode prim: " << cnode->DebugString();
       bprop_fg = BuildFakeBProp(prim, cnode->size() - 1);
@@ -747,12 +739,19 @@ bool KPynativeCellImpl::BackPropagateOneCNodeWithBPropFuncGraph(const CNodePtr &
   node_list.push_back(NewValueNode(bprop_fg));
 
   if (by_value) {
-    std::transform(adjoint->op_args().begin(), adjoint->op_args().end(), std::back_inserter(node_list),
-                   [](const ValuePtr &value) {
-                     auto v_node = NewValueNode(value);
-                     v_node->set_abstract(value->ToAbstract()->Broaden());
-                     return v_node;
-                   });
+    for (size_t i = 0; i < adjoint->op_args().size(); ++i) {
+      auto input_node = cnode->input(i + 1);
+      if (input_node->isa<Parameter>()) {
+        bool is_weight = input_node->cast<ParameterPtr>()->has_default();
+        if (!is_weight || need_grad_weights_.find(input_node) != need_grad_weights_.end()) {
+          node_list.push_back(input_node);
+          continue;
+        }
+      }
+      auto v_node = NewValueNode(adjoint->op_args()[i]);
+      v_node->set_abstract(adjoint->op_args()[i]->ToAbstract()->Broaden());
+      node_list.push_back(v_node);
+    }
     auto out_node = NewValueNode(adjoint->out());
     out_node->set_abstract(adjoint->out()->ToAbstract()->Broaden());
     node_list.push_back(out_node);
@@ -802,8 +801,21 @@ bool KPynativeCellImpl::BackPropagateOneCNodeWithFPropFuncGraph(const CNodePtr &
   return true;
 }
 
-bool KPynativeCellImpl::BackPropagate(bool by_value) {
+OrderedMap<AnfNodePtr, PynativeAdjointPtr>::reverse_iterator KPynativeCellImpl::GetLastNodeReverseIter() {
   for (auto iter = anfnode_to_adjoin_.rbegin(); iter != anfnode_to_adjoin_.rend(); ++iter) {
+    if (!iter->first->isa<CNode>()) {
+      continue;
+    }
+    if (iter->first->cast<CNodePtr>() == last_node_) {
+      return iter;
+    }
+  }
+  return anfnode_to_adjoin_.rend();
+}
+
+bool KPynativeCellImpl::BackPropagate(bool by_value) {
+  auto last_node_reverse_iter = GetLastNodeReverseIter();
+  for (auto iter = last_node_reverse_iter; iter != anfnode_to_adjoin_.rend(); ++iter) {
     if (!iter->first->isa<CNode>()) {
       continue;
     }
@@ -965,6 +977,8 @@ void KPynativeCellImpl::SetSensAndWeights(const AnfNodePtrList &weights, bool ha
     need_grad_weights_.emplace(weight);
     auto input_w = weight->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(input_w);
+    // Use name to match weight parameter in high order
+    p->set_name(input_w->name());
     p->set_default_param(input_w->default_param());
   }
 }
@@ -1107,9 +1121,9 @@ void ClearKPynativeCellStaticRes() {
   add_ops = nullptr;
   ones_like_ops = nullptr;
   zeros_like_ops = nullptr;
+  g_k_prims_pynative.clear();
   bprop_func_graph_cache.clear();
   zeros_like_funcgraph_cache.clear();
-  add_backward_funcgraph_cache.clear();
   ones_like_funcgraph_cache.clear();
 }
 }  // namespace ad

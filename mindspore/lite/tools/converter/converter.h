@@ -22,7 +22,7 @@
 #include "schema/inner/model_generated.h"
 #include "tools/converter/graphdef_transform.h"
 #include "tools/converter/model_parser.h"
-#include "tools/converter/registry/model_parser_registry.h"
+#include "include/registry/model_parser_registry.h"
 #include "tools/converter/converter_flags.h"
 #include "tools/converter/anf_transform.h"
 #include "tools/converter/converter_context.h"
@@ -39,7 +39,6 @@ class Converter {
   FuncGraphPtr BuildFuncGraph(const converter::Flags &flag);
 
  protected:
-  STATUS AdjustForMindir(const FuncGraphPtr &func_graph, const converter::Flags &flag);
   ModelParser *model_parser_ = nullptr;
   std::unique_ptr<GraphDefTransform> metagraph_transform_ = std::make_unique<GraphDefTransform>();
   std::unique_ptr<AnfTransform> funcgraph_transform_ = std::make_unique<AnfTransform>();

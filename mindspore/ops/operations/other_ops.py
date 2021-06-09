@@ -23,7 +23,7 @@ from ...common import dtype as mstype
 from ..primitive import Primitive, PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register
 
 
-class Assign(PrimitiveWithCheck):
+class Assign(Primitive):
     """
     Assigns `Parameter` with a value.
 
@@ -73,12 +73,6 @@ class Assign(PrimitiveWithCheck):
         self.init_prim_io_names(inputs=['ref', 'value'], outputs=['output'])
         self.add_prim_attr('side_effect_mem', True)
 
-    def check_dtype(self, variable, value):
-        types = mstype.number_type + (mstype.bool_,)
-        if variable != mstype.type_refkey:
-            validator.check_tensor_dtype_valid("variable", variable, types, self.name)
-        validator.check_scalar_or_tensor_types_same({"value": value}, types, self.name)
-
 
 class InplaceAssign(PrimitiveWithInfer):
     """
@@ -125,6 +119,7 @@ class InplaceAssign(PrimitiveWithInfer):
     def infer_dtype(self, x, y, z):
         return z
 
+
 class Load(PrimitiveWithCheck):
     """
     Load `Parameter` to a value.
@@ -146,7 +141,8 @@ class Load(PrimitiveWithCheck):
 
     def check_dtype(self, variable):
         if variable != mstype.type_refkey:
-            validator.check_tensor_type_same({"variable": variable}, mstype.number_type, self.name)
+            validator.check_tensors_dtypes_same_and_valid({"variable": variable}, mstype.number_type, self.name)
+
 
 class BoundingBoxEncode(PrimitiveWithInfer):
     """
@@ -482,6 +478,7 @@ class Depend(Primitive):
     def __call__(self, value, expr):
         return value
 
+
 class UpdateState(Primitive):
     """
     UpdateState is used for update side-effect state.
@@ -500,6 +497,7 @@ class UpdateState(Primitive):
 
     def __call__(self, state, expr):
         return state
+
 
 class CheckBprop(PrimitiveWithInfer):
     """
@@ -717,6 +715,55 @@ class Pull(PrimitiveWithInfer):
     def infer_dtype(self, key_dtype, weight_dtype):
         return mstype.float32
 
+class PullWeight(PrimitiveWithInfer):
+    """
+    Pull weight by its names from server.
+
+    Inputs:
+        - **weight** (Tensor) - The weight to be pulled.
+        - **name** (String) - The full name of the weight.
+        - **index** (Int) - The index of the weight.
+
+    Outputs:
+        None.
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize PullWeight"""
+        self.add_prim_attr("primitive_target", "CPU")
+        self.init_prim_io_names(inputs=['weight', "name", "index"], outputs=['output'])
+
+    def infer_shape(self, weight, name, index):
+        return [1]
+
+    def infer_dtype(self, weight, name, index):
+        return mstype.float32
+
+class PushWeight(PrimitiveWithInfer):
+    """
+    Upload weight by its names to server.
+
+    Inputs:
+        - **weight** (Tensor) - The weight to be uploaded.
+        - **name** (String) - The full name of the weight.
+        - **index** (Int) - The index of the weight.
+
+    Outputs:
+        None.
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize PushWeight"""
+        self.add_prim_attr("primitive_target", "CPU")
+        self.init_prim_io_names(inputs=['weight', "name", "index"], outputs=['output'])
+
+    def infer_shape(self, weight, name, index):
+        return [1]
+
+    def infer_dtype(self, weight, ps_key, index):
+        return mstype.float32
 
 class identity(Primitive):
     """

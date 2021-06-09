@@ -22,7 +22,6 @@
 using mindspore::lite::Tensor;
 using mindspore::schema::PrimitiveType_Fill;
 using mindspore::schema::PrimitiveType_Shape;
-using mindspore::schema::Format::Format_NHWC;
 
 // PrimitiveType_Fill: src/ops/populate/fill_populate.cc
 
@@ -45,8 +44,8 @@ TEST_F(TestFillOpenCLCI, Fp32testfill) {
   float correctOutput[] = {9, 9, 9, 9, 9, 9, 9, 9, 9};
   auto data_type = kNumberTypeFloat32;
   std::vector<int> output_shape = {3, 3};
-  auto in_tensor1 = Tensor(data_type, input_shape1, Format_NHWC, lite::Tensor::VAR);
-  auto output_tensor = Tensor(data_type, output_shape, Format_NHWC, lite::Tensor::VAR);
+  auto in_tensor1 = Tensor(data_type, input_shape1, mindspore::NHWC, lite::Tensor::VAR);
+  auto output_tensor = Tensor(data_type, output_shape, mindspore::NHWC, lite::Tensor::VAR);
   std::vector<lite::Tensor *> inputs{&in_tensor1};
   std::vector<lite::Tensor *> outputs{&output_tensor};
 
@@ -59,8 +58,8 @@ TEST_F(TestFillOpenCLCI, Fp32testfill) {
     return;
   }
 
-  auto *inner_kernel =
-    new (std::nothrow) kernel::FillOpenCLKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs, nullptr);
+  auto inner_kernel =
+    std::make_shared<kernel::FillOpenCLKernel>(reinterpret_cast<OpParameter *>(param), inputs, outputs, nullptr);
   if (inner_kernel == nullptr) {
     MS_LOG(INFO) << " new kernel::FillOpenCLKernel failed ";
     delete param;
@@ -68,7 +67,6 @@ TEST_F(TestFillOpenCLCI, Fp32testfill) {
   }
   auto *fill_kernel = new (std::nothrow) kernel::LiteKernel(inner_kernel);
   if (fill_kernel == nullptr) {
-    delete inner_kernel;
     MS_LOG(INFO) << " new kernel::FillOpenCLKernel failed ";
     delete param;
     return;
@@ -117,8 +115,8 @@ TEST_F(TestFillOpenCLCI, Fp32testshape) {
   float correctOutput[] = {2, 4};
   auto data_type = kNumberTypeFloat32;
   std::vector<int> output_shape = {2};
-  auto in_tensor1 = Tensor(data_type, input_shape1, Format_NHWC, lite::Tensor::VAR);
-  auto output_tensor = Tensor(data_type, output_shape, Format_NHWC, lite::Tensor::VAR);
+  auto in_tensor1 = Tensor(data_type, input_shape1, mindspore::NHWC, lite::Tensor::VAR);
+  auto output_tensor = Tensor(data_type, output_shape, mindspore::NHWC, lite::Tensor::VAR);
   std::vector<lite::Tensor *> inputs{&in_tensor1};
   std::vector<lite::Tensor *> outputs{&output_tensor};
 
@@ -130,8 +128,8 @@ TEST_F(TestFillOpenCLCI, Fp32testshape) {
     return;
   }
 
-  auto *inner_kernel =
-    new (std::nothrow) kernel::FillOpenCLKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs, nullptr);
+  auto inner_kernel =
+    std::make_shared<kernel::FillOpenCLKernel>(reinterpret_cast<OpParameter *>(param), inputs, outputs, nullptr);
   if (inner_kernel == nullptr) {
     MS_LOG(INFO) << " new kernel::FillOpenCLKernel failed ";
     delete param;
@@ -139,7 +137,6 @@ TEST_F(TestFillOpenCLCI, Fp32testshape) {
   }
   auto *fill_kernel = new (std::nothrow) kernel::LiteKernel(inner_kernel);
   if (fill_kernel == nullptr) {
-    delete inner_kernel;
     MS_LOG(INFO) << " new kernel::FillOpenCLKernel failed ";
     delete param;
     return;

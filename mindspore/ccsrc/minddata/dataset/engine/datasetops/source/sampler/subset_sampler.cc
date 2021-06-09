@@ -22,7 +22,7 @@
 namespace mindspore {
 namespace dataset {
 // Constructor.
-SubsetSamplerRT::SubsetSamplerRT(int64_t num_samples, const std::vector<int64_t> &indices, int64_t samples_per_tensor)
+SubsetSamplerRT::SubsetSamplerRT(const std::vector<int64_t> &indices, int64_t num_samples, int64_t samples_per_tensor)
     : SamplerRT(num_samples, samples_per_tensor), indices_(indices), sample_id_(0) {}
 
 // Initialized this Sampler.
@@ -95,7 +95,7 @@ Status SubsetSamplerRT::GetNextSample(TensorRow *out) {
       }
 
       *id_ptr = sampled_id;
-      id_ptr++;
+      ++id_ptr;
       sample_id_++;
     }
 
@@ -116,18 +116,10 @@ void SubsetSamplerRT::SamplerPrint(std::ostream &out, bool show_all) const {
 
 Status SubsetSamplerRT::to_json(nlohmann::json *out_json) {
   nlohmann::json args;
+  RETURN_IF_NOT_OK(SamplerRT::to_json(&args));
   args["sampler_name"] = "SubsetSampler";
   args["indices"] = indices_;
-  args["num_samples"] = num_samples_;
-  if (this->HasChildSampler()) {
-    std::vector<nlohmann::json> children_args;
-    for (auto child : child_) {
-      nlohmann::json child_arg;
-      RETURN_IF_NOT_OK(child->to_json(&child_arg));
-      children_args.push_back(child_arg);
-    }
-    args["child_sampler"] = children_args;
-  }
+
   *out_json = args;
   return Status::OK();
 }

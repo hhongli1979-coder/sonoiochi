@@ -59,78 +59,6 @@ class DeviceQueueOp : public PipelineOp {
 
   enum class DeviceType { Ascend = 0, GPU = 1, CPU = 2 };
 
-  //  The nested builder class inside of the DeviceQueueOp is used to help manage all of
-  //  the arguments for constructing it.  Use the builder by setting each argument
-  //  with the provided set methods, and then finally call the build method to execute
-  //  the actual construction.
-  class Builder {
-   public:
-    explicit Builder(int32_t prefetch_size);
-
-    // Default destructor
-    ~Builder() = default;
-
-    Builder &SetPrefetchSize(int32_t prefetch_size) {
-      builder_prefetch_size_ = prefetch_size;
-      return *this;
-    }
-
-    Builder &SetChannelName(const std::string &channel_name) {
-      builder_channel_name_ = channel_name;
-      return *this;
-    }
-
-    Builder &SetDeviceType(const std::string &device_type) {
-      if (device_type == "Ascend") {
-        builder_device_type_ = DeviceType::Ascend;
-      } else if (device_type == "GPU") {
-        builder_device_type_ = DeviceType::GPU;
-      } else if (device_type == "CPU") {
-        builder_device_type_ = DeviceType::CPU;
-      }
-      return *this;
-    }
-
-    Builder &SetDeviceId(int32_t device_id) {
-      builder_device_id_ = device_id;
-      return *this;
-    }
-
-    Builder &SetSendEpochEnd(bool send_epoch_end) {
-      builder_send_epoch_end_ = send_epoch_end;
-      return *this;
-    }
-
-    Builder &SetTotalBatch(int32_t total_batch) {
-      builder_total_batch_ = total_batch;
-      return *this;
-    }
-
-    Builder &SetCreateDataInfoQueue(bool create_data_info_queue) {
-      builder_create_data_info_queue_ = create_data_info_queue;
-      return *this;
-    }
-    //  Name: Build()
-    //  Description: The final step for building a DeviceQueueOp via the Builder is
-    //              to call this Build() method.  It will instantiate the DeviceQueueOp
-    //              and return it to caller as a shared pointer.
-    Status Build(std::shared_ptr<DeviceQueueOp> *ptr) {
-      *ptr = std::make_shared<DeviceQueueOp>(builder_channel_name_, builder_device_type_, builder_device_id_,
-                                             builder_prefetch_size_, builder_send_epoch_end_, builder_total_batch_,
-                                             builder_create_data_info_queue_);
-      return Status::OK();
-    }
-
-   private:
-    int32_t builder_prefetch_size_;
-    int32_t builder_device_id_;
-    DeviceType builder_device_type_;
-    std::string builder_channel_name_;
-    bool builder_send_epoch_end_;
-    int32_t builder_total_batch_;
-    bool builder_create_data_info_queue_;
-  };
-
   //  Name: constructor
   //  Description
   DeviceQueueOp(std::string channel_name, DeviceType device_type, int32_t device_id, int32_t prefetch_size,
@@ -196,6 +124,7 @@ class DeviceQueueOp : public PipelineOp {
 #ifdef ENABLE_TDTQUE
   void WaitContinueSignal() const;
   Status SendDataToAscend();
+  void LimitSendingBatches(int64_t send_batch, int64_t *sending_num, std::shared_ptr<ConfigManager> cfg);
   Status SendRowToTdt(TensorRow currRow, bool isProfilingEnable, int32_t *tdt_cost);
   bool ascend_keep_waiting_;
 #endif
@@ -213,6 +142,9 @@ class DeviceQueueOp : public PipelineOp {
   QueueList<TensorRow> receive_queues_;
   std::vector<std::shared_ptr<MemoryPool>> pool_;
   std::unique_ptr<GpuItemConnector> gpu_item_connector_;
+  const uint32_t kDeviceQueGpuNumThreads = 2;
+  const uint32_t kDeviceQueGpuQueueCapacity = 8;
+  const uint32_t kDeviceQueGpuThreadMemory = 1024;
   uint32_t num_workers_;
   uint32_t queue_capacity_;
   // This rank_id is for device_queue, one process work with only one rank_id,

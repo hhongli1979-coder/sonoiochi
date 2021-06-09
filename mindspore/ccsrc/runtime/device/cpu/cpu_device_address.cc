@@ -22,28 +22,20 @@
 namespace mindspore {
 namespace device {
 namespace cpu {
-bool CPUDeviceAddress::DumpMemToFile(const std::string &filepath, const std::string &host_fmt,
-                                     const ShapeVector &host_shape, TypeId host_type, bool trans_flag) const {
+bool CPUDeviceAddress::DumpMemToFile(const std::string &filepath, const std::string &, const ShapeVector &host_shape,
+                                     TypeId host_type, bool) const {
   bool ret = false;
   if (filepath.empty()) {
     MS_LOG(ERROR) << "Dump file path is null!";
     return ret;
   }
-  std::string shape = "shape";
-  if (host_shape.empty()) {
-    shape += "_0";
-  } else {
-    for (auto &value : host_shape) {
-      shape += '_' + std::to_string(value);
-    }
-  }
-  std::string path = filepath + '_' + shape + '_' + TypeIdToType(type_id_)->ToString() + '_' + format_;
+  std::string path = filepath + '.' + format_;
   MS_LOG(DEBUG) << "E2E Dump path is " << path;
   ret = DumpJsonParser::DumpToFile(path, ptr_, size_, host_shape, host_type);
   return ret;
 }
 
-bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector & /*shape*/, size_t size, TypeId type, void *host_ptr) const {
+bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId type, void *host_ptr) const {
   if (ptr_ == nullptr) {
     MS_LOG(ERROR) << "The pointer ptr_ is null!";
     return false;
@@ -59,11 +51,11 @@ bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector & /*shape*/, size_t si
       return false;
     }
   } else if (type == kNumberTypeFloat16 && type_id_ == kNumberTypeFloat32) {
-    FloatToHalf(host_ptr, ptr_, size / 2);
+    FloatToHalf(host_ptr, ptr_, size >> 1);
   } else if (type == kNumberTypeFloat64 && type_id_ == kNumberTypeFloat32) {
     FloatToDouble(host_ptr, ptr_, size / sizeof(double));
   } else if (type == kNumberTypeInt16 && type_id_ == kNumberTypeInt32) {
-    IntToShort(host_ptr, ptr_, size / 2);
+    IntToShort(host_ptr, ptr_, size >> 1);
   } else if (type == kNumberTypeInt64 && type_id_ == kNumberTypeInt32) {
     IntToLong(host_ptr, ptr_, size / sizeof(int64_t));
   } else {
@@ -74,8 +66,8 @@ bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector & /*shape*/, size_t si
   return true;
 }
 
-bool CPUDeviceAddress::SyncHostToDevice(const ShapeVector & /*shape*/, size_t size, TypeId type,
-                                        const void *host_ptr) const {
+bool CPUDeviceAddress::SyncHostToDevice(const ShapeVector & /* shape */, size_t size, TypeId type, const void *host_ptr,
+                                        const std::string &format) const {
   if (ptr_ == nullptr) {
     MS_LOG(ERROR) << "The pointer ptr_ is null!";
     return false;
@@ -92,11 +84,11 @@ bool CPUDeviceAddress::SyncHostToDevice(const ShapeVector & /*shape*/, size_t si
       return false;
     }
   } else if (type_id_ == kNumberTypeFloat32 && type == kNumberTypeFloat16) {
-    HalfToFloat(ptr_, host_ptr, size / 2);
+    HalfToFloat(ptr_, host_ptr, size >> 1);
   } else if (type_id_ == kNumberTypeFloat32 && type == kNumberTypeFloat64) {
     DoubleToFloat(ptr_, host_ptr, size / sizeof(double));
   } else if (type_id_ == kNumberTypeInt32 && type == kNumberTypeInt16) {
-    ShortToInt(ptr_, host_ptr, size / 2);
+    ShortToInt(ptr_, host_ptr, size >> 1);
   } else if (type_id_ == kNumberTypeInt32 && type == kNumberTypeInt64) {
     LongToInt(ptr_, host_ptr, size / sizeof(int64_t));
   } else {

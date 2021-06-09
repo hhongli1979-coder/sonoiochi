@@ -23,7 +23,6 @@
 #include "nnacl/cast_parameter.h"
 
 namespace mindspore::kernel {
-
 class CastOpenCLKernel : public OpenCLKernel {
  public:
   using OpenCLKernel::OpenCLKernel;
@@ -40,6 +39,5 @@ class CastOpenCLKernel : public OpenCLKernel {
  private:
   GpuTensorInfo shape_;
 };
-
 }  // namespace mindspore::kernel
 #endif

@@ -347,11 +347,13 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
     return;
   }
   auto cnode_output = output->cast<CNodePtr>();
-  auto &cnode_input = cnode_output->input(1);
+  const size_t forward_output_index = 1;
+  auto &cnode_input = cnode_output->input(forward_output_index);
   if (!cnode_input->isa<CNode>()) {
     return;
   }
-  auto &input_fg = cnode_output->input(2);
+  const size_t bprop_graph_index = 2;
+  auto &input_fg = cnode_output->input(bprop_graph_index);
   if (!IsValueNode<FuncGraph>(input_fg)) {
     return;
   }
@@ -454,7 +456,8 @@ AnfNodePtr DFunctor::AttachFvDoutToTape(const AnfNodePtr &grad_fv) {
       node,
       sens,
     });
-    fv_adjoint->second->RegisterDoutUser(new_grad_fv->cast<CNodePtr>(), 3);
+    constexpr size_t sens_index = 3;
+    fv_adjoint->second->RegisterDoutUser(new_grad_fv->cast<CNodePtr>(), sens_index);
     MS_LOG(DEBUG) << "AttachFvDoutToTape add fv sens " << sens->ToString() << " to " << new_grad_fv->ToString() << " "
                   << fv->ToString() << " " << primal_graph_->ToString() << ".";
   }
@@ -476,7 +479,8 @@ AnfNodePtr DFunctor::AttachIndirectFvDoutToTape(const AnfNodePtr &grad_fv) {
       node,
       sens,
     });
-    fv_adjoint.second->RegisterDoutUser(new_grad_fv->cast<CNodePtr>(), 3);
+    constexpr size_t sens_index = 3;
+    fv_adjoint.second->RegisterDoutUser(new_grad_fv->cast<CNodePtr>(), sens_index);
     MS_LOG(DEBUG) << "AttachIndirectFvDoutToTape add indirect fv sens " << sens->ToString() << " to "
                   << new_grad_fv->ToString() << ".";
   }
@@ -509,8 +513,9 @@ void DFunctor::MapMorphism() {
     param_adjoints.push_back(param_adjoint->second);
   }
   auto tape_output = tape_->NewCNode(inputs);
+  constexpr size_t offset_num = 2;
   for (size_t i = 0; i < param_adjoints.size(); ++i) {
-    param_adjoints[i]->RegisterDoutUser(tape_output, i + 2);
+    param_adjoints[i]->RegisterDoutUser(tape_output, i + offset_num);
   }
   tape_->set_output(tape_output);
   // Set output for k_graph_, K:: cnode->forward_app.
@@ -623,7 +628,7 @@ AnfNodePtr DFunctor::MapParameterToK(const AnfNodePtr &primal) {
   return ret;
 }
 
-bool DFunctor::IsInScope(const AnfNodePtr &node) {
+bool DFunctor::IsInScope(const AnfNodePtr &node) const {
   return std::any_of(scope_.begin(), scope_.end(),
                      [&](const FuncGraphPtr &graph) { return node->func_graph() == graph; });
 }

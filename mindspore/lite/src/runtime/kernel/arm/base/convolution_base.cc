@@ -15,7 +15,7 @@
  */
 
 #include "src/runtime/kernel/arm/base/convolution_base.h"
-#include <float.h>
+#include <cfloat>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -87,7 +87,7 @@ int ConvolutionBaseCPUKernel::Init() {
   conv_param_->output_h_ = output->Height();
   conv_param_->output_w_ = output->Width();
   conv_param_->output_channel_ = output->Channel();
-  conv_param_->thread_num_ = ctx_->thread_num_;
+  conv_param_->thread_num_ = op_parameter_->thread_num_;
   return RET_OK;
 }
 

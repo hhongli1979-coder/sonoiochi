@@ -47,7 +47,7 @@ void QuantProcess(float *input, int len, float min, float max, float *scale, int
 }
 
 lite::Tensor *MakeQuantTensor(int8_t *data, int len, std::vector<int> *shape, float scale, int zp) {
-  auto tensor = new lite::Tensor(kNumberTypeInt8, *shape, schema::Format_NHWC, lite::Tensor::Category::CONST_TENSOR);
+  auto tensor = new lite::Tensor(kNumberTypeInt8, *shape, mindspore::NHWC, lite::Tensor::Category::CONST_TENSOR);
   tensor->MallocData();
   if (data) {
     auto tensor_ptr = reinterpret_cast<int8_t *>(tensor->MutableData());
@@ -137,6 +137,7 @@ TEST_F(TestMatmulInt8, mmtest1) {
   Dequantize(reinterpret_cast<int8_t *>(outputs[0]->MutableData()), outputs[0]->ElementsNum(), out_scale, out_zp, out);
   ASSERT_EQ(0, CompareOutputData(out, correct, 6, 0.3));
   delete mm;
+  delete ctx;
   for (auto t : inputs) delete t;
   for (auto t : outputs) delete t;
   delete[] out;

@@ -22,16 +22,16 @@
 typedef struct TileParameter {
   // primitive parameter
   OpParameter op_parameter_;
-  int multiples_[5];
-  int dims_[5];
+  int multiples_[8];
+  int dims_[8];
   size_t dims_size_;
   size_t multiples_size_;
 
   // shape correlative
-  int in_shape_[5];
-  int out_shape_[5];
-  int in_strides_[5];
-  int out_strides_[5];
+  int in_shape_[8];
+  int out_shape_[8];
+  int in_strides_[8];
+  int out_strides_[8];
 
   // other parameter
   int in_dim_;
@@ -44,8 +44,8 @@ typedef struct TileParameter {
 #ifdef __cplusplus
 extern "C" {
 #endif
-void Tile(void *input_data, void *output_data, TileParameter *parameter);
-void TileSimple(void *input_data, void *output_data, size_t begin, size_t end, TileParameter *parameter);
+void Tile(void *input_data, void *output_data, const TileParameter *parameter);
+void TileSimple(void *input_data, void *output_data, size_t begin, size_t end, const TileParameter *parameter);
 #ifdef __cplusplus
 }
 #endif

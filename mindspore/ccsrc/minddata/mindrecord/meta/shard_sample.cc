@@ -114,11 +114,11 @@ MSRStatus ShardSample::UpdateTasks(ShardTaskList &tasks, int taking) {
       return FAILED;
     }
     int total_no = static_cast<int>(tasks.permutation_.size());
-    int count = 0;
+    int cnt = 0;
     for (size_t i = partition_id_ * taking; i < (partition_id_ + 1) * taking; i++) {
-      if (no_of_samples_ != 0 && count == no_of_samples_) break;
+      if (no_of_samples_ != 0 && cnt == no_of_samples_) break;
       new_tasks.AssignTask(tasks, tasks.permutation_[i % total_no]);
-      count++;
+      cnt++;
     }
     ShardTaskList::TaskListSwap(tasks, new_tasks);
   }
@@ -146,7 +146,7 @@ MSRStatus ShardSample::Execute(ShardTaskList &tasks) {
     no_of_samples_ = std::min(no_of_samples_, total_no);
     taking = no_of_samples_ - no_of_samples_ % no_of_categories;
   } else if (sampler_type_ == kSubsetRandomSampler || sampler_type_ == kSubsetSampler) {
-    if (indices_.size() > total_no) {
+    if (indices_.size() > static_cast<size_t>(total_no)) {
       MS_LOG(ERROR) << "parameter indices's size is greater than dataset size.";
       return FAILED;
     }

@@ -14,6 +14,10 @@
     - [Script Parameters](#script-parameters)
     - [Training Process](#training-process)
     - [Training](#training)
+    - [Inference Process](#inference-process)
+        - [Export MindIR](#export-mindir)
+        - [Infer on Ascend310](#infer-on-ascend310)
+        - [result](#result)
 - [Model Description](#model-description)
     - [Performance](#performance)
         - [Evaluation Performance](#evaluation-performance)
@@ -110,6 +114,29 @@ After installing MindSpore via the official website and Dataset is correctly gen
   sh run_train_ascend.sh [DATASET_NAME]
   ```
 
+- Running on [ModelArts](https://support.huaweicloud.com/modelarts/)
+
+    ```bash
+
+    # Train/eval 1p with Ascend
+    # (1) Perform a or b.
+    #       a. Set "enable_modelarts=True" on default_config.yaml file.
+    #          Set "data_dir='/cache/data'" on default_config.yaml file.
+    #          (optional)Set "checkpoint_url='s3://dir_to_your_pretrained/'" on default_config.yaml file.
+    #          Set other parameters on default_config.yaml file you need.
+    #       b. Add "enable_modelarts=True" on the website UI interface.
+    #          Add "data_dir='/cache/data'" on the website UI interface.
+    #          (optional)Add "checkpoint_url='s3://dir_to_your_pretrained/'" on the website UI interface.
+    #          Add other parameters on the website UI interface.
+    # (3) Upload or copy your pretrained model to S3 bucket if you want to finetune.
+    # (4) Upload the original Cora/Citeseer dataset to S3 bucket.
+    # (5) Set the code directory to "/path/gat" on the website UI interface.
+    # (6) Set the startup file to "train.py" on the website UI interface.
+    # (7) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+    # (8) Create your job.
+    #
+    ```
+
 ## [Script Description](#contents)
 
 ## [Script and Sample Code](#contents)
@@ -123,17 +150,22 @@ After installing MindSpore via the official website and Dataset is correctly gen
   | └─run_train_ascend.sh         # Launch training
   |
   ├─src
-  | ├─config.py            # Training configurations
   | ├─dataset.py           # Data preprocessing
   | ├─gat.py               # GAT model
-  | └─utils.py             # Utils for training gat
+  | ├─utils.py             # Utils for training gat
+  | └─model_utils
+  |   ├─config.py          # Processing configuration parameters
+  |   ├─device_adapter.py  # Get cloud ID
+  |   ├─local_adapter.py   # Get local ID
+  |   └─moxing_adapter.py  # Parameter processing
   |
+  ├─default_config.yaml    # Training parameter profile
   └─train.py               # Train net
 ```
 
 ## [Script Parameters](#contents)
 
-Parameters for both training and evaluation can be set in config.py.
+Parameters for both training and evaluation can be set in default_config.yaml.
 
 - config for GAT, CORA dataset
 
@@ -176,6 +208,38 @@ Parameters for both training and evaluation can be set in config.py.
   Test loss=1.5366285, test acc=0.84199995
   ...
   ```
+
+## Inference Process
+
+### [Export MindIR](#contents)
+
+```shell
+python export.py --config_path [CONFIG_PATH]--ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+The ckpt_file parameter is required,
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+### Infer on Ascend310
+
+Before performing inference, the mindir file must be exported by `export.py` script. We only provide an example of inference using MINDIR model.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATASET_NAME] [DATASET_PATH] [NEED_PREPROCESS] [DEVICE_ID]
+```
+
+- `DATASET_NAME` must be in ['cora', 'citeseer'].
+- `NEED_PREPROCESS` means weather need preprocess or not, it's value is 'y' or 'n'.
+- `DEVICE_ID` is optional, default value is 0.
+
+### result
+
+Inference result is saved in current path, you can find result like this in acc.log file.
+
+```bash
+test acc=0.84199995
+```
 
 ## [Model Description](#contents)
 

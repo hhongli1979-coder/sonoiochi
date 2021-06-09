@@ -26,7 +26,7 @@ namespace mindspore {
 namespace dataset {
 const bool DecodeOp::kDefRgbFormat = true;
 
-DecodeOp::DecodeOp(bool is_rgb_format) : is_rgb_format_(is_rgb_format) {
+DecodeOp::DecodeOp(bool rgb) : is_rgb_format_(rgb) {
   if (is_rgb_format_) {  // RGB colour mode
     MS_LOG(DEBUG) << "Decode colour mode is RGB.";
   } else {
@@ -52,7 +52,9 @@ Status DecodeOp::OutputShape(const std::vector<TensorShape> &inputs, std::vector
   TensorShape out({-1, -1, 3});  // we don't know what is output image size, but we know it should be 3 channels
   if (inputs[0].Rank() == 1) outputs.emplace_back(out);
   if (!outputs.empty()) return Status::OK();
-  return Status(StatusCode::kMDUnexpectedError, "Decode: invalid input shape.");
+  return Status(
+    StatusCode::kMDUnexpectedError,
+    "Decode: invalid input shape, expected 1D input, but got input dimension is:" + std::to_string(inputs[0].Rank()));
 }
 
 Status DecodeOp::OutputType(const std::vector<DataType> &inputs, std::vector<DataType> &outputs) {

@@ -52,7 +52,8 @@ void PSContext::SetPSEnable(bool enabled) {
     server_num_ = std::strtol(common::GetEnv(kEnvPServerNum).c_str(), nullptr, 10);
     scheduler_host_ = common::GetEnv(kEnvSchedulerHost);
     scheduler_port_ = std::strtol(common::GetEnv(kEnvSchedulerPort).c_str(), nullptr, 10);
-    cluster_config_.Init(worker_num_, server_num_, scheduler_host_, scheduler_port_);
+    scheduler_manage_port_ = std::strtol(common::GetEnv(kEnvSchedulerManagePort).c_str(), nullptr, 10);
+    cluster_config_ = std::make_unique<core::ClusterConfig>(worker_num_, server_num_, scheduler_host_, scheduler_port_);
   } else {
     MS_LOG(INFO) << "PS mode is disabled.";
     is_worker_ = false;
@@ -98,7 +99,7 @@ std::string PSContext::ms_role() const {
 
 bool PSContext::is_worker() const {
   if (server_mode_ == kServerModeFL || server_mode_ == kServerModeHybrid) {
-    return role_ == kRoleOfWorker;
+    return role_ == kEnvRoleOfWorker;
   }
   return is_worker_;
 }
@@ -117,17 +118,15 @@ bool PSContext::is_scheduler() const {
   return is_sched_;
 }
 
-uint32_t PSContext::initial_worker_num() { return worker_num_; }
+uint32_t PSContext::initial_worker_num() const { return worker_num_; }
 
-uint32_t PSContext::initial_server_num() { return server_num_; }
+uint32_t PSContext::initial_server_num() const { return server_num_; }
 
-std::string PSContext::scheduler_host() { return scheduler_host_; }
+std::string PSContext::scheduler_host() const { return scheduler_host_; }
 
-uint16_t PSContext::scheduler_port() { return scheduler_port_; }
+void PSContext::SetPSRankId(uint32_t rank_id) { rank_id_ = rank_id; }
 
-void PSContext::SetPSRankId(int rank_id) { rank_id_ = rank_id; }
-
-int PSContext::ps_rank_id() const { return rank_id_; }
+uint32_t PSContext::ps_rank_id() const { return rank_id_; }
 
 void PSContext::InsertHashTableSize(const std::string &param_name, size_t cache_vocab_size, size_t embedding_size,
                                     size_t vocab_size) const {
@@ -167,7 +166,7 @@ void PSContext::set_cache_enable(bool cache_enable) const {
 #endif
 }
 
-void PSContext::set_rank_id(int rank_id) const {
+void PSContext::set_rank_id(uint32_t rank_id) const {
 #if (ENABLE_CPU && !_WIN32)
   ps_cache_instance.set_rank_id(rank_id);
 #endif
@@ -186,7 +185,7 @@ const std::string &PSContext::server_mode() const { return server_mode_; }
 
 void PSContext::set_ms_role(const std::string &role) {
   if (server_mode_ != kServerModeFL && server_mode_ != kServerModeHybrid) {
-    MS_LOG(EXCEPTION) << "Only federated learning supports to set role by ps context.";
+    MS_LOG(EXCEPTION) << "Only federated learning supports to set role by fl context.";
     return;
   }
   if (role != kEnvRoleOfWorker && role != kEnvRoleOfServer && role != kEnvRoleOfScheduler) {
@@ -199,7 +198,7 @@ void PSContext::set_ms_role(const std::string &role) {
 void PSContext::set_worker_num(uint32_t worker_num) {
   // Hybrid training mode only supports one worker for now.
   if (server_mode_ == kServerModeHybrid && worker_num != 1) {
-    MS_LOG(EXCEPTION) << "The worker number should be set to 1 in hybrid training mode.";
+    MS_LOG(EXCEPTION) << "The worker number should be set to 1 for now in hybrid training mode.";
     return;
   }
   worker_num_ = worker_num;
@@ -304,14 +303,19 @@ void PSContext::set_client_learning_rate(float client_learning_rate) { client_le
 
 float PSContext::client_learning_rate() const { return client_learning_rate_; }
 
-void PSContext::set_secure_aggregation(bool secure_aggregation) { secure_aggregation_ = secure_aggregation; }
-
-bool PSContext::secure_aggregation() const { return secure_aggregation_; }
-
 bool PSContext::enable_ssl() const { return enable_ssl_; }
 
 void PSContext::set_enable_ssl(bool enabled) { enable_ssl_ = enabled; }
 
-core::ClusterConfig &PSContext::cluster_config() { return cluster_config_; }
+core::ClusterConfig &PSContext::cluster_config() {
+  if (cluster_config_ == nullptr) {
+    MS_LOG(EXCEPTION) << "The cluster config is empty.";
+  }
+  return *cluster_config_;
+}
+
+void PSContext::set_scheduler_manage_port(uint16_t sched_port) { scheduler_manage_port_ = sched_port; }
+
+uint16_t PSContext::scheduler_manage_port() const { return scheduler_manage_port_; }
 }  // namespace ps
 }  // namespace mindspore

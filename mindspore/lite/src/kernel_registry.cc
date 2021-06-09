@@ -16,7 +16,7 @@
 #include "src/kernel_registry.h"
 #include <utility>
 #include "include/errorcode.h"
-#include "src/registry/register_kernel.h"
+#include "include/registry/register_kernel.h"
 #include "src/ops/populate/populate_register.h"
 #include "src/common/version_manager.h"
 #include "nnacl/pooling_parameter.h"
@@ -39,6 +39,8 @@ using mindspore::kernel::KernelKey;
 
 namespace mindspore::lite {
 namespace {
+const char *const kArchCPU = "CPU";
+const char *const kArchGPU = "GPU";
 void KernelKeyToKernelDesc(const KernelKey &key, kernel::KernelDesc *desc) {
   MS_ASSERT(desc != nullptr);
   desc->data_type = key.data_type;
@@ -135,13 +137,12 @@ int KernelRegistry::GetKernel(const std::vector<Tensor *> &in_tensors, const std
       auto inner_kernel = creator(in_tensors, out_tensors, parameter, ctx, key);
       if (inner_kernel != nullptr) {
         inner_kernel->set_registry_data_type(key.data_type);
-        auto *lite_kernel = new (std::nothrow) kernel::LiteKernel(inner_kernel);
+        std::shared_ptr<kernel::Kernel> shared_kernel(inner_kernel);
+        auto *lite_kernel = new (std::nothrow) kernel::LiteKernel(shared_kernel);
         if (lite_kernel != nullptr) {
           lite_kernel->set_desc(key);
           *kernel = lite_kernel;
           return RET_OK;
-        } else {
-          delete inner_kernel;
         }
       }
       return RET_ERROR;
@@ -149,8 +150,7 @@ int KernelRegistry::GetKernel(const std::vector<Tensor *> &in_tensors, const std
   } else {
     kernel::KernelDesc desc;
     KernelKeyToKernelDesc(key, &desc);
-    auto creator =
-      kernel::RegisterKernel::GetInstance()->GetCreator(desc, static_cast<const schema::Primitive *>(primitive));
+    auto creator = kernel::RegisterKernel::GetCreator(desc, static_cast<const schema::Primitive *>(primitive));
     if (creator == nullptr) {
       return RET_NOT_SUPPORT;
     }
@@ -158,9 +158,17 @@ int KernelRegistry::GetKernel(const std::vector<Tensor *> &in_tensors, const std
     std::vector<tensor::MSTensor *> tensors_out(out_tensors.begin(), out_tensors.end());
     auto base_kernel = creator(tensors_in, tensors_out, static_cast<const schema::Primitive *>(primitive), ctx);
     if (base_kernel != nullptr) {
-      auto *lite_kernel = new (std::nothrow) kernel::LiteKernel(base_kernel.get());
+      auto *lite_kernel = new (std::nothrow) kernel::LiteKernel(base_kernel);
       if (lite_kernel != nullptr) {
-        lite_kernel->set_desc(key);
+        kernel::KernelKey tmp_key = key;
+        if (tmp_key.provider == kArchCPU) {
+          tmp_key.arch = kernel::kCPU;
+        } else if (tmp_key.provider == kArchGPU) {
+          tmp_key.arch = kernel::kGPU;
+        } else {
+          tmp_key.arch = kernel::kCustom;
+        }
+        lite_kernel->set_desc(tmp_key);
         *kernel = lite_kernel;
         return RET_OK;
       }

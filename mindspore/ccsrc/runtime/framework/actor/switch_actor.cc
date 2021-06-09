@@ -22,19 +22,21 @@
 
 namespace mindspore {
 namespace runtime {
-constexpr size_t kSwitchInputNum = 4;
-constexpr size_t kSwitchCondPos = 1;
-constexpr size_t kSwitchPartialNum = 2;
-constexpr size_t kSwitchLayerCondPos = 1;
-constexpr size_t kSwitchLayerBranchPos = 2;
-constexpr size_t kSwitchLayerInputNum = 3;
-constexpr size_t kMaxSwitchCondSize = 8;
-constexpr size_t kSwitchTrueBranchPos = 2;
-constexpr size_t kSwitchFalseBranchPos = 3;
-constexpr size_t kPartialFuncGraphPos = 1;
-constexpr size_t kPartialInputStartPos = 2;
+void SwitchActor::Init() {
+  // Init output data.
+  output_data_.resize(output_branch_arrows_.size());
+  for (size_t i = 0; i < output_branch_arrows_.size(); ++i) {
+    auto &output_branch_arrow = output_branch_arrows_[i];
+    auto &output_data = output_data_[i];
+    for (auto &data_arrow : output_branch_arrow) {
+      MS_EXCEPTION_IF_NULL(data_arrow);
+      auto data = std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, nullptr, data_arrow->to_input_index_);
+      output_data.emplace_back(std::move(data));
+    }
+  }
+}
 
-void SwitchActor::RunOpData(OpDataPtr<DeviceTensor> input_data, OpContext<DeviceTensor> *context) {
+void SwitchActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   auto sequential_num = context->sequential_num_;
   input_op_datas_[sequential_num].emplace_back(input_data);
@@ -42,6 +44,7 @@ void SwitchActor::RunOpData(OpDataPtr<DeviceTensor> input_data, OpContext<Device
   // When all the inputs are collected, then allocate memory and callback launch.
   if (CheckLaunchCondition(context)) {
     FetchInputDeviceTensor(context);
+    EraseInput(context);
     SendOutput(context);
   }
 }
@@ -113,7 +116,6 @@ void SwitchActor::InitSwitchLayer() {
   auto branch_nodes = inputs[kSwitchLayerBranchPos]->cast<CNodePtr>()->inputs();
   branch_total_inputs_.resize(branch_nodes.size() - 1);
   branch_inputs_pos_.resize(branch_nodes.size() - 1);
-  branch_device_tensor_store_keys_.resize(branch_nodes.size() - 1);
   branch_func_graph_.resize(branch_nodes.size() - 1);
   output_branch_arrows_.resize(branch_nodes.size() - 1);
 
@@ -133,9 +135,20 @@ void SwitchActor::AddCommonInput(const AnfNodePtr &node) {
   }
 }
 
+size_t SwitchActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
+  const auto &iter = find(input_nodes_.begin(), input_nodes_.end(), data_node);
+  if (iter == input_nodes_.end()) {
+    MS_LOG(EXCEPTION) << "Data node: " << data_node->fullname_with_scope()
+                      << " is not exist in gather actor:" << GetAID();
+  }
+  return iter - input_nodes_.begin();
+}
+
 void SwitchActor::AddInput(const AnfNodePtr &node, const size_t branch) {
   branch_total_inputs_[branch].push_back(node);
-  if (IsPersistentDeviceTensor(node)) {
+
+  // Switch actor only receives parameter, updatestate node output is U, need to be skipped.
+  if (IsPersistentDeviceTensor(node) || AnfAlgo::CheckPrimitiveType(node, prim::kPrimUpdateState)) {
     return;
   }
   auto iter = find(input_nodes_.begin(), input_nodes_.end(), node);
@@ -176,9 +189,6 @@ size_t SwitchActor::GetIndex() {
   if (index < 0) {
     index += branch_func_graph_.size();
   }
-  if (index > static_cast<int64_t>(SIZE_MAX)) {
-    MS_LOG(EXCEPTION) << "Index is too large:" << index;
-  }
   return static_cast<size_t>(index);
 }
 
@@ -198,9 +208,8 @@ bool SwitchActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
 
 void SwitchActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
-  MS_EXCEPTION_IF_NULL(device_context_);
-  auto input_size = input_datas_num_ + branch_device_tensor_store_keys_.size();
-  input_device_tensors_.resize(input_size);
+
+  input_device_tensors_.resize(input_datas_num_);
   auto data_iter = input_op_datas_.find(context->sequential_num_);
   if (data_iter != input_op_datas_.end()) {
     for (auto &input_data : data_iter->second) {
@@ -209,17 +218,6 @@ void SwitchActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
     }
   }
   data_iter->second.clear();
-
-  for (auto &device_tensor_store_key : branch_device_tensor_store_keys_) {
-    input_device_tensors_[device_tensor_store_key.first] =
-      DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second, device_context_->GetDeviceAddressType());
-    if (input_device_tensors_[device_tensor_store_key.first] == nullptr) {
-      std::string error_info =
-        GetAID().Name() + " get device tensor store failed: " + device_tensor_store_key.second->fullname_with_scope() +
-        ", device type:" + std::to_string(static_cast<int>(device_context_->GetDeviceAddressType()));
-      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
-    }
-  }
 }
 
 void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
@@ -228,15 +226,40 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
   if (index >= output_branch_arrows_.size()) {
     MS_LOG(EXCEPTION) << "Switch actor invalid index:" << index;
   }
-  for (const auto &arrow : output_branch_arrows_[index]) {
-    auto device_address = input_device_tensors_[arrow->from_output_index_];
-    auto data = std::make_shared<OpData<DeviceTensor>>(arrow->to_op_id_, device_address, arrow->to_input_index_);
-    Async(arrow->to_op_id_, &OpActor::RunOpData, data, context);
+
+  auto &output_branch_arrow = output_branch_arrows_[index];
+  auto &output_data = output_data_[index];
+  for (size_t i = 0; i < output_branch_arrow.size(); ++i) {
+    auto &data_arrow = output_branch_arrow[i];
+    auto &data = output_data[i];
+    MS_EXCEPTION_IF_NULL(data_arrow);
+    MS_EXCEPTION_IF_NULL(data);
+    data->data_ = input_device_tensors_[data_arrow->from_output_index_];
+    Async(data_arrow->to_op_id_, &OpActor::RunOpData, data.get(), context);
+  }
+}
+
+void SwitchActor::EraseInput(OpContext<DeviceTensor> *context) {
+  MS_EXCEPTION_IF_NULL(context);
+  if (input_datas_num_ != 0) {
+    auto ret = input_op_datas_.erase(context->sequential_num_);
+    if (ret == 0) {
+      std::string error_info = "Erase input data failed: " + GetAID().Name();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
+  }
+
+  if (input_controls_num_ != 0) {
+    auto ret = input_op_controls_.erase(context->sequential_num_);
+    if (ret == 0) {
+      std::string error_info = "Erase input controls failed: " + GetAID().Name();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
   }
 }
 
 void SwitchActor::SendMemoryFreeReq(OpContext<DeviceTensor> *context) {
-  Async(memory_manager_aid_, &MemoryManagerActor::FreeMemory, input_device_tensors_, device_context_, context);
+  Async(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &input_device_tensors_, device_context_, context);
 }
 
 }  // namespace runtime

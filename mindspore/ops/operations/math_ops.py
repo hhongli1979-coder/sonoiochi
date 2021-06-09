@@ -15,8 +15,6 @@
 
 """Operators for math."""
 
-import copy
-
 import numpy as np
 from ... import context
 from .. import signature as sig
@@ -86,6 +84,7 @@ class _MathBinaryOp(_BinaryOp):
 
     @staticmethod
     def do_infer_dtype(x_dtype, y_dtype, valid_dtype=mstype.number_type, prim_name=None):
+        """Staticmethod of infer dtype for _MathBinaryOp."""
         args_type = {"x": x_dtype, "y": y_dtype}
         validator.check_tensors_dtypes_same_and_valid(args_type, valid_dtype, prim_name)
         return x_dtype
@@ -721,7 +720,7 @@ class CumProd(PrimitiveWithInfer):
         ValueError: If `axis` is None.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> a, b, c, = 1, 2, 3
@@ -810,6 +809,7 @@ class MatMul(PrimitiveWithCheck):
         validator.check_value_type("transpose_b", transpose_b, [bool], cls_name)
 
     def check_shape_size(self, x1, x2):
+        """Check the shape size of inputs for MatMul."""
         if len(x1) != 2 or len(x2) != 2:
             raise ValueError('P.MatMul inputs x1, x2 should have the same dimension size and '
                              + f'equal to 2, while x1 size is ({len(x1)}) and x2 size is ({len(x2)}).')
@@ -978,7 +978,7 @@ class CumSum(PrimitiveWithInfer):
                 'value': None}
 
 
-class AddN(PrimitiveWithInfer):
+class AddN(Primitive):
     """
     Computes addition of all input tensors element-wise.
 
@@ -1024,43 +1024,6 @@ class AddN(PrimitiveWithInfer):
         if isinstance(inputs[0], Tensor):
             return (True, inputs[0])
         raise TypeError("Expecting Tensor, got : {}".format(type(inputs[0])))
-
-    def infer_shape(self, inputs):
-        cls_name = self.name
-        validator.check_int(len(inputs), 1, Rel.GE, "inputs", cls_name)
-        self.add_prim_attr('n', len(inputs))
-        shp0 = inputs[0]
-        for i, shp in enumerate(inputs):
-            validator.check(f"shape of inputs[{i}]", shp, 'shape of inputs[0]', shp0, Rel.EQ, cls_name)
-        return shp0
-
-    def infer_dtype(self, inputs):
-        cls_name = self.name
-        validator.check_value_type("inputs", inputs, [tuple, list], cls_name)
-        validator.check_int(len(inputs), 1, Rel.GE, "inputs", cls_name)
-        args = {}
-        contains_undetermined = False
-        for i, dtype in enumerate(inputs):
-            args[f"inputs[{i}]"] = dtype
-            if dtype == mstype.undetermined:
-                contains_undetermined = True
-        if not contains_undetermined:
-            validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type + (mstype.bool_,), cls_name)
-        return inputs[0]
-
-    def infer_value(self, inputs):
-        if inputs is None:
-            return None
-
-        for x in inputs:
-            if x is None:
-                return None
-
-        added = copy.deepcopy(inputs[0].asnumpy())
-        for x in inputs[1:]:
-            added += x.asnumpy()
-        out = np.array(added, inputs[0].asnumpy().dtype)
-        return Tensor(out)
 
 
 class AccumulateNV2(PrimitiveWithInfer):
@@ -1490,6 +1453,7 @@ class Square(PrimitiveWithCheck):
         validator.check_tensor_dtype_valid("x", x_dtype, mstype.number_type, self.name)
 
     def infer_value(self, x):
+        """Infer the value of input for Square."""
         if x is not None:
             x = x.asnumpy()
             out = x * x
@@ -1577,6 +1541,7 @@ class Sqrt(PrimitiveWithCheck):
         validator.check_tensor_dtype_valid("x", x_type, mstype.number_type, self.name)
 
     def infer_value(self, x):
+        """Infer the value of input for Sqrt."""
         if x is not None:
             x = x.asnumpy()
             out = np.sqrt(x)
@@ -1883,7 +1848,8 @@ class Log1p(Primitive):
     Returns the natural logarithm of one plus the input tensor element-wise.
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor. With float16 or float32 data type. The value must be greater than -1.
+        - **input_x** (Tensor) - The input tensor. With float16 or float32 data type.
+          The value must be greater than -1.
 
     Outputs:
         Tensor, has the same shape as the `input_x`.
@@ -2643,7 +2609,7 @@ class Xlogy(_MathBinaryOp):
 
 class Acosh(PrimitiveWithInfer):
     """
-    Computes inverse hyperbolic cosine of the input element-wise.
+    Computes inverse hyperbolic cosine of the inputs element-wise.
 
     .. math::
 
@@ -2663,8 +2629,12 @@ class Acosh(PrimitiveWithInfer):
         ``Ascend`` ``GPU``
 
     Examples:
+        >>> import numpy as np
+        >>> import mindspore.ops as ops
+        >>> from mindspore import Tensor
+        >>> from mindspore.common import dtype as mstype
         >>> acosh = ops.Acosh()
-        >>> input_x = Tensor(np.array([1.0, 1.5, 3.0, 100.0]), mindspore.float32)
+        >>> input_x = Tensor(np.array([1.0, 1.5, 3.0, 100.0]), mstype.float32)
         >>> output = acosh(input_x)
         >>> print(output)
         [0. 0.9624236 1.7627472 5.298292]
@@ -2802,6 +2772,7 @@ class _LogicBinaryOp(_BinaryOp):
 
     @staticmethod
     def do_infer_dtype(x_dtype, y_dtype, valid_type=mstype.number_type, prim_name=None):
+        """Staticmethod of infer dtype for _LogicBinaryOp."""
         args_dtype = {"x": x_dtype, "y": y_dtype}
         validator.check_tensors_dtypes_same_and_valid(args_dtype, valid_type, prim_name)
         return mstype.tensor_type(mstype.bool_)
@@ -3327,7 +3298,7 @@ class IsNan(PrimitiveWithInfer):
         TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> is_nan = ops.IsNan()

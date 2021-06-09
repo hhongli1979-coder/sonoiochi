@@ -22,6 +22,7 @@
 #include <string>
 #include <vector>
 #include <map>
+#include <memory>
 #include "src/lite_kernel.h"
 #include "src/executor.h"
 #include "src/common/log_adapter.h"
@@ -58,11 +59,12 @@ class SubGraphKernel : public LiteKernel {
  public:
   SubGraphKernel(std::vector<LiteKernel *> in_kernels, std::vector<LiteKernel *> out_kernels,
                  std::vector<LiteKernel *> nodes, Kernel *kernel)
-      : LiteKernel(kernel),
+      : LiteKernel(std::shared_ptr<Kernel>(kernel)),
         nodes_(std::move(nodes)),
         in_nodes_(std::move(in_kernels)),
         out_nodes_(std::move(out_kernels)) {
     subgraph_type_ = kCpuFP32SubGraph;
+    desc_.data_type = kNumberTypeFloat32;
   }
 
   ~SubGraphKernel() override {
@@ -108,6 +110,10 @@ class SubGraphKernel : public LiteKernel {
 
   void DropNode(LiteKernel *node);
 
+  std::vector<LiteKernel *> in_nodes() { return this->in_nodes_; }
+
+  std::vector<LiteKernel *> out_nodes() { return this->out_nodes_; }
+
  protected:
   std::vector<LiteKernel *> nodes_{};
   // entry nodes in nodes
@@ -139,16 +145,11 @@ class CpuFp32SubGraph : public CpuSubGraph {
                   std::vector<LiteKernel *> nodes, Kernel *kernel)
       : CpuSubGraph(std::move(in_kernels), std::move(out_kernels), std::move(nodes), kernel) {
     subgraph_type_ = kCpuFP32SubGraph;
-    static std::atomic_int index = 0;
+    static std::atomic_int index = {0};
     this->set_name("CpuFP32SubGraph" + std::to_string(index++));
+    desc_.data_type = kNumberTypeFloat32;
   }
-
   ~CpuFp32SubGraph() override = default;
-  int Init() override { return CpuSubGraph::Init(); }
-  int Execute() override { return CpuSubGraph::Execute(); }
-  int Execute(const KernelCallBack &before, const KernelCallBack &after) override {
-    return CpuSubGraph::Execute(before, after);
-  };
 };
 
 #ifdef ENABLE_FP16
@@ -160,6 +161,7 @@ class CpuFp16SubGraph : public CpuSubGraph {
     subgraph_type_ = kCpuFP16SubGraph;
     static std::atomic_int index = 0;
     this->set_name("CpuFP16SubGraph" + std::to_string(index++));
+    desc_.data_type = kNumberTypeFloat16;
   }
 
   ~CpuFp16SubGraph() override = default;
@@ -227,5 +229,21 @@ class CpuFp16SubGraph : public CpuSubGraph {
   std::map<lite::Tensor *, DataStore *> origin_input_data_;
 };
 #endif
+
+class CustomSubGraph : public SubGraphKernel {
+ public:
+  CustomSubGraph(std::vector<LiteKernel *> in_kernels, std::vector<LiteKernel *> out_kernels,
+                 std::vector<LiteKernel *> nodes, Kernel *kernel)
+      : SubGraphKernel(std::move(in_kernels), std::move(out_kernels), std::move(nodes), kernel) {
+    subgraph_type_ = kCustomSubGraph;
+    desc_.arch = kernel::KERNEL_ARCH::kCustom;
+  }
+
+  ~CustomSubGraph() override { delete this->executor_; }
+  int Prepare() override;
+  int Init() override { return SubGraphKernel::Init(); }
+  int Execute() override { return Execute(nullptr, nullptr); }
+  int Execute(const KernelCallBack &before, const KernelCallBack &after) override;
+};
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_SUB_GRAPH_H

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -51,7 +51,7 @@ class GPUKernelRuntime : public KernelRuntime {
   std::shared_ptr<DeviceEvent> CreateDeviceEvent() override;
   void *compute_stream() const override { return stream_; }
   void *communication_stream() const override { return communication_stream_; }
-  void SetAddrInvalid(const DeviceAddressPtr &addr) { addr_state_[addr] = false; }
+  void SetAddrInvalid(const DeviceAddressPtr &addr) { addr_state_.insert(addr); }
 
  protected:
   DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
@@ -111,6 +111,10 @@ class GPUKernelRuntime : public KernelRuntime {
   DeviceAddressPtr GetMutableOutputAddr(const AnfNodePtr &node, size_t i, bool visit_nop_node);
   session::KernelWithIndex GetPrevNodeOutput(const AnfNodePtr &node, size_t i);
 
+  void LaunchKernelWithoutMock(const session::KernelGraph *graph, const AnfNodePtr &kernel,
+                               const AddressPtrList &inputs, const AddressPtrList &workspaces,
+                               const AddressPtrList &outputs, bool profiling);
+
   std::unordered_map<uint32_t, MemReuseUtilPtr> mem_reuse_util_map_;
   std::unordered_map<uint32_t, MemSwapManagerPtr> mem_swap_map_;
   std::unordered_map<uint32_t, bool> is_first_step_map_;
@@ -123,9 +127,9 @@ class GPUKernelRuntime : public KernelRuntime {
 
   bool enable_relation_cache_{false};
 
-  std::unordered_map<DeviceAddressPtr, bool> addr_state_;
-  std::unordered_map<AnfNodePtr, std::vector<DeviceAddressPtr>> prev_node_mut_output_addr_cache_;
-  std::unordered_map<AnfNodePtr, std::vector<DeviceAddressPtr>> prev_node_mut_output_addr_skip_nop_node_cache_;
+  std::unordered_set<DeviceAddressPtr> addr_state_;
+  std::unordered_map<AnfNodePtr, std::vector<session::KernelWithIndex>> prev_node_mut_output_addr_cache_;
+  std::unordered_map<AnfNodePtr, std::vector<session::KernelWithIndex>> prev_node_mut_output_addr_skip_nop_node_cache_;
   std::unordered_map<AnfNodePtr, std::vector<DeviceAddressPtr>> mut_output_addr_cache_;
   std::unordered_map<AnfNodePtr, std::vector<DeviceAddressPtr>> mut_output_addr_skip_nop_node_cache_;
   std::unordered_map<AnfNodePtr, std::vector<session::KernelWithIndex>> prev_node_output_cache_;

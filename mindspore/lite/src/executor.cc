@@ -23,12 +23,9 @@ namespace mindspore::lite {
 int Executor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                   const std::vector<kernel::LiteKernel *> &kernels, mindspore::Allocator *allocator,
                   const KernelCallBack &before, const KernelCallBack &after) {
-  CpuBindMode cpu_bind_mode = ctx_->device_list_.front().device_info_.cpu_device_info_.cpu_bind_mode_;
-  BindThreads(ctx_->thread_pool_, true, cpu_bind_mode);
-
-  MS_ASSERT(nullptr != allocator);
+  MS_ASSERT(allocator != nullptr);
   auto ret = CheckTensorsInvalid(in_tensors);
-  if (RET_OK != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "CheckInputs failed";
     return ret;
   }
@@ -47,9 +44,9 @@ int Executor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<Ten
   while (!kernel_queue.empty()) {
     auto cur_kernel = kernel_queue.front();
     kernel_queue.pop();
-    MS_ASSERT(nullptr != cur_kernel);
+    MS_ASSERT(cur_kernel != nullptr);
     ret = cur_kernel->Execute(before, after);
-    if (RET_OK != ret) {
+    if (ret != RET_OK) {
       MS_LOG(ERROR) << "run kernel failed, name: " << cur_kernel->name();
       return ret;
     }
@@ -59,8 +56,6 @@ int Executor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<Ten
       }
     }
   }
-
-  BindThreads(ctx_->thread_pool_, false, cpu_bind_mode);
   return RET_OK;
 }
 }  // namespace mindspore::lite

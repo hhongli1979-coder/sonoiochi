@@ -62,11 +62,17 @@ std::string GetAbstractStr(const abstract::AbstractBasePtr &abs) {
 }
 
 std::string GetGraphParamString(const FuncGraphPtr &graph, abstract::AbstractBasePtrList args_spec_list) {
+  MS_EXCEPTION_IF_NULL(graph);
   std::ostringstream oss;
   oss << "graph:" << graph->ToString() << " with args[";
   auto params = graph->parameters();
+  if (params.size() < args_spec_list.size()) {
+    MS_EXCEPTION(ValueError) << "The size of parameters less than args_spec_list's size.";
+  }
   for (size_t i = 0; i < args_spec_list.size(); i++) {
-    oss << params[i]->ToString() << ":<" << GetAbstractStr(args_spec_list[i]) << ">,";
+    auto parameter = params[i];
+    MS_EXCEPTION_IF_NULL(parameter);
+    oss << parameter->ToString() << ":<" << GetAbstractStr(args_spec_list[i]) << ">,";
   }
   oss << "]";
   oss << GetDebugInfo(graph->debug_info(), kSourceLineTipDiscard);
@@ -122,10 +128,10 @@ class AnalyzedFuncGraphExporter : public AnfExporter {
   AnalyzedFuncGraphExporter() : AnfExporter(true, false) {}
   ~AnalyzedFuncGraphExporter() override = default;
 
-  void ExportFuncGraph(const std::string &filename, const std::vector<abstract::AnfNodeConfigPtr> &node_cfgs);
+  bool ExportFuncGraph(const std::string &filename, const std::vector<abstract::AnfNodeConfigPtr> &node_cfgs);
 
-  void ExportOneFuncGraph(std::ofstream &ofs, const FuncGraphPtr &func_graph);
-  void OutputCNodes(std::ofstream &ofs, const std::vector<AnfNodePtr> &nodes, const FuncGraphPtr &func_graph);
+  void ExportOneFuncGraph(std::ofstream &ofs, const FuncGraphPtr &func_graph) override;
+  void OutputCNodes(std::ofstream &ofs, const std::vector<AnfNodePtr> &nodes, const FuncGraphPtr &func_graph) override;
   void OutputCNode(std::ofstream &ofs, const CNodePtr &cnode, const FuncGraphPtr &func_graph, int *idx,
                    std::map<AnfNodePtr, int> *const apply_map);
 
@@ -149,16 +155,18 @@ std::unordered_map<FuncGraphPtr, TaggedNodeMap> CalcTaggedFuncGraphs() {
   auto &list = GetCNodeDebugStack();
   for (size_t i = 0; i < list.size(); ++i) {
     auto node_cfg = list[i];
+    MS_EXCEPTION_IF_NULL(node_cfg);
     auto fg = node_cfg->context()->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
     auto node = node_cfg->node();
     tagged_func_graphs[fg][node] = i;
   }
   return tagged_func_graphs;
 }
 
-void OutputAnalyzedGraphWithType(const string &file_path) {
+bool OutputAnalyzedGraphWithType(const string &file_path) {
   AnalyzedFuncGraphExporter exporter;
-  exporter.ExportFuncGraph(file_path, GetCNodeDebugStack());
+  return exporter.ExportFuncGraph(file_path, GetCNodeDebugStack());
 }
 
 std::string AnalyzedFuncGraphExporter::GetNodeType(const AnfNodePtr &node) {
@@ -420,11 +428,11 @@ void AnalyzedFuncGraphExporter::ExportOneFuncGraph(std::ofstream &ofs, const Fun
   ofs << "}\n";
 }
 
-void AnalyzedFuncGraphExporter::ExportFuncGraph(const std::string &filename,
+bool AnalyzedFuncGraphExporter::ExportFuncGraph(const std::string &filename,
                                                 const std::vector<abstract::AnfNodeConfigPtr> &node_cfgs) {
   if (node_cfgs.empty()) {
     MS_LOG(DEBUG) << "Node configs is empty";
-    return;
+    return false;
   }
 
   context_map_.clear();
@@ -433,7 +441,7 @@ void AnalyzedFuncGraphExporter::ExportFuncGraph(const std::string &filename,
   std::ofstream ofs(filename);
   if (!ofs.is_open()) {
     MS_LOG(ERROR) << "Open file '" << filename << "' failed!";
-    return;
+    return false;
   }
 
   param_index = 1;
@@ -484,6 +492,7 @@ void AnalyzedFuncGraphExporter::ExportFuncGraph(const std::string &filename,
   ofs << "# num of total function graphs: " << context_map_.size() << "\n";
 
   ofs.close();
+  return true;
 }
 
 void GetEvalStackInfo(std::ostringstream &oss) {
@@ -505,8 +514,12 @@ void GetEvalStackInfo(std::ostringstream &oss) {
     file_name = realpath.value();
   }
 
-  OutputAnalyzedGraphWithType(file_name);
-  oss << "\nThe function call stack (See file '" << file_name << "' for details):\n";
+  auto ret = OutputAnalyzedGraphWithType(file_name);
+  oss << "\nThe function call stack";
+  if (ret) {
+    oss << " (See file '" << file_name << "' for more details)";
+  }
+  oss << ":\n";
 
   int index = 0;
   std::string last_location_info = "";
@@ -543,7 +556,7 @@ void TraceGraphEvalEnter(const abstract::EvaluatorPtr &eval, const abstract::Anf
     MS_LOG(EXCEPTION) << "GraphInferEnter got null eval";
   }
   if (eval->isa<abstract::FuncGraphEvaluator>() || eval->isa<abstract::MetaFuncGraphEvaluator>()) {
-    graph_infer_stack.emplace(std::pair<abstract::EvaluatorPtr, abstract::AnfNodeConfigPtr>(eval, node));
+    (void)graph_infer_stack.emplace(std::pair<abstract::EvaluatorPtr, abstract::AnfNodeConfigPtr>(eval, node));
   }
 }
 

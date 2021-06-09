@@ -54,7 +54,7 @@ TEST_F(SpaceToDepthTestFp32, SpaceToDepthTest2) {
   lite::Tensor input_tensor;
   input_tensor.set_data(input.data());
   input_tensor.set_shape(in_shape);
-  input_tensor.set_format(schema::Format_NHWC);
+  input_tensor.set_format(mindspore::NHWC);
   input_tensor.set_data_type(kNumberTypeFloat32);
   std::vector<lite::Tensor *> inputs_tensor;
   inputs_tensor.push_back(&input_tensor);
@@ -66,7 +66,7 @@ TEST_F(SpaceToDepthTestFp32, SpaceToDepthTest2) {
   lite::Tensor output_tensor;
   output_tensor.set_data(output.data());
   output_tensor.set_shape(out_shape);
-  output_tensor.set_format(schema::Format_NHWC);
+  output_tensor.set_format(mindspore::NHWC);
   output_tensor.set_data_type(kNumberTypeFloat32);
   std::vector<lite::Tensor *> outputs_tensor;
   outputs_tensor.push_back(&output_tensor);
@@ -82,8 +82,10 @@ TEST_F(SpaceToDepthTestFp32, SpaceToDepthTest2) {
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   ASSERT_NE(creator, nullptr);
   auto *kernel = creator(inputs_tensor, outputs_tensor, reinterpret_cast<OpParameter *>(&op_param), &ctx, desc);
-  ASSERT_NE(kernel, nullptr);
-  kernel->Run();
+  auto ret = kernel->Init();
+  EXPECT_EQ(0, ret);
+  ret = kernel->Run();
+  EXPECT_EQ(0, ret);
 
   for (int i = 0; i < out_size; ++i) {
     std::cout << output[i] << " ";

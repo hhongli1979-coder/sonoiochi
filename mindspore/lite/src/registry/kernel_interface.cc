@@ -13,18 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "src/registry/kernel_interface.h"
+#include "include/registry/kernel_interface.h"
 #include <set>
 #include <utility>
 #include "src/registry/kernel_interface_registry.h"
 
 namespace mindspore {
 namespace kernel {
-RegisterKernelInterface *RegisterKernelInterface::Instance() {
-  static RegisterKernelInterface instance;
-  return &instance;
-}
-
 int RegisterKernelInterface::Reg(const std::string &provider, int op_type, KernelInterfaceCreator creator) {
   return lite::KernelInterfaceRegistry::Instance()->Reg(provider, op_type, creator);
 }
@@ -32,10 +27,6 @@ int RegisterKernelInterface::Reg(const std::string &provider, int op_type, Kerne
 int RegisterKernelInterface::CustomReg(const std::string &provider, const std::string &op_type,
                                        KernelInterfaceCreator creator) {
   return lite::KernelInterfaceRegistry::Instance()->CustomReg(provider, op_type, creator);
-}
-
-bool RegisterKernelInterface::CheckReg(const lite::Model::Node *node, std::set<std::string> &&providers) {
-  return lite::KernelInterfaceRegistry::Instance()->CheckReg(node, std::forward<std::set<std::string>>(providers));
 }
 
 std::shared_ptr<kernel::KernelInterface> RegisterKernelInterface::GetKernelInterface(

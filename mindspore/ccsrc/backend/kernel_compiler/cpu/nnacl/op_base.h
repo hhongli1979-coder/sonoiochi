@@ -35,6 +35,7 @@
 
 #define MSMIN(x, y) ((x) < (y) ? (x) : (y))
 #define MSMAX(x, y) ((x) > (y) ? (x) : (y))
+#define MSCEIL(x) (int)((x) + (((x) - (int)(x)) > 0 ? 1 : 0))
 
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
 #define UP_ROUND(x, y) (((x) + (y) - (1)) / (y) * (y))
@@ -47,6 +48,9 @@
 #define COMM_SHAPE_SIZE 4
 #define MAX_SHAPE_SIZE 8
 
+#define DIMENSION_1D 1
+#define DIMENSION_2D 2
+#define DIMENSION_3D 3
 #define DIMENSION_4D 4
 #define DIMENSION_5D 5
 #define DIMENSION_6D 6
@@ -85,6 +89,7 @@ typedef struct OpParameter {
   int type_;
   int thread_num_;
   int quant_type_;
+  bool is_train_session_;
 } OpParameter;
 
 typedef struct QuantArg {

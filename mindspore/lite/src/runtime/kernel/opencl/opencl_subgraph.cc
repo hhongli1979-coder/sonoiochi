@@ -17,6 +17,7 @@
 #include "src/runtime/kernel/opencl/opencl_subgraph.h"
 #include <set>
 #include <map>
+#include <memory>
 #include <string>
 #include <utility>
 #include "src/runtime/gpu/opencl/opencl_executor.h"
@@ -163,9 +164,9 @@ int OpenCLSubGraph::GenToFormatOp(const std::vector<lite::Tensor *> &in_tensors,
       parameter = nullptr;
       return RET_ERROR;
     }
-    auto *in_convert_op = new (std::nothrow) kernel::LiteKernel(in_convert_op_inner);
+    std::shared_ptr<kernel::Kernel> inner_convert_op(in_convert_op_inner);
+    auto *in_convert_op = new (std::nothrow) kernel::LiteKernel(inner_convert_op);
     if (in_convert_op == nullptr) {
-      delete in_convert_op_inner;
       MS_LOG(ERROR) << "OpenCLSubGraph create op failed!";
       delete new_tensor;
       new_tensor = nullptr;
@@ -363,7 +364,7 @@ int OpenCLSubGraph::Prepare() {
   if (all_kernels_infer_done_) {
     auto opencl_exec = reinterpret_cast<lite::opencl::OpenCLExecutor *>(executor_);
     // If tuning_mode is DEFAULT, just malloc memory for reuse.
-    auto ret = opencl_exec->RunOrTune(in_tensors(), out_tensors(), nodes_, allocator_, nullptr, nullptr, true);
+    auto ret = opencl_exec->RunOrTune(in_tensors(), out_tensors(), nodes_, allocator_.get(), nullptr, nullptr, true);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Run opencl executor failed: " << ret;
       return ret;
@@ -441,7 +442,7 @@ int OpenCLSubGraph::Execute() {
     }
   }
 
-  ret = executor_->Run(in_tensors(), out_tensors(), nodes_, allocator_);
+  ret = executor_->Run(in_tensors(), out_tensors(), nodes_, allocator_.get());
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Run opencl executor failed: " << ret;
     return ret;
@@ -470,7 +471,7 @@ int OpenCLSubGraph::Execute(const KernelCallBack &before, const KernelCallBack &
     }
   }
 
-  ret = executor_->Run(in_tensors(), out_tensors(), nodes_, allocator_, before, after);
+  ret = executor_->Run(in_tensors(), out_tensors(), nodes_, allocator_.get(), before, after);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Run opencl executor failed: " << ret;
     return ret;

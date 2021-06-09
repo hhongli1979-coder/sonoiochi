@@ -39,6 +39,7 @@
 #include "minddata/dataset/core/pybind_support.h"
 namespace py = pybind11;
 #endif
+
 #include "minddata/dataset/core/tensor_shape.h"
 
 namespace mindspore {
@@ -230,7 +231,7 @@ Status Tensor::CreateFromByteList(const dataengine::BytesList &bytes_list, const
   uchar *buf = (*out)->GetStringsBuffer();
 
   offset_t offset = buf - (*out)->data_;  // the first string will start here
-  uint32_t i = 0;
+  int32_t i = 0;
   for (; i < bytes_list.value_size(); i++) {
     const std::string &str = bytes_list.value(i);
     //  insert the start index of the string.
@@ -448,6 +449,13 @@ void Tensor::Print(std::ostream &out) const {
     out << "[Data area is null]";
   }
 }
+
+void Tensor::PrintData(std::ostream &out) const {
+  if (data_) {
+    PrintRecursive(out, 0, std::vector<dsize_t>{});
+  }
+}
+
 Status Tensor::AllocateBuffer(const dsize_t &length) {
   RETURN_UNEXPECTED_IF_NULL(data_allocator_);
   if (data_ == nullptr) {
@@ -620,6 +628,17 @@ Status Tensor::GetBufferInfo(Tensor *t, py::buffer_info *out) {
 }
 #endif
 
+Status Tensor::to_json(nlohmann::json *out_json) {
+  nlohmann::json args;
+  args["shape"] = shape_.ToString();
+  args["type"] = type_.ToString();
+  std::stringstream ss;
+  this->PrintData(ss);
+  args["data"] = ss.str();
+  *out_json = args;
+  return Status::OK();
+}
+
 template <typename T>
 Status Tensor::GetItemAt(T *o, const std::vector<dsize_t> &index) const {
   if (data_ == nullptr) {
@@ -697,7 +716,7 @@ Status Tensor::GetDataAsNumpy(py::array *data) {
 Status Tensor::GetDataAsNumpyStrings(py::array *data) {
   auto itr = begin<std::string_view>();
   uint64_t max_value = 0;
-  for (; itr != end<std::string_view>(); itr++) {
+  for (; itr != end<std::string_view>(); ++itr) {
 #if defined(__APPLE__)
     max_value = fmax((*itr).length(), max_value);
 #else
@@ -915,24 +934,24 @@ Status Tensor::GetSliceOption(const SliceOption &slice_option, const int32_t &sl
 Status Tensor::Slice(std::shared_ptr<Tensor> *out, const std::vector<SliceOption> slice_options_) {
   std::vector<SliceOption> converted_slice_objects;
 
-  for (int i = 0; i < slice_options_.size(); i++) {
-    SliceOption slice_option = slice_options_[i];
+  for (int k = 0; k < slice_options_.size(); k++) {
+    SliceOption slice_option = slice_options_[k];
 
     if (slice_option.all_) {
-      mindspore::dataset::Slice slice = mindspore::dataset::Slice(shape_[i]);
+      mindspore::dataset::Slice slice = mindspore::dataset::Slice(shape_[k]);
       converted_slice_objects.push_back(SliceOption(slice));
       continue;
     }
 
     SliceOption slice_option_item(false);
-    RETURN_IF_NOT_OK(GetSliceOption(slice_option, i, &slice_option_item));
+    RETURN_IF_NOT_OK(GetSliceOption(slice_option, k, &slice_option_item));
     converted_slice_objects.emplace_back(slice_option_item);
   }
 
   // partial slices, pass in the rest
   if (slice_options_.size() != Rank()) {
-    for (int i = slice_options_.size(); i < Rank(); i++) {
-      mindspore::dataset::Slice slice = mindspore::dataset::Slice(0, shape_[i]);
+    for (int j = slice_options_.size(); j < Rank(); j++) {
+      mindspore::dataset::Slice slice = mindspore::dataset::Slice(0, shape_[j]);
       converted_slice_objects.emplace_back(SliceOption(slice));
     }
   }
@@ -998,10 +1017,10 @@ Status Tensor::SliceNumeric(std::shared_ptr<Tensor> *out, const std::vector<std:
 
   // to handle partial slices
   dsize_t current_stride = shape_.Strides()[indices[0].size() - 1];
-
-  for (dsize_t i = 0; i < indices.size(); i++) {
+  dsize_t indices_size = static_cast<dsize_t>(indices.size());
+  for (dsize_t i = 0; i < indices_size; i++) {
     std::vector<dsize_t> cur_index = HandleNegIndices(indices[i], dim_length);
-    if (i < indices.size() - 1) {
+    if (i < indices_size - 1) {
       std::vector<dsize_t> next_index = HandleNegIndices(indices[i + 1], dim_length);
       dsize_t flat_idx_curr;
       dsize_t flat_idx_next;
@@ -1019,7 +1038,7 @@ Status Tensor::SliceNumeric(std::shared_ptr<Tensor> *out, const std::vector<std:
                                data_ + src_start_index * type_size, count * type_size * current_stride);
     CHECK_FAIL_RETURN_UNEXPECTED(return_code == 0, "memcpy_s failed in SliceNumeric");
     out_index += count * current_stride;
-    if (i < indices.size() - 1) {
+    if (i < indices_size - 1) {
       src_start = HandleNegIndices(indices[i + 1], dim_length);  // next index
       RETURN_IF_NOT_OK(shape_.ToFlatIndex(src_start, &src_start_index));
     }

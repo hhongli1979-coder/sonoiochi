@@ -45,6 +45,9 @@ class Executor {
   // optimizer cnode's input. So we need to initialize server executor using func_graph.
   void Initialize(const FuncGraphPtr &func_graph, size_t aggregation_count);
 
+  // Reinitialize parameter aggregators after scaling operations are done.
+  bool ReInitForScaling();
+
   // Called in parameter server training mode to do Push operation.
   // For the same trainable parameter, HandlePush method must be called aggregation_count_ times before it's considered
   // as completed.
@@ -63,11 +66,11 @@ class Executor {
   // asynchronously.
   bool HandleModelUpdateAsync(const std::map<std::string, UploadData> &feature_map);
 
-  // Forcibly overwrite specific weights in overwriteWeights message.
-  bool HandleOverwriteWeightsByKey(const std::map<std::string, Address> &feature_map);
+  // Overwrite the weights in server using pushed feature map.
+  bool HandlePushWeight(const std::map<std::string, Address> &feature_map);
 
-  // Returns value for multiple trainable parameters passed by weight_names.
-  std::map<std::string, AddressPtr> HandleGetWeightsByKey(const std::vector<std::string> &param_names);
+  // Returns multiple trainable parameters passed by weight_names.
+  std::map<std::string, AddressPtr> HandlePullWeight(const std::vector<std::string> &param_names);
 
   // Reset the aggregation status for all aggregation kernels in the server.
   void ResetAggregationStatus();

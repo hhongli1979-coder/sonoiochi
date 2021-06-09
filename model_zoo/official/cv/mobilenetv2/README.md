@@ -77,13 +77,19 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
   │   ├──run_train_nfs_cache.sh  # shell script for train with NFS dataset and leverage caching service for better performance
   ├── src
   │   ├──aipp.cfg                # aipp config
-  │   ├──args.py                 # parse args
-  │   ├──config.py               # parameter configuration
   │   ├──dataset.py              # creating dataset
   │   ├──lr_generator.py         # learning rate config
   │   ├──mobilenetV2.py          # MobileNetV2 architecture
   │   ├──models.py               # contain define_net and Loss, Monitor
   │   ├──utils.py                # utils to load ckpt_file for fine tune or incremental learn
+  │   └──model_utils
+  │      ├──config.py            # Processing configuration parameters
+  │      ├──device_adapter.py    # Get cloud ID
+  │      ├──local_adapter.py     # Get local ID
+  │      └──moxing_adapter.py    # Parameter processing
+  ├── default_config.yaml        # Training parameter profile(ascend)
+  ├── default_config_cpu.yaml    # Training parameter profile(cpu)
+  ├── default_config_gpu.yaml    # Training parameter profile(gpu)
   ├── train.py                   # training script
   ├── eval.py                    # evaluation script
   ├── export.py                  # export mindir script
@@ -247,14 +253,15 @@ The ckpt_file parameter is required,
 
 ### Infer on Ascend310
 
-Before performing inference, the mindir file must bu exported by `export.py` script. We only provide an example of inference using MINDIR model.
-Current batch_Size can only be set to 1.
+Before performing inference, the mindir file must be exported by `export.py` script. We only provide an example of inference using MINDIR model.
+Current batch_size can only be set to 1.
 
 ```shell
 # Ascend310 inference
-bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DVPP] [DEVICE_ID]
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [LABEL_PATH] [DVPP] [DEVICE_ID]
 ```
 
+- `LABEL_PATH` label.txt path. Write a py script to sort the category under the dataset, map the file names under the categories and category sort values,Such as[file name : sort value], and write the mapping results to the labe.txt file.
 - `DVPP` is mandatory, and must choose from ["DVPP", "CPU"], it's case-insensitive.The size of the picture that MobilenetV2 performs inference is [224, 224], the DVPP hardware limits the width of divisible by 16, and the height is divisible by 2. The network conforms to the standard, and the network can pre-process the image through DVPP.
 - `DEVICE_ID` is optional, default value is 0.
 

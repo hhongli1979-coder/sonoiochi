@@ -48,12 +48,13 @@ bool ParameterServer::Init(const FuncGraphPtr &func_graph) {
 
   InitOptimInfoBuilders();
   server_node_->set_handler(*handler_);
-  server_node_->set_event_callback([&](const core::NodeEvent &event) {
-    if ((event == core::NodeEvent::CLUSTER_TIMEOUT) ||
-        (event == core::NodeEvent::SCHEDULER_TIMEOUT || (event == core::NodeEvent::NODE_TIMEOUT))) {
-      MS_LOG(ERROR) << "Trigger timeout event:" << event << " begin to exit the system!";
-      Finalize();
-    }
+  server_node_->RegisterEventCallback(core::ClusterEvent::SCHEDULER_TIMEOUT, [this]() {
+    MS_LOG(ERROR) << "Trigger timeout event: SCHEDULER_TIMEOUT begin to exit the system!";
+    this->Finalize();
+  });
+  server_node_->RegisterEventCallback(core::ClusterEvent::NODE_TIMEOUT, [this]() {
+    MS_LOG(ERROR) << "Trigger timeout event: NODE_TIMEOUT begin to exit the system!";
+    this->Finalize();
   });
   thread_.reset(new std::thread(&ParameterServer::UpdateWeights, this));
   GetEmbeddingTableParamPtr();

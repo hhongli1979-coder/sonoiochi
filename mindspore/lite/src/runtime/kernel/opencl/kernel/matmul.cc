@@ -32,9 +32,8 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_MatMul;
 
 namespace mindspore::kernel {
-
 bool IsUseStrassenMatmul(const std::vector<lite::Tensor *> &in_tensors_) {
-  if (in_tensors_.at(0)->shape().size() == 2) {
+  if (in_tensors_.at(0)->shape().size() == DIMENSION_2D) {
     auto shape0 = in_tensors_.at(0)->shape();
     auto shape1 = in_tensors_.at(1)->shape();
     if (in_tensors_.at(1)->IsConst() && (shape0[0] == shape0[1]) && (shape1[0] == shape1[1]) &&
@@ -49,7 +48,8 @@ bool IsUseStrassenMatmul(const std::vector<lite::Tensor *> &in_tensors_) {
 }
 
 int MatMulOpenCLKernel::CheckSpecs() {
-  if (!(in_tensors_.size() == 2 || in_tensors_.size() == 3) || out_tensors_.size() != 1) {
+  if (!(in_tensors_.size() == INPUT_TENSOR_SIZE_2 || in_tensors_.size() == INPUT_TENSOR_SIZE_3) ||
+      out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
     MS_LOG(ERROR) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
     return RET_ERROR;
   }
@@ -62,8 +62,8 @@ int MatMulOpenCLKernel::CheckSpecs() {
   transposeB = param->b_transpose_;
   act_weight_ = !in_tensors_[1]->IsConst();
   enable_fp16_ = ocl_runtime_->GetFp16Enable();
-  if (in_tensors_[0]->shape().size() != out_tensors_[0]->shape().size() || in_tensors_[0]->shape().size() < 2 ||
-      in_tensors_[0]->shape().size() > 4) {
+  if (in_tensors_[0]->shape().size() != out_tensors_[0]->shape().size() ||
+      in_tensors_[0]->shape().size() < DIMENSION_2D || in_tensors_[0]->shape().size() > DIMENSION_4D) {
     MS_LOG(ERROR) << "matmul only support input shape size= 2, 3 or 4.";
     return RET_ERROR;
   }
@@ -102,34 +102,12 @@ int MatMulOpenCLKernel::Prepare() {
   return RET_OK;
 }
 
-int MatMulOpenCLKernel::InitWeights() {
-  if (!in_tensors_[1]->IsConst()) {
-    return RET_OK;
-  }
-  // ABMCI @ ABCICO = ABMCO
+void MatMulOpenCLKernel::PadWeight(std::vector<int> weight_shape_4d, int ci, int co) {
   auto allocator = ocl_runtime_->GetAllocator();
-  auto weight_shape = in_tensors_[1]->shape();
-  int weight_ndim = weight_shape.size();
-  std::vector<int> weight_shape_4d(MAX_DIMS, 1);
-  for (int i = 0; i < weight_ndim; i++) {
-    weight_shape_4d[MAX_DIMS - weight_ndim + i] = weight_shape[i];
-  }
-  auto param = reinterpret_cast<MatMulParameter *>(op_parameter_);
-  transposeB = param->b_transpose_;
-  enable_fp16_ = ocl_runtime_->GetFp16Enable();
-  int ci;
-  if (transposeB) {
-    ci = weight_shape_4d[3];
-    CO_ = weight_shape_4d[2];
-  } else {
-    ci = weight_shape_4d[2];
-    CO_ = weight_shape_4d[3];
-  }
-  int ci4 = UP_DIV(ci, C4NUM);
-  int co4 = UP_DIV(CO_, C4NUM);
   int a = weight_shape_4d[0];
   int b = weight_shape_4d[1];
-
+  int ci4 = UP_DIV(ci, C4NUM);
+  int co4 = UP_DIV(co, C4NUM);
   size_t dtype_size = enable_fp16_ ? sizeof(uint16_t) : sizeof(float);
   padWeight_ = allocator->Malloc(a * b * ci4 * co4 * C4NUM * C4NUM * dtype_size, lite::opencl::MemType::BUF);
   padWeight_ = allocator->MapBuffer(padWeight_, CL_MAP_WRITE, nullptr, true);
@@ -180,6 +158,33 @@ int MatMulOpenCLKernel::InitWeights() {
       }
     }
   }
+}
+
+int MatMulOpenCLKernel::InitWeights() {
+  if (!in_tensors_[1]->IsConst()) {
+    return RET_OK;
+  }
+  // ABMCI @ ABCICO = ABMCO
+  auto allocator = ocl_runtime_->GetAllocator();
+  auto weight_shape = in_tensors_[1]->shape();
+  int weight_ndim = weight_shape.size();
+  std::vector<int> weight_shape_4d(MAX_DIMS, 1);
+  for (int i = 0; i < weight_ndim; i++) {
+    weight_shape_4d[MAX_DIMS - weight_ndim + i] = weight_shape[i];
+  }
+  auto param = reinterpret_cast<MatMulParameter *>(op_parameter_);
+  transposeB = param->b_transpose_;
+  enable_fp16_ = ocl_runtime_->GetFp16Enable();
+  int ci;
+  if (transposeB) {
+    ci = weight_shape_4d[3];
+    CO_ = weight_shape_4d[2];
+  } else {
+    ci = weight_shape_4d[2];
+    CO_ = weight_shape_4d[3];
+  }
+
+  PadWeight(weight_shape_4d, ci, CO_);
 
   allocator->UnmapBuffer(padWeight_);
   FreeStoredData(stored_weight_);
@@ -202,7 +207,7 @@ int MatMulOpenCLKernel::InitBias() {
   bias_ = allocator->Malloc(img_size);
   bias_ = allocator->MapBuffer(bias_, CL_MAP_WRITE, nullptr, true);
   memset(bias_, 0x00, co4 * C4NUM * dtype_size);
-  if (in_tensors_.size() == 3) {
+  if (in_tensors_.size() == INPUT_TENSOR_SIZE_3) {
     void *src_data = stored_bias_ == nullptr ? in_tensors_.at(kBiasIndex)->data_c() : stored_bias_;
     if (in_tensors_[kBiasIndex]->data_type() == kNumberTypeFloat32 && enable_fp16_) {
       for (int i = 0; i < CO_; i++) {
@@ -314,5 +319,4 @@ kernel::InnerKernel *OpenCLMatMulKernelCreator(const std::vector<lite::Tensor *>
 
 REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_MatMul, OpenCLMatMulKernelCreator)
 REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_MatMul, OpenCLMatMulKernelCreator)
-
 }  // namespace mindspore::kernel

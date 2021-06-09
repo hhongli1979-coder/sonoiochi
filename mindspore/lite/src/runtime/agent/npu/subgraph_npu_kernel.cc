@@ -104,8 +104,7 @@ int SubGraphNpuKernel::BuildNPUInputOp() {
       auto in_tensor = node->in_tensors()[i];
       if (IsSubGraphInputTensor(in_tensor)) {
         auto tensor_name = node->name() + "_" + std::to_string(count++);
-        hiai::op::Data *data;
-        data = mindspore::lite::ConverterToNPUData(in_tensor, tensor_name);
+        hiai::op::Data *data = mindspore::lite::ConverterToNPUData(in_tensor, tensor_name);
         subgraph_input_op_.push_back(*data);
         node_input_op.push_back(data);
         op_buffer_.push_back(data);
@@ -183,8 +182,10 @@ int SubGraphNpuKernel::BuildNPUOutputOp() {
   auto out_tensors = this->out_tensors();
   for (auto node : out_nodes_) {
     for (auto tensor : node->out_tensors()) {
-      if (std::find(out_tensors.begin(), out_tensors.end(), tensor) != out_tensors.end())
+      if (std::find(out_tensors.begin(), out_tensors.end(), tensor) != out_tensors.end()) {
+        tensor->set_allocator(Context()->allocator);
         this->out_tensor_sorted_[i++] = tensor;
+      }
     }
   }
   if (subgraph_output_op_.empty()) {
@@ -204,14 +205,10 @@ int SubGraphNpuKernel::Init() {
       MS_LOG(ERROR) << "Build IR model failed.";
       return RET_ERROR;
     }
-
     MS_ASSERT(npu_manager_ != nullptr);
-
     npu_manager_->AddModel(model_buffer_data, GetOMModelName(),
                            static_cast<const lite::InnerContext *>(this->Context())->GetNpuInfo().frequency_);
-
     executor_ = new (std::nothrow) mindspore::lite::NPUExecutor(GetOMModelName(), npu_manager_);
-
     if (executor_ == nullptr) {
       MS_LOG(ERROR) << "Create NPUExecutor failed.";
       return RET_ERROR;
@@ -222,7 +219,7 @@ int SubGraphNpuKernel::Init() {
 }
 
 int SubGraphNpuKernel::Prepare() {
-  if (executor_->Prepare(nodes_, in_tensors(), out_tensors()) != RET_OK) {
+  if (executor_->Prepare(nodes_, in_tensors(), out_tensors(), nullptr) != RET_OK) {
     MS_LOG(ERROR) << "NPU executor prepare failed.";
     return RET_ERROR;
   }

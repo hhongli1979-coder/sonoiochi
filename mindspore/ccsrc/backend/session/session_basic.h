@@ -47,6 +47,8 @@ class GraphCompiler;
 namespace mindspore {
 using GraphId = uint32_t;
 using GraphInfo = std::string;
+const char kSessionBasic[] = "SessionBasic";
+
 namespace session {
 using CallBackFunc = uint32_t (*)(uint32_t graph_id,
                                   const std::map<std::string, mindspore::tensor::TensorPtr> &params_list);
@@ -76,6 +78,12 @@ struct InputTensorInfo {
 struct OutputTensorInfo {
   tensor::TensorPtr output_stub_tensor;
   bool is_weight;
+};
+
+struct GraphOutputInfo {
+  VectorRef *graph_outputs;
+  std::map<KernelWithIndex, std::vector<std::vector<size_t>>> output_indexes;
+  std::vector<tensor::TensorPtr> graph_output_tensors;
 };
 
 using OpRunInfoPtr = std::shared_ptr<OpRunInfo>;
@@ -189,7 +197,7 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
                                    std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node);
   virtual void UpdateOutputTensors(const VectorRef *outputs,
                                    const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node);
-  virtual void UnifyMindIR(const KernelGraphPtr &graph) {}
+  virtual void UnifyMindIR(const KernelGraphPtr &graph);
   virtual void FinalOptimize(const KernelGraphPtr &graph) const;
   virtual GraphId CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) { return 0; }
   virtual GraphId CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) { return kInvalidGraphId; }
@@ -279,6 +287,8 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   CallBackFunc summary_callback_;
   static GraphId graph_sum_;
   uint32_t device_id_;
+  // rank id of physical device
+  uint32_t rank_id_{0};
   std::shared_ptr<Executor> executor_;
 #if !defined(_WIN32) && !defined(_WIN64)
   std::shared_ptr<Debugger> debugger_;
@@ -293,5 +303,6 @@ using NamedSummaryOutputs = std::map<std::string, std::pair<AnfNodePtr, int>>;
 }  // namespace session
 void DumpGraphExeOrder(const std::string &file_name, const std::string &target_dir,
                        const std::vector<CNodePtr> &execution_order);
+uint32_t GetRankId();
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_SESSION_SESSION_BASIC_H

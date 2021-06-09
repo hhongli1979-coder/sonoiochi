@@ -117,7 +117,7 @@ std::unique_ptr<schema::TensorT> TrainExport::CreateTensor(const mindspore::lite
   auto tensorT = std::make_unique<schema::TensorT>();
   tensorT->nodeType = scTensor->nodeType();
   tensorT->dims = tensor->shape();
-  tensorT->format = tensor->format();
+  tensorT->format = static_cast<schema::Format>(tensor->format());
   tensorT->name = tensor->tensor_name();
   tensorT->refCount = 0;
   tensorT->offset = 0;
@@ -274,7 +274,8 @@ int TrainExport::AddTransformNode() {
 
 int TrainExport::ExportNet(const std::vector<mindspore::kernel::LiteKernel *> &kernels,
                            const std::vector<mindspore::lite::Tensor *> &tensors,
-                           const std::vector<std::string> &output_names, const Model *model, QuantType quant_type) {
+                           const std::vector<std::string> &output_names, const Model *model,
+                           QuantizationType quant_type) {
   std::vector<size_t> map_index;
   std::set<size_t> out_set;
   int offset = meta_graph_->allTensors.size();

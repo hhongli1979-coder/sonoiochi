@@ -23,13 +23,13 @@
 
 namespace mindspore {
 namespace dataset {
-DistributedSamplerRT::DistributedSamplerRT(int64_t num_samples, int64_t num_dev, int64_t dev_id, bool shuffle,
+DistributedSamplerRT::DistributedSamplerRT(int64_t num_shards, int64_t shard_id, bool shuffle, int64_t num_samples,
                                            uint32_t seed, int64_t offset, bool even_dist)
     : SamplerRT(num_samples, std::numeric_limits<int64_t>::max()),
       cnt_(0),
       seed_(seed == std::numeric_limits<uint32_t>::max() ? GetSeed() : seed),
-      device_id_(dev_id),
-      num_devices_(num_dev),
+      device_id_(shard_id),
+      num_devices_(num_shards),
       shuffle_(shuffle),
       even_dist_(even_dist),
       offset_(offset),
@@ -53,7 +53,7 @@ Status DistributedSamplerRT::InitSampler() {
   CHECK_FAIL_RETURN_UNEXPECTED(num_samples_ > 0, "Invalid parameter, num_samples must be greater than 0, but got " +
                                                    std::to_string(num_samples_) + ".\n");
   CHECK_FAIL_RETURN_UNEXPECTED(
-    num_rows_ > 0, "Invalid parameter, num_rows must be greater than 0" + std::to_string(num_rows_) + ".\n");
+    num_rows_ > 0, "Invalid parameter, num_rows must be greater than 0, but got " + std::to_string(num_rows_) + ".\n");
   CHECK_FAIL_RETURN_UNEXPECTED(
     device_id_ < num_devices_ && device_id_ >= 0 && num_rows_ > 0 && num_samples_ > 0,
     "Invalid parameter, num_shard must be greater than shard_id and greater than 0, got num_shard: " +
@@ -87,9 +87,8 @@ Status DistributedSamplerRT::InitSampler() {
 Status DistributedSamplerRT::GetNextSample(TensorRow *out) {
   if (cnt_ > samples_per_tensor_) {
     RETURN_STATUS_UNEXPECTED(
-      "Number of samples(cnt) that have already been filled in to Tensor should be less than or "
-      "equal to samples_per_tensor, but got cnt: " +
-      std::to_string(cnt_) + ", samples_per_tensor: " + std::to_string(samples_per_tensor_));
+      "Sampler index must be less than or equal to num_samples(total rows in dataset), but got:" +
+      std::to_string(cnt_) + ", samples_per_tensor(num_samples): " + std::to_string(samples_per_tensor_));
   } else if (cnt_ == samples_per_tensor_ && (non_empty_ || !even_dist_)) {
     (*out) = TensorRow(TensorRow::kFlagEOE);
     if (!samples_per_tensor_) {
@@ -135,7 +134,7 @@ Status DistributedSamplerRT::GetNextSample(TensorRow *out) {
       }
 
       *id_ptr = sampled_id;
-      id_ptr++;
+      ++id_ptr;
       cnt_++;
     }
 
@@ -150,7 +149,7 @@ Status DistributedSamplerRT::GetNextSample(TensorRow *out) {
 }
 
 Status DistributedSamplerRT::ResetSampler() {
-  CHECK_FAIL_RETURN_UNEXPECTED(cnt_ == samples_per_tensor_, "ERROR Reset() called early/late");
+  CHECK_FAIL_RETURN_UNEXPECTED(cnt_ == samples_per_tensor_, "[Internal ERROR] Reset() Sampler called early or late.");
   cnt_ = 0;
 
   if (shuffle_ == true) {
@@ -199,21 +198,12 @@ void DistributedSamplerRT::SamplerPrint(std::ostream &out, bool show_all) const 
 
 Status DistributedSamplerRT::to_json(nlohmann::json *out_json) {
   nlohmann::json args;
+  RETURN_IF_NOT_OK(SamplerRT::to_json(&args));
   args["sampler_name"] = "DistributedSampler";
   args["num_shards"] = num_devices_;
   args["shard_id"] = device_id_;
   args["shuffle"] = shuffle_;
-  args["num_samples"] = num_samples_;
   args["offset"] = offset_;
-  if (this->HasChildSampler()) {
-    std::vector<nlohmann::json> children_args;
-    for (auto child : child_) {
-      nlohmann::json child_arg;
-      RETURN_IF_NOT_OK(child->to_json(&child_arg));
-      children_args.push_back(child_arg);
-    }
-    args["child_sampler"] = children_args;
-  }
   *out_json = args;
   return Status::OK();
 }

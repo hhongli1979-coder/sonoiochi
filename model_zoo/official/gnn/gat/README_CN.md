@@ -15,6 +15,10 @@
     - [脚本参数](#脚本参数)
     - [训练过程](#训练过程)
         - [训练](#训练)
+    - [推理过程](#推理过程)
+        - [导出MindIR](#导出mindir)
+        - [在Ascend310执行推理](#在ascend310执行推理)
+        - [结果](#结果)
 - [模型描述](#模型描述)
     - [性能](#性能)
 - [随机情况说明](#随机情况说明)
@@ -108,6 +112,27 @@
   sh run_train_ascend.sh [DATASET_NAME]
   ```
 
+- 在 ModelArts 进行训练 (如果你想在modelarts上运行，可以参考以下文档 [modelarts](https://support.huaweicloud.com/modelarts/))
+
+    ```bash
+    # 在 ModelArts 上使用单卡训练验证
+    # (1) 执行a或者b
+    #       a. 在 default_config.yaml 文件中设置 "enable_modelarts=True"
+    #          在 default_config.yaml 文件中设置 "data_dir='/cache/data'"
+    #          (可选)在 default_config.yaml 文件中设置 "checkpoint_url='s3://dir_to_your_pretrained/'"
+    #          在 default_config.yaml 文件中设置 其他参数
+    #       b. 在网页上设置 "enable_modelarts=True"
+    #          在网页上设置 "data_dir='/cache/data'"
+    #          (可选)在网页上设置 "checkpoint_url='s3://dir_to_your_pretrained/'"
+    #          在网页上设置 其他参数
+    # (3) 如果选择微调您的模型，上传你的预训练模型到 S3 桶上
+    # (4) 上传原始 Cora/Citeseer 数据集到 S3 桶上。
+    # (5) 在网页上设置你的代码路径为 "/path/gat"
+    # (6) 在网页上设置启动文件为 "train.py"
+    # (7) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+    # (8) 创建训练作业
+    ```
+
 ## 脚本说明
 
 ### 脚本及样例代码
@@ -121,11 +146,16 @@
   | └─run_train_ascend.sh         # 启动训练
   |
   ├─src
-  | ├─config.py            # 训练配置
   | ├─dataset.py           # 数据预处理
   | ├─gat.py               # GAT模型
-  | └─utils.py             # 训练gat的工具
+  | ├─utils.py             # 训练gat的工具
+  | └─model_utils
+  |   ├─config.py          # 训练配置
+  |   ├─device_adapter.py  # 获取云上id
+  |   ├─local_adapter.py   # 获取本地id
+  |   └─moxing_adapter.py  # 参数处理
   |
+  ├─default_config.yaml    # 训练参数配置文件
   └─train.py               # 训练网络
 ```
 
@@ -174,6 +204,38 @@
   Test loss=1.5366285, test acc=0.84199995
   ...
   ```
+
+## 推理过程
+
+### [导出MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+参数ckpt_file为必填项，
+`EXPORT_FORMAT` 必须在 ["AIR", "MINDIR"]中选择。
+
+### 在Ascend310执行推理
+
+在执行推理前，mindir文件必须通过`export.py`脚本导出。以下展示了使用minir模型执行推理的示例。
+
+```shell
+# Ascend310 推理
+bash run_infer_310.sh [MINDIR_PATH] [DATASET_NAME] [DATASET_PATH] [NEED_PREPROCESS] [DEVICE_ID]
+```
+
+- `DATASET_NAME` 表示数据集名称，取值范围： ['cora', 'citeseer']。
+- `NEED_PREPROCESS` 表示数据是否需要预处理，取值范围：'y' 或者 'n'。
+- `DEVICE_ID` 可选，默认值为0。
+
+### result
+
+推理结果保存在脚本执行的当前路径，你可以在acc.log中看到以下精度计算结果。
+
+```bash
+test acc=0.84199995
+```
 
 ## 模型描述
 

@@ -16,9 +16,8 @@
 #include "src/runtime/kernel/arm/base/split_base.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -48,6 +47,15 @@ int SplitBaseCPUKernel::ReSize() {
   param->strides_[input_shape.size() - 1] = 1;
   for (int i = input_shape.size() - 2; i >= 0; i--) {
     param->strides_[i] = param->strides_[i + 1] * input_shape.at(i + 1);
+  }
+
+  if (input_shape.at(param->split_dim_) == 0) {
+    MS_LOG(ERROR) << "input_shape[" << param->split_dim_ << "] must not be zero!";
+    return RET_ERROR;
+  }
+  if (param->strides_[param->split_dim_] == 0) {
+    MS_LOG(ERROR) << "param->strides_[" << param->split_dim_ << "] must not be zero!";
+    return RET_ERROR;
   }
 
   MS_ASSERT(static_cast<size_t>(param->split_dim_) < input_shape.size());
@@ -98,7 +106,7 @@ int SplitBaseCPUKernel::Split(int task_id) {
   return RET_OK;
 }
 
-static int SplitRun(void *cdata, int task_id) {
+static int SplitRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto g_kernel = reinterpret_cast<SplitBaseCPUKernel *>(cdata);
   auto ret = g_kernel->Split(task_id);
   if (ret != RET_OK) {
@@ -117,8 +125,8 @@ int SplitBaseCPUKernel::Run() {
     output_ptr_.at(i) = output_tensor->data_c();
   }
 
-  auto ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, SplitRun, this,
-                            thread_n_num_);
+  auto ret = static_cast<const lite::InnerContext *>(this->context_)
+               ->thread_pool_->ParallelLaunch(SplitRun, this, thread_n_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "split error error_code[" << ret << "]";
   }

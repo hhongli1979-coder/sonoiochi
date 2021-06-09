@@ -47,6 +47,7 @@
 #include "ps/parameter_server.h"
 #include "ps/scheduler.h"
 #include "ps/worker.h"
+#include "ps/worker/fl_worker.h"
 #include "ps/server/server.h"
 #endif
 
@@ -291,7 +292,7 @@ bool CombineLikeGraphs(const ResourcePtr &res) {
           continue;
         }
         auto repl_n = cloned->cast<CNodePtr>();
-        repl_n->set_input(n.second, param);
+        repl_n->set_input(IntToSize(n.second), param);
       }
     }
     MS_LOG(DEBUG) << "Fg0 used_global_parameters size :" << fg->used_global_parameters().size();
@@ -307,7 +308,8 @@ bool CombineLikeGraphs(const ResourcePtr &res) {
       (void)new_node_inputs.insert(new_node_inputs.end(), fvs.begin(), fvs.end());
       AnfNodePtr out = g->NewCNodeBefore(g->get_return(), new_node_inputs);
       g->set_output(out);
-      MS_LOG(DEBUG) << "Combine graph newout:" << out->DebugString(4);
+      const int recursive_level = 4;
+      MS_LOG(DEBUG) << "Combine graph newout:" << out->DebugString(recursive_level);
     }
     MS_LOG(DEBUG) << "End combine graph:" << it.first;
   }
@@ -461,7 +463,14 @@ bool OptInlineAction(const ResourcePtr &res) {
 
 bool GeOptimizeAction(const ResourcePtr &res) { return OptimizeAction(res, kGePasses); }
 
-bool VmOptimizeAction(const ResourcePtr &res) { return OptimizeAction(res, kVmPasses); }
+bool VmOptimizeAction(const ResourcePtr &res) {
+#if (ENABLE_CPU && !_WIN32)
+  if (ps::PSContext::instance()->is_ps_mode()) {
+    kVmPasses.push_back({"server_communication_op_fusion", ps::Util::FuseServerCommOps});
+  }
+#endif
+  return OptimizeAction(res, kVmPasses);
+}
 
 bool PynativeOptimizeAction(const ResourcePtr &resource) {
   WITH(MsProfile::GetProfile())[&resource]() { (void)OptimizeAction(resource, kPynativePasses); };
@@ -615,6 +624,10 @@ bool StartPSWorkerAction(const ResourcePtr &res) {
   ps::Worker::GetInstance().Run();
   return true;
 }
+bool StartFLWorkerAction(const ResourcePtr &) {
+  ps::worker::FLWorker::GetInstance().Run();
+  return true;
+}
 
 bool StartPSServerAction(const ResourcePtr &res) {
   FuncGraphPtr func_graph = res->func_graph();
@@ -626,7 +639,8 @@ bool StartPSServerAction(const ResourcePtr &res) {
 bool StartServerAction(const ResourcePtr &res) {
   FuncGraphPtr func_graph = res->func_graph();
   const std::string &server_mode_ = ps::PSContext::instance()->server_mode();
-  size_t worker_num = ps::PSContext::instance()->initial_worker_num();
+  uint32_t worker_num = ps::PSContext::instance()->initial_worker_num();
+  uint32_t server_num = ps::PSContext::instance()->initial_server_num();
   uint64_t fl_server_port = ps::PSContext::instance()->fl_server_port();
 
   // Update model threshold is a certain ratio of start_fl_job threshold.
@@ -640,7 +654,9 @@ bool StartServerAction(const ResourcePtr &res) {
   std::vector<ps::server::RoundConfig> rounds_config = {
     {"startFLJob", true, start_fl_job_time_window, true, start_fl_job_threshold},
     {"updateModel", true, update_model_time_window, true, update_model_threshold},
-    {"getModel"}};
+    {"getModel"},
+    {"pullWeight"},
+    {"pushWeight", false, 3000, true, server_num}};
 
   size_t executor_threshold = 0;
   if (server_mode_ == ps::kServerModeFL || server_mode_ == ps::kServerModeHybrid) {
@@ -823,7 +839,12 @@ std::vector<ActionItem> VmPipeline() {
   actions.emplace_back(std::make_pair("validate", ValidateAction));
 #if (ENABLE_CPU && !_WIN32)
   if (ps::PSContext::instance()->is_worker()) {
-    actions.emplace_back(std::make_pair("worker", StartPSWorkerAction));
+    std::string server_mode = ps::PSContext::instance()->server_mode();
+    if (server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid) {
+      actions.emplace_back(std::make_pair("worker", StartFLWorkerAction));
+    } else {
+      actions.emplace_back(std::make_pair("worker", StartPSWorkerAction));
+    }
   }
 #endif
   // compile the ANF graph
@@ -832,6 +853,15 @@ std::vector<ActionItem> VmPipeline() {
   // to execute the graph
   actions.emplace_back(std::make_pair("execute", ExecuteAction));
 
+  return actions;
+}
+
+std::vector<ActionItem> BackendPipeline() {
+  std::vector<ActionItem> actions;
+  // compile the ANF graph
+  actions.emplace_back(std::make_pair("task_emit", TaskEmitAction));
+  // to execute the graph
+  actions.emplace_back(std::make_pair("execute", ExecuteAction));
   return actions;
 }
 

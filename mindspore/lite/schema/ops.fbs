@@ -1124,7 +1124,7 @@ table SplitWithOverlap {
     extend_top: [long];
     extend_bottom: [long];
     split_dim: long;
-    stride: long;
+    split_stride: long;
     pad_top: long;
     trans_format: bool = false;
 }
@@ -1158,4 +1158,8 @@ table GenOP {
     global: bool;
     channel_shared: bool;
     axes: [long];
+    keep_dims: bool;
+    reduce_mode: ReduceMode;
+    reduce_to_end: bool;
+    coeff: float;
 }

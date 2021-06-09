@@ -16,7 +16,6 @@
 
 #include "src/runtime/kernel/arm/fp32/deconvolution_depthwise_fp32.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -129,7 +128,7 @@ int DeconvolutionDepthwiseCPUKernel::Execute(int task_id) {
   return RET_OK;
 }
 
-int DeconvDwRun(void *cdata, int task_id) {
+int DeconvDwRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto deconv_dw = reinterpret_cast<DeconvolutionDepthwiseCPUKernel *>(cdata);
   auto ret = deconv_dw->Execute(task_id);
   if (ret != RET_OK) {
@@ -168,8 +167,8 @@ int DeconvolutionDepthwiseCPUKernel::Run() {
     packed_output_ = output_addr;
   }
 
-  ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, DeconvDwRun, this,
-                       conv_param_->thread_num_);
+  ret = static_cast<const lite::InnerContext *>(this->context_)
+          ->thread_pool_->ParallelLaunch(DeconvDwRun, this, conv_param_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "DeconvDwRun error: error_code[" << ret << "]";
   }

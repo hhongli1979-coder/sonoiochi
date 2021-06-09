@@ -109,6 +109,7 @@ static std::map<std::string, AttrConverterPair> ReductionMap = {
 
 static std::map<std::string, std::map<std::string, AttrConverterPair>> PrimAttrConvertMap = {
   {"Conv2D", FormatAndPadAttrMap},
+  {"Conv2DTranspose", FormatAndPadUpperAttrMap},
   {"Conv2DBackpropInput", FormatAndPadUpperAttrMap},
   {"Conv2DBackpropFilter", FormatAndPadUpperAttrMap},
   {"Conv3D", FormatAndPadAttrMap},
@@ -398,28 +399,23 @@ ShapeMap CheckAndConvertUtils::ConvertShapePtrToShapeMap(const BaseShapePtr &sha
   return shape_map;
 }
 
-abstract::ShapePtr CheckAndConvertUtils::GetInputShapePtr(const std::vector<AbstractBasePtr> &input_args, int64_t index,
-                                                          const std::string &prim_name) {
-  int64_t input_size = input_args.size();
-  if (input_size < index + 1) {
-    MS_EXCEPTION(ValueError) << prim_name << " input args index out of bound, size " << input_args.size() << ", index "
-                             << index;
-  }
-  auto input = input_args[index];
-  MS_EXCEPTION_IF_NULL(input);
-  auto base_shape = input->BuildShape();
+abstract::ShapePtr CheckAndConvertUtils::GetTensorInputShape(const std::string &prim_name,
+                                                             const std::vector<AbstractBasePtr> &input_args,
+                                                             int64_t index) {
+  auto abstract = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, index);
+  MS_EXCEPTION_IF_NULL(abstract);
+  auto base_shape = abstract->BuildShape();
   MS_EXCEPTION_IF_NULL(base_shape);
   if (!base_shape->isa<abstract::Shape>()) {
-    MS_EXCEPTION(ValueError) << prim_name << " can not get shape for input " << index;
+    MS_LOG(EXCEPTION) << prim_name << " can not get shape for input " << index;
   }
   auto shape = base_shape->cast<abstract::ShapePtr>();
   MS_EXCEPTION_IF_NULL(shape);
   return shape;
 }
 
-void CheckAndConvertUtils::Check(const string &arg_name, int64_t arg_value, CompareEnum compare_type,
-                                 const string &value_name, int64_t value, const string &prim_name,
-                                 ExceptionType exception_type) {
+void CheckAndConvertUtils::Check(const string &arg_name, int64_t arg_value, CompareEnum compare_type, const string &,
+                                 int64_t value, const string &prim_name, ExceptionType exception_type) {
   auto iter = kCompareMap<float>.find(compare_type);
   if (iter == kCompareMap<float>.end()) {
     MS_EXCEPTION(NotExistsError) << "the compare type :" << compare_type << " is not in the compare map";
@@ -603,7 +599,7 @@ void CheckAndConvertUtils::CheckMode(const std::string &class_name) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    MS_EXCEPTION(NotSupportError) << class_name << "operator does not support PyNative mode.";
+    MS_EXCEPTION(NotSupportError) << class_name << " operator does not support PyNative mode.";
   }
 }
 
@@ -642,5 +638,20 @@ int64_t CheckAndConvertUtils::GetAndCheckFormat(const ValuePtr &value) {
     MS_LOG(EXCEPTION) << "data format is invalid, only support NCHW, NHWC and NCDHW";
   }
   return data_format;
+}
+int64_t CheckAndConvertUtils::GetRemoveMonadAbsNum(const AbstractBasePtrList &abs_list) {
+  int64_t remove_monad_count = abs_list.size();
+  for (const auto &item : abs_list) {
+    if (item->isa<abstract::AbstractMonad>()) {
+      --remove_monad_count;
+    }
+  }
+
+  for (int64_t i = 0; i < remove_monad_count; ++i) {
+    if (abs_list[i]->isa<abstract::AbstractMonad>()) {
+      MS_EXCEPTION(UnknownError) << "The monad inputs of the node must at last of the node inputs.";
+    }
+  }
+  return remove_monad_count;
 }
 }  // namespace mindspore

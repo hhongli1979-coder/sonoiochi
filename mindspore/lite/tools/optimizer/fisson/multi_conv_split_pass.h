@@ -23,12 +23,13 @@
 #include "backend/optimizer/common/optimizer.h"
 #include "tools/optimizer/fisson/fisson_util.h"
 #include "tools/optimizer/parallel/split_strategy.h"
-#include "schema/inner/model_generated.h"
+#include "schema/model_generated.h"
 #include "tools/optimizer/parallel/multi_node_split.h"
 
 using mindspore::schema::PrimitiveType;
 namespace mindspore {
 namespace opt {
+
 class MultiConvSplitPass : public PatternProcessPass {
  public:
   explicit MultiConvSplitPass(const std::unordered_map<std::string, SplitStrategy> &strategys, int32_t fmk_type = -1,
@@ -42,7 +43,7 @@ class MultiConvSplitPass : public PatternProcessPass {
   std::string IsMultiParallelConvNode(const AnfNodePtr &node) const;
 
  private:
-  std::unordered_map<std::string, SplitStrategy> strategys_;
+  std::unordered_map<std::string, SplitStrategy> strategys_{};
   PrimitiveType primitive_type_{schema::PrimitiveType_NONE};
   int32_t fmk_type_{-1};
   int32_t num_{0};

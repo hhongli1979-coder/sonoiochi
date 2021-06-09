@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace dataset {
 //  Constructor.
-WeightedRandomSamplerRT::WeightedRandomSamplerRT(int64_t num_samples, const std::vector<double> &weights,
+WeightedRandomSamplerRT::WeightedRandomSamplerRT(const std::vector<double> &weights, int64_t num_samples,
                                                  bool replacement, int64_t samples_per_tensor)
     : SamplerRT(num_samples, samples_per_tensor), weights_(weights), replacement_(replacement), sample_id_(0) {}
 
@@ -46,7 +46,7 @@ Status WeightedRandomSamplerRT::InitSampler() {
     "Invalid parameter, num_samples and num_rows must be greater than 0, but got num_rows: " +
       std::to_string(num_rows_) + ", num_samples: " + std::to_string(num_samples_));
   CHECK_FAIL_RETURN_UNEXPECTED(samples_per_tensor_ > 0,
-                               "Invalid parameter, samples_per_tensor must be greater than 0, but got " +
+                               "Invalid parameter, samples_per_tensor(num_samples) must be greater than 0, but got " +
                                  std::to_string(samples_per_tensor_) + ".\n");
 
   if (weights_.size() > static_cast<size_t>(num_rows_)) {
@@ -168,7 +168,7 @@ Status WeightedRandomSamplerRT::GetNextSample(TensorRow *out) {
       }
 
       *id_ptr = genId;
-      id_ptr++;
+      ++id_ptr;
       sample_id_++;
     }
 
@@ -189,19 +189,10 @@ void WeightedRandomSamplerRT::SamplerPrint(std::ostream &out, bool show_all) con
 
 Status WeightedRandomSamplerRT::to_json(nlohmann::json *out_json) {
   nlohmann::json args;
+  RETURN_IF_NOT_OK(SamplerRT::to_json(&args));
   args["sampler_name"] = "WeightedRandomSampler";
   args["weights"] = weights_;
-  args["num_samples"] = num_samples_;
   args["replacement"] = replacement_;
-  if (this->HasChildSampler()) {
-    std::vector<nlohmann::json> children_args;
-    for (auto child : child_) {
-      nlohmann::json child_arg;
-      RETURN_IF_NOT_OK(child->to_json(&child_arg));
-      children_args.push_back(child_arg);
-    }
-    args["child_sampler"] = children_args;
-  }
   *out_json = args;
   return Status::OK();
 }

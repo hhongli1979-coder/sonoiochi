@@ -20,7 +20,7 @@
 #include "schema/inner/model_generated.h"
 #include "src/tensor.h"
 #include "mindspore/lite/src/kernel_registry.h"
-#include "mindspore/lite/src/runtime/allocator.h"
+#include "mindspore/lite/src/runtime/inner_allocator.h"
 
 using mindspore::lite::Tensor;
 using mindspore::schema::ReduceMode;
@@ -89,6 +89,8 @@ void TestReduceFp32::Prepare(const std::vector<int> &in_shape, const std::vector
   }
   ctx_->thread_num_ = thread_num_;
   kernel_ = creator_(inputs, outputs, reinterpret_cast<OpParameter *>(&param_), ctx_, desc_);
+  auto ret = kernel_->Init();
+  EXPECT_EQ(0, ret);
 }
 
 TEST_F(TestReduceFp32, Mean1) {

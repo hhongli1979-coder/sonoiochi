@@ -15,7 +15,7 @@
  */
 
 #include <dirent.h>
-#include <stdio.h>
+#include <cstdio>
 #include <fstream>
 #include <tuple>
 #include <vector>
@@ -47,10 +47,9 @@ using debugger::WatchCondition_Parameter;
 using debugger::WatchNode;
 using debugger::WatchpointHit;
 
-#define CHUNK_SIZE 1024 * 1024 * 3
-
 namespace mindspore {
 
+static constexpr auto g_chunk_size = 1024 * 1024 * 3;
 DebuggerPtr Debugger::debugger_ = nullptr;
 std::mutex Debugger::instance_lock_;
 
@@ -140,12 +139,12 @@ void Debugger::EnableDebugger() {
 
   if (debugger_enabled_) {
     // configure grpc host
-    const char *env_host_str = std::getenv("MS_DEBUGGER_HOST");
+    std::string env_host_str = common::GetEnv("MS_DEBUGGER_HOST");
     std::string host;
-    if (env_host_str != nullptr) {
+    if (!env_host_str.empty()) {
       if (CheckIp(env_host_str)) {
         MS_LOG(INFO) << "Getenv MS_DEBUGGER_HOST: " << env_host_str;
-        host = std::string(env_host_str);
+        host = env_host_str;
       } else {
         debugger_enabled_ = false;
         MS_EXCEPTION(ValueError) << "Environment variable MS_DEBUGGER_HOST isn't a valid IP address. "
@@ -156,12 +155,12 @@ void Debugger::EnableDebugger() {
       host = "localhost";
     }
     // configure grpc port
-    const char *env_port_str = std::getenv("MS_DEBUGGER_PORT");
+    std::string env_port_str = common::GetEnv("MS_DEBUGGER_PORT");
     std::string port;
-    if (env_port_str != nullptr) {
+    if (!env_port_str.empty()) {
       if (CheckPort(env_port_str)) {
         MS_LOG(INFO) << "Getenv MS_DEBUGGER_PORT: " << env_port_str;
-        port = std::string(env_port_str);
+        port = env_port_str;
       } else {
         debugger_enabled_ = false;
         MS_EXCEPTION(ValueError) << "Environment variable MS_DEBUGGER_PORT is not valid. Custom port ranging from 1 to "
@@ -169,7 +168,7 @@ void Debugger::EnableDebugger() {
       }
     } else {
       port = "50051";
-      if (!CheckPort(port.c_str())) {
+      if (!CheckPort(port)) {
         MS_EXCEPTION(ValueError) << "Default MS_DEBUGGER_PORT is not valid. Custom port ranging from 1 to 65535";
       }
       MS_LOG(INFO) << "Environment variable MS_DEBUGGER_PORT doesn't exist. Using default debugger port: 50051";
@@ -188,8 +187,7 @@ void Debugger::SetOpOverflowBinPath(uint32_t graph_id) {
   // new overflow dump files will have a timestamp greater than last_overflow_bin_
   auto overflow_bin_path = overflow_bin_path_.find(graph_id)->second;
   MS_LOG(INFO) << "overflow_bin_path = " << overflow_bin_path;
-  DIR *d;
-  d = opendir(overflow_bin_path.c_str());
+  DIR *d = opendir(overflow_bin_path.c_str());
   if (d != nullptr) {
     struct dirent *dir;
     while ((dir = readdir(d)) != nullptr) {
@@ -236,9 +234,8 @@ bool Debugger::CheckDebuggerDumpEnabled() const {
 
 bool Debugger::CheckDebuggerEnabled() const {
   // get env variables to configure debugger
-  const char *env_enable_char = std::getenv("ENABLE_MS_DEBUGGER");
-  if (env_enable_char != nullptr) {
-    std::string env_enable_str = env_enable_char;
+  std::string env_enable_str = common::GetEnv("ENABLE_MS_DEBUGGER");
+  if (!env_enable_str.empty()) {
     (void)std::transform(env_enable_str.begin(), env_enable_str.end(), env_enable_str.begin(), ::tolower);
     if ((env_enable_str == "1" || env_enable_str == "true") && device_target_ != kCPUDevice) {
       return true;
@@ -249,9 +246,8 @@ bool Debugger::CheckDebuggerEnabled() const {
 
 void Debugger::CheckDebuggerEnabledParam() const {
   // check the value of env variable ENABLE_MS_DEBUGGER
-  const char *env_enable_char = std::getenv("ENABLE_MS_DEBUGGER");
-  if (env_enable_char != nullptr) {
-    std::string env_enable_str = env_enable_char;
+  std::string env_enable_str = common::GetEnv("ENABLE_MS_DEBUGGER");
+  if (!env_enable_str.empty()) {
     (void)std::transform(env_enable_str.begin(), env_enable_str.end(), env_enable_str.begin(), ::tolower);
     if (env_enable_str != "0" && env_enable_str != "1" && env_enable_str != "false" && env_enable_str != "true") {
       MS_LOG(WARNING) << "Env variable ENABLE_MS_DEBUGGER should be True/False/1/0 (case insensitive), but get: "
@@ -261,10 +257,10 @@ void Debugger::CheckDebuggerEnabledParam() const {
 }
 
 bool Debugger::CheckDebuggerPartialMemoryEnabled() const {
-  const char *env_partial_mem_str = std::getenv("MS_DEBUGGER_PARTIAL_MEM");
-  if (env_partial_mem_str != nullptr) {
+  std::string env_partial_mem_str = common::GetEnv("MS_DEBUGGER_PARTIAL_MEM");
+  if (!env_partial_mem_str.empty()) {
     MS_LOG(INFO) << "Getenv MS_DEBUGGER_PARTIAL_MEM: " << env_partial_mem_str;
-    if (std::strcmp(env_partial_mem_str, "1") == 0) {
+    if (env_partial_mem_str == "1") {
       return true;
     }
   }
@@ -341,7 +337,7 @@ void Debugger::PreExecute(const KernelGraphPtr &graph_ptr, uint32_t graph_sum) {
     }
   } else if (graph_proto_list_.size() == 1) {
     if (device_target_ == kGPUDevice && num_step_ != 0) {
-      if (!(run_level_ == "node" && suspended_at_last_kernel_)) {
+      if (debugger_enabled_ && !(run_level_ == "node" && suspended_at_last_kernel_)) {
         CommandLoop();
       }
       debug_services_->ResetLoadedTensors();
@@ -577,7 +573,7 @@ void Debugger::SendMultiGraphsAndSuspend(const std::list<GraphProto> &graph_prot
   for (auto graph : graph_proto_list) {
     std::string str = graph.SerializeAsString();
     auto graph_size = graph.ByteSize();
-    if (graph_size > CHUNK_SIZE) {
+    if (graph_size > g_chunk_size) {
       auto sub_graph_str = grpc_client_->ChunkString(str, graph_size);
       for (unsigned int i = 0; i < sub_graph_str.size(); i++) {
         chunk.set_buffer(sub_graph_str[i]);
@@ -634,7 +630,7 @@ void Debugger::CommandLoop() {
       } else {
         MS_LOG(ERROR) << "Number of consecutive WaitForCommand fail:" << num_wait_fail << "; Retry after "
                       << num_wait_fail << "s";
-        std::this_thread::sleep_for(std::chrono::milliseconds(1000 * num_wait_fail));
+        std::this_thread::sleep_for(std::chrono::seconds(num_wait_fail));
       }
       continue;
     }
@@ -752,7 +748,7 @@ void Debugger::ProcessKViewCMD(const EventReply &reply) {
     MS_LOG(INFO) << "tensor dtype: " << tensor.data_type();
   }
   EventReply send_tensors_reply = grpc_client_->SendTensors(tensors);
-  if (send_tensors_reply.status() != send_tensors_reply.OK) {
+  if (send_tensors_reply.status() != debugger::EventReply::OK) {
     MS_LOG(ERROR) << "Error: SendTensors failed";
   }
 }
@@ -814,10 +810,10 @@ std::list<TensorProto> Debugger::LoadTensors(const ProtoVector<TensorProto> &ten
     }
     ssize_t tensor_size = data_size[result_index];
     while (size_iter < tensor_size) {
-      ssize_t chunk_size = CHUNK_SIZE;
+      ssize_t chunk_size = g_chunk_size;
       TensorProto tensor_item;
       tensor_item.set_finished(false);
-      if (tensor_size - size_iter <= CHUNK_SIZE) {
+      if (tensor_size - size_iter <= g_chunk_size) {
         chunk_size = tensor_size - size_iter;
         tensor_item.set_finished(true);
       }
@@ -832,7 +828,7 @@ std::list<TensorProto> Debugger::LoadTensors(const ProtoVector<TensorProto> &ten
       }
       // add tensor to result list and increment result_index to check next item in ret_name
       tensor_list.push_back(tensor_item);
-      size_iter += CHUNK_SIZE;
+      size_iter += g_chunk_size;
     }
     result_index++;
   }
@@ -867,6 +863,7 @@ std::list<WatchpointHit> Debugger::CheckWatchpoints(const std::string &watchnode
     tensor_list = debug_services_->GetNodeTensor(kernel);
   }
   std::vector<std::string> file_list;
+  MS_LOG(INFO) << "checkwatchpoints call for step " << num_step_;
   debug_services_->CheckWatchpoints(&name, &slot, &condition, &watchpoint_id, &parameters, &error_codes, overflow_ops,
                                     file_list, &tensor_list, initial_suspend_, watchnode.empty(), recheck);
   std::list<WatchpointHit> hits;
@@ -1053,23 +1050,15 @@ void Debugger::SetStepNum(int32_t cur_num_step) {
 
 int32_t Debugger::step_num() const { return num_step_; }
 
-uint64_t BytestoInt64(const std::vector<char> &buffer) {
-  uint64_t ret;
-
-  ret = ((uint64_t)buffer[7] << 56) | ((uint64_t)buffer[6] << 48) | ((uint64_t)buffer[5] << 40) |
-        ((uint64_t)buffer[4] << 32) | ((uint64_t)buffer[3] << 24) | ((uint64_t)buffer[2] << 16) |
-        ((uint64_t)buffer[1] << 8) | ((uint64_t)buffer[0]);
-
-  return ret;
+uint64_t BytestoUInt64(const std::vector<char> &buffer) {
+  return le64toh(*reinterpret_cast<const uint64_t *>(buffer.data()));
 }
 
-#define BUF_SIZ 256
 std::vector<std::string> Debugger::CheckOpOverflow() {
   std::vector<double> bin_list;
   std::vector<std::string> op_names;
   for (const auto &[graph_id, overflow_bin_path] : overflow_bin_path_) {
-    DIR *d;
-    d = opendir(overflow_bin_path.c_str());
+    DIR *d = opendir(overflow_bin_path.c_str());
     MS_LOG(INFO) << "processing bin file path " << overflow_bin_path << ", graph id " << graph_id;
     if (d != nullptr) {
       struct dirent *dir = nullptr;
@@ -1095,12 +1084,18 @@ std::vector<std::string> Debugger::CheckOpOverflow() {
             continue;
           }
           MS_LOG(INFO) << "Open overflow bin file " << file_name;
-          infile.seekg(321, std::ios::beg);
+          const uint32_t offset = 321;
+          (void)infile.seekg(offset, std::ios::beg);
           std::vector<char> buffer;
-          buffer.resize(BUF_SIZ);
-          infile.read(buffer.data(), BUF_SIZ);
-          uint64_t stream_id = BytestoInt64(std::vector<char>(buffer.begin() + 16, buffer.end()));
-          uint64_t task_id = BytestoInt64(std::vector<char>(buffer.begin() + 24, buffer.end()));
+          const size_t buf_size = 256;
+          buffer.resize(buf_size);
+          (void)infile.read(buffer.data(), buf_size);
+          const uint8_t stream_id_offset = 16;
+          const uint8_t task_id_offset = 24;
+          // The stream_id and task_id in the dump file are 8 byte fields for extensibility purpose, but only hold 4
+          // byte values currently.
+          uint64_t stream_id = BytestoUInt64(std::vector<char>(buffer.begin() + stream_id_offset, buffer.end()));
+          uint64_t task_id = BytestoUInt64(std::vector<char>(buffer.begin() + task_id_offset, buffer.end()));
           MS_LOG(INFO) << "Overflow stream_id " << stream_id << ", task_id " << task_id << ".";
           auto op = debugger_->stream_task_to_opname_.find(std::make_pair(stream_id, task_id));
           if (op != debugger_->stream_task_to_opname_.end()) {
@@ -1141,15 +1136,16 @@ std::vector<std::string> Debugger::CheckOpOverflow() {
 
 void Debugger::SetTrainingDone(bool training_done) { training_done_ = training_done; }
 
-bool Debugger::CheckPort(const char *port) const {
+bool Debugger::CheckPort(const std::string &port) const {
   int num = 0;
   const int min_port_num = 1;
   const int max_port_num = 65535;
-  if (*port == '0' && *(port + 1) != '\0') return false;
+  const int decimal = 10;
+  if (port[0] == '0' && port[1] != '\0') return false;
   int i = 0;
-  while (*(port + i) != '\0') {
-    if (*(port + i) < '0' || *(port + i) > '9') return false;
-    num = num * 10 + (*(port + i)) - '0';
+  while (port[i] != '\0') {
+    if (port[i] < '0' || port[i] > '9') return false;
+    num = num * decimal + (port[i] - '0');
     if (num > max_port_num) return false;
     i++;
   }
@@ -1157,14 +1153,14 @@ bool Debugger::CheckPort(const char *port) const {
   return true;
 }
 
-bool Debugger::CheckIp(const char *host) const {
+bool Debugger::CheckIp(const std::string &host) const {
   std::regex reg_ip(
     "(25[0-4]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[1-9])"
     "[.](25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])"
     "[.](25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])"
     "[.](25[0-4]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[1-9])");
   std::smatch smat;
-  std::string host_str = std::string(host);
+  std::string host_str = host;
   return std::regex_match(host_str, smat, reg_ip);
 }
 

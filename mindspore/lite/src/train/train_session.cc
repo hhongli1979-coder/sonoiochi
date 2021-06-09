@@ -31,7 +31,6 @@
 #include "src/sub_graph_kernel.h"
 #include "src/train/train_populate_parameter.h"
 #include "src/train/train_populate_parameter_v0.h"
-#include "src/runtime/runtime_api.h"
 #include "src/executor.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/fp32_grad/convolution.h"
@@ -143,7 +142,14 @@ int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &a
   }
   auto run_kernel = (train_mode_) ? train_kernels_ : inference_kernels_;
 
-  auto ret = CheckTensorsInvalid(inputs_);
+  int ret;
+  //  = CheckGraphInputFormat(inputs_);
+  //  if (ret != RET_OK) {
+  //    MS_LOG(ERROR) << "model input's format mey be changed, which should be NHWC.";
+  //    return ret;
+  //  }
+
+  ret = CheckTensorsInvalid(inputs_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "CheckInputs failed";
     return ret;
@@ -335,7 +341,7 @@ int TrainSession::SetLearningRate(float learning_rate) {
   }
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
-      auto optimizer = reinterpret_cast<kernel::OptimizerKernel *>(kernel);
+      auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
       auto ret = optimizer->SetLearningRate(learning_rate);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << kernel->name() << " failed to set learning rate";
@@ -349,7 +355,7 @@ int TrainSession::SetLearningRate(float learning_rate) {
 float TrainSession::GetLearningRate() {
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
-      auto optimizer = reinterpret_cast<kernel::OptimizerKernel *>(kernel);
+      auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
       return optimizer->GetLearningRate();
     }
   }
@@ -364,7 +370,7 @@ int TrainSession::AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr,
 
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
-      auto optimizer = reinterpret_cast<kernel::OptimizerKernel *>(kernel);
+      auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
       auto ret = optimizer->SetOptimizerMode(mod);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << kernel->name() << " failed to set optimizer mode";
@@ -383,7 +389,7 @@ int TrainSession::AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr,
     }
 
     if (IsBN(kernel) && kernel->is_trainable()) {
-      auto batchnorm = reinterpret_cast<kernel::BatchnormCPUKernel *>(kernel);
+      auto batchnorm = static_cast<kernel::BatchnormCPUKernel *>(kernel->kernel());
       auto ret = RET_OK;
       if (mod == kernel::OptimizerKernel::WeightUpdateMode::VIRTUAL_BATCH) {
         momentum = (momentum < 0.0f) ? (batchnorm->get_momentum() / virtual_batch_multiplier_) : momentum;
@@ -410,7 +416,7 @@ int TrainSession::SetupVirtualBatch(int virtual_batch_multiplier, float lr, floa
 int TrainSession::OptimizerStep() {
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
-      auto optimizer = reinterpret_cast<kernel::OptimizerKernel *>(kernel);
+      auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
       auto ret = optimizer->OptimizerStep();
       if (ret != RET_OK) {
         MS_LOG(ERROR) << kernel->name() << " failed to do optimize step";
@@ -449,8 +455,9 @@ bool TrainSession::IsBN(kernel::LiteKernel *kernel) const {
           (kernel->type() == schema::PrimitiveType_FusedBatchNorm));
 }
 
-int TrainSession::Export(const std::string &file_name, ModelType model_type, QuantType quant_type, FormatType format) {
-  if (format != FT_FLATBUFFER) {
+int TrainSession::Export(const std::string &file_name, ModelType model_type, QuantizationType quant_type,
+                         FormatType format) {
+  if (format != FT_FLATBUFFERS) {
     MS_LOG(ERROR) << "Currently only flatbuffer format is supported";
     return RET_ERROR;
   }
@@ -481,8 +488,8 @@ int TrainSession::Export(const std::string &file_name, ModelType model_type, Qua
 
 }  // namespace lite
 
-session::TrainSession *session::TrainSession::CreateSession(const std::string &fn, const lite::Context *context,
-                                                            bool train_mode, const lite::TrainCfg *cfg) {
+session::LiteSession *session::LiteSession::CreateTrainSession(const std::string &fn, const lite::Context *context,
+                                                               bool train_mode, const lite::TrainCfg *cfg) {
   auto session = new (std::nothrow) lite::TrainSession();
   if (session == nullptr) {
     MS_LOG(ERROR) << "create session failed";

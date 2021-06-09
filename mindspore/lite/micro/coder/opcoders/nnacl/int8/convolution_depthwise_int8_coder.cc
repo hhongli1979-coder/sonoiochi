@@ -23,7 +23,6 @@
 #include "nnacl/int8/conv_depthwise_int8.h"
 
 namespace mindspore::lite::micro {
-
 int ConvolutionDepthwiseINT8Coder::Prepare(CoderContext *const context) {
   Conv2DBaseCoder::Init();
   // init sliding window param
@@ -123,12 +122,11 @@ int ConvolutionDepthwiseINT8Coder::DoCode(CoderContext *const context) {
   code.CodeBaseStruct("ConvDepthwiseInt8Args", kRunArgs, output_tensor_, row_buffer_, input_tensor_, packed_weight_,
                       bias_data_, "&conv_param");
   if (support_parallel_) {
-    code.CodeFunction(kParallelLaunch, gThreadPool, "ConvDepthwiseInt8Run", kRunArgsAddr, "conv_param.thread_num_");
+    code.CodeFunction(kParallelLaunch, "ConvDepthwiseInt8Run", kRunArgsAddr, "conv_param.thread_num_");
   } else {
-    code.CodeFunction("ConvDepthwiseInt8Run", kRunArgsAddr, kDefaultTaskId);
+    code.CodeFunction("ConvDepthwiseInt8Run", kRunArgsAddr, kDefaultTaskId, kLhsScale, kRhsScale);
   }
   context->AppendCode(code.str());
   return RET_OK;
 }
-
 }  // namespace mindspore::lite::micro

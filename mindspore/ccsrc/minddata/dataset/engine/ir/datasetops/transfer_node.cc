@@ -50,9 +50,8 @@ std::shared_ptr<DatasetNode> TransferNode::Copy() {
 }
 
 void TransferNode::Print(std::ostream &out) const {
-  out << Name() + "(prefetch_size:" + std::to_string(prefetch_size_) +
-           ",send_epoch_end:" + (send_epoch_end_ ? "true" : "false") + ",total_batch:" + std::to_string(total_batch_) +
-           ")";
+  out << (Name() + "(prefetch_size:" + std::to_string(prefetch_size_) + ",send_epoch_end:" +
+          (send_epoch_end_ ? "true" : "false") + ",total_batch:" + std::to_string(total_batch_) + ")");
 }
 
 // Validator for TransferNode
@@ -73,7 +72,7 @@ Status TransferNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_o
     queue_name_ = Services::GetUniqueID();
   }
 
-  // FIXME - This is an issue from MindSpore C++ user
+  // This is an issue from MindSpore C++ user
   // https://gitee.com/mindspore/mindspore/issues/I39J9A
   // Link _c_expression.so and _c_dataengine.so simultaneously will cause heap overflow because MindData uses MSContext.
   // We should find a new way to get device_type here.

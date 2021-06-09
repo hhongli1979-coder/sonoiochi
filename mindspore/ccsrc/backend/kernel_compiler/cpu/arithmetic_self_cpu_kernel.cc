@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <thread>
@@ -146,7 +147,7 @@ template <typename T>
 void Asin(const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = asin(in[i]);
+      out[i] = static_cast<T>(asin(static_cast<double>(in[i])));
     }
   };
   CPUKernelUtils::ParallelFor(task, size);
@@ -156,7 +157,7 @@ template <typename T>
 void ACos(const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = acos(in[i]);
+      out[i] = static_cast<T>(acos(static_cast<double>(in[i])));
     }
   };
   CPUKernelUtils::ParallelFor(task, size);
@@ -166,7 +167,7 @@ template <typename T>
 void Atan(const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = atan(in[i]);
+      out[i] = static_cast<T>(atan(static_cast<double>(in[i])));
     }
   };
   CPUKernelUtils::ParallelFor(task, size);
@@ -176,7 +177,7 @@ template <typename T>
 void Sin(const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = sin(in[i]);
+      out[i] = static_cast<T>(sin(static_cast<double>(in[i])));
     }
   };
   CPUKernelUtils::ParallelFor(task, size);
@@ -186,7 +187,7 @@ template <typename T>
 void Cos(const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = cos(in[i]);
+      out[i] = static_cast<T>(cos(static_cast<double>(in[i])));
     }
   };
   CPUKernelUtils::ParallelFor(task, size);
@@ -196,7 +197,7 @@ template <typename T>
 void Tan(const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = tan(in[i]);
+      out[i] = static_cast<T>(tan(static_cast<double>(in[i])));
     }
   };
   CPUKernelUtils::ParallelFor(task, size);
@@ -206,7 +207,7 @@ template <typename T>
 void Sinh(const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = sinh(in[i]);
+      out[i] = static_cast<T>(sinh(static_cast<double>(in[i])));
     }
   };
   CPUKernelUtils::ParallelFor(task, size);
@@ -216,7 +217,7 @@ template <typename T>
 void Cosh(const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = cosh(in[i]);
+      out[i] = static_cast<T>(cosh(static_cast<double>(in[i])));
     }
   };
   CPUKernelUtils::ParallelFor(task, size);
@@ -226,7 +227,7 @@ template <typename T>
 void Asinh(const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = asinh(in[i]);
+      out[i] = static_cast<T>(asinh(static_cast<double>(in[i])));
     }
   };
   CPUKernelUtils::ParallelFor(task, size);
@@ -236,7 +237,7 @@ template <typename T>
 void Acosh(const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = acosh(in[i]);
+      out[i] = static_cast<T>(acosh(static_cast<double>(in[i])));
     }
   };
   CPUKernelUtils::ParallelFor(task, size);
@@ -246,10 +247,15 @@ template <typename T>
 void Atanh(const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = atanh(in[i]);
+      out[i] = static_cast<T>(atanh(static_cast<double>(in[i])));
     }
   };
   CPUKernelUtils::ParallelFor(task, size);
+}
+
+template <typename T>
+void Identity(const T *in, T *out, size_t size) {
+  std::copy(in, in + size, out);
 }
 }  // namespace
 
@@ -274,14 +280,14 @@ static const std::map<std::string, OperateType> kArithmeticOpTypeMap = {{prim::k
                                                                         {prim::kPrimCosh->name(), COSH},
                                                                         {prim::kPrimAsinh->name(), ASINH},
                                                                         {prim::kPrimAcosh->name(), ACOSH},
-                                                                        {prim::kPrimAtanh->name(), ATANH}};
+                                                                        {prim::kPrimAtanh->name(), ATANH},
+                                                                        {prim::kPrimIdentityMath->name(), IDENTITY}};
 
 void ArithmeticSelfCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   std::string kernel_name = AnfAlgo::GetCNodeName(kernel_node);
   operate_type_ = kArithmeticOpTypeMap.at(kernel_name);
-  dtype_ = AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, 0);
-  target_dtype_ = AnfAlgo::GetOutputInferDataType(kernel_node, 0);
+  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
 }
 
 bool ArithmeticSelfCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -334,6 +340,17 @@ void ArithmeticSelfCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs
   } else {
     MS_LOG(EXCEPTION) << "Not support " << operate_type_;
   }
+}
+
+template <typename T>
+bool IdentityCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                  const std::vector<kernel::AddressPtr> &,
+                                  const std::vector<kernel::AddressPtr> &outputs) {
+  T *input = reinterpret_cast<T *>(inputs[0]->addr);
+  T *output = reinterpret_cast<T *>(outputs[0]->addr);
+  size_t lens = outputs[0]->size > 0 ? static_cast<size_t>(outputs[0]->size / sizeof(T)) : 1;
+  Identity<T>(input, output, lens);
+  return true;
 }
 }  // namespace kernel
 }  // namespace mindspore

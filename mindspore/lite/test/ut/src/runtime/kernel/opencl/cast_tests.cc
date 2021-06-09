@@ -63,8 +63,8 @@ TEST_F(TestCastSelfOpenCL, Castfp32tofp16) {
   MS_LOG(INFO) << " init tensors ";
   std::vector<int> shape = {1, 23, 39, 47};
   auto tensor_type = lite::Tensor::CONST_TENSOR;
-  auto *input_tensor = new (std::nothrow) lite::Tensor(kNumberTypeFloat32, shape, schema::Format_NHWC, tensor_type);
-  auto *output_tensor = new (std::nothrow) lite::Tensor(kNumberTypeFloat16, shape, schema::Format_NHWC, tensor_type);
+  auto *input_tensor = new (std::nothrow) lite::Tensor(kNumberTypeFloat32, shape, mindspore::NHWC, tensor_type);
+  auto *output_tensor = new (std::nothrow) lite::Tensor(kNumberTypeFloat16, shape, mindspore::NHWC, tensor_type);
   if (input_tensor == nullptr || output_tensor == nullptr) {
     MS_LOG(INFO) << " new input_tensor or output_tensor failed ";
     return;
@@ -72,8 +72,8 @@ TEST_F(TestCastSelfOpenCL, Castfp32tofp16) {
   std::vector<lite::Tensor *> inputs{input_tensor};
   std::vector<lite::Tensor *> outputs{output_tensor};
 
-  auto *inner_kernel =
-    new (std::nothrow) kernel::CastOpenCLKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs, nullptr);
+  auto inner_kernel =
+    std::make_shared<kernel::CastOpenCLKernel>(reinterpret_cast<OpParameter *>(param), inputs, outputs, nullptr);
   if (inner_kernel == nullptr) {
     MS_LOG(INFO) << " new kernel::CastOpenCLKernel failed ";
     for (auto tensor : inputs) {
@@ -87,7 +87,6 @@ TEST_F(TestCastSelfOpenCL, Castfp32tofp16) {
   }
   auto *cast_kernel = new (std::nothrow) kernel::LiteKernel(inner_kernel);
   if (cast_kernel == nullptr) {
-    delete inner_kernel;
     MS_LOG(INFO) << " new kernel::CastOpenCLKernel failed ";
     for (auto tensor : inputs) {
       delete tensor;
@@ -176,8 +175,8 @@ TEST_F(TestCastSelfOpenCL, Castfp16tofp32) {
   MS_LOG(INFO) << " init tensors ";
   std::vector<int> shape = {1, 23, 39, 47};
   auto tensor_type = lite::Tensor::CONST_TENSOR;
-  auto *input_tensor = new (std::nothrow) lite::Tensor(kNumberTypeFloat16, shape, schema::Format_NHWC, tensor_type);
-  auto *output_tensor = new (std::nothrow) lite::Tensor(kNumberTypeFloat32, shape, schema::Format_NHWC, tensor_type);
+  auto *input_tensor = new (std::nothrow) lite::Tensor(kNumberTypeFloat16, shape, mindspore::NHWC, tensor_type);
+  auto *output_tensor = new (std::nothrow) lite::Tensor(kNumberTypeFloat32, shape, mindspore::NHWC, tensor_type);
   if (input_tensor == nullptr || output_tensor == nullptr) {
     MS_LOG(INFO) << " new input_tensor or output_tensor failed ";
     return;
@@ -185,8 +184,8 @@ TEST_F(TestCastSelfOpenCL, Castfp16tofp32) {
   std::vector<lite::Tensor *> inputs{input_tensor};
   std::vector<lite::Tensor *> outputs{output_tensor};
 
-  auto *inner_kernel =
-    new (std::nothrow) kernel::CastOpenCLKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs, nullptr);
+  auto inner_kernel =
+    std::make_shared<kernel::CastOpenCLKernel>(reinterpret_cast<OpParameter *>(param), inputs, outputs, nullptr);
   if (inner_kernel == nullptr) {
     MS_LOG(INFO) << " new kernel::CastOpenCLKernel failed ";
     for (auto tensor : inputs) {
@@ -200,7 +199,6 @@ TEST_F(TestCastSelfOpenCL, Castfp16tofp32) {
   }
   auto *cast_kernel = new (std::nothrow) kernel::LiteKernel(inner_kernel);
   if (cast_kernel == nullptr) {
-    delete inner_kernel;
     MS_LOG(INFO) << " new kernel::CastOpenCLKernel failed ";
     for (auto tensor : inputs) {
       delete tensor;

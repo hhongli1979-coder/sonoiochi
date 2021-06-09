@@ -31,6 +31,7 @@
 #include "ps/core/communicator/communicator_base.h"
 #include "ps/core/communicator/tcp_msg_handler.h"
 #include "ps/core/comm_util.h"
+#include "ps/constants.h"
 
 namespace mindspore {
 namespace ps {
@@ -43,7 +44,9 @@ enum class TcpUserCommand {
   kResetCount,
   kGetMetadata,
   kUpdateMetadata,
-  kCounterEvent
+  kCounterEvent,
+  kPullWeight,
+  kPushWeight
 };
 
 const std::unordered_map<TcpUserCommand, std::string> kUserCommandToMsgType = {
@@ -55,13 +58,13 @@ const std::unordered_map<TcpUserCommand, std::string> kUserCommandToMsgType = {
   {TcpUserCommand::kGetMetadata, "getMetadata"},
   {TcpUserCommand::kUpdateMetadata, "updateMetadata"},
   {TcpUserCommand::kCounterEvent, "counterEvent"},
-};
+  {TcpUserCommand::kPullWeight, "PullWeight"},
+  {TcpUserCommand::kPushWeight, "PushWeight"}};
 
 class TcpCommunicator : public CommunicatorBase {
  public:
   explicit TcpCommunicator(const std::shared_ptr<TaskExecutor> &task_executor, ServerNode *node)
       : task_executor_(task_executor),
-        running_(false),
         server_num_(0),
         worker_num_(0),
         scheduler_ip_(""),
@@ -73,7 +76,7 @@ class TcpCommunicator : public CommunicatorBase {
   bool Stop() override;
 
   void RegisterMsgCallBack(const std::string &msg_type, const MessageCallback &cb) override;
-  void RegisterEventCallback(const core::NodeEvent &event, const CertainEventCallback &event_cb);
+  void RegisterEventCallback(const core::ClusterEvent &event, const EventCallback &event_cb);
 
   ServerNode *server_node();
 
@@ -105,12 +108,9 @@ class TcpCommunicator : public CommunicatorBase {
 
  private:
   std::shared_ptr<TaskExecutor> task_executor_;
-  bool running_;
 
   TcpMsgCallback tcp_msg_callback_;
   OnNodeEventCallback event_callback_;
-  // Each NodeEvent corresponds to a CertainEventCallback to process the event.
-  std::map<core::NodeEvent, CertainEventCallback> certain_event_to_callback_;
 
   uint32_t server_num_;
   uint32_t worker_num_;

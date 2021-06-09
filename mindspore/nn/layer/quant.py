@@ -20,7 +20,6 @@ import numpy as np
 import mindspore.common.dtype as mstype
 from mindspore.ops.primitive import Primitive
 from mindspore.ops import operations as P
-from mindspore.ops import functional as F
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
 from mindspore.common.tensor import Tensor
@@ -30,6 +29,7 @@ import mindspore.context as context
 from .normalization import BatchNorm2d
 from .activation import get_activation
 from ..cell import Cell
+from ... import nn
 from ...ops.operations import _quant_ops as Q
 
 __all__ = [
@@ -345,17 +345,22 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
     Raises:
         TypeError: If `min_init` or `max_init` is not int, float or list.
         TypeError: If `quant_delay` is not an int.
-        TypeError: If `min_init` is not less than `max_init`.
-        TypeError: If `quant_delay` is not greater than or equal to 0.
+        ValueError: If `quant_delay` is less than 0.
+        ValueError: If `min_init` is not less than `max_init`.
+        ValueError: If `mode` is neither `DEFAULT` nor `LEARNED_SCALE`.
+        ValueError: If `mode` is `LEARNED_SCALE` and `symmetric` is not `True`.
+        ValueError: If `mode` is `LEARNED_SCALE`, and `narrow_range` is not `True` unless when `neg_trunc` is `True`.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
 
     Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor
         >>> fake_quant = nn.FakeQuantWithMinMaxObserver()
-        >>> input = Tensor(np.array([[1, 2, 1], [-2, 0, -1]]), mindspore.float32)
-        >>> output = fake_quant(input)
-        >>> print(output)
+        >>> input_data = Tensor(np.array([[1, 2, 1], [-2, 0, -1]]), mindspore.float32)
+        >>> result = fake_quant(input_data)
+        >>> print(result)
         [[ 0.9882355  1.9764705  0.9882355]
          [-1.9764705  0.        -0.9882355]]
     """
@@ -434,7 +439,8 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
                 self.fake_quant_infer = quant_fun(training=False)
         elif self.mode == "LEARNED_SCALE":
             if not self.symmetric:
-                raise ValueError("The 'LEARNED_SCALE' mode only support symmetric quant, please set symmetric to True.")
+                raise ValueError("The 'LEARNED_SCALE' mode only support symmetric quant, "
+                                 "please set symmetric to True.")
             if self.neg_trunc:
                 min_array = self._get_init_array(0)
                 if self.narrow_range:
@@ -546,7 +552,8 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
 
 QuantConfig = namedtuple("QuantConfig", ['weight', 'activation'])
 
-quant_config_default = QuantConfig(weight=FakeQuantWithMinMaxObserver, activation=FakeQuantWithMinMaxObserver)
+quant_config_default = QuantConfig(weight=FakeQuantWithMinMaxObserver.partial_init(),
+                                   activation=FakeQuantWithMinMaxObserver.partial_init())
 
 
 class Conv2dBnFoldQuantOneConv(Cell):
@@ -555,21 +562,33 @@ class Conv2dBnFoldQuantOneConv(Cell):
     operation folded construct.
 
     This part is a more detailed overview of Conv2d operation. For more detials about Quantilization,
-    please refer to :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    please refer to the implementation of subclass of class:`_Observer`, for example,
+    class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+
+    .. math::
+        w_{q}=quant(\frac{w}{\sqrt{var_{G}+\epsilon}}*\gamma )
+
+        b=\frac{-\mu _{G} }{\sqrt{var_{G}+\epsilon }}*\gamma +\beta
+
+        y=w_{q}\times x+b
+
+    where :math:`quant` is the continuous execution of quant and dequant, you can refer to the implementation of
+    subclass of class:`_Observer`, for example, class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    `mu _{G}` and `var_{G}` represent the global mean and variance respectively.
 
     Args:
         in_channels (int): The number of input channel :math:`C_{in}`.
         out_channels (int): The number of output channel :math:`C_{out}`.
-        kernel_size (Union[int, tuple]): Specifies the height and width of the 2D convolution window.
-        stride (int): Specifies stride for all spatial dimensions with the same value.
+        kernel_size (Union[int, tuple[int]]): Specifies the height and width of the 2D convolution window.
+        stride (Union[int, tuple[int]]): Specifies stride for all spatial dimensions with the same value. Default: 1.
         pad_mode (str): Specifies padding mode. The optional values are "same", "valid", "pad". Default: "same".
-        padding (int): Implicit paddings on both sides of the input. Default: 0.
+        padding (Union[int, tuple[int]]): Implicit paddings on both sides of the input. Default: 0.
         eps (float): Parameters for Batch Normalization. Default: 1e-5.
         momentum (float): Parameters for Batch Normalization op. Default: 0.997.
-        dilation (int): Specifies the dilation rate to use for dilated convolution. Default: 1.
+        dilation (Union[int, tuple[int]]): Specifies the dilation rate to use for dilated convolution. Default: 1.
         group (int): Splits filter into groups, `in_ channels` and `out_channels` must be
             divisible by the number of groups. Default: 1.
-        has_bias (bool): Specifies whether the layer uses a bias vector. Default: False.
+        has_bias (bool): Specifies whether the layer uses a bias vector, which is temporarily invalid. Default: False.
         weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the
             convolution kernel. Default: 'normal'.
         bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the
@@ -595,23 +614,29 @@ class Conv2dBnFoldQuantOneConv(Cell):
         Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
 
     Raises:
-        TypeError: If `in_channels`, `out_channels`, `stride`, `padding` or `dilation` is not an int.
-        TypeError: If `has_bias` is not a bool.
-        ValueError: If `in_channels` or `out_channels` `stride`, `padding` or `dilation` is less than 1.
+        TypeError: If `in_channels`, `out_channels` or `group` is not an int.
+        TypeError: If `kernel_size`, `stride`, `padding` or `dilation` is neither an int nor a tuple.
+        TypeError: If `has_bias` or `fake` is not a bool.
+        TypeError: If `data_format` is not a string.
+        ValueError: If `in_channels`, `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.
+        ValueError: If `padding` is less than 0.
         ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> qconfig = compression.quant.create_quant_config()
-        >>> conv2d_bnfold = nn.Conv2dBnFoldQuantOneConv(1, 6, kernel_size=(2, 2), stride=(1, 1), pad_mode="valid",
-        ...                                             quant_config=qconfig)
-        >>> input = Tensor(np.random.randint(-2, 2, (2, 1, 3, 3)), mindspore.float32)
-        >>> result = conv2d_bnfold(input)
-        >>> output = result.shape
-        >>> print(output)
-        (2, 6, 2, 2)
+        >>> import mindspore
+        >>> from mindspore.compression import quant
+        >>> from mindspore import Tensor
+        >>> qconfig = quant.create_quant_config()
+        >>> conv2d_bnfold = nn.Conv2dBnFoldQuantOneConv(1, 1, kernel_size=(2, 2), stride=(1, 1), pad_mode="valid",
+        ...                                             weight_init="ones", quant_config=qconfig)
+        >>> input_data = Tensor(np.array([[[[1, 0, 3], [1, 4, 7], [2, 5, 2]]]]), mindspore.float32)
+        >>> result = conv2d_bnfold(input_data)
+        >>> print(result)
+        [[[[5.9296875, 13.8359375]
+           [11.859375, 17.78125]]]]
     """
 
     def __init__(self,
@@ -641,14 +666,31 @@ class Conv2dBnFoldQuantOneConv(Cell):
         self.out_channels = Validator.check_positive_int(out_channels)
         self.kernel_size = twice(kernel_size)
         self.stride = twice(stride)
-        self.pad_mode = pad_mode
-        self.padding = padding
         self.dilation = twice(dilation)
-        self.group = group
+        for kernel_size_elem in self.kernel_size:
+            Validator.check_positive_int(kernel_size_elem, 'kernel_size item', self.cls_name)
+        for stride_elem in self.stride:
+            Validator.check_positive_int(stride_elem, 'stride item', self.cls_name)
+        for dilation_elem in self.dilation:
+            Validator.check_positive_int(dilation_elem, 'dilation item', self.cls_name)
+        if pad_mode not in ('valid', 'same', 'pad'):
+            raise ValueError('Attr \'pad_mode\' of \'Conv2dBnFoldQuant\' Op passed '
+                             + str(pad_mode) + ', should be one of values in \'valid\', \'same\', \'pad\'.')
+        self.pad_mode = pad_mode
+        if isinstance(padding, int):
+            Validator.check_non_negative_int(padding, 'padding', self.cls_name)
+            self.padding = padding
+        elif isinstance(padding, tuple):
+            for pad in padding:
+                Validator.check_non_negative_int(pad, 'padding item', self.cls_name)
+            self.padding = padding
+        else:
+            raise TypeError("padding type must be int/tuple(int) cannot be {}!".format(type(padding)))
+        self.group = Validator.check_positive_int(group)
         self.eps = eps
         self.momentum = 1 - momentum
         self.has_bias = has_bias
-        self.fake = fake
+        self.fake = Validator.check_bool(fake)
         self.quant_config = quant_config
         self.quant_dtype = quant_dtype
         data_format = 'NCHW'
@@ -757,18 +799,31 @@ class Conv2dBnFoldQuant(Cell):
     2D convolution with Batch Normalization operation folded construct.
 
     This part is a more detailed overview of Conv2d operation. For more detials about Quantilization,
-    please refer to :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    please refer to the implementation of subclass of class:`_Observer`, for example,
+    class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+
+    .. math::
+        y = x\times w+  b
+
+        w_{q}=quant(\frac{w}{\sqrt{Var[y]+\epsilon}}*\gamma )
+
+        y_{out}= w_{q}\times x+\frac{b-E[y]}{\sqrt{Var[y]+\epsilon}}*\gamma +\beta
+
+    where :math:`quant` is the continuous execution of quant and dequant, you can refer to the implementation of
+    subclass of class:`_Observer`, for example, class:`mindspore.nn.FakeQuantWithMinMaxObserver`. Two convolution
+    and Batch Normalization operation are used here, the purpose of the first convolution and Batch Normalization
+    is to count the mean `E[y]` and variance `Var[y]` of current batch output for quantization.
 
     Args:
         in_channels (int): The number of input channel :math:`C_{in}`.
         out_channels (int): The number of output channel :math:`C_{out}`.
-        kernel_size (Union[int, tuple]): Specifies the height and width of the 2D convolution window.
-        stride (int): Specifies stride for all spatial dimensions with the same value.
+        kernel_size (Union[int, tuple[int]]): Specifies the height and width of the 2D convolution window.
+        stride (Union[int, tuple[int]]): Specifies stride for all spatial dimensions with the same value. Default: 1.
         pad_mode (str): Specifies padding mode. The optional values are "same", "valid", "pad". Default: "same".
-        padding (int): Implicit paddings on both sides of the input. Default: 0.
+        padding (Union[int, tuple[int]]): Implicit paddings on both sides of the input. Default: 0.
         eps (float): Parameters for Batch Normalization. Default: 1e-5.
         momentum (float): Parameters for Batch Normalization op. Default: 0.997.
-        dilation (int): Specifies the dilation rate to use for dilated convolution. Default: 1.
+        dilation (Union[int, tuple[int]]): Specifies the dilation rate to use for dilated convolution. Default: 1.
         group (int): Splits filter into groups, `in_ channels` and `out_channels` must be
             divisible by the number of groups. Default: 1.
         has_bias (bool): Specifies whether the layer uses a bias vector. Default: False.
@@ -799,22 +854,29 @@ class Conv2dBnFoldQuant(Cell):
         Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
 
     Raises:
-        TypeError: If `in_channels`, `out_channels`, `stride`, `padding` or `dilation` is not an int.
-        TypeError: If `has_bias` is not a bool.
-        ValueError: If `in_channels` or `out_channels` `stride`, `padding` or `dilation` is less than 1.
+        TypeError: If `in_channels`, `out_channels` or `group` is not an int.
+        TypeError: If `kernel_size`, `stride`, `padding` or `dilation` is neither an int nor a tuple.
+        TypeError: If `has_bias` or `fake` is not a bool.
+        ValueError: If `in_channels`, `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.
+        ValueError: If `padding` is less than 0.
         ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
+        ValueError: If `device_target` in context is neither `Ascend` nor `GPU`.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> qconfig = compression.quant.create_quant_config()
-        >>> conv2d_bnfold = nn.Conv2dBnFoldQuant(1, 6, kernel_size=(2, 2), stride=(1, 1), pad_mode="valid",
-        ...                                      quant_config=qconfig)
-        >>> input = Tensor(np.random.randint(-2, 2, (2, 1, 3, 3)), mindspore.float32)
-        >>> output = conv2d_bnfold(input)
-        >>> print(output.shape)
-        (2, 6, 2, 2)
+        >>> import mindspore
+        >>> from mindspore.compression import quant
+        >>> from mindspore import Tensor
+        >>> qconfig = quant.create_quant_config()
+        >>> conv2d_bnfold = nn.Conv2dBnFoldQuant(1, 1, kernel_size=(2, 2), stride=(1, 1), pad_mode="valid",
+        ...                                      weight_init="ones", quant_config=qconfig)
+        >>> input_data = Tensor(np.array([[[[1, 0, 3], [1, 4, 7], [2, 5, 2]]]]), mindspore.float32)
+        >>> result = conv2d_bnfold(input_data)
+        >>> print(result)
+        [[[[5.9296875, 13.8359375]
+           [11.859375, 17.78125]]]]
     """
 
     def __init__(self,
@@ -845,15 +907,32 @@ class Conv2dBnFoldQuant(Cell):
         self.out_channels = Validator.check_positive_int(out_channels)
         self.kernel_size = twice(kernel_size)
         self.stride = twice(stride)
-        self.pad_mode = pad_mode
-        self.padding = padding
         self.dilation = twice(dilation)
-        self.group = group
+        for kernel_size_elem in self.kernel_size:
+            Validator.check_positive_int(kernel_size_elem, 'kernel_size item', self.cls_name)
+        for stride_elem in self.stride:
+            Validator.check_positive_int(stride_elem, 'stride item', self.cls_name)
+        for dilation_elem in self.dilation:
+            Validator.check_positive_int(dilation_elem, 'dilation item', self.cls_name)
+        if pad_mode not in ('valid', 'same', 'pad'):
+            raise ValueError('Attr \'pad_mode\' of \'Conv2dBnFoldQuant\' Op passed '
+                             + str(pad_mode) + ', should be one of values in \'valid\', \'same\', \'pad\'.')
+        self.pad_mode = pad_mode
+        if isinstance(padding, int):
+            Validator.check_non_negative_int(padding, 'padding', self.cls_name)
+            self.padding = padding
+        elif isinstance(padding, tuple):
+            for pad in padding:
+                Validator.check_non_negative_int(pad, 'padding item', self.cls_name)
+            self.padding = padding
+        else:
+            raise TypeError("padding type must be int/tuple(int) cannot be {}!".format(type(padding)))
+        self.group = Validator.check_positive_int(group)
         self.eps = eps
         self.momentum = momentum
         self.has_bias = has_bias
         self.freeze_bn = freeze_bn
-        self.fake = fake
+        self.fake = Validator.check_bool(fake)
         self.quant_config = quant_config
         self.quant_dtype = quant_dtype
         self.is_gpu = context.get_context('device_target') == "GPU"
@@ -890,8 +969,8 @@ class Conv2dBnFoldQuant(Cell):
         self.batchnorm_fold = BatchNormFoldCell(epsilon=eps, momentum=momentum, freeze_bn=freeze_bn)
         self.correct_mul = Q.CorrectionMul(channel_axis)
         if context.get_context('device_target') == "Ascend":
-            self.batchnorm_fold2_train = Q.BatchNormFold2_D(freeze_bn=freeze_bn)
-            self.batchnorm_fold2_infer = Q.BatchNormFold2_D(freeze_bn=0)
+            self.batchnorm_fold2_train = Q.BatchNormFold2D(freeze_bn=freeze_bn)
+            self.batchnorm_fold2_infer = Q.BatchNormFold2D(freeze_bn=0)
         elif context.get_context('device_target') == "GPU":
             self.batchnorm_fold2_train = Q.BatchNormFold2(freeze_bn=freeze_bn)
             self.batchnorm_fold2_infer = Q.BatchNormFold2(freeze_bn=0)
@@ -951,16 +1030,25 @@ class Conv2dBnWithoutFoldQuant(Cell):
     2D convolution and batchnorm without fold with fake quantized construct.
 
     This part is a more detailed overview of Conv2d operation. For more detials about Quantilization,
-    please refer to :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    please refer to the implementation of subclass of class:`_Observer`, for example,
+    class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+
+    .. math::
+        y =x\times quant(w)+  b
+
+        y_{bn} =\frac{y-E[y] }{\sqrt{Var[y]+  \epsilon  } } *\gamma +  \beta
+
+    where :math:`quant` is the continuous execution of quant and dequant, you can refer to the implementation of
+    subclass of class:`_Observer`, for example, class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
 
     Args:
         in_channels (int): The number of input channel :math:`C_{in}`.
         out_channels (int): The number of output channel :math:`C_{out}`.
-        kernel_size (Union[int, tuple]): Specifies the height and width of the 2D convolution window.
-        stride (int): Specifies stride for all spatial dimensions with the same value. Default: 1.
+        kernel_size (Union[int, tuple[int]]): Specifies the height and width of the 2D convolution window.
+        stride (Union[int, tuple[int]]): Specifies stride for all spatial dimensions with the same value. Default: 1.
         pad_mode (str): Specifies padding mode. The optional values are "same", "valid", "pad". Default: "same".
-        padding (int): Implicit paddings on both sides of the input. Default: 0.
-        dilation (int): Specifies the dilation rate to use for dilated convolution. Default: 1.
+        padding (Union[int, tuple[int]]): Implicit paddings on both sides of the input. Default: 0.
+        dilation (Union[int, tuple[int]]): Specifies the dilation rate to use for dilated convolution. Default: 1.
         group (int): Splits filter into groups, `in_ channels` and `out_channels` must be
             divisible by the number of groups. Default: 1.
         has_bias (bool): Specifies whether the layer uses a bias vector. Default: False.
@@ -983,14 +1071,26 @@ class Conv2dBnWithoutFoldQuant(Cell):
     Supported Platforms:
         ``Ascend`` ``GPU``
 
+    Raises:
+        TypeError: If `in_channels`, `out_channels` or `group` is not an int.
+        TypeError: If `kernel_size`, `stride`, `padding` or `dilation` is neither an int nor a tuple.
+        TypeError: If `has_bias` is not a bool.
+        ValueError: If `in_channels`, `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.
+        ValueError: If `padding` is less than 0.
+        ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
+
     Examples:
-        >>> qconfig = compression.quant.create_quant_config()
-        >>> conv2d_no_bnfold = nn.Conv2dBnWithoutFoldQuant(1, 6, kernel_size=(2, 2), stride=(1, 1), pad_mode="valid",
-        ...                                                quant_config=qconfig)
-        >>> input = Tensor(np.random.randint(-2, 2, (2, 1, 3, 3)), mstype.float32)
-        >>> output = conv2d_no_bnfold(input)
-        >>> print(output.shape)
-        (2, 6, 2, 2)
+        >>> import mindspore
+        >>> from mindspore.compression import quant
+        >>> from mindspore import Tensor
+        >>> qconfig = quant.create_quant_config()
+        >>> conv2d_no_bnfold = nn.Conv2dBnWithoutFoldQuant(1, 1, kernel_size=(2, 2), stride=(1, 1), pad_mode="valid",
+        ...                                                weight_init='ones', quant_config=qconfig)
+        >>> input_data = Tensor(np.array([[[[1, 0, 3], [1, 4, 7], [2, 5, 2]]]]), mindspore.float32)
+        >>> result = conv2d_no_bnfold(input_data)
+        >>> print(result)
+        [[[[5.929658  13.835868]
+           [11.859316  17.78116]]]]
     """
 
     def __init__(self,
@@ -1016,9 +1116,26 @@ class Conv2dBnWithoutFoldQuant(Cell):
         self.kernel_size = twice(kernel_size)
         self.stride = twice(stride)
         self.dilation = twice(dilation)
+        for kernel_size_elem in self.kernel_size:
+            Validator.check_positive_int(kernel_size_elem, 'kernel_size item', self.cls_name)
+        for stride_elem in self.stride:
+            Validator.check_positive_int(stride_elem, 'stride item', self.cls_name)
+        for dilation_elem in self.dilation:
+            Validator.check_positive_int(dilation_elem, 'dilation item', self.cls_name)
+        if pad_mode not in ('valid', 'same', 'pad'):
+            raise ValueError('Attr \'pad_mode\' of \'Conv2dBnWithoutFoldQuant\' Op passed '
+                             + str(pad_mode) + ', should be one of values in \'valid\', \'same\', \'pad\'.')
         self.pad_mode = pad_mode
-        self.padding = padding
-        self.group = group
+        if isinstance(padding, int):
+            Validator.check_non_negative_int(padding, 'padding', self.cls_name)
+            self.padding = padding
+        elif isinstance(padding, tuple):
+            for pad in padding:
+                Validator.check_non_negative_int(pad, 'padding item', self.cls_name)
+            self.padding = padding
+        else:
+            raise TypeError("padding type must be int/tuple(int) cannot be {}!".format(type(padding)))
+        self.group = Validator.check_positive_int(group)
 
         self.bias_add = P.BiasAdd()
         if Validator.check_bool(has_bias):
@@ -1065,16 +1182,17 @@ class Conv2dQuant(Cell):
     2D convolution with fake quantized operation layer.
 
     This part is a more detailed overview of Conv2d operation. For more detials about Quantilization,
-    please refer to :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    please refer to the implementation of subclass of class:`_Observer`, for example,
+    class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
 
     Args:
         in_channels (int): The number of input channel :math:`C_{in}`.
         out_channels (int): The number of output channel :math:`C_{out}`.
-        kernel_size (Union[int, tuple]): Specifies the height and width of the 2D convolution window.
-        stride (int): Specifies stride for all spatial dimensions with the same value. Default: 1.
+        kernel_size (Union[int, tuple[int]]): Specifies the height and width of the 2D convolution window.
+        stride (Union[int, tuple[int]]): Specifies stride for all spatial dimensions with the same value. Default: 1.
         pad_mode (str): Specifies padding mode. The optional values are "same", "valid", "pad". Default: "same".
-        padding (int): Implicit paddings on both sides of the input. Default: 0.
-        dilation (int): Specifies the dilation rate to use for dilated convolution. Default: 1.
+        padding (Union[int, tuple[int]]): Implicit paddings on both sides of the input. Default: 0.
+        dilation (Union[int, tuple[int]]): Specifies the dilation rate to use for dilated convolution. Default: 1.
         group (int): Splits filter into groups, `in_ channels` and `out_channels` must be
             divisible by the number of groups. Default: 1.
         has_bias (bool): Specifies whether the layer uses a bias vector. Default: False.
@@ -1093,22 +1211,28 @@ class Conv2dQuant(Cell):
         Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
 
     Raises:
-        TypeError: If `in_channels`, `out_channels`, `stride`, `padding` or `dilation` is not an int.
+        TypeError: If `in_channels`, `out_channels` or `group` is not an int.
+        TypeError: If `kernel_size`, `stride`, `padding` or `dilation` is neither an int nor a tuple.
         TypeError: If `has_bias` is not a bool.
-        ValueError: If `in_channels` or `out_channels` `stride`, `padding` or `dilation` is less than 1.
+        ValueError: If `in_channels`, `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.
+        ValueError: If `padding` is less than 0.
         ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> qconfig = compression.quant.create_quant_config()
-        >>> conv2d_quant = nn.Conv2dQuant(1, 6, kernel_size= (2, 2), stride=(1, 1), pad_mode="valid",
-        ...                               quant_config=qconfig)
-        >>> input = Tensor(np.random.randint(-2, 2, (2, 1, 3, 3)), mindspore.float32)
-        >>> output = conv2d_quant(input)
-        >>> print(output.shape)
-        (2, 6, 2, 2)
+        >>> import mindspore
+        >>> from mindspore.compression import quant
+        >>> from mindspore import Tensor
+        >>> qconfig = quant.create_quant_config()
+        >>> conv2d_quant = nn.Conv2dQuant(1, 1, kernel_size=(2, 2), stride=(1, 1), pad_mode="valid",
+        ...                               weight_init='ones', quant_config=qconfig)
+        >>> input_data = Tensor(np.array([[[[1, 0, 3], [1, 4, 7], [2, 5, 2]]]]), mindspore.float32)
+        >>> result = conv2d_quant(input_data)
+        >>> print(result)
+        [[[[5.9296875  13.8359375]
+           [11.859375  17.78125]]]]
     """
 
     def __init__(self,
@@ -1132,9 +1256,26 @@ class Conv2dQuant(Cell):
         self.kernel_size = twice(kernel_size)
         self.stride = twice(stride)
         self.dilation = twice(dilation)
+        for kernel_size_elem in self.kernel_size:
+            Validator.check_positive_int(kernel_size_elem, 'kernel_size item', self.cls_name)
+        for stride_elem in self.stride:
+            Validator.check_positive_int(stride_elem, 'stride item', self.cls_name)
+        for dilation_elem in self.dilation:
+            Validator.check_positive_int(dilation_elem, 'dilation item', self.cls_name)
+        if pad_mode not in ('valid', 'same', 'pad'):
+            raise ValueError('Attr \'pad_mode\' of \'Conv2dQuant\' Op passed '
+                             + str(pad_mode) + ', should be one of values in \'valid\', \'same\', \'pad\'.')
         self.pad_mode = pad_mode
-        self.padding = padding
-        self.group = group
+        if isinstance(padding, int):
+            Validator.check_non_negative_int(padding, 'padding', self.cls_name)
+            self.padding = padding
+        elif isinstance(padding, tuple):
+            for pad in padding:
+                Validator.check_non_negative_int(pad, 'padding item', self.cls_name)
+            self.padding = padding
+        else:
+            raise TypeError("padding type must be int/tuple(int) cannot be {}!".format(type(padding)))
+        self.group = Validator.check_positive_int(group)
 
         weight_shape = [out_channels, in_channels // group, *self.kernel_size]
         self.weight = Parameter(initializer(weight_init, weight_shape), name='weight')
@@ -1180,7 +1321,8 @@ class DenseQuant(Cell):
     The fully connected layer with fake quantized operation.
 
     This part is a more detailed overview of Dense operation. For more detials about Quantilization,
-    please refer to :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    please refer to the implementation of subclass of class:`_Observer`, for example,
+    class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
 
     Args:
         in_channels (int): The dimension of the input space.
@@ -1206,19 +1348,27 @@ class DenseQuant(Cell):
     Raises:
         TypeError: If `in_channels`, `out_channels` is not an int.
         TypeError: If `has_bias` is not a bool.
+        TypeError: If `activation` is not str, Cell and Primitive.
         ValueError: If `in_channels` or `out_channels` is less than 1.
+        ValueError: If the dims of `weight_init` is not equal to 2 or the first element of `weight_init` is not equal
+            to `out_channels` or the second element of `weight_init` is not equal to `in_channels`.
+        ValueError: If the dims of `bias_init` is not equal to 1 or the element of `bias_init` is not equal
+            to `out_channels`.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> qconfig = compression.quant.create_quant_config()
-        >>> dense_quant = nn.DenseQuant(3, 6, quant_config=qconfig)
-        >>> input = Tensor(np.random.randint(-2, 2, (2, 3)), mindspore.float32)
-        >>> result = dense_quant(input)
-        >>> output = result.shape
-        >>> print(output)
-        (2, 6)
+        >>> import mindspore
+        >>> from mindspore.compression import quant
+        >>> from mindspore import Tensor
+        >>> qconfig = quant.create_quant_config()
+        >>> dense_quant = nn.DenseQuant(2, 1, weight_init='ones', quant_config=qconfig)
+        >>> input_data = Tensor(np.array([[1, 5], [3, 4]]), mindspore.float32)
+        >>> result = dense_quant(input_data)
+        >>> print(result)
+        [[5.929413]
+         [6.9176483]]
     """
 
     def __init__(self,
@@ -1298,9 +1448,9 @@ class ActQuant(_QuantActivation):
     r"""
     Quantization aware training activation function.
 
-    Add the fake quantized operation to the end of activation operation, by which the output of activation operation
-    will be truncated. For more detials about Quantilization,
-    please refer to :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    Add the fake quantized operation to the end of activation operation, by which the output of activation
+    operation will be truncated. For more detials about Quantilization, please refer to the implementation
+    of subclass of class:`_Observer`, for example, class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
 
     Args:
         activation (Cell): Activation cell.
@@ -1326,11 +1476,14 @@ class ActQuant(_QuantActivation):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> qconfig = compression.quant.create_quant_config()
+        >>> import mindspore
+        >>> from mindspore.compression import quant
+        >>> from mindspore import Tensor
+        >>> qconfig = quant.create_quant_config()
         >>> act_quant = nn.ActQuant(nn.ReLU(), quant_config=qconfig)
-        >>> input = Tensor(np.array([[1, 2, -1], [-2, 0, -1]]), mindspore.float32)
-        >>> output = act_quant(input)
-        >>> print(output)
+        >>> input_data = Tensor(np.array([[1, 2, -1], [-2, 0, -1]]), mindspore.float32)
+        >>> result = act_quant(input_data)
+        >>> print(result)
         [[0.9882355 1.9764705 0.       ]
          [0.        0.        0.       ]]
     """
@@ -1343,6 +1496,8 @@ class ActQuant(_QuantActivation):
                  quant_config=quant_config_default,
                  quant_dtype=QuantDtype.INT8):
         super(ActQuant, self).__init__()
+        act_class = activation.__class__
+        act_list = [nn.ReLU, nn.ReLU6]
         self.act = Validator.check_isinstance("activation", activation, Cell)
         self.fake_before = Validator.check_bool(fake_before, "fake_before")
         if self.fake_before:
@@ -1351,12 +1506,21 @@ class ActQuant(_QuantActivation):
                                                                  ema=ema,
                                                                  ema_decay=ema_decay,
                                                                  quant_dtype=quant_dtype)
+        self.neg_trunc = False
+        self.narrow_range = False
+        preset_dict = quant_config.activation.p.keywords
+        if 'mode' in preset_dict and preset_dict['mode'] == "LEARNED_SCALE" and act_class in act_list:
+            self.neg_trunc = True
+        elif 'narrow_range' in preset_dict:
+            self.narrow_range = preset_dict['narrow_range']
+
         self.fake_quant_act = quant_config.activation(min_init=-6,
                                                       max_init=6,
                                                       ema=ema,
                                                       ema_decay=ema_decay,
-                                                      quant_dtype=quant_dtype)
-
+                                                      quant_dtype=quant_dtype,
+                                                      neg_trunc=self.neg_trunc,
+                                                      narrow_range=self.narrow_range)
     def construct(self, x):
         if self.fake_before:
             x = self.fake_quant_act_before(x)
@@ -1373,7 +1537,8 @@ class TensorAddQuant(Cell):
     Adds fake quantized operation after TensorAdd operation.
 
     This part is a more detailed overview of TensorAdd operation. For more detials about Quantilization,
-    please refer to :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    please refer to the implementation of subclass of class:`_Observer`, for example,
+    class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
 
     Args:
         ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
@@ -1396,7 +1561,10 @@ class TensorAddQuant(Cell):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> qconfig = compression.quant.create_quant_config()
+        >>> import mindspore
+        >>> from mindspore.compression import quant
+        >>> from mindspore import Tensor
+        >>> qconfig = quant.create_quant_config()
         >>> add_quant = nn.TensorAddQuant(quant_config=qconfig)
         >>> input_x1 = Tensor(np.array([[1, 2, 1], [-2, 0, -1]]), mindspore.float32)
         >>> input_x2 = Tensor(np.ones((2, 3)), mindspore.float32)
@@ -1429,12 +1597,13 @@ class MulQuant(Cell):
     Adds fake quantized operation after `Mul` operation.
 
     This part is a more detailed overview of `Mul` operation. For more detials about Quantilization,
-    please refer to :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    please refer to the implementation of subclass of class:`_Observer`, for example,
+    class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
 
     Args:
         ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
         quant_config (QuantConfig): Configures the oberser types and quant settings of weight and activation. Can be
-            generated by compression.quant.create_quant_config method.
+            generated by `compression.quant.create_quant_config` method.
             Default: both set to default :class:`FakeQuantWithMinMaxObserver`.
         quant_dtype (QuantDtype): Specifies the FakeQuant datatype. Default: QuantDtype.INT8.
 
@@ -1452,7 +1621,10 @@ class MulQuant(Cell):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> qconfig = compression.quant.create_quant_config()
+        >>> import mindspore
+        >>> from mindspore.compression import quant
+        >>> from mindspore import Tensor
+        >>> qconfig = quant.create_quant_config()
         >>> mul_quant = nn.MulQuant(quant_config=qconfig)
         >>> input_x1 = Tensor(np.array([[1, 2, 1], [-2, 0, -1]]), mindspore.float32)
         >>> input_x2 = Tensor(np.ones((2, 3)) * 2, mindspore.float32)
@@ -1478,144 +1650,3 @@ class MulQuant(Cell):
         x = self.mul(x1, x2)
         x = self.fake_quant_act(x)
         return x
-
-
-class QuantBlock(Cell):
-    r"""
-    A quant block of Conv/Dense, activation layer for Ascend deploy.
-
-    Calculate Conv or Dense in Int8, with Quant and DeQuant.
-
-    Notes:
-        This block is only for deploy, and not trainable.
-
-    Args:
-        in_channels (int): The number of channels in the input space.
-        out_channels (int): The number of channels in the output space.
-        weight_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable weight_init parameter. The dtype
-            is same as input x. The values of str refer to the function `initializer`. Default: 'normal'.
-        bias_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable bias_init parameter. The dtype is
-            same as input x. The values of str refer to the function `initializer`. Default: 'zeros'.
-        has_bias (bool): Specifies whether the layer uses a bias vector. Default: True.
-        activation (str): The regularization function applied to the output of the layer, eg. 'relu'. Default: None.
-        batchnorm (bool): Specifies to used batchnorm or not. Default: None.
-        activation (string): Specifies activation type. The optional values are as following:
-            'softmax', 'logsoftmax', 'relu', 'relu6', 'tanh', 'gelu', 'sigmoid',
-            'prelu', 'leakyrelu', 'hswish', 'hsigmoid'. Default: None.
-
-    Inputs:
-        - **input** (Tensor) - Tensor of shape :math:`(N, in\_channels)`.
-
-    Outputs:
-        Tensor of shape :math:`(N, out\_channels)`.
-    """
-
-    def __init__(self,
-                 core_op,
-                 weight,
-                 quant_op,
-                 dequant_op,
-                 dequant_scale,
-                 bias=None,
-                 activation=None):
-        super(QuantBlock, self).__init__()
-        self.core_op = core_op
-        self.weight = weight
-        self.quant = quant_op
-        self.dequant = dequant_op
-        self.dequant_scale = dequant_scale
-        self.bias = bias
-        self.has_bias = bias is not None
-        self.activation = activation
-        self.has_act = activation is not None
-        self.bias_add = P.BiasAdd()
-        self.sub = P.Sub()
-        self.weight_offset = Parameter(np.zeros(shape=weight.shape, dtype=np.int8), name='weight_offset')
-
-    def construct(self, x):
-        x = self.quant(x)
-        if self.has_bias:
-            weight = self.sub(self.weight, self.weight_offset)
-            x = self.core_op(x, weight)
-            x = self.bias_add(x, self.bias)
-        else:
-            x = self.core_op(x, self.weight)
-        x = self.dequant(x, self.dequant_scale)
-        x = F.cast(x, mstype.float32)
-        if self.has_act:
-            x = self.activation(x)
-        return x
-
-    def extend_repr(self):
-        s = f'quant={self.quant}, core_op={type(self.core_op)}, weight=shape[{self.weight.shape}]'
-        if self.has_bias:
-            s += f', bias=shape[{self.bias.shape}]'
-        if self.has_act:
-            s += f', activation={self.activation}'
-        s += f', dequant={self.dequant}'
-        return s
-
-
-class QuantMindirBlock(Cell):
-    """A quant binary block of Conv/Dense, activation layer for export MINDIR model.
-
-       Args:
-        core_op (Cell): The operation cell.
-        weight (Tensor): The weight of the cell.
-        bias (Tensor): The bias of the cell. Default: None.
-        activation (str): The regularization function applied to the output of the layer, eg. 'relu'. Default: None.
-        param_dict (dict): The information of the cell.
-    """
-
-    def __init__(self,
-                 core_op,
-                 weight,
-                 bias=None,
-                 activation=None,
-                 param_dict=None):
-
-        super(QuantMindirBlock, self).__init__()
-        self.core_op = core_op
-        if activation is not None:
-            self.core_op.add_prim_attr("activation_name", activation.__class__.__name__)
-        self.core_op.add_prim_attr("filter_maxq", Tensor(param_dict["filter_maxq"]))
-        self.core_op.add_prim_attr("filter_minq", Tensor(param_dict["filter_minq"]))
-        if param_dict["output_maxq"] is not None:
-            self.core_op.add_prim_attr("output_maxq", Tensor(param_dict["output_maxq"]))
-            self.core_op.add_prim_attr("output_minq", Tensor(param_dict["output_minq"]))
-        self.core_op.add_prim_attr("symmetric", Tensor(param_dict["symmetric"]))
-        if hasattr(core_op, 'pad_mode'):
-            self.core_op.add_prim_attr("pad_mode", core_op.pad_mode)
-        self.core_op.add_prim_attr("num_bits", Tensor(8))
-        self.core_op.add_prim_attr("narrow_range", Tensor(False))
-        if param_dict["input_maxq"] == 'None':
-            self.core_op.add_prim_attr("mean", Tensor(param_dict["mean"]))
-            self.core_op.add_prim_attr("std_dev", Tensor(param_dict["std_dev"]))
-        elif param_dict["input_maxq"] is not None:
-            self.core_op.add_prim_attr("input_maxq", Tensor(param_dict["input_maxq"]))
-            self.core_op.add_prim_attr("input_minq", Tensor(param_dict["input_minq"]))
-
-        self.weight = weight
-        self.bias = bias
-        self.has_bias = bias is not None
-        self.activation = activation
-        self.has_act = activation is not None
-        self.bias_add = P.BiasAdd()
-
-    def construct(self, x):
-        if self.has_bias:
-            x = self.core_op(x, self.weight)
-            x = self.bias_add(x, self.bias)
-        else:
-            x = self.core_op(x, self.weight)
-        if self.has_act:
-            x = self.activation(x)
-        return x
-
-    def extend_repr(self):
-        s = f'core_op={type(self.core_op)}, weight=shape[{self.weight.shape}]'
-        if self.has_bias:
-            s += f', bias=shape[{self.bias.shape}]'
-        if self.has_act:
-            s += f', activation={self.activation}'
-        return s

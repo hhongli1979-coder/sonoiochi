@@ -20,6 +20,15 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
+void CheckShape(std::vector<size_t> *shape) {
+  MS_EXCEPTION_IF_NULL(shape);
+  if (shape->empty()) {
+    shape->push_back(1);
+  }
+}
+}  // namespace
+
 void MaximumGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   CheckParam(kernel_node);
   x_shape_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
@@ -28,9 +37,9 @@ void MaximumGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   dx_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
   dy_shape = AnfAlgo::GetOutputInferShape(kernel_node, 1);
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  if (!x_shape_.size() || !y_shape_.size() || !dout_shape.size()) {
-    MS_LOG(EXCEPTION) << "Input NULL";
-  }
+  CheckShape(&x_shape_);
+  CheckShape(&y_shape_);
+  CheckShape(&dout_shape);
 }
 
 bool MaximumGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -115,9 +124,11 @@ void MaximumGradCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, c
   size_t y_tensor_len = GetTensorLen(y_shape_);
   size_t x_tensor_size = x_tensor_len * sizeof(T);
   size_t y_tensor_size = y_tensor_len * sizeof(T);
-  memset_s(dx_addr, x_tensor_size, 0, x_tensor_size);
-  memset_s(dy_addr, y_tensor_size, 0, y_tensor_size);
-
+  auto res_dx = memset_s(dx_addr, x_tensor_size, 0, x_tensor_size);
+  auto res_dy = memset_s(dy_addr, y_tensor_size, 0, y_tensor_size);
+  if (res_dx != EOK || res_dy != EOK) {
+    MS_LOG(EXCEPTION) << "MaximumGradCPUKernel LaunchKernel task memset failed.";
+  }
   std::vector<size_t> x_shape(dout_shape.size(), 1);
   std::vector<size_t> y_shape(dout_shape.size(), 1);
   std::vector<size_t> x_cargo(dout_shape.size(), 0);
