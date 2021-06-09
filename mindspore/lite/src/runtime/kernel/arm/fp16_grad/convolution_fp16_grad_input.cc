@@ -109,18 +109,6 @@ int ConvolutionGradInputCPUKernelFp16::Execute(int task_id) {
   int start = stride * task_id;
   int end = start + count;
 
-  if (do_dw_) {
-    stride = UP_DIV(groups, thread_num);
-    count = MSMIN(stride, groups - stride * task_id);
-    count = (count < 0) ? 0 : count;
-    start = stride * task_id;
-    for (i = 0; i < batch; ++i) {
-      ConvDwInputGradFp16(dy_addr + (i * groups) * m * k, w_addr, dx_addr + (i * groups) * in_h * in_w, start, count,
-                          conv_param);
-    }
-    return RET_OK;
-  }
-
   for (i = start; i < end; ++i) {
     for (j = 0; j < groups; ++j) {
       GemmCbFp16 gcb;
