@@ -73,8 +73,8 @@ template <typename TT>
 void CTCLossCPUKernel::CalculateFwdVar(const std::vector<uint32_t> &label_with_blank,
                                        const std::vector<std::vector<TT>> &y,
                                        std::vector<std::vector<TT>> *log_alpha_b) {
-  int U = label_with_blank.size();
-  int T = (*log_alpha_b)[0].size();
+  size_t U = label_with_blank.size();
+  size_t T = (*log_alpha_b)[0].size();
   TT kLogZero_ = -std::numeric_limits<TT>::infinity();
 
   (*log_alpha_b)[0][0] = static_cast<TT>(log(y[blank_index_][0]));
@@ -83,10 +83,10 @@ void CTCLossCPUKernel::CalculateFwdVar(const std::vector<uint32_t> &label_with_b
     (*log_alpha_b)[1][0] = static_cast<TT>(log(y[label_0][0]));
   }
 
-  for (int t = 1; t < T; ++t) {
-    int low = std::max(0, U - (2 * (T - t)));
-    int high = std::min(U, 2 * (t + 1));
-    for (int u = low; u < high; ++u) {
+  for (size_t t = 1; t < T; ++t) {
+    size_t low = std::max(0, U - (2 * (T - t)));
+    size_t high = std::min(U, 2 * (t + 1));
+    for (size_t u = low; u < high; ++u) {
       auto sum_log_alpha_b = kLogZero_;
       if (ctc_merge_repeated_ || label_with_blank[u] == blank_index_) {
         sum_log_alpha_b = (*log_alpha_b)[u][t - 1];
@@ -103,7 +103,7 @@ void CTCLossCPUKernel::CalculateFwdVar(const std::vector<uint32_t> &label_with_b
         }
       }
 
-      (*log_alpha_b)[u][t] = log(static_cast<TT>(y[label_with_blank[u]][t])) + sum_log_alpha_b;
+      (*log_alpha_b)[u][t] = static_cast<TT>(log(static_cast<TT>(y[label_with_blank[u]][t]))) + sum_log_alpha_b;
     }
   }
 }
@@ -112,10 +112,10 @@ template <typename TT>
 void CTCLossCPUKernel::CalculateBwdVar(const std::vector<uint32_t> &label_with_blank,
                                        const std::vector<std::vector<TT>> &y,
                                        std::vector<std::vector<TT>> *log_beta_b) {
-  int T = (*log_beta_b)[0].size();
-  int U = label_with_blank.size();
+  size_t T = (*log_beta_b)[0].size();
+  size_t U = label_with_blank.size();
   if (U > 1) {
-    for (int u = U - 2; u < U; ++u) {
+    for (size_t u = U - 2; u < U; ++u) {
       (*log_beta_b)[u][T - 1] = TT(0);
     }
   } else {
@@ -123,10 +123,10 @@ void CTCLossCPUKernel::CalculateBwdVar(const std::vector<uint32_t> &label_with_b
     (*log_beta_b)[0][T - 2] = TT(0);
   }
 
-  for (int t = T - 2; t >= 0; --t) {
-    int low = std::max(0, U - (2 * (T - t)));
-    int high = std::min(U, 2 * (t + 1));
-    for (int u = low; u < high; ++u) {
+  for (size_t t = T - 2; t >= 0; --t) {
+    size_t low = std::max(0, U - (2 * (T - t)));
+    size_t high = std::min(U, 2 * (t + 1));
+    for (size_t u = low; u < high; ++u) {
       if (ctc_merge_repeated_ || label_with_blank[u] == blank_index_) {
         (*log_beta_b)[u][t] =
           LogSumExp((*log_beta_b)[u][t], (*log_beta_b)[u][t + 1] + TT(log(y[label_with_blank[u]][t + 1])));
