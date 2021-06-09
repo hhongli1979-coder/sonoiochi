@@ -47,12 +47,9 @@ class MagphaseOperation(TensorOperation):
         >>> # [97.20082304  0.63938591]]
     """
 
-
     @check_magphase
     def __init__(self, power=1.0):
         self.power = power
-
-
 
     def parse(self):
 
