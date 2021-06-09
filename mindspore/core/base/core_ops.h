@@ -634,6 +634,7 @@ inline const PrimitivePtr kPrimDictLen = std::make_shared<Primitive>("dict_len")
 inline const PrimitivePtr kPrimFakeBprop = std::make_shared<Primitive>("fake_bprop");
 inline const PrimitivePtr kPrimBroadcastGradientArgs = std::make_shared<Primitive>("BroadcastGradientArgs");
 inline const PrimitivePtr kPrimDynamicBroadcastGradientArgs = std::make_shared<Primitive>(kDynamicBroadcastGradientArgs);
+
 class DoSignaturePrimitive : public Primitive {
  public:
   explicit DoSignaturePrimitive(const std::string &name, const ValuePtr &function)

@@ -289,11 +289,7 @@ void Tensor::set_root_tensor(Tensor *tensor) {
 }
 
 int Tensor::MallocData(const AllocatorPtr allocator) {
-<<<<<<< HEAD
   if (this->data_ != nullptr) {
-=======
-  if (nullptr != this->data_) {
->>>>>>> support custom subgraph
     return RET_OK;
   }
   if (allocator != nullptr) {

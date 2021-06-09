@@ -76,17 +76,10 @@ int MindrtExecutor::Resize(const std::vector<mindspore::tensor::MSTensor *> &inp
 }
 
 int MindrtExecutor::Prepare(const std::vector<kernel::LiteKernel *> &kernels, const std::vector<Tensor *> &inputs,
-<<<<<<< HEAD
                             const std::vector<Tensor *> &outputs, const lite::InnerContext *ctx) {
   MS_ASSERT(kernels.size() != 0);
 
   auto ret = MindrtInit(ctx->enable_parallel_);
-=======
-                            const std::vector<Tensor *> &outputs) {
-  MS_ASSERT(kernels.size() != 0);
-
-  auto ret = MindrtInit(kernels[0]->Context()->enable_parallel_);
->>>>>>> subgraph split using enable_parallel
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "MindrtInit failed";
     return ret;
