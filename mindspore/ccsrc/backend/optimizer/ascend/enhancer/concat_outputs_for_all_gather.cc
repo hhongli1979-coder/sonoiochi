@@ -93,25 +93,57 @@ AnfNodePtr InsertConcatForOutput(const FuncGraphPtr &func_graph, const AnfNodePt
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> make_tuple_inputs{NewValueNode(std::make_shared<Primitive>(prim::kPrimMakeTuple->name()))};
   size_t inputs_size = AnfAlgo::GetInputTensorNum(node);
+  size_t concat_limit = 180;
+  CNodePtr concat;
   for (size_t i = 0; i < inputs_size; ++i) {
-    std::vector<AnfNodePtr> concat_inputs{NewValueNode(std::make_shared<Primitive>(prim::kPrimConcat->name()))};
-    for (size_t j = 0, idx = i; j < LongToSize(rank_size); ++j, idx += inputs_size) {
-      concat_inputs.push_back(new_tuple_getitems[idx]);
+    std::vector<AnfNodePtr> allgather_concat_inputs{
+      NewValueNode(std::make_shared<Primitive>(prim::kPrimConcat->name()))};
+    size_t shape_total = 0;
+    size_t iteration_num;
+
+    for (size_t iteration = 0; iteration <= LongToSize(rank_size) / concat_limit; iteration++) {
+      std::vector<AnfNodePtr> concat_inputs{NewValueNode(std::make_shared<Primitive>(prim::kPrimConcat->name()))};
+      auto remained_rank = LongToSize(rank_size) - concat_limit * iteration;
+      if (remained_rank > concat_limit) {
+        iteration_num = concat_limit;
+      } else {
+        iteration_num = remained_rank;
+      }
+      for (size_t j = 0, idx = i + concat_limit * inputs_size * iteration; j < iteration_num; ++j, idx += inputs_size) {
+        concat_inputs.push_back(new_tuple_getitems[idx]);
+      }
+      concat = func_graph->NewCNode(concat_inputs);
+      MS_EXCEPTION_IF_NULL(concat);
+      MS_EXCEPTION_IF_NULL(new_tuple_getitems[i]);
+      const std::vector<TypeId> &dtypes = {std::get<0>(output_info)[i]};
+      const auto &shape = std::get<1>(output_info)[i];
+      std::vector<std::vector<size_t>> shapes = {shape};
+      shapes[0][0] *= iteration_num;
+      shape_total += shapes[0][0];
+      AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, concat.get());
+      AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(static_cast<int64_t>(0)), concat);
+      AnfAlgo::SetNodeAttr(kAttrInputNums, MakeValue(rank_size), concat);
+      std::vector<int64_t> dyn_input_size{rank_size};
+      AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_size), concat);
+      allgather_concat_inputs.push_back(concat);
+      auto kernel_build_info = GenerateKernelBuildInfo(concat, output_info, inputs_size, i);
+      AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info, concat.get());
     }
-    auto concat = func_graph->NewCNode(concat_inputs);
-    MS_EXCEPTION_IF_NULL(concat);
-    MS_EXCEPTION_IF_NULL(new_tuple_getitems[i]);
-    const std::vector<TypeId> &dtypes = {std::get<0>(output_info)[i]};
-    const auto &shape = std::get<1>(output_info)[i];
-    std::vector<std::vector<size_t>> shapes = {shape};
-    shapes[0][0] *= rank_size;
-    AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, concat.get());
-    AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(static_cast<int64_t>(0)), concat);
-    AnfAlgo::SetNodeAttr(kAttrInputNums, MakeValue(rank_size), concat);
-    std::vector<int64_t> dyn_input_size{rank_size};
-    AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_size), concat);
-    auto kernel_build_info = GenerateKernelBuildInfo(concat, output_info, inputs_size, i);
-    AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info, concat.get());
+
+    if (allgather_concat_inputs.size() > 2) {
+      concat = func_graph->NewCNode(allgather_concat_inputs);
+      auto dtypes = {AnfAlgo::GetOutputInferDataType(allgather_concat_inputs[1], 0)};
+      std::vector<size_t> shape = AnfAlgo::GetOutputInferShape(allgather_concat_inputs[1], 0);
+      shape[0] = shape_total;
+      std::vector<std::vector<size_t>> shapes = {shape};
+      AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, concat.get());
+      AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(static_cast<int64_t>(0)), concat);
+      AnfAlgo::SetNodeAttr(kAttrInputNums, MakeValue(allgather_concat_inputs.size() - 1), concat);
+      std::vector<int64_t> dyn_input_size{SizeToInt(allgather_concat_inputs.size() - 1)};
+      AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_size), concat);
+      auto kernel_select = std::make_shared<KernelSelect>();
+      kernel_select->SelectKernel(concat);
+    }
     make_tuple_inputs.push_back(concat);
   }
 
