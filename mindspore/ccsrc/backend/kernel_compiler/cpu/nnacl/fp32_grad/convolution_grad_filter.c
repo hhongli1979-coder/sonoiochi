@@ -38,7 +38,7 @@ static int FilterGrad16Arm(const float *x, const float *dy, int i_c, int k_idx, 
   int k_spatial = k_w * k_h;
   int i_kh = k_idx / k_w;
   int i_kw = k_idx % k_w;
-  for (; i_c < (out_ch & ~15); i_c += 16) {
+  for (; i_c < (out_ch - 16); i_c += 16) {
     float32x4_t sum_03_4 = vdupq_n_f32(0.0f);
     float32x4_t sum_47_4 = vdupq_n_f32(0.0f);
     float32x4_t sum_9x_4 = vdupq_n_f32(0.0f);

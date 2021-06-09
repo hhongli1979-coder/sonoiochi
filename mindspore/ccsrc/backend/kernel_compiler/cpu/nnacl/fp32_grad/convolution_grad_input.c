@@ -32,7 +32,7 @@ int ConvDwInputGrad(const float *dy, const float *w, float *dx, int start, int c
   int end = start + count;
 
   int j = start;
-  for (; j < (end & ~3); j += 4) {
+  for (; j < (end - 4); j += 4) {
     float *c = dx + j;
     const float *mat_b_0 = w + (j + 0) * k_spatial;
     const float *mat_b_1 = w + (j + 1) * k_spatial;
