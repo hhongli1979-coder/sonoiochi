@@ -56,6 +56,7 @@ enum class DebuggerCommand {
 class Debugger : public std::enable_shared_from_this<Debugger> {
  public:
   static std::shared_ptr<Debugger> GetInstance() {
+    MS_LOG(INFO) << "Debugger GetInstance() is called: ";
     std::lock_guard<std::mutex> i_lock(instance_lock_);
     if (debugger_ == nullptr) {
       debugger_ = std::shared_ptr<Debugger>(new (std::nothrow) Debugger());
@@ -73,6 +74,8 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   // reset debugger
   void Reset();
 
+  void PreExecuteGraphDebugger(const std::vector<KernelGraphPtr> &graphs,
+                       const std::vector<std::vector<tensor::TensorPtr>> &inputs, VectorRef *outputs);
   // enable debugger
   // send graph and wait for command
   // do nothing if graph is set already
@@ -82,6 +85,15 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   // don't need a graph_ptr because it is saved during pre_execute
   void PostExecute();
 
+  bool DumpDataEnabledIteration() const;
+
+  uint32_t GetRankId();
+
+  void Dump(const KernelGraphPtr &kernel_graph) const;
+
+  void PostExecuteGraphDebugger(const std::vector<KernelGraphPtr> &graphs,
+                       const std::vector<std::vector<tensor::TensorPtr>> &inputs, VectorRef *outputs);
+  
   bool ReadNodeDataRequired(const CNodePtr &kernel) const;
 
   void PostExecuteNode(const CNodePtr &kernel, bool last_kernel);

@@ -34,6 +34,7 @@
 #include "debug/data_dump/e2e_dump.h"
 #include "utils/config_manager.h"
 #include "debug/env_config_parser.h"
+#include "utils/comm_manager.h"
 
 using debugger::Chunk;
 using debugger::EventReply;
@@ -71,6 +72,7 @@ Debugger::Debugger()
       not_dataset_graph_sum_(0),
       version_("") {
   CheckDebuggerEnabledParam();
+  MS_LOG(INFO) << "Debugger::Debugger() is called: ";
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   std::string device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
@@ -98,6 +100,7 @@ Debugger::Debugger()
 
 void Debugger::Init(const uint32_t device_id, const std::string device_target) {
   // access lock for public method
+  MS_LOG(INFO) << "Debugger::init() is called: ";
   std::lock_guard<std::mutex> a_lock(access_lock_);
   // save device_id
   MS_LOG(INFO) << "Debugger got device_id: " << device_id;
@@ -118,6 +121,7 @@ bool IsTypeDebuggerSupported(TypeId type) {
 
 void Debugger::EnableDebugger() {
   // reset some of the class members
+  MS_LOG(INFO) << "Debugger::EnableDebugger() is called: ";
   num_step_ = 0;
   debugger_enabled_ = false;
   partial_memory_ = false;
@@ -180,6 +184,7 @@ void Debugger::EnableDebugger() {
 }
 
 void Debugger::SetOpOverflowBinPath(uint32_t graph_id) {
+  MS_LOG(INFO) << "Debugger::stepOpOverflowBinPath() is called: ";
 #ifdef ENABLE_D
   // set operation overflow info
   overflow_bin_path_.insert(std::pair<uint32_t, std::string>(
@@ -213,6 +218,7 @@ void Debugger::SetOpOverflowBinPath(uint32_t graph_id) {
 }
 
 void Debugger::CheckDatasetSinkMode() {
+  MS_LOG(INFO) << "Debugger::checkDatasetSinkMode is called: ";
   if (CheckDebuggerDumpEnabled() && ConfigManager::GetInstance().dataset_mode() == DS_SINK_MODE) {
     MS_EXCEPTION(NotSupportError)
       << "e2e_dump not supported on GPU with dataset_sink_mode=True. Please set dataset_sink_mode=False";
@@ -225,6 +231,7 @@ void Debugger::CheckDatasetSinkMode() {
 }
 
 bool Debugger::CheckDebuggerDumpEnabled() const {
+  MS_LOG(INFO) << "Debugger::CheckDebuggerDumpEnabled() is called: ";
   // see if dump is enabled
   if (device_target_ == kGPUDevice) {
     return device::KernelRuntime::DumpDataEnabled();
@@ -233,6 +240,7 @@ bool Debugger::CheckDebuggerDumpEnabled() const {
 }
 
 bool Debugger::CheckDebuggerEnabled() const {
+  MS_LOG(INFO) << "Debugger::CheckDebuggerEnabled()is called: ";
   // get env variables to configure debugger
   std::string env_enable_str = common::GetEnv("ENABLE_MS_DEBUGGER");
   if (!env_enable_str.empty()) {
@@ -246,6 +254,7 @@ bool Debugger::CheckDebuggerEnabled() const {
 
 void Debugger::CheckDebuggerEnabledParam() const {
   // check the value of env variable ENABLE_MS_DEBUGGER
+  MS_LOG(INFO) << "Debugger::CheckDebuggerEnabledParam() is called: ";
   std::string env_enable_str = common::GetEnv("ENABLE_MS_DEBUGGER");
   if (!env_enable_str.empty()) {
     (void)std::transform(env_enable_str.begin(), env_enable_str.end(), env_enable_str.begin(), ::tolower);
@@ -257,6 +266,7 @@ void Debugger::CheckDebuggerEnabledParam() const {
 }
 
 bool Debugger::CheckDebuggerPartialMemoryEnabled() const {
+  MS_LOG(INFO) << "Debugger::CheckDebuggerPartialMemoryEnabled() is called: ";
   std::string env_partial_mem_str = common::GetEnv("MS_DEBUGGER_PARTIAL_MEM");
   if (!env_partial_mem_str.empty()) {
     MS_LOG(INFO) << "Getenv MS_DEBUGGER_PARTIAL_MEM: " << env_partial_mem_str;
@@ -267,10 +277,14 @@ bool Debugger::CheckDebuggerPartialMemoryEnabled() const {
   return false;
 }
 
-bool Debugger::DebuggerBackendEnabled() const { return CheckDebuggerDumpEnabled() || CheckDebuggerEnabled(); }
+bool Debugger::DebuggerBackendEnabled() const {
+  MS_LOG(INFO) << "Debugger::DebuggerBackendEnabled() is called: ";
+  return CheckDebuggerDumpEnabled() || CheckDebuggerEnabled();
+}
 
 void Debugger::Reset() {
   // access lock for public method
+  MS_LOG(INFO) << "Debugger::Reset() is called: ";
   std::lock_guard<std::mutex> a_lock(access_lock_);
   // reset components
   device_id_ = 0;
@@ -289,11 +303,25 @@ void Debugger::Reset() {
   graph_ptr_list_.clear();
 }
 
+void Debugger::PreExecuteGraphDebugger(const std::vector<KernelGraphPtr> &graphs,
+                                       const std::vector<std::vector<tensor::TensorPtr>> &inputs, VectorRef *outputs) {
+  MS_LOG(INFO) << " New PreExecuteGraph is called";
+  uint32_t graph_sum = graphs.size();
+  for (size_t graph_index = 0; graph_index < graphs.size(); ++graph_index) {
+    const auto &graph = graphs[graph_index];
+    auto input = inputs[graph_index];
+    if (debugger_) {
+      debugger_->PreExecute(graph, graph_sum);
+    }
+  }
+}
 void Debugger::PreExecute(const KernelGraphPtr &graph_ptr, uint32_t graph_sum) {
   // access lock for public method
+
   std::lock_guard<std::mutex> a_lock(access_lock_);
   CheckDatasetSinkMode();
   auto graph_id = graph_ptr->graph_id();
+  MS_LOG(INFO) << " Debugger::PreExecute is called for graph_id " << graph_id;
   // collect rungrap_ids to update step number in multigraph case
   if (!rungraph_id_list_.size()) {
     rungraph_id_list_.push_back(graph_id);
@@ -351,9 +379,72 @@ void Debugger::PreExecute(const KernelGraphPtr &graph_ptr, uint32_t graph_sum) {
   // resets for the new graph
   suspended_at_last_kernel_ = 0;
 }
+bool Debugger::DumpDataEnabledIteration() const {
+  MS_LOG(INFO) << "Debugger::DumpDataEnabledIteration() is called";
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  if (!dump_json_parser.e2e_dump_enabled()) {
+    return false;
+  }
+
+  auto cur_iter = dump_json_parser.cur_dump_iter();
+  if (dump_json_parser.IsDumpIter(cur_iter)) {
+    return true;
+  }
+  return false;
+}
+uint32_t Debugger::GetRankId() {
+  MS_LOG(INFO) << " Debugger::GetRankId() is called";
+  uint32_t rank_id = 0;
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  std::string world_group;
+  std::string backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (backend == kAscendDevice) {
+    world_group = kHcclWorldGroup;
+  } else if (backend == kGPUDevice) {
+    world_group = kNcclWorldGroup;
+  } else {
+    MS_LOG(ERROR) << "Invalid backend: " << backend;
+  }
+  if (!CommManager::GetInstance().GetRankID(world_group, &rank_id)) {
+    MS_LOG(INFO) << "Failed to get rank id.";
+  }
+  return rank_id;
+}
+void Debugger::Dump(const KernelGraphPtr &kernel_graph) const {
+  MS_LOG(INFO) << " Debugger::Dump is called";
+  uint32_t rank_id = debugger_->GetRankId();
+  if (debugger_->DebuggerBackendEnabled()) {
+    MS_EXCEPTION_IF_NULL(kernel_graph);
+    E2eDump::DumpData(kernel_graph.get(), rank_id, debugger_.get());
+  } else {
+    DumpJsonParser::GetInstance().UpdateDumpIter();
+  }
+}
+void Debugger::PostExecuteGraphDebugger(const std::vector<KernelGraphPtr> &graphs,
+                                        const std::vector<std::vector<tensor::TensorPtr>> &inputs, VectorRef *outputs) {
+  MS_LOG(INFO) << "New PostExecuteGraph is called";
+  for (size_t graph_index = 0; graph_index < graphs.size(); ++graph_index) {
+    const auto &graph = graphs[graph_index];
+    bool dump_enabled = debugger_->DumpDataEnabledIteration();
+    MS_LOG(INFO) << " dump_enabled: " << dump_enabled;
+    //debug used for dump
+    if (debugger_ && dump_enabled) {
+      MS_LOG(INFO) << " Dump is called in preexecutegraph";
+      debugger_->Dump(graph);
+    }
+    else {
+      DumpJsonParser::GetInstance().UpdateDumpIter();
+    }
+    if (debugger_) {
+      debugger_->PostExecute();
+    }
+  }
+}
 
 void Debugger::PostExecute() {
   // access lock for public method
+  MS_LOG(INFO) << " Debugger::PostExecute()  is called";
   std::lock_guard<std::mutex> a_lock(access_lock_);
   if (pipeline::ExecutorPy::GetDebugTerminate()) {
     return;
@@ -379,6 +470,7 @@ void Debugger::PostExecute() {
 }
 
 bool Debugger::ReadNodeDataRequired(const CNodePtr &kernel) const {
+  MS_LOG(INFO) << "Debugger::ReadNodeDataRequired is called";
   if (debugger_enabled_ && !is_dataset_graph_) {
     auto is_watchpoint = debug_services_->IsWatchPoint(cur_name_, kernel);
     // if node has a watchpoint on it, is next_to node, or continue_to node then read the kernel tensor data
@@ -391,6 +483,7 @@ bool Debugger::ReadNodeDataRequired(const CNodePtr &kernel) const {
 
 void Debugger::PostExecuteNode(const CNodePtr &kernel, bool last_kernel) {
   // access lock for public method
+  MS_LOG(INFO) << "Debugger::PostExecuteNode is called";
   std::lock_guard<std::mutex> a_lock(access_lock_);
   if (pipeline::ExecutorPy::GetDebugTerminate()) {
     return;
@@ -422,6 +515,7 @@ void Debugger::PostExecuteNode(const CNodePtr &kernel, bool last_kernel) {
 
 void Debugger::PostDebugOp() {
   // access lock for public method
+  MS_LOG(INFO) << "Debugger::PostDebugOp() is called";
   std::lock_guard<std::mutex> a_lock(access_lock_);
   // suspend if debugger is enabled
   if (debugger_enabled_ && !is_dataset_graph_) {
@@ -441,6 +535,7 @@ void Debugger::SetStreamTaskToOpnameMap(const std::map<std::pair<uint32_t, uint3
 }
 
 void Debugger::LoadGraphs(const KernelGraphPtr &graph_ptr) {
+  MS_LOG(INFO) << "Debugger::LoadGraphs is called";
   if (graph_ptr_ != graph_ptr) {
     MS_LOG(INFO) << "LoadGraphs Debugger got new graph: " << graph_ptr->graph_id();
     // save new graph_ptr
@@ -464,6 +559,7 @@ void Debugger::LoadGraphs(const KernelGraphPtr &graph_ptr) {
 
 // In single graph cases, check single graph ptr
 void Debugger::CheckGraphPtr(const KernelGraphPtr &graph_ptr) {
+  MS_LOG(INFO) << "Debugger::CheckGraphPtr is called";
   if (graph_ptr_ != graph_ptr) {
     MS_LOG(INFO) << "CheckGraphPtr Debugger got new graph: " << graph_ptr->graph_id();
     // save new graph_ptr
@@ -483,6 +579,7 @@ void Debugger::CheckGraphPtr(const KernelGraphPtr &graph_ptr) {
 
 void Debugger::CheckDatasetGraph() {
   // print parameter node names
+  MS_LOG(INFO) << "Debugger::CheckDatasetGraph() is called";
   const auto &params = graph_ptr_->inputs();
   for (const auto &param : params) {
     MS_LOG(INFO) << "param: " << param->fullname_with_scope();
@@ -504,11 +601,13 @@ void Debugger::CheckDatasetGraph() {
 
 GraphProto Debugger::GetGraphProto(const KernelGraphPtr &graph_ptr) const {
   // convert kernel graph to debugger modelproto
+  MS_LOG(INFO) << "Debugger::GetGraphProto is called";
   ModelProto model = GetDebuggerFuncGraphProto(graph_ptr);
   return model.graph();
 }
 
 void Debugger::SendGraphAndSuspend(const GraphProto &graph_proto) {
+  MS_LOG(INFO) << "Debugger::SendGraphAndSuspend is called";
   if (SendMetadata(true)) {
     // send graph to Mindinsight server
     EventReply reply = grpc_client_->SendGraph(graph_proto);
@@ -522,6 +621,7 @@ void Debugger::SendGraphAndSuspend(const GraphProto &graph_proto) {
 
 bool Debugger::SendMetadata(bool version_check) {
   // prepare metadata
+  MS_LOG(INFO) << "Debugger::SendMetadata is called";
   std::string device_name = std::to_string(device_id_) + ":" + std::to_string(graph_ptr_->graph_id());
   Metadata metadata;
   metadata.set_device_name(device_name);
@@ -563,6 +663,7 @@ bool Debugger::SendMetadata(bool version_check) {
 }
 
 void Debugger::SendMultiGraphsAndSuspend(const std::list<GraphProto> &graph_proto_list) {
+  MS_LOG(INFO) << "Debugger::SendMultiGraphsAndSuspend is called";
   if (!SendMetadata(true)) {
     return;
   }
@@ -601,6 +702,7 @@ void Debugger::SendMultiGraphsAndSuspend(const std::list<GraphProto> &graph_prot
 
 void Debugger::CommandLoop() {
   // prepare metadata
+  MS_LOG(INFO) << " Debugger::CommandLoop() is called";
   std::string device_name = std::to_string(device_id_) + ":" + std::to_string(graph_ptr_->graph_id());
   Metadata metadata;
 
@@ -754,6 +856,7 @@ void Debugger::ProcessKViewCMD(const EventReply &reply) {
 }
 
 void AddTensorProtoInfo(TensorProto *tensor_item, const TensorProto &tensor) {
+  MS_LOG(INFO) << "AddTensorProtoInfo is called";
   tensor_item->set_node_name(tensor.node_name());
   tensor_item->set_slot(tensor.slot());
   tensor_item->set_iter(tensor.iter());
@@ -765,6 +868,7 @@ void AddTensorProtoInfo(TensorProto *tensor_item, const TensorProto &tensor) {
 
 void Debugger::SetWatchpoint(const ProtoVector<WatchNode> &nodes, const WatchCondition &condition, const int32_t id,
                              const ProtoVector<WatchCondition_Parameter> &parameters) {
+  MS_LOG(INFO) << "Debugger::SetWatchpoint is called";
   std::vector<std::tuple<std::string, bool>> check_node_list;
   std::vector<DebugServices::parameter_t> parameter_list;
 
@@ -781,9 +885,13 @@ void Debugger::SetWatchpoint(const ProtoVector<WatchNode> &nodes, const WatchCon
   debug_services_->AddWatchpoint(id, condition.condition(), condition.value(), check_node_list, parameter_list);
 }
 
-void Debugger::RemoveWatchpoint(const int32_t id) { debug_services_->RemoveWatchpoint(id); }
+void Debugger::RemoveWatchpoint(const int32_t id) {
+  MS_LOG(INFO) << "Debugger::RemoveWatchpoint is called";
+  debug_services_->RemoveWatchpoint(id);
+}
 
 std::list<TensorProto> Debugger::LoadTensors(const ProtoVector<TensorProto> &tensors) const {
+  MS_LOG(INFO) << "Debugger::LoadTensors is called";
   std::vector<std::string> name;
   std::vector<std::string> ret_name;
   std::vector<char *> data_ptr;
@@ -836,6 +944,7 @@ std::list<TensorProto> Debugger::LoadTensors(const ProtoVector<TensorProto> &ten
 }
 
 void Debugger::Exit() {
+  MS_LOG(INFO) << "Debugger::Exit() is called";
   // clear resource before exit
   // debugger will notify main thread to exit because main thread can only exit at step boundary
   pipeline::ExecutorPy::DebugTerminate(true);
@@ -843,6 +952,7 @@ void Debugger::Exit() {
 
 std::list<WatchpointHit> Debugger::CheckWatchpoints(const std::string &watchnode, const CNodePtr &kernel,
                                                     bool recheck) {
+  MS_LOG(INFO) << "Debugger::CheckWatchpoints is called";
   std::vector<std::string> name;
   std::vector<std::string> slot;
   std::vector<int> condition;
@@ -894,6 +1004,7 @@ std::list<WatchpointHit> Debugger::CheckWatchpoints(const std::string &watchnode
 }
 
 void Debugger::SendWatchpoints(const std::list<WatchpointHit> &points) {
+  MS_LOG(INFO) << "Debugger::SendWatchpoints is called";
   // send info about watchpoint
   if (!points.empty()) {
     EventReply reply = grpc_client_->SendWatchpointHits(points);
@@ -906,29 +1017,48 @@ void Debugger::SendWatchpoints(const std::list<WatchpointHit> &points) {
 bool Debugger::DumpTensorToFile(const std::string &tensor_name, bool trans_flag, const std::string &filepath,
                                 const std::string &host_fmt, const std::vector<int64_t> &host_shape, TypeId host_type,
                                 TypeId device_type, const std::string &addr_format, size_t slot) const {
+  MS_LOG(INFO) << "Debugger::DumpTensorToFile is called";
   return debug_services_.get()->DumpTensorToFile(tensor_name, trans_flag, filepath, host_fmt, host_shape, host_type,
                                                  device_type, addr_format, slot);
 }
 
 bool Debugger::DebugServicesIsWatchPoint(const std::string &kernel_name, const CNodePtr &kernel) const {
+  MS_LOG(INFO) << "Debugger::DebugServicesIsWatchPoint is called";
   return debug_services_.get()->IsWatchPoint(kernel_name, kernel);
 }
 
-void Debugger::EmptyTensor() { debug_services_.get()->EmptyTensor(); }
+void Debugger::EmptyTensor() {
+  MS_LOG(INFO) << " Debugger::EmptyTensor() is called";
+  debug_services_.get()->EmptyTensor();
+}
 
-void Debugger::SetTensorLoaderIterNum(uint32_t iter_num) { debug_services_.get()->SetTensorLoaderIterNum(iter_num); }
+void Debugger::SetTensorLoaderIterNum(uint32_t iter_num) {
+  MS_LOG(INFO) << "Debugger::SetTensorLoaderIterNum is called";
+  debug_services_.get()->SetTensorLoaderIterNum(iter_num);
+}
 
-void Debugger::EmptyPrevTensor() { debug_services_.get()->EmptyPrevTensor(); }
+void Debugger::EmptyPrevTensor() {
+  MS_LOG(INFO) << "Debugger::EmptyPrevTensor() is called";
+  debug_services_.get()->EmptyPrevTensor();
+}
 
-uint32_t Debugger::GetTensorLoaderIterNum() const { return debug_services_.get()->GetTensorLoaderIterNum(); }
+uint32_t Debugger::GetTensorLoaderIterNum() const {
+  MS_LOG(INFO) << "Debugger::GetTensorLoaderIterNum() is called";
+  return debug_services_.get()->GetTensorLoaderIterNum();
+}
 
 bool Debugger::LoadNewTensor(const std::shared_ptr<TensorData> &tensor, bool keep_prev) {
+  MS_LOG(INFO) << "Debugger::LoadNewTensor is called";
   return debug_services_.get()->LoadNewTensor(tensor, keep_prev);
 }
 
-bool Debugger::debugger_enabled() const { return debugger_enabled_; }
+bool Debugger::debugger_enabled() const {
+  MS_LOG(INFO) << "Debugger::debugger_enabled() is called";
+  return debugger_enabled_;
+}
 
 DebuggerCommand GetCommand(const EventReply &reply) {
+  MS_LOG(INFO) << "DebuggerCommand GetCommand is called";
   DebuggerCommand cmd = DebuggerCommand::kUnknownCMD;
   switch (reply.cmd_case()) {
     case debugger::EventReply::CmdCase::kExit:
@@ -954,6 +1084,7 @@ DebuggerCommand GetCommand(const EventReply &reply) {
 }
 
 ProtoVector<WatchCondition_Parameter> GetParameters(const EventReply &reply) {
+  MS_LOG(INFO) << "GetParameters is called";
   if (!reply.has_set_cmd() || !reply.set_cmd().has_watch_condition()) {
     MS_LOG(ERROR) << "Error: Can not get Parameters from command. Returning default value: ProtoVector<Parameter>().";
     return ProtoVector<WatchCondition_Parameter>();
@@ -962,6 +1093,7 @@ ProtoVector<WatchCondition_Parameter> GetParameters(const EventReply &reply) {
 }
 
 ProtoVector<WatchNode> GetWatchnodes(const EventReply &reply) {
+  MS_LOG(INFO) << "GetWatchnodes is called";
   if (!reply.has_set_cmd()) {
     MS_LOG(ERROR) << "Error: Not SetCMD, can not get WatchNodes. Returning default value: ProtoVector<WatchNode>().";
     return ProtoVector<WatchNode>();
@@ -970,6 +1102,7 @@ ProtoVector<WatchNode> GetWatchnodes(const EventReply &reply) {
 }
 
 std::string GetRunLevel(const EventReply &reply) {
+  MS_LOG(INFO) << "GetRunLevel is called";
   if (!reply.has_run_cmd()) {
     MS_LOG(ERROR) << "Error: Not RunCMD, can not get RunLevel. Returning default value: "
                      "";
@@ -979,6 +1112,7 @@ std::string GetRunLevel(const EventReply &reply) {
 }
 
 std::string GetNodeName(const EventReply &reply) {
+  MS_LOG(INFO) << "GetNodeName is called";
   if (!reply.has_run_cmd()) {
     MS_LOG(ERROR) << "Error: Not RunCMD, can not get NodeName. Returning default value: "
                      "";
@@ -988,6 +1122,7 @@ std::string GetNodeName(const EventReply &reply) {
 }
 
 WatchCondition GetWatchcondition(const EventReply &reply) {
+  MS_LOG(INFO) << "GetWatchcondition is called";
   if (!reply.has_set_cmd() || !reply.set_cmd().has_watch_condition()) {
     MS_LOG(ERROR) << "Error: Can not get WatchCondition from command. Returning default value: WatchCondition().";
     return WatchCondition();
@@ -996,6 +1131,7 @@ WatchCondition GetWatchcondition(const EventReply &reply) {
 }
 
 int32_t GetWatchpointID(const EventReply &reply) {
+  MS_LOG(INFO) << "GetWatchpointID is called";
   if (!reply.has_set_cmd()) {
     MS_LOG(ERROR) << "Error: Not SetCMD, can not get Watchpoint ID. Returning default value: 0.";
     return 0;
@@ -1004,6 +1140,7 @@ int32_t GetWatchpointID(const EventReply &reply) {
 }
 
 bool GetWatchpointDelete(const EventReply &reply) {
+  MS_LOG(INFO) << "GetWatchpointDelete is called";
   if (!reply.has_set_cmd()) {
     MS_LOG(ERROR) << "Error: Not SetCMD, can not get Watchpoint delete flag. Returning default value: false.";
     return false;
@@ -1012,6 +1149,7 @@ bool GetWatchpointDelete(const EventReply &reply) {
 }
 
 ProtoVector<TensorProto> GetTensors(const EventReply &reply) {
+  MS_LOG(INFO) << "GetTensors is called";
   if (!reply.has_view_cmd()) {
     MS_LOG(ERROR) << "Error: Not ViewCMD, can not get Tensors. Returning default value: ProtoVector<TensorProto>().";
     return ProtoVector<TensorProto>();
@@ -1020,6 +1158,7 @@ ProtoVector<TensorProto> GetTensors(const EventReply &reply) {
 }
 
 std::string GetTensorFullName(const TensorProto &tensor) {
+  MS_LOG(INFO) << "GetTensorFullName is called";
   string node_name = tensor.node_name();
   if (tensor.truncate()) {
     // scopes in node name are separated by '/'
@@ -1030,31 +1169,47 @@ std::string GetTensorFullName(const TensorProto &tensor) {
   return node_name + ":" + tensor.slot() + (tensor.iter() == "" ? "" : ":" + tensor.iter());
 }
 
-bool GetMiVersionMatched(const EventReply &reply) { return reply.version_matched(); }
+bool GetMiVersionMatched(const EventReply &reply) {
+  MS_LOG(INFO) << "GetMiVersionMatched is called";
+  return reply.version_matched();
+}
 
-bool Debugger::partial_memory() const { return partial_memory_; }
+bool Debugger::partial_memory() const {
+  MS_LOG(INFO) << "Debugger::partial_memory() is called";
+  return partial_memory_;
+}
 
 void Debugger::SetCurNode(const std::string &cur_name) {
+  MS_LOG(INFO) << "Debugger::SetCurNode is called";
   // access lock for public method
   std::lock_guard<std::mutex> a_lock(access_lock_);
   cur_name_ = cur_name;
 }
 
-std::string Debugger::run_level() const { return run_level_; }
+std::string Debugger::run_level() const {
+  MS_LOG(INFO) << "Debugger::run_level() is called";
+  return run_level_;
+}
 
 void Debugger::SetStepNum(int32_t cur_num_step) {
   // access lock for public method
+  MS_LOG(INFO) << "Debugger::SetStepNum is called";
   std::lock_guard<std::mutex> a_lock(access_lock_);
   num_step_ = cur_num_step;
 }
 
-int32_t Debugger::step_num() const { return num_step_; }
+int32_t Debugger::step_num() const {
+  MS_LOG(INFO) << "Debugger::step_num() is called";
+  return num_step_;
+}
 
 uint64_t BytestoUInt64(const std::vector<char> &buffer) {
+  MS_LOG(INFO) << "BytestoUInt64 is called";
   return le64toh(*reinterpret_cast<const uint64_t *>(buffer.data()));
 }
 
 std::vector<std::string> Debugger::CheckOpOverflow() {
+  MS_LOG(INFO) << "Debugger::CheckOpOverflow() is called";
   std::vector<double> bin_list;
   std::vector<std::string> op_names;
   for (const auto &[graph_id, overflow_bin_path] : overflow_bin_path_) {
@@ -1134,9 +1289,13 @@ std::vector<std::string> Debugger::CheckOpOverflow() {
   return iter_op_names->second;
 }
 
-void Debugger::SetTrainingDone(bool training_done) { training_done_ = training_done; }
+void Debugger::SetTrainingDone(bool training_done) {
+  MS_LOG(INFO) << "Debugger::SetTrainingDone is called";
+  training_done_ = training_done;
+}
 
 bool Debugger::CheckPort(const std::string &port) const {
+  MS_LOG(INFO) << "Debugger::CheckPort is called";
   int num = 0;
   const int min_port_num = 1;
   const int max_port_num = 65535;
@@ -1154,6 +1313,7 @@ bool Debugger::CheckPort(const std::string &port) const {
 }
 
 bool Debugger::CheckIp(const std::string &host) const {
+  MS_LOG(INFO) << " Debugger::CheckIp is called";
   std::regex reg_ip(
     "(25[0-4]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[1-9])"
     "[.](25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])"
@@ -1164,9 +1324,13 @@ bool Debugger::CheckIp(const std::string &host) const {
   return std::regex_match(host_str, smat, reg_ip);
 }
 
-uint32_t Debugger::GetFirstRunGraphId() const { return rungraph_id_list_.front(); }
+uint32_t Debugger::GetFirstRunGraphId() const {
+  MS_LOG(INFO) << " Debugger::GetFirstRunGraphId() is called";
+  return rungraph_id_list_.front();
+}
 
 void Debugger::LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output_index) {
+  MS_LOG(INFO) << "  Debugger::LoadSingleAnfnode is called";
   MS_EXCEPTION_IF_NULL(anf_node);
   if (!anf_node->isa<Parameter>() && !anf_node->isa<ValueNode>()) {
     return;
@@ -1203,6 +1367,7 @@ void Debugger::LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output
 }
 
 void Debugger::LoadParametersAndConst() {
+  MS_LOG(INFO) << "  Debugger::LoadParametersAndConst() is called";
   if (!(debugger_enabled_ || CheckDebuggerDumpEnabled())) return;
   MS_EXCEPTION_IF_NULL(graph_ptr_);
   // load parameters
@@ -1221,6 +1386,7 @@ void Debugger::LoadParametersAndConst() {
 }
 
 void Debugger::LoadGraphOutputs() {
+  MS_LOG(INFO) << "  Debugger::LoadGraphOutputs() is called";
   if (!(debugger_enabled() && device_target_ == kAscendDevice)) return;
   MS_EXCEPTION_IF_NULL(graph_ptr_);
   const auto &apply_kernels = graph_ptr_->execution_order();
@@ -1260,6 +1426,7 @@ void Debugger::LoadGraphOutputs() {
 }
 
 void Debugger::UpdateStepNum(const session::KernelGraph *graph) {
+  MS_LOG(INFO) << "Debugger::UpdateStepNum is called";
   // update step number if we are processing the first graph (to support multigraph)
   if (device_target_ == kGPUDevice && (debugger_enabled_ || device::KernelRuntime::DumpDataEnabledIteration()) &&
       (graph->graph_id() == debugger_->GetFirstRunGraphId())) {
@@ -1270,10 +1437,12 @@ void Debugger::UpdateStepNum(const session::KernelGraph *graph) {
 }
 
 void Debugger::ClearCurrentData() {
+  MS_LOG(INFO) << "Debugger::ClearCurrentData() is called";
   if (device_target_ == kGPUDevice && (debugger_enabled_ || device::KernelRuntime::DumpDataEnabledIteration()))
     debug_services_->EmptyCurrentTensor();
 }
 bool Debugger::TensorExistsInCurrent(const std::string &tensor_name) {
+  MS_LOG(INFO) << "Debugger::TensorExistsInCurrent is called";
   return debug_services_->TensorExistsInCurrent(tensor_name);
 }
 
