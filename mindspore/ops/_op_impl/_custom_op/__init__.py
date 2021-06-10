@@ -33,3 +33,4 @@ from .fake_quant_perlayer import _fake_quant_per_layer_tbe
 from .fake_quant_perlayer_grad import _fake_quant_per_layer_grad_tbe
 from .minmax_update_perchannel import _minmax_update_perchannel_tbe
 from .minmax_update_perlayer import _minmax_update_perlayer_tbe
+from .dsd_impl import DSDMatmulimpl
