@@ -28,10 +28,9 @@
 #include "thread/core_affinity.h"
 
 namespace mindspore {
+constexpr int kDefaultSpinCount = 300000;
 constexpr int kDefaultFrequency = 1;
 constexpr float kMaxScale = 1.;
-
-enum ThreadType { kActorThread = 0, kKernelThread = 1 };
 
 // used in scenarios with unequal division of task
 // the parameters indicate the start and end coefficients
@@ -46,30 +45,56 @@ typedef struct Task {
   std::atomic_int status{THREAD_OK};  // return status, RET_OK
 } Task;
 
-typedef struct Worker {
-  std::thread thread;
-  std::atomic_int type{kActorThread};
-  std::atomic_bool active{false};
-  std::mutex mutex;
-  std::condition_variable cond_var;
-  Task *task{nullptr};
-  int task_id{0};
-  float lhs_scale{0.};
-  float rhs_scale{kMaxScale};
-  int frequency{kDefaultFrequency};
-  int spin{0};
-} Worker;
+class Worker {
+ public:
+  Worker() = default;
+  virtual ~Worker();
+  void StartThread();
+  void Active(Task *task, int task_id);
+  bool CheckIsAvaliable();
+
+  void set_frequency(int frequency) { frequency_ = frequency; }
+  int frequency() const { return frequency_; }
+
+  void set_scale(float lhs_scale, float rhs_scale) {
+    lhs_scale = lhs_scale_;
+    rhs_scale = rhs_scale_;
+  }
+  float lhs_scale() const { return lhs_scale_; }
+  float rhs_scale() const { return rhs_scale_; }
+
+  std::thread::id thread_id() { return thread_.get_id(); }
+
+ protected:
+  virtual void Run();
+  bool RunLocalKernelTask();
+  void YieldAndDeactive();
+  void WaitUntilActive();
+
+  std::thread thread_;
+  std::atomic_bool alive_{true};
+  std::atomic_bool running_{false};
+
+  std::mutex mutex_;
+  std::condition_variable cond_var_;
+
+  Task *task_{nullptr};
+  int task_id_{0};
+  float lhs_scale_{0.};
+  float rhs_scale_{kMaxScale};
+  int frequency_{kDefaultFrequency};
+  int spin_count_{0};
+};
 
 class ThreadPool {
  public:
   static ThreadPool *CreateThreadPool(size_t thread_num);
   virtual ~ThreadPool();
 
-  size_t thread_num() const { return thread_num_; }
+  size_t thread_num() const { return workers_.size(); }
 
   int SetCpuAffinity(const std::vector<int> &core_list);
   int SetCpuAffinity(BindMode bind_mode);
-
   int SetProcessAffinity(BindMode bind_mode) const;
 
   int ParallelLaunch(const Func &func, Content content, int task_num);
@@ -78,12 +103,8 @@ class ThreadPool {
   ThreadPool() = default;
 
   int CreateThreads(size_t thread_num);
-  void DestructThreads();
 
   int InitAffinityInfo();
-
-  virtual void ThreadAsyncRun(Worker *worker);
-  void KernelThreadRun(Worker *worker);
 
   void SyncRunTask(Task *task, int task_num) const;
 
@@ -94,13 +115,9 @@ class ThreadPool {
   Worker *CurrentWorker() const;
 
   std::mutex pool_mutex_;
-
-  std::vector<Worker *> workers_;
-  std::vector<Worker *> freelist_;
   std::atomic_bool alive_{true};
 
-  size_t inter_thread_num_{0};
-  size_t thread_num_{1};
+  std::vector<Worker *> workers_;
 
   CoreAffinity *affinity_{nullptr};
 };
