@@ -25,6 +25,14 @@
 #include "actor/actor.h"
 
 namespace mindspore {
+class ActorWorker : public Worker {
+ public:
+  void StartThread(std::queue<ActorReference> *actor_queue);
+
+ private:
+  void Run() override;
+};
+
 class InterThreadPool : public ThreadPool {
  public:
   // create ThreadPool that contains actor thread and kernel thread
