@@ -15,6 +15,7 @@
  */
 
 #include "nnacl/fp32_grad/convolution_grad_input.h"
+#include "nnacl/errorcode.h"
 #ifdef ENABLE_ARM
 #include <arm_neon.h>
 #endif
@@ -32,7 +33,7 @@ int ConvDwInputGrad(const float *dy, const float *w, float *dx, int start, int c
   int end = start + count;
 
   int j = start;
-  for (; j < (end - 4); j += 4) {
+  for (; j <= (end - 4); j += 4) {
     float *c = dx + j;
     const float *mat_b_0 = w + (j + 0) * k_spatial;
     const float *mat_b_1 = w + (j + 1) * k_spatial;
@@ -94,5 +95,5 @@ int ConvDwInputGrad(const float *dy, const float *w, float *dx, int start, int c
       }
     }
   }
-  return 0;
+  return NNACL_OK;
 }
