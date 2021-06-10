@@ -15,14 +15,17 @@
 import os
 import pytest
 
+print("****** test_retinaface_resnet50 0, LD_LIBRARY_PATH: {}".format(os.getenv("LD_LIBRARY_PATH")))
 from tests.st.model_zoo_tests import utils
+print("****** test_retinaface_resnet50 1, LD_LIBRARY_PATH: {}".format(os.getenv("LD_LIBRARY_PATH")))
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_single
 def test_retinaface_resnet50():
     cur_path = os.path.dirname(os.path.abspath(__file__))
+    print("LD_LIBRARY_PATH: {}".format(os.getenv("LD_LIBRARY_PATH")))
     model_path = "{}/../../../../model_zoo/official/cv".format(cur_path)
     model_name = "retinaface_resnet50"
     utils.copy_files(model_path, cur_path, model_name)

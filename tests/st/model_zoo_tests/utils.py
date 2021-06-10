@@ -10,7 +10,9 @@ import shutil
 import subprocess
 import time
 import re
+print("****** utils 0, LD_LIBRARY_PATH: {}".format(os.getenv("LD_LIBRARY_PATH")))
 from mindspore import log as logger
+print("****** utils 1, LD_LIBRARY_PATH: {}".format(os.getenv("LD_LIBRARY_PATH")))
 
 rank_table_path = "/home/workspace/mindspore_config/hccl/rank_table_8p.json"
 data_root = "/home/workspace/mindspore_dataset/"
@@ -20,6 +22,7 @@ geir_root = os.path.join(cur_path, "mindspore_geir")
 arm_main_path = os.path.join(cur_path, "mindir_310infer_exe")
 model_zoo_path = os.path.join(cur_path, "../../../model_zoo")
 
+print("****** utils 2, LD_LIBRARY_PATH: {}".format(os.getenv("LD_LIBRARY_PATH")))
 
 def copy_files(from_, to_, model_name):
     if not os.path.exists(os.path.join(from_, model_name)):
@@ -112,3 +115,6 @@ def parse_log_file(pattern, log_path):
         cmd = "cat {}".format(log_path)
         os.system(cmd)
     return value_list
+
+
+print("****** utils 3, LD_LIBRARY_PATH: {}".format(os.getenv("LD_LIBRARY_PATH")))
