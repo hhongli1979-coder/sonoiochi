@@ -60,7 +60,7 @@ Dataset used can refer to [paper](<https://ieeexplore.ieee.org/abstract/document
 
 # [Environment Requirements](#contents)
 
-- Hardware（Ascend）
+- Hardware（Ascend/CPU）
     - Prepare hardware environment with Ascend or GPU processor.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
