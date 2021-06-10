@@ -365,7 +365,7 @@ void RemoveNopNode(session::KernelGraph *const graph) {
           new_inputs.push_back(input);
           continue;
         }
-        constexpr auto kInputSize = 2;
+        const auto kInputSize = 2;
         if (cinput->inputs().size() == kInputSize) {
           new_inputs.push_back(cinput->input(1));
           need_update = true;
