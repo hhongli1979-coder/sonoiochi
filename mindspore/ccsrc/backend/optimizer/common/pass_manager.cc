@@ -55,7 +55,7 @@ bool PassManager::Run(const FuncGraphPtr &func_graph, const std::vector<PassPtr>
       if (pass->Run(func_graph)) {
         changed = true;
       }
-      constexpr auto kMicroSendUnit = 1000000;
+      const auto kMicroSendUnit = 1000000;
 #if defined(_WIN32) || defined(_WIN64)
       auto end_time = std::chrono::steady_clock::now();
       std::chrono::duration<double, std::ratio<1, kMicroSendUnit>> cost = end_time - start_time;

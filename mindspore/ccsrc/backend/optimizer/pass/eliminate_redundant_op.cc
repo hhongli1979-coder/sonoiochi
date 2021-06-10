@@ -103,7 +103,7 @@ const AnfNodePtr ProcessMatchedNodes(const FuncGraphPtr &func_graph, const CNode
   }
 
   // when no depend node and no node used more than once, no need to rebuild the pass nodes
-  constexpr size_t kOffset = 2;
+  const size_t kOffset = 2;
   if (!has_depend_node) {
     return prev_cnode->input(1);
   } else if (!has_node_used_more_than_once) {
