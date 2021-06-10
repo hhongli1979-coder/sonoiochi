@@ -15,8 +15,8 @@
 """Transformer for training."""
 import numpy as np
 
-import mindspore.nn as nn
 from mindspore.common.initializer import initializer
+import mindspore.nn as nn
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops import composite as C
@@ -25,6 +25,10 @@ from mindspore.common.parameter import Parameter
 from mindspore.common import dtype as mstype
 from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
 from mindspore.communication.management import get_group_size
+from mindspore.ops import operations as P
+from mindspore.ops import functional as F
+from mindspore.ops import composite as C
+from mindspore.common.tensor import Tensor
 from mindspore.context import ParallelMode
 from mindspore import context
 
@@ -284,6 +288,7 @@ class TransformerTrainOneStepWithLossScaleCell(nn.TrainOneStepWithLossScaleCell)
         ret = (loss, cond, scaling_sens)
         return F.depend(ret, succ)
 
+
 cast = P.Cast()
 add_grads = C.MultitypeFuncGraph("add_grads")
 
@@ -384,23 +389,28 @@ class TransformerTrainAccumulationAllReducePostWithLossScaleCell(nn.Cell):
             self.loss_scale = Parameter(Tensor(scale_update_cell.get_loss_scale(), dtype=mstype.float32))
 
     def construct(self,
-                  input_ids,
-                  input_mask,
-                  token_type_id,
-                  next_sentence_labels,
-                  masked_lm_positions,
-                  masked_lm_ids,
-                  masked_lm_weights,
+                  source_eos_ids,
+                  source_eos_mask,
+                  target_sos_ids,
+                  target_sos_mask,
+                  target_eos_ids,
+                  target_eos_mask,
                   sens=None):
         """Defines the computation performed."""
+        source_ids = source_eos_ids
+        source_mask = source_eos_mask
+        target_ids = target_sos_ids
+        target_mask = target_sos_mask
+        label_ids = target_eos_ids
+        label_weights = target_eos_mask
+
         weights = self.weights
-        loss = self.network(input_ids,
-                            input_mask,
-                            token_type_id,
-                            next_sentence_labels,
-                            masked_lm_positions,
-                            masked_lm_ids,
-                            masked_lm_weights)
+        loss = self.network(source_ids,
+                            source_mask,
+                            target_ids,
+                            target_mask,
+                            label_ids,
+                            label_weights)
         if sens is None:
             scaling_sens = self.loss_scale
         else:
@@ -417,13 +427,12 @@ class TransformerTrainAccumulationAllReducePostWithLossScaleCell(nn.Cell):
         mean_loss = self.accu_loss / self.local_step
         is_accu_step = self.not_equal(self.local_step, self.accumulation_steps)
 
-        grads = self.grad(self.network, weights)(input_ids,
-                                                 input_mask,
-                                                 token_type_id,
-                                                 next_sentence_labels,
-                                                 masked_lm_positions,
-                                                 masked_lm_ids,
-                                                 masked_lm_weights,
+        grads = self.grad(self.network, weights)(source_ids,
+                                                 source_mask,
+                                                 target_ids,
+                                                 target_mask,
+                                                 label_ids,
+                                                 label_weights,
                                                  self.cast(scaling_sens,
                                                            mstype.float32))
 
