@@ -34,7 +34,7 @@ int ConvDwInputGradFp16(const float16_t *dy, const float16_t *w, float16_t *dx, 
   int end = start + count;
 
   int j = start;
-  for (; j <= (end - 4); j += 4) {
+  for (; j <= (end - C4NUM); j += C4NUM) {
     float16_t *c = dx + j;
     const float16_t *mat_b_0 = w + (j + 0) * k_spatial;
     const float16_t *mat_b_1 = w + (j + 1) * k_spatial;
