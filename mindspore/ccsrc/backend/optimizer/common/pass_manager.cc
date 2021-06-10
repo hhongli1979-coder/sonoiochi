@@ -107,7 +107,7 @@ bool PassManager::RunPass(const FuncGraphPtr &func_graph, size_t pass_id, const 
   (void)gettimeofday(&start_time, nullptr);
 #endif
   bool changed = pass->Run(func_graph);
-  constexpr auto kMicroSendUnit = 1000000;
+  const auto kMicroSendUnit = 1000000;
 #if defined(_WIN32) || defined(_WIN64)
   auto end_time = std::chrono::steady_clock::now();
   std::chrono::duration<double, std::ratio<1, kMicroSendUnit>> cost = end_time - start_time;
