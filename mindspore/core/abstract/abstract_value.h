@@ -169,6 +169,38 @@ class AbstractError : public AbstractBase {
   const AnfNodePtr node_;
 };
 
+class AbstractException : public AbstractBase {
+ public:
+  AbstractException() {}
+  ~AbstractException() override = default;
+  MS_DECLARE_PARENT(AbstractException, AbstractBase)
+
+  TypePtr BuildType() const override { return std::make_shared<Problem>(); }
+  AbstractBasePtr Broaden(uint8_t config = 0) const override { return Clone(); }
+  AbstractBasePtr Clone() const override { return std::make_shared<AbstractException>(); }
+  std::string ToString() const override;
+  std::string ExceptionInfo(const AbstractBasePtr &abstract1, const AbstractBasePtr &abstract2) const;
+
+  void SetTypes(const std::vector<TypePtr> &types) {
+    exception_type_ = TypeError;
+    types_ = types;
+  }
+  void SetShapes(const std::vector<BaseShapePtr> &shapes) {
+    exception_type_ = ValueError;
+    shapes_ = shapes;
+  }
+
+  ExceptionType GetExceptionType() const { return exception_type_; }
+  std::vector<TypePtr> GetTypes() const { return types_; }
+  std::vector<BaseShapePtr> GetShapes() const { return shapes_; }
+
+ private:
+  ExceptionType exception_type_{MismatchError};
+  std::vector<TypePtr> types_;
+  std::vector<BaseShapePtr> shapes_;
+};
+using AbstractExceptionPtr = std::shared_ptr<AbstractException>;
+
 class Evaluator;
 using EvaluatorPtr = std::shared_ptr<Evaluator>;
 class AnalysisEngine;

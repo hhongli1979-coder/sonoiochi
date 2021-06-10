@@ -50,7 +50,10 @@ bool IsIntermediateAbstract(const AbstractBasePtr &arg_spec) {
 AbstractBasePtr IntermediateJoin(const AbstractBasePtr &arg1, const AbstractBasePtr &arg2) {
   if (dyn_cast<AbstractScalar>(arg1) && dyn_cast<AbstractScalar>(arg2)) {
     auto abstract = arg1->Join(arg2);
-    MS_EXCEPTION_IF_NULL(abstract);
+    if (abstract->isa<AbstractException>()) {
+      auto exception = abstract->cast<AbstractExceptionPtr>();
+      MS_EXCEPTION(exception->GetExceptionType()) << exception->ExceptionInfo(arg1, arg2);
+    }
     return abstract;
   }
   return nullptr;
@@ -692,12 +695,15 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<Evalua
       auto eval_abstract = eval_result->abstract();
       MS_EXCEPTION_IF_NULL(eval_abstract);
 
-      if (last_abstract != nullptr && eval_abstract->Join(last_abstract) == nullptr) {
-        auto node = out_conf->node();
-        MS_LOG(EXCEPTION) << "Abstracts cannot be joined! Please check the data type of node : " << node->DebugString()
-                          << ".\nThe current evaluator is " << eval->ToString() << " with abstract "
-                          << eval_abstract->ToString() << ", and the previous evaluator is " << last_eval->ToString()
-                          << " with abstract " << last_abstract->ToString() << trace::DumpSourceLines(node);
+      if (last_abstract != nullptr) {
+        auto abs = eval_abstract->Join(last_abstract);
+        if (abs->isa<AbstractException>()) {
+          auto exception = abs->cast<AbstractExceptionPtr>();
+          MS_EXCEPTION(exception->GetExceptionType())
+            << "The return values of different branches do not match: "
+            << exception->ExceptionInfo(eval_abstract, last_abstract)
+            << ". Please check the node: " << out_conf->node()->DebugString(2);
+        }
       } else {
         last_abstract = eval_abstract;
         last_eval = eval;

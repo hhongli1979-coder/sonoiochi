@@ -69,7 +69,13 @@ AbstractBasePtr InferImplEnvGetItem(const AnalysisEnginePtr &, const PrimitivePt
   auto key_value_track = key_value_ptr->cast<SymbolicKeyInstancePtr>();
   auto expected = key_value_track->abstract();
   MS_EXCEPTION_IF_NULL(expected);
-  (void)expected->Join(dflt);
+  auto abs = expected->Join(dflt);
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<AbstractException>()) {
+    auto exception = abs->cast<AbstractExceptionPtr>();
+    MS_EXCEPTION(exception->GetExceptionType())
+      << "An error occurred while inferring EnvGetItem: " << exception->ExceptionInfo(expected, dflt);
+  }
   return expected;
 }
 

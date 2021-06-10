@@ -549,7 +549,12 @@ EvalResultPtr VirtualEvaluator::Eval(AnalysisEnginePtr, const AbstractBasePtrLis
   // Check each parameter and argument match;
   for (std::size_t i = 0; i < args_spec_list.size(); i++) {
     MS_EXCEPTION_IF_NULL(args_spec_list[i]);
-    (void)args_spec_list[i]->Join(args_spec_list_[i]);
+    auto abs = args_spec_list[i]->Join(args_spec_list_[i]);
+    if (abs->isa<AbstractException>()) {
+      auto exception = abs->cast<AbstractExceptionPtr>();
+      MS_EXCEPTION(exception->GetExceptionType()) << "Unable to match parameters and arguments: "
+                                                  << exception->ExceptionInfo(args_spec_list[i], args_spec_list_[i]);
+    }
   }
   return std::make_shared<EvalResult>(output_, std::make_shared<AttrValueMap>());
 }

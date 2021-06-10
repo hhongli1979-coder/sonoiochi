@@ -64,7 +64,8 @@ enum ExceptionType {
   TypeError,
   KeyError,
   AttributeError,
-  NameError
+  NameError,
+  MismatchError
 };
 
 struct LocationInfo {

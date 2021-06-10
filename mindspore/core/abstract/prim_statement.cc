@@ -52,7 +52,14 @@ AbstractBasePtr InferImplSwitch(const AnalysisEnginePtr &, const PrimitivePtr &p
   // for tensor as condition, keeps both true and false branch.
   if (v->isa<AnyValue>() || cond->isa<AbstractTensor>()) {
     MS_EXCEPTION_IF_NULL(tb);
-    return tb->Join(fb);
+    auto abs = tb->Join(fb);
+    MS_EXCEPTION_IF_NULL(abs);
+    if (abs->isa<AbstractException>()) {
+      auto exception = abs->cast<AbstractExceptionPtr>();
+      MS_EXCEPTION(exception->GetExceptionType())
+        << "An error occurred while inferring Switch: " << exception->ExceptionInfo(tb, fb);
+    }
+    return abs;
   }
 
   if (v->isa<Scalar>()) {
@@ -107,7 +114,14 @@ AbstractBasePtr InferImplSwitchLayer(const AnalysisEnginePtr &, const PrimitiveP
     return std::make_shared<AbstractFuncUnion>(func_list);
   }
   for (size_t i = 1; i < branches.size(); i++) {
-    b = b->Join(branches[i]);
+    auto abs = b->Join(branches[i]);
+    MS_EXCEPTION_IF_NULL(abs);
+    if (abs->isa<AbstractException>()) {
+      auto exception = abs->cast<AbstractExceptionPtr>();
+      MS_EXCEPTION(exception->GetExceptionType())
+        << "An error occurred while inferring Switch: " << exception->ExceptionInfo(b, branches[i]);
+    }
+    b = abs;
   }
   return b;
 }

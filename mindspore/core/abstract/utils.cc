@@ -115,8 +115,7 @@ ShapePtr ShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) {
     if (shape2->shape().size() == 1 && shape2->shape()[0] == 1 && shape1->shape().size() == 0) {
       return shape2;
     }
-    MS_EXCEPTION(ValueError) << "Unsupported shape join. shape1 = " << shape1->ToString()
-                             << ", shape2 = " << shape2->ToString();
+    return nullptr;
   }
   ShapeVector dims;
   bool has_dynamic_shape = false;
@@ -147,8 +146,13 @@ AbstractBasePtr AbstractJoin(const AbstractBasePtrList &args_spec_list) {
   MS_EXCEPTION_IF_NULL(arg_spec_tmp);
   for (const auto &arg_spec : args_spec_list) {
     MS_EXCEPTION_IF_NULL(arg_spec);
-    arg_spec_tmp = arg_spec_tmp->Join(arg_spec);
-    MS_EXCEPTION_IF_NULL(arg_spec_tmp);
+    auto arg_spec_join = arg_spec_tmp->Join(arg_spec);
+    MS_EXCEPTION_IF_NULL(arg_spec_join);
+    if (arg_spec_join->isa<AbstractException>()) {
+      auto exception = arg_spec_join->cast<AbstractExceptionPtr>();
+      MS_EXCEPTION(exception->GetExceptionType()) << exception->ExceptionInfo(arg_spec_tmp, arg_spec);
+    }
+    arg_spec_tmp = arg_spec_join;
   }
   return arg_spec_tmp;
 }
@@ -164,6 +168,10 @@ AbstractBasePtrList AbstractJoin(const AbstractBasePtrList &spec1, const Abstrac
     MS_EXCEPTION_IF_NULL(spec1[i]);
     auto joined_elem = spec1[i]->Join(spec2[i]);
     MS_EXCEPTION_IF_NULL(joined_elem);
+    if (joined_elem->isa<AbstractException>()) {
+      auto exception = joined_elem->cast<AbstractExceptionPtr>();
+      MS_EXCEPTION(exception->GetExceptionType()) << exception->ExceptionInfo(spec1[i], spec2[i]);
+    }
     if (joined_elem != spec1[i]) {
       changes = true;
     }

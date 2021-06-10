@@ -321,7 +321,13 @@ AbstractBasePtr InferImplListReduce(const AnalysisEnginePtr &engine, const Primi
   auto result2 = engine->Execute(fn, {dflt, list_type});
   MS_EXCEPTION_IF_NULL(result1->abstract());
   MS_EXCEPTION_IF_NULL(result2->abstract());
-  return result1->abstract()->Join(result2->abstract());
+  auto abs = result1->abstract()->Join(result2->abstract());
+  if (abs->isa<AbstractException>()) {
+    auto exception = abs->cast<AbstractExceptionPtr>();
+    MS_EXCEPTION(exception->GetExceptionType()) << "An error occurred while inferring ListReduce: "
+                                                << exception->ExceptionInfo(result1->abstract(), result2->abstract());
+  }
+  return abs;
 }
 
 AbstractBasePtr InferImplTupleReversed(const AnalysisEnginePtr &, const PrimitivePtr &primitive,

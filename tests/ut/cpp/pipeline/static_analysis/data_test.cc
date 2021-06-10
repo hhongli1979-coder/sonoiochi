@@ -172,7 +172,11 @@ TEST_F(TestData, test_join) {
   std::vector<AbstractBasePtr> xx = {s1, s2};
   AbstractListPtr l1 = std::make_shared<AbstractList>(xx);
   AbstractListPtr l2 = std::make_shared<AbstractList>(xx);
-  l1->Join(l2);
+  auto abs = l1->Join(l2);
+  if (abs->isa<AbstractException>()) {
+    auto exception = abs->cast<AbstractExceptionPtr>();
+    MS_EXCEPTION(exception->GetExceptionType()) << exception->ExceptionInfo(l1, l2);
+  }
 }
 
 TEST_F(TestData, test_broaden) {

@@ -23,6 +23,7 @@
 #include "utils/symbolic.h"
 #include "abstract/utils.h"
 #include "utils/ms_context.h"
+#include "utils/trace_base.h"
 
 namespace mindspore {
 namespace abstract {
@@ -118,8 +119,9 @@ AbstractBasePtr AbstractScalar::Join(const AbstractBasePtr &other) {
   auto value_other = other->GetTypeTrack();
   MS_EXCEPTION_IF_NULL(value_other);
   if (res_type == kAnyType) {
-    MS_LOG(ERROR) << "Type join failed, type1 = " << value_self->ToString() << ", type2 = " << value_other->ToString();
-    return nullptr;
+    auto exception = std::make_shared<AbstractException>();
+    exception->SetTypes({GetTypeTrack(), other->GetTypeTrack()});
+    return exception;
   }
   ValuePtr res_value = ValueJoin(value_self, value_other);
   if (res_value == value_self) {
@@ -183,11 +185,45 @@ std::string AbstractError::ToString() const {
   return buffer.str();
 }
 
+std::string AbstractException::ToString() const {
+  std::ostringstream buffer;
+  buffer << type_name() << "(";
+  if (exception_type_ == TypeError) {
+    buffer << "TypeError";
+  } else if (exception_type_ == ValueError) {
+    buffer << "ValueError";
+  } else {
+    buffer << "MismatchError";
+  }
+  buffer << ")";
+  return buffer.str();
+}
+
+std::string AbstractException::ExceptionInfo(const AbstractBasePtr &abstract1, const AbstractBasePtr &abstract2) const {
+  MS_EXCEPTION_IF_NULL(abstract1);
+  MS_EXCEPTION_IF_NULL(abstract2);
+  std::ostringstream oss;
+  if (exception_type_ == TypeError && types_.size() == 2) {
+    MS_EXCEPTION_IF_NULL(types_[0]);
+    MS_EXCEPTION_IF_NULL(types_[1]);
+    oss << "Type join failed, type1 = " << types_[0]->ToString() << ", type2 = " << types_[1]->ToString();
+  } else if (exception_type_ == ValueError && shapes_.size() == 2) {
+    MS_EXCEPTION_IF_NULL(shapes_[0]);
+    MS_EXCEPTION_IF_NULL(shapes_[1]);
+    oss << "Shape join failed, shape1 = " << shapes_[0]->ToString() << ", shape2 = " << shapes_[1]->ToString();
+  } else {
+    oss << "Join failed as type mismatch";
+  }
+  oss << ". For more details, please refer to the FAQ at https://www.mindspore.cn. abstract1 = "
+      << abstract1->ToString() << ", abstract2 = " << abstract2->ToString();
+  return oss.str();
+}
+
 AbstractBasePtr AbstractFunction::Join(const AbstractBasePtr &other) {
   MS_EXCEPTION_IF_NULL(other);
   auto other_func = dyn_cast<AbstractFunction>(other);
   if (other_func == nullptr) {
-    MS_LOG(EXCEPTION) << "Join failed as type mismatch, this: " << ToString() << ", other: " << other->ToString();
+    return std::make_shared<AbstractException>();
   }
   return Join(other_func);
 }
@@ -281,7 +317,7 @@ AbstractBasePtr AbstractSequeue::ElementsJoin(const AbstractBasePtr &other) {
   MS_EXCEPTION_IF_NULL(other);
   auto other_sequeue = dyn_cast<T>(other);
   if (other_sequeue == nullptr) {
-    MS_LOG(EXCEPTION) << "Join failed as type mismatch, this: " << ToString() << ", other: " << other->ToString();
+    return std::make_shared<AbstractException>();
   }
   auto joined_list = AbstractJoin(elements_, other_sequeue->elements_);
   bool changes = false;
@@ -475,23 +511,37 @@ AbstractBasePtr AbstractTensor::Join(const AbstractBasePtr &other) {
     auto other_undetermined_tensor = dyn_cast<AbstractUndetermined>(other);
     MS_EXCEPTION_IF_NULL(other_undetermined_tensor);
     auto element = element_->Join(other_undetermined_tensor->element());
-    if (element == nullptr) {
-      return nullptr;
+    MS_EXCEPTION_IF_NULL(element);
+    if (element->isa<AbstractException>()) {
+      return element;
     }
-    return std::make_shared<AbstractUndetermined>(element, ShapeJoin(shape(), other_undetermined_tensor->shape()));
+    auto res_shape = ShapeJoin(shape(), other_undetermined_tensor->shape());
+    if (res_shape == nullptr) {
+      auto except = std::make_shared<AbstractException>();
+      except->SetShapes({shape(), other_undetermined_tensor->shape()});
+      return except;
+    }
+    return std::make_shared<AbstractUndetermined>(element, res_shape);
   }
   auto other_tensor = dyn_cast<AbstractTensor>(other);
   if (other_tensor == nullptr) {
-    MS_LOG(EXCEPTION) << "Join failed as type mismatch, this: " << ToString() << ", other: " << other->ToString();
+    return std::make_shared<AbstractException>();
   }
   if (*this == *other) {
     return shared_from_base<AbstractBase>();
   }
   auto element = element_->Join(other_tensor->element_);
-  if (element == nullptr) {
-    return nullptr;
+  MS_EXCEPTION_IF_NULL(element);
+  if (element->isa<AbstractException>()) {
+    return element;
   }
-  return std::make_shared<AbstractTensor>(element, ShapeJoin(this->shape(), other_tensor->shape()));
+  auto res_shape = ShapeJoin(shape(), other_tensor->shape());
+  if (res_shape == nullptr) {
+    auto except = std::make_shared<AbstractException>();
+    except->SetShapes({shape(), other_tensor->shape()});
+    return except;
+  }
+  return std::make_shared<AbstractTensor>(element, res_shape);
 }
 
 bool AbstractTensor::equal_to(const AbstractTensor &other) const {
@@ -826,9 +876,13 @@ AbstractBasePtr AbstractJTagged::Join(const AbstractBasePtr &other) {
   MS_EXCEPTION_IF_NULL(other);
   auto other_jtagged = dyn_cast<AbstractJTagged>(other);
   if (other_jtagged == nullptr) {
-    MS_LOG(EXCEPTION) << "Join failed as type mismatch, this: " << ToString() << ", other: " << other->ToString();
+    return std::make_shared<AbstractException>();
   }
   auto joined_elem = element_->Join(other_jtagged->element_);
+  MS_EXCEPTION_IF_NULL(joined_elem);
+  if (joined_elem->isa<AbstractException>()) {
+    return joined_elem;
+  }
   return std::make_shared<AbstractJTagged>(joined_elem);
 }
 
@@ -903,19 +957,32 @@ AbstractBasePtr AbstractRef::Join(const AbstractBasePtr &other) {
   MS_EXCEPTION_IF_NULL(other);
   auto other_ref = other->cast<AbstractRefPtr>();
   if (other_ref == nullptr) {
-    auto join_abs = AbstractTensor::Join(other);
-    MS_EXCEPTION_IF_NULL(join_abs);
-    return join_abs->cast<AbstractTensorPtr>();
+    auto joined_abstract = AbstractTensor::Join(other);
+    MS_EXCEPTION_IF_NULL(joined_abstract);
+    if (joined_abstract->isa<AbstractException>()) {
+      return joined_abstract;
+    }
+    return joined_abstract->cast<AbstractTensorPtr>();
   }
   MS_EXCEPTION_IF_NULL(ref_key_);
   MS_EXCEPTION_IF_NULL(other_ref->ref_key_);
   if ((*this == *other) && (*ref_key_ == *other_ref->ref_key_)) {
     return shared_from_base<AbstractBase>();
   }
+
   auto ref_key = ref_key_->Join(other_ref->ref_key_);
+  MS_EXCEPTION_IF_NULL(ref_key);
+  if (ref_key->isa<AbstractException>()) {
+    return ref_key;
+  }
   auto joined_abs_tensor = other_ref->ref();
   MS_EXCEPTION_IF_NULL(joined_abs_tensor);
-  auto ref = AbstractTensor::Join(joined_abs_tensor);
+  auto joined_ref = AbstractTensor::Join(joined_abs_tensor);
+  MS_EXCEPTION_IF_NULL(joined_ref);
+  if (joined_ref->isa<AbstractException>()) {
+    return joined_ref;
+  }
+  auto ref = joined_ref->cast<AbstractTensorPtr>();
   MS_EXCEPTION_IF_NULL(ref);
   auto ref_tensor = ref->cast<AbstractTensorPtr>();
   MS_EXCEPTION_IF_NULL(ref_tensor);
@@ -1331,12 +1398,9 @@ AbstractBasePtr AbstractUMonad::Join(const AbstractBasePtr &other) {
   if (other->isa<AbstractUMonad>()) {
     return shared_from_base<AbstractBase>();
   }
-  auto this_type = GetTypeTrack();
-  auto other_type = other->GetTypeTrack();
-  MS_EXCEPTION_IF_NULL(this_type);
-  MS_EXCEPTION_IF_NULL(other);
-  MS_EXCEPTION(TypeError) << "Type join failed, type1 = " << this_type->ToString()
-                          << ", type2 = " << other_type->ToString();
+  auto exception = std::make_shared<AbstractException>();
+  exception->SetTypes({GetTypeTrack(), other->GetTypeTrack()});
+  return exception;
 }
 
 bool AbstractUMonad::operator==(const AbstractUMonad &) const { return true; }
@@ -1353,12 +1417,9 @@ AbstractBasePtr AbstractIOMonad::Join(const AbstractBasePtr &other) {
   if (other->isa<AbstractIOMonad>()) {
     return shared_from_base<AbstractBase>();
   }
-  auto this_type = GetTypeTrack();
-  auto other_type = other->GetTypeTrack();
-  MS_EXCEPTION_IF_NULL(this_type);
-  MS_EXCEPTION_IF_NULL(other);
-  MS_EXCEPTION(TypeError) << "Type join failed, type1 = " << this_type->ToString()
-                          << ", type2 = " << other_type->ToString();
+  auto exception = std::make_shared<AbstractException>();
+  exception->SetTypes({GetTypeTrack(), other->GetTypeTrack()});
+  return exception;
 }
 
 bool AbstractIOMonad::operator==(const AbstractIOMonad &) const { return true; }
