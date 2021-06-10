@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,10 +14,18 @@
  * limitations under the License.
  */
 
-#include "profiler/device/ascend/profiling_context.h"
+#include "backend/kernel_compiler/gpu/nn/resize_bilinear_grad_gpu_kernel.h"
 
 namespace mindspore {
-namespace profiler {
-namespace ascend {}
-}  // namespace profiler
+namespace kernel {
+MS_REG_GPU_KERNEL_ONE(
+  ResizeBilinearGrad,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+  ResizeBilinearGradGpuKernel, float)
+
+MS_REG_GPU_KERNEL_ONE(
+  ResizeBilinearGrad,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+  ResizeBilinearGradGpuKernel, half)
+}  // namespace kernel
 }  // namespace mindspore

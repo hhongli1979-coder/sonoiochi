@@ -275,11 +275,10 @@ int Convolution1x1FP16CPUKernel::Run() {
 }
 
 int Convolution1x1FP16CPUKernel::Eval() {
-  InnerKernel::Eval();
   if (is_trainable()) {
     is_repack_ = true;
   }
-  return RET_OK;
+  return InnerKernel::Eval();
 }
 
 }  // namespace mindspore::kernel

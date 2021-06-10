@@ -244,7 +244,6 @@ void TrainSession::FreeRestoreTensors() {
 bool TrainSession::IsLossTensor(Tensor *tensor) {
   MS_ASSERT(tensor != nullptr);
   auto t_n = tensor->tensor_name();
-  // return ((t_n.find(get_loss_name()) != std::string::npos) && !(t_n.find(kGradName) != std::string::npos));
   return (t_n.find(get_loss_name()) != std::string::npos);
 }
 
