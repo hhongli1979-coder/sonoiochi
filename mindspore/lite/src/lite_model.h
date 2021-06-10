@@ -26,6 +26,7 @@
 #include "src/common/common.h"
 #include "src/common/log_adapter.h"
 #include "src/common/version_manager.h"
+#include "crypto/crypto.h"
 #ifdef ENABLE_V0
 #include "schema/model_v0_generated.h"
 #endif
@@ -251,7 +252,8 @@ class LiteModel : public Model {
   std::vector<char *> attr_tensor_bufs_;
 };
 
-Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf);
+Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf, const unsigned char *dec_key = nullptr,
+                        const size_t key_len = 0, const std::string &dec_mode = std::string("AES-GCM"));
 }  // namespace lite
 }  // namespace mindspore
 

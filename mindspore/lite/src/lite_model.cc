@@ -377,32 +377,61 @@ namespace {
 constexpr size_t kMaxModelBufferSize = static_cast<size_t>(1024) * 1024 * 1024 * 2;
 }
 
-Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf) {
+Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf, const unsigned char *dec_key,
+                        const size_t key_len, const std::string &dec_mode) {
   if (model_buf == nullptr) {
     MS_LOG(ERROR) << "The model buf is nullptr";
     return nullptr;
   }
+
   auto *model = new (std::nothrow) LiteModel();
   if (model == nullptr) {
     MS_LOG(ERROR) << "new model fail!";
     return nullptr;
   }
-  if (take_buf) {
-    model->buf = const_cast<char *>(model_buf);
+
+  if (dec_key == nullptr) {
+    if (take_buf) {
+      model->buf = const_cast<char *>(model_buf);
+    } else {
+      if (size == 0 || size > kMaxModelBufferSize) {
+        MS_LOG(ERROR) << "Input model buffer size invalid, require (0, 2GB].";
+        delete (model);
+        return nullptr;
+      }
+      model->buf = reinterpret_cast<char *>(malloc(size));
+      if (model->buf == nullptr) {
+        MS_LOG(ERROR) << "new inner model buf fail!";
+        delete (model);
+        return nullptr;
+      }
+      memcpy(model->buf, model_buf, size);
+    }
   } else {
-    if (size == 0 || size > kMaxModelBufferSize) {
-      MS_LOG(ERROR) << "Input model buffer size invalid, require (0, 2GB].";
-      delete (model);
-      return nullptr;
+    size_t decrypt_model_size;
+    auto decrypt_model = mindspore::Decrypt(&decrypt_model_size, reinterpret_cast<const unsigned char *>(model_buf),
+                                            size, dec_key, key_len, dec_mode);
+    if (take_buf) {
+      model->buf = reinterpret_cast<char *>(decrypt_model);
+    } else {
+      if (decrypt_model_size == 0 || decrypt_model_size > kMaxModelBufferSize) {
+        MS_LOG(ERROR) << "Input model buffer size invalid, require (0, 2GB].";
+        delete (model);
+        delete[] decrypt_model;
+        return nullptr;
+      }
+      model->buf = reinterpret_cast<char *>(malloc(decrypt_model_size));
+      if (model->buf == nullptr) {
+        MS_LOG(ERROR) << "new inner model buf fail!";
+        delete (model);
+        delete[] decrypt_model;
+        return nullptr;
+      }
+      memcpy(model->buf, decrypt_model, decrypt_model_size);
+      delete[] decrypt_model;
     }
-    model->buf = reinterpret_cast<char *>(malloc(size));
-    if (model->buf == nullptr) {
-      MS_LOG(ERROR) << "new inner model buf fail!";
-      delete (model);
-      return nullptr;
-    }
-    memcpy(model->buf, model_buf, size);
   }
+
   model->buf_size_ = size;
   auto status = model->ConstructModel();
   if (status != RET_OK) {
