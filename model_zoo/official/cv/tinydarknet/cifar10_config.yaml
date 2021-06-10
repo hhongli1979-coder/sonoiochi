@@ -1,0 +1,53 @@
+# Builtin Configurations(DO NOT CHANGE THESE CONFIGURATIONS unless you know exactly what you are doing)
+enable_modelarts: False
+# Url for modelarts
+data_url: ""
+train_url: ""
+checkpoint_url: ""
+# Path for local
+data_path: "/cache/data"
+output_path: "/cache/train"
+load_path: "/cache/checkpoint_path"
+device_target: "Ascend"
+enable_profiling: False
+
+modelarts_dataset_unzip_name: ''
+# ==============================================================================
+# Training options
+num_classes: 10
+learning_rate: 0.002
+buffer_size: 1000
+image_height: 227
+image_width: 227
+save_checkpoint_steps: 1562
+onnx_filename: 'tinydarknet.onnx'
+air_filename: 'tinydarknet.air'
+
+dataset : "cifar10"
+class_num: 10
+batch_size: 32
+loss_scale: 1024
+momentum: 0.9
+weight_decay: 0.0001
+epoch_size: 120
+pretrain_epoch_size: 0
+save_checkpoint: True
+save_checkpoint_epochs: 1
+keep_checkpoint_max: 10
+warmup_epochs: 5
+lr_decay_mode: "poly"
+lr_init: 0
+lr_end: 0
+lr_max: 0.01
+pre_trained: ""
+
+---
+# Help description for each configuration
+enable_modelarts: "Whether training on modelarts, default: False"
+data_url: "Url for modelarts"
+train_url: "Url for modelarts"
+data_path: "The location of the input data."
+output_path: "The location of the output file."
+device_target: "Running platform, choose from Ascend, GPU or CPU, and default is Ascend."
+enable_profiling: 'Whether enable profiling while training, default: False'
+

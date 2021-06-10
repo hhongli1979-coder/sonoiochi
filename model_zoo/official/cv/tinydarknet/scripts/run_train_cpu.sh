@@ -29,7 +29,6 @@ get_real_path(){
 }
 
 PATH1=$(get_real_path $1)
-
 if [ ! -d $PATH1 ]
 then
   echo "error: TRAIN_DATA_DIR=$PATH1 is not a directory"
@@ -42,6 +41,16 @@ then
 exit 1
 fi
 
+BASE_PATH=$(dirname "$(dirname "$(readlink -f $0)")")
+if [ $2 == 'imagenet' ]; then
+  CONFIG_FILE="${BASE_PATH}/imagenet_config.yaml"
+elif [ $2 == 'cifar10' ]; then
+  CONFIG_FILE="${BASE_PATH}/cifar10_config.yaml"
+else
+  echo "Unrecognized parameter"
+exit 1
+fi
+
 rm -rf ./train_cpu
 mkdir ./train_cpu
 cp ./train.py ./train_cpu
@@ -50,6 +59,5 @@ cp ./*.yaml ./train_cpu
 echo "start training for device CPU"
 cd ./train_cpu || exit
 env > env.log
-python train.py --device_target=CPU --data_path=$PATH1 --dataset_name=$2> ./train.log 2>&1 &
+python train.py --device_target=CPU --data_path=$PATH1 --dataset_name=$2 --config_path=$CONFIG_FILE> ./train.log 2>&1 &
 cd ..
-
