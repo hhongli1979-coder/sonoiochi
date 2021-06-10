@@ -13,7 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """dense*sparse to dense ops"""
-from mindspore.ops import prim_attr_register, PrimitiveWithInfer
+import mindspore.context as context
+from mindspore.ops import PrimitiveWithInfer, prim_attr_register
 
 __all__ = ["DSDMatmul",
            "DSDGrad",
@@ -29,8 +30,11 @@ class DSDMatmul(PrimitiveWithInfer):
     def __init__(self):
         self.init_prim_io_names(
             inputs=['input_w1', 'input_w2', 'input_v'], outputs=['output_y'])
-        # Import the entry function of the kernel implementation from relative path or PYTHONPATH.
-        from mindspore.ops._op_impl._custom_op.dsd_impl import DSDMatmulimpl
+        self.is_ascend = context.get_context('device_target') == "Ascend"
+        if self.is_ascend:
+            # Import the entry function of the kernel implementation from relative path or PYTHONPATH.
+            from mindspore.ops._op_impl._custom_op.dsd_impl import \
+                DSDMatmulimpl
 
     def infer_shape(self, input_w1_shape, input_w2_shape, input_v_shape):
         batch_size = input_w1_shape[0]
@@ -64,7 +68,8 @@ class DSDGrad(PrimitiveWithInfer):
                                 outputs=['d_w1_gm', 'd_w2_gm', 'd_v_gm'])
         # self.add_prim_attr('_custom_op_flag', True)
         # Import the entry function of the kernel implementation from relative path or PYTHONPATH.
-        from mindspore.ops._op_impl._custom_op.dsd_back_impl import dsdbpropimpl
+        from mindspore.ops._op_impl._custom_op.dsd_back_impl import \
+            dsdbpropimpl
 
     def infer_shape(self, input_w1_shape, input_w2_shape, input_v_shape, input_a_shape, input_da_shape):
         return input_w1_shape, input_w2_shape, input_v_shape
@@ -82,7 +87,8 @@ class CusMatmulDDS(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['q', 'k', 'local_mask', 'global_mask'],
                                 outputs=['local_prob', 'global_prob'])
         # self.matmul_dds_grad = CusMatmulDDSGrad()
-        from mindspore.ops._op_impl._custom_op.matmul_dds_impl import CusMatmulDDSImpl
+        from mindspore.ops._op_impl._custom_op.matmul_dds_impl import \
+            CusMatmulDDSImpl
         self.heads = heads
 
     def infer_shape(self, q, k, local_mask, global_mask):
@@ -128,7 +134,8 @@ class CusMatmulDDSGrad(PrimitiveWithInfer):
         """init MatmulDDS"""
         self.init_prim_io_names(inputs=['q', 'k', 'local_prob', 'global_prob', 'local_prob_grad', 'global_prob_grad'],
                                 outputs=['dq', 'dk'])
-        from mindspore.ops._op_impl._custom_op.matmul_dds_grad_impl import matmul_dds_grad
+        from mindspore.ops._op_impl._custom_op.matmul_dds_grad_impl import \
+            matmul_dds_grad
 
     def infer_shape(self, q, k, local_prob, global_prob, local_prob_grad, global_prob_grad):
         # local_size = local_prob[3]
