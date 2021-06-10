@@ -1,39 +1,23 @@
 from __future__ import division
-import mindspore
-from mindspore.ops import composite as C
-import mindspore.nn as nn
 from mindspore import context, Model
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMonitor, TimeMonitor
-from mindspore.nn.metrics import Accuracy
+
 from mindspore.nn.loss import L1Loss
 from mindspore.nn.dynamic_lr import piecewise_constant_lr as pc_lr
 from mindspore.nn.dynamic_lr import warmup_lr
 import mindspore.dataset as ds
-import mindspore.ops as o
 from mindspore.communication.management import init, get_rank, get_group_size
-from mindspore.context import ParallelMode
 import mindspore.nn as nn
-import mindspore.ops.operations as P
-import mindspore.ops.functional as F
 import argparse as arg
-import os, time, scipy.io, sys
-import pip
+import os
 import h5py
 import numpy as np
 import glob
-from unet_parts import DoubleConv, Down, Up, OutConv
-from mindspore.common.tensor import Tensor
-from myutils import GNMTTrainOneStepWithLossScaleCell, WithLossCell
-from mindspore.nn.loss.loss import _Loss
-from mindspore.parallel._utils import (_get_device_num, _get_gradients_mean,
-                                       _get_parallel_mode)
-from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
 from mindspore.context import ParallelMode, get_auto_parallel_context
-from mindspore.train.callback import Callback, SummaryCollector
-from mindspore.train.summary import SummaryRecord
-from mindspore.dataset.vision.c_transforms import RandomHorizontalFlip, RandomVerticalFlip
 from mindspore.train.loss_scale_manager import FixedLossScaleManager, DynamicLossScaleManager
-
+from src.unet_parts import DoubleConv, Down, Up, OutConv
+from src.myutils import GNMTTrainOneStepWithLossScaleCell, WithLossCell
+from mindspore.train.serialization import load_checkpoint, load_param_into_net
 
 
 class UNet(nn.Cell):
@@ -129,7 +113,6 @@ def dynamic_lr(steps_per_epoch, warmup_epochs):   # if warmup, plus warmup_epoch
 
 
 def RandomCropAndFlip(image, label):
-    #print(np.shape(image), np.shape(label))
     ps = 512
     # random crop
     h = image.shape[1]
@@ -160,9 +143,7 @@ if __name__ == "__main__":
                         help='device where the code will be implemented')
     parser.add_argument('--data_url', required=True, default=None, help='Location of data')
     parser.add_argument('--pre_trained', required=False, default=None, help='ckpt file path')
-    # parser.add_argument('--train_url', required=True, default=None, help='location of training outputs')
     args = parser.parse_args()
-    #
     context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target)
     context.set_context(reserve_class_name_in_scope=False)
     device_num = int(os.getenv('RANK_SIZE'))
@@ -174,8 +155,6 @@ if __name__ == "__main__":
 
     local_data_path = args.data_url
     # 数据和模型保存路径
-    # input_dir = '/cache/data_path/short/'
-    # gt_dir = '/cache/data_path/long/'
     input_dir = os.path.join(local_data_path, 'short/')
     gt_dir = os.path.join(local_data_path, 'long/')
     train_output_dir = './'
@@ -201,13 +180,10 @@ if __name__ == "__main__":
                         step_per_epoch=batches_per_epoch, warmup_epoch=warmup_epochs)
     lr = dynamic_lr(batches_per_epoch, warmup_epochs)
     lr = lr_warm + lr[warmup_epochs:]
-    # lr = np.split(lr, [1000, ], axis=1)
-    # lr = np.hstack((lr_warm, lr))
     net_opt = nn.Adam(net.trainable_params(), lr)
     scale_manager = DynamicLossScaleManager()
     net = GNMTTrainOneStepWithLossScaleCell(net, net_opt, scale_manager.get_update_cell())
 
-    from mindspore.train.serialization import load_checkpoint, load_param_into_net
     ckpt_dir = args.pre_trained
     if ckpt_dir is not None:
         param_dict = load_checkpoint(ckpt_dir)
@@ -218,10 +194,6 @@ if __name__ == "__main__":
     time_cb = TimeMonitor(data_size=4)
     config_ck = CheckpointConfig(save_checkpoint_steps=100*batches_per_epoch, keep_checkpoint_max=100)
     ckpoint_cb = ModelCheckpoint(prefix='sony_trained_net', directory=train_output_dir, config=config_ck)
-    # summary_co = SummaryCollector(summary_dir='./summary_dir', collect_freq=10)
-    # summary_record.add_value('loss', 'grad')
-
-    # callbacks_list = [ckpoint_cb, loss_cb, time_cb, summary_co]
     callbacks_list = [ckpoint_cb, loss_cb, time_cb]
     model.train(epoch=total_epochs, train_dataset=dataset,
                 callbacks=callbacks_list,
