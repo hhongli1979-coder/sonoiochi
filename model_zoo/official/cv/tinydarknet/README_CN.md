@@ -68,7 +68,7 @@ Tiny-DarkNet是Joseph Chet Redmon等人提出的一个16层的针对于经典的
 
 # [环境要求](#目录)
 
-- 硬件（Ascend）
+- 硬件（Ascend/CPU）
     - 请准备具有Ascend处理器的硬件环境.
 - 框架
     - [MindSpore](https://www.mindspore.cn/install/en)
