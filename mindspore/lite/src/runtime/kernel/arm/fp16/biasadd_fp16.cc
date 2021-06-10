@@ -52,10 +52,11 @@ int BiasAddCPUFp16Kernel::Run() {
       return ret;
     }
   }
-
-  if ((is_trainable() && (IsTrain() || is_repack())) || (bias_data_type_ == kNumberTypeFloat16)) {
-    PackWeight();
-    is_repack_ = false;
+  if (op_parameter_->is_train_session_) {
+    if ((is_trainable() && (IsTrain() || is_repack())) || (bias_data_type_ == kNumberTypeFloat16)) {
+      PackWeight();
+      is_repack_ = false;
+    }
   }
   auto in = reinterpret_cast<float16_t *>(in_tensors_.at(0)->MutableData());
   auto out = reinterpret_cast<float16_t *>(out_tensors_.at(0)->MutableData());

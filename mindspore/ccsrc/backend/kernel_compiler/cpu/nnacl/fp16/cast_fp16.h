@@ -76,7 +76,7 @@ inline void Float16ToFloat32(const float16_t *__restrict input, float *__restric
     vst1q_f32(output + i + 4, out2);
   }
   for (; i < number; ++i) {
-    output[i] = (float)input[i];
+         output[i] = (float)input[i];
   }
 }
 #else
