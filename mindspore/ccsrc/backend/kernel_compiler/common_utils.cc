@@ -34,6 +34,7 @@
 
 namespace mindspore {
 namespace kernel {
+constexpr int kRecurseLevel = 2;
 constexpr char kAxis[] = "axis";
 constexpr char kTypeInt32[] = "Int32";
 const std::unordered_map<std::string, TypeId> type_id_maps = {
@@ -531,7 +532,7 @@ std::vector<std::pair<AnfNodePtr, std::pair<size_t, size_t>>> GetInputIndex(cons
     const NodeUsersMap &users = mng->node_users();
     auto input_users = users.find(input);
     if (input_users == users.end() || input_users->second.empty()) {
-      MS_EXCEPTION(ArgumentError) << "Input [" << i << "][" << input->DebugString(2) << "] of ["
+      MS_EXCEPTION(ArgumentError) << "Input [" << i << "][" << input->DebugString(kRecurseLevel) << "] of ["
                                   << input->func_graph()->ToString() << "] has no users.";
     }
 
@@ -576,7 +577,7 @@ std::vector<std::pair<AnfNodePtr, std::pair<size_t, size_t>>> GetInputIndex(cons
     }
 
     if (!found) {
-      MS_EXCEPTION(ArgumentError) << "Input [" << i << "][" << input->DebugString(2) << "] of ["
+      MS_EXCEPTION(ArgumentError) << "Input [" << i << "][" << input->DebugString(kRecurseLevel) << "] of ["
                                   << input->func_graph()->ToString() << "] found no related kernel info.";
     }
   }
@@ -603,7 +604,7 @@ std::vector<std::pair<AnfNodePtr, size_t>> GetOutputIndex(const std::vector<AnfN
       found = true;
     }
     if (!found) {
-      MS_EXCEPTION(ArgumentError) << "Output [" << i << "][" << output->DebugString(2) << "] of ["
+      MS_EXCEPTION(ArgumentError) << "Output [" << i << "][" << output->DebugString(kRecurseLevel) << "] of ["
                                   << output->func_graph()->ToString() << "] found no related kernel info.";
     }
   }
@@ -692,7 +693,8 @@ bool GetInputTensorValue(const AnfNodePtr &anf_node, size_t input_idx, nlohmann:
   MS_EXCEPTION_IF_NULL(data);
   if (tensor->DataSize() > 1) {
     // not const tensor.
-    MS_LOG(WARNING) << "Not take value of tensor whose datasize greater than 1, [" << input_node->DebugString(2) << "]";
+    MS_LOG(WARNING) << "Not take value of tensor whose datasize greater than 1, ["
+                    << input_node->DebugString(kRecurseLevel) << "]";
     return false;
   }
 
