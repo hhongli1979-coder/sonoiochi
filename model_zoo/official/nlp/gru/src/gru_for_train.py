@@ -21,7 +21,7 @@ from mindspore.ops import functional as F
 import mindspore.common.dtype as mstype
 from mindspore.context import ParallelMode
 from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
-from mindspore.communication.management import get_group_size
+from mindspore.parallel._utils import _get_device_num, _get_parallel_mode, _get_gradients_mean
 from src.config import config
 from src.loss import NLLLoss
 
@@ -148,15 +148,15 @@ class GRUTrainOneStepWithLossScaleCell(nn.Cell):
         self.reducer_flag = False
         self.allreduce = P.AllReduce()
 
-        self.parallel_mode = context.get_auto_parallel_context("parallel_mode")
+        self.parallel_mode = _get_parallel_mode()
         if self.parallel_mode not in ParallelMode.MODE_LIST:
             raise ValueError("Parallel mode does not support: ", self.parallel_mode)
         if self.parallel_mode in [ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL]:
             self.reducer_flag = True
         self.grad_reducer = None
         if self.reducer_flag:
-            mean = context.get_auto_parallel_context("gradients_mean")
-            degree = get_group_size()
+            mean = _get_gradients_mean()
+            degree = _get_device_num()
             self.grad_reducer = DistributedGradReducer(optimizer.parameters, mean, degree)
         self.is_distributed = (self.parallel_mode != ParallelMode.STAND_ALONE)
         self.clip_gradients = ClipGradients()
@@ -240,3 +240,47 @@ class GRUTrainOneStepWithLossScaleCell(nn.Cell):
             succ = self.optimizer(grads)
         ret = (loss, cond, scaling_sens)
         return F.depend(ret, succ)
+
+class GRUTrainOneStepCell(nn.TrainOneStepCell):
+    """
+    Encapsulation class of bert network training.
+
+    Append an optimizer to the training network after that the construct
+    function can be called to create the backward graph.
+
+    Args:
+        network (Cell): The training network. Note that loss function should have been added.
+        optimizer (Optimizer): Optimizer for updating the weights.
+        sens (Number): The adjust parameter. Default: 1.0.
+    """
+
+    def __init__(self, network, optimizer, sens=1.0):
+        super(GRUTrainOneStepCell, self).__init__(network, optimizer, sens)
+        self.cast = P.Cast()
+        self.clip_gradients = ClipGradients()
+
+    def set_sens(self, value):
+        self.sens = value
+
+    def construct(self,
+                  encoder_inputs,
+                  decoder_inputs,
+                  teacher_force,
+                  sens=None):
+        """Defines the computation performed."""
+
+        weights = self.weights
+        loss = self.network(encoder_inputs,
+                            decoder_inputs,
+                            teacher_force)
+
+        grads = self.grad(self.network, weights)(encoder_inputs,
+                                                 decoder_inputs,
+                                                 teacher_force,
+                                                 self.cast(F.tuple_to_array((self.sens,)),
+                                                           mstype.float32))
+
+        grads = self.clip_gradients(grads, GRADIENT_CLIP_TYPE, GRADIENT_CLIP_VALUE)
+        grads = self.grad_reducer(grads)
+        succ = self.optimizer(grads)
+        return F.depend(loss, succ)
