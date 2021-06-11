@@ -53,11 +53,11 @@ def _update_run_op(beta1, beta2, eps, lr, weight_decay, param, m, v, gradient, d
     Returns:
         Tensor, the new value of v after updating.
     """
+    op_cast = P.Cast()
     if optim_filter:
         op_mul = P.Mul()
         op_square = P.Square()
         op_sqrt = P.Sqrt()
-        op_cast = P.Cast()
         op_reshape = P.Reshape()
         op_shape = P.Shape()
 
@@ -84,7 +84,7 @@ def _update_run_op(beta1, beta2, eps, lr, weight_decay, param, m, v, gradient, d
         next_param = F.depend(next_param, F.assign(v, op_cast(next_v, F.dtype(v))))
 
         return op_cast(next_param, F.dtype(param))
-    return gradient
+    return op_cast(gradient, F.dtype(param))
 
 
 @_adam_opt.register("Function", "Function", "Function", "Function", "Bool", "Bool", "Bool", "Tensor", "Tensor",
