@@ -129,6 +129,13 @@ const std::unordered_map<std::string, std::string> kDbJsonMap = {
 
 const char kPoint = '.';
 
+const char kPathSeparator =
+#if defined(_WIN32) || defined(_WIN64)
+  '\\';
+#else
+  '/';
+#endif
+
 // field type used by check schema validation
 const std::set<std::string> kFieldTypeSet = {"bytes", "string", "int32", "int64", "float32", "float64"};
 
@@ -190,7 +197,7 @@ uint32_t GetMaxThreadNum();
 /// \param path path to one fo mindrecord files
 /// \param addresses relative path of all mindrecord files
 /// \return vector of absolute path
-std::pair<MSRStatus, std::vector<std::string>> GetDatasetFiles(const std::string &path, const json &addresses);
+std::pair<MSRStatus, std::vector<std::string> > GetDatasetFiles(const std::string &path, const json &addresses);
 }  // namespace mindrecord
 }  // namespace mindspore
 
