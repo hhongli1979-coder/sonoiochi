@@ -16,6 +16,7 @@
 
 #include <string.h>
 #include <math.h>
+#include <stdio.h>
 #include "nnacl/fp32/arithmetic_self_fp32.h"
 
 // abs:
