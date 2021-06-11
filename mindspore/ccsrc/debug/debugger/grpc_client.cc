@@ -20,6 +20,7 @@
 #include "utils/log_adapter.h"
 
 using debugger::Chunk;
+using debugger::Heartbeat;
 using debugger::EventListener;
 using debugger::EventReply;
 using debugger::EventReply_Status_FAILED;
@@ -48,6 +49,20 @@ EventReply GrpcClient::WaitForCommand(const Metadata &metadata) {
 
   if (!status.ok()) {
     MS_LOG(ERROR) << "RPC failed: WaitForCommand";
+    MS_LOG(ERROR) << status.error_code() << ": " << status.error_message();
+    reply.set_status(EventReply_Status_FAILED);
+  }
+  return reply;
+}
+
+EventReply GrpcClient::SendHeartbeat(const Heartbeat &heartbeat){
+  EventReply reply;
+  grpc::ClientContext context;
+
+  grpc::Status status = stub_->SendHeartbeat(&context, heartbeat, &reply);
+
+  if (!status.ok()) {
+    MS_LOG(ERROR) << "RPC failed: SendHeartbeat";
     MS_LOG(ERROR) << status.error_code() << ": " << status.error_message();
     reply.set_status(EventReply_Status_FAILED);
   }
