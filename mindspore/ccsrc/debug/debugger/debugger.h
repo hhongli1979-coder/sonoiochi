@@ -162,12 +162,9 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   void SetOpOverflowBinPath(uint32_t graph_id);
 
-<<<<<<< HEAD
-=======
   // check if dump using debugger backend is enabled
   bool CheckDebuggerDumpEnabled() const;
   
->>>>>>> 6e00872f6716bb4df6ae5dca883e5f4c354da848
   // check if debugger enabled
   bool CheckDebuggerEnabled() const;
 
