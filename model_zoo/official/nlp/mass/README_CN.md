@@ -80,6 +80,40 @@ MASS设计联合预训练编码器和解码器，来完成语言生成任务。
 其次，通过预测解码器的连续标记，可以建立比仅预测离散标记更好的语言建模能力。
 第三，通过进一步屏蔽编码器中未屏蔽的解码器的输入标记，鼓励解码器从编码器侧提取更有用的信息，而不是使用前一个标记中的丰富信息。
 
+如果要在modelarts上进行模型的训练，可以参考modelarts的官方指导文档(https://support.huaweicloud.com/modelarts/)
+开始进行模型的训练和推理，具体操作如下：
+
+```python
+# 在modelarts上使用分布式训练的示例：
+# (1) 选址a或者b其中一种方式。
+#       a. 设置 "enable_modelarts=True" 。
+#          在yaml文件上设置网络所需的参数。
+#       b. 增加 "enable_modelarts=True" 参数在modearts的界面上。
+#          在modelarts的界面上设置网络所需的参数。
+# (2)设置网络配置 "task=t"。
+# (3) 在modelarts的界面上设置代码的路径 "/path/unet"。
+# (4) 在modelarts的界面上设置模型的启动文件 "train.py" 。
+# (5) 在modelarts的界面上设置模型的数据路径 "Dataset path" ,
+# 模型的输出路径"Output file path" 和模型的日志路径 "Job log path" 。
+# (6) 开始模型的训练。
+
+# 在modelarts上使用模型推理的示例
+# (1) 把训练好的模型地方到桶的对应位置。
+# (2) 选址a或者b其中一种方式。
+#       a.  设置 "enable_modelarts=True"
+#          设置 "checkpoint_file_path='/cache/checkpoint_path/model.ckpt" 在 yaml 文件.
+#          设置 "checkpoint_url=/The path of checkpoint in S3/" 在 yaml 文件.
+#       b. 增加 "enable_modelarts=True" 参数在modearts的界面上。
+#          增加 "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" 参数在modearts的界面上。
+#          增加 "checkpoint_url=/The path of checkpoint in S3/" 参数在modearts的界面上。
+# (3) 设置网络配置 "task=i"。
+# (4) 在modelarts的界面上设置代码的路径 "/path/unet"。
+# (5) 在modelarts的界面上设置模型的启动文件 "eval.py" 。
+# (6) 在modelarts的界面上设置模型的数据路径 "Dataset path" ,
+# 模型的输出路径"Output file path" 和模型的日志路径 "Job log path" 。
+# (7) 开始模型的推理。
+```
+
 ## 脚本说明
 
 MASS脚本及代码结构如下：
@@ -89,7 +123,6 @@ MASS脚本及代码结构如下：
   ├── README.md                              // MASS模型介绍
   ├── config
   │   ├──config.py                           // 配置实例定义
-  │   ├──config.json                         // 配置文件
   ├──src
   │   ├──dataset
   │      ├──bi_data_loader.py                // 数据集加载器，用于微调或推理
@@ -122,6 +155,12 @@ MASS脚本及代码结构如下：
   │      ├──rouge_score.py                   // 计算ROUGE得分
   │      ├──load_weights.py                  // 从检查点或者NPZ文件加载权重
   │      ├──initializer.py                   // 参数初始化器
+  │   ├── model_utils
+  │      ├── config.py          // 参数配置
+  │      ├── device_adapter.py  // 设备配置
+  │      ├── local_adapter.py   // 本地设备配置
+  │      ├── moxing_adapter.py  // modelarts设备配置
+  ├── default_config.yaml        // 配置文件
   ├── vocab
   │   ├──all.bpe.codes                       // 字节对编码表（此文件需要用户自行生成）
   │   ├──all_en.dict.bin                     // 已学习到的词汇表（此文件需要用户自行生成）
@@ -396,7 +435,7 @@ options:
 Ascend处理器：
 
 ```ascend
-sh run_ascend.sh --task t --device_num 2 --hccl_json /{path}/rank_table.json --config /{path}/config.json
+sh run_ascend.sh --task t --device_num 2 --hccl_json /{path}/rank_table.json
 ```
 
 注：`run_ascend.sh`暂不支持不连续设备ID，`rank_table.json`中的设备ID必须从0开始。
@@ -404,20 +443,20 @@ sh run_ascend.sh --task t --device_num 2 --hccl_json /{path}/rank_table.json --c
 GPU处理器：
 
 ```gpu
-sh run_gpu.sh --task t --device_num 2 --config /{path}/config.json
+sh run_gpu.sh --task t --device_num 2
 ```
 
 运行如下命令进行单卡训练：
 Ascend处理器：
 
 ```ascend
-sh run_ascend.sh --task t --device_num 1 --device_id 0 --config /{path}/config.json
+sh run_ascend.sh --task t --device_num 1 --device_id 0
 ```
 
 GPU处理器：
 
 ```gpu
-sh run_gpu.sh --task t --device_num 1 --device_id 0 --config /{path}/config.json
+sh run_gpu.sh --task t --device_num 1 --device_id 0
 ```
 
 ## 权重平均值
@@ -426,7 +465,7 @@ sh run_gpu.sh --task t --device_num 1 --device_id 0 --config /{path}/config.json
 python weights_average.py --input_files your_checkpoint_list --output_file model.npz
 ```
 
-`input_files`为检查点文件清单。如需使用`model.npz`作为权重文件，请在“existed_ckpt”的`config.json`文件中添加`model.npz`的路径。
+`input_files`为检查点文件清单。如需使用`model.npz`作为权重文件，请在“existed_ckpt”的`default_config.yaml`文件中添加`model.npz`的路径。
 
 ```json
 {
