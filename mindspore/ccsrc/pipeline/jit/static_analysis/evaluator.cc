@@ -187,7 +187,7 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
 
 EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const AbstractBasePtrList &args_abs_list) {
   MS_EXCEPTION_IF_NULL(engine);
-  std::lock_guard<std::recursive_mutex> eval_lock(this->eval_loc);
+  pybind11::gil_scoped_release release;
   engine->IncreaseFunctionCallDepth();
   if (engine->function_call_depth() - engine->stack_frame_depth() >
       MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH)) {
@@ -217,6 +217,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
                     << parent_context_->func_graph()->ToString() << "()->" << AnalysisResultCacheMgr::GetThreadid()
                     << ":" << fg->ToString() << "();";
   }
+  std::lock_guard<std::recursive_mutex> eval_lock(this->eval_loc);
   context_ = parent_context_->NewFuncGraphContext(fg, args_abs_list);
   const auto &parameters = fg->parameters();
   for (size_t i = 0; i < nargs; i++) {
