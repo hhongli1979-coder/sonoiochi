@@ -15,3 +15,4 @@
 This module is to support audio augmentations.
 """
 from . import transforms
+from . import validators

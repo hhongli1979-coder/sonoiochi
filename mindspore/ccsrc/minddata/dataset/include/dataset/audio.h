@@ -13,14 +13,26 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_DATASET_AUDIO_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_DATASET_AUDIO_H_
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+#include "include/api/dual_abi_helper.h"
+#include "include/api/status.h"
+#include "minddata/dataset/audio/kernels/data_utils.h"
+#include "minddata/dataset/core/tensor.h"
+#include "minddata/dataset/include/dataset/constants.h"
+#include "minddata/dataset/include/dataset/transforms.h"
+#include "minddata/dataset/kernels/ir/validators.h"
 
 namespace mindspore {
 namespace dataset {
-
-namespace audio {}  // namespace audio
+class TensorOperation;
+namespace audio {
+Status CreateDct(MSTensor *output, int n_mfcc, int n_mels, std::string norm);
+}  // namespace audio
 }  // namespace dataset
 }  // namespace mindspore
 

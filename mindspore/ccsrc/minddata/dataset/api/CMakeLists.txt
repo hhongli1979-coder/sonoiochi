@@ -3,6 +3,7 @@ set_property(SOURCE ${_CURRENT_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE
 if(ENABLE_PYTHON)
     add_library(APItoPython OBJECT
             python/bindings/dataset/audio/kernels/ir/bindings.cc
+            python/bindings/dataset/audio/kernels/bindings.cc
             python/bindings/dataset/callback/bindings.cc
             python/bindings/dataset/core/bindings.cc
             python/bindings/dataset/engine/cache/bindings.cc
