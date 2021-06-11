@@ -428,11 +428,12 @@ void Debugger::PostExecuteGraphDebugger(const std::vector<KernelGraphPtr> &graph
     const auto &graph = graphs[graph_index];
     bool dump_enabled = debugger_->DumpDataEnabledIteration();
     MS_LOG(INFO) << " dump_enabled: " << dump_enabled;
-    // debug used for dump
+    //debug used for dump
     if (debugger_ && dump_enabled) {
       MS_LOG(INFO) << " Dump is called in preexecutegraph";
       debugger_->Dump(graph);
-    } else {
+    }
+    else {
       DumpJsonParser::GetInstance().UpdateDumpIter();
     }
     if (debugger_) {
