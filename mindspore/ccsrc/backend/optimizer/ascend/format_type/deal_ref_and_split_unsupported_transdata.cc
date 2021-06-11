@@ -103,6 +103,11 @@ CNodePtr DealRefAndSpiltUnSupportedTransdata::AddAdditionalToRefOutput(const Fun
   CNodePtr final_node = (get_item == nullptr ? cnode : get_item);
   bool need_refresh_ref_addr = false;
   size_t final_index = output_index;
+  auto real_input_num = AnfAlgo::GetInputTensorNum(cnode);
+  if (input_index > real_input_num) {
+    MS_LOG(EXCEPTION) << "The input index can not exceed real input num, but got input_index: " << input_index
+                      << ", real_input_num: " << real_input_num;
+  }
   AnfNodePtr input_node = AnfAlgo::GetInputNode(cnode, input_index);
   session::KernelWithIndex origin_pair;
   origin_pair = FindRefOriginNode(input_node);
@@ -122,7 +127,7 @@ CNodePtr DealRefAndSpiltUnSupportedTransdata::AddAdditionalToRefOutput(const Fun
     auto kernel_select = std::make_shared<KernelSelect>();
     final_node = NewTransOpNode(func_graph, final_node, kernel_select, false, prim::KPrimTransData->name());
     RefreshKernelBuildInfo(cur_format, origin_format, final_node, {}, cur_type);
-    final_node = SplitTransdataIfNotSupported(func_graph, final_node);
+    final_node = SplitTransDataIfNotSupported(func_graph, final_node);
     final_index = 0;
     need_refresh_ref_addr = true;
     MS_EXCEPTION_IF_NULL(final_node);
@@ -146,7 +151,7 @@ CNodePtr DealRefAndSpiltUnSupportedTransdata::AddAdditionalToRefOutput(const Fun
   // insert depend
   if (origin_format != cur_format || origin_type != cur_type) {
     final_node = MakeDependency(get_item, final_node, cnode, func_graph);
-    MS_LOG(INFO) << "DealRefTranshwAndCast add denpend, op debug info is " << final_node->DebugString();
+    MS_LOG(INFO) << "DealRefTransAndCast add denpend, op debug info is " << final_node->DebugString();
   }
   return final_node;
 }
@@ -201,8 +206,8 @@ CNodePtr DealRefAndSpiltUnSupportedTransdata::DealRefForMultipleOutput(
   return make_tuple;
 }
 
-CNodePtr DealRefAndSpiltUnSupportedTransdata::DealRefSigleOutput(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
-                                                                 const std::shared_ptr<kernel::OpInfo> &op_info) const {
+CNodePtr DealRefAndSpiltUnSupportedTransdata::DealRefSingleOutput(
+  const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std::shared_ptr<kernel::OpInfo> &op_info) const {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(op_info);
   auto ref_infos = op_info->ref_infos();
@@ -259,7 +264,7 @@ const AnfNodePtr DealRefAndSpiltUnSupportedTransdata::Process(const FuncGraphPtr
     auto type = cnode->Type();
     MS_EXCEPTION_IF_NULL(type);
     if (!type->isa<Tuple>()) {
-      return DealRefSigleOutput(graph, cnode, op_info);
+      return DealRefSingleOutput(graph, cnode, op_info);
     } else {
       return DealRefForMultipleOutput(graph, cnode, op_info);
     }
@@ -267,7 +272,7 @@ const AnfNodePtr DealRefAndSpiltUnSupportedTransdata::Process(const FuncGraphPtr
   return nullptr;
 }
 
-CNodePtr DealRefAndSpiltUnSupportedTransdata::SplitTransdataIfNotSupported(const FuncGraphPtr &func_graph,
+CNodePtr DealRefAndSpiltUnSupportedTransdata::SplitTransDataIfNotSupported(const FuncGraphPtr &func_graph,
                                                                            const CNodePtr &cnode) const {
   MS_EXCEPTION_IF_NULL(cnode);
   auto kernel_info = AnfAlgo::GetSelectKernelBuildInfo(cnode);
@@ -283,16 +288,16 @@ CNodePtr DealRefAndSpiltUnSupportedTransdata::SplitTransdataIfNotSupported(const
   // When input and output format are all special format
   // the node should be splited to two transdata connected by default format
   auto builder_info_to_default = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(kernel_info);
-  auto builder_info_to_special_foramt = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(kernel_info);
+  auto builder_info_to_special_format = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(kernel_info);
   builder_info_to_default->SetOutputsFormat({kOpFormat_DEFAULT});
-  builder_info_to_special_foramt->SetInputsFormat({kOpFormat_DEFAULT});
+  builder_info_to_special_format->SetInputsFormat({kOpFormat_DEFAULT});
   std::vector<AnfNodePtr> next_trans_node_inputs = {
     NewValueNode(std::make_shared<Primitive>(prim::KPrimTransData->name())), cnode};
   MS_EXCEPTION_IF_NULL(func_graph);
   auto next_trans_node = func_graph->NewCNode(next_trans_node_inputs);
   next_trans_node->set_abstract(cnode->abstract());
   AnfAlgo::SetSelectKernelBuildInfo(builder_info_to_default->Build(), cnode.get());
-  AnfAlgo::SetSelectKernelBuildInfo(builder_info_to_special_foramt->Build(), next_trans_node.get());
+  AnfAlgo::SetSelectKernelBuildInfo(builder_info_to_special_format->Build(), next_trans_node.get());
   RefreshKernelBuildInfo(AnfAlgo::GetInputFormat(cnode, 0), kOpFormat_DEFAULT, cnode);
   RefreshKernelBuildInfo(kOpFormat_DEFAULT, AnfAlgo::GetOutputFormat(next_trans_node, 0), next_trans_node);
   if (IsFormatInvaild(cnode)) {
