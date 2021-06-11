@@ -36,7 +36,6 @@ from src.CrossEntropySmooth import CrossEntropySmooth
 from src.model_utils.config import config
 from src.model_utils.moxing_adapter import moxing_wrapper
 from src.model_utils.device_adapter import get_device_id, get_device_num, get_rank_id
-from src.lr_generator import get_lr
 
 set_seed(1)
 
@@ -61,7 +60,6 @@ def lr_steps_imagenet(_cfg, steps_per_epoch):
                                          _cfg.eta_min)
     else:
         raise NotImplementedError(_cfg.lr_scheduler)
-
     return _lr
 
 def modelarts_pre_process():
@@ -146,17 +144,7 @@ def run_train():
             init()
             rank = get_rank_id()
 
-    if config.dataset_name == 'cifar10':
-        lr = get_lr(lr_init=config.lr_init,
-                    lr_end=config.lr_end,
-                    lr_max=config.lr_max,
-                    total_epochs=config.epoch_size,
-                    warmup_epochs=config.warmup_epochs,
-                    pretrain_epochs=config.pretrain_epoch_size,
-                    steps_per_epoch=batch_num,
-                    lr_decay_mode=config.lr_decay_mode)
-    else:
-        lr = lr_steps_imagenet(config, batch_num)
+    lr = lr_steps_imagenet(config, batch_num)
 
     net = TinyDarkNet(num_classes=config.num_classes)
     # Continue training if set pre_trained to be True
