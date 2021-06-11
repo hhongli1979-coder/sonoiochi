@@ -36,6 +36,7 @@ from src.CrossEntropySmooth import CrossEntropySmooth
 from src.model_utils.config import config
 from src.model_utils.moxing_adapter import moxing_wrapper
 from src.model_utils.device_adapter import get_device_id, get_device_num, get_rank_id
+from src.lr_generator import get_lr
 
 set_seed(1)
 
@@ -124,6 +125,8 @@ def run_train():
     context.set_context(mode=context.GRAPH_MODE, device_target=config.device_target)
     device_num = get_device_num()
 
+
+
     rank = 0
     if config.dataset_name == "imagenet":
         dataset = create_dataset_imagenet(config.data_path, 1)
@@ -135,12 +138,11 @@ def run_train():
                                         target=config.device_target)
     else:
         raise ValueError("Unsupported dataset.")
-
+    batch_num = dataset.get_dataset_size()
     if device_target == "CPU":
         pass
     else:
         context.set_context(device_id=get_device_id())
-
         if device_num > 1:
             context.reset_auto_parallel_context()
             context.set_auto_parallel_context(device_num=device_num, parallel_mode=ParallelMode.DATA_PARALLEL,
@@ -148,8 +150,17 @@ def run_train():
             init()
             rank = get_rank_id()
 
-    batch_num = dataset.get_dataset_size()
-    lr = lr_steps_imagenet(config, batch_num)
+    if config.dataset_name == 'cifar10':
+        lr = get_lr(lr_init=config.lr_init,
+                    lr_end=config.lr_end,
+                    lr_max=config.lr_max,
+                    total_epochs=config.epoch_size,
+                    warmup_epochs=config.warmup_epochs,
+                    pretrain_epochs=config.pretrain_epoch_size,
+                    steps_per_epoch=batch_num,
+                    lr_decay_mode=config.lr_decay_mode)
+    else:
+        lr = lr_steps_imagenet(config, batch_num)
     net = TinyDarkNet(num_classes=config.num_classes)
     # Continue training if set pre_trained to be True
     if config.pre_trained:
@@ -176,7 +187,6 @@ def run_train():
                 decay_params.append(x)
 
         return [{'params': no_decay_params, 'weight_decay': 0.0}, {'params': decay_params}]
-
 
     if config.is_dynamic_loss_scale:
         config.loss_scale = 1

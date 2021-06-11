@@ -13,7 +13,9 @@ enable_profiling: False
 
 modelarts_dataset_unzip_name: ''
 # ==============================================================================
-# Training options
+dataset_name : "cifar10"
+ckpt_save_dir: checkpoints
+device_id: 0
 num_classes: 10
 learning_rate: 0.002
 buffer_size: 1000
@@ -23,10 +25,8 @@ save_checkpoint_steps: 1562
 onnx_filename: 'tinydarknet.onnx'
 air_filename: 'tinydarknet.air'
 
-dataset : "cifar10"
 class_num: 10
 batch_size: 32
-loss_scale: 1024
 momentum: 0.9
 weight_decay: 0.0001
 epoch_size: 120
@@ -39,8 +39,12 @@ lr_decay_mode: "poly"
 lr_init: 0
 lr_end: 0
 lr_max: 0.01
-pre_trained: ""
-
+pre_trained: False
+# loss related
+is_dynamic_loss_scale: False
+loss_scale: 1024
+label_smooth_factor: 0.1
+use_label_smooth: True
 ---
 # Help description for each configuration
 enable_modelarts: "Whether training on modelarts, default: False"
