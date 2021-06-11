@@ -1018,6 +1018,7 @@ def get_bprop_unique(self):
 
     return bprop
 
+
 @bprop_getters.register(P.MaskedSelect)
 def get_bprop_masked_select(self):
     """Generate bprop for MaskedSelect"""
