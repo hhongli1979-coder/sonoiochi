@@ -75,7 +75,7 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   void Reset();
 
   void PreExecuteGraphDebugger(const std::vector<KernelGraphPtr> &graphs,
-                       const std::vector<std::vector<tensor::TensorPtr>> &inputs, VectorRef *outputs);
+                               const std::vector<std::vector<tensor::TensorPtr>> &inputs, VectorRef *outputs);
   // enable debugger
   // send graph and wait for command
   // do nothing if graph is set already
@@ -92,8 +92,8 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   void Dump(const KernelGraphPtr &kernel_graph) const;
 
   void PostExecuteGraphDebugger(const std::vector<KernelGraphPtr> &graphs,
-                       const std::vector<std::vector<tensor::TensorPtr>> &inputs, VectorRef *outputs);
-  
+                                const std::vector<std::vector<tensor::TensorPtr>> &inputs, VectorRef *outputs);
+
   bool ReadNodeDataRequired(const CNodePtr &kernel) const;
 
   void PostExecuteNode(const CNodePtr &kernel, bool last_kernel);
@@ -143,6 +143,8 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   void LoadParametersAndConst();
 
   void UpdateStepNum(const session::KernelGraph *graph);
+
+  void UpdateStepNumGPU();
 
   void ClearCurrentData();
 

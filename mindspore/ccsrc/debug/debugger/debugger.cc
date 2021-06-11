@@ -428,12 +428,11 @@ void Debugger::PostExecuteGraphDebugger(const std::vector<KernelGraphPtr> &graph
     const auto &graph = graphs[graph_index];
     bool dump_enabled = debugger_->DumpDataEnabledIteration();
     MS_LOG(INFO) << " dump_enabled: " << dump_enabled;
-    //debug used for dump
+    // debug used for dump
     if (debugger_ && dump_enabled) {
       MS_LOG(INFO) << " Dump is called in preexecutegraph";
       debugger_->Dump(graph);
-    }
-    else {
+    } else {
       DumpJsonParser::GetInstance().UpdateDumpIter();
     }
     if (debugger_) {
@@ -480,7 +479,6 @@ bool Debugger::ReadNodeDataRequired(const CNodePtr &kernel) const {
   }
   return false;
 }
-
 void Debugger::PostExecuteNode(const CNodePtr &kernel, bool last_kernel) {
   // access lock for public method
   MS_LOG(INFO) << "Debugger::PostExecuteNode is called";
@@ -1183,6 +1181,7 @@ void Debugger::SetCurNode(const std::string &cur_name) {
   MS_LOG(INFO) << "Debugger::SetCurNode is called";
   // access lock for public method
   std::lock_guard<std::mutex> a_lock(access_lock_);
+  MS_LOG(INFO) << "cur_name is: " << cur_name;
   cur_name_ = cur_name;
 }
 
@@ -1433,6 +1432,17 @@ void Debugger::UpdateStepNum(const session::KernelGraph *graph) {
     // access lock for public method
     std::lock_guard<std::mutex> a_lock(access_lock_);
     ++num_step_;
+    MS_LOG(INFO) << "num_step_ is: " << num_step_;
+  }
+}
+void Debugger::UpdateStepNumGPU() {
+  // UpdateStepNum with DebugActor::DebugOnStepEnd
+  MS_LOG(INFO) << "Debugger::UpdateStepNumGPU is called";
+  if (device_target_ == kGPUDevice && (debugger_enabled_ || DumpDataEnabledIteration())) {
+    // access lock for public method
+    std::lock_guard<std::mutex> a_lock(access_lock_);
+    ++num_step_;
+    MS_LOG(INFO) << "num_step_ is: " << num_step_;
   }
 }
 

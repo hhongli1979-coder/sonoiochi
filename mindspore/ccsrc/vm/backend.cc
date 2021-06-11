@@ -471,7 +471,7 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
 
   mindspore::ScopedLongRunning long_running;
 
-   // preExecuteGraph
+  // preExecuteGraph
   auto debugger_ = Debugger::GetInstance();
   MS_LOG(INFO) << "call PreExecuteGraphDebugger in RunGraph";
   debugger_->Debugger::PreExecuteGraphDebugger(graph_compiler_info.graphs_, input_tensors, &outputs);
@@ -484,10 +484,9 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
     MS_LOG(EXCEPTION) << "The actor runs failed, actor name: " << actor_set->name_;
   }
 
-  //PostExecuteGraph
+  // PostExecuteGraph
   MS_LOG(INFO) << "call PostExecuteGraphDebugger in RunGraph";
   debugger_->Debugger::PostExecuteGraphDebugger(graph_compiler_info.graphs_, input_tensors, &outputs);
-
 
   // Sync device stream.
   const auto &first_device_context = graph_compiler_info.device_contexts_[0];
@@ -517,6 +516,15 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
 
   graph_compiler_->Summary(graph_compiler_info.graphs_);
 }
+#ifdef ENABLE_DEBUGGER
+void MindRTBackend::SetDebugger() {
+  MS_LOG(INFO) << "Debugger GetInstance() is called for MindRTBackend: ";
+  auto debugger_ = Debugger::GetInstance();
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  debugger_->Init(device_id_, ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
+}
+#endif
 
 std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(const FuncGraphPtr &root_graph) {
   MS_EXCEPTION_IF_NULL(root_graph);
