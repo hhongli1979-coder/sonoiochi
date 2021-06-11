@@ -371,19 +371,6 @@ class DropoutGenMaskNet(nn.Cell):
         return s1, s2, s3
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_dropout_gen_mask():
-    shape = (2, 4, 5)
-    keep_prob = Tensor(0.5, mstype.float32)
-    net = DropoutGenMaskNet(shape)
-    s1, s2, s3 = net(keep_prob)
-    assert ((s1 != s2).any() and (s1 != s3).any() and (s2 != s3).any()), \
-        "The results should be different!"
-
-
 class RandomChoiceWithMaskNet(nn.Cell):
     def __init__(self):
         super(RandomChoiceWithMaskNet, self).__init__()
