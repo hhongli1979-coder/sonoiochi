@@ -241,7 +241,6 @@ void DoAutoCast(const std::string &func_name, const std::vector<Signature> &sign
     (*op_inputs)[i + 1] = DoCast((*op_inputs)[i + 1], it->second, graph);
   }
 }
-
 void CheckSigSize(const size_t &sig_size, const bool &has_var, const AbstractBasePtrList &args_spec_list,
                   const std::string &func_name) {
   if (sig_size > 0) {
