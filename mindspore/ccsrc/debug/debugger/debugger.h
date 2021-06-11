@@ -148,9 +148,6 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   bool TensorExistsInCurrent(const std::string &tensor_name);
 
-  // check if dump using debugger backend is enabled
-  bool CheckDebuggerDumpEnabled() const;
-
  private:
   // private constructor for singleton
   Debugger();
