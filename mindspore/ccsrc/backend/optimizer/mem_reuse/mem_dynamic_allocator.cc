@@ -18,6 +18,7 @@
 #include "utils/ms_utils.h"
 #include "utils/convert_utils.h"
 #include "utils/log_adapter.h"
+#include "debug/debugger/debugger.h"
 
 namespace mindspore {
 namespace device {
@@ -278,6 +279,14 @@ void DynamicMemPoolBestFit::ReleaseDeviceRes() {
       }
     }
   }
+#ifdef ENABLE_DEBUGGER
+ MS_LOG(INFO) << "SetTrainingDone and SendMetadata call in ReleaseDeviceRes";
+ auto debugger_= Debugger::GetInstance();
+  if (debugger_ && debugger_->debugger_enabled()) {
+    debugger_->SetTrainingDone(true);
+    debugger_->SendMetadata(false);
+  }
+#endif
 }
 
 void DynamicMemPoolBestFit::DumpDynamicMemPoolInfo() {

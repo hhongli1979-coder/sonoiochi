@@ -363,6 +363,17 @@ void GraphScheduler::Initialize() {
     (void)actorMgr->Spawn(base_recorder_actor, true);
   }
 #endif
+// Create and schedule debug actor.
+#ifdef ENABLE_DEBUGGER
+
+  auto debug_actor = std::make_shared<DebugActor>();
+  MS_EXCEPTION_IF_NULL(debug_actor);
+  debug_aid_ = &(debug_actor->GetAID());
+  auto base_debug_actor = static_cast<ActorReference>(debug_actor);
+  base_debug_actor->set_thread_pool(thread_pool_);
+  (void)actorMgr->Spawn(base_debug_actor, true);
+
+#endif
 }
 
 ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info, GraphExecutionStrategy strategy) {
