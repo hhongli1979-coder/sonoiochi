@@ -21,6 +21,8 @@
 #include <string>
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
+#include "nnacl/base/transpose_base.h"
+
 namespace mindspore {
 namespace kernel {
 class TransposeCPUFwdKernel : public CPUKernel {
@@ -33,48 +35,24 @@ class TransposeCPUFwdKernel : public CPUKernel {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
+ private:
   template <typename T>
   void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
- private:
-  std::vector<size_t> shape_;
-  std::vector<int> axis_;
+  template <typename T>
+  void ParallelRun(const T *input_addr, T *output_addr, const int *output_shape, size_t count);
+
+  TransposeParameter transpose_param_;
+  std::vector<size_t> input_shape_;
+  std::vector<size_t> output_shape_;
+  std::vector<size_t> axes_;
   TypeId dtype_{kTypeUnknown};
   using TypeKernel =
     std::function<void(TransposeCPUFwdKernel *, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &)>;
   std::unordered_map<TypeId, TypeKernel> launch_map_;
   TypeKernel launch_func_;
 };
-MS_REG_CPU_KERNEL(Transpose,
-                  KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-                  TransposeCPUFwdKernel);
-MS_REG_CPU_KERNEL(Transpose,
-                  KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),
-                  TransposeCPUFwdKernel);
-MS_REG_CPU_KERNEL(Transpose,
-                  KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16),
-                  TransposeCPUFwdKernel);
-MS_REG_CPU_KERNEL(Transpose,
-                  KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-                  TransposeCPUFwdKernel);
-MS_REG_CPU_KERNEL(Transpose,
-                  KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
-                  TransposeCPUFwdKernel);
-MS_REG_CPU_KERNEL(Transpose,
-                  KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),
-                  TransposeCPUFwdKernel);
-MS_REG_CPU_KERNEL(Transpose,
-                  KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16),
-                  TransposeCPUFwdKernel);
-MS_REG_CPU_KERNEL(Transpose,
-                  KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),
-                  TransposeCPUFwdKernel);
-MS_REG_CPU_KERNEL(Transpose,
-                  KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
-                  TransposeCPUFwdKernel);
-MS_REG_CPU_KERNEL(Transpose,
-                  KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),
-                  TransposeCPUFwdKernel);
+MS_REG_CPU_KERNEL(Transpose, KernelAttr(), TransposeCPUFwdKernel);
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_TRANSPOSE_CPU_KERNEL_H_

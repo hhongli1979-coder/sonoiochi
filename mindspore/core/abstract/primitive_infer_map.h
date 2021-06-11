@@ -19,18 +19,25 @@
 #define MINDSPORE_CORE_ABSTRACT_PRIMITIVE_INFER_MAP_H_
 #include <unordered_map>
 #include <vector>
+#include <memory>
 #include "ir/primitive.h"
+#include "ops/primitive_c.h"
 #include "base/core_ops.h"
 #include "abstract/abstract_value.h"
 #include "ir/anf.h"
 
 namespace mindspore {
 namespace abstract {
-using StandardPrimitiveEvalImpl = AbstractBasePtr (*)(const abstract::AnalysisEnginePtr &, const PrimitivePtr &,
-                                                      const AbstractBasePtrList &);
+using InferShapeImpl = AbstractBasePtr (*)(const abstract::AnalysisEnginePtr &, const PrimitivePtr &,
+                                           const AbstractBasePtrList &);
+using InferValueImpl = ValuePtr (*)(const PrimitivePtr &, const AbstractBasePtrList &);
+
 struct StandardPrimitiveImplReg {
-  StandardPrimitiveEvalImpl impl_;  // Implement function of Primitive.
-  bool in_white_list_;              // true if this Primitive in white list, else false.
+  InferShapeImpl infer_shape_impl_;  // infer shape and type for ops
+  InferValueImpl infer_value_impl_;  // infer value for ops
+  // in_white_list_ is true means this primitive can be executed by vm backend
+  // else will be optimized by frontend
+  bool in_white_list_;
 };
 
 using PrimitiveEvalImplMap =
@@ -40,7 +47,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap();
 
 PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap();
 
-StandardPrimitiveEvalImpl GetPrimitiveInferImpl(const PrimitivePtr &primitive);
+StandardPrimitiveImplReg GetPrimitiveInferImpl(const PrimitivePtr &primitive);
 
 std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode);
 
@@ -48,15 +55,22 @@ void RegisterStandardPrimitiveImpl(const PrimitivePtr &primitive, const Standard
 
 class RegisterStandardPrimitiveEvalHelper {
  public:
-  RegisterStandardPrimitiveEvalHelper(const PrimitivePtr &primitive, const StandardPrimitiveEvalImpl &impl) {
-    const StandardPrimitiveImplReg impl_reg{impl, true};
+  RegisterStandardPrimitiveEvalHelper(const PrimitivePtr &primitive, const InferShapeImpl &infer_impl,
+                                      const InferValueImpl &infer_value_impl, const bool is_wight_list = true) {
+    const StandardPrimitiveImplReg impl_reg{infer_impl, infer_value_impl, is_wight_list};
     RegisterStandardPrimitiveImpl(primitive, impl_reg);
   }
   ~RegisterStandardPrimitiveEvalHelper() = default;
 };
 
-#define REGISTER_PRIMITIVE_EVAL_IMPL(name, primitive, impl) \
-  static auto helper_##name = abstract::RegisterStandardPrimitiveEvalHelper(primitive, impl)
+#define REGISTER_PRIMITIVE_EVAL_IMPL(name, primitive, infer_impl, infer_value_impl, is_wight_list)         \
+  static auto helper_##name =                                                                              \
+    abstract::RegisterStandardPrimitiveEvalHelper(primitive, infer_impl, infer_value_impl, is_wight_list); \
+  std::shared_ptr<ops::PrimitiveC> GetDefaultPrimC##name() {                                               \
+    auto out = std::make_shared<name>();                                                                   \
+    return out;                                                                                            \
+  }                                                                                                        \
+  ops::OpPrimCRegisterHelper primc_gen_##name(#name, GetDefaultPrimC##name);
 }  // namespace abstract
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_ABSTRACT_PRIMITIVE_INFER_MAP_H_

@@ -22,7 +22,7 @@
 #include <unordered_map>
 #include "include/train/train_loop_callback.h"
 #include "include/train/metrics.h"
-#include "include/train_session.h"
+#include "include/lite_session.h"
 
 namespace mindspore {
 class MSTensor;
@@ -40,11 +40,10 @@ class TrainLoop {
  public:
   /// \brief Static method to create a TrainLoop object
   ///
-  /// \param[in] filename Filename to read flatbuffer from
-  /// \param[in] context Defines the context of the session to be created
+  /// \param[in] train_session Train session object as return from CreateSession\CreateTransferSession API
   ///
   /// \return Pointer of MindSpore Lite TrainLoop
-  static TrainLoop *CreateTrainLoop(const std::string &model_filename, lite::Context *context, int batch_size = -1);
+  static TrainLoop *CreateTrainLoop(session::LiteSession *train_session);
 
   /// \brief Class destructor
   virtual ~TrainLoop() = default;
@@ -54,10 +53,10 @@ class TrainLoop {
   /// \return 0 on success or -1 in case of error
   virtual int Reset() = 0;  // resets the epoch counter to 0.
 
-  /// \brief Accessor to the TrainSession
+  /// \brief Accessor to the LiteSession
   ///
   /// \return pointer of the train_session
-  virtual session::TrainSession *train_session() = 0;
+  const virtual session::LiteSession *train_session() = 0;
 
   /// \brief Initialize object with metrics
   ///

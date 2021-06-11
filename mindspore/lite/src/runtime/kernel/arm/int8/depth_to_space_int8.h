@@ -20,7 +20,7 @@
 #include "include/errorcode.h"
 #include "nnacl/base/depth_to_space_base.h"
 #include "nnacl/int8/depth_to_space_int8.h"
-#include "mindspore/lite/nnacl/int8/quantize.h"
+#include "nnacl/int8/quantize.h"
 #include "src/runtime/kernel/arm/base/depth_to_space_base.h"
 
 namespace mindspore::kernel {
@@ -29,15 +29,15 @@ class DepthToSpaceInt8CPUKernel : public DepthToSpaceBaseCPUKernel {
   DepthToSpaceInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                             const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
       : DepthToSpaceBaseCPUKernel(parameter, inputs, outputs, ctx) {}
-  ~DepthToSpaceInt8CPUKernel() = default;
+  ~DepthToSpaceInt8CPUKernel() override;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
  private:
-  QuantArg in_quant_arg_;
-  QuantArg out_quant_arg_;
+  QuantArg *in_quant_arg_ = nullptr;
+  QuantArg *out_quant_arg_ = nullptr;
 };
 }  // namespace mindspore::kernel
 

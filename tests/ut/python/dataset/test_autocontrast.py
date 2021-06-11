@@ -195,7 +195,7 @@ def test_auto_contrast_one_channel_c(plot=False):
     num_samples = images_auto_contrast_c.shape[0]
     mse = np.zeros(num_samples)
     for i in range(num_samples):
-        mse[i] = diff_mse(images_auto_contrast_c[i], images_auto_contrast_py[i])
+        mse[i] = diff_mse(np.squeeze(images_auto_contrast_c[i]), images_auto_contrast_py[i])
     logger.info("MSE= {}".format(str(np.mean(mse))))
     np.testing.assert_equal(np.mean(mse), 0.0)
 
@@ -270,7 +270,7 @@ def test_auto_contrast_invalid_cutoff_param_c():
         data_set = data_set.map(operations=C.AutoContrast(cutoff=-10.0), input_columns="image")
     except ValueError as error:
         logger.info("Got an exception in DE: {}".format(str(error)))
-        assert "Input cutoff is not within the required interval of (0 to 100)." in str(error)
+        assert "Input cutoff is not within the required interval of [0, 50)." in str(error)
     try:
         data_set = ds.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
         data_set = data_set.map(operations=[C.Decode(),
@@ -280,7 +280,7 @@ def test_auto_contrast_invalid_cutoff_param_c():
         data_set = data_set.map(operations=C.AutoContrast(cutoff=120.0), input_columns="image")
     except ValueError as error:
         logger.info("Got an exception in DE: {}".format(str(error)))
-        assert "Input cutoff is not within the required interval of (0 to 100)." in str(error)
+        assert "Input cutoff is not within the required interval of [0, 50)." in str(error)
 
 
 def test_auto_contrast_invalid_ignore_param_py():
@@ -327,7 +327,7 @@ def test_auto_contrast_invalid_cutoff_param_py():
                                 input_columns=["image"])
     except ValueError as error:
         logger.info("Got an exception in DE: {}".format(str(error)))
-        assert "Input cutoff is not within the required interval of (0 to 100)." in str(error)
+        assert "Input cutoff is not within the required interval of [0, 50)." in str(error)
     try:
         data_set = ds.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
         data_set = data_set.map(
@@ -338,7 +338,7 @@ def test_auto_contrast_invalid_cutoff_param_py():
             input_columns=["image"])
     except ValueError as error:
         logger.info("Got an exception in DE: {}".format(str(error)))
-        assert "Input cutoff is not within the required interval of (0 to 100)." in str(error)
+        assert "Input cutoff is not within the required interval of [0, 50)." in str(error)
 
 
 if __name__ == "__main__":

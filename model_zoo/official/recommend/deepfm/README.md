@@ -13,6 +13,10 @@
         - [Distributed Training](#distributed-training)  
     - [Evaluation Process](#evaluation-process)
         - [Evaluation](#evaluation)
+    - [Inference Process](#inference-process)
+        - [Export MindIR](#export-mindir)
+        - [Infer on Ascend310](#infer-on-ascend310)
+        - [result](#result)
 - [Model Description](#model-description)
     - [Performance](#performance)
         - [Evaluation Performance](#evaluation-performance)
@@ -38,7 +42,7 @@ The FM and deep component share the same input raw feature vector, which enables
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend/GPU/CPU）
-    - Prepare hardware environment with Ascend, GPU, or CPU processor. If you want to try Ascend, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+    - Prepare hardware environment with Ascend, GPU, or CPU processor.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -49,7 +53,20 @@ The FM and deep component share the same input raw feature vector, which enables
 
 After installing MindSpore via the official website, you can start training and evaluation as follows:
 
-- runing on Ascend
+- preprocess dataset
+
+  '''bash
+  #download dataset
+  #Please refer to [1] to obtain the download link
+  mkdir -p data/origin_data && cd data/origin_data
+  wget DATA_LINK
+  tar -zxvf dac.tar.gz
+
+  #preprocess dataset
+  python src/preprocess_data.py  --data_path=./data/ --dense_dim=13 --slot_dim=26 --threshold=100 --train_line_count=45840617 --skip_id_convert=0
+  '''
+
+- running on Ascend
 
   ```shell
   # run training example
@@ -256,6 +273,37 @@ Parameters for both training and evaluation can be set in config.py
 
   To do.
 
+## Inference Process
+
+### [Export MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+The ckpt_file parameter is required,
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+### Infer on Ascend310
+
+Before performing inference, the mindir file must be exported by `export.py` script. We only provide an example of inference using MINDIR model.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATASET_PATH] [NEED_PREPROCESS] [DEVICE_ID]
+```
+
+- `NEED_PREPROCESS` means weather need preprocess or not, it's value is 'y' or 'n'.
+- `DEVICE_ID` is optional, default value is 0.
+
+### result
+
+Inference result is saved in current path, you can find result like this in acc.log file.
+
+```bash
+auc : 0.8057789065281104
+```
+
 # [Model Description](#contents)
 
 ## [Performance](#contents)
@@ -265,7 +313,7 @@ Parameters for both training and evaluation can be set in config.py
 | Parameters                 | Ascend                                                      | GPU                    |
 | -------------------------- | ----------------------------------------------------------- | ---------------------- |
 | Model Version              | DeepFM                                                      | To do                  |
-| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G              | To do                  |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8                | To do                  |
 | uploaded Date              | 09/15/2020 (month/day/year)                                 | To do                  |
 | MindSpore Version          | 1.0.0                                                 | To do                  |
 | Dataset                    | [1]                                                         | To do                  |
@@ -285,7 +333,7 @@ Parameters for both training and evaluation can be set in config.py
 | Parameters          | Ascend                      | GPU                         |
 | ------------------- | --------------------------- | --------------------------- |
 | Model Version       | DeepFM                      | To do                       |
-| Resource            | Ascend 910                  | To do                       |
+| Resource            | Ascend 910; OS Euler2.8                    | To do                       |
 | Uploaded Date       | 05/27/2020 (month/day/year) | To do                       |
 | MindSpore Version   | 0.3.0-alpha                 | To do                       |
 | Dataset             | [1]                         | To do                       |

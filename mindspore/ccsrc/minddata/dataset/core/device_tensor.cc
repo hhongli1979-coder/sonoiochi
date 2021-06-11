@@ -43,11 +43,10 @@ Status DeviceTensor::CreateEmpty(const TensorShape &shape, const DataType &type,
 
   CHECK_FAIL_RETURN_UNEXPECTED(type.IsNumeric(), "Number of elements is not 0. The type should be numeric.");
 
-  int64_t byte_size = (*out)->SizeInBytes();
-
+  int64_t bytes = (*out)->SizeInBytes();
   // Don't allocate if we have a tensor with no elements.
-  if (byte_size != 0) {
-    RETURN_IF_NOT_OK((*out)->AllocateBuffer(byte_size));
+  if (bytes != 0) {
+    RETURN_IF_NOT_OK((*out)->AllocateBuffer(bytes));
   }
   return Status::OK();
 }
@@ -98,7 +97,7 @@ const unsigned char *DeviceTensor::GetHostBuffer() {
   return host_data_tensor_->GetBuffer();
 }
 
-uint8_t *DeviceTensor::GetDeviceBuffer() { return device_data_; }
+const uint8_t *DeviceTensor::GetDeviceBuffer() { return device_data_; }
 
 uint8_t *DeviceTensor::GetDeviceMutableBuffer() { return device_data_; }
 
@@ -118,8 +117,8 @@ Status DeviceTensor::SetAttributes(uint8_t *data_ptr, const uint32_t &dataSize, 
                                    const uint32_t &widthStride, const uint32_t &height, const uint32_t &heightStride) {
   device_data_ = data_ptr;
   CHECK_FAIL_RETURN_UNEXPECTED(device_data_ != nullptr, "Fail to get the device data.");
-  SetSize_(dataSize);
-  SetYuvStrideShape_(width, widthStride, height, heightStride);
+  RETURN_IF_NOT_OK(SetSize_(dataSize));
+  RETURN_IF_NOT_OK(SetYuvStrideShape_(width, widthStride, height, heightStride));
   return Status::OK();
 }
 
@@ -136,6 +135,7 @@ Status DeviceTensor::DataPop_(std::shared_ptr<Tensor> *host_tensor) {
     MS_LOG(ERROR) << "Failed to allocate memory from host ret = " << ret;
     return Status(StatusCode::kMDNoSpace);
   }
+
   std::shared_ptr<void> outBuf(resHostBuf, aclrtFreeHost);
   auto processedInfo_ = outBuf;
   // Memcpy the output data from device to host
@@ -145,6 +145,7 @@ Status DeviceTensor::DataPop_(std::shared_ptr<Tensor> *host_tensor) {
     MS_LOG(ERROR) << "Failed to copy memory from device to host, ret = " << ret;
     return Status(StatusCode::kMDOutOfMemory);
   }
+
   auto data = std::static_pointer_cast<unsigned char>(processedInfo_);
   unsigned char *ret_ptr = data.get();
 
@@ -155,11 +156,14 @@ Status DeviceTensor::DataPop_(std::shared_ptr<Tensor> *host_tensor) {
   uint32_t _output_height_ = this->GetYuvStrideShape()[2];
   uint32_t _output_heightStride_ = this->GetYuvStrideShape()[3];
   const mindspore::dataset::DataType dvpp_data_type(mindspore::dataset::DataType::DE_UINT8);
+
   mindspore::dataset::Tensor::CreateFromMemory(dvpp_shape, dvpp_data_type, ret_ptr, host_tensor);
+
   (*host_tensor)->SetYuvShape(_output_width_, _output_widthStride_, _output_height_, _output_heightStride_);
   if (!(*host_tensor)->HasData()) {
     return Status(StatusCode::kMCDeviceError);
   }
+
   MS_LOG(INFO) << "Successfully pop DeviceTensor data onto host";
   return Status::OK();
 }

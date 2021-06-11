@@ -16,21 +16,30 @@
 
 #ifndef MINDSPORE_LITE_SRC_INNER_CONTEXT_H
 #define MINDSPORE_LITE_SRC_INNER_CONTEXT_H
-
+#include <set>
+#include <string>
 #include "include/context.h"
-#include "src/runtime/runtime_api.h"
-#include "src/runtime/allocator.h"
+#include "src/runtime/inner_allocator.h"
+#include "thread/inter_threadpool.h"
+#ifdef ENABLE_ARM
+#include "src/cpu_info.h"
+#endif
+#ifdef SUPPORT_NPU
+#include "src/runtime/agent/npu/npu_manager.h"
+#endif
 
 namespace mindspore::lite {
 struct InnerContext : public Context {
  public:
-  struct ThreadPool *thread_pool_ = nullptr;
+  InterThreadPool *thread_pool_{nullptr};
 
  public:
   InnerContext() = default;
 
   explicit InnerContext(const Context *context);
-
+#if SUPPORT_NPU
+  InnerContext(const Context *context, NPUManager *npu_manager);
+#endif
   int Init();
 
   bool IsCpuFloat16Enabled() const;
@@ -43,6 +52,10 @@ struct InnerContext : public Context {
 
   bool IsNpuEnabled() const;
 
+  bool IsProviderEnabled() const;
+
+  std::set<std::string> GetProviders() const;
+
   CpuDeviceInfo GetCpuInfo() const;
 
   GpuDeviceInfo GetGpuInfo() const;
@@ -52,6 +65,33 @@ struct InnerContext : public Context {
   int IsValid() const;
 
   virtual ~InnerContext();
+
+ private:
+  bool IsAllDeviceTypeValid() const;
+
+  bool IsCpuBindModeInvalid() const;
+
+  bool IsUserSetCpu() const;
+
+  bool IsUserSetGpu() const;
+
+  bool IsUserSetNpu() const;
+
+  bool IsSupportFloat16() const;
+
+  bool fp16_flag_ = false;
+
+#ifdef ENABLE_ARM
+#ifndef MS_COMPILE_IOS
+  CpuInfo *cpu_info_ = nullptr;
+#endif
+#endif
+
+#if SUPPORT_NPU
+#ifndef MS_COMPILE_IOS
+  NPUManager *npu_manager_ = nullptr;
+#endif
+#endif
 };
 }  // namespace mindspore::lite
 

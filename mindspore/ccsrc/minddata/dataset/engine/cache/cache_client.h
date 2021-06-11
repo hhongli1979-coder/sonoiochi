@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,7 +34,7 @@
 #else
 #include "minddata/dataset/engine/cache/stub/cache_grpc_client.h"
 #endif
-#include "minddata/dataset/engine/data_buffer.h"
+
 #include "minddata/dataset/util/lock.h"
 #include "minddata/dataset/util/cond_var.h"
 #include "minddata/dataset/util/queue_map.h"
@@ -156,11 +156,6 @@ class CacheClient {
   /// \return return code
   Status WriteRow(const TensorRow &row, row_id_type *row_id_from_server = nullptr) const;
 
-  /// \brief Send a DataBuffer to the cache server
-  /// \param in Unique pointer of the DataBuffer to be cached
-  /// \return return code
-  Status WriteBuffer(std::unique_ptr<DataBuffer> &&in) const;
-
   /// \brief Fetch a list of rows from the cache server. An empty TensorRow will be returned if there is
   /// any cache miss
   /// \param row_id A vector of row id's
@@ -237,6 +232,8 @@ class CacheClient {
   int32_t GetNumConnections() const { return num_connections_; }
   int32_t GetPrefetchSize() const { return prefetch_size_; }
   int32_t GetClientId() const { return client_id_; }
+  std::string GetHostname() const;
+  int32_t GetPort() const;
 
   /// MergeOp will notify us when the server can't cache any more rows.
   /// We will stop any attempt to fetch any rows that are most likely
@@ -257,6 +254,9 @@ class CacheClient {
     return false;
   }
 
+  /// \brief Serialize a Tensor into the async buffer.
+  Status AsyncWriteRow(const TensorRow &row);
+
   // Default size of the async write buffer
   constexpr static int64_t kAsyncBufferSize = 16 * 1048576L;  // 16M
   constexpr static int32_t kNumAsyncBuffer = 3;
@@ -268,8 +268,6 @@ class CacheClient {
     }
     return Status::OK();
   }
-
-  Status AsyncWriteBuffer(std::unique_ptr<DataBuffer> &&in);
 
  private:
   mutable RWLock mux_;
@@ -342,6 +340,9 @@ class CacheClient {
     /// \brief Release the shared memory during shutdown
     /// /note but needs comm layer to be alive.
     Status ReleaseBuffer();
+    /// \brief Reset the AsyncBufferStream into its initial state
+    /// \return Status object
+    Status Reset();
 
    private:
     Status flush_rc_;
@@ -351,12 +352,8 @@ class CacheClient {
     int64_t offset_addr_;
     AsyncWriter buf_arr_[kNumAsyncBuffer];
     int32_t cur_;
-    std::atomic<int64_t> next_addr_;
   };
   std::shared_ptr<AsyncBufferStream> async_buffer_stream_;
-
-  /// \brief Serialize a Tensor into the async buffer.
-  Status AsyncWriteRow(const TensorRow &row);
 };
 }  // namespace dataset
 }  // namespace mindspore

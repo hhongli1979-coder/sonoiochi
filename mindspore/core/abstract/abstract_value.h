@@ -75,9 +75,12 @@ class AbstractBase : public Base {
   // mask for Broaden config
   inline static const uint8_t kBroadenTensorOnly = 1;
   inline static const uint8_t kBroadenParameterOnly = 2;
+  // Scalar as Parameter, should boarden
+  inline static const uint8_t kBroadenScalarParameterOnly = 4;
   // Each bit for on config.
   // 00000001 -> 1: only boarden tensor
   // 00000010 -> 2: only boarden parameter
+  // 00000100 -> 4: only boarden scalar parameter
   virtual AbstractBasePtr Broaden(uint8_t config = 0) const;
   virtual AbstractBasePtr Join(const AbstractBasePtr &) { return shared_from_base<AbstractBase>(); }
 
@@ -349,6 +352,7 @@ class AbstractSequeue : public AbstractBase {
   std::size_t hash() const override;
   std::string ToString() const override;
   const AbstractBasePtr operator[](const std::size_t &dim) const;
+  virtual bool operator==(const AbstractSequeue &other) const;
 
  protected:
   AbstractBasePtrList elements_;
@@ -406,6 +410,7 @@ class AbstractList : public AbstractSequeue {
   std::string ToString() const override { return type_name() + "[" + AbstractSequeue::ToString() + "]"; }
 
   bool operator==(const AbstractList &other) const;
+
   bool operator==(const AbstractBase &other) const override;
 
  protected:

@@ -30,6 +30,7 @@
 #include <memory>
 #include <cfloat>
 #include <utility>
+#include <nlohmann/json.hpp>
 #include "include/model.h"
 #include "tools/common/flag_parser.h"
 #include "src/common/file_utils.h"
@@ -80,6 +81,7 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
     AddFlag(&BenchmarkFlags::loop_count_, "loopCount", "Run loop count", 10);
     AddFlag(&BenchmarkFlags::num_threads_, "numThreads", "Run threads number", 2);
     AddFlag(&BenchmarkFlags::enable_fp16_, "enableFp16", "Enable float16", false);
+    AddFlag(&BenchmarkFlags::enable_parallel_, "enableParallel", "Enable subgraph parallel : true | false", false);
     AddFlag(&BenchmarkFlags::warm_up_loop_count_, "warmUpLoopCount", "Run warm up loop", 3);
     AddFlag(&BenchmarkFlags::time_profiling_, "timeProfiling", "Run time profiling", false);
     AddFlag(&BenchmarkFlags::perf_profiling_, "perfProfiling",
@@ -112,10 +114,8 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
   int loop_count_ = 10;
   int num_threads_ = 2;
   bool enable_fp16_ = false;
+  bool enable_parallel_ = false;
   int warm_up_loop_count_ = 3;
-  bool time_profiling_ = false;
-  bool perf_profiling_ = false;
-  std::string perf_event_ = "CYCLE";
   // MarkAccuracy
   std::string benchmark_data_file_;
   std::string benchmark_data_type_ = "FLOAT";
@@ -125,6 +125,11 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
   std::vector<std::vector<int>> resize_dims_;
 
   std::string device_ = "CPU";
+  bool time_profiling_ = false;
+  bool perf_profiling_ = false;
+  std::string perf_event_ = "CYCLE";
+  bool dump_tensor_data_ = false;
+  bool print_tensor_data_ = false;
 };
 
 class MS_API Benchmark {
@@ -151,6 +156,8 @@ class MS_API Benchmark {
 
   int ReadTensorData(std::ifstream &in_file_stream, const std::string &tensor_name, const std::vector<size_t> &dims);
 
+  void InitContext(const std::shared_ptr<Context> &context);
+
   int CompareOutput();
 
   tensor::MSTensor *GetTensorByNameOrShape(const std::string &node_or_tensor_name, const std::vector<size_t> &dims);
@@ -162,7 +169,17 @@ class MS_API Benchmark {
   int CompareDataGetTotalBiasAndSize(const std::string &name, tensor::MSTensor *tensor, float *total_bias,
                                      int *total_size);
 
+  int InitDumpConfigFromJson(char *path);
+
   int InitCallbackParameter();
+
+  int InitTimeProfilingCallbackParameter();
+
+  int InitPerfProfilingCallbackParameter();
+
+  int InitDumpTensorDataCallbackParameter();
+
+  int InitPrintTensorDataCallbackParameter();
 
   int PrintResult(const std::vector<std::string> &title, const std::map<std::string, std::pair<int, float>> &result);
 
@@ -262,6 +279,8 @@ class MS_API Benchmark {
 
   int MarkAccuracy();
 
+  int CheckThreadNumValid();
+
  private:
   BenchmarkFlags *flags_;
   session::LiteSession *session_{nullptr};
@@ -280,6 +299,10 @@ class MS_API Benchmark {
   float op_cost_total_ = 0.0f;
   std::map<std::string, std::pair<int, float>> op_times_by_type_;
   std::map<std::string, std::pair<int, float>> op_times_by_name_;
+
+  // dump data
+  nlohmann::json dump_cfg_json_;
+  std::string dump_file_output_dir_;
 #ifdef ENABLE_ARM64
   int perf_fd = 0;
   int perf_fd2 = 0;
@@ -287,8 +310,8 @@ class MS_API Benchmark {
   std::map<std::string, std::pair<int, struct PerfCount>> op_perf_by_type_;
   std::map<std::string, std::pair<int, struct PerfCount>> op_perf_by_name_;
 #endif
-  KernelCallBack before_call_back_;
-  KernelCallBack after_call_back_;
+  KernelCallBack before_call_back_ = nullptr;
+  KernelCallBack after_call_back_ = nullptr;
   std::mt19937 random_engine_;
 };
 

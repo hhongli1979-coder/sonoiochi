@@ -17,22 +17,20 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_CONCAT_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "nnacl/base/concat_base.h"
 #include "nnacl/concat_parameter.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
-#include "src/runtime/thread_pool.h"
 #include "include/context.h"
 
 using mindspore::lite::InnerContext;
 
 namespace mindspore::kernel {
-class ConcatCPUKernel : public LiteKernel {
+class ConcatCPUKernel : public InnerKernel {
  public:
   ConcatCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                   const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx) {
+      : InnerKernel(parameter, inputs, outputs, ctx) {
     concat_param_ = reinterpret_cast<ConcatParameter *>(op_parameter_);
   }
 

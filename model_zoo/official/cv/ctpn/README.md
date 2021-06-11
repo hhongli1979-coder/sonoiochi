@@ -1,8 +1,8 @@
-![](https://www.mindspore.cn/static/img/logo_black.6a5c850d.png)
-
-<!-- TOC -->
+![logo](https://www.mindspore.cn/static/img/logo_black.6a5c850d.png)
 
 # CTPN for Ascend
+
+<!-- TOC -->
 
 - [CTPN Description](#CTPN-description)
 - [Model Architecture](#model-architecture)
@@ -57,7 +57,7 @@ Here we used 6 datasets for training, and 1 datasets for Evaluation.
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend）
-    - Prepare hardware environment with Ascend processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+    - Prepare hardware environment with Ascend processor.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -72,11 +72,13 @@ Here we used 6 datasets for training, and 1 datasets for Evaluation.
 .
 └─ctpn
   ├── README.md                             # network readme
+  ├──ascend310_infer                        #application for 310 inference
   ├── eval.py                               # eval net
   ├── scripts
   │   ├── eval_res.sh                       # calculate precision and recall
   │   ├── run_distribute_train_ascend.sh    # launch distributed training with ascend platform(8p)
   │   ├── run_eval_ascend.sh                # launch evaluating with ascend platform
+  │   ├──run_infer_310.sh                   # shell script for 310 inference
   │   └── run_standalone_train_ascend.sh    # launch standalone training with ascend platform(1p)
   ├── src
   │   ├── CTPN
@@ -94,6 +96,8 @@ Here we used 6 datasets for training, and 1 datasets for Evaluation.
   │   ├── create_dataset.py                 # create mindrecord dataset
   │   ├── ctpn.py                           # ctpn network definition
   │   ├── dataset.py                        # data proprocessing
+  │   ├── eval_callback.py                  # evaluation callback while training
+  │   ├── eval_utils.py                     # evaluation function
   │   ├── lr_schedule.py                    # learning rate scheduler
   │   ├── network_define.py                 # network definition
   │   └── text_connector
@@ -102,6 +106,8 @@ Here we used 6 datasets for training, and 1 datasets for Evaluation.
   │       ├── detector.py                   # detect box
   │       ├── get_successions.py            # get succession proposal
   │       └── utils.py                      # some functions which is commonly used
+  ├──postprogress.py                        # post process for 310 inference
+  ├──export.py                              # script to export AIR,MINDIR model
   └── train.py                              # train net
 
 ```
@@ -165,8 +171,20 @@ The `pretrained_path` should be a checkpoint of vgg16 trained on Imagenet2012. T
 ...
 from src.vgg16 import VGG16
 ...
-network = VGG16()
+network = VGG16(num_classes=cfg.num_classes)
 ...
+
+```
+
+To train a better model, you can modify some parameter in modelzoo/official/cv/vgg16/src/config.py, here we suggested you modify the "warmup_epochs" just like below, you can also try to adjust other parameter.
+
+```python
+
+imagenet_cfg = edict({
+    ...
+    "warmup_epochs": 5
+    ...
+})
 
 ```
 
@@ -231,12 +249,59 @@ Then you can run the scripts/eval_res.sh to calculate the evalulation result.
 bash eval_res.sh
 ```
 
+### Evaluation while training
+
+You can add `run_eval` to start shell and set it True, if you want evaluation while training. And you can set argument option: `eval_dataset_path`, `save_best_ckpt`, `eval_start_epoch`, `eval_interval` when `run_eval` is True.
+
 ### Result
 
 Evaluation result will be stored in the example path, you can find result like the followings in `log`.
 
 ```text
 {"precision": 0.90791, "recall": 0.86118, "hmean": 0.88393}
+```
+
+## Model Export
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --device_target [DEVICE_TARGET] --file_format[EXPORT_FORMAT]
+```
+
+`EXPORT_FORMAT` should be in ["AIR",  "MINDIR"]
+
+## [Inference process](#contents)
+
+### Usage
+
+Before performing inference, the air file must bu exported by export script on the Ascend910 environment.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MODEL_PATH] [DATA_PATH] [ANN_FILE_PATH] [DEVICE_ID]]
+```
+
+After inference, you can get a archive file named submit.zip.To evalulate it, you can use the scripts provided by the ICDAR2013 network, you can download the Deteval scripts from the [link](https://rrc.cvc.uab.es/?com=downloads&action=download&ch=2&f=aHR0cHM6Ly9ycmMuY3ZjLnVhYi5lcy9zdGFuZGFsb25lcy9zY3JpcHRfdGVzdF9jaDJfdDFfZTItMTU3Nzk4MzA2Ny56aXA=)
+After download the scripts, unzip it and put it under ctpn/scripts and use eval_res.sh to get the result.You will get files as below:
+
+```text
+gt.zip
+readme.txt
+rrc_evalulation_funcs_1_1.py
+script.py
+```
+
+Then you can run the scripts/eval_res.sh to calculate the evalulation result.
+
+```base
+bash eval_res.sh
+```
+
+### Result
+
+Evaluation result will be stored in the example path, you can find result like the followings in `log`.
+
+```text
+{"precision": 0.88913, "recall": 0.86082, "hmean": 0.87475}
 ```
 
 # [Model description](#contents)
@@ -248,7 +313,7 @@ Evaluation result will be stored in the example path, you can find result like t
 | Parameters                 | Ascend                                                       |
 | -------------------------- | ------------------------------------------------------------ |
 | Model Version              | CTPN                                                     |
-| Resource                   | Ascend 910, cpu:2.60GHz 192cores, memory:755G                |
+| Resource                   | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8                |
 | uploaded Date              | 02/06/2021                                                   |
 | MindSpore Version          | 1.1.1                                                        |
 | Dataset                    | 16930 images                                                 |
@@ -265,7 +330,7 @@ Evaluation result will be stored in the example path, you can find result like t
 | Parameters          | Ascend                 |
 | ------------------- | --------------------------- |
 | Model Version       | CTPN                 |
-| Resource            | Ascend 910, cpu:2.60GHz 192cores, memory:755G         |
+| Resource            | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8         |
 | Uploaded Date       | 02/06/2020                 |
 | MindSpore Version   | 1.1.1              |
 | Dataset             | 229 images                  |

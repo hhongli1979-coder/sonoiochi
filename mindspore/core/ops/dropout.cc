@@ -39,29 +39,21 @@ float Dropout::get_keep_prob() const {
 AbstractBasePtr DropoutInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto dropout_prim = primitive->cast<PrimDropoutPtr>();
-  MS_EXCEPTION_IF_NULL(dropout_prim);
-  auto prim_name = dropout_prim->name();
-  CheckAndConvertUtils::CheckInteger("dropout_infer", input_args.size(), kEqual, 1, prim_name);
+  auto prim_name = primitive->name();
+  CheckAndConvertUtils::CheckInteger("dropout_infer", SizeToLong(input_args.size()), kEqual, 1, prim_name);
 
   // Infer shape
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
-  CheckAndConvertUtils::CheckInteger("x_shape", x_shape.size(), kGreaterEqual, 1, prim_name);
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  CheckAndConvertUtils::CheckInteger("x_shape", SizeToLong(x_shape.size()), kGreaterEqual, 1, prim_name);
   std::vector<int64_t> out_shape;
   out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end());
   out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end());
   auto infer_shape = std::make_shared<abstract::Shape>(out_shape);
 
   // Infer type
-  auto dtype = input_args[0]->BuildType();
-  const std::set<TypeId> valid_types = {kNumberTypeFloat16, kNumberTypeFloat32};
-  CheckAndConvertUtils::CheckTensorTypeValid("x_dtype", dtype, valid_types, prim_name);
-  auto tensor_type = dtype->cast<TensorTypePtr>();
-  MS_EXCEPTION_IF_NULL(tensor_type);
-  auto element = tensor_type->element();
-  MS_EXCEPTION_IF_NULL(element);
-  auto infer_type = std::make_shared<TensorType>(TypeIdToType(element->type_id()));
-
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  auto infer_type =
+    CheckAndConvertUtils::CheckTensorTypeValid("x_dtype", input_args[0]->BuildType(), valid_types, prim_name);
   return std::make_shared<abstract::AbstractTensor>(infer_type, infer_shape->shape());
 }
 REGISTER_PRIMITIVE_C(kNameDropout, Dropout);

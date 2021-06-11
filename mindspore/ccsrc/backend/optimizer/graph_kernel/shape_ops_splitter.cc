@@ -67,14 +67,14 @@ void SplitNode(const AnfNodePtr &node, const FuncGraphManagerPtr &mng) {
     auto user_node = user->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(user_node);
     for (auto index : indices) {
-      user_node->set_input(index, split_nodes[i]);
+      user_node->set_input(IntToSize(index), split_nodes[i]);
     }
     i++;
   }
 }
 }  // namespace
 
-bool ShapeOpsSplitter::IsMultiUserShapeOps(const AnfNodePtr &node, const FuncGraphManagerPtr &mng) {
+bool ShapeOpsSplitter::IsMultiUserShapeOps(const AnfNodePtr &node, const FuncGraphManagerPtr &mng) const {
   auto &users = mng->node_users();
   std::set<AnfNodePtr> user_set;
   std::transform(users[node].cbegin(), users[node].cend(), std::inserter(user_set, user_set.end()),

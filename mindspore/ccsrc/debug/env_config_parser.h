@@ -32,11 +32,13 @@ class EnvConfigParser {
   }
 
   void Parse();
-  std::string config_path() const { return config_file_; }
+  std::string ConfigPath() const { return config_file_; }
 
-  bool has_rdr_setting() const { return has_rdr_setting_; }
-  bool rdr_enabled() const { return rdr_enabled_; }
-  std::string rdr_path() const { return rdr_path_; }
+  bool HasRdrSetting() const { return has_rdr_setting_; }
+  bool RdrEnabled() const { return rdr_enabled_; }
+  std::string RdrPath() const { return rdr_path_; }
+  bool GetSysMemreuse() { return sys_memreuse_; }
+  void SetSysMemreuse(bool set_memreuse) { sys_memreuse_ = set_memreuse; }
 
  private:
   EnvConfigParser() {}
@@ -46,20 +48,26 @@ class EnvConfigParser {
   std::string config_file_{""};
   bool already_parsed_{false};
 
+  // rdr
   bool rdr_enabled_{false};
   bool has_rdr_setting_{false};
   std::string rdr_path_{"./rdr/"};
 
-  std::string GetIfstreamString(const std::ifstream &ifstream);
-  void ParseRdrSetting(const nlohmann::json &content);
+  // memreuse
+  bool sys_memreuse_{true};
 
-  bool CheckJsonStringType(const nlohmann::json &content, const std::string &setting_key, const std::string &key);
+  void ParseFromFile();
+  void ParseFromEnv();
+  std::string GetIfstreamString(const std::ifstream &ifstream) const;
+  bool CheckJsonStringType(const nlohmann::json &content, const std::string &setting_key, const std::string &key) const;
   std::optional<nlohmann::detail::iter_impl<const nlohmann::json>> CheckJsonKeyExist(const nlohmann::json &content,
                                                                                      const std::string &setting_key,
-                                                                                     const std::string &key);
-
+                                                                                     const std::string &key) const;
+  void ParseRdrSetting(const nlohmann::json &content);
   void ParseRdrPath(const nlohmann::json &content);
   void ParseRdrEnable(const nlohmann::json &content);
+  void ParseMemReuseSetting(const nlohmann::json &content);
+  void ParseSysMemReuse(const nlohmann::json &content);
 
   void ConfigToString();
 };

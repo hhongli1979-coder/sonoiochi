@@ -27,8 +27,8 @@ schema::Tensor *AttrToTensor(void *data, int data_size, bool is_array, TypeId ty
     return nullptr;
   }
   auto dst_tensor =
-    (is_array ? new (std::nothrow) Tensor(type_id, {data_size}, schema::Format_NHWC, Tensor::Category::CONST_TENSOR)
-              : new (std::nothrow) Tensor(type_id, {}, schema::Format_NHWC, Tensor::Category::CONST_SCALAR));
+    (is_array ? new (std::nothrow) Tensor(type_id, {data_size}, mindspore::NHWC, Tensor::Category::CONST_TENSOR)
+              : new (std::nothrow) Tensor(type_id, {}, mindspore::NHWC, Tensor::Category::CONST_SCALAR));
   auto dst_data = dst_tensor->MutableData();
   if (dst_data == nullptr) {
     MS_LOG(ERROR) << "Data from tensor is nullptr";
@@ -39,8 +39,8 @@ schema::Tensor *AttrToTensor(void *data, int data_size, bool is_array, TypeId ty
   memcpy(uint8_data.data(), data, dst_tensor->Size());
   auto shape = dst_tensor->shape();
   flatbuffers::FlatBufferBuilder fbb(1024);
-  auto tensor_offset = schema::CreateTensorDirect(fbb, schema::NodeType_ValueNode, type_id, &shape, schema::Format_NHWC,
-                                                  0, 0, &uint8_data);
+  auto tensor_offset =
+    schema::CreateTensorDirect(fbb, NodeType_ValueNode, type_id, &shape, schema::Format_NHWC, 0, 0, &uint8_data);
   fbb.Finish(tensor_offset);
   delete dst_tensor;
   auto buf = fbb.GetBufferPointer();

@@ -25,11 +25,11 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto prim_name = primitive->name();
   auto x = input_args[0]->BuildShape();
   auto w = input_args[1]->BuildShape();
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", x, prim_name);
-  auto w_shape = CheckAndConvertUtils::ConvertShapePtrToShape("w_shape", w, prim_name);
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x)[kShape];
+  auto w_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(w)[kShape];
 
-  CheckAndConvertUtils::CheckInteger("x rank", x_shape.size(), kNotEqual, 1, prim_name);
-  CheckAndConvertUtils::CheckInteger("weight rank", w_shape.size(), kEqual, 1, prim_name);
+  CheckAndConvertUtils::CheckInteger("x rank", SizeToLong(x_shape.size()), kNotEqual, 1, prim_name);
+  CheckAndConvertUtils::CheckInteger("weight rank", SizeToLong(w_shape.size()), kEqual, 1, prim_name);
   if (w_shape[0] != x_shape[1] && w_shape[0] != 1) {
     MS_LOG(EXCEPTION) << "For " << prim_name << ", channel of input_x and weight must be matched, "
                       << "while channel of input_x is " << x_shape[1] << ", weight_shape[0] is " << w_shape[0];
@@ -42,17 +42,14 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
 
 TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
-  CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, 2, prim->name());
+  CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, 2, prim->name());
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  const std::set<TypeId> valid_types = {kNumberTypeFloat16, kNumberTypeFloat32};
-  CheckAndConvertUtils::CheckTensorTypeValid("input_x", input_args[0]->BuildType(), valid_types, prim->name());
-  CheckAndConvertUtils::CheckTensorTypeValid("weight", input_args[1]->BuildType(), valid_types, prim->name());
-  auto tensor_type = input_args[0]->BuildType()->cast<TensorTypePtr>();
-  MS_EXCEPTION_IF_NULL(tensor_type);
-  auto input_x_type = tensor_type->element();
-  return input_x_type;
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  std::map<string, TypePtr> check_map = {{"input_x", input_args[0]->BuildType()},
+                                         {"weight", input_args[1]->BuildType()}};
+  return CheckAndConvertUtils::CheckTensorTypeSame(check_map, valid_types, prim->name());
 }
 }  // namespace
 AbstractBasePtr PReLUInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

@@ -34,7 +34,6 @@ using mindspore::schema::PrimitiveType;
 using mindspore::schema::PrimitiveType_MAX;
 
 namespace mindspore::kernel {
-
 constexpr schema::PrimitiveType PrimitiveType_FusionEltwise = static_cast<schema::PrimitiveType>(-100);
 
 enum EltwiseOperator {
@@ -182,6 +181,7 @@ class FusionEltwiseOpenCLKernel : public OpenCLKernel {
   const bool simplify_var_name_{true};
   std::vector<float> scalar_weights_;
   std::vector<void *> buffer_weights_;
+  const std::vector<LiteKernel *> *in_kernels_;
 };
 
 }  // namespace mindspore::kernel

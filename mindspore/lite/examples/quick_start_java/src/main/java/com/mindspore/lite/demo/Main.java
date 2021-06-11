@@ -6,6 +6,7 @@ import com.mindspore.lite.Model;
 import com.mindspore.lite.DataType;
 import com.mindspore.lite.Version;
 import com.mindspore.lite.config.MSConfig;
+import com.mindspore.lite.config.DeviceType;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -37,8 +38,10 @@ public class Main {
     }
 
     private static boolean compile() {
-        MSConfig msConfig = new MSConfig(DeviceType.DT_CPU, 2);
-        boolean ret = msConfig.init();
+        MSConfig msConfig = new MSConfig();
+        // You can set config through Init Api or use the default parameters directly.
+        // The default parameter is that the backend type is DeviceType.DT_CPU, and the number of threads is 2.
+        boolean ret = msConfig.init(DeviceType.DT_CPU, 2);
         if (!ret) {
             System.err.println("Init context failed");
             return false;
@@ -65,7 +68,7 @@ public class Main {
     }
 
     private static boolean run() {
-        MSTensor inputTensor = session.getInputsByTensorName("2031_2030_1_construct_wrapper:x");
+        MSTensor inputTensor = session.getInputsByTensorName("graph_input-173");
         if (inputTensor.getDataType() != DataType.kNumberTypeFloat32) {
             System.err.println("Input tensor shape do not float, the data type is " + inputTensor.getDataType());
             return false;
@@ -86,7 +89,7 @@ public class Main {
         }
 
         // Get Output Tensor Data.
-        MSTensor outTensor = session.getOutputByTensorName("Default/head-MobileNetV2Head/Softmax-op204");
+        MSTensor outTensor = session.getOutputByTensorName("Softmax-65");
 
         // Print out Tensor Data.
         StringBuilder msgSb = new StringBuilder();
@@ -106,7 +109,7 @@ public class Main {
             return false;
         }
         msgSb.append(" and out data:");
-        for (int i = 0; i < 10 && i < outTensor.elementsNum(); i++) {
+        for (int i = 0; i < 50 && i < outTensor.elementsNum(); i++) {
             msgSb.append(" ").append(result[i]);
         }
         System.out.println(msgSb.toString());

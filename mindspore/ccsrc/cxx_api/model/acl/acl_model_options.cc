@@ -17,6 +17,7 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "external/ge/ge_api_types.h"
+#include "acl/acl_base.h"
 
 namespace mindspore {
 static const std::map<enum DataType, std::string> kSupportedDtypeOptionMap = {{DataType::kNumberTypeFloat16, "FP16"},
@@ -27,10 +28,19 @@ AclModelOptions::AclModelOptions(const std::shared_ptr<Context> &context) {
   if (context == nullptr) {
     return;
   }
-  insert_op_cfg_path_ = ModelContext::GetInsertOpConfigPath(context);
-  input_format_ = ModelContext::GetInputFormat(context);
-  input_shape_map_ = ModelContext::GetInputShapeMap(context);
-  auto out_type = ModelContext::GetOutputType(context);
+  auto &device_infos = context->MutableDeviceInfo();
+  if (device_infos.size() != 1) {
+    return;
+  }
+  auto ascend310_info = device_infos[0]->Cast<Ascend310DeviceInfo>();
+  if (ascend310_info == nullptr) {
+    return;
+  }
+
+  insert_op_cfg_path_ = ascend310_info->GetInsertOpConfigPath();
+  input_format_ = ascend310_info->GetInputFormat();
+  input_shape_map_ = ascend310_info->GetInputShapeMap();
+  auto out_type = ascend310_info->GetOutputType();
   auto iter = kSupportedDtypeOptionMap.find(out_type);
   if (out_type == DataType::kTypeUnknown) {
     // do nothing
@@ -39,10 +49,19 @@ AclModelOptions::AclModelOptions(const std::shared_ptr<Context> &context) {
   } else {
     output_type_ = iter->second;
   }
-  dynamic_batch_size_ = ModelContext::GetDynamicBatchSize(context);
-  precision_mode_ = ModelContext::GetPrecisionMode(context);
-  op_select_impl_mode_ = ModelContext::GetOpSelectImplMode(context);
-  fusion_switch_cfg_path_ = ModelContext::GetFusionSwitchConfigPath(context);
+  dynamic_batch_size_ = ascend310_info->GetDynamicBatchSize();
+  precision_mode_ = ascend310_info->GetPrecisionMode();
+  op_select_impl_mode_ = ascend310_info->GetOpSelectImplMode();
+  fusion_switch_cfg_path_ = ascend310_info->GetFusionSwitchConfigPath();
+  device_id_ = ascend310_info->GetDeviceID();
+  dump_cfg_path_ = ascend310_info->GetDumpConfigPath();
+  buffer_optimize_mode_ = ascend310_info->GetBufferOptimizeMode();
+  const char *soc_name = aclrtGetSocName();
+  if (soc_name == nullptr) {
+    MS_LOG(WARNING) << "Get soc version failed.";
+    return;
+  }
+  soc_version_ = soc_name;
 }
 
 void AclModelOptions::RenameInput(const std::vector<std::string> &input_names) {
@@ -67,7 +86,8 @@ std::tuple<std::map<std::string, std::string>, std::map<std::string, std::string
   const std::map<std::string const *, std::string> init_options_map = {
     {&op_select_impl_mode_, ge::ir_option::OP_SELECT_IMPL_MODE},
     {&soc_version_, ge::ir_option::SOC_VERSION},
-    {&fusion_switch_cfg_path_, ge::ir_option::FUSION_SWITCH_FILE}};
+    {&fusion_switch_cfg_path_, ge::ir_option::FUSION_SWITCH_FILE},
+    {&buffer_optimize_mode_, ge::ir_option::BUFFER_OPTIMIZE}};
 
   const std::map<std::string const *, std::string> build_options_map = {
     {&insert_op_cfg_path_, ge::ir_option::INSERT_OP_FILE},

@@ -15,13 +15,13 @@
  */
 
 #include "runtime/device/ascend/profiling/profiling_callback_register.h"
-#include "runtime/base.h"
+#include "utils/convert_utils_base.h"
 
 namespace Analysis {
 namespace Dvvp {
-namespace ProfilerCommon {
+namespace ProfilerSpecial {
 extern int32_t MsprofilerInit();
-}  // namespace ProfilerCommon
+}  // namespace ProfilerSpecial
 }  // namespace Dvvp
 }  // namespace Analysis
 
@@ -29,6 +29,43 @@ namespace {
 constexpr Status PROF_SUCCESS = 0;
 constexpr Status PROF_FAILED = 0xFFFFFFFF;
 }  // namespace
+
+int32_t _aclprofGetDeviceByModelId(uint32_t, uint32_t &) { return 0; }
+
+bool _aclprofGetInitFlag() { return true; }
+
+int32_t _aclprofRegisterCtrlCallback(MsprofCtrlCallback callback) {
+  if (VMCallbackRegister::GetInstance().registered()) {
+    return mindspore::UintToInt(VMCallbackRegister::GetInstance().DoRegProfCtrlCallback(callback));
+  } else {
+    return mindspore::UintToInt(PROF_SUCCESS);
+  }
+}
+
+int32_t _aclprofRegisterSetDeviceCallback(MsprofSetDeviceCallback callback) {
+  if (VMCallbackRegister::GetInstance().registered()) {
+    return mindspore::UintToInt(VMCallbackRegister::GetInstance().DoRegProfSetDeviceCallback(callback));
+  } else {
+    return mindspore::UintToInt(PROF_SUCCESS);
+  }
+}
+
+int32_t _aclprofRegisterReporterCallback(MsprofReporterCallback callback) {
+  if (VMCallbackRegister::GetInstance().registered()) {
+    return mindspore::UintToInt(VMCallbackRegister::GetInstance().DoRegProfReporterCallback(callback));
+  } else {
+    return mindspore::UintToInt(PROF_SUCCESS);
+  }
+}
+
+int32_t _aclprofCommandHandle(uint32_t type, void *data, uint32_t len) {
+  if (VMCallbackRegister::GetInstance().registered()) {
+    return mindspore::UintToInt(
+      VMCallbackRegister::GetInstance().DoProfCommandHandle((ProfCommandHandleType)type, data, len));
+  } else {
+    return mindspore::UintToInt(PROF_SUCCESS);
+  }
+}
 
 Status RegProfCtrlCallback(MsprofCtrlCallback func) {
   if (VMCallbackRegister::GetInstance().registered()) {
@@ -65,7 +102,7 @@ Status ProfCommandHandle(ProfCommandHandleType type, void *data, uint32_t len) {
 bool IsInitialize() { return true; }
 
 VMCallbackRegister &VMCallbackRegister::GetInstance() {
-  static VMCallbackRegister instance;
+  static VMCallbackRegister instance{};
   return instance;
 }
 
@@ -87,7 +124,7 @@ bool VMCallbackRegister::Register(Status (*pRegProfCtrlCallback)(MsprofCtrlCallb
 
 void VMCallbackRegister::ForceMsprofilerInit() {
   if (!ms_profile_inited_) {
-    Analysis::Dvvp::ProfilerCommon::MsprofilerInit();
+    Analysis::Dvvp::ProfilerSpecial::MsprofilerInit();
     ms_profile_inited_ = true;
   }
 }

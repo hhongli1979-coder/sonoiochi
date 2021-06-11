@@ -21,24 +21,22 @@
 #include <regex>
 #include <unordered_map>
 #include "src/common/log_adapter.h"
-#include "schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
-static const std::unordered_map<int, mindspore::TypeId> TF_TYPE_MAP = {
-  {tensorflow::DT_INT8, mindspore::kNumberTypeInt8},
-  {tensorflow::DT_UINT8, mindspore::kNumberTypeUInt8},
-  {tensorflow::DT_INT16, mindspore::kNumberTypeInt16},
-  {tensorflow::DT_UINT16, mindspore::kNumberTypeUInt16},
-  {tensorflow::DT_INT32, mindspore::kNumberTypeInt32},
-  {tensorflow::DT_INT64, mindspore::kNumberTypeInt64},
-  {tensorflow::DT_HALF, mindspore::kNumberTypeFloat16},
-  {tensorflow::DT_FLOAT, mindspore::kNumberTypeFloat32},
-  {tensorflow::DT_DOUBLE, mindspore::kNumberTypeFloat64},
-  {tensorflow::DT_COMPLEX64, mindspore::kNumberTypeComplex64},
-  {tensorflow::DT_BOOL, mindspore::kNumberTypeBool},
-  {tensorflow::DT_STRING, mindspore::kObjectTypeString},
-  {tensorflow::DT_VARIANT, mindspore::kObjectTypeTensorType}};
+std::unordered_map<int, mindspore::TypeId> TF_TYPE_MAP = {{tensorflow::DT_INT8, mindspore::kNumberTypeInt8},
+                                                          {tensorflow::DT_UINT8, mindspore::kNumberTypeUInt8},
+                                                          {tensorflow::DT_INT16, mindspore::kNumberTypeInt16},
+                                                          {tensorflow::DT_UINT16, mindspore::kNumberTypeUInt16},
+                                                          {tensorflow::DT_INT32, mindspore::kNumberTypeInt32},
+                                                          {tensorflow::DT_INT64, mindspore::kNumberTypeInt64},
+                                                          {tensorflow::DT_HALF, mindspore::kNumberTypeFloat16},
+                                                          {tensorflow::DT_FLOAT, mindspore::kNumberTypeFloat32},
+                                                          {tensorflow::DT_DOUBLE, mindspore::kNumberTypeFloat64},
+                                                          {tensorflow::DT_COMPLEX64, mindspore::kNumberTypeComplex64},
+                                                          {tensorflow::DT_BOOL, mindspore::kNumberTypeBool},
+                                                          {tensorflow::DT_STRING, mindspore::kObjectTypeString},
+                                                          {tensorflow::DT_VARIANT, mindspore::kObjectTypeTensorType}};
 
 TypeId TensorFlowUtils::GetTFDataType(const tensorflow::DataType &tf_data_type) {
   auto iter = TF_TYPE_MAP.find(tf_data_type);
@@ -70,9 +68,13 @@ TypeId TensorFlowUtils::ParseAttrDataType(const tensorflow::NodeDef &node_def, c
 }
 
 bool TensorFlowUtils::DecodeInt64(std::string_view *str_view, uint64_t *value) {
-  if (str_view == nullptr || value == nullptr) {
+  if (value == nullptr) {
+    MS_LOG(ERROR) << "value is nullptr";
+    return false;
+  }
+  if (str_view == nullptr) {
     *value = 0;
-    MS_LOG(ERROR) << "str_view or value is nullptr";
+    MS_LOG(ERROR) << "str_view is nullptr";
     return false;
   }
   auto data = str_view->data();

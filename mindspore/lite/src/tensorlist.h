@@ -77,7 +77,7 @@ class TensorList : public Tensor {
 
   int MallocTensorListData(TypeId dtype, const std::vector<std::vector<int> > &tensor_shape);
 
-  int MallocData(const mindspore::lite::Allocator *allocator = nullptr) override;
+  int MallocData(const AllocatorPtr allocator = nullptr) override;
 
   int FreeTensorListData();
 
@@ -109,11 +109,41 @@ class TensorList : public Tensor {
 
   bool IsConst() const override;
 
-  int set_root_tensor(Tensor *tensor) override;
+  void set_root_tensor(Tensor *tensor) override;
+
+  void set_ref_count(int ref_count) override {
+    ref_count_ = ref_count;
+    for (auto tensor : tensors_) {
+      if (tensor != nullptr) {
+        tensor->set_ref_count(ref_count);
+      }
+    }
+    return;
+  }
+
+  void IncRefCount() override {
+    ++ref_count_;
+    for (auto tensor : tensors_) {
+      if (tensor != nullptr) {
+        tensor->IncRefCount();
+      }
+    }
+  }
+
+  void DecRefCount() override {
+    if (this->IsConst() || this->IsGraphInput()) {
+      return;
+    }
+    --ref_count_;
+    for (auto tensor : tensors_) {
+      if (tensor != nullptr) {
+        tensor->DecRefCount();
+      }
+    }
+  }
 
  protected:
   // The following functions must be masked.
-  void set_data(void *data) override {}
   void *data_c() const override { return nullptr; }
   void *MutableData() override { return nullptr; }
   size_t Size() const override { return 0; }

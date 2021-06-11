@@ -17,12 +17,9 @@
 #include "minddata/dataset/text/kernels/data_utils.h"
 
 #include <algorithm>
-#include <limits>
 #include <string>
-#include <vector>
 
 #include "minddata/dataset/core/pybind_support.h"
-#include "minddata/dataset/kernels/data/type_cast_op.h"
 #include "minddata/dataset/kernels/data/slice_op.h"
 #include "minddata/dataset/kernels/data/concatenate_op.h"
 
@@ -44,17 +41,28 @@ Status SlidingWindowHelper(const std::shared_ptr<Tensor> &input, std::shared_ptr
   // Slice on specified axis and concatenate on new axis
   for (int32_t i = 0; i + width <= axis_end; i++) {
     auto slice_op = std::make_unique<SliceOp>(Slice(i, i + width, 1));
-    slice_op->Compute(input, &tmp);
+    RETURN_IF_NOT_OK(slice_op->Compute(input, &tmp));
     if (i == 0) {
       *output = tmp;
     } else {
       TensorRow in({*output, tmp});
       TensorRow out_row;
-      concatenate_op->Compute(in, &out_row);
+      RETURN_IF_NOT_OK(concatenate_op->Compute(in, &out_row));
       *output = out_row[0];
     }
   }
-  (*output)->Reshape(out_shape);
+  RETURN_IF_NOT_OK((*output)->Reshape(out_shape));
+  return Status::OK();
+}
+
+Status AppendOffsetsHelper(const std::vector<uint32_t> &offsets_start, const std::vector<uint32_t> &offsets_limit,
+                           TensorRow *output) {
+  std::shared_ptr<Tensor> offsets_start_tensor, offsets_limit_tensor;
+  RETURN_IF_NOT_OK(Tensor::CreateFromVector(offsets_start, &offsets_start_tensor));
+  RETURN_IF_NOT_OK(Tensor::CreateFromVector(offsets_limit, &offsets_limit_tensor));
+
+  output->push_back(offsets_start_tensor);
+  output->push_back(offsets_limit_tensor);
   return Status::OK();
 }
 }  // namespace dataset

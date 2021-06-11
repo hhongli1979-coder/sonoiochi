@@ -18,12 +18,10 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_FULLCONNECTION_H_
 
 #include <vector>
-
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
 #include "nnacl/matmul_parameter.h"
 
 namespace mindspore::kernel {
-
 class FullConnectionOpenCLKernel : public OpenCLKernel {
  public:
   using OpenCLKernel::OpenCLKernel;
@@ -36,12 +34,15 @@ class FullConnectionOpenCLKernel : public OpenCLKernel {
   void SetConstArgs() override;
   void SetGlobalLocal() override;
   int Tune() override { return lite::RET_OK; }
+  int StoreConstData() override;
 
  private:
   int InitFilter();
   int InitBias();
   void *padWeight_{nullptr};
   void *bias_{nullptr};
+  void *stored_weight_{nullptr};
+  void *stored_bias_{nullptr};
   bool enable_fp16_{false};
   bool transposeA{false};
   bool transposeB{true};

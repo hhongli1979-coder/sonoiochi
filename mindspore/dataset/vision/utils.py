@@ -18,23 +18,27 @@ from enum import Enum, IntEnum
 
 
 class Inter(IntEnum):
+    """Interpolation Modes"""
     NEAREST = 0
     ANTIALIAS = 1
     BILINEAR = LINEAR = 2
     BICUBIC = CUBIC = 3
     AREA = 4
+    PILCUBIC = 5
 
 
-# Padding Mode, Border Type
-# Note: This class derived from class str to support json serializable.
 class Border(str, Enum):
+    """
+    Padding Mode, Border Type
+    Note: This class derived from class str to support json serializable.
+    """
     CONSTANT: str = "constant"
     EDGE: str = "edge"
     REFLECT: str = "reflect"
     SYMMETRIC: str = "symmetric"
 
 
-# Image Batch Format
 class ImageBatchFormat(IntEnum):
+    """Image Batch Format"""
     NHWC = 0
     NCHW = 1

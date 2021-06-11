@@ -18,7 +18,6 @@
 #include "pybind11/pybind11.h"
 
 namespace mindspore::dataset {
-
 Status PythonRuntimeContext::Terminate() {
   MS_LOG(INFO) << "Terminating a PythonRuntime";
   if (tree_consumer_ != nullptr) {
@@ -36,7 +35,8 @@ Status PythonRuntimeContext::TerminateImpl() {
 }
 
 PythonRuntimeContext::~PythonRuntimeContext() {
-  TerminateImpl();
+  Status rc = Terminate();
+  if (rc.IsError()) MS_LOG(ERROR) << "Error while terminating the consumer. Message:" << rc;
   {
     py::gil_scoped_acquire gil_acquire;
     tree_consumer_.reset();

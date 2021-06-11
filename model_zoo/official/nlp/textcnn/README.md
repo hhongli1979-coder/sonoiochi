@@ -10,6 +10,8 @@
     - [Script Parameters](#script-parameters)
     - [Training Process](#training-process)
     - [Evaluation Process](#evaluation-process)
+    - [Export MindIR](#export-mindir)
+    - [Inference Process](#inference-process)
 - [Model Description](#model-description)
     - [Performance](#performance)
 - [ModelZoo Homepage](#modelzoo-homepage)
@@ -40,7 +42,7 @@ Dataset used: [Movie Review Data](<http://www.cs.cornell.edu/people/pabo/movie-r
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend）
-    - Prepare hardware environment with Ascend processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+    - Prepare hardware environment with Ascend processor.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -51,19 +53,50 @@ Dataset used: [Movie Review Data](<http://www.cs.cornell.edu/people/pabo/movie-r
 
 After installing MindSpore via the official website, you can start training and evaluation as follows:
 
-- runing on Ascend
+- running on Ascend
 
   ```python
   # run training example
+  # need set config_path in config.py file and set data_path in yaml file
   python train.py > train.log 2>&1 &
   OR
-  sh scripts/run_train.sh
+  sh scripts/run_train.sh dataset
 
   # run evaluation example
+  # need set config_path in config.py file and set data_path, checkpoint_file_path in yaml file
   python eval.py > eval.log 2>&1 &
   OR
-  sh scripts/run_eval.sh ckpt_path
+  sh scripts/run_eval.sh checkpoint_file_path dataset
   ```
+
+If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start training and evaluation as follows:
+
+```python
+# run distributed training on modelarts example
+# (1) First, Perform a or b.
+#       a. Set "enable_modelarts=True" on yaml file.
+#          Set other parameters on yaml file you need.
+#       b. Add "enable_modelarts=True" on the website UI interface.
+#          Add other parameters on the website UI interface.
+# (2) Set the code directory to "/path/textcnn" on the website UI interface.
+# (3) Set the startup file to "train.py" on the website UI interface.
+# (4) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+# (5) Create your job.
+
+# run evaluation on modelarts example
+# (1) Copy or upload your trained model to S3 bucket.
+# (2) Perform a or b.
+#       a.Set "enable_modelarts=True" on yaml file.
+#          Set "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" on yaml file.
+#          Set "checkpoint_url=/The path of checkpoint in S3/" on yaml file.
+#       b. Add "enable_modelarts=True" on the website UI interface.
+#          Add "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" on the website UI interface.
+#          Add "checkpoint_url=/The path of checkpoint in S3/" on the website UI interface.
+# (3) Set the code directory to "/path/textcnn" on the website UI interface.
+# (4) Set the startup file to "eval.py" on the website UI interface.
+# (5) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+# (6) Create your job.
+```
 
 # [Script Description](#contents)
 
@@ -73,17 +106,24 @@ After installing MindSpore via the official website, you can start training and 
 ├── model_zoo
     ├── README.md                          // descriptions about all the models
     ├── textcnn
-        ├── README.md                    // descriptions about textcnn
+        ├── README.md                      // descriptions about textcnn
         ├──scripts
-        │   ├── run_train.sh             // shell script for distributed on Ascend
-        │   ├── run_eval.sh              // shell script for evaluation on Ascend
+        │   ├── run_train.sh              // shell script for distributed on Ascend
+        │   ├── run_eval.sh               // shell script for evaluation on Ascend
         ├── src
-        │   ├── dataset.py             // Processing dataset
-        │   ├── textcnn.py          // textcnn architecture
-        │   ├── config.py            // parameter configuration
-        ├── train.py               // training script
-        ├── eval.py               //  evaluation script
-        ├── export.py               //  export checkpoint to other format file
+        │   ├── dataset.py                // Processing dataset
+        │   ├── textcnn.py                // textcnn architecture
+        ├── model_utils
+        │   ├──device_adapter.py          // device adapter
+        │   ├──local_adapter.py           // local adapter
+        │   ├──moxing_adapter.py          // moxing adapter
+        │   ├──config.py                  // parameter analysis
+        ├── mr_config.yaml                 // parameter configuration
+        ├── sst2_config.yaml               // parameter configuration
+        ├── subj_config.yaml               // parameter configuration
+        ├── train.py                       // training script
+        ├── eval.py                        //  evaluation script
+        ├── export.py                      //  export checkpoint to other format file
 ```
 
 ## [Script Parameters](#contents)
@@ -108,16 +148,17 @@ Parameters for both training and evaluation can be set in config.py
   'base_lr': 1e-3          # The base learning rate
   ```
 
-For more configuration details, please refer the script `config.py`.
+For more configuration details, please refer the script `*.yaml`.
 
 ## [Training Process](#contents)
 
 - running on Ascend
 
   ```python
+  # need set config_path in config.py file and set data_path in yaml file
   python train.py > train.log 2>&1 &
   OR
-  sh scripts/run_train.sh
+  sh scripts/run_train.sh dataset
   ```
 
   The python command above will run in the background, you can view the results through the file `train.log`.
@@ -140,9 +181,10 @@ For more configuration details, please refer the script `config.py`.
   Before running the command below, please check the checkpoint path used for evaluation. Please set the checkpoint path to be the absolute full path, e.g., "username/textcnn/ckpt/train_textcnn.ckpt".
 
   ```python
-  python eval.py --checkpoint_path=ckpt_path > eval.log 2>&1 &
+  # need set config_path in config.py file and set data_path, checkpoint_file_path in yaml file
+  python eval.py > eval.log 2>&1 &
   OR
-  sh scripts/run_eval.sh ckpt_path
+  sh scripts/run_eval.sh checkpoint_file_path dataset
   ```
 
   The above python command will run in the background. You can view the results through the file "eval.log". The accuracy of the test dataset will be as follows:
@@ -150,6 +192,39 @@ For more configuration details, please refer the script `config.py`.
   ```python
   # grep "accuracy: " eval.log
   accuracy: {'acc': 0.7971428571428572}
+  ```
+
+## [Export MindIR](#contents)
+
+```shell
+python export.py --checkpoint_file_path [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+The ckpt_file parameter is required,
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+## [Inference Process](#contents)
+
+### Usage
+
+Before performing inference, the mindir file must be exported by export.py. Input files must be in bin format.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATASET_PATH] [DATASET_NAME] [NEED_PREPROCESS] [DEVICE_ID]
+```
+
+`DATASET_NAME` must choose from ['MR', 'SUBJ', 'SST2']
+`NEED_PREPROCESS` means weather need preprocess or not, it's value is 'y' or 'n'."
+`DEVICE_ID` is optional, default value is 0.
+
+### result
+
+Inference result is saved in current path, you can find result in acc.log file.
+
+  ```python
+  # grep "accuracy: " acc.log
+  accuracy: 0.7971428571428572
   ```
 
 # [Model Description](#contents)
@@ -161,7 +236,7 @@ For more configuration details, please refer the script `config.py`.
 | Parameters          | Ascend                                                |
 | ------------------- | ----------------------------------------------------- |
 | Model Version       | TextCNN                                               |
-| Resource            | Ascend 910 ；CPU 2.60GHz，192cores；Memory，755G      |
+| Resource            |Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8    |
 | uploaded Date       | 11/10/2020 (month/day/year)                           |
 | MindSpore Version   | 1.0.1                                                 |
 | Dataset             | Movie Review Data                                     |

@@ -23,9 +23,11 @@
 #include "include/model.h"
 #include "include/context.h"
 #include "include/lite_session.h"
-
+namespace {
+constexpr int kNumPrintOfOutData = 50;
+}
 std::string RealPath(const char *path) {
-  size_t max = 4096;
+  const size_t max = 4096;
   if (path == nullptr) {
     std::cerr << "path is nullptr" << std::endl;
     return "";
@@ -90,7 +92,7 @@ void GenerateRandomData(int size, void *data, Distribution distribution) {
   std::mt19937 random_engine;
   int elements_num = size / sizeof(T);
   (void)std::generate_n(static_cast<T *>(data), elements_num,
-                        [&]() { return static_cast<T>(distribution(random_engine)); });
+                        [&distribution, &random_engine]() { return static_cast<T>(distribution(random_engine)); });
 }
 
 int GenerateInputDataWithRandom(std::vector<mindspore::tensor::MSTensor *> inputs) {
@@ -107,25 +109,29 @@ int GenerateInputDataWithRandom(std::vector<mindspore::tensor::MSTensor *> input
 
 int Run(mindspore::session::LiteSession *session) {
   auto inputs = session->GetInputs();
+
+  // Generate random data as input data.
   auto ret = GenerateInputDataWithRandom(inputs);
   if (ret != mindspore::lite::RET_OK) {
     std::cerr << "Generate Random Input Data failed." << std::endl;
     return ret;
   }
 
+  // Run Inference.
   ret = session->RunGraph();
   if (ret != mindspore::lite::RET_OK) {
     std::cerr << "Inference error " << ret << std::endl;
     return ret;
   }
 
+  // Get Output Tensor Data.
   auto out_tensors = session->GetOutputs();
   for (auto tensor : out_tensors) {
     std::cout << "tensor name is:" << tensor.first << " tensor size is:" << tensor.second->Size()
               << " tensor elements num is:" << tensor.second->ElementsNum() << std::endl;
     auto out_data = reinterpret_cast<float *>(tensor.second->MutableData());
     std::cout << "output data is:";
-    for (int i = 0; i < tensor.second->ElementsNum() && i <= 50; i++) {
+    for (int i = 0; i < tensor.second->ElementsNum() && i <= kNumPrintOfOutData; i++) {
       std::cout << out_data[i] << " ";
     }
     std::cout << std::endl;
@@ -165,7 +171,7 @@ mindspore::session::LiteSession *Compile(mindspore::lite::Model *model) {
 
 int CompileAndRun(int argc, const char **argv) {
   if (argc < 2) {
-    std::cerr << "Usage: ./mindspore_quick_start_cpp ../model/mobilenetv2.ms\n";
+    std::cerr << "Model file must be provided.\n";
     return -1;
   }
   // Read model file.

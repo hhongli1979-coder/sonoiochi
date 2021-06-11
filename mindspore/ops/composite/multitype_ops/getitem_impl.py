@@ -113,6 +113,7 @@ def _tuple_getitem_by_tensor(data, tensor_index):
     Outputs:
         Type, is the same as the element type of data.
     """
+    tensor_index = F.select(tensor_index >= 0, tensor_index, tensor_index + len(data))
     return _tuple_get_item_tensor(data, tensor_index)
 
 
@@ -162,7 +163,7 @@ def _tensor_getitem_by_number(data, number_index):
 
 
 @getitem.register("Tensor", "None")
-def _tensor_getitem_by_none(data, none_index):
+def _tensor_getitem_by_none(data, _):
     """
     For none indexing , expand data with one dim.
 
@@ -207,7 +208,7 @@ def _tensor_getitem_by_tensor(data, tensor_index):
 
 
 @getitem.register("Tensor", "Ellipsis")
-def _tensor_getitem_by_ellipsis(data, ellipsis_index):
+def _tensor_getitem_by_ellipsis(data, _):
     """
     Getting item of tensor by Ellipsis.
 

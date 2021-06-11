@@ -32,6 +32,7 @@
 #include "utils/ms_context.h"
 #include "debug/trace.h"
 #include "debug/anf_ir_dump.h"
+#include "runtime/framework/actor/actor_common.h"
 
 namespace mindspore {
 namespace compile {
@@ -422,7 +423,7 @@ FuncGraphPtr WrapPrimitives(const FuncGraphPtr &graph) {
   FuncGraphManagerPtr manager_ptr = graph->manager();
   MS_EXCEPTION_IF_NULL(manager_ptr);
   MapPrimTypeFuncGraph prim_graphs;
-  auto get_prim_graph = [&](const PrimitivePtr &prim, const AbstractFunctionPtr &type) {
+  auto get_prim_graph = [&prim_graphs](const PrimitivePtr &prim, const AbstractFunctionPtr &type) {
     PrimTypePair prim_type = std::make_pair(prim, type);
     if (prim_graphs.end() == prim_graphs.find(prim_type)) {
       FuncGraphPtr g = std::make_shared<FuncGraph>();
@@ -510,7 +511,7 @@ FinalVMPtr CompileGraphs::CompileAndLink(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(prim_graph);
   FuncGraphSet graphs = prim_graph->manager()->func_graphs();
   for (auto g : graphs) {
-    if (g != graph && g != nullptr && !(g->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL))) {
+    if (g != graph && g != nullptr) {
       Compile(g);
     }
   }
@@ -533,7 +534,13 @@ BackendPtr CreateBackend() {
   if (name == kMsConvert) {
     std::string target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
     uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    auto backend = std::make_shared<MsBackend>(name, target, device_id);
+    BackendPtr backend = nullptr;
+    // Create MindRTBackend or MsBackend according to whether mindrt is used.
+    if (IsMindRTUsed()) {
+      backend = std::make_shared<MindRTBackend>(name, target, device_id);
+    } else {
+      backend = std::make_shared<MsBackend>(name, target, device_id);
+    }
     std::string device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
     if (device_target == kAscendDevice) {
       if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {

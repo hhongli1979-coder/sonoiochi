@@ -14,12 +14,12 @@
 # ============================================================================
 """test cases for gamma distribution"""
 
+import pytest
 import numpy as np
 import mindspore.context as context
 import mindspore.nn as nn
 import mindspore.nn.probability.distribution as msd
 from mindspore import dtype as ms
-import pytest
 
 context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
 
@@ -39,7 +39,7 @@ class GammaMean(nn.Cell):
 
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
 def test_probability_gamma_mean_cdoncentration_rate_rand_2_ndarray():

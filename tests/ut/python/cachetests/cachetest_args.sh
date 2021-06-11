@@ -16,7 +16,7 @@
 
 # source the globals and functions for use with cache testing
 export SKIP_ADMIN_COUNTER=false
-declare failed_tests
+declare session_id failed_tests
 . cachetest_lib.sh
 echo
 
@@ -55,7 +55,9 @@ cmd="${CACHE_ADMIN} --start --spilldir /path_that_does_not_exist"
 CacheAdminCmd "${cmd}" 1
 HandleRcExit $? 0 0
 
-# start cache server twice
+# clean up cache server first to test start
+ServerCleanup
+# start cache server
 StartServer
 HandleRcExit $? 1 1
 # start the cache server again, however, this time we expect an error
@@ -158,6 +160,18 @@ cmd="${CACHE_ADMIN} -d 99999"
 CacheAdminCmd "${cmd}" 1
 HandleRcExit $? 0 0
 
+# generate two new sessions to test multi-destroy
+GetSession
+HandleRcExit $? 0 0
+session_id1=$session_id
+GetSession
+HandleRcExit $? 0 0
+session_id2=$session_id
+# test multi-session destroy
+cmd="${CACHE_ADMIN} -d ${session_id1} ${session_id2}"
+CacheAdminCmd "${cmd}" 0
+HandleRcExit $? 0 0
+
 # stop cache server at this point
 StopServer
 HandleRcExit $? 1 1
@@ -200,7 +214,7 @@ if [ "$EUID" -ne 0 ]; then
 fi
 
 # illegal log level
-cmd="${CACHE_ADMIN} --start -l 4"
+cmd="${CACHE_ADMIN} --start -l 5"
 CacheAdminCmd "${cmd}" 1
 HandleRcExit $? 0 0
 cmd="${CACHE_ADMIN} --start -l -1"

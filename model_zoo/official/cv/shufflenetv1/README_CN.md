@@ -14,6 +14,10 @@
     - [评估过程](#评估过程)
         - [启动](#启动-1)
         - [结果](#结果-1)
+    - [导出过程](#导出过程)
+        - [导出](#导出)
+    - [推理过程](#推理过程)
+        - [推理](#推理)
 - [模型说明](#模型说明)
     - [训练性能](#训练性能)
 - [随机情况的描述](#随机情况的描述)
@@ -42,7 +46,7 @@ ShuffleNetV1的核心部分被分成三个阶段，每个阶段重复堆积了�
 # 环境要求
 
 - 硬件（Ascend）
-    - 使用Ascend来搭建硬件环境。如需试用Ascend处理器，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei.com，审核通过即可获得资源。
+    - 使用Ascend来搭建硬件环境。
 - 框架
     - [MindSpore](https://www.mindspore.cn/install)
 - 如需查看详情，请参见如下资源：
@@ -60,25 +64,33 @@ ShuffleNetV1的核心部分被分成三个阶段，每个阶段重复堆积了�
     ├─run_standalone_train.sh                 # Ascend环境下的单卡训练脚本
     ├─run_distribute_train.sh                 # Ascend环境下的八卡并行训练脚本
     ├─run_eval.sh                             # Ascend环境下的评估脚本
+    ├─run_infer_310.sh                        # Ascend 310 推理shell脚本
   ├─src
-    ├─config.py                               # 参数配置
     ├─dataset.py                              # 数据预处理
     ├─shufflenetv1.py                         # 网络模型定义
     ├─crossentropysmooth.py                   # 损失函数定义
     ├─lr_generator.py                         # 学习率生成函数
+    ├──model_utils
+      ├──config.py                            # 参数生成
+      ├──device_adapter.py                    # 设备相关信息
+      ├──local_adapter.py                     # 设备相关信息
+      ├──moxing_adapter.py                    # 装饰器(主要用于ModelArts数据拷贝)
+  ├─default_config.yaml                       # 参数文件
   ├─train.py                                  # 网络训练脚本
   ├─export.py                                 # 模型格式转换脚本
-  └─eval.py                                   # 网络评估脚本
+  ├─eval.py                                   # 网络评估脚本
+  ├─mindspore_hub_conf.py                     # hub配置脚本
+  ├─postprogress.py                           # 310推理后处理脚本
 ```
 
 ## 脚本参数
 
-模型训练和评估过程中使用的参数可以在config.py中设置:
+模型训练和评估过程中使用的参数可以在default_config.yaml中设置:
 
-```python
+```default_config.yaml
 'epoch_size': 250,                  # 模型迭代次数  
 'keep_checkpoint_max': 5,           # 保存ckpt文件的最大数量
-'ckpt_path': "./checkpoint/",       # 保存ckpt文件的路径
+'save_ckpt_path': "./checkpoint/",       # 保存ckpt文件的路径
 'save_checkpoint_epochs': 1,        # 每迭代相应次数保存一个ckpt文件
 'save_checkpoint': True,            # 是否保存ckpt文件
 'amp_level': 'O3',                  # 训练精度
@@ -104,16 +116,22 @@ ShuffleNetV1的核心部分被分成三个阶段，每个阶段重复堆积了�
 ```shell
 # 训练示例
   python:
-      Ascend单卡训练示例：python train.py --device_id [DEVICE_ID] --dataset_path [DATA_DIR]
+      Ascend单卡训练示例：python train.py --train_dataset_path [DATA_DIR]
 
   shell:
       Ascend八卡并行训练: sh scripts/run_distribute_train.sh [RANK_TABLE_FILE] [DATA_DIR]
       Ascend单卡训练示例: sh scripts/run_standalone_train.sh [DEVICE_ID] [DATA_DIR]
 ```
 
+  分布式训练需要提前创建JSON格式的HCCL配置文件。
+
+  请遵循以下链接中的说明：
+
+  [链接](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools)
+
 ### 结果
 
-ckpt文件将存储在 `./checkpoint` 路径下，训练日志将被记录到 `log.txt` 中。训练日志部分示例如下：
+ckpt文件将存储在 `save_ckpt_path` 路径下，训练日志将被记录到 `log.txt` 中。训练日志部分示例如下：
 
 ```shell
 epoch time: 99854.980, per step time: 79.820, avg loss: 4.093
@@ -132,7 +150,7 @@ epoch time: 99864.092, per step time: 79.827, avg loss: 3.442
 ```shell
 # 评估示例
   python:
-      python eval.py --device_id [DEVICE_ID] --dataset_path [DATA_DIR] --checkpoint_path [PATH_CHECKPOINT]
+      python eval.py --eval_dataset_path [DATA_DIR] --ckpt_path [PATH_CHECKPOINT]
 
   shell:
       sh scripts/run_eval.sh [DEVICE_ID] [DATA_DIR] [PATH_CHECKPOINT]
@@ -148,6 +166,87 @@ epoch time: 99864.092, per step time: 79.827, avg loss: 3.442
 result:{'Loss': 2.0479587888106323, 'Top_1_Acc': 0.7385817307692307, 'Top_5_Acc': 0.9135817307692308}, ckpt:'/home/shufflenetv1/train_parallel0/checkpoint/shufflenetv1-250_1251.ckpt', time: 98560.63866615295
 ```
 
+- 如果要在modelarts上进行模型的训练，可以参考modelarts的[官方指导文档](https://support.huaweicloud.com/modelarts/) 开始进行模型的训练和推理，具体操作如下：
+
+```ModelArts
+#  在ModelArts上使用分布式训练示例:
+#  数据集存放方式
+
+#  ├── ImageNet_Original         # dir
+#    ├── train                   # train dir
+#       ├── train_dataset        # train_dataset dir
+#       ├── train_predtrained    # predtrained dir
+#    ├── eval                    # eval dir
+#       ├── eval_dataset         # eval dataset dir
+#       ├── checkpoint           # ckpt files dir
+
+# (1) 选择a(修改yaml文件参数)或者b(ModelArts创建训练作业修改参数)其中一种方式。
+#       a. 设置 "enable_modelarts=True" 。
+#          设置 "is_distributed=True"
+#          设置 "save_ckpt_path=/cache/train/outputs_imagenet/"
+#          设置 "train_dataset_path=/cache/data/train/train_dataset/"
+#          设置 "resume=/cache/data/train/train_predtrained/pred file name" 如果没有预训练权重 resume=""
+
+#       b. 增加 "enable_modelarts=True" 参数在modearts的界面上。
+#          在modelarts的界面上设置方法a所需要的参数
+#          注意：路径参数不需要加引号
+
+# (2)设置网络配置文件的路径 "_config_path=/The path of config in default_config.yaml/"
+# (3) 在modelarts的界面上设置代码的路径 "/path/shufflenetv1"。
+# (4) 在modelarts的界面上设置模型的启动文件 "train.py" 。
+# (5) 在modelarts的界面上设置模型的数据路径 ".../ImageNet_Original"(选择ImageNet_Original文件夹路径) ,
+# 模型的输出路径"Output file path" 和模型的日志路径 "Job log path" 。
+# (6) 开始模型的训练。
+
+# 在modelarts上使用模型推理的示例
+# (1) 把训练好的模型地方到桶的对应位置。
+# (2) 选择a或者b其中一种方式。
+#        a.设置 "enable_modelarts=True"
+#          设置 "eval_dataset_path=/cache/data/eval/eval_dataset/"
+#          设置 "ckpt_files=/cache/data/eval/checkpoint/ckpt file"
+
+#       b. 增加 "enable_modelarts=True" 参数在modearts的界面上。
+#          在modelarts的界面上设置方法a所需要的参数
+#          注意：路径参数不需要加引号
+
+# (3) 设置网络配置文件的路径 "_config_path=/The path of config in default_config.yaml/"
+# (4) 在modelarts的界面上设置代码的路径 "/path/shufflenetv1"。
+# (5) 在modelarts的界面上设置模型的启动文件 "eval.py" 。
+# (6) 在modelarts的界面上设置模型的数据路径 "../ImageNet_Original"(选择ImageNet_Original文件夹路径) ,
+# 模型的输出路径"Output file path" 和模型的日志路径 "Job log path" 。
+# (7) 开始模型的推理。
+```
+
+## 导出过程
+
+### 导出
+
+```shell
+python export.py --ckpt_path [CKPT_PATH] --device_target [DEVICE_TARGET] --file_format [EXPORT_FORMAT] --batch_size [BATCH_SIZE]
+```
+
+`EXPORT_FORMAT` 可选 ["AIR", "MINDIR"]
+
+## 推理过程
+
+### 推理
+
+在推理之前需要先导出模型，AIR模型只能在昇腾910环境上导出，MINDIR可以在任意环境上导出。
+
+```shell
+# 昇腾310 推理
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [LABEL_FILE] [DEVICE_ID]
+```
+
+-注: shufflenetv1网络使用ImageNet数据集,图片的label是将文件夹排序后从0开始编号所得的数字.
+
+推理的结果保存在当前目录下，在acc.log日志文件中可以找到类似以下的结果。
+Densenet121网络使用ImageNet推理得到的结果如下:
+
+  ```log
+  Top_1_Acc=73.85%, Top_5_Acc=91.526%
+  ```
+
 # 模型说明
 
 ## 训练性能
@@ -155,7 +254,7 @@ result:{'Loss': 2.0479587888106323, 'Top_1_Acc': 0.7385817307692307, 'Top_5_Acc'
 | 参数                        | Ascend                                |
 | -------------------------- | ------------------------------------- |
 | 模型名称                    | ShuffleNetV1                           |
-| 运行环境                    | Ascend 910                            |
+| 运行环境                    | Ascend 910；系统 Euler2.8                            |
 | 上传时间                    | 2020-12-3                             |
 | MindSpore 版本             | 1.0.0                                 |
 | 数据集                      | imagenet                              |

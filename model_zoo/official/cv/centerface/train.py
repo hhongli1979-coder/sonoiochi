@@ -30,7 +30,7 @@ from mindspore.nn.optim.sgd import SGD
 from mindspore import Tensor
 from mindspore.communication.management import init, get_rank, get_group_size
 from mindspore.train.callback import ModelCheckpoint, RunContext
-from mindspore.train.callback import _InternalCallbackParam, CheckpointConfig
+from mindspore.train.callback import CheckpointConfig
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.profiler.profiling import Profiler
 from mindspore.common import set_seed
@@ -125,6 +125,16 @@ def convert_training_shape(args_):
     return training_shape
 
 
+class InternalCallbackParam(dict):
+    """Internal callback object's parameters."""
+
+    def __getattr__(self, para_name):
+        return self[para_name]
+
+    def __setattr__(self, para_name, para_value):
+        self[para_name] = para_value
+
+
 if __name__ == "__main__":
     # init distributed
     if args.is_distributed:
@@ -159,7 +169,6 @@ if __name__ == "__main__":
         parallel_mode = ParallelMode.STAND_ALONE
         degree = 1
 
-    # context.set_auto_parallel_context(parallel_mode=parallel_mode, device_num=degree, parameter_broadcast=True, gradients_mean=True)
     # Notice: parameter_broadcast should be supported, but current version has bugs, thus been disabled.
     # To make sure the init weight on all npu is the same, we need to set a static seed in default_recurisive_init when weight initialization
     context.set_auto_parallel_context(parallel_mode=parallel_mode, gradients_mean=True, device_num=degree)
@@ -286,7 +295,7 @@ if __name__ == "__main__":
         ckpt_cb = ModelCheckpoint(config=ckpt_config,
                                   directory=args.outputs_dir,
                                   prefix='{}'.format(args.rank))
-        cb_params = _InternalCallbackParam()
+        cb_params = InternalCallbackParam()
         cb_params.train_network = network
         cb_params.epoch_num = ckpt_max_num
         cb_params.cur_epoch_num = 1

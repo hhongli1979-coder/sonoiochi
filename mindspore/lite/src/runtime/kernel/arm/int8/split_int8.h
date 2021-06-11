@@ -18,10 +18,9 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_SPLIT_INT8_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "include/context.h"
 #include "src/runtime/kernel/arm/base/split_base.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::InnerContext;
 

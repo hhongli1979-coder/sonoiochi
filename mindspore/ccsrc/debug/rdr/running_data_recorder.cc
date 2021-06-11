@@ -15,7 +15,7 @@
  */
 #include "debug/rdr/running_data_recorder.h"
 #include <utility>
-#include "debug/rdr/graph_recorder.h"
+
 #include "debug/rdr/graph_exec_order_recorder.h"
 #include "debug/rdr/recorder_manager.h"
 #include "debug/rdr/string_recorder.h"
@@ -29,120 +29,110 @@
 #include "debug/rdr/task_debug_info_recorder.h"
 #endif  // ENABLE_D
 namespace mindspore {
-namespace {
-static const char *GetSubModuleName(SubModuleId module_id) {
-  static const char *sub_module_names[NUM_SUBMODUES] = {
-    "UNKNOWN",     // SM_UNKNOWN
-    "CORE",        // SM_CORE
-    "ANALYZER",    // SM_ANALYZER
-    "COMMON",      // SM_COMMON
-    "DEBUG",       // SM_DEBUG
-    "DEVICE",      // SM_DEVICE
-    "GE_ADPT",     // SM_GE_ADPT
-    "IR",          // SM_IR
-    "KERNEL",      // SM_KERNEL
-    "MD",          // SM_MD
-    "ME",          // SM_ME
-    "EXPRESS",     // SM_EXPRESS
-    "OPTIMIZER",   // SM_OPTIMIZER
-    "PARALLEL",    // SM_PARALLEL
-    "PARSER",      // SM_PARSER
-    "PIPELINE",    // SM_PIPELINE
-    "PRE_ACT",     // SM_PRE_ACT
-    "PYNATIVE",    // SM_PYNATIVE
-    "SESSION",     // SM_SESSION
-    "UTILS",       // SM_UTILS
-    "VM",          // SM_VM
-    "PROFILER",    // SM_PROFILER
-    "PS",          // SM_PS
-    "LITE",        // SM_LITE
-    "HCCL_ADPT",   // SM_HCCL_ADPT
-    "MINDQUANTUM"  // SM_MINDQUANTUM
-  };
-
-  return sub_module_names[module_id % NUM_SUBMODUES];
-}
-}  // namespace
 namespace RDR {
 #ifdef ENABLE_D
-bool RecordTaskDebugInfo(SubModuleId module, const std::string &tag,
-                         const std::vector<TaskDebugInfoPtr> &task_debug_info_list, int graph_id) {
+bool RecordTaskDebugInfo(SubModuleId module, const std::string &name,
+                         const std::vector<TaskDebugInfoPtr> &task_debug_info_list) {
   if (!mindspore::RecorderManager::Instance().RdrEnable()) {
     return false;
   }
   std::string submodule_name = std::string(GetSubModuleName(module));
   TaskDebugInfoRecorderPtr task_debug_info_recorder =
-    std::make_shared<TaskDebugInfoRecorder>(submodule_name, tag, task_debug_info_list, graph_id);
+    std::make_shared<TaskDebugInfoRecorder>(submodule_name, name, task_debug_info_list);
   bool ans = mindspore::RecorderManager::Instance().RecordObject(std::move(task_debug_info_recorder));
   return ans;
 }
 #endif  // ENABLE_D
 
-bool RecordAnfGraph(const SubModuleId module, const std::string &tag, const FuncGraphPtr &graph, bool full_name,
-                    const std::string &file_type) {
+bool RecordAnfGraph(const SubModuleId module, const std::string &name, const FuncGraphPtr &graph,
+                    const DumpGraphParams &info, const std::string &file_type) {
   if (!mindspore::RecorderManager::Instance().RdrEnable()) {
     return false;
   }
   std::string submodule_name = std::string(GetSubModuleName(module));
-  GraphRecorderPtr graph_recorder = std::make_shared<GraphRecorder>(submodule_name, tag, graph, file_type);
-  graph_recorder->SetDumpFlag(full_name);
+  GraphRecorderPtr graph_recorder = std::make_shared<GraphRecorder>(submodule_name, name, graph, file_type);
+  graph_recorder->SetDumpFlag(info);
   bool ans = mindspore::RecorderManager::Instance().RecordObject(std::move(graph_recorder));
   return ans;
 }
 
-bool RecordGraphExecOrder(const SubModuleId module, const std::string &tag,
-                          const std::vector<CNodePtr> &final_exec_order, int graph_id) {
+bool RecordGraphExecOrder(const SubModuleId module, const std::string &name,
+                          const std::vector<CNodePtr> &final_exec_order) {
   if (!mindspore::RecorderManager::Instance().RdrEnable()) {
     return false;
   }
   std::string submodule_name = std::string(GetSubModuleName(module));
   GraphExecOrderRecorderPtr graph_exec_order_recorder =
-    std::make_shared<GraphExecOrderRecorder>(submodule_name, tag, final_exec_order, graph_id);
+    std::make_shared<GraphExecOrderRecorder>(submodule_name, name, final_exec_order);
   bool ans = mindspore::RecorderManager::Instance().RecordObject(std::move(graph_exec_order_recorder));
   return ans;
 }
 
-bool RecordString(SubModuleId module, const std::string &tag, const std::string &data, const std::string &filename) {
+bool RecordString(SubModuleId module, const std::string &name, const std::string &data) {
   if (!mindspore::RecorderManager::Instance().RdrEnable()) {
     return false;
   }
   std::string submodule_name = std::string(GetSubModuleName(module));
-  StringRecorderPtr string_recorder = std::make_shared<StringRecorder>(submodule_name, tag, data, filename);
-  string_recorder->SetFilename(filename);
+  StringRecorderPtr string_recorder = std::make_shared<StringRecorder>(submodule_name, name, data);
   bool ans = mindspore::RecorderManager::Instance().RecordObject(std::move(string_recorder));
   return ans;
 }
 
-bool RecordStreamExecOrder(const SubModuleId module, const std::string &tag, const int &graph_id,
-                           const std::vector<CNodePtr> &exec_order) {
+bool RecordStreamExecOrder(const SubModuleId module, const std::string &name, const std::vector<CNodePtr> &exec_order) {
   if (!mindspore::RecorderManager::Instance().RdrEnable()) {
     return false;
   }
   std::string submodule_name = std::string(GetSubModuleName(module));
   StreamExecOrderRecorderPtr stream_exec_order_recorder =
-    std::make_shared<StreamExecOrderRecorder>(submodule_name, tag, graph_id, exec_order);
+    std::make_shared<StreamExecOrderRecorder>(submodule_name, name, exec_order);
   bool ans = mindspore::RecorderManager::Instance().RecordObject(std::move(stream_exec_order_recorder));
   return ans;
 }
 
-bool RecordMemAddressInfo(const SubModuleId module, const std::string &tag, const std::string &op_name,
-                          const GPUMemInfo &mem_info) {
+bool RecordGPUMemAddressInfo(const SubModuleId module, const std::string &name, size_t nsize) {
   if (!mindspore::RecorderManager::Instance().RdrEnable()) {
     return false;
   }
   std::string submodule_name = std::string(GetSubModuleName(module));
-  std::string directory = mindspore::EnvConfigParser::GetInstance().rdr_path();
-  MemAddressRecorder::Instance().SetModule(submodule_name);
-  MemAddressRecorder::Instance().SetFilename(tag);  // set filename using tag
-  MemAddressRecorder::Instance().SetDirectory(directory);
-  MemAddressRecorder::Instance().SaveMemInfo(op_name, mem_info);
-  return true;
-}
-void TriggerAll() {
-  mindspore::RecorderManager::Instance().TriggerAll();
-  MemAddressRecorder::Instance().Export();
+  GPUMemAddressRecorderPtr mem_info_recorder = std::make_shared<GPUMemAddressRecorder>(submodule_name, name);
+  mem_info_recorder->Reset(nsize);
+  bool ans = mindspore::RecorderManager::Instance().RecordObject(std::move(mem_info_recorder));
+  return ans;
 }
 
+bool UpdateGPUMemAddressInfo(const SubModuleId module, const std::string &name, const std::string &op_name,
+                             const GPUMemInfo &mem_info, size_t id) {
+  if (!mindspore::RecorderManager::Instance().RdrEnable()) {
+    return false;
+  }
+  std::string submodule_name = std::string(GetSubModuleName(module));
+  auto recorder = mindspore::RecorderManager::Instance().GetRecorder(submodule_name, name);
+  bool ans = false;
+  if (recorder != nullptr) {
+    auto mem_recorder = std::dynamic_pointer_cast<GPUMemAddressRecorder>(recorder);
+    mem_recorder->SaveMemInfo(op_name, mem_info, id);
+    ans = true;
+  }
+  return ans;
+}
+
+void TriggerAll() { mindspore::RecorderManager::Instance().TriggerAll(); }
+
 void ClearAll() { mindspore::RecorderManager::Instance().ClearAll(); }
+
+void ClearGPUMemAddressInfo() {
+  if (!mindspore::RecorderManager::Instance().RdrEnable()) {
+    return;
+  }
+  if (RecorderManager::Instance().CheckRdrGPUMemIsRecord()) {
+    std::string name = "mem_address_list";
+    std::string submodule_name = "KERNEL";
+    auto recorder = RecorderManager::Instance().GetRecorder(submodule_name, name);
+    if (recorder != nullptr) {
+      auto mem_recorder = std::dynamic_pointer_cast<GPUMemAddressRecorder>(recorder);
+      mem_recorder->CleanUp();
+    }
+  }
+}
 }  // namespace RDR
 }  // namespace mindspore

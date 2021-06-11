@@ -21,6 +21,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "minddata/dataset/engine/dataset_iterator.h"
 #include "minddata/dataset/engine/datasetops/parallel_op.h"
 #include "minddata/dataset/kernels/tensor_op.h"
 #include "minddata/dataset/util/queue.h"
@@ -30,63 +31,6 @@ namespace dataset {
 
 class FilterOp : public ParallelOp {
  public:
-  // The nested builder class inside of the FilterOp is used to help manage all of
-  // the arguments for constructing it.  Use the builder by setting each argument
-  // with the provided set methods, and then finally call the build method to execute
-  // the actual construction.
-  class Builder {
-   public:
-    // Builder constructor. Creates the builder object.
-    // @note No default args.
-    // @return This is a constructor.
-    Builder();
-
-    // Default destructor
-    ~Builder() = default;
-
-    // Setter method.
-    // @return Builder setter method returns reference to the builder.
-    Builder &SetPredicateFunc(std::shared_ptr<TensorOp> func) {
-      builder_predicate_func_ = std::move(func);
-      return *this;
-    }
-
-    // Setter method.
-    // @return Builder setter method returns reference to the builder.
-    Builder &SetInColNames(const std::vector<std::string> &in_col_names) {
-      build_in_col_names_ = in_col_names;
-      return *this;
-    }
-
-    // Setter method.
-    // @return Builder setter method returns reference to the builder.
-    Builder &SetNumWorkers(int32_t num_workers) {
-      builder_num_workers_ = num_workers;
-      return *this;
-    }
-
-    // Setter method.
-    // @return Builder setter method returns reference to the builder.
-    Builder &SetOpConnectorSize(int32_t connector_size) {
-      builder_op_connector_size_ = connector_size;
-      return *this;
-    }
-
-    // The builder "build" method creates the final object.
-    // @param ptr The shared_ptr to the new FilterOp object.
-    // @return Status.
-    Status Build(std::shared_ptr<FilterOp> *ptr);
-
-   private:
-    // Sanity check for builder class args.
-    // @return Status The status code returned.
-    Status SanityCheck();
-    std::vector<std::string> build_in_col_names_;
-    std::shared_ptr<TensorOp> builder_predicate_func_;
-    int32_t builder_num_workers_;
-    int32_t builder_op_connector_size_;
-  };
-
   enum filterCtrl : int8_t { kFilterEmpty = 0, kFilterPartial = 1, kFilterFull = 2, kFilterEoe = 3, kFilterEof = 4 };
 
   // Constructor of FilterOp
@@ -125,6 +69,8 @@ class FilterOp : public ParallelOp {
   // @return Name of the current Op
   std::string Name() const override { return kFilterOp; }
 
+  int32_t num_consumers() const override;
+
  private:
   // predicate_func python callable which returns a boolean value.
   std::shared_ptr<TensorOp> predicate_func_;
@@ -133,7 +79,11 @@ class FilterOp : public ParallelOp {
   std::vector<std::string> in_columns_;
 
   // Internal queue for filter.
-  QueueList<std::pair<std::unique_ptr<DataBuffer>, filterCtrl>> filter_queues_;
+  QueueList<std::pair<TensorRow, filterCtrl>> filter_queues_;
+
+  QueueList<TensorRow> worker_queues_;  // internal queue for syncing worker
+
+  std::unique_ptr<ChildIterator> child_iterator_;
 
   // Private function for worker/thread to loop continuously. It comprises the main
   // logic of FilterOp, getting the data from previous Op, validating user specified column names,
@@ -143,13 +93,12 @@ class FilterOp : public ParallelOp {
   Status WorkerEntry(int32_t worker_id) override;  //  In: workerId assigned by tree_
 
   // Filter the data by  predicate function .
-  // @param in_buffer input data buffer.
-  // @param to_proess_indices Indices of columns to be processed.
-  // @param out data buffer that are filtered by predicate.
+  // @param in_row input row.
+  // @param out_predicate result boolean to filter or not.
   // @return Status The status code returned
-  Status WorkerCompute(DataBuffer *in_buffer, std::unique_ptr<TensorQTable> *out);
+  Status WorkerCompute(const TensorRow &in_row, bool *out_predicate);
 
-  // Collector databuffer.
+  // Collector TensorRows.
   // @return Status The status code returned
   Status Collector();
 
@@ -164,17 +113,14 @@ class FilterOp : public ParallelOp {
   Status InvokePredicateFunc(const TensorRow &input, bool *out_predicate);
 
   // Private function for validating if each of the user specified input column names
-  // exist in the DataBuffer.
+  // exist in column_name_id_map_.
   // @param input_columns The vector of input column names used in the current thread.
   // @return Status The status code returned
-  Status ValidateInColumns(const std::vector<std::string> *input_columns);
+  Status ValidateInColumns(const std::vector<std::string> &input_columns);
 
-  // Private function for checking the column legality
-  // @param in_buf A raw pointer to the DataBuffer. A raw pointer is fine because this function does not manage memory
-  //     and is not shared with other threads.
-  // @param[out] to_process_indices Indices of columns that will feed to predicate.
-  // @param input_columns The vector of input column names used in the current thread.
-  Status CheckColumns(const DataBuffer *in_buf, const std::vector<std::string> *input_columns);
+  // Do the initialization of all queues then start all worker threads
+  // @return Status The status code returned
+  Status LaunchThreadsAndInitOp();
 };
 
 }  // namespace dataset

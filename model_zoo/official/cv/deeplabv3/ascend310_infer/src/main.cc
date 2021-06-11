@@ -1,12 +1,12 @@
 /**
  * Copyright 2021 Huawei Technologies Co., Ltd
- * 
+ *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
- * 
+ *
  * http://www.apache.org/licenses/LICENSE-2.0
- * 
+ *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
@@ -22,19 +22,19 @@
 #include <iosfwd>
 #include <vector>
 #include <fstream>
+#include <sstream>
 
 #include "include/api/context.h"
 #include "include/api/model.h"
 #include "include/api/types.h"
 #include "include/api/serialization.h"
-#include "include/minddata/dataset/include/vision.h"
-#include "include/minddata/dataset/include/execute.h"
+#include "include/dataset/vision.h"
+#include "include/dataset/execute.h"
 #include "../inc/utils.h"
 
-using mindspore::GlobalContext;
+using mindspore::Context;
 using mindspore::Serialization;
 using mindspore::Model;
-using mindspore::ModelContext;
 using mindspore::Status;
 using mindspore::ModelType;
 using mindspore::GraphCell;
@@ -52,6 +52,7 @@ using mindspore::dataset::vision::Decode;
 
 DEFINE_string(mindir_path, "", "mindir path");
 DEFINE_string(dataset_path, ".", "dataset path");
+DEFINE_string(fusion_switch_path, ".", "fusion switch path");
 DEFINE_int32(device_id, 0, "device id");
 
 int PadImage(const MSTensor &input, MSTensor *output) {
@@ -122,13 +123,22 @@ int main(int argc, char **argv) {
     std::cout << "Invalid mindir" << std::endl;
     return 1;
   }
+  if (RealPath(FLAGS_fusion_switch_path).empty()) {
+    std::cout << "Invalid fusion switch path" << std::endl;
+    return 1;
+  }
+  auto context = std::make_shared<Context>();
+  auto ascend310 = std::make_shared<mindspore::Ascend310DeviceInfo>();
+  ascend310->SetDeviceID(FLAGS_device_id);
+  context->MutableDeviceInfo().push_back(ascend310);
+  mindspore::Graph graph;
+  Serialization::Load(FLAGS_mindir_path, ModelType::kMindIR, &graph);
 
-  GlobalContext::SetGlobalDeviceTarget(mindspore::kDeviceTypeAscend310);
-  GlobalContext::SetGlobalDeviceID(FLAGS_device_id);
-  auto graph = Serialization::LoadModel(FLAGS_mindir_path, ModelType::kMindIR);
-  auto model_context = std::make_shared<mindspore::Context>();
-  Model model(GraphCell(graph), model_context);
-  Status ret = model.Build();
+  if (!FLAGS_fusion_switch_path.empty()) {
+    ascend310->SetFusionSwitchConfigPath(FLAGS_fusion_switch_path);
+  }
+  Model model;
+  Status ret = model.Build(GraphCell(graph), context);
   if (ret != kSuccess) {
     std::cout << "ERROR: Build failed." << std::endl;
     return 1;
@@ -188,7 +198,7 @@ int main(int argc, char **argv) {
   }
   double average = 0.0;
   int inferCount = 0;
-  char tmpCh[256] = {0};
+
   for (auto iter = costTime_map.begin(); iter != costTime_map.end(); iter++) {
     double diff = 0.0;
     diff = iter->second - iter->first;
@@ -196,12 +206,13 @@ int main(int argc, char **argv) {
     inferCount++;
   }
   average = average / inferCount;
-  snprintf(tmpCh, sizeof(tmpCh), \
-  "NN inference cost average time: %4.3f ms of infer_count %d \n", average, inferCount);
+  std::stringstream timeCost;
+  timeCost << "NN inference cost average time: "<< average << " ms of infer_count " << inferCount << std::endl;
   std::cout << "NN inference cost average time: "<< average << "ms of infer_count " << inferCount << std::endl;
+
   std::string fileName = "./time_Result" + std::string("/test_perform_static.txt");
   std::ofstream fileStream(fileName.c_str(), std::ios::trunc);
-  fileStream << tmpCh;
+  fileStream << timeCost.str();
   fileStream.close();
   costTime_map.clear();
   return 0;

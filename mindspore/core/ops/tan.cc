@@ -29,26 +29,19 @@ namespace ops {
 AbstractBasePtr TanInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto tan_prim = primitive->cast<PrimTanPtr>();
-  MS_EXCEPTION_IF_NULL(tan_prim);
-  auto prim_name = tan_prim->name();
-  CheckAndConvertUtils::CheckInteger("tan_infer", input_args.size(), kEqual, 1, prim_name);
+  auto prim_name = primitive->name();
+  CheckAndConvertUtils::CheckInteger("tan_infer", SizeToLong(input_args.size()), kEqual, 1, prim_name);
 
   // Infer Shape
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto infer_shape = std::make_shared<abstract::Shape>(x_shape);
 
   // Infer Type
   auto dtype = input_args[0]->BuildType();
-  const std::set<TypeId> valid_types = {kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeInt32};
-  CheckAndConvertUtils::CheckTensorTypeValid("x_dtype", dtype, valid_types, prim_name);
-  auto tensor_type = dtype->cast<TensorTypePtr>();
-  MS_EXCEPTION_IF_NULL(tensor_type);
-  auto element = tensor_type->element();
-  MS_EXCEPTION_IF_NULL(element);
-  auto infer_type = std::make_shared<TensorType>(TypeIdToType(element->type_id()));
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kInt32};
+  auto infered_type = CheckAndConvertUtils::CheckTensorTypeValid("x_dtype", dtype, valid_types, prim_name);
 
-  return std::make_shared<abstract::AbstractTensor>(infer_type, infer_shape->shape());
+  return std::make_shared<abstract::AbstractTensor>(infered_type, infer_shape->shape());
 }
 REGISTER_PRIMITIVE_C(kNameTan, Tan);
 }  // namespace ops

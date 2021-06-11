@@ -21,7 +21,9 @@
 #include "schema/model_generated.h"
 #include "nnacl/op_base.h"
 #include "src/common/common.h"
+#include "src/common/log_adapter.h"
 #include "src/common/prim_util.h"
+#include "src/common/version_manager.h"
 
 namespace mindspore {
 namespace lite {
@@ -41,7 +43,8 @@ class PopulateRegistry {
     ParameterGen param_creator = nullptr;
     auto iter = parameters_.find(GenPrimVersionKey(type, version));
     if (iter == parameters_.end()) {
-      MS_LOG(ERROR) << "Unsupported parameter type in Create : " << type;
+      MS_LOG(ERROR) << "Unsupported parameter type in Create : "
+                    << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(type));
       return nullptr;
     }
     param_creator = iter->second;
@@ -60,6 +63,9 @@ class Registry {
   }
   ~Registry() = default;
 };
+
+#define REG_POPULATE(primitive_type, creator, version) \
+  static Registry g_##primitive_type##version(primitive_type, creator, version);
 
 }  // namespace lite
 }  // namespace mindspore

@@ -64,7 +64,7 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 ## Environment Requirements
 
 - Hardware（Ascend）
-    - Prepare hardware environment with Ascend. If you want to try Ascend, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+    - Prepare hardware environment with Ascend.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -79,17 +79,23 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 ├── MobileNetV1
   ├── README.md              # descriptions about MobileNetV1
   ├── scripts
-  │   ├──run_distribute_train.sh        # shell script for distribute train
-  │   ├──run_standalone_train.sh        # shell script for standalone train
-  │   ├──run_eval.sh                    # shell script for evaluation
+  │   ├──run_distribute_train.sh    # shell script for distribute train
+  │   ├──run_standalone_train.sh    # shell script for standalone train
+  │   ├──run_eval.sh                # shell script for evaluation
   ├── src
-  │   ├──config.py           # parameter configuration
-  │   ├──dataset.py          # creating dataset
-  │   ├──lr_generator.py     # learning rate config
-  │   ├──mobilenet_v1_fpn.py      # MobileNetV1 architecture
-  │   ├──CrossEntropySmooth.py           # loss function
-  ├── train.py               # training script
-  ├── eval.py                # evaluation script
+  │   ├──dataset.py                 # creating dataset
+  │   ├──lr_generator.py            # learning rate config
+  │   ├──mobilenet_v1_fpn.py        # MobileNetV1 architecture
+  │   ├──CrossEntropySmooth.py      # loss function
+  │   └──model_utils
+  │      ├──config.py               # Processing configuration parameters
+  │      ├──device_adapter.py       # Get cloud ID
+  │      ├──local_adapter.py        # Get local ID
+  │      └──moxing_adapter.py       # Parameter processing
+  ├── default_config.yaml           # Training parameter profile(cifar10)
+  ├── default_config_imagenet.yaml  # Training parameter profile(imagenet)
+  ├── train.py                      # training script
+  ├── eval.py                       # evaluation script
 ```
 
 ## [Training process](#contents)
@@ -99,6 +105,7 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 You can start training using python or shell scripts. The usage of shell scripts as follows:
 
 - Ascend: sh run_distribute_train.sh [cifar10|imagenet2012] [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_CKPT_PATH] (optional)
+- CPU: sh run_train_CPU.sh [cifar10|imagenet2012] [DATASET_PATH] [PRETRAINED_CKPT_PATH] (optional)
 
 For distributed training, a hccl configuration file with JSON format needs to be created in advance.
 
@@ -109,10 +116,12 @@ Please follow the instructions in the link [hccn_tools](https://gitee.com/mindsp
 ```shell
 # training example
   python:
-      Ascend: python train.py --platform Ascend --dataset_path [TRAIN_DATASET_PATH]
+      Ascend: python train.py --device_target Ascend --dataset_path [TRAIN_DATASET_PATH]
+      CPU: python train.py --device_target CPU --dataset_path [TRAIN_DATASET_PATH]
 
   shell:
      Ascend: sh run_distribute_train.sh [cifar10|imagenet2012] [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_CKPT_PATH](optional)
+     CPU: sh run_train_CPU.sh [cifar10|imagenet2012] [DATASET_PATH] [PRETRAINED_CKPT_PATH](optional)
 ```
 
 ### Result
@@ -133,16 +142,19 @@ Epoch time: 150950.623, per step time: 120.664
 You can start training using python or shell scripts.If the train method is train or fine tune, should not input the `[CHECKPOINT_PATH]` The usage of shell scripts as follows:
 
 - Ascend: sh run_eval.sh [cifar10|imagenet2012] [DATASET_PATH] [CHECKPOINT_PATH]
+- CPU: sh run_eval_CPU.sh [cifar10|imagenet2012] [DATASET_PATH] [CHECKPOINT_PATH]
 
 ### Launch
 
 ```shell
 # eval example
   python:
-      Ascend: python eval.py --dataset [cifar10|imagenet2012] --dataset_path [VAL_DATASET_PATH] --pretrain_ckpt [CHECKPOINT_PATH]
+      Ascend: python eval.py --dataset [cifar10|imagenet2012] --dataset_path [VAL_DATASET_PATH] --checkpoint_path [CHECKPOINT_PATH]
+      CPU: python eval.py --dataset [cifar10|imagenet2012] --dataset_path [VAL_DATASET_PATH] --checkpoint_path [CHECKPOINT_PATH] --device_target CPU
 
   shell:
       Ascend: sh run_eval.sh [cifar10|imagenet2012] [DATASET_PATH] [CHECKPOINT_PATH]
+      CPU: sh run_eval_CPU.sh [cifar10|imagenet2012] [DATASET_PATH] [CHECKPOINT_PATH]
 ```
 
 > checkpoint can be produced in training process.
@@ -155,6 +167,40 @@ Inference result will be stored in the example path, you can find result like th
 result: {'top_5_accuracy': 0.9010016025641026, 'top_1_accuracy': 0.7128004807692307} ckpt=./train_parallel0/ckpt_0/mobilenetv1-90_1251.ckpt
 ```
 
+## Inference Process
+
+### [Export MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+The ckpt_file parameter is required,
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+### Infer on Ascend310
+
+Before performing inference, the mindir file must be exported by `export.py` script. We only provide an example of inference using MINDIR model.
+Current batch_Size for imagenet2012 dataset can only be set to 1.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATASET_PATH] [DEVICE_ID]
+```
+
+- `MINDIR_PATH` specifies path of used "MINDIR" OR "AIR" model.
+- `DATASET_PATH` specifies path of cifar10 datasets
+- `DEVICE_ID` is optional, default value is 0.
+
+### Result
+
+Inference result is saved in current path, you can find result like this in acc.log file.
+
+```bash
+'top1 acc': 0.71966
+'top5 acc': 0.90424
+```
+
 ## Model description
 
 ### [Performance](#contents)
@@ -164,7 +210,7 @@ result: {'top_5_accuracy': 0.9010016025641026, 'top_1_accuracy': 0.7128004807692
 | Parameters                 | MobilenetV1                                                                                 |
 | -------------------------- | ------------------------------------------------------------------------------------------- |
 | Model Version              | V1                                                                                          |
-| Resource                   | Ascend 910 * 4, cpu:2.60GHz 192cores, memory:755G                                           |
+| Resource                   | Ascend 910 * 4; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8                                           |
 | uploaded Date              | 11/28/2020                                                                                  |
 | MindSpore Version          | 1.0.0                                                                                       |
 | Dataset                    | ImageNet2012                                                                                |

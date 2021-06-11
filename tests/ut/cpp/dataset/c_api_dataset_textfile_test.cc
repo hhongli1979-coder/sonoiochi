@@ -15,7 +15,7 @@
  */
 #include "common/common.h"
 #include "minddata/dataset/core/global_context.h"
-#include "minddata/dataset/include/datasets.h"
+#include "minddata/dataset/include/dataset/datasets.h"
 
 using namespace mindspore::dataset;
 
@@ -51,7 +51,7 @@ TEST_F(MindDataTestPipeline, TestTextFileDatasetBasic) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   EXPECT_NE(row.find("text"), row.end());
   std::vector<std::string> expected_result = {"Be happy every day.", "This is a text file."};
@@ -60,14 +60,17 @@ TEST_F(MindDataTestPipeline, TestTextFileDatasetBasic) {
   while (row.size() != 0) {
     auto text = row["text"];
     MS_LOG(INFO) << "Tensor text shape: " << text.Shape();
-    // std::string_view sv;
-    // text->GetItemAt(&sv, {0});
-    // std::string ss(sv);
-    // MS_LOG(INFO) << "Text length: " << ss.length() << ", Text: " << ss.substr(0, 50);
-    // // Compare against expected result
-    // EXPECT_STREQ(ss.c_str(), expected_result[i].c_str());
+    std::shared_ptr<Tensor> de_text;
+    ASSERT_OK(Tensor::CreateFromMSTensor(text, &de_text));
+    std::string_view sv;
+    ASSERT_OK(de_text->GetItemAt(&sv, {}));
+    std::string ss(sv);
+    MS_LOG(INFO) << "Text length: " << ss.length() << ", Text: " << ss.substr(0, 50);
+    // Compare against expected result
+    EXPECT_STREQ(ss.c_str(), expected_result[i].c_str());
+
     i++;
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   // Expect 2 samples
@@ -121,7 +124,7 @@ TEST_F(MindDataTestPipeline, TestTextFileDatasetBasicWithPipeline) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   EXPECT_NE(row.find("text"), row.end());
   std::vector<std::string> expected_result = {"Be happy every day.", "This is a text file."};
@@ -131,7 +134,7 @@ TEST_F(MindDataTestPipeline, TestTextFileDatasetBasicWithPipeline) {
     auto text = row["text"];
     MS_LOG(INFO) << "Tensor text shape: " << text.Shape();
     i++;
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   // Expect 10 samples
@@ -307,7 +310,7 @@ TEST_F(MindDataTestPipeline, TestTextFileDatasetShuffleFalse1A) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   EXPECT_NE(row.find("text"), row.end());
   std::vector<std::string> expected_result = {"This is a text file.", "Be happy every day.", "Good luck to everyone.",
@@ -317,14 +320,17 @@ TEST_F(MindDataTestPipeline, TestTextFileDatasetShuffleFalse1A) {
   while (row.size() != 0) {
     auto text = row["text"];
     MS_LOG(INFO) << "Tensor text shape: " << text.Shape();
-    // std::string_view sv;
-    // text->GetItemAt(&sv, {0});
-    // std::string ss(sv);
-    // MS_LOG(INFO) << "Text length: " << ss.length() << ", Text: " << ss.substr(0, 50);
-    // // Compare against expected result
-    // EXPECT_STREQ(ss.c_str(), expected_result[i].c_str());
+    std::shared_ptr<Tensor> de_text;
+    ASSERT_OK(Tensor::CreateFromMSTensor(text, &de_text));
+    std::string_view sv;
+    ASSERT_OK(de_text->GetItemAt(&sv, {}));
+    std::string ss(sv);
+    MS_LOG(INFO) << "Text length: " << ss.length() << ", Text: " << ss.substr(0, 50);
+    // Compare against expected result
+    EXPECT_STREQ(ss.c_str(), expected_result[i].c_str());
+
     i++;
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   // Expect 2 + 3 = 5 samples
@@ -365,7 +371,7 @@ TEST_F(MindDataTestPipeline, TestTextFileDatasetShuffleFalse1B) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   EXPECT_NE(row.find("text"), row.end());
   std::vector<std::string> expected_result = {"This is a text file.", "Be happy every day.", "Good luck to everyone.",
@@ -375,14 +381,17 @@ TEST_F(MindDataTestPipeline, TestTextFileDatasetShuffleFalse1B) {
   while (row.size() != 0) {
     auto text = row["text"];
     MS_LOG(INFO) << "Tensor text shape: " << text.Shape();
-    // std::string_view sv;
-    // text->GetItemAt(&sv, {0});
-    // std::string ss(sv);
-    // MS_LOG(INFO) << "Text length: " << ss.length() << ", Text: " << ss.substr(0, 50);
-    // // Compare against expected result
-    // EXPECT_STREQ(ss.c_str(), expected_result[i].c_str());
+    std::shared_ptr<Tensor> de_text;
+    ASSERT_OK(Tensor::CreateFromMSTensor(text, &de_text));
+    std::string_view sv;
+    ASSERT_OK(de_text->GetItemAt(&sv, {}));
+    std::string ss(sv);
+    MS_LOG(INFO) << "Text length: " << ss.length() << ", Text: " << ss.substr(0, 50);
+    // Compare against expected result
+    EXPECT_STREQ(ss.c_str(), expected_result[i].c_str());
+
     i++;
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   // Expect 2 + 3 = 5 samples
@@ -423,7 +432,7 @@ TEST_F(MindDataTestPipeline, TestTextFileDatasetShuffleFalse4Shard) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   EXPECT_NE(row.find("text"), row.end());
   std::vector<std::string> expected_result = {"This is a text file.", "Be happy every day.", "Good luck to everyone."};
@@ -432,14 +441,17 @@ TEST_F(MindDataTestPipeline, TestTextFileDatasetShuffleFalse4Shard) {
   while (row.size() != 0) {
     auto text = row["text"];
     MS_LOG(INFO) << "Tensor text shape: " << text.Shape();
-    // std::string_view sv;
-    // text->GetItemAt(&sv, {0});
-    // std::string ss(sv);
-    // MS_LOG(INFO) << "Text length: " << ss.length() << ", Text: " << ss.substr(0, 50);
-    // // Compare against expected result
-    // EXPECT_STREQ(ss.c_str(), expected_result[i].c_str());
+    std::shared_ptr<Tensor> de_text;
+    ASSERT_OK(Tensor::CreateFromMSTensor(text, &de_text));
+    std::string_view sv;
+    ASSERT_OK(de_text->GetItemAt(&sv, {}));
+    std::string ss(sv);
+    MS_LOG(INFO) << "Text length: " << ss.length() << ", Text: " << ss.substr(0, 50);
+    // Compare against expected result
+    EXPECT_STREQ(ss.c_str(), expected_result[i].c_str());
+
     i++;
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   // Expect 3 samples for this shard
@@ -481,7 +493,7 @@ TEST_F(MindDataTestPipeline, TestTextFileDatasetShuffleFiles1A) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   EXPECT_NE(row.find("text"), row.end());
   std::vector<std::string> expected_result = {
@@ -492,14 +504,17 @@ TEST_F(MindDataTestPipeline, TestTextFileDatasetShuffleFiles1A) {
   while (row.size() != 0) {
     auto text = row["text"];
     MS_LOG(INFO) << "Tensor text shape: " << text.Shape();
-    // std::string_view sv;
-    // text->GetItemAt(&sv, {0});
-    // std::string ss(sv);
-    // MS_LOG(INFO) << "Text length: " << ss.length() << ", Text: " << ss.substr(0, 50);
-    // // Compare against expected result
-    // EXPECT_STREQ(ss.c_str(), expected_result[i].c_str());
+    std::shared_ptr<Tensor> de_text;
+    ASSERT_OK(Tensor::CreateFromMSTensor(text, &de_text));
+    std::string_view sv;
+    ASSERT_OK(de_text->GetItemAt(&sv, {}));
+    std::string ss(sv);
+    MS_LOG(INFO) << "Text length: " << ss.length() << ", Text: " << ss.substr(0, 50);
+    // Compare against expected result
+    EXPECT_STREQ(ss.c_str(), expected_result[i].c_str());
+
     i++;
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   // Expect 2 + 3 = 5 samples
@@ -541,7 +556,7 @@ TEST_F(MindDataTestPipeline, TestTextFileDatasetShuffleFiles1B) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   EXPECT_NE(row.find("text"), row.end());
   std::vector<std::string> expected_result = {
@@ -552,14 +567,17 @@ TEST_F(MindDataTestPipeline, TestTextFileDatasetShuffleFiles1B) {
   while (row.size() != 0) {
     auto text = row["text"];
     MS_LOG(INFO) << "Tensor text shape: " << text.Shape();
-    // std::string_view sv;
-    // text->GetItemAt(&sv, {0});
-    // std::string ss(sv);
-    // MS_LOG(INFO) << "Text length: " << ss.length() << ", Text: " << ss.substr(0, 50);
-    // // Compare against expected result
-    // EXPECT_STREQ(ss.c_str(), expected_result[i].c_str());
+    std::shared_ptr<Tensor> de_text;
+    ASSERT_OK(Tensor::CreateFromMSTensor(text, &de_text));
+    std::string_view sv;
+    ASSERT_OK(de_text->GetItemAt(&sv, {}));
+    std::string ss(sv);
+    MS_LOG(INFO) << "Text length: " << ss.length() << ", Text: " << ss.substr(0, 50);
+    // Compare against expected result
+    EXPECT_STREQ(ss.c_str(), expected_result[i].c_str());
+
     i++;
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   // Expect 2 + 3 = 5 samples
@@ -601,7 +619,7 @@ TEST_F(MindDataTestPipeline, TestTextFileDatasetShuffleFiles4) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   EXPECT_NE(row.find("text"), row.end());
   std::vector<std::string> expected_result = {"This is a text file.", "Another file.", "Be happy every day.",
@@ -611,14 +629,17 @@ TEST_F(MindDataTestPipeline, TestTextFileDatasetShuffleFiles4) {
   while (row.size() != 0) {
     auto text = row["text"];
     MS_LOG(INFO) << "Tensor text shape: " << text.Shape();
-    // std::string_view sv;
-    // text->GetItemAt(&sv, {0});
-    // std::string ss(sv);
-    // MS_LOG(INFO) << "Text length: " << ss.length() << ", Text: " << ss.substr(0, 50);
-    // // Compare against expected result
-    // EXPECT_STREQ(ss.c_str(), expected_result[i].c_str());
+    std::shared_ptr<Tensor> de_text;
+    ASSERT_OK(Tensor::CreateFromMSTensor(text, &de_text));
+    std::string_view sv;
+    ASSERT_OK(de_text->GetItemAt(&sv, {}));
+    std::string ss(sv);
+    MS_LOG(INFO) << "Text length: " << ss.length() << ", Text: " << ss.substr(0, 50);
+    // Compare against expected result
+    EXPECT_STREQ(ss.c_str(), expected_result[i].c_str());
+
     i++;
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   // Expect 2 + 3 = 5 samples
@@ -657,7 +678,7 @@ TEST_F(MindDataTestPipeline, TestTextFileDatasetShuffleGlobal1A) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   EXPECT_NE(row.find("text"), row.end());
   std::vector<std::string> expected_result = {"Good luck to everyone.", "This is a text file.", "Be happy every day."};
@@ -666,14 +687,17 @@ TEST_F(MindDataTestPipeline, TestTextFileDatasetShuffleGlobal1A) {
   while (row.size() != 0) {
     auto text = row["text"];
     MS_LOG(INFO) << "Tensor text shape: " << text.Shape();
-    // std::string_view sv;
-    // text->GetItemAt(&sv, {0});
-    // std::string ss(sv);
-    // MS_LOG(INFO) << "Text length: " << ss.length() << ", Text: " << ss.substr(0, 50);
-    // // Compare against expected result
-    // EXPECT_STREQ(ss.c_str(), expected_result[i].c_str());
+    std::shared_ptr<Tensor> de_text;
+    ASSERT_OK(Tensor::CreateFromMSTensor(text, &de_text));
+    std::string_view sv;
+    ASSERT_OK(de_text->GetItemAt(&sv, {}));
+    std::string ss(sv);
+    MS_LOG(INFO) << "Text length: " << ss.length() << ", Text: " << ss.substr(0, 50);
+    // Compare against expected result
+    EXPECT_STREQ(ss.c_str(), expected_result[i].c_str());
+
     i++;
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   // Expect 3 samples
@@ -714,7 +738,7 @@ TEST_F(MindDataTestPipeline, TestTextFileDatasetShuffleGlobal1B) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   EXPECT_NE(row.find("text"), row.end());
   std::vector<std::string> expected_result = {"Another file.", "Good luck to everyone.", "This is a text file.",
@@ -724,14 +748,17 @@ TEST_F(MindDataTestPipeline, TestTextFileDatasetShuffleGlobal1B) {
   while (row.size() != 0) {
     auto text = row["text"];
     MS_LOG(INFO) << "Tensor text shape: " << text.Shape();
-    // std::string_view sv;
-    // text->GetItemAt(&sv, {0});
-    // std::string ss(sv);
-    // MS_LOG(INFO) << "Text length: " << ss.length() << ", Text: " << ss.substr(0, 50);
-    // // Compare against expected result
-    // EXPECT_STREQ(ss.c_str(), expected_result[i].c_str());
+    std::shared_ptr<Tensor> de_text;
+    ASSERT_OK(Tensor::CreateFromMSTensor(text, &de_text));
+    std::string_view sv;
+    ASSERT_OK(de_text->GetItemAt(&sv, {}));
+    std::string ss(sv);
+    MS_LOG(INFO) << "Text length: " << ss.length() << ", Text: " << ss.substr(0, 50);
+    // Compare against expected result
+    EXPECT_STREQ(ss.c_str(), expected_result[i].c_str());
+
     i++;
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   // Expect 2 + 3 = 5 samples
@@ -772,7 +799,7 @@ TEST_F(MindDataTestPipeline, TestTextFileDatasetShuffleGlobal4) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   EXPECT_NE(row.find("text"), row.end());
   std::vector<std::string> expected_result = {"Another file.", "Good luck to everyone.", "End of file.",
@@ -782,14 +809,17 @@ TEST_F(MindDataTestPipeline, TestTextFileDatasetShuffleGlobal4) {
   while (row.size() != 0) {
     auto text = row["text"];
     MS_LOG(INFO) << "Tensor text shape: " << text.Shape();
-    // std::string_view sv;
-    // text->GetItemAt(&sv, {0});
-    // std::string ss(sv);
-    // MS_LOG(INFO) << "Text length: " << ss.length() << ", Text: " << ss.substr(0, 50);
-    // // Compare against expected result
-    // EXPECT_STREQ(ss.c_str(), expected_result[i].c_str());
+    std::shared_ptr<Tensor> de_text;
+    ASSERT_OK(Tensor::CreateFromMSTensor(text, &de_text));
+    std::string_view sv;
+    ASSERT_OK(de_text->GetItemAt(&sv, {}));
+    std::string ss(sv);
+    MS_LOG(INFO) << "Text length: " << ss.length() << ", Text: " << ss.substr(0, 50);
+    // Compare against expected result
+    EXPECT_STREQ(ss.c_str(), expected_result[i].c_str());
+
     i++;
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   // Expect 2 + 3 = 5 samples

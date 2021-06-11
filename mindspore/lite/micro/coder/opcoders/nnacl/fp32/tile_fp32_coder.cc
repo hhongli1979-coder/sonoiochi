@@ -51,14 +51,19 @@ int TileFP32Coder::Prepare(CoderContext *const context) { return Resize(); }
 
 int TileFP32Coder::DoCode(CoderContext *const context) {
   // generate code .h .c
-  Collect(context, {"nnacl/fp32/tile.h"}, {"nnacl/fp32/tile.c"});
+  Collect(context,
+          {
+            "nnacl/fp32/tile.h",
+          },
+          {
+            "nnacl/fp32/tile.c",
+          });
 
   NNaclFp32Serializer code;
 
   code.CodeStruct("tile_parameter", *tile_param_);
   // call the op function
   code.CodeFunction("Tile", input_tensor_, output_tensor_, "&tile_parameter");
-
   context->AppendCode(code.str());
   return RET_OK;
 }

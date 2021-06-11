@@ -28,8 +28,10 @@
 #include "nnacl/fp32_grad/batch_norm.h"
 #include "nnacl/fp32_grad/dropout_parameter.h"
 #include "nnacl/fp32_grad/smooth_l1_loss.h"
+#include "nnacl/fp32_grad/resize_grad.h"
+namespace mindspore {
+namespace kernel {
 
-namespace mindspore::kernel {
 OpParameter *PopulateSmoothL1LossParameter(const void *prim) {
   SmoothL1LossParameter *p = reinterpret_cast<SmoothL1LossParameter *>(malloc(sizeof(SmoothL1LossParameter)));
   if (p == nullptr) {
@@ -38,6 +40,7 @@ OpParameter *PopulateSmoothL1LossParameter(const void *prim) {
   }
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_SmoothL1Loss();
+  MS_ASSERT(value != nullptr);
   p->op_parameter_.type_ = primitive->value_type();
   p->beta_ = value->beta();
   return reinterpret_cast<OpParameter *>(p);
@@ -51,6 +54,7 @@ OpParameter *PopulateSmoothL1LossGradParameter(const void *prim) {
   }
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_SmoothL1LossGrad();
+  MS_ASSERT(value != nullptr);
   p->op_parameter_.type_ = primitive->value_type();
   p->beta_ = value->beta();
   return reinterpret_cast<OpParameter *>(p);
@@ -78,6 +82,7 @@ OpParameter *PopulateBCEParameter(const void *prim) {
   }
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_BinaryCrossEntropy();
+  MS_ASSERT(value != nullptr);
   *reduction = value->reduction();
   return reinterpret_cast<OpParameter *>(reduction);
 }
@@ -90,6 +95,7 @@ OpParameter *PopulateBCEGradParameter(const void *prim) {
   }
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_BinaryCrossEntropyGrad();
+  MS_ASSERT(value != nullptr);
   *reduction = value->reduction();
   return reinterpret_cast<OpParameter *>(reduction);
 }
@@ -102,6 +108,7 @@ OpParameter *PopulateAdamParameter(const void *prim) {
   }
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_Adam();
+  MS_ASSERT(value != nullptr);
   p->op_parameter_.type_ = primitive->value_type();
   p->use_nesterov_ = value->use_nesterov();
   return reinterpret_cast<OpParameter *>(p);
@@ -115,6 +122,7 @@ OpParameter *PopulateSgdParameter(const void *prim) {
   }
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_SGD();
+  MS_ASSERT(value != nullptr);
   p->op_parameter_.type_ = primitive->value_type();
   p->weight_decay_ = value->weight_decay();
   p->dampening_ = value->dampening();
@@ -123,7 +131,7 @@ OpParameter *PopulateSgdParameter(const void *prim) {
   return reinterpret_cast<OpParameter *>(p);
 }
 
-OpParameter *PopulateSparseSoftmaxCrossEntropyParameter(const void *prim) {
+OpParameter *PopulateSparseSoftmaxCrossEntropyWithLogitsParameter(const void *prim) {
   SoftmaxCrossEntropyParameter *sce_param =
     reinterpret_cast<SoftmaxCrossEntropyParameter *>(malloc(sizeof(SoftmaxCrossEntropyParameter)));
   if (sce_param == nullptr) {
@@ -131,9 +139,10 @@ OpParameter *PopulateSparseSoftmaxCrossEntropyParameter(const void *prim) {
     return nullptr;
   }
   auto primitive = static_cast<const schema::Primitive *>(prim);
-  auto value = primitive->value_as_SparseSoftmaxCrossEntropy();
+  auto value = primitive->value_as_SparseSoftmaxCrossEntropyWithLogits();
+  MS_ASSERT(value != nullptr);
   sce_param->op_parameter_.type_ = primitive->value_type();
-  sce_param->is_grad = value->grad();
+  sce_param->is_grad_ = value->is_grad();
   return reinterpret_cast<OpParameter *>(sce_param);
 }
 
@@ -146,7 +155,7 @@ OpParameter *PopulateSoftmaxCrossEntropyParameter(const void *prim) {
   }
   auto primitive = static_cast<const schema::Primitive *>(prim);
   sce_param->op_parameter_.type_ = primitive->value_type();
-  sce_param->is_grad = 0;
+  sce_param->is_grad_ = 0;
   return reinterpret_cast<OpParameter *>(sce_param);
 }
 
@@ -158,6 +167,7 @@ OpParameter *PopulateMaxPoolGradParameter(const void *prim) {
   }
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_MaxPoolGrad();
+  MS_ASSERT(value != nullptr);
   pooling_param->op_parameter_.type_ = primitive->value_type();
 
   pooling_param->global_ = false;
@@ -170,9 +180,20 @@ OpParameter *PopulateMaxPoolGradParameter(const void *prim) {
   pooling_param->pad_r_ = 0;
   pooling_param->stride_w_ = static_cast<int>(value->strides()->Get(1));
   pooling_param->stride_h_ = static_cast<int>(value->strides()->Get(0));
-
   pooling_param->round_mode_ = RoundMode_No;
   pooling_param->pool_mode_ = PoolMode_MaxPool;
+  switch (value->pad_mode()) {
+    case schema::PadMode_SAME:
+      pooling_param->pad_mode_ = Pad_same;
+      break;
+    case schema::PadMode_VALID:
+      pooling_param->pad_mode_ = Pad_valid;
+      break;
+    default:
+      pooling_param->pad_mode_ = Pad_pad;
+      break;
+  }
+
   return reinterpret_cast<OpParameter *>(pooling_param);
 }
 
@@ -184,6 +205,7 @@ OpParameter *PopulateAvgPoolGradParameter(const void *prim) {
   }
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_AvgPoolGrad();
+  MS_ASSERT(value != nullptr);
   pooling_param->op_parameter_.type_ = primitive->value_type();
 
   pooling_param->global_ = false;
@@ -197,8 +219,30 @@ OpParameter *PopulateAvgPoolGradParameter(const void *prim) {
   pooling_param->stride_w_ = static_cast<int>(value->strides()->Get(1));
   pooling_param->stride_h_ = static_cast<int>(value->strides()->Get(0));
 
+  switch (value->pad_mode()) {
+    case schema::PadMode_SAME:
+      pooling_param->pad_mode_ = Pad_same;
+      break;
+    case schema::PadMode_VALID:
+      pooling_param->pad_mode_ = Pad_valid;
+      break;
+    default:
+      pooling_param->pad_mode_ = Pad_pad;
+      break;
+  }
   pooling_param->round_mode_ = RoundMode_No;
   pooling_param->pool_mode_ = PoolMode_AvgPool;
+  switch (value->pad_mode()) {
+    case schema::PadMode_SAME:
+      pooling_param->pad_mode_ = Pad_same;
+      break;
+    case schema::PadMode_VALID:
+      pooling_param->pad_mode_ = Pad_valid;
+      break;
+    default:
+      pooling_param->pad_mode_ = Pad_pad;
+      break;
+  }
   return reinterpret_cast<OpParameter *>(pooling_param);
 }
 
@@ -210,6 +254,7 @@ OpParameter *PopulateActivationGradParameter(const void *prim) {
   }
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_ActivationGrad();
+  MS_ASSERT(value != nullptr);
   act_param->op_parameter_.type_ = primitive->value_type();
   act_param->type_ = static_cast<int>(value->activation_type());
   act_param->alpha_ = value->alpha();
@@ -225,6 +270,7 @@ OpParameter *PopulateConvolutionGradFilterParameter(const void *prim) {
   memset(param, 0, sizeof(ConvParameter));
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_Conv2DBackpropFilterFusion();
+  MS_ASSERT(value != nullptr);
   param->op_parameter_.type_ = primitive->value_type();
 
   param->kernel_h_ = value->kernel_size()->Get(0);
@@ -261,6 +307,7 @@ OpParameter *PopulateConvolutionGradInputParameter(const void *prim) {
   }
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_Conv2DBackpropInputFusion();
+  MS_ASSERT(value != nullptr);
   param->op_parameter_.type_ = primitive->value_type();
 
   param->kernel_h_ = value->kernel_size()->Get(0);
@@ -297,6 +344,7 @@ OpParameter *PopulatePowerGradParameter(const void *prim) {
   }
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_PowerGrad();
+  MS_ASSERT(value != nullptr);
   power_param->op_parameter_.type_ = primitive->value_type();
   power_param->power_ = value->power();
   power_param->scale_ = value->scale();
@@ -323,6 +371,7 @@ OpParameter *PopulateBNGradParameter(const void *prim) {
   }
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_BatchNormGrad();
+  MS_ASSERT(value != nullptr);
   bnGrad_param->op_parameter_.type_ = primitive->value_type();
   bnGrad_param->epsilon_ = value->epsilon();
   return reinterpret_cast<OpParameter *>(bnGrad_param);
@@ -337,6 +386,7 @@ OpParameter *PopulateDropoutParameter(const void *prim) {
   memset(dropout_parameter, 0, sizeof(DropoutParameter));
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_Dropout();
+  MS_ASSERT(value != nullptr);
   dropout_parameter->op_parameter_.type_ = primitive->value_type();
   dropout_parameter->ratio_ = value->keep_prob();
   if (dropout_parameter->ratio_ < 0.f || dropout_parameter->ratio_ > 1.f) {
@@ -356,6 +406,7 @@ OpParameter *PopulateDropoutGradParameter(const void *prim) {
   memset(dropoutgrad_parameter, 0, sizeof(DropoutParameter));
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_DropoutGrad();
+  MS_ASSERT(value != nullptr);
   dropoutgrad_parameter->op_parameter_.type_ = primitive->value_type();
   dropoutgrad_parameter->ratio_ = value->keep_prob();
   if (dropoutgrad_parameter->ratio_ < 0.f || dropoutgrad_parameter->ratio_ > 1.f) {
@@ -378,6 +429,45 @@ OpParameter *PopulateArithmeticGradParameter(const void *prim) {
   return reinterpret_cast<OpParameter *>(arithmetic_param);
 }
 
+OpParameter *PopulateResizeGradParameter(const void *prim) {
+  ResizeGradParameter *resize_grad_param = reinterpret_cast<ResizeGradParameter *>(malloc(sizeof(ResizeGradParameter)));
+  if (resize_grad_param == nullptr) {
+    MS_LOG(ERROR) << "malloc resize grad parameter failed.";
+    return nullptr;
+  }
+  memset(resize_grad_param, 0, sizeof(ResizeGradParameter));
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  resize_grad_param->op_parameter_.type_ = primitive->value_type();
+  auto param = primitive->value_as_ResizeGrad();
+  MS_ASSERT(param != nullptr);
+  resize_grad_param->method = static_cast<int>(param->method());
+  resize_grad_param->align_corners_ = param->align_corners();
+
+  return reinterpret_cast<OpParameter *>(resize_grad_param);
+}
+
+OpParameter *PopulateStridedSliceGradParameter(const void *prim) {
+  StridedSliceParameter *strided_slice_param =
+    reinterpret_cast<StridedSliceParameter *>(malloc(sizeof(StridedSliceParameter)));
+  if (strided_slice_param == nullptr) {
+    MS_LOG(ERROR) << "malloc StridedSliceParameter failed.";
+    return nullptr;
+  }
+  memset(strided_slice_param, 0, sizeof(StridedSliceParameter));
+
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  auto value = primitive->value_as_StridedSliceGrad();
+  MS_ASSERT(value != nullptr);
+  strided_slice_param->op_parameter_.type_ = primitive->value_type();
+
+  strided_slice_param->begins_mask_ = value->begin_mask();
+  strided_slice_param->ends_mask_ = value->end_mask();
+  strided_slice_param->ellipsisMask_ = value->ellipsis_mask();
+  strided_slice_param->newAxisMask_ = value->new_axis_mask();
+  strided_slice_param->shrinkAxisMask_ = value->shrink_axis_mask();
+  return reinterpret_cast<OpParameter *>(strided_slice_param);
+}
+
 void PopulateTrainParameters() {
   lite::Registry ApplyMomentumParameterRegistry(schema::PrimitiveType_ApplyMomentum, PopulateApplyMomentumParameter,
                                                 lite::SCHEMA_CUR);
@@ -385,8 +475,9 @@ void PopulateTrainParameters() {
                                            lite::SCHEMA_CUR);
   lite::Registry SoftmaxCrossEntropyParameterRegistry(schema::PrimitiveType_SoftmaxCrossEntropyWithLogits,
                                                       PopulateSoftmaxCrossEntropyParameter, lite::SCHEMA_CUR);
-  lite::Registry SparseSoftmaxCrossEntropyParameterRegistry(
-    schema::PrimitiveType_SparseSoftmaxCrossEntropy, PopulateSparseSoftmaxCrossEntropyParameter, lite::SCHEMA_CUR);
+  lite::Registry SparseSoftmaxCrossEntropyParameterRegistry(schema::PrimitiveType_SparseSoftmaxCrossEntropyWithLogits,
+                                                            PopulateSparseSoftmaxCrossEntropyWithLogitsParameter,
+                                                            lite::SCHEMA_CUR);
   lite::Registry ActivationParameterRegistry(schema::PrimitiveType_ActivationGrad, PopulateActivationGradParameter,
                                              lite::SCHEMA_CUR);
   lite::Registry DependParameterRegistry(schema::PrimitiveType_Depend, lite::DefaultPopulateParameter,
@@ -435,9 +526,15 @@ void PopulateTrainParameters() {
   lite::Registry FlattenGradParameterRegistry(schema::PrimitiveType_FlattenGrad, lite::DefaultPopulateParameter,
                                               lite::SCHEMA_CUR);
   lite::Registry StridedSliceGradParameterRegistry(schema::PrimitiveType_StridedSliceGrad,
-                                                   lite::PopulateStridedSliceParameter, lite::SCHEMA_CUR);
+                                                   PopulateStridedSliceGradParameter, lite::SCHEMA_CUR);
+  lite::Registry SqrtGradParameterRegistry(schema::PrimitiveType_SqrtGrad, lite::DefaultPopulateParameter,
+                                           lite::SCHEMA_CUR);
+  lite::Registry RsqrtGradParameterRegistry(schema::PrimitiveType_RsqrtGrad, lite::DefaultPopulateParameter,
+                                            lite::SCHEMA_CUR);
+  lite::Registry ResizeGradParameterRegistry(schema::PrimitiveType_ResizeGrad, PopulateResizeGradParameter,
+                                             lite::SCHEMA_CUR);
   lite::Registry AbsGradParameterRegistry(schema::PrimitiveType_AbsGrad, lite::DefaultPopulateParameter,
                                           lite::SCHEMA_CUR);
 }
-
-}  // namespace mindspore::kernel
+}  // namespace kernel
+}  // namespace mindspore

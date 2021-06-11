@@ -19,9 +19,13 @@ operations including OneHotOp.
 from .validators import check_one_hot_op, check_compose_list, check_random_apply, check_transforms_list, \
     check_compose_call
 from . import py_transforms_util as util
-
+from .c_transforms import TensorOperation
 
 def not_random(function):
+    """
+    Specify the function as "not random", i.e., it produces deterministic result.
+    A Python function can only be cached after it is specified as "not random".
+    """
     function.random = False
     return function
 
@@ -137,15 +141,17 @@ class Compose:
     def reduce(operations):
         """
         Wraps adjacent Python operations in a Compose to allow mixing of Python and C++ operations
+
         Args:
             operations (list): list of tensor operations
 
         Returns:
             list, the reduced list of operations
         """
-        #
         if len(operations) == 1:
-            return operations
+            if str(operations).find("c_transform") >= 0 or isinstance(operations[0], TensorOperation):
+                return operations
+            return [util.FuncWrapper(operations[0])]
 
         new_ops, start_ind, end_ind = [], 0, 0
         for i, op in enumerate(operations):

@@ -29,8 +29,8 @@
 namespace mindspore {
 namespace parallel {
 Status SplitInfo::GetAttrs() {
-  int axis = 0;
-  int output_num = 0;
+  int64_t axis = 0;
+  int64_t output_num = 0;
 
   auto axis_iter = attrs_.find(AXIS);
   if (axis_iter != attrs_.end()) {
@@ -54,7 +54,7 @@ Status SplitInfo::GetAttrs() {
   if (axis < 0) {
     axis = axis + dim;
   }
-  axis_ = SizeToInt(axis);
+  axis_ = LongToSize(axis);
 
   auto output_num_iter = attrs_.find(OUTPUT_NUM);
   if (output_num_iter != attrs_.end()) {
@@ -69,7 +69,7 @@ Status SplitInfo::GetAttrs() {
     MS_LOG(ERROR) << name_ << ": Can not find the output_num attr";
     return FAILED;
   }
-  output_num_ = output_num;
+  output_num_ = LongToSize(output_num);
 
   return SUCCESS;
 }
@@ -133,100 +133,27 @@ Status SplitInfo::InferTensorMap() {
   return SUCCESS;
 }
 
-Status SplitInfo::InferMirrorOps() {
-  mirror_ops_.clear();
-  if (inputs_tensor_map_.empty()) {
-    MS_LOG(ERROR) << name_ << ": The inputs tensor map is empty";
-    return FAILED;
-  }
-
-  Shape input_tensor_map = inputs_tensor_map_[0];
-  std::vector<Group> group;
-  if (CreateGroupByTensorMap(input_tensor_map, &group) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Create group for input failed.";
-    return FAILED;
-  }
-
-  OperatorVector mirror_op;
-  if (group.empty()) {
-    MS_LOG(INFO) << name_ << ": The mirror group is empty.";
-    return SUCCESS;
-  } else {
-    mirror_op = CreateMirrorOps(group[0].name(), group[0].GetDevNum());
-    mirror_ops_.push_back(mirror_op);
-    std::string group_name = group[0].name();
-    MS_LOG(INFO) << name_ << " : Create the mirror ops success, the group name is " << group_name;
-  }
-
-  return SUCCESS;
-}
-
-Status SplitInfo::InferTensorInfo() {
-  if (inputs_shape_.empty() || outputs_shape_.empty() || inputs_tensor_map_.empty() || outputs_tensor_map_.empty()) {
-    MS_LOG(ERROR) << name_ << ": Invalid args";
-    return FAILED;
-  }
-
-  TensorLayout input_layout, output_layout;
-  // infer tensor layout
-  if (input_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[0], inputs_shape_[0]) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Infer input tensor layout failed.";
-    return FAILED;
-  }
-  TensorInfo input_tensor_info(input_layout);
-  inputs_tensor_info_.push_back(input_tensor_info);
-
-  if (output_layout.InitFromVector(dev_matrix_shape_, outputs_tensor_map_[0], outputs_shape_[0]) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Infer output tensor layout failed.";
-    return FAILED;
-  }
-  for (size_t i = 0; i < outputs_shape_.size(); ++i) {
-    TensorInfo output_tensor_info(output_layout);
-    outputs_tensor_info_.push_back(output_tensor_info);
-  }
-
-  return SUCCESS;
-}
-
 Status SplitInfo::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
 
-Status SplitInfo::GenerateStrategies(int64_t stage_id) {
-  if (InferAttrs() != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Infer attrs failed";
-    return FAILED;
-  }
-  if (inputs_shape_.empty()) {
-    MS_LOG(ERROR) << name_ << ": The inputs shape is empty";
-    return FAILED;
-  }
-  Shape input_split;
+std::vector<StrategyPtr> SplitInfo::GenerateOpStrategies(int64_t stage_id) {
+  Shape split_flag;
   for (size_t i = 0; i < inputs_shape_[0].size(); ++i) {
     if (i == axis_) {
-      input_split.push_back(0);
+      split_flag.push_back(0);
     } else {
-      input_split.push_back(1);
+      split_flag.push_back(1);
     }
   }
 
-  Shapes splittable_input = {input_split};
+  Shapes splittable_input = {split_flag};
   Shapes tmp_inputs_shape = {inputs_shape_[0]};
 
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, tmp_inputs_shape, splittable_input, &sp_vector) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Generate strategies failed";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << ": Generate strategies failed";
   }
 
-  size_t success = 0;
-  for (auto &sp : sp_vector) {
-    PrintStrategy(sp);
-    if (SetCostUnderStrategy(sp) == SUCCESS) {
-      success++;
-      MS_LOG(INFO) << name_ << ": Successfully generated " << success << " strategy.";
-      PrintStrategy(sp);
-    }
-  }
-  return SUCCESS;
+  return sp_vector;
 }
 
 std::shared_ptr<Strategys> SplitInfo::GenerateBatchStrategies() {

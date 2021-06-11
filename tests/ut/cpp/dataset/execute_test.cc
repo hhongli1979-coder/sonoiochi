@@ -13,14 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <fstream>
 #include "common/common.h"
-#include "common/cvop_common.h"
 #include "include/api/types.h"
 #include "minddata/dataset/core/de_tensor.h"
-#include "minddata/dataset/include/execute.h"
-#include "minddata/dataset/include/transforms.h"
-#include "minddata/dataset/include/vision.h"
+#include "minddata/dataset/include/dataset/execute.h"
+#include "minddata/dataset/include/dataset/transforms.h"
+#include "minddata/dataset/include/dataset/vision.h"
+#include "minddata/dataset/include/dataset/text.h"
 #include "utils/log_adapter.h"
 
 using namespace mindspore::dataset;
@@ -28,38 +27,9 @@ using mindspore::LogStream;
 using mindspore::ExceptionType::NoExceptionType;
 using mindspore::MsLogLevel::INFO;
 
-class MindDataTestExecute : public UT::CVOP::CVOpCommon {
+class MindDataTestExecute : public UT::DatasetOpTesting {
  protected:
-  MindDataTestExecute() : CVOpCommon() {}
-
-  std::shared_ptr<Tensor> output_tensor_;
 };
-
-mindspore::MSTensor ReadFileToTensor(const std::string &file) {
-  if (file.empty()) {
-    MS_LOG(ERROR) << "Pointer file is nullptr, return an empty Tensor.";
-    return mindspore::MSTensor();
-  }
-  std::ifstream ifs(file);
-  if (!ifs.good()) {
-    MS_LOG(ERROR) << "File: " << file << " does not exist, return an empty Tensor.";
-    return mindspore::MSTensor();
-  }
-  if (!ifs.is_open()) {
-    MS_LOG(ERROR) << "File: " << file << "open failed, return an empty Tensor.";
-    return mindspore::MSTensor();
-  }
-
-  ifs.seekg(0, std::ios::end);
-  size_t size = ifs.tellg();
-  mindspore::MSTensor buf("file", mindspore::DataType::kNumberTypeUInt8, {static_cast<int64_t>(size)}, nullptr, size);
-
-  ifs.seekg(0, std::ios::beg);
-  ifs.read(reinterpret_cast<char *>(buf.MutableData()), size);
-  ifs.close();
-
-  return buf;
-}
 
 TEST_F(MindDataTestExecute, TestComposeTransforms) {
   MS_LOG(INFO) << "Doing TestComposeTransforms.";
@@ -78,6 +48,24 @@ TEST_F(MindDataTestExecute, TestComposeTransforms) {
   EXPECT_EQ(rc, Status::OK());
   EXPECT_EQ(30, image.Shape()[0]);
   EXPECT_EQ(30, image.Shape()[1]);
+}
+
+TEST_F(MindDataTestExecute, TestCrop) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestCrop.";
+
+  // Read images
+  auto image = ReadFileToTensor("data/dataset/apple.jpg");
+
+  // Transform params
+  auto decode = vision::Decode();
+  auto crop = vision::Crop({10, 30}, {10, 15});
+
+  auto transform = Execute({decode, crop});
+  Status rc = transform(image, &image);
+
+  EXPECT_EQ(rc, Status::OK());
+  EXPECT_EQ(image.Shape()[0], 10);
+  EXPECT_EQ(image.Shape()[1], 15);
 }
 
 TEST_F(MindDataTestExecute, TestTransformInput1) {
@@ -173,7 +161,6 @@ TEST_F(MindDataTestExecute, TestTransformInput3) {
 TEST_F(MindDataTestExecute, TestTransformInputSequential) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestTransformInputSequential.";
   // Test Execute with transform op input using API constructors, with auto pointers;
-  // Note that with auto and new, we have to explicitly delete the allocated object as shown below.
   // Apply 2 transformations sequentially, including single non-vector Transform op input
 
   // Read image, construct MSTensor from dataset tensor
@@ -237,4 +224,59 @@ TEST_F(MindDataTestExecute, TestTransformDecodeResizeCenterCrop1) {
   ASSERT_EQ(image.Shape()[0], 3);
   ASSERT_EQ(image.Shape()[1], 224);
   ASSERT_EQ(image.Shape()[2], 224);
+}
+
+TEST_F(MindDataTestExecute, TestUniformAugment) {
+  // Read images
+  auto image = ReadFileToTensor("data/dataset/apple.jpg");
+  std::vector<mindspore::MSTensor> image2;
+
+  // Transform params
+  std::shared_ptr<TensorTransform> decode = std::make_shared<vision::Decode>();
+  std::shared_ptr<TensorTransform> resize_op(new vision::Resize({16, 16}));
+  std::shared_ptr<TensorTransform> vertical = std::make_shared<vision::RandomVerticalFlip>();
+  std::shared_ptr<TensorTransform> horizontal = std::make_shared<vision::RandomHorizontalFlip>();
+
+  std::shared_ptr<TensorTransform> uniform_op(new vision::UniformAugment({resize_op, vertical, horizontal}, 3));
+
+  auto transform1 = Execute({decode});
+  Status rc = transform1(image, &image);
+  ASSERT_TRUE(rc.IsOk());
+
+  auto transform2 = Execute({uniform_op});
+  rc = transform2({image}, &image2);
+  ASSERT_TRUE(rc.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestBasicTokenizer) {
+  std::shared_ptr<Tensor> de_tensor;
+  Tensor::CreateScalar<std::string>("Welcome to China.", &de_tensor);
+  auto txt = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_tensor));
+  std::vector<mindspore::MSTensor> txt_result;
+
+  // Transform params
+  std::shared_ptr<TensorTransform> tokenizer =
+    std::make_shared<text::BasicTokenizer>(false, false, NormalizeForm::kNone, false, true);
+
+  // BasicTokenizer has 3 outputs so we need a vector to receive its result
+  auto transform1 = Execute({tokenizer});
+  Status rc = transform1({txt}, &txt_result);
+  ASSERT_EQ(txt_result.size(), 3);
+  ASSERT_TRUE(rc.IsOk());
+}
+
+TEST_F(MindDataTestExecute, TestRotate) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestRotate.";
+
+  // Read images
+  auto image = ReadFileToTensor("data/dataset/apple.jpg");
+
+  // Transform params
+  auto decode = vision::Decode();
+  auto rotate = vision::Rotate(10.5);
+
+  auto transform = Execute({decode, rotate});
+  Status rc = transform(image, &image);
+
+  EXPECT_EQ(rc, Status::OK());
 }

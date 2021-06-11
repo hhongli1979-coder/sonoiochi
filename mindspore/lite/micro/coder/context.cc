@@ -15,21 +15,17 @@
  */
 
 #include "coder/context.h"
-#include "coder/coder_config.h"
-#include "coder/allocator/allocator.h"
+#include "coder/generator/component/component.h"
 
 namespace mindspore::lite::micro {
 CoderContext::CoderContext() {
-  Configurator *config = Configurator::GetInstance();
-  std::string module_name = config->module_name();
-  this->input_name_ = module_name + "_I";
-  this->output_name_ = module_name + "_O";
-  this->buffer_name_ = module_name + "_B";
-  this->weight_name_ = module_name + "_W";
+  this->input_name_ = kInputPrefixName;
+  this->output_name_ = kOutputPrefixName;
+  this->buffer_name_ = kBufferPrefixName;
+  this->weight_name_ = kWeightPrefixName;
 }
 
 void CoderContext::AppendCode(const std::string &codeBlock) { this->code_blocks_.emplace_back(codeBlock); }
 
 void CoderContext::AppendInitCode(const std::string &codeBlock) { this->initialContent_.push_back(codeBlock); }
-
 }  // namespace mindspore::lite::micro

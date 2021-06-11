@@ -18,7 +18,7 @@
 #include "src/runtime/kernel/arm/fp32/skip_gram_fp32.h"
 #include "src/runtime/kernel/arm/string/normalize.h"
 #include "mindspore/lite/src/kernel_registry.h"
-#include "mindspore/lite/nnacl/skip_gram_parameter.h"
+#include "nnacl/skip_gram_parameter.h"
 #include "src/common/file_utils.h"
 #include "common/common_test.h"
 #include "src/common/log_adapter.h"
@@ -42,12 +42,12 @@ class TestNormalize : public mindspore::CommonTest {
   lite::InnerContext ctx_ = lite::InnerContext();
   kernel::KernelKey desc_ = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_CustomNormalize};
   kernel::KernelCreator creator_ = nullptr;
-  kernel::LiteKernel *kernel_ = nullptr;
+  kernel::InnerKernel *kernel_ = nullptr;
 };
 
 void TestNormalize::NormalizeTestInit() {
   input_tensor_.set_data_type(kObjectTypeString);
-  input_tensor_.set_format(schema::Format_NHWC);
+  input_tensor_.set_format(mindspore::NHWC);
 
   std::vector<StringPack> str_pack;
   const char sentence1[] = "  I don't know what happened\n";
@@ -57,7 +57,7 @@ void TestNormalize::NormalizeTestInit() {
   mindspore::lite::WriteStringsToTensor(&input_tensor_, str_pack);
 
   output_tensor_.set_data_type(kObjectTypeString);
-  output_tensor_.set_format(schema::Format_NHWC);
+  output_tensor_.set_format(mindspore::NHWC);
 }
 
 TEST_F(TestNormalize, TestSentence) {

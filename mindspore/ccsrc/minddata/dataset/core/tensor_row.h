@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -35,8 +35,16 @@ class TensorRow {
  public:
   static constexpr row_id_type kDefaultRowId = -1;  // Default row id
 
+  enum TensorRowFlags : uint32_t {
+    kFlagNone = 0,
+    kFlagEOF = 1,         // The row is an eof end-of-data msg
+    kFlagEOE = 1u << 1,   // The row is an eoe end-of-epoch msg
+    kFlagWait = 1u << 2,  // The row is an control signal for workers to suspend operations
+    kFlagQuit = 1u << 3   // The row is a control signal for workers to quit
+  };
+
   // Type definitions
-  using size_type = dsize_t;
+  using size_type = size_t;
   using value_type = std::shared_ptr<Tensor>;
   using reference = std::shared_ptr<Tensor> &;
   using const_reference = const std::shared_ptr<Tensor> &;
@@ -118,22 +126,14 @@ class TensorRow {
   template <typename T>
   static Status ConvertFromTensorRow(const TensorRow &input, T *o) {
     DataType data_type = DataType::FromCType<T>();
-    if (data_type == DataType::DE_UNKNOWN) {
-      RETURN_STATUS_UNEXPECTED("ConvertFromTensorRow: Data type was not recognized.");
-    }
-    if (data_type == DataType::DE_STRING) {
-      RETURN_STATUS_UNEXPECTED("ConvertFromTensorRow: Data type string is not supported.");
-    }
-    if (input.size() != 1) {
-      RETURN_STATUS_UNEXPECTED("ConvertFromTensorRow: The input TensorRow must have exactly one tensor.");
-    }
+    RETURN_IF_NOT_OK(ValidateTensorRow(input, data_type));
     if (input.at(0)->type() != data_type) {
       RETURN_STATUS_UNEXPECTED("ConvertFromTensorRow: The output type doesn't match the input tensor type.");
     }
     if (input.at(0)->shape() != TensorShape({})) {
       RETURN_STATUS_UNEXPECTED("ConvertFromTensorRow: The input tensors must be a scalar tensor.");
     }
-    return input.at(0)->GetItemAt(o, {0});
+    return input.at(0)->GetItemAt(o, {});
   }
 
   /// Convert a TensorRow consisting of one 1-D tensor to a vector of size n.
@@ -143,15 +143,7 @@ class TensorRow {
   template <typename T>
   static Status ConvertFromTensorRow(const TensorRow &input, std::vector<T> *o) {
     DataType data_type = DataType::FromCType<T>();
-    if (data_type == DataType::DE_UNKNOWN) {
-      RETURN_STATUS_UNEXPECTED("ConvertFromTensorRow: Data type was not recognized.");
-    }
-    if (data_type == DataType::DE_STRING) {
-      RETURN_STATUS_UNEXPECTED("ConvertFromTensorRow: Data type string is not supported.");
-    }
-    if (input.size() != 1) {
-      RETURN_STATUS_UNEXPECTED("ConvertFromTensorRow: The input TensorRow must have exactly one tensor.");
-    }
+    RETURN_IF_NOT_OK(ValidateTensorRow(input, data_type));
     if (input.at(0)->Rank() != 1)
       RETURN_STATUS_UNEXPECTED("ConvertFromTensorRow: The input tensor must have a rank of 1.");
     for (auto it = input.at(0)->begin<T>(); it != input.at(0)->end<T>(); it++) {
@@ -222,10 +214,31 @@ class TensorRow {
 
   const_iterator end() const { return row_.end(); }
 
+  // Convenience getter functions for flag checking
+  bool eof() const { return (static_cast<uint32_t>(tensor_row_flag_) & static_cast<uint32_t>(kFlagEOF)); }
+
+  bool eoe() const { return (static_cast<uint32_t>(tensor_row_flag_) & static_cast<uint32_t>(kFlagEOE)); }
+
+  bool wait() const { return (static_cast<uint32_t>(tensor_row_flag_) & static_cast<uint32_t>(kFlagWait)); }
+
+  bool quit() const { return (static_cast<uint32_t>(tensor_row_flag_) & static_cast<uint32_t>(kFlagQuit)); }
+
+  TensorRowFlags Flags() { return tensor_row_flag_; }
+
+  explicit TensorRow(TensorRowFlags);
+
  protected:
   row_id_type id_;
   std::vector<std::string> path_;
   std::vector<std::shared_ptr<Tensor>> row_;
+
+  TensorRowFlags tensor_row_flag_;
+
+ private:
+  /// Validate data type of TensorRow for conversions.
+  /// \param[in] input TensorRow
+  /// \param[in] data_type data type of the tensor row
+  static Status ValidateTensorRow(const TensorRow &input, const DataType &data_type);
 };
 }  // namespace dataset
 }  // namespace mindspore

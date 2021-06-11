@@ -28,21 +28,6 @@
 namespace mindspore {
 namespace opt {
 namespace {
-kernel::KernelBuildInfoPtr BuildSelectKernelBuildInfo(const std::vector<std::string> &inputs_format,
-                                                      const std::vector<TypeId> &inputs_type,
-                                                      const std::vector<std::string> &output_formats,
-                                                      const std::vector<TypeId> &output_types, const CNodePtr &cnode) {
-  kernel::KernelBuildInfo::KernelBuildInfoBuilder graph_info_builder;
-  graph_info_builder.SetInputsFormat(inputs_format);
-  graph_info_builder.SetInputsDeviceType(inputs_type);
-  graph_info_builder.SetOutputsFormat(output_formats);
-  graph_info_builder.SetOutputsDeviceType(output_types);
-  graph_info_builder.SetProcessor(AnfAlgo::GetProcessor(cnode));
-  graph_info_builder.SetKernelType(KernelType::AKG_KERNEL);
-  graph_info_builder.SetFusionType(kernel::FusionType::OPAQUE);
-  return graph_info_builder.Build();
-}
-
 /**
  * If an Assign's source node was outputted with this Assign, the src-node should be removed from output list,
  * external users can use the dest-node under the premise of correct execution order.
@@ -142,11 +127,10 @@ void UpdateUsersOfGraphKernel(const FuncGraphPtr &func_graph, const AnfNodePtr &
 
     for (const auto &getitem_user_iter : getitem_users) {
       auto getitem_user = getitem_user_iter.first;
-      // 1. A previous pass `DependFormater` has ensured that all data users are directly link to its
-      //   input, without Depend node.
+      // 1. Data users may not link directly to its input, they may segregated by Depend node.
       // 2. If the `cnode` has another path to the getitem_user, it's unnecessary to add update_state and load node to
-      // keep exec_order.
-      if (!AnfAlgo::IsRealKernel(getitem_user) || HasPathToParamUser(cnode, getitem_user, getitem)) {
+      //    keep exec_order.
+      if (HasPathToParamUser(cnode, getitem_user, getitem)) {
         mng->Replace(getitem, assign_to);
         continue;
       }
@@ -168,7 +152,7 @@ bool RepalceOutputByParameter(const FuncGraphPtr &func_graph) {
     if (replaceable_nodes.empty()) continue;
     changed = true;
     for (const auto &iter : replaceable_nodes) {
-      UpdateUsersOfGraphKernel(func_graph, cnode, iter.second, iter.first);
+      UpdateUsersOfGraphKernel(func_graph, cnode, iter.second, static_cast<int64_t>(iter.first));
     }
   }
   return changed;

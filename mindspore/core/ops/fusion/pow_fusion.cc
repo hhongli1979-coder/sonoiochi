@@ -37,9 +37,7 @@ float PowFusion::get_shift() const { return GetValue<float>(GetAttr(kShift)); }
 namespace {
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto pow_prim = primitive->cast<PrimPowPtr>();
-  MS_EXCEPTION_IF_NULL(pow_prim);
-  auto op_name = pow_prim->name();
+  auto op_name = primitive->name();
   return BroadCastInferShape(op_name, input_args);
 }
 
@@ -50,8 +48,7 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   std::map<std::string, TypePtr> types;
   types.emplace("x", input_args[0]->BuildType());
   types.emplace("y", input_args[1]->BuildType());
-  auto infer_type = CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim->name());
-  return TypeIdToType(infer_type);
+  return CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim->name());
 }
 }  // namespace
 

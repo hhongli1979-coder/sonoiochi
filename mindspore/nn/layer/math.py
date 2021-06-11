@@ -13,10 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """math"""
-import math
 import numpy as np
 from mindspore.ops import operations as P
-from mindspore.ops.operations import _inner_ops as inner
 from mindspore.common.tensor import Tensor
 from mindspore.common._decorator import deprecated
 from mindspore.ops.primitive import constexpr
@@ -24,7 +22,6 @@ from mindspore.ops import functional as F
 from ..cell import Cell
 from ...common import dtype as mstype
 from ..._checkparam import Validator as validator
-
 
 __all__ = ['ReduceLogSumExp',
            'Range',
@@ -37,6 +34,16 @@ __all__ = ['ReduceLogSumExp',
            'MatInverse',
            'MatDet',
            ]
+
+_BASE_LANCZOS_COEFF = 0.99999999999980993227684700473478
+_LANCZOS_COEFFICIENTS = [676.520368121885098567009190444019,
+                         -1259.13921672240287047156078755283,
+                         771.3234287776530788486528258894,
+                         -176.61502916214059906584551354,
+                         12.507343278686904814458936853,
+                         -0.13857109526572011689554707,
+                         9.984369578019570859563e-6,
+                         1.50563273514931155834e-7]
 
 
 @constexpr
@@ -75,8 +82,13 @@ class ReduceLogSumExp(Cell):
         - If axis is tuple(int), set as (2, 3), and keep_dims is False,
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
+    Raises:
+        TypeError: If `axis` is not one of int, list, tuple.
+        TypeError: If `keep_dims` is not bool.
+        TypeError: If dtype of `x` is neither float16 nor float32.
+
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
@@ -135,37 +147,17 @@ class Range(Cell):
 
     def __init__(self, start, limit=None, delta=1):
         super(Range, self).__init__()
-        validator.check_value_type("start", start, [int, float], self.cls_name)
-        validator.check_value_type("delta", delta, [int, float], self.cls_name)
         if delta == 0:
             raise ValueError("The input of `delta` can not be equal to zero.")
-        if limit is not None:
-            validator.check_value_type("limit", limit, [int, float], self.cls_name)
-            if isinstance(start, int) and isinstance(limit, int) and isinstance(delta, int):
-                self.dtype = mstype.int32
-            else:
-                self.dtype = mstype.float32
+        data = np.arange(start, limit, delta)
+        if data.dtype == np.float:
+            self.ms_dtype = mstype.float32
         else:
-            if isinstance(start, int) and isinstance(delta, int):
-                self.dtype = mstype.int32
-            else:
-                self.dtype = mstype.float32
-        if isinstance(start, int):
-            start = float(start)
-        if isinstance(limit, int):
-            limit = float(limit)
-        if isinstance(delta, int):
-            delta = float(delta)
-        self.range_x = inner.Range(start, limit, delta)
-        if limit is None:
-            length_input = math.ceil(start / delta)
-        else:
-            length_input = math.ceil((limit - start) / delta)
-        self.input_tensor = Tensor(list(range(length_input)), self.dtype)
+            self.ms_dtype = mstype.int32
+        self.result_tensor = Tensor(data, dtype=self.ms_dtype)
 
     def construct(self):
-        range_out = self.range_x(self.input_tensor)
-        return range_out
+        return self.result_tensor
 
 
 class LGamma(Cell):
@@ -205,7 +197,7 @@ class LGamma(Cell):
         Tensor, has the same shape and dtype as the `x`.
 
     Raises:
-        TypeError: If dtype of input x is not float16 nor float32.
+        TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -222,15 +214,8 @@ class LGamma(Cell):
         super(LGamma, self).__init__()
         # const numbers
         self.k_lanczos_gamma = 7
-        self.k_base_lanczos_coeff = 0.99999999999980993227684700473478
-        self.k_lanczos_coefficients = [676.520368121885098567009190444019,
-                                       -1259.13921672240287047156078755283,
-                                       771.3234287776530788486528258894,
-                                       -176.61502916214059906584551354,
-                                       12.507343278686904814458936853,
-                                       -0.13857109526572011689554707,
-                                       9.984369578019570859563e-6,
-                                       1.50563273514931155834e-7]
+        self.k_base_lanczos_coeff = _BASE_LANCZOS_COEFF
+        self.k_lanczos_coefficients = _LANCZOS_COEFFICIENTS
         self.one_half = 0.5
         self.one = 1
         self.two = 2
@@ -323,7 +308,7 @@ class DiGamma(Cell):
         Tensor, has the same shape and dtype as the `x`.
 
     Raises:
-        TypeError: If dtype of input x is not float16 nor float32.
+        TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -340,15 +325,8 @@ class DiGamma(Cell):
         super(DiGamma, self).__init__()
         # const numbers
         self.k_lanczos_gamma = 7
-        self.k_base_lanczos_coeff = 0.99999999999980993227684700473478
-        self.k_lanczos_coefficients = [676.520368121885098567009190444019,
-                                       -1259.13921672240287047156078755283,
-                                       771.3234287776530788486528258894,
-                                       -176.61502916214059906584551354,
-                                       12.507343278686904814458936853,
-                                       -0.13857109526572011689554707,
-                                       9.984369578019570859563e-6,
-                                       1.50563273514931155834e-7]
+        self.k_base_lanczos_coeff = _BASE_LANCZOS_COEFF
+        self.k_lanczos_coefficients = _LANCZOS_COEFFICIENTS
         self.nan = np.nan
         self.pi = np.pi
         self.lanczos_gamma_plus_one_half = self.k_lanczos_gamma + 0.5
@@ -401,13 +379,14 @@ class DiGamma(Cell):
 
 eps_fp32 = Tensor(np.finfo(np.float32).eps, mstype.float32)
 
+
 def _while_helper_func(cond, body, vals):
     while cond(vals).any():
         vals = body(vals)
     return vals
 
 
-def _IgammaSeries(ax, x, a, enabled):
+def _igamma_series(ax, x, a, enabled):
     """Helper function for computing Igamma using a power series."""
 
     logicaland = P.LogicalAnd()
@@ -454,7 +433,7 @@ def _IgammaSeries(ax, x, a, enabled):
     return (ans * ax) / a
 
 
-def _IgammacContinuedFraction(ax, x, a, enabled):
+def _igammac_continued_fraction(ax, x, a, enabled):
     """Helper function for computing Igammac using a continued fraction."""
 
     abs_x = P.Abs()
@@ -650,8 +629,8 @@ class IGamma(Cell):
         ax = self.exp(ax)
         enabled = self.logicalnot(self.logicalor(self.logicalor(x_is_zero, domain_error), underflow))
         output = self.select(use_igammac,
-                             1 - _IgammacContinuedFraction(ax, x, a, self.logicaland(enabled, use_igammac)),
-                             _IgammaSeries(ax, x, a, self.logicaland(enabled, self.logicalnot(use_igammac))))
+                             1 - _igammac_continued_fraction(ax, x, a, self.logicaland(enabled, use_igammac)),
+                             _igamma_series(ax, x, a, self.logicaland(enabled, self.logicalnot(use_igammac))))
         output = self.select(x_is_zero, self.zeroslike(output), output)
         output = self.select(domain_error, self.fill(self.dtype(a), self.shape(a), np.nan), output)
         return output
@@ -679,8 +658,8 @@ class LBeta(Cell):
         Tensor, has the same dtype as `x` and `y`.
 
     Raises:
-        TypeError: If dtype of input x and a is not float16 nor float32,
-                   or if x has different dtype with a.
+        TypeError: If dtype of `x` or `y` is neither float16 nor float32,
+                   or if `x` has different dtype with `y`.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -833,6 +812,8 @@ class MatMul(Cell):
     r"""
     Multiplies matrix `x1` by matrix `x2`.
 
+    nn.MatMul will be deprecated in future versions. Please use ops.matmul instead.
+
     - If both x1 and x2 are 1-dimensional, the dot product is returned.
     - If the dimensions of x1 and x2 are all not greater than 2,  the matrix-matrix product will be returned. Note if
       one of 'x1' and 'x2' is 1-dimensional, the argument will first be expanded to 2 dimension. After the matrix
@@ -854,6 +835,11 @@ class MatMul(Cell):
 
     Outputs:
         Tensor, the shape of the output tensor depends on the dimension of input tensors.
+
+    Raises:
+        TypeError: If `transpose_x1` or `transpose_x2` is not a bool.
+        ValueError: If the column of matrix dimensions of `input_x1` is not equal to
+                    the row of matrix dimensions of `input_x2`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -931,8 +917,13 @@ class Moments(Cell):
         - **mean** (Tensor) - The mean of input x, with the same date type as input x.
         - **variance** (Tensor) - The variance of input x, with the same date type as input x.
 
+    Raises:
+        TypeError: If `axis` is not one of int, tuple, None.
+        TypeError: If `keep_dims` is neither bool nor None.
+        TypeError: If dtype of `input_x` is neither float16 nor float32.
+
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> net = nn.Moments(axis=3, keep_dims=True)
@@ -991,7 +982,7 @@ class MatInverse(Cell):
         Tensor, has the same dtype as the `a`.
 
     Raises:
-        TypeError: If dtype of input x is not float16 nor float32.
+        TypeError: If dtype of `a` is neither float16 nor float32.
 
     Supported Platforms:
         ``GPU``
@@ -1031,7 +1022,7 @@ class MatDet(Cell):
         Tensor, has the same dtype as the `a`.
 
     Raises:
-        TypeError: If dtype of input x is not float16 nor float32.
+        TypeError: If dtype of `a` is neither float16 nor float32.
 
     Supported Platforms:
         ``GPU``

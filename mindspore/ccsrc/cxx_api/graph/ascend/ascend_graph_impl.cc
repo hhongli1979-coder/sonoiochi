@@ -17,7 +17,7 @@
 #include <algorithm>
 #include "include/api/context.h"
 #include "cxx_api/factory.h"
-#include "cxx_api/python_utils.h"
+#include "cxx_api/akg_kernel_register.h"
 #include "utils/log_adapter.h"
 #include "utils/context/context_extends.h"
 #include "mindspore/core/base/base_ref_utils.h"
@@ -27,6 +27,7 @@
 #include "runtime/dev.h"
 #include "pipeline/jit/pipeline.h"
 #include "frontend/parallel/step_parallel.h"
+#include "pybind11/pybind11.h"
 
 namespace mindspore {
 API_FACTORY_REG(GraphCell::GraphImpl, Ascend910, AscendGraphImpl);
@@ -38,7 +39,7 @@ AscendGraphImpl::AscendGraphImpl()
     : session_impl_(nullptr),
       graph_id_(0),
       device_type_("Ascend"),
-      device_id_(GlobalContext::GetGlobalDeviceID()),
+      device_id_(0),
       context_(nullptr),
       inputs_info_(),
       outputs_info_(),
@@ -121,7 +122,7 @@ Status AscendGraphImpl::ExecuteModel(const std::vector<MSTensor> &request, std::
       return kMCInvalidInput;
     }
     auto ret = memcpy_s(input->data_c(), input->Size(), item.MutableData(), item.DataSize());
-    if (ret != kSuccess) {
+    if (ret != EOK) {
       MS_LOG(ERROR) << "MSTensor copy failed";
       return kMCFailed;
     }
@@ -141,7 +142,7 @@ Status AscendGraphImpl::ExecuteModel(const std::vector<MSTensor> &request, std::
 
 std::vector<MSTensor> AscendGraphImpl::GetInputs() {
   if (!load_flag_) {
-    Status ret = Load();
+    Status ret = Load(device_id_);
     if (ret != kSuccess) {
       MS_LOG(ERROR) << "PrepareModel failed.";
       return {};
@@ -165,7 +166,7 @@ std::vector<MSTensor> AscendGraphImpl::GetInputs() {
 
 std::vector<MSTensor> AscendGraphImpl::GetOutputs() {
   if (!load_flag_) {
-    Status ret = Load();
+    Status ret = Load(device_id_);
     if (ret != kSuccess) {
       MS_LOG(ERROR) << "PrepareModel failed.";
       return {};
@@ -187,7 +188,7 @@ std::vector<MSTensor> AscendGraphImpl::GetOutputs() {
   return result;
 }
 
-Status AscendGraphImpl::Load() {
+Status AscendGraphImpl::Load(uint32_t device_id) {
   // check graph type
   if (graph_->ModelType() != ModelType::kMindIR) {
     MS_LOG(ERROR) << "Unsupported model type " << graph_->ModelType();
@@ -199,6 +200,7 @@ Status AscendGraphImpl::Load() {
   auto func_graph = graph_data->GetFuncGraph();
 
   // init
+  device_id_ = device_id;
   Status ret = InitEnv();
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "InitEnv failed.";
@@ -246,7 +248,7 @@ Status AscendGraphImpl::Load() {
 Status AscendGraphImpl::Run(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) {
   MS_EXCEPTION_IF_NULL(outputs);
   if (!load_flag_) {
-    Status ret = Load();
+    Status ret = Load(device_id_);
     if (ret != kSuccess) {
       MS_LOG(ERROR) << "PrepareModel failed.";
       return ret;
@@ -316,7 +318,7 @@ AscendGraphImpl::MsEnvGuard::MsEnvGuard(uint32_t device_id) {
       }
     }
   } else {
-    auto ret = rtSetDevice(device_id_);
+    auto ret = rtSetDevice(static_cast<int32_t>(device_id_));
     if (ret != RT_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "Device " << device_id_ << " call rtSetDevice failed, ret[" << static_cast<int>(ret) << "]";
     }
@@ -344,7 +346,7 @@ AscendGraphImpl::MsEnvGuard::~MsEnvGuard() {
       return;
     }
   } else {
-    auto ret = rtDeviceReset(device_id_);
+    auto ret = rtDeviceReset(static_cast<int32_t>(device_id_));
     if (ret != RT_ERROR_NONE) {
       MS_LOG(ERROR) << "Device " << device_id_ << " call rtDeviceReset failed, ret[" << static_cast<int>(ret) << "]";
       return;
@@ -380,4 +382,30 @@ std::shared_ptr<AscendGraphImpl::MsEnvGuard> AscendGraphImpl::MsEnvGuard::GetEnv
 
 std::map<uint32_t, std::weak_ptr<AscendGraphImpl::MsEnvGuard>> AscendGraphImpl::MsEnvGuard::global_ms_env_;
 std::mutex AscendGraphImpl::MsEnvGuard::global_ms_env_mutex_;
+
+PythonEnvGuard::PythonEnvGuard() {
+  origin_init_status_ = PythonIsInited();
+  InitPython();
+}
+
+PythonEnvGuard::~PythonEnvGuard() {
+  // finalize when init by this
+  if (!origin_init_status_) {
+    FinalizePython();
+  }
+}
+
+bool PythonEnvGuard::PythonIsInited() const { return Py_IsInitialized() != 0; }
+
+void PythonEnvGuard::InitPython() const {
+  if (!PythonIsInited()) {
+    Py_Initialize();
+  }
+}
+
+void PythonEnvGuard::FinalizePython() const {
+  if (PythonIsInited()) {
+    Py_Finalize();
+  }
+}
 }  // namespace mindspore

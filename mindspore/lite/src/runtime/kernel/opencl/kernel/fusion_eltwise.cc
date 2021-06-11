@@ -25,7 +25,6 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
-
 static std::set<EltwiseOperator> SupportedOperators = {
   // Arithmetic Primitive
   Operator_Mul,
@@ -45,69 +44,89 @@ static std::set<EltwiseOperator> SupportedOperators = {
   Operator_Act_TANH,
 };
 
-std::pair<bool, FusionEltwiseParameter *> CheckSupportOrCreateParam(
-  LiteKernel *node, bool create_param = false,
-  const std::map<lite::Tensor *, FusionEltwiseParameter *> &replace_map = {}) {
+bool CheckSupport(LiteKernel *node) {
   MS_ASSERT(node);
-  PrimitiveType node_type = node->Type();
+  PrimitiveType node_type = node->type();
   auto operator_ = static_cast<const EltwiseOperator>(node_type);
-  auto *op_parameter = reinterpret_cast<OpenCLKernel *>(node)->GetParameter();
-  bool support = false;
-  FusionEltwiseParameter *param = nullptr;
+  auto *op_parameter = reinterpret_cast<OpenCLKernel *>(node->kernel())->GetParameter();
 
   if (node_type == PrimitiveType_FusionEltwise) {
-    support = true;
-    if (create_param) {
-      auto *eltwise = reinterpret_cast<FusionEltwiseOpenCLKernel *>(node);
-      param = reinterpret_cast<FusionEltwiseParameter *>(eltwise->GetParameter());
-      eltwise->ClearParameter();
-    }
-  } else if (IsArithmetic(node_type) || node_type == schema::PrimitiveType_ScaleFusion) {
+    return true;
+  }
+  if (IsArithmetic(node_type) || node_type == schema::PrimitiveType_ScaleFusion) {
     auto *arith_param = reinterpret_cast<ArithmeticParameter *>(op_parameter);
     auto *scale_param = reinterpret_cast<ScaleParameter *>(op_parameter);
     auto act_type = static_cast<ActivationType>(
       node_type == schema::PrimitiveType_ScaleFusion ? scale_param->activation_type_ : arith_param->activation_type_);
     EltwiseOperator act_operator = Activation2Operator(act_type);
-    support = SupportedOperators.count(operator_) && SupportedOperators.count(act_operator);
+    auto support = SupportedOperators.count(operator_) && SupportedOperators.count(act_operator);
     if (node_type == schema::PrimitiveType_ScaleFusion) {
-      support = support && node->in_tensors().size() == 3 && scale_param->axis_ == -1;
+      return support && node->in_tensors().size() == INPUT_TENSOR_SIZE_3 && scale_param->axis_ == -1;
     } else {
-      support = support && (node->in_tensors().size() == 2);
-    }
-    if (create_param) {
-      param = new (std::nothrow) FusionEltwiseParameter(operator_, node->name(), node->in_tensors(), replace_map);
-      MS_ASSERT(param);
-      if (act_operator != Operator_Act_NO_ACTIVATION) {
-        std::string act_name = schema::EnumNameActivationType(act_type);
-        auto *fake_tensor = reinterpret_cast<lite::Tensor *>(param);
-        param =
-          new (std::nothrow) FusionEltwiseParameter(act_operator, act_name, {fake_tensor}, {{fake_tensor, param}});
-        MS_ASSERT(param);
-      }
-    }
-  } else if (IsArithmeticSelf(node_type)) {
-    support = node->in_tensors().size() == 1 && SupportedOperators.count(operator_);
-    if (create_param) {
-      param = new (std::nothrow) FusionEltwiseParameter(operator_, node->name(), node->in_tensors(), replace_map);
-      MS_ASSERT(param);
-    }
-  } else if (node_type == schema::PrimitiveType_Activation) {
-    auto act_type = static_cast<ActivationType>(reinterpret_cast<ActivationParameter *>(op_parameter)->type_);
-    EltwiseOperator act_operator = Activation2Operator(act_type);
-    support = node->in_tensors().size() == 1 && SupportedOperators.count(act_operator);
-    if (create_param) {
-      param = new (std::nothrow) FusionEltwiseParameter(act_operator, node->name(), node->in_tensors(), replace_map);
-      MS_ASSERT(param);
+      return support && (node->in_tensors().size() == INPUT_TENSOR_SIZE_2);
     }
   }
-  return {support, param};
+  if (IsArithmeticSelf(node_type)) {
+    return node->in_tensors().size() == INPUT_TENSOR_SIZE_1 && SupportedOperators.count(operator_);
+  }
+  if (node_type == schema::PrimitiveType_Activation) {
+    auto act_type = static_cast<ActivationType>(reinterpret_cast<ActivationParameter *>(op_parameter)->type_);
+    EltwiseOperator act_operator = Activation2Operator(act_type);
+    return node->in_tensors().size() == 1 && SupportedOperators.count(act_operator);
+  }
+  return false;
 }
 
-bool IsOperatorSupported(LiteKernel *node) { return CheckSupportOrCreateParam(node).first; }
+FusionEltwiseParameter *CreateParam(LiteKernel *node,
+                                    const std::map<lite::Tensor *, FusionEltwiseParameter *> &replace_map = {}) {
+  MS_ASSERT(node);
+  PrimitiveType node_type = node->type();
+  auto operator_ = static_cast<const EltwiseOperator>(node_type);
+  auto *op_parameter = reinterpret_cast<OpenCLKernel *>(node->kernel())->GetParameter();
+  FusionEltwiseParameter *param = nullptr;
+
+  if (node_type == PrimitiveType_FusionEltwise) {
+    auto *eltwise = reinterpret_cast<FusionEltwiseOpenCLKernel *>(node->kernel());
+    param = reinterpret_cast<FusionEltwiseParameter *>(eltwise->GetParameter());
+    eltwise->ClearParameter();
+  }
+  if (IsArithmetic(node_type) || node_type == schema::PrimitiveType_ScaleFusion) {
+    auto *arith_param = reinterpret_cast<ArithmeticParameter *>(op_parameter);
+    auto *scale_param = reinterpret_cast<ScaleParameter *>(op_parameter);
+    auto act_type = static_cast<ActivationType>(
+      node_type == schema::PrimitiveType_ScaleFusion ? scale_param->activation_type_ : arith_param->activation_type_);
+    EltwiseOperator act_operator = Activation2Operator(act_type);
+    param = new (std::nothrow) FusionEltwiseParameter(operator_, node->name(), node->in_tensors(), replace_map);
+    if (param == nullptr) {
+      MS_LOG(ERROR) << "FusionEltwiseParameter is nullptr.";
+      return nullptr;
+    }
+    if (act_operator != Operator_Act_NO_ACTIVATION) {
+      std::string act_name = schema::EnumNameActivationType(act_type);
+      auto *fake_tensor = reinterpret_cast<lite::Tensor *>(param);
+      param = new (std::nothrow) FusionEltwiseParameter(act_operator, act_name, {fake_tensor}, {{fake_tensor, param}});
+    }
+  }
+  if (IsArithmeticSelf(node_type)) {
+    param = new (std::nothrow) FusionEltwiseParameter(operator_, node->name(), node->in_tensors(), replace_map);
+  }
+  if (node_type == schema::PrimitiveType_Activation) {
+    auto act_type = static_cast<ActivationType>(reinterpret_cast<ActivationParameter *>(op_parameter)->type_);
+    EltwiseOperator act_operator = Activation2Operator(act_type);
+    param = new (std::nothrow) FusionEltwiseParameter(act_operator, node->name(), node->in_tensors(), replace_map);
+  }
+  if (param == nullptr) {
+    MS_LOG(ERROR) << "Parameter is nullptr.";
+    return nullptr;
+  }
+  return param;
+}
+
+bool IsOperatorSupported(LiteKernel *node) { return CheckSupport(node); }
 
 FusionEltwiseParameter *CreateFusionEltwiseParameter(
   LiteKernel *node, const std::map<lite::Tensor *, FusionEltwiseParameter *> &replace_map) {
-  return CheckSupportOrCreateParam(node, true, replace_map).second;
+  return CreateParam(node, replace_map);
 }
 
 bool IsEltwiseAndOperatorSupported(LiteKernel *node) {
@@ -118,16 +137,17 @@ bool IsEltwiseAndOperatorSupported(LiteKernel *node) {
   if (node->out_tensors().size() != 1) {
     return false;
   }
-  auto *output_tensor = node->out_tensors().front();
+  auto *output_tensor = node->out_tensors()[0];
   MS_ASSERT(output_tensor);
   auto output_info = GpuTensorInfo(output_tensor);
   auto output_shape = output_tensor->shape();
   for (auto *in_tensor : node->in_tensors()) {
     MS_ASSERT(in_tensor);
     auto shape = in_tensor->shape();
-    bool is_scalar = shape.empty() || (shape.size() == 1 && shape.front() == 1);
-    bool is_vector = shape.size() == 1 && shape.front() == output_info.C;
-    bool _111C = shape.size() == 4 && shape[0] == 1 && shape[1] == 1 && shape[2] == 1 && shape[3] == output_info.C;
+    bool is_scalar = shape.empty() || (shape.size() == DIMENSION_1D && shape.front() == 1);
+    bool is_vector = shape.size() == DIMENSION_1D && shape.front() == output_info.C;
+    bool _111C =
+      shape.size() == DIMENSION_4D && shape[0] == 1 && shape[1] == 1 && shape[2] == 1 && shape[3] == output_info.C;
     bool same_with_out = shape == output_shape;
     if (!(is_scalar || is_vector || _111C || same_with_out)) {
       return false;
@@ -146,8 +166,21 @@ int FusionEltwiseOpenCLKernel::Prepare() {
   std::string source = Codegen();
   std::string program_name = "FusionEltwise\n" + source;
   std::string kernel_name = "FusionEltwise";
-  ocl_runtime_->LoadSource(program_name, source);
-  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name);
+  if (!ocl_runtime_->LoadSource(program_name, source)) {
+    MS_LOG(ERROR) << "Load source failed.";
+    return RET_ERROR;
+  }
+  std::vector<std::string> build_options_ext;
+  if (ocl_runtime_->GetFp16Enable()) {
+    build_options_ext = {" -DWRITE_IMAGE=write_imageh -DREAD_IMAGE=read_imageh "};
+  } else {
+    build_options_ext = {" -DWRITE_IMAGE=write_imagef -DREAD_IMAGE=read_imagef "};
+  }
+  auto ret = ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Build kernel failed.";
+    return ret;
+  }
   InitWeights();
   SetGlobalLocal();
   SetConstArgs();
@@ -183,7 +216,7 @@ int FusionEltwiseOpenCLKernel::InitWeights() {
         auto tensor_info = GpuTensorInfo(tensor);
         size_t num = tensor_info.ElementsNum;
         size_t size = tensor_info.Image2DSize;
-        void *buffer = allocator->Malloc(size);
+        void *buffer = allocator->Malloc(size, lite::opencl::MemType::BUF);
         allocator->MapBuffer(buffer, CL_MAP_WRITE, nullptr, true);
         memset(buffer, 0x00, size);
         if (tensor->data_type() == kNumberTypeFloat16) {
@@ -292,8 +325,9 @@ std::string FusionEltwiseOpenCLKernel::Codegen() {
     MS_ASSERT(tensor);
     auto shape = in_tensors_[i]->shape();
     bool is_scalar = IsScalar(shape);
-    bool is_vector = shape.size() == 1 && shape.front() == output.C;
-    bool _111C = shape.size() == 4 && shape[0] == 1 && shape[1] == 1 && shape[2] == 1 && shape[3] == output.C;
+    bool is_vector = shape.size() == DIMENSION_1D && shape.front() == output.C;
+    bool _111C =
+      shape.size() == DIMENSION_4D && shape[0] == 1 && shape[1] == 1 && shape[2] == 1 && shape[3] == output.C;
     if (tensor->IsConst()) {
       if (!is_scalar) {
         code << "  FLT4 in" << i << " = input" << i << "[";
@@ -379,7 +413,7 @@ std::string FusionEltwiseOpenCLKernel::CodegenCore(FusionEltwiseParameter *param
       code << cl_prefix << "FLT4 " << exp0 << " =  exp(" + var0 + ");\n";
       code << cl_prefix << "FLT4 " << exp1 << " =  exp(-" + var0 + ");\n";
       code << cl_prefix << "FLT4 " << out_name << " =  (" << exp0 << " - " << exp1 << ") / (" << exp0 << " + " << exp1
-           << "));\n";
+           << ");\n";
     }
   }
 
@@ -412,19 +446,20 @@ int FusionEltwiseOpenCLKernel::GetTensorIdx(lite::Tensor *in_tensor) {
   if (pos != in_tensors_.end()) {
     return pos - in_tensors_.begin();
   } else {
-    for (const auto &in_kernel : in_kernels_) {
+    auto in_kernels = *this->in_kernels_;
+    for (const auto &in_kernel : in_kernels) {
       MS_ASSERT(in_kernel);
       MS_ASSERT(in_kernel->in_tensors().size());
       MS_ASSERT(in_kernel->out_tensors().size());
-      if (static_cast<int>(in_kernel->Type()) == lite::PRIM_TO_FORMAT) {
+      if (static_cast<int>(in_kernel->type()) == lite::PRIM_TO_FORMAT) {
         if (in_tensor == in_kernel->in_tensors().front()) {
           return std::find(in_tensors_.begin(), in_tensors_.end(), in_kernel->out_tensors().front()) -
                  in_tensors_.begin();
         }
       }
     }
-    return 0;
+    MS_LOG(ERROR) << "FusionEltwise can't find index ";
   }
+  return 0;
 }
-
 }  // namespace mindspore::kernel

@@ -416,13 +416,13 @@ def test_cifar_usage():
     assert test_config("train") == 10000
     assert test_config("all") == 10000
     assert "usage is not within the valid set of ['train', 'test', 'all']" in test_config("invalid")
-    assert "Argument usage with value ['list'] is not of type (<class 'str'>,)" in test_config(["list"])
-    assert "no valid data matching the dataset API Cifar10Dataset" in test_config("test")
+    assert "Argument usage with value ['list'] is not of type [<class 'str'>]" in test_config(["list"])
+    assert "data file may not suitable to read with Cifar10Dataset API" in test_config("test")
 
     # test the usage of CIFAR10
     assert test_config("test", False) == 10000
     assert test_config("all", False) == 10000
-    assert "no valid data matching the dataset API Cifar100Dataset" in test_config("train", False)
+    assert "data file may not suitable to read with Cifar100Dataset API" in test_config("train", False)
     assert "usage is not within the valid set of ['train', 'test', 'all']" in test_config("invalid", False)
 
     # change this directory to the folder that contains all cifar10 files
@@ -501,6 +501,35 @@ def test_cifar_exception_file_path():
         assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
 
 
+def test_cifar10_pk_sampler_get_dataset_size():
+    """
+    Test Cifar10Dataset with PKSampler and get_dataset_size
+    """
+    sampler = ds.PKSampler(3)
+    data = ds.Cifar10Dataset(DATA_DIR_10, sampler=sampler)
+    num_iter = 0
+    ds_sz = data.get_dataset_size()
+    for _ in data.create_dict_iterator(num_epochs=1, output_numpy=True):
+        num_iter += 1
+
+    assert ds_sz == num_iter == 30
+
+
+def test_cifar10_with_chained_sampler_get_dataset_size():
+    """
+    Test Cifar10Dataset with PKSampler chained with a SequentialSampler and get_dataset_size
+    """
+    sampler = ds.SequentialSampler(start_index=0, num_samples=5)
+    child_sampler = ds.PKSampler(4)
+    sampler.add_child(child_sampler)
+    data = ds.Cifar10Dataset(DATA_DIR_10, sampler=sampler)
+    num_iter = 0
+    ds_sz = data.get_dataset_size()
+    for _ in data.create_dict_iterator(num_epochs=1, output_numpy=True):
+        num_iter += 1
+    assert ds_sz == num_iter == 5
+
+
 if __name__ == '__main__':
     test_cifar10_content_check()
     test_cifar10_basic()
@@ -517,3 +546,6 @@ if __name__ == '__main__':
 
     test_cifar_usage()
     test_cifar_exception_file_path()
+
+    test_cifar10_with_chained_sampler_get_dataset_size()
+    test_cifar10_pk_sampler_get_dataset_size()

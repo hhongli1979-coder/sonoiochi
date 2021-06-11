@@ -45,26 +45,19 @@ void DumpIRProto(const std::string &real_path, const FuncGraphPtr &func_graph) {
 }
 #else
 void DumpIRProto(const std::string &, const FuncGraphPtr &) {
-  static bool already_printed = false;
-  if (already_printed) {
-    return;
+  static bool is_printed = false;
+  if (!is_printed) {
+    is_printed = true;
+    MS_LOG(WARNING) << "The functionality of dumping function graph IR in protobuf format is disabled, "
+                    << "please recompile source to enable it. See help of building script.";
   }
-  already_printed = true;
-  MS_LOG(WARNING) << "The functionality of dumping function graph IR in protobuf format is disabled, "
-                  << "please recompile source to enable it. See help of building script.";
 }
 #endif
 }  // namespace protobuf
 
 void GraphRecorder::Export() {
   bool save_flag = false;
-  int graph_id = -1;
-  if (func_graph_->isa<session::KernelGraph>()) {
-    auto kernel_graph = func_graph_->cast<KernelGraphPtr>();
-    graph_id = kernel_graph->graph_id();
-  }
-  std::string suffix = graph_id >= 0 ? std::to_string(graph_id) : "";
-  auto tmp_realpath = GetFileRealPath(suffix);
+  auto tmp_realpath = GetFileRealPath();
   if (!tmp_realpath.has_value()) {
     return;
   }
@@ -80,10 +73,13 @@ void GraphRecorder::Export() {
   if (graph_type_.find(".ir") != std::string::npos) {
     save_flag = true;
     std::string realpath_ir = realpath + ".ir";
-    if (full_name_) {
-      DumpIRForRDR(realpath_ir, func_graph_, true, kTopStack);
+    if (dump_graph_info_.dump_mode <= static_cast<int>(kWholeStack) &&
+        dump_graph_info_.dump_mode >= static_cast<int>(kOff)) {
+      LocDumpMode dump_mode = LocDumpMode(dump_graph_info_.dump_mode);
+      DumpIRForRDR(realpath_ir, func_graph_, dump_graph_info_.dump_full_name, dump_mode);
     } else {
-      DumpIRForRDR(realpath_ir, func_graph_, false, kWholeStack);
+      MS_LOG(WARNING) << "Unknown save graph LocDumpMode: " << dump_graph_info_.dump_mode
+                      << ", it must be in the range [0,2].";
     }
   }
   if (graph_type_.find(".pb") != std::string::npos) {

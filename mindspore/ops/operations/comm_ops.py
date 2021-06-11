@@ -23,16 +23,17 @@ from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register
 from ...common.api import context
 
+
 class ReduceOp:
     """
     Operation options for reducing tensors.
 
     There are four kinds of operation options, "SUM", "MAX", "MIN", and "PROD".
 
-        - SUM: Take the sum.
-        - MAX: Take the maximum.
-        - MIN: Take the minimum.
-        - PROD: Take the product.
+    - SUM: Take the sum.
+    - MAX: Take the maximum.
+    - MIN: Take the minimum.
+    - PROD: Take the product.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -45,11 +46,14 @@ class ReduceOp:
 
 target_dtypes = (mstype.int8, mstype.int32, mstype.float16, mstype.float32)
 
+
 def check_hcom_group_valid(group):
+    """Check if hcom group is valid."""
     if context.get_context("mode") == context.PYNATIVE_MODE and \
             context.get_context("device_target") == "Ascend" and \
             group != GlobalComm.WORLD_COMM_GROUP:
         raise RuntimeError("Only hccl_world_group is supported in Pynative mode, but got {}".format(group))
+
 
 class AllReduce(PrimitiveWithInfer):
     """
@@ -64,17 +68,17 @@ class AllReduce(PrimitiveWithInfer):
                   like sum, max, and min. Default: ReduceOp.SUM.
         group (str): The communication group to work on. Default: "hccl_world_group".
 
-    Raises:
-        TypeError: If any of operation and group is not a string,
-                   or fusion is not an integer, or the input's dtype is bool.
-        ValueError: If the operation is "prod".
-
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Outputs:
         Tensor, has the same shape of the input, i.e., :math:`(x_1, x_2, ..., x_R)`.
         The contents depend on the specified operation.
+
+    Raises:
+        TypeError: If any of `op` and `group` is not a str,
+                   or fusion is not an integer, or the input's dtype is bool.
+        ValueError: If the `op` is "prod".
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -133,11 +137,6 @@ class AllGather(PrimitiveWithInfer):
     Args:
         group (str): The communication group to work on. Default: "hccl_world_group".
 
-    Raises:
-        TypeError: If group is not a string.
-        ValueError: If the local rank id of the calling process in the group
-                    is larger than the group's rank size.
-
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
@@ -145,11 +144,16 @@ class AllGather(PrimitiveWithInfer):
         Tensor. If the number of devices in the group is N,
         then the shape of output is :math:`(N, x_1, x_2, ..., x_R)`.
 
+    Raises:
+        TypeError: If `group` is not a str.
+        ValueError: If the local rank id of the calling process in the group
+                    is larger than the group's rank size.
+
     Supported Platforms:
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> # This example should be run with two devices. Refer to the tutorial > Distributed Training on mindspore.cn.
+        >>> # This example should be run with two devices. Refer to the tutorial > Distributed Training on mindspore.cn
         >>> import numpy as np
         >>> import mindspore.ops.operations as ops
         >>> import mindspore.nn as nn
@@ -285,7 +289,7 @@ class _HostAllGather(PrimitiveWithInfer):
 
 class ReduceScatter(PrimitiveWithInfer):
     """
-     Reduces and scatters tensors from the specified communication group.
+    Reduces and scatters tensors from the specified communication group.
 
     Note:
         The back propagation of the op is not supported yet. Stay tuned for more.
@@ -304,7 +308,7 @@ class ReduceScatter(PrimitiveWithInfer):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> # This example should be run with two devices. Refer to the tutorial > Distributed Training on mindspore.cn.
+        >>> # This example should be run with two devices. Refer to the tutorial > Distributed Training on mindspore.cn
         >>> from mindspore import Tensor, context
         >>> from mindspore.communication import init
         >>> from mindspore.ops.operations.comm_ops import ReduceOp
@@ -428,7 +432,7 @@ class Broadcast(PrimitiveWithInfer):
         TypeError: If root_rank is not a integer or group is not a string.
 
     Supported Platforms:
-        ``Ascend``, ``GPU``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> # This example should be run with multiple processes.
@@ -670,7 +674,7 @@ class _VirtualDataset(PrimitiveWithInfer):
     """
     Auto parallel virtual dataset operator.
 
-    It would insert Broadcast operator in forward computation and be deleted before backward computation.
+    It would insert VirtualDataset operator in forward computation and be deleted before backward computation.
     """
 
     @prim_attr_register
@@ -686,6 +690,88 @@ class _VirtualDataset(PrimitiveWithInfer):
 
 virtual_dataset = _VirtualDataset()
 
+
+class _VirtualAssignAdd(PrimitiveWithInfer):
+    """
+    Auto parallel virtual operator. Do nothing in forward, do AssignAdd in backward. It is only for
+    internal use of parallel modules and cannot be called by users.
+
+    Args:
+        micro (int): MicroBatch. Default: 0.
+    """
+    @prim_attr_register
+    def __init__(self):
+        """init"""
+
+    def infer_shape(self, x_shape, y_shape):
+        return x_shape
+
+    def infer_dtype(self, x_dtype, y_dtype):
+        return x_dtype
+
+
+virtual_assign_add = _VirtualAssignAdd()
+
+
+class _VirtualAccuGrad(PrimitiveWithInfer):
+    """
+    Auto parallel virtual operator. Do nothing in forward, return y in backward. It is only for
+    internal use of parallel modules and cannot be called by users.
+    """
+    @prim_attr_register
+    def __init__(self):
+        """init"""
+
+    def infer_shape(self, x_shape, y_shape):
+        return x_shape
+
+    def infer_dtype(self, x_dtype, y_dtype):
+        return x_dtype
+
+
+virtual_accu_grad = _VirtualAccuGrad()
+
+
+class _MirrorMicroStepOperator(PrimitiveWithInfer):
+    """
+    Auto parallel virtual operator. Do nothing in forward, do all reduce and mean in backward. It is only for
+    internal use of parallel modules and cannot be called by users.
+
+    Args:
+        group (str): The communication group to work on. Default: None.
+        dev_num (int): The device number of the group. Default: None.
+        mean_flag (bool): Whether use mean in backward. Default: None.
+    """
+
+    @prim_attr_register
+    def __init__(self, group=None, dev_num=None, mean_flag=None):
+        self.group = group
+        self.dev_num = dev_num
+        self.mean_flag = mean_flag
+
+    def infer_shape(self, x_shape, z_shape):
+        return x_shape
+
+    def infer_dtype(self, x_dtype, z_shape):
+        return x_dtype
+
+
+class _VirtualOutput(PrimitiveWithInfer):
+    """
+    Auto parallel virtual out operator.
+
+    It would insert VirtualOutput operator in forward computation and be deleted before backward computation.
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """init"""
+
+    def infer_shape(self, x_shape):
+        return x_shape
+
+    def infer_dtype(self, x_dtype):
+        return x_dtype
 
 class _GetTensorSlice(PrimitiveWithInfer):
     """

@@ -15,7 +15,6 @@
  */
 
 #include <string>
-#include <set>
 #include <algorithm>
 #include "src/common/utils.h"
 #include "src/runtime/kernel/opencl/kernel/pad.h"
@@ -32,25 +31,24 @@ using mindspore::schema::PaddingMode_CONSTANT;
 using mindspore::schema::PrimitiveType_PadFusion;
 
 namespace mindspore::kernel {
-
 int PadOpenCLKernel::CheckSpecs() {
   auto param = reinterpret_cast<PadParameter *>(op_parameter_);
   MS_ASSERT(param);
-  if (in_tensors_.size() != 2) {
+  if (in_tensors_.size() != INPUT_TENSOR_SIZE_2) {
     MS_LOG(ERROR) << "Pad only support 1 input Tensor.";
     return RET_ERROR;
   }
-  if (out_tensors_.size() != 1) {
+  if (out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
     MS_LOG(ERROR) << "Pad only support 1 output Tensor.";
     return RET_ERROR;
   }
   auto in_ndim = in_tensors_.front()->shape().size();
-  if (in_ndim < 1 || in_ndim > 4) {
+  if (in_ndim < DIMENSION_1D || in_ndim > DIMENSION_4D) {
     MS_LOG(ERROR) << "Pad only supports 1D-4D input Tensor but get " << in_ndim << "D.";
     return RET_ERROR;
   }
   auto out_ndim = in_tensors_.front()->shape().size();
-  if (out_ndim < 1 || out_ndim > 4) {
+  if (out_ndim < DIMENSION_1D || out_ndim > DIMENSION_4D) {
     MS_LOG(ERROR) << "Pad only supports 1D-4D output Tensor but get " << out_ndim << "D.";
     return RET_ERROR;
   }
@@ -62,14 +60,27 @@ int PadOpenCLKernel::CheckSpecs() {
     MS_LOG(ERROR) << "Pad only support CONSTANT MODE.";
     return RET_ERROR;
   }
+  auto pad_shape = in_tensors_.at(1)->shape();
+  if (pad_shape.size() != DIMENSION_2D || pad_shape[0] != in_ndim || pad_shape[1] != DIMENSION_2D) {
+    MS_LOG(ERROR) << "pad tensor shape invalid.";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
 int PadOpenCLKernel::Prepare() {
   const std::string source = pad_source;
   const std::string program_name = "Pad";
-  ocl_runtime_->LoadSource(program_name, source);
-  ocl_runtime_->BuildKernel(kernel_, program_name, "Pad");
+  if (!ocl_runtime_->LoadSource(program_name, source)) {
+    MS_LOG(ERROR) << "Load source failed.";
+    return RET_ERROR;
+  }
+  auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
+  auto ret = ocl_runtime_->BuildKernel(kernel_, program_name, "Pad", build_options_ext);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Build kernel failed.";
+    return ret;
+  }
   SetConstArgs();
   return RET_OK;
 }
@@ -86,8 +97,9 @@ void PadOpenCLKernel::SetConstArgs() {
   int ndim = in_tensors_.front()->shape().size();
   std::vector<int> pad_before_ori;
   pad_before_ori.reserve(ndim);
+  auto paddings = reinterpret_cast<int32_t *>(in_tensors_.at(1)->data_c());
   for (size_t i = 0; i < ndim; i++) {
-    pad_before_ori.push_back(param_->paddings_[MAX_PAD_SIZE - 2 * ndim + 2 * i]);
+    pad_before_ori.push_back(paddings[2 * i]);
   }
   cl_int4 pad_before;
   Broadcast2GpuShape(pad_before.s, pad_before_ori.data(), ndim, 0);

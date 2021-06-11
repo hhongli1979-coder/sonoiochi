@@ -17,10 +17,14 @@
         - [用法](#用法-1)
         - [启动](#启动-1)
         - [结果](#结果-1)
-    - [模型导出](#模型导出)
+    - [推理过程](#推理过程)
+        - [导出MindIR](#导出mindir)
+        - [在Ascend310执行推理](#在ascend310执行推理)
+        - [结果](#结果)
 - [模型描述](#模型描述)
     - [性能](#性能)
         - [训练性能](#训练性能)
+        - [推理性能](#推理性能)
 - [随机情况说明](#随机情况说明)
 - [ModelZoo主页](#modelzoo主页)
 
@@ -28,13 +32,13 @@
 
 MobileNetV2结合硬件感知神经网络架构搜索（NAS）和NetAdapt算法，已经可以移植到手机CPU上运行，后续随新架构进一步优化改进。（2019年11月20日）
 
-[论文](https://arxiv.org/pdf/1905.02244)：Howard, Andrew, Mark Sandler, Grace Chu, Liang-Chieh Chen, Bo Chen, Mingxing Tan, Weijun Wang et al."Searching for MobileNetV2."In Proceedings of the IEEE International Conference on Computer Vision, pp. 1314-1324.2019.
+[论文](https://arxiv.org/pdf/1801.04381.pdf) ：Howard, Andrew, Mark Sandler, Grace Chu, Liang-Chieh Chen, Bo Chen, Mingxing Tan, Weijun Wang et al."Searching for MobileNetV2."In Proceedings of the IEEE International Conference on Computer Vision, pp. 1314-1324.2019.
 
 # 模型架构
 
 MobileNetV2总体网络架构如下：
 
-[链接](https://arxiv.org/pdf/1905.02244)
+[链接](https://arxiv.org/pdf/1801.04381.pdf)
 
 # 数据集
 
@@ -56,7 +60,7 @@ MobileNetV2总体网络架构如下：
 # 环境要求
 
 - 硬件（Ascend/GPU/CPU）
-    - 使用Ascend、GPU或CPU处理器来搭建硬件环境。如需试用Ascend处理器，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei.com，审核通过即可获得资源。
+    - 使用Ascend、GPU或CPU处理器来搭建硬件环境。
 - 框架
     - [MindSpore](https://www.mindspore.cn/install)
 - 如需查看详情，请参见如下资源：
@@ -69,22 +73,35 @@ MobileNetV2总体网络架构如下：
 
 ```python
 ├── MobileNetV2
-  ├── README.md     # MobileNetV2相关描述
+  ├── README.md                  # MobileNetV2相关描述
+  ├── ascend310_infer            # 用于310推理
   ├── scripts
-  │   ├──run_train.sh   # 使用CPU、GPU或Ascend进行训练、微调或增量学习的shell脚本
-  │   ├──run_eval.sh    # 使用CPU、GPU或Ascend进行评估的shell脚本
+  │   ├──run_train.sh            # 使用CPU、GPU或Ascend进行训练、微调或增量学习的shell脚本
+  │   ├──run_eval.sh             # 使用CPU、GPU或Ascend进行评估的shell脚本
+  │   ├──cache_util.sh           # 包含一些使用cache的帮助函数
+  │   ├──run_train_nfs_cache.sh  # 使用NFS的数据集进行训练并利用缓存服务进行加速的shell脚本
+  │   ├──run_infer_310.sh        # 使用Dvpp 或CPU算子进行推理的shell脚本
   ├── src
-  │   ├──args.py        # 参数解析
-  │   ├──config.py      # 参数配置
-  │   ├──dataset.py     # 创建数据集
-  │   ├──launch.py      # 启动python脚本
-  │   ├──lr_generator.py     # 配置学习率
-  │   ├──mobilenetV2.py      # MobileNetV2架构
-  │   ├──models.py      # 加载define_net、Loss、及Monitor
-  │   ├──utils.py       # 加载ckpt_file进行微调或增量学习
-  ├── train.py      # 训练脚本
-  ├── eval.py       # 评估脚本
+  │   ├──aipp.cfg                # aipp配置
+  │   ├──dataset.py              # 创建数据集
+  │   ├──launch.py               # 启动python脚本
+  │   ├──lr_generator.py         # 配置学习率
+  │   ├──mobilenetV2.py          # MobileNetV2架构
+  │   ├──models.py               # 加载define_net、Loss、及Monitor
+  │   ├──utils.py                # 加载ckpt_file进行微调或增量学习
+  │   └──model_utils
+  │      ├──config.py             # 获取.yaml配置参数
+  │      ├──device_adapter.py     # 获取云上id
+  │      ├──local_adapter.py      # 获取本地id
+  │      └──moxing_adapter.py     # 云上数据准备
+  ├── default_config.yaml         # 训练配置参数(ascend)
+  ├── default_config_cpu.yaml     # 训练配置参数(cpu)
+  ├── default_config_gpu.yaml     # 训练配置参数(gpu)
+  ├── train.py                    # 训练脚本
+  ├── eval.py                     # 评估脚本
+  ├── export.py                   # 模型导出脚本
   ├── mindspore_hub_conf.py       #  MindSpore Hub接口
+  ├── postprocess.py              #  推理后处理脚本
 ```
 
 ## 训练过程
@@ -96,6 +113,32 @@ MobileNetV2总体网络架构如下：
 - Ascend: sh run_train.sh Ascend [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [RANK_TABLE_FILE] [DATASET_PATH] [CKPT_PATH] [FREEZE_LAYER] [FILTER_HEAD]
 - GPU: sh run_trian.sh GPU [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH] [CKPT_PATH] [FREEZE_LAYER] [FILTER_HEAD]
 - CPU: sh run_trian.sh CPU [DATASET_PATH] [CKPT_PATH] [FREEZE_LAYER] [FILTER_HEAD]
+
+`DATASET_PATH`是训练的路径. 我们使用`ImageFolderDataset` 作为默认数据处理方式, 这种数据处理方式是从原始目录中读取图片，目录结构如下, 训练时设置`DATASET_PATH=dataset/train`，验证时设置`DATASET_PATH=dataset/val`:
+
+```path
+        └─dataset
+            └─train
+              ├─class1
+                ├─0001.jpg
+                ......
+                └─xxxx.jpg
+              ......
+              ├─classx
+                ├─0001.jpg
+                ......
+                └─xxxx.jpg
+            └─val
+              ├─class1
+                ├─0001.jpg
+                ......
+                └─xxxx.jpg
+              ......
+              ├─classx
+                ├─0001.jpg
+                ......
+                └─xxxx.jpg
+```
 
 `CKPT_PATH` `FREEZE_LAYER` 和 `FILTER_HEAD` 是可选择的选项, 如果设置`CKPT_PATH`, `FREEZE_LAYER` 也必须同时设置. `FREEZE_LAYER` 可以是 ["none", "backbone"], 如果设置 `FREEZE_LAYER`="backbone", 训练过程中backbone中的参数会被冻结，同时不会从checkpoint中加载head部分的参数. 如果`FILTER_HEAD`=True, 不会从checkpoint中加载head部分的参数.
 
@@ -188,13 +231,54 @@ epoch time:138331.250, per step time:221.330, avg loss:3.917
 result:{'acc':0.71976314102564111} ckpt=./ckpt_0/mobilenet-200_625.ckpt
 ```
 
-## 模型导出
+## NFS数据集的训练过程
+
+当数据集位于网络文件系统（NFS）上时，可以使用shell脚本`run_train_nfs_cache.sh`来进行训练。在默认情况下我们将启动一个独立的缓存服务器将训练数据集的图片以tensor的形式保存在内存中以带来性能的提升。
+
+请参考[训练过程](#训练过程)一节来了解该脚本的使用方法。
+
+```shell
+# 使用NFS上的数据集进行训练示例
+Ascend: sh run_train_nfs_cache.sh Ascend 8 0,1,2,3,4,5,6,7 hccl_config.json [TRAIN_DATASET_PATH]
+GPU: sh run_train_nfs_cache.sh GPU 8 0,1,2,3,4,5,6,7 [TRAIN_DATASET_PATH]
+CPU: sh run_train_nfs_cache.sh CPU [TRAIN_DATASET_PATH]
+```
+
+> 缓存服务开启后，我们将在后台启动一个独立的缓存服务器以将数据集缓存在内存中。用户在使用缓存前需确保内存大小足够缓存数据集中的图片（缓存ImageNet的训练集约需要120GB的内存空间）。
+> 在训练结束后，可以选择关闭缓存服务器或不关闭它以继续为未来的训练提供缓存服务。
+
+## 推理过程
+
+### 导出MindIR
 
 ```shell
 python export.py --platform [PLATFORM] --ckpt_file [CKPT_PATH] --file_format [EXPORT_FORMAT]
 ```
 
-`EXPORT_FORMAT` 可选 ["AIR", "ONNX", "MINDIR"].
+参数ckpt_file为必填项，
+`EXPORT_FORMAT` 可选 ["AIR", "MINDIR"].
+
+### 在Ascend310执行推理
+
+在执行推理前，mindir文件必须通过`export.py`脚本导出。以下展示了使用mindir模型执行推理的示例。
+目前仅支持batch_size为1的推理。
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [LABEL_PATH] [DVPP] [DEVICE_ID]
+```
+
+- `LABEL_PATH` label.txt存放的路径，写一个py脚本对数据集下的类别名进行排序，对类别下的文件名和类别排序值做映射，例如[文件名:排序值]，将映射结果写到labe.txt文件中。
+- `DVPP` 为必填项，需要在["DVPP", "CPU"]选择，大小写均可。Mobilenetv2执行推理的图片尺寸为[224, 224]，DVPP硬件限制宽为16整除，高为2整除，网络符合标准，网络可以通过DVPP对图像进行前处理。
+- `DEVICE_ID` 可选，默认值为0。
+
+### 结果
+
+推理结果保存在脚本执行的当前路径，你可以在acc.log中看到以下精度计算结果。
+
+```bash
+'Accuracy':0.71654
+```
 
 # 模型描述
 
@@ -205,7 +289,7 @@ python export.py --platform [PLATFORM] --ckpt_file [CKPT_PATH] --file_format [EX
 | 参数                 | MobilenetV2                                                |                           |
 | -------------------------- | ---------------------------------------------------------- | ------------------------- |
 | 模型版本              | V1                                                         | V1                        |
-| 资源                   | Ascend 910；CPU：2.60GHz，192核；内存：755G | NV SMX2 V100-32G |
+| 资源                   | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8 | NV SMX2 V100-32G |
 | 上传日期              | 2020-05-06                                                 | 2020-05-06                |
 | MindSpore版本          | 0.3.0                                                      | 0.3.0                     |
 | 数据集                    | ImageNet                                                   | ImageNet                  |
@@ -219,6 +303,20 @@ python export.py --platform [PLATFORM] --ckpt_file [CKPT_PATH] --file_format [EX
 | 参数(M)                 | 3.3M                                                      | 3.3M                     |
 | 微调检查点 | 27.3M                                                     | 27.3M                    |
 | 脚本                    | [链接](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/mobilenetv2)|
+
+### 推理性能
+
+| 参数            | Ascend                     |
+| -------------- | ---------------------------|
+| 模型版本        | MobilenetV2                 |
+| 资源           | Ascend 310；系统 CentOS 3.10 |
+| 上传日期        | 2021-05-11                  |
+| MindSpore版本  | 1.2.0                       |
+| 数据集          | ImageNet                   |
+| batch_size     | 1                          |
+| 输出            | Accuracy                   |
+| 准确率          | Accuracy=0.71654            |
+| 推理模型        | 27.3M（.ckpt文件）            |
 
 # 随机情况说明
 

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MICRO_CODER_OPCODERS_FP32_SCALEFP32_CODER_H_
-#define MICRO_CODER_OPCODERS_FP32_SCALEFP32_CODER_H_
+#ifndef MINDSPORE_LITE_MICRO_CODER_OPCODERS_FP32_SCALEFP32_CODER_H_
+#define MINDSPORE_LITE_MICRO_CODER_OPCODERS_FP32_SCALEFP32_CODER_H_
 
 #include <vector>
 #include "coder/opcoders/op_coder.h"
@@ -28,7 +28,7 @@ class ScaleFP32Coder final : public OperatorCoder {
   ScaleFP32Coder(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                  const Model::Node *node, size_t node_index, Target target)
       : OperatorCoder(in_tensors, out_tensors, node, node_index, target) {}
-  ~ScaleFP32Coder() override;
+  ~ScaleFP32Coder() override = default;
   int Prepare(CoderContext *const context) override;
 
   int DoCode(CoderContext *const context) override;

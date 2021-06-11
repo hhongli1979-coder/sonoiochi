@@ -39,7 +39,7 @@ std::shared_ptr<DatasetNode> Cifar10Node::Copy() {
 }
 
 void Cifar10Node::Print(std::ostream &out) const {
-  out << Name() + "(cache:" + ((cache_ != nullptr) ? "true" : "false") + ")";
+  out << (Name() + "(cache:" + ((cache_ != nullptr) ? "true" : "false") + ")");
 }
 
 Status Cifar10Node::ValidateParams() {
@@ -64,9 +64,8 @@ Status Cifar10Node::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_op
   std::shared_ptr<SamplerRT> sampler_rt = nullptr;
   RETURN_IF_NOT_OK(sampler_->SamplerBuild(&sampler_rt));
 
-  auto cifar_op =
-    std::make_shared<CifarOp>(CifarOp::CifarType::kCifar10, usage_, num_workers_, rows_per_buffer_, dataset_dir_,
-                              connector_que_size_, std::move(schema), std::move(sampler_rt));
+  auto cifar_op = std::make_shared<CifarOp>(CifarOp::CifarType::kCifar10, usage_, num_workers_, dataset_dir_,
+                                            connector_que_size_, std::move(schema), std::move(sampler_rt));
   cifar_op->set_total_repeats(GetTotalRepeats());
   cifar_op->set_num_repeats_per_epoch(GetNumRepeatsPerEpoch());
   node_ops->push_back(cifar_op);
@@ -88,11 +87,16 @@ Status Cifar10Node::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &siz
     *dataset_size = dataset_size_;
     return Status::OK();
   }
+
   int64_t num_rows, sample_size;
   RETURN_IF_NOT_OK(CifarOp::CountTotalRows(dataset_dir_, usage_, true, &num_rows));
   std::shared_ptr<SamplerRT> sampler_rt = nullptr;
   RETURN_IF_NOT_OK(sampler_->SamplerBuild(&sampler_rt));
   sample_size = sampler_rt->CalculateNumSamples(num_rows);
+
+  if (sample_size == -1) {
+    RETURN_IF_NOT_OK(size_getter->DryRun(shared_from_this(), &sample_size));
+  }
 
   *dataset_size = sample_size;
   dataset_size_ = *dataset_size;

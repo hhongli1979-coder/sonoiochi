@@ -15,7 +15,7 @@
 """CosineSimilarity."""
 import numpy as np
 from mindspore._checkparam import Validator as validator
-from .metric import Metric
+from .metric import Metric, rearrange_inputs
 
 
 class CosineSimilarity(Metric):
@@ -29,17 +29,21 @@ class CosineSimilarity(Metric):
 
     Return:
         A square matrix (input1, input1) with the similarity scores between all elements.
-        If sum or mean are used, then returns (b, 1) with the reduced value for each row
+        If sum or mean are used, then returns (b, 1) with the reduced value for each row.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Example:
-        >>> test_data = np.random.randn(4, 8)
+        >>> test_data = np.array([[1, 3, 4, 7], [2, 4, 2, 5], [3, 1, 5, 8]])
         >>> metric = CosineSimilarity()
         >>> metric.clear()
         >>> metric.update(test_data)
         >>> square_matrix = metric.eval()
-        [[0. -0.14682831 0.19102288 -0.36204537]
-         ...
-         ]
+        >>> print(square_matrix)
+        [[0.  0.94025615  0.95162452]
+         [0.94025615  0.  0.86146098]
+         [0.95162452  0.86146098  0.]]
     """
     def __init__(self, similarity='cosine', reduction='none', zero_diagonal=True):
         super().__init__()
@@ -57,14 +61,15 @@ class CosineSimilarity(Metric):
         self.sqr_mtx_res = 0
         self._is_update = False
 
-    def update(self, *inputs):
+    @rearrange_inputs
+    def update(self, inputs):
         """
         Updates the internal evaluation result with 'input1'.
 
         Args:
             inputs: input_data `input1`. The input_data is a `Tensor` or an array.
         """
-        input_data = self._convert_data(inputs[0])
+        input_data = self._convert_data(inputs)
 
         if self.similarity == 'cosine':
             data = np.linalg.norm(input_data, ord=2, axis=1)
@@ -79,6 +84,9 @@ class CosineSimilarity(Metric):
 
          Returns:
              A square matrix.
+
+         Raises:
+            RuntimeError: If the update method is not called first, an error will be reported.
 
         """
         if not self._is_update:

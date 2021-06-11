@@ -63,6 +63,7 @@ class LayerNormGradGradGpuKernel : public GpuKernel {
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
+    kernel_node_ = kernel_node;
     int begin_norm_axis = static_cast<int>(GetAttr<int64_t>(kernel_node, "begin_norm_axis"));
     int begin_params_axis = static_cast<int>(GetAttr<int64_t>(kernel_node, "begin_params_axis"));
 
@@ -88,8 +89,8 @@ class LayerNormGradGradGpuKernel : public GpuKernel {
     }
 
     epsilon_ = 1e-12;
-    auto type_id = TypeIdLabel(AnfAlgo::GetInputDeviceDataType(kernel_node, 0));
-    if (std::strncmp(type_id, "kNumberTypeFloat16", std::strlen(type_id)) == 0) {
+    auto type_id = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
+    if (type_id == kNumberTypeFloat16) {
       epsilon_ = 1e-7;
     }
 

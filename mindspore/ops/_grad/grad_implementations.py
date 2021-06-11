@@ -213,12 +213,6 @@ def bprop_broadcast_shape(shp1, shp2, out, dout):
     return C.zeros_like(shp1), C.zeros_like(shp2)
 
 
-@bprops.register("J")
-def bprop_j(x, out, dout):
-    """Backpropagator for primitive `J`."""
-    return (F.jinv(dout),)
-
-
 @bprops.register("array_reduce")
 def bprop_array_reduce(fn, x, shp, out, dout):
     """Backpropagator for primitive `array_reduce`."""
@@ -261,13 +255,7 @@ def bprop_bool_and(x, y, out, dout):
     return C.zeros_like(x), C.zeros_like(y)
 
 
-@bprops.register("ControlDepend")
-def bprop_control_depend(x, y, out, dout):
-    """Backpropagator for primitive `Control_depend`."""
-    return C.zeros_like(x), C.zeros_like(y)
-
-
-@bprops.register("switch")
+@bprops.register("Switch")
 def bprop_switch(cond, tb, fb, out, dout):
     """Backpropagator for primitive `switch`."""
     return C.zeros_like(cond), F.switch(cond, dout, C.zeros_like(tb)), \

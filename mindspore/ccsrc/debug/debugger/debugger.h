@@ -25,6 +25,7 @@
 #include "backend/session/kernel_graph.h"
 #include "debug/debugger/grpc_client.h"
 #include "debug/debug_services.h"
+#include "common/trans.h"
 
 using debugger::Chunk;
 using debugger::DataType;
@@ -81,7 +82,7 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   // don't need a graph_ptr because it is saved during pre_execute
   void PostExecute();
 
-  bool ReadNodeDataRequired(const CNodePtr &kernel);
+  bool ReadNodeDataRequired(const CNodePtr &kernel) const;
 
   void PostExecuteNode(const CNodePtr &kernel, bool last_kernel);
 
@@ -90,7 +91,7 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   bool DumpTensorToFile(const std::string &tensor_name, bool trans_flag, const std::string &filepath,
                         const std::string &host_fmt, const std::vector<int64_t> &host_shape, TypeId host_type,
-                        TypeId addr_type_id, const std::string &addr_format, size_t slot) const;
+                        TypeId device_type, const std::string &addr_format, size_t slot) const;
 
   bool DebugServicesIsWatchPoint(const std::string &kernel_name, const CNodePtr &kernel = nullptr) const;
 
@@ -106,9 +107,9 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   bool debugger_enabled() const;
 
-  bool partial_memory();
+  bool partial_memory() const;
 
-  void SetCurNode(std::string cur_name);
+  void SetCurNode(const std::string &cur_name);
 
   std::string run_level() const;
 
@@ -119,7 +120,7 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   void SetStreamTaskToOpnameMap(const std::map<std::pair<uint32_t, uint32_t>, std::string> &mapping);
 
   // check if any feature that uses the debugger backend is enabled
-  bool DebuggerBackendEnabled();
+  bool DebuggerBackendEnabled() const;
 
   void SetTrainingDone(bool training_done);
 
@@ -139,13 +140,16 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   void LoadGraphs(const KernelGraphPtr &graph_ptr);
 
-  uint32_t GetFirstRunGraphId();
+  uint32_t GetFirstRunGraphId() const;
 
   void SetGraphPtr(const KernelGraphPtr &graph_ptr) { graph_ptr_ = graph_ptr; }
 
-  std::list<KernelGraphPtr> GetGraphPtrList() { return graph_ptr_list_; }
+  std::list<KernelGraphPtr> GetGraphPtrList() const { return graph_ptr_list_; }
 
-  bool TensorExistsInCurrent(std::string tensor_name);
+  bool TensorExistsInCurrent(const std::string &tensor_name);
+
+  // check if dump using debugger backend is enabled
+  bool CheckDebuggerDumpEnabled() const;
 
  private:
   // private constructor for singleton
@@ -158,15 +162,12 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   void SetOpOverflowBinPath(uint32_t graph_id);
 
-  // check if dump using debugger backend is enabled
-  bool CheckDebuggerDumpEnabled();
-
   // check if debugger enabled
-  bool CheckDebuggerEnabled();
+  bool CheckDebuggerEnabled() const;
 
-  void CheckDebuggerEnabledParam();
+  void CheckDebuggerEnabledParam() const;
 
-  bool CheckDebuggerPartialMemoryEnabled();
+  bool CheckDebuggerPartialMemoryEnabled() const;
 
   // check and save graph pointer
   void CheckGraphPtr(const KernelGraphPtr &graph_ptr);
@@ -180,7 +181,7 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   // send graph and enter command wait loop
   void SendGraphAndSuspend(const GraphProto &graph_proto);
 
-  void SendMultiGraphsAndSuspend(const std::list<GraphProto> &graph_proto_list, uint32_t graph_sum);
+  void SendMultiGraphsAndSuspend(const std::list<GraphProto> &graph_proto_list);
 
   // wait for command and process command
   // send command request and process reply in a loop
@@ -219,10 +220,10 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   std::vector<std::string> CheckOpOverflow();
 
   // Check if the port is valid
-  bool CheckPort(const char *port);
+  bool CheckPort(const std::string &port) const;
 
   // Check if the IP is valid
-  bool CheckIp(const char *host);
+  bool CheckIp(const std::string &host) const;
 
   void LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output_index);
 
@@ -234,6 +235,7 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   std::string device_target_;
   int32_t num_step_;
   bool debugger_enabled_;
+  bool suspended_at_last_kernel_;
   std::string run_level_;
   std::string node_name_;
   std::string cur_name_;
@@ -284,6 +286,6 @@ bool GetMiVersionMatched(const EventReply &reply);
 // get the full name of a tensor, which is the name used in TensorLoader
 std::string GetTensorFullName(const TensorProto &tensor);
 
-uint64_t BytestoInt64(const std::vector<char> &buffer);
+uint64_t BytestoUInt64(const std::vector<char> &buffer);
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_DEBUG_DEBUGGER_DEBUGGER_H_

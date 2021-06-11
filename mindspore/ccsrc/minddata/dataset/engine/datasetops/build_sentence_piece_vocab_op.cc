@@ -57,12 +57,13 @@ Status BuildSentencePieceVocabOp::operator()() {
       RETURN_IF_NOT_OK(sentence_queue_->EmplaceBack(new_row));
       RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&new_row));
     }
-    CHECK_FAIL_RETURN_UNEXPECTED(!eoe_warning, "no op should be after from_dataset (repeat detected)");
+    RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&new_row));
+    CHECK_FAIL_RETURN_UNEXPECTED(!eoe_warning, "no operator should be after from_dataset (repeat detected)");
     eoe_warning = true;
   }
   // add empty tensorRow for quit
   TensorRow empty_row = {};
-  sentence_queue_->EmplaceBack(empty_row);
+  RETURN_IF_NOT_OK(sentence_queue_->EmplaceBack(empty_row));
   return Status::OK();
 }
 
@@ -70,12 +71,13 @@ Status BuildSentencePieceVocabOp::SentenceThread() {
   TaskManager::FindMe()->Post();
   if (col_names_.empty() == true) {
     auto itr = column_name_id_map_.find("text");
-    CHECK_FAIL_RETURN_UNEXPECTED(itr != column_name_id_map_.end(), "Invalid data, 'text' column does not exist.");
+    CHECK_FAIL_RETURN_UNEXPECTED(itr != column_name_id_map_.end(),
+                                 "Invalid data, 'text' column does not exist in dataset.");
     col_id_ = itr->second;
   } else {
     auto itr = column_name_id_map_.find(col_names_[0]);
     CHECK_FAIL_RETURN_UNEXPECTED(itr != column_name_id_map_.end(),
-                                 "Invalid parameter, column name: " + col_names_[0] + " does not exist.");
+                                 "Invalid parameter, column name: " + col_names_[0] + " does not exist in dataset.");
     col_id_ = itr->second;
   }
   std::unique_ptr<DatasetSentenceIterator> sentence_iter = std::make_unique<DatasetSentenceIterator>(this);
@@ -87,12 +89,12 @@ Status BuildSentencePieceVocabOp::SentenceThread() {
   } else {
     if (vocab_ == nullptr) {
       return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__,
-                    "Invalid parameter, sentencepiece vocab not set.");
+                    "Invalid parameter, SentencePiece vocab not set.");
     }
     vocab_->set_model_proto(model_proto);
   }
-  RETURN_IF_NOT_OK(out_connector_->Add(0, std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOE)));
-  RETURN_IF_NOT_OK(out_connector_->Add(0, std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOF)));
+  RETURN_IF_NOT_OK(out_connector_->SendEOE());
+  RETURN_IF_NOT_OK(out_connector_->SendEOF());
   return Status::OK();
 }
 
@@ -152,23 +154,15 @@ void BuildSentencePieceVocabOp::Next(std::string *sentence) {
   }
 
   std::string_view sentence_v;
-  new_row[col_id_]->GetItemAt(&sentence_v, {});
+  ret_status_ = new_row[col_id_]->GetItemAt(&sentence_v, {});
+  if (ret_status_.IsError()) {
+    read_done_ = true;
+    return;
+  }
 
   std::string st{sentence_v};
   *sentence = st;
   ret_status_ = Status::OK();
-}
-
-Status BuildSentencePieceVocabOp::Builder::Build(std::shared_ptr<BuildSentencePieceVocabOp> *op) {
-  (*op) = std::make_shared<BuildSentencePieceVocabOp>(builder_vocab_, builder_col_names_, builder_vocab_size_,
-                                                      builder_character_coverage_, builder_model_type_, builder_params_,
-                                                      builder_connector_size_);
-  return Status::OK();
-}
-
-BuildSentencePieceVocabOp::Builder::Builder() {
-  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
-  builder_connector_size_ = cfg->op_connector_size();
 }
 
 BuildSentencePieceVocabOp::DatasetSentenceIterator::DatasetSentenceIterator(BuildSentencePieceVocabOp *s_p_vocab_ptr)

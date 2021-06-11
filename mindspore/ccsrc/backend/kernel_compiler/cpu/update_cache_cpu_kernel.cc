@@ -22,7 +22,7 @@ namespace mindspore {
 namespace kernel {
 void UpdateCacheCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  node_ = kernel_node;
+  node_wpt_ = kernel_node;
 
   input_x_dtype_ = AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, 0);
   indices_dtype_ = AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, 1);
@@ -37,7 +37,7 @@ void UpdateCacheCPUKernel::InitKernel(const CNodePtr &kernel_node) {
 }
 
 bool UpdateCacheCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                  const std::vector<kernel::AddressPtr> & /*workspace*/,
+                                  const std::vector<kernel::AddressPtr> &,
                                   const std::vector<kernel::AddressPtr> &outputs) {
   if (indices_dtype_ == kNumberTypeInt32) {
     LaunchKernel<int>(inputs, outputs);
@@ -53,6 +53,10 @@ bool UpdateCacheCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
 template <typename T>
 void UpdateCacheCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                         const std::vector<kernel::AddressPtr> &outputs) {
+  auto node_ = node_wpt_.lock();
+  if (!node_) {
+    MS_LOG(EXCEPTION) << "node_wpt_ is expired.";
+  }
   auto indices_shape = AnfAlgo::GetPrevNodeOutputInferShape(node_, 1);
   auto update_shape = AnfAlgo::GetPrevNodeOutputInferShape(node_, 2);
 
@@ -77,8 +81,9 @@ void UpdateCacheCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
     if (indices[i] < 0 || indices[i] >= max_num_) continue;
 
     char *tmp = update + i * one_length_size;
-    if (indices[i] * one_length_size + one_length_size <= max_size) {
-      int ret = memcpy_s(input_x + indices[i] * one_length_size, one_length_size, tmp, one_length_size);
+    if (static_cast<size_t>(indices[i]) * one_length_size + one_length_size <= max_size) {
+      int ret = memcpy_s(input_x + static_cast<size_t>(indices[i]) * one_length_size,
+                         max_size - static_cast<size_t>(indices[i]) * one_length_size, tmp, one_length_size);
       if (ret != 0) {
         MS_LOG(EXCEPTION) << "memcpy_s error, errorno" << ret;
       }

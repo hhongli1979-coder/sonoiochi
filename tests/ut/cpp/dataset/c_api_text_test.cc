@@ -19,10 +19,10 @@
 
 #include "common/common.h"
 #include "include/api/status.h"
-#include "minddata/dataset/include/config.h"
-#include "minddata/dataset/include/datasets.h"
-#include "minddata/dataset/include/text.h"
-#include "minddata/dataset/include/transforms.h"
+#include "minddata/dataset/include/dataset/config.h"
+#include "minddata/dataset/include/dataset/datasets.h"
+#include "minddata/dataset/include/dataset/text.h"
+#include "minddata/dataset/include/dataset/transforms.h"
 #include "minddata/dataset/text/vocab.h"
 
 using namespace mindspore::dataset;
@@ -63,27 +63,30 @@ TEST_F(MindDataTestPipeline, TestBasicTokenizerSuccess1) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::vector<std::string>> expected = {
-  //   {"Welcome", "to", "Beijing", "北", "京", "欢", "迎", "您"},
-  //   {"長", "風", "破", "浪", "會", "有", "時", "，", "直", "掛", "雲", "帆", "濟", "滄", "海"},
-  //   {"😀", "嘿", "嘿", "😃", "哈", "哈", "😄", "大", "笑", "😁", "嘻", "嘻"},
-  //   {"明", "朝", "（", "1368", "—",  "1644", "年", "）", "和", "清", "朝", "（", "1644", "—",  "1911", "年", "）",
-  //    "，", "是", "中", "国",   "封", "建",   "王", "朝", "史", "上", "最", "后", "两",   "个", "朝",   "代"},
-  //   {"明", "代",   "（", "1368",     "-",  "1644", "）",      "と", "清", "代",    "（", "1644",
-  //    "-",  "1911", "）", "は",       "、", "中",   "国",      "の", "封", "建",    "王", "朝",
-  //    "の", "歴",   "史", "における", "最", "後",   "の2つの", "王", "朝", "でした"},
-  //   {"명나라", "(", "1368", "-",    "1644", ")",      "와",       "청나라", "(",  "1644",    "-",
-  //    "1911",   ")", "는",   "중국", "봉건", "왕조의", "역사에서", "마지막", "두", "왕조였다"}};
+  std::vector<std::vector<std::string>> expected = {
+    {"Welcome", "to", "Beijing", "北", "京", "欢", "迎", "您"},
+    {"長", "風", "破", "浪", "會", "有", "時", "，", "直", "掛", "雲", "帆", "濟", "滄", "海"},
+    {"😀", "嘿", "嘿", "😃", "哈", "哈", "😄", "大", "笑", "😁", "嘻", "嘻"},
+    {"明", "朝", "（", "1368", "—",  "1644", "年", "）", "和", "清", "朝", "（", "1644", "—",  "1911", "年", "）",
+     "，", "是", "中", "国",   "封", "建",   "王", "朝", "史", "上", "最", "后", "两",   "个", "朝",   "代"},
+    {"明", "代",   "（", "1368",     "-",  "1644", "）",      "と", "清", "代",    "（", "1644",
+     "-",  "1911", "）", "は",       "、", "中",   "国",      "の", "封", "建",    "王", "朝",
+     "の", "歴",   "史", "における", "最", "後",   "の2つの", "王", "朝", "でした"},
+    {"명나라", "(", "1368", "-",    "1644", ")",      "와",       "청나라", "(",  "1644",    "-",
+     "1911",   ")", "는",   "중국", "봉건", "왕조의", "역사에서", "마지막", "두", "왕조였다"}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
     auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // Tensor::CreateFromVector(expected[i], &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -121,17 +124,19 @@ TEST_F(MindDataTestPipeline, TestBasicTokenizerSuccess2) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::string> expected = {"this", "is", "a", "funky", "string"};
+  std::vector<std::string> expected = {"this", "is", "a", "funky", "string"};
+  std::shared_ptr<Tensor> de_expected_tensor;
+  ASSERT_OK(Tensor::CreateFromVector(expected, &de_expected_tensor));
+  mindspore::MSTensor expected_tensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // Tensor::CreateFromVector(expected, &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -170,27 +175,39 @@ TEST_F(MindDataTestPipeline, TestBasicTokenizerSuccess3) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   std::vector<std::string> expected_tokens = {"this", "is", "a", "funky", "string"};
   std::vector<uint32_t> expected_offsets_start = {0, 5, 8, 10, 16};
   std::vector<uint32_t> expected_offsets_limit = {4, 7, 9, 15, 22};
 
+  std::shared_ptr<Tensor> de_expected_tokens;
+  ASSERT_OK(Tensor::CreateFromVector(expected_tokens, &de_expected_tokens));
+  mindspore::MSTensor ms_expected_tokens =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tokens));
+
+  std::shared_ptr<Tensor> de_expected_offsets_start;
+  ASSERT_OK(Tensor::CreateFromVector(expected_offsets_start, &de_expected_offsets_start));
+  mindspore::MSTensor ms_expected_offsets_start =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_offsets_start));
+
+  std::shared_ptr<Tensor> de_expected_offsets_limit;
+  ASSERT_OK(Tensor::CreateFromVector(expected_offsets_limit, &de_expected_offsets_limit));
+  mindspore::MSTensor ms_expected_offsets_limit =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_offsets_limit));
+
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["token"];
-    // mindspore::MSTensor expected_token_tensor;
-    // Tensor::CreateFromVector(expected_tokens, &expected_token_tensor);
-    // EXPECT_EQ(*ind, *expected_token_tensor);
-    // auto start = row["offsets_start"];
-    // mindspore::MSTensor expected_start_tensor;
-    // Tensor::CreateFromVector(expected_offsets_start, &expected_start_tensor);
-    // EXPECT_EQ(*start, *expected_start_tensor);
-    // auto limit = row["offsets_limit"];
-    // mindspore::MSTensor expected_limit_tensor;
-    // Tensor::CreateFromVector(expected_offsets_limit, &expected_limit_tensor);
-    // EXPECT_EQ(*limit, *expected_limit_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["token"];
+    EXPECT_MSTENSOR_EQ(ind, ms_expected_tokens);
+
+    auto start = row["offsets_start"];
+    EXPECT_MSTENSOR_EQ(start, ms_expected_offsets_start);
+
+    auto limit = row["offsets_limit"];
+    EXPECT_MSTENSOR_EQ(limit, ms_expected_offsets_limit);
+
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -240,20 +257,23 @@ TEST_F(MindDataTestPipeline, TestBertTokenizerSuccess1) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::vector<std::string>> expected = {{"床", "前", "明", "月", "光"},
-  //                                                   {"疑", "是", "地", "上", "霜"},
-  //                                                   {"举", "头", "望", "明", "月"},
-  //                                                   {"低", "头", "思", "故", "乡"}};
+  std::vector<std::vector<std::string>> expected = {{"床", "前", "明", "月", "光"},
+                                                    {"疑", "是", "地", "上", "霜"},
+                                                    {"举", "头", "望", "明", "月"},
+                                                    {"低", "头", "思", "故", "乡"}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // Tensor::CreateFromVector(expected[i], &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -301,18 +321,20 @@ TEST_F(MindDataTestPipeline, TestBertTokenizerSuccess2) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::string> expected = {"i",   "am",     "mak",  "##ing", "small", "mistake",
-  //                                      "##s", "during", "work", "##ing", "hour",  "##s"};
+  std::vector<std::string> expected = {"i",   "am",     "mak",  "##ing", "small", "mistake",
+                                       "##s", "during", "work", "##ing", "hour",  "##s"};
+  std::shared_ptr<Tensor> de_expected_tensor;
+  ASSERT_OK(Tensor::CreateFromVector(expected, &de_expected_tensor));
+  mindspore::MSTensor expected_tensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // Tensor::CreateFromVector(expected, &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -360,18 +382,21 @@ TEST_F(MindDataTestPipeline, TestBertTokenizerSuccess3) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::vector<std::string>> expected = {
-  //   {"😀", "嘿", "嘿", "😃", "哈", "哈", "😄", "大", "笑", "😁", "嘻", "嘻"}, {"繁", "體", "字"}};
+  std::vector<std::vector<std::string>> expected = {
+    {"😀", "嘿", "嘿", "😃", "哈", "哈", "😄", "大", "笑", "😁", "嘻", "嘻"}, {"繁", "體", "字"}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // Tensor::CreateFromVector(expected[i], &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -419,17 +444,19 @@ TEST_F(MindDataTestPipeline, TestBertTokenizerSuccess4) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::string> expected = {"[UNK]", " ", "[CLS]"};
+  std::vector<std::string> expected = {"[UNK]", " ", "[CLS]"};
+  std::shared_ptr<Tensor> de_expected_tensor;
+  ASSERT_OK(Tensor::CreateFromVector(expected, &de_expected_tensor));
+  mindspore::MSTensor expected_tensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // Tensor::CreateFromVector(expected, &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -477,17 +504,19 @@ TEST_F(MindDataTestPipeline, TestBertTokenizerSuccess5) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::string> expected = {"unused", " ", "[CLS]"};
+  std::vector<std::string> expected = {"unused", " ", "[CLS]"};
+  std::shared_ptr<Tensor> de_expected_tensor;
+  ASSERT_OK(Tensor::CreateFromVector(expected, &de_expected_tensor));
+  mindspore::MSTensor expected_tensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // Tensor::CreateFromVector(expected, &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -535,17 +564,19 @@ TEST_F(MindDataTestPipeline, TestBertTokenizerSuccess6) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::string> expected = {"unused", " ", "[", "CLS", "]"};
+  std::vector<std::string> expected = {"unused", " ", "[", "CLS", "]"};
+  std::shared_ptr<Tensor> de_expected_tensor;
+  ASSERT_OK(Tensor::CreateFromVector(expected, &de_expected_tensor));
+  mindspore::MSTensor expected_tensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // Tensor::CreateFromVector(expected, &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -593,28 +624,40 @@ TEST_F(MindDataTestPipeline, TestBertTokenizerSuccess7) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::string> expected_tokens = {"i",   "am",     "mak",  "##ing", "small", "mistake",
-  //                                             "##s", "during", "work", "##ing", "hour",  "##s"};
-  // std::vector<uint32_t> expected_offsets_start = {0, 2, 5, 8, 12, 18, 25, 27, 34, 38, 42, 46};
-  // std::vector<uint32_t> expected_offsets_limit = {1, 4, 8, 11, 17, 25, 26, 33, 38, 41, 46, 47};
+  std::vector<std::string> expected_tokens = {"i",   "am",     "mak",  "##ing", "small", "mistake",
+                                              "##s", "during", "work", "##ing", "hour",  "##s"};
+  std::vector<uint32_t> expected_offsets_start = {0, 2, 5, 8, 12, 18, 25, 27, 34, 38, 42, 46};
+  std::vector<uint32_t> expected_offsets_limit = {1, 4, 8, 11, 17, 25, 26, 33, 38, 41, 46, 47};
+
+  std::shared_ptr<Tensor> de_expected_tokens;
+  ASSERT_OK(Tensor::CreateFromVector(expected_tokens, &de_expected_tokens));
+  mindspore::MSTensor ms_expected_tokens =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tokens));
+
+  std::shared_ptr<Tensor> de_expected_offsets_start;
+  ASSERT_OK(Tensor::CreateFromVector(expected_offsets_start, &de_expected_offsets_start));
+  mindspore::MSTensor ms_expected_offsets_start =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_offsets_start));
+
+  std::shared_ptr<Tensor> de_expected_offsets_limit;
+  ASSERT_OK(Tensor::CreateFromVector(expected_offsets_limit, &de_expected_offsets_limit));
+  mindspore::MSTensor ms_expected_offsets_limit =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_offsets_limit));
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["token"];
-    // mindspore::MSTensor expected_token_tensor;
-    // Tensor::CreateFromVector(expected_tokens, &expected_token_tensor);
-    // EXPECT_EQ(*ind, *expected_token_tensor);
-    // auto start = row["offsets_start"];
-    // mindspore::MSTensor expected_start_tensor;
-    // Tensor::CreateFromVector(expected_offsets_start, &expected_start_tensor);
-    // EXPECT_EQ(*start, *expected_start_tensor);
-    // auto limit = row["offsets_limit"];
-    // mindspore::MSTensor expected_limit_tensor;
-    // Tensor::CreateFromVector(expected_offsets_limit, &expected_limit_tensor);
-    // EXPECT_EQ(*limit, *expected_limit_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["token"];
+    EXPECT_MSTENSOR_EQ(ind, ms_expected_tokens);
+
+    auto start = row["offsets_start"];
+    EXPECT_MSTENSOR_EQ(start, ms_expected_offsets_start);
+
+    auto limit = row["offsets_limit"];
+    EXPECT_MSTENSOR_EQ(limit, ms_expected_offsets_limit);
+
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -696,17 +739,19 @@ TEST_F(MindDataTestPipeline, TestCaseFoldSuccess) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::string> expected = {"welcome to beijing!", "北京欢迎您!", "我喜欢english!", "  "};
+  std::vector<std::string> expected = {"welcome to beijing!", "北京欢迎您!", "我喜欢english!", "  "};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // Tensor::CreateScalar(expected[i], &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateScalar(expected[i], &de_expected_tensor));
+    mindspore::MSTensor ms_expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, ms_expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -743,17 +788,19 @@ TEST_F(MindDataTestPipeline, TestJiebaTokenizerSuccess) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::string> expected = {"今天天气", "太好了", "我们", "一起", "去", "外面", "玩吧"};
+  std::vector<std::string> expected = {"今天天气", "太好了", "我们", "一起", "去", "外面", "玩吧"};
+  std::shared_ptr<Tensor> de_expected_tensor;
+  ASSERT_OK(Tensor::CreateFromVector(expected, &de_expected_tensor));
+  mindspore::MSTensor expected_tensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // Tensor::CreateFromVector(expected, &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -790,17 +837,19 @@ TEST_F(MindDataTestPipeline, TestJiebaTokenizerSuccess1) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::string> expected = {"今天", "天气", "太", "好", "了", "我们", "一起", "去", "外面", "玩", "吧"};
+  std::vector<std::string> expected = {"今天", "天气", "太", "好", "了", "我们", "一起", "去", "外面", "玩", "吧"};
+  std::shared_ptr<Tensor> de_expected_tensor;
+  ASSERT_OK(Tensor::CreateFromVector(expected, &de_expected_tensor));
+  mindspore::MSTensor expected_tensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // Tensor::CreateFromVector(expected, &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -838,28 +887,39 @@ TEST_F(MindDataTestPipeline, TestJiebaTokenizerSuccess2) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::string> expected = {"今天天气", "太好了", "我们", "一起", "去", "外面", "玩吧"};
+  std::vector<std::string> expected_tokens = {"今天天气", "太好了", "我们", "一起", "去", "外面", "玩吧"};
+  std::vector<uint32_t> expected_offsets_start = {0, 12, 21, 27, 33, 36, 42};
+  std::vector<uint32_t> expected_offsets_limit = {12, 21, 27, 33, 36, 42, 48};
+  
+  std::shared_ptr<Tensor> de_expected_tokens;
+  ASSERT_OK(Tensor::CreateFromVector(expected_tokens, &de_expected_tokens));
+  mindspore::MSTensor ms_expected_tokens =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tokens));
 
-  // std::vector<uint32_t> expected_offsets_start = {0, 12, 21, 27, 33, 36, 42};
-  // std::vector<uint32_t> expected_offsets_limit = {12, 21, 27, 33, 36, 42, 48};
+  std::shared_ptr<Tensor> de_expected_offsets_start;
+  ASSERT_OK(Tensor::CreateFromVector(expected_offsets_start, &de_expected_offsets_start));
+  mindspore::MSTensor ms_expected_offsets_start =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_offsets_start));
+
+  std::shared_ptr<Tensor> de_expected_offsets_limit;
+  ASSERT_OK(Tensor::CreateFromVector(expected_offsets_limit, &de_expected_offsets_limit));
+  mindspore::MSTensor ms_expected_offsets_limit =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_offsets_limit));
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["offsets_start"];
-    // auto ind1 = row["offsets_limit"];
-    // auto token = row["token"];
-    // mindspore::MSTensor expected_tensor;
-    // mindspore::MSTensor expected_tensor_offsets_start;
-    // mindspore::MSTensor expected_tensor_offsets_limit;
-    // Tensor::CreateFromVector(expected, &expected_tensor);
-    // Tensor::CreateFromVector(expected_offsets_start, &expected_tensor_offsets_start);
-    // Tensor::CreateFromVector(expected_offsets_limit, &expected_tensor_offsets_limit);
-    // EXPECT_EQ(*ind, *expected_tensor_offsets_start);
-    // EXPECT_EQ(*ind1, *expected_tensor_offsets_limit);
-    // EXPECT_EQ(*token, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["token"];
+    EXPECT_MSTENSOR_EQ(ind, ms_expected_tokens);
+
+    auto start = row["offsets_start"];
+    EXPECT_MSTENSOR_EQ(start, ms_expected_offsets_start);
+
+    auto limit = row["offsets_limit"];
+    EXPECT_MSTENSOR_EQ(limit, ms_expected_offsets_limit);
+
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -988,7 +1048,7 @@ TEST_F(MindDataTestPipeline, TestJiebaTokenizerAddWord) {
   EXPECT_NE(jieba_tokenizer, nullptr);
 
   // Add word with freq not provided (default 0)
-  jieba_tokenizer->AddWord("男默女泪");
+  ASSERT_OK(jieba_tokenizer->AddWord("男默女泪"));
 
   // Create Map operation on ds
   ds = ds->Map({jieba_tokenizer}, {"text"});
@@ -1001,17 +1061,19 @@ TEST_F(MindDataTestPipeline, TestJiebaTokenizerAddWord) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::string> expected = {"男默女泪", "市", "长江大桥"};
+  std::vector<std::string> expected = {"男默女泪", "市", "长江大桥"};
+  std::shared_ptr<Tensor> de_expected_tensor;
+  ASSERT_OK(Tensor::CreateFromVector(expected, &de_expected_tensor));
+  mindspore::MSTensor expected_tensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // Tensor::CreateFromVector(expected, &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -1038,7 +1100,7 @@ TEST_F(MindDataTestPipeline, TestJiebaTokenizerAddWord1) {
   EXPECT_NE(jieba_tokenizer, nullptr);
 
   // Add word with freq is set explicitly to 0
-  jieba_tokenizer->AddWord("男默女泪", 0);
+  ASSERT_OK(jieba_tokenizer->AddWord("男默女泪", 0));
 
   // Create Map operation on ds
   ds = ds->Map({jieba_tokenizer}, {"text"});
@@ -1051,17 +1113,19 @@ TEST_F(MindDataTestPipeline, TestJiebaTokenizerAddWord1) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::string> expected = {"男默女泪", "市", "长江大桥"};
+  std::vector<std::string> expected = {"男默女泪", "市", "长江大桥"};
+  std::shared_ptr<Tensor> de_expected_tensor;
+  ASSERT_OK(Tensor::CreateFromVector(expected, &de_expected_tensor));
+  mindspore::MSTensor expected_tensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // Tensor::CreateFromVector(expected, &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -1088,7 +1152,7 @@ TEST_F(MindDataTestPipeline, TestJiebaTokenizerAddWord2) {
   EXPECT_NE(jieba_tokenizer, nullptr);
 
   // Add word with freq 10
-  jieba_tokenizer->AddWord("男默女泪", 10);
+  ASSERT_OK(jieba_tokenizer->AddWord("男默女泪", 10));
 
   // Create Map operation on ds
   ds = ds->Map({jieba_tokenizer}, {"text"});
@@ -1101,17 +1165,19 @@ TEST_F(MindDataTestPipeline, TestJiebaTokenizerAddWord2) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::string> expected = {"男默女泪", "市", "长江大桥"};
+  std::vector<std::string> expected = {"男默女泪", "市", "长江大桥"};
+  std::shared_ptr<Tensor> de_expected_tensor;
+  ASSERT_OK(Tensor::CreateFromVector(expected, &de_expected_tensor));
+  mindspore::MSTensor expected_tensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // Tensor::CreateFromVector(expected, &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -1138,7 +1204,7 @@ TEST_F(MindDataTestPipeline, TestJiebaTokenizerAddWord3) {
   EXPECT_NE(jieba_tokenizer, nullptr);
 
   // Add word with freq 20000
-  jieba_tokenizer->AddWord("江大桥", 20000);
+  ASSERT_OK(jieba_tokenizer->AddWord("江大桥", 20000));
 
   // Create Map operation on ds
   ds = ds->Map({jieba_tokenizer}, {"text"});
@@ -1151,17 +1217,19 @@ TEST_F(MindDataTestPipeline, TestJiebaTokenizerAddWord3) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::string> expected = {"江州", "市长", "江大桥", "参加", "了", "长江大桥", "的", "通车", "仪式"};
+  std::vector<std::string> expected = {"江州", "市长", "江大桥", "参加", "了", "长江大桥", "的", "通车", "仪式"};
+  std::shared_ptr<Tensor> de_expected_tensor;
+  ASSERT_OK(Tensor::CreateFromVector(expected, &de_expected_tensor));
+  mindspore::MSTensor expected_tensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // Tensor::CreateFromVector(expected, &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -1194,6 +1262,115 @@ TEST_F(MindDataTestPipeline, TestJiebaTokenizerAddWordFail) {
   EXPECT_NE(jieba_tokenizer1->AddWord("我们", -1), Status::OK());
 }
 
+TEST_F(MindDataTestPipeline, TestJiebaTokenizerAddDict) {
+  // Testing AddDict of JiebaTokenizer when the input is a vector of word-freq pair.
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestJiebaTokenizerAddDict.";
+
+  // Create a TextFile dataset
+  std::string data_file = datasets_root_path_ + "/testJiebaDataset/6.txt";
+  std::string hmm_path = datasets_root_path_ + "/jiebadict/hmm_model.utf8";
+  std::string mp_path = datasets_root_path_ + "/jiebadict/jieba.dict.utf8";
+  std::shared_ptr<Dataset> ds = TextFile({data_file});
+  EXPECT_NE(ds, nullptr);
+
+  // Create jieba_tokenizer operation on ds
+  std::shared_ptr<text::JiebaTokenizer> jieba_tokenizer =
+    std::make_shared<text::JiebaTokenizer>(hmm_path, mp_path, JiebaMode::kMp);
+  EXPECT_NE(jieba_tokenizer, nullptr);
+
+  // Add word with freq 20000
+  std::vector<std::pair<std::string, int64_t>> user_dict = {{"江大桥", 20000}};
+  ASSERT_OK(jieba_tokenizer->AddDict(user_dict));
+
+  // Create Map operation on ds
+  ds = ds->Map({jieba_tokenizer}, {"text"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<std::string> expected = {"江州", "市长", "江大桥", "参加", "了", "长江大桥", "的", "通车", "仪式"};
+  std::shared_ptr<Tensor> de_expected_tensor;
+  ASSERT_OK(Tensor::CreateFromVector(expected, &de_expected_tensor));
+  mindspore::MSTensor expected_tensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    auto txt = row["text"];
+    EXPECT_MSTENSOR_EQ(txt, expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+
+  EXPECT_EQ(i, 1);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestJiebaTokenizerAddDictFromFile) {
+  // Testing AddDict of JiebaTokenizer when the input is a path to dict.
+  // Test error scenario for AddDict: invalid path
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestJiebaTokenizerAddDictFromFile.";
+
+  // Create a TextFile dataset
+  std::string data_file = datasets_root_path_ + "/testJiebaDataset/3.txt";
+  std::string hmm_path = datasets_root_path_ + "/jiebadict/hmm_model.utf8";
+  std::string mp_path = datasets_root_path_ + "/jiebadict/jieba.dict.utf8";
+  std::shared_ptr<Dataset> ds = TextFile({data_file});
+  EXPECT_NE(ds, nullptr);
+
+  // Create jieba_tokenizer operation on ds
+  std::shared_ptr<text::JiebaTokenizer> jieba_tokenizer =
+    std::make_shared<text::JiebaTokenizer>(hmm_path, mp_path, JiebaMode::kMp);
+  EXPECT_NE(jieba_tokenizer, nullptr);
+
+  // Load dict from txt file
+  std::string user_dict_path = datasets_root_path_ + "/testJiebaDataset/user_dict.txt";
+  std::string invalid_path = datasets_root_path_ + "/testJiebaDataset/invalid_path.txt";
+  EXPECT_ERROR(jieba_tokenizer->AddDict(invalid_path));
+  ASSERT_OK(jieba_tokenizer->AddDict(user_dict_path));
+
+  // Create Map operation on ds
+  ds = ds->Map({jieba_tokenizer}, {"text"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<std::string> expected = {"今天天气", "太好了", "我们", "一起", "去", "外面", "玩吧"};
+  std::shared_ptr<Tensor> de_expected_tensor;
+  ASSERT_OK(Tensor::CreateFromVector(expected, &de_expected_tensor));
+  mindspore::MSTensor expected_tensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    auto txt = row["text"];
+    EXPECT_MSTENSOR_EQ(txt, expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+
+  EXPECT_EQ(i, 1);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
 TEST_F(MindDataTestPipeline, TestSlidingWindowSuccess) {
   // Testing the parameter of SlidingWindow interface when the axis is 0.
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestSlidingWindowSuccess.";
@@ -1221,20 +1398,24 @@ TEST_F(MindDataTestPipeline, TestSlidingWindowSuccess) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::vector<std::string>> expected = {{"This", "is", "a", "is", "a", "text", "a", "text", "file."},
-  //                                                   {"Be", "happy", "every", "happy", "every", "day."},
-  //                                                   {"Good", "luck", "to", "luck", "to", "everyone."}};
+  std::vector<std::vector<std::string>> expected = {{"This", "is", "a", "is", "a", "text", "a", "text", "file."},
+                                                    {"Be", "happy", "every", "happy", "every", "day."},
+                                                    {"Good", "luck", "to", "luck", "to", "everyone."}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // int x = expected[i].size() / 3;
-    // Tensor::CreateFromVector(expected[i], TensorShape({x, 3}), &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+
+    std::shared_ptr<Tensor> de_expected_tensor;
+    int x = expected[i].size() / 3;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], TensorShape({x, 3}), &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -1271,19 +1452,23 @@ TEST_F(MindDataTestPipeline, TestSlidingWindowSuccess1) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::vector<std::string>> expected = {{"This", "is", "is", "a", "a", "text", "text", "file."},
-  //                                                   {"Be", "happy", "happy", "every", "every", "day."},
-  //                                                   {"Good", "luck", "luck", "to", "to", "everyone."}};
+  std::vector<std::vector<std::string>> expected = {{"This", "is", "is", "a", "a", "text", "text", "file."},
+                                                    {"Be", "happy", "happy", "every", "every", "day."},
+                                                    {"Good", "luck", "luck", "to", "to", "everyone."}};
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // int x = expected[i].size() / 2;
-    // Tensor::CreateFromVector(expected[i], TensorShape({x, 2}), &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+
+    std::shared_ptr<Tensor> de_expected_tensor;
+    int x = expected[i].size() / 2;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], TensorShape({x, 2}), &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -1356,7 +1541,7 @@ TEST_F(MindDataTestPipeline, TestToNumberSuccess1) {
   EXPECT_NE(ds, nullptr);
 
   // Create ToNumber operation on ds
-  std::shared_ptr<TensorTransform> to_number = std::make_shared<text::ToNumber>("int64");
+  std::shared_ptr<TensorTransform> to_number = std::make_shared<text::ToNumber>(mindspore::DataType::kNumberTypeInt64);
   EXPECT_NE(to_number, nullptr);
 
   // Create a Map operation on ds
@@ -1370,17 +1555,19 @@ TEST_F(MindDataTestPipeline, TestToNumberSuccess1) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<int64_t> expected = {-121, 14, -2219, 7623, -8162536, 162371864, -1726483716, 98921728421};
+  std::vector<int64_t> expected = {-121, 14, -2219, 7623, -8162536, 162371864, -1726483716, 98921728421};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // Tensor::CreateScalar(expected[i], &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateScalar(expected[i], &de_expected_tensor));
+    mindspore::MSTensor ms_expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, ms_expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -1409,7 +1596,7 @@ TEST_F(MindDataTestPipeline, TestToNumberSuccess2) {
   EXPECT_NE(ds, nullptr);
 
   // Create ToNumber operation on ds
-  std::shared_ptr<TensorTransform> to_number = std::make_shared<text::ToNumber>("float64");
+  std::shared_ptr<TensorTransform> to_number = std::make_shared<text::ToNumber>(mindspore::DataType::kNumberTypeFloat64);
   EXPECT_NE(to_number, nullptr);
 
   // Create a Map operation on ds
@@ -1423,17 +1610,19 @@ TEST_F(MindDataTestPipeline, TestToNumberSuccess2) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<double_t> expected = {-1.1, 1.4, -2219.321, 7623.453, -816256.234282, 162371864.243243};
+  std::vector<double_t> expected = {-1.1, 1.4, -2219.321, 7623.453, -816256.234282, 162371864.243243};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // Tensor::CreateScalar(expected[i], &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateScalar(expected[i], &de_expected_tensor));
+    mindspore::MSTensor ms_expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, ms_expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -1462,7 +1651,7 @@ TEST_F(MindDataTestPipeline, TestToNumberFail1) {
   EXPECT_NE(ds, nullptr);
 
   // Create ToNumber operation on ds
-  std::shared_ptr<TensorTransform> to_number = std::make_shared<text::ToNumber>("int8");
+  std::shared_ptr<TensorTransform> to_number = std::make_shared<text::ToNumber>(mindspore::DataType::kNumberTypeInt8);
   EXPECT_NE(to_number, nullptr);
 
   // Create a Map operation on ds
@@ -1478,11 +1667,11 @@ TEST_F(MindDataTestPipeline, TestToNumberFail1) {
   std::unordered_map<std::string, mindspore::MSTensor> row;
 
   // Expect error: input out of bounds of int8
-  iter->GetNextRow(&row);
+  EXPECT_ERROR(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    iter->GetNextRow(&row);
+    EXPECT_ERROR(iter->GetNextRow(&row));
     i++;
   }
 
@@ -1512,7 +1701,7 @@ TEST_F(MindDataTestPipeline, TestToNumberFail2) {
   EXPECT_NE(ds, nullptr);
 
   // Create ToNumber operation on ds
-  std::shared_ptr<TensorTransform> to_number = std::make_shared<text::ToNumber>("float16");
+  std::shared_ptr<TensorTransform> to_number = std::make_shared<text::ToNumber>(mindspore::DataType::kNumberTypeFloat16);
   EXPECT_NE(to_number, nullptr);
 
   // Create a Map operation on ds
@@ -1528,11 +1717,11 @@ TEST_F(MindDataTestPipeline, TestToNumberFail2) {
   std::unordered_map<std::string, mindspore::MSTensor> row;
 
   // Expect error: input out of bounds of float16
-  iter->GetNextRow(&row);
+  EXPECT_ERROR(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    iter->GetNextRow(&row);
+    EXPECT_ERROR(iter->GetNextRow(&row));
     i++;
   }
 
@@ -1558,7 +1747,7 @@ TEST_F(MindDataTestPipeline, TestToNumberFail3) {
   EXPECT_NE(ds, nullptr);
 
   // Create ToNumber operation on ds
-  std::shared_ptr<TensorTransform> to_number = std::make_shared<text::ToNumber>("int64");
+  std::shared_ptr<TensorTransform> to_number = std::make_shared<text::ToNumber>(mindspore::DataType::kNumberTypeInt64);
   EXPECT_NE(to_number, nullptr);
 
   // Create a Map operation on ds
@@ -1574,11 +1763,11 @@ TEST_F(MindDataTestPipeline, TestToNumberFail3) {
   std::unordered_map<std::string, mindspore::MSTensor> row;
 
   // Expect error: invalid input which is non numerical
-  iter->GetNextRow(&row);
+  EXPECT_ERROR(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    iter->GetNextRow(&row);
+    EXPECT_ERROR(iter->GetNextRow(&row));
     i++;
   }
 
@@ -1600,7 +1789,7 @@ TEST_F(MindDataTestPipeline, TestToNumberFail4) {
   EXPECT_NE(ds, nullptr);
 
   // Create ToNumber operation on ds
-  std::shared_ptr<TensorTransform> to_number = std::make_shared<text::ToNumber>("string");
+  std::shared_ptr<TensorTransform> to_number = std::make_shared<text::ToNumber>(mindspore::DataType::kObjectTypeString);
   EXPECT_NE(to_number, nullptr);
 
   // Create a Map operation on ds
@@ -1623,7 +1812,7 @@ TEST_F(MindDataTestPipeline, TestToNumberFail5) {
   EXPECT_NE(ds, nullptr);
 
   // Create ToNumber operation on ds
-  std::shared_ptr<TensorTransform> to_number = std::make_shared<text::ToNumber>("bool");
+  std::shared_ptr<TensorTransform> to_number = std::make_shared<text::ToNumber>(mindspore::DataType::kNumberTypeBool);
   EXPECT_NE(to_number, nullptr);
 
   // Create a Map operation on ds
@@ -1651,8 +1840,8 @@ TEST_F(MindDataTestPipeline, TestTruncateSequencePairSuccess1) {
 
   // Create a RandomDataset which has column names "col1" and "col2"
   std::shared_ptr<SchemaObj> schema = Schema();
-  schema->add_column("col1", mindspore::DataType::kNumberTypeInt16, {5});
-  schema->add_column("col2", mindspore::DataType::kNumberTypeInt32, {3});
+  ASSERT_OK(schema->add_column("col1", mindspore::DataType::kNumberTypeInt16, {5}));
+  ASSERT_OK(schema->add_column("col2", mindspore::DataType::kNumberTypeInt32, {3}));
   std::shared_ptr<Dataset> ds = RandomData(3, schema);
   EXPECT_NE(ds, nullptr);
 
@@ -1671,23 +1860,30 @@ TEST_F(MindDataTestPipeline, TestTruncateSequencePairSuccess1) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::vector<int16_t>> expected1 = {{-29556, -29556}, {-18505, -18505}, {-25958, -25958}};
-  // std::vector<std::vector<int32_t>> expected2 = {
-  //   {-1751672937, -1751672937}, {-656877352, -656877352}, {-606348325, -606348325}};
+  std::vector<std::vector<int16_t>> expected1 = {{-29556, -29556}, {-18505, -18505}, {-25958, -25958}};
+  std::vector<std::vector<int32_t>> expected2 = {
+    {-1751672937, -1751672937}, {-656877352, -656877352}, {-606348325, -606348325}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind1 = row["col1"];
-    // auto ind2 = row["col2"];
-    // mindspore::MSTensor expected_tensor1;
-    // mindspore::MSTensor expected_tensor2;
-    // Tensor::CreateFromVector(expected1[i], &expected_tensor1);
-    // Tensor::CreateFromVector(expected2[i], &expected_tensor2);
-    // EXPECT_EQ(*ind1, *expected_tensor1);
-    // EXPECT_EQ(*ind2, *expected_tensor2);
-    iter->GetNextRow(&row);
+    auto ind1 = row["col1"];
+    auto ind2 = row["col2"];
+
+    std::shared_ptr<Tensor> de_expected_tensor1;
+    ASSERT_OK(Tensor::CreateFromVector(expected1[i], &de_expected_tensor1));
+    mindspore::MSTensor expected_tensor1 =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor1));
+    EXPECT_MSTENSOR_EQ(ind1, expected_tensor1);
+
+    std::shared_ptr<Tensor> de_expected_tensor2;
+    ASSERT_OK(Tensor::CreateFromVector(expected2[i], &de_expected_tensor2));
+    mindspore::MSTensor expected_tensor2 =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor2));
+    EXPECT_MSTENSOR_EQ(ind2, expected_tensor2);
+
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -1719,8 +1915,8 @@ TEST_F(MindDataTestPipeline, TestTruncateSequencePairSuccess2) {
 
   // Create a RandomDataset which has column names "col1" and "col2"
   std::shared_ptr<SchemaObj> schema = Schema();
-  schema->add_column("col1", mindspore::DataType::kNumberTypeInt32, {4});
-  schema->add_column("col2", mindspore::DataType::kNumberTypeInt64, {4});
+  ASSERT_OK(schema->add_column("col1", mindspore::DataType::kNumberTypeInt32, {4}));
+  ASSERT_OK(schema->add_column("col2", mindspore::DataType::kNumberTypeInt64, {4}));
   std::shared_ptr<Dataset> ds = RandomData(4, schema);
   EXPECT_NE(ds, nullptr);
 
@@ -1739,26 +1935,33 @@ TEST_F(MindDataTestPipeline, TestTruncateSequencePairSuccess2) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::vector<int32_t>> expected1 = {{1785358954, 1785358954, 1785358954},
-  //                                                {-1195853640, -1195853640, -1195853640},
-  //                                                {0, 0, 0},
-  //                                                {1296911693, 1296911693, 1296911693}};
-  // std::vector<std::vector<int64_t>> expected2 = {
-  //   {-1, -1}, {-1229782938247303442, -1229782938247303442}, {2314885530818453536, 2314885530818453536}, {-1, -1}};
+  std::vector<std::vector<int32_t>> expected1 = {{1785358954, 1785358954, 1785358954},
+                                                 {-1195853640, -1195853640, -1195853640},
+                                                 {0, 0, 0},
+                                                 {1296911693, 1296911693, 1296911693}};
+  std::vector<std::vector<int64_t>> expected2 = {
+    {-1, -1}, {-1229782938247303442, -1229782938247303442}, {2314885530818453536, 2314885530818453536}, {-1, -1}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind1 = row["col1"];
-    // auto ind2 = row["col2"];
-    // mindspore::MSTensor expected_tensor1;
-    // mindspore::MSTensor expected_tensor2;
-    // Tensor::CreateFromVector(expected1[i], &expected_tensor1);
-    // Tensor::CreateFromVector(expected2[i], &expected_tensor2);
-    // EXPECT_EQ(*ind1, *expected_tensor1);
-    // EXPECT_EQ(*ind2, *expected_tensor2);
-    iter->GetNextRow(&row);
+    auto ind1 = row["col1"];
+    auto ind2 = row["col2"];
+
+    std::shared_ptr<Tensor> de_expected_tensor1;
+    ASSERT_OK(Tensor::CreateFromVector(expected1[i], &de_expected_tensor1));
+    mindspore::MSTensor expected_tensor1 =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor1));
+    EXPECT_MSTENSOR_EQ(ind1, expected_tensor1);
+
+    std::shared_ptr<Tensor> de_expected_tensor2;
+    ASSERT_OK(Tensor::CreateFromVector(expected2[i], &de_expected_tensor2));
+    mindspore::MSTensor expected_tensor2 =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor2));
+    EXPECT_MSTENSOR_EQ(ind2, expected_tensor2);
+
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -1780,8 +1983,8 @@ TEST_F(MindDataTestPipeline, TestTruncateSequencePairFail) {
 
   // Create a RandomDataset which has column names "col1" and "col2"
   std::shared_ptr<SchemaObj> schema = Schema();
-  schema->add_column("col1", mindspore::DataType::kNumberTypeInt8, {3});
-  schema->add_column("col2", mindspore::DataType::kNumberTypeInt8, {3});
+  ASSERT_OK(schema->add_column("col1", mindspore::DataType::kNumberTypeInt8, {3}));
+  ASSERT_OK(schema->add_column("col2", mindspore::DataType::kNumberTypeInt8, {3}));
   std::shared_ptr<Dataset> ds = RandomData(3, schema);
   EXPECT_NE(ds, nullptr);
 
@@ -1825,21 +2028,24 @@ TEST_F(MindDataTestPipeline, TestNgramSuccess) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::vector<std::string>> expected = {{"_ This", "This is", "is a", "a text", "text file.", "file. _"},
-  //                                                   {"_ Be", "Be happy", "happy every", "every day.", "day. _"},
-  //                                                   {"_ Good", "Good luck", "luck to", "to everyone.", "everyone.
-  //                                                   _"}};
+  std::vector<std::vector<std::string>> expected = {{"_ This", "This is", "is a", "a text", "text file.", "file. _"},
+                                                    {"_ Be", "Be happy", "happy every", "every day.", "day. _"},
+                                                    {"_ Good", "Good luck", "luck to", "to everyone.", "everyone. _"}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // int x = expected[i].size();
-    // Tensor::CreateFromVector(expected[i], TensorShape({x}), &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+
+    std::shared_ptr<Tensor> de_expected_tensor;
+    int x = expected[i].size();
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], TensorShape({x}), &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -1875,25 +2081,29 @@ TEST_F(MindDataTestPipeline, TestNgramSuccess1) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::vector<std::string>> expected = {
-  //   {"&-This", "This-is", "is-a", "a-text", "text-file.", "file.-&", "&-&-This", "&-This-is", "This-is-a",
-  //   "is-a-text",
-  //    "a-text-file.", "text-file.-&", "file.-&-&"},
-  //   {"&-Be", "Be-happy", "happy-every", "every-day.", "day.-&", "&-&-Be", "&-Be-happy", "Be-happy-every",
-  //    "happy-every-day.", "every-day.-&", "day.-&-&"},
-  //   {"&-Good", "Good-luck", "luck-to", "to-everyone.", "everyone.-&", "&-&-Good", "&-Good-luck", "Good-luck-to",
-  //    "luck-to-everyone.", "to-everyone.-&", "everyone.-&-&"}};
+  std::vector<std::vector<std::string>> expected = {
+    {"&-This", "This-is", "is-a", "a-text", "text-file.", "file.-&", "&-&-This", "&-This-is", "This-is-a",
+     "is-a-text",
+     "a-text-file.", "text-file.-&", "file.-&-&"},
+    {"&-Be", "Be-happy", "happy-every", "every-day.", "day.-&", "&-&-Be", "&-Be-happy", "Be-happy-every",
+     "happy-every-day.", "every-day.-&", "day.-&-&"},
+    {"&-Good", "Good-luck", "luck-to", "to-everyone.", "everyone.-&", "&-&-Good", "&-Good-luck", "Good-luck-to",
+     "luck-to-everyone.", "to-everyone.-&", "everyone.-&-&"}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // int x = expected[i].size();
-    // Tensor::CreateFromVector(expected[i], TensorShape({x}), &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+
+    std::shared_ptr<Tensor> de_expected_tensor;
+    int x = expected[i].size();
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], TensorShape({x}), &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -2042,17 +2252,19 @@ TEST_F(MindDataTestPipeline, TestNormalizeUTF8Success) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::string> expected = {"ṩ", "ḍ̇", "q̣̇", "fi", "25", "ṩ"};
+  std::vector<std::string> expected = {"ṩ", "ḍ̇", "q̣̇", "fi", "25", "ṩ"};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // Tensor::CreateScalar(expected[i], &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateScalar(expected[i], &de_expected_tensor));
+    mindspore::MSTensor ms_expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, ms_expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -2086,17 +2298,19 @@ TEST_F(MindDataTestPipeline, TestNormalizeUTF8Success1) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::string> expected = {"ṩ", "ḍ̇", "q̣̇", "ﬁ", "2⁵", "ẛ̣"};
+  std::vector<std::string> expected = {"ṩ", "ḍ̇", "q̣̇", "ﬁ", "2⁵", "ẛ̣"};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // Tensor::CreateScalar(expected[i], &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateScalar(expected[i], &de_expected_tensor));
+    mindspore::MSTensor ms_expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, ms_expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -2130,17 +2344,19 @@ TEST_F(MindDataTestPipeline, TestNormalizeUTF8Success2) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::string> expected = {"ṩ", "ḍ̇", "q̣̇", "ﬁ", "2⁵", "ẛ̣"};
+  std::vector<std::string> expected = {"ṩ", "ḍ̇", "q̣̇", "ﬁ", "2⁵", "ẛ̣"};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // Tensor::CreateScalar(expected[i], &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateScalar(expected[i], &de_expected_tensor));
+    mindspore::MSTensor ms_expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, ms_expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -2174,17 +2390,19 @@ TEST_F(MindDataTestPipeline, TestNormalizeUTF8Success3) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::string> expected = {"ṩ", "ḍ̇", "q̣̇", "fi", "25", "ṩ"};
+  std::vector<std::string> expected = {"ṩ", "ḍ̇", "q̣̇", "fi", "25", "ṩ"};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // Tensor::CreateScalar(expected[i], &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateScalar(expected[i], &de_expected_tensor));
+    mindspore::MSTensor ms_expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, ms_expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -2218,18 +2436,20 @@ TEST_F(MindDataTestPipeline, TestRegexReplaceSuccess) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::string> expected = {"Hello_World", "Let's_Go",          "1:hello",        "2:world",
-  //                                      "31:beijing",  "Welcome_to_China!", "_我_不想_长大_", "Welcome_to_Shenzhen!"};
+  std::vector<std::string> expected = {"Hello_World", "Let's_Go",          "1:hello",        "2:world",
+                                       "31:beijing",  "Welcome_to_China!", "_我_不想_长大_", "Welcome_to_Shenzhen!"};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // Tensor::CreateScalar(expected[i], &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateScalar(expected[i], &de_expected_tensor));
+    mindspore::MSTensor ms_expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, ms_expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -2263,19 +2483,20 @@ TEST_F(MindDataTestPipeline, TestRegexReplaceSuccess1) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::string> expected = {"Hello_World", "Let's_Go",          "1:hello",          "2:world",
-  //                                      "31:beijing",  "Welcome_to China!", "_我	不想  长大	", "Welcome_to
-  //                                      Shenzhen!"};
+  std::vector<std::string> expected = {"Hello_World", "Let's_Go",          "1:hello",          "2:world",
+                                       "31:beijing",  "Welcome_to China!", "_我	不想  长大	", "Welcome_to Shenzhen!"};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // Tensor::CreateScalar(expected[i], &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateScalar(expected[i], &de_expected_tensor));
+    mindspore::MSTensor ms_expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, ms_expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -2309,25 +2530,29 @@ TEST_F(MindDataTestPipeline, TestRegexTokenizerSuccess) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::vector<std::string>> expected = {{"Hello", " ", "World"},
-  //                                                   {"Let's", " ", "Go"},
-  //                                                   {"1:hello"},
-  //                                                   {"2:world"},
-  //                                                   {"31:beijing"},
-  //                                                   {"Welcome", " ", "to", " ", "China!"},
-  //                                                   {"  ", "我", "	", "不想", "  ", "长大", "	"},
-  //                                                   {"Welcome", " ", "to", " ", "Shenzhen!"}};
+  std::vector<std::vector<std::string>> expected = {{"Hello", " ", "World"},
+                                                    {"Let's", " ", "Go"},
+                                                    {"1:hello"},
+                                                    {"2:world"},
+                                                    {"31:beijing"},
+                                                    {"Welcome", " ", "to", " ", "China!"},
+                                                    {"  ", "我", "	", "不想", "  ", "长大", "	"},
+                                                    {"Welcome", " ", "to", " ", "Shenzhen!"}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // int x = expected[i].size();
-    // Tensor::CreateFromVector(expected[i], TensorShape({x}), &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+
+    std::shared_ptr<Tensor> de_expected_tensor;
+    int x = expected[i].size();
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], TensorShape({x}), &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -2362,39 +2587,48 @@ TEST_F(MindDataTestPipeline, TestRegexTokenizerSuccess1) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::vector<std::string>> expected = {{"Hello", " ", "World"},
-  //                                                   {"Let's", " ", "Go"},
-  //                                                   {"1:hello"},
-  //                                                   {"2:world"},
-  //                                                   {"31:beijing"},
-  //                                                   {"Welcome", " ", "to", " ", "China!"},
-  //                                                   {"  ", "我", "	", "不想", "  ", "长大", "	"},
-  //                                                   {"Welcome", " ", "to", " ", "Shenzhen!"}};
+  std::vector<std::vector<std::string>> expected_tokens = {{"Hello", " ", "World"},
+                                                           {"Let's", " ", "Go"},
+                                                           {"1:hello"},
+                                                           {"2:world"},
+                                                           {"31:beijing"},
+                                                           {"Welcome", " ", "to", " ", "China!"},
+                                                           {"  ", "我", "	", "不想", "  ", "长大", "	"},
+                                                           {"Welcome", " ", "to", " ", "Shenzhen!"}};
 
-  // std::vector<std::vector<uint32_t>> expected_offsets_start = {
-  //   {0, 5, 6}, {0, 5, 6}, {0}, {0}, {0}, {0, 7, 8, 10, 11}, {0, 2, 5, 6, 12, 14, 20}, {0, 7, 8, 10, 11}};
-  // std::vector<std::vector<uint32_t>> expected_offsets_limit = {
-  //   {5, 6, 11}, {5, 6, 8}, {7}, {7}, {10}, {7, 8, 10, 11, 17}, {2, 5, 6, 12, 14, 20, 21}, {7, 8, 10, 11, 20}};
+  std::vector<std::vector<uint32_t>> expected_offsets_start = {
+    {0, 5, 6}, {0, 5, 6}, {0}, {0}, {0}, {0, 7, 8, 10, 11}, {0, 2, 5, 6, 12, 14, 20}, {0, 7, 8, 10, 11}};
+  std::vector<std::vector<uint32_t>> expected_offsets_limit = {
+    {5, 6, 11}, {5, 6, 8}, {7}, {7}, {10}, {7, 8, 10, 11, 17}, {2, 5, 6, 12, 14, 20, 21}, {7, 8, 10, 11, 20}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["offsets_start"];
-    // auto ind1 = row["offsets_limit"];
-    // auto token = row["token"];
-    // mindspore::MSTensor expected_tensor;
-    // mindspore::MSTensor expected_tensor_offsets_start;
-    // mindspore::MSTensor expected_tensor_offsets_limit;
-    // int x = expected[i].size();
-    // Tensor::CreateFromVector(expected[i], TensorShape({x}), &expected_tensor);
-    // Tensor::CreateFromVector(expected_offsets_start[i], TensorShape({x}), &expected_tensor_offsets_start);
-    // Tensor::CreateFromVector(expected_offsets_limit[i], TensorShape({x}), &expected_tensor_offsets_limit);
-    // EXPECT_EQ(*ind, *expected_tensor_offsets_start);
-    // EXPECT_EQ(*ind1, *expected_tensor_offsets_limit);
-    // EXPECT_EQ(*token, *expected_tensor);
+    auto token = row["token"];
+    auto start = row["offsets_start"];
+    auto limit = row["offsets_limit"];
 
-    iter->GetNextRow(&row);
+    std::shared_ptr<Tensor> de_expected_tokens;
+    int x = expected_tokens[i].size();
+    ASSERT_OK(Tensor::CreateFromVector(expected_tokens[i], TensorShape({x}), &de_expected_tokens));
+    mindspore::MSTensor ms_expected_tokens =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tokens));
+    EXPECT_MSTENSOR_EQ(token, ms_expected_tokens);
+
+    std::shared_ptr<Tensor> de_expected_offsets_start;
+    ASSERT_OK(Tensor::CreateFromVector(expected_offsets_start[i], TensorShape({x}), &de_expected_offsets_start));
+    mindspore::MSTensor ms_expected_offsets_start =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_offsets_start));
+    EXPECT_MSTENSOR_EQ(start, ms_expected_offsets_start);
+
+    std::shared_ptr<Tensor> de_expected_offsets_limit;
+    ASSERT_OK(Tensor::CreateFromVector(expected_offsets_limit[i], TensorShape({x}), &de_expected_offsets_limit));
+    mindspore::MSTensor ms_expected_offsets_limit =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_offsets_limit));
+    EXPECT_MSTENSOR_EQ(limit, ms_expected_offsets_limit);
+
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -2428,22 +2662,26 @@ TEST_F(MindDataTestPipeline, TestUnicodeCharTokenizerSuccess) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::vector<std::string>> expected = {
-  //   {"W", "e", "l", "c", "o", "m", "e", " ", "t", "o", " ", "B", "e", "i", "j", "i", "n", "g", "!"},
-  //   {"北", "京", "欢", "迎", "您", "！"},
-  //   {"我", "喜", "欢", "E", "n", "g", "l", "i", "s", "h", "!"},
-  //   {" ", " "}};
+  std::vector<std::vector<std::string>> expected = {
+    {"W", "e", "l", "c", "o", "m", "e", " ", "t", "o", " ", "B", "e", "i", "j", "i", "n", "g", "!"},
+    {"北", "京", "欢", "迎", "您", "！"},
+    {"我", "喜", "欢", "E", "n", "g", "l", "i", "s", "h", "!"},
+    {" ", " "}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // int x = expected[i].size();
-    // Tensor::CreateFromVector(expected[i], TensorShape({x}), &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+
+    std::shared_ptr<Tensor> de_expected_tensor;
+    int x = expected[i].size();
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], TensorShape({x}), &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -2478,42 +2716,52 @@ TEST_F(MindDataTestPipeline, TestUnicodeCharTokenizerSuccess1) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::vector<std::string>> expected = {
-  //   {"W", "e", "l", "c", "o", "m", "e", " ", "t", "o", " ", "B", "e", "i", "j", "i", "n", "g", "!"},
-  //   {"北", "京", "欢", "迎", "您", "！"},
-  //   {"我", "喜", "欢", "E", "n", "g", "l", "i", "s", "h", "!"},
-  //   {" ", " "}};
+  std::vector<std::vector<std::string>> expected_tokens = {
+    {"W", "e", "l", "c", "o", "m", "e", " ", "t", "o", " ", "B", "e", "i", "j", "i", "n", "g", "!"},
+    {"北", "京", "欢", "迎", "您", "！"},
+    {"我", "喜", "欢", "E", "n", "g", "l", "i", "s", "h", "!"},
+    {" ", " "}};
 
-  // std::vector<std::vector<uint32_t>> expected_offsets_start = {
-  //   {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18},
-  //   {0, 3, 6, 9, 12, 15},
-  //   {0, 3, 6, 9, 10, 11, 12, 13, 14, 15, 16},
-  //   {0, 1}};
-  // std::vector<std::vector<uint32_t>> expected_offsets_limit = {
-  //   {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19},
-  //   {3, 6, 9, 12, 15, 18},
-  //   {3, 6, 9, 10, 11, 12, 13, 14, 15, 16, 17},
-  //   {1, 2}};
+  std::vector<std::vector<uint32_t>> expected_offsets_start = {
+    {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18},
+    {0, 3, 6, 9, 12, 15},
+    {0, 3, 6, 9, 10, 11, 12, 13, 14, 15, 16},
+    {0, 1}};
+
+  std::vector<std::vector<uint32_t>> expected_offsets_limit = {
+    {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19},
+    {3, 6, 9, 12, 15, 18},
+    {3, 6, 9, 10, 11, 12, 13, 14, 15, 16, 17},
+    {1, 2}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["offsets_start"];
-    // auto ind1 = row["offsets_limit"];
-    // auto token = row["token"];
-    // mindspore::MSTensor expected_tensor;
-    // mindspore::MSTensor expected_tensor_offsets_start;
-    // mindspore::MSTensor expected_tensor_offsets_limit;
-    // int x = expected[i].size();
-    // Tensor::CreateFromVector(expected[i], TensorShape({x}), &expected_tensor);
-    // Tensor::CreateFromVector(expected_offsets_start[i], TensorShape({x}), &expected_tensor_offsets_start);
-    // Tensor::CreateFromVector(expected_offsets_limit[i], TensorShape({x}), &expected_tensor_offsets_limit);
-    // EXPECT_EQ(*ind, *expected_tensor_offsets_start);
-    // EXPECT_EQ(*ind1, *expected_tensor_offsets_limit);
-    // EXPECT_EQ(*token, *expected_tensor);
+    auto token = row["token"];
+    auto start = row["offsets_start"];
+    auto limit = row["offsets_limit"];
 
-    iter->GetNextRow(&row);
+    std::shared_ptr<Tensor> de_expected_tokens;
+    int x = expected_tokens[i].size();
+    ASSERT_OK(Tensor::CreateFromVector(expected_tokens[i], TensorShape({x}), &de_expected_tokens));
+    mindspore::MSTensor ms_expected_tokens =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tokens));
+    EXPECT_MSTENSOR_EQ(token, ms_expected_tokens);
+
+    std::shared_ptr<Tensor> de_expected_offsets_start;
+    ASSERT_OK(Tensor::CreateFromVector(expected_offsets_start[i], TensorShape({x}), &de_expected_offsets_start));
+    mindspore::MSTensor ms_expected_offsets_start =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_offsets_start));
+    EXPECT_MSTENSOR_EQ(start, ms_expected_offsets_start);
+
+    std::shared_ptr<Tensor> de_expected_offsets_limit;
+    ASSERT_OK(Tensor::CreateFromVector(expected_offsets_limit[i], TensorShape({x}), &de_expected_offsets_limit));
+    mindspore::MSTensor ms_expected_offsets_limit =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_offsets_limit));
+    EXPECT_MSTENSOR_EQ(limit, ms_expected_offsets_limit);
+
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -2521,6 +2769,421 @@ TEST_F(MindDataTestPipeline, TestUnicodeCharTokenizerSuccess1) {
 
   // Manually terminate the pipeline
   iter->Stop();
+}
+
+std::vector<std::string> vocab_english = {"book", "cholera", "era", "favor", "##ite", "my",
+                                          "is",   "love",    "dur", "##ing", "the"};
+
+std::vector<std::string> vocab_chinese = {"我", "最", "喜", "欢", "的", "书", "是", "霍", "乱", "时", "期", "爱", "情"};
+
+TEST_F(MindDataTestPipeline, TestWordpieceTokenizerSuccess1) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestWordpieceTokenizerSuccess1.";
+  // Test WordpieceTokenizer with default parameters on English vocab
+
+  // Create a TextFile dataset
+  std::string data_file = datasets_root_path_ + "/testTokenizerData/wordpiece_tokenizer.txt";
+  std::shared_ptr<Dataset> ds = TextFile({data_file}, 0, ShuffleMode::kFalse);
+  EXPECT_NE(ds, nullptr);
+
+  // Create Take operation on ds
+  ds = ds->Take(10);
+  EXPECT_NE(ds, nullptr);
+
+  // Create a vocab from vector
+  std::shared_ptr<Vocab> vocab = std::make_shared<Vocab>();
+  Status s = Vocab::BuildFromVector(vocab_english, {}, true, &vocab);
+  EXPECT_EQ(s, Status::OK());
+
+  // Create WordpieceTokenizer operation on ds
+  std::shared_ptr<TensorTransform> wordpiece_tokenizer = std::make_shared<text::WordpieceTokenizer>(vocab);
+  EXPECT_NE(wordpiece_tokenizer, nullptr);
+
+  // Create Map operation on ds
+  ds = ds->Map({wordpiece_tokenizer}, {"text"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<std::vector<std::string>> expected = {
+    {"my"}, {"favor", "##ite"}, {"book"}, {"is"}, {"love"}, {"dur", "##ing"}, {"the"}, {"cholera"}, {"era"}, {"[UNK]"}};
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    auto txt = row["text"];
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(txt, expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+
+  EXPECT_EQ(i, 10);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestWordpieceTokenizerSuccess2) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestWordpieceTokenizerSuccess2.";
+  // Test WordpieceTokenizer with empty unknown_token
+
+  // Create a TextFile dataset
+  std::string data_file = datasets_root_path_ + "/testTokenizerData/wordpiece_tokenizer.txt";
+  std::shared_ptr<Dataset> ds = TextFile({data_file}, 0, ShuffleMode::kFalse);
+  EXPECT_NE(ds, nullptr);
+
+  // Create Take operation on ds
+  ds = ds->Take(10);
+  EXPECT_NE(ds, nullptr);
+
+  // Create a vocab from vector
+  std::shared_ptr<Vocab> vocab = std::make_shared<Vocab>();
+  Status s = Vocab::BuildFromVector(vocab_english, {}, true, &vocab);
+  EXPECT_EQ(s, Status::OK());
+
+  // Create WordpieceTokenizer operation on ds
+  std::shared_ptr<TensorTransform> wordpiece_tokenizer =
+    std::make_shared<text::WordpieceTokenizer>(vocab, "##", 100, "", false);
+  EXPECT_NE(wordpiece_tokenizer, nullptr);
+
+  // Create Map operation on ds
+  ds = ds->Map({wordpiece_tokenizer}, {"text"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<std::vector<std::string>> expected = {
+    {"my"}, {"favor", "##ite"}, {"book"}, {"is"}, {"love"}, {"dur", "##ing"}, {"the"}, {"cholera"}, {"era"}, {"what"}};
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    auto txt = row["text"];
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(txt, expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+
+  EXPECT_EQ(i, 10);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestWordpieceTokenizerSuccess3) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestWordpieceTokenizerSuccess3.";
+  // Test WordpieceTokenizer with non-default max_bytes_per_token
+
+  // Create a TextFile dataset
+  std::string data_file = datasets_root_path_ + "/testTokenizerData/wordpiece_tokenizer.txt";
+  std::shared_ptr<Dataset> ds = TextFile({data_file}, 0, ShuffleMode::kFalse);
+  EXPECT_NE(ds, nullptr);
+
+  // Create Take operation on ds
+  ds = ds->Take(10);
+  EXPECT_NE(ds, nullptr);
+
+  // Create a vocab from vector
+  std::shared_ptr<Vocab> vocab = std::make_shared<Vocab>();
+  Status s = Vocab::BuildFromVector(vocab_english, {}, true, &vocab);
+  EXPECT_EQ(s, Status::OK());
+
+  // Create WordpieceTokenizer operation on ds
+  std::shared_ptr<TensorTransform> wordpiece_tokenizer =
+    std::make_shared<text::WordpieceTokenizer>(vocab, "##", 4, "[UNK]", false);
+  EXPECT_NE(wordpiece_tokenizer, nullptr);
+
+  // Create Map operation on ds
+  ds = ds->Map({wordpiece_tokenizer}, {"text"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<std::vector<std::string>> expected = {{"my"},    {"[UNK]"}, {"book"},  {"is"},  {"love"},
+                                                    {"[UNK]"}, {"the"},   {"[UNK]"}, {"era"}, {"[UNK]"}};
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    auto txt = row["text"];
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(txt, expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+
+  EXPECT_EQ(i, 10);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestWordpieceTokenizerSuccess4) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestWordpieceTokenizerSuccess4.";
+  // Test WordpieceTokenizer with default parameters on Chinese vocab
+
+  // Create a TextFile dataset
+  std::string data_file = datasets_root_path_ + "/testTokenizerData/wordpiece_tokenizer.txt";
+  std::shared_ptr<Dataset> ds = TextFile({data_file}, 0, ShuffleMode::kFalse);
+  EXPECT_NE(ds, nullptr);
+
+  // Create Skip operation on ds
+  ds = ds->Skip(10);
+  EXPECT_NE(ds, nullptr);
+
+  // Create Take operation on ds
+  ds = ds->Take(15);
+  EXPECT_NE(ds, nullptr);
+
+  // Create a vocab from vector
+  std::shared_ptr<Vocab> vocab = std::make_shared<Vocab>();
+  Status s = Vocab::BuildFromVector(vocab_chinese, {}, true, &vocab);
+  EXPECT_EQ(s, Status::OK());
+
+  // Create WordpieceTokenizer operation on ds
+  std::shared_ptr<TensorTransform> wordpiece_tokenizer =
+    std::make_shared<text::WordpieceTokenizer>(vocab, "##", 100, "[UNK]", false);
+  EXPECT_NE(wordpiece_tokenizer, nullptr);
+
+  // Create Map operation on ds
+  ds = ds->Map({wordpiece_tokenizer}, {"text"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<std::vector<std::string>> expected = {{"我"}, {"最"}, {"喜"}, {"欢"}, {"的"}, {"书"}, {"是"},   {"霍"},
+                                                    {"乱"}, {"时"}, {"期"}, {"的"}, {"爱"}, {"情"}, {"[UNK]"}};
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    auto txt = row["text"];
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(txt, expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+
+  EXPECT_EQ(i, 15);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestWordpieceTokenizerSuccess5) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestWordpieceTokenizerSuccess5.";
+  // Test WordpieceTokenizer with with_offsets true
+
+  // Create a TextFile dataset
+  std::string data_file = datasets_root_path_ + "/testTokenizerData/wordpiece_tokenizer.txt";
+  std::shared_ptr<Dataset> ds = TextFile({data_file}, 0, ShuffleMode::kFalse);
+  EXPECT_NE(ds, nullptr);
+
+  // Create Take operation on ds
+  ds = ds->Take(10);
+  EXPECT_NE(ds, nullptr);
+
+  // Create a vocab from vector
+  std::shared_ptr<Vocab> vocab = std::make_shared<Vocab>();
+  Status s = Vocab::BuildFromVector(vocab_english, {}, true, &vocab);
+  EXPECT_EQ(s, Status::OK());
+
+  // Create WordpieceTokenizer operation on ds
+  std::shared_ptr<TensorTransform> wordpiece_tokenizer =
+    std::make_shared<text::WordpieceTokenizer>(vocab, "##", 100, "[UNK]", true);
+  EXPECT_NE(wordpiece_tokenizer, nullptr);
+
+  // Create Map operation on ds
+  ds = ds->Map({wordpiece_tokenizer}, {"text"}, {"token", "offsets_start", "offsets_limit"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<std::vector<std::string>> expected = {
+    {"my"}, {"favor", "##ite"}, {"book"}, {"is"}, {"love"}, {"dur", "##ing"}, {"the"}, {"cholera"}, {"era"}, {"[UNK]"}};
+  std::vector<std::vector<uint32_t>> expected_offsets_start = {{0}, {0, 5}, {0}, {0}, {0}, {0, 3}, {0}, {0}, {0}, {0}};
+  std::vector<std::vector<uint32_t>> expected_offsets_limit = {{2}, {5, 8}, {4}, {2}, {4}, {3, 6}, {3}, {7}, {3}, {4}};
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    auto txt = row["token"];
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(txt, expected_tensor);
+
+    auto start = row["offsets_start"];
+    std::shared_ptr<Tensor> de_expected_start_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected_offsets_start[i], &de_expected_start_tensor));
+    mindspore::MSTensor expected_start_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_start_tensor));
+    EXPECT_MSTENSOR_EQ(start, expected_start_tensor);
+
+    auto limit = row["offsets_limit"];
+    std::shared_ptr<Tensor> de_expected_limit_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected_offsets_limit[i], &de_expected_limit_tensor));
+    mindspore::MSTensor expected_limit_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_limit_tensor));
+    EXPECT_MSTENSOR_EQ(limit, expected_limit_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+
+  EXPECT_EQ(i, 10);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestWordpieceTokenizerSuccess6) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestWordpieceTokenizerSuccess6.";
+  // Test WordpieceTokenizer with max_bytes_per_token equals to 0
+
+  // Create a TextFile dataset
+  std::string data_file = datasets_root_path_ + "/testTokenizerData/wordpiece_tokenizer.txt";
+  std::shared_ptr<Dataset> ds = TextFile({data_file}, 0, ShuffleMode::kFalse);
+  EXPECT_NE(ds, nullptr);
+
+  // Create Take operation on ds
+  ds = ds->Take(10);
+  EXPECT_NE(ds, nullptr);
+
+  // Create a vocab from vector
+  std::shared_ptr<Vocab> vocab = std::make_shared<Vocab>();
+  Status s = Vocab::BuildFromVector(vocab_english, {}, true, &vocab);
+  EXPECT_EQ(s, Status::OK());
+
+  // Create WordpieceTokenizer operation on ds
+  std::shared_ptr<TensorTransform> wordpiece_tokenizer =
+    std::make_shared<text::WordpieceTokenizer>(vocab, "##", 0, "[UNK]", true);
+  EXPECT_NE(wordpiece_tokenizer, nullptr);
+
+  // Create Map operation on ds
+  ds = ds->Map({wordpiece_tokenizer}, {"text"}, {"token", "offsets_start", "offsets_limit"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<std::vector<std::string>> expected = {{"[UNK]"}, {"[UNK]"}, {"[UNK]"}, {"[UNK]"}, {"[UNK]"},
+                                                    {"[UNK]"}, {"[UNK]"}, {"[UNK]"}, {"[UNK]"}, {"[UNK]"}};
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    auto txt = row["token"];
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(txt, expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+
+  EXPECT_EQ(i, 10);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestWordpieceTokenizerFail1) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestWordpieceTokenizerFail1.";
+  // Test WordpieceTokenizer with nullptr vocab
+
+  // Create a TextFile dataset
+  std::string data_file = datasets_root_path_ + "/testTokenizerData/bert_tokenizer.txt";
+  std::shared_ptr<Dataset> ds = TextFile({data_file}, 0, ShuffleMode::kFalse);
+  EXPECT_NE(ds, nullptr);
+
+  // Create WordpieceTokenizer operation on ds
+  std::shared_ptr<TensorTransform> wordpiece_tokenizer = std::make_shared<text::WordpieceTokenizer>(nullptr);
+  EXPECT_NE(wordpiece_tokenizer, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({wordpiece_tokenizer});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: invalid WordpieceTokenizer input with nullptr vocab
+  EXPECT_EQ(iter, nullptr);
+}
+
+TEST_F(MindDataTestPipeline, TestWordpieceTokenizerFail2) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestWordpieceTokenizerFail2.";
+  // Test WordpieceTokenizer with negative max_bytes_per_token
+
+  // Create a TextFile dataset
+  std::string data_file = datasets_root_path_ + "/testTokenizerData/bert_tokenizer.txt";
+  std::shared_ptr<Dataset> ds = TextFile({data_file}, 0, ShuffleMode::kFalse);
+  EXPECT_NE(ds, nullptr);
+
+  // Create a vocab from vector
+  std::shared_ptr<Vocab> vocab = std::make_shared<Vocab>();
+  Status s = Vocab::BuildFromVector(vocab_english, {}, true, &vocab);
+  EXPECT_EQ(s, Status::OK());
+
+  // Create WordpieceTokenizer operation on ds
+  std::shared_ptr<TensorTransform> wordpiece_tokenizer = std::make_shared<text::WordpieceTokenizer>(vocab, "##", -1);
+  EXPECT_NE(wordpiece_tokenizer, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({wordpiece_tokenizer});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: invalid WordpieceTokenizer input with nullptr vocab
+  EXPECT_EQ(iter, nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestUnicodeScriptTokenizerSuccess) {
@@ -2547,19 +3210,23 @@ TEST_F(MindDataTestPipeline, TestUnicodeScriptTokenizerSuccess) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::vector<std::string>> expected = {
-  //   {"Welcome", "to", "Beijing", "!"}, {"北京欢迎您", "！"}, {"我喜欢", "English", "!"}, {""}};
+  std::vector<std::vector<std::string>> expected = {
+    {"Welcome", "to", "Beijing", "!"}, {"北京欢迎您", "！"}, {"我喜欢", "English", "!"}, {""}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // int x = expected[i].size();
-    // Tensor::CreateFromVector(expected[i], TensorShape({x}), &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+
+    std::shared_ptr<Tensor> de_expected_tensor;
+    int x = expected[i].size();
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], TensorShape({x}), &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -2594,19 +3261,23 @@ TEST_F(MindDataTestPipeline, TestUnicodeScriptTokenizerSuccess1) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::vector<std::string>> expected = {
-  //   {"Welcome", " ", "to", " ", "Beijing", "!"}, {"北京欢迎您", "！"}, {"我喜欢", "English", "!"}, {"  "}};
+  std::vector<std::vector<std::string>> expected = {
+    {"Welcome", " ", "to", " ", "Beijing", "!"}, {"北京欢迎您", "！"}, {"我喜欢", "English", "!"}, {"  "}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // int x = expected[i].size();
-    // Tensor::CreateFromVector(expected[i], TensorShape({x}), &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+
+    std::shared_ptr<Tensor> de_expected_tensor;
+    int x = expected[i].size();
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], TensorShape({x}), &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -2643,31 +3314,40 @@ TEST_F(MindDataTestPipeline, TestUnicodeScriptTokenizerSuccess2) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::vector<std::string>> expected = {
-  //   {"Welcome", "to", "Beijing", "!"}, {"北京欢迎您", "！"}, {"我喜欢", "English", "!"}, {""}};
+  std::vector<std::vector<std::string>> expected_tokens = {
+    {"Welcome", "to", "Beijing", "!"}, {"北京欢迎您", "！"}, {"我喜欢", "English", "!"}, {""}};
 
-  // std::vector<std::vector<uint32_t>> expected_offsets_start = {{0, 8, 11, 18}, {0, 15}, {0, 9, 16}, {0}};
-  // std::vector<std::vector<uint32_t>> expected_offsets_limit = {{7, 10, 18, 19}, {15, 18}, {9, 16, 17}, {0}};
+  std::vector<std::vector<uint32_t>> expected_offsets_start = {{0, 8, 11, 18}, {0, 15}, {0, 9, 16}, {0}};
+  std::vector<std::vector<uint32_t>> expected_offsets_limit = {{7, 10, 18, 19}, {15, 18}, {9, 16, 17}, {0}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["offsets_start"];
-    // auto ind1 = row["offsets_limit"];
-    // auto token = row["token"];
-    // mindspore::MSTensor expected_tensor;
-    // mindspore::MSTensor expected_tensor_offsets_start;
-    // mindspore::MSTensor expected_tensor_offsets_limit;
-    // int x = expected[i].size();
-    // Tensor::CreateFromVector(expected[i], TensorShape({x}), &expected_tensor);
-    // Tensor::CreateFromVector(expected_offsets_start[i], TensorShape({x}), &expected_tensor_offsets_start);
-    // Tensor::CreateFromVector(expected_offsets_limit[i], TensorShape({x}), &expected_tensor_offsets_limit);
-    // EXPECT_EQ(*ind, *expected_tensor_offsets_start);
-    // EXPECT_EQ(*ind1, *expected_tensor_offsets_limit);
-    // EXPECT_EQ(*token, *expected_tensor);
+    auto token = row["token"];
+    auto start = row["offsets_start"];
+    auto limit = row["offsets_limit"];
 
-    iter->GetNextRow(&row);
+    std::shared_ptr<Tensor> de_expected_tokens;
+    int x = expected_tokens[i].size();
+    ASSERT_OK(Tensor::CreateFromVector(expected_tokens[i], TensorShape({x}), &de_expected_tokens));
+    mindspore::MSTensor ms_expected_tokens =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tokens));
+    EXPECT_MSTENSOR_EQ(token, ms_expected_tokens);
+
+    std::shared_ptr<Tensor> de_expected_offsets_start;
+    ASSERT_OK(Tensor::CreateFromVector(expected_offsets_start[i], TensorShape({x}), &de_expected_offsets_start));
+    mindspore::MSTensor ms_expected_offsets_start =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_offsets_start));
+    EXPECT_MSTENSOR_EQ(start, ms_expected_offsets_start);
+
+    std::shared_ptr<Tensor> de_expected_offsets_limit;
+    ASSERT_OK(Tensor::CreateFromVector(expected_offsets_limit[i], TensorShape({x}), &de_expected_offsets_limit));
+    mindspore::MSTensor ms_expected_offsets_limit =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_offsets_limit));
+    EXPECT_MSTENSOR_EQ(limit, ms_expected_offsets_limit);
+
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -2703,31 +3383,40 @@ TEST_F(MindDataTestPipeline, TestUnicodeScriptTokenizerSuccess3) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::vector<std::string>> expected = {
-  //   {"Welcome", " ", "to", " ", "Beijing", "!"}, {"北京欢迎您", "！"}, {"我喜欢", "English", "!"}, {"  "}};
+  std::vector<std::vector<std::string>> expected_tokens = {
+    {"Welcome", " ", "to", " ", "Beijing", "!"}, {"北京欢迎您", "！"}, {"我喜欢", "English", "!"}, {"  "}};
 
-  // std::vector<std::vector<uint32_t>> expected_offsets_start = {{0, 7, 8, 10, 11, 18}, {0, 15}, {0, 9, 16}, {0}};
-  // std::vector<std::vector<uint32_t>> expected_offsets_limit = {{7, 8, 10, 11, 18, 19}, {15, 18}, {9, 16, 17}, {2}};
+  std::vector<std::vector<uint32_t>> expected_offsets_start = {{0, 7, 8, 10, 11, 18}, {0, 15}, {0, 9, 16}, {0}};
+  std::vector<std::vector<uint32_t>> expected_offsets_limit = {{7, 8, 10, 11, 18, 19}, {15, 18}, {9, 16, 17}, {2}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["offsets_start"];
-    // auto ind1 = row["offsets_limit"];
-    // auto token = row["token"];
-    // mindspore::MSTensor expected_tensor;
-    // mindspore::MSTensor expected_tensor_offsets_start;
-    // mindspore::MSTensor expected_tensor_offsets_limit;
-    // int x = expected[i].size();
-    // Tensor::CreateFromVector(expected[i], TensorShape({x}), &expected_tensor);
-    // Tensor::CreateFromVector(expected_offsets_start[i], TensorShape({x}), &expected_tensor_offsets_start);
-    // Tensor::CreateFromVector(expected_offsets_limit[i], TensorShape({x}), &expected_tensor_offsets_limit);
-    // EXPECT_EQ(*ind, *expected_tensor_offsets_start);
-    // EXPECT_EQ(*ind1, *expected_tensor_offsets_limit);
-    // EXPECT_EQ(*token, *expected_tensor);
+    auto token = row["token"];
+    auto start = row["offsets_start"];
+    auto limit = row["offsets_limit"];
 
-    iter->GetNextRow(&row);
+    std::shared_ptr<Tensor> de_expected_tokens;
+    int x = expected_tokens[i].size();
+    ASSERT_OK(Tensor::CreateFromVector(expected_tokens[i], TensorShape({x}), &de_expected_tokens));
+    mindspore::MSTensor ms_expected_tokens =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tokens));
+    EXPECT_MSTENSOR_EQ(token, ms_expected_tokens);
+
+    std::shared_ptr<Tensor> de_expected_offsets_start;
+    ASSERT_OK(Tensor::CreateFromVector(expected_offsets_start[i], TensorShape({x}), &de_expected_offsets_start));
+    mindspore::MSTensor ms_expected_offsets_start =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_offsets_start));
+    EXPECT_MSTENSOR_EQ(start, ms_expected_offsets_start);
+
+    std::shared_ptr<Tensor> de_expected_offsets_limit;
+    ASSERT_OK(Tensor::CreateFromVector(expected_offsets_limit[i], TensorShape({x}), &de_expected_offsets_limit));
+    mindspore::MSTensor ms_expected_offsets_limit =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_offsets_limit));
+    EXPECT_MSTENSOR_EQ(limit, ms_expected_offsets_limit);
+
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -2761,19 +3450,23 @@ TEST_F(MindDataTestPipeline, TestWhitespaceTokenizerSuccess) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::vector<std::string>> expected = {
-  //   {"This", "is", "a", "text", "file."}, {"Be", "happy", "every", "day."}, {"Good", "luck", "to", "everyone."}};
+  std::vector<std::vector<std::string>> expected = {
+    {"This", "is", "a", "text", "file."}, {"Be", "happy", "every", "day."}, {"Good", "luck", "to", "everyone."}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["text"];
-    // mindspore::MSTensor expected_tensor;
-    // int x = expected[i].size();
-    // Tensor::CreateFromVector(expected[i], TensorShape({x}), &expected_tensor);
-    // EXPECT_EQ(*ind, *expected_tensor);
-    iter->GetNextRow(&row);
+    auto ind = row["text"];
+
+    std::shared_ptr<Tensor> de_expected_tensor;
+    int x = expected[i].size();
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], TensorShape({x}), &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
@@ -2808,31 +3501,40 @@ TEST_F(MindDataTestPipeline, TestWhitespaceTokenizerSuccess1) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
-  // std::vector<std::vector<std::string>> expected = {
-  //   {"Welcome", "to", "Beijing!"}, {"北京欢迎您！"}, {"我喜欢English!"}, {""}};
+  std::vector<std::vector<std::string>> expected_tokens = {
+    {"Welcome", "to", "Beijing!"}, {"北京欢迎您！"}, {"我喜欢English!"}, {""}};
 
-  // std::vector<std::vector<uint32_t>> expected_offsets_start = {{0, 8, 11}, {0}, {0}, {0}};
-  // std::vector<std::vector<uint32_t>> expected_offsets_limit = {{7, 10, 19}, {18}, {17}, {0}};
+  std::vector<std::vector<uint32_t>> expected_offsets_start = {{0, 8, 11}, {0}, {0}, {0}};
+  std::vector<std::vector<uint32_t>> expected_offsets_limit = {{7, 10, 19}, {18}, {17}, {0}};
 
   uint64_t i = 0;
   while (row.size() != 0) {
-    // auto ind = row["offsets_start"];
-    // auto ind1 = row["offsets_limit"];
-    // auto token = row["token"];
-    // mindspore::MSTensor expected_tensor;
-    // mindspore::MSTensor expected_tensor_offsets_start;
-    // mindspore::MSTensor expected_tensor_offsets_limit;
-    // int x = expected[i].size();
-    // Tensor::CreateFromVector(expected[i], TensorShape({x}), &expected_tensor);
-    // Tensor::CreateFromVector(expected_offsets_start[i], TensorShape({x}), &expected_tensor_offsets_start);
-    // Tensor::CreateFromVector(expected_offsets_limit[i], TensorShape({x}), &expected_tensor_offsets_limit);
-    // EXPECT_EQ(*ind, *expected_tensor_offsets_start);
-    // EXPECT_EQ(*ind1, *expected_tensor_offsets_limit);
-    // EXPECT_EQ(*token, *expected_tensor);
+    auto token = row["token"];
+    auto start = row["offsets_start"];
+    auto limit = row["offsets_limit"];
 
-    iter->GetNextRow(&row);
+    std::shared_ptr<Tensor> de_expected_tokens;
+    int x = expected_tokens[i].size();
+    ASSERT_OK(Tensor::CreateFromVector(expected_tokens[i], TensorShape({x}), &de_expected_tokens));
+    mindspore::MSTensor ms_expected_tokens =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tokens));
+    EXPECT_MSTENSOR_EQ(token, ms_expected_tokens);
+
+    std::shared_ptr<Tensor> de_expected_offsets_start;
+    ASSERT_OK(Tensor::CreateFromVector(expected_offsets_start[i], TensorShape({x}), &de_expected_offsets_start));
+    mindspore::MSTensor ms_expected_offsets_start =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_offsets_start));
+    EXPECT_MSTENSOR_EQ(start, ms_expected_offsets_start);
+
+    std::shared_ptr<Tensor> de_expected_offsets_limit;
+    ASSERT_OK(Tensor::CreateFromVector(expected_offsets_limit[i], TensorShape({x}), &de_expected_offsets_limit));
+    mindspore::MSTensor ms_expected_offsets_limit =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_offsets_limit));
+    EXPECT_MSTENSOR_EQ(limit, ms_expected_offsets_limit);
+
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 

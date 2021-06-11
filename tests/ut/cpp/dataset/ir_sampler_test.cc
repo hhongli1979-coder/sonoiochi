@@ -15,7 +15,15 @@
  */
 #include "common/common.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sampler.h"
+#include "minddata/dataset/engine/ir/datasetops/source/samplers/distributed_sampler_ir.h"
+#include "minddata/dataset/engine/ir/datasetops/source/samplers/pk_sampler_ir.h"
+#include "minddata/dataset/engine/ir/datasetops/source/samplers/prebuilt_sampler_ir.h"
+#include "minddata/dataset/engine/ir/datasetops/source/samplers/random_sampler_ir.h"
 #include "minddata/dataset/engine/ir/datasetops/source/samplers/samplers_ir.h"
+#include "minddata/dataset/engine/ir/datasetops/source/samplers/sequential_sampler_ir.h"
+#include "minddata/dataset/engine/ir/datasetops/source/samplers/subset_random_sampler_ir.h"
+#include "minddata/dataset/engine/ir/datasetops/source/samplers/subset_sampler_ir.h"
+#include "minddata/dataset/engine/ir/datasetops/source/samplers/weighted_random_sampler_ir.h"
 #include "minddata/dataset/core/tensor.h"
 
 using namespace mindspore::dataset;
@@ -36,7 +44,7 @@ TEST_F(MindDataTestIrSampler, TestCalculateNumSamples) {
   sampl = std::make_shared<PKSamplerObj>(3, false, 0);
   EXPECT_NE(sampl, nullptr);
   sampl->SamplerBuild(&sampler_rt);
-  EXPECT_EQ(sampler_rt->CalculateNumSamples(num_rows), 30);
+  EXPECT_EQ(sampler_rt->CalculateNumSamples(num_rows), -1);
 
   sampl = std::make_shared<RandomSamplerObj>(false, 12);
   EXPECT_NE(sampl, nullptr);
@@ -98,7 +106,7 @@ TEST_F(MindDataTestIrSampler, TestCalculateNumSamples) {
   std::shared_ptr<SamplerRT> sampler_rt6;
   sampl6->SamplerBuild(&sampler_rt6);
   sampler_rt6->AddChild(sampler_rt5);
-  EXPECT_EQ(sampler_rt6->CalculateNumSamples(num_rows), 7);
+  EXPECT_EQ(sampler_rt6->CalculateNumSamples(num_rows), -1);
 }
 
 TEST_F(MindDataTestIrSampler, TestSamplersMoveParameters) {

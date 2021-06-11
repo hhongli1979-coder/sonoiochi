@@ -68,7 +68,7 @@ void SetMaxType(TypeId *max_type_id, size_t *max_type_number, const TypeId type_
   *max_type_number = type_number;
 }
 
-bool GetTensorOrScalarTypeInfo(TypePtr arg_type_origin, TypeId *arg_type_id, TypeId *arg_type = nullptr) {
+bool GetTensorOrScalarTypeInfo(const TypePtr &arg_type_origin, TypeId *arg_type_id, TypeId *arg_type = nullptr) {
   if (arg_type_origin->isa<TensorType>()) {
     auto tensor = arg_type_origin->cast<TensorTypePtr>();
     auto tensor_type = tensor->element();
@@ -91,8 +91,7 @@ bool GetTensorOrScalarTypeInfo(TypePtr arg_type_origin, TypeId *arg_type_id, Typ
   return false;
 }
 
-TypeId GetMaxTypeId(const std::vector<TypePtr> &input_types, std::vector<size_t> indices,
-                    const std::set<size_t> &write_indices) {
+TypeId GetMaxTypeId(const std::vector<TypePtr> &input_types, std::vector<size_t> indices) {
   TypeId max_type_id = kTypeUnknown;
   size_t max_type_number = 0;
   bool has_int8 = false;
@@ -151,8 +150,7 @@ TypeId GetMaxTypeId(const std::vector<TypePtr> &input_types, std::vector<size_t>
 
 // Get the largest type of index in the same SignatureEnumDType of arguments.
 using MaxTypeMap = std::map<SignatureEnumDType, TypeId>;
-MaxTypeMap GetMaxDtype(const std::vector<SignatureEnumDType> &dtypes, const std::vector<TypePtr> &input_types,
-                       const std::set<size_t> &write_indices) {
+MaxTypeMap GetMaxDtype(const std::vector<SignatureEnumDType> &dtypes, const std::vector<TypePtr> &input_types) {
   // record index for signature.dtypes of the same type
   // eg. [T, T1, T, T2, T, T1, T3] -> {{T:(0,2,4)}, {T1:(1,5)}, {T2:(3)}, {T3:(6)}}
   std::map<SignatureEnumDType, std::vector<size_t>> type_indices;
@@ -184,7 +182,7 @@ MaxTypeMap GetMaxDtype(const std::vector<SignatureEnumDType> &dtypes, const std:
       (void)dst_type.insert(std::make_pair(type, kTypeUnknown));
       continue;
     }
-    (void)dst_type.insert(std::make_pair(type, GetMaxTypeId(input_types, indices, write_indices)));
+    (void)dst_type.insert(std::make_pair(type, GetMaxTypeId(input_types, indices)));
   }
   return dst_type;
 }
@@ -199,7 +197,7 @@ AnfNodePtr DoCast(const AnfNodePtr &param, const TypeId &type_id, const FuncGrap
 
 void DoAutoCast(const std::string &func_name, const std::vector<Signature> &signature,
                 const std::vector<TypePtr> &input_types, const FuncGraphPtr &graph,
-                std::vector<AnfNodePtr> *const op_inputs, const std::set<size_t> &write_indices) {
+                const std::set<size_t> &write_indices, std::vector<AnfNodePtr> *const op_inputs) {
   std::vector<SignatureEnumDType> dtypes;
   (void)std::transform(signature.begin(), signature.end(), std::back_inserter(dtypes),
                        [](const Signature &sig) { return sig.dtype; });
@@ -208,7 +206,7 @@ void DoAutoCast(const std::string &func_name, const std::vector<Signature> &sign
     return;
   }
   // Stat the index of the arguments with the largest type in the same SignatureEnumDType.
-  std::map<SignatureEnumDType, TypeId> dst_type = GetMaxDtype(dtypes, input_types, write_indices);
+  std::map<SignatureEnumDType, TypeId> dst_type = GetMaxDtype(dtypes, input_types);
   // Identify which arg requires auto cast
   for (size_t i = 0; i < input_types.size(); ++i) {
     auto it = dst_type.find(dtypes[i]);
@@ -244,12 +242,8 @@ void DoAutoCast(const std::string &func_name, const std::vector<Signature> &sign
   }
 }
 
-AnfNodePtr BuildNewCNode(const FuncGraphPtr &func_graph, const std::string &func_name, const ValuePtr &function,
-                         const AbstractBasePtrList &args_spec_list, const std::vector<AnfNodePtr> &params_list) {
-  // args: original inputs
-  auto &signature = GetSignature(function);
-  std::size_t sig_size = signature.size();
-  auto has_var = (sig_size > 0 && signature[sig_size - 1].kind == SignatureEnumKind::kKindVarPositional);
+void CheckSigSize(const size_t &sig_size, const bool &has_var, const AbstractBasePtrList &args_spec_list,
+                  const std::string &func_name) {
   if (sig_size > 0) {
     if (has_var) {
       if (sig_size - 1 > args_spec_list.size()) {
@@ -260,6 +254,15 @@ AnfNodePtr BuildNewCNode(const FuncGraphPtr &func_graph, const std::string &func
       MS_LOG(EXCEPTION) << "Function " << func_name << "'s input length is not equal to Signature length.";
     }
   }
+}
+
+AnfNodePtr BuildNewCNode(const FuncGraphPtr &func_graph, const std::string &func_name, const ValuePtr &function,
+                         const AbstractBasePtrList &args_spec_list, const std::vector<AnfNodePtr> &params_list) {
+  // args: original inputs
+  auto &signature = GetSignature(function);
+  std::size_t sig_size = signature.size();
+  auto has_var = (sig_size > 0 && signature[sig_size - 1].kind == SignatureEnumKind::kKindVarPositional);
+  CheckSigSize(sig_size, has_var, args_spec_list, func_name);
   std::vector<AnfNodePtr> op_inputs;
   std::set<size_t> write_indices;
   std::vector<TypePtr> input_types;
@@ -308,7 +311,7 @@ AnfNodePtr BuildNewCNode(const FuncGraphPtr &func_graph, const std::string &func
   }
   // process default
   ProcessDefault(func_name, args_spec_list.size(), signature, has_var, &op_inputs);
-  DoAutoCast(func_name, signature, input_types, func_graph, &op_inputs, write_indices);
+  DoAutoCast(func_name, signature, input_types, func_graph, write_indices, &op_inputs);
   return func_graph->NewCNodeInOrder(op_inputs);
 }
 }  // namespace
@@ -339,7 +342,7 @@ void RaiseExceptionForConvertRefDtype(const std::string &func_name, const std::s
                     << "'. The writable arg type is not equal to the largest type, "
                     << "so can not cast automatically.";
 }
-void RaiseExceptionForCheckParameter(const std::string &func_name, int i, const std::string &source_type) {
+void RaiseExceptionForCheckParameter(const std::string &func_name, size_t i, const std::string &source_type) {
   MS_EXCEPTION(TypeError) << "Function " << func_name << "'s input " << i << " should be a Parameter, but "
                           << source_type << ".";
 }

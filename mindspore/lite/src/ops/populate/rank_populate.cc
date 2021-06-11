@@ -14,23 +14,25 @@
  * limitations under the License.
  */
 #include "src/ops/populate/populate_register.h"
+using mindspore::schema::PrimitiveType_Rank;
 
 namespace mindspore {
 namespace lite {
-namespace {
 OpParameter *PopulateRankParameter(const void *prim) {
-  OpParameter *rank_param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
-  if (rank_param == nullptr) {
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
+
+  auto *param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
+  if (param == nullptr) {
     MS_LOG(ERROR) << "malloc RankParameter failed.";
     return nullptr;
   }
-  memset(rank_param, 0, sizeof(OpParameter));
-  auto primitive = static_cast<const schema::Primitive *>(prim);
-  rank_param->type_ = primitive->value_type();
-  return reinterpret_cast<OpParameter *>(rank_param);
-}
-}  // namespace
+  memset(param, 0, sizeof(OpParameter));
 
-Registry g_rankParameterRegistry(schema::PrimitiveType_Rank, PopulateRankParameter, SCHEMA_CUR);
+  param->type_ = primitive->value_type();
+  return reinterpret_cast<OpParameter *>(param);
+}
+
+REG_POPULATE(PrimitiveType_Rank, PopulateRankParameter, SCHEMA_CUR)
 }  // namespace lite
 }  // namespace mindspore

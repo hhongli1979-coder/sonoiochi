@@ -60,7 +60,7 @@ std::shared_ptr<DatasetNode> GeneratorNode::Copy() {
 }
 
 void GeneratorNode::Print(std::ostream &out) const {
-  out << Name() + "(<func>:" + ",columns:" + PrintColumns(column_names_) + ",<col_types>) ";
+  out << (Name() + "(<func>:" + ",columns:" + PrintColumns(column_names_) + ",<col_types>) ");
 }
 
 Status GeneratorNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops) {
@@ -84,7 +84,7 @@ Status GeneratorNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_
   // GeneratorOp's constructor takes in a prefetch_size, which isn't being set by user nor is it being used by
   // GeneratorOp internally. Here it is given a zero which is the default in generator builder
   std::shared_ptr<GeneratorOp> op = std::make_shared<GeneratorOp>(generator_function_, column_names_, column_types_, 0,
-                                                                  rows_per_buffer_, connector_que_size_, sampler_rt);
+                                                                  connector_que_size_, sampler_rt);
   // set the number of rows from source length
   op->SetNumRows(source_len_);
 
@@ -144,8 +144,7 @@ Status GeneratorNode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &s
     return Status::OK();
   } else {
     int64_t sample_size;
-    int64_t num_rows;
-    num_rows = source_len_;
+    int64_t num_rows = source_len_;
     std::shared_ptr<SamplerRT> sampler_rt = nullptr;
     if (sampler_) RETURN_IF_NOT_OK(sampler_->SamplerBuild(&sampler_rt));
     sample_size = sampler_ ? sampler_rt->CalculateNumSamples(num_rows) : num_rows;

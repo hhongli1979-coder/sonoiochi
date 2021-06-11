@@ -26,7 +26,7 @@ import cv2
 import mindspore.dataset as de
 import mindspore.dataset.vision.c_transforms as C
 from mindspore.mindrecord import FileWriter
-from .config import config
+from src.model_utils.config import config
 from .box_utils import jaccard_numpy, ssd_bboxes_encode
 
 
@@ -253,7 +253,7 @@ def create_coco_label(is_training):
     """Get image path and annotation from COCO."""
     from pycocotools.coco import COCO
 
-    coco_root = config.coco_root
+    coco_root = os.path.join(config.data_path, config.coco_root)
     data_type = config.val_data_type
     if is_training:
         data_type = config.train_data_type
@@ -391,7 +391,7 @@ def data_to_mindrecord_byte_image(dataset="coco", is_training=True, prefix="ssd.
 
 
 def create_ssd_dataset(mindrecord_file, batch_size=32, repeat_num=10, device_num=1, rank=0,
-                       is_training=True, num_parallel_workers=4, use_multiprocessing=True):
+                       is_training=True, num_parallel_workers=6, use_multiprocessing=True):
     """Create SSD dataset with MindDataset."""
     ds = de.MindDataset(mindrecord_file, columns_list=["img_id", "image", "annotation"], num_shards=device_num,
                         shard_id=rank, num_parallel_workers=num_parallel_workers, shuffle=is_training)
@@ -425,13 +425,14 @@ def create_mindrecord(dataset="coco", prefix="ssd.mindrecord", is_training=True)
     # It will generate mindrecord file in config.mindrecord_dir,
     # and the file name is ssd.mindrecord0, 1, ... file_num.
 
-    mindrecord_dir = config.mindrecord_dir
+    mindrecord_dir = os.path.join(config.data_path, config.mindrecord_dir)
     mindrecord_file = os.path.join(mindrecord_dir, prefix + "0")
     if not os.path.exists(mindrecord_file):
         if not os.path.isdir(mindrecord_dir):
             os.makedirs(mindrecord_dir)
         if dataset == "coco":
-            if os.path.isdir(config.coco_root):
+            coco_root = os.path.join(config.data_path, config.coco_root)
+            if os.path.isdir(coco_root):
                 print("Create Mindrecord.")
                 data_to_mindrecord_byte_image("coco", is_training, prefix)
                 print("Create Mindrecord Done, at {}".format(mindrecord_dir))

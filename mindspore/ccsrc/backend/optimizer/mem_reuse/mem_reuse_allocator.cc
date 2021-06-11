@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -198,17 +198,17 @@ void BestFitMemReuse::AssignCommunicationNodeOutputOffset() {
   // add left align border for the first output and right align border for the last output to alloc align border memory
   size_t output_index = 0;
   auto output_ref_indexes = current_kernel_->GetOutputRefIndexs();
-  for (const auto &tensor_idx : output_ref_indexes) {
-    size_t index = GetTensorIndex(tensor_idx);
-    auto tensor_desc = tensor_ptr_list_[index];
-    MS_EXCEPTION_IF_NULL(tensor_desc);
+  for (const auto &out_index : output_ref_indexes) {
+    size_t index = GetTensorIndex(out_index);
+    auto descption = tensor_ptr_list_[index];
+    MS_EXCEPTION_IF_NULL(descption);
     if (output_index == 0) {
-      tensor_desc->size_ += kDefaultMemAlignSize;
+      descption->size_ += kDefaultMemAlignSize;
     }
 
     if ((output_index == 0) && (output_ref_indexes.size() == 1)) {
       // add right align border for single output
-      tensor_desc->size_ += kDefaultMemAlignSize;
+      descption->size_ += kDefaultMemAlignSize;
     }
 
     output_index++;
@@ -218,28 +218,28 @@ void BestFitMemReuse::AssignCommunicationNodeOutputOffset() {
   if (!reusable_membuf_map.empty()) {
     auto membuf_index = reusable_membuf_map.begin()->second;
     output_index = 0;
-    for (const auto &tensor_idx : current_kernel_->GetOutputRefIndexs()) {
-      size_t index = GetTensorIndex(tensor_idx);
-      auto tensor_desc = tensor_ptr_list_[index];
-      MS_EXCEPTION_IF_NULL(tensor_desc);
-      ReuseExistMembuf(tensor_desc.get(), membuf_index + output_index, kDynamicMem);
+    for (const auto &idx : current_kernel_->GetOutputRefIndexs()) {
+      size_t index = GetTensorIndex(idx);
+      auto desc = tensor_ptr_list_[index];
+      MS_EXCEPTION_IF_NULL(desc);
+      ReuseExistMembuf(desc.get(), membuf_index + output_index, kDynamicMem);
       // skip skip left align border for communication op's first output to used
       if (output_index == 0) {
-        tensor_desc->offset_ += kDefaultMemAlignSize;
+        desc->offset_ += kDefaultMemAlignSize;
       }
       output_index++;
     }
   } else {
     // no membuf can reuse, add new membuf after the membuf_ptr_list
     output_index = 0;
-    for (const auto &tensor_idx : current_kernel_->GetOutputRefIndexs()) {
-      size_t index = GetTensorIndex(tensor_idx);
-      auto tensor_desc = tensor_ptr_list_[index];
-      MS_EXCEPTION_IF_NULL(tensor_desc);
-      AddNewMembufPtr(tensor_desc.get(), kDynamicMem);
+    for (const auto &tensor_index : current_kernel_->GetOutputRefIndexs()) {
+      size_t index = GetTensorIndex(tensor_index);
+      auto desc = tensor_ptr_list_[index];
+      MS_EXCEPTION_IF_NULL(desc);
+      AddNewMembufPtr(desc.get(), kDynamicMem);
       // skip align size offset for first output to used
       if (output_index == 0) {
-        tensor_desc->offset_ += kDefaultMemAlignSize;
+        desc->offset_ += kDefaultMemAlignSize;
       }
       output_index++;
 #ifdef MEM_REUSE_DEBUG
@@ -445,9 +445,10 @@ size_t BestFitMemReuse::GetAllocatedSize() {
 bool BestFitMemReuse::IsRelease() {
   // unable_used_node include the node type that output tensor cannot be released,
   // even if its refcount is equal to zero.
-  std::unordered_set<std::string> unable_used_node = {prim::kPrimBatchNorm->name(), prim::kPrimBatchNormGrad->name(),
-                                                      prim::kPrimFusedBatchNorm->name(),
-                                                      prim::kPrimFusedBatchNormGrad->name()};
+  std::unordered_set<std::string> unable_used_node = {
+    prim::kPrimBatchNorm->name(),
+    prim::kPrimBatchNormGrad->name(),
+  };
   return unable_used_node.find(current_kernel_->kernel_name()) == unable_used_node.end();
 }
 
@@ -494,7 +495,7 @@ void BestFitMemReuse::Reuse(const MemReuseUtil *mem_reuse_util_ptr) {
 #endif
   for (const auto &op_def_ptr : op_ptr_list_) {
     current_kernel_ = op_def_ptr;
-    // releas pre_op_def
+    // release pre_op_def
     if (pre_op != nullptr) {
       ReleasePreNodeWorkspace(pre_op.get());
     }

@@ -56,6 +56,7 @@ fi
 export DEVICE_NUM=8
 export RANK_SIZE=8
 export RANK_TABLE_FILE=$RANK_TABLE_FILE
+export MINDSPORE_HCCL_CONFIG_PATH=$RANK_TABLE_FILE
 
 for((i=0; i<${DEVICE_NUM}; i++))
 do
@@ -64,7 +65,9 @@ do
     rm -rf ./train_parallel$i
     mkdir ./train_parallel$i
     cp ../*.py ./train_parallel$i
+    cp ../*.yaml ./train_parallel$i
     cp -r ../src ./train_parallel$i
+    cp -r ../model_utils ./train_parallel$i
     cd ./train_parallel$i || exit
     echo "start training for rank $RANK_ID, device $DEVICE_ID"
     env > env.log

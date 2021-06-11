@@ -28,20 +28,7 @@ using mindspore::schema::ActivationType_RELU6;
 using mindspore::schema::ActivationType_SIGMOID;
 using mindspore::schema::ActivationType_TANH;
 
-namespace mindspore::lite {
-kernel::LiteKernel *GetOpenCLKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                                    OpParameter *parameter, const InnerContext *ctx, const kernel::KernelKey &key) {
-  auto creator = KernelRegistry::GetInstance()->GetCreator(key);
-  if (creator != nullptr) {
-    auto kernel = creator(in_tensors, out_tensors, parameter, nullptr, key);
-    return kernel;
-  }
-  return nullptr;
-}
-}  // namespace mindspore::lite
-
 namespace mindspore::kernel {
-
 const std::set<schema::PrimitiveType> ArithmeticPrimitives = {schema::PrimitiveType_MulFusion,
                                                               schema::PrimitiveType_AddFusion,
                                                               schema::PrimitiveType_SubFusion,
@@ -197,56 +184,43 @@ std::string CLErrorCode(cl_int error_code) {
   }
 }
 
-int WriteToBin(const std::string &file_path, void *data, size_t size) {
-  MS_ASSERT(data);
-  std::ofstream out_file;
-
-  out_file.open(file_path.c_str(), std::ios::binary);
-  if (!out_file.good()) {
-    MS_LOG(ERROR) << "file is bad";
-    return -1;
-  }
-
-  if (!out_file.is_open()) {
-    MS_LOG(ERROR) << "file open failed";
-    return -1;
-  }
-  out_file.write(reinterpret_cast<char *>(data), size);
-  return 0;
-}
-
 int GetBroadcastGpuAxis(int ndim, int ori_axis) {
   if (ori_axis >= ndim) {
     return ndim - 1;
   }
   int axis = 0;
-  if (ndim == 1) {
+  if (ndim == DIMENSION_1D) {
     axis = 3;
-  } else if (ndim == 2) {
+  } else if (ndim == DIMENSION_2D) {
     axis = ori_axis == 0 ? 0 : 3;
-  } else if (ndim == 3) {
+  } else if (ndim == DIMENSION_3D) {
     axis = ori_axis == 0 ? 0 : ori_axis == 1 ? 2 : 3;
-  } else if (ndim == 4) {
+  } else if (ndim == DIMENSION_4D) {
     axis = ori_axis;
-  } else if (ndim > 4) {
+  } else if (ndim > DIMENSION_4D) {
     MS_LOG(ERROR) << "GPU doesn't support ndim>=" << ndim;
   }
   return axis;
 }
 
-void PackNHWCToNHWC4(void *src, void *dst, bool src_is_fp16, bool dst_is_fp16, const GpuTensorInfo &tensor) {
+void PackNHWCToNHWC4(void *src, void *dst, bool src_is_fp16, bool dst_is_fp16, const GpuTensorInfo &tensor,
+                     int data_type) {
   MS_ASSERT(src);
   MS_ASSERT(dst);
   auto src_fp16 = reinterpret_cast<float16_t *>(src);
   auto src_fp32 = reinterpret_cast<float32_t *>(src);
+  auto src_int32 = reinterpret_cast<int32_t *>(src);
   auto dst_fp16 = reinterpret_cast<float16_t *>(dst);
   auto dst_fp32 = reinterpret_cast<float32_t *>(dst);
+  auto dst_int32 = reinterpret_cast<int32_t *>(dst);
   for (int n = 0, src_idx = 0; n < tensor.N; n++) {
     for (int h = 0; h < tensor.H; ++h) {
       for (int w = 0; w < tensor.W; ++w) {
         for (int c = 0; c < tensor.C; ++c, ++src_idx) {
           int dst_idx = ((n * tensor.H + h) * tensor.W + w) * tensor.Slice * C4NUM + c;
-          if (dst_is_fp16) {
+          if (data_type == kNumberTypeInt32) {
+            dst_int32[dst_idx] = src_int32[src_idx];
+          } else if (dst_is_fp16) {
             dst_fp16[dst_idx] = src_is_fp16 ? src_fp16[src_idx] : static_cast<float16_t>(src_fp32[src_idx]);
           } else {
             dst_fp32[dst_idx] = src_is_fp16 ? static_cast<float32_t>(src_fp16[src_idx]) : src_fp32[src_idx];
@@ -296,4 +270,34 @@ int CheckParamLikeTensor(const std::string &kernel_name, const std::string &tens
   return RET_OK;
 }
 
+void *StoreTensorData(lite::Tensor *tensor) {
+  if ((tensor != nullptr) && (tensor->data_c() != nullptr) && (tensor->Size() > 0)) {
+    void *stored_data = malloc(tensor->Size());
+    if (stored_data == nullptr) {
+      MS_LOG(ERROR) << "StoreTensorData Malloc Failed.";
+      return nullptr;
+    }
+    memcpy(stored_data, tensor->data_c(), tensor->Size());
+    return stored_data;
+  }
+  return nullptr;
+}
+
+void FreeStoredData(void *data) {
+  if (data != nullptr) {
+    free(data);
+  }
+}
+
+std::vector<std::string> CreateBuildOptionsExtByDType(TypeId type_id) {
+  std::vector<std::string> build_options_ext;
+  if (type_id == kNumberTypeInt32) {
+    build_options_ext = {" -DDTYPE=int -DDTYPE4=int4 -DWRITE_IMAGE=write_imagei  -DREAD_IMAGE=read_imagei "};
+  } else if (type_id == kNumberTypeFloat32) {
+    build_options_ext = {" -DDTYPE=float -DDTYPE4=float4 -DWRITE_IMAGE=write_imagef -DREAD_IMAGE=read_imagef "};
+  } else if (type_id == kNumberTypeFloat16) {
+    build_options_ext = {" -DDTYPE=half -DDTYPE4=half4 -DWRITE_IMAGE=write_imageh -DREAD_IMAGE=read_imageh "};
+  }
+  return build_options_ext;
+}
 }  // namespace mindspore::kernel

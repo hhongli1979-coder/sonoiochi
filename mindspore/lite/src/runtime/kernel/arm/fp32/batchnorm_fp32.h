@@ -18,20 +18,19 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_BATCHNORM_FP32_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "include/context.h"
 #include "nnacl/fp32/batchnorm_fp32.h"
 #include "nnacl/batchnorm_parameter.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::InnerContext;
 
 namespace mindspore::kernel {
-class BatchnormCPUKernel : public LiteKernel {
+class BatchnormCPUKernel : public InnerKernel {
  public:
   BatchnormCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                      const std::vector<lite::Tensor *> &outputs, const InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx) {}
+      : InnerKernel(parameter, inputs, outputs, ctx) {}
   virtual ~BatchnormCPUKernel() { FreeMeanAndVariance(); }
 
   int Init() override;
@@ -51,7 +50,7 @@ class BatchnormCPUKernel : public LiteKernel {
   float default_momentum_ = -1.0f;
 };
 
-int BatchNormRun(void *cdata, int task_id);
+int BatchNormRun(void *cdata, int task_id, float lhs_scale, float rhs_scale);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_BATCHNORM_FP32_H_

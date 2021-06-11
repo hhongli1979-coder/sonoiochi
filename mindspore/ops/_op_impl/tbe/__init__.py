@@ -57,6 +57,7 @@ from .conv2d_backprop_filter import _conv2d_backprop_filter_tbe
 from .conv2d_backprop_input import _conv2d_backprop_input_tbe
 from .confusion_mul_grad import _confusion_mul_grad_tbe
 from .dropout_do_mask import _dropout_do_mask_tbe
+from .dropout_do_mask_ds import _dropout_do_mask_ds_tbe
 from .gelu import _gelu_tbe
 from .gelu_grad import _gelu_grad_tbe
 from .fast_gelu import _fast_gelu_tbe
@@ -65,6 +66,9 @@ from .max_pool import _max_pool_tbe
 from .max_pool_grad import _max_pool_grad_tbe
 from .max_pool_grad_with_argmax import _max_pool_grad_with_argmax_tbe
 from .max_pool_with_argmax import _max_pool_with_argmax_tbe
+from .max_pool3d import _max_pool_3d_tbe
+from .max_pool3d_grad import _max_pool_3d_grad_tbe
+from .max_pool3d_grad_grad import _max_pool_3d_grad_grad_tbe
 from .mul import _mul_tbe
 from .mul_ds import _mul_ds_tbe
 from .real_div import _real_div_tbe
@@ -121,11 +125,13 @@ from .xdivy import _xdivy_tbe
 from .xlogy import _xlogy_tbe
 from .floor_div import _floor_div_tbe
 from .zeros_like import _zeros_like_tbe
+from .zeros_like_ds import _zeros_like_ds_tbe
 from .neg import _neg_tbe
 from .npu_clear_float_status import _npu_clear_float_status_tbe
 from .npu_get_float_status import _npu_get_float_status_tbe
 from .npu_alloc_float_status import _npu_alloc_float_status_tbe
 from .one_hot import _one_hot_tbe
+from .one_hot_ds import _one_hot_ds_tbe
 from .equal import _equal_tbe
 from .equal_ds import _equal_ds_tbe
 from .less import _less_tbe
@@ -140,6 +146,7 @@ from .round import _round_tbe
 from .tanh import _tanh_tbe
 from .tanh_grad import _tanh_grad_tbe
 from .softmax import _softmax_tbe
+from .softmax_ds import _softmax_ds_tbe
 from .softsign import _softsign_tbe
 from .softplus import _softplus_tbe
 from .softplus_grad import _softplus_grad_tbe
@@ -177,9 +184,11 @@ from .greater import _greater_tbe
 from .clip_by_norm_no_div_sum import _clip_by_norm_no_div_sum_tbe
 from .clip_by_value import _clip_by_value_tbe
 from .layer_norm_beta_gamma_backprop import _layer_norm_beta_gamma_backprop_tbe
+from .layer_norm_beta_gamma_backprop_ds import _layer_norm_beta_gamma_backprop_ds_tbe
 from .layer_norm import _layer_norm_tbe
+from .layer_norm_ds import _layer_norm_ds_tbe
 from .layer_norm_grad import _layer_norm_grad_tbe
-from .layer_norm_x_backprop import _layer_norm_x_backprop_tbe
+from .layer_norm_x_backprop_ds import _layer_norm_x_backprop_ds_tbe
 from .l2_loss import _l2_loss_tbe
 from .l2_normalize import _l2_normalize_tbe
 from .l2_normalize_grad import _l2_normalize_grad_tbe
@@ -219,7 +228,10 @@ from .scatter_nd_update import _scatter_nd_update_tbe
 from .avg_pool import _avg_pool_tbe
 from .avg_pool_grad import _avg_pool_grad_tbe
 from .avg_pool_grad_vm import _avg_pool_grad_vm_tbe
+from .avg_pool_3d import _avg_pool_3d_tbe
+from .avg_pool_3d_grad import _avg_pool_3d_grad_tbe
 from .ones_like import _ones_like_tbe
+from .ones_like_ds import _ones_like_ds_tbe
 from .batch_to_space import _batch_to_space_tbe
 from .space_to_batch import _space_to_batch_tbe
 from .depth_to_space import _depth_to_space_tbe

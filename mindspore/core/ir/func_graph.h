@@ -256,28 +256,26 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
     }
     this->debug_info_ = info;
   }
-  // Clear all info from manager.
-  void ClearAllManagerInfo();
   // Get all nodes belonging to this func graph.
-  const AnfNodeSet &nodes();
+  const AnfNodeSet &nodes() const;
   void CopyNodes(const FuncGraphPtr &source);
   void ClearNodes();
-  void AddNode(AnfNodePtr node);
-  void DropNode(AnfNodePtr node);
+  void AddNode(const AnfNodePtr &node);
+  void DropNode(const AnfNodePtr &node);
 
   // Get all value_nodes belonging to this func graph.
-  const AnfNodeCounterMap &value_nodes();
+  const AnfNodeCounterMap &value_nodes() const;
   void CopyValueNodes(const FuncGraphPtr &source);
   void ClearValueNodes();
-  void AddValueNode(AnfNodePtr node, int count = 1);
-  void DropValueNode(AnfNodePtr node);
+  void AddValueNode(const AnfNodePtr &node, int count = 1);
+  void DropValueNode(const AnfNodePtr &node);
 
   // Get all free vars directly used in this func graph.
-  const AnfNodeCounterMap &free_variables();
+  const AnfNodeCounterMap &free_variables() const;
   void CopyFreeVariables(const FuncGraphPtr &source);
   void ClearFreeVariables();
-  bool AddFreeVariable(AnfNodePtr node, int count = 1);
-  bool DropFreeVariable(AnfNodePtr node);
+  bool AddFreeVariable(const AnfNodePtr &node, int count = 1);
+  bool DropFreeVariable(const AnfNodePtr &node);
 
   // Get all vars required by this func graph.
   const BaseRefCounterMap &free_variables_total();
@@ -289,14 +287,14 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   std::vector<FuncGraphPtr> free_variables_func_graphs();
 
   // Get all value nodes of func graph directly used by this func graph.
-  const FuncGraphCounterMap &func_graphs_used();
+  const FuncGraphCounterMap &func_graphs_used() const;
   void CopyFuncGraphsUsed(const FuncGraphPtr &source);
   void ClearFuncGraphsUsed();
-  bool AddFuncGraphUsed(FuncGraphPtr fg, int count = 1);
-  bool DropFuncGraphUsed(FuncGraphPtr fg);
+  bool AddFuncGraphUsed(const FuncGraphPtr &fg, int count = 1);
+  bool DropFuncGraphUsed(const FuncGraphPtr &fg);
 
   // Get all value nodes in the inputs of J directly used by this func graph.
-  const std::unordered_map<AnfNodePtr, int> &j_value_nodes();
+  const std::unordered_map<AnfNodePtr, int> &j_value_nodes() const;
   void CopyJValueNodes(const FuncGraphPtr &source);
   void ClearJValueNodes();
   void AddJValueNode(const AnfNodePtr &value_node, int count = 1);
@@ -306,11 +304,11 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   const FuncGraphSet &func_graphs_used_total();
 
   // Get all user value nodes of this func graph, by CNode and its input's index.
-  const CNodeIndexCounterMap &func_graph_cnodes_index();
+  const CNodeIndexCounterMap &func_graph_cnodes_index() const;
   void CopyFuncGraphCNodesIndex(const FuncGraphPtr &source);
   void ClearFuncGraphCNodesIndex();
-  void AddFuncGraphCNodeIndex(CNodeIndexPairPtr node, int count = 1);
-  void DropFuncGraphCNodeIndex(CNodeIndexPairPtr node);
+  void AddFuncGraphCNodeIndex(const CNodeIndexPairPtr &node, int count = 1);
+  void DropFuncGraphCNodeIndex(const CNodeIndexPairPtr &node);
 
   // Return the parent of this graph.
   FuncGraphPtr parent();
@@ -383,13 +381,25 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   bool stub() const { return stub_; }
   void set_stub(bool stub) { stub_ = stub; }
   static void set_drawer(Drawer drawer) { drawer_ = drawer; }
+  std::shared_ptr<bool> switch_input() const { return switch_input_; }
+  void set_switch_input(std::shared_ptr<bool> switch_input) { switch_input_ = switch_input; }
   std::shared_ptr<bool> switch_layer_input() const { return switch_layer_input_; }
   void set_switch_layer_input(std::shared_ptr<bool> switch_layer_input) { switch_layer_input_ = switch_layer_input; }
   bool ContainMultiTarget() const;
   int64_t stage() { return stage_; }
   void set_stage(int64_t stage) { stage_ = stage; }
 
+  bool dropped() const { return dropped_; }
+  void set_dropped(bool dropped) { dropped_ = dropped; }
+
  private:
+  // Only used for func_graph manager to control resource free.
+  int attached_mng_cnt() const { return attached_mng_cnt_; }
+  void IncAttachedMngCnt() { attached_mng_cnt_++; }
+  void DecAttachedMngCnt() { attached_mng_cnt_--; }
+  // Clear all info from manager.
+  void ClearAllManagerInfo();
+
   // Graph is manipulated by manager and others.
   friend FuncGraphManager;
 
@@ -442,6 +452,7 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   // FuncGraphManager. In that special case, Manage() should be called to make the func graph
   // managed.
   std::weak_ptr<FuncGraphManager> manager_;
+  int attached_mng_cnt_ = 0;
 
   GraphDebugInfoPtr debug_info_;
   void GenerateKwargReplNode(const FuncGraphPtr &specialized_graph,
@@ -453,13 +464,18 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   OrderedSet<CNodePtr> order_;
   bool stub_;
   inline static Drawer drawer_ = nullptr;
-  // Design switch_layer_input as a ptr to
+  // Design switch_input and switch_layer_input as a ptr to
   // share between derived backpropagator and cloned graphs.
+  std::shared_ptr<bool> switch_input_;
   std::shared_ptr<bool> switch_layer_input_;
   int64_t stage_;
   std::unordered_map<AbstractBasePtrList, FuncGraphPtr, abstract::AbstractBasePtrListHasher,
                      abstract::AbstractBasePtrListEqual>
     func_graph_cache_;
+
+  // If the graph was changed, it should be dropped in cache data_converter::object_map_
+  // which used by ConvertToFuncGraph.
+  bool dropped_ = false;
 };
 
 inline CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &fg) {

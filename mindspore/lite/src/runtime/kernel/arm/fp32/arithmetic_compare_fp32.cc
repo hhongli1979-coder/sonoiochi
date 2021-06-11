@@ -31,7 +31,7 @@ namespace mindspore::kernel {
 int ArithmeticCompareCPUKernel::BroadcastRun(void *input0, void *input1, void *output, int dim, int out_count,
                                              int out_thread_stride) {
   if (dim > break_pos_) {
-    if (in_tensors_[0]->data_type() == kNumberTypeInt) {
+    if (in_tensors_[0]->data_type() == kNumberTypeInt || in_tensors_[0]->data_type() == kNumberTypeInt32) {
       return func_int32_(reinterpret_cast<int *>(input0) + out_thread_stride,
                          reinterpret_cast<int *>(input1) + out_thread_stride,
                          reinterpret_cast<uint8_t *>(output) + out_thread_stride, out_count);
@@ -44,7 +44,7 @@ int ArithmeticCompareCPUKernel::BroadcastRun(void *input0, void *input1, void *o
     int pos0_ = param_->in_shape0_[dim] == 1 ? 0 : i;
     int pos1_ = param_->in_shape1_[dim] == 1 ? 0 : i;
     int error_code;
-    if (in_tensors_[0]->data_type() == kNumberTypeInt) {
+    if (in_tensors_[0]->data_type() == kNumberTypeInt || in_tensors_[0]->data_type() == kNumberTypeInt32) {
       error_code = BroadcastRun(reinterpret_cast<int *>(input0) + pos0_ * param_->in_strides0_[dim],
                                 reinterpret_cast<int *>(input1) + pos1_ * param_->in_strides1_[dim],
                                 reinterpret_cast<uint8_t *>(output) + i * param_->out_strides_[dim], dim + 1, out_count,
@@ -65,8 +65,8 @@ int ArithmeticCompareCPUKernel::BroadcastRun(void *input0, void *input1, void *o
 int ArithmeticCompareCPUKernel::DoArithmetic(int task_id) {
   auto element_num = out_tensors_[0]->ElementsNum();
 
-  MS_ASSERT(context_->thread_num_ != 0);
-  int stride = UP_DIV(element_num, context_->thread_num_);
+  MS_ASSERT(op_parameter_->thread_num_ != 0);
+  int stride = UP_DIV(element_num, op_parameter_->thread_num_);
   int count = MSMIN(stride, element_num - stride * task_id);
   if (count <= 0) {
     return RET_OK;
@@ -79,7 +79,7 @@ int ArithmeticCompareCPUKernel::DoArithmetic(int task_id) {
 
   int error_code;
   if (param_->broadcasting_) {  // need broadcast
-    stride = UP_DIV(outside_, context_->thread_num_);
+    stride = UP_DIV(outside_, op_parameter_->thread_num_);
     int out_count = MSMIN(stride, outside_ - stride * task_id);
     int out_thread_stride = stride * task_id;
     if (out_count <= 0) {

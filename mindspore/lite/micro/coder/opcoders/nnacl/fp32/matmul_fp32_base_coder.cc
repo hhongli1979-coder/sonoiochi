@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 #include "coder/log.h"
+#include "coder/opcoders/parallel.h"
 #include "coder/opcoders/serializers/nnacl_serializer/nnacl_fp32_serializer.h"
 #include "coder/opcoders/file_collector.h"
 #include "nnacl/fp32/matmul_fp32.h"
@@ -27,7 +28,6 @@
 using mindspore::schema::PrimitiveType_MatMul;
 
 namespace mindspore::lite::micro::nnacl {
-
 int MatMulFP32BaseCoder::ReSize() {
   ResizeParameter();
   thread_count_ = MSMIN(thread_num_, UP_DIV(params_->col_align_, col_tile_));
@@ -43,9 +43,13 @@ int MatMulFP32BaseCoder::ReSize() {
 }
 
 int MatMulFP32BaseCoder::InitBiasData() {
-  if (input_tensors_.size() == 3) {
-    int max_bias_data = UP_ROUND(bias_tensor_->ElementsNum(), C16NUM);
+  if (input_tensors_.size() == DIMENSION_3D) {
+    int max_bias_data = params_->col_align_;
     bias_pack_ptr_size_ = static_cast<size_t>(max_bias_data * sizeof(float));
+    if (bias_tensor_->ElementsNum() == 1) {
+      is_bias_broadcast_ = true;
+    }
+    ori_bias_pack_ptr_size_ = bias_tensor_->ElementsNum() * sizeof(float);
     bias_ptr_ = reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, kOnlineSize, kOnlinePackWeight));
     MS_CHECK_PTR(bias_ptr_);
   }
@@ -122,21 +126,49 @@ int MatMulFP32BaseCoder::Init() {
 
 int MatMulFP32BaseCoder::Prepare(CoderContext *const context) { return RET_OK; }
 
-int MatMulFP32BaseCoder::DoCode(CoderContext *const context) {
-  // generate code .h .c
-  std::vector<std::string> asm_files;
+int MatMulFP32BaseCoder::CollectFilesForTarget(CoderContext *const context) {
+  Collect(context,
+          {
+            "nnacl/fp32/matmul_fp32.h",
+            "wrapper/fp32/matmul_fp32_wrapper.h",
+          },
+          {
+            "matmul_fp32.c",
+            "matmul_fp32_wrapper.c",
+          });
   if (target_ == kARM32A) {
-    asm_files = {"MatmulFp32.S", "MatmulFp32Opt.S", "MatmulFp32Opt12x4.S"};
+    Collect(context, {}, {},
+            {
+              "MatmulFp32.S",
+              "MatmulFp32Opt.S",
+              "MatmulFp32Opt12x4.S",
+              "MatVecMulFp32.S",
+            });
   } else if (target_ == kARM64) {
-    asm_files = {"MatmulFp32.S", "MatmulFp32Opt.S", "MatVecMulFp32.S"};
+    Collect(context, {}, {},
+            {
+              "MatmulFp32.S",
+              "MatmulFp32Opt.S",
+              "MatmulFp32OptRow4.S",
+              "MatmulFp32OptRow8.S",
+              "MatmulFp32OptRow12.S",
+              "MatVecMulFp32.S",
+            });
   }
-  std::vector<std::string> h_files = {"nnacl/fp32/matmul_fp32.h", "wrapper/fp32/matmul_fp32_wrapper.h"};
-  std::vector<std::string> c_files = {"matmul_fp32.c", "matmul_fp32_wrapper.c"};
   if (de_quant_flag_) {
-    h_files.emplace_back("wrapper/fp32/dequant_int8_to_fp32_wrapper.h");
-    c_files.emplace_back("dequant_int8_to_fp32_wrapper.c");
+    Collect(context,
+            {
+              "wrapper/fp32/dequant_int8_to_fp32_wrapper.h",
+            },
+            {
+              "dequant_int8_to_fp32_wrapper.c",
+            });
   }
-  Collect(context, h_files, c_files, asm_files);
+  return RET_OK;
+}
+
+int MatMulFP32BaseCoder::DoCode(CoderContext *const context) {
+  CollectFilesForTarget(context);
   NNaclFp32Serializer code;
   NNaclFp32Serializer init_code;
   code.CodeStruct("mat_mul_parameter", *params_);
@@ -144,7 +176,17 @@ int MatMulFP32BaseCoder::DoCode(CoderContext *const context) {
   // do bias packing to init
   if (bias_ptr_) {
     init_code.CodeMallocExpression(bias_ptr_, bias_pack_ptr_size_);
-    init_code.CodeFunction("memcpy", bias_ptr_, bias_tensor_, bias_pack_ptr_size_);
+    init_code.CodeFunction("memset", bias_ptr_, 0, bias_pack_ptr_size_);
+    int max_bias_data = params_->col_align_;
+    if (is_bias_broadcast_) {
+      float broad_cast_data = (reinterpret_cast<float *>(bias_tensor_->data_c()))[0];
+      std::string bias_ptr_str = "((float *)(" + allocator_->GetRuntimeAddr(bias_ptr_) + "))";
+      init_code << "\tfor (int i = 0; i < " << max_bias_data << "; ++i) {\n";
+      init_code << "\t\t" << bias_ptr_str << "[i] = " << broad_cast_data << ";\n";
+      init_code << "\t}\n";
+    } else {
+      init_code.CodeFunction("memcpy", bias_ptr_, bias_tensor_, ori_bias_pack_ptr_size_);
+    }
   }
 
   // Get Tensor Pointer
@@ -158,6 +200,7 @@ int MatMulFP32BaseCoder::DoCode(CoderContext *const context) {
   if (!params_->a_const_) {
     code.CodeFunction("InitMatrixA", input_tensor_, a_pack_ptr_, "&mat_mul_parameter", vec_matmul_);
     init_code.CodeMallocExpression(b_pack_ptr_, b_pack_ptr_size_);
+    init_code.CodeFunction("memset", b_pack_ptr_, 0, b_pack_ptr_size_);
     std::string b_src_str = b_str;
     if (de_quant_flag_) {
       // reuse to b_pack_str
@@ -170,6 +213,7 @@ int MatMulFP32BaseCoder::DoCode(CoderContext *const context) {
   }
   if (!params_->b_const_) {
     init_code.CodeMallocExpression(a_pack_str, a_pack_ptr_size_);
+    init_code.CodeFunction("memset", a_pack_ptr_, 0, a_pack_ptr_size_);
     std::string a_src_str = a_str;
     if (de_quant_flag_) {
       // reuse to a_pack_str
@@ -182,9 +226,8 @@ int MatMulFP32BaseCoder::DoCode(CoderContext *const context) {
     code.CodeFunction("InitMatrixB", filter_tensor_, b_pack_ptr_, "&mat_mul_parameter", vec_matmul_);
   }
 
-  int task_id = 0;
   int current_stride_oc = thread_stride_ * col_tile_;
-  int current_rest_oc = params_->col_ - task_id * thread_stride_ * col_tile_;
+  int current_rest_oc = params_->col_ - kDefaultTaskId * thread_stride_ * col_tile_;
   int cur_oc = MSMIN(current_stride_oc, current_rest_oc);
   if (cur_oc <= 0) {
     return RET_OK;
@@ -208,7 +251,6 @@ int MatMulFP32BaseCoder::DoCode(CoderContext *const context) {
                       params_->deep_, params_->row_, cur_oc, params_->col_, "OutType_Nhwc");
   }
   code << "\t\t}\n";
-
   context->AppendCode(code.str());
   context->AppendInitCode(init_code.str());
   return RET_OK;

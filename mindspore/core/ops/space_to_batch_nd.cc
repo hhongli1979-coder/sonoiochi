@@ -28,16 +28,14 @@ namespace ops {
 namespace {
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto space_prim = primitive->cast<PrimSpaceToBatchNDPtr>();
-  MS_EXCEPTION_IF_NULL(space_prim);
-  auto prim_name = space_prim->name();
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
+  auto prim_name = primitive->name();
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   CheckAndConvertUtils::CheckInteger("input_x rank", x_shape.size(), kEqual, 4, prim_name);
   auto out_shape = x_shape;
   int64_t block_shape_prod = 1;
-  int64_t offset = 2;
-  auto block_shape = space_prim->get_block_shape();
-  auto padding = space_prim->get_paddings();
+  const int64_t offset = 2;
+  auto block_shape = GetValue<std::vector<int64_t>>(primitive->GetAttr(kBlockShape));
+  auto padding = GetValue<std::vector<std::vector<int64_t>>>(primitive->GetAttr(kPaddings));
   int64_t size = block_shape.size();
   for (int64_t i = 0; i < size; i++) {
     int64_t padded = out_shape[i + offset] + padding[i][0] + padding[i][1];
@@ -53,23 +51,23 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
 }
 
 TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(prim);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto infer_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
-  return infer_type;
+  return input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
 }
 }  // namespace
 
 void SpaceToBatchND::set_paddings(std::vector<std::vector<int64_t>> paddings) {
-  CheckAndConvertUtils::CheckInteger(kPaddings, paddings.size(), kEqual, 2, this->name());
+  CheckAndConvertUtils::CheckInteger(kPaddings, SizeToLong(paddings.size()), kEqual, 2, this->name());
   int64_t h = paddings.size();
   int64_t w = paddings[0].size();
   std::vector<int64_t> temp_w = {2, 2};
   CheckAndConvertUtils::Check(kPaddings, {h, w}, kEqual, "paddings_shape(2,2)", temp_w, this->name());
   for (int64_t i = 0; i < h; i++) {
     for (int64_t j = 0; j < w; j++) {
-      CheckAndConvertUtils::CheckInteger(kPaddings, paddings[i][j], kGreaterEqual, 0, this->name());
+      CheckAndConvertUtils::CheckInteger(kPaddings, SizeToLong(paddings[i][j]), kGreaterEqual, 0, this->name());
     }
   }
   this->AddAttr(kPaddings, MakeValue(paddings));
@@ -80,16 +78,15 @@ std::vector<std::vector<int64_t>> SpaceToBatchND::get_paddings() const {
   return GetValue<std::vector<std::vector<int64_t>>>(value_ptr);
 }
 void SpaceToBatchND::set_block_shape(std::vector<int64_t> block_shape) {
-  CheckAndConvertUtils::CheckInteger(kBlockShape, block_shape.size(), kEqual, 2, this->name());
+  CheckAndConvertUtils::CheckInteger(kBlockShape, SizeToLong(block_shape.size()), kEqual, 2, this->name());
   for (int64_t i = 0; i < (int64_t)block_shape.size(); i++) {
-    CheckAndConvertUtils::CheckInteger(kBlockShape, block_shape[i], kGreaterEqual, 1, this->name());
+    CheckAndConvertUtils::CheckInteger(kBlockShape, SizeToLong(block_shape[i]), kGreaterEqual, 1, this->name());
   }
   this->AddAttr(kBlockShape, MakeValue(block_shape));
 }
 
 std::vector<int64_t> SpaceToBatchND::get_block_shape() const {
-  auto value_ptr = GetAttr(kBlockShape);
-  return GetValue<std::vector<int64_t>>(value_ptr);
+  return GetValue<std::vector<int64_t>>(GetAttr(kBlockShape));
 }
 
 void SpaceToBatchND::Init(std::vector<int64_t> block_shape, std::vector<std::vector<int64_t>> paddings) {

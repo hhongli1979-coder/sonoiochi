@@ -20,8 +20,8 @@
 #include <tuple>
 #include <unordered_map>
 #include <memory>
-#include "include/train_session.h"
-#include "src/train/train_model.h"
+#include <map>
+#include "include/train/train_cfg.h"
 #include "src/lite_session.h"
 
 /*
@@ -44,7 +44,7 @@ namespace mindspore {
 namespace lite {
 std::unique_ptr<char[]> ReadFileToBuf(const std::string &filename, size_t *size);
 using CreatorOp = std::tuple<mindspore::kernel::KernelKey, mindspore::kernel::KernelCreator>;
-class TrainSession : virtual public session::TrainSession, virtual public lite::LiteSession {
+class TrainSession : virtual public lite::LiteSession {
  public:
   TrainSession();
   ~TrainSession();
@@ -52,10 +52,9 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   int RunGraph(const KernelCallBack &before = nullptr, const KernelCallBack &after = nullptr) override;
 
   int CompileGraph(lite::Model *model) override;
-  virtual int CompileTrainGraph(lite::TrainModel *model);
+  virtual int CompileTrainGraph(lite::Model *model);
 
-  void *ExportToBuf(char *buf, size_t *len) const override;
-  int SaveToFile(const std::string &filename) const override;
+  virtual int Init(const Context *context, const TrainCfg *train_cfg);
 
   int Train() override;
   int Eval() override;
@@ -90,6 +89,7 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
     }
     return outputs;
   }
+  int Export(const std::string &fb_name, ModelType model_type, QuantizationType quant_type, FormatType) override;
 
  protected:
   void AllocWorkSpace();
@@ -107,24 +107,38 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   virtual void CompileTrainOutputs();
   virtual void CompileEvalOutputs();
 
-  TrainModel *model_ = nullptr;
+  Model *model_ = nullptr;
+  TrainCfg train_cfg_;
   std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> orig_output_node_map_;
   std::unordered_map<std::string, mindspore::tensor::MSTensor *> orig_output_tensor_map_;
+  std::vector<std::string> orig_output_tensor_names_;
 
   std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> eval_output_node_map_;
   std::unordered_map<std::string, mindspore::tensor::MSTensor *> eval_output_tensor_map_;
+  std::vector<std::string> eval_output_tensor_names_;
 
   std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> train_output_node_map_;
   std::unordered_map<std::string, mindspore::tensor::MSTensor *> train_output_tensor_map_;
+  std::vector<std::string> train_output_tensor_names_;
 
   std::vector<kernel::LiteKernel *> inference_kernels_;
   std::vector<kernel::LiteKernel *> train_kernels_;
 
  private:
   void BuildInferenceKernelsRecursive(kernel::LiteKernel *ker, std::vector<kernel::LiteKernel *> *req_kernels);
+  int AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr, float momentum);
   int OptimizerStep();
+  int ExecKernels(const KernelCallBack &before, const KernelCallBack &after,
+                  std::vector<kernel::LiteKernel *> run_kernel);
+  int MixPrecisionExecKernels(const KernelCallBack &before, const KernelCallBack &after,
+                              std::vector<kernel::LiteKernel *> run_kernel);
+  int CopyTensor(Tensor *tensor, TypeId dst_data_type);
+  void RestoreTensorData();
+  void FreeRestoreTensors();
+  std::map<Tensor *, Tensor *> restored_origin_tensors_;
   int virtual_batch_idx_ = 0;
   int virtual_batch_multiplier_ = 0;
+  bool train_mode_ = false;
 };
 
 }  // namespace lite

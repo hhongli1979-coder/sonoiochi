@@ -60,8 +60,7 @@ bool SymbolResolver::Resolve() {
   py::object obj = namespace_->obj();
   std::string symbol = symbol_->symbol();
   if (py::isinstance<py::none>(obj)) {
-    MS_LOG(ERROR) << "Unresolved symbol: " << symbol;
-    return false;
+    MS_EXCEPTION(NameError) << "The name \'" << symbol << "\' is not defined.";
   }
   result_ = python_adapter::CallPyModFn(mod, PYTHON_MOD_RESOLVE_FUNCTION, obj, common::SafeCStr(symbol));
   return true;
@@ -204,6 +203,7 @@ bool IsAllFuncInValueSequence(const std::vector<ValuePtr> &value_vec) {
     return false;
   }
   for (auto &elem : value_vec) {
+    MS_EXCEPTION_IF_NULL(elem);
     if (elem->isa<ValueTuple>() || elem->isa<ValueList>()) {
       const auto &vec = GetValue<ValuePtrList>(elem);
       auto is_graph = IsAllFuncInValueSequence(vec);
@@ -222,6 +222,7 @@ AnfNodePtr TransformToMakeTupleNodes(const FuncGraphManagerPtr &manager, const F
   std::vector<AnfNodePtr> nodes;
   nodes.emplace_back(NewValueNode(prim::kPrimMakeTuple));
   for (auto &elem : value_vec) {
+    MS_EXCEPTION_IF_NULL(elem);
     AnfNodePtr node = nullptr;
     if (elem->isa<ValueTuple>() || elem->isa<ValueList>()) {
       const auto &vec = GetValue<std::vector<ValuePtr>>(elem);
@@ -294,13 +295,9 @@ AnfNodePtr ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr 
     MS_LOG(EXCEPTION) << "Node " << node->DebugString() << " graph or manager is nullptr";
   }
   SymbolResolver symbol_resolver(name_space, symbol, node);
-  if (!symbol_resolver.Resolve()) {
-    MS_EXCEPTION(TypeError) << "Parse Resolve node failed NodeInfo.";
-  }
-
+  symbol_resolver.Resolve();
   py::object obj = symbol_resolver.result();
   AnfNodePtr resolved_node = ResolveObjectAndAddToManager(manager, obj, node);
-  TraceManager::ClearParseOrResolveDebugInfo();
   return resolved_node;
 }
 

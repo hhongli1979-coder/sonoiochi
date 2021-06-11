@@ -71,7 +71,7 @@ Pascal VOC数据集和语义边界数据集（Semantic Boundaries Dataset，SBD�
 
 - 配置并运行build_data.sh，将数据集转换为MindRecords。scripts/build_data.sh中的参数：
 
-     ```
+     ```bash
      --data_root                 训练数据的根路径
      --data_lst                  训练数据列表（如上准备）
      --dst_path                  MindRecord所在路径
@@ -89,7 +89,7 @@ Pascal VOC数据集和语义边界数据集（Semantic Boundaries Dataset，SBD�
 # 环境要求
 
 - 硬件（Ascend）
-    - 准备Ascend处理器搭建硬件环境。如需试用Ascend处理器，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei.com，审核通过即可获得资源。
+    - 准备Ascend处理器搭建硬件环境。
 - 框架
     - [MindSpore](https://www.mindspore.cn/install)
 - 如需查看详情，请参见如下资源：
@@ -98,7 +98,7 @@ Pascal VOC数据集和语义边界数据集（Semantic Boundaries Dataset，SBD�
 - 安装requirements.txt中的python包。
 - 生成config json文件用于8卡训练。
 
-     ```
+     ```bash
      # 从项目根目录进入
      cd src/tools/
      python3 get_multicards_json.py 10.111.*.*
@@ -119,51 +119,283 @@ Pascal VOC数据集和语义边界数据集（Semantic Boundaries Dataset，SBD�
 run_standalone_train.sh
 ```
 
-按照以下训练步骤进行8卡训练：
+- 按照以下训练步骤进行8卡训练：
 
 1. 使用VOCaug数据集训练s16，微调ResNet-101预训练模型。脚本如下：
 
-```bash
-run_distribute_train_s16_r1.sh
-```
+    ```bash
+    run_distribute_train_s16_r1.sh
+    ```
 
 2. 使用VOCaug数据集训练s8，微调上一步的模型。脚本如下：
 
-```bash
-run_distribute_train_s8_r1.sh
-```
+    ```bash
+    run_distribute_train_s8_r1.sh
+    ```
 
 3. 使用VOCtrain数据集训练s8，微调上一步的模型。脚本如下：
 
-```bash
-run_distribute_train_s8_r2.sh
-```
+    ```bash
+    run_distribute_train_s8_r2.sh
+    ```
 
-评估步骤如下：
+- 评估步骤如下：
 
 1. 使用voc val数据集评估s16。评估脚本如下：
 
-```bash
-run_eval_s16.sh
-```
+    ```bash
+    run_eval_s16.sh
+    ```
 
 2. 使用voc val数据集评估s8。评估脚本如下：
 
-```bash
-run_eval_s8.sh
-```
+    ```bash
+    run_eval_s8.sh
+    ```
 
 3. 使用voc val数据集评估多尺度s8。评估脚本如下：
 
-```bash
-run_eval_s8_multiscale.sh
-```
+    ```bash
+    run_eval_s8_multiscale.sh
+    ```
 
 4. 使用voc val数据集评估多尺度和翻转s8。评估脚本如下：
 
-```bash
-run_eval_s8_multiscale_flip.sh
-```
+    ```bash
+    run_eval_s8_multiscale_flip.sh
+    ```
+
+- 在 ModelArts 进行训练 (如果你想在modelarts上运行，可以参考以下文档 [modelarts](https://support.huaweicloud.com/modelarts/))
+
+1. 在 modelarts 使用VOCaug数据集训练s16，微调ResNet-101预训练模型。训练步骤如下：
+
+    ```python
+    # (1) 执行 a 或者 b.
+    #       a. 在 base_config.yaml 文件中设置 "enable_modelarts=True"
+    #          在 base_config.yaml 文件中设置 "data_file='/cache/data/vocaug/vocaug_mindrecord/vocaug_mindrecord0'"
+    #          在 base_config.yaml 文件中设置 "checkpoint_url=/The path of checkpoint in S3/"
+    #          在 base_config.yaml 文件中设置 "ckpt_pre_trained=/cache/checkpoint_path/path_to_pretrain/resnet101.ckpt"
+    #          在 base_config.yaml 文件中设置 "base_lr=0.08"
+    #          在 base_config.yaml 文件中设置 "is_distributed=True"
+    #          在 base_config.yaml 文件中设置 "save_steps=410"
+    #          在 base_config.yaml 文件中设置 其他参数
+    #       b. 在网页上设置 "enable_modelarts=True"
+    #          在网页上设置 "data_file=/cache/data/vocaug/vocaug_mindrecord/vocaug_mindrecord0"
+    #          在网页上设置 "checkpoint_url=/The path of checkpoint in S3/"
+    #          在网页上设置 "ckpt_pre_trained=/cache/checkpoint_path/path_to_pretrain/resnet101.ckpt"
+    #          在网页上设置 "base_lr=0.08"
+    #          在网页上设置 "is_distributed=True"
+    #          在网页上设置 "save_steps=410"
+    #          在网页上设置 其他参数
+    # (2) 上传你的预训练模型到 S3 桶上
+    # (3) 上传你的压缩数据集到 S3 桶上 (你也可以上传原始的数据集，但那可能会很慢。)
+    # (4) 在网页上设置你的代码路径为 "/path/deeplabv3"
+    # (5) 在网页上设置启动文件为 "train.py"
+    # (6) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+    # (7) 创建训练作业
+    ```
+
+2. 使用VOCaug数据集训练s8，微调上一步的模型。训练步骤如下：
+
+    ```python
+    # (1) 执行 a 或者 b.
+    #       a. 在 base_config.yaml 文件中设置 "enable_modelarts=True"
+    #          在 base_config.yaml 文件中设置 "model='deeplab_v3_s8'"
+    #          在 base_config.yaml 文件中设置 "train_epochs=800"
+    #          在 base_config.yaml 文件中设置 "batch_size=16"
+    #          在 base_config.yaml 文件中设置 "base_lr=0.02"
+    #          在 base_config.yaml 文件中设置 "loss_scale=2048"
+    #          在 base_config.yaml 文件中设置 "data_file='/cache/data/vocaug/vocaug_mindrecord/vocaug_mindrecord0'"
+    #          在 base_config.yaml 文件中设置 "checkpoint_url=/The path of checkpoint in S3/"
+    #          在 base_config.yaml 文件中设置 "ckpt_pre_trained=/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s16-300_41.ckpt"
+    #          在 base_config.yaml 文件中设置 "is_distributed=True"
+    #          在 base_config.yaml 文件中设置 "save_steps=820"
+    #          在 base_config.yaml 文件中设置 其他参数
+    #       b. 在网页上设置 "enable_modelarts=True"
+    #          在网页上设置 "model='deeplab_v3_s8'"
+    #          在网页上设置 "train_epochs=800"
+    #          在网页上设置 "batch_size=16"
+    #          在网页上设置 "base_lr=0.02"
+    #          在网页上设置 "loss_scale=2048"
+    #          在网页上设置 "data_file='/cache/data/vocaug/vocaug_mindrecord/vocaug_mindrecord0'"
+    #          在网页上设置 "checkpoint_url=/The path of checkpoint in S3/"
+    #          在网页上设置 "ckpt_pre_trained=/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s16-300_41.ckpt"
+    #          在网页上设置 "is_distributed=True"
+    #          在网页上设置 "save_steps=820"
+    #          在网页上设置 其他参数
+    # (2) 上传你的预训练模型到 S3 桶上
+    # (3) 上传你的压缩数据集到 S3 桶上 (你也可以上传原始的数据集，但那可能会很慢。)
+    # (4) 在网页上设置你的代码路径为 "/path/deeplabv3"
+    # (5) 在网页上设置启动文件为 "train.py"
+    # (6) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+    # (7) 创建训练作业
+    ```
+
+3. 使用VOCtrain数据集训练s8，微调上一步的模型。训练步骤如下：
+
+    ```python
+    # (1) 执行 a 或者 b.
+    #       a. 在 base_config.yaml 文件中设置 "enable_modelarts=True"
+    #          在 base_config.yaml 文件中设置 "model='deeplab_v3_s8'"
+    #          在 base_config.yaml 文件中设置 "batch_size=16"
+    #          在 base_config.yaml 文件中设置 "base_lr=0.008"
+    #          在 base_config.yaml 文件中设置 "loss_scale=2048"
+    #          在 base_config.yaml 文件中设置 "data_file='/cache/data/vocaug/voctrain_mindrecord/voctrain_mindrecord00'"
+    #          在 base_config.yaml 文件中设置 "checkpoint_url=/The path of checkpoint in S3/"
+    #          在 base_config.yaml 文件中设置 "ckpt_pre_trained=/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s8-800_82.ckpt"
+    #          在 base_config.yaml 文件中设置 "is_distributed=True"
+    #          在 base_config.yaml 文件中设置 "save_steps=110"
+    #          在 base_config.yaml 文件中设置 其他参数
+    #       b. 在网页上设置 "enable_modelarts=True"
+    #          在网页上设置 "model='deeplab_v3_s8'"
+    #          在网页上设置 "batch_size=16"
+    #          在网页上设置 "base_lr=0.008"
+    #          在网页上设置 "loss_scale=2048"
+    #          在网页上设置 "data_file='/cache/data/vocaug/voctrain_mindrecord/voctrain_mindrecord00'"
+    #          在网页上设置 "checkpoint_url=/The path of checkpoint in S3/"
+    #          在网页上设置 "ckpt_pre_trained=/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s8-800_82.ckpt"
+    #          在网页上设置 "is_distributed=True"
+    #          在网页上设置 "save_steps=110"
+    #          在网页上设置 其他参数
+    # (2) 上传你的预训练模型到 S3 桶上
+    # (3) 上传你的压缩数据集到 S3 桶上 (你也可以上传原始的数据集，但那可能会很慢。)
+    # (4) 在网页上设置你的代码路径为 "/path/deeplabv3"
+    # (5) 在网页上设置启动文件为 "train.py"
+    # (6) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+    # (7) 创建训练作业
+    ```
+
+- 在 ModelArts 进行验证 (如果你想在modelarts上运行，可以参考以下文档 [modelarts](https://support.huaweicloud.com/modelarts/))
+
+1. 使用voc val数据集评估s16。评估步骤如下：
+
+    ```python
+    # (1) 执行 a 或者 b.
+    #       a. 在 base_config.yaml 文件中设置 "enable_modelarts=True"
+    #          在 base_config.yaml 文件中设置 "model='deeplab_v3_s16'"
+    #          在 base_config.yaml 文件中设置 "batch_size=32"
+    #          在 base_config.yaml 文件中设置 "scales_type=0"
+    #          在 base_config.yaml 文件中设置 "freeze_bn=True"
+    #          在 base_config.yaml 文件中设置 "data_root='/cache/data/vocaug'"
+    #          在 base_config.yaml 文件中设置 "data_lst='/cache/data/vocaug/voc_val_lst.txt'"
+    #          在 base_config.yaml 文件中设置 "checkpoint_url=/The path of checkpoint in S3/"
+    #          在 base_config.yaml 文件中设置 "ckpt_path='/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s16-300_41.ckpt'"
+    #          在 base_config.yaml 文件中设置 其他参数
+    #       b. 在网页上设置 "enable_modelarts=True"
+    #          在网页上设置 "model=deeplab_v3_s16"
+    #          在网页上设置 "batch_size=32"
+    #          在网页上设置 "scales_type=0"
+    #          在网页上设置 "freeze_bn=True"
+    #          在网页上设置 "data_root=/cache/data/vocaug"
+    #          在网页上设置 "data_lst=/cache/data/vocaug/voc_val_lst.txt"
+    #          在网页上设置 "checkpoint_url=/The path of checkpoint in S3/"
+    #          在网页上设置 "ckpt_path=/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s16-300_41.ckpt"
+    #          在网页上设置 其他参数
+    # (2) 上传你的预训练模型到 S3 桶上
+    # (3) 上传你的压缩数据集到 S3 桶上 (你也可以上传原始的数据集，但那可能会很慢。)
+    # (4) 在网页上设置你的代码路径为 "/path/deeplabv3"
+    # (5) 在网页上设置启动文件为 "eval.py"
+    # (6) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+    # (7) 创建训练作业
+    ```
+
+2. 使用voc val数据集评估s8。评估步骤如下：
+
+    ```python
+    # (1) 执行 a 或者 b.
+    #       a. 在 base_config.yaml 文件中设置 "enable_modelarts=True"
+    #          在 base_config.yaml 文件中设置 "model='deeplab_v3_s8'"
+    #          在 base_config.yaml 文件中设置 "batch_size=16"
+    #          在 base_config.yaml 文件中设置 "scales_type=0"
+    #          在 base_config.yaml 文件中设置 "freeze_bn=True"
+    #          在 base_config.yaml 文件中设置 "data_root='/cache/data/vocaug'"
+    #          在 base_config.yaml 文件中设置 "data_lst='/cache/data/vocaug/voc_val_lst.txt'"
+    #          在 base_config.yaml 文件中设置 "checkpoint_url='/The path of checkpoint in S3/'"
+    #          在 base_config.yaml 文件中设置 "ckpt_path='/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s8-300_11.ckpt'"
+    #          在 base_config.yaml 文件中设置 其他参数
+    #       b. 在网页上设置 "enable_modelarts=True"
+    #          在网页上设置 "model=deeplab_v3_s8"
+    #          在网页上设置 "batch_size=16"
+    #          在网页上设置 "scales_type=0"
+    #          在网页上设置 "freeze_bn=True"
+    #          在网页上设置 "data_root=/cache/data/vocaug"
+    #          在网页上设置 "data_lst=/cache/data/vocaug/voc_val_lst.txt"
+    #          在网页上设置 "checkpoint_url=/The path of checkpoint in S3/"
+    #          在网页上设置 "ckpt_path=/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s8-300_11.ckpt"
+    #          在网页上设置 其他参数.
+    # (2) 上传你的预训练模型到 S3 桶上
+    # (3) 上传你的压缩数据集到 S3 桶上 (你也可以上传原始的数据集，但那可能会很慢。)
+    # (4) 在网页上设置你的代码路径为 "/path/deeplabv3"
+    # (5) 在网页上设置启动文件为 "eval.py"
+    # (6) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+    # (7) 创建训练作业
+    ```
+
+3. 使用voc val数据集评估多尺度s8。评估步骤如下：
+
+    ```python
+    # (1) 执行 a 或者 b.
+    #       a. 在 base_config.yaml 文件中设置 "enable_modelarts=True"
+    #          在 base_config.yaml 文件中设置 "model='deeplab_v3_s8'"
+    #          在 base_config.yaml 文件中设置 "batch_size=16"
+    #          在 base_config.yaml 文件中设置 "scales_type=1"
+    #          在 base_config.yaml 文件中设置 "freeze_bn=True"
+    #          在 base_config.yaml 文件中设置 "data_root='/cache/data/vocaug'"
+    #          在 base_config.yaml 文件中设置 "data_lst='/cache/data/vocaug/voc_val_lst.txt'"
+    #          在 base_config.yaml 文件中设置 "checkpoint_url='/The path of checkpoint in S3/'"
+    #          在 base_config.yaml 文件中设置 "ckpt_path='/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s8-300_11.ckpt'"
+    #          在 base_config.yaml 文件中设置 其他参数
+    #       b. 在网页上设置 "enable_modelarts=True"
+    #          在网页上设置 "model=deeplab_v3_s8"
+    #          在网页上设置 "batch_size=16"
+    #          在网页上设置 "scales_type=1"
+    #          在网页上设置 "freeze_bn=True"
+    #          在网页上设置 "data_root=/cache/data/vocaug"
+    #          在网页上设置 "data_lst=/cache/data/vocaug/voc_val_lst.txt"
+    #          在网页上设置 "checkpoint_url=/The path of checkpoint in S3/"
+    #          在网页上设置 "ckpt_path=/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s8-300_11.ckpt"
+    #          在网页上设置 其他参数
+    # (2) 上传你的预训练模型到 S3 桶上
+    # (3) 上传你的压缩数据集到 S3 桶上 (你也可以上传原始的数据集，但那可能会很慢。)
+    # (4) 在网页上设置你的代码路径为 "/path/deeplabv3"
+    # (5) 在网页上设置启动文件为 "eval.py"
+    # (6) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+    # (7) 创建训练作业
+    ```
+
+4. 使用voc val数据集评估多尺度和翻转s8。评估步骤如下：
+
+    ```python
+    # (1) 执行 a 或者 b.
+    #       a. 在 base_config.yaml 文件中设置 "enable_modelarts=True"
+    #          在 base_config.yaml 文件中设置 "model='deeplab_v3_s8'"
+    #          在 base_config.yaml 文件中设置 "batch_size=16"
+    #          在 base_config.yaml 文件中设置 "scales_type=1"
+    #          在 base_config.yaml 文件中设置 "freeze_bn=True"
+    #          在 base_config.yaml 文件中设置 "flip=True"
+    #          在 base_config.yaml 文件中设置 "data_root='/cache/data/vocaug'"
+    #          在 base_config.yaml 文件中设置 "data_lst='/cache/data/vocaug/voc_val_lst.txt'"
+    #          在 base_config.yaml 文件中设置 "checkpoint_url='/The path of checkpoint in S3/'"
+    #          在 base_config.yaml 文件中设置 "ckpt_path='/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s8-300_11.ckpt'"
+    #          在 base_config.yaml 文件中设置 其他参数
+    #       b. 在网页上设置 "enable_modelarts=True"
+    #          在网页上设置 "model=deeplab_v3_s8"
+    #          在网页上设置 "batch_size=16"
+    #          在网页上设置 "scales_type=1"
+    #          在网页上设置 "freeze_bn=True"
+    #          在网页上设置 "flip=True"
+    #          在网页上设置 "data_root=/cache/data/vocaug"
+    #          在网页上设置 "data_lst=/cache/data/vocaug/voc_val_lst.txt"
+    #          在网页上设置 "checkpoint_url=/The path of checkpoint in S3/"
+    #          在网页上设置 "ckpt_path=/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s8-300_11.ckpt"
+    #          在网页上设置 其他参数
+    # (2) 上传你的预训练模型到 S3 桶上
+    # (3) 上传你的压缩数据集到 S3 桶上 (你也可以上传原始的数据集，但那可能会很慢。)
+    # (4) 在网页上设置你的代码路径为 "/path/deeplabv3"
+    # (5) 在网页上设置启动文件为 "eval.py"
+    # (6) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+    # (7) 创建训练作业
+    ```
 
 # 脚本说明
 
@@ -375,6 +607,14 @@ python ${train_code_path}/train.py --data_file=/PATH/TO/MINDRECORD_NAME  \
                     --keep_checkpoint_max=200 >log 2>&1 &
 ```
 
+#### 迁移训练
+
+用户可以根据预训练好的checkpoint进行迁移学习， 步骤如下：
+
+1. 将数据集格式转换为上述VOC数据集格式，或者自行添加数据处理代码。
+2. 运行`train.py`时设置 `filter_weight` 为 `True`, `ckpt_pre_trained` 为预训练模型路径，`num_classes` 为数据集匹配的类别数目, 加载checkpoint中参数时过滤掉最后的卷积的权重。
+3. 重写启动脚本。
+
 ### 结果
 
 #### Ascend处理器环境运行
@@ -508,7 +748,6 @@ python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [
 
 ### 用法
 
-在执行推理前，air文件必须在910上通过export.py文件导出。
 目前仅可处理batch_Size为1。
 
 ```shell
@@ -530,12 +769,12 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DATA_ROOT] [DATA_LIST] [DEVICE_
 
 ## 性能
 
-### 评估性能
+### 训练性能
 
 | 参数 | Ascend 910
 | -------------------------- | -------------------------------------- |
 | 模型版本 | DeepLabV3
-| 资源 | Ascend 910 |
+| 资源 | Ascend 910；系统 Euler2.8 |
 | 上传日期 | 2020-09-04 |
 | MindSpore版本 | 0.7.0-alpha |
 | 数据集 | PASCAL VOC2012 + SBD |
@@ -547,6 +786,20 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DATA_ROOT] [DATA_LIST] [DEVICE_
 | 速度 | 31 帧数/秒（单卡，s8）<br> 234 帧数/秒（8卡，s8） |  
 | 微调检查点 | 443M （.ckpt文件） |
 | 脚本 | [链接](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/deeplabv3) |
+
+## 推理性能
+
+| 参数          | Ascend                      |
+| ------------------- | --------------------------- |
+| 模型版本             | DeepLabV3 V1                |
+| 资源                 | Ascend 910；系统 Euler2.8                  |
+| 上传日期       | 2020-09-04 |
+| MindSpore 版本   | 0.7.0-alpha                 |
+| 数据集             | VOC 数据集    |
+| batch_size          | 32 (s16); 16 (s8)                         |
+| 输出             | 概率                 |
+| 准确率            | 8pcs: <br> s16: 77.37 <br>  s8: 78.84% <br>  s8_multiscale: 79.70% <br> s8_Flip: 79.89%  |
+| 推理模型 | 443M (.ckpt 文件)         |
 
 # 随机情况说明
 

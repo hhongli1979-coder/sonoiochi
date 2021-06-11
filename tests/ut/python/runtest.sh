@@ -13,9 +13,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-CURRPATH=$(cd "$(dirname $0)"; pwd)
+CURRPATH=$(cd "$(dirname $0)" || exit; pwd)
 IGNORE_EXEC="--ignore=$CURRPATH/exec"
-PROJECT_PATH=$(cd ${CURRPATH}/../../..; pwd)
+PROJECT_PATH=$(cd ${CURRPATH}/../../.. || exit; pwd)
 
 if [ $BUILD_PATH ];then
     echo "BUILD_PATH = $BUILD_PATH"
@@ -29,36 +29,59 @@ export PYTHONPATH=$PYTHONPATH:${PROJECT_PATH}:${PROJECT_PATH}/tests/ut/cpp/pytho
 echo "export PYTHONPATH=$PYTHONPATH"
 export GC_COLLECT_IN_CELL=1
 
-if [ $# -eq 1 ]  &&  ([ "$1" == "stage1" ] || [ "$1" == "stage2" ] || [ "$1" == "stage3" ]); then
+if [ $# -eq 1 ]  &&  ([ "$1" == "stage1" ] || [ "$1" == "stage2" ] || [ "$1" == "stage3" ] || [ "$1" == "stage4" ]); then
     if [ $1 == "stage1" ]; then
         echo "run python dataset ut"
-        pytest $CURRPATH/dataset
+        pytest -v $CURRPATH/dataset
+
+        RET=$?
+        if [ ${RET} -ne 0 ]; then
+            exit ${RET}
+        fi
+
+        echo "run python debugger gpu ut"
+        pytest -v $CURRPATH/debugger/gpu_tests
+
+        RET=$?
+        if [ ${RET} -ne 0 ]; then
+            exit ${RET}
+        fi
 
     elif [ $1 == "stage2" ]; then
-        echo "run python parallel\train\ops ut"
-        pytest -n 4 --dist=loadfile -v $CURRPATH/parallel $CURRPATH/train  --ignore=$CURRPATH/train/summary
+        echo "run python parallel"
+        pytest -s $CURRPATH/parallel/*.py
+
         RET=$?
         if [ ${RET} -ne 0 ]; then
             exit ${RET}
         fi
-
-        pytest -n 2 --dist=loadfile -v $CURRPATH/ops
 
     elif [ $1 == "stage3" ]; then
-        echo "run other ut"
-        pytest --ignore=$CURRPATH/dataset --ignore=$CURRPATH/parallel --ignore=$CURRPATH/train  --ignore=$CURRPATH/ops --ignore=$CURRPATH/pynative_mode $IGNORE_EXEC $CURRPATH
+        echo "run python ops, pynative_mode, pipeline, train ut"
+        pytest -v $CURRPATH/ops $CURRPATH/pynative_mode
+
         RET=$?
         if [ ${RET} -ne 0 ]; then
             exit ${RET}
         fi
 
-        pytest $CURRPATH/pynative_mode
+        pytest -v $CURRPATH/pipeline $CURRPATH/train
         RET=$?
         if [ ${RET} -ne 0 ]; then
             exit ${RET}
         fi
 
-        pytest -v $CURRPATH/train/summary
+    elif [ $1 == "stage4" ]; then
+        echo "run ut"
+        pytest -v $CURRPATH/nn
+
+        RET=$?
+        if [ ${RET} -ne 0 ]; then
+            exit ${RET}
+        fi
+
+        pytest -v --ignore=$CURRPATH/dataset --ignore=$CURRPATH/debugger/gpu_tests --ignore=$CURRPATH/parallel --ignore=$CURRPATH/ops --ignore=$CURRPATH/pynative_mode --ignore=$CURRPATH/pipeline --ignore=$CURRPATH/train --ignore=$CURRPATH/nn $IGNORE_EXEC $CURRPATH
+
         RET=$?
         if [ ${RET} -ne 0 ]; then
             exit ${RET}
@@ -72,31 +95,37 @@ else
         exit ${RET}
     fi
 
-    pytest -n 4 --dist=loadfile -v $CURRPATH/parallel $CURRPATH/train --ignore=$CURRPATH/train/summary
+    pytest $CURRPATH/debugger/gpu_tests
     RET=$?
     if [ ${RET} -ne 0 ]; then
         exit ${RET}
     fi
 
-    pytest -n 2 --dist=loadfile -v $CURRPATH/ops
+    pytest -v $CURRPATH/parallel/*.py
     RET=$?
     if [ ${RET} -ne 0 ]; then
         exit ${RET}
     fi
 
-    pytest --ignore=$CURRPATH/dataset --ignore=$CURRPATH/parallel --ignore=$CURRPATH/train  --ignore=$CURRPATH/ops $IGNORE_EXEC --ignore=$CURRPATH/pynative_mode $CURRPATH
+    pytest -v $CURRPATH/ops $CURRPATH/pynative_mode
     RET=$?
     if [ ${RET} -ne 0 ]; then
         exit ${RET}
     fi
 
-    pytest $CURRPATH/pynative_mode
+    pytest -v $CURRPATH/pipeline $CURRPATH/train
     RET=$?
     if [ ${RET} -ne 0 ]; then
         exit ${RET}
     fi
 
-    pytest -v $CURRPATH/train/summary
+    pytest -v $CURRPATH/nn
+    RET=$?
+    if [ ${RET} -ne 0 ]; then
+        exit ${RET}
+    fi
+
+    pytest -v --ignore=$CURRPATH/dataset --ignore=$CURRPATH/debugger/gpu_tests --ignore=$CURRPATH/parallel --ignore=$CURRPATH/ops --ignore=$CURRPATH/pynative_mode --ignore=$CURRPATH/pipeline --ignore=$CURRPATH/train --ignore=$CURRPATH/nn $IGNORE_EXEC $CURRPATH
     RET=$?
     if [ ${RET} -ne 0 ]; then
         exit ${RET}

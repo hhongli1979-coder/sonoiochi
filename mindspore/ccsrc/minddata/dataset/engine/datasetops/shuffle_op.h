@@ -37,8 +37,6 @@ class ExecutionTree;
 
 class DbConnector;
 
-class DataBuffer;
-
 class ShuffleOp : public PipelineOp {
   // Shuffle buffer state flags
   //
@@ -52,78 +50,12 @@ class ShuffleOp : public PipelineOp {
   static constexpr int32_t kShuffleStateDrain = 2;
 
  public:
-  // The nested builder class inside of the ShuffleOp is used to help manage all of the arguments
-  // for constructing it.  The shuffle op is fairly simple though, but the builder provides a
-  // consistent look and feel for creators of Dataset operators overall.
-  class Builder {
-   public:
-    // Builder constructor.  Creates the builder object.
-    // @note No default args
-    // @return This is a constructor.
-    Builder();
-
-    // Default destructor
-    ~Builder() = default;
-
-    // Setter method.
-    // @return Builder setter method returns reference to the builder.
-    Builder &SetShuffleSize(int32_t shuffle_size) {
-      build_shuffle_size_ = shuffle_size;
-      return *this;
-    }
-
-    // Setter method.
-    // @return Builder setter method returns reference to the builder.
-    Builder &SetShuffleSeed(uint32_t shuffle_seed) {
-      build_shuffle_seed_ = shuffle_seed;
-      return *this;
-    }
-
-    // Setter method.
-    // @return Builder setter method returns reference to the builder.
-    Builder &SetRowsPerBuffer(int32_t rows_per_buffer) {
-      build_rows_per_buffer_ = rows_per_buffer;
-      return *this;
-    }
-
-    // Setter method.
-    // @return Builder setter method returns reference to the builder.
-    Builder &SetReshuffleEachEpoch(bool reshuffle_each_epoch) {
-      build_reshuffle_each_epoch_ = reshuffle_each_epoch;
-      return *this;
-    }
-
-    // Setter method.
-    // @return Builder setter method returns reference to the builder.
-    Builder &SetOpConnectorSize(int32_t op_connector_size) {
-      build_op_connector_size_ = op_connector_size;
-      return *this;
-    }
-
-    // The builder "build" method creates the final object.
-    // @return shared_ptr to the new ShuffleOp object
-    Status Build(std::shared_ptr<ShuffleOp> *);
-
-   private:
-    // The builder saves all ShuffleOp construction arguments internally.
-    // The following are the arguments.
-    int32_t build_shuffle_size_;
-    uint32_t build_shuffle_seed_;
-    int32_t build_rows_per_buffer_;
-    bool build_reshuffle_each_epoch_;
-    int32_t build_op_connector_size_;
-
-    Status SanityCheck() const;
-  };
-
   // Constructor of the ShuffleOp
   // @note The builder class should be used to call it
   // @param shuffle_size - The size for the shuffle buffer
   // @param shuffle_seed - The seed to use for random number generation
   // @param op_connector_size - The output connector queue size
-  // @param rows_per_buffer - The requested number of rows per buffer
-  ShuffleOp(int32_t shuffle_size, uint32_t shuffle_seed, int32_t op_connector_size, bool reset_every_epoch,
-            int32_t rows_per_buffer);
+  ShuffleOp(int32_t shuffle_size, uint32_t shuffle_seed, int32_t op_connector_size, bool reset_every_epoch);
 
   // Destructor
   ~ShuffleOp() = default;
@@ -183,8 +115,6 @@ class ShuffleOp : public PipelineOp {
   // (ie uniform_int_distribution) because we will need to create up to |dataset| instances
   // of the distribution object in the common case of a perfect shuffle
   std::mt19937_64 rng_;
-  int32_t buffer_counter_;   // For creating new buffer id's
-  int32_t rows_per_buffer_;  // Number of rows to pack into output buffer
   // A single (potentially large) buffer of tensor rows for performing shuffling.
   std::unique_ptr<TensorTable> shuffle_buffer_;
   int32_t shuffle_last_row_idx_;  // Internal tracking of the last slot of our shuffle buffer

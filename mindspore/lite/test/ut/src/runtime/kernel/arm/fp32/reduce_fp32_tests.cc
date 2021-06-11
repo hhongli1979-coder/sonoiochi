@@ -16,13 +16,12 @@
 #include <memory>
 #include "src/common/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/nnacl/fp32/reduce_fp32.h"
+#include "nnacl/fp32/reduce_fp32.h"
 #include "schema/inner/model_generated.h"
 #include "src/tensor.h"
 #include "mindspore/lite/src/kernel_registry.h"
-#include "mindspore/lite/src/runtime/allocator.h"
+#include "mindspore/lite/src/runtime/inner_allocator.h"
 
-using mindspore::lite::Allocator;
 using mindspore::lite::Tensor;
 using mindspore::schema::ReduceMode;
 using mindspore::schema::ReduceMode_ReduceASum;
@@ -56,7 +55,7 @@ class TestReduceFp32 : public mindspore::CommonTest {
   kernel::KernelKey desc_ = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_ReduceFusion};
   kernel::KernelCreator creator_ = nullptr;
   lite::InnerContext *ctx_ = nullptr;
-  kernel::LiteKernel *kernel_ = nullptr;
+  kernel::InnerKernel *kernel_ = nullptr;
 };
 
 void TestReduceFp32::TearDown() {
@@ -90,6 +89,8 @@ void TestReduceFp32::Prepare(const std::vector<int> &in_shape, const std::vector
   }
   ctx_->thread_num_ = thread_num_;
   kernel_ = creator_(inputs, outputs, reinterpret_cast<OpParameter *>(&param_), ctx_, desc_);
+  auto ret = kernel_->Init();
+  EXPECT_EQ(0, ret);
 }
 
 TEST_F(TestReduceFp32, Mean1) {

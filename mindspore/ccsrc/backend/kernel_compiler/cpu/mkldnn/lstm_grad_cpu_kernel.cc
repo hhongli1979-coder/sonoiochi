@@ -23,6 +23,12 @@
 namespace mindspore {
 namespace kernel {
 const int kMaxLSTMLayer = 100;
+const int kInputWorkSpaceIndex = 10;
+void LSTMGradCPUKernel::InitInputOutputSize(const CNodePtr &kernel_node) {
+  CPUKernel::InitInputOutputSize(kernel_node);
+  input_size_list_[kInputWorkSpaceIndex] = reserve_size_;
+}
+
 void LSTMGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   using tag = dnnl::memory::format_tag;
@@ -61,6 +67,7 @@ void LSTMGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     dst_h_desc, dst_c_desc);
   prim_backward_desc_ = dnnl::lstm_backward::primitive_desc(*backward_desc, eng, prim_forward_desc);
   primitive_ = std::make_shared<dnnl::lstm_backward>(prim_backward_desc_);
+  reserve_size_ = static_cast<size_t>(prim_forward_desc.workspace_desc().get_size());
   AddArgument(DNNL_ARG_WORKSPACE, prim_forward_desc.workspace_desc());
   AddArgumentOp(src_desc, src_h_desc, src_c_desc, bias_desc, dst_desc, dst_h_desc, dst_c_desc);
 }
@@ -106,10 +113,10 @@ void LSTMGradCPUKernel::CheckParam(const CNodePtr &kernel_node) {
   }
   const int64_t gate_size = 4 * hidden_size_;
   if (num_layers_ <= 0) {
-    MS_LOG(EXCEPTION) << "layers must be greater than zero!";
+    MS_LOG(EXCEPTION) << "Layers must be greater than zero!";
   }
   if (num_layers_ > kMaxLSTMLayer) {
-    MS_LOG(EXCEPTION) << "layers must be lower than 100!";
+    MS_LOG(EXCEPTION) << "Layers must be lower than 100!";
   }
   for (int64_t i = 0; i < num_layers_; ++i) {
     weight_size_ += gate_size * (i == 0 ? input_size_ : hidden_size_ * num_directions_);
@@ -118,10 +125,10 @@ void LSTMGradCPUKernel::CheckParam(const CNodePtr &kernel_node) {
   weight_size_ = weight_size_ * num_directions_;
   weight_h_size_ = weight_h_size_ * num_directions_;
   if (num_directions_ * num_layers_ != SizeToLong(src_h_shape[0])) {
-    MS_LOG(EXCEPTION) << "error iteration shape!";
+    MS_LOG(EXCEPTION) << "Error iteration shape!";
   }
   if (src_shape.size() != 3 || src_h_shape.size() != 3 || src_c_shape.size() != 3) {
-    MS_LOG(EXCEPTION) << "lstm only support 3-D input!";
+    MS_LOG(EXCEPTION) << "Lstm only support 3-D input!";
   }
 }
 
@@ -152,14 +159,13 @@ void LSTMGradCPUKernel::SetArgumentHandleOp(const std::vector<kernel::AddressPtr
   SetArgumentHandle(DNNL_ARG_DIFF_DST_ITER_C, inputs[9]->addr);
 }
 
-void LSTMGradCPUKernel::ResetMemory(const dnnl::memory &mem, string name) {
+void LSTMGradCPUKernel::ResetMemory(const dnnl::memory &mem, const string name) const {
   if (memset_s(mem.get_data_handle(), mem.get_desc().get_size(), 0, mem.get_desc().get_size())) {
     MS_LOG(EXCEPTION) << name << " memset error";
   }
 }
 
-bool LSTMGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                               const std::vector<kernel::AddressPtr> &workspace /*workspace*/,
+bool LSTMGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                                const std::vector<kernel::AddressPtr> &outputs) {
   using dt = dnnl::memory::data_type;
   using tag = dnnl::memory::format_tag;
@@ -179,7 +185,7 @@ bool LSTMGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   } else {
     if (memset_s(bias_memory.get_data_handle(), prim_backward_desc_.bias_desc().get_size(), 0,
                  prim_backward_desc_.bias_desc().get_size())) {
-      MS_LOG(EXCEPTION) << "bias memset error";
+      MS_LOG(EXCEPTION) << "Bias memset error";
     }
   }
   // construct bw memory
@@ -199,7 +205,7 @@ bool LSTMGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   }
   if (memset_s(diff_bias_memory.get_data_handle(), prim_backward_desc_.diff_bias_desc().get_size(), 0,
                prim_backward_desc_.diff_bias_desc().get_size())) {
-    MS_LOG(EXCEPTION) << "bias grad memset error";
+    MS_LOG(EXCEPTION) << "Bias grad memset error";
   }
   SetArgumentHandleOp(inputs, outputs, weights_memory, weights_h_memory, bias_memory, diff_weights_memory,
                       diff_weights_h_memory, diff_bias_memory);

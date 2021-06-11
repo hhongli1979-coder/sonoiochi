@@ -15,31 +15,40 @@
  */
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/reverse_fp32.h"
+using mindspore::schema::PrimitiveType_ReverseV2;
 
 namespace mindspore {
 namespace lite {
-
 OpParameter *PopulateReverseParameter(const void *prim) {
-  ReverseParameter *reverse_param = reinterpret_cast<ReverseParameter *>(malloc(sizeof(ReverseParameter)));
-  if (reverse_param == nullptr) {
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
+  auto value = primitive->value_as_ReverseV2();
+  if (value == nullptr) {
+    MS_LOG(ERROR) << "value is nullptr";
+    return nullptr;
+  }
+
+  auto *param = reinterpret_cast<ReverseParameter *>(malloc(sizeof(ReverseParameter)));
+  if (param == nullptr) {
     MS_LOG(ERROR) << "malloc ReverseParameter failed.";
     return nullptr;
   }
-  memset(reverse_param, 0, sizeof(ReverseParameter));
-  auto primitive = static_cast<const schema::Primitive *>(prim);
-  auto value = primitive->value_as_ReverseV2();
-  reverse_param->op_parameter_.type_ = primitive->value_type();
+  memset(param, 0, sizeof(ReverseParameter));
 
+  param->op_parameter_.type_ = primitive->value_type();
   auto flatAxis = value->axis();
-  reverse_param->num_axis_ = flatAxis->size();
-  int i = 0;
-  for (auto iter = flatAxis->begin(); iter != flatAxis->end(); iter++) {
-    reverse_param->axis_[i++] = *iter;
+  if (flatAxis == nullptr) {
+    MS_LOG(ERROR) << "flatAxis is nullptr";
+    free(param);
+    return nullptr;
   }
-  return reinterpret_cast<OpParameter *>(reverse_param);
+  param->num_axis_ = flatAxis->size();
+  int i = 0;
+  for (auto flatAxi : *flatAxis) {
+    param->axis_[i++] = static_cast<int>(flatAxi);
+  }
+  return reinterpret_cast<OpParameter *>(param);
 }
-
-Registry ReverseParameterRegistry(schema::PrimitiveType_ReverseV2, PopulateReverseParameter, SCHEMA_CUR);
-
+REG_POPULATE(PrimitiveType_ReverseV2, PopulateReverseParameter, SCHEMA_CUR)
 }  // namespace lite
 }  // namespace mindspore

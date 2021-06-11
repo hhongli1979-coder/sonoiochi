@@ -14,15 +14,14 @@
  * limitations under the License.
  */
 #include "tools/optimizer/fusion/tflite_lstm_cell_fusion.h"
-#include <algorithm>
 #include <memory>
+#include <algorithm>
 #include <functional>
 #include "ops/lstm.h"
 #include "ops/squeeze.h"
-#include "ops/tuple_get_item.h"
+#include "tools/converter/ops/ops_def.h"
 #include "src/common/utils.h"
-#include "src/param_value_lite.h"
-#include "schema/inner/model_generated.h"
+#include "tools/common/tensor_util.h"
 #include "utils/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "securec/include/securec.h"
@@ -41,46 +40,38 @@ const auto &p1 = std::placeholders::_1;
 constexpr float EPSILON = 1e-5;
 
 bool IsParameterNode(const BaseRef &n) { return utils::isa<ParameterPtr>(n); }
-
-bool IsOpType(const BaseRef &n, const PrimitivePtr &prim) {
-  if (utils::isa<AnfNodePtr>(n)) {
-    auto anf_node = utils::cast<AnfNodePtr>(n);
-    return CheckPrimitiveType(anf_node, prim);
-  }
-  return false;
-}
 }  // namespace
 
-STATUS TfliteLstmCellFusion::GetFloatScalarFromParamValueLite(const AnfNodePtr &param_value, float *v) const {
-  if (param_value == nullptr || v == nullptr) {
-    MS_LOG(ERROR) << "param_value or v is nullptr";
+STATUS TfliteLstmCellFusion::GetFloatScalarFromTensorInfo(const AnfNodePtr &tensor_info, float *v) {
+  if (tensor_info == nullptr || v == nullptr) {
+    MS_LOG(ERROR) << "tensor_info or v is nullptr";
     return RET_ERROR;
   }
-  if (!utils::isa<ParameterPtr>(param_value)) {
-    MS_LOG(DEBUG) << "param_value is not ParamValueLitePtr";
+  if (!utils::isa<ParameterPtr>(tensor_info)) {
+    MS_LOG(DEBUG) << "tensor_info is not tensor::TensorPtr";
     return RET_ERROR;
   }
-  auto param_ptr = utils::cast<ParameterPtr>(param_value);
+  auto param_ptr = utils::cast<ParameterPtr>(tensor_info);
   if (!param_ptr->has_default()) {
     MS_LOG(DEBUG) << "param not have default";
     return RET_ERROR;
   }
   auto default_param = param_ptr->default_param();
-  if (!utils::isa<ParamValueLitePtr>(default_param)) {
-    MS_LOG(DEBUG) << "param_value is not ParamValueLitePtr";
+  if (!utils::isa<tensor::TensorPtr>(default_param)) {
+    MS_LOG(DEBUG) << "tensor_info is not tensor::TensorPtr";
     return RET_ERROR;
   }
-  auto default_param_ptr = utils::cast<ParamValueLitePtr>(default_param);
-  auto tensor_shape = default_param_ptr->tensor_shape();
-  if (!(tensor_shape.size() == 0 || (tensor_shape.size() == 1 && tensor_shape[0] == 1))) {
+  auto default_param_ptr = utils::cast<tensor::TensorPtr>(default_param);
+  auto tensor_shape = default_param_ptr->shape();
+  if (!(tensor_shape.empty() || (tensor_shape.size() == 1 && tensor_shape[0] == 1))) {
     MS_LOG(DEBUG) << "default param is not scalar";
     return RET_ERROR;
   }
-  if (default_param_ptr->tensor_type() != kNumberTypeFloat32 && default_param_ptr->tensor_type() != kNumberTypeFloat) {
+  if (default_param_ptr->data_type() != kNumberTypeFloat32 && default_param_ptr->data_type() != kNumberTypeFloat) {
     MS_LOG(DEBUG) << "default param is not float";
     return RET_ERROR;
   }
-  *v = *(reinterpret_cast<float *>(default_param_ptr->tensor_addr()));
+  *v = *(reinterpret_cast<float *>(default_param_ptr->data_c()));
   return RET_OK;
 }
 
@@ -108,7 +99,7 @@ TfliteLstmCellFusion::TfliteLstmCellFusion(const std::string &name, bool multigr
   hidden_zoneout_new_ = std::make_shared<Var>();
 }
 
-AnfNodePtr TfliteLstmCellFusion::GetCondGraphPattern(const PrimitiveVarMapPtr &primitive_vars) const {
+AnfNodePtr TfliteLstmCellFusion::GetCondGraphPattern(const PrimitiveVarMapPtr &primitive_vars) {
   auto is_parameter1 = std::make_shared<CondVar>(IsParameterNode);
   auto is_parameter2 = std::make_shared<CondVar>(IsParameterNode);
   auto is_parameter3 = std::make_shared<CondVar>(IsParameterNode);
@@ -116,7 +107,7 @@ AnfNodePtr TfliteLstmCellFusion::GetCondGraphPattern(const PrimitiveVarMapPtr &p
   auto is_less1 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimLess));
   auto is_less2 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimLess));
   auto is_logical_and = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimLogicalAnd));
-  auto is_return = std::make_shared<CondVar>(std::bind(IsOpType, p1, kPrimReturn));
+  auto is_return = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimReturn));
   VectorRef less1_ref = VectorRef({is_less1, is_parameter1, is_parameter2});
   VectorRef less2_ref = VectorRef({is_less2, is_parameter3, is_parameter4});
   VectorRef logicaland_ref = VectorRef({is_logical_and, less1_ref, less2_ref});
@@ -174,11 +165,11 @@ AnfNodePtr TfliteLstmCellFusion::GetBodyGraphPattern(const PrimitiveVarMapPtr &p
 
   VectorRef set_item = VectorRef({std::make_shared<Var>("SetItem"), placeholders[3], placeholders[2], output});
 
-  auto is_make_tuple = std::make_shared<CondVar>(std::bind(IsOpType, p1, kPrimMakeTuple));
+  auto is_make_tuple = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimMakeTuple));
   std::vector<BaseRef> outputs = {is_make_tuple, add3, placeholders[1], add2, set_item, cell_output, hidden_output};
   outputs.insert(outputs.end(), placeholders.begin() + 6, placeholders.end());
   VectorRef make_tuple_node = VectorRef(outputs);
-  auto is_return = std::make_shared<CondVar>(std::bind(IsOpType, p1, kPrimReturn));
+  auto is_return = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimReturn));
   VectorRef return_node = VectorRef({is_return, make_tuple_node});
 
   VarPtr fg = std::make_shared<Var>("RootG");
@@ -208,16 +199,14 @@ EquivPtr TfliteLstmCellFusion::MatchGraph(const FuncGraphPtr &func_graph, const 
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(pattern != nullptr);
   auto return_node = func_graph->get_return();
-  PatternEngine pattern_engine(PatternEngine(std::make_shared<DefaultVisitor>(),
-                                             std::function<bool(const BaseRef &, const BaseRef &)>(AnfEqual),
-                                             std::function<bool(const BaseRef &, const BaseRef &)>(CNodeTypeEqual)));
+  PatternEngine pattern_engine(std::make_shared<Visitor>());
   auto empty_equiv = std::make_shared<Equiv>();
   EquivPtr equiv = pattern_engine.Match(pattern, return_node, *primitive_vars, empty_equiv);
   return equiv;
 }
 
 // make sure that only 3,4,5 output of while is referenced
-bool TfliteLstmCellFusion::CheckReferencedOutputs(const FuncGraphPtr &func_graph, const CNodePtr &while_cnode) const {
+bool TfliteLstmCellFusion::CheckReferencedOutputs(const FuncGraphPtr &func_graph, const CNodePtr &while_cnode) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(while_cnode != nullptr);
   auto manager = func_graph->manager();
@@ -278,16 +267,16 @@ bool TfliteLstmCellFusion::CheckBodyGraph(const FuncGraphPtr &func_graph, const 
   MS_ASSERT(hidden_zoneout_new_node != nullptr);
 
   float cell_old, cell_new, hidden_old, hidden_new;
-  if (GetFloatScalarFromParamValueLite(cell_zoneout_old_node, &cell_old) != RET_OK) {
+  if (GetFloatScalarFromTensorInfo(cell_zoneout_old_node, &cell_old) != RET_OK) {
     return false;
   }
-  if (GetFloatScalarFromParamValueLite(cell_zoneout_new_node, &cell_new) != RET_OK) {
+  if (GetFloatScalarFromTensorInfo(cell_zoneout_new_node, &cell_new) != RET_OK) {
     return false;
   }
-  if (GetFloatScalarFromParamValueLite(hidden_zoneout_old_node, &hidden_old) != RET_OK) {
+  if (GetFloatScalarFromTensorInfo(hidden_zoneout_old_node, &hidden_old) != RET_OK) {
     return false;
   }
-  if (GetFloatScalarFromParamValueLite(hidden_zoneout_new_node, &hidden_new) != RET_OK) {
+  if (GetFloatScalarFromTensorInfo(hidden_zoneout_new_node, &hidden_new) != RET_OK) {
     return false;
   }
   if (cell_old < 0.0f || cell_old > 1.0f || cell_new < 0.0f || cell_new > 1.0f) {
@@ -309,11 +298,11 @@ bool TfliteLstmCellFusion::CheckBodyGraph(const FuncGraphPtr &func_graph, const 
 }
 
 STATUS TfliteLstmCellFusion::GetConcatedParam(const std::vector<AnfNodePtr> &params, const ParameterPtr &new_param,
-                                              bool is_bias) const {
+                                              bool is_bias) {
   MS_ASSERT(new_param != nullptr);
   MS_ASSERT(params.size() == 4);
   std::vector<float *> data_ptrs;
-  std::vector<std::vector<int>> data_shapes;
+  std::vector<std::vector<int64_t>> data_shapes;
   for (auto &param : params) {
     if (!utils::isa<ParameterPtr>(param)) {
       MS_LOG(DEBUG) << "param is not Parameter node";
@@ -324,17 +313,17 @@ STATUS TfliteLstmCellFusion::GetConcatedParam(const std::vector<AnfNodePtr> &par
       MS_LOG(DEBUG) << "param not have default value";
       return RET_FAILED;
     }
-    if (!utils::isa<ParamValueLitePtr>(param_t->default_param())) {
-      MS_LOG(DEBUG) << "default value is not ParamValueLite";
+    if (!utils::isa<tensor::TensorPtr>(param_t->default_param())) {
+      MS_LOG(DEBUG) << "default value is not tensor::Tensor";
       return RET_FAILED;
     }
-    auto origin_tensor = std::dynamic_pointer_cast<ParamValueLite>(param_t->default_param());
-    if (origin_tensor->tensor_type() != kNumberTypeFloat32 && origin_tensor->tensor_type() != kNumberTypeFloat) {
+    auto origin_tensor = std::dynamic_pointer_cast<tensor::Tensor>(param_t->default_param());
+    if (origin_tensor->data_type() != kNumberTypeFloat32 && origin_tensor->data_type() != kNumberTypeFloat) {
       MS_LOG(DEBUG) << "origin_tensor is not float32 type";
       return RET_FAILED;
     }
-    auto data_ptr = reinterpret_cast<float *>(origin_tensor->tensor_addr());
-    auto data_shape = origin_tensor->tensor_shape();
+    auto data_ptr = reinterpret_cast<float *>(origin_tensor->data_c());
+    auto data_shape = origin_tensor->shape();
     data_ptrs.push_back(data_ptr);
     data_shapes.push_back(data_shape);
   }
@@ -345,13 +334,7 @@ STATUS TfliteLstmCellFusion::GetConcatedParam(const std::vector<AnfNodePtr> &par
       return RET_FAILED;
     }
   }
-  auto new_default = std::make_shared<ParamValueLite>();
-  if (new_default == nullptr) {
-    MS_LOG(ERROR) << "new_default is nullptr";
-    return RET_ERROR;
-  }
-  std::vector<int> new_shape;
-  float *tensor_data = nullptr;
+  std::vector<int64_t> new_shape;
   int step = 0;
   int data_size = 0;
   if (is_bias) {
@@ -361,23 +344,25 @@ STATUS TfliteLstmCellFusion::GetConcatedParam(const std::vector<AnfNodePtr> &par
     }
     step = data_shapes[0][0];
     data_size = 8 * step;
-    new_shape = std::vector<int>({1, data_size});
+    new_shape = std::vector<int64_t>({1, data_size});
 
   } else {
     if (data_shapes[0].size() != 2) {
       MS_LOG(ERROR) << "weight data shape error";
       return RET_ERROR;
     }
-    new_shape = std::vector<int>({1, data_shapes[0][0] * 4, data_shapes[0][1]});
+    new_shape = std::vector<int64_t>({1, data_shapes[0][0] * 4, data_shapes[0][1]});
     step = data_shapes[0][0] * data_shapes[0][1];
     data_size = 4 * step;
   }
 
-  tensor_data = new (std::nothrow) float[data_size];
-  if (tensor_data == nullptr) {
-    MS_LOG(ERROR) << "new data failed";
+  auto tensor_info = lite::CreateTensorInfo(nullptr, 0, new_shape, kNumberTypeFloat32);
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "create tensor info failed.";
     return RET_ERROR;
   }
+
+  auto tensor_data = static_cast<float *>(tensor_info->data_c());
   for (int i = 0; i < data_size; ++i) {  // bias are stored into first 4*hidden_size buffer, the rest is all 0
     tensor_data[i] = 0.0f;
   }
@@ -387,23 +372,16 @@ STATUS TfliteLstmCellFusion::GetConcatedParam(const std::vector<AnfNodePtr> &par
     auto ret = memcpy_s(tensor_data + i * step, step * sizeof(float), data_ptrs[i], source_len * sizeof(float));
     if (ret != EOK) {
       MS_LOG(ERROR) << "memcpy_s error";
-      delete[] tensor_data;
       return RET_ERROR;
     }
   }
-  new_default->set_tensor_shape(new_shape);
-  new_default->set_tensor_type(kNumberTypeFloat32);
-  new_default->set_format(schema::Format_NHWC);
-  new_default->SetTensorData(tensor_data, data_size * sizeof(float));
-  new_param->set_default_param(new_default);
 
-  std::vector<int64_t> shape_vector(new_shape.begin(), new_shape.end());
-  auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(kFloat32, shape_vector);
-  if (abstract_tensor == nullptr) {
-    MS_LOG(ERROR) << "abstract_tensor is nullptr";
+  auto status = lite::InitParameterFromTensorInfo(new_param, tensor_info);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "init parameter from tensor info failed";
     return RET_ERROR;
   }
-  new_param->set_abstract(abstract_tensor);
+
   return RET_OK;
 }
 
@@ -507,27 +485,26 @@ CNodePtr TfliteLstmCellFusion::CreateOutputGetItem(const FuncGraphPtr &func_grap
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(node != nullptr);
   MS_ASSERT(get_items != nullptr);
-  auto tuple_get_item_prim = std::make_shared<ops::TupleGetItem>();
+  auto tuple_get_item_prim = std::make_shared<lite::TupleGetItem>();
   auto get_item_value = NewValueNode(MakeValue<int>(item_index));
   if (tuple_get_item_prim == nullptr || get_item_value == nullptr) {
     MS_LOG(ERROR) << "NewValueNode is nullptr";
     return nullptr;
   }
   CNodePtr get_item_cnode = func_graph->NewCNode(tuple_get_item_prim, {node, get_item_value});
-  std::vector<int64_t> shape_vector;
-  auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(kFloat32, shape_vector);
-  if (abstract_tensor == nullptr) {
-    MS_LOG(ERROR) << "create abstract_tensor failed";
+  auto abstract = lite::CreateTensorAbstract({}, kNumberTypeFloat32);
+  if (abstract == nullptr) {
+    MS_LOG(ERROR) << "Create tensor abstarct failed";
     return nullptr;
   }
-  get_item_cnode->set_abstract(abstract_tensor);
+  get_item_cnode->set_abstract(abstract);
   get_item_cnode->set_fullname_with_scope(node->fullname_with_scope() + "_output_getitem_" +
                                           std::to_string(item_index));
   return get_item_cnode;
 }
 
 STATUS TfliteLstmCellFusion::AdjustOtherGetItems(const FuncGraphPtr &func_graph, const CNodePtr &while_cnode,
-                                                 const CNodePtr &lstm_cnode, const CNodePtr &output_get_item) const {
+                                                 const CNodePtr &lstm_cnode, const CNodePtr &output_get_item) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(while_cnode != nullptr);
   auto manager = func_graph->manager();
@@ -593,13 +570,12 @@ STATUS TfliteLstmCellFusion::SetAbstractTuple(const CNodePtr &cnode, const int o
   MS_ASSERT(cnode != nullptr);
   AbstractBasePtrList abstract_list;
   for (int i = 0; i < output_num; ++i) {
-    std::vector<int64_t> shape_vector;
-    auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(kFloat32, shape_vector);
-    if (abstract_tensor == nullptr) {
-      MS_LOG(ERROR) << "create abstract_tensor failed";
+    auto abstract = lite::CreateTensorAbstract({}, kNumberTypeFloat32);
+    if (abstract == nullptr) {
+      MS_LOG(ERROR) << "Create tensor abstarct failed";
       return RET_ERROR;
     }
-    abstract_list.emplace_back(abstract_tensor);
+    abstract_list.emplace_back(abstract);
   }
   auto abstract_tuple = std::make_shared<abstract::AbstractTuple>(abstract_list);
   if (abstract_tuple == nullptr) {
@@ -611,7 +587,7 @@ STATUS TfliteLstmCellFusion::SetAbstractTuple(const CNodePtr &cnode, const int o
 }
 
 CNodePtr TfliteLstmCellFusion::CreateSqueezeNode(const FuncGraphPtr &func_graph, const CNodePtr &input_node,
-                                                 const std::vector<int> &axis) const {
+                                                 const std::vector<int> &axis) {
   MS_ASSERT(func_graph != nullptr);
   auto squeeze_prim = std::make_shared<ops::Squeeze>();
   std::vector<int64_t> axis_vec;

@@ -16,6 +16,10 @@
         - [分布式训练](#分布式训练)
     - [评估过程](#评估过程)
         - [评估](#评估)
+    - [推理过程](#推理过程)
+        - [导出MindIR](#导出mindir)
+        - [在Ascend310执行推理](#在ascend310执行推理)
+        - [结果](#结果)
 - [模型描述](#模型描述)
     - [性能](#性能)
         - [评估性能](#评估性能)
@@ -43,7 +47,7 @@ FM和深度学习部分拥有相同的输入原样特征向量，让DeepFM能从
 ## 环境要求
 
 - 硬件（Ascend或GPU）
-    - 使用Ascend或GPU处理器准备硬件环境。如需试用昇腾处理器，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei.com，申请通过后，即可获得资源。
+    - 使用Ascend或GPU处理器准备硬件环境。
 - 框架
     - [MindSpore](https://www.mindspore.cn/install)
 - 如需查看详情，请参见如下资源：
@@ -53,6 +57,18 @@ FM和深度学习部分拥有相同的输入原样特征向量，让DeepFM能从
 ## 快速入门
 
 通过官方网站安装MindSpore后，您可以按照如下步骤进行训练和评估：
+
+- 数据集预处理
+  '''bash
+  #下载数据集
+  #请参考[1]获得下载链接
+  mkdir -p data/origin_data && cd data/origin_data
+  wget DATA_LINK
+  tar -zxvf dac.tar.gz
+
+  #数据集预处理脚步执行
+  python src/preprocess_data.py  --data_path=./data/ --dense_dim=13 --slot_dim=26 --threshold=100 --train_line_count=45840617 --skip_id_convert=0
+  '''
 
 - Ascend处理器环境运行
 
@@ -239,6 +255,37 @@ FM和深度学习部分拥有相同的输入原样特征向量，让DeepFM能从
 - 在GPU运行时评估数据集
   待运行。
 
+## 推理过程
+
+### [导出MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+参数ckpt_file为必填项，
+`EXPORT_FORMAT` 必须在 ["AIR", "MINDIR"]中选择。
+
+### 在Ascend310执行推理
+
+在执行推理前，mindir文件必须通过`export.py`脚本导出。以下展示了使用minir模型执行推理的示例。
+
+```shell
+# Ascend310 推理
+bash run_infer_310.sh [MINDIR_PATH] [DATASET_PATH] [NEED_PREPROCESS] [DEVICE_ID]
+```
+
+- `NEED_PREPROCESS` 表示数据是否需要预处理，取值范围为 'y' 或者 'n'。
+- `DEVICE_ID` 可选，默认值为0。
+
+### 结果
+
+推理结果保存在脚本执行的当前路径，你可以在acc.log中看到以下精度计算结果。
+
+```bash
+auc : 0.8057789065281104
+```
+
 ## 模型描述
 
 ## 性能
@@ -248,7 +295,7 @@ FM和深度学习部分拥有相同的输入原样特征向量，让DeepFM能从
 | 参数                    | Ascend                                                      | GPU                    |
 | -------------------------- | ----------------------------------------------------------- | ---------------------- |
 | 模型版本              | DeepFM                                                      | 待运行                  |
-| 资源                   | Ascend 910;CPU 2.60GHz,192核；内存：755G              | 待运行                  |
+| 资源                   |Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8             | 待运行                  |
 | 上传日期              | 2020-05-17                                 | 待运行                 |
 | MindSpore版本          | 0.3.0-alpha                                                 | 待运行                  |
 | 数据集                    | [1]                                                         | 待运行                 |
@@ -268,7 +315,7 @@ FM和深度学习部分拥有相同的输入原样特征向量，让DeepFM能从
 | 参数          | Ascend                      | GPU                         |
 | ------------------- | --------------------------- | --------------------------- |
 | 模型版本       | DeepFM                      | 待运行                       |
-| 资源            | Ascend 910                  | 待运行                       |
+| 资源            | Ascend 910；系统 Euler2.8                  | 待运行                       |
 | 上传日期       | 2020-05-27 | 待运行                       |
 | MindSpore版本   | 0.3.0-alpha                 | 待运行                       |
 | 数据集             | [1]                         | 待运行                       |

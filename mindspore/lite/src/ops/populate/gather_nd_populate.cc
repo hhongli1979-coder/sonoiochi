@@ -15,23 +15,25 @@
  */
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/gatherNd_fp32.h"
+using mindspore::schema::PrimitiveType_GatherNd;
 
 namespace mindspore {
 namespace lite {
-namespace {
 OpParameter *PopulateGatherNdParameter(const void *prim) {
-  GatherNdParameter *gather_nd_param = reinterpret_cast<GatherNdParameter *>(malloc(sizeof(GatherNdParameter)));
-  if (gather_nd_param == nullptr) {
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
+
+  auto *param = reinterpret_cast<GatherNdParameter *>(malloc(sizeof(GatherNdParameter)));
+  if (param == nullptr) {
     MS_LOG(ERROR) << "malloc GatherNdParameter failed.";
     return nullptr;
   }
-  memset(gather_nd_param, 0, sizeof(GatherNdParameter));
-  auto primitive = static_cast<const schema::Primitive *>(prim);
-  gather_nd_param->op_parameter_.type_ = primitive->value_type();
-  return reinterpret_cast<OpParameter *>(gather_nd_param);
-}
-}  // namespace
+  memset(param, 0, sizeof(GatherNdParameter));
 
-Registry g_gatherNdParameterRegistry(schema::PrimitiveType_GatherNd, PopulateGatherNdParameter, SCHEMA_CUR);
+  param->op_parameter_.type_ = primitive->value_type();
+  return reinterpret_cast<OpParameter *>(param);
+}
+
+REG_POPULATE(PrimitiveType_GatherNd, PopulateGatherNdParameter, SCHEMA_CUR)
 }  // namespace lite
 }  // namespace mindspore

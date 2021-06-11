@@ -19,12 +19,12 @@
 #include "coder/opcoders/parallel.h"
 
 namespace mindspore::lite::micro {
-
 OperatorCoder::~OperatorCoder() {
   node_ = nullptr;
   if (parameter_ != nullptr) {
     free(parameter_);
   }
+  parameter_ = nullptr;
 }
 
 const std::vector<Tensor *> OperatorCoder::input_tensors() const { return input_tensors_; }

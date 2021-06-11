@@ -37,7 +37,7 @@
 #include "minddata/dataset/engine/datasetops/take_op.h"
 #include "minddata/dataset/engine/ir/cache/dataset_cache.h"
 #include "minddata/dataset/engine/ir/datasetops/source/samplers/samplers_ir.h"
-#include "minddata/dataset/include/datasets.h"
+#include "minddata/dataset/include/dataset/datasets.h"
 #include "minddata/dataset/util/path.h"
 #include "minddata/dataset/util/status.h"
 
@@ -92,7 +92,7 @@ constexpr char kTFRecordNode[] = "TFRecordDataset";
 constexpr char kVOCNode[] = "VOCDataset";
 
 Status AddShuffleOp(int64_t num_files, int64_t num_devices, int64_t num_rows, int64_t total_rows,
-                    int32_t connector_que_size, int32_t rows_per_buffer, std::shared_ptr<DatasetOp> *shuffle_op);
+                    int32_t connector_que_size, std::shared_ptr<DatasetOp> *shuffle_op);
 
 // Helper function to validate dataset files parameter
 Status ValidateDatasetFilesParam(const std::string &dataset_name, const std::vector<std::string> &dataset_files);
@@ -237,7 +237,7 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   /// \return True if this node is not a data source node
   const bool IsNotADataSource() const { return (mappable_ == kNotADataSource); }
 
-  /// \brief Check if this node is a descendant of an operator with cache. Currently used in leaf nodes
+  /// \brief Check if this node is a descendant of an operator with cache.
   /// \return True if a cache-enabled operator is an ancestor of this node
   const bool IsDescendantOfCache() const { return descendant_of_cache_; }
 
@@ -247,7 +247,7 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
     return node != nullptr && node->parent_ == nullptr && node->Children().empty();
   }
 
-  /// \brief Mark to indicate this node is a descendant of an operator with cache. Currently used in leaf nodes
+  /// \brief Mark to indicate this node is a descendant of an operator with cache.
   void HasCacheAbove() { descendant_of_cache_ = true; }
 
   /// \brief Getter of the number of workers
@@ -323,7 +323,6 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   std::shared_ptr<DatasetCache> cache_;
   int64_t dataset_size_;
   int32_t num_workers_;
-  int32_t rows_per_buffer_;
   int32_t connector_que_size_;
   int32_t worker_connector_size_;
   int32_t total_repeats_;  // Number of times required to run this operator
@@ -336,7 +335,8 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   enum DataSource { kNotADataSource = 0, kNonMappableSource = 1, kMappableSource = 2 };
   enum DataSource mappable_;
   bool nary_op_;  // an indicator of whether the current node supports multiple children, true for concat/zip node
-  bool descendant_of_cache_;
+  bool descendant_of_cache_;  // an indicator of whether the current node is a descendant of cache.
+                              // Initially set to false, will set to true by the optimizer when conditions are met.
 };
 
 // MappableSourceNode represents the leaf nodes that can be randomly accessed with indexes.

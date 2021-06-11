@@ -44,7 +44,7 @@ void BatchNorm::set_format(const Format &format) {
 }
 
 void BatchNorm::set_momentum(const float momentun) {
-  CheckAndConvertUtils::CheckInRange<int64_t>(kMomentum, momentun, kIncludeBoth, {0.0, 1.0}, this->name());
+  CheckAndConvertUtils::CheckInRange<int64_t>(kMomentum, SizeToLong(momentun), kIncludeBoth, {0.0, 1.0}, this->name());
   this->AddAttr(kMomentum, MakeValue(momentun));
 }
 
@@ -72,61 +72,60 @@ AbstractBasePtr BatchNormInfer(const abstract::AnalysisEnginePtr &, const Primit
                                const std::vector<AbstractBasePtr> &input_args) {
   // Infer shape
   MS_EXCEPTION_IF_NULL(primitive);
-  auto batch_prim = primitive->cast<PrimBatchNormPtr>();
-  MS_EXCEPTION_IF_NULL(batch_prim);
-  auto prim_name = batch_prim->name();
-  CheckAndConvertUtils::CheckInteger("batch_norm_infer", input_args.size(), kEqual, 5, prim_name);
+  auto prim_name = primitive->name();
+  CheckAndConvertUtils::CheckInteger("batch_norm_infer", SizeToLong(input_args.size()), kEqual, 5, prim_name);
 
-  auto input_x = CheckAndConvertUtils::ConvertShapePtrToShape("input_x", input_args[0]->BuildShape(), prim_name);
-  if (batch_prim->get_format() == NHWC) {
+  auto input_x = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  auto format = Format(GetValue<int64_t>(primitive->GetAttr(kFormat)));
+  if (format == NHWC) {
     input_x = {input_x[0], input_x[3], input_x[1], input_x[2]};
   }
-  auto scale = CheckAndConvertUtils::ConvertShapePtrToShape("scale", input_args[1]->BuildShape(), prim_name);
-  auto bias = CheckAndConvertUtils::ConvertShapePtrToShape("bias", input_args[2]->BuildShape(), prim_name);
-  auto mean = CheckAndConvertUtils::ConvertShapePtrToShape("mean", input_args[3]->BuildShape(), prim_name);
-  auto variance = CheckAndConvertUtils::ConvertShapePtrToShape("variance", input_args[4]->BuildShape(), prim_name);
+  auto scale = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
+  auto bias = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[2]->BuildShape())[kShape];
+  auto mean = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[3]->BuildShape())[kShape];
+  auto variance = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[4]->BuildShape())[kShape];
 
   std::vector<int64_t> input_shape_norm;
-  if (batch_prim->get_format() == NCHW) {
-    input_shape_norm =
-      CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->GetShapeTrack(), prim_name);
+  if (format == NCHW) {
+    input_shape_norm = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
   } else {
     input_shape_norm.push_back(input_x[0]);
     input_shape_norm.push_back(input_x[3]);
     input_shape_norm.push_back(input_x[1]);
     input_shape_norm.push_back(input_x[2]);
   }
-  CheckAndConvertUtils::CheckInteger("scale rank", scale.size(), kEqual, 1, prim_name);
+  CheckAndConvertUtils::CheckInteger("scale rank", SizeToLong(scale.size()), kEqual, 1, prim_name);
   CheckAndConvertUtils::Check("scale shape", scale, kEqual, "bias shape", bias, prim_name, TypeError);
   CheckAndConvertUtils::Check("scale shape[0]", scale[0], kEqual, "input_x channel", input_shape_norm[1], prim_name,
                               TypeError);
-  if (!batch_prim->get_is_training()) {
-    CheckAndConvertUtils::CheckInteger("mean rank", mean.size(), kEqual, 1, prim_name);
+
+  if (!GetValue<bool>(primitive->GetAttr(kIsTraining))) {
+    CheckAndConvertUtils::CheckInteger("mean rank", SizeToLong(mean.size()), kEqual, 1, prim_name);
     CheckAndConvertUtils::Check("mean shape", mean, kEqual, "variance shape", variance, prim_name, TypeError);
     CheckAndConvertUtils::Check("mean shape", mean, kEqual, "scale shape", scale, prim_name, TypeError);
   }
 
   // Infer type
-  auto input_x_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
   auto scale_type = input_args[1]->BuildType()->cast<TensorTypePtr>()->element();
   auto bias_type = input_args[2]->BuildType()->cast<TensorTypePtr>()->element();
 
-  const std::set<TypeId> valid_types = {kNumberTypeFloat16, kNumberTypeFloat32};
-  CheckAndConvertUtils::CheckTensorTypeValid("input_x", input_args[0]->BuildType(), valid_types, prim_name);
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  auto input_x_type =
+    CheckAndConvertUtils::CheckTensorTypeValid("input_x", input_args[0]->BuildType(), valid_types, prim_name);
   std::map<std::string, TypePtr> args;
   args.emplace("scale", input_args[1]->BuildType());
   args.emplace("bias", input_args[2]->BuildType());
-  CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim_name);
   std::map<std::string, TypePtr> args_moving;
   args_moving.emplace("scale", input_args[2]->BuildType());
   args_moving.emplace("bias", input_args[3]->BuildType());
-  CheckAndConvertUtils::CheckTensorTypeSame(args_moving, valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(args_moving, valid_types, prim_name);
 
   auto output0 = std::make_shared<abstract::AbstractTensor>(input_x_type, input_x);
   auto output1 = std::make_shared<abstract::AbstractTensor>(scale_type, scale);
   auto output2 = std::make_shared<abstract::AbstractTensor>(bias_type, scale);
   auto output3 = std::make_shared<abstract::AbstractTensor>(input_x_type, scale);
-  if (batch_prim->get_format() == NHWC) {
+  if (format == NHWC) {
     output2 = std::make_shared<abstract::AbstractTensor>(scale_type, scale);
     output3 = std::make_shared<abstract::AbstractTensor>(bias_type, scale);
     output1 = std::make_shared<abstract::AbstractTensor>(input_x_type, scale);

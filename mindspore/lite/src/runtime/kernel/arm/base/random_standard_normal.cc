@@ -26,7 +26,6 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_RandomStandardNormal;
 
 namespace mindspore::kernel {
-
 int RandomStandardNormalCPUKernel::Init() { return RET_OK; }
 
 int RandomStandardNormalCPUKernel::ReSize() { return RET_OK; }
@@ -40,7 +39,7 @@ int RandomStandardNormalCPUKernel::Run() {
   } else {
     random_seed = static_cast<size_t>(clock());
   }
-  std::default_random_engine engine{random_seed};
+  std::default_random_engine engine{static_cast<unsigned int>(random_seed)};
   std::normal_distribution<double> nums(0, 1.0);
   auto all_data_nums = out_tensors_[0]->ElementsNum();
   auto out_data = out_tensors_[0]->data_c();
@@ -51,6 +50,5 @@ int RandomStandardNormalCPUKernel::Run() {
   }
   return RET_OK;
 }
-
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_RandomStandardNormal, LiteKernelCreator<RandomStandardNormalCPUKernel>)
 }  // namespace mindspore::kernel

@@ -13,15 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <iostream>
 #include <string>
 #include <vector>
 #include "common/common_test.h"
 #include "include/api/types.h"
-#include "minddata/dataset/include/execute.h"
-#include "minddata/dataset/include/transforms.h"
-#include "minddata/dataset/include/vision.h"
+#include "minddata/dataset/include/dataset/execute.h"
+#include "minddata/dataset/include/dataset/transforms.h"
+#include "minddata/dataset/include/dataset/vision.h"
 #ifdef ENABLE_ACL
-#include "minddata/dataset/include/vision_ascend.h"
+#include "minddata/dataset/include/dataset/vision_ascend.h"
 #endif
 #include "minddata/dataset/kernels/tensor_op.h"
 #include "include/api/model.h"
@@ -37,11 +38,35 @@ class TestDE : public ST::Common {
   TestDE() {}
 };
 
+mindspore::MSTensor ReadFileToTensor(const std::string &file) {
+  if (file.empty()) {
+    std::cout << "[ERROR]Pointer file is nullptr, return an empty Tensor." << std::endl;
+    return mindspore::MSTensor();
+  }
+  std::ifstream ifs(file);
+  if (!ifs.good()) {
+    std::cout << "[ERROR]File: " << file << " does not exist, return an empty Tensor." << std::endl;
+    return mindspore::MSTensor();
+  }
+  if (!ifs.is_open()) {
+    std::cout << "[ERROR]File: " << file << "open failed, return an empty Tensor." << std::endl;
+    return mindspore::MSTensor();
+  }
+
+  ifs.seekg(0, std::ios::end);
+  size_t size = ifs.tellg();
+  mindspore::MSTensor buf("file", mindspore::DataType::kNumberTypeUInt8, {static_cast<int64_t>(size)}, nullptr, size);
+
+  ifs.seekg(0, std::ios::beg);
+  ifs.read(reinterpret_cast<char *>(buf.MutableData()), size);
+  ifs.close();
+
+  return buf;
+}
+
 TEST_F(TestDE, TestResNetPreprocess) {
   // Read images
-  std::shared_ptr<mindspore::dataset::Tensor> de_tensor;
-  mindspore::dataset::Tensor::CreateFromFile("./data/dataset/apple.jpg", &de_tensor);
-  auto image = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_tensor));
+  auto image = ReadFileToTensor("./data/dataset/apple.jpg");
 
   // Define transform operations
   std::shared_ptr<TensorTransform> decode(new vision::Decode());
@@ -66,19 +91,30 @@ TEST_F(TestDE, TestResNetPreprocess) {
 TEST_F(TestDE, TestDvpp) {
 #ifdef ENABLE_ACL
   // Read images from target directory
+
+  /* Old internal method, we deprecate it
   std::shared_ptr<mindspore::dataset::Tensor> de_tensor;
   Status rc = mindspore::dataset::Tensor::CreateFromFile("./data/dataset/apple.jpg", &de_tensor);
   ASSERT_TRUE(rc.IsOk());
   auto image = MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_tensor));
+  */
+  auto context = ContextAutoSet();
+  ASSERT_TRUE(context != nullptr);
+  ASSERT_TRUE(context->MutableDeviceInfo().size() == 1);
+  auto ascend310_info = context->MutableDeviceInfo()[0]->Cast<Ascend310DeviceInfo>();
+  ASSERT_TRUE(ascend310_info != nullptr);
+  auto device_id = ascend310_info->GetDeviceID();
+
+  auto image = ReadFileToTensor("./data/dataset/apple.jpg");
 
   // Define dvpp transform
   std::vector<uint32_t> crop_paras = {224, 224};
   std::vector<uint32_t> resize_paras = {256, 256};
   std::shared_ptr<TensorTransform> decode_resize_crop(new vision::DvppDecodeResizeCropJpeg(crop_paras, resize_paras));
-  mindspore::dataset::Execute Transform(decode_resize_crop, MapTargetDevice::kAscend310);
+  mindspore::dataset::Execute Transform(decode_resize_crop, MapTargetDevice::kAscend310, device_id);
 
   // Apply transform on images
-  rc = Transform(image, &image);
+  Status rc = Transform(image, &image);
   std::string aipp_cfg = Transform.AippCfgGenerator();
   ASSERT_EQ(aipp_cfg, "./aipp.cfg");
 
@@ -115,11 +151,15 @@ TEST_F(TestDE, TestDvpp) {
 
 TEST_F(TestDE, TestDvppSinkMode) {
 #ifdef ENABLE_ACL
+  auto context = ContextAutoSet();
+  ASSERT_TRUE(context != nullptr);
+  ASSERT_TRUE(context->MutableDeviceInfo().size() == 1);
+  auto ascend310_info = context->MutableDeviceInfo()[0]->Cast<Ascend310DeviceInfo>();
+  ASSERT_TRUE(ascend310_info != nullptr);
+  auto device_id = ascend310_info->GetDeviceID();
+
   // Read images from target directory
-  std::shared_ptr<mindspore::dataset::Tensor> de_tensor;
-  Status rc = mindspore::dataset::Tensor::CreateFromFile("./data/dataset/apple.jpg", &de_tensor);
-  ASSERT_TRUE(rc.IsOk());
-  auto image = MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_tensor));
+  auto image = ReadFileToTensor("./data/dataset/apple.jpg");
 
   // Define dvpp transform
   std::vector<int32_t> crop_paras = {224, 224};
@@ -128,10 +168,10 @@ TEST_F(TestDE, TestDvppSinkMode) {
   std::shared_ptr<TensorTransform> resize(new vision::Resize(resize_paras));
   std::shared_ptr<TensorTransform> centercrop(new vision::CenterCrop(crop_paras));
   std::vector<std::shared_ptr<TensorTransform>> trans_list = {decode, resize, centercrop};
-  mindspore::dataset::Execute Transform(trans_list, MapTargetDevice::kAscend310);
+  mindspore::dataset::Execute Transform(trans_list, MapTargetDevice::kAscend310, device_id);
 
   // Apply transform on images
-  rc = Transform(image, &image);
+  Status rc = Transform(image, &image);
 
   // Check image info
   ASSERT_TRUE(rc.IsOk());
@@ -159,10 +199,14 @@ TEST_F(TestDE, TestDvppSinkMode) {
 
 TEST_F(TestDE, TestDvppDecodeResizeCropNormalize) {
 #ifdef ENABLE_ACL
-  std::shared_ptr<mindspore::dataset::Tensor> de_tensor;
-  Status rc = mindspore::dataset::Tensor::CreateFromFile("./data/dataset/apple.jpg", &de_tensor);
-  ASSERT_TRUE(rc.IsOk());
-  auto image = MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_tensor));
+  auto context = ContextAutoSet();
+  ASSERT_TRUE(context != nullptr);
+  ASSERT_TRUE(context->MutableDeviceInfo().size() == 1);
+  auto ascend310_info = context->MutableDeviceInfo()[0]->Cast<Ascend310DeviceInfo>();
+  ASSERT_TRUE(ascend310_info != nullptr);
+  auto device_id = ascend310_info->GetDeviceID();
+
+  auto image = ReadFileToTensor("./data/dataset/apple.jpg");
 
   // Define dvpp transform
   std::vector<int32_t> crop_paras = {416};
@@ -176,13 +220,13 @@ TEST_F(TestDE, TestDvppDecodeResizeCropNormalize) {
   std::shared_ptr<TensorTransform> normalize(new vision::Normalize(mean, std));
 
   std::vector<std::shared_ptr<TensorTransform>> trans_list = {decode, resize, centercrop, normalize};
-  mindspore::dataset::Execute Transform(trans_list, MapTargetDevice::kAscend310);
+  mindspore::dataset::Execute Transform(trans_list, MapTargetDevice::kAscend310, device_id);
 
   std::string aipp_cfg = Transform.AippCfgGenerator();
   ASSERT_EQ(aipp_cfg, "./aipp.cfg");
 
   // Apply transform on images
-  rc = Transform(image, &image);
+  Status rc = Transform(image, &image);
 
   // Check image info
   ASSERT_TRUE(rc.IsOk());

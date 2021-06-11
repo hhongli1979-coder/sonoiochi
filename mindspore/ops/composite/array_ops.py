@@ -15,6 +15,7 @@
 """array Operations."""
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.common import dtype as mstype
+from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from mindspore.ops.primitive import constexpr
@@ -104,6 +105,8 @@ def repeat_elements(x, rep, axis=0):
 
     return x_rep
 
+tensor_operator_registry.register('repeat_elements', repeat_elements)
+
 
 @constexpr
 def _check_sequence_mask_input_len(input_shape):
@@ -134,6 +137,11 @@ def sequence_mask(lengths, maxlen=None):
 
     Outputs:
         One mask tensor of shape lengths.shape + (maxlen,).
+
+    Raises:
+        TypeError: If `lengths` is not a Tensor.
+        TypeError: If `maxlen` is not an int.
+        TypeError: If dtype of `lengths` is neither int32 nor int64.
 
     Supported Platforms:
         ``GPU``

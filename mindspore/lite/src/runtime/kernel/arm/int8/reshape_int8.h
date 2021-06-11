@@ -18,19 +18,18 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_RESHAPE_INT8_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "include/context.h"
 #include "nnacl/reshape_parameter.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::InnerContext;
 
 namespace mindspore::kernel {
-class ReshapeInt8CPUKernel : public LiteKernel {
+class ReshapeInt8CPUKernel : public InnerKernel {
  public:
   ReshapeInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                        const std::vector<lite::Tensor *> &outputs, const InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx) {
+      : InnerKernel(parameter, inputs, outputs, ctx) {
     reshape_param_ = reinterpret_cast<ReshapeParameter *>(op_parameter_);
   }
   ~ReshapeInt8CPUKernel() = default;
@@ -48,7 +47,7 @@ class ReshapeInt8CPUKernel : public LiteKernel {
   ReshapeParameter *reshape_param_ = nullptr;
 };
 
-int ReshapeInt8Run(void *cdata, int task_id);
+int ReshapeInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_RESHAPE_INT8_H_

@@ -17,18 +17,18 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_REVERSE_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "include/context.h"
 
 using mindspore::lite::InnerContext;
 
 namespace mindspore::kernel {
-class ReverseCPUKernel : public LiteKernel {
+class ReverseCPUKernel : public InnerKernel {
  public:
   ReverseCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                    const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx) {}
-  ~ReverseCPUKernel() {
+      : InnerKernel(parameter, inputs, outputs, ctx) {}
+  ~ReverseCPUKernel() override {
     if (tmp_ != nullptr) {
       free(tmp_);
       tmp_ = nullptr;
@@ -42,6 +42,7 @@ class ReverseCPUKernel : public LiteKernel {
   int DoReverse(int task_id);
 
  private:
+  void UpdateAxisInfo();
   int thread_sz_count_ = 0;
   int thread_sz_stride_ = 0;
   int data_size_ = 0;

@@ -69,18 +69,21 @@ class BaseCpu {
   BaseCpu();
   ~BaseCpu() = default;
   // Collect CPU information
-  virtual Status Collect(ExecutionTree *tree) = 0;
+  virtual Status Collect(const ExecutionTree *tree) = 0;
   virtual Status SaveToFile(const std::string &file_path) = 0;
+  virtual Status Analyze(std::string *name, double *utilization, std::string *extra_message) = 0;
+  // Get the total CPU time of device
+  Status GetTotalCpuTime(uint64_t *total_stat);
 
  protected:
   std::vector<CpuUtil> cpu_util_;
   CpuStat pre_cpu_stat_;
   static bool fetched_all_process_shared;
   static std::unordered_map<int32_t, std::vector<pid_t>> op_process_shared;
-  bool fetched_all_process = false;
-  bool pre_fetched_state = false;
+  bool fetched_all_process;
+  bool pre_fetched_state;
   std::unordered_map<int32_t, std::vector<pid_t>> op_process;
-  int32_t cpu_processor_num;
+  int32_t cpu_processor_num_;
 };
 
 // Collect device CPU information
@@ -88,8 +91,9 @@ class DeviceCpu : public BaseCpu {
  public:
   DeviceCpu() : pre_running_process_(0), pre_context_switch_count_(0), first_collect_(true) {}
   ~DeviceCpu() = default;
-  Status Collect(ExecutionTree *tree) override;
+  Status Collect(const ExecutionTree *tree) override;
   Status SaveToFile(const std::string &file_path) override;
+  Status Analyze(std::string *name, double *utilization, std::string *extra_message) override;
 
  private:
   // Get CPU information, include use/sys/idle/io utilization
@@ -111,18 +115,20 @@ class DeviceCpu : public BaseCpu {
 // Collect operator CPU information
 class OperatorCpu : public BaseCpu {
  public:
-  OperatorCpu() : first_collect_(true) {}
+  OperatorCpu() : first_collect_(true), pre_total_stat_(0), id_count_(0) {}
   ~OperatorCpu() = default;
-  Status Collect(ExecutionTree *tree) override;
+  Status Collect(const ExecutionTree *tree) override;
   Status SaveToFile(const std::string &file_path) override;
+  // Analyze will output the name of the metric, the avg utiliization of highest
+  // object within the class and any extra message that would be useful for the user.
+  // The Higher level CPUSampling class will combine information from different classes
+  // to decide if warning should be output.
+  Status Analyze(std::string *name, double *utilization, std::string *extra_message) override;
 
  private:
   // Get cpu information, include use/sys/idle/io utilization
   Status ParseCpuInfo(int32_t op_id, int64_t thread_id,
                       std::unordered_map<int32_t, std::unordered_map<int64_t, CpuOpStat>> *op_stat);
-
-  // Get the total CPU time of device
-  Status GetTotalCpuTime(uint64_t *total_stat);
 
   // Store the CPU utilization of each operator
   std::vector<std::vector<CpuOpUtil>> cpu_op_util_;
@@ -131,25 +137,25 @@ class OperatorCpu : public BaseCpu {
 
   // Store the id and its corresponding threads.
   std::unordered_map<int32_t, std::vector<pid_t>> op_thread;
+  std::unordered_map<int32_t, std::string> op_name;
+  std::unordered_map<int32_t, int32_t> op_parallel_workers;
   std::unordered_map<int32_t, std::unordered_map<int64_t, CpuOpStat>> pre_op_stat_;
   uint64_t pre_total_stat_;
-  int32_t id_count = 0;
+  int32_t id_count_;
 };
 
 // Collect operator CPU information
 class ProcessCpu : public BaseCpu {
  public:
-  ProcessCpu() : first_collect_(true) {}
+  ProcessCpu() : first_collect_(true), pre_total_stat_(0) {}
   ~ProcessCpu() = default;
-  Status Collect(ExecutionTree *tree) override;
+  Status Collect(const ExecutionTree *tree) override;
   Status SaveToFile(const std::string &file_path) override;
+  Status Analyze(std::string *name, double *utilization, std::string *extra_message) override;
 
  private:
   // Get CPU information, include use/sys/idle/io utilization
   Status ParseCpuInfo();
-
-  // Get the total CPU time of device
-  Status GetTotalCpuTime(uint64_t *total_stat);
 
   bool first_collect_;
   std::vector<CpuProcessUtil> process_util_;
@@ -182,6 +188,9 @@ class CpuSampling : public Sampling {
 
   // Change file mode after save CPU data
   Status ChangeFileMode() override;
+
+  // Analyze sampling data and print message to log
+  Status Analyze() override;
 
  private:
   Status CollectTimeStamp();

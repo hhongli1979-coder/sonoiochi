@@ -69,6 +69,8 @@ void ParallelContext::Reset() {
   pipeline_stage_split_num_ = 1;
   grad_accumulation_step_ = 1;
   communi_parallel_mode_ = ALL_GROUP_PARALLEL;
+  optimizer_weight_shard_size_ = -1;
+  optimizer_weight_shard_aggregated_save_ = false;
 }
 
 void ParallelContext::set_device_num(int64_t device_num) {
@@ -132,11 +134,27 @@ void ParallelContext::set_group_ckpt_save_file(const std::string &group_ckpt_sav
   group_ckpt_save_file_ = group_ckpt_save_file;
 }
 
-void ParallelContext::SetAllReduceFusionSplitIndices(const std::vector<uint32_t> indices, const std::string &group) {
-  all_reduce_fusion_split_indices_[group] = indices;
+void ParallelContext::set_optimizer_weight_shard_size(int64_t optimizer_weight_shard_size) {
+  optimizer_weight_shard_size_ = optimizer_weight_shard_size;
 }
 
-const std::vector<uint32_t> ParallelContext::GetAllReduceFusionSplitIndices(const std::string &group) const {
+void ParallelContext::set_optimizer_weight_shard_aggregated_save(bool optimizer_weight_shard_aggregated_save) {
+  optimizer_weight_shard_aggregated_save_ = optimizer_weight_shard_aggregated_save;
+}
+
+void ParallelContext::SetAllReduceFusionSplitIndices(const std::vector<uint32_t> &indices, const std::string &group) {
+  if (!group.empty() && group.find(TypeIdLabel(kNumberTypeFloat)) == std::string::npos &&
+      group.find(TypeIdLabel(kNumberTypeFloat16)) == std::string::npos &&
+      group.find(TypeIdLabel(kNumberTypeFloat32)) == std::string::npos) {
+    all_reduce_fusion_split_indices_[group + TypeIdLabel(kNumberTypeFloat)] = indices;
+    all_reduce_fusion_split_indices_[group + TypeIdLabel(kNumberTypeFloat16)] = indices;
+    all_reduce_fusion_split_indices_[group + TypeIdLabel(kNumberTypeFloat32)] = indices;
+  } else {
+    all_reduce_fusion_split_indices_[group] = indices;
+  }
+}
+
+std::vector<uint32_t> ParallelContext::GetAllReduceFusionSplitIndices(const std::string &group) const {
   auto iter = all_reduce_fusion_split_indices_.find(group);
   if (iter != all_reduce_fusion_split_indices_.end()) {
     return iter->second;
@@ -144,11 +162,19 @@ const std::vector<uint32_t> ParallelContext::GetAllReduceFusionSplitIndices(cons
   return {};
 }
 
-void ParallelContext::SetAllReduceFusionSplitSizes(const std::vector<uint32_t> sizes, const std::string &group) {
-  all_reduce_fusion_split_sizes_[group] = sizes;
+void ParallelContext::SetAllReduceFusionSplitSizes(const std::vector<uint32_t> &sizes, const std::string &group) {
+  if (!group.empty() && group.find(TypeIdLabel(kNumberTypeFloat)) == std::string::npos &&
+      group.find(TypeIdLabel(kNumberTypeFloat16)) == std::string::npos &&
+      group.find(TypeIdLabel(kNumberTypeFloat32)) == std::string::npos) {
+    all_reduce_fusion_split_sizes_[group + TypeIdLabel(kNumberTypeFloat)] = sizes;
+    all_reduce_fusion_split_sizes_[group + TypeIdLabel(kNumberTypeFloat16)] = sizes;
+    all_reduce_fusion_split_sizes_[group + TypeIdLabel(kNumberTypeFloat32)] = sizes;
+  } else {
+    all_reduce_fusion_split_sizes_[group] = sizes;
+  }
 }
 
-const std::vector<uint32_t> ParallelContext::GetAllReduceFusionSplitSizes(const std::string &group) const {
+std::vector<uint32_t> ParallelContext::GetAllReduceFusionSplitSizes(const std::string &group) const {
   auto iter = all_reduce_fusion_split_sizes_.find(group);
   if (iter != all_reduce_fusion_split_sizes_.end()) {
     return iter->second;

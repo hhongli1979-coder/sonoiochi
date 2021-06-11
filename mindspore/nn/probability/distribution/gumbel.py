@@ -24,6 +24,7 @@ from .transformed_distribution import TransformedDistribution
 from ._utils.utils import check_distribution_name
 from ._utils.custom_ops import exp_generic, log_generic
 
+
 class Gumbel(TransformedDistribution):
     """
     Gumbel distribution.
@@ -52,13 +53,13 @@ class Gumbel(TransformedDistribution):
         >>> class Prob(nn.Cell):
         ...     def __init__(self):
         ...         super(Prob, self).__init__()
-        ...         self.gum = msd.Gumbel(np.array([0.0]), np.array([[1.0], [2.0]]), dtype=dtype.float32)
+        ...         self.gum = msd.Gumbel(np.array([0.0]), np.array([[1.0], [2.0]]), dtype=mindspore.float32)
         ...
         ...     def construct(self, x_):
         ...         return self.gum.prob(x_)
         >>> value = np.array([1.0, 2.0]).astype(np.float32)
         >>> pdf = Prob()
-        >>> output = pdf(Tensor(value, dtype=dtype.float32))
+        >>> output = pdf(Tensor(value, dtype=mindspore.float32))
     """
 
     def __init__(self,
@@ -121,14 +122,14 @@ class Gumbel(TransformedDistribution):
         return "Gumbel"
 
     def _get_dist_args(self, loc=None, scale=None):
-        if loc is not None:
-            self.checktensor(loc, 'loc')
-        else:
-            loc = self.loc
-        if scale is not None:
-            self.checktensor(scale, 'scale')
-        else:
+        if scale is None:
             scale = self.scale
+        else:
+            self.checktensor(scale, 'scale')
+        if loc is None:
+            loc = self.loc
+        else:
+            self.checktensor(loc, 'loc')
         return loc, scale
 
     def _mean(self):

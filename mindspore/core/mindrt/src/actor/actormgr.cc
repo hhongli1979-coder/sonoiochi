@@ -13,6 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <map>
+#include <list>
+#include <string>
+#include <memory>
+#include <utility>
 
 #include "actor/actormgr.h"
 #include "actor/actorpolicy.h"
@@ -82,7 +87,7 @@ void ActorMgr::TerminateAll() {
   // send terminal msg to all actors.
   for (auto actorIt = actorsWaiting.begin(); actorIt != actorsWaiting.end(); ++actorIt) {
     std::unique_ptr<MessageBase> msg(new (std::nothrow) MessageBase("Terminate", MessageBase::Type::KTERMINATE));
-    BUS_OOM_EXIT(msg);
+    MINDRT_OOM_EXIT(msg);
     (void)(*actorIt)->EnqueMessage(std::move(msg));
     (*actorIt)->SetRunningStatus(true);
   }
@@ -93,52 +98,59 @@ void ActorMgr::TerminateAll() {
   }
 }
 
-void ActorMgr::Initialize(int threadCount) { threadPool.AddThread(threadCount); }
-
 void ActorMgr::Finalize() {
   this->TerminateAll();
-  MS_LOG(INFO) << "litebus Actors finish exiting.";
+  MS_LOG(INFO) << "mindrt Actors finish exiting.";
 
   // stop all actor threads;
-  threadPool.Finalize();
-  MS_LOG(INFO) << "litebus Threads finish exiting.";
+  MS_LOG(INFO) << "mindrt Threads finish exiting.";
 
   // stop iomgr thread
   for (auto mgrIt = ioMgrs.begin(); mgrIt != ioMgrs.end(); ++mgrIt) {
     MS_LOG(INFO) << "finalize IOMgr=" << mgrIt->first.c_str();
     mgrIt->second->Finish();
   }
-
-  MS_LOG(INFO) << "litebus IOMGRS finish exiting.";
+  MS_LOG(INFO) << "mindrt IOMGRS finish exiting.";
 }
 
-ActorReference ActorMgr::GetActor(const AID &id) {
-  ActorReference result;
+ActorBase *ActorMgr::GetActor(const AID &id) {
+#ifndef MS_COMPILE_IOS
+  actorsMutex.lock_shared();
+#else
   actorsMutex.lock();
-  auto actorIt = actors.find(id.Name());
+#endif
+  const auto &actorIt = actors.find(id.Name());
   if (actorIt != actors.end()) {
-    result = actorIt->second;
+    auto &result = actorIt->second;
+#ifndef MS_COMPILE_IOS
+    actorsMutex.unlock_shared();
+#else
+    actorsMutex.unlock();
+#endif
+    return result.get();
   } else {
+#ifndef MS_COMPILE_IOS
+    actorsMutex.unlock_shared();
+#else
+    actorsMutex.unlock();
+#endif
     MS_LOG(DEBUG) << "can't find ACTOR with name=" << id.Name().c_str();
-    result = nullptr;
+    return nullptr;
   }
-  // find the
-  actorsMutex.unlock();
-  return result;
 }
-int ActorMgr::Send(const AID &to, std::unique_ptr<MessageBase> msg, bool remoteLink, bool isExactNotRemote) {
+
+int ActorMgr::Send(const AID &to, std::unique_ptr<MessageBase> &&msg, bool remoteLink, bool isExactNotRemote) {
   // The destination is local
   if (IsLocalAddres(to)) {
     auto actor = GetActor(to);
     if (actor != nullptr) {
-      if (to.GetProtocol() == BUS_UDP && msg->GetType() == MessageBase::Type::KMSG) {
+      if (to.GetProtocol() == MINDRT_UDP && msg->GetType() == MessageBase::Type::KMSG) {
         msg->type = MessageBase::Type::KUDP;
       }
       return actor->EnqueMessage(std::move(msg));
     } else {
       return ACTOR_NOT_FIND;
     }
-
   } else {
     // send to remote actor
     if (msg->GetType() != MessageBase::Type::KMSG) {
@@ -148,7 +160,7 @@ int ActorMgr::Send(const AID &to, std::unique_ptr<MessageBase> msg, bool remoteL
       // null
     }
     msg->SetTo(to);
-    auto io = ActorMgr::GetIOMgrRef(to);
+    auto &io = ActorMgr::GetIOMgrRef(to);
     if (io != nullptr) {
       return io->Send(std::move(msg), remoteLink, isExactNotRemote);
     } else {
@@ -165,7 +177,7 @@ AID ActorMgr::Spawn(ActorReference &actor, bool shareThread, bool start) {
   if (actors.find(actor->GetAID().Name()) != actors.end()) {
     actorsMutex.unlock();
     MS_LOG(ERROR) << "The actor's name conflicts,name:" << actor->GetAID().Name().c_str();
-    BUS_EXIT("Actor name conflicts.");
+    MINDRT_EXIT("Actor name conflicts.");
   }
 
   MS_LOG(DEBUG) << "ACTOR was spawned,a=" << actor->GetAID().Name().c_str();
@@ -174,12 +186,12 @@ AID ActorMgr::Spawn(ActorReference &actor, bool shareThread, bool start) {
 
   if (shareThread) {
     threadPolicy.reset(new (std::nothrow) ShardedThread(actor));
-    BUS_OOM_EXIT(threadPolicy);
+    MINDRT_OOM_EXIT(threadPolicy);
     actor->Spawn(actor, std::move(threadPolicy));
 
   } else {
     threadPolicy.reset(new (std::nothrow) SingleThread());
-    BUS_OOM_EXIT(threadPolicy);
+    MINDRT_OOM_EXIT(threadPolicy);
     actor->Spawn(actor, std::move(threadPolicy));
     ActorMgr::GetActorMgrRef()->SetActorReady(actor);
   }
@@ -199,7 +211,7 @@ void ActorMgr::Terminate(const AID &id) {
   auto actor = GetActor(id);
   if (actor != nullptr) {
     std::unique_ptr<MessageBase> msg(new (std::nothrow) MessageBase("Terminate", MessageBase::Type::KTERMINATE));
-    BUS_OOM_EXIT(msg);
+    MINDRT_OOM_EXIT(msg);
     (void)actor->EnqueMessage(std::move(msg));
     actor->SetRunningStatus(true);
   }

@@ -15,7 +15,7 @@
 */
 
 #include "minddata/dataset/engine/cache/perf/cache_pipeline_run.h"
-#include <string.h>
+#include <cstring>
 #include "mindspore/core/utils/log_adapter.h"
 
 namespace ms = mindspore;
@@ -23,9 +23,11 @@ namespace ds = mindspore::dataset;
 
 int main(int argc, char **argv) {
 #ifdef USE_GLOG
+#define google mindspore_private
   FLAGS_logtostderr = false;
   FLAGS_log_dir = "/tmp";
   google::InitGoogleLogging(argv[0]);
+#undef google
 #endif
   ds::CachePipelineRun cachePipelineRun;
   if (cachePipelineRun.ProcessArgs(argc, argv) == 0) {

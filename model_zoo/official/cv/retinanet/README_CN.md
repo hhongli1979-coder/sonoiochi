@@ -17,6 +17,13 @@
         - [用法](#usage)
         - [运行](#running)
         - [结果](#outcome)
+     - [模型导出](#模型导出)
+        - [用法](#usage)
+        - [运行](#running)
+    - [推理过程](#推理过程)
+        - [用法](#usage)
+        - [运行](#running)
+        - [结果](#outcome)
     - [模型说明](#模型说明)
         - [性能](#性能)
             - [训练性能](#训练性能)
@@ -58,7 +65,7 @@ MSCOCO2017
 ## [环境要求](#content)
 
 - 硬件（Ascend）
-    - 使用Ascend处理器准备硬件环境。如果您想使用Ascend，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei.com。一旦获得批准，您就可以获取资源。
+    - 使用Ascend处理器准备硬件环境。
 - 架构
     - [MindSpore](https://www.mindspore.cn/install/en)
 - 想要获取更多信息，请检查以下资源：
@@ -73,9 +80,11 @@ MSCOCO2017
 .
 └─Retinanet
   ├─README.md
+  ├─ascend310_infer                           # 实现310推理源代码
   ├─scripts
     ├─run_single_train.sh                     # 使用Ascend环境单卡训练
     ├─run_distribute_train.sh                 # 使用Ascend环境八卡并行训练
+    ├─run_infer_310.sh                        # Ascend推理shell脚本
     ├─run_eval.sh                             # 使用Ascend环境运行推理脚本
   ├─src
     ├─config.py                               # 参数配置
@@ -87,6 +96,8 @@ MSCOCO2017
     ├─box_utils.py                            # 先验框设置
     ├─_init_.py                               # 初始化
   ├─train.py                                  # 网络训练脚本
+  ├─export.py                                 # 导出 AIR,MINDIR模型的脚本
+  ├─postprogress.py                           # 310推理后处理脚本
   └─eval.py                                   # 网络推理脚本
 
 ```
@@ -157,19 +168,17 @@ MSCOCO2017
 
 #### 用法
 
-您可以使用python或shell脚本进行训练。shell脚本的用法如下:
-
-- Ascend:
+使用shell脚本进行训练。shell脚本的用法如下:
 
 ```训练
 # 八卡并行训练示例：
 
 创建 RANK_TABLE_FILE
-sh run_distribute_train.sh DEVICE_NUM EPOCH_SIZE LR DATASET RANK_TABLE_FILE PRE_TRAINED(optional) PRE_TRAINED_EPOCH_SIZE(optional)
+sh run_distribute_train.sh DEVICE_NUM EPOCH_SIZE LR RANK_TABLE_FILE PRE_TRAINED(optional) PRE_TRAINED_EPOCH_SIZE(optional)
 
 # 单卡训练示例：
 
-sh run_distribute_train.sh DEVICE_ID EPOCH_SIZE LR DATASET PRE_TRAINED(optional) PRE_TRAINED_EPOCH_SIZE(optional)
+sh run_single_train.sh DEVICE_ID EPOCH_SIZE LR PRE_TRAINED(optional) PRE_TRAINED_EPOCH_SIZE(optional)
 
 ```
 
@@ -180,25 +189,17 @@ sh run_distribute_train.sh DEVICE_ID EPOCH_SIZE LR DATASET PRE_TRAINED(optional)
 #### 运行
 
 ```运行
-# 训练示例
+训练前，先创建MindRecord文件，以COCO数据集为例
+python create_data.py --dataset coco
 
-  python:
-    data和存储mindrecord文件的路径在config里设置
+Ascend:
+# 八卡并行训练示例(在retinanet目录下运行)：
+sh scripts/run_distribute_train.sh 8 500 0.09 RANK_TABLE_FILE(创建的RANK_TABLE_FILE的地址) PRE_TRAINED(预训练checkpoint地址，可选) PRE_TRAINED_EPOCH_SIZE（预训练EPOCH大小，可选）
 
-      # 单卡训练示例：
+例如：sh scripts/run_distribute_train.sh 8 500 0.09 scripts/rank_table_8pcs.json
 
-      python train.py
-  shell:
-      Ascend:
-
-      # 八卡并行训练示例(在retinanet目录下运行)：
-
-      sh scripts/run_distribute_train.sh 8 500 0.1 coco RANK_TABLE_FILE(创建的RANK_TABLE_FILE的地址) PRE_TRAINED(预训练checkpoint地址) PRE_TRAINED_EPOCH_SIZE（预训练EPOCH大小）
-      例如：sh scripts/run_distribute_train.sh 8 500 0.1 coco scripts/rank_table_8pcs.json /dataset/retinanet-322_458.ckpt 322
-
-      # 单卡训练示例(在retinanet目录下运行)：
-
-      sh scripts/run_single_train.sh 0 500 0.1 coco /dataset/retinanet-322_458.ckpt 322
+# 单卡训练示例(在retinanet目录下运行)：
+sh scripts/run_single_train.sh 0 500 0.09
 ```
 
 #### 结果
@@ -224,7 +225,7 @@ Epoch time: 164531.610, per step time: 359.239
 
 #### <span id="usage">用法</span>
 
-您可以使用python或shell脚本进行训练。shell脚本的用法如下:
+使用shell脚本进行评估。shell脚本的用法如下:
 
 ```eval
 sh scripts/run_eval.sh [DATASET] [DEVICE_ID]
@@ -233,13 +234,7 @@ sh scripts/run_eval.sh [DATASET] [DEVICE_ID]
 #### <span id="running">运行</span>
 
 ```eval运行
-# 验证示例
-
-  python:
-      Ascend: python eval.py
-  checkpoint 的路径在config里设置
-  shell:
-      Ascend: sh scripts/run_eval.sh coco 0
+sh scripts/run_eval.sh coco 0
 ```
 
 > checkpoint 可以在训练过程中产生.
@@ -267,6 +262,65 @@ sh scripts/run_eval.sh [DATASET] [DEVICE_ID]
 mAP: 0.34747137754625645
 ```
 
+### [模型导出](#content)
+
+#### <span id="usage">用法</span>
+
+导出模型前要修改config.py文件中的checkpoint_path配置项，值为checkpoint的路径。
+
+```shell
+python export.py --run_platform [RUN_PLATFORM] --file_format[EXPORT_FORMAT]
+```
+
+`EXPORT_FORMAT` 可选 ["AIR", "MINDIR"]
+
+#### <span id="running">运行</span>
+
+```运行
+python export.py  --run_platform ascend --file_format MINDIR
+```
+
+### [推理过程](#content)
+
+#### <span id="usage">用法</span>
+
+在推理之前需要在昇腾910环境上完成模型的导出。推理时要将iscrowd为true的图片排除掉。在ascend310_infer目录下保存了去排除后的图片id。
+还需要修改config.py文件中的coco_root、val_data_type、instances_set配置项，值分别取coco数据集的目录，推理所用数据集的目录名称，推理完成后计算精度用的annotation文件，instances_set是用val_data_type拼接起来的，要保证文件正确并且存在。
+
+```shell
+# Ascend310 inference
+sh run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANN_FILE] [DEVICE_ID]
+```
+
+#### <span id="running">运行</span>
+
+```运行
+ bash run_infer_310.sh ./retinanet.mindir ./dataset/coco2017/val2017 ./image_id.txt 0
+```
+
+#### <span id="outcome">结果</span>
+
+推理的结果保存在当前目录下，在acc.log日志文件中可以找到类似以下的结果。
+
+```mAP
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.350
+ Average Precision  (AP) @[ IoU=0.50      | area=   all | maxDets=100 ] = 0.509
+ Average Precision  (AP) @[ IoU=0.75      | area=   all | maxDets=100 ] = 0.385
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.139
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.368
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.509
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=  1 ] = 0.303
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets= 10 ] = 0.413
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.415
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.155
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.435
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.608
+
+========================================
+
+mAP: 0.3499478734634595
+```
+
 ## [模型说明](#content)
 
 ### [性能](#content)
@@ -276,9 +330,9 @@ mAP: 0.34747137754625645
 | 参数                        | Ascend                                |
 | -------------------------- | ------------------------------------- |
 | 模型名称                    | Retinanet                             |
-| 运行环境                    | 华为云 Modelarts                      |
+| 运行环境                    | Ascend 910；CPU 2.6GHz，192cores；Memory 755G；系统 Euler2.8  |
 | 上传时间                    | 10/01/2021                            |
-| MindSpore 版本             | 1.0.1                                 |
+| MindSpore 版本             | 1.2.0                                 |
 | 数据集                      | 123287 张图片                          |
 | Batch_size                 | 32                                   |
 | 训练参数                    | src/config.py                         |
@@ -294,9 +348,9 @@ mAP: 0.34747137754625645
 | 参数                 | Ascend                      |
 | ------------------- | --------------------------- |
 | 模型名称             | Retinanet                |
-| 运行环境             | 华为云 Modelarts             |
+| 运行环境             | Ascend 910；CPU 2.6GHz，192cores；Memory 755G；系统 Euler2.8|
 | 上传时间             | 10/01/2021                  |
-| MindSpore 版本      | 1.0.1                        |
+| MindSpore 版本      | 1.2.0                        |
 | 数据集              | 5k 张图片                   |
 | Batch_size          | 32                          |
 | 精确度              | mAP[0.3475]                  |

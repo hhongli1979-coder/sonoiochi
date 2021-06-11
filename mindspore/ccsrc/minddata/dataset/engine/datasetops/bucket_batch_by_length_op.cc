@@ -29,57 +29,10 @@
 namespace py = pybind11;
 namespace mindspore {
 namespace dataset {
-BucketBatchByLengthOp::Builder::Builder(std::vector<std::string> length_dependent_columns,
-                                        std::vector<int32_t> bucket_boundaries, std::vector<int32_t> bucket_batch_sizes)
-    : builder_length_dependent_columns_(length_dependent_columns),
-      builder_bucket_boundaries_(bucket_boundaries),
-      builder_bucket_batch_sizes_(bucket_batch_sizes),
-      builder_pad_info_({}),
-      builder_pad_to_bucket_boundary_(false),
-      builder_drop_remainder_(false) {
-  std::shared_ptr<ConfigManager> config_manager = GlobalContext::config_manager();
-  builder_op_connector_size_ = config_manager->op_connector_size();
-}
-
-Status BucketBatchByLengthOp::Builder::SanityCheck() {
-  std::string error_message;
-
-  if (builder_length_dependent_columns_.empty()) {
-    error_message += "Invalid parameter, at least 1 column must be specified for element length calculation.\n";
-  }
-
-  if (builder_bucket_boundaries_.empty()) {
-    error_message += "Invalid parameter, at least 1 bucket boundary must be specified.\n";
-  }
-
-  if (builder_bucket_batch_sizes_.size() != builder_bucket_boundaries_.size() + 1) {
-    error_message +=
-      "Invalid parameter, there must be exactly one bucket batch size specified for each bucket boundary.\n";
-  }
-
-  CHECK_FAIL_RETURN_UNEXPECTED(error_message.empty(), error_message);
-
-  return Status::OK();
-}
-
-Status BucketBatchByLengthOp::Builder::Build(std::shared_ptr<BucketBatchByLengthOp> *new_bucket_batch_by_length_op) {
-  RETURN_IF_NOT_OK(SanityCheck());
-
-  // insert 0 for the first bucket
-  builder_bucket_boundaries_.insert(builder_bucket_boundaries_.begin(), 0);
-
-  *new_bucket_batch_by_length_op = std::make_shared<BucketBatchByLengthOp>(
-    builder_length_dependent_columns_, builder_bucket_boundaries_, builder_bucket_batch_sizes_,
-    builder_element_length_function_, builder_pad_info_, builder_pad_to_bucket_boundary_, builder_drop_remainder_,
-    builder_op_connector_size_);
-
-  return Status::OK();
-}
-
-BucketBatchByLengthOp::BucketBatchByLengthOp(std::vector<std::string> length_dependent_columns,
-                                             std::vector<int32_t> bucket_boundaries,
-                                             std::vector<int32_t> bucket_batch_sizes,
-                                             std::shared_ptr<TensorOp> element_length_function, PadInfo pad_info,
+BucketBatchByLengthOp::BucketBatchByLengthOp(const std::vector<std::string> &length_dependent_columns,
+                                             const std::vector<int32_t> &bucket_boundaries,
+                                             const std::vector<int32_t> &bucket_batch_sizes,
+                                             std::shared_ptr<TensorOp> element_length_function, const PadInfo &pad_info,
                                              bool pad_to_bucket_boundary, bool drop_remainder,
                                              int32_t op_connector_size)
     : PipelineOp(op_connector_size),
@@ -136,11 +89,11 @@ Status BucketBatchByLengthOp::operator()() {
     }
 
     // need to send EOE manually since we set state to idle in EoeRecieved()
-    std::unique_ptr<DataBuffer> eoe_buffer = std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOE);
-    RETURN_IF_NOT_OK(out_connector_->Add(0, std::move(eoe_buffer)));
+    RETURN_IF_NOT_OK(out_connector_->SendEOE());
 
     RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&current_row));
   }
+  RETURN_IF_NOT_OK(out_connector_->SendEOF());
 
   return Status::OK();
 }
@@ -154,7 +107,8 @@ Status BucketBatchByLengthOp::ObtainElementLength(int32_t *out_element_length, T
     for (size_t i = 0; i < number_of_arguments; i++) {
       auto map_item = column_name_id_map_.find(length_dependent_columns_[i]);
       if (map_item == column_name_id_map_.end()) {
-        RETURN_STATUS_UNEXPECTED("BucketBatchByLength: Couldn't find the specified column in the dataset");
+        RETURN_STATUS_UNEXPECTED("BucketBatchByLength: Couldn't find the specified column(" +
+                                 length_dependent_columns_[i] + ") in the dataset.");
       }
       int32_t column_index = map_item->second;
       input.push_back(element[column_index]);
@@ -163,7 +117,8 @@ Status BucketBatchByLengthOp::ObtainElementLength(int32_t *out_element_length, T
     RETURN_IF_NOT_OK(output.at(0)->GetItemAt(out_element_length, {0}));
     if (*out_element_length < 0) {
       RETURN_STATUS_UNEXPECTED(
-        "Invalid parameter, element_length_function must return an integer greater than or equal to 0.");
+        "Invalid parameter, element_length_function must return an integer greater than or equal to 0, but got" +
+        std::to_string(*out_element_length));
     }
   } else {
     *out_element_length = element[0]->shape()[0];
@@ -198,13 +153,11 @@ Status BucketBatchByLengthOp::PadAndBatchBucket(int32_t bucket_index, int32_t ba
   // PadColumns will change the data in bucket
   RETURN_IF_NOT_OK(BatchOp::PadColumns(bucket, pad_info_copy, column_name_id_map_));
 
-  std::unique_ptr<TensorQTable> batched_bucket = std::make_unique<TensorQTable>();
+  TensorRow batched_bucket;
   RETURN_IF_NOT_OK(BatchOp::BatchRows(bucket, &batched_bucket, batch_size));
   (*bucket)->clear();
 
-  std::unique_ptr<DataBuffer> batched_buffer = std::make_unique<DataBuffer>(batch_count_, DataBuffer::kDeBFlagNone);
-  batched_buffer->set_tensor_table(std::move(batched_bucket));
-  RETURN_IF_NOT_OK(out_connector_->Add(0, std::move(batched_buffer)));
+  RETURN_IF_NOT_OK(out_connector_->Add(std::move(batched_bucket), 0));
 
   batch_count_++;
 

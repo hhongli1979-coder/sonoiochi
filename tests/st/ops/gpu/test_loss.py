@@ -18,11 +18,11 @@ import pytest
 
 from mindspore import Tensor
 from mindspore.ops import operations as P
-from mindspore.nn.loss.loss import _Loss
+from mindspore.nn.loss.loss import Loss
 from mindspore.nn.loss.loss import L1Loss
 import mindspore.context as context
 
-class WeightedLoss(_Loss):
+class WeightedLoss(Loss):
     def __init__(self, reduction='mean', weights=1.0):
         super(WeightedLoss, self).__init__(reduction)
         self.abs = P.Abs()
@@ -72,7 +72,7 @@ def test_weighted_loss_float32():
 def test_weighted_loss_float64():
     weighted_loss(np.float64)
 
-class CustomLoss(_Loss):
+class CustomLoss(Loss):
     def __init__(self, reduction='mean'):
         super(CustomLoss, self).__init__(reduction)
         self.abs = P.Abs()
@@ -82,6 +82,8 @@ class CustomLoss(_Loss):
         return self.get_loss(x, weights=2.0)
 
 def custom_loss(nptype):
+    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
+
     loss = L1Loss()
     input_data = Tensor(np.array([[1, 2, 3], [2, 3, 4]]).astype(nptype))
     target_data = Tensor(np.array([[0, 2, 5], [3, 1, 1]]).astype(nptype))

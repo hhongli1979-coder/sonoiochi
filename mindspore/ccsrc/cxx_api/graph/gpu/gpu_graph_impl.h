@@ -33,7 +33,7 @@ class GPUGraphImpl : public GraphCell::GraphImpl {
   ~GPUGraphImpl() override = default;
 
   Status Run(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) override;
-  Status Load() override;
+  Status Load(uint32_t device_id) override;
   std::vector<MSTensor> GetInputs() override;
   std::vector<MSTensor> GetOutputs() override;
 
@@ -57,6 +57,7 @@ class GPUGraphImpl : public GraphCell::GraphImpl {
   std::vector<std::string> output_names_;
   bool init_flag_;
   bool load_flag_;
+  bool set_device_id_flag_;
 
   // tensor-rt
   uint32_t batch_size_;

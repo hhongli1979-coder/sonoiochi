@@ -39,14 +39,14 @@ class UpdateCacheCPUKernel : public CPUKernel {
 
  private:
   size_t batch_size_{1};
-  size_t update_size_{1};
+  int64_t update_size_{1};
   size_t step_{0};
   size_t update_length_{1};
   int64_t max_num_ = 99999999;
   TypeId input_x_dtype_{kTypeUnknown};
   TypeId indices_dtype_{kTypeUnknown};
   size_t input_x_dtype_size_ = 4;
-  CNodePtr node_ = nullptr;
+  CNodeWeakPtr node_wpt_;
 };
 
 MS_REG_CPU_KERNEL(UpdateCache,

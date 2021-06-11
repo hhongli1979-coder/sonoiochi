@@ -24,6 +24,9 @@ class StandardNormal(PrimitiveWithInfer):
     r"""
     Generates random numbers according to the standard Normal (or Gaussian) random number distribution.
 
+    Returns the tensor with the given shape, the random numbers in it drawn from normal distributions
+    whose mean is 0 and standard deviation is 1.
+
     Args:
         seed (int): Random seed, must be non-negative. Default: 0.
         seed2 (int): Random seed2, must be non-negative. Default: 0.
@@ -34,16 +37,22 @@ class StandardNormal(PrimitiveWithInfer):
     Outputs:
         Tensor. The shape is the same as the input `shape`. The dtype is float32.
 
+    Raises:
+        TypeError: If neither `seed` nor `seed2` is an int.
+        TypeError: If `shape` is not a tuple.
+        ValueError: If `shape` is not a constant value.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> shape = (4, 16)
+        >>> shape = (3, 4)
         >>> stdnormal = ops.StandardNormal(seed=2)
         >>> output = stdnormal(shape)
-        >>> result = output.shape
-        >>> print(result)
-        (4, 16)
+        >>> print(output)
+        [[-1.3031056   0.64198005 -0.65207404 -1.767485  ]
+         [-0.91792876  0.6508565  -0.9098478  -0.14092612]
+         [ 0.7806437   1.1585592   1.9676613  -0.00440959]]
     """
 
     @prim_attr_register
@@ -85,6 +94,11 @@ class StandardLaplace(PrimitiveWithInfer):
 
     Outputs:
         Tensor. The shape that the input 'shape' denotes. The dtype is float32.
+
+    Raises:
+        TypeError: If neither `seed` nor `seed2` is an int.
+        TypeError: If `shape` is not a tuple.
+        ValueError: If `shape` is not a constant value.
 
     Supported Platforms:
         ``Ascend``
@@ -141,6 +155,11 @@ class Gamma(PrimitiveWithInfer):
     Outputs:
         Tensor. The shape must be the broadcasted shape of Input "shape" and shapes of alpha and beta.
         The dtype is float32.
+
+    Raises:
+        TypeError: If neither `seed` nor `seed2` is an int.
+        TypeError: If neither `alpha` nor `beta` is a Tensor.
+        ValueError: If `shape` is not a constant value.
 
     Supported Platforms:
         ``Ascend``
@@ -202,6 +221,11 @@ class Poisson(PrimitiveWithInfer):
         Tensor. Its shape must be the broadcasted shape of `shape` and the shape of `mean`.
         The dtype is int32.
 
+    Raises:
+        TypeError: If neither `seed` nor `seed2` is an int.
+        TypeError: If `shape` is not a tuple.
+        TypeError: If `mean` is not a Tensor whose dtype is not float32.
+
     Supported Platforms:
         ``Ascend``
 
@@ -260,6 +284,12 @@ class UniformInt(PrimitiveWithInfer):
           It defines the minimum possibly generated value, with int32 data type. Only one number is supported.
         - **maxval** (Tensor) - The distribution parameter, b.
           It defines the maximum possibly generated value, with int32 data type. Only one number is supported.
+
+    Raises:
+        TypeError: If neither `seed` nor `seed2` is an int.
+        TypeError: If `shape` is not a tuple.
+        TypeError: If neither `minval` nor `maxval` is a Tensor.
+        ValueError: If `shape` is not a constant value.
 
     Outputs:
         Tensor. The shape is the same as the input 'shape', and the data type is int32.
@@ -320,6 +350,11 @@ class UniformReal(PrimitiveWithInfer):
     Outputs:
         Tensor. The shape that the input 'shape' denotes. The dtype is float32.
 
+    Raises:
+        TypeError: If neither `seed` nor `seed2` is an int.
+        TypeError: If `shape` is not a tuple.
+        ValueError: If `shape` is not a constant value.
+
     Supported Platforms:
         ``Ascend`` ``GPU``
 
@@ -378,6 +413,11 @@ class RandomChoiceWithMask(PrimitiveWithInfer):
         - **index** (Tensor) - The output shape is 2-D.
         - **mask** (Tensor) - The output shape is 1-D.
 
+    Raises:
+        TypeError: If `count` is not an int.
+        TypeError: If neither `seed` nor `seed2` is an int.
+        TypeError: If `input_x` is not a Tensor.
+
     Supported Platforms:
         ``Ascend`` ``GPU``
 
@@ -427,6 +467,11 @@ class RandomCategorical(PrimitiveWithInfer):
 
     Outputs:
         - **output** (Tensor) - The output Tensor with shape [batch_size, num_samples].
+
+    Raises:
+        TypeError: If `dtype` is not one of the following: mindspore.int16, mindspore.int32, mindspore.int64.
+        TypeError: If `logits` is not a Tensor.
+        TypeError: If neither `num_sample` nor `seed` is an int.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -488,9 +533,11 @@ class Multinomial(PrimitiveWithInfer):
     Note:
         The rows of input do not need to sum to one (in which case we use the values as weights),
         but must be non-negative, finite and have a non-zero sum.
+
     Args:
         seed (int): Random seed, must be non-negative. Default: 0.
         seed2 (int): Random seed2, must be non-negative. Default: 0.
+
     Inputs:
         - **input** (Tensor[float32]) - the input tensor containing the cumsum of probabilities, must be 1 or 2
           dimensions.
@@ -498,6 +545,11 @@ class Multinomial(PrimitiveWithInfer):
 
     Outputs:
         Tensor with the same rows as input, each row has num_samples sampled indices.
+
+    Raises:
+        TypeError: If neither `seed` nor `seed2` is an int.
+        TypeError: If `input` is not a Tensor whose dtype is float32.
+        TypeError: If dtype of `num_samples` is not int32.
 
     Supported Platforms:
         ``GPU``
@@ -566,6 +618,12 @@ class UniformCandidateSampler(PrimitiveWithInfer):
         - **sampled_expected_count** (Tensor) - The expected counts under the sampling distribution of
           each of sampled_candidates. Shape: (num_sampled, ).
 
+    Raises:
+        TypeError: If neither `num_true` nor `num_sampled` is an int.
+        TypeError: If neither `unique` nor `remove_accidental_hits` is a bool.
+        TypeError: If neither `range_max` nor `seed` is a int.
+        TypeError: If `true_classes` is not a Tensor.
+
     Supported Platforms:
         ``GPU``
 
@@ -628,6 +686,12 @@ class LogUniformCandidateSampler(PrimitiveWithInfer):
         - **sampled_candidates** (Tensor) - A Tensor with shape (num_sampled,) and the same type as `true_classes`.
         - **true_expected_count** (Tensor) - A Tensor with the same shape as `true_classes and` type float32.
         - **sampled_expected_count** (Tensor) - A Tensor with the same shape as `sampled_candidates` and type float32.
+
+    Raises:
+        TypeError: If neither `num_true` nor `num_sampled` is an int.
+        TypeError: If `unique` is not a bool.
+        TypeError: If neither `range_max` nor `seed` is an int.
+        TypeError: If `true_classes` is not a Tensor.
 
     Supported Platforms:
         ``Ascend``

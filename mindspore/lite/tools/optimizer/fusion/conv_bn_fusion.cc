@@ -6,7 +6,7 @@
  * You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
- *conv_activation_fusion.h
+ *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
@@ -18,7 +18,6 @@
 #include <memory>
 #include "ops/batch_norm.h"
 #include "ops/fused_batch_norm.h"
-#include "src/param_value_lite.h"
 #include "utils/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "securec/include/securec.h"
@@ -32,9 +31,9 @@ constexpr size_t kTFBNScaleIndex = 2;
 constexpr size_t kTFBNBiasIndex = 3;
 constexpr size_t kTFBNMeanIndex = 4;
 constexpr size_t kTFBNVarIndex = 5;
-constexpr const float EPS = 1e-8;
-constexpr const float POW_NUM = 0.5;
-constexpr const float DEFAULT_EPS = 1e-5;
+constexpr float kEps = 1e-8;
+constexpr float kPowNum = 0.5;
+constexpr float kDefaultEps = 1e-5;
 bool IsBatchNode(const BaseRef &n) {
   if (utils::isa<AnfNodePtr>(n)) {
     auto anf_node = utils::cast<AnfNodePtr>(n);
@@ -46,8 +45,8 @@ bool IsBatchNode(const BaseRef &n) {
 void CalTransale(const AnfNodePtr &bn_scale_node, const AnfNodePtr &bn_var_node, float *trans_scale, float eps,
                  int kernel_num) {
   auto bn_var_param = bn_var_node->cast<ParameterPtr>()->default_param();
-  auto bn_var_tensor = std::dynamic_pointer_cast<ParamValueLite>(bn_var_param);
-  auto bn_var_data = reinterpret_cast<float *>(bn_var_tensor->tensor_addr());
+  auto bn_var_tensor = std::dynamic_pointer_cast<tensor::Tensor>(bn_var_param);
+  auto bn_var_data = reinterpret_cast<float *>(bn_var_tensor->data_c());
   // cal transScale, tf : scale/sqrt(variance + eps); caffe : 1/sqrt(variance + eps)
   if (memcpy_s(trans_scale, kernel_num * sizeof(float), bn_var_data, kernel_num * sizeof(float)) != EOK) {
     MS_LOG(ERROR) << "memcpy_s transScale error";
@@ -57,7 +56,7 @@ void CalTransale(const AnfNodePtr &bn_scale_node, const AnfNodePtr &bn_var_node,
   // 1/sqrt(variance + eps)
   for (int32_t i = 0; i < kernel_num; i++) {
     float tmp = trans_scale[i] + eps;
-    tmp = pow(tmp, POW_NUM);
+    tmp = pow(tmp, kPowNum);
     if (tmp <= 0.0f) {
       MS_LOG(ERROR) << "divisor cannot be 0";
       lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_ERROR);
@@ -67,8 +66,8 @@ void CalTransale(const AnfNodePtr &bn_scale_node, const AnfNodePtr &bn_var_node,
   }
   if (bn_scale_node != nullptr) {
     auto bn_scale_param = bn_scale_node->cast<ParameterPtr>()->default_param();
-    auto bn_scale_tensor = std::dynamic_pointer_cast<ParamValueLite>(bn_scale_param);
-    auto bn_scale_data = reinterpret_cast<float *>(bn_scale_tensor->tensor_addr());
+    auto bn_scale_tensor = std::dynamic_pointer_cast<tensor::Tensor>(bn_scale_param);
+    auto bn_scale_data = reinterpret_cast<float *>(bn_scale_tensor->data_c());
     // scale/sqrt(variance + eps)
     for (int32_t i = 0; i < kernel_num; i++) {
       trans_scale[i] *= bn_scale_data[i];
@@ -78,8 +77,8 @@ void CalTransale(const AnfNodePtr &bn_scale_node, const AnfNodePtr &bn_var_node,
 void CalTransBias(const AnfNodePtr &bn_mean_node, const AnfNodePtr &bn_bias_node, const float *trans_scale,
                   float *trans_bias, int kernel_num) {
   auto bn_mean_param = bn_mean_node->cast<ParameterPtr>()->default_param();
-  auto bn_mean_tensor = std::dynamic_pointer_cast<ParamValueLite>(bn_mean_param);
-  auto bn_mean_data = reinterpret_cast<float *>(bn_mean_tensor->tensor_addr());
+  auto bn_mean_tensor = std::dynamic_pointer_cast<tensor::Tensor>(bn_mean_param);
+  auto bn_mean_data = reinterpret_cast<float *>(bn_mean_tensor->data_c());
   // cal transBias, tf : -scale*mean/sqrt(variance + eps) + bias; caffe : -mean/sqrt(variance + eps)
   // -mean/sqrt(variance + eps)
   for (int32_t i = 0; i < kernel_num; i++) {
@@ -88,8 +87,8 @@ void CalTransBias(const AnfNodePtr &bn_mean_node, const AnfNodePtr &bn_bias_node
 
   if (bn_bias_node != nullptr) {
     auto bn_bias_param = bn_bias_node->cast<ParameterPtr>()->default_param();
-    auto bn_bias_tensor = std::dynamic_pointer_cast<ParamValueLite>(bn_bias_param);
-    auto bn_bias_data = reinterpret_cast<float *>(bn_bias_tensor->tensor_addr());
+    auto bn_bias_tensor = std::dynamic_pointer_cast<tensor::Tensor>(bn_bias_param);
+    auto bn_bias_data = reinterpret_cast<float *>(bn_bias_tensor->data_c());
     // -scale*mean/sqrt(variance + eps) + bias
     for (int32_t i = 0; i < kernel_num; i++) {
       trans_bias[i] += bn_bias_data[i];
@@ -108,18 +107,18 @@ STATUS CalEstimatedData(const AnfNodePtr &origin_node, const AnfNodePtr &scale_f
     return RET_ERROR;
   }
   auto origin_param = origin_node->cast<ParameterPtr>()->default_param();
-  auto origin_tensor = std::dynamic_pointer_cast<ParamValueLite>(origin_param);
-  auto origin_data = reinterpret_cast<float *>(origin_tensor->tensor_addr());
+  auto origin_tensor = std::dynamic_pointer_cast<tensor::Tensor>(origin_param);
+  auto origin_data = reinterpret_cast<float *>(origin_tensor->data_c());
 
   auto scale_factor_param = scale_factor_node->cast<ParameterPtr>()->default_param();
-  auto scale_factor_tensor = std::dynamic_pointer_cast<ParamValueLite>(scale_factor_param);
-  if (scale_factor_tensor->tensor_shape_size() < 1) {
+  auto scale_factor_tensor = std::dynamic_pointer_cast<tensor::Tensor>(scale_factor_param);
+  if (scale_factor_tensor->DataSize() < 1) {
     MS_LOG(ERROR) << "scale factor data size is not equal to 1";
     return RET_ERROR;
   }
-  auto scale_factor_data = (reinterpret_cast<float *>(scale_factor_tensor->tensor_addr()))[0];
+  auto scale_factor_data = (reinterpret_cast<float *>(scale_factor_tensor->data_c()))[0];
   float scale_factor = scale_factor_data == 0 ? 0 : 1 / scale_factor_data;
-  for (int i = 0; i < origin_tensor->tensor_shape_size(); i++) {
+  for (int i = 0; i < origin_tensor->DataSize(); i++) {
     origin_data[i] = origin_data[i] * scale_factor;
   }
   return RET_OK;
@@ -133,18 +132,21 @@ const BaseRef ConvBatchNormFusion::DefinePattern() const {
   auto bn_other_var = std::make_shared<SeqVar>();
   return VectorRef({bn_var, conv_var, bn_mean_var, bn_variable_var, bn_other_var});
 }
-// BatchNorm weight Tensor definition:
-// caffe
-//   mean  --0
-//   variance  --1
-//   scale_factor  --2
-// tensorflow
-//   scale    -- 0
-//   bias        --1
-//   estimated_mean  --2
-//   estimated_variance  --3
+
 void ConvBatchNormFusion::InitTransParam(const CNodePtr &bn_node, int kernel_num, float *trans_scale,
                                          float *trans_bias) const {
+  /*
+  BatchNorm weight Tensor definition:
+   caffe
+     mean  --0
+     variance  --1
+     scale_factor  --2
+   tensorflow
+     scale    -- 0
+     bias        --1
+     estimated_mean  --2
+     estimated_variance  --3
+  */
   MS_ASSERT(bn_node != nullptr);
   MS_ASSERT(trans_bias != nullptr);
   MS_ASSERT(trans_scale != nullptr);
@@ -168,7 +170,7 @@ void ConvBatchNormFusion::InitTransParam(const CNodePtr &bn_node, int kernel_num
     if (primc->GetAttr("epsilon") != nullptr) {
       eps = primc->get_epsilon();
     } else {
-      eps = DEFAULT_EPS;
+      eps = kDefaultEps;
     }
     CalEstimatedData(bn_mean_node, bn_scale_factor_node);
     CalEstimatedData(bn_variance_node, bn_scale_factor_node);
@@ -183,7 +185,7 @@ void ConvBatchNormFusion::InitTransParam(const CNodePtr &bn_node, int kernel_num
     if (primc->GetAttr("epsilon") != nullptr) {
       eps = primc->get_epsilon();
     } else {
-      eps = DEFAULT_EPS;
+      eps = kDefaultEps;
     }
   } else {
     MS_LOG(ERROR) << "not caffe or tf batchnorm op.";
@@ -193,8 +195,8 @@ void ConvBatchNormFusion::InitTransParam(const CNodePtr &bn_node, int kernel_num
   if (CheckIfNodeIsParam(bn_mean_node) != lite::RET_OK || CheckIfNodeIsParam(bn_variance_node) != lite::RET_OK) {
     return;
   }
-  if (eps < EPS) {
-    eps = EPS;
+  if (eps < kEps) {
+    eps = kEps;
   }
 
   CalTransale(bn_scale_node, bn_variance_node, trans_scale, eps, kernel_num);

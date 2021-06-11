@@ -1,3 +1,28 @@
+# Contents
+
+- [Contents](#contents)
+    - [SSD Description](#ssd-description)
+    - [Model Architecture](#model-architecture)
+    - [Dataset](#dataset)
+    - [Environment Requirements](#environment-requirements)
+    - [Quick Start](#quick-start)
+    - [Script Description](#script-description)
+        - [Script and Sample Code](#script-and-sample-code)
+        - [Script Parameters](#script-parameters)
+        - [Training Process](#training-process)
+            - [Training on Ascend](#training-on-ascend)
+        - [Evaluation Process](#evaluation-process)
+            - [Evaluation on Ascend](#evaluation-on-ascend)
+    - [Inference Process](#inference-process)
+            - [Export MindIR](#export-mindir)
+            - [Infer on Ascend310](#infer-on-ascend310)
+            - [result](#result)
+    - [Model Description](#model-description)
+        - [Performance](#performance)
+            - [Evaluation Performance](#evaluation-performance)
+            - [Inference Performance](#inference-performance)
+            - [310Inference Performance](#310inference-performance)
+
 # [SSD Description](#contents)
 
 SSD discretizes the output space of bounding boxes into a set of default boxes over different aspect ratios and scales per feature map location. At prediction time, the network generates scores for the presence of each object category in each default box and produces adjustments to the box to better match the object shape.Additionally, the network combines predictions from multiple feature maps with different resolutions to naturally handle objects of various sizes.
@@ -22,7 +47,7 @@ Dataset used: [COCO2017](<http://images.cocodataset.org/>)
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend/GPU）
-    - Prepare hardware environment with Ascend or GPU processor. If you want to try Ascend, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+    - Prepare hardware environment with Ascend or GPU processor.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -59,7 +84,7 @@ Dataset used: [COCO2017](<http://images.cocodataset.org/>)
         ```
 
     2. If your own dataset is used. **Select dataset to other when run script.**
-        Organize the dataset infomation into a TXT file, each row in the file is as follows:
+        Organize the dataset information into a TXT file, each row in the file is as follows:
 
         ```python
         train2017/0000001.jpg 0,259,401,459,7 35,28,324,201,2 0,30,59,80,2
@@ -80,7 +105,38 @@ python train.py
 sh run_distribute_train_ghostnet.sh [DEVICE_NUM] [EPOCH_SIZE] [LR] [DATASET] [RANK_TABLE_FILE]
 
 # run eval on Ascend
-python eval.py --device_id 0 --dataset coco --checkpoint_path LOG4/ssd-500_458.ckpt
+python eval.py --device_id 0 --dataset coco --checkpoint_file_path LOG4/ssd-500_458.ckpt
+```
+
+If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start training and evaluation as follows:
+
+```python
+# run distributed training on modelarts example
+# (1) First, Perform a or b.
+#       a. Set "enable_modelarts=True" on yaml file.
+#          Set other parameters on yaml file you need.
+#       b. Add "enable_modelarts=True" on the website UI interface.
+#          Add other parameters on the website UI interface.
+# (2) Set the Dataset directory in config file.
+# (3) Set the code directory to "/path/ssd_ghostne" on the website UI interface.
+# (4) Set the startup file to "train.py" on the website UI interface.
+# (5) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+# (6) Create your job.
+
+# run evaluation on modelarts example
+# (1) Copy or upload your trained model to S3 bucket.
+# (2) Perform a or b.
+#       a. Set "enable_modelarts=True" on yaml file.
+#          Set "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" on yaml file.
+#          Set "checkpoint_url=/The path of checkpoint in S3/" on yaml file.
+#       b. Add "enable_modelarts=True" on the website UI interface.
+#          Add "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" on the website UI interface.
+#          Add "checkpoint_url=/The path of checkpoint in S3/" on the website UI interface.
+# (3) Set the Dataset directory in config file.
+# (4) Set the code directory to "/path/ssd_ghostnet" on the website UI interface.
+# (5) Set the startup file to "eval.py" on the website UI interface.
+# (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+# (7) Create your job.
 ```
 
 # [Script Description](#contents)
@@ -91,25 +147,34 @@ python eval.py --device_id 0 --dataset coco --checkpoint_path LOG4/ssd-500_458.c
 
   ├── ssd_ghostnet
     ├── README.md                 ## readme file of ssd_ghostnet
+    ├── ascend310_infer           ## application for 310 inference
     ├── scripts
-      └─ run_distribute_train_ghostnet.sh  ## shell script for distributed on ascend
+      ├─ run_distribute_train_ghostnet.sh  ## shell script for distributed on ascend
+      └─ run_infer_310.sh                  ## shell script for 310inference on ascend
     ├── src
       ├─ box_util.py              ## bbox utils
       ├─ coco_eval.py             ## coco metrics utils
-      ├─ config_ghostnet_13x.py   ## total config
       ├─ dataset.py               ## create dataset and process dataset
       ├─ init_params.py           ## parameters utils
       ├─ lr_schedule.py           ## learning ratio generator
       └─ ssd_ghostnet.py          ## ssd architecture
-    ├── eval.py           ## eval scripts
-    ├── train.py          ## train scripts
-    ├── mindspore_hub_conf.py       # export model for hub
+      ├── model_utils
+      │   ├── config.py           ## parameter configuration
+      │   ├── device_adapter.py   ## device adapter
+      │   ├── local_adapter.py    ## local adapter
+      │   ├── moxing_adapter.py   ## moxing adapter
+    ├── default_config.yaml       ## parameter configuration
+    ├── eval.py                   ## eval scripts
+    ├── train.py                  ## train scripts
+    ├── export.py                 ## export mindir script
+    ├── postprocess.py            ## postprocess scripts
+    ├── mindspore_hub_conf.py     ## export model for hub
 ```
 
 ## [Script Parameters](#contents)
 
   ```python
-  Major parameters in train.py and config_ghostnet_13x.py as follows:
+  Major parameters in train.py and default_config.yaml as follows:
 
     "device_num": 1                            # Use device nums
     "lr": 0.05                                 # Learning rate init value
@@ -169,6 +234,49 @@ Training result will be stored in the current path, whose folder name begins wit
 python eval.py --device_id 0 --dataset coco --checkpoint_path LOG4/ssd-500_458.ckpt
 ```
 
+## [Inference Process](#contents)
+
+### Export MindIR
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+The ckpt_file parameter is required,
+`FILE_FORMAT` should be in ["AIR", "MINDIR"]
+
+### Infer on Ascend310
+
+Before performing inference, the mindir file must be exported by `export.py` script. We only provide an example of inference using MINDIR model.
+Current batch_size can only be set to 1.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DVPP] [DEVICE_ID]
+```
+
+- `DVPP` is mandatory, and must choose from ["DVPP", "CPU"], it's case-insensitive. SSD_ghostnet only support CPU mode. Note that the image shape of ssd_ghostnet inference is [300, 300], The DVPP hardware restricts width 16-alignment and height even-alignment. Therefore, the network needs to use the CPU operator to process images.
+- `DEVICE_ID` is optional, default value is 0.
+
+### result
+
+Inference result is saved in current path, you can find result like this in acc.log file.
+
+```bash
+Average Precision (AP) @[ IoU=0.50:0.95 | area= all   | maxDets=100 ] = 0.243
+Average Precision (AP) @[ IoU=0.50      | area= all   | maxDets=100 ] = 0.411
+Average Precision (AP) @[ IoU=0.75      | area= all   | maxDets=100 ] = 0.244
+Average Precision (AP) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.038
+Average Precision (AP) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.205
+Average Precision (AP) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.450
+Average Recall    (AR) @[ IoU=0.50:0.95 | area= all   | maxDets=  1 ] = 0.252
+Average Recall    (AR) @[ IoU=0.50:0.95 | area= all   | maxDets= 10 ] = 0.391
+Average Recall    (AR) @[ IoU=0.50:0.95 | area= all   | maxDets=100 ] = 0.424
+Average Recall    (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.122
+Average Recall    (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.699
+mAP: 0.24270569394180577
+```
+
 # [Model Description](#contents)
 
 ## [Performance](#contents)
@@ -178,7 +286,7 @@ python eval.py --device_id 0 --dataset coco --checkpoint_path LOG4/ssd-500_458.c
 | Parameters                 | Ascend                                                       |
 | -------------------------- | -------------------------------------------------------------|
 | Model Version              | SSD ghostnet                                                 |
-| Resource                   | Ascend 910 ；CPU 2.60GHz，192cores；Memory，755G               |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8              |
 | MindSpore Version          | 0.7.0                                                        |
 | Dataset                    | COCO2017                                                     |
 | Training Parameters        | epoch = 500,  batch_size = 32                                |
@@ -191,7 +299,7 @@ python eval.py --device_id 0 --dataset coco --checkpoint_path LOG4/ssd-500_458.c
 | Parameters          | Ascend                      |
 | ------------------- | ----------------------------|
 | Model Version       | SSD ghostnet                |
-| Resource            | Ascend 910                  |
+| Resource            | Ascend 910; OS Euler2.8     |
 | Uploaded Date       | 09/08/2020 (month/day/year) |
 | MindSpore Version   | 0.7.0                       |
 | Dataset             | COCO2017                    |
@@ -199,3 +307,17 @@ python eval.py --device_id 0 --dataset coco --checkpoint_path LOG4/ssd-500_458.c
 | outputs             | mAP                         |
 | Accuracy            | IoU=0.50: 24.1%             |
 | Model for inference | 55M(.ckpt file)             |
+
+#### 310Inference Performance
+
+| Parameters          | Ascend                      |
+| ------------------- | --------------------------- |
+| Model Version       | SSD ghostnet                |
+| Resource            | Ascend 310; OS Euler2.8     |
+| Uploaded Date       | 06/01/2021 (month/day/year) |
+| MindSpore Version   | 1.2.0                       |
+| Dataset             | COCO2017                    |
+| batch_size          | 1                           |
+| outputs             | mAP                         |
+| Accuracy            | IoU=0.50: 24.2%             |
+| Model for inference | 52.5M(.ckpt file)           |

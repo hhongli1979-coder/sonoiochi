@@ -38,7 +38,7 @@ __all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad',
 
 class L1Regularizer(Cell):
     r"""
-    Apply l1 regularization to weights
+    Applies l1 regularization to weights.
 
     l1 regularization makes weights sparsity
 
@@ -202,11 +202,13 @@ class Flatten(Cell):
     def construct(self, x):
         return F.reshape(x, (F.shape(x)[0], -1))
 
+
 @constexpr
 def check_dense_input_shape(x):
     if len(x) < 2:
         raise ValueError('For Dense, the dimension of input should not be less than 2, while the input dimension is '
                          + f'{len(x)}.')
+
 
 class Dense(Cell):
     r"""
@@ -375,7 +377,7 @@ class ClipByNorm(Cell):
         TypeError: If dtype of `input` is neither float32 nor float16.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> net = nn.ClipByNorm()
@@ -455,7 +457,7 @@ class Norm(Cell):
         TypeError: If `keep_dims` is not a bool.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> net = nn.Norm(axis=0)
@@ -607,7 +609,7 @@ class Pad(Cell):
         ValueError: If `mode` is not one of 'CONSTANT', 'REFLECT', 'SYMMETRIC'.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> from mindspore import Tensor
@@ -730,7 +732,7 @@ class ResizeBilinear(Cell):
 
 class Unfold(Cell):
     r"""
-    Extract patches from images.
+    Extracts patches from images.
     The input tensor must be a 4-D tensor and the data format is NCHW.
 
     Args:
@@ -786,9 +788,9 @@ class Unfold(Cell):
                 raise ValueError(f"For \'{prim_name}\' the format of {arg_name}s should be [1, {arg_name}_row, "
                                  f"{arg_name}_col, 1], but got {arg_val}.")
             if not isinstance(arg_val[1], int) or not isinstance(arg_val[2], int) or arg_val[1] < 1 or arg_val[2] < 1:
-                raise ValueError(f"For '{prim_name}' the {arg_name}_row and {arg_name}_col in {arg_name}s should be an "
-                                 f"positive integer number, but got {arg_name}_row is {arg_val[1]}, {arg_name}_col "
-                                 f"is {arg_val[2]}")
+                raise ValueError(f"For '{prim_name}' the {arg_name}_row and {arg_name}_col in {arg_name}s should be "
+                                 f"an positive integer number, but got {arg_name}_row is {arg_val[1]}, "
+                                 f"{arg_name}_col is {arg_val[2]}")
 
         _check_tuple_or_list("ksize", ksizes, self.cls_name)
         _check_tuple_or_list("stride", strides, self.cls_name)
@@ -935,7 +937,7 @@ class MatrixDiag(Cell):
         ``Ascend``
 
     Examples:
-        >>> x = Tensor(np.array([1, -1]), mstype.float32)
+        >>> x = Tensor(np.array([1, -1]), mindspore.float32)
         >>> matrix_diag = nn.MatrixDiag()
         >>> output = matrix_diag(x)
         >>> print(output)

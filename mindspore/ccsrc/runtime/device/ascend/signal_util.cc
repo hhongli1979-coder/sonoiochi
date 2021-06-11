@@ -15,7 +15,7 @@
  */
 
 #include "runtime/device/ascend/signal_util.h"
-#include <signal.h>
+#include <csignal>
 #include "utils/log_adapter.h"
 #include "backend/session/kernel_build_client.h"
 
@@ -28,6 +28,7 @@ SignalGuard::~SignalGuard() {
     (void)sigemptyset(&int_action.sa_mask);
     int_action.sa_flags = SA_RESTART | SA_SIGINFO;
     (void)sigaction(SIGINT, &int_action, nullptr);
+    old_handler = nullptr;
   }
 }
 
@@ -46,6 +47,8 @@ void SignalGuard::RegisterHandlers() {
 
 void SignalGuard::IntHandler(int, siginfo_t *, void *) {
   kernel::AscendKernelBuildClient::Instance().Close();
-  MS_LOG_EXCEPTION << "KeyboardInterrupt";
+  int this_pid = getpid();
+  MS_LOG(WARNING) << "Process " << this_pid << " receive KeyboardInterrupt signal.";
+  (void)kill(this_pid, SIGTERM);
 }
 }  // namespace mindspore

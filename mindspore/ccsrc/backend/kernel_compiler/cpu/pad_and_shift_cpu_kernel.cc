@@ -22,7 +22,7 @@ namespace mindspore {
 namespace kernel {
 void PadAndShiftCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  node_ = kernel_node;
+  node_wpt_ = kernel_node;
   input_x_dtype_ = AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, 0);
   type_size_ = GetTypeByte(TypeIdToType(input_x_dtype_));
   auto indices_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
@@ -39,7 +39,7 @@ void PadAndShiftCPUKernel::InitKernel(const CNodePtr &kernel_node) {
 }
 
 bool PadAndShiftCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                  const std::vector<kernel::AddressPtr> & /*workspace*/,
+                                  const std::vector<kernel::AddressPtr> &,
                                   const std::vector<kernel::AddressPtr> &outputs) {
   if (input_x_dtype_ == kNumberTypeInt32) {
     LaunchKernel<int>(inputs, outputs);
@@ -63,9 +63,9 @@ void PadAndShiftCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
   if (shift_idx >= static_cast<T>(cum_sum_size_)) {
     MS_LOG(EXCEPTION) << "Shift index must small than cumsum size.";
   }
-  size_t output_size = cum_sum_arr[cum_sum_size_ - 1];
-  T shift_size = cum_sum_arr[shift_idx];
-  T valid_size = cum_sum_arr[shift_idx + 1] - shift_size;
+  size_t output_size = static_cast<size_t>(cum_sum_arr[cum_sum_size_ - 1]);
+  size_t shift_size = static_cast<size_t>(cum_sum_arr[shift_idx]);
+  size_t valid_size = static_cast<size_t>(cum_sum_arr[shift_idx + 1] - shift_size);
   int ret = memset_s(output, outputs[0]->size, -1, type_size_ * output_size);
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "memset_s error, errorno" << ret;
@@ -77,6 +77,10 @@ void PadAndShiftCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
   std::vector<size_t> out_shape;
   out_shape.emplace_back(output_size);
   std::vector<TypeId> dtypes;
+  auto node_ = node_wpt_.lock();
+  if (!node_) {
+    MS_LOG(EXCEPTION) << "node_wpt_ is expired.";
+  }
   auto output_nums = AnfAlgo::GetOutputTensorNum(node_);
   for (size_t i = 0; i < output_nums; i++) {
     dtypes.push_back(AnfAlgo::GetOutputInferDataType(node_, i));

@@ -31,6 +31,11 @@
 #include "src/executor.h"
 #include "src/tensor.h"
 #include "src/tensorlist.h"
+#include "include/delegate.h"
+#if SUPPORT_NPU
+#include "src/runtime/agent/npu/npu_manager.h"
+#include "src/runtime/agent/npu/optimizer/npu_pass_manager.h"
+#endif
 #if GPU_OPENCL
 #include "src/runtime/gpu/opencl/opencl_runtime.h"
 #elif GPU_VULKAN
@@ -82,6 +87,8 @@ class LiteSession : public session::LiteSession {
 
   void InitGraphInOutTensors(const lite::Model *model);
 
+  void IsolateOutputTensor();
+
   void InitGraphInputTensors(const lite::Model *model);
 
   void InitGraphInputMSTensors();
@@ -98,20 +105,23 @@ class LiteSession : public session::LiteSession {
 
   int ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &inputs, const std::vector<std::vector<int>> &dims);
 
-  int PrepareKernels(Model *model);
+  int PrepareKernels(Model *model, bool use_mindrt_run);
 
   static int ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels);
+
+  static void FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kernels);
 
  private:
   void ResetInputsShape(const std::vector<std::vector<int>> &dims);
 
   int InitGPURuntime();
 
+  bool IfUseMindrtExecutor();
+
  protected:
   InnerContext *context_ = nullptr;
   std::vector<kernel::LiteKernel *> kernels_;
   std::vector<Tensor *> tensors_;
-  std::vector<size_t> copyed_tensor_idxes_;
   // graph input tensors
   std::vector<Tensor *> inputs_;
   // graph output tensors
@@ -126,14 +136,22 @@ class LiteSession : public session::LiteSession {
   std::vector<std::string> output_tensor_names_;
   // graph output tensor name -- output tensor
   std::unordered_map<std::string, mindspore::tensor::MSTensor *> output_tensor_map_;
+  std::unordered_map<Tensor *, Tensor *> graph_output_map_; /* <calculate-tensor,  graph-output-tensor> */
   Executor *executor_ = nullptr;
   Model *model_ = nullptr;
-  std::atomic<bool> is_running_ = false;
-#if GPU_OPENCL && !SUPPORT_TRAIN
+  std::atomic<bool> is_running_ = {false};
+  bool is_train_session_ = false;
+  friend class TransferSession;
+#if SUPPORT_NPU
+  NPUManager *npu_manager_ = nullptr;
+  NPUPassManager *npu_pass_manager_ = nullptr;
+#endif
+#if GPU_OPENCL
   opencl::OpenCLRuntimeWrapper *opencl_runtime_wrapper_{nullptr};
-#elif GPU_VULKAN && !SUPPORT_TRAIN
+#elif GPU_VULKAN
   gpu::GpuRuntimeWrapper<vulkan::VulkanRuntime> *vk_runtime_wrap_{nullptr};
 #endif
+  std::shared_ptr<Delegate> delegate_ = nullptr;
 };
 }  // namespace lite
 }  // namespace mindspore

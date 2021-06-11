@@ -68,8 +68,6 @@ enum FittingType {
 
 class DynamicBitSet {
   const size_t bit_width_ = 64;
-  size_t bit_size_;
-  std::vector<uint64_t> bit_;
 
   inline size_t GetIndex(size_t index) const { return index / bit_width_; }
 
@@ -85,10 +83,14 @@ class DynamicBitSet {
   }
 
  public:
+  size_t bit_size_;
+  std::vector<uint64_t> bit_;
   explicit DynamicBitSet(size_t count) {
     bit_size_ = (count + bit_width_ - 1) / bit_width_;
     Reset(0x0);
   }
+
+  ~DynamicBitSet() = default;
 
   void SetBitTrue(size_t index, bool log = false) {
     if (log) {
@@ -150,8 +152,8 @@ struct SomasSolverTensorDesc {
   SomasSolverTensorDesc(size_t index, size_t size, size_t offset, bool blifelong)
       : index_(index), size_(size), offset_(offset), lifelong_(blifelong) {
     constraints_ = 0;
-    right_ = NULL;
-    left_ = NULL;
+    right_ = nullptr;
+    left_ = nullptr;
     blocked_ = false;
   }
 
@@ -194,17 +196,18 @@ class SomasSolverPre {
   void Log(const session::KernelGraph *graph, const TensorsDescMap &tensors,
            const std::vector<DynamicBitSet> *pConstraints_v, const vector<vector<size_t>> &continuous_v);
 
-  Status checkTensors(TensorsDescMap *tensors, uint32_t index1, uint32_t index2);
-  Status addContiguousInfoInMap(const vector<vector<size_t>> &continuous_v, TensorsDescMap *tensors);
-  Status addContiguousInfoInMultiMaps(const vector<vector<size_t>> &continuous_v, vector<TensorsDescMap> *vecTensorsMap,
-                                      TensorsDescMap *tensors);
+  Status CheckTensors(const TensorsDescMap *pTensors, uint32_t index1, uint32_t index2);
+  Status AddContiguousInfoInMap(const vector<vector<size_t>> &continuous_v, TensorsDescMap *pTensors);
+  Status AddContiguousInfoInMultiMaps(const vector<vector<size_t>> &continuous_v, vector<TensorsDescMap> *vecTensorsMap,
+                                      const TensorsDescMap *pTensors);
 
  private:
   size_t max_offset_;
   void SolverInputLog(const session::KernelGraph *graph, const TensorsDescMap &tensors,
                       const std::vector<DynamicBitSet> *pConstraints_v, const vector<vector<size_t>> &continuous_v);
   void SolverOutputLog(const session::KernelGraph *graph, const TensorsDescMap &tensors) const;
-  vector<TensorsDescMap> createTensorsMaps(const TensorsDescMap &tensors, size_t total_sol);
+  vector<TensorsDescMap> CreateTensorsMaps(const TensorsDescMap &tensors, size_t total_sol);
+  void TensorRelationLog(const std::vector<DynamicBitSet> *pConstraints, const session::KernelGraph *graph);
 };
 using SomasSolverPrePtr = std::shared_ptr<SomasSolverPre>;
 }  // namespace somas

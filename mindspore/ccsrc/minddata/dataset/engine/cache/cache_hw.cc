@@ -101,7 +101,7 @@ Status CacheServerHW::GetNumaNodeInfo() {
     auto p = it->next();
     const std::string entry = p.Basename();
     const char *name = entry.data();
-    if (strncmp(name, kNodeName, 4) == 0 && isdigit_string(name + strlen(kNodeName))) {
+    if (strncmp(name, kNodeName, strlen(kNodeName)) == 0 && isdigit_string(name + strlen(kNodeName))) {
       numa_nodes_.insert(p);
     }
   }
@@ -116,7 +116,7 @@ Status CacheServerHW::GetNumaNodeInfo() {
   auto r = std::regex("[0-9]*-[0-9]*");
   for (Path p : numa_nodes_) {
     auto node_dir = p.Basename();
-    numa_id_t numa_node = strtol(node_dir.data() + strlen(kNodeName), nullptr, 10);
+    numa_id_t numa_node = static_cast<numa_id_t>(strtol(node_dir.data() + strlen(kNodeName), nullptr, kDecimal));
     Path f = p / kCpuList;
     std::ifstream fs(f.toString());
     CHECK_FAIL_RETURN_UNEXPECTED(!fs.fail(), "Fail to open file: " + f.toString());
@@ -134,8 +134,8 @@ Status CacheServerHW::GetNumaNodeInfo() {
         CHECK_FAIL_RETURN_UNEXPECTED(pos != std::string::npos, "Failed to parse numa node file");
         std::string min = match.substr(0, pos);
         std::string max = match.substr(pos + 1);
-        cpu_id_t cpu_min = strtol(min.data(), nullptr, 10);
-        cpu_id_t cpu_max = strtol(max.data(), nullptr, 10);
+        cpu_id_t cpu_min = static_cast<cpu_id_t>(strtol(min.data(), nullptr, kDecimal));
+        cpu_id_t cpu_max = static_cast<cpu_id_t>(strtol(max.data(), nullptr, kDecimal));
         MS_LOG(DEBUG) << "Numa node " << numa_node << " CPU(s) : " << cpu_min << "-" << cpu_max;
         for (int i = cpu_min; i <= cpu_max; ++i) {
           CPU_SET(i, &cpuset);
@@ -232,6 +232,33 @@ bool CacheServerHW::numa_enabled() {
 #else
   return false;
 #endif
+}
+
+uint64_t CacheServerHW::GetAvailableMemory() {
+  std::ifstream mem_file(kMemInfoFileName);
+  if (mem_file.fail()) {
+    MS_LOG(WARNING) << "Fail to open file: " << kMemInfoFileName;
+    return 0;
+  }
+
+  std::string line;
+  uint64_t mem_available_in_kb = 0L;
+  while (std::getline(mem_file, line)) {
+    // get title
+    std::string::size_type position = line.find(":");
+    std::string title = line.substr(0, position);
+
+    // get the value of MemAvailable
+    if (title == "MemAvailable") {
+      std::string::size_type pos1 = line.find_last_of(" ");
+      std::string::size_type pos2 = line.find_last_of(" ", pos1 - 1);
+      mem_available_in_kb = std::stol(line.substr(pos2, pos1 - pos2));
+      break;
+    }
+  }
+  mem_file.close();
+
+  return mem_available_in_kb * 1024;
 }
 }  // namespace dataset
 }  // namespace mindspore

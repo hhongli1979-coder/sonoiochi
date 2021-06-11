@@ -21,7 +21,6 @@
 #include "mindspore/lite/src/kernel_registry.h"
 #include "schema/ops_generated.h"
 
-using mindspore::schema::Format_NHWC;
 using mindspore::schema::PaddingMode;
 using mindspore::schema::PaddingMode_CONSTANT;
 using mindspore::schema::PaddingMode_REFLECT;
@@ -48,7 +47,7 @@ class TestPadFp32 : public mindspore::CommonTest {
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_PadFusion};
   lite::InnerContext ctx_ = lite::InnerContext();
   kernel::KernelCreator creator_ = nullptr;
-  kernel::LiteKernel *kernel_ = nullptr;
+  kernel::InnerKernel *kernel_ = nullptr;
 };
 
 void TestPadFp32::TearDown() {
@@ -61,7 +60,7 @@ void TestPadFp32::Prepare(const std::vector<int> &input_shape, const std::vector
                           float *output_data, PaddingMode mode, int *paddings, int padding_length, float constant_value,
                           const int thread_num) {
   in_tensor_.set_data_type(kNumberTypeFloat32);
-  in_tensor_.set_format(Format_NHWC);
+  in_tensor_.set_format(mindspore::NHWC);
   in_tensor_.set_shape(input_shape);
   out_tensor_.set_data_type(kNumberTypeFloat32);
   out_tensor_.set_shape(output_shape);
@@ -90,6 +89,8 @@ void TestPadFp32::Prepare(const std::vector<int> &input_shape, const std::vector
   ASSERT_NE(creator_, nullptr);
   kernel_ = creator_(inputs_, outputs_, reinterpret_cast<OpParameter *>(&param_), &ctx_, desc);
   ASSERT_NE(kernel_, nullptr);
+  auto ret = kernel_->Init();
+  EXPECT_EQ(0, ret);
 }
 
 TEST_F(TestPadFp32, TestPad1) {

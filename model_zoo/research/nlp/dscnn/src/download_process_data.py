@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -30,8 +30,8 @@ import soundfile as sf
 from python_speech_features import mfcc
 from tqdm import tqdm
 
-from src.config import train_config, prepare_model_settings
-from src.utils import prepare_words_list
+from config import train_config, prepare_model_settings
+from utils import prepare_words_list
 
 FLAGS = None
 MAX_NUM_WAVS_PER_CLASS = 2 ** 27 - 1  # ~134M
@@ -195,7 +195,6 @@ class AudioProcessor():
         sliced_foreground = padded_foreground[time_shift_offset: time_shift_offset + desired_samples]
         background_add = background_data[0] * background_volume + sliced_foreground
         background_clamp = np.clip(background_add, -1.0, 1.0)
-        # feature = mfcc(background_clamp, samplerate=FLAGS.sample_rate, winlen=0.03, winstep=0.01, numcep=40, nfilt=40).flatten()
         feature = mfcc(background_clamp, samplerate=FLAGS.sample_rate, winlen=FLAGS.window_size_ms / 1000,
                        winstep=FLAGS.window_stride_ms / 1000,
                        numcep=FLAGS.dct_coefficient_count, nfilt=40, nfft=1024, lowfreq=20, highfreq=7000).flatten()

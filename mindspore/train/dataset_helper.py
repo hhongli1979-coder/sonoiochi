@@ -20,7 +20,6 @@ from mindspore._checkparam import Validator
 from mindspore.common.dtype import pytype_to_dtype
 from .. import context, nn
 from ._utils import _exec_datagraph, _get_types_and_shapes, _construct_tensor_list
-from ..nn.wrap import GetNextSingleOp
 from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _to_full_shapes
 from ..ops import operations as P
 
@@ -37,6 +36,48 @@ def _send_data_no_flag(dataset, epoch_num):
     """Engine dataset to write data to tdt queue directly."""
     exec_dataset = dataset.__transfer_dataset__
     exec_dataset.send(epoch_num)
+
+
+def _dynamic_sink_scenario(dataset, dataset_iter):
+    """Special scenario with dynamic shape and sink_size=1."""
+    flag = False
+    ms_role = os.getenv("MS_ROLE")
+    if hasattr(dataset_iter, "sink_size") and \
+       dataset_iter.sink_size == 1 and \
+       dataset.get_dataset_size() != 1 and \
+       hasattr(dataset_iter, "sink_count") and \
+       dataset_iter.sink_count == 1 and \
+       context.get_context("device_target") == "Ascend" and \
+       context.get_context("mode") == context.GRAPH_MODE and \
+       ms_role != "MS_WORKER":
+        flag = True
+    return flag
+
+
+class _DataWrapper(nn.Cell):
+    """
+    Wraps the input network with a dataset which automatically fetches data with 'GetNext' function from the
+    dataset channel 'queue_name' and performs the forward computation.
+    """
+
+    def __init__(self, network, dataset_types, dataset_shapes, queue_name):
+        super(_DataWrapper, self).__init__(auto_prefix=False, flags=network.get_flags())
+        # Also copy the flag in `network` construct
+        flags = getattr(network.__class__.construct, "_mindspore_flags", {})
+        self.info = (dataset_types, dataset_shapes)
+        self.add_flags(**flags)
+        self.get_next = P.GetNext(dataset_types, dataset_shapes, len(dataset_types), queue_name)
+        self.network = network
+
+    def construct(self):
+        outputs = self.get_next()
+        return self.network(*outputs)
+
+
+def _generate_dataset_sink_mode_net(network, dataset_shapes, dataset_types, queue_name):
+    if not isinstance(network, _DataWrapper):
+        network = _DataWrapper(network, dataset_types, dataset_shapes, queue_name)
+    return network
 
 
 def connect_network_with_dataset(network, dataset_helper):
@@ -60,6 +101,9 @@ def connect_network_with_dataset(network, dataset_helper):
         Cell, a new network wrapped with 'GetNext' in the case of running the task on Ascend in graph mode, otherwise
         it is the input network.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> from mindspore import DatasetHelper
         >>>
@@ -69,24 +113,6 @@ def connect_network_with_dataset(network, dataset_helper):
         >>> net = Net()
         >>> net_with_get_next = connect_network_with_dataset(net, dataset_helper)
     """
-
-    class _DataWrapper(nn.Cell):
-        """
-        Wraps the input network with a dataset which automatically fetches data with 'GetNext' function from the
-        dataset channel 'queue_name' and performs the forward computation.
-        """
-
-        def __init__(self, network, dataset_types, dataset_shapes, queue_name):
-            super(_DataWrapper, self).__init__(auto_prefix=False, flags=network.get_flags())
-            # Also copy the flag in `network` construct
-            flags = getattr(network.__class__.construct, "_mindspore_flags", {})
-            self.add_flags(**flags)
-            self.get_next = P.GetNext(dataset_types, dataset_shapes, len(dataset_types), queue_name)
-            self.network = network
-
-        def construct(self):
-            outputs = self.get_next()
-            return self.network(*outputs)
 
     dataset_iter = dataset_helper.iter
     dataset = dataset_iter.dataset
@@ -98,12 +124,8 @@ def connect_network_with_dataset(network, dataset_helper):
     if ms_role in ("MS_PSERVER", "MS_SCHED"):
         return network
 
-    if (hasattr(dataset_iter, "sink_size") and dataset_iter.sink_size == 1) \
-            and (hasattr(dataset_iter, "sink_count") and dataset_iter.sink_count == 1) \
-            and context.get_context("device_target") == "Ascend" \
-            and context.get_context("mode") == context.GRAPH_MODE \
-            and ms_role != "MS_WORKER":
-
+    queue_name = dataset.__transfer_dataset__.queue_name
+    if _dynamic_sink_scenario(dataset, dataset_iter):
         if not hasattr(dataset_iter, '__network__'):
             dataset_iter.__network__ = network
         network = dataset_iter.__network__
@@ -118,21 +140,29 @@ def connect_network_with_dataset(network, dataset_helper):
             if _need_to_full():
                 device_num = _get_device_num()
                 dataset_shapes = _to_full_shapes(dataset_shapes, device_num)
-            network = _DataWrapper(network, dataset_types, dataset_shapes, dataset.__transfer_dataset__.queue_name)
+
+            network = _generate_dataset_sink_mode_net(network, dataset_shapes, dataset_types, queue_name)
             dataset_iter.__network_manage__ = dataset_iter.__network_manage__ if hasattr(
                 dataset_iter, '__network_manage__') else dict()
             dataset_iter.__network_manage__[key] = network
-
         return network
 
-    if not hasattr(dataset, '__me_inited__') and (context.get_context("device_target") == "Ascend" or \
-            context.get_context("device_target") == "GPU") and not context.get_context("enable_ge"):
+    if not hasattr(dataset, '__me_inited__') and \
+       not context.get_context("enable_ge") and \
+       context.get_context("device_target") in ("Ascend", "GPU"):
         dataset.__me_inited__ = True
-
         dataset_types, dataset_shapes = dataset_helper.types_shapes()
-        queue_name = dataset.__transfer_dataset__.queue_name
+        network = _generate_dataset_sink_mode_net(network, dataset_shapes, dataset_types, queue_name)
 
-        network = _DataWrapper(network, dataset_types, dataset_shapes, queue_name)
+    if hasattr(dataset_iter, "sink_size") and \
+       dataset_iter.sink_size == 1 and \
+       dataset.get_dataset_size() != 1 and \
+       hasattr(dataset_iter, "sink_count") and \
+       dataset_iter.sink_count == 1 and \
+       context.get_context("device_target") == "Ascend" and \
+       context.get_context("mode") == context.PYNATIVE_MODE:
+        dataset_helper.get_data_info()
+
     return network
 
 
@@ -157,15 +187,12 @@ class DatasetHelper:
         epoch_num (int): Control the number of epoch data to send. Default: 1.
 
     Examples:
-        >>> from mindspore import nn, DatasetHelper
+        >>> from mindspore import DatasetHelper
         >>>
-        >>> network = Net()
-        >>> net_loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean")
-        >>> network = nn.WithLossCell(network, net_loss)
-        >>> train_dataset = create_custom_dataset(sparse=True)
-        >>> dataset_helper = DatasetHelper(train_dataset, dataset_sink_mode=False)
-        >>> for next_element in dataset_helper:
-        ...     outputs = network(*next_element)
+        >>> train_dataset = create_custom_dataset()
+        >>> set_helper = DatasetHelper(train_dataset, dataset_sink_mode=False)
+        >>> for next_element in set_helper:
+        ...     print(next_element)
     """
 
     def __init__(self, dataset, dataset_sink_mode=True, sink_size=-1, epoch_num=1):
@@ -224,8 +251,12 @@ class DatasetHelper:
         self.iter.continue_send()
 
     def get_data_info(self):
+        """Get the types and shape of current batch."""
         return self.iter.get_data_info()
 
+    def dynamic_min_max_shapes(self):
+        """Get shape range(min shape, max shape) of dynamic data."""
+        return self.iter.dynamic_min_max_shapes()
 
 class _DatasetIter:
     """Base iter for dataset helper"""
@@ -255,6 +286,7 @@ class _DatasetIter:
         self.release = dataset.__transfer_dataset__.release
         self.continue_send = dataset.__transfer_dataset__.continue_send
         self.get_data_info = dataset.__transfer_dataset__.get_data_info
+        self.dynamic_min_max_shapes = dataset.__transfer_dataset__.dynamic_min_max_shapes
         self.dataset_types, self.dataset_shapes = _get_types_and_shapes(dataset)
 
     def __iter__(self):
@@ -317,7 +349,7 @@ class _DatasetIterGE(_DatasetIter):
 
 
 class _DatasetIterPyNative(_DatasetIter):
-    """Iter for MS(enable_loop_sink=False)."""
+    """Iter for context (mode=PYNATIVE_MODE)."""
 
     def __init__(self, dataset, sink_size, epoch_num):
         super().__init__(dataset, sink_size, epoch_num)
@@ -349,20 +381,6 @@ class _DatasetIterMSLoopSink(_DatasetIter):
             return tuple()
 
         self.op = op
-
-
-class _DatasetIterMS(_DatasetIter):
-    """Iter for MS(enable_loop_sink=False)."""
-
-    def __init__(self, dataset, sink_size, epoch_num):
-        super().__init__(dataset, sink_size, epoch_num)
-        if sink_size > 0:
-            self.sink_count = sink_size
-        else:
-            self.sink_count = dataset.get_dataset_size()
-
-        queue_name = dataset.__transfer_dataset__.queue_name
-        self.op = GetNextSingleOp(self.dataset_types, self.dataset_shapes, queue_name)
 
 
 class _DatasetIterPSServer(_DatasetIter):

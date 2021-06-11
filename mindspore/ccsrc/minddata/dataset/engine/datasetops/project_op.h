@@ -26,28 +26,6 @@ namespace mindspore {
 namespace dataset {
 class ProjectOp : public PipelineOp {
  public:
-  // The nested builder class inside of the ProjectOp is used to help manage all of the arguments
-  // for constructing it.  This repeat op is very simple though, so this builder is really just
-  // provided for a consistent look and feel for creators of Dataset operators overall.
-  class Builder {
-   public:
-    // Builder constructor.  Creates the builder object.
-    // @param columns_to_project -
-    // @return This is a constructor.
-    explicit Builder(const std::vector<std::string> &columns_to_project);
-
-    // Builder destructor.
-    ~Builder() = default;
-
-    // The builder "build" method creates the final object.
-    // @return shared_ptr to the new ProjectOp object.
-    Status Build(std::shared_ptr<ProjectOp> *);
-
-   private:
-    std::vector<std::string> builder_columns_to_project_;
-    Status SanityCheck() const;
-  };
-
   // Constructor of the ProjectOp.
   // @param columnsToProject -
   explicit ProjectOp(const std::vector<std::string> &columns_to_project);
@@ -78,10 +56,10 @@ class ProjectOp : public PipelineOp {
   // @return Status The status code returned
   Status operator()() override;
 
-  // Gets a buffer from the child node and projects that buffer. The caller is typically our parent node.
-  // @param p_buffer - output pointer to the projected buffer.
+  // Gets a row from the child node and projects that row. The caller is typically our parent node.
+  // @param row - output pointer to the projected row.
   // @param worker_id - The worker id
-  Status GetNextBuffer(std::unique_ptr<DataBuffer> *p_buffer, int32_t worker_id, bool retry_if_eoe) override;
+  Status GetNextRow(TensorRow *row, int32_t worker_id, bool retry_if_eoe) override;
 
   // Base-class override. Return the number of workers in the first parent.
   // @param workerId - The worker id
@@ -101,7 +79,10 @@ class ProjectOp : public PipelineOp {
   // @return Status The status code returned
   Status EofReceived(int32_t worker_id) override;
 
-  Status GetNextRow(TensorRow *row) override;
+  /// \brief Gets the next row
+  /// \param row[out] - Fetched TensorRow
+  /// \return Status The status code returned
+  Status GetNextRowPullMode(TensorRow *const row) override;
 
   // Op name getter
   // @return Name of the current Op
@@ -111,7 +92,7 @@ class ProjectOp : public PipelineOp {
   std::vector<std::string> columns_to_project_;
   std::vector<int32_t> projected_column_indices_;
 
-  Status Project(std::unique_ptr<DataBuffer> *data_buffer);
+  TensorRow Project(const TensorRow &row);
 
   // Computing the assignment of the column name map.
   // @return - Status

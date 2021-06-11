@@ -16,18 +16,23 @@
 
 #ifndef MINDSPORE_CORE_MINDRT_SRC_ACTOR_ACTORPOLICY_H
 #define MINDSPORE_CORE_MINDRT_SRC_ACTOR_ACTORPOLICY_H
+#include <list>
+#include <memory>
+#include <string>
+#include <utility>
+
 #include "actor/actorpolicyinterface.h"
 
 namespace mindspore {
 
 class ShardedThread : public ActorPolicy {
  public:
-  ShardedThread(const std::shared_ptr<ActorBase> &actor);
+  explicit ShardedThread(const std::shared_ptr<ActorBase> &actor);
   virtual ~ShardedThread();
 
  protected:
   virtual void Terminate(const ActorBase *actor);
-  virtual int EnqueMessage(std::unique_ptr<MessageBase> &msg);
+  virtual int EnqueMessage(std::unique_ptr<MessageBase> &&msg);
   virtual std::list<std::unique_ptr<MessageBase>> *GetMsgs();
   virtual void Notify();
 
@@ -44,7 +49,7 @@ class SingleThread : public ActorPolicy {
 
  protected:
   virtual void Terminate(const ActorBase *actor);
-  virtual int EnqueMessage(std::unique_ptr<MessageBase> &msg);
+  virtual int EnqueMessage(std::unique_ptr<MessageBase> &&msg);
   virtual std::list<std::unique_ptr<MessageBase>> *GetMsgs();
   virtual void Notify();
 

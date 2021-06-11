@@ -22,7 +22,6 @@
 #include "include/errorcode.h"
 
 namespace mindspore::lite::opencl {
-
 OpenCLAllocator::OpenCLAllocator(OpenCLRuntime *ocl_runtime) : ocl_runtime_(ocl_runtime) {}
 
 OpenCLAllocator::~OpenCLAllocator() { Clear(); }
@@ -56,6 +55,7 @@ void *OpenCLAllocator::MinimumFit(MemType mem_type, size_t size, const ImageSize
     if (is_match) {
       free_list_.erase(iter);
       allocated_list_[mem_buf->host_ptr_] = mem_buf;
+      mem_buf->ref_count_ = 0;
       MS_LOG(DEBUG) << "Find Mem from free list. size: " << mem_buf->size_ << ", host addr: " << mem_buf->host_ptr_
                     << ", device addr: " << mem_buf->device_ptr_;
       return mem_buf->host_ptr_;
@@ -68,12 +68,14 @@ void *OpenCLAllocator::MinimumFit(MemType mem_type, size_t size, const ImageSize
 void *OpenCLAllocator::CreateBuffer(size_t size, void *data, size_t flags, cl::Buffer **buffer) {
   cl_int ret = CL_SUCCESS;
   MS_ASSERT(buffer);
+  MS_ASSERT(size > 0);
   *buffer = new (std::nothrow) cl::Buffer(*ocl_runtime_->Context(), static_cast<cl_mem_flags>(flags), size, data, &ret);
   if (*buffer == nullptr) {
     MS_LOG(ERROR) << "Create OpenCL buffer failed! (ERROR CODE: " << ret << ")";
     return nullptr;
   }
   void *host_ptr = ocl_runtime_->MapBuffer(**buffer, CL_MAP_READ | CL_MAP_WRITE, size);
+  MS_ASSERT(host_ptr);
   if (host_ptr == nullptr) {
     delete *buffer;
     MS_LOG(ERROR) << "Map buffer failed, can not found buffer :" << *buffer << ", host_ptr=" << host_ptr;
@@ -141,8 +143,10 @@ int OpenCLAllocator::GetImgDtypeSize(const ImageSize &img_size) {
     dtype_size = sizeof(cl_float);
   } else if (img_size.dtype == CL_HALF_FLOAT) {
     dtype_size = sizeof(cl_half);
-  } else if (img_size.dtype == CL_UNSIGNED_INT8) {
+  } else if (img_size.dtype == CL_SIGNED_INT8) {
     dtype_size = sizeof(cl_uchar);
+  } else if (img_size.dtype == CL_SIGNED_INT32) {
+    dtype_size = sizeof(cl_int);
   } else {
     MS_LOG(ERROR) << "Unsupported dtype " << img_size.dtype;
     return RET_ERROR;
@@ -154,26 +158,26 @@ int OpenCLAllocator::GetImgDtypeSize(const ImageSize &img_size) {
 
 void *OpenCLAllocator::_Malloc(MemType mem_type, void *data, size_t size, const ImageSize &img_size) {
   auto svm_capabilities = ocl_runtime_->GetSVMCapabilities();
+  auto enable_arm_import_memory = ocl_runtime_->isExtensionEnable(EXT_ARM_IMPORT_MEMORY_HOST);
+  if (mem_type == MemType::SHARED && !enable_arm_import_memory) {
+    mem_type = MemType::BUF;
+  }
   if (mem_type == MemType::IMG) {
     size = GetImgDtypeSize(img_size);
   }
+
   if (size > ocl_runtime_->GetMaxAllocSize()) {
     MS_LOG(ERROR) << "MallocData out of max_size, size: " << size;
     return nullptr;
   }
   Lock();
   void *host_ptr = MinimumFit(mem_type, size, img_size);
-  if (host_ptr != nullptr && data == nullptr) {
-    UnLock();
-    return host_ptr;
-  }
+  UNLOCK_AND_RETURN_NULL(host_ptr != nullptr && data == nullptr, host_ptr);
+
   total_size_ += size;
   const uint64_t max_size = ocl_runtime_->GetGlobalMemSize() * 0.8;
-  if (total_size_ >= max_size) {
-    UnLock();
-    MS_LOG(ERROR) << "Mem pool out of max_size, total size: " << total_size_ << ", max size: " << max_size;
-    return nullptr;
-  }
+  UNLOCK_AND_RETURN_NULL(total_size_ >= max_size, nullptr);
+
   cl::Buffer *buffer = nullptr;
   cl::Image2D *image = nullptr;
   cl_mem_flags flags = CL_MEM_READ_WRITE;
@@ -182,30 +186,36 @@ void *OpenCLAllocator::_Malloc(MemType mem_type, void *data, size_t size, const 
     flags |= (svm_capabilities & CL_DEVICE_SVM_ATOMICS) ? CL_MEM_SVM_ATOMICS : 0;
     host_ptr = clSVMAlloc((*ocl_runtime_->Context())(), flags, size, 0);
   } else {
-    flags |= (data == nullptr) ? CL_MEM_ALLOC_HOST_PTR : CL_MEM_COPY_HOST_PTR;
-    if (mem_type == MemType::BUF || data == nullptr) {
-      host_ptr = CreateBuffer(size, data, flags, &buffer);
-      if (host_ptr == nullptr) {
-        UnLock();
-        return nullptr;
+    if (mem_type == MemType::SHARED) {
+      size = UP_ROUND(size, ocl_runtime_->GetCacheLineSize());
+      host_ptr = malloc(size);
+      UNLOCK_AND_RETURN_NULL(host_ptr == nullptr, nullptr);
+
+      buffer = ocl_runtime_->CreateSharedMemoryBuffer(size, host_ptr);
+    } else {
+      flags |= (data == nullptr) ? CL_MEM_ALLOC_HOST_PTR : CL_MEM_COPY_HOST_PTR;
+      if (mem_type == MemType::BUF || data == nullptr) {
+        host_ptr = CreateBuffer(size, data, flags, &buffer);
+        UNLOCK_AND_RETURN_NULL(host_ptr == nullptr, nullptr);
       }
-    }
-    if (mem_type == MemType::IMG) {
-      void *host_ptr_im = CreateImage2D(size, img_size, data, flags, data != nullptr, &buffer, &image);
-      if (data != nullptr && host_ptr_im == nullptr) {
-        UnLock();
-        return nullptr;
+      if (mem_type == MemType::IMG) {
+        void *host_ptr_im = CreateImage2D(size, img_size, data, flags, data != nullptr, &buffer, &image);
+        UNLOCK_AND_RETURN_NULL(data != nullptr && host_ptr_im == nullptr, nullptr);
+        host_ptr = (data != nullptr) ? host_ptr_im : host_ptr;
       }
-      host_ptr = (data != nullptr) ? host_ptr_im : host_ptr;
     }
   }
   MemBuf *mem_buf = new (std::nothrow) MemBuf;
   if (mem_buf == nullptr) {
     delete buffer;
     delete image;
+    if (mem_type == MemType::SHARED) {
+      free(host_ptr);
+    }
     UnLock();
     return nullptr;
   }
+  mem_buf->ref_count_ = 0;
   mem_buf->size_ = size;
   mem_buf->device_ptr_ = static_cast<void *>(buffer);
   mem_buf->host_ptr_ = host_ptr;
@@ -214,7 +224,9 @@ void *OpenCLAllocator::_Malloc(MemType mem_type, void *data, size_t size, const 
   mem_buf->img_size_ = img_size;
   allocated_list_[host_ptr] = mem_buf;
   UnLock();
-  std::string type_name = mem_type == MemType::BUF ? "buffer" : "Image2D";
+  std::string type_name = (mem_type == MemType::BUF) ? "buffer" : "Image2D";
+  type_name = (mem_type == MemType::SHARED) ? "shared" : type_name;
+
   MS_LOG(DEBUG) << "Malloc a new " << type_name << ". size: " << mem_buf->size_ << ", host addr: " << mem_buf->host_ptr_
                 << ", device addr: " << mem_buf->device_ptr_ << ", image_addr: " << image
                 << ", total size: " << total_size_;
@@ -236,6 +248,7 @@ void OpenCLAllocator::Free(void *buf) {
       iter->second->map_flags_ = false;
     }
     auto mem_buf = iter->second;
+    mem_buf->ref_count_ = 0;
     allocated_list_.erase(iter);
     free_list_.insert(std::make_pair(mem_buf->size_, mem_buf));
     UnLock();
@@ -246,6 +259,66 @@ void OpenCLAllocator::Free(void *buf) {
   }
   UnLock();
   MS_LOG(WARNING) << "Host ptr " << buf << " has freed";
+}
+int OpenCLAllocator::RefCount(void *buf) {
+  if (buf == nullptr) {
+    return -1;
+  }
+  Lock();
+  auto iter = allocated_list_.find(buf);
+  if (iter != allocated_list_.end()) {
+    auto mem_buf = iter->second;
+    int ref_count = std::atomic_load(&mem_buf->ref_count_);
+    UnLock();
+    return ref_count;
+  }
+  UnLock();
+  return -1;
+}
+int OpenCLAllocator::SetRefCount(void *buf, int ref_count) {
+  if (buf == nullptr) {
+    return -1;
+  }
+  Lock();
+  auto iter = allocated_list_.find(buf);
+  if (iter != allocated_list_.end()) {
+    auto mem_buf = iter->second;
+    std::atomic_store(&mem_buf->ref_count_, ref_count);
+    UnLock();
+    return ref_count;
+  }
+  UnLock();
+  return -1;
+}
+int OpenCLAllocator::IncRefCount(void *buf, int ref_count) {
+  if (buf == nullptr) {
+    return -1;
+  }
+  Lock();
+  auto iter = allocated_list_.find(buf);
+  if (iter != allocated_list_.end()) {
+    auto membuf = iter->second;
+    auto ref = std::atomic_fetch_add(&membuf->ref_count_, ref_count);
+    UnLock();
+    return (ref - ref_count);
+  }
+  UnLock();
+  return -1;
+}
+int OpenCLAllocator::DecRefCount(void *buf, int ref_count) {
+  if (buf == nullptr) {
+    return -1;
+  }
+  Lock();
+  auto iter = allocated_list_.find(buf);
+  if (iter != allocated_list_.end()) {
+    auto mem_buf = iter->second;
+    auto ref = std::atomic_fetch_sub(&mem_buf->ref_count_, ref_count);
+    UnLock();
+    return (ref - ref_count);
+  }
+  UnLock();
+  return -1;
 }
 
 size_t OpenCLAllocator::total_size() {
@@ -304,6 +377,10 @@ void OpenCLAllocator::ClearMemList(T *list) {
         delete image;
         it->second->image_ptr_ = nullptr;
       }
+      if (it->second->mem_type_ == MemType::SHARED) {
+        free(it->second->host_ptr_);
+        it->second->host_ptr_ = nullptr;
+      }
     }
     delete it->second;
   }
@@ -349,12 +426,18 @@ void *OpenCLAllocator::MapBuffer(void *host_ptr, int flags, void *command_queue,
   }
   MemBuf *mem_buf = it->second;
   MS_ASSERT(mem_buf);
+  if (mem_buf->mem_type_ == MemType::SHARED) {
+    UnLock();
+    MS_LOG(WARNING) << "Host ptr " << host_ptr << " no need map";
+    return host_ptr;
+  }
+
   void *new_host_ptr{nullptr};
   if (mem_buf->mem_type_ == MemType::BUF) {
     cl::Buffer *buffer = static_cast<cl::Buffer *>(mem_buf->device_ptr_);
     MS_ASSERT(buffer);
     new_host_ptr = ocl_runtime_->MapBuffer(*buffer, flags, mem_buf->size_, nullptr, sync);
-  } else {
+  } else if (mem_buf->mem_type_ == MemType::IMG) {
     std::vector<size_t> region{mem_buf->img_size_.width, mem_buf->img_size_.height, 1};
     cl::Image2D *image = static_cast<cl::Image2D *>(mem_buf->image_ptr_);
     MS_ASSERT(image);

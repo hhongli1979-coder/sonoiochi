@@ -24,7 +24,7 @@
 #include "src/common/file_utils.h"
 
 namespace mindspore::lite {
-#define MAX_MODEL_NUM 20
+const int max_model_num = 20;
 int NPUManager::CompareVersion(const string &version1, const string &version2) {
   std::istringstream iss1(version1);
   std::istringstream iss2(version2);
@@ -57,25 +57,25 @@ bool NPUManager::CheckEMUIVersion() {
 }
 
 void NPUManager::Reset() {
+  for (auto client : clients_) {
+    client->UnLoadModel();
+    client.reset();
+  }
+  clients_.clear();
+
   index_ = 0;
   domi::HiaiIrBuild ir_build;
   for (const auto &model_map : models_) {
     auto model = model_map.second;
     if (!model->is_freed_) {
       ir_build.ReleaseModelBuff(*model->model_buffer_data_);
-      model->model_buffer_data_ = nullptr;
       model->is_freed_ = true;
-      model->desc_.reset();
-      model->desc_ = nullptr;
-      model->client_.reset();
     }
+    model->model_buffer_data_.reset();
+    model->desc_.reset();
+    model->client_.reset();
   }
   models_.clear();
-  for (auto client : clients_) {
-    client->UnLoadModel();
-    client.reset();
-  }
-  clients_.clear();
 }
 
 bool NPUManager::CheckDDKVersion() {
@@ -94,7 +94,7 @@ bool NPUManager::IsSupportNPU() {
   // Avoid multiple checks
   if (!is_check_version_) {
     is_check_version_ = true;
-    if (IsKirinChip() && CheckEMUIVersion() && CheckDDKVersion()) {
+    if (IsKirinChip() && CheckDDKVersion()) {
       is_support_ = true;
       MS_LOG(INFO) << "The current device support NPU.";
     } else {
@@ -141,8 +141,9 @@ bool NPUManager::IsKirinChip() {
   return false;
 }
 
-int NPUManager::AddModel(domi::ModelBufferData *model_buffer_data, const std::string &model_name, int frequency) {
-  auto model = new SubGraphModel(index_, model_name, model_buffer_data);
+int NPUManager::AddModel(std::shared_ptr<domi::ModelBufferData> model_buffer_data, const std::string &model_name,
+                         int frequency) {
+  auto model = std::make_shared<SubGraphModel>(index_, model_name, model_buffer_data);
   auto desc = std::make_shared<hiai::AiModelDescription>(model_name, frequency, 0, 0, 0);
   model->desc_ = desc;
   models_.insert({model_name, model});
@@ -168,9 +169,10 @@ int NPUManager::LoadOMModel() {
   std::vector<std::shared_ptr<hiai::AiModelDescription>> models_desc;
   std::shared_ptr<hiai::AiModelMngerClient> client = nullptr;
   std::shared_ptr<hiai::AiModelBuilder> mc_builder = nullptr;
+  std::unordered_map<std::shared_ptr<hiai::AiModelBuilder>, hiai::MemBuffer *> builder_buffer_map;
   int total = 0;
   for (const auto &model_map : models_) {
-    if (total % MAX_MODEL_NUM == 0) {
+    if (total % max_model_num == 0) {
       client = CreateAiModelMngerClient();
       if (client == nullptr) {
         MS_LOG(ERROR) << "Create Client failed.";
@@ -194,8 +196,9 @@ int NPUManager::LoadOMModel() {
       MS_LOG(ERROR) << "NPU input memory buffer create failed.";
       return RET_ERROR;
     }
-    model->desc_->SetModelBuffer(model->model_buffer_data_->data, model->model_buffer_data_->length);
-    if (models_desc.size() == MAX_MODEL_NUM) {
+    builder_buffer_map.insert({mc_builder, buffer});
+    model->desc_->SetModelBuffer(buffer->GetMemBufferData(), buffer->GetMemBufferSize());
+    if (models_desc.size() == max_model_num) {
       auto ret = LoadModel(client, models_desc);
       if (ret != RET_ERROR) {
         MS_LOG(ERROR) << "Client load model failed.";
@@ -214,10 +217,17 @@ int NPUManager::LoadOMModel() {
     models_desc.clear();
   }
 
+  for (auto it : builder_buffer_map) {
+    it.first->MemBufferDestroy(it.second);
+  }
+  builder_buffer_map.clear();
   return RET_OK;
 }
 
 std::shared_ptr<hiai::AiModelMngerClient> NPUManager::GetClient(const std::string &model_name) {
+  if (models_.find(model_name) == models_.end() || models_[model_name] == nullptr) {
+    return nullptr;
+  }
   return models_[model_name]->client_;
 }
 

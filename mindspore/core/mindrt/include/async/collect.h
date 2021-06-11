@@ -26,10 +26,8 @@
 #include "async/future.h"
 #include "async/defer.h"
 #include "async/spinlock.h"
-
 #include "actor/actor.h"
-
-#include "litebus.hpp"
+#include "mindrt/include/mindrt.hpp"
 
 namespace mindspore {
 
@@ -62,7 +60,7 @@ class Collected {
   void Discarded() {
     auto iter = futures.begin();
     for (; iter != futures.end(); ++iter) {
-      iter->SetFailed(Status::KERROR);
+      iter->SetFailed(MindrtStatus::KERROR);
     }
   }
 
@@ -91,11 +89,11 @@ class Collected {
 template <typename T>
 inline Future<std::list<T>> Collect(const std::list<Future<T>> &futures) {
   if (futures.empty()) {
-    return std::list<T>();
+    return Future(std::list<T>());
   }
 
   Promise<std::list<T>> *promise = new (std::nothrow) Promise<std::list<T>>();
-  BUS_OOM_EXIT(promise);
+  MINDRT_OOM_EXIT(promise);
   using CollectType = Collected<T>;
   std::shared_ptr<CollectType> collect = std::make_shared<CollectType>(futures, promise);
 

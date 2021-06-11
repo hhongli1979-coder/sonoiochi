@@ -1,4 +1,4 @@
-# InceptionV4 for Ascend
+# InceptionV4 for Ascend/GPU
 
 - [InceptionV4 Description](#InceptionV4-description)
 - [Model Architecture](#model-architecture)
@@ -12,7 +12,7 @@
     - [Evaluation Process](#evaluation-process)
         - [Evaluation](#evaluation)
 - [Model Description](#model-description)
-    - [Performance](#performance)  
+    - [Performance](#performance)
         - [Training Performance](#evaluation-performance)
         - [Inference Performance](#evaluation-performance)
 - [Description of Random Situation](#description-of-random-situation)
@@ -50,13 +50,106 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 
 # [Environment Requirements](#contents)
 
-- Hardware（Ascend）
-    - Prepare hardware environment with Ascend processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+- Hardware（Ascend/GPU）
+    - Prepare hardware environment with Ascend processor.
+    - or prepare GPU processor.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
     - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
     - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+
+- Running on [ModelArts](https://support.huaweicloud.com/modelarts/)
+
+    ```bash
+    # Train 8p with Ascend
+    # (1) Perform a or b.
+    #       a. Set "enable_modelarts=True" on default_config.yaml file.
+    #          Set "distribute=True" on default_config.yaml file.
+    #          Set "need_modelarts_dataset_unzip=True" on default_config.yaml file.
+    #          Set "modelarts_dataset_unzip_name='ImageNet_Original'" on default_config.yaml file.
+    #          Set "lr_init=0.00004" on default_config.yaml file.
+    #          Set "dataset_path='/cache/data'" on default_config.yaml file.
+    #          Set "epoch_size=250" on default_config.yaml file.
+    #          (optional)Set "checkpoint_url='s3://dir_to_your_pretrained/'" on default_config.yaml file.
+    #          Set other parameters on default_config.yaml file you need.
+    #       b. Add "enable_modelarts=True" on the website UI interface.
+    #          Add "need_modelarts_dataset_unzip=True" on the website UI interface.
+    #          Add "modelarts_dataset_unzip_name='ImageNet_Original'" on the website UI interface.
+    #          Add "distribute=True" on the website UI interface.
+    #          Add "lr_init=0.00004" on the website UI interface.
+    #          Add "dataset_path=/cache/data" on the website UI interface.
+    #          Add "epoch_size=250" on the website UI interface.
+    #          (optional)Add "checkpoint_url='s3://dir_to_your_pretrained/'" on the website UI interface.
+    #          Add other parameters on the website UI interface.
+    # (2) Prepare model code
+    # (3) Upload or copy your pretrained model to S3 bucket if you want to finetune.
+    # (4) Perform a or b. (suggested option a)
+    #       a. First, zip MindRecord dataset to one zip file.
+    #          Second, upload your zip dataset to S3 bucket.(you could also upload the origin mindrecord dataset, but it can be so slow.)
+    #       b. Upload the original coco dataset to S3 bucket.
+    #           (Data set conversion occurs during training process and costs a lot of time. it happens every time you train.)
+    # (5) Set the code directory to "/path/inceptionv4" on the website UI interface.
+    # (6) Set the startup file to "train.py" on the website UI interface.
+    # (7) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+    # (8) Create your job.
+    #
+    # Train 1p with Ascend
+    # (1) Perform a or b.
+    #       a. Set "enable_modelarts=True" on default_config.yaml file.
+    #          Set "need_modelarts_dataset_unzip=True" on default_config.yaml file.
+    #          Set "modelarts_dataset_unzip_name='ImageNet_Original'" on default_config.yaml file.
+    #          Set "dataset_path='/cache/data'" on default_config.yaml file.
+    #          Set "epoch_size=250" on default_config.yaml file.
+    #          (optional)Set "checkpoint_url='s3://dir_to_your_pretrained/'" on default_config.yaml file.
+    #          Set other parameters on default_config.yaml file you need.
+    #       b. Add "enable_modelarts=True" on the website UI interface.
+    #          Add "need_modelarts_dataset_unzip=True" on the website UI interface.
+    #          Add "modelarts_dataset_unzip_name='ImageNet_Original'" on the website UI interface.
+    #          Add "dataset_path='/cache/data'" on the website UI interface.
+    #          Add "epoch_size=250" on the website UI interface.
+    #          (optional)Add "checkpoint_url='s3://dir_to_your_pretrained/'" on the website UI interface.
+    #          Add other parameters on the website UI interface.
+    # (2) Prepare model code
+    # (3) Upload or copy your pretrained model to S3 bucket if you want to finetune.
+    # (4) Perform a or b. (suggested option a)
+    #       a. zip MindRecord dataset to one zip file.
+    #          Second, upload your zip dataset to S3 bucket.(you could also upload the origin mindrecord dataset, but it can be so slow.)
+    #       b. Upload the original coco dataset to S3 bucket.
+    #           (Data set conversion occurs during training process and costs a lot of time. it happens every time you train.)
+    # (5) Set the code directory to "/path/inceptionv4" on the website UI interface.
+    # (6) Set the startup file to "train.py" on the website UI interface.
+    # (7) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+    # (8) Create your job.
+    #
+    # Eval 1p with Ascend
+    # (1) Perform a or b.
+    #       a. Set "enable_modelarts=True" on default_config.yaml file.
+    #          Set "need_modelarts_dataset_unzip=True" on default_config.yaml file.
+    #          Set "modelarts_dataset_unzip_name='ImageNet_Original'" on default_config.yaml file.
+    #          Set "checkpoint_url='s3://dir_to_your_trained_model/'" on base_config.yaml file.
+    #          Set "checkpoint_path='./inceptionv4/inceptionv4-train-250_1251.ckpt'" on default_config.yaml file.
+    #          Set "dataset_path='/cache/data'" on default_config.yaml file.
+    #          Set other parameters on default_config.yaml file you need.
+    #       b. Add "enable_modelarts=True" on the website UI interface.
+    #          Add "need_modelarts_dataset_unzip=True" on the website UI interface.
+    #          Add "modelarts_dataset_unzip_name='ImageNet_Original'" on the website UI interface.
+    #          Add "checkpoint_url='s3://dir_to_your_trained_model/'" on the website UI interface.
+    #          Add "checkpoint_path='./inceptionv4/inceptionv4-train-250_1251.ckpt'" on the website UI interface.
+    #          Add "dataset_path='/cache/data'" on the website UI interface.
+    # (2) Prepare model code
+    #          Add other parameters on the website UI interface.
+    # (3) Upload or copy your trained model to S3 bucket.
+    # (4) Perform a or b. (suggested option a)
+    #       a. First, zip MindRecord dataset to one zip file.
+    #          Second, upload your zip dataset to S3 bucket.(you could also upload the origin mindrecord dataset, but it can be so slow.)
+    #       b. Upload the original coco dataset to S3 bucket.
+    #           (Data set conversion occurs during training process and costs a lot of time. it happens every time you train.)
+    # (5) Set the code directory to "/path/inceptionv4" on the website UI interface.
+    # (6) Set the startup file to "eval.py" on the website UI interface.
+    # (7) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+    # (8) Create your job.
+    ```
 
 # [Script description](#contents)
 
@@ -66,18 +159,32 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 .
 └─Inception-v4
   ├─README.md
+  ├─ascend310_infer                     # application for 310 inference
   ├─scripts
+    ├─run_distribute_train_gpu.sh       # launch distributed training with gpu platform(8p)
+    ├─run_eval_gpu.sh                   # launch evaluating with gpu platform
+    ├─run_eval_cpu.sh                   # launch evaluating with cpu platform
+    ├─run_standalone_train_cpu.sh       # launch standalone training with cpu platform(1p)
     ├─run_standalone_train_ascend.sh    # launch standalone training with ascend platform(1p)
     ├─run_distribute_train_ascend.sh    # launch distributed training with ascend platform(8p)
+    ├─run_infer_310.sh                  # shell script for 310 inference
     └─run_eval_ascend.sh                # launch evaluating with ascend platform
   ├─src
-    ├─config.py                       # parameter configuration
     ├─dataset.py                      # data preprocessing
     ├─inceptionv4.py                  # network definition
-    └─callback.py                     # eval callback function
-  ├─eval.py                           # eval net
-  ├─export.py                         # export checkpoint, surpport .onnx, .air, .mindir convert
-  └─train.py                          # train net
+    ├─callback.py                     # eval callback function
+    └─model_utils
+      ├─config.py               # Processing configuration parameters
+      ├─device_adapter.py       # Get cloud ID
+      ├─local_adapter.py        # Get local ID
+      └─moxing_adapter.py       # Parameter processing
+  ├─default_config.yaml             # Training parameter profile(ascend)
+  ├─default_config_cpu.yaml         # Training parameter profile(cpu)
+  ├─default_config_gpu.yaml         # Training parameter profile(gpu)
+  ├─eval.py                         # eval net
+  ├─export.py                       # export checkpoint, surpport .onnx, .air, .mindir convert
+  ├─postprogress.py                 # post process for 310 inference
+  └─train.py                        # train net
 ```
 
 ## [Script Parameters](#contents)
@@ -125,6 +232,20 @@ sh scripts/run_standalone_train_ascend.sh DEVICE_ID DATA_DIR
 >
 > This is processor cores binding operation regarding the `device_num` and total processor numbers. If you are not expect to do it, remove the operations `taskset` in `scripts/run_distribute_train.sh`
 
+- GPU:
+
+```bash
+# distribute training example(8p)
+sh scripts/run_distribute_train_gpu.sh DATA_PATH
+```
+
+- CPU:
+
+```bash
+# standalone training example with shell
+sh scripts/run_standalone_train_cpu.sh DATA_PATH
+```
+
 ### Launch
 
 ```bash
@@ -135,11 +256,19 @@ sh scripts/run_standalone_train_ascend.sh DEVICE_ID DATA_DIR
       sh scripts/run_distribute_train_ascend.sh RANK_TABLE_FILE DATA_PATH DATA_DIR
       # standalone training
       sh scripts/run_standalone_train_ascend.sh DEVICE_ID DATA_DIR
+      GPU:
+      # distribute training example(8p)
+      sh scripts/run_distribute_train_gpu.sh DATA_PATH
+      CPU:
+      # standalone training example with shell
+      sh scripts/run_standalone_train_cpu.sh DATA_PATH
 ```
 
 ### Result
 
 Training result will be stored in the example path. Checkpoints will be stored at `ckpt_path` by default, and training log  will be redirected to `./log.txt` like following.
+
+- Ascend
 
 ```python
 epoch: 1 step: 1251, loss is 5.4833196
@@ -148,6 +277,17 @@ epoch: 2 step: 1251, loss is 4.093194
 Epoch time: 288520.628, per step time: 230.632
 epoch: 3 step: 1251, loss is 3.6242008
 Epoch time: 288507.506, per step time: 230.622
+```
+
+- GPU
+
+```python
+epoch: 1 step: 1251, loss is 6.49775
+Epoch time: 1487493.604, per step time: 1189.044
+epoch: 2 step: 1251, loss is 5.6884665
+Epoch time: 1421838.433, per step time: 1136.561
+epoch: 3 step: 1251, loss is 5.5168786
+Epoch time: 1423009.501, per step time: 1137.498
 ```
 
 ## [Eval process](#contents)
@@ -162,6 +302,12 @@ You can start training using python or shell scripts. The usage of shell scripts
   sh scripts/run_eval_ascend.sh DEVICE_ID DATA_DIR CHECKPOINT_PATH
 ```
 
+- GPU
+
+```bash
+  sh scripts/run_eval_gpu.sh DATA_DIR CHECKPOINT_PATH
+```
+
 ### Launch
 
 ```bash
@@ -169,6 +315,8 @@ You can start training using python or shell scripts. The usage of shell scripts
   shell:
       Ascend:
             sh scripts/run_eval_ascend.sh DEVICE_ID DATA_DIR CHECKPOINT_PATH
+      GPU:
+            sh scripts/run_eval_gpu.sh DATA_DIR CHECKPOINT_PATH
 ```
 
 > checkpoint can be produced in training process.
@@ -177,8 +325,45 @@ You can start training using python or shell scripts. The usage of shell scripts
 
 Evaluation result will be stored in the example path, you can find result like the following in `eval.log`.
 
+- Ascend
+
 ```python
 metric: {'Loss': 0.9849, 'Top1-Acc':0.7985, 'Top5-Acc':0.9460}
+```
+
+- GPU(8p)
+
+```python
+metric: {'Loss': 0.8144, 'Top1-Acc': 0.8009, 'Top5-Acc': 0.9457}
+```
+
+## Model Export
+
+```shell
+python export.py --config_path [CONFIG_FILE] --ckpt_file [CKPT_PATH] --device_target [DEVICE_TARGET] --file_format[EXPORT_FORMAT]
+```
+
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+## Inference Process
+
+### Usage
+
+Before performing inference, the model file must be exported by export script on the Ascend910 environment.
+
+```shell
+# Ascend310 inference
+sh run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANN_FILE] [DEVICE_ID]
+```
+
+-NOTE:Ascend310 inference use Imagenet dataset . The label of the image is the number of folder which is started from 0 after sorting.
+
+### result
+
+Inference result is saved in current path, you can find result like this in acc.log file.
+
+```python
+accuracy:80.044
 ```
 
 # [Model description](#contents)
@@ -187,39 +372,39 @@ metric: {'Loss': 0.9849, 'Top1-Acc':0.7985, 'Top5-Acc':0.9460}
 
 ### Training Performance
 
-| Parameters                 | Ascend                                                       |
-| -------------------------- | ------------------------------------------------------------ |
-| Model Version              | InceptionV4                                                  |
-| Resource                   | Ascend 910, cpu:2.60GHz 192cores, memory:755G                |
-| uploaded Date              | 11/04/2020                                                   |
-| MindSpore Version          | 1.0.0                                                        |
-| Dataset                    | 1200k images                                                 |
-| Batch_size                 | 128                                                          |
-| Training Parameters        | src/config.py                                                |
-| Optimizer                  | RMSProp                                                      |
-| Loss Function              | SoftmaxCrossEntropyWithLogits                                |
-| Outputs                    | probability                                                  |
-| Loss                       | 0.98486                                                      |
-| Accuracy (8p)              | ACC1[79.85%] ACC5[94.60%]                                    |
-| Total time (8p)            | 20h                                                          |
-| Params (M)                 | 153M                                                         |
-| Checkpoint for Fine tuning | 2135M                                                        |
-| Scripts                    | [inceptionv4 script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/inceptionv4) |
+| Parameters                 | Ascend                                        | GPU                              |
+| -------------------------- | --------------------------------------------- | -------------------------------- |
+| Model Version              | InceptionV4                                   | InceptionV4                      |
+| Resource                   | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8  | NV SMX2 V100-32G                 |
+| uploaded Date              | 11/04/2020                                    | 03/05/2021                       |
+| MindSpore Version          | 1.0.0                                         | 1.0.0                            |
+| Dataset                    | 1200k images                                  | 1200K images                     |
+| Batch_size                 | 128                                           | 128                              |
+| Training Parameters        | src/model_utils/default_config.yaml (Ascend)    | src/model_utils/default_config.yaml (GPU)|
+| Optimizer                  | RMSProp                                       | RMSProp                          |
+| Loss Function              | SoftmaxCrossEntropyWithLogits                 | SoftmaxCrossEntropyWithLogits    |
+| Outputs                    | probability                                   | probability                      |
+| Loss                       | 0.98486                                       | 0.8144                           |
+| Accuracy (8p)              | ACC1[79.85%] ACC5[94.60%]                     | ACC1[80.09%] ACC5[94.57%]        |
+| Total time (8p)            | 20h                                           | 95h                              |
+| Params (M)                 | 153M                                          | 153M                             |
+| Checkpoint for Fine tuning | 2135M                                         | 489M                             |
+| Scripts                    | [inceptionv4 script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/inceptionv4) | [inceptionv4 script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/inceptionv4) |
 
 #### Inference Performance
 
-| Parameters          | Ascend                 |
-| ------------------- | --------------------------- |
-| Model Version       | InceptionV4                 |
-| Resource            | Ascend 910, cpu:2.60GHz 192cores, memory:755G         |
-| Uploaded Date       | 11/04/2020                 |
-| MindSpore Version   | 1.0.0              |
-| Dataset             | 50k images                  |
-| Batch_size          | 128                         |
-| Outputs             | probability                 |
-| Accuracy            | ACC1[79.85%] ACC5[94.60%] |
-| Total time          | 2mins                      |
-| Model for inference | 2135M (.ckpt file)   |
+| Parameters          | Ascend                                        | GPU                                |
+| ------------------- | --------------------------------------------- | ---------------------------------- |
+| Model Version       | InceptionV4                                   | InceptionV4                        |
+| Resource            | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8 | NV SMX2 V100-32G                   |
+| Uploaded Date       | 11/04/2020                                    | 03/05/2021                         |
+| MindSpore Version   | 1.0.0                                         | 1.0.0                              |
+| Dataset             | 50k images                                    | 50K images                         |
+| Batch_size          | 128                                           | 128                                |
+| Outputs             | probability                                   | probability                        |
+| Accuracy            | ACC1[79.85%] ACC5[94.60%]                     | ACC1[80.09%] ACC5[94.57%]          |
+| Total time          | 2mins                                         | 2mins                              |
+| Model for inference | 2135M (.ckpt file)                            | 489M (.ckpt file)                  |
 
 #### Training performance results
 
@@ -229,7 +414,11 @@ metric: {'Loss': 0.9849, 'Top1-Acc':0.7985, 'Top5-Acc':0.9460}
 
 | **Ascend** | train performance |
 | :--------: | :---------------: |
-|     8p     |     4430 img/s     |
+|     8p     |     4430 img/s    |
+
+| **GPU**    | train performance |
+| :--------: | :---------------: |
+|     8p     |     906 img/s    |
 
 # [Description of Random Situation](#contents)
 

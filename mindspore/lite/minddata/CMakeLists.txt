@@ -102,6 +102,7 @@ AUX_SOURCE_DIRECTORY(${MINDDATA_DIR}/kernels/image/lite_cv  MINDDATA_KERNELS_IMA
 AUX_SOURCE_DIRECTORY(${MINDDATA_DIR}/kernels/ir MINDDATA_KERNELS_IR_SRC_FILES)
 
 if(BUILD_MINDDATA STREQUAL "full")
+    include_directories("${MINDDATA_DIR}")
     include_directories("${MINDDATA_DIR}/kernels/image")
     include_directories("${MINDDATA_DIR}/liteapi")
     include_directories("${TOP_DIR}")
@@ -110,11 +111,14 @@ if(BUILD_MINDDATA STREQUAL "full")
         ${TOP_DIR}/mindspore/lite/src/cxx_api/types.cc
         ${TOP_DIR}/mindspore/lite/src/cxx_api/tensor/tensor_impl.cc
         ${TOP_DIR}/mindspore/lite/src/tensor.cc
+        ${TOP_DIR}/mindspore/lite/src/ms_tensor.cc
+        ${TOP_DIR}/mindspore/lite/src/common/string_util.cc
         ${CORE_DIR}/utils/status.cc
         ${MINDDATA_DIR}/api/datasets.cc
         ${MINDDATA_DIR}/kernels/data/data_utils.cc
         ${MINDDATA_DIR}/api/samplers.cc
         ${MINDDATA_DIR}/api/iterator.cc
+        ${MINDDATA_DIR}/api/data_helper.cc
         ${MINDDATA_DIR}/api/execute.cc
         ${MINDDATA_DIR}/core/de_tensor.cc
         ${MINDDATA_DIR}/core/tensor_shape.cc
@@ -138,7 +142,15 @@ if(BUILD_MINDDATA STREQUAL "full")
         ${MINDDATA_DIR}/engine/ir/datasetops/shuffle_node.cc
         ${MINDDATA_DIR}/engine/ir/datasetops/source/album_node.cc
         ${MINDDATA_DIR}/engine/ir/datasetops/source/mnist_node.cc
+        ${MINDDATA_DIR}/engine/ir/datasetops/source/samplers/distributed_sampler_ir.cc
+        ${MINDDATA_DIR}/engine/ir/datasetops/source/samplers/pk_sampler_ir.cc
+        ${MINDDATA_DIR}/engine/ir/datasetops/source/samplers/prebuilt_sampler_ir.cc
+        ${MINDDATA_DIR}/engine/ir/datasetops/source/samplers/random_sampler_ir.cc
         ${MINDDATA_DIR}/engine/ir/datasetops/source/samplers/samplers_ir.cc
+        ${MINDDATA_DIR}/engine/ir/datasetops/source/samplers/sequential_sampler_ir.cc
+        ${MINDDATA_DIR}/engine/ir/datasetops/source/samplers/subset_random_sampler_ir.cc
+        ${MINDDATA_DIR}/engine/ir/datasetops/source/samplers/subset_sampler_ir.cc
+        ${MINDDATA_DIR}/engine/ir/datasetops/source/samplers/weighted_random_sampler_ir.cc
         ${MINDDATA_DIR}/engine/datasetops/dataset_op.cc
         ${MINDDATA_DIR}/engine/datasetops/repeat_op.cc
         ${MINDDATA_DIR}/engine/datasetops/epoch_ctrl_op.cc
@@ -152,6 +164,7 @@ if(BUILD_MINDDATA STREQUAL "full")
         ${MINDDATA_DIR}/engine/datasetops/map_op/cpu_map_job.cc
         ${MINDDATA_DIR}/engine/datasetops/source/album_op.cc
         ${MINDDATA_DIR}/engine/datasetops/source/mnist_op.cc
+        ${MINDDATA_DIR}/engine/datasetops/source/mappable_leaf_op.cc
 
         ${MINDDATA_DIR}/engine/datasetops/source/io_block.cc
         ${MINDDATA_DIR}/engine/opt/pre/getter_pass.cc
@@ -178,7 +191,6 @@ if(BUILD_MINDDATA STREQUAL "full")
         ${MINDDATA_DIR}/engine/datasetops/source/sampler/weighted_random_sampler.cc
         ${MINDDATA_DIR}/engine/runtime_context.cc
         ${MINDDATA_DIR}/engine/tree_adapter.cc
-        ${MINDDATA_DIR}/engine/data_buffer.cc
         ${MINDDATA_DIR}/engine/execution_tree.cc
         ${MINDDATA_DIR}/engine/dataset_iterator.cc
         ${MINDDATA_DIR}/core/tensor_row.cc
@@ -187,17 +199,20 @@ if(BUILD_MINDDATA STREQUAL "full")
         ${MINDDATA_DIR}/util/path.cc
         ${MINDDATA_DIR}/util/status.cc
         ${MINDDATA_DIR}/util/service.cc
-        ${MINDDATA_DIR}/util/data_helper.cc
+        ${MINDDATA_DIR}/util/json_helper.cc
         ${MINDDATA_DIR}/util/cond_var.cc
         ${MINDDATA_DIR}/engine/data_schema.cc
         ${MINDDATA_DIR}/kernels/tensor_op.cc
+        ${MINDDATA_DIR}/kernels/image/affine_op.cc
         ${MINDDATA_DIR}/kernels/image/lite_image_utils.cc
         ${MINDDATA_DIR}/kernels/image/center_crop_op.cc
         ${MINDDATA_DIR}/kernels/image/crop_op.cc
         ${MINDDATA_DIR}/kernels/image/decode_op.cc
+        ${MINDDATA_DIR}/kernels/image/gaussian_blur_op.cc
         ${MINDDATA_DIR}/kernels/image/normalize_op.cc
-        ${MINDDATA_DIR}/kernels/image/affine_op.cc
         ${MINDDATA_DIR}/kernels/image/resize_op.cc
+        ${MINDDATA_DIR}/kernels/image/resize_preserve_ar_op.cc
+        ${MINDDATA_DIR}/kernels/image/rgb_to_gray_op.cc
         ${MINDDATA_DIR}/kernels/image/rotate_op.cc
         ${MINDDATA_DIR}/kernels/image/random_affine_op.cc
         ${MINDDATA_DIR}/kernels/image/math_utils.cc
@@ -210,7 +225,53 @@ if(BUILD_MINDDATA STREQUAL "full")
         ${MINDDATA_DIR}/kernels/image/exif_utils.cc
         ${MINDDATA_DIR}/kernels/ir/validators.cc
         ${MINDDATA_DIR}/kernels/ir/data/transforms_ir.cc
-        ${MINDDATA_DIR}/kernels/ir/vision/vision_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/affine_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/auto_contrast_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/bounding_box_augment_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/center_crop_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/crop_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/cutmix_batch_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/cutout_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/decode_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/equalize_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/gaussian_blur_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/hwc_to_chw_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/invert_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/mixup_batch_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/normalize_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/normalize_pad_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/pad_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_affine_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_color_adjust_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_color_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_crop_decode_resize_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_crop_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_crop_with_bbox_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_horizontal_flip_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_horizontal_flip_with_bbox_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_posterize_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_resized_crop_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_resized_crop_with_bbox_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_resize_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_resize_with_bbox_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_rotation_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_select_subpolicy_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_sharpness_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_solarize_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_vertical_flip_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_vertical_flip_with_bbox_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/rescale_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/resize_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/resize_preserve_ar_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/resize_with_bbox_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/rgba_to_bgr_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/rgba_to_rgb_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/rgb_to_gray_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/rotate_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/softdvpp_decode_random_crop_resize_jpeg_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/softdvpp_decode_resize_jpeg_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/swap_red_blue_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/uniform_aug_ir.cc
         ${MINDDATA_DIR}/callback/callback_manager.cc
         ${MINDDATA_DIR}/util/task_manager.cc
         ${MINDDATA_DIR}/util/services.cc
@@ -224,20 +285,38 @@ if(BUILD_MINDDATA STREQUAL "full")
         )
 
     add_library(minddata-lite SHARED
-    ${MINDDATA_KERNELS_IMAGE_LITE_CV_FILES}
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/common/log_adapter.cc
-    ${CORE_DIR}/utils/ms_utils.cc
-    ${MINDDATA_FULL_SRC}
-    )
+            ${MINDDATA_KERNELS_IMAGE_LITE_CV_FILES}
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/common/log_adapter.cc
+            ${CORE_DIR}/utils/ms_utils.cc
+            ${MINDDATA_FULL_SRC}
+            )
+
+    add_library(minddata-lite_static STATIC
+            ${MINDDATA_KERNELS_IMAGE_LITE_CV_FILES}
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/common/log_adapter.cc
+            ${CORE_DIR}/utils/ms_utils.cc
+            ${MINDDATA_FULL_SRC}
+            )
+    set_target_properties(minddata-lite_static PROPERTIES OUTPUT_NAME "minddata-lite")
+
+    add_dependencies(minddata-lite fbs_src)
+    add_dependencies(minddata-lite_static fbs_src)
 
     find_package(Threads REQUIRED)
     target_link_libraries(minddata-lite
-      securec
-      mindspore::jpeg_turbo
-      mindspore::turbojpeg
-      mindspore::json
-      Threads::Threads
-    )
+        securec
+        mindspore::jpeg_turbo
+        mindspore::turbojpeg
+        mindspore::json
+        Threads::Threads
+        )
+    target_link_libraries(minddata-lite_static
+        securec
+        mindspore::jpeg_turbo
+        mindspore::turbojpeg
+        mindspore::json
+        Threads::Threads
+        )
 
     # ref: https://github.com/android/ndk/issues/1202
     if(PLATFORM_ARM32)
@@ -246,10 +325,12 @@ if(BUILD_MINDDATA STREQUAL "full")
     MESSAGE(FATAL_ERROR "Cannot find libclang_rt.builtins-arm-androi2d.a in $ENV{ANDROID_NDK}")
     endif()
     target_link_libraries(minddata-lite ${LIBCLANG_RT_LIB})
+    target_link_libraries(minddata-lite_static ${LIBCLANG_RT_LIB})
     endif()
 
     if(PLATFORM_ARM32 OR PLATFORM_ARM64)
-    target_link_libraries(minddata-lite log)
+        target_link_libraries(minddata-lite log)
+        target_link_libraries(minddata-lite_static log)
     elseif()
 endif()
 elseif(BUILD_MINDDATA STREQUAL "wrapper")
@@ -266,11 +347,12 @@ elseif(BUILD_MINDDATA STREQUAL "wrapper")
             ${MINDDATA_DIR}/core/tensor_row.cc
             ${MINDDATA_DIR}/core/de_tensor.cc
             ${MINDDATA_DIR}/api/vision.cc
+            ${MINDDATA_DIR}/api/data_helper.cc
             ${MINDDATA_DIR}/api/execute.cc
             ${MINDDATA_DIR}/api/transforms.cc
             ${MINDDATA_DIR}/util/path.cc
             ${MINDDATA_DIR}/util/status.cc
-            ${MINDDATA_DIR}/util/data_helper.cc
+            ${MINDDATA_DIR}/util/json_helper.cc
             ${MINDDATA_DIR}/util/memory_pool.cc
             ${MINDDATA_DIR}/engine/data_schema.cc
             ${MINDDATA_DIR}/kernels/tensor_op.cc
@@ -279,6 +361,8 @@ elseif(BUILD_MINDDATA STREQUAL "wrapper")
             ${MINDDATA_DIR}/kernels/image/crop_op.cc
             ${MINDDATA_DIR}/kernels/image/normalize_op.cc
             ${MINDDATA_DIR}/kernels/image/resize_op.cc
+            ${MINDDATA_DIR}/kernels/image/resize_preserve_ar_op.cc
+            ${MINDDATA_DIR}/kernels/image/rgb_to_gray_op.cc
             ${MINDDATA_DIR}/kernels/image/rotate_op.cc
             ${MINDDATA_DIR}/kernels/data/compose_op.cc
             ${MINDDATA_DIR}/kernels/data/duplicate_op.cc
@@ -290,7 +374,52 @@ elseif(BUILD_MINDDATA STREQUAL "wrapper")
             ${MINDDATA_DIR}/kernels/image/exif_utils.cc
             ${MINDDATA_DIR}/kernels/ir/validators.cc
             ${MINDDATA_DIR}/kernels/ir/data/transforms_ir.cc
-            ${MINDDATA_DIR}/kernels/ir/vision/vision_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/affine_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/auto_contrast_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/bounding_box_augment_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/center_crop_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/crop_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/cutmix_batch_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/cutout_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/decode_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/equalize_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/hwc_to_chw_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/invert_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/mixup_batch_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/normalize_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/normalize_pad_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/pad_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/random_affine_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/random_color_adjust_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/random_color_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/random_crop_decode_resize_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/random_crop_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/random_crop_with_bbox_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/random_horizontal_flip_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/random_horizontal_flip_with_bbox_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/random_posterize_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/random_resized_crop_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/random_resized_crop_with_bbox_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/random_resize_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/random_resize_with_bbox_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/random_rotation_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/random_select_subpolicy_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/random_sharpness_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/random_solarize_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/random_vertical_flip_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/random_vertical_flip_with_bbox_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/rescale_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/resize_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/resize_preserve_ar_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/resize_with_bbox_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/rgba_to_bgr_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/rgba_to_rgb_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/rgb_to_gray_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/rotate_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/softdvpp_decode_random_crop_resize_jpeg_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/softdvpp_decode_resize_jpeg_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/swap_red_blue_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/uniform_aug_ir.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/wrapper/MDToDApi.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/wrapper/album_op_android.cc
             )
@@ -298,7 +427,6 @@ elseif(BUILD_MINDDATA STREQUAL "wrapper")
     set(MINDSPORE_LITE_CXXAPI_SRC
             ${CORE_DIR}/utils/status.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../src/cxx_api/types.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/../src/cxx_api/tensor/tensor_impl.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../src/tensor.cc
             )
 
@@ -309,6 +437,8 @@ elseif(BUILD_MINDDATA STREQUAL "wrapper")
             ${MINDDATA_TODAPI_SRC}
             ${MINDSPORE_LITE_CXXAPI_SRC}
             )
+
+    add_dependencies(minddata-lite fbs_src)
 
     find_package(Threads REQUIRED)
     target_link_libraries(minddata-lite
@@ -330,7 +460,6 @@ elseif(BUILD_MINDDATA STREQUAL "wrapper")
 
     if(PLATFORM_ARM32 OR PLATFORM_ARM64)
         target_link_libraries(minddata-lite log)
-    elseif(BUILD_MINDDATA_EXAMPLE)
     endif()
 elseif(BUILD_MINDDATA STREQUAL "lite")
     list(REMOVE_ITEM MINDDATA_CORE_SRC_FILES "${MINDDATA_DIR}/core/client.cc")
@@ -377,6 +506,8 @@ elseif(BUILD_MINDDATA STREQUAL "lite")
         "${MINDDATA_DIR}/kernels/image/random_vertical_flip_with_bbox_op.cc"
         "${MINDDATA_DIR}/kernels/image/random_sharpness_op.cc"
         "${MINDDATA_DIR}/kernels/image/rescale_op.cc"
+        "${MINDDATA_DIR}/kernels/image/resize_preserve_ar_op.cc"
+        "${MINDDATA_DIR}/kernels/image/rgb_to_gray_op.cc"
         "${MINDDATA_DIR}/kernels/image/rgba_to_bgr_op.cc"
         "${MINDDATA_DIR}/kernels/image/rgba_to_rgb_op.cc"
         "${MINDDATA_DIR}/kernels/image/sharpness_op.cc"
@@ -402,7 +533,53 @@ elseif(BUILD_MINDDATA STREQUAL "lite")
         ${CORE_DIR}/utils/ms_utils.cc
         ${MINDDATA_DIR}/kernels/ir/validators.cc
         ${MINDDATA_DIR}/kernels/ir/data/transforms_ir.cc
-        ${MINDDATA_DIR}/kernels/ir/vision/vision_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/affine_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/auto_contrast_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/bounding_box_augment_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/center_crop_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/crop_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/cutmix_batch_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/cutout_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/decode_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/equalize_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/gaussian_blur_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/hwc_to_chw_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/invert_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/mixup_batch_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/normalize_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/normalize_pad_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/pad_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_affine_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_color_adjust_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_color_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_crop_decode_resize_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_crop_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_crop_with_bbox_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_horizontal_flip_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_horizontal_flip_with_bbox_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_posterize_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_resized_crop_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_resized_crop_with_bbox_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_resize_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_resize_with_bbox_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_rotation_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_select_subpolicy_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_sharpness_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_solarize_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_vertical_flip_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/random_vertical_flip_with_bbox_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/rescale_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/resize_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/resize_preserve_ar_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/resize_with_bbox_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/rgba_to_bgr_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/rgba_to_rgb_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/rgb_to_gray_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/rotate_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/softdvpp_decode_random_crop_resize_jpeg_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/softdvpp_decode_resize_jpeg_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/swap_red_blue_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/uniform_aug_ir.cc
         )
 
     target_link_libraries(minddata-lite

@@ -16,7 +16,7 @@
 from scipy.ndimage import morphology
 import numpy as np
 from mindspore._checkparam import Validator as validator
-from .metric import Metric
+from .metric import Metric, rearrange_inputs
 
 
 class MeanSurfaceDistance(Metric):
@@ -31,6 +31,9 @@ class MeanSurfaceDistance(Metric):
         symmetric (bool): if calculate the symmetric average surface distance between `y_pred` and `y`. In addition,
                           if sets ``symmetric = True``, the average symmetric surface distance between these two inputs
                           will be returned. Defaults: False.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[3, 0, 1], [1, 3, 0], [1, 0, 2]]))
@@ -81,6 +84,7 @@ class MeanSurfaceDistance(Metric):
 
         return surface_distance
 
+    @rearrange_inputs
     def update(self, *inputs):
         """
         Updates the internal evaluation result 'y_pred', 'y' and 'label_idx'.
@@ -90,14 +94,23 @@ class MeanSurfaceDistance(Metric):
                     predicted binary image. 'y' is the actual binary image. 'label_idx', the data type of `label_idx`
                     is int.
 
-         Raises:
+        Raises:
             ValueError: If the number of the inputs is not 3.
+            TypeError: If the data type of label_idx not be int or float.
+            ValueError: If the value of label_idx is not in y_pred or y.
+            ValueError: If y_pred and y should have different shape.
         """
         if len(inputs) != 3:
             raise ValueError('MeanSurfaceDistance need 3 inputs (y_pred, y, label), but got {}.'.format(len(inputs)))
         y_pred = self._convert_data(inputs[0])
         y = self._convert_data(inputs[1])
         label_idx = inputs[2]
+
+        if not isinstance(label_idx, (int, float)):
+            raise TypeError("The data type of label_idx must be int or float, but got {}.".format(type(label_idx)))
+
+        if label_idx not in y_pred and label_idx not in y:
+            raise ValueError("The label_idx should be in y_pred or y, but {} is not.".format(label_idx))
 
         if y_pred.size == 0 or y_pred.shape != y.shape:
             raise ValueError("y_pred and y should have same shape, but got {}, {}.".format(y_pred.shape, y.shape))
@@ -114,6 +127,12 @@ class MeanSurfaceDistance(Metric):
     def eval(self):
         """
         Calculate mean surface distance.
+
+        Returns:
+             A float with mean surface distance.
+
+        Raises:
+            RuntimeError: If the update method is not called first, an error will be reported.
         """
         if self._is_update is False:
             raise RuntimeError('Call the update method before calling eval.')

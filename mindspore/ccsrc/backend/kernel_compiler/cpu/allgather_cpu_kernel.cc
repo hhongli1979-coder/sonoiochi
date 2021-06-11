@@ -28,7 +28,7 @@ constexpr auto kAllGatherInputNum = 1;
 void AllGatherCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
   if (input_num != kAllGatherInputNum) {
-    MS_LOG(EXCEPTION) << "allgather input num:" << input_num;
+    MS_LOG(EXCEPTION) << "Allgather input num:" << input_num;
   }
 
   auto ranks_group = AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr(kRanksGroup);
@@ -39,8 +39,7 @@ void AllGatherCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   }
 }
 
-bool AllGatherCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                const std::vector<kernel::AddressPtr> & /*workspace*/,
+bool AllGatherCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                                 const std::vector<kernel::AddressPtr> &outputs) {
   auto input_addr = reinterpret_cast<float *>(inputs[0]->addr);
   auto output_addr = reinterpret_cast<float *>(outputs[0]->addr);

@@ -20,7 +20,7 @@
 #include "src/runtime/kernel/arm/fp16/biasadd_fp16.h"
 #include "src/kernel_registry.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_NULL_PTR;
@@ -28,7 +28,6 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_BiasAdd;
 
 namespace mindspore::kernel {
-
 int BiasAddCPUFp16Kernel::ReSize() {
   auto dims = in_tensors_.at(0)->shape();
   bias_param_->ndim_ = dims.size();

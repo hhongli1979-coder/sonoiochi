@@ -14,58 +14,32 @@
  * limitations under the License.
  */
 #include <vector>
-#include "framework/ge_runtime/model_runner.h"
 #include "runtime/hccl_adapter/hccl_adapter.h"
-
-namespace ge {
-namespace model_runner {
-ModelRunner &ModelRunner::Instance() {
-  static ModelRunner runner;
-  return runner;
-}
-
-bool ModelRunner::LoadDavinciModel(uint32_t device_id, uint64_t session_id, uint32_t model_id,
-                                   std::shared_ptr<DavinciModel> ascend_model,
-                                   std::shared_ptr<ge::ModelListener> listener) {
-  return true;
-}
-
-bool ModelRunner::UnloadModel(uint32_t model_id) { return true; }
-
-bool ModelRunner::LoadModelComplete(uint32_t model_id) { return true; }
-
-bool ModelRunner::RunModel(uint32_t model_id, const ge::InputData &input_data, ge::OutputData *output_data) {
-  return true;
-}
-
-void *ModelRunner::GetModelHandle(uint32_t model_id) const { return nullptr; }
-
-bool ModelRunner::DistributeTask(uint32_t model_id) { return true; }
-
-const std::vector<uint32_t> &ModelRunner::GetTaskIdList(uint32_t model_id) const {
-  static std::vector<uint32_t> task_id_list;
-  return task_id_list;
-}
-
-const std::vector<uint32_t> &ModelRunner::GetStreamIdList(uint32_t model_id) const {
-  static std::vector<uint32_t> stream_id_list;
-  return stream_id_list;
-}
-
-const std::map<std::string, std::shared_ptr<RuntimeInfo>> &ModelRunner::GetRuntimeInfoMap(uint32_t model_id) const {
-  static std::map<std::string, std::shared_ptr<RuntimeInfo>> runtime_info_map;
-  return runtime_info_map;
-}
-}  // namespace model_runner
-}  // namespace ge
 
 namespace mindspore {
 namespace hccl {
-bool InitHccl(uint32_t, std::string_view, std::string_view) { return true; }
-bool FinalizeHccl() { return true; }
-bool GenTask(const AnfNodePtr &, HcclDataType, std::vector<HcclTaskInfo> *) { return true; }
-bool CalcOpRunningParam(const AnfNodePtr &) { return true; }
-void *GetHcclOpsKernelInfoStore() { return nullptr; }
-std::string GetHcclType(const AnfNodePtr &) { return ""; }
+HcclAdapter &HcclAdapter::GetInstance() {
+  static HcclAdapter instance;
+  return instance;
+}
+bool HcclAdapter::InitHccl(uint32_t, std::string_view, std::string_view) { return true; }
+bool HcclAdapter::FinalizeHccl() { return true; }
+HcclResult HcclAdapter::HcclCreateGroup(const std::string &, uint32_t, uint32_t *) const { return HCCL_SUCCESS; }
+HcclResult HcclAdapter::HcclDestroyGroup(const std::string &) const { return HCCL_SUCCESS; }
+HcclResult HcclAdapter::HcclGetRankId(const std::string &, uint32_t *) const { return HCCL_SUCCESS; }
+HcclResult HcclAdapter::HcclGetRankSize(const std::string &, uint32_t *) const { return HCCL_SUCCESS; }
+bool HcclAdapter::GenTask(const AnfNodePtr &, HcclDataType, std::vector<HcclTaskInfo> *) const { return true; }
+int64_t HcclAdapter::CalcWorkspaceSize(const AnfNodePtr &, HcclDataType) const { return 0; }
+void *HcclAdapter::GetHcclOpsKernelInfoStore() const { return nullptr; }
+std::string HcclAdapter::GetHcclType(const AnfNodePtr &) { return ""; }
+HcclResult HcclAdapter::HcclBroadcast(void *, uint64_t, HcclDataType, uint32_t, aclrtStream) const {
+  return HCCL_SUCCESS;
+}
+HcclResult HcclAdapter::HcclAllReduce(void *, void *, uint64_t, HcclDataType, HcclReduceOp, aclrtStream) const {
+  return HCCL_SUCCESS;
+}
+HcclResult HcclAdapter::HcclExecEnqueueOp(const ::HcomOperation &op_info, const HExecCallBack &callback) const {
+  return HCCL_SUCCESS;
+}
 }  // namespace hccl
 }  // namespace mindspore

@@ -50,7 +50,7 @@ class TestReduceInt8 : public mindspore::CommonTest {
   kernel::KernelKey desc_ = {kernel::KERNEL_ARCH::kCPU, kNumberTypeInt8, schema::PrimitiveType_ReduceFusion};
   kernel::KernelCreator creator_ = nullptr;
   lite::InnerContext ctx_ = lite::InnerContext();
-  kernel::LiteKernel *kernel_ = nullptr;
+  kernel::InnerKernel *kernel_ = nullptr;
   const QuantArg quant_in_ = {0.005f, 5};
   const QuantArg quant_out_ = {0.01f, 1};
   float err_tol_ = 0.05;
@@ -82,6 +82,8 @@ void TestReduceInt8::Prepare(const std::vector<int> &in_shape, const std::vector
   ctx_.thread_num_ = thread_num_;
   ASSERT_EQ(lite::RET_OK, ctx_.Init());
   kernel_ = creator_(inputs, outputs, reinterpret_cast<OpParameter *>(&param_), &ctx_, desc_);
+  auto ret = kernel_->Init();
+  EXPECT_EQ(0, ret);
 }
 
 TEST_F(TestReduceInt8, Mean) {

@@ -16,7 +16,7 @@
 #include "src/runtime/kernel/arm/fp32/arithmetic_fp32.h"
 #include "src/kernel_registry.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -60,17 +60,64 @@ int ArithmeticCPUKernel::ReSize() {
       outside_ *= param_->out_shape_[i];
     }
   }
-  return ConstTensorBroadCast();
+  data_type_len_ = lite::DataTypeSize(in_tensors_.at(0)->data_type());
+  int ret = RET_OK;
+  if (!IsScalarClac() && !IsBatchScalarCalc() && !IsBiasCalc()) {
+    ret = ConstTensorBroadCast();
+  }
+  return ret;
 }
 
 int ArithmeticCPUKernel::CheckDataType() {
   auto in0_dataType = in_tensors_.at(0)->data_type();
   auto in1_dataType = in_tensors_.at(1)->data_type();
   if (in0_dataType != in1_dataType) {
-    MS_LOG(ERROR) << "The dataTypes of input tensor0 and input tensor1 should be the same.";
+    MS_LOG(ERROR) << "The dataTypes of input tensor0 and input tensor1 should be the same. input 0 dataType: "
+                  << in0_dataType << " input 1 dataType: " << in1_dataType;
     return RET_ERROR;
   }
   return RET_OK;
+}
+
+bool ArithmeticCPUKernel::IsScalarClac() {  // 2 32 240 240, 1 1 1 1
+  if ((param_->in_elements_num0_ == 1 || param_->in_elements_num1_ == 1) && (arithmetic_opt_run_ != nullptr)) {
+    return true;
+  } else {
+    return false;
+  }
+}
+
+bool ArithmeticCPUKernel::IsBatchScalarCalc() {  // 2 32 240 240,  2 32 1 1
+  if (arithmetic_opt_run_ == nullptr) {
+    return false;
+  }
+  size_t break_axis = 0;
+  for (size_t i = 0; i < param_->ndim_; i++) {
+    if (param_->in_shape0_[i] != param_->in_shape1_[i]) {
+      break_axis = i;
+      break;
+    }
+  }
+  if (break_axis < param_->ndim_) {
+    for (size_t i = break_axis; i < param_->ndim_; i++) {
+      if (param_->in_shape1_[i] != 1) {
+        return false;
+      }
+    }
+  }
+  break_pos_ = break_axis;
+  return true;
+}
+
+bool ArithmeticCPUKernel::IsBiasCalc() {  // 2 240 240 32,    1 1 1 32
+  int last_shape0 = param_->in_shape0_[param_->ndim_ - 1];
+  int last_shape1 = param_->in_shape1_[param_->ndim_ - 1];
+  if (param_->in_elements_num0_ > param_->in_elements_num1_) {
+    return param_->in_elements_num1_ == last_shape1 && last_shape0 == last_shape1;
+  } else if (param_->in_elements_num0_ < param_->in_elements_num1_) {
+    return param_->in_elements_num0_ == last_shape0 && last_shape0 == last_shape1;
+  }
+  return false;
 }
 
 int ArithmeticCPUKernel::ConstTensorBroadCast() {
@@ -86,14 +133,9 @@ int ArithmeticCPUKernel::ConstTensorBroadCast() {
       param_->in_elements_num1_ != param_->out_elements_num_) {
     return RET_OK;
   }
-  if ((param_->in_elements_num0_ == 1 || param_->in_elements_num1_ == 1) && arithmetic_opt_run_ != nullptr) {
-    /* run opt function
-     * one of input is scalar */
-    return RET_OK;
-  }
 
   FreeConstTileBuff();
-  if (in_tensors_[0]->data_c() != nullptr && param_->in_elements_num0_ != param_->out_elements_num_) {
+  if (in_tensors_[0]->IsConst() && param_->in_elements_num0_ != param_->out_elements_num_) {
     input0_ptr_ = malloc(param_->out_elements_num_ * data_type_len_);
     if (input0_ptr_ == nullptr) {
       return RET_ERROR;
@@ -104,7 +146,7 @@ int ArithmeticCPUKernel::ConstTensorBroadCast() {
     param_->in_elements_num0_ = param_->out_elements_num_;
     param_->broadcasting_ = false;
   }
-  if (in_tensors_[1]->data_c() != nullptr && param_->in_elements_num1_ != param_->out_elements_num_) {
+  if (in_tensors_[1]->IsConst() && param_->in_elements_num1_ != param_->out_elements_num_) {
     input1_ptr_ = malloc(param_->out_elements_num_ * data_type_len_);
     if (input1_ptr_ == nullptr) {
       FreeConstTileBuff();
@@ -172,8 +214,8 @@ void ArithmeticCPUKernel::InitRunFunction(int primitive_type) {
      ElementOptDivInt},
     {PrimitiveType_LogicalAnd, schema::ActivationType_NO_ACTIVATION, ElementLogicalAnd, ElementLogicalAndInt,
      ElementLogicalAndBool, nullptr, nullptr},
-    {PrimitiveType_LogicalOr, schema::ActivationType_NO_ACTIVATION, ElementLogicalOr, nullptr, nullptr, nullptr,
-     nullptr},
+    {PrimitiveType_LogicalOr, schema::ActivationType_NO_ACTIVATION, ElementLogicalOr, nullptr, ElementLogicalOrBool,
+     nullptr, nullptr},
     {PrimitiveType_Maximum, schema::ActivationType_NO_ACTIVATION, ElementMaximum, ElementMaximumInt, nullptr, nullptr,
      nullptr},
     {PrimitiveType_Minimum, schema::ActivationType_NO_ACTIVATION, ElementMinimum, ElementMinimumInt, nullptr, nullptr,
@@ -252,38 +294,12 @@ int ArithmeticCPUKernel::BroadcastRun(void *input0, void *input1, void *output, 
   return RET_OK;
 }
 
-bool ArithmeticCPUKernel::CanBatchScalar() {  // 2 32 240 240,  2 32 1 1
-  if (input0_broadcast_ || input1_broadcast_) {
-    return false;
-  }
-  if (param_->in_elements_num0_ == param_->in_elements_num1_ || param_->in_elements_num0_ == 1 ||
-      param_->in_elements_num1_ == 1) {
-    return false;
-  }
-  size_t break_axis = 0;
-  for (size_t i = 0; i < param_->ndim_; i++) {
-    if (param_->in_shape0_[i] != param_->in_shape1_[i]) {
-      break_axis = i;
-      break;
-    }
-  }
-  if (break_axis < param_->ndim_) {
-    for (size_t i = break_axis; i < param_->ndim_; i++) {
-      if (param_->in_shape1_[i] != 1) {
-        return false;
-      }
-    }
-  }
-  break_pos_ = break_axis;
-  return true;
-}
-
 int ArithmeticCPUKernel::BatchScalarCalc(int task_id) {
   if (break_pos_ < 1) {
     return RET_ERROR;
   }
   int batch = param_->out_elements_num_ / param_->out_strides_[break_pos_ - 1];
-  int batch_per_thread = UP_DIV(batch, context_->thread_num_);
+  int batch_per_thread = UP_DIV(batch, op_parameter_->thread_num_);
 
   int start_batch = batch_per_thread * task_id;
   int end_batch = MSMIN(start_batch + batch_per_thread, batch);
@@ -308,20 +324,50 @@ int ArithmeticCPUKernel::BatchScalarCalc(int task_id) {
   return ret;
 }
 
+int ArithmeticCPUKernel::BiasCalc(int task_id) {
+  int last_shape = param_->out_shape_[param_->ndim_ - 1];
+  int batch = param_->out_elements_num_ / last_shape;
+  int batch_per_thread = UP_DIV(batch, op_parameter_->thread_num_);
+
+  int start_batch = batch_per_thread * task_id;
+  int end_batch = MSMIN(start_batch + batch_per_thread, batch);
+  int batch_size = end_batch - start_batch;
+
+  int stride = last_shape * data_type_len_;
+  int offset = stride * start_batch;
+  int ret = RET_OK;
+  if (param_->in_elements_num0_ > param_->in_elements_num1_) {
+    for (int i = 0; i < batch_size; i++) {
+      ret = Execute(static_cast<uint8_t *>(input0_ptr_) + offset, static_cast<uint8_t *>(input1_ptr_),
+                    static_cast<uint8_t *>(output_ptr_) + offset, last_shape, false);
+      if (ret != RET_OK) {
+        return ret;
+      }
+      offset += stride;
+    }
+  } else {
+    for (int i = 0; i < batch_size; i++) {
+      ret = Execute(static_cast<uint8_t *>(input0_ptr_), static_cast<uint8_t *>(input1_ptr_) + offset,
+                    static_cast<uint8_t *>(output_ptr_) + offset, last_shape, false);
+      if (ret != RET_OK) {
+        return ret;
+      }
+      offset += stride;
+    }
+  }
+  return ret;
+}
+
 int ArithmeticCPUKernel::DoArithmetic(int task_id) {
   auto element_num = out_tensors_[0]->ElementsNum();
-  int stride = UP_DIV(element_num, context_->thread_num_);
+  int stride = UP_DIV(element_num, op_parameter_->thread_num_);
   int count = MSMIN(stride, element_num - stride * task_id);
   if (count <= 0) {
     return RET_OK;
   }
-  /* run opt function, every batch one of input is scalar */
-  if (CanBatchScalar()) {
-    return BatchScalarCalc(task_id);
-  }
   int offset = stride * task_id * data_type_len_;
   /* run opt function, one of input is scalar */
-  if ((param_->in_elements_num0_ == 1 || param_->in_elements_num1_ == 1) && arithmetic_opt_run_ != nullptr) {
+  if (IsScalarClac()) {  // 2 32 240 240, 1 1 1 1
     if (param_->in_elements_num0_ == 1) {
       return Execute(input0_ptr_, static_cast<uint8_t *>(input1_ptr_) + offset,
                      static_cast<uint8_t *>(output_ptr_) + offset, count, true);
@@ -330,21 +376,29 @@ int ArithmeticCPUKernel::DoArithmetic(int task_id) {
                      static_cast<uint8_t *>(output_ptr_) + offset, count, true);
     }
   }
+  /* run opt function, every batch one of input is scalar */
+  if (IsBatchScalarCalc()) {  // 2 32 240 240,  2 32 1 1
+    return BatchScalarCalc(task_id);
+  }
+  /* each batch is eltwise calculation */
+  if (IsBiasCalc()) {  // 2 240 240 32,    1 1 1 32
+    return BiasCalc(task_id);
+  }
   /* need broadcast in runtime */
   if (param_->broadcasting_) {
-    stride = UP_DIV(outside_, context_->thread_num_);
+    stride = UP_DIV(outside_, op_parameter_->thread_num_);
     int out_count = MSMIN(stride, outside_ - stride * task_id);
     if (out_count <= 0) {
       return RET_OK;
     }
     return BroadcastRun(input0_ptr_, input1_ptr_, output_ptr_, 0, out_count, stride * task_id);
   }
-  /* no broadcast in runtime */
+  /* all elements eltwise calculation */
   return Execute(static_cast<uint8_t *>(input0_ptr_) + offset, static_cast<uint8_t *>(input1_ptr_) + offset,
                  static_cast<uint8_t *>(output_ptr_) + offset, count, false);
 }
 
-int ArithmeticsRun(void *cdata, int task_id) {
+int ArithmeticsRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<ArithmeticCPUKernel *>(cdata);
   auto ret = kernel->DoArithmetic(task_id);
   if (ret != RET_OK) {
@@ -355,7 +409,7 @@ int ArithmeticsRun(void *cdata, int task_id) {
 
 int ArithmeticCPUKernel::Run() {
   if (CheckDataType() != RET_OK) {
-    MS_LOG(ERROR) << "ArithmeticCPUKernel check dataType failed.";
+    MS_LOG(ERROR) << "ArithmeticCPUKernel check dataType failed, kernel name: " << this->name();
     return RET_ERROR;
   }
   if (!input0_broadcast_) {
@@ -365,11 +419,13 @@ int ArithmeticCPUKernel::Run() {
     input1_ptr_ = in_tensors_[1]->data_c();
   }
   output_ptr_ = out_tensors_[0]->data_c();
-  return ParallelLaunch(this->context_->thread_pool_, ArithmeticsRun, this, context_->thread_num_);
+  return static_cast<const lite::InnerContext *>(this->context_)
+    ->thread_pool_->ParallelLaunch(ArithmeticsRun, this, op_parameter_->thread_num_);
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_MulFusion, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_MulFusion, LiteKernelCreator<ArithmeticCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeBool, PrimitiveType_AddFusion, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_AddFusion, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_AddFusion, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_SubFusion, LiteKernelCreator<ArithmeticCPUKernel>)
@@ -382,6 +438,7 @@ REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_LogicalAnd, LiteKernelCreator
 REG_KERNEL(kCPU, kNumberTypeBool, PrimitiveType_LogicalAnd, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_LogicalAnd, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_LogicalOr, LiteKernelCreator<ArithmeticCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeBool, PrimitiveType_LogicalOr, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Maximum, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Minimum, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Maximum, LiteKernelCreator<ArithmeticCPUKernel>)

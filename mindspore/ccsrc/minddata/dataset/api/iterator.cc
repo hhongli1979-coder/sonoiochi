@@ -13,12 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "minddata/dataset/include/iterator.h"
-#include "minddata/dataset/core/client.h"
+#include "minddata/dataset/include/dataset/iterator.h"
 #include "minddata/dataset/engine/consumers/pull_based_tree_consumer.h"
 #include "minddata/dataset/engine/consumers/tree_consumer.h"
 #include "minddata/dataset/engine/runtime_context.h"
-#include "minddata/dataset/include/datasets.h"
+#include "minddata/dataset/include/dataset/datasets.h"
 
 namespace mindspore {
 namespace dataset {
@@ -28,7 +27,7 @@ Iterator::~Iterator() { Stop(); }
 
 // Get the next row from the data pipeline.
 Status Iterator::GetNextRowCharIF(MSTensorMapChar *row) {
-  // Clean data buffer
+  // Clean data row
   row->clear();
   std::unordered_map<std::string, std::shared_ptr<dataset::Tensor>> md_map;
   Status rc = consumer_->GetNextAsMap(&md_map);
@@ -38,7 +37,6 @@ Status Iterator::GetNextRowCharIF(MSTensorMapChar *row) {
     return rc;
   }
   for (auto de_tensor : md_map) {
-    CHECK_FAIL_RETURN_UNEXPECTED(de_tensor.second->HasData(), "Apply transform failed, output tensor has no data");
     std::vector<char> col_name(de_tensor.first.begin(), de_tensor.first.end());
     row->insert(std::make_pair(col_name, mindspore::MSTensor(std::make_shared<DETensor>(de_tensor.second))));
   }
@@ -48,7 +46,7 @@ Status Iterator::GetNextRowCharIF(MSTensorMapChar *row) {
 
 // Get the next row from the data pipeline.
 Status Iterator::GetNextRow(MSTensorVec *row) {
-  // Clean data buffer
+  // Clean data row
   row->clear();
   // create a dataset tensor row and fetch. Then we convert the output to MSTensor
   std::vector<std::shared_ptr<dataset::Tensor>> md_row;
@@ -57,10 +55,8 @@ Status Iterator::GetNextRow(MSTensorVec *row) {
     row->clear();
     return rc;
   }
-  for (auto de_tensor : md_row) {
-    CHECK_FAIL_RETURN_UNEXPECTED(de_tensor->HasData(), "Apply transform failed, output tensor has no data");
-    row->push_back(mindspore::MSTensor(std::make_shared<DETensor>(de_tensor)));
-  }
+  std::transform(md_row.begin(), md_row.end(), std::back_inserter(*row),
+                 [](auto t) { return mindspore::MSTensor(std::make_shared<DETensor>(t)); });
   return Status::OK();
 }
 
@@ -87,7 +83,7 @@ Status Iterator::BuildAndLaunchTree(std::shared_ptr<Dataset> ds, int32_t num_epo
 
 PullIterator::PullIterator() : pull_consumer_(nullptr) {}
 // Get the next row from the data pipeline.
-Status PullIterator::GetRows(int32_t num_rows, std::vector<MSTensorVec> *row) {
+Status PullIterator::GetRows(int32_t num_rows, std::vector<MSTensorVec> *const row) {
   for (int i = 0; i < num_rows; i++) {
     std::vector<std::shared_ptr<dataset::Tensor>> md_row;
     Status rc = pull_consumer_->GetNextAsVector(&md_row);
@@ -108,7 +104,7 @@ Status PullIterator::GetRows(int32_t num_rows, std::vector<MSTensorVec> *row) {
   return Status::OK();
 }
 
-Status PullIterator::GetNextRow(MSTensorVec *row) {
+Status PullIterator::GetNextRow(MSTensorVec *const row) {
   CHECK_FAIL_RETURN_UNEXPECTED(pull_consumer_ != nullptr, "Consumer is nullptr.");
   std::vector<std::shared_ptr<dataset::Tensor>> md_row;
   Status rc = pull_consumer_->GetNextAsVector(&md_row);
@@ -134,5 +130,30 @@ Status PullIterator::BuildAndLaunchTree(std::shared_ptr<Dataset> ds) {
   return Status::OK();
 }
 
+Iterator::_Iterator::_Iterator(Iterator *lt) : lt_{lt}, cur_row_{nullptr} {
+  if (lt_) {
+    cur_row_ = new MSTensorMap();
+    Status rc = lt_->GetNextRow(cur_row_);
+    if (rc.IsError()) {
+      MS_LOG(ERROR) << "Error getting next row. Message: " << rc;
+      cur_row_ = nullptr;
+    }
+  }
+}
+Iterator::_Iterator &Iterator::_Iterator::operator++() {
+  if (lt_) {
+    ++ind_;
+    Status rc = lt_->GetNextRow(cur_row_);
+    if (rc.IsError()) {
+      MS_LOG(ERROR) << "Error getting next row. Message: " << rc;
+      cur_row_ = nullptr;
+    }
+  }
+  if (cur_row_ && cur_row_->size() == 0) {
+    delete cur_row_;
+    cur_row_ = nullptr;
+  }
+  return *this;
+}
 }  // namespace dataset
 }  // namespace mindspore

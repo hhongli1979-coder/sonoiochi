@@ -14,8 +14,11 @@
  * limitations under the License.
  */
 
+#include <cmath>
 #include "backend/kernel_compiler/cpu/layer_norm_cpu_kernel.h"
+#include "backend/kernel_compiler/common_utils.h"
 #include "runtime/device/cpu/cpu_device_address.h"
+#include "common/thread_pool.h"
 
 namespace mindspore {
 namespace kernel {
@@ -31,16 +34,16 @@ void LayerNormCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   if (begin_params_axis < 0) {
     begin_params_axis += x_shape.size();
   }
-  for (size_t i = 0; i < IntToSize(begin_norm_axis); i++) {
+  for (size_t i = 0; i < LongToSize(begin_norm_axis); i++) {
     block_num_ *= x_shape[i];
   }
-  for (size_t i = IntToSize(begin_norm_axis); i < x_shape.size(); i++) {
+  for (size_t i = LongToSize(begin_norm_axis); i < x_shape.size(); i++) {
     block_size_ *= x_shape[i];
   }
-  for (size_t i = IntToSize(begin_params_axis); i < x_shape.size(); i++) {
+  for (size_t i = LongToSize(begin_params_axis); i < x_shape.size(); i++) {
     param_num_ *= x_shape[i];
   }
-  if (block_num_ <= 0 || block_size_ <= 0) {
+  if (block_num_ == 0 || block_size_ == 0) {
     MS_LOG(EXCEPTION) << "LayerNormCPUKernel input shape error, input shape: " << x_shape;
   }
 }
@@ -52,7 +55,7 @@ bool LayerNormCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, c
   } else if (dtype_ == kNumberTypeFloat32 || dtype_ == kNumberTypeFloat64) {
     LaunchKernel<float>(inputs, outputs);
   } else {
-    MS_LOG(EXCEPTION) << "input dtype only support float16, float32, float64";
+    MS_LOG(EXCEPTION) << "Input dtype only support float16, float32, float64!";
   }
   return true;
 }
@@ -72,23 +75,43 @@ void LayerNormCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, con
   auto y = reinterpret_cast<T *>(outputs[0]->addr);
   auto mean = reinterpret_cast<T *>(outputs[1]->addr);
   auto var = reinterpret_cast<T *>(outputs[2]->addr);
-  for (size_t i = 0; i < block_num_; ++i) {
-    T sum = (T)0.0;
-    T square_sum = (T)0.0;
-    for (size_t j = i * block_size_; j < (i + 1) * block_size_; ++j) {
-      sum += x[j];
-      square_sum += x[j] * x[j];
-    }
-    T block_mean = sum / block_size_;
-    T block_var = square_sum / block_size_ - block_mean * block_mean;
-    for (size_t j = i * block_size_; j < (i + 1) * block_size_; ++j) {
-      auto param_shift = j % param_num_;
-      y[j] = (x[j] - block_mean) / (T)std::sqrt(static_cast<double>(block_var) + eps_) * gamma[param_shift] +
-             beta[param_shift];
-    }
-    mean[i] = block_mean;
-    var[i] = block_var;
+  size_t thread_num = common::ThreadPool::GetInstance().GetSyncRunThreadNum();
+  if (block_num_ < thread_num) {
+    thread_num = block_num_;
   }
+  std::vector<common::Task> tasks;
+  tasks.reserve(thread_num);
+  auto task = [&](size_t start, size_t end) {
+    for (size_t c = 0; c < ceil(static_cast<double>(block_num_) / thread_num); ++c) {
+      if (c * thread_num + start >= block_num_) {
+        continue;
+      }
+      size_t i = c * thread_num + start;
+      T sum = (T)0.0;
+      T square_sum = (T)0.0;
+      for (size_t j = i * block_size_; j < (i + 1) * block_size_; ++j) {
+        sum += x[j];
+        square_sum += x[j] * x[j];
+      }
+      T block_mean = sum / static_cast<T>(block_size_);
+      T block_var = square_sum / static_cast<T>(block_size_) - block_mean * block_mean;
+      for (size_t j = i * block_size_; j < (i + 1) * block_size_; ++j) {
+        auto param_shift = j % param_num_;
+        y[j] = (x[j] - block_mean) / (T)std::sqrt(static_cast<double>(block_var) + eps_) * gamma[param_shift] +
+               beta[param_shift];
+      }
+      mean[i] = block_mean;
+      var[i] = block_var;
+    }
+  };
+  for (size_t i = 0; i < thread_num; ++i) {
+    auto block = [&, i]() {
+      task(i, i + 1);
+      return common::SUCCESS;
+    };
+    tasks.emplace_back(block);
+  }
+  common::ThreadPool::GetInstance().SyncRun(tasks);
 }
 
 void LayerNormCPUKernel::CheckParam(const CNodePtr &kernel_node) {

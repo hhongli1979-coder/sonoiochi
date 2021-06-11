@@ -26,15 +26,18 @@
 #include "securec/include/securec.h"
 #include "src/tensor.h"
 #include "nnacl/int8/quantize.h"
+#include "coder/config.h"
 
 namespace mindspore::lite::micro {
 std::string EnumNameDataType(TypeId type);
 
 std::string GetTensorDataType(TypeId type);
 
-std::string EnumMicroTensorFormat(schema::Format format);
+std::string EnumMicroTensorFormat(mindspore::Format format);
 
 std::string EnumMicroTensorDataType(TypeId type);
+
+std::string EnumNameTarget(Target target);
 
 /**
  * @tparam T
@@ -52,6 +55,7 @@ std::string GetVariableTypeName() {
                                                        {std::type_index(typeid(double)), "double"},
                                                        {std::type_index(typeid(::QuantArg)), "QuantArg"},
                                                        {std::type_index(typeid(void *)), "void *"},
+                                                       {std::type_index(typeid(std::string)), "float *"},
                                                        {std::type_index(typeid(int *)), "int *"},
                                                        {std::type_index(typeid(int32_t *)), "int32_t *"},
                                                        {std::type_index(typeid(int16_t *)), "int16_t *"},

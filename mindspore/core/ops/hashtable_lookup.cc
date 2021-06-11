@@ -21,18 +21,14 @@
 
 namespace mindspore {
 namespace ops {
-
 AbstractBasePtr HashtableLookupInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto HashtableLookup_prim = primitive->cast<PrimHashtableLookupPtr>();
-  MS_EXCEPTION_IF_NULL(HashtableLookup_prim);
   for (auto input : input_args) {
     MS_EXCEPTION_IF_NULL(input);
   }
-  auto op_name = HashtableLookup_prim->name();
   std::vector<int64_t> hits_shape;
-  auto input = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), op_name);
+  auto input = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   hits_shape.push_back(input[0]);
 
   auto value_type = input_args[2]->BuildType();
@@ -41,7 +37,7 @@ AbstractBasePtr HashtableLookupInfer(const abstract::AnalysisEnginePtr &, const 
   auto data_type = tensor_type->element();
   std::vector<int64_t> value_shape;
   auto output = std::make_shared<abstract::AbstractTensor>(data_type, value_shape);
-  auto hits = std::make_shared<abstract::AbstractTensor>(TypeIdToType(kNumberTypeInt8), hits_shape);
+  auto hits = std::make_shared<abstract::AbstractTensor>(kInt8, hits_shape);
   AbstractBasePtrList output1 = {output, hits};
 
   if (input_args[0]->BuildValue()->cast<tensor::TensorPtr>()->data_c() == nullptr) {

@@ -18,6 +18,7 @@ import time
 import datetime
 import argparse
 
+import mindspore
 import mindspore.nn as nn
 from mindspore import context
 from mindspore import Tensor
@@ -25,7 +26,7 @@ from mindspore.nn.optim import Momentum
 from mindspore.communication.management import get_group_size, init, get_rank
 from mindspore.nn import TrainOneStepCell
 from mindspore.context import ParallelMode
-from mindspore.train.callback import ModelCheckpoint, RunContext, _InternalCallbackParam, CheckpointConfig
+from mindspore.train.callback import ModelCheckpoint, RunContext, CheckpointConfig
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.ops import operations as P
 from mindspore.common import dtype as mstype
@@ -41,18 +42,27 @@ devid = int(os.getenv('DEVICE_ID'))
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=False, device_id=devid)
 
 
+class InternalCallbackParam(dict):
+    """Internal callback object's parameters."""
+
+    def __getattr__(self, _key):
+        return self[_key]
+
+    def __setattr__(self, _key, _value):
+        self[_key] = _value
+
 class BuildTrainNetwork(nn.Cell):
     '''Build train network.'''
-    def __init__(self, network, criterion):
+    def __init__(self, my_network, my_criterion):
         super(BuildTrainNetwork, self).__init__()
-        self.network = network
-        self.criterion = criterion
+        self.network = my_network
+        self.criterion = my_criterion
         self.print = P.Print()
 
     def construct(self, input_data, label):
         logit0, logit1, logit2 = self.network(input_data)
-        loss = self.criterion(logit0, logit1, logit2, label)
-        return loss
+        loss0 = self.criterion(logit0, logit1, logit2, label)
+        return loss0
 
 
 def parse_args():
@@ -64,13 +74,14 @@ def parse_args():
     parser.add_argument('--local_rank', type=int, default=0, help='current rank to support distributed')
     parser.add_argument('--world_size', type=int, default=8, help='current process number to support distributed')
 
-    args, _ = parser.parse_known_args()
+    arg, _ = parser.parse_known_args()
 
-    return args
+    return arg
 
 
-def train():
-    '''train function.'''
+if __name__ == "__main__":
+    mindspore.set_seed(1)
+
     # logger
     args = parse_args()
 
@@ -169,7 +180,7 @@ def train():
         ckpt_max_num = args.max_epoch
         train_config = CheckpointConfig(save_checkpoint_steps=args.steps_per_epoch, keep_checkpoint_max=ckpt_max_num)
         ckpt_cb = ModelCheckpoint(config=train_config, directory=args.outputs_dir, prefix='{}'.format(args.local_rank))
-        cb_params = _InternalCallbackParam()
+        cb_params = InternalCallbackParam()
         cb_params.train_network = train_net
         cb_params.epoch_num = ckpt_max_num
         cb_params.cur_epoch_num = 0
@@ -226,7 +237,3 @@ def train():
         i += 1
 
     args.logger.info('--------- trains out ---------')
-
-
-if __name__ == "__main__":
-    train()

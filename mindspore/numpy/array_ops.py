@@ -19,65 +19,22 @@ from ..common import dtype as mstype
 from ..common import Tensor
 from ..ops import operations as P
 from ..ops import functional as F
-from ..ops import composite as C
 from ..ops.primitive import constexpr
 from ..nn import Cell
 
 from .utils import _convert_list_tensor_to_tuple_tensor, _expand, _broadcast_to_shape, \
-    _check_input_tensor, _broadcast_to
+    _check_input_tensor, _broadcast_to, _to_tensor, _callable
 from .utils_const import _check_axes_range, _check_start_normalize, \
     _raise_type_error, _raise_value_error, _infer_out_shape, _empty, _promote, \
     _check_same_type, _check_axis_valid, _add_unit_axes, _broadcast_tuples, \
     _check_is_float, _check_axis_in_range, _check_axis_type, _canonicalize_axis, \
     _list_comprehensions, _check_element_int, _is_shape_empty, _type_convert, \
-    _tuple_getitem, _expanded_shape
+    _tuple_slice, _expanded_shape, _seq_prod, _tuple_setitem, _iota, \
+    _raise_unimplemented_error, _cumprod, _get_device, _check_is_int
 
 # According to official numpy reference, the dimension of a numpy array must be less
 # than 32
 MAX_NUMPY_DIMS = 32
-
-
-@constexpr
-def _prepare_shape_for_expand_dims(shape, axes):
-    """
-    Creates the expanded new shape based on the shape and given axes
-
-    Args:
-        shape (tuple): the shape of the tensor
-        axes Union(int, tuple(int), list(int)): the axes with dimensions expanded.
-
-    Returns:
-        new_shape(tuple): the shape with dimensions expanded.
-    """
-
-    new_shape = []
-    shape_idx = 0
-    new_shape_length = len(shape)
-
-    # Convert to set
-    if isinstance(axes, int):
-        new_shape_length += 1
-        if axes >= new_shape_length or axes < -new_shape_length:
-            raise ValueError(f"axis {axes} is out of bounds for tensor of dimension {new_shape_length}")
-        axes = {axes}
-
-    elif isinstance(axes, (list, tuple)):
-        new_shape_length += len(axes)
-        for axis in axes:
-            if axis >= new_shape_length or axis < -new_shape_length:
-                raise ValueError(f"axis {axis} is out of bounds for tensor of dimension {new_shape_length}")
-        axes = set(axes)
-
-    else:
-        raise TypeError(f"only int, tuple and list are allowed for axes, but got {type(axes)}")
-
-    for new_shape_idx in range(new_shape_length):
-        if new_shape_idx in axes or new_shape_idx - new_shape_length in axes:
-            new_shape.append(1)
-        else:
-            new_shape.append(shape[shape_idx])
-            shape_idx += 1
-    return tuple(new_shape)
 
 
 def expand_dims(a, axis):
@@ -109,10 +66,15 @@ def expand_dims(a, axis):
         (1, 2, 2)
     """
     _check_input_tensor(a)
-    shape = F.shape(a)
-    # yield expanded shape based on the axes
-    new_shape = _prepare_shape_for_expand_dims(shape, axis)
-    return F.reshape(a, new_shape)
+    if not isinstance(axis, (int, tuple, list)):
+        _raise_type_error("axis must be tuple, list or int, but got ", axis)
+    if isinstance(axis, int):
+        return F.expand_dims(a, axis)
+    ndim = a.ndim + len(axis)
+    axis = _canonicalize_axis(axis, ndim)
+    for ax in axis:
+        a = F.expand_dims(a, ax)
+    return a
 
 
 def squeeze(a, axis=None):
@@ -407,6 +369,10 @@ def concatenate(arrays, axis=0):
     """
     Joins a sequence of tensors along an existing axis.
 
+    Note:
+        To match Numpy behaviour, :math:`axis >= 32` will not cause value error, the
+        `axis` will be treated as :class:`None` instead.
+
     Args:
         arrays (Union[Tensor, tuple(Tensor), list(Tensor)]): a tensor or a list
             of tensors to be concatenated.
@@ -418,7 +384,7 @@ def concatenate(arrays, axis=0):
 
     Raises:
         TypeError: If input arguments have types not specified above.
-        ValueError: If specified `axis` < 0, or exceeds tensor.ndim.
+        ValueError: If `axis` is not in the range of :math:`[-ndim, ndim-1]`, and less than 32.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -495,7 +461,7 @@ def append(arr, values, axis=None):
         >>> a = np.ones((2, 3))
         >>> b = np.ones((2, 1))
         >>> print(np.append(a, b, axis=1).shape)
-        >>> (2, 4)
+        (2, 4)
     """
     _check_input_tensor(arr)
     _check_input_tensor(values)
@@ -529,16 +495,14 @@ def column_stack(tup):
         ValueError: If `tup` is empty.
 
     Examples:
-        >>> import mindspore.numpy as mnp
-        >>> import numpy as onp
-        >>> from mindspore import Tensor
-        >>> x1 = Tensor(onp.array([1, 2, 3]).astype('int32'))
-        >>> x2 = Tensor(onp.array([4, 5, 6]).astype('int32'))
-        >>> output = mnp.column_stack((x1, x2))
+        >>> import mindspore.numpy as np
+        >>> x1 = np.array([1, 2, 3]).astype('int32')
+        >>> x2 = np.array([4, 5, 6]).astype('int32')
+        >>> output = np.column_stack((x1, x2))
         >>> print(output)
-        [[1, 4],
-         [2, 5],
-         [3, 6]]
+        [[1 4]
+         [2 5]
+         [3 6]]
     """
     if isinstance(tup, Tensor):
         return tup
@@ -578,15 +542,13 @@ def vstack(tup):
         ValueError: If `tup` is empty.
 
     Examples:
-        >>> import mindspore.numpy as mnp
-        >>> import numpy as onp
-        >>> from mindspore import Tensor
-        >>> x1 = Tensor(onp.array([1, 2, 3]).astype('int32'))
-        >>> x2 = Tensor(onp.array([4, 5, 6]).astype('int32'))
-        >>> output = mnp.vstack((x1, x2))
+        >>> import mindspore.numpy as np
+        >>> x1 = np.array([1, 2, 3]).astype('int32')
+        >>> x2 = np.array([4, 5, 6]).astype('int32')
+        >>> output = np.vstack((x1, x2))
         >>> print(output)
-        [[1, 2, 3],
-         [4, 5, 6]]
+        [[1 2 3]
+         [4 5 6]]
     """
     if isinstance(tup, Tensor):
         return tup
@@ -706,7 +668,7 @@ def where(condition, x=None, y=None):
 
     Args:
         condition (Tensor): where True, yield `x`, otherwise yield `y`.
-        x (Tensor)
+        x (Tensor): Values from which to choose.
         y (Tensor): Values from which to choose. `x`, `y` and `condition` need
             to be broadcastable to some shape.
 
@@ -727,13 +689,14 @@ def where(condition, x=None, y=None):
         >>> y = np.full((2, 1, 1), 7)
         >>> output = np.where(condition, x, y)
         >>> print(output)
-        [[[7, 5],
-        [7, 5],
-        [7, 5]],
-        [[7, 5],
-        [7, 5],
-        [7, 5]]]
+        [[[7 5]
+        [7 5]
+        [7 5]]
+        [[7 5]
+        [7 5]
+        [7 5]]]
     """
+    condition, x, y = _to_tensor(condition, x, y)
     # type promotes input tensors
     dtype1 = F.dtype(x)
     dtype2 = F.dtype(y)
@@ -1015,7 +978,7 @@ def unique(x, return_inverse=False):
         >>> input_x = np.asarray([1, 2, 2, 2, 3, 4, 5]).astype('int32')
         >>> output_x = np.unique(input_x)
         >>> print(output_x)
-        [1, 2, 3, 4, 5]
+        [1 2 3 4 5]
         >>> output_x = np.unique(input_x, return_inverse=True)
         >>> print(output_x)
         (Tensor(shape=[5], dtype=Int32, value= [ 1, 2, 3, 4, 5]), Tensor(shape=[7], dtype=Int32,
@@ -1090,6 +1053,9 @@ def roll(a, shift, axis=None):
 
     Returns:
         Tensor, with the same shape as a.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Raises:
         TypeError: If input arguments have types not specified above.
@@ -1186,6 +1152,7 @@ def moveaxis(a, source, destination):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> x = np.zeros((3, 4, 5))
         >>> output = np.moveaxis(x, 0, -1)
         >>> print(output.shape)
@@ -1209,12 +1176,6 @@ def moveaxis(a, source, destination):
         return _empty(F.dtype(a), _get_moved_shape(shape, perm))
 
     return F.transpose(a, perm)
-
-
-@constexpr
-def _seq_prod(seq1, seq2):
-    """Returns the element-wise product of seq1 and seq2."""
-    return tuple(map(lambda x, y: x*y, seq1, seq2))
 
 
 def tile(a, reps):
@@ -1244,6 +1205,7 @@ def tile(a, reps):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> a = np.array([0, 1, 2])
         >>> output = np.tile(a, 2)
         >>> print(output)
@@ -1298,6 +1260,7 @@ def broadcast_to(array, shape):
         ``Ascend`` ``GPU`` ``CPU``
 
     Example:
+        >>> import mindspore.numpy as np
         >>> x = np.array([1, 2, 3])
         >>> output = np.broadcast_to(x, (3, 3))
         >>> print(output)
@@ -1333,6 +1296,7 @@ def broadcast_arrays(*args):
         ``Ascend`` ``GPU`` ``CPU``
 
     Example:
+        >>> import mindspore.numpy as np
         >>> x = np.array([[1,2,3]])
         >>> y = np.array([[4],[5]])
         >>> output = np.broadcast_arrays(x, y)
@@ -1349,6 +1313,60 @@ def broadcast_arrays(*args):
     for arr in args:
         res.append(broadcast_to(arr, out_shape))
     return res
+
+
+def array_split(x, indices_or_sections, axis=0):
+    """
+    Splits a tensor into multiple sub-tensors.
+
+    Note:
+        Currently, array_split only supports :class:`mindspore.float32` on ``CPU``.
+
+    The only difference between ``np.split`` and ``np.array_split`` is that
+    ``np.array_split`` allows indices_or_sections to be an integer that does not
+    equally divide the axis. For a tensor of length l that should be split into
+    n sections, it returns :math:`l % n` sub-arrays of size :math:`l//n + 1` and
+    the rest of size :math:`l//n`.
+
+    Args:
+        x (Tensor): A Tensor to be divided.
+        indices_or_sections (Union[int, tuple(int), list(int)]):
+            If integer, :math:`N`, the tensor will be divided into
+            :math:`N` tensors along axis.
+            If tuple(int), list(int) or of sorted integers,
+            the entries indicate where along axis the array is split.
+            For example, :math:`[2, 3]` would, for :math:`axis=0`, result in
+            three sub-tensors :math:`x[:2]`, :math:`x[2:3]`and :math:`x[3:]`.
+            If an index exceeds the dimension of the array along axis,
+            an empty sub-array is returned correspondingly.
+        axis (int): The axis along which to split. Default: 0.
+
+    Returns:
+        A list of sub-tensors.
+
+    Raises:
+        TypeError: If argument `indices_or_sections` is not integer,
+            tuple(int) or list(int) or argument `axis` is not integer.
+        ValueError: If argument `axis` is out of range of :math:`[-x.ndim, x.ndim)`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> input_x = np.arange(9).astype("float32")
+        >>> output = np.array_split(input_x, 4)
+        >>> print(output)
+        (Tensor(shape=[3], dtype=Float32,
+            value= [ 0.00000000e+00,  1.00000000e+00,  2.00000000e+00]),
+        Tensor(shape=[2], dtype=Float32,
+            value= [ 3.00000000e+00,  4.00000000e+00]),
+        Tensor(shape=[2], dtype=Float32,
+            value= [ 5.00000000e+00,  6.00000000e+00]),
+        Tensor(shape=[2], dtype=Float32,
+            value= [ 7.00000000e+00,  8.00000000e+00]))
+    """
+    return _split(x, indices_or_sections, opname="array_split", axis=axis)
 
 
 def split(x, indices_or_sections, axis=0):
@@ -1376,9 +1394,12 @@ def split(x, indices_or_sections, axis=0):
             tuple(int) or list(int) or argument `axis` is not integer.
         ValueError: If argument `axis` is out of range of :math:`[-x.ndim, x.ndim)`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> import mindspore.numpy as np
-        >>> input_x = np.arange(9).astype('float32')
+        >>> input_x = np.arange(9).astype("float32")
         >>> output = np.split(input_x, 3)
         >>> print(output)
         (Tensor(shape=[3], dtype=Float32,
@@ -1388,13 +1409,34 @@ def split(x, indices_or_sections, axis=0):
          Tensor(shape=[3], dtype=Float32,
           value= [ 6.00000000e+00,  7.00000000e+00,  8.00000000e+00]))
     """
+    return _split(x, indices_or_sections, opname="split", axis=axis)
+
+
+def _split(x, indices_or_sections, opname, axis=0):
+    """Splits a tensor based on ``np.split`` or ``np.array_split``."""
     _check_input_tensor(x)
     _ = _check_axis_type(axis, True, False, False)
     axis = _canonicalize_axis(axis, x.ndim)
     res = None
+    arr_shape = x.shape
+    length_along_dim = arr_shape[axis]
     if isinstance(indices_or_sections, int):
-        _split = P.Split(axis, indices_or_sections)
-        res = _split(x)
+        if indices_or_sections > length_along_dim:
+            _raise_value_error("empty tensor encountered.")
+        if opname == "split" or length_along_dim % indices_or_sections == 0:
+            res = P.Split(axis, indices_or_sections)(x)
+        else:
+            num_long_tensor = length_along_dim % indices_or_sections
+            num_short_tensor = indices_or_sections - num_long_tensor
+            length1 = num_long_tensor * (length_along_dim // indices_or_sections + 1)
+            length2 = length_along_dim - length1
+            start1 = _list_comprehensions(F.rank(x), 0, True)
+            size1 = _tuple_setitem(arr_shape, axis, length1)
+            start2 = _tuple_setitem(start1, axis, length1)
+            size2 = _tuple_setitem(arr_shape, axis, length2)
+            res = P.Split(axis, num_long_tensor)(F.tensor_slice(x, start1, size1)) + \
+                P.Split(axis, num_short_tensor)(F.tensor_slice(x, start2, size2))
+
     elif isinstance(indices_or_sections, (list, tuple)) and _check_element_int(indices_or_sections):
         res = _split_sub_tensors(x, indices_or_sections, axis)
     else:
@@ -1402,17 +1444,22 @@ def split(x, indices_or_sections, axis=0):
             should be integer, tuple(int) or list(int), but got", indices_or_sections)
     return res
 
+@constexpr
+def convert_neg_indices(indices, ndim):
+    """converts negative values in tuple/list indices"""
+    def canonicalizer(ax):
+        return ax + ndim if ax < 0 else ax
+    indices = tuple([canonicalizer(axis) for axis in indices])
+    return indices
 
 def _split_sub_tensors(x, indices, axis):
     """
     Splits the input tensor `x` into multiple sub-tensors
     along the axis according to the given indices.
     """
-    if indices[-1] < x.shape[axis]:
-        if isinstance(indices, list):
-            indices.append(x.shape[axis])
-        elif isinstance(indices, tuple):
-            indices += (x.shape[axis],)
+    length_along_dim = x.shape[axis]
+    indices = convert_neg_indices(indices, length_along_dim)
+    indices += (length_along_dim,)
 
     sub_tensors = []
     strides = _list_comprehensions(x.ndim, 1, True)
@@ -1421,6 +1468,8 @@ def _split_sub_tensors(x, indices, axis):
     for i, idx in enumerate(indices):
         begin[axis] = 0 if i == 0 else indices[i-1]
         end[axis] = idx
+        if end[axis] <= begin[axis]:
+            _raise_value_error("empty sub-tensor encountered.")
         sliced_tensor = F.strided_slice(x, _type_convert(tuple, begin), _type_convert(tuple, end), strides)
         sub_tensors.append(sliced_tensor)
     return sub_tensors
@@ -1597,9 +1646,10 @@ def flip(m, axis=None):
         TypeError: if the input is not a tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU``
 
     Example:
+        >>> import mindspore.numpy as np
         >>> A = np.arange(8.0).reshape((2,2,2))
         >>> output = np.flip(A)
         >>> print(output)
@@ -1650,9 +1700,10 @@ def flipud(m):
         TypeError: if the input is not a tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU``
 
     Example:
+        >>> import mindspore.numpy as np
         >>> A = np.arange(8.0).reshape((2,2,2))
         >>> output = np.flipud(A)
         >>> print(output)
@@ -1666,7 +1717,7 @@ def flipud(m):
 
 def fliplr(m):
     """
-    Flip the entries in each row in the left/right direction.
+    Flips the entries in each row in the left/right direction.
     Columns are preserved, but appear in a different order than before.
 
     Note:
@@ -1682,9 +1733,10 @@ def fliplr(m):
         TypeError: if the input is not a tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU``
 
     Example:
+        >>> import mindspore.numpy as np
         >>> A = np.arange(8.0).reshape((2,2,2))
         >>> output = np.fliplr(A)
         >>> print(output)
@@ -1723,6 +1775,7 @@ def take_along_axis(arr, indices, axis):
         ``Ascend`` ``GPU`` ``CPU``
 
     Example:
+        >>> import mindspore.numpy as np
         >>> x = np.arange(12).reshape(3, 4)
         >>> indices = np.arange(3).reshape(1, 3)
         >>> output = np.take_along_axis(x, indices, 1)
@@ -1738,16 +1791,15 @@ def take_along_axis(arr, indices, axis):
     ndim = F.rank(arr)
     if ndim != F.rank(indices):
         _raise_value_error('`indices` and `arr` must have the same number of dimensions')
-    _check_axis_in_range(axis, ndim)
-    axis = axis + ndim if axis < 0 else axis
+    axis = _check_axis_in_range(axis, ndim)
 
     shape_arr = F.shape(arr)
     shape_indices = F.shape(indices)
     # broadcasts indices against the shape of arr except at axis
-    indices = _broadcast_to(indices, _tuple_getitem(shape_indices, axis, False),
-                            _tuple_getitem(shape_arr, axis, False), ndim)
-    indices = _broadcast_to(indices, _tuple_getitem(shape_arr, axis + 1, False) +
-                            _tuple_getitem(shape_indices, axis + 1), shape_arr, ndim)
+    indices = _broadcast_to(indices, _tuple_slice(shape_indices, None, axis),
+                            _tuple_slice(shape_arr, None, axis), ndim)
+    indices = _broadcast_to(indices, _tuple_slice(shape_arr, None, axis + 1) +
+                            _tuple_slice(shape_indices, axis + 1, None), shape_arr, ndim)
     return F.gather_d(arr, axis, indices)
 
 
@@ -1758,28 +1810,28 @@ def _mod(x, y):
     return F.tensor_sub(x, prod)
 
 
-def _check_indices(size, indices, mode):
+def _check_indices(dims, indices, mode, allow_negative_index=True):
     """Checks whether indices are out of bounds."""
     shape = F.shape(indices)
     dtype = F.dtype(indices)
-    lowerbounds = F.fill(dtype, shape, -size)
-    upperbounds = F.fill(dtype, shape, size - 1)
+    if not allow_negative_index:
+        lowerbounds = F.fill(dtype, shape, 0)
+    else:
+        lowerbounds = F.fill(dtype, shape, -dims)
+    upperbounds = F.fill(dtype, shape, dims - 1)
     out_of_lowerbounds = F.tensor_lt(indices, lowerbounds)
     out_of_upperbounds = F.tensor_gt(indices, upperbounds)
     if mode == 'raise':
-        # For mode raise, index-out-of-bounds checking is performed at backend since
-        # evaluation of a boolean scalar Tensor always returns true in graph mode
-        # regardless of the truth value contained
-        return indices
+        _raise_unimplemented_error('"raise" mode is not implemented')
     if mode == 'wrap':
-        return _mod(indices, F.fill(dtype, shape, size))
+        return _mod(indices, F.fill(mstype.float32, shape, dims)).astype(dtype)
     zeros = F.fill(dtype, shape, 0)
     clipped = F.select(out_of_lowerbounds, zeros, indices)
     clipped = F.select(out_of_upperbounds, upperbounds, clipped)
     return clipped
 
 
-def take(a, indices, axis=None, mode='raise'):
+def take(a, indices, axis=None, mode='clip'):
     """
     Takes elements from an array along an axis.
 
@@ -1790,6 +1842,7 @@ def take(a, indices, axis=None, mode='raise'):
 
     Note:
         Numpy argument out is not supported.
+        ``mode = 'raise'`` is not supported, and the default mode is 'clip' instead.
 
     Args:
         a (Tensor): Source array with shape `(Ni…, M, Nk…)`.
@@ -1799,7 +1852,7 @@ def take(a, indices, axis=None, mode='raise'):
         mode (‘raise’, ‘wrap’, ‘clip’, optional): Specifies how out-of-bounds
             indices will behave.
 
-            ‘raise’ – raise an error (default);
+            ‘raise’ – raise an error;
 
             ‘wrap’ – wrap around;
 
@@ -1818,6 +1871,7 @@ def take(a, indices, axis=None, mode='raise'):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> a = np.array([4, 3, 5, 7, 6, 8])
         >>> indices = np.array([0, 1, 4])
         >>> output = np.take(a, indices)
@@ -1830,31 +1884,7 @@ def take(a, indices, axis=None, mode='raise'):
         [5 7]]
     """
     _check_input_tensor(a, indices)
-    if mode not in ('raise', 'wrap', 'clip'):
-        _raise_value_error('raise should be one of "raise", "wrap", or "clip"')
-    if axis is None:
-        a = ravel(a)
-        axis = 0
-    ndim = F.rank(a)
-    _check_axis_in_range(axis, ndim)
-    axis = axis + ndim if axis < 0 else axis
-
-    shape_a = F.shape(a)
-    shape_indices = F.shape(indices)
-    size_indices = indices.size
-    indices = _check_indices(shape_a[axis], indices, mode)
-
-    # reshapes indices to shape (Ni..., Nj..., Nk)
-    shape_ni = _tuple_getitem(shape_a, axis, False)
-    shape_nk = _tuple_getitem(shape_a, axis + 1)
-    shape_out = shape_ni + shape_indices + shape_nk
-    shape_indices = _expanded_shape(ndim, size_indices, axis)
-    indices = F.reshape(indices, shape_indices)
-    shape_indices = shape_ni + (indices.size,) + shape_nk
-    indices = _broadcast_to_shape(indices, shape_indices)
-
-    res = F.gather_d(a, axis, indices)
-    return F.reshape(res, shape_out)
+    return a.take(indices, axis=axis, mode=mode)
 
 
 def repeat(a, repeats, axis=None):
@@ -1880,6 +1910,7 @@ def repeat(a, repeats, axis=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.repeat(np.array(3), 4)
         >>> print(output)
         [3 3 3 3]
@@ -1897,29 +1928,583 @@ def repeat(a, repeats, axis=None):
         [3 4]
         [3 4]]
     """
-    _check_input_tensor(a)
-    if not isinstance(repeats, (tuple, list)):
-        repeats = (repeats,)
-    _check_element_int(repeats)
-    if axis is None:
-        a = ravel(a)
-        axis = 0
-    ndim = F.rank(a)
-    _check_axis_in_range(axis, ndim)
-    axis = axis + ndim if axis < 0 else axis
-    if len(repeats) == 1:
-        repeats = repeats[0]
-        if repeats == 0:
-            return _empty(F.dtype(a), (0,))
-        return C.repeat_elements(a, repeats, axis)
+    a = _to_tensor(a)
+    return a.repeat(repeats, axis)
 
-    shape = F.shape(a)
-    size = shape[axis]
-    if len(repeats) != size:
-        _raise_value_error('operands could not be broadcast together')
-    subs = split(a, size, axis)
-    repeated_subs = []
-    for sub, rep in zip(subs, repeats):
-        if rep != 0:
-            repeated_subs.append(C.repeat_elements(sub, rep, axis))
-    return concatenate(repeated_subs, axis)
+
+def rot90(a, k=1, axes=(0, 1)):
+    """
+    Rotates a tensor by 90 degrees in the plane specified by axes.
+    Rotation direction is from the first towards the second axis.
+
+    Args:
+        a (Tensor): Input tensor of two or more dimensions.
+        k (int): Number of times the tensor is rotated by 90 degrees. Default: 1.
+        axes (Union[tuple(int), list(int)]): The tensor is rotated in the plane
+            defined by the axes. Default: `(0, 1)`.
+            Axes must be different and with the shape of `(2,)`.
+
+    Returns:
+        Tensor.
+
+    Raises:
+        TypeError: if input `a` is not a Tensor or
+            the argument `k` is not integer or
+            the argument `axes` is not tuple of ints or list of ints.
+        ValueError: if any axis is out of range or
+            the length of `axes` is not `2`.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> a = np.arange(24).reshape((2, 3, 4))
+        >>> output = np.rot90(a)
+        >>> print(output)
+        [[[ 8  9 10 11]
+          [20 21 22 23]]
+         [[ 4  5  6  7]
+          [16 17 18 19]]
+         [[ 0  1  2  3]
+          [12 13 14 15]]]
+        >>> output = np.rot90(a, 3, (1, 2))
+        >>> print(output)
+        [[[ 8  4  0]
+          [ 9  5  1]
+          [10  6  2]
+          [11  7  3]]
+         [[20 16 12]
+          [21 17 13]
+          [22 18 14]
+          [23 19 15]]]
+    """
+    _check_input_tensor(a)
+
+    if not isinstance(k, int):
+        _raise_type_error("integer argument expected, but got ", k)
+    k = k % 4 if k >= 0 else 4 - (-k % 4)
+
+    if not isinstance(axes, (tuple, list)):
+        _raise_type_error("tuple(ints) or list(ints) expected, but got ", axes)
+    if len(axes) != 2:
+        _raise_value_error("len(axes) must be 2.")
+    axis1, axis2 = axes[0], axes[1]
+    axis1 = _canonicalize_axis(axis1, a.ndim)
+    axis2 = _canonicalize_axis(axis2, a.ndim)
+    if axis1 == axis2:
+        _raise_value_error('Axes must be different.')
+
+    if k == 0:
+        return a
+    if k == 2:
+        return flip(flip(a, axis1), axis2)
+    perm = _list_comprehensions(a.ndim)
+    perm[axis1], perm[axis2] = perm[axis2], perm[axis1]
+    if k == 1:
+        return flip(transpose(a, perm), axis1)
+    return flip(transpose(a, perm), axis2)
+
+
+def select(condlist, choicelist, default=0):
+    """
+    Returns an array drawn from elements in `choicelist`, depending on conditions.
+
+    Args:
+        condlist (Union[int, float, bool, list, tuple, Tensor]): The list of conditions
+            which determine from which array in `choicelist` the output elements are
+            taken. When multiple conditions are satisfied, the first one encountered in
+            `condlist` is used.
+        choicelist (Union[int, float, bool, list, tuple, Tensor]): The list of arrays
+            from which the output elements are taken. It has to be of the same length as
+            `condlist`.
+        default (scalar, optional): The element inserted in output when all conditions
+            evaluate to `False`.
+
+    Returns:
+        Tensor, the output at position `m` is the `m-th` element of the array in
+        `choicelist` where the `m-th` element of the corresponding array in `condlist`
+        is `True`.
+
+    Raises:
+        ValueError: if ``len(condlist) != len(choicelist)``.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> condlist = [[True, True, True, False, False], \
+                       [False, False, True, False, True]]
+        >>> choicelist = [[0, 1, 2, 3, 4], [0, 1, 4, 9, 16]]
+        >>> output = np.select(condlist, choicelist)
+        >>> print(output)
+        [ 0  1  2  0 16]
+    """
+    condlist, choicelist = _to_tensor(condlist, choicelist)
+    shape_cond = F.shape(condlist)
+    shape_choice = F.shape(choicelist)
+    if F.rank(condlist) == 0 or F.rank(choicelist) == 0:
+        _raise_value_error('input cannot be scalars')
+    case_num = shape_cond[0]
+    if shape_choice[0] != case_num:
+        _raise_value_error('list of cases must be same length as list of conditions')
+
+    case_size_cond = _tuple_slice(shape_cond, 1, None)
+    case_size_choice = _tuple_slice(shape_choice, 1, None)
+    # performs broadcast over the cases in condlist and choicelist
+    case_size = _infer_out_shape(case_size_cond, case_size_choice)
+    shape_broadcasted = (case_num,) + case_size
+    ndim = len(shape_broadcasted)
+    shape_cond_expanded = ((case_num,) + _list_comprehensions(ndim - F.rank(condlist), 1, True) +
+                           case_size_cond)
+    condlist = _broadcast_to_shape(F.reshape(condlist, shape_cond_expanded), shape_broadcasted)
+    shape_choice_expanded = ((case_num,) + _list_comprehensions(ndim - F.rank(choicelist), 1, True) +
+                             case_size_choice)
+    choicelist = _broadcast_to_shape(F.reshape(choicelist, shape_choice_expanded), shape_broadcasted)
+
+    slice_start = _list_comprehensions(ndim - 1, 0, True)
+    slice_size = (1,) + case_size
+    dtype = F.dtype(choicelist)
+    if isinstance(default, Tensor):
+        default_slice = default.astype(F.dtype(choicelist)).reshape(slice_size)
+    else:
+        default_slice = F.fill(F.dtype(choicelist), slice_size, default)
+    for i in range(case_num - 1, -1, -1):
+        cond_slice = F.tensor_slice(condlist.astype(mstype.float32), (i,) + slice_start, slice_size)
+        choice_slice = F.tensor_slice(choicelist, (i,) + slice_start, slice_size)
+        default_slice = F.select(cond_slice.astype(mstype.bool_), choice_slice, default_slice)
+    return F.reshape(default_slice, (case_size)).astype(dtype)
+
+
+@constexpr
+def _get_grid(shape):
+    """Returns a grid representing all the indices for an array with the given shape."""
+    grids = []
+    ndim = len(shape)
+    for i in range(ndim):
+        dim_grid = _iota(mstype.int32, shape[i])
+        dim_shape = _expanded_shape(ndim, shape[i], i)
+        dim_grid = _broadcast_to_shape(dim_grid.reshape(dim_shape), shape)
+        grids.append(dim_grid)
+    return stack(grids, -1)
+
+
+def choose(a, choices, mode='clip'):
+    """
+    Construct an array from an index array and a list of arrays to choose from.
+    Given an “index” array `a`` of integers and a sequence of n arrays (choices),
+    `a` and each choice array are first broadcast, as necessary, to arrays of a
+    common shape; calling these `Ba` and `Bchoices[i], i = 0,…,n-1` we have that,
+    necessarily, ``Ba.shape == Bchoices[i].shape`` for each `i`. Then, a new array
+    with ``shape Ba.shape`` is created as follows:
+
+    - if ``mode='raise'`` (the default), then, first of all, each element of `a`
+      (and thus `Ba`) must be in the range `[0, n-1]`; now, suppose that `i`
+      (in that range) is the value at the `(j0, j1, ..., jm)` position in
+      `Ba` - then the value at the same position in the new array is the
+      value in ``Bchoices[i]`` at that same position;
+
+    - if ``mode='wrap'``, values in `a` (and thus `Ba`) may be any (signed)
+      integer; modular arithmetic is used to map integers outside the
+      range ``[0, n-1]`` back into that range; and then the new array is
+      constructed as above;
+
+    - if ``mode='clip'``, values in `a` (and thus `Ba`) may be any (signed) integer;
+      negative integers are mapped to 0; values greater than `n-1` are mapped to
+      `n-1`; and then the new array is constructed as above.
+
+    Note:
+        Numpy argument `out` is not supported.
+        ``mode = 'raise'`` is not supported, and the default mode is 'clip' instead.
+
+    Args:
+        a (int array): This array must contain integers in ``[0, n-1]``, where `n` is
+            the number of choices, unless ``mode=wrap`` or ``mode=clip``, in which
+            cases any integers are permissible.
+        choices (sequence of arrays): Choice arrays. `a` and all of the `choices` must
+            be broadcastable to the same shape. If `choices` is itself an array, then
+            its outermost dimension (i.e., the one corresponding to ``choices.shape[0]``)
+            is taken as defining the “sequence”.
+        mode (‘raise’, ‘wrap’, ‘clip’, optional): Specifies how indices outside
+            ``[0, n-1]`` will be treated:
+
+            ‘raise’ – raise an error;
+
+            ‘wrap’ – wrap around;
+
+            ‘clip’ – clip to the range. ‘clip’ mode means that all indices that are
+            too large are replaced by the index that addresses the last element
+            along that axis. Note that this disables indexing with negative numbers.
+
+    Returns:
+        Tensor, the merged result.
+
+    Raises:
+        ValueError: if `a` and any of the `choices` cannot be broadcast.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> choices = [[0,   1,  2,  3], [10, 11, 12, 13],
+        ...            [20, 21, 22, 23], [30, 31, 32, 33]]
+        >>> print(np.choose([2, 3, 1, 0], choices))
+        [20 31 12  3]
+        >>> print(np.choose([2, 4, 1, 0], choices, mode='clip'))
+        [20 31 12  3]
+        >>> print(np.choose([2, 4, 1, 0], choices, mode='wrap'))
+        [20  1 12  3]
+        >>> a = [[1, 0, 1], [0, 1, 0], [1, 0, 1]]
+        >>> choices = [-10, 10]
+        >>> print(np.choose(a, choices))
+        [[ 10 -10  10]
+         [-10  10 -10]
+         [ 10 -10  10]]
+    """
+    a = _to_tensor(a)
+    if not _check_is_int(F.dtype(a)):
+        _raise_value_error('`a` should be an int array')
+    if isinstance(choices, (tuple, list)):
+        # broadcasts choices to the same shape if choices is a sequence
+        choices = _to_tensor(*choices)
+        shapes = ()
+        for choice in choices:
+            shapes += (F.shape(choice),)
+        shape_choice = _infer_out_shape(F.shape(a), *shapes)
+        tmp = []
+        for choice in choices:
+            tmp.append(broadcast_to(choice, shape_choice))
+        choices = stack(tmp)
+    else:
+        choices = _to_tensor(choices)
+        shape_choice = _infer_out_shape(F.shape(a), F.shape(choices)[1:])
+        choices = broadcast_to(choices, (F.shape(choices)[0],) + shape_choice)
+
+    if F.rank(a) == 0 or F.rank(choices) == 0:
+        _raise_value_error('input cannot be scalars')
+    a = broadcast_to(a, shape_choice)
+    a = _check_indices(F.shape(choices)[0], a, mode, allow_negative_index=False)
+    grid = _get_grid(F.shape(a))
+    indices = concatenate((a.reshape(F.shape(a) + (1,)), grid), -1)
+    return F.gather_nd(choices, indices)
+
+
+def size(a, axis=None):
+    """
+    Returns the number of elements along a given axis.
+
+    Args:
+        a (Union[int, float, bool, list, tuple, Tensor]): Input data.
+        axis (int): Axis along which the elements are counted. Default: None.
+            If None, give the total number of elements.
+
+    Returns:
+        Number of elements along the specified axis.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Raises:
+        TypeError: If input is not array_like or `axis` is not int.
+        ValueError: If any axis is out of range or duplicate axes exist.
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.arange(10).reshape(2, 5).astype('float32')
+        >>> print(np.size(x))
+        10
+        >>> print(np.size(x, axis=1))
+        5
+    """
+    a = _to_tensor(a)
+    if axis is None:
+        return a.size
+    if not isinstance(axis, int):
+        _raise_type_error("axis argument should be integer.")
+    axis = _canonicalize_axis(axis, a.ndim)
+    return a.shape[axis]
+
+
+def array_str(a):
+    """
+    Returns a string representation of the data in an array.
+
+    The data in the array is returned as a single string.
+    This function is similar to array_repr, the difference being that array_repr also
+    returns information on the kind of array and its data type.
+
+    Note:
+        Numpy argument `max_line_width`, `precision` and `suppress_small` are not supported.
+
+    Args:
+        a (Tensor): Input data.
+
+    Returns:
+        String.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Raises:
+        TypeError: If input is not tensor.
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.arange(5)
+        >>> np.array_str(x)
+        '[0 1 2 3 4]'
+    """
+    if not isinstance(a, Tensor):
+        _raise_type_error("Expect input to be tensor.")
+    return a.__str__()
+
+
+def apply_along_axis(func1d, axis, arr, *args, **kwargs):
+    """
+    Applies a function to 1-D slices along the given axis.
+    Executes ``func1d(a, *args, **kwargs)`` where `func1d` operates on 1-D arrays and `a` is a
+    1-D slice of arr along axis.
+
+    Args:
+        func1d (function): Maps `(M,) -> (Nj…)`. This function should accept 1-D arrays. It is
+            applied to 1-D slices of arr along the specified axis.
+        axis (int): Axis along which arr is sliced.
+        arr (Tensor): Input array with shape `(Ni…, M, Nk…)`.
+        args (any): Additional arguments to `func1d`.
+        kwargs (any): Additional named arguments to `func1d`.
+
+    Returns:
+        Tensor with shape `(Ni…, Nj…, Nk…)`, the output array. Its shape is identical to the
+        shape of `arr`, except along the `axis` dimension. This axis is removed, and replaced
+        with new dimensions equal to the shape of the return value of `func1d`. So if `func1d`
+        returns a scalar, the output will have one fewer dimensions than `arr`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Raises:
+        ValueError: if axis is out of the range.
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> b = np.array([[1,2,3], [4,5,6], [7,8,9]])
+        >>> print(np.apply_along_axis(np.diag, -1, b))
+        [[[1 0 0]
+        [0 2 0]
+        [0 0 3]]
+        [[4 0 0]
+        [0 5 0]
+        [0 0 6]]
+        [[7 0 0]
+        [0 8 0]
+        [0 0 9]]]
+    """
+    ndim = F.rank(arr)
+    shape = F.shape(arr)
+    axis = _check_axis_in_range(axis, ndim)
+    arr = moveaxis(arr, axis, -1)
+    arr = F.reshape(arr, (-1, F.shape(arr)[-1]))
+    slices = []
+    for i in range(F.shape(arr)[0]):
+        slices.append(func1d(arr[i], *args, **kwargs))
+    stacked_slices = stack(slices)
+    shape_stacked = (_tuple_slice(shape, None, axis) + _tuple_slice(shape, axis + 1, None) +
+                     _tuple_slice(F.shape(stacked_slices), 1, None))
+    res = F.reshape(stacked_slices, shape_stacked)
+
+    # moves the dimensions returned by `func1d` back to `axis`
+    ndim_func = F.rank(res) - ndim + 1
+    if ndim_func >= 1:
+        res = moveaxis(res, F.make_range(ndim - 1, F.rank(res)),
+                       F.make_range(axis, axis + ndim_func))
+    return res
+
+
+def _stack_arrays(arrs):
+    """Stacks a sequence of Tensor"""
+    if isinstance(arrs, (tuple, list)):
+        tensor_list = []
+        for arr in arrs:
+            tensor_list.append(_to_tensor(arr))
+        return stack(tensor_list)
+    return atleast_1d(_to_tensor(arrs))
+
+
+def piecewise(x, condlist, funclist, *args, **kw):
+    """
+    Evaluates a piecewise-defined function.
+    Given a set of conditions and corresponding functions, evaluate each function on the input
+    data wherever its condition is true.
+
+    Args:
+        x (Union[int, float, bool, list, tuple, Tensor]): The input domain.
+        condlist (Union[bool, list of bool Tensor]): Each boolean array corresponds to a
+            function in `funclist`. Wherever `condlist[i]` is True, `funclist[i](x)` is used as
+            the output value. Each boolean array in `condlist` selects a piece of `x`, and
+            should therefore be of the same shape as `x`. The length of `condlist` must
+            correspond to that of `funclist`. If one extra function is given, i.e. if
+            ``len(funclist) == len(condlist) + 1``, then that extra function is the default
+            value, used wherever all conditions are false.
+        funclist (Union[list of callables, list of scalars]): Each function is evaluated over
+            `x` wherever its corresponding condition is True. It should take a 1d array as input
+            and give an 1d array or a scalar value as output. If, instead of a callable, a scalar
+            is provided then a constant function ``(lambda x: scalar)`` is assumed.
+        args (any): Any further arguments given to `piecewise` are passed to the functions upon
+            execution, i.e., if called ``piecewise(..., ..., 1, 'a')``, then each function is
+            called as ``f(x, 1, 'a')``.
+        kw (any): Keyword arguments used in calling `piecewise` are passed to the functions upon
+            execution, i.e., if called ``piecewise(..., ..., alpha=1)``, then each function is
+            called as ``f(x, alpha=1)``.
+
+    Returns:
+        Tensor, the output is the same shape and type as `x` and is found by calling the
+        functions in `funclist` on the appropriate portions of `x`, as defined by the boolean
+        arrays in `condlist`. Portions not covered by any condition have a default value of 0.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Raises:
+        ValueError: if length of `funclist` is not in ``(len(condlist), len(condlist) + 1)``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.linspace(-2.5, 2.5, 6)
+        >>> print(np.piecewise(x, [x < 0, x >= 0], [-1, 1]))
+        [-1 -1 -1  1  1  1]
+    """
+    x = _to_tensor(x)
+    choicelist = funclist
+    if isinstance(funclist, (tuple, list)):
+        if _callable(x, funclist[0]):
+            choicelist = []
+            for func in funclist:
+                choicelist.append(func(x, *args, **kw))
+    condlist = _stack_arrays(condlist)
+    choicelist = _stack_arrays(choicelist)
+
+    default = 0
+    n1 = len(condlist)
+    n2 = len(funclist)
+    if n1 + 1 == n2:
+        default = choicelist[-1]
+        choicelist = choicelist[:-1]
+    elif n1 != n2:
+        _raise_value_error('the number of choices should be either equal to conditions or ', n1 + 1)
+    return select(condlist, choicelist, default=default)
+
+
+def unravel_index(indices, shape, order='C'):
+    """
+    Converts a flat index or array of flat indices into a tuple of coordinate arrays.
+
+    Note:
+        Out-of-bound indices are clipped by the boundaries of `shape` instead of raising
+        an error.
+
+    Args:
+        indices (Union[int, float, bool, list, tuple, Tensor]): An integer array whose elements
+            are indices into the flattened version of an array of dimensions shape.
+        shape (tuple of ints): The shape of the array to use for unraveling indices.
+        order (Union['C', 'F'], optional): Determines whether the indices should be viewed as
+            indexing in row-major (C-style) or column-major (Fortran-style) order.
+
+    Returns:
+        Tensor, each array in the tuple has the same shape as the indices array.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Raises:
+        ValueError: if `order` is not 'C' or 'F'.
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> print(np.unravel_index([22, 41, 37], (7,6)))
+        (Tensor(shape=[3], dtype=Int32, value= [3, 6, 6]),
+        Tensor(shape=[3], dtype=Int32, value= [4, 5, 1]))
+        >>> print(np.unravel_index([31, 41, 13], (7,6), order='F'))
+        (Tensor(shape=[3], dtype=Int32, value= [3, 6, 6]),
+        Tensor(shape=[3], dtype=Int32, value= [4, 5, 1]))
+    """
+    indices = _to_tensor(indices)
+    if order not in ('C', 'F'):
+        _raise_value_error('invalid order. Expected "C" or "F"')
+    if isinstance(shape, int):
+        shape = (shape,)
+    ndim = F.rank(indices)
+    if order == 'F':
+        sizes = _cumprod(shape)
+    else:
+        sizes = _cumprod(shape[::-1])
+    sizes = _to_tensor(sizes[::-1] + (1,))
+    sizes = F.reshape(sizes, (-1,) + _list_comprehensions(ndim, 1, True))
+    total_size = sizes[0]
+    indices = where(indices > total_size - 1, total_size - 1, indices)
+    if _get_device() == 'GPU':
+        dtype = F.dtype(total_size)
+        lowerbounds = (-(total_size.astype(mstype.float32))).astype(dtype)
+    else:
+        lowerbounds = -total_size
+    indices = where(indices < lowerbounds, lowerbounds, indices)
+    res = _mod(indices, sizes[:-1])//sizes[1:]
+
+    num = len(res)
+    if ndim == 0 and num == 1:
+        return res.ravel()
+    if order == 'F':
+        r = range(num - 1, -1, -1)
+    else:
+        r = range(num)
+    subs = ()
+    for i in r:
+        subs += (res[i],)
+    return subs
+
+
+def apply_over_axes(func, a, axes):
+    """
+    Applies a function repeatedly over multiple axes.
+
+    `func` is called as `res = func(a, axis)`, where `axis` is the first element of `axes`.
+    The result `res` of the function call must have either the same dimensions as `a` or
+    one less dimension. If `res` has one less dimension than `a`, a dimension is inserted before `axis`.
+    The call to `func` is then repeated for each axis in `axes`, with `res` as the first argument.
+
+    Args:
+        func (function): This function must take two arguments, `func(a, axis)`.
+        a (Union[int, float, bool, list, tuple, Tensor]): Input tensor.
+        axes (Union[int, list, tuple]): Axes over which `func` is applied; the elements must be integers.
+
+    Returns:
+        Tensor. The number of dimensions is the same as `a`, but the shape can be different.
+        This depends on whether `func` changes the shape of its output with respect to its input.
+
+    Raises:
+        TypeError: If input `a` is not array_like or `axes` is not int or sequence of ints.
+        ValueError: If any axis is out of range or duplicate axes exist.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.arange(10).reshape(2, 5).astype('float32')
+        >>> print(x)
+        [[0. 1. 2. 3. 4.]
+         [5. 6. 7. 8. 9.]]
+        >>> print(np.apply_over_axes(np.sum, x, axes=0))
+        [[ 5.  7.  9. 11. 13.]]
+    """
+    a = _to_tensor(a)
+    if isinstance(axes, int):
+        axes = (axes,)
+    res = a
+    for axis in axes:
+        res = func(res, axis=axis)
+        res = F.expand_dims(res, axis) if res.ndim != a.ndim else res
+        if res.ndim != a.ndim:
+            _raise_value_error("function is not returning a tensor of the correct shape")
+    return res

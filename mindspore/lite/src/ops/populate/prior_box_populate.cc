@@ -15,61 +15,91 @@
  */
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/prior_box_parameter.h"
+using mindspore::schema::PrimitiveType_PriorBox;
 
 namespace mindspore {
 namespace lite {
-
 OpParameter *PopulatePriorBoxParameter(const void *prim) {
-  PriorBoxParameter *prior_box_param = reinterpret_cast<PriorBoxParameter *>(malloc(sizeof(PriorBoxParameter)));
-  if (prior_box_param == nullptr) {
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
+  auto value = primitive->value_as_PriorBox();
+  if (value == nullptr) {
+    MS_LOG(ERROR) << "value is nullptr";
+    return nullptr;
+  }
+
+  auto *param = reinterpret_cast<PriorBoxParameter *>(malloc(sizeof(PriorBoxParameter)));
+  if (param == nullptr) {
     MS_LOG(ERROR) << "malloc PriorBoxParameter failed.";
     return nullptr;
   }
-  memset(prior_box_param, 0, sizeof(PriorBoxParameter));
+  memset(param, 0, sizeof(PriorBoxParameter));
 
-  auto primitive = static_cast<const schema::Primitive *>(prim);
-  auto value = primitive->value_as_PriorBox();
-  prior_box_param->op_parameter_.type_ = primitive->value_type();
-  if (value->min_sizes()->size() > MAX_SHAPE_SIZE) {
-    MS_LOG(ERROR) << "PriorBox min_sizes size exceeds max num " << MAX_SHAPE_SIZE << ", got " << value->min_sizes();
-    free(prior_box_param);
+  param->op_parameter_.type_ = primitive->value_type();
+  auto min_sizes = value->min_sizes();
+  if (min_sizes == nullptr) {
+    MS_LOG(ERROR) << "min_sizes is nullptr";
+    free(param);
     return nullptr;
   }
-  prior_box_param->min_sizes_size = value->min_sizes()->size();
-  if (value->max_sizes()->size() > MAX_SHAPE_SIZE) {
-    MS_LOG(ERROR) << "PriorBox max_sizes size exceeds max num " << MAX_SHAPE_SIZE << ", got " << value->max_sizes();
-    free(prior_box_param);
+  if (min_sizes->size() > MAX_SHAPE_SIZE) {
+    MS_LOG(ERROR) << "PriorBox min_sizes size exceeds max num " << MAX_SHAPE_SIZE << ", got " << min_sizes->size();
+    free(param);
     return nullptr;
   }
-  prior_box_param->max_sizes_size = value->max_sizes()->size();
-  memcpy(prior_box_param->max_sizes, value->max_sizes()->data(), value->max_sizes()->size() * sizeof(int32_t));
-  memcpy(prior_box_param->min_sizes, value->min_sizes()->data(), value->min_sizes()->size() * sizeof(int32_t));
+  param->min_sizes_size = min_sizes->size();
+  memcpy(param->min_sizes, min_sizes->data(), min_sizes->size() * sizeof(int32_t));
 
-  if (value->aspect_ratios()->size() > MAX_SHAPE_SIZE) {
+  auto max_sizes = value->max_sizes();
+  if (max_sizes == nullptr) {
+    MS_LOG(ERROR) << "max_sizes is nullptr";
+    free(param);
+    return nullptr;
+  }
+  if (max_sizes->size() > MAX_SHAPE_SIZE) {
+    MS_LOG(ERROR) << "PriorBox max_sizes size exceeds max num " << MAX_SHAPE_SIZE << ", got " << max_sizes->size();
+    free(param);
+    return nullptr;
+  }
+  param->max_sizes_size = max_sizes->size();
+  memcpy(param->max_sizes, max_sizes->data(), max_sizes->size() * sizeof(int32_t));
+
+  auto aspect_ratios = value->aspect_ratios();
+  if (aspect_ratios == nullptr) {
+    MS_LOG(ERROR) << "aspect_ratios is nullptr";
+    free(param);
+    return nullptr;
+  }
+  if (aspect_ratios->size() > MAX_SHAPE_SIZE) {
     MS_LOG(ERROR) << "PriorBox aspect_ratios size exceeds max num " << MAX_SHAPE_SIZE << ", got "
-                  << value->aspect_ratios();
-    free(prior_box_param);
+                  << aspect_ratios->size();
+    free(param);
     return nullptr;
   }
-  prior_box_param->aspect_ratios_size = value->aspect_ratios()->size();
-  memcpy(prior_box_param->aspect_ratios, value->aspect_ratios()->data(),
-         value->aspect_ratios()->size() * sizeof(float));
-  if (value->variances()->size() != COMM_SHAPE_SIZE) {
-    MS_LOG(ERROR) << "PriorBox variances size should be " << COMM_SHAPE_SIZE << ", got " << value->variances()->size();
-    free(prior_box_param);
-    return nullptr;
-  }
-  memcpy(prior_box_param->variances, value->variances()->data(), COMM_SHAPE_SIZE * sizeof(float));
-  prior_box_param->flip = value->flip();
-  prior_box_param->clip = value->clip();
-  prior_box_param->offset = value->offset();
-  prior_box_param->image_size_h = value->image_size_h();
-  prior_box_param->image_size_w = value->image_size_w();
-  prior_box_param->step_h = value->step_h();
-  prior_box_param->step_w = value->step_w();
-  return reinterpret_cast<OpParameter *>(prior_box_param);
-}
-Registry PriorBoxParameterRegistry(schema::PrimitiveType_PriorBox, PopulatePriorBoxParameter, SCHEMA_CUR);
+  param->aspect_ratios_size = aspect_ratios->size();
+  memcpy(param->aspect_ratios, aspect_ratios->data(), aspect_ratios->size() * sizeof(float));
 
+  auto variances = value->variances();
+  if (variances == nullptr) {
+    MS_LOG(ERROR) << "variances is nullptr";
+    free(param);
+    return nullptr;
+  }
+  if (variances->size() != COMM_SHAPE_SIZE) {
+    MS_LOG(ERROR) << "PriorBox variances size should be " << COMM_SHAPE_SIZE << ", got " << variances->size();
+    free(param);
+    return nullptr;
+  }
+  memcpy(param->variances, variances->data(), COMM_SHAPE_SIZE * sizeof(float));
+  param->flip = value->flip();
+  param->clip = value->clip();
+  param->offset = value->offset();
+  param->image_size_h = value->image_size_h();
+  param->image_size_w = value->image_size_w();
+  param->step_h = value->step_h();
+  param->step_w = value->step_w();
+  return reinterpret_cast<OpParameter *>(param);
+}
+REG_POPULATE(PrimitiveType_PriorBox, PopulatePriorBoxParameter, SCHEMA_CUR)
 }  // namespace lite
 }  // namespace mindspore

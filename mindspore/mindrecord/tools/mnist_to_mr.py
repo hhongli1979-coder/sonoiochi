@@ -42,7 +42,7 @@ class MnistToMR:
                       train-images-idx3-ubyte.gz, t10k-labels-idx1-ubyte.gz
                       and train-labels-idx1-ubyte.gz.
         destination (str): the MindRecord file directory to transform into.
-        partition_number (int, optional): partition size (default=1).
+        partition_number (int, optional): partition size. Default: 1.
 
     Raises:
         ValueError: If `source`, `destination`, `partition_number` is invalid.
@@ -123,7 +123,7 @@ class MnistToMR:
 
     def _transform_train(self):
         """
-        Executes transformation from Mnist train part to MindRecord.
+        Execute transformation from Mnist train part to MindRecord.
 
         Returns:
             MSRStatus, whether successfully written into MindRecord.
@@ -171,7 +171,7 @@ class MnistToMR:
 
     def _transform_test(self):
         """
-        Executes transformation from Mnist test part to MindRecord.
+        Execute transformation from Mnist test part to MindRecord.
 
         Returns:
             MSRStatus, whether Mnist is successfully transformed to MindRecord.
@@ -220,7 +220,7 @@ class MnistToMR:
 
     def run(self):
         """
-        Executes transformation from Mnist to MindRecord.
+        Execute transformation from Mnist to MindRecord.
 
         Returns:
             MSRStatus, whether successfully written into MindRecord.
@@ -236,6 +236,10 @@ class MnistToMR:
         return SUCCESS
 
     def transform(self):
+        """
+        Encapsulate the run function to exit normally
+        """
+
         t = ExceptionThread(target=self.run)
         t.daemon = True
         t.start()

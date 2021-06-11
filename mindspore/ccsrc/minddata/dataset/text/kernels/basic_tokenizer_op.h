@@ -25,18 +25,18 @@
 #include "minddata/dataset/text/kernels/normalize_utf8_op.h"
 #include "minddata/dataset/text/kernels/regex_replace_op.h"
 #include "minddata/dataset/text/kernels/regex_tokenizer_op.h"
+#include "minddata/dataset/text/kernels/tokenizer_op.h"
 #include "minddata/dataset/util/status.h"
 
 namespace mindspore {
 namespace dataset {
 
-class BasicTokenizerOp : public TensorOp {
+class BasicTokenizerOp : public TokenizerOp {
  public:
   static const bool kDefLowerCase;
   static const bool kDefKeepWhitespace;
   static const NormalizeForm kDefNormalizationForm;
   static const bool kDefPreserveUnusedToken;
-  static const bool kDefWithOffsets;
 
   explicit BasicTokenizerOp(const bool &lower_case = kDefLowerCase, const bool &keep_whitespace = kDefKeepWhitespace,
                             const NormalizeForm &normalization_form = kDefNormalizationForm,
@@ -49,7 +49,7 @@ class BasicTokenizerOp : public TensorOp {
 
  protected:
   Status CaseFoldWithoutUnusedWords(const std::string_view &text, const std::unordered_set<std::string> &unused_words,
-                                    std::string *outupt);
+                                    std::string *output);
   Status CaseFoldWithoutUnusedWords(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output);
 
   std::string Name() const override { return kBasicTokenizerOp; }
@@ -58,7 +58,6 @@ class BasicTokenizerOp : public TensorOp {
   static const char kCommonPattern[];
   static const char kUnusedPattern[];
   static const std::unordered_set<std::string> kUnusedWords;
-  bool with_offsets_;
   bool lower_case_;
   bool keep_whitespace_;
   NormalizeForm normalization_form_;

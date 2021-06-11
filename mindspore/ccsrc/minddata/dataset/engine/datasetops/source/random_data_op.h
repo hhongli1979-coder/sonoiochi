@@ -45,103 +45,16 @@ class RandomDataOp : public ParallelOp {
   static constexpr int32_t kMaxDimValue = 32;
   static constexpr int32_t kMaxTotalRows = 1024;
 
-  // A nested builder class to aid in the construction of a RandomDataOp
-  class Builder {
-   public:
-    /**
-     * Builder constructor.  Creates the builder object.
-     * @note No default args.
-     * @return This is a constructor.
-     */
-    Builder();
-
-    /**
-     * Default destructor
-     */
-    ~Builder() = default;
-
-    /**
-     * The build method that produces the instantiated RandomDataOp as a shared pointer
-     * @param out_op - The output RandomDataOperator that was constructed
-     * @return Status The status code returned
-     */
-    Status Build(std::shared_ptr<RandomDataOp> *out_op);
-
-    /**
-     * Builder set method
-     * @param data_schema - A user-provided schema
-     * @return Builder - The modified builder by reference
-     */
-    Builder &SetDataSchema(std::unique_ptr<DataSchema> data_schema) {
-      builder_data_schema_ = std::move(data_schema);
-      return *this;
-    }
-
-    /**
-     * Builder set method
-     * @param num_workers - The number of workers
-     * @return Builder - The modified builder by reference
-     */
-    Builder &SetNumWorkers(int32_t num_workers) {
-      builder_num_workers_ = num_workers;
-      return *this;
-    }
-
-    /**
-     * Builder set method
-     * @param op_connector_size - The size of the output connector
-     * @return Builder - The modified builder by reference
-     */
-    Builder &SetOpConnectorSize(int32_t op_connector_size) {
-      builder_op_connector_size_ = op_connector_size;
-      return *this;
-    }
-
-    /**
-     * Builder set method
-     * @param rows_per_buffer - The number of rows in each DataBuffer
-     * @return Builder - The modified builder by reference
-     */
-    Builder &SetRowsPerBuffer(int64_t rows_per_buffer) {
-      builder_rows_per_buffer_ = rows_per_buffer;
-      return *this;
-    }
-
-    /**
-     * Builder set method
-     * @param total_rows - The total number of rows in the dataset
-     * @return Builder - The modified builder by reference
-     */
-    Builder &SetTotalRows(int64_t total_rows) {
-      builder_total_rows_ = total_rows;
-      return *this;
-    }
-
-   private:
-    /**
-     * Check if the required parameters are set by the builder.
-     * @return Status The status code returned
-     */
-    Status SanityCheck() const;
-
-    std::unique_ptr<DataSchema> builder_data_schema_;
-    int32_t builder_num_workers_;
-    int32_t builder_op_connector_size_;
-    int64_t builder_rows_per_buffer_;
-    int64_t builder_total_rows_;
-  };  // class Builder
-
   /**
    * Constructor for RandomDataOp
    * @note Private constructor.  Must use builder to construct.
    * @param num_workers - The number of workers
    * @param op_connector_size - The size of the output connector
-   * @param rows_per_buffer - The number of rows in each DataBuffer
    * @param data_schema - A user-provided schema
    * @param total_rows - The total number of rows in the dataset
    * @return Builder - The modified builder by reference
    */
-  RandomDataOp(int32_t num_workers, int32_t op_connector_size, int64_t rows_per_buffer, int64_t total_rows,
+  RandomDataOp(int32_t num_workers, int32_t op_connector_size, int64_t total_rows,
                std::unique_ptr<DataSchema> data_schema);
 
   /**
@@ -214,14 +127,6 @@ class RandomDataOp : public ParallelOp {
   Status EpochSync(int32_t worker_id, bool *quitting);
 
   /**
-   * A helper function to stuff the tensor table into a buffer and send it to output connector
-   * @param worker_id - The worker id
-   * @param in_table - The tensor table to pack and send
-   * @return Status The status code returned
-   */
-  Status PackAndSend(int32_t worker_id, std::unique_ptr<TensorQTable> in_table);
-
-  /**
    * A helper function to create random data for the row
    * @param worker_id - The worker id
    * @param new_row - The output row to produce
@@ -240,23 +145,12 @@ class RandomDataOp : public ParallelOp {
     return uniDist(rand_gen_);
   }
 
-  /**
-   * A quick inline for producing the next buffer id in sequence, threadsafe
-   * @return - The next buffer id.
-   */
-  inline int32_t GetNextBufferId() {
-    std::unique_lock<std::mutex> lock(buffer_id_mutex_);
-    return ++buffer_id_;
-  }
-
   // Private function for computing the assignment of the column name map.
   // @return - Status
   Status ComputeColMap() override;
 
-  int32_t buffer_id_;
-  int64_t rows_per_buffer_;
   int64_t total_rows_;
-  int64_t epoch_buffers_sent_;
+  int64_t epoch_rows_sent_;
   std::atomic<int32_t> guys_in_;
   std::atomic<int32_t> guys_out_;
   int32_t eoe_worker_id_;
@@ -266,7 +160,6 @@ class RandomDataOp : public ParallelOp {
   std::mt19937 rand_gen_;
   WaitPost epoch_sync_wait_post_;
   WaitPost all_out_;
-  std::mutex buffer_id_mutex_;
 };  // class RandomDataOp
 }  // namespace dataset
 }  // namespace mindspore

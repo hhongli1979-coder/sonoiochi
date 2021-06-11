@@ -44,7 +44,7 @@ extern const char kGeVm[];
 namespace compile {
 extern std::vector<PrimitivePtr> nonlinear_ops;
 const std::vector<PrimitivePtr> &GetMsNonlinearOps();
-
+FuncGraphPtr WrapPrimitives(const FuncGraphPtr &graph);
 using VmEvalFunc = std::function<BaseRef(const VectorRef &)>;
 using VmEvalFuncPtr = std::shared_ptr<std::function<BaseRef(const VectorRef &)>>;
 

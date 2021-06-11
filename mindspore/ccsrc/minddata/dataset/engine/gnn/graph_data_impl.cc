@@ -128,24 +128,93 @@ Status GraphDataImpl::GetNodesFromEdges(const std::vector<EdgeIdType> &edge_list
   return Status::OK();
 }
 
+Status GraphDataImpl::GetEdgesFromNodes(const std::vector<std::pair<NodeIdType, NodeIdType>> &node_list,
+                                        std::shared_ptr<Tensor> *out) {
+  if (node_list.empty()) {
+    RETURN_STATUS_UNEXPECTED("Input node list is empty.");
+  }
+
+  std::vector<std::vector<EdgeIdType>> edge_list;
+  edge_list.reserve(node_list.size());
+
+  for (const auto &node_id : node_list) {
+    std::shared_ptr<Node> src_node;
+    RETURN_IF_NOT_OK(GetNodeByNodeId(node_id.first, &src_node));
+
+    EdgeIdType edge_id;
+    src_node->GetEdgeByAdjNodeId(node_id.second, &edge_id);
+
+    std::vector<EdgeIdType> connection_edge = {edge_id};
+    edge_list.emplace_back(std::move(connection_edge));
+  }
+
+  RETURN_IF_NOT_OK(CreateTensorByVector<EdgeIdType>(edge_list, DataType(DataType::DE_INT32), out));
+  return Status::OK();
+}
+
 Status GraphDataImpl::GetAllNeighbors(const std::vector<NodeIdType> &node_list, NodeType neighbor_type,
-                                      std::shared_ptr<Tensor> *out) {
+                                      const OutputFormat &format, std::shared_ptr<Tensor> *out) {
   CHECK_FAIL_RETURN_UNEXPECTED(!node_list.empty(), "Input node_list is empty.");
   RETURN_IF_NOT_OK(CheckNeighborType(neighbor_type));
 
   std::vector<std::vector<NodeIdType>> neighbors;
-  size_t max_neighbor_num = 0;
+
+  size_t max_neighbor_num = 0;                                // Special parameter for normal format
+  size_t total_edge_num = 0;                                  // Special parameter for coo and csr format
+  std::vector<NodeIdType> offset_table(node_list.size(), 0);  // Special parameter for csr format
+
+  // Collect information of adjacent table
   neighbors.resize(node_list.size());
   for (size_t i = 0; i < node_list.size(); ++i) {
     std::shared_ptr<Node> node;
     RETURN_IF_NOT_OK(GetNodeByNodeId(node_list[i], &node));
-    RETURN_IF_NOT_OK(node->GetAllNeighbors(neighbor_type, &neighbors[i]));
-    max_neighbor_num = max_neighbor_num > neighbors[i].size() ? max_neighbor_num : neighbors[i].size();
+    if (format == OutputFormat::kNormal) {
+      RETURN_IF_NOT_OK(node->GetAllNeighbors(neighbor_type, &neighbors[i]));
+      max_neighbor_num = max_neighbor_num > neighbors[i].size() ? max_neighbor_num : neighbors[i].size();
+    } else if (format == OutputFormat::kCoo) {
+      RETURN_IF_NOT_OK(node->GetAllNeighbors(neighbor_type, &neighbors[i], true));
+      total_edge_num += neighbors[i].size();
+    } else {
+      RETURN_IF_NOT_OK(node->GetAllNeighbors(neighbor_type, &neighbors[i], true));
+      total_edge_num += neighbors[i].size();
+      if (i < node_list.size() - 1) {
+        offset_table[i + 1] = total_edge_num;
+      }
+    }
   }
 
-  RETURN_IF_NOT_OK(ComplementVector<NodeIdType>(&neighbors, max_neighbor_num, kDefaultNodeId));
-  RETURN_IF_NOT_OK(CreateTensorByVector<NodeIdType>(neighbors, DataType(DataType::DE_INT32), out));
-
+  // By applying those information we obtained above, deal with the output with corresponding to
+  // output format
+  if (format == OutputFormat::kNormal) {
+    RETURN_IF_NOT_OK(ComplementVector<NodeIdType>(&neighbors, max_neighbor_num, kDefaultNodeId));
+    RETURN_IF_NOT_OK(CreateTensorByVector<NodeIdType>(neighbors, DataType(DataType::DE_INT32), out));
+  } else if (format == OutputFormat::kCoo) {
+    std::vector<std::vector<NodeIdType>> coo_result;
+    coo_result.resize(total_edge_num);
+    size_t k = 0;
+    for (size_t i = 0; i < neighbors.size(); ++i) {
+      NodeIdType src = node_list[i];
+      for (auto &dst : neighbors[i]) {
+        coo_result[k] = {src, dst};
+        k++;
+      }
+    }
+    RETURN_IF_NOT_OK(CreateTensorByVector<NodeIdType>(coo_result, DataType(DataType::DE_INT32), out));
+  } else {
+    std::vector<std::vector<NodeIdType>> csr_result;
+    csr_result.resize(node_list.size() + total_edge_num);
+    for (size_t i = 0; i < offset_table.size(); ++i) {
+      csr_result[i] = {offset_table[i]};
+    }
+    size_t edge_index = 0;
+    for (auto &neighbor : neighbors) {
+      for (auto &dst : neighbor) {
+        csr_result[node_list.size() + edge_index] = {dst};
+        edge_index++;
+      }
+    }
+    RETURN_IF_NOT_OK(CreateTensorByVector<NodeIdType>(csr_result, DataType(DataType::DE_INT32), out));
+  }
   return Status::OK();
 }
 
@@ -341,8 +410,8 @@ Status GraphDataImpl::GetNodeFeature(const std::shared_ptr<Tensor> &nodes,
         feature = default_feature;
       } else {
         std::shared_ptr<Node> node;
-        RETURN_IF_NOT_OK(GetNodeByNodeId(*node_itr, &node));
-        if (!node->GetFeatures(f_type, &feature).IsOk()) {
+
+        if (!GetNodeByNodeId(*node_itr, &node).IsOk() || !node->GetFeatures(f_type, &feature).IsOk()) {
           feature = default_feature;
         }
       }
@@ -425,9 +494,9 @@ Status GraphDataImpl::GetEdgeFeature(const std::shared_ptr<Tensor> &edges,
     dsize_t index = 0;
     for (auto edge_itr = edges->begin<EdgeIdType>(); edge_itr != edges->end<EdgeIdType>(); ++edge_itr) {
       std::shared_ptr<Edge> edge;
-      RETURN_IF_NOT_OK(GetEdgeByEdgeId(*edge_itr, &edge));
       std::shared_ptr<Feature> feature;
-      if (!edge->GetFeatures(f_type, &feature).IsOk()) {
+
+      if (!GetEdgeByEdgeId(*edge_itr, &edge).IsOk() || !edge->GetFeatures(f_type, &feature).IsOk()) {
         feature = default_feature;
       }
       RETURN_IF_NOT_OK(fea_tensor->InsertTensor({index}, feature->Value()));
@@ -667,7 +736,7 @@ Status GraphDataImpl::RandomWalkBase::GetNodeProbability(const NodeIdType &node_
                                                          std::shared_ptr<StochasticIndex> *node_probability) {
   // Generate alias nodes
   std::shared_ptr<Node> node;
-  graph_->GetNodeByNodeId(node_id, &node);
+  RETURN_IF_NOT_OK(graph_->GetNodeByNodeId(node_id, &node));
   std::vector<NodeIdType> neighbors;
   RETURN_IF_NOT_OK(node->GetAllNeighbors(node_type, &neighbors, true));
   std::sort(neighbors.begin(), neighbors.end());
@@ -682,12 +751,12 @@ Status GraphDataImpl::RandomWalkBase::GetEdgeProbability(const NodeIdType &src, 
                                                          std::shared_ptr<StochasticIndex> *edge_probability) {
   // Get the alias edge setup lists for a given edge.
   std::shared_ptr<Node> src_node;
-  graph_->GetNodeByNodeId(src, &src_node);
+  RETURN_IF_NOT_OK(graph_->GetNodeByNodeId(src, &src_node));
   std::vector<NodeIdType> src_neighbors;
   RETURN_IF_NOT_OK(src_node->GetAllNeighbors(meta_path_[meta_path_index], &src_neighbors, true));
 
   std::shared_ptr<Node> dst_node;
-  graph_->GetNodeByNodeId(dst, &dst_node);
+  RETURN_IF_NOT_OK(graph_->GetNodeByNodeId(dst, &dst_node));
   std::vector<NodeIdType> dst_neighbors;
   RETURN_IF_NOT_OK(dst_node->GetAllNeighbors(meta_path_[meta_path_index + 1], &dst_neighbors, true));
 

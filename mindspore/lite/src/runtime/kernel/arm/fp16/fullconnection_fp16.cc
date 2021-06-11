@@ -15,7 +15,6 @@
  */
 
 #include "src/runtime/kernel/arm/fp16/fullconnection_fp16.h"
-#include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
 
 using mindspore::lite::KernelRegistrar;
@@ -42,6 +41,11 @@ int FullconnectionFP16CPUKernel::ReSize() {
 }
 
 int FullconnectionFP16CPUKernel::Init() {
+#ifdef ENABLE_ARM64
+  row_tile_ = C16NUM;
+#else
+  row_tile_ = C12NUM;
+#endif
   params_->batch = 1;
   params_->a_transpose_ = false;
   params_->b_transpose_ = true;

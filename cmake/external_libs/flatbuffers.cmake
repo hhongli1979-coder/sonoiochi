@@ -18,7 +18,8 @@ mindspore_add_pkg(flatbuffers
         EXE flatc
         URL ${REQ_URL}
         MD5 ${MD5}
-        CMAKE_OPTION -DFLATBUFFERS_BUILD_TESTS=OFF -DCMAKE_INSTALL_LIBDIR=lib)
+        CMAKE_OPTION -DCMAKE_C_COMPILER=${FLATC_GCC_COMPILER} -DCMAKE_CXX_COMPILER=${FLATC_GXX_COMPILER}
+        -DFLATBUFFERS_BUILD_TESTS=OFF -DCMAKE_INSTALL_LIBDIR=lib)
 
 include_directories(${flatbuffers_INC})
 add_library(mindspore::flatbuffers ALIAS flatbuffers::flatbuffers)
@@ -35,7 +36,7 @@ function(ms_build_flatbuffers source_schema_files
         set(total_schema_dirs -I ${schema_dir} ${total_schema_dirs})
     endforeach()
 
-    foreach(schema ${source_schema_files})
+    foreach(schema IN LISTS ${source_schema_files})
         get_filename_component(filename ${schema} NAME_WE)
         if(NOT ${generated_output_dir} STREQUAL "")
             set(generated_file ${generated_output_dir}/${filename}_generated.h)
@@ -63,11 +64,8 @@ function(ms_build_flatbuffers source_schema_files
     endif()
 endfunction()
 
-function(ms_build_flatbuffers_lite source_schema_files
-                                   source_schema_dirs
-                                   custom_target_name
-                                   generated_output_dir
-                                   if_inner)
+function(ms_build_flatbuffers_lite
+  source_schema_files source_schema_dirs custom_target_name generated_output_dir if_inner)
 
     set(total_schema_dirs "")
     set(total_generated_files "")

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@
 
 #include <memory>
 #include <vector>
+#include <set>
 #include "backend/optimizer/common/optimizer.h"
 #include "schema/inner/model_generated.h"
 #include "tools/common/storage.h"
@@ -38,27 +39,25 @@ class AnfTransform {
  private:
   std::unique_ptr<quant::Quantizer> m_quantizer_ = nullptr;
 
-  STATUS GetAllFuncGraph(const FuncGraphPtr &main_graph, FuncGraphVector *subgraphs, std::vector<ValueNodePtr> *vnodes);
+  FuncGraphPtr TransformFuncGraph(const FuncGraphPtr &old_graph, const converter::Flags *config = nullptr);
 
-  FuncGraphPtr TransformSingleFuncGraph(const FuncGraphPtr &old_graph, const converter::Flags *config = nullptr);
+  static int RunFusionPass(const FuncGraphPtr &old_graph, const converter::Flags *config);
 
-  static int AddFusionPass(const std::shared_ptr<opt::GraphOptimizer> &optimizer, const converter::Flags *config);
+  static int RunGraphPass(const FuncGraphPtr &old_graph, const converter::Flags *config);
 
-  static int AddGraphPass(const std::shared_ptr<opt::GraphOptimizer> &optimizer, const converter::Flags *config);
+  static int RunConvertPass(const FuncGraphPtr &old_graph, const converter::Flags *config);
 
-  static int AddConvertPass(const std::shared_ptr<opt::GraphOptimizer> &optimizer, const converter::Flags *config);
+  static int RunConstFoldPass(const FuncGraphPtr &olde_graph, const converter::Flags *config);
 
-  static int AddConstFoldPass(const std::shared_ptr<opt::GraphOptimizer> &optimizer, const converter::Flags *config);
+  static int RunParallelPass(const FuncGraphPtr &old_graph, const converter::Flags *config);
 
-  static int RunAdjustPass(const FuncGraphPtr &old_graph, const converter::Flags *config);
+  static STATUS RunPluginPass(const FuncGraphPtr &old_graph, int position);
 
-  static int RunMindirAdjustPass(const FuncGraphPtr &old_graph, const converter::Flags *config);
+  int DoQuantize(const FuncGraphPtr &old_graph, const converter::Flags *config);
 
-  static int RunOnnxAdjustPass(const FuncGraphPtr &old_graph, const converter::Flags *config);
+  void GetAllFuncGraph(const FuncGraphPtr &func_graph);
 
-  static int RunTFAdjustPass(const FuncGraphPtr &old_graph, const converter::Flags *config);
-
-  int DoQuantize(const FuncGraphPtr &old_graph, const converter::Flags *config, const FuncGraphPtr &new_graph);
+  std::set<FuncGraphPtr> func_graphs_{};
 };
 }  // namespace lite
 }  // namespace mindspore

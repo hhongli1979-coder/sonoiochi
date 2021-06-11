@@ -160,7 +160,7 @@ union PrimitiveType {
     SpaceToBatch,
     SpaceToBatchND,
     SpaceToDepth,
-    SparseSoftmaxCrossEntropy,
+    SparseSoftmaxCrossEntropyWithLogits,
     SparseToDense,
     Split,
     Sqrt,
@@ -201,6 +201,17 @@ union PrimitiveType {
     LinSpace,
     UniformReal,
     AbsGrad,
+    RsqrtGrad,
+    SqrtGrad,
+    LayerNormGrad,
+    ResizeGrad,
+    Splice,
+    LogSoftmax,
+    Call,
+    Custom,
+    CumSum,
+    SplitWithOverlap,
+    GenOP,
 }
 
 table Abs {
@@ -418,6 +429,7 @@ table Conv2dTransposeFusion {
     in_channel: long;
     out_channel: long;
     activation_type: ActivationType = 0;
+    output_paddings: [long];
 }
 
 table Cos {
@@ -904,8 +916,8 @@ table SpaceToDepth {
     format: Format;
 }
 
-table SparseSoftmaxCrossEntropy {
-    grad: bool;
+table SparseSoftmaxCrossEntropyWithLogits {
+    is_grad: bool;
 }
 
 table SparseToDense {
@@ -1065,4 +1077,89 @@ table UniformReal {
 }
 
 table AbsGrad {
+}
+
+table RsqrtGrad {
+}
+
+table SqrtGrad {
+}
+
+table LayerNormGrad {
+    begin_norm_axis: long;
+    begin_params_axis: long;
+}
+
+table ResizeGrad {
+    method: ResizeMethod;
+    align_corners: bool;
+}
+
+table Splice {
+    context: [long];
+    forward_indexes: [long];
+    output_dim: long;
+}
+
+table LogSoftmax {
+    axis: long;
+}
+
+table Call {
+}
+
+table CumSum {
+    exclusive: bool;
+    reverse: bool;
+}
+
+table Custom {
+    type: string;
+    attr: [Attribute];
+}
+
+table SplitWithOverlap {
+    number_split: long;
+    ratio: [long];
+    extend_top: [long];
+    extend_bottom: [long];
+    split_dim: long;
+    split_stride: long;
+    pad_top: long;
+    trans_format: bool = false;
+}
+
+table GenOP {
+    activation_type: ActivationType = 0;
+    alpha: float;
+    min_val: float;
+    max_val: float;
+    is_training: bool;
+    format: Format = 0;
+    kernel_size: [long];
+    stride: [long];
+    dilation: [long];
+    pad_mode: PadMode;
+    pad_list: [long];
+    mode: long;
+    group: long;
+    in_channel: long;
+    out_channel: long;
+    eltwise_mode: EltwiseMode;
+    has_bias: bool;
+    use_axis: bool;
+    axis: long;
+    epsilon: float = 0.0001;
+    momentum: float = 0.9;
+    transpose_a: bool = false;
+    transpose_b: bool = false;
+    pad: [long];
+    round_mode: RoundMode;
+    global: bool;
+    channel_shared: bool;
+    axes: [long];
+    keep_dims: bool;
+    reduce_mode: ReduceMode;
+    reduce_to_end: bool;
+    coeff: float;
 }

@@ -20,18 +20,17 @@
 #include <vector>
 #include "include/context.h"
 #include "include/errorcode.h"
-#include "src/lite_kernel.h"
-#include "src/runtime/runtime_api.h"
+#include "src/inner_kernel.h"
 #include "nnacl/int8/squeeze_int8.h"
 #include "nnacl/squeeze_parameter.h"
 
 using mindspore::lite::InnerContext;
 namespace mindspore::kernel {
-class SqueezeInt8CPUKernel : public LiteKernel {
+class SqueezeInt8CPUKernel : public InnerKernel {
  public:
   SqueezeInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                        const std::vector<lite::Tensor *> &outputs, const InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx) {}
+      : InnerKernel(parameter, inputs, outputs, ctx) {}
   ~SqueezeInt8CPUKernel() override;
 
   int Init() override;
@@ -43,7 +42,7 @@ class SqueezeInt8CPUKernel : public LiteKernel {
   SqueezeQuantArg *quant_squeeze_param_;
 };
 
-int SqueezeInt8Run(void *cdata, int task_id);
+int SqueezeInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_SQUEEZE_INT8_H_

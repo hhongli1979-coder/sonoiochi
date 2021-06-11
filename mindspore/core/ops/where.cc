@@ -22,33 +22,27 @@
 
 namespace mindspore {
 namespace ops {
-
 AbstractBasePtr WhereInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto Where_prim = primitive->cast<PrimWherePtr>();
-  MS_EXCEPTION_IF_NULL(Where_prim);
   for (auto input : input_args) {
     MS_EXCEPTION_IF_NULL(input);
   }
-  auto op_name = Where_prim->name();
+  auto op_name = primitive->name();
   CheckAndConvertUtils::CheckInteger("input numbers", input_args.size(), kGreaterEqual, 3, op_name);
   auto input0_type_ = input_args[0]->BuildType()->cast<TensorTypePtr>();
   MS_EXCEPTION_IF_NULL(input0_type_);
   auto input0_type = input0_type_->element();
-  auto input0_shape =
-    CheckAndConvertUtils::ConvertShapePtrToShape("input0_shape", input_args[0]->BuildShape(), op_name);
+  auto input0_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto num = input_args[0]->BuildValue()->cast<tensor::TensorPtr>()->ElementsNum();
-  auto input1_shape =
-    CheckAndConvertUtils::ConvertShapePtrToShape("input1_shape", input_args[1]->BuildShape(), op_name);
+  auto input1_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto num1 = input_args[1]->BuildValue()->cast<tensor::TensorPtr>()->ElementsNum();
-  auto input2_shape =
-    CheckAndConvertUtils::ConvertShapePtrToShape("input2_shape", input_args[2]->BuildShape(), op_name);
+  auto input2_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[2]->BuildShape())[kShape];
   auto num2 = input_args[2]->BuildValue()->cast<tensor::TensorPtr>()->ElementsNum();
-  int64_t nummax = num > num1 ? num : (num1 > num2 ? num1 : num2);
-  int64_t axisout = 0;
-  int64_t temp = 0;
-  for (int64_t j = 0; j < (int64_t)input0_shape.size(); j++) {
+  size_t nummax = num > num1 ? num : (num1 > num2 ? num1 : num2);
+  size_t axisout = 0;
+  size_t temp = 0;
+  for (size_t j = 0; j < input0_shape.size(); j++) {
     if (input0_shape[j] == input1_shape[j] && input0_shape[j] != input2_shape[j]) {
       axisout = j;
       break;
@@ -62,7 +56,7 @@ AbstractBasePtr WhereInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
       break;
     }
     temp += 1;
-    if (temp == (int64_t)input0_shape.size()) {
+    if (temp == input0_shape.size()) {
       return std::make_shared<abstract::AbstractTensor>(input0_type, input0_shape);
     }
   }
