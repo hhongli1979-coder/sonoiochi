@@ -57,23 +57,23 @@ int CastCPUKernel::CastToFp32(lite::Tensor *input, lite::Tensor *output, int off
   auto output_data = output->data_c();
   switch (input_data_type) {
     case kNumberTypeBool:
-      BoolToFloat32(reinterpret_cast<bool *>(input->MutableData()) + offset,
-                    reinterpret_cast<float *>(output_data) + offset, data_num);
+      BoolToFloat32(reinterpret_cast<bool *>(input->data_c()) + offset, reinterpret_cast<float *>(output_data) + offset,
+                    data_num);
       break;
     case kNumberTypeUInt8:
-      Uint8ToFloat32(reinterpret_cast<uint8_t *>(input->MutableData()) + offset,
+      Uint8ToFloat32(reinterpret_cast<uint8_t *>(input->data_c()) + offset,
                      reinterpret_cast<float *>(output_data) + offset, data_num);
       break;
     case kNumberTypeInt32:
-      Int32ToFloat32(reinterpret_cast<int32_t *>(input->MutableData()) + offset,
+      Int32ToFloat32(reinterpret_cast<int32_t *>(input->data_c()) + offset,
                      reinterpret_cast<float *>(output_data) + offset, data_num);
       break;
     case kNumberTypeFloat16:
-      Fp16ToFloat32(reinterpret_cast<uint16_t *>(input->MutableData()) + offset,
+      Fp16ToFloat32(reinterpret_cast<uint16_t *>(input->data_c()) + offset,
                     reinterpret_cast<float *>(output_data) + offset, data_num);
       break;
     case kNumberTypeInt64:
-      Int64ToFloat32(reinterpret_cast<int64_t *>(input->MutableData()) + offset,
+      Int64ToFloat32(reinterpret_cast<int64_t *>(input->data_c()) + offset,
                      reinterpret_cast<float *>(output_data) + offset, data_num);
       break;
     default:

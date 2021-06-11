@@ -45,10 +45,10 @@ int LshProjectionCPUKernel::Run() {
   auto input1_tensor = in_tensors_.at(1);
   auto out_tensor = out_tensors_.at(0);
 
-  hash_seed_ = reinterpret_cast<float *>(input0_tensor->MutableData());
-  feature_ = reinterpret_cast<int32_t *>(input1_tensor->MutableData());
-  weight_ = in_tensors_.size() == 2 ? nullptr : reinterpret_cast<float *>(in_tensors_.at(2)->MutableData());
-  output_ = reinterpret_cast<int32_t *>(out_tensor->MutableData());
+  hash_seed_ = reinterpret_cast<float *>(input0_tensor->data_c());
+  feature_ = reinterpret_cast<int32_t *>(input1_tensor->data_c());
+  weight_ = in_tensors_.size() == 2 ? nullptr : reinterpret_cast<float *>(in_tensors_.at(2)->data_c());
+  output_ = reinterpret_cast<int32_t *>(out_tensor->data_c());
 
   param_->hash_buff_size_ = sizeof(float) + sizeof(int32_t);
   param_->feature_num_ = input1_tensor->ElementsNum();

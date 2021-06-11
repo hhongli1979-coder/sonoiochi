@@ -31,10 +31,10 @@ float16_t *ConvertInputFp32toFp16(lite::Tensor *input, const lite::InnerContext 
       MS_LOG(ERROR) << "malloc fp16_data failed.";
       return nullptr;
     }
-    auto ori_data = reinterpret_cast<float *>(input->MutableData());
+    auto ori_data = reinterpret_cast<float *>(input->data_c());
     Float32ToFloat16(ori_data, fp16_data, ele_num);
   } else {
-    fp16_data = reinterpret_cast<float16_t *>(input->MutableData());
+    fp16_data = reinterpret_cast<float16_t *>(input->data_c());
   }
   return fp16_data;
 }
@@ -50,7 +50,7 @@ float16_t *MallocOutputFp16(lite::Tensor *output, const lite::InnerContext *ctx)
       return nullptr;
     }
   } else {
-    fp16_data = reinterpret_cast<float16_t *>(output->MutableData());
+    fp16_data = reinterpret_cast<float16_t *>(output->data_c());
   }
   return fp16_data;
 }

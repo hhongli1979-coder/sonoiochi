@@ -162,7 +162,7 @@ int ArithmeticCompareFP16CPUKernel::Run() {
 
   input0_fp16_ = ConvertInputFp32toFp16(in_tensors_.at(0), static_cast<const lite::InnerContext *>(this->context_));
   input1_fp16_ = ConvertInputFp32toFp16(in_tensors_.at(1), static_cast<const lite::InnerContext *>(this->context_));
-  output_fp16_ = reinterpret_cast<uint8_t *>(output_tensor->MutableData());
+  output_fp16_ = reinterpret_cast<uint8_t *>(output_tensor->data_c());
   if (input0_fp16_ == nullptr || input1_fp16_ == nullptr || output_fp16_ == nullptr) {
     MS_LOG(ERROR) << "Memory allocation failed";
     FreeTmpBuffer();

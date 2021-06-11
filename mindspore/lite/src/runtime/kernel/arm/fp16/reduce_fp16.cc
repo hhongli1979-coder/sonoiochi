@@ -85,7 +85,7 @@ int ReduceFp16CPUKernel::Run() {
   }
 
   auto in_tensor = in_tensors_.at(0);
-  fp16_src_data_ = reinterpret_cast<float16_t *>(in_tensor->MutableData());
+  fp16_src_data_ = reinterpret_cast<float16_t *>(in_tensor->data_c());
   for (size_t i = 0; i < data_buffers_.size(); ++i) {
     fp16_dst_data_ = data_buffers_.at(i);
     outer_size_ = outer_sizes_.at(i);

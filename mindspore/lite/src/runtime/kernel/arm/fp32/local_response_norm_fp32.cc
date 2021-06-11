@@ -34,8 +34,8 @@ int LocalResponseNormCPUKernel::ReSize() { return RET_OK; }
 int LocalResponseNormCPUKernel::DoLocalResponseNorm(int task_id) {
   auto input_tensor = in_tensors_.front();
   auto out_tensor = out_tensors_.front();
-  auto input_ptr = reinterpret_cast<float *>(input_tensor->MutableData());
-  auto output_ptr = reinterpret_cast<float *>(out_tensor->MutableData());
+  auto input_ptr = reinterpret_cast<float *>(input_tensor->data_c());
+  auto output_ptr = reinterpret_cast<float *>(out_tensor->data_c());
 
   auto in_shape = input_tensor->shape();
   MS_ASSERT(in_shape.size() == 4);

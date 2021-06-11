@@ -61,7 +61,7 @@ int BatchToSpaceCPUKernel::Run() {
   auto input = in_tensors_[0];
   auto output = out_tensors_[0];
   const float *input_data = reinterpret_cast<const float *>(input->data_c());
-  float *output_data = reinterpret_cast<float *>(output->MutableData());
+  float *output_data = reinterpret_cast<float *>(output->data_c());
   auto in_shape = input->shape();
   auto out_shape = output->shape();
   if (in_tensors_.size() == 1) {

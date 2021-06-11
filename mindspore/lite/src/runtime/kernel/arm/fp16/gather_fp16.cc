@@ -176,18 +176,18 @@ int GatherFp16CPUKernel::AssignIndicesData(bool isIndicesInt32, int indices_num,
     }
     if (indices_tensor->data_type() == kNumberTypeInt64) {
       for (int i = 0; i < indices_num; i++) {
-        indices_data_[i] = reinterpret_cast<int64_t *>(indices_tensor->MutableData())[i];
+        indices_data_[i] = reinterpret_cast<int64_t *>(indices_tensor->data_c())[i];
       }
     } else if (indices_tensor->data_type() == kNumberTypeFloat16) {
       for (int i = 0; i < indices_num; i++) {
-        indices_data_[i] = reinterpret_cast<float16_t *>(indices_tensor->MutableData())[i];
+        indices_data_[i] = reinterpret_cast<float16_t *>(indices_tensor->data_c())[i];
       }
     } else {
       MS_LOG(ERROR) << "The data type of indices tensor is wrong";
       return RET_ERROR;
     }
   } else {
-    indices_data_ = reinterpret_cast<int32_t *>(indices_tensor->MutableData());
+    indices_data_ = reinterpret_cast<int32_t *>(indices_tensor->data_c());
   }
   return RET_OK;
 }

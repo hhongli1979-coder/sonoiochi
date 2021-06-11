@@ -141,8 +141,8 @@ int L2NormTrailingAxisRun(void *cdata, int task_id, float lhs_scale, float rhs_s
 
 int L2NormCPUKernel::Run() {
   auto input_shape = in_tensors().at(kInputIndex)->shape();
-  input_ptr_ = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->MutableData());
-  output_ptr_ = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->MutableData());
+  input_ptr_ = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->data_c());
+  output_ptr_ = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->data_c());
   int ret;
   if (l2_norm_param_->axis_num_ == 0 || l2_norm_param_->axis_num_ == input_shape.size()) {
     // all axis

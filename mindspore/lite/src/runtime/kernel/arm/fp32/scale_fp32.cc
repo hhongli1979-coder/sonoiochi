@@ -130,7 +130,11 @@ int ScaleCPUKernel::Init() {
   if (!InferShapeDone()) {
     return RET_OK;
   }
-  ReSize();
+  ret = ReSize();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Scale fp32 Resize failed";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
@@ -185,7 +189,7 @@ int ScaleCPUKernel::Run() {
     offset_ = reinterpret_cast<float *>(offset_tensor->data_c());
   }
   auto out_tensor = out_tensors_.front();
-  output_ptr_ = reinterpret_cast<float *>(out_tensor->MutableData());
+  output_ptr_ = reinterpret_cast<float *>(out_tensor->data_c());
 
   auto ret = static_cast<const lite::InnerContext *>(this->context_)
                ->thread_pool_->ParallelLaunch(ScaleRun, this, op_parameter_->thread_num_);

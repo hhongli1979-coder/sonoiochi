@@ -55,9 +55,9 @@ int AddNCPUKernel::AddNParallelRun(int thread_id, float lhs_scale, float rhs_sca
 
 int AddNCPUKernel::Run() {
   elements_num_ = out_tensors_[0]->ElementsNum();
-  auto input0_data = reinterpret_cast<float *>(in_tensors_[0]->MutableData());
-  auto input1_data = reinterpret_cast<float *>(in_tensors_[1]->MutableData());
-  auto output_data = reinterpret_cast<float *>(out_tensors_[0]->MutableData());
+  auto input0_data = reinterpret_cast<float *>(in_tensors_[0]->data_c());
+  auto input1_data = reinterpret_cast<float *>(in_tensors_[1]->data_c());
+  auto output_data = reinterpret_cast<float *>(out_tensors_[0]->data_c());
   if (static_cast<int>(elements_num_) < op_parameter_->thread_num_) {
     if (in_tensors_[0]->shape() == in_tensors_[1]->shape()) {
       ElementAdd(input0_data, input1_data, output_data, elements_num_);
@@ -72,14 +72,14 @@ int AddNCPUKernel::Run() {
 
     for (size_t i = 2; i < in_tensors_.size(); ++i) {
       if (in_tensors_[i]->shape() == out_tensors_[0]->shape()) {
-        ElementAdd(reinterpret_cast<float *>(in_tensors_[i]->MutableData()), output_data, output_data, elements_num_);
+        ElementAdd(reinterpret_cast<float *>(in_tensors_[i]->data_c()), output_data, output_data, elements_num_);
       } else {
         ArithmeticParameter param;
         param.in_elements_num0_ = in_tensors_[i]->ElementsNum();
         param.in_elements_num1_ = out_tensors_[0]->ElementsNum();
         param.out_elements_num_ = out_tensors_[0]->ElementsNum();
         param.broadcasting_ = true;
-        ElementOptAdd(reinterpret_cast<float *>(in_tensors_[i]->MutableData()), output_data, output_data, elements_num_,
+        ElementOptAdd(reinterpret_cast<float *>(in_tensors_[i]->data_c()), output_data, output_data, elements_num_,
                       &param);
       }
     }
@@ -95,7 +95,7 @@ int AddNCPUKernel::Run() {
     return RET_ERROR;
   }
   for (size_t i = 2; i < in_tensors_.size(); ++i) {
-    in1_addr_ = reinterpret_cast<float *>(in_tensors_[i]->MutableData());
+    in1_addr_ = reinterpret_cast<float *>(in_tensors_[i]->data_c());
     in2_addr_ = output_data;
     ret = static_cast<const lite::InnerContext *>(this->context_)
             ->thread_pool_->ParallelLaunch(AddNLaunch, this, op_parameter_->thread_num_);

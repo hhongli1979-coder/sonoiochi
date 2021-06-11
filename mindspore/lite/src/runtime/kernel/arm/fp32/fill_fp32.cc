@@ -79,13 +79,13 @@ int FillCPUKernel::Run() {
   auto fill_input = in_tensors_.front();
   auto output = out_tensors_.front();
   if (fill_input->data_type() == kNumberTypeFloat32 || fill_input->data_type() == kNumberTypeFloat) {
-    auto fill_data = reinterpret_cast<float *>(fill_input->MutableData());
+    auto fill_data = reinterpret_cast<float *>(fill_input->data_c());
     src_data_ = fill_data[0];
-    out_ptr_ = reinterpret_cast<float *>(output->MutableData());
+    out_ptr_ = reinterpret_cast<float *>(output->data_c());
   } else if (fill_input->data_type() == kNumberTypeInt32 || fill_input->data_type() == kNumberTypeInt) {
-    auto fill_data = reinterpret_cast<int *>(fill_input->MutableData());
+    auto fill_data = reinterpret_cast<int *>(fill_input->data_c());
     int32_src_data_ = fill_data[0];
-    int32_out_ptr_ = reinterpret_cast<int *>(output->MutableData());
+    int32_out_ptr_ = reinterpret_cast<int *>(output->data_c());
   } else {
     MS_LOG(ERROR) << "unsupported fill data type " << fill_input->data_type();
     return RET_ERROR;

@@ -87,9 +87,9 @@ int ReverseSequenceCPUKernel::ReSize() {
 }
 
 int ReverseSequenceCPUKernel::Run() {
-  float *input0 = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
-  void *input1 = in_tensors_.at(1)->MutableData();
-  float *output = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
+  float *input0 = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
+  void *input1 = in_tensors_.at(1)->data_c();
+  float *output = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
   ReverseSequenceParameter *param = reinterpret_cast<ReverseSequenceParameter *>(op_parameter_);
   MS_ASSERT(param);
   param->is_seq_length_int32_ = in_tensors_.at(1)->data_type() == kNumberTypeInt32;

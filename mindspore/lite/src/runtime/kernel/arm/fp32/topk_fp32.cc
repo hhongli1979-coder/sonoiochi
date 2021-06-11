@@ -43,16 +43,16 @@ int TopKCPUKernel::ReSize() {
 }
 
 int TopKCPUKernel::Run() {
-  auto input_data = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
+  auto input_data = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
   MS_ASSERT(input_data);
-  auto output_data = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
+  auto output_data = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
   MS_ASSERT(output_data);
-  auto output_index = reinterpret_cast<int32_t *>(out_tensors_.at(1)->MutableData());
+  auto output_index = reinterpret_cast<int32_t *>(out_tensors_.at(1)->data_c());
   MS_ASSERT(output_index);
 
   MS_ASSERT(context_->allocator != nullptr);
   if (in_tensors_.size() == 2) {
-    auto input_k = reinterpret_cast<int *>(in_tensors_.at(1)->MutableData());
+    auto input_k = reinterpret_cast<int *>(in_tensors_.at(1)->data_c());
     topk_param_->k_ = input_k[0];
   }
   if (topk_param_->k_ > in_tensors_.at(0)->ElementsNum()) {

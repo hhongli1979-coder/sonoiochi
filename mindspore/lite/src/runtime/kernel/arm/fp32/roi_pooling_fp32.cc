@@ -96,9 +96,9 @@ int ROIPoolingRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 }
 
 int ROIPoolingCPUKernel::Run() {
-  in_ptr_ = reinterpret_cast<float *>(in_tensors_.front()->MutableData());
-  out_ptr_ = reinterpret_cast<float *>(out_tensors_.front()->MutableData());
-  roi_ptr_ = reinterpret_cast<float *>(in_tensors_.at(1)->MutableData());
+  in_ptr_ = reinterpret_cast<float *>(in_tensors_.front()->data_c());
+  out_ptr_ = reinterpret_cast<float *>(out_tensors_.front()->data_c());
+  roi_ptr_ = reinterpret_cast<float *>(in_tensors_.at(1)->data_c());
   auto ret = static_cast<const lite::InnerContext *>(this->context_)
                ->thread_pool_->ParallelLaunch(ROIPoolingRun, this, param_->thread_num_);
   if (ret != RET_OK) {

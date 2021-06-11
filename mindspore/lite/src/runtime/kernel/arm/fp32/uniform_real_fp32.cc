@@ -184,7 +184,7 @@ int UniformRealCPUKernel::Init() { return RET_OK; }
 int UniformRealCPUKernel::ReSize() { return RET_OK; }
 
 int UniformRealCPUKernel::Run() {
-  auto output0 = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
+  auto output0 = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
   MS_ASSERT(output0);
   if (seed_ < 0 || seed2_ < 0) {
     MS_LOG(ERROR) << "seed_:" << seed_ << " and seed2_:" << seed2_ << " must be greater than 0!";

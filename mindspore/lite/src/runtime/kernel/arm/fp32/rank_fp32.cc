@@ -32,7 +32,7 @@ int RankCPUKernel::Init() { return RET_OK; }
 int RankCPUKernel::ReSize() { return RET_OK; }
 
 int RankCPUKernel::Run() {
-  auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
+  auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
   MS_ASSERT(output_ptr);
   auto in_shape = in_tensors_.at(0)->shape();
   auto rank = in_shape.size();

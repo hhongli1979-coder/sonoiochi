@@ -28,11 +28,11 @@ int UniqueCPUKernel::Init() { return RET_OK; }
 int UniqueCPUKernel::ReSize() { return RET_OK; }
 
 int UniqueCPUKernel::Run() {
-  auto input = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
+  auto input = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
   MS_ASSERT(input);
-  auto output0 = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
+  auto output0 = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
   MS_ASSERT(output0);
-  auto output1 = reinterpret_cast<int *>(out_tensors_.at(1)->MutableData());
+  auto output1 = reinterpret_cast<int *>(out_tensors_.at(1)->data_c());
   MS_ASSERT(output1);
 
   int output0_len = 0;

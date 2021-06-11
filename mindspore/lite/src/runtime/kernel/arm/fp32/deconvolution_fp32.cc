@@ -216,6 +216,7 @@ int DeConvolutionCPUKernel::Run() {
   float *src_out = reinterpret_cast<float *>(out_tensors_[0]->data_c());
   MS_ASSERT(src_in != nullptr);
   MS_ASSERT(src_out != nullptr);
+
   int error_code = InitRunBuf();
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "deconv fp32 InitRunBuf error! error_code[" << error_code << "]";

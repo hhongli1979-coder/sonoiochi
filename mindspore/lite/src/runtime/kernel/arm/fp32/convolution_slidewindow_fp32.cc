@@ -133,7 +133,7 @@ int ConvolutionSWImpl(void *cdata, int task_id, float lhs_scale, float rhs_scale
 }
 
 int ConvolutionSWCPUKernel::InitTmpBuffer() {
-  auto input_data = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->MutableData());
+  auto input_data = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->data_c());
   if (ic_res_ != 0 && conv_param_->kernel_h_ == 1 && conv_param_->kernel_w_ == 1) {
     // 1x1 conv input is align to in_tile
     int in_channel = conv_param_->input_channel_;
@@ -152,7 +152,7 @@ int ConvolutionSWCPUKernel::InitTmpBuffer() {
     input_data_ = input_data;
   }
 
-  auto out_data = reinterpret_cast<float *>(out_tensors_.front()->MutableData());
+  auto out_data = reinterpret_cast<float *>(out_tensors_.front()->data_c());
   MS_ASSERT(out_data != nullptr);
   if (oc_res_ == 0) {  // not need to malloc dst
     output_data_ = out_data;
@@ -191,7 +191,7 @@ int ConvolutionSWCPUKernel::Run() {
     return error_code;
   }
   if (oc_res_ != 0) {
-    auto out_data = reinterpret_cast<float *>(out_tensors_.front()->MutableData());
+    auto out_data = reinterpret_cast<float *>(out_tensors_.front()->data_c());
     PackNHWCXToNHWCFp32(output_data_, out_data, conv_param_->output_batch_,
                         conv_param_->output_h_ * conv_param_->output_w_, conv_param_->output_channel_, oc_tile_);
   }

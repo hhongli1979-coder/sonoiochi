@@ -108,7 +108,7 @@ int ConcatFp16CPUKernel::Run() {
   }
   auto output_shape = out_tensors_.at(0)->shape();
   inputs_output_shape[input_num] = output_shape.data();
-  auto output_addr = out_tensors_.at(0)->MutableData();
+  auto output_addr = out_tensors_.at(0)->data_c();
   if (out_tensors_.at(0)->data_type() == kNumberTypeFloat16) {
     fp16_output_ = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
   }

@@ -77,7 +77,7 @@ int CastFp16CPUKernel::DoCast(int thread_id) {
                        reinterpret_cast<int32_t *>(output_data) + offset, data_num);
         break;
       case kNumberTypeFloat32:
-        Float16ToFloat32(reinterpret_cast<float16_t *>(input->MutableData()) + offset,
+        Float16ToFloat32(reinterpret_cast<float16_t *>(input->data_c()) + offset,
                          reinterpret_cast<float *>(output_data) + offset, data_num);
         break;
       case kNumberTypeFloat16:
@@ -103,7 +103,7 @@ int CastFp16CPUKernel::DoCast(int thread_id) {
                data_num * sizeof(float));
         break;
       case kNumberTypeFloat16:
-        Float32ToFloat16(reinterpret_cast<float *>(input->MutableData()) + offset,
+        Float32ToFloat16(reinterpret_cast<float *>(input->data_c()) + offset,
                          reinterpret_cast<float16_t *>(output_data) + offset, data_num);
         break;
       default:
