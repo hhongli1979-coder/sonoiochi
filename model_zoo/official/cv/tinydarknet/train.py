@@ -121,12 +121,8 @@ def modelarts_pre_process():
 @moxing_wrapper(pre_process=modelarts_pre_process)
 def run_train():
     device_target = config.device_target
-
     context.set_context(mode=context.GRAPH_MODE, device_target=config.device_target)
     device_num = get_device_num()
-
-
-
     rank = 0
     if config.dataset_name == "imagenet":
         dataset = create_dataset_imagenet(config.data_path, 1)
@@ -134,7 +130,7 @@ def run_train():
         dataset = create_dataset_cifar(dataset_path=config.data_path,
                                         do_train=True,
                                         repeat_num=1,
-                                        batch_size=16,
+                                        batch_size=config.batch_size,
                                         target=config.device_target)
     else:
         raise ValueError("Unsupported dataset.")
@@ -161,12 +157,12 @@ def run_train():
                     lr_decay_mode=config.lr_decay_mode)
     else:
         lr = lr_steps_imagenet(config, batch_num)
+
     net = TinyDarkNet(num_classes=config.num_classes)
     # Continue training if set pre_trained to be True
     if config.pre_trained:
         param_dict = load_checkpoint(config.checkpoint_path)
         load_param_into_net(net, param_dict)
-
 
     def get_param_groups(network):
         """ get param groups """
@@ -207,10 +203,10 @@ def run_train():
         loss_scale_manager = FixedLossScaleManager(config.loss_scale, drop_overflow_update=False)
 
     if device_target == "CPU":
-        model = Model(net, loss_fn=loss, optimizer=opt, metrics={'acc'}, loss_scale_manager=loss_scale_manager)
+        model = Model(net, loss_fn=loss, optimizer=opt, metrics={'acc'}, loss_scale_manager=None)
     else:
         model = Model(net, loss_fn=loss, optimizer=opt, metrics={'acc'},
-                  amp_level="O3", loss_scale_manager=None)
+                  amp_level="O3", loss_scale_manager=loss_scale_manager)
 
     config_ck = CheckpointConfig(save_checkpoint_steps=batch_num * 50, keep_checkpoint_max=config.keep_checkpoint_max)
     time_cb = TimeMonitor(data_size=batch_num)
