@@ -8,6 +8,7 @@ set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
     mnist_op.cc
     coco_op.cc
     cifar_op.cc
+    stl10_op.cc
     random_data_op.cc
     celeba_op.cc
     text_file_op.cc

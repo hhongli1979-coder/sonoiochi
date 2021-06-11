@@ -28,6 +28,7 @@ SET(DE_UT_SRCS
         c_api_dataset_textfile_test.cc
         c_api_dataset_tfrecord_test.cc
         c_api_dataset_voc_test.cc
+	c_api_dataset_stl10_test.cc
         c_api_datasets_test.cc
         c_api_epoch_ctrl_test.cc
         c_api_pull_based_test.cc
@@ -46,7 +47,7 @@ SET(DE_UT_SRCS
         c_api_vision_soft_dvpp_test.cc
         c_api_vision_uniform_aug_test.cc
         c_api_vision_vertical_flip_test.cc
-        celeba_op_test.cc
+	celeba_op_test.cc
         center_crop_op_test.cc
         channel_swap_test.cc
         cifar_op_test.cc
@@ -54,6 +55,7 @@ SET(DE_UT_SRCS
         client_config_test.cc
         clue_op_test.cc
         coco_op_test.cc
+	stl10_op_test.cc
         common/bboxop_common.cc
         common/common.cc
         common/cvop_common.cc
