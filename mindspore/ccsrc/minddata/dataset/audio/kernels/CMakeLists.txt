@@ -3,4 +3,5 @@ set_property(SOURCE ${_CURRENT_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE
 
 add_library(audio-kernels OBJECT
         spectrogram_op.cc
+        data_utils.cc
         )
