@@ -68,6 +68,6 @@ fi
 
 if [[ $1 == inference ]]; then
     echo 'run inference ut tests'
-    ## zhanghaibo agree to delete becase there is not ready
+    ## zhanghaibo agree to delete because there is not ready
     ##./lite-test --gtest_filter="ControlFlowTest.TestMergeWhileModel"
 fi
