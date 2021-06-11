@@ -1241,3 +1241,14 @@ def get_bprop_lrn(self):
         return (dx,)
 
     return bprop
+
+@bprop_getters.register(P.SoftShrink)
+def get_bprop_softshrink(self):
+    """Grad definition for `SoftShrink` operation."""
+    inputgrad = G.SoftShrinkGrad()
+
+    def bprop(input_x, out, input_grad):
+        dx = inputgrad(input_grad, input_x)
+        return (dx,)
+
+    return bprop
