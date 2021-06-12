@@ -43,7 +43,7 @@ then
     PATH2=$(get_real_path $3)
 fi
 
-if [ $# == 3 ] && [ ! -f $PATH3 ]
+if [ $# == 3 ] && [ ! -f $PATH2 ]
 then
     echo "error: PRETRAINED_CKPT_PATH=$PATH2 is not a file"
 exit 1

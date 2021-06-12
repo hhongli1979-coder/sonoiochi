@@ -33,7 +33,7 @@ def modelarts_pre_process():
 
 
 @moxing_wrapper(pre_process=modelarts_pre_process)
-def export():
+def model_export():
     net = CNNCTC_Model(config.NUM_CLASS, config.HIDDEN_SIZE, config.FINAL_FEATURE_WIDTH)
 
     load_checkpoint(config.ckpt_file, net=net)
@@ -46,5 +46,4 @@ def export():
 
 
 if __name__ == '__main__':
-    export()
-
+    model_export()

@@ -30,8 +30,8 @@ get_real_path(){
 }
 
 PATH1=$(get_real_path $2)
-echo $PATH2
-if [ ! -f $PATH2 ]
+echo $PATH1
+if [ ! -f $PATH1 ]
 then
     echo "error: TRAINED_CKPT=$PATH1 is not a file"
 exit 1

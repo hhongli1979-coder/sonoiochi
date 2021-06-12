@@ -42,7 +42,7 @@ do
     cp ./*.py ./train_parallel_$i
     cp ./scripts/*.sh ./train_parallel_$i
     cp -r ./src ./train_parallel_$i
-	cp ./*yaml ./train_parallel_$i
+    cp ./*yaml ./train_parallel_$i
     cd ./train_parallel_$i || exit
     export RANK_ID=$i
     export DEVICE_ID=$i

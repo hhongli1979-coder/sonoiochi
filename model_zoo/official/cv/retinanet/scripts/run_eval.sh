@@ -49,7 +49,7 @@ env > env.log
 echo "start inferring for device $DEVICE_ID"
 python eval.py \
     --dataset=$DATASET \
-	--checkpoint_path=$CHECKPOINT_PATH \
-	--instances_set=$INSTANCE_SET \
+    --checkpoint_path=$CHECKPOINT_PATH \
+    --instances_set=$INSTANCE_SET \
     --mindrecord_dir=$MINDRECORD_DIR > log.txt 2>&1 &
 cd ..

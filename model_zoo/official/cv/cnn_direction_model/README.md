@@ -104,12 +104,13 @@ sh run_standalone_train.sh [DATASET_PATH] [PRETRAINED_CKPT_PATH]
             ├──local_adapter.py      // local device config
         ├── train.py               // training script
         ├── eval.py               //  evaluation script
+        ├── default_config.yaml   //  config file
 ```
 
 ## [Script Parameters](#contents)
 
-```python
-Major parameters in config.py as follows:
+```default_config.yaml
+Major parameters in default_config.yaml as follows:
 
 --data_root_train: The path to the raw training data images for conversion to mindrecord script.
 --data_root_test: The path to the raw test data images for conversion to mindrecord script.
@@ -148,7 +149,7 @@ Before running the command below, please check the checkpoint path used for eval
 
 Results of evaluation will be printed after evaluation process is completed.
 
-### [Distributed Training](#contents)
+### [Distributed Training](#contens)
 
 #### Running on Ascend
 

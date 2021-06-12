@@ -87,7 +87,7 @@ def modelarts_pre_process():
 
 
 @moxing_wrapper(pre_process=modelarts_pre_process)
-def eval():
+def model_eval():
     # init context
     context.set_context(mode=context.GRAPH_MODE, device_target=config.device_target, save_graphs=False)
     device_id = get_device_id()
@@ -123,4 +123,4 @@ def eval():
 
 
 if __name__ == '__main__':
-    eval()
+    model_eval()

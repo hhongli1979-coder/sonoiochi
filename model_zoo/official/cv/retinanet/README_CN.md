@@ -294,7 +294,7 @@ sh scripts/run_eval.sh [DEVICE_ID] [DATASET] [MINDRECORD_DIR] [CHECKPOINT_PATH] 
 #### <span id="running">运行</span>
 
 ```eval运行
-sh scripts/run_eval.sh 0 coco /cahce/mindrecord_dir/ /cache/checkpoint/retinanet_500-458.ckpt /cache/anno_path/instances_{}.json
+sh scripts/run_eval.sh 0 coco /cache/mindrecord_dir/ /cache/checkpoint/retinanet_500-458.ckpt /cache/anno_path/instances_{}.json
 ```
 
 > checkpoint 可以在训练过程中产生.

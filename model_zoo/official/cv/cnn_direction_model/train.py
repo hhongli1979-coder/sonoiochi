@@ -19,7 +19,7 @@ import time
 import random
 import numpy as np
 import mindspore as ms
-from ast import  literal_eval
+from ast import literal_eval as literal_eval
 from mindspore import Tensor
 from mindspore import context
 from mindspore import dataset as de

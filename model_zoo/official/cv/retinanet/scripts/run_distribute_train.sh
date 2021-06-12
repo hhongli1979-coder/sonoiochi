@@ -24,7 +24,7 @@ echo "==========================================================================
 if [ $# != 3 ] && [ $# != 5 ]
 then
     echo "Usage: sh scripts/run_distribute_train.sh [DEVICE_NUM] [RANK_TABLE_FILE] \ 
-	[MINDRECORD_DIR] [PRE_TRAINED](optional) [PRE_TRAINED_EPOCH_SIZE](optional)"
+    [MINDRECORD_DIR] [PRE_TRAINED](optional) [PRE_TRAINED_EPOCH_SIZE](optional)"
     exit 1
 fi
 
@@ -47,7 +47,7 @@ do
     cp ./*.py ./LOG$i
     cp -r ./src ./LOG$i
     cp -r ./scripts ./LOG$i
-	cp ./*yaml ./LOG$i
+    cp ./*yaml ./LOG$i
     start=`expr $i \* $process_cores`
     end=`expr $start \+ $(($process_cores-1))`
     cmdopt=$start"-"$end

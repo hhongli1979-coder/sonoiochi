@@ -139,7 +139,7 @@ bash scripts/run_distribute_train_ascend.sh [RANK_TABLE_FILE] [PRETRAINED_CKPT(o
 - 评估：
 
 ```shell
-bash scripts/run_eval_ascend.sh $TRAINED_CKPT
+bash scripts/run_eval_ascend.sh DEVICE_ID TRAINED_CKPT
 ```
 
 # 脚本说明
@@ -151,6 +151,7 @@ bash scripts/run_eval_ascend.sh $TRAINED_CKPT
 ```python
 |--- CNNCTC/
     |---README_CN.md    // CNN+CTC相关描述
+    |---README.md    // CNN+CTC相关描述
     |---train.py    // 训练脚本
     |---eval.py    // 评估脚本
     |---export.py    // 模型导出脚本
@@ -170,11 +171,11 @@ bash scripts/run_eval_ascend.sh $TRAINED_CKPT
         |---util.py    // 常规操作
         |---generate_hccn_file.py    // 生成分布式json文件
         |---preprocess_dataset.py    // 预处理数据集
-    |---model_utils
-      |---config.py                            # 参数生成
-      |---device_adapter.py                    # 设备相关信息
-      |---local_adapter.py                     # 设备相关信息
-      |---moxing_adapter.py                    # 装饰器(主要用于ModelArts数据拷贝)
+        |---model_utils
+           |---config.py                            # 参数生成
+           |---device_adapter.py                    # 设备相关信息
+           |---local_adapter.py                     # 设备相关信息
+           |---moxing_adapter.py                    # 装饰器(主要用于ModelArts数据拷贝)
 
 ```
 
@@ -283,8 +284,8 @@ bash scripts/run_eval_ascend.sh [DEVICE_ID] [TRAINED_CKPT]
 #    ├──train                                                   # train dir
 #      ├── ST_MJ                                                # train dataset dir
 #        ├── data.mdb                                           # data file
-#        ├── lock.mdb                                           
-#      ├── st_mj_fixed_length_index_list.pkl                 
+#        ├── lock.mdb                       
+#      ├── st_mj_fixed_length_index_list.pkl
 #    ├── eval                                                   # eval dir
 #      ├── IIIT5K_3000                                          # eval dataset dir
 #      ├── checkpoint                                           # checkpoint dir
