@@ -68,6 +68,7 @@ int MatMulOpenCLKernel::CheckSpecs() {
 }
 
 int MatMulOpenCLKernel::Prepare() {
+  InitWeights();
   std::string kernel_name = "MatMul";
   if (act_weight_) {
     if (transposeB) {
