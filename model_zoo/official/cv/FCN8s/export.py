@@ -15,7 +15,6 @@
 """export FCN8s."""
 
 import numpy as np
-
 import mindspore as ms
 from mindspore import Tensor
 from mindspore import context
@@ -23,10 +22,14 @@ from mindspore.train.serialization import load_checkpoint, load_param_into_net, 
 from src.nets.FCN8s import FCN8s
 from src.model_utils.config import config
 from src.model_utils.device_adapter import get_device_id
+from src.model_utils.moxing_adapter import moxing_wrapper
+
 
 context.set_context(mode=context.GRAPH_MODE, device_target=config.device_target, device_id=get_device_id())
 
-if __name__ == '__main__':
+
+@moxing_wrapper(pre_process=None)
+def model_export():
     net = FCN8s(n_class=config.num_classes)
 
     # load model
@@ -35,3 +38,7 @@ if __name__ == '__main__':
 
     input_arr = Tensor(np.zeros([1, 3, config.crop_size, config.crop_size]), ms.float32)
     export(net, input_arr, file_name=config.file_name, file_format=config.file_format)
+
+
+if __name__ == '__main__':
+    model_export()
