@@ -694,7 +694,6 @@ bool IsInferBibranch(const AbstractBasePtr &abstract) {
 EvalResultPtr ExecEvaluetor(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigPtrList args_conf_list,
                             AnfNodeConfigPtr out_conf, std::string caller, AsyncEvalResultPtr async_result_branch,
                             AsyncEvalResultPtr async_result_main) {
-  pybind11::gil_scoped_release release;
   AnalysisResultCacheMgr::UpdateCaller(caller);
   MS_BEGINTRACE() << "graph_: " << caller << ": " << out_conf->context()->func_graph()->ToString() << "()->"
                   << AnalysisResultCacheMgr::GetThreadid() << ": " << eval->ToString() << "()[style = dotted];";
@@ -716,7 +715,6 @@ EvalResultPtr ExecEvaluetor(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigP
 EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::vector<EvaluatorPtr> &evaluators,
                                                                    const AnfNodeConfigPtr &out_conf,
                                                                    const ConfigPtrList &args_conf_list) {
-  pybind11::gil_scoped_release release;
   // Wait for one of async to finish.
   MS_BEGINTRACE() << "async : entry switch  " << out_conf->ToString();
   auto eval_result = AnalysisResultCacheMgr::GetInstance().GetSwitchValue(out_conf);
