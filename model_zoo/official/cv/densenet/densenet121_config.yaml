@@ -61,7 +61,7 @@ eval_url: ""
 # export options
 device_id: 0
 batch_size: 32
-file_name: "densenet"
+file_name: "densenet121"
 file_format: "MINDIR"
 
 ---
