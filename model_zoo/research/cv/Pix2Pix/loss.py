@@ -11,7 +11,8 @@ from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
 from mindspore.nn.loss.loss import _Loss
 
 
-class SigmoidCrossEntropyWithLogits(nn.loss.loss._Loss):
+# class SigmoidCrossEntropyWithLogits(nn.loss.loss._Loss):
+class SigmoidCrossEntropyWithLogits(_Loss):
     def __init__(self):
         super(SigmoidCrossEntropyWithLogits, self).__init__()
         self.cross_entropy = P.SigmoidCrossEntropyWithLogits()
