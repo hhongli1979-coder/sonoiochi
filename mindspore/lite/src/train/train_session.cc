@@ -115,6 +115,9 @@ void TrainSession::FreeWorkSpace() {
 
 int TrainSession::InitCallBack() {
   sched_mix_precision_callback_ = [&](const Model::Node *node) {
+    if (!context_->IsCpuFloat16Enabled()) {
+      return false;
+    }
     auto node_type = GetPrimitiveType(node->primitive_);
     if (node_type == schema::PrimitiveType_Cast) {
       return false;
