@@ -180,13 +180,13 @@ int HSigmoidFp16(const float16_t *src, float16_t *dst, int ele_num) {
     MS_FLOAT16X8 relu6_data = MS_LDQ_F16(src + offset) + three_data;
     relu6_data = MS_MAXQ_F16(relu6_data, zero_data);
     relu6_data = MS_MINQ_F16(relu6_data, six_data);
-    MS_STQ_F16(dst + offset,  MS_DIVQ_F16(relu6_data, six_data));
+    MS_STQ_F16(dst + offset, MS_DIVQ_F16(relu6_data, six_data));
   }
 #endif
 
   for (; offset < ele_num; offset++) {
     float16_t tmp = (src[offset] + 3.0 < 0.0) ? 0.0 : src[offset] + 3.0;
-    dst[offset] = ((tmp < 6.0) ? tmp : 6.0)/6.0;
+    dst[offset] = ((tmp < 6.0) ? tmp : 6.0) / 6.0;
   }
 
   return NNACL_OK;
