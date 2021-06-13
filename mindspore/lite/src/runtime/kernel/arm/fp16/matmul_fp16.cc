@@ -86,7 +86,7 @@ int MatmulFP16CPUKernel::ReSize() {
 }
 
 int MatmulFP16CPUKernel::Run() {
-  if (IsTrainable()&& (IsTrain())) {
+  if (IsTrainable() && (IsTrain())) {
     is_repack_ = true;
   }
   auto ret = MatmulBaseFP16CPUKernel::Run();
