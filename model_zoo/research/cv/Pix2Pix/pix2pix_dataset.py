@@ -5,7 +5,7 @@ import os
 import mindspore
 import numpy as np
 from PIL import Image
-import mindspore.dataset as de
+from mindspore import dataset as de
 import mindspore.dataset.vision.c_transforms as C
 
 class pix2pixDataset():
