@@ -2,9 +2,9 @@
     Preprocess Pix2Pix dataset.
 '''
 import os
-import mindspore
 import numpy as np
 from PIL import Image
+import mindspore
 from mindspore import dataset as de
 import mindspore.dataset.vision.c_transforms as C
 
