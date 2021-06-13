@@ -9,6 +9,9 @@ from mindspore import dataset as de
 import mindspore.dataset.vision.c_transforms as C
 
 class pix2pixDataset():
+    '''
+        Define train dataset.
+    '''
     def __init__(self, root_dir):
         self.root_dir = root_dir
         self.list_files = os.listdir(self.root_dir)
@@ -39,10 +42,11 @@ class pix2pixDataset():
         B_crop = crop(B, transform_params, size=256)
         # print(A_crop.size)
         return A_crop, B_crop
-'''
-    Get parameters from images.
-'''
+
 def get_params(size=(256, 256)):
+    '''
+        Get parameters from images.
+    '''
     w, h = size
     new_h = h
     new_w = w
@@ -53,9 +57,6 @@ def get_params(size=(256, 256)):
 
     # return {'crop_pos': (x, y)}
     return (x, y)
-#
-# if __name__ == "__main__":
-#     get_params()
 
 def crop(img, pos, size=256):
     ow = oh = 286
@@ -66,18 +67,10 @@ def crop(img, pos, size=256):
         return img
     return img
 
-# def sync_random_resize_crop(input_images, target_images):
-#     transform_params = get_params(size=(256, 256))
-#     op1 = crop(input_images, transform_params, 256)
-#     out_input = op1(input_images)
-#     op2 = crop(target_images, transform_params, 256)
-#     out_target = op2(target_images)
-#     return out_input, out_target
-#
-'''
-  Randomly flip the input images and the target images.
-'''
 def sync_random_Horizontal_Flip(input_images, target_images):
+    '''
+      Randomly flip the input images and the target images.
+    '''
     # PIL  PIL
     # seed = np.random.randint(10000)
     # seed = np.array(input_images).astype(np.int32).flatten().tolist()[0]
@@ -89,10 +82,11 @@ def sync_random_Horizontal_Flip(input_images, target_images):
     op = C.RandomHorizontalFlip(prob=0.5)
     out_target = op(target_images)
     return out_input, out_target
-'''
-  Create train dataset.
-'''
+
 def create_train_dataset(dataset):
+    '''
+      Create train dataset.
+    '''
 
     mean = [0.5 * 255] * 3
     std = [0.5 * 255] * 3
@@ -116,10 +110,10 @@ def create_train_dataset(dataset):
     return train_ds
 
 
-'''
-    Preprocess val dataset.
-'''
 class pix2pixDataset_val():
+    '''
+       Define val dataset.
+    '''
     def __init__(self, root_dir):
         self.root_dir = root_dir
         self.list_files = os.listdir(self.root_dir)
@@ -150,10 +144,11 @@ class pix2pixDataset_val():
         # B_crop = crop(B, transform_params, size=256)
         # # print("A_crop", A_crop.size)
         # return A_crop, B_crop
-'''
-  Create validate dataset.
-'''
+
 def create_val_dataset(dataset):
+    '''
+      Create val dataset.
+    '''
 
     mean = [0.5 * 255] * 3
     std = [0.5 * 255] * 3

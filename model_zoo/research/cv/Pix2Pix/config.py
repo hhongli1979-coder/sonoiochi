@@ -7,9 +7,8 @@ from mindspore.context import ParallelMode
 from mindspore import context
 from mindspore.communication.management import init, get_rank
 
-'''get args.'''
 def get_args():
-
+    '''get args.'''
     parser = argparse.ArgumentParser(description='Pix2Pix Model')
     # 一些参数
     parser.add_argument('--device_target', type=str, default='Ascend', choices=('Ascend', 'GPU'),

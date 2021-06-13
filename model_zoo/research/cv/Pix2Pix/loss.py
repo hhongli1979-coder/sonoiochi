@@ -19,10 +19,11 @@ class SigmoidCrossEntropyWithLogits(nn.loss.loss._Loss):
     def construct(self, data, label):
         x = self.cross_entropy(data, label)
         return self.get_loss(x)
-"""
-    Define Dloss.
-"""
+
 class D_Loss(_Loss):
+    """
+        Define Dloss.
+    """
     def __init__(self, reduction="mean"):
         super(D_Loss, self).__init__(reduction)
         self.sig = SigmoidCrossEntropyWithLogits()
@@ -35,10 +36,10 @@ class D_Loss(_Loss):
         dis_loss = loss * self.LAMBDA_Dis
         return dis_loss
 
-"""
-    Define D_WithLossCell.
-"""
 class D_WithLossCell(nn.Cell):
+    """
+        Define D_WithLossCell.
+    """
     def __init__(self, backbone, loss_fn):
         super(D_WithLossCell, self).__init__(auto_prefix=True)
         self.netD = backbone.netD
@@ -51,10 +52,10 @@ class D_WithLossCell(nn.Cell):
         pred0 = self.netD(realA, fakeB)
         return self._loss_fn(pred1, pred0)
 
-"""
-    Define Gloss.
-"""
 class G_Loss(_Loss):
+    """
+        Define Gloss.
+    """
     def __init__(self, reduction="mean"):
         super(G_Loss, self).__init__(reduction)
         self.sig = SigmoidCrossEntropyWithLogits()
@@ -69,10 +70,10 @@ class G_Loss(_Loss):
         loss = loss_1 * self.LAMBDA_GAN + loss_2 * self.LAMBDA_L1
         return loss
 
-"""
-    Define G_WithLossCell.
-"""
 class G_WithLossCell(nn.Cell):
+    """
+        Define G_WithLossCell.
+    """
     def __init__(self, backbone, loss_fn):
         super(G_WithLossCell, self).__init__(auto_prefix=True)
         self.netD = backbone.netD
@@ -84,10 +85,10 @@ class G_WithLossCell(nn.Cell):
         pred0 = self.netD(realA, fakeB)
         return self._loss_fn(fakeB, realB, pred0)
 
-"""
-    Define TrainOneStepCell.
-"""
 class TrainOneStepCell(nn.Cell):
+    """
+        Define TrainOneStepCell.
+    """
     def __init__(self, loss_netD, loss_netG, optimizerD, optimizerG, sens=1, auto_prefix=True):
         super(TrainOneStepCell, self).__init__(auto_prefix=auto_prefix)
         self.loss_netD = loss_netD        # loss network
@@ -122,10 +123,10 @@ class TrainOneStepCell(nn.Cell):
     def set_sens(self, value):
         self.sens = value
 
-    """
-        Define TrainOneStepCell.
-    """
     def construct(self, realA, realB):
+        """
+            Define TrainOneStepCell.
+        """
         d_loss = self.loss_netD(realA, realB)
         g_loss = self.loss_netG(realA, realB)
 
