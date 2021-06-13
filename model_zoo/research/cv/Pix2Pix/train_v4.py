@@ -75,7 +75,7 @@ if __name__ == '__main__':
                 # print(fake_image.shape)
                 save_image(fake_image, args.train_fakeimg_dir + str(epoch + 1))
                 print("image generated from epoch", epoch + 1, "saved")
-                print("The learning rate at this point is：", get_lr_new()[epoch*i])
+                print("The learning rate at this point is：", get_lr()[epoch*i])
                 # save_checkpoint(netG, os.path.join(args.ckpt_dir, f"Generator_{epoch+1}.ckpt"))
                 # print("ckpt generated from epoch", epoch + 1, "saved")
 
