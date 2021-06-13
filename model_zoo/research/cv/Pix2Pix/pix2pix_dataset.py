@@ -5,7 +5,7 @@ import os
 import mindspore
 import numpy as np
 from PIL import Image
-from mindspore import dataset as de
+import mindspore.dataset as de
 import mindspore.dataset.vision.c_transforms as C
 
 class pix2pixDataset():
@@ -59,6 +59,9 @@ def get_params(size=(256, 256)):
     return (x, y)
 
 def crop(img, pos, size=256):
+    '''
+        Crop the images.
+    '''
     ow = oh = 286
     x1, y1 = pos
     tw = th = size

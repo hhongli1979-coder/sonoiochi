@@ -1,5 +1,5 @@
 '''
-    Define generator model.
+    Define generator model——Unet-based Generator.
 '''
 import mindspore.nn as nn
 import mindspore.ops as ops

@@ -1,5 +1,5 @@
 '''
-    Define discriminator model.
+    Define discriminator model——Patch GAN.
 '''
 import mindspore.nn as nn
 from mindspore.ops import Concat
@@ -65,7 +65,7 @@ class ConvNormReLU(nn.Cell):
 
 class Discriminator(nn.Cell):
     """
-    Discriminator of GAN.
+    Discriminator of Model.
 
     Args:
         in_planes (int): Input channel.
@@ -97,8 +97,6 @@ class Discriminator(nn.Cell):
         self.features = nn.SequentialCell(layers)
         self.concat = Concat(axis=1)
 
-
-    # 对两输入进行concat
     def construct(self, x, y):
         x_y = self.concat((x, y))
         output = self.features(x_y)

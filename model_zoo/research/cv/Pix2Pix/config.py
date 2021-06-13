@@ -8,9 +8,12 @@ from mindspore import context
 from mindspore.communication.management import init, get_rank
 
 def get_args():
-    '''get args.'''
+    '''
+        get args.
+    '''
     parser = argparse.ArgumentParser(description='Pix2Pix Model')
-    # 一些参数
+
+    # parameters
     parser.add_argument('--device_target', type=str, default='Ascend', choices=('Ascend', 'GPU'),
                         help='device where the code will be implemented (default: Ascend)')
     parser.add_argument('--device_num', type=int, default=1, help='device num, default is 1.')
@@ -31,7 +34,7 @@ def get_args():
     #                     help='learning rate policy, default is linear')
     parser.add_argument('--epoch_num', type=int, default=200, help='epoch number for training, default is 200.')
 
-    # 输入输出数据的存放位置
+    # The location of input and output data
     # parser.add_argument('--train_data_dir', default='./maps/train/', help='训练时的输入数据')
     parser.add_argument('--train_data_dir', default='./facades/train/', help='训练时的输入数据')
     parser.add_argument('--ckpt_dir', type=str, default='./ckpt_gen', help='ckpt')

@@ -55,7 +55,7 @@ def decode_image(img):
     return (img.asnumpy()[0] * std + mean).astype(np.uint8).transpose((1, 2, 0))   # ——>（256，256，3）
 
 
-def get_lr_new():
+def get_lr():
     """
     Learning rate generator.
     For 'linear', we keep the same learning rate for the first <opt.n_epochs> epochs
@@ -70,42 +70,3 @@ def get_lr_new():
     lrs += [lr_epoch] * 400 * (200 - 100 - 100)
     return Tensor(np.array(lrs).astype(np.float32))
     # return args.lr    # 如果 args.lr_policy != 'linear'
-
-def get_lr(global_step, warmup_epochs, total_epochs, steps_per_epoch):
-    """
-    generate learning rate array
-
-    Args:
-       global_step(int): total steps of the training
-       lr_init(float): init learning rate
-       lr_end(float): end learning rate
-       lr_max(float): max learning rate
-       warmup_epochs(float): number of warmup epochs
-       total_epochs(int): total epoch of training
-       steps_per_epoch(int): steps of one epoch
-       lr_adjust_epoch(int): lr adjust in lr_adjust_epoch, after that, the lr is lr_end
-
-    Returns:
-       np.array, learning rate array
-    """
-    lr_each_step = []
-    total_steps = steps_per_epoch * total_epochs     # 400 * 200
-    warmup_steps = steps_per_epoch * warmup_epochs   # 400 * 100
-    # adjust_steps = lr_adjust_epoch * steps_per_epoch
-    for i in range(total_steps):
-        if i < warmup_steps:
-            lr = 0.0004
-        else:
-            dangqian_epoch = int(i/steps_per_epoch)
-            lr_1 = 1.0 - max(0, dangqian_epoch + 1 - 100) / float(100 + 1)
-            lr = 0.0004 * lr_1
-
-        lr_each_step.append(lr)
-
-    # print(lr_each_step)
-
-    # current_step = global_step-1
-    # lr_each_step = np.array(lr_each_step).astype(np.float32)
-    # learning_rate = lr_each_step[current_step:]
-
-    return np.asarray(lr_each_step, np.float32)

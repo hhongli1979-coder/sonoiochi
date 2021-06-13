@@ -4,7 +4,6 @@
 import mindspore.nn as nn
 from mindspore.common import initializer as init
 
-
 def init_weights(net, init_type='normal', init_gain=0.02):
     """
     Initialize network weights.

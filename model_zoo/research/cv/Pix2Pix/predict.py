@@ -9,7 +9,7 @@ from loss import D_Loss, D_WithLossCell, G_Loss, G_WithLossCell, TrainOneStepCel
 from config import get_args
 from pix2pix import Pix2Pix
 from pix2pix import get_generator, get_discriminator
-from tools import get_lr_new
+from .tools import get_lr
 
 
 # 思佳老师修改
@@ -38,18 +38,8 @@ if __name__ == '__main__':
     d_loss_net = D_WithLossCell(backbone=pix2pix, loss_fn=d_loss_fn)
     g_loss_net = G_WithLossCell(backbone=pix2pix, loss_fn=g_loss_fn)
 
-    # 动态学习率
-    # global_step = 80000
-    # warmup_epochs = 100
-    # num_epochs = 200
-    # step_per_epoch = 400
-    # lr = Tensor(get_lr(global_step=global_step,
-    #                        warmup_epochs=warmup_epochs,
-    #                        total_epochs=num_epochs,
-    #                        steps_per_epoch=step_per_epoch))
-
-    d_opt = nn.Adam(pix2pix.netD.trainable_params(), learning_rate=get_lr_new(), beta1=0.5, beta2=0.999, loss_scale=1)
-    g_opt = nn.Adam(pix2pix.netG.trainable_params(), learning_rate=get_lr_new(), beta1=0.5, beta2=0.999, loss_scale=1)
+    d_opt = nn.Adam(pix2pix.netD.trainable_params(), learning_rate=get_lr(), beta1=0.5, beta2=0.999, loss_scale=1)
+    g_opt = nn.Adam(pix2pix.netG.trainable_params(), learning_rate=get_lr(), beta1=0.5, beta2=0.999, loss_scale=1)
 
     train_net = TrainOneStepCell(loss_netD=d_loss_net, loss_netG=g_loss_net, optimizerD=d_opt, optimizerG=g_opt, sens=1)
     train_net.set_train()
