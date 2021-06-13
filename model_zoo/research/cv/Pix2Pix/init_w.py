@@ -1,3 +1,6 @@
+"""
+    Initialize network weights.
+"""
 import mindspore.nn as nn
 from mindspore.common import initializer as init
 

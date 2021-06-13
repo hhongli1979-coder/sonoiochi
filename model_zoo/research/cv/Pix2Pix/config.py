@@ -7,6 +7,7 @@ from mindspore.context import ParallelMode
 from mindspore import context
 from mindspore.communication.management import init, get_rank
 
+'''get args.'''
 def get_args():
 
     parser = argparse.ArgumentParser(description='Pix2Pix Model')
@@ -17,7 +18,8 @@ def get_args():
     # parser.add_argument('--device_id', type=int, default=0, help='device id, default is 0.')
     # parser.add_argument('--init_type', type=str, default='normal', choices=('normal', 'xavier'), \
     #                     help='network initialization, default is normal.')
-    parser.add_argument('--init_gain', type=float, default=0.02, help='scaling factor for normal, xavier and orthogonal, default is 0.02.')
+    parser.add_argument('--init_gain', type=float, default=0.02,
+                        help='scaling factor for normal, xavier and orthogonal, default is 0.02.')
     parser.add_argument('--image_size', type=int, default=256, help='input image_size, default is 256.')
     parser.add_argument('--batch_size', type=int, default=1, help='batch_size, default is 1.')
     parser.add_argument('--LAMBDA_Dis', type=float, default=0.5, help='weight for Discriminator Loss')
@@ -31,13 +33,13 @@ def get_args():
     parser.add_argument('--epoch_num', type=int, default=200, help='epoch number for training, default is 200.')
 
     # 输入输出数据的存放位置
-    parser.add_argument('--train_data_dir', default='./maps/train/', help='训练时的输入数据')
-    # parser.add_argument('--train_data_dir', default='./facades/train/', help='训练时的输入数据')
+    # parser.add_argument('--train_data_dir', default='./maps/train/', help='训练时的输入数据')
+    parser.add_argument('--train_data_dir', default='./facades/train/', help='训练时的输入数据')
     parser.add_argument('--ckpt_dir', type=str, default='./ckpt_gen', help='ckpt')
     parser.add_argument('--train_fakeimg_dir', type=str, default='./results/', help='训练时每个epoch结束任一图片的训练结果')
     parser.add_argument('--loss_show_dir', default='./loss_show', help='训练时loss的图像')
-    parser.add_argument('--val_data_dir', default='./maps/val/', help='测试时的输入数据')
-    # parser.add_argument('--val_data_dir', default='./facades/test/', help='测试时的输入数据')
+    # parser.add_argument('--val_data_dir', default='./maps/val/', help='测试时的输入数据')
+    parser.add_argument('--val_data_dir', default='./facades/test/', help='测试时的输入数据')
     parser.add_argument('--predict_dir', type=str, default='./predict/', help='模型在验证集上的预测结果')
     args = parser.parse_args()
 
@@ -57,6 +59,3 @@ def get_args():
         # args.device_num = 1
 
     return args
-
-
-

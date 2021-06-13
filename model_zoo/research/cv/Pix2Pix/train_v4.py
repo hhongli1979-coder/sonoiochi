@@ -1,13 +1,16 @@
+'''
+    Train Pix2Pix model
+'''
+import os
+import datetime
 import mindspore.nn as nn
 from mindspore import Tensor
-import datetime
 from loss import D_Loss, D_WithLossCell, G_Loss, G_WithLossCell, TrainOneStepCell
 from pix2pix import Pix2Pix, get_generator, get_discriminator
 from config import get_args
 from pix2pix_dataset import pix2pixDataset, create_train_dataset
-from tools import save_losses, save_image, get_lr, get_lr_new
+from tools import save_losses, save_image, get_lr_new
 from mindspore.train.serialization import save_checkpoint
-import os
 
 
 if __name__ == '__main__':

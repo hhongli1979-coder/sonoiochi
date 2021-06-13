@@ -1,8 +1,8 @@
-import mindspore
+'''
+    Define discriminator model.
+'''
 import mindspore.nn as nn
 from mindspore.ops import Concat
-import numpy as np
-
 
 
 class ConvNormReLU(nn.Cell):
@@ -103,6 +103,3 @@ class Discriminator(nn.Cell):
         x_y = self.concat((x, y))
         output = self.features(x_y)
         return output
-
-
-

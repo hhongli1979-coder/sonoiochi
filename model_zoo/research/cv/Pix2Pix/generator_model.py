@@ -1,7 +1,8 @@
-import mindspore
+'''
+    Define generator model.
+'''
 import mindspore.nn as nn
 import mindspore.ops as ops
-import numpy as np
 
 
 class UnetGenerator(nn.Cell):
@@ -109,5 +110,3 @@ class UnetSkipConnectionBlock(nn.Cell):
         if self.skip_connections:
             out = self.concat((out, x))
         return out
-
-

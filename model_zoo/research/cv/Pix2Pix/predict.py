@@ -1,12 +1,15 @@
+"""
+    Evaluate Pix2Pix Model.
+"""
 from mindspore import Tensor, nn
-from pix2pix_dataset import pix2pixDataset_val, create_val_dataset, create_train_dataset
+from pix2pix_dataset import pix2pixDataset_val, create_val_dataset
 from tools import save_image
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from loss import D_Loss, D_WithLossCell, G_Loss, G_WithLossCell, TrainOneStepCell
 from config import get_args
 from pix2pix import Pix2Pix
 from pix2pix import get_generator, get_discriminator
-from tools import get_lr, get_lr_new
+from tools import get_lr_new
 
 
 # 思佳老师修改
@@ -73,58 +76,3 @@ if __name__ == '__main__':
         fake_image = netG(input_image)
         save_image(fake_image, args.predict_dir + str(i + 1))
         print("=======image", i + 1, "saved success=======")
-
-
-
-
-# 之前的predict
-'''
-if __name__ == '__main__':
-    # parser = argparse.ArgumentParser(description='MindSpore pix2pix predicting')
-    # parser.add_argument('--device_id', type=int, default=0, help='device id of Ascend (Default: 0)')
-    # parser.add_argument('--img_url', type=str, default=None, help='img save path')
-    # parser.add_argument('--ckpt_url', type=str, default=None, help='checkpoint load path')
-    # args = parser.parse_args()
-
-    # context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    # context.set_context(device_id=args.device_id)
-    args = get_args()
-
-    # 加载模型
-    # net_G = load_pix2pix('./ckpt_gen/Generator_200.ckpt')
-    ckpt_url = "./ckpt_gen/Generator_200.ckpt"
-    netG = get_generator()
-    # load_ckpt(Gen=netG, ckpt_url=ckpt_url)
-    param_G = load_checkpoint(ckpt_url)
-    load_param_into_net(netG, param_G)
-
-
-    # 加载val图片
-    # dataset = pix2pixDataset_val(root_dir=args.val_data_dir)
-    # ds = create_val_dataset(dataset)
-    dataset = pix2pixDataset(root_dir=args.val_data_dir)
-    ds = create_train_dataset(dataset)
-    print("ds:", ds.get_dataset_size())
-    print("ds:", ds.get_col_names())
-    print("ds.shape:", ds.output_shapes())
-    data_loader = ds.create_dict_iterator()
-
-    # 开始验证
-    print("Starting Predicting Loop...")
-    for i, data in enumerate(data_loader):
-        val_input_image = Tensor(data["input_images"])
-        val_target_image = Tensor(data["target_images"])
-        # # 打印处理后的图片
-        # save_image(val_input_image, './input_image/' + str(i+1))
-        # save_image(val_target_image, './target_image/' + str(i+1))
-        # print("处理后的图片已保存")
-        fake_img = netG(val_input_image)
-        # print(fake_img.shape)
-        save_image(fake_img, args.predict_dir + str(i + 1))
-        print("=======image", i + 1, "saved success=======")
-
-    print("Predict Finished")
-
-'''
-
-
