@@ -51,7 +51,9 @@ std::unordered_set<std::string> prims_to_skip_undetermined_infer{
   "MakeTuple", "make_list", "Switch", "env_setitem", "env_getitem", "Load", "UpdateState"};
 
 EvalResultPtr DoSignatureEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
-                                        AnfNodeConfigPtr out_conf) {
+                                        const AnfNodeConfigPtr &out_conf) {
+  py::gil_scoped_acquire pyGuard;
+
   AbstractBasePtrList args_spec_list;
   (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_spec_list),
                        [](const ConfigPtr &ref) -> AbstractBasePtr { return ref->ObtainEvalResult()->abstract(); });
@@ -136,7 +138,7 @@ static AbstractBasePtrList GetUnpackGraphSpecArgsList(AbstractBasePtrList args_s
 }
 
 EvalResultPtr UnpackGraphEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
-                                        AnfNodeConfigPtr out_conf) {
+                                        const AnfNodeConfigPtr &out_conf) {
   if (out_conf->node() == nullptr || !out_conf->node()->isa<CNode>()) {
     MS_LOG(EXCEPTION) << "Node of out_conf should be CNode";
   }
@@ -238,7 +240,8 @@ AnfNodePtr MixedPrecisionCastHelper(const AnfNodePtr &source_node, const Abstrac
 }
 
 EvalResultPtr MixedPrecisionCastEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
-                                               AnfNodeConfigPtr out_conf) {
+                                               const AnfNodeConfigPtr &out_conf) {
+  py::gil_scoped_acquire pyGuard;
   AbstractBasePtrList args_spec_list;
   if (out_conf->node() == nullptr || !out_conf->node()->isa<CNode>()) {
     MS_LOG(EXCEPTION) << "Node of out_conf should be CNode";
@@ -417,6 +420,7 @@ void ConvertAbstractFunctionToPython(const AbstractBasePtr &abs_base, py::dict *
 }  // end anonymous namespace
 
 py::dict ConvertAbstractToPython(const AbstractBasePtr &abs_base) {
+  py::gil_scoped_acquire pyGuard;
   MS_EXCEPTION_IF_NULL(abs_base);
   auto dic = py::dict();
   if (abs_base->isa<AbstractTensor>()) {
@@ -512,6 +516,7 @@ void CheckCustomPrimOutputInferResult(const PrimitivePtr &prim, const AbstractBa
 }
 
 AbstractBasePtr PyInferRes2Abstract(const PrimitivePyPtr &prim_py, const py::dict &output) {
+  py::gil_scoped_acquire pyGuard;
   // Convert to AbstractValue based on type and shape
   auto out_dtype = output[ATTR_DTYPE];
   if (output[ATTR_VALUE].is_none()) {
@@ -540,6 +545,7 @@ AbstractBasePtr PyInferRes2Abstract(const PrimitivePyPtr &prim_py, const py::dic
 
 EvalResultPtr StandardPrimEvaluator::RunPyInferValue(const AnalysisEnginePtr &engine, const AbstractBasePtr &abs_base,
                                                      const AbstractBasePtrList &args) {
+  py::gil_scoped_acquire pyGuard;
   auto prim_py = dyn_cast<PrimitivePy>(prim_);
   if (prim_py == nullptr) {
     MS_LOG(EXCEPTION) << "The primitive with type 'kPrimTypePyCheck' should be a python primitive.";
@@ -574,6 +580,7 @@ EvalResultPtr StandardPrimEvaluator::RunPyInferValue(const AnalysisEnginePtr &en
 }
 
 EvalResultPtr StandardPrimEvaluator::EvalPyCheckPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args) {
+  py::gil_scoped_acquire pyGuard;
   auto prim_py = dyn_cast<PrimitivePy>(prim_);
   if (prim_py == nullptr) {
     MS_LOG(EXCEPTION) << "The primitive with type 'kPrimTypePyCheck' should be a python primitive.";
@@ -603,7 +610,7 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
       return ret_abstract;
     }
   }
-
+  py::gil_scoped_acquire pyGuard;
   if (prim_->prim_type() == PrimType::kPrimTypePyCheck) {
     return EvalPyCheckPrim(engine, args);
   }
@@ -640,10 +647,12 @@ EvalResultPtr PythonPrimEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abs
   }
   MS_LOG(DEBUG) << "Eval for:" << prim_py_->ToString();
 
-  const auto &iter = evaluator_cache_map_->find(args);
-  if (iter != evaluator_cache_map_->end()) {
-    return iter->second;
+  const auto eval_result = evaluator_cache_mgr_->GetValue(args);
+  if (eval_result != nullptr) {
+    return eval_result;
   }
+
+  pybind11::gil_scoped_acquire gil;
   auto py_args = PreparePyInputs(prim_py_, args);
   prim_py_->BeginRecordAddAttr();
   py::dict output = prim_py_->RunInfer(py_args);
@@ -653,7 +662,7 @@ EvalResultPtr PythonPrimEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abs
   auto res_spec = PyInferRes2Abstract(prim_py_, output);
   MS_LOG(DEBUG) << "Python InferTensor result spec: " << res_spec->ToString() << ".";
   auto infer_result = std::make_shared<EvalResult>(res_spec, std::make_shared<AttrValueMap>(added_attrs));
-  (*evaluator_cache_map_)[args] = infer_result;
+  evaluator_cache_mgr_->SetValue(args, infer_result);
   return infer_result;
 }
 
@@ -756,6 +765,7 @@ int64_t GetResolveCase(const TypePtr &data_type) {
 }
 
 FuncGraphPtr PyObjToGraph(const AnalysisEnginePtr &engine, const ValuePtr &method) {
+  py::gil_scoped_acquire pyGuard;
   MS_EXCEPTION_IF_NULL(engine);
   MS_EXCEPTION_IF_NULL(method);
   if (!method->isa<parse::PyObjectWrapper>()) {
@@ -819,6 +829,7 @@ EvalResultPtr StaticGetterInferred(const ValuePtr &value, const ConfigPtr &data_
 EvalResultPtr GetEvaluatedValueForNameSpaceString(const AnalysisEnginePtr &engine,
                                                   const AbstractBasePtrList &args_spec_list,
                                                   const AnfNodeConfigPtr &out_conf) {
+  py::gil_scoped_acquire pyGuard;
   // args_spec_list: same as StaticGetter
   if (args_spec_list.size() < 2) {
     MS_LOG(EXCEPTION) << "Size of args_spec_list is less than 2";
@@ -865,6 +876,7 @@ EvalResultPtr GetEvaluatedValueForNameSpaceString(const AnalysisEnginePtr &engin
 EvalResultPtr GetEvaluatedValueForClassAttrOrMethod(const AnalysisEnginePtr &engine,
                                                     const AbstractBasePtrList &args_spec_list, const ValuePtr &item_v,
                                                     const ConfigPtr &data_conf, const AnfNodeConfigPtr &out_conf) {
+  py::gil_scoped_acquire pyGuard;
   if (args_spec_list.empty()) {
     MS_LOG(EXCEPTION) << "args_spec_list is empty";
   }
@@ -898,6 +910,7 @@ EvalResultPtr GetEvaluatedValueForClassAttrOrMethod(const AnalysisEnginePtr &eng
 EvalResultPtr GetEvaluatedValueForBuiltinTypeAttrOrMethod(const AnalysisEnginePtr &engine, const ValuePtr &item_v,
                                                           const TypePtr &data_type, const ConfigPtr &data_conf,
                                                           const AnfNodeConfigPtr &out_conf) {
+  py::gil_scoped_acquire pyGuard;
   MS_EXCEPTION_IF_NULL(item_v);
   MS_EXCEPTION_IF_NULL(data_type);
   // The method maybe a Primitive or Composite
@@ -934,6 +947,7 @@ EvalResultPtr GetEvaluatedValueForBuiltinTypeAttrOrMethod(const AnalysisEnginePt
 
 EvalResultPtr StaticGetter(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_spec_list,
                            const ConfigPtr &data_conf, const AnfNodeConfigPtr &out_conf) {
+  py::gil_scoped_acquire pyGuard;
   // Inputs: namespace and its static function; or class and its member function
   CheckArgsSize("StaticGetter", args_spec_list, 2);
 
@@ -968,6 +982,7 @@ class EmbedEvaluator : public SymbolicPrimEvaluator {
   ~EmbedEvaluator() override = default;
   MS_DECLARE_PARENT(EmbedEvaluator, SymbolicPrimEvaluator);
   EvalResultPtr EvalPrim(const ConfigPtrList &args_conf_list) override {
+    py::gil_scoped_acquire pyGuard;
     // arg: free variable to be embedded
     if (args_conf_list.size() != 1) {
       MS_LOG(EXCEPTION) << "EmbedEvaluator requires 1 parameter, but got " << args_conf_list.size();
@@ -984,6 +999,7 @@ class EmbedEvaluator : public SymbolicPrimEvaluator {
 };
 
 static AnfNodePtr FindParameterNodeByString(const FuncGraphManagerPtr &manager, const std::string &name) {
+  py::gil_scoped_acquire pyGuard;
   auto root_g_set = manager->roots();
   if (root_g_set.size() != 1) {
     return nullptr;
@@ -1016,6 +1032,8 @@ class RefToEmbedEvaluator : public SymbolicPrimEvaluator {
       return nullptr;
     }
     AbstractBasePtr abs = node_conf->ObtainEvalResult()->abstract();
+    py::gil_scoped_acquire pyGuard;
+
     AbstractRefPtr ref_abs = abs->cast<AbstractRefPtr>();
     if (ref_abs == nullptr) {
       MS_LOG(ERROR) << "The first parameter of RefToEmbed should be Ref, but " << abs->ToString();
@@ -1064,6 +1082,7 @@ class GetAttrEvaluator : public TransitionPrimEvaluator {
   EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_spec_list,
                          const ConfigPtr &in_conf0, const AnfNodeConfigPtr &out_conf) override {
     constexpr auto kGetAttrArgSize = 2;
+    py::gil_scoped_acquire pyGuard;
     auto ret_abstract = AbstractEval(args_spec_list);
     if (ret_abstract != nullptr) {
       MS_LOG(DEBUG) << "GetAttrEvaluator eval Undetermined";
@@ -1082,7 +1101,7 @@ class GetAttrEvaluator : public TransitionPrimEvaluator {
     }
     // don't lookup from cache, as different out_conf with same node but different context
     // may add different entry to anfnode_config_map, like getattr primitive;
-    (*evaluator_cache_map_)[args_spec_list] = ret;
+    evaluator_cache_mgr_->SetValue(args_spec_list, ret);
     return ret;
   }
 };
@@ -1095,6 +1114,7 @@ class ResolveEvaluator : public TransitionPrimEvaluator {
   EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_spec_list,
                          const ConfigPtr &in_conf0, const AnfNodeConfigPtr &out_conf) override {
     constexpr auto kResolveArgSize = 2;
+    py::gil_scoped_acquire pyGuard;
     // Inputs: namespace, symbol
     if (args_spec_list.size() != kResolveArgSize) {
       MS_LOG(EXCEPTION) << "Expected args_spec_list size = 2, but has size:" << args_spec_list.size();
@@ -1117,6 +1137,7 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
   MS_DECLARE_PARENT(CreateInstanceEvaluator, TransitionPrimEvaluator);
   EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_spec_list, const ConfigPtr &,
                          const AnfNodeConfigPtr &out_conf) override {
+    py::gil_scoped_acquire pyGuard;
     if (args_spec_list.empty()) {
       MS_LOG(EXCEPTION) << "'args_spec_list' should not be empty";
     }
@@ -1169,12 +1190,13 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
 
     AbstractBasePtr ret = ToAbstract(converted_ret, AnalysisContext::DummyContext(), out_conf);
     auto infer_result = std::make_shared<EvalResult>(ret, std::make_shared<AttrValueMap>());
-    (*evaluator_cache_map_)[args_spec_list] = infer_result;
+    evaluator_cache_mgr_->SetValue(args_spec_list, infer_result);
     return infer_result;
   }
 
   pybind11::tuple GetParameters(const AbstractBasePtrList &args_spec_list) const {
     // Exclude class type by minus 1;
+    py::gil_scoped_acquire pyGuard;
     std::size_t params_size = args_spec_list.size() - 1;
     auto params = py::tuple(params_size);
     if (params_size > 0) {
@@ -1197,7 +1219,7 @@ class PartialEvaluator : public Evaluator {
   PartialEvaluator() : Evaluator("PartialEvaluator") {}
   ~PartialEvaluator() override = default;
   EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
-                    AnfNodeConfigPtr out_conf = nullptr) override {
+                    const AnfNodeConfigPtr &out_conf = nullptr) override {
     if (args_conf_list.size() == 0) {
       MS_LOG(EXCEPTION) << "Args size should be greater than 0";
     }
@@ -1214,7 +1236,7 @@ class PartialEvaluator : public Evaluator {
       MS_LOG(DEBUG) << "AbstractError for node: " << out_conf->node()->DebugString()
                     << " as func is: " << arg0_value->ToString();
       auto eval_result = std::make_shared<EvalResult>(ret, std::make_shared<AttrValueMap>());
-      (*evaluator_cache_map_)[args_spec_list] = eval_result;
+      evaluator_cache_mgr_->SetValue(args_spec_list, eval_result);
       return eval_result;
     }
     auto func = CheckArg<AbstractFunction>("partial", args_spec_list, 0);
@@ -1248,7 +1270,7 @@ class PartialEvaluator : public Evaluator {
 
     auto ret = AbstractFunction::MakeAbstractFunction(partial_funcs_list);
     auto eval_result = std::make_shared<EvalResult>(ret, std::make_shared<AttrValueMap>());
-    (*evaluator_cache_map_)[args_spec_list] = eval_result;
+    evaluator_cache_mgr_->SetValue(args_spec_list, eval_result);
     return eval_result;
   }
 
