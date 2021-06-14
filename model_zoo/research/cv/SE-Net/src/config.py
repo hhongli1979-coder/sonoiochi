@@ -12,23 +12,28 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""file absolute path"""
-import os
-
-_NAME_MAX = 255
-_PATH_MAX = 4096
-
-
-def get_file_real_path(file_path: str):
-    """get file absolute path"""
-    real_path = os.path.realpath(file_path)
-    if len(real_path) > _PATH_MAX:
-        raise ValueError(f"The length of dir path: {real_path} exceeds limit: {_PATH_MAX}")
-    file_pos = real_path.rfind('/') + 1
-    dir_path = real_path[0: file_pos]
-    file_name = real_path[file_pos:]
-    if len(file_name) > _NAME_MAX:
-        raise ValueError(f"The length of file name: {file_name} exceeds limit: {_NAME_MAX}")
-    if not os.path.exists(dir_path):
-        os.makedirs(real_path[0: file_pos])
-    return real_path
+"""
+network config setting, will be used in train.py and eval.py
+"""
+from easydict import EasyDict as ed
+# config for se-resnet50, imagenet2012
+config2 = ed({
+    "class_num": 1001,
+    "batch_size": 256,
+    "loss_scale": 1024,
+    "momentum": 0.9,
+    "weight_decay": 1e-4,
+    "epoch_size": 90,
+    "pretrain_epoch_size": 0,
+    "save_checkpoint": True,
+    "save_checkpoint_epochs": 5,
+    "keep_checkpoint_max": 10,
+    "save_checkpoint_path": "./",
+    "warmup_epochs": 0,
+    "lr_decay_mode": "linear",
+    "use_label_smooth": True,
+    "label_smooth_factor": 0.1,
+    "lr_init": 0,
+    "lr_max": 0.8,
+    "lr_end": 0.0
+})
