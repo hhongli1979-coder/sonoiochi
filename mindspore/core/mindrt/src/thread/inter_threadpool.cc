@@ -37,17 +37,10 @@ void InterThreadPool::AsyncRunMultiTask(Worker *worker) {
   THREAD_RETURN_IF_NULL(worker);
   while (alive_) {
     if (RunLocalKernelTask(worker) || RunPoolQueueActorTask(worker)) {
-      worker->spin = 0;
     } else {
-      // deactivate this worker only on the first entry
-      if (worker->spin == 0) {
-        worker->running = false;
-      }
-      worker->spin++;
-      std::this_thread::yield();
-    }
-    if (worker->spin >= kDefaultSpinCount) {
-      WaitUntilActivate(worker);
+      std::unique_lock<std::mutex> _l(worker->mutex);
+      worker->running = false;
+      worker->cond_var.wait(_l, [&] { return worker->running || !alive_; });
     }
   }
 }
