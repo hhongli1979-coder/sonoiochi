@@ -129,5 +129,13 @@ bool IsGatherActor(const AnfNodePtr &front_node,
 
 // Judge whether to use mindRT. GPU and CPU use mindRT currently, and other hardwares will use it in the future.
 // Return false in the transitional stage.
-bool IsMindRTUsed() { return false; }
+bool IsMindRTUsed() {
+  auto env = std::getenv("THREAD_NUM");
+  auto thread_num = std::stoi(env);
+  if (thread_num > 0) {
+    return true;
+  }
+
+  return false;
+}
 }  // namespace mindspore
