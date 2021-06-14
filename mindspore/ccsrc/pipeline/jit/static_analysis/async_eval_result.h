@@ -95,7 +95,7 @@ using EvalResultCache = SafetyCache<AbstractBasePtrList, EvalResultPtr, Evaluato
 
 class AsyncEvalResult {
  public:
-  explicit AsyncEvalResult();
+  AsyncEvalResult() = default;
   ~AsyncEvalResult() = default;
   // wait
   EvalResultPtr GetResult();
@@ -105,12 +105,10 @@ class AsyncEvalResult {
   std::string ToString();
 
  private:
-  std::string first_setter_;
-  std::string last_setter_;
   EvalResultPtr result_;
   std::mutex lock_;
   std::condition_variable condition_var_;
-  int merge_count_;
+  int merge_count_{0};
 };
 
 class EvaluatorCacheMgr {

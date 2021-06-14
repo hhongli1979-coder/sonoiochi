@@ -30,8 +30,6 @@ thread_local static std::string local_threadid;
 thread_local static AsyncEvalResultPtr local_caller_asyncResult;
 thread_local static AnfNodeConfigPtr local_caller_NodeConf;
 
-AsyncEvalResult::AsyncEvalResult() { merge_count_ = 0; }
-
 EvalResultPtr AsyncEvalResult::TryGetResult(int ms) {
   std::unique_lock<std::mutex> lock(lock_);
   if (merge_count_ > 0 || ms == 0) {
@@ -51,8 +49,6 @@ EvalResultPtr AsyncEvalResult::GetResult() {
   auto time = std::chrono::seconds(30);
   auto condition = condition_var_.wait_for(lock, time, [this] { return merge_count_ > 0; });
   if (condition) {
-    MS_BEGINTRACE() << "graph_: " << this->first_setter_ << ":TrigData()->" << AnalysisResultCacheMgr::GetThreadid()
-                    << ":GetData()[style = dotted];";
     return result_;
   }
   return nullptr;
@@ -61,8 +57,7 @@ EvalResultPtr AsyncEvalResult::GetResult() {
 std::string AsyncEvalResult::ToString() {
   std::ostringstream buffer;
   std::lock_guard<std::mutex> lock(lock_);
-  buffer << (result_ == nullptr ? "NOT SET" : result_->abstract()->ToString()) << " first setter:" << first_setter_
-         << " last :" << last_setter_;
+  buffer << (result_ == nullptr ? "NOT SET" : result_->abstract()->ToString());
   return buffer.str();
 }
 
@@ -70,10 +65,6 @@ void AsyncEvalResult::JoinResult(const EvalResultPtr &result) {
   MS_EXCEPTION_IF_NULL(result);
   {
     std::lock_guard<std::mutex> lock(lock_);
-    last_setter_ = AnalysisResultCacheMgr::GetThreadid();
-    if (result_ == nullptr) {
-      first_setter_ = last_setter_;
-    }
     result_ = result;
     ++merge_count_;
   }
