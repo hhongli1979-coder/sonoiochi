@@ -57,33 +57,33 @@ int FusedBatchnormCPUKernel::InitConstTensor() {
     MS_LOG(ERROR) << "Memory allocation failed";
     return RET_ERROR;
   }
-  memcpy(scale_, scale->MutableData(), scale->Size());
-  memcpy(offset_, offset->MutableData(), offset->Size());
-  memcpy(mean_, mean->MutableData(), mean->Size());
-  memcpy(variance_, variance->MutableData(), variance->Size());
+  memcpy(scale_, scale->data_c(), scale->Size());
+  memcpy(offset_, offset->data_c(), offset->Size());
+  memcpy(mean_, mean->data_c(), mean->Size());
+  memcpy(variance_, variance->data_c(), variance->Size());
   return RET_OK;
 }
 
 int FusedBatchnormCPUKernel::Run() {
   auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
   if (IsTrain() && is_trainable() && in_tensors_.size() >= 5) {
-    float *in = static_cast<float *>(in_tensors_[0]->MutableData());
-    float *scale = static_cast<float *>(in_tensors_[1]->MutableData());
-    float *offset = static_cast<float *>(in_tensors_[2]->MutableData());
+    float *in = static_cast<float *>(in_tensors_[0]->data_c());
+    float *scale = static_cast<float *>(in_tensors_[1]->data_c());
+    float *offset = static_cast<float *>(in_tensors_[2]->data_c());
     float *current_mean = static_cast<float *>(mean_);
     float *current_var = static_cast<float *>(variance_);
-    float *save_mean = static_cast<float *>(in_tensors_[3]->MutableData());
-    float *save_variance = static_cast<float *>(in_tensors_[4]->MutableData());
+    float *save_mean = static_cast<float *>(in_tensors_[3]->data_c());
+    float *save_variance = static_cast<float *>(in_tensors_[4]->data_c());
 
     std::fill(current_mean, current_mean + in_tensors_[3]->ElementsNum(), 0.f);
     std::fill(current_var, current_var + in_tensors_[4]->ElementsNum(), 0.f);
     FusedBatchNormFp32MeanVar(in, current_mean, current_var, param, static_cast<float *>(save_mean),
                               static_cast<float *>(save_variance));
 
-    memcpy(out_tensors_.at(1)->MutableData(), scale, out_tensors_.at(1)->Size());
-    memcpy(out_tensors_.at(2)->MutableData(), offset, out_tensors_.at(2)->Size());
-    memcpy(out_tensors_.at(3)->MutableData(), current_mean, out_tensors_.at(3)->Size());
-    memcpy(out_tensors_.at(4)->MutableData(), current_var, out_tensors_.at(4)->Size());
+    memcpy(out_tensors_.at(1)->data_c(), scale, out_tensors_.at(1)->Size());
+    memcpy(out_tensors_.at(2)->data_c(), offset, out_tensors_.at(2)->Size());
+    memcpy(out_tensors_.at(3)->data_c(), current_mean, out_tensors_.at(3)->Size());
+    memcpy(out_tensors_.at(4)->data_c(), current_var, out_tensors_.at(4)->Size());
 
     // Copy to local variables
     memcpy(scale_, scale, in_tensors_[1]->Size());
@@ -102,10 +102,10 @@ int FusedBatchnormCPUKernel::Run() {
 int FusedBatchnormCPUKernel::Eval() {
   InnerKernel::Eval();
   if (trained_) {
-    float *save_mean = static_cast<float *>(in_tensors_.at(3)->MutableData());
-    float *save_var = static_cast<float *>(in_tensors_.at(4)->MutableData());
-    float *scale = static_cast<float *>(in_tensors_.at(1)->MutableData());
-    float *bias = static_cast<float *>(in_tensors_.at(2)->MutableData());
+    float *save_mean = static_cast<float *>(in_tensors_.at(3)->data_c());
+    float *save_var = static_cast<float *>(in_tensors_.at(4)->data_c());
+    float *scale = static_cast<float *>(in_tensors_.at(1)->data_c());
+    float *bias = static_cast<float *>(in_tensors_.at(2)->data_c());
 
     // Copy to local variables
     memcpy(scale_, scale, in_tensors_.at(1)->Size());
@@ -118,8 +118,8 @@ int FusedBatchnormCPUKernel::Eval() {
 
 int FusedBatchnormCPUKernel::DoExecute(int task_id) {
   auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
-  FusedBatchNormFp32(in_tensors_.at(0)->MutableData(), scale_, offset_, mean_, variance_, param, task_id,
-                     out_tensors_.at(0)->MutableData());
+  FusedBatchNormFp32(in_tensors_.at(0)->data_c(), scale_, offset_, mean_, variance_, param, task_id,
+                     out_tensors_.at(0)->data_c());
   return RET_OK;
 }
 

@@ -34,8 +34,8 @@ int SparseToDenseCPUKernel::Init() {
   MS_ASSERT(input2);
   auto input3 = in_tensors_.at(3);
   MS_ASSERT(input3);
-  sparse_values = reinterpret_cast<float *>(input2->MutableData());
-  default_value = reinterpret_cast<float *>(input3->MutableData())[0];
+  sparse_values = reinterpret_cast<float *>(input2->data_c());
+  default_value = reinterpret_cast<float *>(input3->data_c())[0];
   if (input2->ElementsNum() == 1) {
     isScalar = true;
   }
@@ -100,7 +100,7 @@ int SparseToDenseCPUKernel::GenerateIndices() {
     return RET_ERROR;
   }
   index_dim = input0->shape().size();
-  int *sparse_indices = reinterpret_cast<int *>(input0->MutableData());
+  int *sparse_indices = reinterpret_cast<int *>(input0->data_c());
   switch (index_dim) {
     case 0:
     case 1: {
@@ -172,7 +172,7 @@ int SparseToDenseCPUKernel::Run() {
       return RET_ERROR;
     }
   }
-  output_data = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
+  output_data = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
   count_unit_ = thread_count_ > 1 ? UP_DIV(index_num, thread_count_) : index_num;
   ret = static_cast<const lite::InnerContext *>(this->context_)
           ->thread_pool_->ParallelLaunch(SparseToDenseRun, this, s2d_param->thread_num_);

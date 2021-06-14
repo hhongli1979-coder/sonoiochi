@@ -50,9 +50,9 @@ int PowerCPUKernel::Run() {
 }
 
 int PowerCPUKernel::RunImpl(int task_id) {
-  auto x_addr = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
+  auto x_addr = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
   MS_ASSERT(x_addr);
-  auto output_addr = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
+  auto output_addr = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
   MS_ASSERT(output_addr);
   auto size = in_tensors_.at(0)->ElementsNum();
   int stride = UP_DIV(size, thread_count_);
@@ -73,7 +73,12 @@ int PowerCPUKernel::RunImpl(int task_id) {
   } else {
     cur_exp = exp_addr + stride * task_id;
   }
-  Power(x_addr + stride * task_id, cur_exp, output_addr + stride * task_id, len, scale_, shift_, broadcast);
+  auto error_code =
+    Power(x_addr + stride * task_id, cur_exp, output_addr + stride * task_id, len, scale_, shift_, broadcast);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "PowerCPUKernel RunImpl error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 

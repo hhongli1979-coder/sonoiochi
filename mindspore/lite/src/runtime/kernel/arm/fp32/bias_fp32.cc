@@ -45,9 +45,9 @@ int BiasCPUKernel::ReSize() {
 }
 
 int BiasCPUKernel::Run() {
-  auto in = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
-  auto bias = reinterpret_cast<float *>(in_tensors_.at(1)->MutableData());
-  auto out = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
+  auto in = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
+  auto bias = reinterpret_cast<float *>(in_tensors_.at(1)->data_c());
+  auto out = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
   size_t data_size = in_tensors_.at(0)->ElementsNum();
   MS_ASSERT(context_->allocator != nullptr);
   float *tile_in = reinterpret_cast<float *>(context_->allocator->Malloc(data_size * sizeof(float)));

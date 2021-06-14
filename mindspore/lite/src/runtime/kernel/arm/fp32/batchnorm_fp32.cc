@@ -69,8 +69,8 @@ int BatchnormCPUKernel::InitConstTensor() {
     FreeMeanAndVariance();
     return RET_ERROR;
   }
-  memcpy(mean_, in_tensors_.at(1)->MutableData(), in_tensors_.at(1)->Size());
-  memcpy(variance_, in_tensors_.at(2)->MutableData(), in_tensors_.at(2)->Size());
+  memcpy(mean_, in_tensors_.at(1)->data_c(), in_tensors_.at(1)->Size());
+  memcpy(variance_, in_tensors_.at(2)->data_c(), in_tensors_.at(2)->Size());
   return RET_OK;
 }
 
@@ -85,7 +85,7 @@ int BatchnormCPUKernel::Run() {
 
 int BatchnormCPUKernel::DoExecute(int task_id) {
   auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
-  BatchNormFp32(in_tensors_.at(0)->MutableData(), mean_, variance_, param, task_id, out_tensors_.at(0)->MutableData());
+  BatchNormFp32(in_tensors_.at(0)->data_c(), mean_, variance_, param, task_id, out_tensors_.at(0)->data_c());
   return RET_OK;
 }
 
@@ -111,7 +111,11 @@ float BatchnormCPUKernel::get_momentum() {
 }
 
 int BatchnormCPUKernel::RestoreDefaultMomentum() {
-  set_momentum(default_momentum_);
+  auto ret = set_momentum(default_momentum_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Restore Momentum Error";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 

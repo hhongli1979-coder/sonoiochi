@@ -37,13 +37,13 @@ int ShapeCPUKernel::Run() {
     MS_LOG(ERROR) << "null pointer dereferencing.";
     return RET_ERROR;
   }
-  if (in_tensor->MutableData() == nullptr || out_tensor->MutableData() == nullptr) {
+  if (in_tensor->data_c() == nullptr || out_tensor->data_c() == nullptr) {
     MS_LOG(ERROR) << "null pointer dereferencing.";
     return RET_ERROR;
   }
 
   for (size_t i = 0; i < in_tensor->shape().size(); i++) {
-    reinterpret_cast<int *>(out_tensor->MutableData())[i] = in_tensor->shape().at(i);
+    reinterpret_cast<int *>(out_tensor->data_c())[i] = in_tensor->shape().at(i);
   }
 
   return RET_OK;

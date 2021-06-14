@@ -96,13 +96,13 @@ int RunOneHot(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 }
 
 int OneHotCPUKernel::OneHotImpl(int task_id) {
-  auto indices_data = static_cast<int *>(in_tensors_.at(0)->MutableData());
+  auto indices_data = static_cast<int *>(in_tensors_.at(0)->data_c());
   auto output = out_tensors_.at(0);
   if (output == nullptr) {
     MS_LOG(ERROR) << "OneHot output nullptr";
     return RET_NULL_PTR;
   }
-  auto output_data = static_cast<float *>(output->MutableData());
+  auto output_data = static_cast<float *>(output->data_c());
 
   auto ret = GetParams();
   if (ret != RET_OK) {
@@ -126,7 +126,7 @@ int OneHotCPUKernel::GetParams() {
     MS_LOG(ERROR) << "OneHot inputs[1] depth nullptr";
     return RET_NULL_PTR;
   }
-  const int *depth = static_cast<int *>(depth_tensor->MutableData());
+  const int *depth = static_cast<int *>(depth_tensor->data_c());
   if (depth == nullptr) {
     return RET_NULL_PTR;
   }
@@ -140,7 +140,7 @@ int OneHotCPUKernel::GetParams() {
       MS_LOG(ERROR) << "OneHot inputs[2] on_value nullptr";
       return RET_NULL_PTR;
     }
-    const float *on_value = static_cast<float *>(on_value_tensor->MutableData());
+    const float *on_value = static_cast<float *>(on_value_tensor->data_c());
     if (on_value == nullptr) {
       return RET_NULL_PTR;
     }
@@ -151,7 +151,7 @@ int OneHotCPUKernel::GetParams() {
       MS_LOG(ERROR) << "OneHot inputs[3] off_value nullptr";
       return RET_NULL_PTR;
     }
-    const float *off_value = static_cast<float *>(off_value_tensor->MutableData());
+    const float *off_value = static_cast<float *>(off_value_tensor->data_c());
     if (off_value == nullptr) {
       return RET_NULL_PTR;
     }
@@ -164,7 +164,7 @@ int OneHotCPUKernel::GetParams() {
       MS_LOG(ERROR) << "OneHot inputs[2] on_value nullptr";
       return RET_NULL_PTR;
     }
-    const float *off_on_values = static_cast<float *>(off_on_tensor->MutableData());  // need to support int type
+    const float *off_on_values = static_cast<float *>(off_on_tensor->data_c());  // need to support int type
     if (off_on_values == nullptr) {
       MS_LOG(ERROR) << "OneHot input[2] data is nullptr";
       return RET_NULL_PTR;

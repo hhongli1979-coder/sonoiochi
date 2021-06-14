@@ -68,8 +68,8 @@ int ExpRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 }
 
 int ExpCPUKernel::Run() {
-  input_addr_ = reinterpret_cast<float *>(in_tensors_.front()->MutableData());
-  output_addr_ = reinterpret_cast<float *>(out_tensors_.front()->MutableData());
+  input_addr_ = reinterpret_cast<float *>(in_tensors_.front()->data_c());
+  output_addr_ = reinterpret_cast<float *>(out_tensors_.front()->data_c());
   exp_parameter_->element_num_ = in_tensors_.front()->ElementsNum();
 
   auto ret = static_cast<const lite::InnerContext *>(this->context_)

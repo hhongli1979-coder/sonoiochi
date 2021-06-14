@@ -52,7 +52,11 @@ int ScaleFp16CPUKernel::Init() {
   if (!InferShapeDone()) {
     return RET_OK;
   }
-  ReSize();
+  auto ret = ReSize();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Scale fp16 Resize failed";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
@@ -97,8 +101,8 @@ int ScaleFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 int ScaleFp16CPUKernel::Run() {
   auto input_tensor = in_tensors_.at(0);
   auto output_tensor = out_tensors_.at(0);
-  input_ = reinterpret_cast<float16_t *>(input_tensor->MutableData());
-  output_ = reinterpret_cast<float16_t *>(output_tensor->MutableData());
+  input_ = reinterpret_cast<float16_t *>(input_tensor->data_c());
+  output_ = reinterpret_cast<float16_t *>(output_tensor->data_c());
 
   auto ret = InitScaleOffset();
   if (ret != RET_OK) {

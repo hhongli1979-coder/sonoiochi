@@ -60,8 +60,8 @@ int BroadcastToCPUKernel::Init() {
 }
 
 int BroadcastToCPUKernel::Run() {
-  const auto input_data = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
-  auto output_data = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
+  const auto input_data = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
+  auto output_data = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
   return BroadcastTo(float, input_data, shape_info_, output_data);
 }
 

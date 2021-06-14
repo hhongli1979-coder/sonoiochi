@@ -116,15 +116,15 @@ int GatherCPUKernel::AssignIndicesData(bool isIndicesInt32, int indices_num, lit
     }
     if (indices_tensor->data_type() == kNumberTypeInt64) {
       for (int i = 0; i < indices_num; i++) {
-        indices_data_[i] = reinterpret_cast<int64_t *>(indices_tensor->MutableData())[i];
+        indices_data_[i] = reinterpret_cast<int64_t *>(indices_tensor->data_c())[i];
       }
     } else {
       for (int i = 0; i < indices_num; i++) {
-        indices_data_[i] = reinterpret_cast<float *>(indices_tensor->MutableData())[i];
+        indices_data_[i] = reinterpret_cast<float *>(indices_tensor->data_c())[i];
       }
     }
   } else {
-    indices_data_ = reinterpret_cast<int32_t *>(indices_tensor->MutableData());
+    indices_data_ = reinterpret_cast<int32_t *>(indices_tensor->data_c());
   }
   return RET_OK;
 }

@@ -47,8 +47,8 @@ int EmbeddingLookupCPUKernel::ReSize() {
 }
 
 int EmbeddingLookupCPUKernel::DoExcute(int task_id) {
-  auto ids_addr = reinterpret_cast<int *>(in_tensors_.back()->MutableData());
-  auto output_addr = reinterpret_cast<float *>(out_tensors_.front()->MutableData());
+  auto ids_addr = reinterpret_cast<int *>(in_tensors_.back()->data_c());
+  auto output_addr = reinterpret_cast<float *>(out_tensors_.front()->data_c());
   int error_code = EmbeddingLookup(input_addr_, ids_addr, output_addr, param_, task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "embedding lookup error error_code[" << error_code << "]";
@@ -82,7 +82,7 @@ int EmbeddingLookupCPUKernel::Run() {
   }
   int dest_loc = 0;
   for (size_t i = 0; i < in_tensors_.size() - 1; i++) {
-    auto input_t = reinterpret_cast<float *>(in_tensors_.at(i)->MutableData());
+    auto input_t = reinterpret_cast<float *>(in_tensors_.at(i)->data_c());
     memcpy(input_addr_ + dest_loc, input_t, sizeof(float) * in_tensors_.at(i)->ElementsNum());
     dest_loc += in_tensors_.at(i)->ElementsNum();
   }

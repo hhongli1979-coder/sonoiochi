@@ -52,8 +52,8 @@ int BiasAddCPUFp16Kernel::Run() {
       return ret;
     }
   }
-  auto in = reinterpret_cast<float16_t *>(in_tensors_.at(0)->MutableData());
-  auto out = reinterpret_cast<float16_t *>(out_tensors_.at(0)->MutableData());
+  auto in = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data_c());
+  auto out = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
   size_t data_size = in_tensors_.at(0)->ElementsNum();
   MS_ASSERT(context_->allocator != nullptr);
   auto tile_in = reinterpret_cast<float16_t *>(context_->allocator->Malloc(data_size * sizeof(float16_t)));
@@ -85,7 +85,7 @@ int BiasAddCPUFp16Kernel::GetBiasData() {
       MS_LOG(ERROR) << "bias_data_ is nullptr";
       return RET_NULL_PTR;
     }
-    auto bias = reinterpret_cast<float *>(bias_tensor_->MutableData());
+    auto bias = reinterpret_cast<float *>(bias_tensor_->data_c());
     if (bias == nullptr) {
       MS_LOG(ERROR) << "bias is nullptr!";
       return RET_NULL_PTR;
@@ -94,7 +94,7 @@ int BiasAddCPUFp16Kernel::GetBiasData() {
       bias_data_[i] = (float16_t)(bias[i]);
     }
   } else {
-    bias_data_ = reinterpret_cast<float16_t *>(bias_tensor_->MutableData());
+    bias_data_ = reinterpret_cast<float16_t *>(bias_tensor_->data_c());
     if (bias_data_ == nullptr) {
       MS_LOG(ERROR) << "bias_data_ is nullptr";
       return RET_NULL_PTR;

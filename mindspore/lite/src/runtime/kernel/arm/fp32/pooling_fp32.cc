@@ -51,8 +51,8 @@ int PoolingCPUKernel::ReSize() {
 }
 
 int PoolingCPUKernel::RunImpl(int task_id) {
-  auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->MutableData());
-  auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->MutableData());
+  auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->data_c());
+  auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->data_c());
   float minf = -FLT_MAX;
   float maxf = FLT_MAX;
   if (pooling_param_->act_type_ == ActType_Relu) {

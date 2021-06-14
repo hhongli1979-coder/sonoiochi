@@ -91,7 +91,7 @@ int WhereCPUKernel::RunWithSingleInput() {
   std::vector<int> output_shape = {true_num, where_param_->rank_};
   out_tensors_.at(0)->set_shape(output_shape);
   out_tensors_.at(0)->FreeData();
-  auto out_data = out_tensors_.at(0)->MutableData();
+  auto out_data = out_tensors_.at(0)->data_c();
   if (out_data == nullptr) {
     MS_LOG(ERROR) << "malloc out tensor failed.";
     return RET_ERROR;

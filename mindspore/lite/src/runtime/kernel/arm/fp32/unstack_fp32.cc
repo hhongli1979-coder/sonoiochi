@@ -65,7 +65,7 @@ int UnstackCPUKernel::ReSize() {
 }
 
 int UnstackCPUKernel::Run() {
-  float *input = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
+  float *input = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
   MS_ASSERT(input);
   size_t out_num = out_tensors_.size();
   for (size_t i = 0; i < out_num; i++) {

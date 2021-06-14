@@ -362,7 +362,7 @@ int MatmulFp32BaseCPUKernel::ReSize() {
 }
 
 int MatmulFp32BaseCPUKernel::InitTmpOutBuffer() {
-  auto out_data = reinterpret_cast<float *>(out_tensors_.front()->MutableData());
+  auto out_data = reinterpret_cast<float *>(out_tensors_.front()->data_c());
   MS_ASSERT(out_data != nullptr);
 #ifdef ENABLE_AVX
   if (oc_res_ != 0 && vec_matmul_) {  // vec matmul need to malloc dst
@@ -435,7 +435,7 @@ int MatmulFp32BaseCPUKernel::Run() {
 
 #ifdef ENABLE_AVX
   if (oc_res_ != 0 && vec_matmul_) {
-    auto out_data = reinterpret_cast<float *>(out_tensors_.front()->MutableData());
+    auto out_data = reinterpret_cast<float *>(out_tensors_.front()->data_c());
     PackNHWCXToNHWCFp32(output_data_, out_data, params_->batch, params_->row_, params_->col_, col_tile_);
     context_->allocator->Free(output_data_);
     output_data_ = nullptr;
