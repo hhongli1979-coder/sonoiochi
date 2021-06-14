@@ -338,9 +338,14 @@ void GraphScheduler::Initialize() {
   actorMgr->Initialize();
 
   // Create the thread pool of actor runtime.
-  auto max_thread_num = GetMaxThreadNum();
-  MS_LOG(INFO) << "Max available thread number: " << max_thread_num;
-  thread_pool_ = InterThreadPool::CreateThreadPool(max_thread_num);
+  // auto max_thread_num = GetMaxThreadNum();
+
+  auto env = std::getenv("THREAD_NUM");
+  auto thread_num = std::stoi(env);
+
+  THREAD_INFO("thread Num: %d", thread_num);
+  MS_LOG(WARNING) << "======Max available thread number: " << thread_num;
+  thread_pool_ = InterThreadPool::CreateThreadPool(thread_num);
   MS_EXCEPTION_IF_NULL(thread_pool_);
 
   // Create and schedule memory manager actor.

@@ -61,15 +61,7 @@ void ThreadPool::AsyncRunTask(Worker *worker) {
   THREAD_RETURN_IF_NULL(worker);
   while (alive_) {
     if (RunLocalKernelTask(worker)) {
-      worker->spin = 0;
     } else {
-      if (worker->spin == 0) {
-        worker->running = false;
-      }
-      worker->spin++;
-      std::this_thread::yield();
-    }
-    if (worker->spin >= kDefaultSpinCount) {
       WaitUntilActivate(worker);
     }
   }
@@ -77,7 +69,7 @@ void ThreadPool::AsyncRunTask(Worker *worker) {
 
 void ThreadPool::WaitUntilActivate(Worker *worker) {
   std::unique_lock<std::mutex> _l(worker->mutex);
-  worker->spin = 0;
+  worker->running = false;
   worker->cond_var.wait(_l, [&] { return worker->running || !alive_; });
 }
 
