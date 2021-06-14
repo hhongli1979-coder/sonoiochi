@@ -161,6 +161,7 @@ class MindRTBackend : public Backend {
   std::shared_ptr<GraphCompiler> graph_compiler_;
   std::string device_name_;
   uint32_t device_id_;
+  bool debugger_load_graph_is_done = false;
 };
 }  // namespace compile
 }  // namespace mindspore

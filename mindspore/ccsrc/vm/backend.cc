@@ -472,10 +472,22 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
 
   mindspore::ScopedLongRunning long_running;
 
+  // Load the graphs for the debugger
+  if (!debugger_load_graph_is_done) {
+    for (const auto &kernel_graph : graph_compiler_info.graphs_) {
+      MS_LOG(INFO) << "Call LoadGraph for graph: ";
+      auto debugger_ = Debugger::GetInstance();
+      if (debugger_ && debugger_->DebuggerBackendEnabled()) {
+        debugger_->LoadGraphs(kernel_graph);
+      }
+    }
+    debugger_load_graph_is_done = true;
+  }
+
   // preExecuteGraph
   auto debugger_ = Debugger::GetInstance();
   MS_LOG(INFO) << "call PreExecuteGraphDebugger in RunGraph";
-  debugger_->Debugger::PreExecuteGraphDebugger(graph_compiler_info.graphs_, input_tensors, &outputs);
+  debugger_->Debugger::PreExecuteGraphDebugger(graph_compiler_info.graphs_);
 
   // Run actor DAG.
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
@@ -487,7 +499,7 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
 
   // PostExecuteGraph
   MS_LOG(INFO) << "call PostExecuteGraphDebugger in RunGraph";
-  debugger_->Debugger::PostExecuteGraphDebugger(graph_compiler_info.graphs_, input_tensors, &outputs);
+  debugger_->Debugger::PostExecuteGraphDebugger(graph_compiler_info.graphs_);
 
   // Sync device stream.
   const auto &first_device_context = graph_compiler_info.device_contexts_[0];

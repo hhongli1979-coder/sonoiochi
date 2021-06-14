@@ -303,13 +303,11 @@ void Debugger::Reset() {
   graph_ptr_list_.clear();
 }
 
-void Debugger::PreExecuteGraphDebugger(const std::vector<KernelGraphPtr> &graphs,
-                                       const std::vector<std::vector<tensor::TensorPtr>> &inputs, VectorRef *outputs) {
+void Debugger::PreExecuteGraphDebugger(const std::vector<KernelGraphPtr> &graphs) {
   MS_LOG(INFO) << " New PreExecuteGraph is called";
   uint32_t graph_sum = graphs.size();
   for (size_t graph_index = 0; graph_index < graphs.size(); ++graph_index) {
     const auto &graph = graphs[graph_index];
-    auto input = inputs[graph_index];
     if (debugger_) {
       debugger_->PreExecute(graph, graph_sum);
     }
@@ -421,8 +419,7 @@ void Debugger::Dump(const KernelGraphPtr &kernel_graph) const {
     DumpJsonParser::GetInstance().UpdateDumpIter();
   }
 }
-void Debugger::PostExecuteGraphDebugger(const std::vector<KernelGraphPtr> &graphs,
-                                        const std::vector<std::vector<tensor::TensorPtr>> &inputs, VectorRef *outputs) {
+void Debugger::PostExecuteGraphDebugger(const std::vector<KernelGraphPtr> &graphs) {
   MS_LOG(INFO) << "New PostExecuteGraph is called";
   for (size_t graph_index = 0; graph_index < graphs.size(); ++graph_index) {
     const auto &graph = graphs[graph_index];
@@ -1051,7 +1048,7 @@ bool Debugger::LoadNewTensor(const std::shared_ptr<TensorData> &tensor, bool kee
 }
 
 bool Debugger::debugger_enabled() const {
-  MS_LOG(INFO) << "Debugger::debugger_enabled() is called";
+  MS_LOG(INFO) << "Debugger::debugger_enabled() is called: " << debugger_enabled_;
   return debugger_enabled_;
 }
 
