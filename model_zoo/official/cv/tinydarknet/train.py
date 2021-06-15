@@ -25,6 +25,7 @@ from mindspore.communication.management import init
 from mindspore.nn.optim.momentum import Momentum
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMonitor, TimeMonitor
 from mindspore.train.loss_scale_manager import DynamicLossScaleManager, FixedLossScaleManager
+from mindspore.nn.loss import SoftmaxCrossEntropyWithLogits
 from mindspore.train.model import Model
 from mindspore.context import ParallelMode
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
@@ -119,7 +120,7 @@ def modelarts_pre_process():
 @moxing_wrapper(pre_process=modelarts_pre_process)
 def run_train():
     device_target = config.device_target
-    context.set_context(mode=context.GRAPH_MODE, device_target=config.device_target)
+    context.set_context(mode=context.PYNATIVE_MODE, device_target=device_target)  # GRAPH_MODE
     device_num = get_device_num()
     rank = 0
     if config.dataset_name == "imagenet":
@@ -129,10 +130,18 @@ def run_train():
                                         do_train=True,
                                         repeat_num=1,
                                         batch_size=config.batch_size,
-                                        target=config.device_target)
+                                        target=device_target)
     else:
         raise ValueError("Unsupported dataset.")
     batch_num = dataset.get_dataset_size()
+
+    print(config.device_target)
+    print(config.dataset_name)
+    print(batch_num)
+    print(config.num_classes)
+    print(config.train_data_dir)
+    print(config.data_path)
+
     if device_target == "CPU":
         pass
     else:
@@ -143,7 +152,6 @@ def run_train():
                                               gradients_mean=True)
             init()
             rank = get_rank_id()
-
     lr = lr_steps_imagenet(config, batch_num)
 
     net = TinyDarkNet(num_classes=config.num_classes)
@@ -182,8 +190,11 @@ def run_train():
                    loss_scale=config.loss_scale)
     if not config.use_label_smooth:
         config.label_smooth_factor = 0.0
-    loss = CrossEntropySmooth(sparse=True, reduction="mean",
+    if config.dataset_name == 'imagenet':
+        loss = CrossEntropySmooth(sparse=True, reduction="mean",
                               smooth_factor=config.label_smooth_factor, num_classes=config.num_classes)
+    else:
+        loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
 
     if config.is_dynamic_loss_scale:
         loss_scale_manager = DynamicLossScaleManager(init_loss_scale=65536, scale_factor=2, scale_window=2000)
@@ -196,7 +207,7 @@ def run_train():
         model = Model(net, loss_fn=loss, optimizer=opt, metrics={'acc'},
                   amp_level="O3", loss_scale_manager=loss_scale_manager)
 
-    config_ck = CheckpointConfig(save_checkpoint_steps=batch_num * 50, keep_checkpoint_max=config.keep_checkpoint_max)
+    config_ck = CheckpointConfig(save_checkpoint_steps=50, keep_checkpoint_max=config.keep_checkpoint_max)
     time_cb = TimeMonitor(data_size=batch_num)
     ckpt_save_dir = os.path.join(config.ckpt_save_dir, str(rank))
     ckpoint_cb = ModelCheckpoint(prefix="train_tinydarknet_" + config.dataset_name, directory=ckpt_save_dir,

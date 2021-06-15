@@ -60,8 +60,8 @@ Dataset used can refer to [paper](<https://ieeexplore.ieee.org/abstract/document
 
 # [Environment Requirements](#contents)
 
-- Hardware（Ascend/CPU）
-    - Prepare hardware environment with Ascend or GPU processor.
+- Hardware（Ascend/GPU/CPU）
+    - Prepare hardware environment with Ascend/GPU/CPU processor.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information,please check the resources below：
@@ -158,6 +158,7 @@ For more details, please refer the specify script.
     ├── scripts
         ├── run_standalone_train.sh     // shell script for single on Ascend
         ├── run_distribute_train.sh     // shell script for distributed on Ascend
+        ├── run_train_cpu.sh            // shell script for distributed on CPU
         ├── run_eval.sh                 // shell script for evaluation on Ascend
         ├── run_infer_310.sh            // shell script for inference on Ascend310
     ├── src
@@ -192,7 +193,7 @@ Parameters for both training and evaluation can be set in `imagenet_config.yaml`
   ```python
   pre_trained: False      # whether training based on the pre-trained model
   num_classes: 1000       # the number of classes in the dataset
-  lr_init: 0.1            # initial learning rate
+  lr_init: 0.01           # initial learning rate
   batch_size: 128         # training batch_size
   epoch_size: 500         # total training epoch
   momentum: 0.9           # momentum
@@ -248,6 +249,14 @@ For more configuration details, please refer the script `imagenet_config.yaml`.
 
   The model checkpoint file will be saved in the current folder.
   <!-- The model checkpoint will be saved in the current directory.  -->
+
+- running on CPU
+
+  ```python
+  bash scripts/run_train_cpu.sh [TRAIN_DATA_DIR] [cifar10|imagenet]
+  ```
+
+  
 
 ### [Distributed Training](#contents)
 
