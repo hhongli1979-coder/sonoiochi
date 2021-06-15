@@ -57,6 +57,18 @@ finetune_eval_distrubute = ed({
     "batch_size": 1,
     "rank_size": 2,
     "vocab_size": 30000,
+    'seq_length': 696,
+    "hidden_size": 2560,
+    "num_hidden_layers": 32,
+    "num_attention_heads": 32
+})
+
+finetune_test_distrubute = ed({
+    "dp": 1,
+    "mp": 2,
+    "batch_size": 1,
+    "rank_size": 2,
+    "vocab_size": 30000,
     'seq_length': 666,
     "hidden_size": 2560,
     "num_hidden_layers": 32,
