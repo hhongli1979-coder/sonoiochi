@@ -35,7 +35,6 @@ enum TypeId : int {
   kMetaTypeNone,
   kMetaTypeNull,
   kMetaTypeEllipsis,
-  kMetaTypeInit,
   kMetaTypeEnd,
   //
   // Object types

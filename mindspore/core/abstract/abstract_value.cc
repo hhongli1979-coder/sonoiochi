@@ -1044,26 +1044,7 @@ std::string AbstractTimeOut::ToString() const {
          << "(Value: Null)";
   return buffer.str();
 }
-bool AbstractInit::operator==(const AbstractInit &) const { return true; }
 
-bool AbstractInit::operator==(const AbstractBase &other) const {
-  if (&other == this) {
-    return true;
-  }
-  if (other.isa<AbstractInit>()) {
-    auto other_none = static_cast<const AbstractInit *>(&other);
-    return *this == *other_none;
-  } else {
-    return false;
-  }
-}
-
-std::string AbstractInit::ToString() const {
-  std::ostringstream buffer;
-  buffer << "AbstractInit "
-         << "(Value: Null)";
-  return buffer.str();
-}
 bool AbstractEllipsis::operator==(const AbstractEllipsis &) const { return true; }
 
 bool AbstractEllipsis::operator==(const AbstractBase &other) const {

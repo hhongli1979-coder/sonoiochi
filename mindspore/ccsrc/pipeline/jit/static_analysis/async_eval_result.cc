@@ -203,19 +203,6 @@ EvalResultPtr AnalysisResultCacheMgr::GetSwitchValue(const AnfNodeConfigPtr &con
   AsyncEvalResultPtr async_eval_result = switch_cache_.get(conf);
   // Conf has been visited and set value.
   if (async_eval_result != nullptr) {
-    auto tryResult = async_eval_result->TryGetResult(1);
-    // has been inited,but not set value.
-    if (tryResult == nullptr) {
-      // Not ready...
-      MS_LOG(DEBUG) << "graph_: " << AnalysisResultCacheMgr::GetThreadid() << ":GetData()->"
-                    << AnalysisResultCacheMgr::GetThreadid() << ": " << conf->context()->func_graph()->ToString()
-                    << "()";
-      // notify spawn thread . It will be blocked.
-      auto initAbs = std::make_shared<EvalResult>(std::make_shared<AbstractInit>(), nullptr);
-      NotifyAsyncCaller(initAbs);
-      MS_LOG(DEBUG) << "INFER: Recursive function " << conf->ToString() << "----trigger----"
-                    << (local_caller_NodeConf ? local_caller_NodeConf->ToString() : "");
-    }
     // Maybe blocked for waiting. AsyncEvalResult maybe null, if time out.
     auto result = async_eval_result->GetResult();
     if (result == nullptr) {
