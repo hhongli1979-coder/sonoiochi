@@ -725,7 +725,7 @@ EvalResultPtr ExecEvaluetor(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigP
     }
     auto abstractErrPtr = std::make_shared<AbstractError>(std::make_shared<StringImm>(oss.str()), out_conf->node());
     async_result_main->JoinResult(std::make_shared<EvalResult>(abstractErrPtr, nullptr));
-    StaticAnalysisException::Instance().SetAndRethrowException();
+    StaticAnalysisException::Instance().SetException();
   }
   return result;
 }
@@ -774,6 +774,9 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
   if (branchResult == nullptr || branchResult->isa<AbstractTimeOut>()) {
     MS_BEGINTRACE() << "async : wait for one of async timeout  " << out_conf->ToString();
     MS_LOG(EXCEPTION) << "async " << out_conf->ToString() << "is time out.";
+  }
+  if (branchResult->isa<AbstractError>()) {
+    MS_LOG(EXCEPTION) << "async " << out_conf->node()->ToString() << " threw exception.";
   }
 
   MS_BEGINTRACE() << "async :[XXX01] first finish result = " << branchResult->abstract()->ToString() << "  "
