@@ -1069,6 +1069,8 @@ void GraphScheduler::LinkDataArrowForInternalParameter(const AnfNodePtr &interna
   MS_EXCEPTION_IF_NULL(to_actor);
 
   // Parameter ---> front node ---> actor.
+  MS_LOG(ERROR) < "hello boy ********************************** intrenel parameter:"
+                    << AnfAlgo::GetNodeDebugString(internal_parameter);
   auto front_node_with_index = graph->GetFrontNodeByInternalParameter(internal_parameter);
   MS_EXCEPTION_IF_NULL(front_node_with_index.first);
   const auto &front_output_with_index =
