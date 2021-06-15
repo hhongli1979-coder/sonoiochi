@@ -496,6 +496,7 @@ int LiteSession::CompileGraph(Model *model) {
 #else
   Scheduler scheduler(context_, model, &tensors_, is_train_session_, delegate_);
 #endif
+  scheduler.SetupSchedulerCb(std::move(sched_cb_));
   ret = scheduler.Schedule(&kernels_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Schedule kernels failed: " << ret;
@@ -549,6 +550,9 @@ int LiteSession::CompileGraph(Model *model) {
     FreePackOpWeight(kernels_);
   }
   is_running_.store(false);
+  if (delegate_ != nullptr) {
+    delegate_->build_hook_(delegate_);
+  }
   return RET_OK;
 }
 
@@ -612,6 +616,9 @@ int LiteSession::RunGraph(const KernelCallBack &before, const KernelCallBack &af
     MS_LOG(ERROR) << "RunGraph failed : " << ret;
   }
   is_running_.store(false);
+  if (delegate_ != nullptr) {
+    delegate_->run_hook_(delegate_);
+  }
   return ret;
 }
 
@@ -673,7 +680,7 @@ int LiteSession::Init(const Context *context) {
     return ret;
   }
   CpuBindMode cpu_bind_mode = this->context_->device_list_.front().device_info_.cpu_device_info_.cpu_bind_mode_;
-  InterThreadPool *thread_pool = this->context_->thread_pool_;
+  ActorThreadPool *thread_pool = this->context_->thread_pool_;
   if (thread_pool == nullptr) {
     MS_LOG(ERROR) << "thread pool is nullptr";
     is_running_.store(false);
@@ -689,6 +696,9 @@ int LiteSession::Init(const Context *context) {
   }
 
   is_running_.store(false);
+  if (delegate_ != nullptr) {
+    delegate_->init_hook_(delegate_);
+  }
   return RET_OK;
 }
 
