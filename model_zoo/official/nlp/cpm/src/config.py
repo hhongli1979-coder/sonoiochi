@@ -51,6 +51,18 @@ config_zero_shot_infer_four = ed({
     "num_attention_heads": 32
 })
 
+finetune_eval_single = ed({
+    "dp": 1,
+    "mp": 1,
+    "batch_size": 1,
+    "rank_size": 1,
+    "vocab_size": 30000,
+    'seq_length': 666,
+    "hidden_size": 2560,
+    "num_hidden_layers": 32,
+    "num_attention_heads": 32
+})
+
 finetune_eval_distrubute = ed({
     "dp": 1,
     "mp": 2,
