@@ -41,7 +41,14 @@ void FetchWeightbyHostParameter(const AnfNodePtr &node, std::vector<AnfNodePtr> 
 }
 
 bool CheckValidFuncGraphInput(const AnfNodePtr &node) {
-  return (!IsPersistentDeviceTensor(node)) && (!HasAbstractMonad(node));
+  if (HasAbstractMonad(node)) {
+    return false;
+  } else if (node->isa<ValueNode>()) {
+    return true;
+  } else if (node->isa<Parameter>()) {
+    return !AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>());
+  }
+  return false;
 }
 
 // Get the funcgraph in partial node.
