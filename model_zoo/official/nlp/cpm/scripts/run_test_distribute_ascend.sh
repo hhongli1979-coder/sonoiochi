@@ -28,12 +28,20 @@ get_real_path(){
   fi
 }
 
-DATASET=$(get_real_path $1)
-echo $DATASET
-LABEL=$(get_real_path $2)
-MODEL_CKPT=$(get_real_path $3)
-CKPT_NUMBER=$4
-RANK_TABLE_PATH=$(get_real_path $5)
+DEV_DATASET=$(get_real_path $1)
+echo $DEV_DATASET
+DEV_LABEL=$(get_real_path $2)
+echo $DEV_LABEL
+TEST_DATASET=$(get_real_path $3)
+echo $TEST_DATASET
+TEST_LABEL=$(get_real_path $4)
+echo $TEST_LABEL
+MODEL_CKPT=$(get_real_path $5)
+echo $MODEL_CKPT
+CKPT_NUMBER=$6
+echo $CKPT_NUMBER
+RANK_TABLE_PATH=$(get_real_path $7)
+echo $RANK_TABLE_PATH
 
 current_exec_path=$(pwd)
 echo ${current_exec_path}
@@ -55,7 +63,11 @@ do
     export DEVICE_ID=$i
     echo "start eval for rank $RANK_ID, device $DEVICE_ID"
     env > env.log
-    python ../../test.py  --dataset $DATASET --data_path $LABEL --ckpt_path $MODEL_CKPT  --ckpt_partition $CKPT_NUMBER --distribute True --has_train_strategy True> log_cpm.log 2>&1 &
+    python ../../test.py  --dev_dataset $DEV_DATASET --dev_data_path $DEV_LABEL \
+       --test_dataset $TEST_DATASET --test_data_path $TEST_LABEL \
+       --ckpt_path $MODEL_CKPT  --ckpt_partition $CKPT_NUMBER \
+       --distribute True --has_train_strategy True> log_cpm.log 2>&1 &
+    
     cd ${current_exec_path}
 done
 cd ${current_exec_path}
