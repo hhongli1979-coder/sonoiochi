@@ -32,7 +32,7 @@ from .default_config import __device_target__, __package_name__
 
 __all__ = ['GRAPH_MODE', 'PYNATIVE_MODE', 'set_context', 'get_context', 'set_auto_parallel_context',
            'get_auto_parallel_context', 'reset_auto_parallel_context', 'ParallelMode', 'set_ps_context',
-           'get_ps_context', 'reset_ps_context']
+           'get_ps_context', 'reset_ps_context', 'set_fl_context', 'get_fl_context']
 
 GRAPH_MODE = 0
 PYNATIVE_MODE = 1
@@ -147,7 +147,7 @@ class _Context:
 
     def __init__(self):
         self._thread_local_info = _ThreadLocalInfo()
-        self._context_switches = _ContextSwitchInfo(True)
+        self._context_switches = _ContextSwitchInfo(False)
         self._context_handle = MSContext.get_instance()
 
     def __new__(cls, *args, **kwargs):
@@ -522,7 +522,7 @@ def set_context(**kwargs):
     Context should be configured before running your program. If there is no configuration,
     it will automatic acquisition according to device target by default. GRAPH_MODE or
     PYNATIVE_MODE can be set by `mode` attribute and both modes support all backends, default
-    mode is PYNATIVE_MODE.
+    mode is GRAPH_MODE.
 
     When the `save_graphs` attribute is set to True, attribute of `save_graphs_path` is used to set the
     intermediate compilation graph storage path. By default, the graphs are saved in the current directory.
@@ -532,7 +532,7 @@ def set_context(**kwargs):
     Note:
         Attribute name is required for setting attributes.
         The mode is not recommended to be changed after net was initialized because the implementations of some
-        operations are different in graph mode and pynative mode. Default: PYNATIVE_MODE.
+        operations are different in graph mode and pynative mode. Default: GRAPH_MODE.
 
     Some configurations are device specific, see the below table for details:
 
@@ -555,7 +555,7 @@ def set_context(**kwargs):
     ===========================  ===========================  =================
 
     Args:
-        mode (int): Running in GRAPH_MODE(0) or PYNATIVE_MODE(1). Default: PYNATIVE_MODE(1).
+        mode (int): Running in GRAPH_MODE(0) or PYNATIVE_MODE(1). Default: GRAPH_MODE(0).
         precompile_only (bool): Whether to only precompile the network. If set, the network will only be compiled and
              not executed. Default: False.
         device_target (str): The target device to run, support "Ascend", "GPU", and "CPU".
@@ -574,9 +574,11 @@ def set_context(**kwargs):
         graph_kernel_flags (str): Optimization options of graph kernel fusion. Experienced user only.
              For example, `context.set_context(graph_kernel_flags="--opt_level=2 --dump_as_text")`.
              Some general options:
+
               - opt_level: optimization level between 0 and 3. Default: 2. Graph kernel fusion can be enabled
                            equivalently by setting opt_level greater than 0.
               - dump_as_text: dump detail info as text files. Default: false.
+
              More options can be referred from the implementation code.
              These options can also be set by environment variable `MS_GRAPH_KERNEL_FLAGS`, without modifying
              network source code. For example, `export MS_GRAPH_KERNEL_FLAGS="--opt_level=2 --dump_as_text"`.
@@ -795,9 +797,8 @@ def get_ps_context(attr_key):
     Get parameter server training mode context attribute value according to the key.
 
     Args:
-        attr_key (str): The key of the attribute.
-
-        - "enable_ps": Whether to enable parameter server training mode.
+        attr_key (str): The key of the attribute:
+            - enable_ps (bool): Whether to enable parameter server training mode.
 
     Returns:
         Returns attribute value according to the key.
@@ -862,7 +863,7 @@ def get_fl_context(attr_key):
 
     Args:
         attr_key (str): The key of the attribute.
-                        Please refer to `set_fl_context`'s parameters to decide which key should passed.
+                        Please refer to `set_fl_context`'s parameters to decide what key should be passed.
 
     Returns:
         Returns attribute value according to the key.

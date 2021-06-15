@@ -12,35 +12,28 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""config"""
+"""
+network config setting, will be used in train.py and eval.py
+"""
 from easydict import EasyDict as ed
-
-config = ed({
-    "image_size": '224,224',
-    "num_classes": 1000,
-
-    "lr": 0.4,
-    "lr_scheduler": 'cosine_annealing',
-    "lr_epochs": '30,60,90,120',
-    "lr_gamma": 0.1,
-    "eta_min": 0,
-    "T_max": 150,
-    "max_epoch": 150,
-    "warmup_epochs": 1,
-
-    "weight_decay": 0.0001,
-    "momentum": 0.9,
-    "is_dynamic_loss_scale": 0,
+# config for se-resnet50, imagenet2012
+config2 = ed({
+    "class_num": 1001,
+    "batch_size": 256,
     "loss_scale": 1024,
-    "label_smooth": 1,
+    "momentum": 0.9,
+    "weight_decay": 1e-4,
+    "epoch_size": 90,
+    "pretrain_epoch_size": 0,
+    "save_checkpoint": True,
+    "save_checkpoint_epochs": 5,
+    "keep_checkpoint_max": 10,
+    "save_checkpoint_path": "./",
+    "warmup_epochs": 0,
+    "lr_decay_mode": "linear",
+    "use_label_smooth": True,
     "label_smooth_factor": 0.1,
-
-    "ckpt_interval": 5,
-    "ckpt_save_max": 5,
-    "ckpt_path": 'outputs/',
-    "is_save_on_master": 1,
-
-    # this two parameter is used for mindspore distributed configuration
-    "rank": 0,
-    "group_size": 1
+    "lr_init": 0,
+    "lr_max": 0.8,
+    "lr_end": 0.0
 })

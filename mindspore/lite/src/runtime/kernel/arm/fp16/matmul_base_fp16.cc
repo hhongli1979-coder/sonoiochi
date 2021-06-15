@@ -63,7 +63,6 @@ void MatmulBaseFP16CPUKernel::FreeResizeBufB() {
 void MatmulBaseFP16CPUKernel::InitParameter() {
   params_->a_const_ = (in_tensors_[0]->data_c() != nullptr);
   params_->b_const_ = (in_tensors_[1]->data_c() != nullptr);
-  return;
 }
 
 int MatmulBaseFP16CPUKernel::InitBias() {
@@ -82,6 +81,7 @@ int MatmulBaseFP16CPUKernel::InitBias() {
       MS_LOG(ERROR) << "Matmul fp16 only support fp16 weight";
       return RET_ERROR;
     } else if (bias_tensor->data_type() == kNumberTypeFloat16) {
+      MS_ASSERT(bias_tensor->data_c() != nullptr);
       memcpy(bias_ptr_, bias_tensor->data_c(), bias_tensor->ElementsNum() * sizeof(float16_t));
     } else {
       MS_LOG(ERROR) << "Unsupported bias data type : " << bias_tensor->data_type();
@@ -118,7 +118,6 @@ void MatmulBaseFP16CPUKernel::ResizeParameter() {
     params_->row_align_ = UP_ROUND(params_->row_, row_tile_);
     params_->col_align_ = UP_ROUND(params_->col_, C8NUM);
   }
-  return;
 }
 
 int MatmulBaseFP16CPUKernel::InitBufferA() {
@@ -271,13 +270,13 @@ int MatmulBaseFP16CPUKernel::RunImpl(int task_id) {
 int MatmulBaseFP16CPUKernel::Run() {
   auto c_ptr = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
 
-  if ((params_->a_const_ == false) || is_repack()) {
+  if ((params_->a_const_ == false) || IsRepack()) {
     if (RET_OK != InitBufferA()) {
       return RET_ERROR;
     }
     InitMatrixA(in_tensors_.at(0)->data_c());
   }
-  if ((params_->b_const_ == false) || is_repack()) {
+  if ((params_->b_const_ == false) || IsRepack()) {
     if (RET_OK != InitBufferB()) {
       FreeResizeBufA();
       return RET_ERROR;

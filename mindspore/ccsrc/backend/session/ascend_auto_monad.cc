@@ -90,6 +90,10 @@ void DumpExecuteOrder(NotNull<KernelGraphPtr> kg) {
   }
   std::string filename = "ascend_execute_order_" + std::to_string(kg->graph_id()) + ".dat";
   auto filepath = pipeline::GetSaveGraphsPathName(filename);
+  if (filepath.size() >= PATH_MAX) {
+    MS_LOG(ERROR) << "File path: " << filepath << " is too long.";
+    return;
+  }
   char real_path[PATH_MAX] = {0};
 #if defined(_WIN32) || defined(_WIN64)
   if (_fullpath(filepath, filename.c_str(), PATH_MAX) == nullptr) {
@@ -1723,9 +1727,13 @@ class ExecuteOrderGenerator {
         (void)refed_parameters.insert(validate_ref_parameter(std::get<1>(iter->second)));
       }
     }
-    // Search all nodes for parameter write assigns.
+    // Search all refnodes for parameter write assigns.
     for (auto &item : search_list) {
       auto &node = item.first;
+      if (ref_multimap.find(node) == ref_multimap.end()) {
+        // if node is not refnode which cannot write param, skip it.
+        continue;
+      }
       for (auto &in : node->inputs()) {
         auto visit_node = AnfAlgo::VisitKernelWithReturnType(in, 0).first;
         visit_node = validate_ref_parameter(visit_node);

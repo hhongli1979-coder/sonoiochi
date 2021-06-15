@@ -16,7 +16,6 @@
 
 #include <string.h>
 #include <math.h>
-#include <stdio.h>
 #include "nnacl/fp32/arithmetic_self_fp32.h"
 
 // abs:
@@ -68,7 +67,7 @@ int ElementSqrt(const float *input, float *output, const int element_size) {
 // rsqrt
 int ElementRsqrt(const float *input, float *output, const int element_size) {
   for (int i = 0; i < element_size; i++) {
-    if (input[i] <= 0) {
+    if (input[i] < 0) {
       return NNACL_ERRCODE_RSQRT_NEGATIVE;
     }
     output[i] = 1.f / sqrtf(input[i]);

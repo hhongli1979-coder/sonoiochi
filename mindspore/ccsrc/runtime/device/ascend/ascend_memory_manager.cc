@@ -108,14 +108,14 @@ uint8_t *AscendMemoryManager::MallocStaticMem(size_t size, bool communication_me
     align_size = GetCommonAlignSize(size);
   }
 
-  if (ProfilingManager::GetInstance().IsProfiling() && graph_id != kInvalidGraphId) {
+  if (MemoryProfiling::GetInstance().IsMemoryProfilingEnable() && graph_id != kInvalidGraphId) {
     auto node = MemoryProfiling::GetInstance().GetGraphMemoryNode(graph_id);
     if (node == nullptr) {
       node = MemoryProfiling::GetInstance().AddGraphMemoryNode(graph_id);
       MS_LOG(INFO) << "Add graph memory node for static memory profiling, graph id is " << graph_id;
     }
 
-    node->AddStaticMemorySize(align_size);
+    node->AddStaticMemorySize(SizeToUint(align_size));
   }
 
   if (communication_mem) {
@@ -159,7 +159,7 @@ uint8_t *AscendMemoryManager::MallocDynamicMem(size_t size, bool communication_m
 
 void AscendMemoryManager::MallocSomasDynamicMem(const session::KernelGraph *graph) {
   MemoryManager::MallocSomasDynamicMem(graph);
-  if (ProfilingManager::GetInstance().IsProfiling()) {
+  if (MemoryProfiling::GetInstance().IsMemoryProfilingEnable()) {
     somas_reuse_util_ptr_->ConvertToProfilingNode(graph->graph_id());
   }
 }

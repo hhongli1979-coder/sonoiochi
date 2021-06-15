@@ -2078,7 +2078,7 @@ class Conv2DTranspose(Conv2DBackpropInput):
                                               pad_list, mode, stride, dilation, group, data_format)
 
 
-class BiasAdd(PrimitiveWithCheck):
+class BiasAdd(Primitive):
     r"""
     Returns sum of input and bias tensor.
 
@@ -2123,19 +2123,6 @@ class BiasAdd(PrimitiveWithCheck):
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError("NHWC format only support in GPU target.")
         self.add_prim_attr('data_format', self.format)
-
-    def check_shape(self, x_shape, b_shape):
-        validator.check_int_range(len(x_shape), 2, 5, Rel.INC_BOTH, "x rank", self.name)
-        if self.format == "NCDHW" and (len(x_shape) != 5 or context.get_context("device_target") != "Ascend"):
-            raise ValueError("NCDHW format only support 5-dims input in Ascend target.")
-        validator.check_equal_int(len(b_shape), 1, "bias rank", self.name)
-        x_channel = x_shape[-1] if self.format == "NHWC" else x_shape[1]
-        if np.all(np.array(x_shape) != -1):
-            validator.check("b_shape[0]", b_shape[0], "x_channel", x_channel, Rel.EQ, self.name)
-
-    def check_dtype(self, x_type, b_type):
-        args = {"input_x": x_type, "bias": b_type}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
 
 
 class TopK(PrimitiveWithInfer):
@@ -5857,9 +5844,9 @@ class ApplyProximalAdagrad(PrimitiveWithInfer):
         >>> print(output)
         (Tensor(shape=[2, 2], dtype=Float32, value=
         [[ 5.96388459e-01,  3.92964751e-01],
-         [ 9.78178233e-02,  4.952815793e-01]]), Tensor(shape=[2, 2], dtype=Float32, value=
-        [[ 6.90000057e-01,  9.900000010e-01],
-         [ 2.10000008e-01,  1.240000001e+00]]))
+         [ 9.78178233e-02,  4.92815793e-01]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 6.90000057e-01,  9.90000010e-01],
+         [ 2.10000008e-01,  1.24000001e+00]]))
     """
 
     __mindspore_signature__ = (
@@ -6893,8 +6880,6 @@ class Dropout(PrimitiveWithCheck):
         >>> output, mask = dropout(x)
         >>> print(output)
         [0. 32. 0. 0.]
-        >>> print(mask)
-        [0. 1. 0. 0.]
     """
 
     @prim_attr_register
@@ -7683,7 +7668,7 @@ class AvgPool3D(Primitive):
     3D Average pooling operation.
 
     Applies a 3D average pooling over an input Tensor which can be regarded as a composition of 3D input planes.
-    Typically the input is of shape :math:`(N_{in}, C_{in}, D_{in}, H_{in}, W_{in})`, AvgPool3D outputs
+    Typically the input is of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`, AvgPool3D outputs
     regional average in the :math:`(D_{in}, H_{in}, W_{in})`-dimension. Given kernel size
     :math:`ks = (d_{ker}, h_{ker}, w_{ker})` and stride :math:`s = (s_0, s_1, s_2)`, the operation is as follows.
 
@@ -7698,7 +7683,7 @@ class AvgPool3D(Primitive):
             of three int numbers that represent depth, height and width respectively. Default: 1.
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the depth, height and width of movement are both strides, or a tuple of three int numbers that
-            represent height and width of movement respectively. Default: 1.
+            represent depth, height and width of movement respectively. Default: 1.
         pad_mode (str): The optional value for pad mode, is "same", "valid", "pad", not case sensitive.
             Default: "valid".
 
@@ -7708,7 +7693,7 @@ class AvgPool3D(Primitive):
               Otherwise, the last extra padding will be done from the tail, bottom and the right side.
               If this mode is set, `pad` must be 0.
 
-            - valid: Adopts the way of discarding. The possible largest height and width of output
+            - valid: Adopts the way of discarding. The possible largest depth, height and width of output
               will be returned without padding. Extra pixels will be discarded. If this mode is set, `pad`
               must be 0.
 
@@ -7725,7 +7710,7 @@ class AvgPool3D(Primitive):
         data_format (str) : The optional value for data format. Currently only support 'NCDHW'. Default: 'NCDHW'.
 
     Inputs:
-        - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, D_{out}, H_{in}, W_{in})`.
+        - **input** (Tensor) - Tensor of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`.
           Currently support float16 and float32 data type.
 
     Outputs:

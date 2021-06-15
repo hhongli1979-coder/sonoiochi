@@ -66,7 +66,7 @@ int ConvolutionWinogradFP16CPUKernel::InitWeightBias() {
     MS_LOG(ERROR) << "get matrix g from CookToomFilter failed.";
     return ret;
   }
-  void *weight_origin_tmp = is_trainable() ? weight_tensor->data_c() : origin_weight_;
+  void *weight_origin_tmp = IsTrainable() ? weight_tensor->data_c() : origin_weight_;
   ret = WinogradFilterTransformFp16(reinterpret_cast<float16_t *>(weight_origin_tmp), matrix_g, matrix_gt, col_tile_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "winograd filter transform failed.";
@@ -84,7 +84,7 @@ int ConvolutionWinogradFP16CPUKernel::InitWeightBias() {
   memset(bias_data_, 0, oc_block_num * col_tile_ * sizeof(float16_t));
   if (in_tensors_.size() == kInputSize2) {
     auto bias_tensor = in_tensors_.at(kBiasIndex);
-    void *bias_origin_tmp = is_trainable() ? bias_tensor->data_c() : origin_bias_;
+    void *bias_origin_tmp = IsTrainable() ? bias_tensor->data_c() : origin_bias_;
     memcpy(bias_data_, bias_origin_tmp, out_channel * sizeof(float16_t));
   }
   return RET_OK;
@@ -162,11 +162,16 @@ int ConvolutionWinogradFP16CPUKernel::Init() {
   return RET_OK;
 }
 
-void ConvolutionWinogradFP16CPUKernel::AdjustNumberOfThread() {
+int ConvolutionWinogradFP16CPUKernel::AdjustNumberOfThread() {
   auto out_tensor = out_tensors_.front();
   int cal_plane = UP_DIV(out_tensor->Height(), output_unit_) * UP_DIV(out_tensor->Width(), output_unit_);
   thread_count_ = MSMIN(op_parameter_->thread_num_, UP_DIV(cal_plane, C8NUM));
+  if (thread_count_ <= 0) {
+    MS_LOG(ERROR) << "thread_count_ must be greater than 0!";
+    return RET_ERROR;
+  }
   conv_param_->thread_num_ = thread_count_;
+  return RET_OK;
 }
 
 int ConvolutionWinogradFP16CPUKernel::ReSize() {
@@ -178,20 +183,26 @@ int ConvolutionWinogradFP16CPUKernel::ReSize() {
   ret = ConvolutionBaseCPUKernel::Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvolutionBase init failed.";
-    return RET_ERROR;
+    return ret;
   }
   ret = ConfigInputOutput();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConfigInputOutput failed.";
-    return RET_ERROR;
+    return ret;
   }
-  AdjustNumberOfThread();
+  ret = AdjustNumberOfThread();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "AdjustNumberOfThread failed.";
+    return ret;
+  }
   return RET_OK;
 }
 
 int ConvolutionWinogradFP16CPUKernel::RunImpl(int task_id) {
   auto input_ptr = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data_c());
   auto output_ptr = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
+  MS_ASSERT(input_ptr != nullptr);
+  MS_ASSERT(output_ptr != nullptr);
   if (input_ptr == nullptr || output_ptr == nullptr) {
     MS_LOG(ERROR) << "Convolution Winograd Fp16 get null tensor data!";
     return RET_ERROR;
@@ -218,7 +229,7 @@ int ConvolutionWinogradFP16CPUKernel::Run() {
     FreeTmpBuffer();
     return RET_ERROR;
   }
-  if (is_trainable() && (IsTrain() || is_repack())) {
+  if (IsTrainable() && (IsTrain() || IsRepack())) {
     ret = InitWeightBias();
     if (ret != 0) {
       MS_LOG(ERROR) << "ConvolutionWinogradFP16 repack weight failure";
@@ -236,7 +247,7 @@ int ConvolutionWinogradFP16CPUKernel::Run() {
 }
 
 int ConvolutionWinogradFP16CPUKernel::Eval() {
-  if (is_trainable()) {
+  if (IsTrainable()) {
     is_repack_ = true;
   }
   return InnerKernel::Eval();
