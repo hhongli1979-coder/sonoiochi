@@ -377,7 +377,7 @@ The finetune performance and accuracy of single machine and 8 cards are as follo
 | Number of parallel models | 2                                                   |
 | Optimizer              | Adam                                              |
 | Accuracy                 | 80.4%                                            |
-| Speed                   | 2581ms/step (8pcs)                                 |
+| Speed                   | 1683ms/step (8pcs)                                 |
 | Loss                   | 0.02                                            |
 | Params (M)               | 2597.1                                            |
 | Checkpoint for inference   | 76G （.ckpt file）                                            |
