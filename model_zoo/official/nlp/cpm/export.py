@@ -17,6 +17,7 @@
 import os
 import ast
 import argparse
+from easydict import EasyDict as ed
 import json
 import numpy as np
 
@@ -27,7 +28,6 @@ import mindspore.common.dtype as mstype
 from mindspore.context import ParallelMode
 from mindspore.train.serialization import load_checkpoint, load_param_into_net, export
 
-from src.config import finetune_eval_single
 from eval import CPM_LAYER, create_ckpt_file_list
 
 
@@ -44,6 +44,18 @@ context.set_context(mode=context.GRAPH_MODE,
                     save_graphs=False,
                     device_target="Ascend")
 
+
+finetune_eval_single = ed({
+    "dp": 1,
+    "mp": 1,
+    "batch_size": 1,
+    "rank_size": 1,
+    "vocab_size": 30000,
+    'seq_length': 666,
+    "hidden_size": 2560,
+    "num_hidden_layers": 2,
+    "num_attention_heads": 32
+})
 
 if __name__ == '__main__':
     config_eval = finetune_eval_single
