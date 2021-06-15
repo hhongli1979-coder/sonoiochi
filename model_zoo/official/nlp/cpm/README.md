@@ -252,7 +252,7 @@ After reasoning, the accuracy rate will be generated. Please refer to the`zero-s
 
 ## Finetune
 
-上述预训练模型除了可以进行zero-shot推理外，还可以进行Finetune训练。
+In addition to zero shot reasoning, the pre training model can also be trained by finetune.
 
 ### Dataset Preparation
 
@@ -279,8 +279,8 @@ The template is defined and implemented in `process_sample` function of the `pre
 ```[python]
 [
     {
-        "sent": [8, 15, ....], # 经过 bpe 分词之后 token 对应的 id
-        "truth": 3 # 正确答案成语的编号（0~9之间的整数）
+        "sent": [8, 15, ....], # The ID corresponding to the token after BPE segmentation.
+        "truth": 3 # The number of the correct answer idiom (an integer between 0 and 9).
     }
     ...
 ]
@@ -354,7 +354,7 @@ The inference performance and accuracy of zero-shot single machine and dual card
 
 | Parameters                    | Ascend                   |
 | -------------------------- | --------------------------- |
-| Resource                    |Ascend 910；CPU 2.60GHz，192核；内存 755GB；OS Euler2.8 |
+| Resource                    |Ascend 910；CPU 2.60GHz，192 cores；Memory 755GB；OS Euler2.8 |
 | MindSpore Version           | 1.3.0                       |
 | Dataset                     | ChID            |
 | Number of parallel models  | 2                           |
@@ -369,7 +369,7 @@ The finetune performance and accuracy of single machine and 8 cards are as follo
 
 | Parameters                | Ascend                                                    |
 | -------------------------- | -------------------------------------------------------------- |
-| Resource                   |Ascend 910；CPU 2.60GHz，192核；内存 755GB；OS Euler2.8 |
+| Resource                   |Ascend 910；CPU 2.60GHz，192 cores；Memory 755GB；OS Euler2.8 |
 | uploaded Date               | 2021-06-07                                               |
 | MindSpore Version          | 1.3.0                                                 |
 | Dataset                 | ChID                                              |
@@ -387,7 +387,7 @@ The finetune performance and accuracy of 4 machines and 32 cards are as follows:
 
 | Parameters                | Ascend                                                    |
 | -------------------------- | -------------------------------------------------------------- |
-| Resource                   |Ascend 910；CPU 2.60GHz，192核；Memory 755GB；OS Euler2.8 |
+| Resource                   |Ascend 910；CPU 2.60GHz，192 cores；Memory 755GB；OS Euler2.8 |
 | uploaded Date              | 2021-06-07                                   |
 | MindSpore Version          | 1.3.0                                                      |
 | Dataset                 | ChID                                              |
