@@ -94,7 +94,7 @@ if __name__ == '__main__':
     print("++++ The accuracy of each checkpoint on the validation dataset is:", result_dev)
     print("++++ Then we take the model with the highest accuracy on the validation dataset to predict on the test dataset.")
     
-    index_max_dev = result_dev.index(max(result_dev))
+    index_max_dev = result_dev.index(max(result_dev)) + 1
     ckpt_file_list_test = create_ckpt_file_list(args_eval, index_max_dev)
     args_eval.dataset = args_eval.test_dataset
     args_eval.data_path = args_eval.test_data_path
