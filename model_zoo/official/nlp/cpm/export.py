@@ -14,18 +14,14 @@
 # ============================================================================
 """export checkpoint file into air models"""
 
-import os
+
 import ast
-import argparse
 from easydict import EasyDict as ed
-import json
 import numpy as np
 
 from mindspore import context, load_distributed_checkpoint
-import mindspore.nn as nn
 from mindspore.common.tensor import Tensor
 import mindspore.common.dtype as mstype
-from mindspore.context import ParallelMode
 from mindspore.train.serialization import load_checkpoint, load_param_into_net, export
 
 from eval import CPM_LAYER, create_ckpt_file_list
