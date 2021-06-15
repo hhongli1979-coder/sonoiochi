@@ -48,7 +48,7 @@ bool CheckValidFuncGraphInput(const AnfNodePtr &node) {
   } else if (node->isa<Parameter>()) {
     return !AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>());
   }
-  return false;
+  return true;
 }
 
 // Get the funcgraph in partial node.
