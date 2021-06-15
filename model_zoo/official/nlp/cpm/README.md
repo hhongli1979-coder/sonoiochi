@@ -71,6 +71,10 @@ sh run_distribute_train_ascend_single_machine.sh /path/train.mindrecord /path/cp
 # run evaluation example
 cd scripts
 bash run_eval_distribute_ascend.sh /path/finetune_test.mindrecord /path/test.json /path/ckpt_dictionary/ 8 /path/rank_table_2p.json
+
+# Selects the best model on the dev dataset, and then tests the example on the test dataset
+cd scripts
+bash run_test_distribute_ascend.sh /path/finetune_dev.mindrecord /path/dev.json /path/finetune_test.mindrecord /path/test.json /path/ckpt_dictionary/ 8 /path/rank_table_2p.json
 ```
 
 # Script Description
@@ -82,11 +86,12 @@ bash run_eval_distribute_ascend.sh /path/finetune_test.mindrecord /path/test.jso
 └─CPM
   ├─README.md                                // Introduction of CPM model.
   ├─scripts
-    ├─run_zero-shot_inference_standalone_ascend.sh   // Shell script for standalone zero-shot on ascend.
-    ├─run_zero-shot_inference_distribute_ascend.sh   // Shell script for distributed zero-shot on ascend.
-    ├─run_distribute_train_ascend_single_machine.sh  // Shell script for distributed finetuning on ascend with single machine.
-    ├─run_distribute_train_ascend_multi_machine.sh   // Shell script for distributed finetuning on ascend with multi-machine.
-    └─run_eval_distribute_ascend.sh                  // Shell script for distributed evalitation on ascend.
+    ├─run_zero-shot_inference_standalone_ascend.sh    // Shell script for standalone zero-shot on ascend.
+    ├─run_zero-shot_inference_distribute_ascend.sh    // Shell script for distributed zero-shot on ascend.
+    ├─run_distribute_train_ascend_single_machine.sh   // Shell script for distributed finetune on ascend with single machine.
+    ├─run_distribute_train_ascend_multi_machine.sh    // Shell script for distributed finetune on ascend with multi-machine.
+    ├─run_test_distribute_ascend.sh                   // Shell script for distributed evaluation and test on ascend with multi-machine.
+    └─run_eval_distribute_ascend.sh                   // Shell script for distributed evaluation on ascend.
   ├─data_process
     ├─make_zero_shot_mindrecord.py           // Make dataset for zero-shot.
     ├─make_finetune_mindrecord.py            // Make dataset for finetune.
@@ -327,15 +332,17 @@ Mainly, `--Dataset_addr` is the address of the dataset, such as `/home/dataset/f
 
 ```bash
    cd scripts
-   bash run_eval_distribute_ascend.sh Test_MindRecord_addr   Test_json_addr   Model_addr   Model_patition_number   Rank_table_addr
+   bash run_test_distribute_ascend.sh Dev_MindRecord_addr  Dev_json_addr  Test_MindRecord_addr   Test_json_addr   Model_addr   Model_patition_number   Rank_table_addr
 ```
 
-Mainly, `Test_MindRecord_addr` is the address of the dataset, such as `/home/dataset/finetune_dataset/test.mindrecord`.
-        `Test_json_addr` is a JSON file after data preprocessing, such as `/home/dataset/finetune_dataset/test.json`.
+Mainly, `Test_MindRecord_addr` is the address of the test dataset, such as `/home/dataset/finetune_dataset/test.mindrecord`.
+        `Test_json_addr` is the test JSON file after data preprocessing, such as `/home/dataset/finetune_dataset/test.json`.
+        `Dev_MindRecord_addr` is the address of the dev dataset, such as `/home/dataset/finetune_dataset/dev.mindrecord`.
+        `Dev_json_addr` is the dev JSON file after data preprocessing, such as `/home/dataset/finetune_dataset/dev.json`.
         `Model_addr` is used to infer the partition model of the folder, such as `/home/finetune_model/`.
         `Model_patition_number`is the number of fragmentation models，excluding policy file`train_strategy.ckpt`. For example, after 8-card training, the number of partitioned models is 8.
         `Rank_table_addr` is a rank address for distributed evaluation, such as `/home/rank_table_2p.json`。
-After reasoning, the accuracy rate will be generated. Please refer to the `eval.py` for details.
+Select the model with the highest accuracy on the dev dataset, then infer on the test dataset, and finally generate the accuracy on the test set. For details, please refer to the `test.py` file.
 
 **Attention**: the dataset preprocessing methods of zero-shot and finetuene are different.
 
