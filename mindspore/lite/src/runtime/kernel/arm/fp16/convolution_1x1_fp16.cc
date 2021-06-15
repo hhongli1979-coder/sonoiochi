@@ -56,10 +56,18 @@ int Convolution1x1FP16CPUKernel::InitConv1x1Param() {
   if ((matmul_param_->row_ > (row_tile_ * op_parameter_->thread_num_)) && (matmul_param_->row_ > matmul_param_->col_)) {
     multi_thread_by_hw_ = true;
     thread_count_ = MSMIN(op_parameter_->thread_num_, UP_DIV(matmul_param_->row_, row_tile_));
+    if (thread_count_ <= 0) {
+      MS_LOG(ERROR) << "thread_count_ must be greater than 0!";
+      return RET_ERROR;
+    }
     thread_stride_ = UP_DIV(UP_DIV(matmul_param_->row_, row_tile_), thread_count_) * row_tile_;
   } else {
     multi_thread_by_hw_ = false;
     thread_count_ = MSMIN(op_parameter_->thread_num_, UP_DIV(matmul_param_->col_, col_tile_));
+    if (thread_count_ <= 0) {
+      MS_LOG(ERROR) << "thread_count_ must be greater than 0!";
+      return RET_ERROR;
+    }
     thread_stride_ = UP_DIV(UP_DIV(matmul_param_->col_, col_tile_), thread_count_) * col_tile_;
   }
 
@@ -82,24 +90,31 @@ int Convolution1x1FP16CPUKernel::InitWeightBias() {
   if (in_tensors_.size() == 3) {
     size_t size = UP_ROUND(output_channel, col_tile_) * sizeof(float16_t);
     size_t bias_size = output_channel * sizeof(float16_t);
-    bias_data_ = malloc(size);
     if (bias_data_ == nullptr) {
-      MS_LOG(ERROR) << "Conv1x1 Malloc bias_ptr_ error!";
-      return RET_ERROR;
+      bias_data_ = malloc(size);
+      if (bias_data_ == nullptr) {
+        MS_LOG(ERROR) << "Conv1x1 Malloc bias_ptr_ error!";
+        return RET_ERROR;
+      }
     }
-    memcpy(bias_data_, origin_bias_, output_channel * sizeof(float16_t));
+    void *bias_origin_tmp = IsTrainable() ? in_tensors_.at(2)->data_c() : origin_bias_;
+    memcpy(bias_data_, bias_origin_tmp, output_channel * sizeof(float16_t));
     memset(reinterpret_cast<char *>(bias_data_) + bias_size, 0, size - bias_size);
   }
 
   size_t size = input_channel * UP_ROUND(output_channel, col_tile_) * sizeof(float16_t);
   size_t down_size = input_channel * DOWN_DIV(output_channel, col_tile_) * col_tile_ * sizeof(float16_t);
-  weight_ptr_ = reinterpret_cast<float16_t *>(malloc(size));
   if (weight_ptr_ == nullptr) {
-    MS_LOG(ERROR) << "Conv1x1 Malloc weight_ptr_ error!";
-    return RET_ERROR;
+    weight_ptr_ = reinterpret_cast<float16_t *>(malloc(size));
+    if (weight_ptr_ == nullptr) {
+      MS_LOG(ERROR) << "Conv1x1 Malloc weight_ptr_ error!";
+      return RET_ERROR;
+    }
   }
+  void *weight_origin_tmp = IsTrainable() ? weight_tensor->data_c() : origin_weight_;
   memset(reinterpret_cast<char *>(weight_ptr_) + down_size, 0, size - down_size);
-  ColMajor2Row8MajorFp16(origin_weight_, weight_ptr_, input_channel, output_channel, true);
+  ColMajor2Row8MajorFp16(weight_origin_tmp, weight_ptr_, input_channel, output_channel, true);
+
   return RET_OK;
 }
 
@@ -212,6 +227,8 @@ static int Convolution1x1Fp16RunHw(void *cdata, int task_id, float lhs_scale, fl
 int Convolution1x1FP16CPUKernel::Run() {
   auto input_data = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data_c());
   auto output_data = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
+  MS_ASSERT(input_data != nullptr);
+  MS_ASSERT(output_data != nullptr);
   if (input_data == nullptr || output_data == nullptr) {
     MS_LOG(ERROR) << "Convolution1x1 Fp16 get null tensor data!";
     return RET_ERROR;
@@ -221,6 +238,15 @@ int Convolution1x1FP16CPUKernel::Run() {
   if (pack_input_ == nullptr) {
     MS_LOG(ERROR) << "Conv1x1 Malloc pack_input_ error!";
     return RET_MEMORY_FAILED;
+  }
+
+  if (IsTrainable() && (IsTrain() || IsRepack())) {
+    auto ret = InitWeightBias();
+    if (ret != 0) {
+      MS_LOG(ERROR) << "Convolution 1x1 fp16 repack weight failure";
+      return RET_ERROR;
+    }
+    is_repack_ = false;
   }
 
   for (int batch_index = 0; batch_index < conv_param_->input_batch_; batch_index++) {
@@ -253,9 +279,16 @@ int Convolution1x1FP16CPUKernel::Run() {
       return ret;
     }
   }
-
   ctx_->allocator->Free(pack_input_);
   pack_input_ = nullptr;
   return RET_OK;
 }
+
+int Convolution1x1FP16CPUKernel::Eval() {
+  if (IsTrainable()) {
+    is_repack_ = true;
+  }
+  return InnerKernel::Eval();
+}
+
 }  // namespace mindspore::kernel

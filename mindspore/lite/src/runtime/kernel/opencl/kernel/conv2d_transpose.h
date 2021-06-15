@@ -18,7 +18,6 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_CONV2D_TRANSPOSE_H_
 
 #include <vector>
-
 #include "src/inner_kernel.h"
 #include "nnacl/conv_parameter.h"
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
@@ -37,7 +36,6 @@ class Conv2dTransposeOpenCLKernel : public OpenCLKernel {
   int InitBias();
   void SetConstArgs() override;
   void SetGlobalLocal() override;
-  int InferShape() override;
   int StoreConstData() override;
 
  private:

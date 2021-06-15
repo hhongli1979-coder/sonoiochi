@@ -14,19 +14,20 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_CRYPTO_CRYPTO_PYBIND_H
-#define MINDSPORE_CCSRC_CRYPTO_CRYPTO_PYBIND_H
-#include "crypto/crypto.h"
-#include <pybind11/pybind11.h>
-#include <string>
+#ifndef MINDSPORE_NNACL_FP32_GRAD_CONVOLUTION_GRAD_INPUT_H_
+#define MINDSPORE_NNACL_FP32_GRAD_CONVOLUTION_GRAD_INPUT_H_
 
-namespace py = pybind11;
+#include <stddef.h>
+#include "nnacl/conv_parameter.h"
 
-namespace mindspore {
-namespace crypto {
-py::bytes PyEncrypt(char *plain_data, const int64_t plain_len, char *key, const int32_t key_len, std::string enc_mode);
-py::bytes PyDecrypt(std::string encrypt_data_path, char *key, const int32_t key_len, std::string dec_mode);
-bool PyIsCipherFile(std::string file_path);
-}  // namespace crypto
-}  // namespace mindspore
+#ifdef __cplusplus
+extern "C" {
 #endif
+
+int ConvDwInputGradFp16(const float16_t *dy, const float16_t *w, float16_t *dx, int start, int count,
+                        const ConvParameter *conv_param);
+#ifdef __cplusplus
+}
+#endif
+
+#endif  // MINDSPORE_NNACL_FP32_GRAD_CONVOLUTION_GRAD_INPUT_H_
