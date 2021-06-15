@@ -57,8 +57,11 @@ def set_parallel_env():
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="CPM inference")
-    parser.add_argument('--dataset', type=str, default="", help="dataset path.")
-    parser.add_argument("--data_path", type=str, default="/disk0/zjc/dataset/finetune_0525/test.json",
+    parser.add_argument('--dev_dataset', type=str, default="", help="dev_dataset path.")
+    parser.add_argument("--dev_data_path", type=str, default="/disk0/zjc/dataset/finetune_0525/dev.json",
+                        help='dev_json path.')
+    parser.add_argument('--test_dataset', type=str, default="", help="test_dataset path.")
+    parser.add_argument("--test_data_path", type=str, default="/disk0/zjc/dataset/finetune_0525/test.json",
                         help='test_json path.')
     parser.add_argument('--ckpt_path_doc', type=str, default="", help="checkpoint path document.")
     parser.add_argument('--ckpt_partition', type=int, default=8, help="Number of checkpoint partition.")
@@ -72,7 +75,9 @@ if __name__ == '__main__':
         print("Start validation on 2 devices.")
     else:
         print("Start validation on 1 device.")
-  
+    
+    args_eval.dataset = args_eval.dev_dataset
+    args_eval.data_path = args_eval.dev_data_path
     if args_eval.has_train_strategy:
         train_strategy_list = create_ckpt_file_list(args_eval, train_strategy="train_strategy.ckpt")
         context.set_auto_parallel_context(
@@ -91,6 +96,8 @@ if __name__ == '__main__':
     
     index_max_dev = result_dev.index(max(result_dev))
     ckpt_file_list_test = create_ckpt_file_list(args_eval, index_max_dev)
+    args_eval.dataset = args_eval.test_dataset
+    args_eval.data_path = args_eval.test_data_path
     result = run_eval(args_eval, finetune_test_distrubute, ckpt_file_list_test)
     print("++++ Accuracy on test dataset is: ", result)
     
