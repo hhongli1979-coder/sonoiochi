@@ -66,9 +66,7 @@ class StaticAnalysisException {
     return instance;
   }
 
-  bool is_set() {
-    return is_set_;
-  }
+  bool is_set() { return is_set_; }
 
   void SetException() {
     if (is_set_) {
