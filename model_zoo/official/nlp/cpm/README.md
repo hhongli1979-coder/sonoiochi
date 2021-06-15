@@ -90,7 +90,7 @@ bash run_test_distribute_ascend.sh /path/finetune_dev.mindrecord /path/dev.json 
     ├─run_zero-shot_inference_distribute_ascend.sh    // Shell script for distributed zero-shot on ascend.
     ├─run_distribute_train_ascend_single_machine.sh   // Shell script for distributed finetune on ascend with single machine.
     ├─run_distribute_train_ascend_multi_machine.sh    // Shell script for distributed finetune on ascend with multi-machine.
-    ├─run_test_distribute_ascend.sh                   // Shell script for distributed evaluation and test on ascend with multi-machine.
+    ├─run_test_distribute_ascend.sh                   // Shell script for distributed evaluation and test on ascend.
     └─run_eval_distribute_ascend.sh                   // Shell script for distributed evaluation on ascend.
   ├─data_process
     ├─make_zero_shot_mindrecord.py           // Make dataset for zero-shot.
