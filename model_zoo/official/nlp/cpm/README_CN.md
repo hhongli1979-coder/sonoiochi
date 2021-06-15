@@ -324,6 +324,9 @@ python preprocess_chid_finetune.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_pa
        `--Rank_table_addr` 为Rank_table的地址,如`/home/rank_table_8p.json`;
        `--SERVER_ID` 为多机过程中，机器从0开始编号的的依次顺序，如：0；
 **注意**：由于本CPM模型较大，无法在一张卡上训练，需要进行分布式训练，包括：模型并行和数据并行。
+       分布式并行训练时，机器的device的device_id从1开始编号，依次递增1。
+       运行单机8卡，rank_table里的rank_id从0,2,4,6,1,3,5,7编号;
+       运行多机多卡时，第一台机器的rank_id分别为0,2,4,6,1,3,5,7；第2台机器的rank_id是8,10,12,14,9,11,13,15；后面的机器的rank_id依次类推。
 
 ### Finetune评估过程
 
