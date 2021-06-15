@@ -29,10 +29,10 @@ The PUDet presents a positive-unlabeled learning based scheme to expand training
 ## [Model architecture](#contents)
 
 The overall network architecture of DeFeat is shown below:
-![](./fig/defeat.png)
+![](./fig/defeat.PNG)
 
 The overall network architecture of PUDet is shown below:
-![](./fig/pudet.png)
+![](./fig/pudet.PNG)
 
 ## [Dataset](#contents)
 
