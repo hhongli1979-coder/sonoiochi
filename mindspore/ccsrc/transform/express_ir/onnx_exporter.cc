@@ -326,7 +326,7 @@ class OnnxExporter {
   std::string GetOnnxProtoString(const FuncGraphPtr &func_graph);
 
  private:
-  void InitModelInfo();
+  void InitModelInfo() const;
 
   void ExportFuncGraph(const FuncGraphPtr &func_graph, onnx::GraphProto *graph_proto);
   void ExportParameters(const FuncGraphPtr &func_graph, onnx::GraphProto *graph_proto);
@@ -411,7 +411,7 @@ std::string OnnxExporter::GetOnnxProtoString(const FuncGraphPtr &func_graph) {
   return model_.SerializeAsString();
 }
 
-void OnnxExporter::InitModelInfo() {
+void OnnxExporter::InitModelInfo() const {
   model_.set_ir_version(onnx::IR_VERSION_2019_1_22);
   model_.set_producer_name("MindSpore");
   model_.set_producer_version("1.0");
