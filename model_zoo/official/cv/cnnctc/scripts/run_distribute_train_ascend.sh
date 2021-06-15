@@ -11,6 +11,7 @@
 # distributed under the License is distributed on an "AS IS" BASIS,
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
+# run as scripts/run_distribute_train_ascend.sh RANK_TABLE_FILE PRED_TRAINED(options)
 # limitations under the License.
 # ============================================================================
 
@@ -41,15 +42,16 @@ do
     cp ./*.py ./train_parallel_$i
     cp ./scripts/*.sh ./train_parallel_$i
     cp -r ./src ./train_parallel_$i
+    cp ./*yaml ./train_parallel_$i
     cd ./train_parallel_$i || exit
     export RANK_ID=$i
     export DEVICE_ID=$i
     echo "start training for rank $RANK_ID, device $DEVICE_ID"
     if [ -f $PATH2 ]
     then
-      python train.py --device_id=$i --ckpt_path=$PATH2 --run_distribute=True >log_$i.log 2>&1 &
+      python train.py --PRED_TRAINED=$PATH2 --run_distribute=True >log_$i.log 2>&1 &
     else
-      python train.py --device_id=$i --run_distribute=True >log_$i.log 2>&1 &
+      python train.py --run_distribute=True >log_$i.log 2>&1 &
     fi
     cd .. || exit
 done
