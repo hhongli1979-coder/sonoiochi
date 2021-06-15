@@ -15,9 +15,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "pipeline/jit/pipeline.h"
-
 #include <sstream>
 #include <map>
 #include <unordered_map>
@@ -29,6 +27,7 @@
 #include "pipeline/jit/pass.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "frontend/optimizer/ad/dfunctor.h"
+#include "pipeline/jit/static_analysis/async_eval_result.h"
 #include "debug/anf_ir_dump.h"
 #include "debug/dump_proto.h"
 #include "debug/anf_ir_utils.h"
@@ -440,6 +439,7 @@ void ExecutorPy::ClearRes() {
   MS_LOG(INFO) << "Clean executor resource!";
 #ifdef ENABLE_DUMP_IR
   mindspore::RDR::ClearAll();
+
 #endif
   executor_ = nullptr;
 }
@@ -1276,6 +1276,7 @@ void ClearResAtexit() {
 
   ReleaseGeTsd();
   parse::python_adapter::ResetPythonScope();
+  abstract::AnalysisResultCacheMgr::GetInstance().Clear();
 #ifdef ENABLE_DEBUGGER
   Debugger::GetInstance()->Reset();
 #endif

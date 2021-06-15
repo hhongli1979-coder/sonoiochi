@@ -547,9 +547,9 @@ void GetEvalStackInfo(std::ostringstream &oss) {
 }
 
 // trace the graph evaluator stack
-static std::stack<std::pair<abstract::EvaluatorPtr, abstract::AnfNodeConfigPtr>> graph_infer_stack;
+thread_local static std::stack<std::pair<abstract::EvaluatorPtr, abstract::AnfNodeConfigPtr>> graph_infer_stack;
 // trace the cnode infer debug info
-static std::vector<abstract::AnfNodeConfigPtr> cnode_debug_stack{};
+thread_local static std::vector<abstract::AnfNodeConfigPtr> cnode_debug_stack{};
 
 void TraceGraphEvalEnter(const abstract::EvaluatorPtr &eval, const abstract::AnfNodeConfigPtr &node) {
   if (eval == nullptr) {

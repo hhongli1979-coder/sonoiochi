@@ -34,6 +34,7 @@ using ArgsSpecToAnalysisContextMap =
   std::unordered_map<AbstractBasePtrList, AnalysisContextWeakPtr, AbstractBasePtrListHasher, AbstractBasePtrListEqual>;
 
 // AnalysisContext will be stored in Config in AnalysisCache.
+// todo parent_cache_ & children_cache_ support multithreads.
 class AnalysisContext {
  public:
   AnalysisContext(const AnalysisContextPtr &parent, const FuncGraphPtr &fg, const AbstractBasePtrList &args_spec_list)

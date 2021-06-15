@@ -71,7 +71,7 @@ NameWithTrace RootName(const DebugInfoPtr &debug_info, TraceLabelType trace_labe
 }
 
 std::string CombineTraceTypes(const std::string &root_name, const std::vector<std::string> &trace_labels) {
-  std::string tags = "";
+  std::string tags;
   for (auto &itr : trace_labels) {
     std::string symbol = itr;
     tags = tags + symbol;
