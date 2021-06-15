@@ -122,7 +122,8 @@ AbstractBasePtr AbstractScalar::Join(const AbstractBasePtr &other) {
   auto value_other = other->GetTypeTrack();
   MS_EXCEPTION_IF_NULL(value_other);
   if (res_type == kAnyType) {
-    MS_LOG(ERROR) << "Type join failed, type1 = " << value_self->ToString() << ", type2 = " << value_other->ToString();
+    MS_LOG(EXCEPTION) << "Type join failed, type1 = " << GetTypeTrack()->ToString()
+                      << ", type2 = " << other->GetTypeTrack()->ToString();
     return nullptr;
   }
   ValuePtr res_value = ValueJoin(value_self, value_other);
