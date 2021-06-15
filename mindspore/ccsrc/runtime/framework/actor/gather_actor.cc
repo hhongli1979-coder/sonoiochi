@@ -86,8 +86,6 @@ void GatherActor::FetchBackendInputNode(const FuncGraphPtr &func_graph,
   // 2. Output the kernel actor.
   for (const auto parameters : func_iter->second) {
     if (parameters.size() != graph_inputs.size()) {
-      MS_LOG(EXCEPTION) << "Parameters num is invalid, current:" << parameters.size() << " need:" << graph_inputs.size()
-                        << " func_graph:" << func_iter->first->ToString();
       for (const auto &parameter : parameters) {
         MS_LOG(ERROR) << "hello boy *********************************** parameter:"
                       << AnfAlgo::GetNodeDebugString(parameter);
@@ -96,6 +94,8 @@ void GatherActor::FetchBackendInputNode(const FuncGraphPtr &func_graph,
         MS_LOG(ERROR) << "hello boy *********************************** input:"
                       << AnfAlgo::GetNodeDebugString(parameter);
       }
+      MS_LOG(EXCEPTION) << "Parameters num is invalid, current:" << parameters.size() << " need:" << graph_inputs.size()
+                        << " func_graph:" << func_iter->first->ToString();
     }
 
     for (size_t i = 0; i < parameters.size(); ++i) {
