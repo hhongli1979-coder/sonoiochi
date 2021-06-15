@@ -53,7 +53,7 @@ finetune_eval_single = ed({
     "vocab_size": 30000,
     'seq_length': 666,
     "hidden_size": 2560,
-    "num_hidden_layers": 2,
+    "num_hidden_layers": 32,
     "num_attention_heads": 32
 })
 
