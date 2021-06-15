@@ -204,7 +204,6 @@ class Dataset:
         self.num_parallel_workers = num_parallel_workers
         self.cache = cache
 
-        # todo check the following:
         self._device_iter = 0
         self._input_indexs = ()
         self.saved_output_types = None
@@ -931,9 +930,9 @@ class Dataset:
 
                 - Any size equals 0, an error will occur.
                 - The sum of split sizes < K, the difference of K - sigma(round(fi * k)) will be added to the first
-                split.
+                  split.
                 - The sum of split sizes > K, the difference of sigma(round(fi * K)) - K will be removed from the first
-                large enough split such that it will have at least 1 row after removing the difference.
+                  large enough split such that it will have at least 1 row after removing the difference.
 
             randomize (bool, optional): Determines whether or not to split the data randomly (default=True).
                 If True, the data will be randomly split. Otherwise, each split will be created with
@@ -2456,7 +2455,10 @@ class _PythonCallable:
 
                 # This call will send the tensors along with Python callable index to the process pool.
                 # Block, yield GIL. Current thread will reacquire GIL once result is returned.
-                result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, qid, []])
+                if self._pool_is_running() and check_iterator_cleanup() is False:
+                    result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, qid, []])
+                else:
+                    return self.py_callable(*args)
             else:
                 result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, -1, *args])
 
@@ -2919,7 +2921,6 @@ class _ToDevice:
         self._to_device.Init(ir_tree)
         self._runtime_context.AssignConsumer(self._to_device)
 
-        # todo remove next when ContextManager is done
         ITERATORS_LIST.append(weakref.ref(self))
         _unset_iterator_cleanup()
 
@@ -3532,7 +3533,11 @@ class SamplerFn:
         self.pid = []
         # Event for end of epoch
         if multi_process is True:
-            self.eof = multiprocessing.Event()
+            try:
+                self.eof = multiprocessing.Event()
+            except:
+                raise RuntimeError("Init multiprocessing.Event() failed, This might be caused by insufficient shm,"
+                                   + " and the recommended shm size is at least 5 GB.")
         else:
             self.eof = threading.Event()
         # Create workers
@@ -3544,7 +3549,11 @@ class SamplerFn:
 
         for _ in range(num_worker):
             if multi_process is True:
-                worker = _GeneratorWorkerMp(dataset, self.eof, max_rowsize, queue_size)
+                try:
+                    worker = _GeneratorWorkerMp(dataset, self.eof, max_rowsize, queue_size)
+                except:
+                    raise RuntimeError("Init multiprocessing.Queue() failed, This might be caused by insufficient shm,"
+                                       + " and the recommended shm size is at least 5 GB.")
                 worker.daemon = True
                 # When multi processes fork a subprocess, the lock of the main process is copied to the subprocess,
                 # which may cause deadlock. Therefore, the subprocess startup is performed in che initialization phase.
@@ -3928,7 +3937,7 @@ class GeneratorDataset(MappableDataset):
                     new_op.prepared_source = (lambda sample_ids: _cpp_sampler_fn(sample_ids, self.source))
                 new_op.sample_fn = sample_fn
             except RuntimeError as e:
-                raise Exception("Init failed during deepcopy, reason is", e.message)
+                raise Exception(str(e))
         else:
             try:
                 new_op.sampler = None
@@ -4032,7 +4041,6 @@ class TFRecordDataset(SourceDataset):
                  shuffle=Shuffle.GLOBAL, num_shards=None, shard_id=None, shard_equal_rows=False, cache=None):
         super().__init__(num_parallel_workers=num_parallel_workers, num_samples=num_samples, shuffle=shuffle,
                          num_shards=num_shards, shard_id=shard_id, cache=cache)
-        # todo push down to c++
         self.dataset_files = self._find_files(dataset_files)
         self.dataset_files.sort()
 
