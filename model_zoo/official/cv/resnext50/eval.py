@@ -164,12 +164,16 @@ def get_result(args, model, top1_correct, top5_correct, img_tot):
     args.logger.info('after results={}'.format(results))
     return results
 
+def set_graph_kernel_context(run_platform):
+    if run_platform == "GPU":
+        context.set_context(enable_graph_kernel=True)
 
 def test(cloud_args=None):
     """test"""
     args = parse_args(cloud_args)
     context.set_context(mode=context.GRAPH_MODE, enable_auto_mixed_precision=True,
                         device_target=args.platform, save_graphs=False)
+    set_graph_kernel_context(args.platform)
     if os.getenv('DEVICE_ID', "not_set").isdigit():
         context.set_context(device_id=int(os.getenv('DEVICE_ID')))
 

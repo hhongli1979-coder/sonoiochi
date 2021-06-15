@@ -188,12 +188,16 @@ def merge_args(args, cloud_args):
                 args_dict[key] = val
     return args
 
+def set_graph_kernel_context(run_platform):
+    if run_platform == "GPU":
+        context.set_context(enable_graph_kernel=True)
 
 def train(cloud_args=None):
     """training process"""
     args = parse_args(cloud_args)
     if os.getenv('DEVICE_ID', "not_set").isdigit():
         context.set_context(device_id=int(os.getenv('DEVICE_ID')))
+    set_graph_kernel_context(args.platform)
 
     # init distributed
     if args.is_distributed:
