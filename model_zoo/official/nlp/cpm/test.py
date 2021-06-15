@@ -92,5 +92,5 @@ if __name__ == '__main__':
     index_max_dev = result_dev.index(max(result_dev))
     ckpt_file_list_test = create_ckpt_file_list(args_eval, index_max_dev)
     result = run_eval(args_eval, finetune_test_distrubute, ckpt_file_list_test)
-    print("++++ Accuracy=", result)
+    print("++++ Accuracy on test dataset is: ", result)
     
