@@ -88,6 +88,14 @@ void GatherActor::FetchBackendInputNode(const FuncGraphPtr &func_graph,
     if (parameters.size() != graph_inputs.size()) {
       MS_LOG(EXCEPTION) << "Parameters num is invalid, current:" << parameters.size() << " need:" << graph_inputs.size()
                         << " func_graph:" << func_iter->first->ToString();
+      for (const auto &parameter : parameters) {
+        MS_LOG(ERROR) << "hello boy *********************************** parameter:"
+                      << AnfAlgo::GetNodeDebugString(parameter);
+      }
+      for (const auto &parameter : graph_inputs) {
+        MS_LOG(ERROR) << "hello boy *********************************** input:"
+                      << AnfAlgo::GetNodeDebugString(parameter);
+      }
     }
 
     for (size_t i = 0; i < parameters.size(); ++i) {
