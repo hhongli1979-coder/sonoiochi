@@ -179,7 +179,7 @@ Parameters for dataset and network (Training/Evaluation):
 - Data preprocessing: you may use [preprocess_chid_zeroshot.py](https://github.com/TsinghuaAI/CPM-Finetune/blob/main/preprocess_chid_zeroshot.py)to process the original data into the corresponding JSON format.
 
 ```[bash]
-python preprocess_chid_zeroshot.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_path ${PATH_TO_TOKENIZER VOCAB} --output_dir ${PATH_TO_OUTPUT_JSON}
+   python preprocess_chid_zeroshot.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_path ${PATH_TO_TOKENIZER VOCAB} --output_dir ${PATH_TO_OUTPUT_JSON}
 ```
 
 Mainly, `--data_dir` is the address of the json data, such as `/home/dataset/chid_json`.
@@ -268,7 +268,7 @@ In addition to zero shot reasoning, the pre training model can also be trained b
 - Data preprocessing: you may use [preprocess_chid_finetune.py](https://github.com/TsinghuaAI/CPM-Finetune/blob/main/preprocess_chid_finetune.py) scripts process the original data into the corresponding JSON format.
 
 ```[bash]
-python preprocess_chid_finetune.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_path ${PATH_TO_TOKENIZER VOCAB} --output_dir ${PATH_TO_OUTPUT_JSON}
+   python preprocess_chid_finetune.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_path ${PATH_TO_TOKENIZER VOCAB} --output_dir ${PATH_TO_OUTPUT_JSON}
 ```
 
 Mainly, `--data_dir` is the address of the json data, such as `/home/dataset/chid_json`.
@@ -339,12 +339,19 @@ Mainly, `--Dataset_addr` is the address of the dataset, such as `/home/dataset/f
 ```
 
 Mainly, `Test_MindRecord_addr` is the address of the test dataset, such as `/home/dataset/finetune_dataset/test.mindrecord`.
+
         `Test_json_addr` is the test JSON file after data preprocessing, such as `/home/dataset/finetune_dataset/test.json`.
+
         `Dev_MindRecord_addr` is the address of the dev dataset, such as `/home/dataset/finetune_dataset/dev.mindrecord`.
+
         `Dev_json_addr` is the dev JSON file after data preprocessing, such as `/home/dataset/finetune_dataset/dev.json`.
+
         `Model_addr` is used to infer the partition model of the folder, such as `/home/finetune_model/`.
+
         `Model_patition_number`is the number of fragmentation models，excluding policy file`train_strategy.ckpt`. For example, after 8-card training, the number of partitioned models is 8.
-        `Rank_table_addr` is a rank address for distributed evaluation, such as `/home/rank_table_2p.json`。
+
+        `Rank_table_addr` is a rank address for distributed evaluation, such as `/home/rank_table_2p.json`.
+
 Select the model with the highest accuracy on the dev dataset, then infer on the test dataset, and finally generate the accuracy on the test set. For details, please refer to the `test.py` file.
 
 **Attention**: the dataset preprocessing methods of zero-shot and finetuene are different.
