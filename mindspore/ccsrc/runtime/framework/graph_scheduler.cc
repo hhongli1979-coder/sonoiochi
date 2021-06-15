@@ -1085,8 +1085,8 @@ void GraphScheduler::LinkDataArrowForInternalParameter(const AnfNodePtr &interna
     return;
   }
   if (graph_output_to_actor_.count(front_output_with_index) == 0 && (!IsSwitchActor(front_output_node))) {
-    MS_LOG(EXCEPTION) << "Can't find actor by front node:" << front_output_node->fullname_with_scope()
-                      << ", internal parameter:" << internal_parameter->fullname_with_scope();
+    MS_LOG(EXCEPTION) << "Can't find actor by front node:" << AnfAlgo::GetNodeDebugString(front_output_node)
+                      << ", internal parameter:" << AnfAlgo::GetNodeDebugString(internal_parameter);
   }
   auto actor_pair = graph_output_to_actor_[front_output_with_index];
 
