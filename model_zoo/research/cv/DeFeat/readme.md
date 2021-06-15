@@ -61,8 +61,8 @@ Data format：image and json files
 ```python
 DeFeat
 ├── fig
-│   ├── defeat.png # the illustration of DeFeat network
-│   └── pudet.png # the illustration of PUDet network
+│   ├── defeat.PNG # the illustration of DeFeat network
+│   └── pudet.PNG # the illustration of PUDet network
 ├── readme.md # Readme
 └── src
     ├── anchor_generator.py # Update the coordinate generation in mindspore
