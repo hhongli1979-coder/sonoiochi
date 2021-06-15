@@ -2448,25 +2448,22 @@ def _reduce(a, reduce_fn, cmp_fn=None, axis=None, keepdims=False, initial=None, 
     if dtype is None:
         dtype = F.dtype(a)
     axes = _check_axis_valid(axis, ndim)
-    if initial is not None:
-        if ((isinstance(initial, Tensor) and F.rank(initial) > 0) or
-                not isinstance(initial, (int, float, bool, Tensor))):
-            _raise_type_error('initial should be scalar')
+    if (initial is not None and
+        ((isinstance(initial, Tensor) and F.rank(initial) > 0) or
+        not isinstance(initial, (int, float, bool, Tensor)))):
+        _raise_type_error('initial should be scalar')
 
     if _is_shape_empty(shape):
-        if not axes:
-            return a
         if keepdims:
             shape_out = _shape_reduced_keepdims(shape, axes)
         else:
             shape_out = _shape_reduced(shape, axes)
         if _is_shape_empty(shape_out):
             return empty(shape_out, dtype)
-        if initial is None:
-            if cmp_fn is None:
-                initial = nan
-            else:
-                _raise_value_error('initial value must be provided for zero-size arrays')
+        if initial is None and cmp_fn is None:
+            initial = nan
+        elif initial is None:
+            _raise_value_error('initial value must be provided for zero-size arrays')
         return full(shape_out, initial, dtype)
 
     if initial is not None:
@@ -2851,14 +2848,10 @@ def cross(a, b, axisa=- 1, axisb=- 1, axisc=- 1, axis=None):
     _check_axis_in_range(axisb, F.rank(b))
     a = moveaxis(a, axisa, -1)
     b = moveaxis(b, axisb, -1)
-    shape_a = F.shape(a)
-    shape_b = F.shape(b)
     if F.shape(a)[-1] not in (2, 3) or F.shape(b)[-1] not in (2, 3):
         _raise_value_error('incompatible dimensions for cross product (dimension must be 2 or 3)')
-    a_has_z = shape_a[-1] == 3
-    b_has_z = shape_b[-1] == 3
-    shape_out = _infer_out_shape(shape_a[:-1], shape_b[:-1])
-    if a_has_z or b_has_z:
+    shape_out = _infer_out_shape(a.shape[:-1], b.shape[:-1])
+    if a.shape[-1] == 3 or b.shape[-1] == 3:
         shape_out += (3,)
     _check_axis_in_range(axisc, len(shape_out))
 
@@ -2871,25 +2864,23 @@ def cross(a, b, axisa=- 1, axisb=- 1, axisc=- 1, axis=None):
             b = F.cast(b, mstype.float32)
 
     a_slice_start = _list_comprehensions(F.rank(a) - 1, 0, True)
-    a_slice_size = shape_a[:-1] + (1,)
     b_slice_start = _list_comprehensions(F.rank(b) - 1, 0, True)
-    b_slice_size = shape_b[:-1] + (1,)
 
     def _get_slice_product(idx_a, idx_b):
-        return multiply(F.tensor_slice(a, a_slice_start + (idx_a,), a_slice_size),
-                        F.tensor_slice(b, b_slice_start + (idx_b,), b_slice_size))
+        return multiply(F.tensor_slice(a, a_slice_start + (idx_a,), a.shape[:-1] + (1,)),
+                        F.tensor_slice(b, b_slice_start + (idx_b,), b.shape[:-1] + (1,)))
 
     cz = F.tensor_sub(_get_slice_product(0, 1), _get_slice_product(1, 0)) # ax*by - ay*bx
-    if not a_has_z and not b_has_z:
+    if not a.shape[-1] == 3 and not b.shape[-1] == 3:
         return F.reshape(cz, shape_out).astype(dtype)
 
-    if a_has_z and b_has_z:
+    if a.shape[-1] == 3 and b.shape[-1] == 3:
         cx = F.tensor_sub(_get_slice_product(1, 2), _get_slice_product(2, 1)) # ay*bz - az*by
         cy = F.tensor_sub(_get_slice_product(2, 0), _get_slice_product(0, 2)) # az*bx - ax*bz
-    elif a_has_z:
+    elif a.shape[-1] == 3:
         cx = F.neg_tensor(_get_slice_product(2, 1)) # -az*by
         cy = _get_slice_product(0, 2)               # az*bx
-    else: # b_has_z
+    else:
         cx = _get_slice_product(1, 2)               # ay*bz
         cy = F.neg_tensor(_get_slice_product(0, 2)) # -ax*bz
     res = _concat((cx, cy, cz)).reshape(shape_out)
@@ -3134,7 +3125,6 @@ def cbrt(x, dtype=None):
     def _cbrt(x):
         compute_type = promote_types(x.dtype, "float32")
         x = x.astype(compute_type)
-        # TODO: use P.Sign() once gpu support is added
         abs_x = F.absolute(x)
         sign_x = abs_x / x
         return sign_x * F.tensor_pow(abs_x, 1. / 3.)

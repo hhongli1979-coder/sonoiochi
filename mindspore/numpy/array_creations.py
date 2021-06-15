@@ -1131,50 +1131,45 @@ def diagonal(a, offset=0, axis1=0, axis2=1):
         [[0 6]
         [1 7]]
     """
-    ndim = F.rank(a)
-    if ndim < 2:
+    if F.rank(a) < 2:
         return _raise_value_error('diagonal requires an array of at least two dimensions')
-    dtype = F.dtype(a)
 
     if _is_shape_empty(F.shape(a)):
-        return _empty(dtype, (0,))
+        return _empty(F.dtype(a), (0,))
 
-    cast_type = dtype
-    if not _check_is_float(dtype):
+    cast_type = F.dtype(a)
+    if not _check_is_float(F.dtype(a)):
         # reduce_sum only supports float types
         cast_type = mstype.float32
         a = F.cast(a, cast_type)
 
-    axes = _check_axis_valid((axis1, axis2), ndim)
+    axes = _check_axis_valid((axis1, axis2), F.rank(a))
     perm = ()
-    for i in range(ndim):
+    for i in range(F.rank(a)):
         if i not in axes:
             perm += (i,)
     perm += axes
     a = transpose(a, perm)
 
-    shape = F.shape(a)
-    n, m = shape[-2:]
+    n, m = F.shape(a)[-2:]
     e = eye(n, m, offset, cast_type)
     e = _broadcast_to_shape(e, F.shape(a))
 
-    prod = F.tensor_mul(a, e)
-    res = F.reduce_sum(prod, -1)
+    res = F.reduce_sum(F.tensor_mul(a, e), -1)
 
     begin = ()
-    for i in range(ndim-2):
+    for i in range(F.rank(a) - 2):
         begin += (0,)
-    last_dim_begin = _max(0, -offset)
-    begin += (last_dim_begin,)
+    begin += (_max(0, -offset),)
     size = F.shape(res)[:-1]
     last_dim_end = _min(
-        shape[-2], _max(0, shape[-1] - offset)) - last_dim_begin
+        F.shape(a)[-2], _max(0, F.shape(a)[-1] - offset)) - begin[-1]
     if last_dim_end <= 0:
-        return _empty(dtype, size + (0,))
+        return _empty(F.dtype(a), size + (0,))
     size += (last_dim_end,)
     res = F.tensor_slice(res, begin, size)
-    if not _check_same_type(cast_type, dtype):
-        res = F.cast(res, dtype)
+    if not _check_same_type(cast_type, F.dtype(a)):
+        res = F.cast(res, F.dtype(a))
     return res
 
 
