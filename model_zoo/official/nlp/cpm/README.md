@@ -322,7 +322,10 @@ Mainly, `--Dataset_addr` is the address of the dataset, such as `/home/dataset/f
        `--PreTrain_ckpt_addr` is the address for the pre training model, such as `/home/cpm_mindspore_1p_fp32.ckpt`.
        `--Rank_table_addr` is a rank address for distributed training, such as `/home/rank_table_8p.json`.
        `--SERVER_ID` is the sequence of the machine numbers from 0 in the multi machine process, such as: 0.
-**Note**：Because the CPM model is too large to train on one card, distributed training is needed, including model parallel and data parallel.
+
+**Attention**：Because the CPM model is too large to train on one card, distributed training is needed, including model parallel and data parallel.
+    In distributed parallel training, the device of the machine is the device of the device_ ID is numbered from 1 and incremented by 1.
+    Run a stand-alone 8 card, the index of rank is numbered from 0,2,4,6,1,3,5,7. When running multiple machines, the rank of the first machine's ID is 0,2,4,6,1,3,5,7. Rank of the second machine_ ID is 8,10,12,14,9,11,13,15. The rank of other machines and so on.
 
 ### Evaluation Process
 
