@@ -58,6 +58,45 @@ class MsException {
   ExceptionListener *listener_{nullptr};
   std::exception_ptr exception_ptr_{nullptr};
 };
+
+class StaticAnalysisException {
+ public:
+  static StaticAnalysisException &Instance() {
+    static StaticAnalysisException instance;
+    return instance;
+  }
+
+  bool is_set() {
+    return is_set_;
+  }
+
+  void SetException() {
+    if (is_set_) {
+      return;
+    }
+    is_set_ = true;
+    exception_ptr_ = std::current_exception();
+  }
+
+  void SetAndRethrowException() {
+    SetException();
+    std::rethrow_exception(std::current_exception());
+  }
+
+  void CheckException() {
+    if (exception_ptr_ != nullptr) {
+      std::rethrow_exception(exception_ptr_);
+    }
+  }
+
+ private:
+  StaticAnalysisException() = default;
+  ~StaticAnalysisException() = default;
+  DISABLE_COPY_AND_ASSIGN(StaticAnalysisException)
+
+  bool is_set_{false};
+  std::exception_ptr exception_ptr_{nullptr};
+};
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_UTILS_MS_EXCEPTION_H_

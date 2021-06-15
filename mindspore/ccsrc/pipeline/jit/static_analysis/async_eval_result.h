@@ -175,6 +175,7 @@ class AnalysisResultCacheMgr {
   AnalysisConfigAsyncResultCache cache_;
   AnalysisConfigAsyncResultCache switch_cache_;
 };
+
 std::string ArgsToString(const AbstractBasePtrList &args_spec_list);
 
 #define MS_BEGINTRACE() MS_LOG(DEBUG) << " INFER:" << AnalysisResultCacheMgr::GetThreadid() << ": "

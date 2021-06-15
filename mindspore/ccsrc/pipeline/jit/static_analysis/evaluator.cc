@@ -78,10 +78,9 @@ void BaseFuncGraphEvaluator::EnterStackFrame(const AnalysisEnginePtr &engine, co
   // Increase & Check the func graph call depth.
   engine->IncreaseFunctionCallDepth();
   engine->IncreaseStackFrameDepth();
-  if (engine->function_call_depth() - engine->stack_frame_depth() >
-      MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH)) {
-    MS_LOG(EXCEPTION) << "Exceed function call depth limit "
-                      << MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH)
+  static uint32_t max_depth = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH);
+  if (engine->function_call_depth() > max_depth) {
+    MS_LOG(EXCEPTION) << "Exceed function call depth limit " << max_depth
                       << ", (function call depth: " << engine->function_call_depth()
                       << ", simulate call depth: " << engine->stack_frame_depth()
                       << "), please call 'context.set_context(max_call_depth=value)' to adjust this value.";
@@ -188,10 +187,9 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
 EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const AbstractBasePtrList &args_abs_list) {
   MS_EXCEPTION_IF_NULL(engine);
   engine->IncreaseFunctionCallDepth();
-  if (engine->function_call_depth() - engine->stack_frame_depth() >
-      MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH)) {
-    MS_LOG(EXCEPTION) << "Exceed function call depth limit "
-                      << MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH)
+  static uint32_t max_depth = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH);
+  if (engine->function_call_depth() > max_depth) {
+    MS_LOG(EXCEPTION) << "Exceed function call depth limit " << max_depth
                       << ", (function call depth: " << engine->function_call_depth()
                       << ", simulate call depth: " << engine->stack_frame_depth()
                       << "), please call 'context.set_context(max_call_depth=value)' to adjust this value.";

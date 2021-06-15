@@ -24,6 +24,7 @@
 #include "pipeline/jit/static_analysis/prim.h"
 #include "frontend/operator/ops.h"
 #include "utils/symbolic.h"
+#include "utils/ms_exception.h"
 #include "ir/tensor.h"
 #include "ir/func_graph_cloner.h"
 #include "pipeline/jit/parse/data_converter.h"
@@ -134,6 +135,7 @@ AnalysisResult AnalysisEngine::Run(const FuncGraphPtr &func_graph, const Abstrac
   result.inferred = output_conf->ObtainEvalResult();
   result.context = root_context;
   AnalysisResultCacheMgr::GetInstance().Wait();
+  StaticAnalysisException::Instance().CheckException();
   return result;
 }
 
@@ -698,21 +700,33 @@ bool IsInferBibranch(const AbstractBasePtr &abstract) {
 EvalResultPtr ExecEvaluetor(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigPtrList args_conf_list,
                             AnfNodeConfigPtr out_conf, std::string caller, AsyncEvalResultPtr async_result_branch,
                             AsyncEvalResultPtr async_result_main) {
-  AnalysisResultCacheMgr::UpdateCaller(caller);
-  MS_BEGINTRACE() << "graph_: " << caller << ": " << out_conf->context()->func_graph()->ToString() << "()->"
-                  << AnalysisResultCacheMgr::GetThreadid() << ": " << eval->ToString() << "()[style = dotted];";
-  EvalResultPtr result = eval->Run(engine, args_conf_list, out_conf);
-  MS_EXCEPTION_IF_NULL(result);
-  auto broadAbstract = result->abstract()->Broaden();
-  auto broadEvalResult = std::make_shared<EvalResult>(broadAbstract, nullptr);
-  async_result_branch->JoinResult(result);
-  async_result_main->JoinResult(result);
-  MS_BEGINTRACE() << "async :[XXX01]" << eval->ToString() << " asyncResult address = " << async_result_branch.get()
-                  << " value = " << async_result_branch->TryGetResult()->abstract()->ToString();
+  EvalResultPtr result = nullptr;
+  try {
+    AnalysisResultCacheMgr::UpdateCaller(caller);
+    MS_BEGINTRACE() << "graph_: " << caller << ": " << out_conf->context()->func_graph()->ToString() << "()->"
+                    << AnalysisResultCacheMgr::GetThreadid() << ": " << eval->ToString() << "()[style = dotted];";
+    result = eval->Run(engine, args_conf_list, out_conf);
+    MS_EXCEPTION_IF_NULL(result);
+    auto broadAbstract = result->abstract()->Broaden();
+    auto broadEvalResult = std::make_shared<EvalResult>(broadAbstract, nullptr);
+    async_result_branch->JoinResult(result);
+    async_result_main->JoinResult(result);
+    MS_BEGINTRACE() << "async :[XXX01]" << eval->ToString() << " asyncResult address = " << async_result_branch.get()
+                    << " value = " << async_result_branch->TryGetResult()->abstract()->ToString();
 
-  AnalysisResultCacheMgr::GetInstance().SetSwitchValue(out_conf, broadEvalResult);
-  MS_BEGINTRACE() << "async : " << eval->ToString() << " trigger " << out_conf->ToString() << " --value--- "
-                  << result->abstract()->ToString();
+    AnalysisResultCacheMgr::GetInstance().SetSwitchValue(out_conf, broadEvalResult);
+    MS_BEGINTRACE() << "async : " << eval->ToString() << " trigger " << out_conf->ToString() << " --value--- "
+                    << result->abstract()->ToString();
+  } catch (const std::exception &e) {
+    std::ostringstream oss;
+    trace::GetEvalStackInfo(oss);
+    if (!oss.str().empty()) {
+      MS_LOG(ERROR) << oss.str();
+    }
+    auto abstractErrPtr = std::make_shared<AbstractError>(std::make_shared<StringImm>(oss.str()), out_conf->node());
+    async_result_main->JoinResult(std::make_shared<EvalResult>(abstractErrPtr, nullptr));
+    StaticAnalysisException::Instance().SetAndRethrowException();
+  }
   return result;
 }
 

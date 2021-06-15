@@ -129,7 +129,9 @@ void AnalysisResultCacheMgr::InitValue(const AnfNodeConfigPtr &conf, const Async
     cache_.set(conf, async_eval_result);
   }
 }
+
 void AnalysisResultCacheMgr::SetCallerNodeConf(const AnfNodeConfigPtr &conf) { local_caller_NodeConf = conf; }
+
 EvalResultPtr AnalysisResultCacheMgr::GetValue(const AnfNodeConfigPtr &conf, const bool &wait) {
   AsyncEvalResultPtr async_eval_result = cache_.get(conf);
   // Conf has been visited and set value.
@@ -170,22 +172,26 @@ void AnalysisResultCacheMgr::DumpCache(const std::string &filename) {
 void AnalysisResultCacheMgr::SetCallerAsync(const AsyncEvalResultPtr &asyncCaller) {
   local_caller_asyncResult = asyncCaller;
 }
+
 void AnalysisResultCacheMgr::NotifyAsyncCaller(const EvalResultPtr &result) {
   if (local_caller_asyncResult != nullptr) {
     local_caller_asyncResult->JoinResult(result);
   }
 }
+
 void AnalysisResultCacheMgr::UpdateCaller(const std::string &caller) {
   std::ostringstream buffer;
   buffer << caller << "." << std::this_thread::get_id();
   local_threadid = buffer.str();
 }
+
 std::string &AnalysisResultCacheMgr::GetThreadid() { return local_threadid; }
 
 void AnalysisResultCacheMgr::PushTowait(const std::shared_future<EvalResultPtr> &future) {
   std::lock_guard<std::recursive_mutex> lock(lock_);
   waiting_.push_back(future);
 }
+
 void AnalysisResultCacheMgr::PushTodo(const AnfNodeConfigPtr &conf) {
   std::lock_guard<std::recursive_mutex> lock(lock_);
   todo_.push_back(conf);
@@ -199,6 +205,7 @@ void AnalysisResultCacheMgr::InitSwitchValue(const AnfNodeConfigPtr &conf) {
     switch_cache_.set(conf, async_eval_result);
   }
 }
+
 EvalResultPtr AnalysisResultCacheMgr::GetSwitchValue(const AnfNodeConfigPtr &conf) {
   AsyncEvalResultPtr async_eval_result = switch_cache_.get(conf);
   // Conf has been visited and set value.
@@ -213,6 +220,7 @@ EvalResultPtr AnalysisResultCacheMgr::GetSwitchValue(const AnfNodeConfigPtr &con
   }
   return nullptr;
 }
+
 void AnalysisResultCacheMgr::SetSwitchValue(const AnfNodeConfigPtr &conf, const EvalResultPtr arg) {
   MS_EXCEPTION_IF_NULL(conf);
   if (arg == nullptr || arg->abstract() == nullptr) {
@@ -247,6 +255,7 @@ void AnalysisResultCacheMgr::SetSwitchValue(const AnfNodeConfigPtr &conf, const 
     }
   }
 }
+
 void AnalysisResultCacheMgr::Todo() {
   while (true) {
     AnfNodeConfigPtr conf;
@@ -267,6 +276,7 @@ void AnalysisResultCacheMgr::Todo() {
     }
   }
 }
+
 void AnalysisResultCacheMgr::Wait() {
   while (true) {
     std::shared_future<EvalResultPtr> future;
@@ -277,6 +287,7 @@ void AnalysisResultCacheMgr::Wait() {
       lock_.unlock();
       break;
     }
+
     waiting_.pop_front();
     lock_.unlock();
     future.wait();
@@ -293,5 +304,6 @@ std::string ArgsToString(const AbstractBasePtrList &args_spec_list) {
   buffer << " )";
   return buffer.str();
 }
+
 }  // namespace abstract
 }  // namespace mindspore

@@ -728,10 +728,12 @@ bool ExecutorPy::Compile(const py::object &obj, const py::tuple &args, const py:
     MS_LOG(DEBUG) << PrintArgs(args);
     ret_value = CompileInner(obj, args, phase, use_vm);
   } catch (const py::error_already_set &ex) {
-    // print function call stack info before release
-    std::string exception_info = GetCompileExceptionInfo();
-    if (!exception_info.empty()) {
-      MS_LOG(ERROR) << exception_info;
+    if (!StaticAnalysisException::Instance().is_set()) {
+      // print function call stack info before release
+      std::string exception_info = GetCompileExceptionInfo();
+      if (!exception_info.empty()) {
+        MS_LOG(ERROR) << exception_info;
+      }
     }
     ReleaseResource(phase);
 
