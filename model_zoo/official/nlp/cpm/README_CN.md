@@ -184,9 +184,7 @@ python preprocess_chid_zeroshot.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_pa
 ```
 
 主要地，`--data_dir`是数据集的地址，如`/home/dataset/chid_json`;
-
        `--tokenizer_path`为字典的地址文件夹，如`/home/bpe_3w_new/`;
-
        `--output_dir`为预处理输出结果地址,如`/home/dataset/test_dataset`。
 
 该文件会将每个候选的成语填入文章相应的空白中，每个空白生成10个新的候选文章。最终，该文件生成的数据格式为：
@@ -231,11 +229,9 @@ python preprocess_chid_zeroshot.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_pa
    python make_zero_shot_mindrecord.py --data_file ${PATH_TO_DATA_FILE} --vocab_path ${PATH_TO_TOKENIZER VOCAB} --output_path ${PATH_TO_OUTPUT FILE}
 ```
 
-主要地，`--data_file`是数据地址，如`/home/dataset/test_dataset/test.json`;
-
-       `--vocab_path`为字典的地址文件夹目录，同上；
-
-       `--output_path`为生成的mindrecord的输出结果文件,如`/home/dataset/test_dataset/test.mindrecord`;
+主要地，`--data_file`是数据地址，如`/home/dataset/test_dataset/test.json`。
+       `--vocab_path`为字典的地址文件夹目录，同上。
+       `--output_path`为生成的mindrecord的输出结果文件,如`/home/dataset/test_dataset/test.mindrecord`。
 
 处理完成后，指定的`--output_path`目录下生成推理的mindrecord文件，以及同目录下生成ground_truth文件`true_labels.txt`。
 
@@ -249,12 +245,9 @@ python preprocess_chid_zeroshot.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_pa
    bash run_zero-shot_inference_distribute_ascend.sh Test_MindRecord_addr  test_json_addr  model_addr  rank_table_addr
 ```
 
-主要地， `Test_MindRecord_addr`为推理数据集mindrecord，如`/home/dataset/test_dataset/test.mindrecord`;
-
-        `test_json_addr`为预处理后的数据集的groundtruth文件，如`/home/dataset/test_dataset/true_labels.txt`;
-
-        `model_addr`为预训练模型地址，如`/home/cpm_ckpt_ms/cpm_mindspore_1p.ckpt`;
-
+主要地， `Test_MindRecord_addr`为推理数据集mindrecord，如`/home/dataset/test_dataset/test.mindrecord`。
+        `test_json_addr`为预处理后的数据集的groundtruth文件，如`/home/dataset/test_dataset/true_labels.txt`。
+        `model_addr`为预训练模型地址，如`/home/cpm_ckpt_ms/cpm_mindspore_1p.ckpt`。
         `rank_table_addr`为进行推理的时候的分布式推理的rank_table地址，如`/home/rank_table_2p.json`。
 
 推理完后，会生成准确率，具体可参考本仓库`zero-shot.py`文件。
@@ -280,10 +273,8 @@ python preprocess_chid_zeroshot.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_pa
 python preprocess_chid_finetune.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_path ${PATH_TO_TOKENIZER VOCAB} --output_dir ${PATH_TO_OUTPUT_JSON}
 ```
 
-主要地，`--data_dir`是数据集的地址，如`/home/dataset/chid_json`;
-
-       `--tokenizer_path`为字典的地址文件夹，如`/home/vocab/`;
-
+主要地，`--data_dir`是数据集的地址，如`/home/dataset/chid_json`。
+       `--tokenizer_path`为字典的地址文件夹，如`/home/vocab/`。
        `--output_dir`为预处理输出结果地址,如`/home/dataset/finetune_dataset`。
 
 其中，模板定义与实现在 `preprocess_chid_finetune.py` 文件 `process_sample` 函数中。最终，该文件生成的数据格式为：
@@ -307,10 +298,7 @@ python preprocess_chid_finetune.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_pa
    python3 make_finetune_mindrecord.py --data_file ${PATH_TO_OUTPUT_JSON} --vocab_path ${PATH_TO_TOKENIZER VOCAB} --output_path ${PATH_TO_OUTPUT FILE} --num_patitions ${NUMBER_OF_MINDRECORD_PARTITIONS}
 ```
 
-主要地，`--data_file`是数据地址，如`/home/dataset/finetune_dataset/train.json`;
-
-       `--vocab_path`为字典的地址文件夹目录，同上；
-
+主要地，`--data_file`是数据地址，如`/home/dataset/finetune_dataset/train.json`; `--vocab_path`为字典的地址文件夹目录，同上；
        `--output_path`为生成的mindrecord的输出结果文件夹目录,如`/home/dataset/finetune_dataset/`;
 
 处理完成后，指定的`--output_path`目录下生成训练和推理的mindrecord文件，如`train.mindrecord`和`test.mindrecord`。
@@ -333,17 +321,14 @@ python preprocess_chid_finetune.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_pa
     bash run_distribute_train_ascend_multi_machine.sh Dataset_addr PreTrain_ckpt_addr Rank_table_addr SERVER_ID
 ```
 
-主要地，`--Dataset_addr` 是数据地址，如`/home/dataset/finetune_dataset/train.mindrecord`;
-
-       `--PreTrain_ckpt_addr` 为预训练模型的地址，如`/home/cpm_mindspore_1p_fp32.ckpt`;
-
-       `--Rank_table_addr` 为Rank_table的地址,如`/home/rank_table_8p.json`;
-
+主要地，`--Dataset_addr` 是数据地址，如`/home/dataset/finetune_dataset/train.mindrecord`。
+       `--PreTrain_ckpt_addr` 为预训练模型的地址，如`/home/cpm_mindspore_1p_fp32.ckpt`。
+       `--Rank_table_addr` 为Rank_table的地址,如`/home/rank_table_8p.json`。
        `--SERVER_ID` 为多机过程中，机器从0开始编号的的依次顺序，如：0；
 
 **注意**：由于本CPM模型较大，无法在一张卡上训练，需要进行分布式训练，包括：模型并行和数据并行。
        分布式并行训练时，机器的device的device_id从1开始编号，依次递增1。
-       运行单机8卡，rank_table里的rank_id从0,2,4,6,1,3,5,7编号;
+       运行单机8卡，rank_table里的rank_id从0,2,4,6,1,3,5,7编号。
        运行多机多卡时，第一台机器的rank_id分别为0,2,4,6,1,3,5,7；第2台机器的rank_id是8,10,12,14,9,11,13,15；后面的机器的rank_id依次类推。
 
 ### Finetune评估过程
@@ -357,18 +342,12 @@ python preprocess_chid_finetune.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_pa
    bash run_test_distribute_ascend.sh Dev_MindRecord_addr  Dev_json_addr  Test_MindRecord_addr   Test_json_addr   Model_addr   Model_patition_number   Rank_table_addr
 ```
 
-主要地， `Test_MindRecord_addr`为test数据集mindrecord，如`/home/dataset/finetune_dataset/test.mindrecord`;
-
-        `Test_json_addr`为预处理后的test数据集的json文件，如`/home/dataset/finetune_dataset/test.json`;
-
-        `Dev_MindRecord_addr`为dev数据集mindrecord，如`/home/dataset/finetune_dataset/dev.mindrecord`;
-
-        `Dev_json_addr`为预处理后的dev数据集的json文件，如`/home/dataset/finetune_dataset/dev.json`;
-
-        `Model_addr`为Finetune得到的模型文件夹，如`/home/finetune_model/`;
-
-        `Model_patition_number`为Finetune得到的模型的分片数量，不包括策略文件`train_strategy.ckpt`, 如单机8卡得到的为8；
-
+主要地， `Test_MindRecord_addr`为test数据集mindrecord，如`/home/dataset/finetune_dataset/test.mindrecord`。
+        `Test_json_addr`为预处理后的test数据集的json文件，如`/home/dataset/finetune_dataset/test.json`。
+        `Dev_MindRecord_addr`为dev数据集mindrecord，如`/home/dataset/finetune_dataset/dev.mindrecord`。
+        `Dev_json_addr`为预处理后的dev数据集的json文件，如`/home/dataset/finetune_dataset/dev.json`。
+        `Model_addr`为Finetune得到的模型文件夹，如`/home/finetune_model/`。
+        `Model_patition_number`为Finetune得到的模型的分片数量，不包括策略文件`train_strategy.ckpt`, 如单机8卡得到的为8。
         `Rank_table_addr`为进行推理的时候的分布式推理的rank_table地址，如`/home/rank_table_2p.json`。
 
 按照在dev数据集上选择精度最高的模型，再在test数据集上进行推理，最后会生成测试集上的准确率，具体可参考`test.py`文件。
