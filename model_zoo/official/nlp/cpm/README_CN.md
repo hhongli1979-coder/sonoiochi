@@ -72,6 +72,10 @@ sh run_distribute_train_ascend_single_machine.sh /path/train.mindrecord /path/cp
 # Finetune模型评估示例
 cd scripts
 bash run_eval_distribute_ascend.sh /path/finetune_test.mindrecord /path/test.json /path/ckpt_dictionary/ 8 /path/rank_table_2p.json
+
+# Finetune模型在dev数据集上选最优再在test数据集上测试示例
+cd scripts
+bash run_test_distribute_ascend.sh /path/finetune_dev.mindrecord /path/dev.json /path/finetune_test.mindrecord /path/test.json /path/ckpt_dictionary/ 8 /path/rank_table_2p.json
 ```
 
 # 脚本说明
@@ -85,9 +89,10 @@ bash run_eval_distribute_ascend.sh /path/finetune_test.mindrecord /path/test.jso
   ├─scripts
     ├─run_zero-shot_inference_standalone_ascend.sh    // Shell script for standalone zero-shot on ascend.
     ├─run_zero-shot_inference_distribute_ascend.sh    // Shell script for distributed zero-shot on ascend.
-    ├─run_distribute_train_ascend_single_machine.sh   // Shell script for distributed finetuning on ascend with single machine.
-    ├─run_distribute_train_ascend_multi_machine.sh    // Shell script for distributed finetuning on ascend with multi-machine.
-    └─run_eval_distribute_ascend.sh                   // Shell script for distributed evalitation on ascend.
+    ├─run_distribute_train_ascend_single_machine.sh   // Shell script for distributed finetune on ascend with single machine.
+    ├─run_distribute_train_ascend_multi_machine.sh    // Shell script for distributed finetune on ascend with multi-machine.
+    ├─run_test_distribute_ascend.sh                   // Shell script for distributed evaluation and test on ascend with multi-machine.
+    └─run_eval_distribute_ascend.sh                   // Shell script for distributed evaluation on ascend.
   ├─data_process
     ├─make_zero_shot_mindrecord.py           // Make dataset for zero-shot.
     ├─make_finetune_mindrecord.py            // Make dataset for finetune.
@@ -323,20 +328,22 @@ python preprocess_chid_finetune.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_pa
 ### Finetune评估过程
 
 - 在`src/config.py`中设置参数；
-- 上述Finetune训练结束，将指定某个epoch数的分片模型放置到同一个目录下，包括：`train_strategy.ckpt`, `cpm_rank_1-*.ckpt`等，其中`train_strategy.ckpt`为分布式训练的策略文件。
-- 运行`run_eval_distribute_ascend.sh`，评估CPM模型。
+- 上述Finetune训练结束，将指定某个epoch数的分片模型放置到同指定目录下，包括：`train_strategy.ckpt`, `cpm_rank_1-*.ckpt`等，其中`train_strategy.ckpt`为分布式训练的策略文件。
+- 运行`run_test_distribute_ascend.sh`，评估CPM模型。
 
 ```bash
    cd scripts
-   bash run_eval_distribute_ascend.sh Test_MindRecord_addr   Test_json_addr   Model_addr   Model_patition_number   Rank_table_addr
+   bash run_test_distribute_ascend.sh Dev_MindRecord_addr  Dev_json_addr  Test_MindRecord_addr   Test_json_addr   Model_addr   Model_patition_number   Rank_table_addr
 ```
 
-主要地， `Test_MindRecord_addr`为推理数据集mindrecord，如`/home/dataset/finetune_dataset/test.mindrecord`;
-        `Test_json_addr`为预处理后的数据集的json文件，如`/home/dataset/finetune_dataset/test.json`;
+主要地， `Test_MindRecord_addr`为test数据集mindrecord，如`/home/dataset/finetune_dataset/test.mindrecord`;
+        `Test_json_addr`为预处理后的test数据集的json文件，如`/home/dataset/finetune_dataset/test.json`;
+        `Dev_MindRecord_addr`为dev数据集mindrecord，如`/home/dataset/finetune_dataset/dev.mindrecord`;
+        `Dev_json_addr`为预处理后的dev数据集的json文件，如`/home/dataset/finetune_dataset/dev.json`;
         `Model_addr`为Finetune得到的模型文件夹，如`/home/finetune_model/`;
         `Model_patition_number`为Finetune得到的模型的分片数量，不包括策略文件`train_strategy.ckpt`, 如单机8卡得到的为8；
         `Rank_table_addr`为进行推理的时候的分布式推理的rank_table地址，如`/home/rank_table_2p.json`。
-推理完后，会生成准确率，具体可参考`eval.py`文件。
+按照在dev数据集上选择精度最高的模型，再在test数据集上进行推理，最后会生成测试集上的准确率，具体可参考`test.py`文件。
 
 注意：Finetune的推理的数据集预处理和zero-shot的数据集预处理方式不一样。
 
