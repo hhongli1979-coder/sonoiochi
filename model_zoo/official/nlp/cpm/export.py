@@ -12,7 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""Eval."""
+"""export checkpoint file into air models"""
+
 import os
 import ast
 import argparse
@@ -22,32 +23,32 @@ import numpy as np
 from mindspore import context, load_distributed_checkpoint
 import mindspore.nn as nn
 from mindspore.common.tensor import Tensor
-from mindspore.train.model import Model
 import mindspore.common.dtype as mstype
-from mindspore.train.serialization import load_checkpoint, load_param_into_net, export
-from mindspore.communication import management as MultiAscend
 from mindspore.context import ParallelMode
-from mindspore.parallel import set_algo_parameters
+from mindspore.train.serialization import load_checkpoint, load_param_into_net, export
 
-from src.cpm_train import VirtualDatasetOneInputCell
-from src.config import finetune_eval_distrubute
-from eval import set_parallel_env, CPM_LAYER, CPMForInfer, create_ckpt_file_list
+from src.config import finetune_eval_single
+from eval import CPM_LAYER, create_ckpt_file_list
 
-device_id = int(os.getenv("DEVICE_ID"))
-rank_size = os.getenv('RANK_SIZE')
+
+parser = argparse.ArgumentParser(description="CPM export")
+parser.add_argument('--ckpt_path_doc', type=str, default="", help="checkpoint path document.")
+parser.add_argument('--ckpt_partition', type=int, default=8, help="Number of checkpoint partition.")
+parser.add_argument("--has_train_strategy", type=ast.literal_eval, default=True,
+                    help='has distributed training strategy')
+parser.add_argument("--file_name", type=str, default="cpm", help="output file name.")
+parser.add_argument('--file_format', type=str, choices=["AIR", "ONNX", "MINDIR"], default='AIR', help='file format')
+args = parser.parse_args()
+
 context.set_context(mode=context.GRAPH_MODE,
                     save_graphs=False,
-                    device_target="Ascend",
-                    device_id=device_id)
+                    device_target="Ascend")
 
 
-def run_eval(args, config_eval):
-    """
-    Building infer pipeline
-    """
+if __name__ == '__main__':
+    config_eval = finetune_eval_single
     cpm_model = CPM_LAYER(config_eval)
-    if args.distribute:
-        cpm_model = VirtualDatasetOneInputCell(cpm_model)
+
     if not args.has_train_strategy:
         weights = load_checkpoint(args.ckpt_path)
         can_be_loaded = {}
@@ -56,55 +57,24 @@ def run_eval(args, config_eval):
             print('oldname:           ' + name)
             if 'cpm_model.' not in name:
                 can_be_loaded['cpm_model.' + name] = weights[name]
-
                 print('newname: cpm_model.' + name)
             else:
                 can_be_loaded[name] = weights[name]
         print("+++++++loaded weights+++++")
         load_param_into_net(cpm_model, parameter_dict=can_be_loaded)
-
-    infer_net = CPMForInfer(network=cpm_model,
-                            batch_size=config_eval.batch_size,
-                            seq_length=config_eval.seq_length,
-                            vocab_size=config_eval.vocab_size,
-                            config=config_eval)
-
-    model = Model(infer_net)
-    if args.has_train_strategy:
-        fake_input_ids = Tensor(np.ones((config_eval.batch_size, config_eval.seq_length)), mstype.int64)
-        fake_position_ids = Tensor(np.random.randint(0, 10, [config_eval.batch_size, config_eval.seq_length]),
-                                   mstype.int64)
-        fake_attention_mask = Tensor(
-            np.random.randn(config_eval.batch_size, config_eval.seq_length, config_eval.seq_length), mstype.float16)
-        fake_loss_mask = Tensor(np.random.randn(config_eval.batch_size, config_eval.seq_length), mstype.float16)
-        predict_layout = model.infer_predict_layout(fake_input_ids,
-                                                    fake_position_ids,
-                                                    fake_attention_mask,
-                                                    fake_loss_mask)
+    else:
+        context.set_auto_parallel_context(
+            strategy_ckpt_load_file=args.ckpt_path_doc + "/train_strategy.ckpt"
+        )
         ckpt_file_list = create_ckpt_file_list(args)
         print("Get checkpoint file lists++++", ckpt_file_list, flush=True)
-        print("Start to load distributed checkpoint", flush=True)
-        load_distributed_checkpoint(infer_net, ckpt_file_list, predict_layout)
+        load_distributed_checkpoint(cpm_model, ckpt_file_list, None)
 
     input_ids = Tensor(np.ones((config_eval.batch_size, config_eval.seq_length)), mstype.int64)
     position_ids = Tensor(np.random.randint(0, 10, [config_eval.batch_size, config_eval.seq_length]),
                           mstype.int64)
     attention_mask = Tensor(np.random.randn(config_eval.batch_size, config_eval.seq_length, config_eval.seq_length),
                             mstype.float16)
-    loss_mask = Tensor(np.random.randn(config_eval.batch_size, config_eval.seq_length),
-                       mstype.float16)
-    export(infer_net, input_ids, position_ids, attention_mask, loss_mask, file_name=args.file_name, file_format=args.file_format)
 
-
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description="CPM inference")
-    parser.add_argument('--ckpt_path_doc', type=str, default="", help="checkpoint path document.")
-    parser.add_argument('--ckpt_partition', type=int, default=8, help="Number of checkpoint partition.")
-    parser.add_argument("--distribute", type=ast.literal_eval, default=False, help='2P evaluating')
-    parser.add_argument("--has_train_strategy", type=ast.literal_eval, default=True,
-                        help='has distributed training strategy')
-
-    args_eval = parser.parse_args()
-    set_parallel_env(args_eval)
-    print("Staring evaluating on 2 devices")
-    run_eval(args_eval, finetune_eval_distrubute)
+    export(cpm_model, input_ids, position_ids, attention_mask, file_name=args.file_name,
+           file_format=args.file_format)
