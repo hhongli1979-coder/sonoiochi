@@ -124,6 +124,8 @@ void GatherActor::FetchBackendInputNode(const FuncGraphPtr &func_graph,
             front_to_backend_parameter_[graph_inputs[i]].push_back({iter->second, node_with_index.second});
           }
         }
+      } else if (parameters[i]->isa<ValueNode>) {
+        front_to_backend_parameter_[graph_inputs[i]].push_back({parameters[i], 0});
       } else {
         // Input node is a cnode.
         const auto node_with_index = AnfAlgo::VisitKernelWithReturnType(parameters[i], 0);
