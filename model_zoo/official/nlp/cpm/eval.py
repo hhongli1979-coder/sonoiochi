@@ -163,7 +163,6 @@ def run_eval(args, config_eval, ckpt_file_list=None):
                                                     fake_position_ids,
                                                     fake_attention_mask,
                                                     fake_loss_mask)
-        
         print("Start to load distributed checkpoint", flush=True)
         load_distributed_checkpoint(infer_net, ckpt_file_list, predict_layout)
 
@@ -271,14 +270,14 @@ if __name__ == '__main__':
         print("Start validation on 2 devices.")
     else:
         print("Start validation on 1 device.")
-    ckpt_file_list = None
+    ckpt_file_list_test = None
     if args_eval.has_train_strategy:
         train_strategy_list = create_ckpt_file_list(args_eval, train_strategy="train_strategy.ckpt")
         context.set_auto_parallel_context(
             strategy_ckpt_load_file=train_strategy_list[0]
         )
-        ckpt_file_list = create_ckpt_file_list(args_eval)
-        print("Get checkpoint file lists++++", ckpt_file_list, flush=True)
-    result = run_eval(args_eval, finetune_test_distrubute, ckpt_file_list)
-    print("++++ Accuracy=", result)
+        ckpt_file_list_test = create_ckpt_file_list(args_eval)
+        print("Get checkpoint file lists++++", ckpt_file_list_test, flush=True)
+    result_accuracy = run_eval(args_eval, finetune_test_distrubute, ckpt_file_list_test)
+    print("++++ Accuracy=", result_accuracy)
     
