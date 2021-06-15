@@ -1418,8 +1418,7 @@ def _split(x, indices_or_sections, opname, axis=0):
     _ = _check_axis_type(axis, True, False, False)
     axis = _canonicalize_axis(axis, x.ndim)
     res = None
-    arr_shape = x.shape
-    length_along_dim = arr_shape[axis]
+    length_along_dim = x.shape[axis]
     if isinstance(indices_or_sections, int):
         if opname == "split" or length_along_dim % indices_or_sections == 0:
             res = P.Split(axis, indices_or_sections)(x)
@@ -1429,9 +1428,9 @@ def _split(x, indices_or_sections, opname, axis=0):
             length1 = num_long_tensor * (length_along_dim // indices_or_sections + 1)
             length2 = length_along_dim - length1
             start1 = _list_comprehensions(F.rank(x), 0, True)
-            size1 = _tuple_setitem(arr_shape, axis, length1)
+            size1 = _tuple_setitem(x.shape, axis, length1)
             start2 = _tuple_setitem(start1, axis, length1)
-            size2 = _tuple_setitem(arr_shape, axis, length2)
+            size2 = _tuple_setitem(x.shape, axis, length2)
             res = P.Split(axis, num_long_tensor)(F.tensor_slice(x, start1, size1)) + \
                 P.Split(axis, num_short_tensor)(F.tensor_slice(x, start2, size2))
 
@@ -2075,23 +2074,20 @@ def select(condlist, choicelist, default=0):
         [ 0  1  2  0 16]
     """
     condlist, choicelist = _to_tensor(condlist, choicelist)
-    shape_cond = F.shape(condlist)
-    shape_choice = F.shape(choicelist)
-    if F.rank(condlist) == 0 or F.rank(condlist) == 0:
+    if F.rank(condlist) == 0 or F.rank(choicelist) == 0:
         _raise_value_error('input cannot be scalars')
-    case_num = shape_cond[0]
-    if shape_choice[0] != case_num:
+    if F.shape(choicelist)[0] != F.shape(condlist)[0]:
         _raise_value_error('list of cases must be same length as list of conditions')
 
     # performs broadcast over the cases in condlist and choicelist
-    case_size = _infer_out_shape(shape_cond[1:], shape_choice[1:])
-    shape_broadcasted = (case_num,) + case_size
+    case_size = _infer_out_shape(F.shape(condlist)[1:], F.shape(choicelist)[1:])
+    shape_broadcasted = (condlist.shape[0],) + case_size
     ndim = len(shape_broadcasted)
-    shape_cond_expanded = ((case_num,) + _list_comprehensions(ndim - F.rank(condlist), 1, True) +
-                           shape_cond[1:])
+    shape_cond_expanded = ((condlist.shape[0],) + _list_comprehensions(ndim - F.rank(condlist), 1, True) +
+                           F.shape(condlist)[1:])
     condlist = _broadcast_to_shape(F.reshape(condlist, shape_cond_expanded), shape_broadcasted)
-    shape_choice_expanded = ((case_num,) + _list_comprehensions(ndim - F.rank(choicelist), 1, True) +
-                             shape_choice[1:])
+    shape_choice_expanded = ((condlist.shape[0],) + _list_comprehensions(ndim - F.rank(choicelist), 1, True) +
+                             F.shape(choicelist)[1:])
     choicelist = _broadcast_to_shape(F.reshape(choicelist, shape_choice_expanded), shape_broadcasted)
 
     slice_start = _list_comprehensions(ndim - 1, 0, True)
@@ -2101,7 +2097,7 @@ def select(condlist, choicelist, default=0):
         # F.tensor_slice only supports float on CPU
         choicelist = F.cast(choicelist, mstype.float32)
     default_slice = F.fill(F.dtype(choicelist), slice_size, default)
-    for i in range(case_num - 1, -1, -1):
+    for i in range(condlist.shape[0] - 1, -1, -1):
         cond_slice = F.tensor_slice(condlist.astype(mstype.float32), (i,) + slice_start, slice_size)
         choice_slice = F.tensor_slice(choicelist, (i,) + slice_start, slice_size)
         default_slice = F.select(cond_slice.astype(mstype.bool_), choice_slice, default_slice)
