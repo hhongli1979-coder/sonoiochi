@@ -94,7 +94,7 @@ class CPM_LAYER(nn.Cell):
         return output
 
 
-def run_eval(args, config_eval, ckpt_file_list):
+def run_eval(args, config_eval, ckpt_file_list=None):
     """
     Building infer pipeline
     """
@@ -272,11 +272,13 @@ if __name__ == '__main__':
     else:
         print("Start validation on 1 device.")
     ckpt_file_list = None
-    if args.has_train_strategy:
+    if args_eval.has_train_strategy:
+        train_strategy_list = create_ckpt_file_list(args_eval, train_strategy="train_strategy.ckpt")
         context.set_auto_parallel_context(
-            strategy_ckpt_load_file=args.ckpt_path_doc + "/train_strategy.ckpt"
+            strategy_ckpt_load_file=train_strategy_list[0]
         )
-        ckpt_file_list = create_ckpt_file_list(args)
+        ckpt_file_list = create_ckpt_file_list(args_eval)
         print("Get checkpoint file lists++++", ckpt_file_list, flush=True)
-    print("Staring evaluating on 2 devices")
     result = run_eval(args_eval, finetune_test_distrubute, ckpt_file_list)
+    print("++++ Accuracy=", result)
+    
