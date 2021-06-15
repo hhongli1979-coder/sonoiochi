@@ -1,0 +1,10 @@
+/a/airfield/00000001.jpg 0
+/a/airfield/00000002.jpg 1
+/a/airfield/00000003.jpg 2
+/a/airfield/00000004.jpg 3
+/a/airfield/00000005.jpg 4
+/a/airfield/00000006.jpg 5
+/a/airfield/00000007.jpg 6
+/a/airfield/00000008.jpg 7
+/a/airfield/00000009.jpg 8
+/a/airfield/00000010.jpg 0

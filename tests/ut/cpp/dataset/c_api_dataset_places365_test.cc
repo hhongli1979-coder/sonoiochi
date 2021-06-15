@@ -30,8 +30,9 @@ TEST_F(MindDataTestPipeline, TestPlaces365TrainDataset) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestPlaces365TrainDataset.";
 
   // Create a Places365 Train Dataset
-  std::string folder_path = "/root/dataset/places365";
-  std::shared_ptr<Dataset> ds = Places365(folder_path, "train", true, true, std::make_shared<RandomSampler>(false, 10));
+  // std::string folder_path = "/root/dataset/places365";
+  std::string folder_path = datasets_root_path_ + "/testPlaces365Data";
+  std::shared_ptr<Dataset> ds = Places365(folder_path, "train-standard", true, true, std::make_shared<RandomSampler>(false, 10));
   EXPECT_NE(ds, nullptr);
 
   // Create an iterator over the result of the above dataset
@@ -64,7 +65,8 @@ TEST_F(MindDataTestPipeline, TestPlaces365ValDataset) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestPlaces365ValDataset.";
 
   // Create a Places365 Test Dataset
-  std::string folder_path = "/root/dataset/places365";
+  // std::string folder_path = "/root/dataset/places365";
+  std::string folder_path = datasets_root_path_ + "/testPlaces365Data";
   std::shared_ptr<Dataset> ds = Places365(folder_path, "val", true, true, std::make_shared<RandomSampler>(false, 10));
   EXPECT_NE(ds, nullptr);
 
@@ -98,9 +100,10 @@ TEST_F(MindDataTestPipeline, TestPlaces365TrainDatasetWithPipeline) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestPlaces365TrainDatasetWithPipeline.";
 
   // Create two Places365 Train Dataset
-  std::string folder_path = "/root/dataset/places365";
-  std::shared_ptr<Dataset> ds1 = Places365(folder_path, "train", true, true, std::make_shared<RandomSampler>(false, 10));
-  std::shared_ptr<Dataset> ds2 = Places365(folder_path, "train", true, true, std::make_shared<RandomSampler>(false, 10));
+  // std::string folder_path = "/root/dataset/places365";
+  std::string folder_path = datasets_root_path_ + "/testPlaces365Data";
+  std::shared_ptr<Dataset> ds1 = Places365(folder_path, "train-standard", true, true, std::make_shared<RandomSampler>(false, 10));
+  std::shared_ptr<Dataset> ds2 = Places365(folder_path, "train-standard", true, true, std::make_shared<RandomSampler>(false, 10));
   EXPECT_NE(ds1, nullptr);
   EXPECT_NE(ds2, nullptr);
 
@@ -153,7 +156,8 @@ TEST_F(MindDataTestPipeline, TestPlaces365ValDatasetWithPipeline) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestPlaces365ValDatasetWithPipeline.";
 
   // Create two Places365 Test Dataset
-  std::string folder_path = "/root/dataset/places365";
+  // std::string folder_path = "/root/dataset/places365";
+  std::string folder_path = datasets_root_path_ + "/testPlaces365Data";
   std::shared_ptr<Dataset> ds1 = Places365(folder_path, "val", true, true, std::make_shared<RandomSampler>(false, 10));
   std::shared_ptr<Dataset> ds2 = Places365(folder_path, "val", true, true, std::make_shared<RandomSampler>(false, 10));
   EXPECT_NE(ds1, nullptr);
@@ -208,33 +212,36 @@ TEST_F(MindDataTestPipeline, TestGetPlaces365TrainDatasetSize) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestGetPlaces365TrainDatasetSize.";
 
   // Create a Places365 Train Dataset
-  std::string folder_path = "/root/dataset/places365";
-  std::shared_ptr<Dataset> ds = Places365(folder_path, "train", true, true);
+  // std::string folder_path = "/root/dataset/places365";
+  std::string folder_path = datasets_root_path_ + "/testPlaces365Data";
+  std::shared_ptr<Dataset> ds = Places365(folder_path, "train-standard", true, true);
   EXPECT_NE(ds, nullptr);
 
-  EXPECT_EQ(ds->GetDatasetSize(), 1803460);
+  EXPECT_EQ(ds->GetDatasetSize(), 10);
 }
 
 TEST_F(MindDataTestPipeline, TestGetPlaces365ValDatasetSize) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestGetPlaces365ValDatasetSize.";
 
   // Create a Places365 Test Dataset
-  std::string folder_path = "/root/dataset/places365";
+  // std::string folder_path = "/root/dataset/places365";
+  std::string folder_path = datasets_root_path_ + "/testPlaces365Data";
   std::shared_ptr<Dataset> ds = Places365(folder_path, "val", true, true);
   EXPECT_NE(ds, nullptr);
 
-  EXPECT_EQ(ds->GetDatasetSize(), 36500);
+  EXPECT_EQ(ds->GetDatasetSize(), 10);
 }
 
 TEST_F(MindDataTestPipeline, TestPlaces365TrainDatasetGetters) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestPlaces365TrainDatasetGetters.";
 
   // Create a Places365 Train Dataset
-  std::string folder_path = "/root/dataset/places365";
-  std::shared_ptr<Dataset> ds = Places365(folder_path, "train", true, true);
+  // std::string folder_path = "/root/dataset/places365";
+  std::string folder_path = datasets_root_path_ + "/testPlaces365Data";
+  std::shared_ptr<Dataset> ds = Places365(folder_path, "train-standard", true, true);
   EXPECT_NE(ds, nullptr);
 
-  EXPECT_EQ(ds->GetDatasetSize(), 1803460);
+  EXPECT_EQ(ds->GetDatasetSize(), 10);
   std::vector<DataType> types = ToDETypes(ds->GetOutputTypes());
   std::vector<TensorShape> shapes = ToTensorShapeVec(ds->GetOutputShapes());
   std::vector<std::string> column_names = {"image", "label"};
@@ -249,30 +256,31 @@ TEST_F(MindDataTestPipeline, TestPlaces365TrainDatasetGetters) {
   EXPECT_EQ(ds->GetBatchSize(), 1);
   EXPECT_EQ(ds->GetRepeatCount(), 1);
 
-  EXPECT_EQ(ds->GetDatasetSize(), 1803460);
+  EXPECT_EQ(ds->GetDatasetSize(), 10);
   EXPECT_EQ(ToDETypes(ds->GetOutputTypes()), types);
   EXPECT_EQ(ToTensorShapeVec(ds->GetOutputShapes()), shapes);
   EXPECT_EQ(ds->GetNumClasses(), -1);
 
   EXPECT_EQ(ds->GetColumnNames(), column_names);
-  EXPECT_EQ(ds->GetDatasetSize(), 1803460);
+  EXPECT_EQ(ds->GetDatasetSize(), 10);
   EXPECT_EQ(ToDETypes(ds->GetOutputTypes()), types);
   EXPECT_EQ(ToTensorShapeVec(ds->GetOutputShapes()), shapes);
   EXPECT_EQ(ds->GetBatchSize(), 1);
   EXPECT_EQ(ds->GetRepeatCount(), 1);
   EXPECT_EQ(ds->GetNumClasses(), -1);
-  EXPECT_EQ(ds->GetDatasetSize(), 1803460);
+  EXPECT_EQ(ds->GetDatasetSize(), 10);
 }
 
 TEST_F(MindDataTestPipeline, TestPlaces365ValDatasetGetters) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestPlaces365ValDatasetGetters.";
 
   // Create a Places365 Test Dataset
-  std::string folder_path = "/root/dataset/places365";
+  // std::string folder_path = "/root/dataset/places365";
+  std::string folder_path = datasets_root_path_ + "/testPlaces365Data";
   std::shared_ptr<Dataset> ds = Places365(folder_path, "val", true, true);
   EXPECT_NE(ds, nullptr);
 
-  EXPECT_EQ(ds->GetDatasetSize(), 36500);
+  EXPECT_EQ(ds->GetDatasetSize(), 10);
   std::vector<DataType> types = ToDETypes(ds->GetOutputTypes());
   std::vector<TensorShape> shapes = ToTensorShapeVec(ds->GetOutputShapes());
   std::vector<std::string> column_names = {"image", "label"};
@@ -287,19 +295,19 @@ TEST_F(MindDataTestPipeline, TestPlaces365ValDatasetGetters) {
   EXPECT_EQ(ds->GetBatchSize(), 1);
   EXPECT_EQ(ds->GetRepeatCount(), 1);
 
-  EXPECT_EQ(ds->GetDatasetSize(), 36500);
+  EXPECT_EQ(ds->GetDatasetSize(), 10);
   EXPECT_EQ(ToDETypes(ds->GetOutputTypes()), types);
   EXPECT_EQ(ToTensorShapeVec(ds->GetOutputShapes()), shapes);
   EXPECT_EQ(ds->GetNumClasses(), -1);
 
   EXPECT_EQ(ds->GetColumnNames(), column_names);
-  EXPECT_EQ(ds->GetDatasetSize(), 36500);
+  EXPECT_EQ(ds->GetDatasetSize(), 10);
   EXPECT_EQ(ToDETypes(ds->GetOutputTypes()), types);
   EXPECT_EQ(ToTensorShapeVec(ds->GetOutputShapes()), shapes);
   EXPECT_EQ(ds->GetBatchSize(), 1);
   EXPECT_EQ(ds->GetRepeatCount(), 1);
   EXPECT_EQ(ds->GetNumClasses(), -1);
-  EXPECT_EQ(ds->GetDatasetSize(), 36500);
+  EXPECT_EQ(ds->GetDatasetSize(), 10);
 }
 
 TEST_F(MindDataTestPipeline, TestPlaces365DatasetFail) {
@@ -319,7 +327,8 @@ TEST_F(MindDataTestPipeline, TestPlaces365DatasetWithInvalidUsageFail) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestPlaces365DatasetWithInvalidUsageFail.";
 
   // Create a Places365 Dataset
-  std::string folder_path = "/root/dataset/places365";
+  // std::string folder_path = "/root/dataset/places365";
+  std::string folder_path = datasets_root_path_ + "/testPlaces365Data";
   std::shared_ptr<Dataset> ds = Places365(folder_path, "validation", true, true);
   EXPECT_NE(ds, nullptr);
 
@@ -333,8 +342,9 @@ TEST_F(MindDataTestPipeline, TestPlaces365DatasetWithNullSamplerFail) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestPlaces365DatasetWithNullSamplerFail.";
 
   // Create a Places365 Dataset
-  std::string folder_path = "/root/dataset/places365";
-  std::shared_ptr<Dataset> ds = Places365(folder_path, "train", true, true, nullptr);
+  // std::string folder_path = "/root/dataset/places365";
+  std::string folder_path = datasets_root_path_ + "/testPlaces365Data";
+  std::shared_ptr<Dataset> ds = Places365(folder_path, "train-standard", true, true, nullptr);
   EXPECT_NE(ds, nullptr);
 
   // Create an iterator over the result of the above dataset

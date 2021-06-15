@@ -77,7 +77,8 @@ TEST_F(MindDataTestPlaces365Sampler, TestSequentialPlaces365WithRepeat) {
   // Download datasets and rebuild if data doesn't
   // appear in this dataset
   // Example: python tests/dataset/data/prep_data.py
-  std::string folder_path = "/root/dataset/places365";
+  // std::string folder_path = "/root/dataset/places365";
+  std::string folder_path = datasets_root_path_ + "/testPlaces365Data";
   int64_t num_samples = 10;
   int64_t start_index = 0;
   auto seq_sampler = std::make_shared<SequentialSamplerRT>(num_samples, start_index);
@@ -111,7 +112,8 @@ TEST_F(MindDataTestPlaces365Sampler, TestSequentialPlaces365WithRepeat) {
 }
 
 TEST_F(MindDataTestPlaces365Sampler, TestSequentialImageFolderWithRepeatBatch) {
-  std::string folder_path = "/root/dataset/places365";
+  // std::string folder_path = "/root/dataset/places365";
+  std::string folder_path = datasets_root_path_ + "/testPlaces365Data";
   int64_t num_samples = 10;
   int64_t start_index = 0;
   auto seq_sampler = std::make_shared<SequentialSamplerRT>(num_samples, start_index);

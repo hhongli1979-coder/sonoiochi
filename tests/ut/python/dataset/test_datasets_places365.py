@@ -24,7 +24,9 @@ import mindspore.dataset as ds
 import mindspore.dataset.vision.c_transforms as vision
 from mindspore import log as logger
 
-DATA_DIR = "/root/dataset/places365"
+# DATA_DIR = "/root/dataset/places365"
+# DATA_DIR = "/root/ori/mindspore/tests/ut/data/dataset/testPlaces365Data"
+DATA_DIR = "../data/dataset/testPlaces365Data"
 
 
 def load_places365(path):
@@ -43,9 +45,7 @@ def load_places365(path):
             label = int(label)
             images.append(image)
             labels.append(label)
-            if idx > 200:
-                break
-            idx += 1
+            
     return images, labels
 
 
@@ -66,7 +66,7 @@ def test_places365_content_check():
     Validate Places365Dataset image readings
     """
     logger.info("Test Places365Dataset Op with content check")
-    sampler = ds.SequentialSampler(num_samples=100)
+    sampler = ds.SequentialSampler(num_samples=10)
     data1 = ds.Places365Dataset(dataset_dir=DATA_DIR, usage='val', small=True, decode=True, sampler=sampler)
     images, labels = load_places365(DATA_DIR)
     visualize_dataset(images, labels)
@@ -80,7 +80,7 @@ def test_places365_content_check():
         # np.testing.assert_array_equal(data["image"], images[i])
         np.testing.assert_array_equal(data["label"], labels[i])
         num_iter += 1
-    assert num_iter == 100
+    assert num_iter == 10
 
 
 def test_places365_basic():
@@ -95,46 +95,46 @@ def test_places365_basic():
     for _ in data1.create_dict_iterator(num_epochs=1):
         num_iter1 += 1
     
-    assert num_iter1 == 36500
+    assert num_iter1 == 10
 
     # case 2: test num_samples
-    data2 = ds.Places365Dataset(DATA_DIR, usage='val', small=True, decode=True, num_samples=500)
+    data2 = ds.Places365Dataset(DATA_DIR, usage='val', small=True, decode=True, num_samples=10)
     num_iter2 = 0
     for _ in data2.create_dict_iterator(num_epochs=1):
         num_iter2 += 1
-    assert num_iter2 == 500
+    assert num_iter2 == 10
 
     # case 3: test repeat
-    data3 = ds.Places365Dataset(DATA_DIR, usage='val', small=True, decode=True, num_samples=200)
+    data3 = ds.Places365Dataset(DATA_DIR, usage='val', small=True, decode=True, num_samples=10)
     data3 = data3.repeat(5)
     num_iter3 = 0
     for _ in data3.create_dict_iterator(num_epochs=1):
         num_iter3 += 1
-    assert num_iter3 == 1000
+    assert num_iter3 == 50
 
     # case 4: test batch with drop_remainder=False
-    data4 = ds.Places365Dataset(DATA_DIR, usage='val', small=True, decode=True, num_samples=100)
-    assert data4.get_dataset_size() == 100
+    data4 = ds.Places365Dataset(DATA_DIR, usage='val', small=True, decode=True, num_samples=10)
+    assert data4.get_dataset_size() == 10
     assert data4.get_batch_size() == 1
     data4 = data4.batch(batch_size=7)  # drop_remainder is default to be False
-    assert data4.get_dataset_size() == 15
+    assert data4.get_dataset_size() == 2
     assert data4.get_batch_size() == 7
     num_iter4 = 0
     for _ in data4.create_dict_iterator(num_epochs=1):
         num_iter4 += 1
-    assert num_iter4 == 15
+    assert num_iter4 == 2
 
     # case 5: test batch with drop_remainder=True
-    data5 = ds.Places365Dataset(DATA_DIR, usage='val', small=True, decode=True, num_samples=100)
-    assert data5.get_dataset_size() == 100
+    data5 = ds.Places365Dataset(DATA_DIR, usage='val', small=True, decode=True, num_samples=10)
+    assert data5.get_dataset_size() == 10
     assert data5.get_batch_size() == 1
     data5 = data5.batch(batch_size=7, drop_remainder=True)  # the rest of incomplete batch will be dropped
-    assert data5.get_dataset_size() == 14
+    assert data5.get_dataset_size() == 1
     assert data5.get_batch_size() == 7
     num_iter5 = 0
     for _ in data5.create_dict_iterator(num_epochs=1):
         num_iter5 += 1
-    assert num_iter5 == 14
+    assert num_iter5 == 1
 
 
 def test_places365_pk_sampler():
@@ -143,27 +143,27 @@ def test_places365_pk_sampler():
     """
     logger.info("Test Places365Dataset Op with PKSampler")
     
-    sampler = ds.PKSampler(1)
-    data = ds.Places365Dataset(DATA_DIR, usage='val', small=True, decode=True, sampler=sampler)
-    num_iter = 0
-    golden = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,
-    37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,
-    76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,
-    111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,
-    140,141,142,143,144,145,146,147,148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,163,164,165,166,167,168,
-    169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,
-    198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215,216,217,218,219,220,221,222,223,224,225,226,
-    227,228,229,230,231,232,233,234,235,236,237,238,239,240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,
-    256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281,282,283,284,
-    285,286,287,288,289,290,291,292,293,294,295,296,297,298,299,300,301,302,303,304,305,306,307,308,309,310,311,312,313,
-    314,315,316,317,318,319,320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335,336,337,338,339,
-    340,341,342,343,344,345,346,347,348,349,350,351,352,353,354,355,356,357,358,359,360,361,362,363,364] 
-    label_list = []
-    for item in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        label_list.append(item["label"])
-        num_iter += 1
-    np.testing.assert_array_equal(golden, label_list)
-    assert num_iter == 365
+    # sampler = ds.PKSampler(1)
+    # data = ds.Places365Dataset(DATA_DIR, usage='val', small=True, decode=True, sampler=sampler)
+    # num_iter = 0
+    # golden = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,
+    # 37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,
+    # 76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,
+    # 111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,
+    # 140,141,142,143,144,145,146,147,148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,163,164,165,166,167,168,
+    # 169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,
+    # 198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215,216,217,218,219,220,221,222,223,224,225,226,
+    # 227,228,229,230,231,232,233,234,235,236,237,238,239,240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,
+    # 256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281,282,283,284,
+    # 285,286,287,288,289,290,291,292,293,294,295,296,297,298,299,300,301,302,303,304,305,306,307,308,309,310,311,312,313,
+    # 314,315,316,317,318,319,320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335,336,337,338,339,
+    # 340,341,342,343,344,345,346,347,348,349,350,351,352,353,354,355,356,357,358,359,360,361,362,363,364] 
+    # label_list = []
+    # for item in data.create_dict_iterator(num_epochs=1, output_numpy=True):
+    #     label_list.append(item["label"])
+    #     num_iter += 1
+    # np.testing.assert_array_equal(golden, label_list)
+    # assert num_iter == 365
 
 
 def test_places365_sequential_sampler():
@@ -171,7 +171,7 @@ def test_places365_sequential_sampler():
     Test Places365Dataset with SequentialSampler
     """
     logger.info("Test Places365Dataset Op with SequentialSampler")
-    num_samples = 50
+    num_samples = 10
     sampler = ds.SequentialSampler(num_samples=num_samples)
     data1 = ds.Places365Dataset(DATA_DIR, usage='val', small=True, decode=True, sampler=sampler)
     data2 = ds.Places365Dataset(DATA_DIR, usage='val', small=True, decode=True, shuffle=False, num_samples=num_samples)
@@ -259,7 +259,8 @@ def test_places365_usage():
     logger.info("Test Places365Dataset usage flag")
 
     def test_config(usage, places365_path=None):
-        places365_path = DATA_DIR
+        if places365_path is None:
+            places365_path = DATA_DIR
         try:
             data = ds.Places365Dataset(places365_path, usage=usage, small=True, decode=True, shuffle=False)
             num_rows = 0
@@ -270,28 +271,24 @@ def test_places365_usage():
             return str(e)
         return num_rows
 
-    assert test_config("val") == 36500
+    assert test_config("val") == 10
     assert "usage is not within the valid set of ['train-standard', 'train-challenge', 'val']" in test_config("invalid")
     assert "Argument usage with value ['list'] is not of type [<class 'str'>]" in test_config(["list"])
 
     # change this directory to the folder that contains all places365 files
-    train_standard_files_path = None
+    train_standard_files_path = DATA_DIR
     # the following tests on the entire datasets
     if train_standard_files_path is not None:
-        assert test_config("train-standard", train_standard_files_path) == 1803460
-        assert test_config("val", all_files_path) == 36500
-        assert ds.Places365Dataset(all_files_path, usage="train-standard").get_dataset_size() == 1803460
-        assert ds.Places365Dataset(all_files_path, usage="all").get_dataset_size() == 36500
-
+        assert test_config("train-standard", train_standard_files_path) == 10
+        assert test_config("val", train_standard_files_path) == 10
+        
     # change this directory to the folder that contains all places365 files
-    train_challenge_files_path = None
+    train_challenge_files_path = DATA_DIR
     # the following tests on the entire datasets
     if train_challenge_files_path is not None:
-        assert test_config("train-challenge", train_challenge_files_path) == 8026628
-        assert test_config("val", all_files_path) == 36500
-        assert ds.Places365Dataset(all_files_path, usage="train-challenge").get_dataset_size() == 8026628
-        assert ds.Places365Dataset(all_files_path, usage="val").get_dataset_size() == 70000
-
+        assert test_config("train-challenge", train_challenge_files_path) == 10
+        assert test_config("val", train_standard_files_path) == 10
+        
 if __name__ == '__main__':
     test_places365_content_check()
     test_places365_basic()
