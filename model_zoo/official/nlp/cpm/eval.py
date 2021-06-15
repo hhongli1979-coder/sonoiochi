@@ -94,7 +94,7 @@ class CPM_LAYER(nn.Cell):
         return output
 
 
-def run_eval(args, config_eval):
+def run_eval(args, config_eval, ckpt_file_list):
     """
     Building infer pipeline
     """
@@ -147,8 +147,12 @@ def run_eval(args, config_eval):
                             vocab_size=config_eval.vocab_size,
                             config=config_eval)
 
-    model = Model(infer_net, amp_level="02")
-    if args.has_train_strategy:
+    model = Model(infer_net)
+
+    if args.has_train_strategy and not args.distribute:
+        load_distributed_checkpoint(infer_net, ckpt_file_list, None)
+
+    if args.has_train_strategy and args.distribute:
         fake_input_ids = Tensor(np.ones((config_eval.batch_size, config_eval.seq_length)), mstype.int64)
         fake_position_ids = Tensor(np.random.randint(0, 10, [config_eval.batch_size, config_eval.seq_length]),
                                    mstype.int64)
@@ -159,8 +163,7 @@ def run_eval(args, config_eval):
                                                     fake_position_ids,
                                                     fake_attention_mask,
                                                     fake_loss_mask)
-        ckpt_file_list = create_ckpt_file_list(args)
-        print("Get checkpoint file lists++++", ckpt_file_list, flush=True)
+        
         print("Start to load distributed checkpoint", flush=True)
         load_distributed_checkpoint(infer_net, ckpt_file_list, predict_layout)
 
@@ -196,9 +199,10 @@ def run_eval(args, config_eval):
     print("++++ truthlabel= \n", truth_labels)
     result = sum([int(p == l) for p, l in zip(all_losses, truth_labels)]) / len(truth_labels)
     print("RESULT: ", result)
+    return result
 
 
-def set_parallel_env(args):
+def set_parallel_env():
     r"""
     Parallel environment.
     """
@@ -209,12 +213,6 @@ def set_parallel_env(args):
                                       device_num=MultiAscend.get_group_size(),
                                       gradients_mean=True,
                                       full_batch=True)
-
-    if args.has_train_strategy:
-        context.set_auto_parallel_context(
-            strategy_ckpt_load_file=args.ckpt_path_doc + "/train_strategy.ckpt"
-        )
-
     set_algo_parameters(elementwise_op_strategy_follow=True)
 
 
@@ -231,12 +229,23 @@ def find_file(path, qianzhui):
     return result_addr
 
 
-def create_ckpt_file_list(args):
+def create_ckpt_file_list(args, max_index=None, train_strategy=None):
     """user-defined ckpt file list"""
     ckpt_file_list = []
+    # train_strategy
+    if train_strategy is not None:
+        true_path = find_file(args.ckpt_path_doc, train_strategy)
+        if true_path is not None:
+            ckpt_file_list.append(true_path)
+        else:
+            raise Exception("+++ ckpt not found!!! +++")
+        return ckpt_file_list
+
     # order in rank_id
     for i in range(0, args.ckpt_partition):
         path_name = "cpm_rank_" + str(i) + "-"
+        if max_index is not None:
+            path_name = path_name + str(max_index)
         true_path = find_file(args.ckpt_path_doc, path_name)
         if true_path is not None:
             ckpt_file_list.append(true_path)
@@ -257,6 +266,17 @@ if __name__ == '__main__':
                         help='has distributed training strategy')
 
     args_eval = parser.parse_args()
-    set_parallel_env(args_eval)
+    if args_eval.distribute:
+        set_parallel_env()
+        print("Start validation on 2 devices.")
+    else:
+        print("Start validation on 1 device.")
+    ckpt_file_list = None
+    if args.has_train_strategy:
+        context.set_auto_parallel_context(
+            strategy_ckpt_load_file=args.ckpt_path_doc + "/train_strategy.ckpt"
+        )
+        ckpt_file_list = create_ckpt_file_list(args)
+        print("Get checkpoint file lists++++", ckpt_file_list, flush=True)
     print("Staring evaluating on 2 devices")
-    run_eval(args_eval, finetune_eval_distrubute)
+    result = run_eval(args_eval, finetune_eval_distrubute, ckpt_file_list)
