@@ -23,8 +23,9 @@ from mindspore import context
 from mindspore.train.model import Model
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.common import set_seed
+from mindspore.nn.loss import SoftmaxCrossEntropyWithLogits
 
-from src.dataset import create_dataset_imagenet
+from src.dataset import create_dataset_imagenet, create_dataset_cifar
 from src.tinydarknet import TinyDarkNet
 from src.CrossEntropySmooth import CrossEntropySmooth
 from src.model_utils.config import config
@@ -89,19 +90,26 @@ def modelarts_pre_process():
 
 @moxing_wrapper(pre_process=modelarts_pre_process)
 def run_eval():
+    cfg = config
+    net = TinyDarkNet(num_classes=cfg.num_classes)
+    if not cfg.use_label_smooth:
+        cfg.label_smooth_factor = 0.0
     if config.dataset_name == "imagenet":
-        cfg = config
-        dataset = create_dataset_imagenet(cfg.val_data_dir, 1, False)
-        if not cfg.use_label_smooth:
-            cfg.label_smooth_factor = 0.0
+        dataset = create_dataset_imagenet(cfg.data_path, 1, False)
         loss = CrossEntropySmooth(sparse=True, reduction="mean",
                                   smooth_factor=cfg.label_smooth_factor, num_classes=cfg.num_classes)
-        net = TinyDarkNet(num_classes=cfg.num_classes)
-        model = Model(net, loss_fn=loss, metrics={'top_1_accuracy', 'top_5_accuracy'})
+    elif config.dataset_name == "cifar10":
+        dataset = create_dataset_cifar(dataset_path=config.data_path,
+                                       do_train=True,
+                                       repeat_num=1,
+                                       batch_size=config.batch_size,
+                                       target=cfg.device_target)
 
+        loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
     else:
         raise ValueError("Dataset is not support.")
 
+    model = Model(net, loss_fn=loss, metrics={'top_1_accuracy', 'top_5_accuracy'})
     context.set_context(mode=context.GRAPH_MODE, device_target=cfg.device_target)
     if config.device_target == "Ascend":
         context.set_context(device_id=config.device_id)
