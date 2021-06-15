@@ -20,7 +20,9 @@ case ${ext} in
  ;;
  esac
 
+model=${file}
 if [ "${fmt}" != "MS" ]; then
   ${base}/mindspore/lite/build/tools/converter/converter_lite --fmk=${fmt} --modelFile=${file} --outputFile=${file}.ms
+  model=${file}.ms
 fi
-valgrind mindspore/lite/build/tools/benchmark/benchmark --modelFile=${file}.ms --inputShapes=1,1,1,100:1,64,64,3 --loopCount=2 --warmUpLoopCount=0
+valgrind mindspore/lite/build/tools/benchmark/benchmark --modelFile=${model} --inputShapes=1,1,1,100:1,64,64,3 --loopCount=2 --warmUpLoopCount=0
