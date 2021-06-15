@@ -26,6 +26,7 @@ namespace abstract {
 AnalysisContextPtr AnalysisContext::NewContext(AnalysisContextPtr parent_context, FuncGraphPtr fg,
                                                const AbstractBasePtrList &args_spec_list) {
   MS_EXCEPTION_IF_NULL(parent_context);
+  
   // Add mutex for `children_cache_`
   static std::mutex children_mutex;
   std::lock_guard<std::mutex> lock(children_mutex);

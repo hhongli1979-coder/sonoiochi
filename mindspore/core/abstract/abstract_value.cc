@@ -126,6 +126,7 @@ AbstractBasePtr AbstractScalar::Join(const AbstractBasePtr &other) {
                       << ", type2 = " << other->GetTypeTrack()->ToString();
     return nullptr;
   }
+
   ValuePtr res_value = ValueJoin(value_self, value_other);
   if (res_value == value_self) {
     return shared_from_base<AbstractBase>();
