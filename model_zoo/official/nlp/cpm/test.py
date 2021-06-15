@@ -16,15 +16,8 @@
 import os
 import ast
 import argparse
-import json
-import numpy as np
 
-from mindspore import context, load_distributed_checkpoint
-import mindspore.nn as nn
-from mindspore.common.tensor import Tensor
-from mindspore.train.model import Model
-import mindspore.common.dtype as mstype
-from mindspore.train.serialization import load_checkpoint, load_param_into_net
+from mindspore import context
 from mindspore.communication import management as MultiAscend
 from mindspore.context import ParallelMode
 from mindspore.parallel import set_algo_parameters
@@ -75,7 +68,6 @@ if __name__ == '__main__':
         print("Start validation on 2 devices.")
     else:
         print("Start validation on 1 device.")
-    
     args_eval.dataset = args_eval.dev_dataset
     args_eval.data_path = args_eval.dev_data_path
     if args_eval.has_train_strategy:
@@ -83,7 +75,6 @@ if __name__ == '__main__':
         context.set_auto_parallel_context(
             strategy_ckpt_load_file=train_strategy_list[0]
         )
-    
     result_dev = []
     for i in range(4, 11):
         ckpt_file_list_dev = create_ckpt_file_list(args_eval, i)
@@ -92,8 +83,8 @@ if __name__ == '__main__':
         print("+++++ i=", i, ", dev_dataset Accuracy: ", result_i)
         result_dev.append(result_i)
     print("++++ The accuracy of each checkpoint on the validation dataset is:", result_dev)
-    print("++++ Then we take the model with the highest accuracy on the validation dataset to predict on the test dataset.")
-    
+    print("++++ Then we take the model with the highest accuracy ")
+    print("     on the validation dataset to predict on the test dataset.")
     index_max_dev = result_dev.index(max(result_dev)) + 1
     ckpt_file_list_test = create_ckpt_file_list(args_eval, index_max_dev)
     args_eval.dataset = args_eval.test_dataset
