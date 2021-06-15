@@ -101,12 +101,8 @@ int ThreadPool::ParallelLaunch(const Func &func, Content content, int task_num) 
   // if the task num is greater than the KernelThread num
   THREAD_INFO("launch: %d", task_num);
   Task task = Task(func, content);
-  Worker *curr = CurrentWorker();
-  if (curr == nullptr) {
-    SyncRunTask(&task, task_num);
-  } else {
-    DistributeTask(&task, task_num);
-  }
+
+  DistributeTask(&task, task_num);
   // synchronization
   // wait until the finished is equal to task_num
   while (task.finished != task_num) {
@@ -134,9 +130,9 @@ void ThreadPool::SyncRunTask(Task *task, int task_num) const {
 
 void ThreadPool::DistributeTask(Task *task, int task_num) const {
   Worker *curr = CurrentWorker();
-  THREAD_RETURN_IF_NULL(curr);
-
-  int count = 1;
+  // if the current thread is nullptr, that is the curr is a ActorThread,
+  // then the count is equal to 1. otherwise the count is equal to 0
+  int count = curr != nullptr;
   int sum_frequency = 0;
   std::vector<Worker *> assigned;
   int num = static_cast<int>(workers_.size()) - 1;
@@ -148,14 +144,19 @@ void ThreadPool::DistributeTask(Task *task, int task_num) const {
       count++;
     }
   }
-  assigned.push_back(curr);
-  for (; count < task_num; ++count) {
+
+  bool contain_curr = false;
+  if (curr != nullptr || assigned.size() != task_num) {
+    contain_curr = true;
     assigned.push_back(curr);
-    sum_frequency += curr->frequency;
+    for (; count < task_num; ++count) {
+      assigned.push_back(curr);
+      sum_frequency += curr->frequency;
+    }
   }
 
   CalculateScales(assigned, sum_frequency);
-  ActiveWorkers(assigned, task, task_num);
+  ActiveWorkers(assigned, task, task_num, contain_curr);
 }
 
 void ThreadPool::CalculateScales(const std::vector<Worker *> &assigned, int sum_frequency) const {
@@ -170,7 +171,8 @@ void ThreadPool::CalculateScales(const std::vector<Worker *> &assigned, int sum_
   }
 }
 
-void ThreadPool::ActiveWorkers(const std::vector<Worker *> &workers, Task *task, int task_num) const {
+void ThreadPool::ActiveWorkers(const std::vector<Worker *> &workers, Task *task, int task_num,
+                               bool contain_curr) const {
   Worker *curr = workers.back();
   for (int i = 0; i < task_num; ++i) {
     Worker *worker = workers[i];
@@ -178,7 +180,7 @@ void ThreadPool::ActiveWorkers(const std::vector<Worker *> &workers, Task *task,
     worker->task_id.store(i, std::memory_order_relaxed);
     worker->task.store(task, std::memory_order_relaxed);
     worker->cond_var.notify_one();
-    if (worker == curr) {
+    if (contain_curr && worker == curr) {
       RunLocalKernelTask(worker);
     }
   }
