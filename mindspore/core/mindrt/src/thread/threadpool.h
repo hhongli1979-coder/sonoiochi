@@ -84,7 +84,7 @@ class ThreadPool {
 
   void DistributeTask(Task *task, int task_num) const;
   void CalculateScales(const std::vector<Worker *> &workers, int sum_frequency) const;
-  void ActiveWorkers(const std::vector<Worker *> &workers, Task *task, int task_num) const;
+  void ActiveWorkers(const std::vector<Worker *> &workers, Task *task, int task_num, bool contain_curr) const;
 
   void YieldAndDeactive(Worker *worker) const;
   bool RunLocalKernelTask(Worker *worker) const;
