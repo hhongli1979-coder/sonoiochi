@@ -945,7 +945,7 @@ std::vector<SwitchActorPtr> GraphScheduler::BuildSwitchActor(const GraphCompiler
   for (const auto &control_node : graph_compiler_info.control_nodes_) {
     if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimSwitch) ||
         AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimSwitchLayer)) {
-      auto actor_name = control_node->fullname_with_scope();
+      auto actor_name = control_node->DebugString();
       auto switch_actor = std::make_shared<SwitchActor>(actor_name, graph_compiler_info.device_contexts_[0],
                                                         control_node->cast<CNodePtr>());
       switch_actor->Initialize();
@@ -1093,7 +1093,7 @@ void GraphScheduler::LinkDataArrowForInternalParameter(const AnfNodePtr &interna
     auto from_kernel_with_output_idx = KernelWithIndex(from_actor->data_kernel_, actor_pair.second);
     LinkDataArrowForDeviceDSActor(from_actor, to_actor, from_kernel_with_output_idx, to_kernel_with_input_idx);
   } else if (IsSwitchActor(front_output_node)) {
-    const auto &actor_name = front_output_node->fullname_with_scope();
+    const auto &actor_name = front_output_node->DebugString();
     const auto &actor = FetchActor(actor_name);
     MS_EXCEPTION_IF_NULL(actor);
     auto switch_actor = dynamic_cast<SwitchActor *>(actor);
@@ -1646,7 +1646,7 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
     // Link data arrow for switch node.
     if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimSwitch) ||
         AnfAlgo::CheckPrimitiveType(node, prim::kPrimSwitchLayer)) {
-      auto actor = actor_name_to_actor_[node->fullname_with_scope()];
+      auto actor = actor_name_to_actor_[node->DebugString()];
       LinkDataArrowForSwitchActor(graph_compiler_info, dynamic_cast<SwitchActor *>(actor));
     } else if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
       // Link the data arrow for the input of the call node.
@@ -1663,7 +1663,7 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
                           << AnfAlgo::GetNodeDebugString(inputs[0]);
       }
 
-      auto switch_op_actor = FetchActor(inputs[0]->fullname_with_scope());
+      auto switch_op_actor = FetchActor(inputs[0]->DebugString());
       if (switch_op_actor == nullptr) {
         MS_LOG(EXCEPTION) << "Cannot find actor of switch node:" << AnfAlgo::GetNodeDebugString(inputs[0]);
       }
@@ -1757,7 +1757,7 @@ void GraphScheduler::LinkDataArrowByCallInput(const GraphCompilerInfo &graph_com
       // If the output is a value node, then the value node needs to be sent by the switch actor.
       const auto &call_inputs = cnode->inputs();
       if (AnfAlgo::CheckPrimitiveType(call_inputs[0], prim::kPrimSwitch)) {
-        const auto &actor_name = call_inputs[0]->fullname_with_scope();
+        const auto &actor_name = call_inputs[0]->DebugString();
         const auto &actor = FetchActor(actor_name);
         MS_EXCEPTION_IF_NULL(actor);
         auto switch_actor = dynamic_cast<SwitchActor *>(actor);
