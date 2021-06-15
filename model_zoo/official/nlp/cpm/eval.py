@@ -32,7 +32,7 @@ from mindspore.parallel import set_algo_parameters
 from src.cpm import CPMModel
 from src.cpm_train import VirtualDatasetOneInputCell
 from src.cpm_loss import Cross_entropy_eval
-from src.config import finetune_eval_distrubute
+from src.config import finetune_test_distrubute
 from train import load_dataset
 
 device_id = int(os.getenv("DEVICE_ID"))
@@ -279,4 +279,4 @@ if __name__ == '__main__':
         ckpt_file_list = create_ckpt_file_list(args)
         print("Get checkpoint file lists++++", ckpt_file_list, flush=True)
     print("Staring evaluating on 2 devices")
-    result = run_eval(args_eval, finetune_eval_distrubute, ckpt_file_list)
+    result = run_eval(args_eval, finetune_test_distrubute, ckpt_file_list)
