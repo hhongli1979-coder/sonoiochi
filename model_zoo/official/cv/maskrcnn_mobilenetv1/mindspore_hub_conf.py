@@ -13,8 +13,20 @@
 # limitations under the License.
 # ============================================================================
 """hub config."""
+import re
 from src.maskrcnn_mobilenetv1.mask_rcnn_mobilenetv1 import Mask_Rcnn_Mobilenetv1
-from src.config import config
+from src.model_utils.config import config
+
+def config_(config):
+    train_cls = [i for i in re.findall(r'[a-zA-Z\s]+', config.coco_classes) if i != ' ']
+    config.coco_classes = np.array(train_cls)
+    lss = [int(re.findall(r'[0-9]+', i)[0]) for i in config.feature_shapes]
+    config.feature_shapes = [(lss[2*i], lss[2*i+1]) for i in range(int(len(lss)/2))]
+    config.roi_layer = dict(type='RoIAlign', out_size=7, mask_out_size=14, sample_num=2)
+    config.warmup_ratio = 1/3.0
+    config.mask_shape = (28, 28)
+    return config
+config = config_(config)
 
 def create_network(name, *args, **kwargs):
     if name == "maskrcnn_mobilenetv1":
