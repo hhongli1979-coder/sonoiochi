@@ -61,6 +61,10 @@ TrainSession::TrainSession() {
 
 int TrainSession::Init(const Context *context, const TrainCfg *train_cfg) {
   if (train_cfg != nullptr) {
+    if (train_cfg->mix_precision_cfg_.loss_scale_ <= 0) {
+      MS_LOG(ERROR) << "illegal loss scale configuration";
+      return RET_NULL_PTR;
+    }
     cfg_ = *train_cfg;
   }
   return lite::LiteSession::Init(context);
@@ -714,13 +718,6 @@ int TrainSession::Export(const std::string &file_name, ModelType model_type, Qua
 
 session::LiteSession *session::LiteSession::CreateTrainSession(const std::string &fn, const lite::Context *context,
                                                                bool train_mode, const lite::TrainCfg *cfg) {
-  if (cfg != nullptr) {
-    // test legal configuration
-    if (cfg->mix_precision_cfg_.loss_scale_ <= 0) {
-      MS_LOG(ERROR) << "illegal loss scale configuration";
-      return nullptr;
-    }
-  }
   auto session = std::make_unique<lite::TrainSession>();
   if (session == nullptr) {
     MS_LOG(ERROR) << "create session failed";
