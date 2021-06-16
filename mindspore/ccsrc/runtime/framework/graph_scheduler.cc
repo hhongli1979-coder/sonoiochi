@@ -1726,7 +1726,7 @@ void GraphScheduler::LinkDataArrowByCallInput(const AnfNodePtr &call_node, OpAct
   // Collect the output of each funcgraph.
   for (const auto &func_graph : func_graphs) {
     std::vector<AnfNodePtr> call_nodes;
-    const auto &branch_outputs = FetchFuncGraphOutput(func_graph, call_nodes);
+    const auto &branch_outputs = FetchFuncGraphOutput(func_graph, &call_nodes);
     for (const auto branch_output : branch_outputs) {
       // The output of funcgraph can only have one.
       auto outputs = AnfAlgo::GetAllOutputWithIndex(branch_output);
