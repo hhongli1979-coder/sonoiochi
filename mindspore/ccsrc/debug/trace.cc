@@ -34,6 +34,7 @@
 #include "debug/anf_ir_utils.h"
 #include "debug/common.h"
 #include "pipeline/jit/static_analysis/evaluator.h"
+#include "pipeline/jit/static_analysis/async_eval_result.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -176,7 +177,7 @@ std::string AnalyzedFuncGraphExporter::GetNodeType(const AnfNodePtr &node) {
 
   MS_EXCEPTION_IF_NULL(engine_);
   auto cfg = engine_->MakeConfig(node, cur_ctx_);
-  auto ret = engine_->analysis_cache().GetValue(cfg);
+  auto ret = abstract::AnalysisResultCacheMgr::GetInstance().GetValue(cfg);
   if (ret == nullptr) {
     return "Undefined";
   }
@@ -189,7 +190,7 @@ AbstractBasePtr AnalyzedFuncGraphExporter::GetNodeAbstract(const AnfNodePtr &nod
   }
   MS_EXCEPTION_IF_NULL(engine_);
   auto cfg = engine_->MakeConfig(node, cur_ctx_);
-  auto ret = engine_->analysis_cache().GetValue(cfg);
+  auto ret = abstract::AnalysisResultCacheMgr::GetInstance().GetValue(cfg);
   return ret == nullptr ? nullptr : ret->abstract();
 }
 
