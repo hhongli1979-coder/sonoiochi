@@ -21,14 +21,15 @@ from mindspore.ops import operations as P
 from mindspore.common.tensor import Tensor
 import mindspore.common.dtype as mstype
 from mindspore.ops import functional as F
-from .resnet50 import ResNetFea, ResidualBlockUsing
-from .bbox_assign_sample_stage2 import BboxAssignSampleForRcnn
-from .fpn_neck import FeatPyramidNeck
-from .proposal_generator import Proposal
-from .rcnn import Rcnn
-from .rpn import RPN
-from .roi_align import SingleRoIExtractor
-from .anchor_generator import AnchorGenerator
+# To avoid pylint error, need to be uncommented.
+# from .resnet50 import ResNetFea, ResidualBlockUsing
+# from .bbox_assign_sample_stage2 import BboxAssignSampleForRcnn
+# from .fpn_neck import FeatPyramidNeck
+# from .proposal_generator import Proposal
+# from .rcnn import Rcnn
+# from .rpn import RPN
+# from .roi_align import SingleRoIExtractor
+# from .anchor_generator import AnchorGenerator
 
 
 class Faster_Rcnn_Resnet50(nn.Cell):
