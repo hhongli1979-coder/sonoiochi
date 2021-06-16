@@ -336,7 +336,7 @@ std::vector<AnfNodePtr> FetchInputNodeFromSwitchNode(const AnfNodePtr &switch_no
 
   if (AnfAlgo::CheckPrimitiveType(inputs[kSwitchTrueBranchPos], prim::kPrimPartial) ||
       AnfAlgo::CheckPrimitiveType(inputs[kSwitchFalseBranchPos], prim::kPrimPartial)) {
-    return;
+    return outputs;
   }
 
   outputs.emplace_back(inputs[kSwitchTrueBranchPos]);
