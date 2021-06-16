@@ -120,7 +120,7 @@ def modelarts_pre_process():
 @moxing_wrapper(pre_process=modelarts_pre_process)
 def run_train():
     device_target = config.device_target
-    context.set_context(mode=context.PYNATIVE_MODE, device_target=device_target)  # GRAPH_MODE
+    context.set_context(mode=context.GRAPH_MODE, device_target=device_target, device_id=get_device_id())
     device_num = get_device_num()
     rank = 0
     if config.dataset_name == "imagenet":
@@ -145,7 +145,6 @@ def run_train():
     if device_target == "CPU":
         pass
     else:
-        context.set_context(device_id=get_device_id())
         if device_num > 1:
             context.reset_auto_parallel_context()
             context.set_auto_parallel_context(device_num=device_num, parallel_mode=ParallelMode.DATA_PARALLEL,
@@ -202,7 +201,7 @@ def run_train():
         loss_scale_manager = FixedLossScaleManager(config.loss_scale, drop_overflow_update=False)
 
     if device_target == "CPU":
-        model = Model(net, loss_fn=loss, optimizer=opt, metrics={'acc'}, loss_scale_manager=None)
+        model = Model(net, loss_fn=loss, optimizer=opt, metrics={'acc'}, loss_scale_manager=loss_scale_manager)
     else:
         model = Model(net, loss_fn=loss, optimizer=opt, metrics={'acc'},
                   amp_level="O3", loss_scale_manager=loss_scale_manager)
