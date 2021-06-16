@@ -1,7 +1,7 @@
 export ANDROID_NDK=/opt/tools/android-ndk-r21d
 export HWHIAI_DDK=/opt/tools/hwhiai-ddk-100.500.010.010
-export MSLITE_ENABLE_TRAIN=on
 export MSLITE_ENABLE_TOOLS=on
+export MSLITE_ENABLE_TESTCASES=on
 version=1.2.0
 PATH=$PATH:/opt/tools/platform-tools
 while getopts "net:vm:" opt; do
@@ -31,15 +31,15 @@ if [[ "${no_compile}" != "1" ]]; then
   rm -rf third_party/libjpeg-turbo
   ./build.sh -I arm64  -j 30 || exit 1
   mkdir -p ${base}/trc/system_test/release/android_aarch64 || exit 1
-  cp output/mindspore-lite-${version}-train-android-aarch64.tar.gz ${base}/trc/system_test/release/android_aarch64 || exit 1
+  cp output/mindspore-lite-${version}-android-aarch64.tar.gz ${base}/trc/system_test/release/android_aarch64 || exit 1
   rm -rf third_party/libjpeg-turbo
   ./build.sh -I arm32 -j 30 || exit 1
   mkdir -p ${base}/trc/system_test/release/android_aarch32 || exit 1
-  cp output/mindspore-lite-${version}-train-android-aarch32.tar.gz ${base}/trc/system_test/release/android_aarch32 || exit 1
+  cp output/mindspore-lite-${version}-android-aarch32.tar.gz ${base}/trc/system_test/release/android_aarch32 || exit 1
   rm -rf third_party/libjpeg-turbo
   ./build.sh -I x86_64 -j 30 || exit 1
   mkdir -p ${base}/trc/system_test/release/ubuntu_x86 || exit 1
-  cp output/mindspore-lite-${version}-train-linux-x64.tar.gz ${base}/trc/system_test/release/ubuntu_x86 || exit 1
+  cp output/mindspore-lite-${version}-linux-x64.tar.gz ${base}/trc/system_test/release/ubuntu_x86 || exit 1
   #cp output/mindspore-lite-${version}-converter-linux-x64.tar.gz  ${base}/trc/system_test/release/ubuntu_x86 || exit 1
 fi
 
