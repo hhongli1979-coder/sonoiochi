@@ -1258,7 +1258,7 @@ void ClearResAtexit() {
   ad::g_k_prims.clear();
   ad::ClearKPynativeCellStaticRes();
   PrimBpropOptimizer::GetPrimBpropOptimizerInst().Clear();
-
+  PrimitivePy::ClearHookRes();
   abstract::ClearPrimEvaluatorMap();
   pipeline::GetMethodMap().clear();
   pipeline::GetAttrMap().clear();

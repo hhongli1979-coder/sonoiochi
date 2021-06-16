@@ -48,30 +48,31 @@ class PrimitivePy : public Primitive {
   PrimitivePy(const py::object &python_obj, const PrimitivePyAdapterPtr &adapter);
   ~PrimitivePy() override;
   MS_DECLARE_PARENT(PrimitivePy, Primitive);
-  py::function GetBpropFunction();
 
   void set_signatures(const std::vector<Signature> &signatures);
-
   const std::vector<Signature> &signatures() const { return signatures_; }
-
-  void CopyHookFunction(const PrimitivePtr &primitive) override;
-
-  py::dict GetAttrDict();
+  // Hook and Custom Bprop
   void set_hook(const py::function &hook) { hook_ = hook; }
   py::function hook() const { return hook_; }
+  void CopyHookFunction(const PrimitivePtr &primitive) override;
   BaseRef RunHookFunction(const VectorRef &args) const override;
   BaseRef RunCellBpropFunction(const py::tuple &py_args) const;
   BaseRef RunCellHookFunction(const py::tuple &py_args) const;
   BaseRef RunVariableHookFunction(const py::tuple &py_args) const;
+  static void ClearHookRes();
+
+  py::dict GetAttrDict();
+  const bool parse_info_ = true;
+  py::function GetBpropFunction();
+  bool HasComputeFunction() const;
   BaseRef RunComputeFunction(const VectorRef &args) const override;
   py::object RunPyComputeFunction(const py::tuple &py_args) const;
-  bool HasComputeFunction() const;
-  const bool parse_info_ = true;
-  const py::object &GetPyObj() const { return python_obj_; }
-  py::dict RunInfer(const py::tuple &args);
   void RunCheck(const py::tuple &args);
+  py::dict RunInfer(const py::tuple &args);
   py::object RunInferValue(const py::tuple &args);
   bool HasPyObj() { return python_obj_.operator bool(); }
+  const py::object &GetPyObj() const { return python_obj_; }
+
   PrimitivePtr Clone() override;
   PrimitivePyAdapterPtr adapter() const { return adapter_; }
 

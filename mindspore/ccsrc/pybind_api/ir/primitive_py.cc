@@ -267,6 +267,8 @@ BaseRef PrimitivePy::RunHookFunction(const VectorRef &args) const {
   return RunVariableHookFunction(py_args);
 }
 
+void PrimitivePy::ClearHookRes() { hook_grad_.clear(); }
+
 py::function PrimitivePy::GetComputeFunction() const {
   static const char *const compute_func_name = "vm_impl";
 
