@@ -156,7 +156,6 @@ bash scripts/run_eval_ascend.sh DEVICE_ID TRAINED_CKPT
     |---eval.py    // 评估脚本
     |---export.py    // 模型导出脚本
     |---postprocess.py    // 推理后处理脚本
-    |---preprocess.py     // 推理前处理脚本
     |---ascend310_infer       // 用于310推理
     |---default_config.yaml    // 参数配置
     |---scripts
@@ -333,12 +332,12 @@ bash scripts/run_eval_ascend.sh [DEVICE_ID] [TRAINED_CKPT]
 ### 导出MindIR
 
 ```shell
-python export.py --ckpt_file [CKPT_PATH] --file_format [EXPORT_FORMAT] --TEST_BATCH_SIZE [BATCH_SIZE]
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [EXPORT_FORMAT]
 ```
 
 参数ckpt_file为必填项，
+参数file_name为导出后文件名，
 `EXPORT_FORMAT` 可选 ["AIR", "MINDIR"].
-`BATCH_SIZE` 目前仅支持batch_size为1的推理.
 
 - 在modelarts上导出MindIR
 
@@ -364,10 +363,11 @@ python export.py --ckpt_file [CKPT_PATH] --file_format [EXPORT_FORMAT] --TEST_BA
 ### 在Ascend310执行推理
 
 在执行推理前，mindir文件必须通过`export.py`脚本导出。以下展示了使用mindir模型执行推理的示例。
+目前仅支持batch_size为1的推理，导出模型前请修改`config.py`中的参数`TEST_BATCH_SIZE`为1。
 
 ```shell
 # Ascend310 inference
-bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DVPP] [DEVICE_ID]
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [LABEL_PATH] [DVPP] [DEVICE_ID]
 ```
 
 - `DVPP` 为必填项，需要在["DVPP", "CPU"]选择，大小写均可。CNNCTC目前仅支持使用CPU算子进行推理。
@@ -378,7 +378,7 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DVPP] [DEVICE_ID]
 推理结果保存在脚本执行的当前路径，你可以在acc.log中看到以下精度计算结果。
 
 ```bash
-'Accuracy':0.8642
+'Accuracy':0.8546
 ```
 
 # 模型描述
@@ -427,7 +427,7 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DVPP] [DEVICE_ID]
 | 数据集 | IIIT5K |
 | batch_size | 1 |
 | 输出 | Accuracy |
-| 准确率 | Accuracy=0.8642 |
+| 准确率 | Accuracy=0.8546 |
 | 推理模型 | 675M（.ckpt文件） |
 
 ## 用法
