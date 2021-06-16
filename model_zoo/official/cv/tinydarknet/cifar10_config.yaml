@@ -19,7 +19,7 @@ ckpt_save_dir: checkpoints
 pre_trained: False
 device_id: 0
 num_classes: 10
-lr_init: 0.03
+lr_init: 0.01
 batch_size: 32
 epoch_size: 120
 momentum: 0.9
