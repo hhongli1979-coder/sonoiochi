@@ -52,7 +52,7 @@ size_t GatherActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
 
 void GatherActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
-
+  MS_LOG(ERROR) << "hello boy **************************************** input data num:" << input_data->index_;
   auto sequential_num = context->sequential_num_;
   input_op_datas_[sequential_num].emplace_back(input_data);
 
