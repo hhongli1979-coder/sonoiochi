@@ -190,6 +190,7 @@ void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
     }
   }
 
+  MS_LOG(ERROR) << "hello boy ************************************ print start";
   for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
     const auto tensor = input_device_tensors_[i];
 
@@ -214,6 +215,7 @@ void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
     }
     MS_LOG(ERROR) << "hello boy ************************************ value:" << index;
   }
+  MS_LOG(ERROR) << "hello boy ************************************ print end";
 
   for (size_t i = 0; i < output_data_by_output_index_.size(); ++i) {
     const auto &data = input_device_tensors_[i];
