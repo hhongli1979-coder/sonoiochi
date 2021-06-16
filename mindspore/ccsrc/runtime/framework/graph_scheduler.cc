@@ -2397,6 +2397,11 @@ void GraphScheduler::DumpLoopCountActor(const LoopCountActor *actor, std::ofstre
         << "\tdevice_context:" << iter.first.second->device_context_key().ToString()
         << "\tis_input_need:" << iter.second.first << "\tis_output_need:" << iter.second.second << "\n";
   }
+
+  ofs << "\t\tbranch control num:\n";
+  for (const auto &iter : actor->branch_id_to_input_controls_num_) {
+    ofs << "\t\t\tbranch:" << iter.first << "  control num:" << iter.second << "\n";
+  }
 }
 
 void GraphScheduler::DumpKernelActor(const KernelActor *actor, std::ofstream &ofs) const {
@@ -2541,6 +2546,19 @@ void GraphScheduler::DumpGatherActor(const GatherActor *actor, std::ofstream &of
         << "\tto_actor_name:" << data_arrow->to_op_id_.Name() << "\tto_input_index:" << data_arrow->to_input_index_
         << "\n";
   }
+
+  ofs << "\t\tactor output result arrow:\n";
+  for (const auto &result_arrow : actor->output_result_arrows_) {
+    MS_EXCEPTION_IF_NULL(result_arrow);
+    ofs << "\t\t\tfrom_output_index:" << result_arrow->from_output_index_
+        << "\tto_actor_name:" << result_arrow->to_op_id_.Name() << "\tto_input_index:" << result_arrow->to_input_index_
+        << "\n";
+  }
+
+  ofs << "\t\tactor output control arrow:\n";
+  for (const auto &control_arrow : actor->output_control_arrows_) {
+    ofs << "\t\t\tto_actor_name:" << result_arrow;
+  }
 }
 
 void GraphScheduler::DumpSwitchActor(const SwitchActor *actor, std::ofstream &ofs) const {
@@ -2568,6 +2586,25 @@ void GraphScheduler::DumpSwitchActor(const SwitchActor *actor, std::ofstream &of
       MS_EXCEPTION_IF_NULL(arrow);
       ofs << "\t\t\t\t from index:" << arrow->from_output_index_ << "\tto_actor_name:" << arrow->to_op_id_
           << "\tto_input_index:" << arrow->to_input_index_ << '\n';
+    }
+  }
+
+  ofs << "\t\tactor output result arrow:\n";
+  for (size_t i = 0; i < actor->output_branch_result_arrows_.size(); ++i) {
+    ofs << "\t\t\tbranch " << i << " output result:\n";
+    for (const auto arrow : actor->output_branch_result_arrows_[i]) {
+      MS_EXCEPTION_IF_NULL(arrow);
+      ofs << "\t\t\t\t from index:" << arrow->from_output_index_ << "\tto_actor_name:" << arrow->to_op_id_
+          << "\tto_input_index:" << arrow->to_input_index_ << '\n';
+    }
+  }
+
+  ofs << "\t\tactor output control arrow:\n";
+  for (size_t i = 0; i < actor->output_branch_control_arrows_.size(); ++i) {
+    ofs << "\t\t\tbranch " << i << " output control:\n";
+    for (const auto arrow : actor->output_branch_control_arrows_[i]) {
+      MS_EXCEPTION_IF_NULL(arrow);
+      ofs << "\t\t\t\t from index:" << arrow << '\n';
     }
   }
 }
