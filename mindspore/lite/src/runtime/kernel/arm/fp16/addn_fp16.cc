@@ -105,4 +105,5 @@ int AddNFp16CPUKernel::Run() {
   return RET_OK;
 }
 
+REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_AddN, LiteKernelCreator<AddNFp16CPUKernel>)
 }  // namespace mindspore::kernel
