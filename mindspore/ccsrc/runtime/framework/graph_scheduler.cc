@@ -1106,6 +1106,7 @@ void GraphScheduler::LinkDataArrowForInternalParameter(const AnfNodePtr &interna
     MS_EXCEPTION_IF_NULL(actor);
     auto switch_actor = dynamic_cast<SwitchActor *>(actor);
     LinkDataArrowForSwitchActor(switch_actor, to_actor, to_kernel_with_input_idx.second);
+    to_actor->input_datas_num_++;
   } else if (IsKernelActor(front_output_node)) {
     auto from_actor = dynamic_cast<KernelActor *>(actor_pair.first);
     auto from_kernel_with_output_idx = KernelWithIndex(from_actor->kernel_, actor_pair.second);
@@ -1735,7 +1736,11 @@ void GraphScheduler::LinkDataArrowByCallInput(const AnfNodePtr &call_node, OpAct
       }
 
       auto output_with_index = outputs[0];
-      if (IsKernelActor(output_with_index.first)) {
+      if (IsSwitchActor(output_with_index.first)) {
+        const auto &from_actor = FetchActor(output_with_index.first->DebugString());
+        MS_EXCEPTION_IF_NULL(from_actor);
+        LinkDataArrowForSwitchActor(dynamic_cast<SwitchActor *>(from_actor), to_actor, to_index);
+      } else if (IsKernelActor(output_with_index.first)) {
         // Input is a kernel actor.
         const auto &iter = front_node_to_actor_.find(output_with_index.first);
         if (iter == front_node_to_actor_.end()) {
@@ -1795,7 +1800,7 @@ void GraphScheduler::LinkDataArrowByCallInput(const AnfNodePtr &call_node, OpAct
   }
 }
 
-void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *from_actor, KernelActor *to_actor,
+void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *from_actor, OpActor<DeviceTensor> *to_actor,
                                                  const size_t to_index) {
   MS_EXCEPTION_IF_NULL(from_actor);
 
@@ -1807,7 +1812,6 @@ void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *from_actor, Kernel
     auto op_arrow = std::make_shared<DataArrow>(from_index, to_actor->GetAID(), to_index);
     from_actor->output_branch_arrows_[i].emplace_back(op_arrow);
   }
-  to_actor->input_datas_num_++;
 }
 
 void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_compiler_info,
