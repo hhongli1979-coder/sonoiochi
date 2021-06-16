@@ -316,6 +316,23 @@ Tiny-DarkNet是Joseph Chet Redmon等人提出的一个16层的针对于经典的
   accuracy:  {'top_1_accuracy': 0.5871979166666667, 'top_5_accuracy': 0.8175280448717949}
   ```
 
+- 在CPU资源上进行评估
+
+  在运行如下命令前,请确认用于评估的checkpoint文件的路径.checkpoint文件须包含在tinydarknet文件夹内.请将checkpoint路径设置为相对于 eval.py文件 的路径,例如:"./ckpts/train_tinydarknet.ckpt"(ckpts 与 eval.py 同级).
+
+  ```
+  bash scripts/run_eval.sh [VAL_DATA_DIR] [imagenet|cifar10] [CHECKPOINT_PATH]
+  ```
+
+  可以通过"eval.log"文件查看结果. 测试数据集的准确率将如下面所列:
+
+  ```python
+  # grep "accuracy: " eval.log
+  accuracy:  {'top_5_accuracy': 1.0, 'top_1_accuracy': 0.9829727564102564}
+  ```
+
+  
+
 ## 推理过程
 
 ### 导出MindIR
