@@ -234,8 +234,9 @@ Tiny-DarkNet是Joseph Chet Redmon等人提出的一个16层的针对于经典的
 - 在Ascend资源上运行：
 
   ```python
+  bash scripts/run_standalone_train.sh [DEVICE_ID]
   bash ./scripts/run_standalone_train.sh [DEVICE_ID]
-  ```
+ ```
 
   上述的命令将运行在后台中，可以通过 `train.log` 文件查看运行结果.
 
@@ -255,6 +256,13 @@ Tiny-DarkNet是Joseph Chet Redmon等人提出的一个16层的针对于经典的
 
   模型checkpoint文件将会保存在当前文件夹下.
   <!-- The model checkpoint will be saved in the current directory.  -->
+
+
+- 在CPU资源上运行：
+
+  ```python
+  bash scripts/run_train_cpu.sh [TRAIN_DATA_DIR] [cifar10|imagenet]
+  ```
 
 ### [分布式训练](#目录)
 
