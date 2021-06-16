@@ -66,13 +66,14 @@ class StaticAnalysisException {
     return instance;
   }
 
-  bool is_set() { return is_set_; }
+  void ClearException() { exception_ptr_ = nullptr; }
+
+  bool HasException() { return exception_ptr_ != nullptr; }
 
   void SetException() {
-    if (is_set_) {
+    if (exception_ptr_ != nullptr) {
       return;
     }
-    is_set_ = true;
     exception_ptr_ = std::current_exception();
   }
 
@@ -92,7 +93,6 @@ class StaticAnalysisException {
   ~StaticAnalysisException() = default;
   DISABLE_COPY_AND_ASSIGN(StaticAnalysisException)
 
-  bool is_set_{false};
   std::exception_ptr exception_ptr_{nullptr};
 };
 }  // namespace mindspore

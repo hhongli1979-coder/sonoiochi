@@ -110,6 +110,7 @@ bool AnfNodeConfigEqual::operator()(const AnfNodeConfigPtr lhs, const AnfNodeCon
 }
 
 AnalysisResult AnalysisEngine::Run(const FuncGraphPtr &func_graph, const AbstractBasePtrList &args_spec_list) {
+  StaticAnalysisException::Instance().ClearException();
   pybind11::gil_scoped_release release;
 
   ConfigPtrList args_conf_list;
@@ -364,6 +365,8 @@ void AnalysisEngine::Clear() {
   evaluators_.clear();
   constructors_app_.clear();
   continued_evals_.clear();
+
+  StaticAnalysisException::Instance().ClearException();
 }
 
 namespace {
