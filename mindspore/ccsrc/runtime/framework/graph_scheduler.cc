@@ -2557,7 +2557,7 @@ void GraphScheduler::DumpGatherActor(const GatherActor *actor, std::ofstream &of
 
   ofs << "\t\tactor output control arrow:\n";
   for (const auto &control_arrow : actor->output_control_arrows_) {
-    ofs << "\t\t\tto_actor_name:" << result_arrow;
+    ofs << "\t\t\tto_actor_name:" << control_arrow;
   }
 }
 
