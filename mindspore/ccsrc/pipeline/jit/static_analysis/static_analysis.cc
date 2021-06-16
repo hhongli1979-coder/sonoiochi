@@ -346,8 +346,6 @@ void AnalysisEngine::Clear() {
   evaluators_.clear();
   constructors_app_.clear();
   continued_evals_.clear();
-
-  StaticAnalysisException::Instance().ClearException();
 }
 
 namespace {
@@ -707,7 +705,7 @@ EvalResultPtr ExecEvaluetor(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigP
     }
     auto abstractErrPtr = std::make_shared<AbstractError>(std::make_shared<StringImm>(oss.str()), out_conf->node());
     async_result_main->JoinResult(std::make_shared<EvalResult>(abstractErrPtr, nullptr));
-    StaticAnalysisException::Instance().SetException();
+    StaticAnalysisException::Instance().SetAndRethrowException();
   }
   return result;
 }

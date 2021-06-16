@@ -736,7 +736,6 @@ bool ExecutorPy::Compile(const py::object &obj, const py::tuple &args, const py:
       }
     }
     ReleaseResource(phase);
-
     // re-throw this exception to Python interpreter to handle it
     throw(py::error_already_set(ex));
   } catch (const py::type_error &ex) {
