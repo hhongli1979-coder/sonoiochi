@@ -32,13 +32,13 @@ if __name__ == '__main__':
 
     args = get_args()
 
-    # 数据
+    # Preprocess the data for training
     dataset = pix2pixDataset(root_dir=args.train_data_dir)
     ds = create_train_dataset(dataset)
     print("ds:", ds.get_dataset_size())
     print("ds:", ds.get_col_names())
     print("ds.shape:", ds.output_shapes())
-    # print("ds.dtype:", ds)
+
     steps_per_epoch = ds.get_dataset_size()
 
     netG = get_generator()
@@ -51,27 +51,24 @@ if __name__ == '__main__':
     d_loss_net = D_WithLossCell(backbone=pix2pix, loss_fn=d_loss_fn)
     g_loss_net = G_WithLossCell(backbone=pix2pix, loss_fn=g_loss_fn)
 
-    d_opt = nn.Adam(pix2pix.netD.trainable_params(), learning_rate=get_lr(), beta1=args.beta1, beta2=args.beta2, loss_scale=1)
-    g_opt = nn.Adam(pix2pix.netG.trainable_params(), learning_rate=get_lr(), beta1=args.beta1, beta2=args.beta2, loss_scale=1)
+    d_opt = nn.Adam(pix2pix.netD.trainable_params(), learning_rate=get_lr(),
+                    beta1=args.beta1, beta2=args.beta2, loss_scale=1)
+    g_opt = nn.Adam(pix2pix.netG.trainable_params(), learning_rate=get_lr(),
+                    beta1=args.beta1, beta2=args.beta2, loss_scale=1)
 
     train_net = TrainOneStepCell(loss_netD=d_loss_net, loss_netG=g_loss_net, optimizerD=d_opt, optimizerG=g_opt, sens=1)
     train_net.set_train()
 
-    # training loop
+    # Training loop
     G_losses = []
     D_losses = []
 
     data_loader = ds.create_dict_iterator(output_numpy=True, num_epochs=args.epoch_num)
     print("Starting Training Loop...")
     for epoch in range(args.epoch_num):
-    # for epoch in range(1):
         for i, data in enumerate(data_loader):
             input_image = Tensor(data["input_images"])
             target_image = Tensor(data["target_images"])
-            # 打印处理后的图片
-            # save_image(input_image, './input_image/' + str(i))
-            # save_image(target_image, './target_image/' + str(i))
-            # print("处理后的图片已保存")
 
             dis_loss, gen_loss = train_net(input_image, target_image)
 
@@ -84,26 +81,22 @@ if __name__ == '__main__':
                 print("Gloss: ", gen_loss)
                 print("=================end====================")
 
-                # save fake_imgs
+            # Save fake_imgs
             if i == steps_per_epoch - 1:
                 fake_image = netG(input_image)
-                # print(fake_image)
-                # print(fake_image.shape)
                 save_image(fake_image, args.train_fakeimg_dir + str(epoch + 1))
                 print("image generated from epoch", epoch + 1, "saved")
                 print("The learning rate at this point is：", get_lr()[epoch*i])
-                # save_checkpoint(netG, os.path.join(args.ckpt_dir, f"Generator_{epoch+1}.ckpt"))
-                # print("ckpt generated from epoch", epoch + 1, "saved")
 
             D_losses.append(dis_loss.asnumpy())
             G_losses.append(gen_loss.asnumpy())
 
         print("epoch", epoch + 1, "saved")
-        # save loss
+        # Save losses
         save_losses(G_losses, D_losses, epoch + 1)
         print("epoch", epoch + 1, "D&G_Losses saved")
         print("epoch", epoch + 1, "finished")
-
+        # Save checkpoint
         if (epoch+1) % 50 == 0:
             save_checkpoint(netG, os.path.join(args.ckpt_dir, f"Generator_{epoch+1}.ckpt"))
             print("ckpt generated from epoch", epoch + 1, "saved")

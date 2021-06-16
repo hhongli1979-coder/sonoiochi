@@ -23,6 +23,9 @@ from PIL import Image
 import mindspore
 from mindspore import dataset as de
 import mindspore.dataset.vision.c_transforms as C
+from ..utils.config import get_args
+
+args = get_args()
 
 class pix2pixDataset():
     '''
@@ -40,23 +43,20 @@ class pix2pixDataset():
     def __getitem__(self, index):
         img_file = self.list_files[index]
         img_path = os.path.join(self.root_dir, img_file)
-        # image = np.array(Image.open(img_path).convert('RGB'))
-        # input_image = image[:, 256:, :]
-        # target_image = image[:, :256, :]
         AB = Image.open(img_path).convert('RGB')
         w, h = AB.size
-        # print(w)
         w2 = int(w / 2)
+
         A = AB.crop((w2, 0, w, h))
         B = AB.crop((0, 0, w2, h))
-        # print("修改前：", A.size)
-        A = A.resize((286, 286))
-        B = B.resize((286, 286))
-        # print("修改后：", A.size)
+
+        A = A.resize((args.load_size, args.load_size))
+        B = B.resize((args.load_size, args.load_size))
+
         transform_params = get_params(A.size)
         A_crop = crop(A, transform_params, size=256)
         B_crop = crop(B, transform_params, size=256)
-        # print(A_crop.size)
+
         return A_crop, B_crop
 
 def get_params(size=(256, 256)):
@@ -66,19 +66,18 @@ def get_params(size=(256, 256)):
     w, h = size
     new_h = h
     new_w = w
-    new_h = new_w = 286      # opt.load_size
+    new_h = new_w = args.load_size      # args.load_size
 
     x = np.random.randint(0, np.maximum(0, new_w - 256))
     y = np.random.randint(0, np.maximum(0, new_h - 256))
 
-    # return {'crop_pos': (x, y)}
     return (x, y)
 
 def crop(img, pos, size=256):
     '''
         Crop the images.
     '''
-    ow = oh = 286
+    ow = oh = args.load_size
     x1, y1 = pos
     tw = th = size
     if (ow > tw or oh > th):
@@ -90,9 +89,6 @@ def sync_random_Horizontal_Flip(input_images, target_images):
     '''
       Randomly flip the input images and the target images.
     '''
-    # PIL  PIL
-    # seed = np.random.randint(10000)
-    # seed = np.array(input_images).astype(np.int32).flatten().tolist()[0]
     seed = np.random.randint(0, 2000000000)
     mindspore.set_seed(seed)
     op = C.RandomHorizontalFlip(prob=0.5)
@@ -117,7 +113,6 @@ def create_train_dataset(dataset):
 
     train_ds = de.GeneratorDataset(dataset, column_names=["input_images", "target_images"], shuffle=False)
 
-    # train_ds = train_ds.map(operations=[sync_random_resize_crop], input_columns=["input_images", "target_images"])
     train_ds = train_ds.map(operations=[sync_random_Horizontal_Flip], input_columns=["input_images", "target_images"])
 
     train_ds = train_ds.map(operations=trans, input_columns=["input_images"])
@@ -127,7 +122,6 @@ def create_train_dataset(dataset):
     train_ds = train_ds.repeat(1)
 
     return train_ds
-
 
 class pix2pixDataset_val():
     '''
@@ -145,24 +139,15 @@ class pix2pixDataset_val():
     def __getitem__(self, index):
         img_file = self.list_files[index]
         img_path = os.path.join(self.root_dir, img_file)
-        # image = np.array(Image.open(img_path).convert('RGB'))
-        # input_image = image[:, 256:, :]
-        # target_image = image[:, :256, :]
+
         AB = Image.open(img_path).convert('RGB')
         w, h = AB.size
-        # print("w:", w)
+
         w2 = int(w / 2)
         A = AB.crop((w2, 0, w, h))
         B = AB.crop((0, 0, w2, h))
-        # print("A:", A.size)
-        return A, B
 
-        # 裁剪得到的验证集
-        # transform_params = get_params(A.size)
-        # A_crop = crop(A, transform_params, size=256)
-        # B_crop = crop(B, transform_params, size=256)
-        # # print("A_crop", A_crop.size)
-        # return A_crop, B_crop
+        return A, B
 
 def create_val_dataset(dataset):
     '''
@@ -179,9 +164,6 @@ def create_val_dataset(dataset):
     ]
 
     val_ds = de.GeneratorDataset(dataset, column_names=["input_images", "target_images"], shuffle=False)
-
-    # val_ds = val_ds.map(operations=[sync_random_resize_crop], input_columns=["input_images", "target_images"])
-    # val_ds = val_ds.map(operations=[sync_random_Horizontal_Flip], input_columns=["input_images", "target_images"])
 
     val_ds = val_ds.map(operations=trans, input_columns=["input_images"])
     val_ds = val_ds.map(operations=trans, input_columns=["target_images"])

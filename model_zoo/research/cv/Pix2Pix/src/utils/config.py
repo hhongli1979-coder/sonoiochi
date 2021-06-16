@@ -62,7 +62,8 @@ def get_args():
                         help='during training, the file path of stored fake img.')
     parser.add_argument('--loss_show_dir', type=str, default='./results/loss_show',
                         help='during training, the file path of stored loss img.')
-    parser.add_argument('--ckpt_dir', type=str, default='./results/ckpt', help='during training, the file path of stored CKPT.')
+    parser.add_argument('--ckpt_dir', type=str, default='./results/ckpt',
+                        help='during training, the file path of stored CKPT.')
     parser.add_argument('--ckpt', type=str, default=None, help='during validating, the file path of the CKPT used.')
     parser.add_argument('--predict_dir', type=str, default='./results/predict/',
                         help='during validating, the file path of Generated image.')
