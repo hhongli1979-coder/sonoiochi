@@ -2699,7 +2699,7 @@ void GraphScheduler::PrintActorSet(ActorSetPtr actor_set) {
       });
     });
     MS_LOG(ERROR) << "hello boy ****************** switch actor:" << names[actor->GetAID().Name()];
-    for_each(actor->output_result_arrows_.begin(), actor->output_result_arrows_.end(), [=](auto branch) {
+    for_each(actor->output_branch_result_arrows_.begin(), actor->output_branch_result_arrows_.end(), [=](auto branch) {
       MS_LOG(ERROR) << "hello boy ****************** switch actor:" << names[actor->GetAID().Name()]
                     << " result branch";
       for_each(branch.begin(), branch.end(), [=](auto arrow) {
@@ -2708,7 +2708,17 @@ void GraphScheduler::PrintActorSet(ActorSetPtr actor_set) {
                       << " index:" << arrow->to_input_index_;
       });
     });
-    for (const auto &inputs : actor->input_to_from_node_) {
+    MS_LOG(ERROR) << "hello boy ****************** switch actor:" << names[actor->GetAID().Name()];
+    for_each(actor->output_branch_control_arrows_.begin(), actor->output_branch_control_arrows_.end(),
+             [=](auto branch) {
+      MS_LOG(ERROR) << "hello boy ****************** switch actor:" << names[actor->GetAID().Name()]
+                    << " control branch";
+      for_each(branch.begin(), branch.end(), [=](auto arrow) {
+        MS_LOG(ERROR) << "hello boy ****************** switch actor:" << names[actor->GetAID().Name()]
+                      << " send to:" << names[arrow.Name()];
+      });
+    });
+    for (const auto &inputs : actor->front_to_backend_parameter_) {
       for (const auto &input : inputs.second) {
         MS_LOG(ERROR) << "hello boy ****************** switch actor input:" << AnfAlgo::GetNodeDebugString(inputs.first)
                       << " from node:" << AnfAlgo::GetNodeDebugString(input.first) << " index:" << input.second;
