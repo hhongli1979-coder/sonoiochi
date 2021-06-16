@@ -289,6 +289,57 @@ std::vector<AnfNodePtr> FetchInputNodeByParameter(const AnfNodePtr &parameter,
   return input_nodes;
 }
 
+std::vector<AnfNodePtr> FetchFuncGraphOutput(const FuncGraphPtr &func_graph, std::vector<AnfNodePtr> *call_nodes) {
+  std::vector<AnfNodePtr> outputs;
+  const auto &output = func_graph->output();
+  const auto &real_output = AnfAlgo::VisitKernelWithReturnType(output, 0, false, {prim::kPrimTupleGetItem});
+  if (find((*call_nodes).begin(), (*call_nodes).end(), real_output.first) != (*call_nodes).end()) {
+    return outputs;
+  }
+  if (!IsCallNode(real_output.first)) {
+    outputs.push_back(real_output.first);
+    return outputs;
+  }
+
+  (*call_nodes).push_back(real_output.first);
+  const auto &call_cnode = real_output.first->cast<CNodePtr>();
+  std::vector<FuncGraphPtr> func_graphs = FetchFuncGraphbyCallNode(call_cnode);
+  for (const auto &graph : func_graphs) {
+    auto single_outputs = FetchFuncGraphOutput(graph, call_nodes);
+    outputs.insert(outputs.end(), single_outputs.begin(), single_outputs.end());
+  }
+  return outputs;
+}
+
+std::pair<AnfNodePtr, DeviceContext *> ControlNodeParser::FetchBackendNodeByFrontNode(
+  const AnfNodePtr &front_node, const std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> &front_to_front_parameter,
+  const std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>> &front_to_backend_parameter,
+  std::set<AnfNodePtr> *invalid_node) {
+  // Check whether the front_node has been looked for.
+  if ((*invalid_node).find(front_node) != (*invalid_node).end()) {
+    return std::pair<AnfNodePtr, DeviceContext *>();
+  }
+  (*invalid_node).insert(front_node);
+
+  const auto front_to_backend_iter = front_to_backend_parameter.find(front_node);
+  if (front_to_backend_iter != front_to_backend_parameter.end()) {
+    return front_to_backend_iter->second;
+  }
+
+  const auto &front_to_front_iter = front_to_front_parameter.find(front_node);
+  if (front_to_front_iter == front_to_front_parameter.end()) {
+    return std::pair<AnfNodePtr, DeviceContext *>();
+  }
+  for (const auto &next_node : front_to_front_iter->second) {
+    auto banckend_node =
+      FetchBackendNodeByFrontNode(next_node, front_to_front_parameter, front_to_backend_parameter, invalid_node);
+    if (banckend_node.first != nullptr) {
+      return banckend_node;
+    }
+  }
+  return std::pair<AnfNodePtr, DeviceContext *>();
+}
+
 void ControlNodeParser::Parse(const std::vector<AnfNodePtr> &control_nodes, const std::vector<KernelGraphPtr> &graphs,
                               const std::vector<DeviceContext *> &device_contexts, const FuncGraphPtr &root_graph) {
   FetchFrontToBackendParameterMap(graphs, device_contexts, control_nodes);
@@ -453,58 +504,6 @@ AnfNodePtr ControlNodeParser::GetCallNodeInputByPos(const AnfNodePtr &call_node,
     return inputs[pos + kCallInputStartPos];
   }
   return nullptr;
-}
-
-std::vector<AnfNodePtr> ControlNodeParser::FetchFuncGraphOutput(const FuncGraphPtr &func_graph,
-                                                                std::vector<AnfNodePtr> *call_nodes) {
-  std::vector<AnfNodePtr> outputs;
-  const auto &output = func_graph->output();
-  const auto &real_output = AnfAlgo::VisitKernelWithReturnType(output, 0, false, {prim::kPrimTupleGetItem});
-  if (find((*call_nodes).begin(), (*call_nodes).end(), real_output.first) != (*call_nodes).end()) {
-    return outputs;
-  }
-  if (!IsCallNode(real_output.first)) {
-    outputs.push_back(real_output.first);
-    return outputs;
-  }
-
-  (*call_nodes).push_back(real_output.first);
-  const auto &call_cnode = real_output.first->cast<CNodePtr>();
-  std::vector<FuncGraphPtr> func_graphs = FetchFuncGraphbyCallNode(call_cnode);
-  for (const auto &graph : func_graphs) {
-    auto single_outputs = FetchFuncGraphOutput(graph, call_nodes);
-    outputs.insert(outputs.end(), single_outputs.begin(), single_outputs.end());
-  }
-  return outputs;
-}
-
-std::pair<AnfNodePtr, DeviceContext *> ControlNodeParser::FetchBackendNodeByFrontNode(
-  const AnfNodePtr &front_node, const std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> &front_to_front_parameter,
-  const std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>> &front_to_backend_parameter,
-  std::set<AnfNodePtr> *invalid_node) {
-  // Check whether the front_node has been looked for.
-  if ((*invalid_node).find(front_node) != (*invalid_node).end()) {
-    return std::pair<AnfNodePtr, DeviceContext *>();
-  }
-  (*invalid_node).insert(front_node);
-
-  const auto front_to_backend_iter = front_to_backend_parameter.find(front_node);
-  if (front_to_backend_iter != front_to_backend_parameter.end()) {
-    return front_to_backend_iter->second;
-  }
-
-  const auto &front_to_front_iter = front_to_front_parameter.find(front_node);
-  if (front_to_front_iter == front_to_front_parameter.end()) {
-    return std::pair<AnfNodePtr, DeviceContext *>();
-  }
-  for (const auto &next_node : front_to_front_iter->second) {
-    auto banckend_node =
-      FetchBackendNodeByFrontNode(next_node, front_to_front_parameter, front_to_backend_parameter, invalid_node);
-    if (banckend_node.first != nullptr) {
-      return banckend_node;
-    }
-  }
-  return std::pair<AnfNodePtr, DeviceContext *>();
 }
 
 void ControlNodeParser::FetchFrontToFrontParameterMap(

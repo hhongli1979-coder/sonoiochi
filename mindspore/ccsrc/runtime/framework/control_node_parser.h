@@ -64,6 +64,10 @@ std::vector<AnfNodePtr> FetchInputNodeByParameter(const AnfNodePtr &parameter,
                                                   std::vector<AnfNodePtr> *invalid_inputs,
                                                   const FuncGraphToParameter &graph_to_real_parameters);
 
+// Find the output of the funcgraph, if the output is a call node, return the output of the funcgraph
+// called by the call node.
+std::vector<AnfNodePtr> FetchFuncGraphOutput(const FuncGraphPtr &func_graph, std::vector<AnfNodePtr> *call_nodes);
+
 // ControlNodeParser is used to parse control nodes, and get the edges between nodes.
 class ControlNodeParser {
  public:
@@ -111,10 +115,6 @@ class ControlNodeParser {
 
   // Get the pos input of call node to funcgraph.
   AnfNodePtr GetCallNodeInputByPos(const AnfNodePtr &call_node, const FuncGraphPtr &func_graph, const size_t pos);
-
-  // Find the output of the funcgraph, if the output is a call node, return the output of the funcgraph
-  // called by the call node.
-  std::vector<AnfNodePtr> FetchFuncGraphOutput(const FuncGraphPtr &func_graph, std::vector<AnfNodePtr> *call_nodes);
 
   // Find the corresponding backend parameter for the front_node. If the front_node does not have the corresponding
   // backend parameter, then recursively find the backend parameters of other front parameters corresponding to the

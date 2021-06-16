@@ -1725,68 +1725,72 @@ void GraphScheduler::LinkDataArrowByCallInput(const AnfNodePtr &call_node, OpAct
 
   // Collect the output of each funcgraph.
   for (const auto &func_graph : func_graphs) {
-    // The output of funcgraph can only have one.
-    auto outputs = AnfAlgo::GetAllOutputWithIndex(func_graph->output());
-    if (outputs.size() != 1) {
-      MS_LOG(EXCEPTION) << "Output of func graph is more than one, func graph:" << func_graph->ToString();
-    }
-
-    auto output_with_index = outputs[0];
-    if (IsKernelActor(output_with_index.first)) {
-      // Input is a kernel actor.
-      const auto &iter = front_node_to_actor_.find(output_with_index.first);
-      if (iter == front_node_to_actor_.end()) {
-        MS_LOG(EXCEPTION) << "Cannot find kernel actor of front node:"
-                          << AnfAlgo::GetNodeDebugString(output_with_index.first);
+    std::vector<AnfNodePtr> call_nodes;
+    const auto &branch_outputs = FetchFuncGraphOutput(func_graph, call_nodes);
+    for (const auto branch_output : branch_outputs) {
+      // The output of funcgraph can only have one.
+      auto outputs = AnfAlgo::GetAllOutputWithIndex(branch_output);
+      if (outputs.size() != 1) {
+        MS_LOG(EXCEPTION) << "Output of func graph is more than one, func graph:" << func_graph->ToString();
       }
-      auto from_actor = iter->second;
-      auto op_arrow = std::make_shared<DataArrow>(output_with_index.second, to_actor->GetAID(), to_index);
-      from_actor->output_data_arrows_.emplace_back(op_arrow);
-      auto device_tensor = AnfAlgo::GetMutableOutputAddr(from_actor->kernel_, output_with_index.second, false);
-      UpdateRefCount(device_tensor.get(), true);
-    } else if (output_with_index.first->isa<Parameter>()) {
-      // Input is a parameter from gather actor.
-      const auto &actor_name = func_graph->ToString();
-      auto actor = FetchActor(actor_name);
-      MS_EXCEPTION_IF_NULL(actor);
-      auto gather_actor = dynamic_cast<GatherActor *>(actor);
-      MS_EXCEPTION_IF_NULL(gather_actor);
 
-      const auto &iter =
-        find(gather_actor->data_nodes_.begin(), gather_actor->data_nodes_.end(), output_with_index.first);
-      if (iter == gather_actor->data_nodes_.end()) {
-        MS_LOG(EXCEPTION) << "Cannot find parameter:" << AnfAlgo::GetNodeDebugString(output_with_index.first)
-                          << " in funcgraph";
-      }
-      const size_t pos = iter - gather_actor->data_nodes_.begin();
-      auto op_arrow = std::make_shared<DataArrow>(pos, to_actor->GetAID(), to_index);
-      gather_actor->output_data_arrows_.emplace_back(op_arrow);
-    } else if (output_with_index.first->isa<ValueNode>()) {
-      // If the output is a value node, then the value node needs to be sent by the switch actor.
-      const auto &call_inputs = cnode->inputs();
-      if (AnfAlgo::CheckPrimitiveType(call_inputs[0], prim::kPrimSwitch)) {
-        const auto &actor_name = call_inputs[0]->DebugString();
-        const auto &actor = FetchActor(actor_name);
+      auto output_with_index = outputs[0];
+      if (IsKernelActor(output_with_index.first)) {
+        // Input is a kernel actor.
+        const auto &iter = front_node_to_actor_.find(output_with_index.first);
+        if (iter == front_node_to_actor_.end()) {
+          MS_LOG(EXCEPTION) << "Cannot find kernel actor of front node:"
+                            << AnfAlgo::GetNodeDebugString(output_with_index.first);
+        }
+        auto from_actor = iter->second;
+        auto op_arrow = std::make_shared<DataArrow>(output_with_index.second, to_actor->GetAID(), to_index);
+        from_actor->output_data_arrows_.emplace_back(op_arrow);
+        auto device_tensor = AnfAlgo::GetMutableOutputAddr(from_actor->kernel_, output_with_index.second, false);
+        UpdateRefCount(device_tensor.get(), true);
+      } else if (output_with_index.first->isa<Parameter>()) {
+        // Input is a parameter from gather actor.
+        const auto &actor_name = func_graph->ToString();
+        auto actor = FetchActor(actor_name);
         MS_EXCEPTION_IF_NULL(actor);
-        auto switch_actor = dynamic_cast<SwitchActor *>(actor);
-        MS_EXCEPTION_IF_NULL(switch_actor);
+        auto gather_actor = dynamic_cast<GatherActor *>(actor);
+        MS_EXCEPTION_IF_NULL(gather_actor);
 
-        // Add output for each branch of switch.
-        for (size_t i = 0; i < switch_actor->branch_inputs_pos_.size(); ++i) {
-          if (switch_actor->branch_inputs_pos_[i].empty()) {
-            MS_LOG(EXCEPTION) << "No input for switch actor:" << actor_name << " branch:" << i;
+        const auto &iter =
+          find(gather_actor->data_nodes_.begin(), gather_actor->data_nodes_.end(), output_with_index.first);
+        if (iter == gather_actor->data_nodes_.end()) {
+          MS_LOG(EXCEPTION) << "Cannot find parameter:" << AnfAlgo::GetNodeDebugString(output_with_index.first)
+                            << " in funcgraph";
+        }
+        const size_t pos = iter - gather_actor->data_nodes_.begin();
+        auto op_arrow = std::make_shared<DataArrow>(pos, to_actor->GetAID(), to_index);
+        gather_actor->output_data_arrows_.emplace_back(op_arrow);
+      } else if (output_with_index.first->isa<ValueNode>()) {
+        // If the output is a value node, then the value node needs to be sent by the switch actor.
+        const auto &call_inputs = cnode->inputs();
+        if (AnfAlgo::CheckPrimitiveType(call_inputs[0], prim::kPrimSwitch)) {
+          const auto &actor_name = call_inputs[0]->DebugString();
+          const auto &actor = FetchActor(actor_name);
+          MS_EXCEPTION_IF_NULL(actor);
+          auto switch_actor = dynamic_cast<SwitchActor *>(actor);
+          MS_EXCEPTION_IF_NULL(switch_actor);
+
+          // Add output for each branch of switch.
+          for (size_t i = 0; i < switch_actor->branch_inputs_pos_.size(); ++i) {
+            if (switch_actor->branch_inputs_pos_[i].empty()) {
+              MS_LOG(EXCEPTION) << "No input for switch actor:" << actor_name << " branch:" << i;
+            }
+
+            const auto from_index = switch_actor->branch_inputs_pos_[i][0];
+            auto op_arrow = std::make_shared<DataArrow>(from_index, to_actor->GetAID(), to_index);
+            switch_actor->output_branch_arrows_[i].emplace_back(op_arrow);
           }
-
-          const auto from_index = switch_actor->branch_inputs_pos_[i][0];
-          auto op_arrow = std::make_shared<DataArrow>(from_index, to_actor->GetAID(), to_index);
-          switch_actor->output_branch_arrows_[i].emplace_back(op_arrow);
+        } else {
+          MS_LOG(EXCEPTION) << "Invalid input for call node:" << AnfAlgo::GetNodeDebugString(call_node);
         }
       } else {
-        MS_LOG(EXCEPTION) << "Invalid input for call node:" << AnfAlgo::GetNodeDebugString(call_node);
+        MS_LOG(EXCEPTION) << "Output of func graph is not a parameter or kernel, func graph:" << func_graph->ToString()
+                          << " output node:" << AnfAlgo::GetNodeDebugString(output_with_index.first);
       }
-    } else {
-      MS_LOG(EXCEPTION) << "Output of func graph is not a parameter or kernel, func graph:" << func_graph->ToString()
-                        << " output node:" << AnfAlgo::GetNodeDebugString(output_with_index.first);
     }
   }
 }
