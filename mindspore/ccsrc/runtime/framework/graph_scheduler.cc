@@ -391,7 +391,7 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   actor_set->copy_actors_ = copy_actors_;
 
   actors_.emplace(actor_set->name_, actor_set);
-  PrintActorSet(actor_set);
+  //PrintActorSet(actor_set);
   DumpActor(actor_set.get(), graph_compiler_info);
   if (!CheckActorValid(actor_set.get(), strategy)) {
     MS_LOG(EXCEPTION) << "The actor set of " << graph_compiler_info.name_ << " is invalid.";
