@@ -1084,6 +1084,12 @@ void GraphScheduler::LinkDataArrowForInternalParameter(const AnfNodePtr &interna
     to_actor->device_tensor_store_keys_.emplace_back(to_kernel_with_input_idx.second, front_output_node.get());
     return;
   }
+
+  if (IsCallNode(front_output_node)) {
+    LinkDataArrowByCallInput(graph_compiler_info, front_output_node, to_actor, to_kernel_with_input_idx.second);
+    return;
+  }
+
   if (graph_output_to_actor_.count(front_output_with_index) == 0 && (!IsSwitchActor(front_output_node))) {
     MS_LOG(EXCEPTION) << "Can't find actor by front node:" << AnfAlgo::GetNodeDebugString(front_output_node)
                       << ", internal parameter:" << AnfAlgo::GetNodeDebugString(internal_parameter);
