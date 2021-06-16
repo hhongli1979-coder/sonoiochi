@@ -1087,6 +1087,7 @@ void GraphScheduler::LinkDataArrowForInternalParameter(const AnfNodePtr &interna
 
   if (IsCallNode(front_output_node)) {
     LinkDataArrowByCallInput(front_output_node, to_actor, to_kernel_with_input_idx.second);
+    to_actor->input_datas_num_++;
     return;
   }
 
