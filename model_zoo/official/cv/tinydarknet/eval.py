@@ -120,7 +120,7 @@ def run_eval():
     model = Model(net, loss_fn=loss, metrics={'top_1_accuracy', 'top_5_accuracy'})
 
     acc = model.eval(dataset)
-    print("accuracy: ", acc)
+    print("accuracy1: ", acc)
 
 if __name__ == '__main__':
     run_eval()
