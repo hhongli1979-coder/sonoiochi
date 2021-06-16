@@ -87,7 +87,8 @@ file_fmt $1
 cvparam=""
 if [ "${fmt}" != "MS" ]; then
   cvparam="${weightParam}"
-  ${base}/mindspore/lite/build/tools/converter/converter_lite --fmk=${fmt} ${cvparam} --modelFile=${model_path} --outputFile=${converted_folder}/${model}.ms
+  LD_LIBRARY_PATH=${base}/trc/tools/mindspore-lite-1.2.0-linux-x64/tools/converter/lib \
+  ${base}/trc/tools/mindspore-lite-1.2.0-linux-x64/tools/converter/converter/converter_lite --fmk=${fmt} ${cvparam} --modelFile=${model_path} --outputFile=${converted_folder}/${model}.ms
   if [ "$?" != "0" ];  then
   echo "cannot convert ${file}"
   exit 1
@@ -98,17 +99,18 @@ files=("${models_folder}/input_output/input/${model}.ms.bin*")
 if [ "${float16}" = "y" ]; then
   param="--enableFp16=true "
 fi
+in_folder=${models_folder}/input_output/input
+out_folder=${models_folder}/input_output/output
 if [ -e ${files[0]} ]; then
-  in_folder=${models_folder}/input_output/input
-  out_folder=${models_folder}/input_output/output
-  param="${param} --inDataFile=${in_folder}/${model}.ms.bin --benchmarkDataFile=${out_folder}/${model}.ms.out"
-  out_folder=${models_folder}/input_output/output
+  
 else
   param="${param}--inputShapes=1,1,1,100:1,64,64,3"
 fi
 
 if [ "${device}" = "arm" ]; then
- param="${param}--inDataFile=${work_dir}/${model}.ms.bin --benchmarkDataFile=${work_dir}/${model}.ms.out"
+ in_folder=${work_dir}
+ out_folder=${work_dir}
+ param="${param}--inDataFile=${in_folder}/${model}.ms.bin --benchmarkDataFile=${out_folder}/${model}.ms.out" 
  run_arm
 else
 ${debug} mindspore/lite/build/tools/benchmark/benchmark --modelFile=${converted_folder}/${model}.ms ${param} --loopCount=2 --warmUpLoopCount=0
