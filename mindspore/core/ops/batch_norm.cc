@@ -43,9 +43,9 @@ void BatchNorm::set_format(const Format &format) {
   this->AddAttr(kFormat, MakeValue(f));
 }
 
-void BatchNorm::set_momentum(const float momentun) {
-  CheckAndConvertUtils::CheckInRange<int64_t>(kMomentum, SizeToLong(momentun), kIncludeBoth, {0.0, 1.0}, this->name());
-  this->AddAttr(kMomentum, MakeValue(momentun));
+void BatchNorm::set_momentum(const float momentum) {
+  CheckAndConvertUtils::CheckInRange<int64_t>(kMomentum, LongToSize(momentum), kIncludeBoth, {0.0, 1.0}, this->name());
+  this->AddAttr(kMomentum, MakeValue(momentum));
 }
 
 float BatchNorm::get_momentum() const {

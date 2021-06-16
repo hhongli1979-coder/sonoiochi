@@ -584,16 +584,16 @@ bool MSANFModelParser::ObtainValueNodeInMonadForm(const std::string &value_node_
                                                   const mind_ir::AttributeProto &attr_proto) {
   const std::string &ref_attr_name = attr_proto.ref_attr_name();
   if (ref_attr_name.find("UMonad") != std::string::npos) {
-    const ValuePtr kUMonad = std::make_shared<UMonad>();
-    auto monad_abs = kUMonad->ToAbstract();
-    auto new_value_node = NewValueNode(kUMonad);
+    const ValuePtr keyUMonad = std::make_shared<UMonad>();
+    auto monad_abs = keyUMonad->ToAbstract();
+    auto new_value_node = NewValueNode(keyUMonad);
     MS_EXCEPTION_IF_NULL(new_value_node);
     new_value_node->set_abstract(monad_abs);
     anfnode_build_map_[value_node_name] = new_value_node;
   } else if (ref_attr_name.find("IOMonad") != std::string::npos) {
-    const ValuePtr kIOMonad = std::make_shared<IOMonad>();
-    auto monad_abs = kIOMonad->ToAbstract();
-    auto new_value_node = NewValueNode(kIOMonad);
+    const ValuePtr keIOMonad = std::make_shared<IOMonad>();
+    auto monad_abs = keIOMonad->ToAbstract();
+    auto new_value_node = NewValueNode(keIOMonad);
     MS_EXCEPTION_IF_NULL(new_value_node);
     new_value_node->set_abstract(monad_abs);
     anfnode_build_map_[value_node_name] = new_value_node;
@@ -766,8 +766,8 @@ CNodePtr MSANFModelParser::BuildCNodeForFuncGraph(const FuncGraphPtr &outputFunc
 
   if (kv.size() == 0) {
     if (node_type == "UpdateState") {
-      const ValuePtr kUMonad = std::make_shared<UMonad>();
-      auto monad_abs = kUMonad->ToAbstract();
+      const ValuePtr keyUMonad = std::make_shared<UMonad>();
+      auto monad_abs = keyUMonad->ToAbstract();
       cnode_ptr->set_abstract(monad_abs);
     } else {
       AbstractBasePtrList elem;
@@ -802,7 +802,7 @@ bool MSANFModelParser::BuildReturnForFuncGraph(const FuncGraphPtr &outputFuncGra
                                                const mind_ir::GraphProto &importProto, const CNodePtr &cnode_ptr) {
   MS_EXCEPTION_IF_NULL(outputFuncGraph);
   MS_EXCEPTION_IF_NULL(cnode_ptr);
-  if (importProto.output_size() < 0 || importProto.output_size() > INT_MAX) {
+  if (importProto.output_size() <= 0 || importProto.output_size() > INT_MAX) {
     MS_LOG(ERROR) << "importProto.output_size is : " << importProto.output_size();
     return false;
   }
@@ -843,7 +843,7 @@ bool MSANFModelParser::BuildReturnForFuncGraph(const FuncGraphPtr &outputFuncGra
 bool MSANFModelParser::ImportNodesForGraph(const FuncGraphPtr &outputFuncGraph,
                                            const mind_ir::GraphProto &importProto) {
   MS_EXCEPTION_IF_NULL(outputFuncGraph);
-  if (importProto.node_size() < 0 || importProto.node_size() > INT_MAX) {
+  if (importProto.node_size() <= 0 || importProto.node_size() > INT_MAX) {
     MS_LOG(ERROR) << "importProto.node_size is : " << importProto.node_size();
     return false;
   }

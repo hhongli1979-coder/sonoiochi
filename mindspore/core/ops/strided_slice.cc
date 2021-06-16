@@ -274,7 +274,7 @@ int64_t StridedSlice::compute_slicing_length(int64_t start_pos, int64_t end_pos,
         slicing_length = 1 + (end_pos - 1 - start_pos) / strides;
       }
     }
-  } else {
+  } else if (strides < 0) {
     if (start_pos < -x_dim || end_pos >= x_dim) {
       slicing_length = 0;
     } else {
