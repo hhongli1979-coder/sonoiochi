@@ -2718,9 +2718,11 @@ void GraphScheduler::PrintActorSet(ActorSetPtr actor_set) {
                       << " send to:" << names[arrow.Name()];
       });
     });
-    for (const auto &inputs : actor->front_to_backend_parameter_) {
-      for (const auto &input : inputs.second) {
-        MS_LOG(ERROR) << "hello boy ****************** switch actor input:" << AnfAlgo::GetNodeDebugString(inputs.first)
+    for (size_t i = 0; i < actor->front_to_backend_parameter_.size();++i) {
+      const auto &inputs = actor->front_to_backend_parameter_[i];
+      for (const auto &input : inputs) {
+        MS_LOG(ERROR) << "hello boy ****************** switch actor input:"
+                      << AnfAlgo::GetNodeDebugString(actor->input_nodes_[i])
                       << " from node:" << AnfAlgo::GetNodeDebugString(input.first) << " index:" << input.second;
       }
     }
