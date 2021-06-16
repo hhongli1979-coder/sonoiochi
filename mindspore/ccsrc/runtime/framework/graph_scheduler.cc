@@ -2603,7 +2603,6 @@ void GraphScheduler::DumpSwitchActor(const SwitchActor *actor, std::ofstream &of
   for (size_t i = 0; i < actor->output_branch_control_arrows_.size(); ++i) {
     ofs << "\t\t\tbranch " << i << " output control:\n";
     for (const auto arrow : actor->output_branch_control_arrows_[i]) {
-      MS_EXCEPTION_IF_NULL(arrow);
       ofs << "\t\t\t\t from index:" << arrow << '\n';
     }
   }
