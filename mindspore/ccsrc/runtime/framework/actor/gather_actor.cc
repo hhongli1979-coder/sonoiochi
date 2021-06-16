@@ -190,6 +190,32 @@ void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
     }
   }
 
+  for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
+    const auto tensor = input_device_tensors_[i];
+
+    TypeId type_id = AnfAlgo::GetOutputInferDataType(data_nodes_[i], 0);
+    size_t size = abstract::TypeIdSize(type_id);
+    if (size > sizeof(int64_t)) {
+      MS_LOG(EXCEPTION) << "Index must be Int type.";
+    }
+
+    int64_t index = 0;
+    char buf[10] = {0};
+    ShapeVector host_shape;
+    tensor->SyncDeviceToHost(host_shape, size, type_id, static_cast<void *>(buf));
+
+    if (type_id == TypeId::kNumberTypeInt32) {
+      index = static_cast<int64_t>((static_cast<int32_t *>(static_cast<void *>(buf)))[0]);
+    } else if (type_id == TypeId::kNumberTypeInt64) {
+      index = (static_cast<int64_t *>(static_cast<void *>(buf)))[0];
+    } else if (type_id == TypeId::kNumberTypeBool) {
+      bool cond = (static_cast<bool *>(static_cast<void *>(buf)))[0];
+    } else {
+      MS_LOG(ERROR) << "Index must be Int type.";
+    }
+    MS_LOG(ERROR) << "hello boy ************************************ value:" << index;
+  }
+
   for (size_t i = 0; i < output_data_by_output_index_.size(); ++i) {
     const auto &data = input_device_tensors_[i];
     for (auto &output_data : output_data_by_output_index_[i]) {

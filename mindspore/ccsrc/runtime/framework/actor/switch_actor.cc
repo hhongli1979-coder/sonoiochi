@@ -323,6 +323,25 @@ void SwitchActor::SendMemoryFreeReq(OpContext<DeviceTensor> *context) {
   Async(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &input_device_tensors_, device_context_, context);
 }
 
+std::vector<AnfNodePtr> FetchInputNodeFromSwitchNode(const AnfNodePtr &switch_node) { 
+  if (!switch_node->isa<CNodePtr>()) {
+    MS_LOG(EXCEPTION) << "Invalid switch node:" << AnfAlgo::GetNodeDebugString(switch_node);
+  }
+  const auto &inputs = switch_node->cast<CNodePtr>()->inputs();
+  if (inputs.size() != kSwitchInputNum) {
+    MS_LOG(EXCEPTION) << "Invalid switch node:" << AnfAlgo::GetNodeDebugString(switch_node);
+  }
+  if (AnfAlgo::CheckPrimitiveType(inputs[kSwitchTrueBranchPos], prim::kPrimPartial) ||
+      AnfAlgo::CheckPrimitiveType(inputs[kSwitchFalseBranchPos], prim::kPrimPartial)) {
+    return;
+  }
+
+  std::vector<AnfNodePtr> outputs;
+  outputs.emplace_back(inputs[kSwitchTrueBranchPos]);
+  outputs.emplace_back(inputs[kSwitchFalseBranchPos]);
+  return outputs;
+}
+
 void SwitchActor::FetchInputNode(const std::vector<AnfNodePtr> &origin_parameters_order,
                                  const FrontToBackendNodeWithContext &front_to_backend_parameters,
                                  const std::unordered_map<AnfNodePtr, AnfNodePtr> &front_to_backend_kernel) {
