@@ -347,6 +347,8 @@ void SwitchActor::FetchInputNode(const std::vector<AnfNodePtr> &origin_parameter
             std::vector<AnfNodePtr> call_nodes;
             const std::vector<AnfNodePtr> outputs = FetchFuncGraphOutput(func_graph, &call_nodes);
             for (const auto &output : outputs) {
+              MS_LOG(ERROR) << "hello boy ****************************************** switch find output node:"
+                            << AnfAlgo::GetNodeDebugString(output);
               if (output->isa<Parameter>()) {
                 const auto iter = front_to_backend_parameters.find(output);
                 if (iter != front_to_backend_parameters.end()) {
