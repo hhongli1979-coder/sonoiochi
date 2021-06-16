@@ -176,7 +176,7 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
                   << ", node_conf: " << node_conf->ToString();
     auto node_eval_result = engine->ObtainEvalResultWithCache(node_conf);
     res_base = node_eval_result->abstract();
-    MS_LOG(DEBUG) << MS_INFERINFO() << "Eval ( " << node_conf->ToString() << ") = " << res_base->ToString();
+    MS_LOG(DEBUG) << GetInferThread() << "Eval ( " << node_conf->ToString() << ") = " << res_base->ToString();
   }
   MS_EXCEPTION_IF_NULL(res_base);
   return res_base;
@@ -206,9 +206,9 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
                             << args_abs_list.size() << ".";
   }
   MS_EXCEPTION_IF_NULL(parent_context_);
-  MS_LOG(DEBUG) << MS_INFERINFO() << "@" << fg->ToString() << ArgsToString(args_abs_list) << " { ";
+  MS_LOG(DEBUG) << GetInferThread() << "@" << fg->ToString() << ArgsToString(args_abs_list) << " { ";
   if (parent_context_->func_graph() != nullptr) {
-    MS_LOG(DEBUG) << MS_INFERINFO() << "graph_: " << AnalysisResultCacheMgr::GetThreadid() << ":"
+    MS_LOG(DEBUG) << GetInferThread() << "graph_: " << AnalysisResultCacheMgr::GetThreadid() << ":"
                   << parent_context_->func_graph()->ToString() << "()->" << AnalysisResultCacheMgr::GetThreadid() << ":"
                   << fg->ToString() << "();";
   }
@@ -220,7 +220,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
     const auto &node = parameters[i];
     AnfNodeConfigPtr conf = engine->MakeConfig(node, context_);
     engine->SaveEvalResultInCache(conf, std::make_shared<EvalResult>(arg, nullptr));
-    MS_LOG(DEBUG) << MS_INFERINFO() << "Set Param: " << conf->ToString() << "   =   " << arg->ToString();
+    MS_LOG(DEBUG) << GetInferThread() << "Set Param: " << conf->ToString() << "   =   " << arg->ToString();
   }
   MS_LOG(DEBUG) << "Analysis FuncGraph begin, func graph: " << fg << "/" << fg->ToString()
                 << ", context: " << context_->ToString() << ", return node: " << fg->get_return()->DebugString()
@@ -240,7 +240,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
     res_base = std::make_shared<AbstractUndetermined>();
   }
 
-  MS_LOG(DEBUG) << MS_INFERINFO() << "} //" << fg->ToString() << " = " << res_base->ToString();
+  MS_LOG(DEBUG) << GetInferThread() << "} //" << fg->ToString() << " = " << res_base->ToString();
   engine->DecreaseFunctionCallDepth();
   MS_LOG(DEBUG) << this << "(" << type_name() << "/" << ToString()
                 << "), leave, function call depth: " << engine->function_call_depth() << " - "

@@ -692,7 +692,7 @@ EvalResultPtr ExecEvaluetor(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigP
     auto broadEvalResult = std::make_shared<EvalResult>(broadAbstract, nullptr);
     async_result_branch->JoinResult(result);
     async_result_main->JoinResult(result);
-    MS_LOG(DEBUG) << MS_INFERINFO() << "async :[XXX01]" << eval->ToString()
+    MS_LOG(DEBUG) << GetInferThread() << "async :" << eval->ToString()
                   << " asyncResult address = " << async_result_branch.get()
                   << " value = " << async_result_branch->TryGetResult()->abstract()->ToString();
 
@@ -705,7 +705,7 @@ EvalResultPtr ExecEvaluetor(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigP
     }
     auto abstractErrPtr = std::make_shared<AbstractError>(std::make_shared<StringImm>(oss.str()), out_conf->node());
     async_result_main->JoinResult(std::make_shared<EvalResult>(abstractErrPtr, nullptr));
-    StaticAnalysisException::Instance().SetAndRethrowException();
+    StaticAnalysisException::Instance().SetException();
   }
   return result;
 }
@@ -713,20 +713,21 @@ EvalResultPtr ExecEvaluetor(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigP
 EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::vector<EvaluatorPtr> &evaluators,
                                                                    const AnfNodeConfigPtr &out_conf,
                                                                    const ConfigPtrList &args_conf_list) {
-  // wait for the switch node to finisn.
-  MS_LOG(DEBUG) << MS_INFERINFO() << "async : entry switch  " << out_conf->ToString();
+  // Wait for the switch node to finisn.
+  MS_LOG(DEBUG) << GetInferThread() << "async : entry switch  " << out_conf->ToString();
   auto eval_result = AnalysisResultCacheMgr::GetInstance().GetSwitchValue(out_conf);
   if (eval_result == nullptr) {
-    MS_LOG(DEBUG) << MS_INFERINFO() << "async : Init switch  " << out_conf->ToString();
+    MS_LOG(DEBUG) << GetInferThread() << "async : Init switch  " << out_conf->ToString();
     AnalysisResultCacheMgr::GetInstance().InitSwitchValue(out_conf);
   } else {
     if (eval_result->isa<AbstractTimeOut>()) {
-      MS_LOG(EXCEPTION) << MS_INFERINFO() << "async : reentry switch timeout  " << out_conf->ToString();
+      MS_LOG(EXCEPTION) << "Eval " << out_conf->node()->ToString() << " time out."
+                        << "please check the code if there are recursive functions.";
     }
     return eval_result;
   }
 
-  // Eval result of branch and main.
+  // Eval result of the branches and main.
   AsyncEvalResultPtr asyncResult0 = std::make_shared<AsyncEvalResult>();
   AsyncEvalResultPtr asyncResult1 = std::make_shared<AsyncEvalResult>();
   AsyncEvalResultPtr asyncResult_main = std::make_shared<AsyncEvalResult>();
@@ -735,19 +736,19 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
   SetUndeterminedFlag(evaluators[1]);
   std::string threadId = AnalysisResultCacheMgr::GetThreadid();
 
-  MS_LOG(DEBUG) << MS_INFERINFO() << "async : " << evaluators[0]->ToString();
+  MS_LOG(DEBUG) << GetInferThread() << "async : " << evaluators[0]->ToString();
   auto future0 = std::async(std::launch::async, ExecEvaluetor, evaluators[0], shared_from_this(), args_conf_list,
                             out_conf, threadId, asyncResult0, asyncResult_main);
 
-  MS_LOG(DEBUG) << MS_INFERINFO() << "async : " << evaluators[1]->ToString();
+  MS_LOG(DEBUG) << GetInferThread() << "async : " << evaluators[1]->ToString();
   auto future1 = std::async(std::launch::async, ExecEvaluetor, evaluators[1], shared_from_this(), args_conf_list,
                             out_conf, threadId, asyncResult1, asyncResult_main);
 
-  // wait for async threads to finish.
+  // Wait for async threads to finish.
   AnalysisResultCacheMgr::GetInstance().PushTowait(std::move(future0));
   AnalysisResultCacheMgr::GetInstance().PushTowait(std::move(future1));
 
-  MS_LOG(DEBUG) << MS_INFERINFO() << "async : wait for one of async to finish.  " << evaluators[0]->ToString()
+  MS_LOG(DEBUG) << GetInferThread() << "async : wait for one of async to finish.  " << evaluators[0]->ToString()
                 << " or  " << evaluators[1]->ToString();
   auto branchResult = asyncResult_main->GetResult();
   if (branchResult == nullptr || branchResult->isa<AbstractTimeOut>()) {
@@ -760,7 +761,7 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
 
   AbstractBasePtrList out_specs;
   if (NeedWaitForTwoBranches(branchResult->abstract())) {
-    MS_LOG(DEBUG) << MS_INFERINFO() << "async . waiting for " << evaluators[0]->ToString();
+    MS_LOG(DEBUG) << GetInferThread() << "async . waiting for " << evaluators[0]->ToString();
     auto result0 = asyncResult0->GetResult();
     if (result0->isa<AbstractTimeOut>()) {
       MS_LOG(EXCEPTION) << "Eval " << evaluators[0]->ToString() << "is time out."
@@ -768,7 +769,7 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
     }
     out_specs.push_back(result0->abstract());
 
-    MS_LOG(DEBUG) << MS_INFERINFO() << "async . waiting for " << evaluators[1]->ToString();
+    MS_LOG(DEBUG) << GetInferThread() << "async . waiting for " << evaluators[1]->ToString();
     auto result1 = asyncResult1->GetResult();
     if (result1->isa<AbstractTimeOut>()) {
       MS_LOG(EXCEPTION) << "Eval " << evaluators[1]->ToString() << "is time out."
@@ -777,13 +778,13 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
     out_specs.push_back(result1->abstract());
   } else {
     if (asyncResult0->TryGetResult()) {
-      MS_LOG(DEBUG) << MS_INFERINFO() << "async . waiting for " << evaluators[0]->ToString()
+      MS_LOG(DEBUG) << GetInferThread() << "async . waiting for " << evaluators[0]->ToString()
                     << " value0=" << asyncResult0->GetResult()->abstract()->ToString();
       out_specs.push_back(asyncResult0->GetResult()->abstract());
     }
 
     if (asyncResult1->TryGetResult()) {
-      MS_LOG(DEBUG) << MS_INFERINFO() << "async . waiting for " << evaluators[1]->ToString()
+      MS_LOG(DEBUG) << GetInferThread() << "async . waiting for " << evaluators[1]->ToString()
                     << " value1=" << asyncResult1->GetResult()->abstract()->ToString();
       out_specs.push_back(asyncResult1->GetResult()->abstract());
     }

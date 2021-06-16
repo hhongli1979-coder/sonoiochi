@@ -173,7 +173,8 @@ class AnalysisResultCacheMgr {
 
 std::string ArgsToString(const AbstractBasePtrList &args_spec_list);
 
-#define MS_INFERINFO() (std::string(" INFER:") + AnalysisResultCacheMgr::GetThreadid() + ": ")
+inline std::string GetInferThread() { return std::string(" INFER:") + AnalysisResultCacheMgr::GetThreadid() + ":"; }
+
 }  // namespace abstract
 }  // namespace mindspore
 #endif  // MINDSPORE_MSMSResult_H
