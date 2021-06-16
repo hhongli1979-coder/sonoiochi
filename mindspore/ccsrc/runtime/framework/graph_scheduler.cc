@@ -370,7 +370,7 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
     for (size_t i = 0; i < output.second.second.size(); ++i) {
       MS_LOG(ERROR) << "hello boy **************************************** output node:"
                     << AnfAlgo::GetNodeDebugString(output.first.first) << "  index:" << output.first.second
-                    << " branch:" << output.second.first << output.second.second[i];
+                    << " branch:" << output.second.first <<" pos:" << output.second.second[i];
     }
   }
   MS_LOG(INFO) << "Graph(" << graph_compiler_info.name_ << ") transforms actor begin.";

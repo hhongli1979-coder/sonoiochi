@@ -279,7 +279,11 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     auto &result_arrow = output_branch_result_arrow[i];
     MS_EXCEPTION_IF_NULL(result_arrow);
     size_t from_index = result_arrow->from_output_index_;
+    MS_LOG(ERROR) << "hello boy ************************************* switch send result num:" << from_index;
     for (const auto &backend_node : front_to_backend_parameter_[from_index]) {
+      MS_LOG(ERROR) << "hello boy ************************************* switch send result front node:"
+                    << AnfAlgo::GetNodeDebugString(input_nodes[from_index])
+                    << " backend node:" << AnfAlgo::GetNodeDebugString(backend_node);
       if (AnfAlgo::GetMutableOutputAddr(backend_node.first, backend_node.second).get() ==
           input_device_tensors_[from_index]) {
         Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, backend_node.first, backend_node.second,
