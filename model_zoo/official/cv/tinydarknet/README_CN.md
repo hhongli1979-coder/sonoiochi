@@ -186,7 +186,8 @@ Tiny-DarkNet是Joseph Chet Redmon等人提出的一个16层的针对于经典的
     ├── train.py                        // 训练脚本
     ├── eval.py                         // 评估脚本
     ├── export.py                       // 导出checkpoint文件
-    ├── imagenet_config.yaml            // 参数配置
+    ├── imagenet_config.yaml            // imagenet参数配置
+    ├── cifar10_config.yaml             // cifar10参数配置
     ├── mindspore_hub_conf.py           // hub配置文件
     └── postprocess.py                  // 310推理后处理脚本
 

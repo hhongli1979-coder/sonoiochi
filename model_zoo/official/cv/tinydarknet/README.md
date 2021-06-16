@@ -179,7 +179,8 @@ For more details, please refer the specify script.
     ├── train.py                        // training script
     ├── eval.py                         //  evaluation script
     ├── export.py                       // export checkpoint file into air/onnx
-    ├── imagenet_config.yaml            // parameter configuration
+    ├── imagenet_config.yaml            // imagenet parameter configuration
+    ├── cifar10_config.yaml             // cifar10 parameter configuration
     ├── mindspore_hub_conf.py           // hub config
     ├── postprocess.py                  // postprocess script
 
