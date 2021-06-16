@@ -274,12 +274,11 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
     MS_LOG(DEBUG) << "EvalCNode eval Undetermined";
     return std::make_shared<EvalResult>(maybe_func->Clone(), std::make_shared<AttrValueMap>());
   }
+
   AbstractFunctionPtr func = dyn_cast<AbstractFunction>(maybe_func);
   if (func == nullptr) {
-    MS_LOG(ERROR) << "Can not cast to a AbstractFunction: " << maybe_func->ToString() << "."
-                  << "This may be not defined, and it can't be a operator. Please check code.";
-    MS_LOG(EXCEPTION) << "Not AbstractFunction: " << maybe_func->ToString() << ". cNode:" << cnode->ToString()
-                      << " conf: " << conf->ToString();
+    MS_LOG(ERROR) << "Can not cast to a AbstractFunction: " << maybe_func->ToString() << ".";
+    MS_EXCEPTION(ValueError) << "This may be not defined, and it can't be a operator. Please check code.";
   }
 
   ConfigPtrList args_conf_list;
