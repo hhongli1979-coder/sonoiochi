@@ -2284,6 +2284,16 @@ void GraphScheduler::DumpActor(const ActorSet *actor_set, const GraphCompilerInf
     DumpCopyActor(copy_actor.get(), ofs);
   }
 
+  ofs << "\n\n[Gather actors]\n";
+  for (const auto &gather_actor : actor_set->gather_actors_) {
+    DumpGatherActor(gather_actor.get(), ofs);
+  }
+
+  ofs << "\n\n[Switch actors]\n";
+  for (const auto &switch_actor : actor_set->switch_actors_) {
+    DumpSwitchActor(switch_actor.get(), ofs);
+  }
+
   ofs << "\n\n[Loop count actor]\n";
   const auto &loop_count_actor = actor_set->loop_count_actor_;
   if (loop_count_actor != nullptr) {
@@ -2503,6 +2513,62 @@ void GraphScheduler::DumpDeviceTensorStore(const GraphCompilerInfo &graph_compil
       }
     }
     ofs << "\n";
+  }
+}
+
+void GraphScheduler::DumpGatherActor(const GatherActor *actor, std::ofstream &ofs) const {
+  MS_EXCEPTION_IF_NULL(actor);
+  ofs << "\tactor_name:" << actor->GetAID().Name() << '\n';
+
+  ofs << "\t\tactor input num:" << actor->data_nodes_.size() << "\n";
+  for (const auto &node : actor->data_nodes_) {
+    ofs << "\t\t\t" << AnfAlgo::GetNodeDebugString(node) << '\n';
+  }
+
+  ofs << "\t\tactor front to backend node:\n";
+  for (const auto &front_to_backend_parameter : actor->front_to_backend_parameter_) {
+    ofs << "\t\t\tfront node:" << AnfAlgo::GetNodeDebugString(front_to_backend_parameter.first) << '\n';
+    for (const auto node_with_index : front_to_backend_parameter.second) {
+      ofs << "\t\t\t\tbackend node:" << AnfAlgo::GetNodeDebugString(node_with_index.first)
+          << "\tindex:" << node_with_index.second << '\n';
+    }
+  }
+
+  ofs << "\t\tactor output data arrow:\n";
+  for (const auto &data_arrow : actor->output_data_arrows_) {
+    MS_EXCEPTION_IF_NULL(data_arrow);
+    ofs << "\t\t\tfrom_output_index:" << data_arrow->from_output_index_
+        << "\tto_actor_name:" << data_arrow->to_op_id_.Name() << "\tto_input_index:" << data_arrow->to_input_index_
+        << "\n";
+  }
+}
+
+void GraphScheduler::DumpSwitchActor(const SwitchActor *actor, std::ofstream &ofs) const {
+  MS_EXCEPTION_IF_NULL(actor);
+  ofs << "\tactor_name:" << actor->GetAID().Name() << '\n';
+
+  ofs << "\t\tactor input num:" << actor->input_nodes_.size() << "\n";
+  for (const auto &node : actor->input_nodes_) {
+    ofs << "\t\t\t" << AnfAlgo::GetNodeDebugString(node) << '\n';
+  }
+
+  ofs << "\t\tactor input pos:\n";
+  for (size_t i = 0; i < actor->branch_inputs_pos_.size(); ++i) {
+    ofs << "\t\t\tbranch " << i << " input pos:";
+    for (const auto pos : actor->branch_inputs_pos_[i]) {
+      ofs << pos << '\t';
+    }
+    ofs << '\n';
+  }
+
+  ofs << "\t\tactor output data arrow:\n";
+  for (size_t i = 0; i < actor->output_branch_arrows_.size(); ++i) {
+    ofs << "\t\t\tbranch " << i << " output data:\n";
+    for (const auto arrow : actor->output_branch_arrows_[i]) {
+      MS_EXCEPTION_IF_NULL(arrow);
+      ofs << "\t\t\t\t from index:" << arrow->from_output_index_ << "\tto_actor_name:" << arrow->to_op_id_
+          << "\tto_input_index:" << arrow->to_input_index_ << '\n';
+    }
   }
 }
 }  // namespace runtime
