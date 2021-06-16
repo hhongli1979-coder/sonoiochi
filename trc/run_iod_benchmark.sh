@@ -1,4 +1,5 @@
 base=`git rev-parse --show-toplevel`
+app_path=${base}/mindspore/lite/build/tools/benchmark/benchmark
 device_id=MUN0218929013491
 work_dir=/data/local/$USER
 adb=/opt/tools/platform-tools/adb
@@ -42,13 +43,12 @@ ${adb} -s ${device_id} shell "mkdir -p ${work_dir}"
 #push application
 ${adb} -s ${device_id} push ${app_path} ${work_dir}
 #push input data
-${adb} -s ${device_id} push ${in_folder}/${model_name}.ms.bin* ${work_dir}
-${adb} -s ${device_id} push ${out_folder}/${model_name}_ms.out ${work_dir}
+${adb} -s ${device_id} push ${in_folder}/${model}.ms.bin* ${work_dir}
+${adb} -s ${device_id} push ${out_folder}/${model}_ms.out ${work_dir}
 #push model
 ${adb} -s ${device_id} push ${model_path} ${work_dir}
 #push libraries
 ${adb} -s ${device_id} push ${base}/mindspore/lite/build/src/libmindspore-lite.so ${work_dir}
-${adb} -s ${device_id} push ${base}/mindspore/lite/build/src/libmindspore-lite-train.so ${work_dir}
 ${adb} -s ${device_id} push ${base}/mindspore/lite/build//minddata/libminddata-lite.so ${work_dir}
 ${adb} -s ${device_id} push ${base}/mindspore/lite/build/_deps/jpeg_turbo-src/_build/libjpeg.so ${work_dir}
 ${adb} -s ${device_id} push ${base}/mindspore/lite/build/_deps/jpeg_turbo-src/_build/libturbojpeg.so ${work_dir}
@@ -66,9 +66,7 @@ ENDM
 echo ${adb_cmd}
 ${adb} -s ${device_id} shell "${adb_cmd}"
 }
-
-
-while getopts 'va' opt; do
+while getopts 'vao' opt; do
  case "${opt}" in  
   'v')
      debug=valgrind
@@ -76,6 +74,9 @@ while getopts 'va' opt; do
   'a')
      device=arm
     ;;
+  'o')
+     float16=y
+     ;;
 esac
 done
 shift $((OPTIND-1))
@@ -93,18 +94,21 @@ if [ "${fmt}" != "MS" ]; then
   fi
 fi
 echo model=${model}
-files=("${folder}/input_output/input/${model}.ms.bin*")
-echo files=${files}
+files=("${models_folder}/input_output/input/${model}.ms.bin*")
+if [ "${float16}" = "y" ]; then
+  param="--enableFp16=true "
+fi
 if [ -e ${files[0]} ]; then
   in_folder=${models_folder}/input_output/input
-  param="--inDataFile=${in_folder}/${model}.ms.bin --benchmarkDataFile=${out_folder}/${model}'.ms.out"
+  out_folder=${models_folder}/input_output/output
+  param="${param} --inDataFile=${in_folder}/${model}.ms.bin --benchmarkDataFile=${out_folder}/${model}.ms.out"
   out_folder=${models_folder}/input_output/output
 else
-  param="${param} --inputShapes=1,1,1,100:1,64,64,3"
+  param="${param}--inputShapes=1,1,1,100:1,64,64,3"
 fi
 
 if [ "${device}" = "arm" ]; then
- param = "--inDataFile=${model}.ms.bin --benchmarkDataFile=${model}'.ms.out"
+ param="${param}--inDataFile=${work_dir}/${model}.ms.bin --benchmarkDataFile=${work_dir}/${model}.ms.out"
  run_arm
 else
 ${debug} mindspore/lite/build/tools/benchmark/benchmark --modelFile=${converted_folder}/${model}.ms ${param} --loopCount=2 --warmUpLoopCount=0
