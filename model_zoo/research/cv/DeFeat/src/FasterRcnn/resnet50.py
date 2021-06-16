@@ -140,6 +140,7 @@ class ResNetFea(nn.Cell):
         return nn.SequentialCell(layers)
 
     def construct(self, x):
+        """Forward."""
         x = self.conv1(x)
         x = self.bn1(x)
         x = self.relu(x)
@@ -224,6 +225,7 @@ class ResidualBlockUsing(nn.Cell):
         self.add = P.Add()
 
     def construct(self, x):
+        """Forward."""
         identity = x
 
         out = self.conv1(x)
