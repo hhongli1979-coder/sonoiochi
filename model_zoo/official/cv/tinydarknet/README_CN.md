@@ -167,6 +167,7 @@ Tiny-DarkNet是Joseph Chet Redmon等人提出的一个16层的针对于经典的
         ├── run_distribute_train.sh     // Ascend分布式训练shell脚本
         ├── run_train_cpu.sh            // CPU训练shell脚本
         ├── run_eval.sh                 // Ascend评估shell脚本
+        ├── run_eval_cpu.sh             // CPU评估shell脚本
         └── run_infer_310.sh            // Ascend310推理shell脚本
     ├── src
         ├── lr_scheduler                // 学习率策略

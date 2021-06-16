@@ -160,6 +160,7 @@ For more details, please refer the specify script.
         ├── run_distribute_train.sh     // shell script for distributed on Ascend
         ├── run_train_cpu.sh            // shell script for distributed on CPU
         ├── run_eval.sh                 // shell script for evaluation on Ascend
+        ├── run_eval_cpu.sh             // shell script for evaluation on CPU
         ├── run_infer_310.sh            // shell script for inference on Ascend310
     ├── src
         ├── lr_scheduler                //learning rate scheduler
