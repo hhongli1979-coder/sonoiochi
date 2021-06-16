@@ -343,6 +343,23 @@ void SwitchActor::FetchInputNode(const std::vector<AnfNodePtr> &origin_parameter
         for (const auto func_graph : func_graphs) {
           if (func_graph->output()->isa<ValueNode>()) {
             front_to_backend_parameter_[i].push_back({func_graph->output(), 0});
+          } else {
+            std::vector<AnfNodePtr> call_nodes;
+            const std::vector<AnfNodePtr> outputs = FetchFuncGraphOutput(func_graph, &call_nodes);
+            for (const auto &output : outputs) {
+              if (output->isa<Parameter>()) {
+                const auto iter = front_to_backend_parameters.find(output);
+                if (iter != front_to_backend_parameters.end()) {
+                  front_to_backend_parameter_[i].emplace_back({iter->second.first, 0});
+                }
+              } else if (output->isa<CNode>()) {
+                const auto &output_with_index = AnfAlgo::VisitKernelWithReturnType(output, 0);
+                const auto iter = front_to_backend_kernel.find(output_with_index.first);
+                if (iter != front_to_backend_kernel.end()) {
+                  front_to_backend_parameter_[i].emplace_back(output_with_index);
+                }
+              }
+            }
           }
         }
       } else {
