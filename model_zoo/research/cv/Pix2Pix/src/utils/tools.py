@@ -21,16 +21,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 from PIL import Image
 from mindspore import Tensor
-from config import get_args
-import cv2 as cv
+from src.utils.config import get_args
 
 args = get_args()
-
-def custom_blur_demo(image):   # 锐化
-    kernel = np.array([[0, -1, 0], [-1, 5, -1], [0, -1, 0]], np.float32)
-    dst = cv.filter2D(image, -1, kernel=kernel)
-    # cv.imshow("custom_blur_demo", dst)
-    return dst
 
 def save_losses(G_losses, D_losses, idx):
     plt.figure(figsize=(10, 5))
@@ -54,13 +47,8 @@ def save_image(img, img_path):
         img = decode_image(img)
     elif not isinstance(img, np.ndarray):
         raise ValueError("img should be Tensor or numpy array, but get {}".format(type(img)))
-    # print(img)
-    # print(img.dtype)
-    # plt.imshow(img)
 
-    # img_ruihua = custom_blur_demo(img)
     img_pil = Image.fromarray(img)
-    # print(img_pil.size)
     img_pil.save(img_path+".jpg")
 
 def decode_image(img):
@@ -73,16 +61,14 @@ def decode_image(img):
 
 def get_lr():
     """
-    Learning rate generator.
-    For 'linear', we keep the same learning rate for the first <opt.n_epochs> epochs
+    Linear learning-rate generator.
+    Keep the same learning rate for the first <opt.n_epochs> epochs
     and linearly decay the rate to zero over the next <opt.n_epochs_decay> epochs.
     """
-    # if args.lr_policy == 'linear':
-    lrs = [0.0002] * 400 * 100
+    lrs = [args.lr] * args.dataset_size * args.n_epochs
     lr_epoch = 0
-    for epoch in range(100):
-        lr_epoch = 0.0002 * (100 - epoch) / 100
-        lrs += [lr_epoch] * 400
-    lrs += [lr_epoch] * 400 * (200 - 100 - 100)
+    for epoch in range(args.n_epochs_decay):
+        lr_epoch = args.lr * (args.n_epochs_decay - epoch) / args.n_epochs_decay
+        lrs += [lr_epoch] * args.dataset_size
+    lrs += [lr_epoch] * args.dataset_size * (args.epoch_num - args.n_epochs_decay - args.n_epochs)
     return Tensor(np.array(lrs).astype(np.float32))
-    # return args.lr    # 如果 args.lr_policy != 'linear'

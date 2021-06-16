@@ -25,6 +25,9 @@ from mindspore.parallel._utils import (_get_device_num, _get_gradients_mean, _ge
 from mindspore.context import ParallelMode
 from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
 from mindspore.nn.loss.loss import _Loss
+from src.utils.config import get_args
+
+args = get_args()
 
 class SigmoidCrossEntropyWithLogits(_Loss):
     def __init__(self):
@@ -44,7 +47,7 @@ class D_Loss(_Loss):
         self.sig = SigmoidCrossEntropyWithLogits()
         self.ones = ops.OnesLike()
         self.zeros = ops.ZerosLike()
-        self.LAMBDA_Dis = 0.5
+        self.LAMBDA_Dis = args.LAMBDA_Dis
 
     def construct(self, pred1, pred0):
         loss = self.sig(pred1, self.ones(pred1)) + self.sig(pred0, self.zeros(pred0))
@@ -76,8 +79,8 @@ class G_Loss(_Loss):
         self.sig = SigmoidCrossEntropyWithLogits()
         self.l1_loss = nn.L1Loss()
         self.ones = ops.OnesLike()
-        self.LAMBDA_GAN = 1
-        self.LAMBDA_L1 = 100
+        self.LAMBDA_GAN = args.LAMBDA_GAN
+        self.LAMBDA_L1 = args.LAMBDA_L1
 
     def construct(self, fakeB, realB, pred0):
         loss_1 = self.sig(pred0, self.ones(pred0))
