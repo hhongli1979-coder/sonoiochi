@@ -282,6 +282,9 @@ class GraphScheduler {
   void DumpGatherActor(const GatherActor *actor, std::ofstream &ofs) const;
   void DumpSwitchActor(const SwitchActor *actor, std::ofstream &ofs) const;
   void DumpDeviceTensorStore(const GraphCompilerInfo &graph_compiler_info, std::ofstream &ofs) const;
+
+  void GetActorSetName(ActorSetPtr actor_set);
+  void PrintActorSet(ActorSetPtr actor_set);
   // The global maps, only be cleared in the deconstruction.
   std::unordered_map<ActorInfo, ActorSetPtr> actors_;
   std::unordered_map<std::string, OpActor<DeviceTensor> *> actor_name_to_actor_;

@@ -377,13 +377,14 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
 
   PersistDeviceTensor(graph_compiler_info);
   const auto &actor_set = Build(graph_compiler_info, strategy);
+  GetActorSetName(actor_set);
   CacheGraphOutputToActor(graph_compiler_info);
   Link(actor_set.get(), graph_compiler_info, strategy);
   // The copy actors are built in the link, so need push into the actor set after link.
   actor_set->copy_actors_ = copy_actors_;
 
   actors_.emplace(actor_set->name_, actor_set);
-
+  PrintActorSet(actor_set);
   DumpActor(actor_set.get(), graph_compiler_info);
   if (!CheckActorValid(actor_set.get(), strategy)) {
     MS_LOG(EXCEPTION) << "The actor set of " << graph_compiler_info.name_ << " is invalid.";
@@ -2606,6 +2607,114 @@ void GraphScheduler::DumpSwitchActor(const SwitchActor *actor, std::ofstream &of
       ofs << "\t\t\t\t from index:" << arrow << '\n';
     }
   }
+}
+
+static std::map<std::string, std::string> names;
+void GraphScheduler::GetActorSetName(ActorSetPtr actor_set) {
+  static int pos = 0;
+  for_each(actor_set->data_source_actors_.begin(), actor_set->data_source_actors_.end(),
+           [](DataSourceActorPtr actor) { names[actor->GetAID().Name()] = "node_" + std::to_string(pos++); });
+  for_each(actor_set->kernel_actors_.begin(), actor_set->kernel_actors_.end(),
+           [](KernelActorPtr actor) { names[actor->GetAID().Name()] = "node_" + std::to_string(pos++); });
+  for_each(actor_set->switch_actors_.begin(), actor_set->switch_actors_.end(),
+           [](SwitchActorPtr actor) { names[actor->GetAID().Name()] = "node_" + std::to_string(pos++); });
+  for_each(actor_set->gather_actors_.begin(), actor_set->gather_actors_.end(),
+           [](GatherActorPtr actor) { names[actor->GetAID().Name()] = "node_" + std::to_string(pos++); });
+  if (actor_set->loop_count_actor_) {
+    names[actor_set->loop_count_actor_->GetAID().Name()] = "node_" + std::to_string(pos++);
+  }
+  if (actor_set->output_actor_) {
+    names[actor_set->output_actor_->GetAID().Name()] = "node_" + std::to_string(pos++);
+  }
+  for (auto name : names) {
+    MS_LOG(ERROR) << "hello boy ****************** name:" << name.second << "  aid:" << name.first;
+  }
+}
+void GraphScheduler::PrintActorSet(ActorSetPtr actor_set) {
+  for_each(actor_set->data_source_actors_.begin(), actor_set->data_source_actors_.end(), [](DataSourceActorPtr actor) {
+    MS_LOG(ERROR) << "hello boy ****************** source actor:" << names[actor->GetAID().Name()];
+    for_each(actor->output_data_arrows_.begin(), actor->output_data_arrows_.end(), [=](DataArrowPtr arrow) {
+      MS_LOG(ERROR) << "hello boy ****************** source actor op:" << names[actor->GetAID().Name()]
+                    << " index:" << arrow->from_output_index_ << " send to:" << names[arrow->to_op_id_.Name()]
+                    << " index:" << arrow->to_input_index_;
+    });
+    for_each(actor->output_result_arrows_.begin(), actor->output_result_arrows_.end(), [=](DataArrowPtr arrow) {
+      MS_LOG(ERROR) << "hello boy ****************** source actor result:" << names[actor->GetAID().Name()]
+                    << " index:" << arrow->from_output_index_ << " send to:" << names[arrow->to_op_id_.Name()]
+                    << " index:" << arrow->to_input_index_;
+    });
+  });
+  for_each(actor_set->kernel_actors_.begin(), actor_set->kernel_actors_.end(), [](KernelActorPtr actor) {
+    MS_LOG(ERROR) << "hello boy ****************** kernel actor:" << names[actor->GetAID().Name()];
+    MS_LOG(ERROR) << "hello boy ****************** kernel actor input num:" << actor->input_datas_num_;
+
+    for_each(actor->output_data_arrows_.begin(), actor->output_data_arrows_.end(), [=](DataArrowPtr arrow) {
+      MS_LOG(ERROR) << "hello boy ****************** kernel actor op:" << names[actor->GetAID().Name()]
+                    << " index:" << arrow->from_output_index_ << " send to:" << names[arrow->to_op_id_.Name()]
+                    << " index:" << arrow->to_input_index_;
+    });
+    for_each(actor->output_control_arrows_.begin(), actor->output_control_arrows_.end(),
+             [=](AID aid) { MS_LOG(ERROR) << "hello boy ****************** kernel actor control send to:" << aid; });
+    for_each(actor->output_result_arrows_.begin(), actor->output_result_arrows_.end(), [=](DataArrowPtr arrow) {
+      MS_LOG(ERROR) << "hello boy ****************** kernel actor result:" << names[actor->GetAID().Name()]
+                    << " index:" << arrow->from_output_index_ << " send to:" << names[arrow->to_op_id_.Name()]
+                    << " index:" << arrow->to_input_index_;
+    });
+  });
+
+  for_each(actor_set->gather_actors_.begin(), actor_set->gather_actors_.end(), [](GatherActorPtr actor) {
+    MS_LOG(ERROR) << "hello boy ****************** gather actor:" << names[actor->GetAID().Name()];
+    MS_LOG(ERROR) << "hello boy ****************** gather actor input num:" << actor->input_datas_num_;
+
+    for_each(actor->output_data_arrows_.begin(), actor->output_data_arrows_.end(), [=](DataArrowPtr arrow) {
+      MS_LOG(ERROR) << "hello boy ****************** gather actor op:" << names[actor->GetAID().Name()]
+                    << " index:" << arrow->from_output_index_ << " send to:" << names[arrow->to_op_id_.Name()]
+                    << " index:" << arrow->to_input_index_;
+    });
+    for_each(actor->output_control_arrows_.begin(), actor->output_control_arrows_.end(),
+             [=](AID aid) { MS_LOG(ERROR) << "hello boy ****************** gather actor control send to:" << aid; });
+    for_each(actor->output_result_arrows_.begin(), actor->output_result_arrows_.end(), [=](DataArrowPtr arrow) {
+      MS_LOG(ERROR) << "hello boy ****************** gather actor result:" << names[actor->GetAID().Name()]
+                    << " index:" << arrow->from_output_index_ << " send to:" << names[arrow->to_op_id_.Name()]
+                    << " index:" << arrow->to_input_index_;
+    });
+    for_each(actor->front_to_backend_parameter_.begin(), actor->front_to_backend_parameter_.end(),
+             [=](const auto &pair) {
+               for_each(pair.second.begin(), pair.second.end(), [=](const auto &backend) {
+                 MS_LOG(ERROR) << "hello boy ****************** gather actor front to backend, front:"
+                               << AnfAlgo::GetNodeDebugString(pair.first)
+                               << " backend:" << AnfAlgo::GetNodeDebugString(backend.first);
+               });
+             });
+  });
+
+  for_each(actor_set->switch_actors_.begin(), actor_set->switch_actors_.end(), [](SwitchActorPtr actor) {
+    MS_LOG(ERROR) << "hello boy ****************** switch actor:" << names[actor->GetAID().Name()];
+    for_each(actor->output_branch_arrows_.begin(), actor->output_branch_arrows_.end(), [=](auto branch) {
+      MS_LOG(ERROR) << "hello boy ****************** switch actor:" << names[actor->GetAID().Name()] << " op branch";
+      for_each(branch.begin(), branch.end(), [=](auto arrow) {
+        MS_LOG(ERROR) << "hello boy ****************** switch actor:" << names[actor->GetAID().Name()]
+                      << " index:" << arrow->from_output_index_ << " send to:" << names[arrow->to_op_id_.Name()]
+                      << " index:" << arrow->to_input_index_;
+      });
+    });
+    MS_LOG(ERROR) << "hello boy ****************** switch actor:" << names[actor->GetAID().Name()];
+    for_each(actor->output_result_arrows_.begin(), actor->output_result_arrows_.end(), [=](auto branch) {
+      MS_LOG(ERROR) << "hello boy ****************** switch actor:" << names[actor->GetAID().Name()]
+                    << " result branch";
+      for_each(branch.begin(), branch.end(), [=](auto arrow) {
+        MS_LOG(ERROR) << "hello boy ****************** switch actor:" << names[actor->GetAID().Name()]
+                      << " index:" << arrow->from_output_index_ << " send to:" << names[arrow->to_op_id_.Name()]
+                      << " index:" << arrow->to_input_index_;
+      });
+    });
+    for (const auto &inputs : actor->input_to_from_node_) {
+      for (const auto &input : inputs.second) {
+        MS_LOG(ERROR) << "hello boy ****************** switch actor input:" << AnfAlgo::GetNodeDebugString(inputs.first)
+                      << " from node:" << AnfAlgo::GetNodeDebugString(input.first) << " index:" << input.second;
+      }
+    }
+  });
 }
 }  // namespace runtime
 }  // namespace mindspore
