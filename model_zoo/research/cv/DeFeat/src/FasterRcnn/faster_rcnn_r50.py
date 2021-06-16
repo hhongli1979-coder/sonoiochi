@@ -29,7 +29,6 @@ from .rcnn import Rcnn
 from .rpn import RPN
 from .roi_align import SingleRoIExtractor
 from .anchor_generator import AnchorGenerator
-import pdb
 
 
 class Faster_Rcnn_Resnet50(nn.Cell):
@@ -149,6 +148,7 @@ class Faster_Rcnn_Resnet50(nn.Cell):
         self.device_type = "Ascend" if context.get_context("device_target") == "Ascend" else "Others"
 
     def roi_init(self, config):
+        """RoI module."""
         self.roi_align = SingleRoIExtractor(config,
                                             config.roi_layer,
                                             config.roi_align_out_channels,
@@ -165,6 +165,7 @@ class Faster_Rcnn_Resnet50(nn.Cell):
         self.roi_align_test.set_train_local(config, False)
 
     def test_mode_init(self, config):
+        """Test mode."""
         self.test_batch_size = config.test_batch_size
         self.split = P.Split(axis=0, output_num=self.test_batch_size)
         self.split_shape = P.Split(axis=0, output_num=4)
@@ -196,6 +197,7 @@ class Faster_Rcnn_Resnet50(nn.Cell):
         self.test_num_proposal = self.test_batch_size * self.rpn_max_num
 
     def init_tensor(self, config):
+        """RoI align tensor."""
         roi_align_index = [np.array(np.ones((config.num_expected_pos_stage2 + config.num_expected_neg_stage2, 1)) * i,
                                     dtype=self.dtype) for i in range(self.train_batch_size)]
 
@@ -206,6 +208,7 @@ class Faster_Rcnn_Resnet50(nn.Cell):
         self.roi_align_index_test_tensor = Tensor(np.concatenate(roi_align_index_test))
 
     def construct(self, img_data, img_metas, gt_bboxes, gt_labels, gt_valids):
+        """Forward."""
         x = self.backbone(img_data)
         x = self.fpn_ncek(x)
 
