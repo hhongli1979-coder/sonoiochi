@@ -181,11 +181,8 @@ EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
     eval_result = EvalCNode(cnode, conf);
     trace::TraceEvalCNodeLeave();
   } else {
-    AnalysisResultCacheMgr::GetInstance().DumpCache("cache");
-    MS_LOG(EXCEPTION) << "Illegal AnfNode for evaluating, node: "
-                      << "conf:" << conf->ToString() << "  " << node->DebugString()
-                      << ", fg: " << (node->func_graph() != nullptr ? node->func_graph()->ToString() : "nullgraph")
-                      << ". NodeInfo: " << trace::GetDebugInfo(node->debug_info());
+    MS_LOG(EXCEPTION) << "Illegal AnfNode for evaluating, node: " << node->DebugString() << "(" << node->type_name()
+                      << "), fg: " << (node->func_graph() != nullptr ? node->func_graph()->ToString() : "nullgraph");
   }
 
 #ifdef DEBUG
