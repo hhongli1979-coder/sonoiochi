@@ -1086,7 +1086,7 @@ void GraphScheduler::LinkDataArrowForInternalParameter(const AnfNodePtr &interna
   }
 
   if (IsCallNode(front_output_node)) {
-    LinkDataArrowByCallInput(graph_compiler_info, front_output_node, to_actor, to_kernel_with_input_idx.second);
+    LinkDataArrowByCallInput(front_output_node, to_actor, to_kernel_with_input_idx.second);
     return;
   }
 
@@ -1717,8 +1717,8 @@ void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, Kernel
   to_actor->input_datas_num_++;
 }
 
-void GraphScheduler::LinkDataArrowByCallInput(const GraphCompilerInfo &graph_compiler_info, const AnfNodePtr &call_node,
-                                              OpActor<DeviceTensor> *to_actor, const size_t to_index) {
+void GraphScheduler::LinkDataArrowByCallInput(const AnfNodePtr &call_node, OpActor<DeviceTensor> *to_actor,
+                                              const size_t to_index) {
   // Fetch all the funcgraph that call node would call.
   const auto cnode = call_node->cast<CNodePtr>();
   std::vector<FuncGraphPtr> func_graphs = FetchFuncGraphbyCallNode(cnode);
@@ -1814,7 +1814,7 @@ void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_c
 
   if (IsCallNode(input_node)) {
     // The actor input is a call node.
-    LinkDataArrowByCallInput(graph_compiler_info, input_node, to_actor, to_index);
+    LinkDataArrowByCallInput(input_node, to_actor, to_index);
   } else if (IsGatherActor(input_node, actor_name_to_actor_)) {
     // The actor input is a parameter in gather actor.
     auto from_actor = dynamic_cast<GatherActor *>(actor_name_to_actor_[input_node->func_graph()->ToString()]);
