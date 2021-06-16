@@ -337,6 +337,7 @@ void AnalysisEngine::ClearEvaluatorCache() {
 }
 
 void AnalysisEngine::Clear() {
+  AnalysisResultCacheMgr::GetInstance().Clear();
   anfnode_config_map_.clear();
   eval_trace_.clear();
   evaluators_.clear();
@@ -684,14 +685,13 @@ EvalResultPtr ExecEvaluetor(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigP
     AnalysisResultCacheMgr::UpdateCaller(caller);
     result = eval->Run(engine, args_conf_list, out_conf);
     MS_EXCEPTION_IF_NULL(result);
-    auto broadAbstract = result->abstract()->Broaden();
-    auto broadEvalResult = std::make_shared<EvalResult>(broadAbstract, nullptr);
     async_result_branch->JoinResult(result);
     async_result_main->JoinResult(result);
     MS_LOG(DEBUG) << GetInferThread() << "async :" << eval->ToString()
                   << " asyncResult address = " << async_result_branch.get()
                   << " value = " << async_result_branch->TryGetResult()->abstract()->ToString();
-
+    auto broadAbstract = result->abstract()->Broaden();
+    auto broadEvalResult = std::make_shared<EvalResult>(broadAbstract, nullptr);
     AnalysisResultCacheMgr::GetInstance().SetSwitchValue(out_conf, broadEvalResult);
   } catch (const std::exception &e) {
     std::ostringstream oss;
