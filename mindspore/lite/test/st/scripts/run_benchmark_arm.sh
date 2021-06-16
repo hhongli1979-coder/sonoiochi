@@ -1189,7 +1189,7 @@ function Run_arm32() {
         if [[ "${line_array[1]}" == "weight_quant" ]]; then
             model_name=${line_array[0]}'_train_quant'
             accuracy_limit=${line_array[2]}
-	    elif [[ "${line_array[1]}" != "" ]]; then
+        elif [[ "${line_array[1]}" != "" ]]; then
             continue
         fi
         export_file="${tmp_dir}/${model_name}_tod"
