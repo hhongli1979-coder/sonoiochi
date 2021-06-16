@@ -18,7 +18,7 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CONVOLUTION_BASE_H_
 
 #include <vector>
-#include <map>
+#include <unordered_map>
 #include <string>
 #include <limits>
 #ifdef ENABLE_ARM
@@ -62,7 +62,7 @@ class ConvolutionBaseCPUKernel : public InnerKernel {
 
  protected:
   bool IsRepack() { return is_repack_; }
-  std::map<uintptr_t, void *> addr_map;
+  std::unordered_map<uintptr_t, void *> addr_map;
   void *bias_data_ = nullptr;
   const InnerContext *ctx_ = nullptr;
   ConvParameter *conv_param_ = nullptr;
