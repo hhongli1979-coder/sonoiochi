@@ -128,7 +128,8 @@ EvalResultPtr StackFrame::Step(const AnalysisEnginePtr &engine) {
                 << ", current_context_: " << current_context_->ToString();
   AnfNodeConfigPtr node_conf = engine->MakeConfig(current_node, current_context_);
   auto node_eval_result = engine->ObtainEvalResultWithCache(node_conf);
-  MS_BEGINTRACE() << "Eval(" << node_conf->ToString() << ") = " << node_eval_result->abstract()->ToString();
+  MS_LOG(DEBUG) << MS_INFERINFO() << "Eval(" << node_conf->ToString()
+                << ") = " << node_eval_result->abstract()->ToString();
   return node_eval_result;
 }
 

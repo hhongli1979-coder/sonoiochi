@@ -155,20 +155,6 @@ class VirtualConfig : public Config {
   AbstractBasePtr abstract_;
 };
 
-// AnalysisCache
-class AnalysisCache {
- public:
-  AnalysisCache() = default;
-  ~AnalysisCache() = default;
-  void Clear() { analysis_cache_map_.clear(); }
-  void set_value(const AnfNodeConfigPtr &conf, const EvalResultPtr &arg);
-  EvalResultPtr GetValue(const AnfNodeConfigPtr &conf);
-
- private:
-  std::mutex lock_;
-  std::unordered_map<AnfNodeConfigPtr, EvalResultPtr, AnfNodeConfigHasher, AnfNodeConfigEqual> analysis_cache_map_;
-};
-
 using PrimEvaluatorMap = std::unordered_map<PrimitivePtr, EvaluatorPtr, PrimitiveHasher, PrimitiveEqual>;
 using AnfNodeConfigMap =
   std::unordered_map<AnfNodeConfigPtr, AnfNodeConfigPtr, AnfNodeConfigHasher, AnfNodeConfigEqual>;
@@ -216,9 +202,7 @@ struct EvaluatorArgsEqual {
 class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
  public:
   AnalysisEngine(const PrimEvaluatorMap &prim_evaluator_map, const FuncGraphManagerPtr &func_graph_manager)
-      : analysis_cache_(AnalysisCache()),
-        prim_constructors_(prim_evaluator_map),
-        func_graph_manager_(func_graph_manager) {
+      : prim_constructors_(prim_evaluator_map), func_graph_manager_(func_graph_manager) {
     function_call_depth_ = 0;
     function_call_max_depth_ = 0;
     stack_frame_depth_ = 0;
@@ -244,7 +228,6 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   EvalResultPtr Execute(const AbstractFunctionPtr &fn, const AbstractBasePtrList &args_spec_list);
   void Clear();
   void ClearEvaluatorCache();
-  AnalysisCache &analysis_cache() { return analysis_cache_; }
   AnfNodeConfigPtr MakeConfig(const AnfNodePtr &node, const AnalysisContextPtr &context) {
     return std::make_shared<AnfNodeConfig>(shared_from_this(), node, context);
   }
@@ -265,7 +248,6 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   EvalResultPtr ForwardConfig(const AnfNodeConfigPtr &orig_conf, const AnfNodeConfigPtr new_conf);
   const PrimEvaluatorMap &PrimConstructors() const { return prim_constructors_; }
 
-  AnalysisCache analysis_cache_;
   std::unordered_map<PrimitivePyPtr, EvaluatorPtr> prim_py_evaluators_;
 
   void ResetFunctionCallDepth() {

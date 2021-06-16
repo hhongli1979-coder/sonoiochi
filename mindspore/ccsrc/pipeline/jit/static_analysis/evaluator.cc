@@ -78,7 +78,7 @@ void BaseFuncGraphEvaluator::EnterStackFrame(const AnalysisEnginePtr &engine, co
   // Increase & Check the func graph call depth.
   engine->IncreaseFunctionCallDepth();
   engine->IncreaseStackFrameDepth();
-  static uint32_t max_depth = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH);
+  const uint32_t max_depth = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH);
   if (engine->function_call_depth() > max_depth) {
     MS_LOG(EXCEPTION) << "Exceed function call depth limit " << max_depth
                       << ", (function call depth: " << engine->function_call_depth()
@@ -132,8 +132,6 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchStackFrame(const AnalysisEnginePtr
       // Save func graph eval result for specialize.
       auto evaluator = current_stack_frame->evaluator();
       MS_EXCEPTION_IF_NULL(evaluator);
-      // EvaluatorCacheMap &evaluator_cache_mgr = *evaluator->evaluator_cache_mgr();
-      // evaluator_cache_mgr[current_stack_frame->args_abs_list()] = eval_result;
       evaluator->evaluator_cache_mgr()->SetValue(current_stack_frame->args_abs_list(), eval_result);
 
       // Leave current func graph.
@@ -178,7 +176,7 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
                   << ", node_conf: " << node_conf->ToString();
     auto node_eval_result = engine->ObtainEvalResultWithCache(node_conf);
     res_base = node_eval_result->abstract();
-    MS_BEGINTRACE() << "Eval ( " << node_conf->ToString() << ") = " << res_base->ToString();
+    MS_LOG(DEBUG) << MS_INFERINFO() << "Eval ( " << node_conf->ToString() << ") = " << res_base->ToString();
   }
   MS_EXCEPTION_IF_NULL(res_base);
   return res_base;
@@ -187,7 +185,7 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
 EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const AbstractBasePtrList &args_abs_list) {
   MS_EXCEPTION_IF_NULL(engine);
   engine->IncreaseFunctionCallDepth();
-  static uint32_t max_depth = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH);
+  const uint32_t max_depth = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH);
   if (engine->function_call_depth() > max_depth) {
     MS_LOG(EXCEPTION) << "Exceed function call depth limit " << max_depth
                       << ", (function call depth: " << engine->function_call_depth()
@@ -208,11 +206,11 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
                             << args_abs_list.size() << ".";
   }
   MS_EXCEPTION_IF_NULL(parent_context_);
-  MS_BEGINTRACE() << "@" << fg->ToString() << ArgsToString(args_abs_list) << " { ";
+  MS_LOG(DEBUG) << MS_INFERINFO() << "@" << fg->ToString() << ArgsToString(args_abs_list) << " { ";
   if (parent_context_->func_graph() != nullptr) {
-    MS_BEGINTRACE() << "graph_: " << AnalysisResultCacheMgr::GetThreadid() << ":"
-                    << parent_context_->func_graph()->ToString() << "()->" << AnalysisResultCacheMgr::GetThreadid()
-                    << ":" << fg->ToString() << "();";
+    MS_LOG(DEBUG) << MS_INFERINFO() << "graph_: " << AnalysisResultCacheMgr::GetThreadid() << ":"
+                  << parent_context_->func_graph()->ToString() << "()->" << AnalysisResultCacheMgr::GetThreadid() << ":"
+                  << fg->ToString() << "();";
   }
   std::lock_guard<std::recursive_mutex> eval_lock(this->eval_loc);
   context_ = parent_context_->NewFuncGraphContext(fg, args_abs_list);
@@ -222,7 +220,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
     const auto &node = parameters[i];
     AnfNodeConfigPtr conf = engine->MakeConfig(node, context_);
     engine->SaveEvalResultInCache(conf, std::make_shared<EvalResult>(arg, nullptr));
-    MS_BEGINTRACE() << "Set Param: " << conf->ToString() << "   =   " << arg->ToString();
+    MS_LOG(DEBUG) << MS_INFERINFO() << "Set Param: " << conf->ToString() << "   =   " << arg->ToString();
   }
   MS_LOG(DEBUG) << "Analysis FuncGraph begin, func graph: " << fg << "/" << fg->ToString()
                 << ", context: " << context_->ToString() << ", return node: " << fg->get_return()->DebugString()
@@ -242,7 +240,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
     res_base = std::make_shared<AbstractUndetermined>();
   }
 
-  MS_BEGINTRACE() << "} //" << fg->ToString() << " = " << res_base->ToString();
+  MS_LOG(DEBUG) << MS_INFERINFO() << "} //" << fg->ToString() << " = " << res_base->ToString();
   engine->DecreaseFunctionCallDepth();
   MS_LOG(DEBUG) << this << "(" << type_name() << "/" << ToString()
                 << "), leave, function call depth: " << engine->function_call_depth() << " - "
@@ -348,7 +346,6 @@ FuncGraphPtr FuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, const Ab
   if (iter == func_graph_cache_.end()) {
     auto fg = func_graph();
     MS_EXCEPTION_IF_NULL(fg);
-    // TraceGuard guard(std::make_shared<TraceEvaluatorGenGraph>(fg->debug_info()));
     FuncGraphPtr generated_graph = fg->GenerateGraph(args_spec_list);
     func_graph_cache_[args_spec_list] = generated_graph;
     MS_EXCEPTION_IF_NULL(engine);

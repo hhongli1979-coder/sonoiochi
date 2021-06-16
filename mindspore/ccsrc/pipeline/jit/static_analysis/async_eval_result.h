@@ -105,10 +105,9 @@ class AsyncEvalResult {
   std::string ToString();
 
  private:
-  EvalResultPtr result_;
+  EvalResultPtr result_{nullptr};
   std::mutex lock_;
   std::condition_variable condition_var_;
-  int merge_count_{0};
 };
 
 class EvaluatorCacheMgr {
@@ -117,12 +116,9 @@ class EvaluatorCacheMgr {
   ~EvaluatorCacheMgr() = default;
 
   void Clear() { eval_result_cache_.clear(); }
-
   EvalResultCache &GetCache() { return eval_result_cache_; }
-
   EvalResultPtr GetValue(const AbstractBasePtrList &key) { return eval_result_cache_.get(key); }
   void SetValue(const AbstractBasePtrList &key, const EvalResultPtr &arg) { eval_result_cache_.set(key, arg); }
-
   size_t GetSize() { return eval_result_cache_.size(); }
 
  private:
@@ -136,32 +132,30 @@ class AnalysisResultCacheMgr {
   AnalysisResultCacheMgr(const AnalysisResultCacheMgr &) = delete;
   AnalysisResultCacheMgr &operator=(const AnalysisResultCacheMgr &) = delete;
   static AnalysisResultCacheMgr &GetInstance();
+  void Clear();
 
   using AnalysisConfigAsyncResultMap =
     std::unordered_map<AnfNodeConfigPtr, AsyncEvalResultPtr, AnfNodeConfigHasher, AnfNodeConfigEqual>;
   using AnalysisConfigAsyncResultCache =
     SafetyCache<AnfNodeConfigPtr, AsyncEvalResultPtr, AnalysisConfigAsyncResultMap>;
 
-  void SetValue(const AnfNodeConfigPtr &conf, const EvalResultPtr &arg);
-  EvalResultPtr GetValue(const AnfNodeConfigPtr &conf, const bool &wait = true);
+  using AnalysisConfigResultMap =
+    std::unordered_map<AnfNodeConfigPtr, EvalResultPtr, AnfNodeConfigHasher, AnfNodeConfigEqual>;
+  using AnalysisConfigResultCache = SafetyCache<AnfNodeConfigPtr, EvalResultPtr, AnalysisConfigResultMap>;
+
+  inline void SetValue(const AnfNodeConfigPtr &conf, const EvalResultPtr &arg) { cache_.set(conf, arg); }
+  inline EvalResultPtr GetValue(const AnfNodeConfigPtr &conf) { return cache_.get(conf); }
 
   // Dump all the conf and result
   void DumpCache(const std::string &filename);
   // Wait for async Eval(conf) to finish.
   void Wait();
-
   void PushTowait(const std::shared_future<EvalResultPtr> &future);
   void PushTodo(const AnfNodeConfigPtr &conf);
   void Todo();
   static void UpdateCaller(const std::string &caller);
-  static void SetCallerAsync(const AsyncEvalResultPtr &asyncCaller);
-  static void NotifyAsyncCaller(const EvalResultPtr &result);
-  static void SetCallerNodeConf(const AnfNodeConfigPtr &conf);
   static std::string &GetThreadid();
-  void Clear();
 
-  // Init the conf Data
-  void InitValue(const AnfNodeConfigPtr &conf, const AsyncEvalResultPtr &parent = nullptr);
   void InitSwitchValue(const AnfNodeConfigPtr &conf);
   EvalResultPtr GetSwitchValue(const AnfNodeConfigPtr &conf);
   void SetSwitchValue(const AnfNodeConfigPtr &conf, const EvalResultPtr vale);
@@ -169,16 +163,17 @@ class AnalysisResultCacheMgr {
  private:
   AnalysisResultCacheMgr() = default;
 
+  std::recursive_mutex lock_;
   std::list<std::shared_future<EvalResultPtr>> waiting_;
   std::list<AnfNodeConfigPtr> todo_;
-  std::recursive_mutex lock_;
-  AnalysisConfigAsyncResultCache cache_;
+
+  AnalysisConfigResultCache cache_;
   AnalysisConfigAsyncResultCache switch_cache_;
 };
 
 std::string ArgsToString(const AbstractBasePtrList &args_spec_list);
 
-#define MS_BEGINTRACE() MS_LOG(DEBUG) << " INFER:" << AnalysisResultCacheMgr::GetThreadid() << ": "
+#define MS_INFERINFO() (std::string(" INFER:") + AnalysisResultCacheMgr::GetThreadid() + ": ")
 }  // namespace abstract
 }  // namespace mindspore
 #endif  // MINDSPORE_MSMSResult_H
