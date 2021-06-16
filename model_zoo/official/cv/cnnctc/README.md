@@ -153,8 +153,7 @@ The entire code structure is as following:
     |---train.py    // train scripts
     |---eval.py    // eval scripts
     |---export.py    // export scripts
-    |---preprocess.py     // preprocess scripts
-    |---postprocess.py    // postprocess scripts
+    |---pstprocess.py    // postprocess scripts
     |---ascend310_infer    // application for 310 inference
     |---scripts
         |---run_infer_310.sh    // shell script for infer on ascend310
@@ -332,12 +331,12 @@ The model will be evaluated on the IIIT dataset, sample results and overall accu
 ### Export MindIR
 
 ```shell
-python export.py --ckpt_file [CKPT_PATH] --file_format [EXPORT_FORMAT] --TEST_BATCH_SIZE [BATCH_SIZE]
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [EXPORT_FORMAT]
 ```
 
 The ckpt_file parameter is required,
-`EXPORT_FORMAT` should be in ["AIR", "MINDIR"].
-`BATCH_SIZE` current batch_size can only be set to 1.
+The file_name parameter is file name after export.
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
 
 - Export MindIR on Modelarts
 
@@ -363,10 +362,11 @@ Data storage method is the same as training
 ### Infer on Ascend310
 
 Before performing inference, the mindir file must be exported by `export.py` script. We only provide an example of inference using MINDIR model.
+Current batch_size can only be set to 1, modify the parameter `TEST_BATCH_SIZE` in `config.py` to 1 before export the model
 
 ```shell
 # Ascend310 inference
-bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DVPP] [DEVICE_ID]
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [LABEL_PATH] [DVPP] [DEVICE_ID]
 ```
 
 - `DVPP` is mandatory, and must choose from ["DVPP", "CPU"], it's case-insensitive. CNNCTC only support CPU mode .
@@ -377,7 +377,7 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DVPP] [DEVICE_ID]
 Inference result is saved in current path, you can find result like this in acc.log file.
 
 ```bash
-'Accuracy': 0.8642
+'Accuracy': 0.8546
 ```
 
 # [Model Description](#contents)
@@ -426,7 +426,7 @@ Inference result is saved in current path, you can find result like this in acc.
 | Dataset             | IIIT5K                      |
 | batch_size          | 1                           |
 | outputs             | Accuracy                    |
-| Accuracy            | Accuracy=0.8642             |
+| Accuracy            | Accuracy=0.8546             |
 | Model for inference | 675M(.ckpt file)            |
 
 ## [How to use](#contents)
