@@ -366,6 +366,14 @@ void GraphScheduler::Initialize() {
 }
 
 ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info, GraphExecutionStrategy strategy) {
+  for (const auto &output : graph_compiler_info.origin_outputs_order_) {
+    std::map < KernelWithIndex, std::pair<int, std::vector<size_t>>;
+    for (size_t i = 0; i < output.second.second.size(); ++i) {
+      MS_LOG(ERROR) << "hello boy **************************************** output node:"
+                    << AnfAlgo::GetNodeDebugString(output.first.first) << "  index:" << output.first.second
+                    << " branch:" << output.second.first << output.second.second[i];
+    }
+  }
   MS_LOG(INFO) << "Graph(" << graph_compiler_info.name_ << ") transforms actor begin.";
   if (graph_compiler_info.graphs_.size() == 0) {
     MS_LOG(EXCEPTION) << "The number of graphs is zero.";
