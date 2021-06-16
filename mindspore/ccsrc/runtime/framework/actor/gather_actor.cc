@@ -209,7 +209,6 @@ void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
     } else if (type_id == TypeId::kNumberTypeInt64) {
       index = (static_cast<int64_t *>(static_cast<void *>(buf)))[0];
     } else if (type_id == TypeId::kNumberTypeBool) {
-      bool cond = (static_cast<bool *>(static_cast<void *>(buf)))[0];
     } else {
       MS_LOG(ERROR) << "Index must be Int type.";
     }
