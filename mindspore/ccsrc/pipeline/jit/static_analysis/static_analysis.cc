@@ -667,7 +667,8 @@ EvalResultPtr AnalysisEngine::ProcessEvalResults(const AbstractBasePtrList &out_
   MS_LOG(DEBUG) << "Multiple evaluators joined: " << joined_spec->ToString();
   return std::make_shared<EvalResult>(joined_spec, std::make_shared<AttrValueMap>());
 }
-bool IsInferBibranch(const AbstractBasePtr &abstract) {
+
+bool NeedWaitForTwoBranches(const AbstractBasePtr &abstract) {
   if (abstract->isa<AbstractFunction>()) {
     return true;
   }
@@ -760,7 +761,7 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
   }
 
   AbstractBasePtrList out_specs;
-  if (IsInferBibranch(branchResult->abstract())) {
+  if (NeedWaitForTwoBranches(branchResult->abstract())) {
     MS_LOG(DEBUG) << MS_INFERINFO() << "async . waiting for " << evaluators[0]->ToString();
     auto result0 = asyncResult0->GetResult();
     if (result0->isa<AbstractTimeOut>()) {
@@ -935,7 +936,7 @@ EvalResultPtr EvalOnePrim(const PrimitivePtr &primitive, const AbstractBasePtrLi
 }
 }  // namespace abstract
 }  // namespace mindspore
-this(), args_conf_list, out_conf);
+nf_list, out_conf);
         MS_EXCEPTION_IF_NULL(eval_result->abstract());
         MS_LOG(DEBUG) << "end Direct Evaluator " << latest_entry->ToString()
                       << " return out_spec: " << eval_result->abstract()->ToString();
