@@ -49,7 +49,7 @@ class AnchorGenerator():
         else:
             ws = (w * self.scales[:, None] * w_ratios[None, :]).reshape(-1)
             hs = (h * self.scales[:, None] * h_ratios[None, :]).reshape(-1)
-        
+
         # original mindspore
         # base_anchors = np.stack(
         #     [
