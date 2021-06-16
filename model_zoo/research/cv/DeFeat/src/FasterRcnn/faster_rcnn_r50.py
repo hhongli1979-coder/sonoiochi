@@ -359,8 +359,8 @@ class Faster_Rcnn_Resnet50(nn.Cell):
             res_masks_tuple = ()
 
             for j in range(self.num_classes - 1):
-            	# original mindspore: k = j + 1
-            	# mmdetection: k = j + 0
+                # original mindspore: k = j + 1
+                # mmdetection: k = j + 0
                 k = j + 0
                 _cls_scores = scores[::, k:k + 1:1]
                 _bboxes = self.squeeze(bboxes[k])
