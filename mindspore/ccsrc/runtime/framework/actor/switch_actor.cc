@@ -47,6 +47,7 @@ void SwitchActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTe
         datas.erase(iter);
         break;
       }
+    }
   }
   input_op_datas_[sequential_num].emplace_back(input_data);
 
