@@ -378,7 +378,7 @@ void SwitchActor::FetchInputNode(const std::vector<AnfNodePtr> &origin_parameter
                   front_to_backend_parameter_[i].push_back({iter->second.first, 0});
                 }
               } else if (AnfAlgo::CheckPrimitiveType(output,prim::kPrimSwitch)) {
-                const auto &switch_outputs = FetchInputNodeFromSwitchNode(const AnfNodePtr &switch_node);
+                const auto &switch_outputs = FetchInputNodeFromSwitchNode(output);
                 for_each(switch_outputs.begin(), switch_outputs.end(),
                          [&front_to_backend_parameter_, i](const auto switch_output) {
                            front_to_backend_parameter_[i].push_back(switch_output);
