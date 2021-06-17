@@ -14,12 +14,10 @@
 # ============================================================================
 """hub config."""
 from src.autodis import ModelBuilder
-from src.config import ModelConfig, TrainConfig
+from src.model_utils.config import model_config, train_config
 
 def create_network(name, *args, **kwargs):
     if name == 'autodis':
-        model_config = ModelConfig()
-        train_config = TrainConfig()
         model_builder = ModelBuilder(model_config, train_config)
         _, autodis_eval_net = model_builder.get_train_eval_net()
         return autodis_eval_net
