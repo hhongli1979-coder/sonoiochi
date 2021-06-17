@@ -126,22 +126,16 @@ int TrainSession::InitCallBack() {
     if (node_type == schema::PrimitiveType_Cast) {
       return false;
     }
-    TensorPtrVector inputs;
     auto in_size = node->input_indices_.size();
-    inputs.reserve(in_size);
-    for (size_t k = 0; k < in_size; ++k) {
-      inputs.emplace_back(model_->all_tensors_.at(node->input_indices_[k]));
+    bool force_fp16 = false;
+    for (std::size_t k = 0; k < in_size; k++) {
+      schema::Tensor *tensor = model_->all_tensors_.at(node->input_indices_[k]);
+      if ((tensor->dataType() == kNumberTypeFloat16) && (tensor->nodeType() == NodeType_ValueNode)) {
+        force_fp16 = true;
+        break;
+      }
     }
-    bool force_fp16 = (inputs.size() > 0 && std::any_of(inputs.begin(), inputs.end(),
-                                                        [&](schema::Tensor *tensor) {
-                                                          return ((tensor->dataType() == kNumberTypeFloat16) &&
-                                                                  (tensor->nodeType() == NodeType_ValueNode));
-                                                        }))
-                        ? true
-                        : false;
-    inputs.clear();
-    auto node_name = node->name_;
-
+    const auto &node_name = node->name_;
     bool is_fp16 = true;
     if (!force_fp16) {
       // optimizer runs in fp32
@@ -161,7 +155,7 @@ int TrainSession::InitCallBack() {
     }
     MS_LOG(DEBUG) << "Debug: " << node_name << ((is_fp16) ? " fp16" : " fp32");
     return is_fp16;
-  };
+    };
   return RET_OK;
 }
 
@@ -791,8 +785,7 @@ session::LiteSession *session::LiteSession::CreateTrainSession(const std::string
     MS_LOG(ERROR) << "Could not switch to Train Modei " << train_mode;
     return nullptr;
   }
-
-  return session.release();
+   return session.release();
 }
 
 }  // namespace mindspore
