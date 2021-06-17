@@ -280,7 +280,7 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     MS_EXCEPTION_IF_NULL(result_arrow);
     size_t from_index = result_arrow->from_output_index_;
     MS_LOG(ERROR) << "hello boy ************************************* switch send result num:" << from_index;
-    for (const auto &backend_node : front_to_backend_parameter_[from_index]) {
+    for (const auto &backend_node : front_to_backend_parameter_[input_nodes_[from_index]]) {
       MS_LOG(ERROR) << "hello boy ************************************* switch send result front node:"
                     << AnfAlgo::GetNodeDebugString(input_nodes_[from_index])
                     << " backend node:" << AnfAlgo::GetNodeDebugString(backend_node.first);
@@ -324,18 +324,17 @@ void SwitchActor::SendMemoryFreeReq(OpContext<DeviceTensor> *context) {
 }
 
 void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
-  front_to_backend_parameter_.resize(input_nodes_.size());
 
   for (size_t i = 0; i < input_nodes_.size(); ++i) {
     const auto &input_node = input_nodes_[i];
-    front_to_backend_parameter_[i] = parser->FetchBackendOutputByFrontOutput(input_node);
+    front_to_backend_parameter_[input_node] = parser->FetchBackendOutputByFrontOutput(input_node);
   }
   MS_LOG(ERROR) << "hello boy ***************************************** print switch front to backend node start";
-  for (size_t i = 0; i < input_nodes_.size(); ++i) {
-    for (const auto backend_node : front_to_backend_parameter_[i]) {
-      MS_LOG(ERROR) << "hello boy ********************************************* front:"
-                    << AnfAlgo::GetNodeDebugString(input_nodes_[i])
-                    << " backend:" << AnfAlgo::GetNodeDebugString(backend_node.first);
+  for (const auto &pair : front_to_backend_parameter_) {
+    const auto &inputs = pair.second;
+    for (const auto &input : inputs) {
+      MS_LOG(ERROR) << "hello boy ****************** switch actor input:" << AnfAlgo::GetNodeDebugString(pair.first)
+                    << " from node:" << AnfAlgo::GetNodeDebugString(input.first) << " index:" << input.second;
     }
   }
   MS_LOG(ERROR) << "hello boy ***************************************** print switch front to backend node end";
