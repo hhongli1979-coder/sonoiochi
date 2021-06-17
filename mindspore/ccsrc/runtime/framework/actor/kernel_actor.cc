@@ -312,6 +312,8 @@ void KernelActor::SendOutput(OpContext<DeviceTensor> *context) const {
   // Send output data.
   for (auto &output_data : output_data_) {
     MS_EXCEPTION_IF_NULL(output_data);
+    MS_LOG(ERROR) << "hello boy *********************************** send addr:" << output_data->data_
+                  << " from:" << GetAID() << " to:" << output_data->op_id_;
     Async(output_data->op_id_, &OpActor::RunOpData, output_data, context);
   }
 

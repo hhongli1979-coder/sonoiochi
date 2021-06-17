@@ -270,6 +270,8 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     MS_EXCEPTION_IF_NULL(data_arrow);
     MS_EXCEPTION_IF_NULL(data);
     data->data_ = input_device_tensors_[data_arrow->from_output_index_];
+    MS_LOG(ERROR) << "hello boy *********************************** send addr:" << data->data_
+                  << " from:" << GetAID() << " to:" << data_arrow->to_op_id_;
     Async(data_arrow->to_op_id_, &OpActor::RunOpData, data.get(), context);
   }
 
