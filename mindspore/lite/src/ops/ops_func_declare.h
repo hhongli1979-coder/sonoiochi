@@ -113,6 +113,7 @@
 #include "ops/prior_box.h"
 #include "ops/proposal.h"
 #include "ops/quant_dtype_cast.h"
+#include "ops/ragged_range.h"
 #include "ops/range.h"
 #include "ops/rank.h"
 #include "ops/real_div.h"
@@ -239,6 +240,7 @@
 #include "ops/call.h"
 #include "ops/cumsum.h"
 #include "ops/split_with_overlap.h"
+#include "ops/glu.h"
 
 namespace mindspore::lite::ops {
 #define FUNC_MSOP2SCHEMAOP_DECLARE(OP) std::unique_ptr<schema::PrimitiveT> MSOp2SchemaOp(const mindspore::ops::OP *op);
@@ -363,6 +365,7 @@ FUNC_MSOP2SCHEMAOP_DECLARE(PowerGrad)
 FUNC_MSOP2SCHEMAOP_DECLARE(PReLUFusion)
 FUNC_MSOP2SCHEMAOP_DECLARE(PriorBox)
 FUNC_MSOP2SCHEMAOP_DECLARE(Proposal)
+FUNC_MSOP2SCHEMAOP_DECLARE(RaggedRange)
 FUNC_MSOP2SCHEMAOP_DECLARE(Rank)
 FUNC_MSOP2SCHEMAOP_DECLARE(Range)
 FUNC_MSOP2SCHEMAOP_DECLARE(Rank)
@@ -446,6 +449,7 @@ FUNC_MSOP2SCHEMAOP_DECLARE(LogSoftmax)
 FUNC_MSOP2SCHEMAOP_DECLARE(Call)
 FUNC_MSOP2SCHEMAOP_DECLARE(CumSum)
 FUNC_MSOP2SCHEMAOP_DECLARE(SplitWithOverlap)
+FUNC_MSOP2SCHEMAOP_DECLARE(GLU)
 #endif
 }  // namespace mindspore::lite::ops
 #else
