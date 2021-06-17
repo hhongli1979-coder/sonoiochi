@@ -91,7 +91,7 @@ The entire code structure is as following:
 .Pix2Pix
 ├─ README.md                           # descriptions about Pix2Pix
 ├─ data
-  └─download_Pix2Pix_dataset.sh.py     # download dataset
+  └─download_Pix2Pix_dataset.sh        # download dataset
 ├── scripts
   └─run_train_ascend.sh                # launch ascend training(1 pcs)
   └─run_eval_ascend.sh                 # launch ascend eval
