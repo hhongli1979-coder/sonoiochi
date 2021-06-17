@@ -1739,6 +1739,8 @@ void GraphScheduler::LinkDataArrowByCallInput(const AnfNodePtr &call_node, OpAct
     std::vector<AnfNodePtr> call_nodes;
     const auto &branch_outputs = FetchFuncGraphOutput(func_graph, &call_nodes);
     for (const auto branch_output : branch_outputs) {
+      MS_LOG(ERROR) << "hello boy ****************************************** branch output node:"
+                    << AnfAlgo::GetNodeDebugString(branch_output);
       // The output of funcgraph can only have one.
       auto outputs = AnfAlgo::GetAllOutputWithIndex(branch_output);
       if (outputs.size() != 1) {
@@ -1832,14 +1834,20 @@ void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_c
 
   if (IsCallNode(input_node)) {
     // The actor input is a call node.
+    MS_LOG(ERROR) << "hello boy *************************************** link call node:"
+                  << AnfAlgo::GetNodeDebugString(input_node);
     LinkDataArrowByCallInput(input_node, to_actor, to_index);
   } else if (IsGatherActor(input_node, actor_name_to_actor_)) {
+    MS_LOG(ERROR) << "hello boy *************************************** link gahter node:"
+                  << AnfAlgo::GetNodeDebugString(input_node);
     // The actor input is a parameter in gather actor.
     auto from_actor = dynamic_cast<GatherActor *>(actor_name_to_actor_[input_node->func_graph()->ToString()]);
     auto position = from_actor->FetchDataNodePosition(input_node);
     auto op_arrow = std::make_shared<DataArrow>(position, to_actor->GetAID(), to_index);
     from_actor->output_data_arrows_.emplace_back(op_arrow);
   } else if (IsKernelActor(input_node)) {
+    MS_LOG(ERROR) << "hello boy *************************************** link kernel node:"
+                  << AnfAlgo::GetNodeDebugString(input_node);
     // The actor input is a cnode.
     auto input_witch_index = AnfAlgo::VisitKernelWithReturnType(input_node, 0);
     if (front_node_to_actor_.find(input_witch_index.first) == front_node_to_actor_.end()) {
@@ -1852,6 +1860,8 @@ void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_c
     auto device_tensor = AnfAlgo::GetMutableOutputAddr(from_actor->kernel_, input_witch_index.second, false);
     UpdateRefCount(device_tensor.get(), true);
   } else if (find(parameters.begin(), parameters.end(), input_node) != parameters.end()) {
+    MS_LOG(ERROR) << "hello boy *************************************** link data source node:"
+                  << AnfAlgo::GetNodeDebugString(input_node);
     // The actor input is a parameter in host data source actor.
     std::string actor_name = graph_compiler_info.name_ + "_HostDSActor";
 
@@ -1889,6 +1899,8 @@ void GraphScheduler::LinkDataArrowForSwitchActor(const GraphCompilerInfo &graph_
     if (input->isa<ValueNode>()) {
       continue;
     }
+    MS_LOG(ERROR) << "hello boy ****************************************** link node:"
+                  << AnfAlgo::GetNodeDebugString(input);
     LinkDataArrowByControlNode(graph_compiler_info, input, actor, i);
   }
 
