@@ -54,12 +54,14 @@ Dataset_1 used: [facades](http://efrosgans.eecs.berkeley.edu/pix2pix/datasets/fa
                   100 validation images
                   106 test images
     Data format：.jpg images
+
 Dataset_2 used: [maps](http://efrosgans.eecs.berkeley.edu/pix2pix/datasets/maps.tar.gz)
 
     Dataset size: 239M, 2194 images
                   1096 train images
                   1098 validation images
     Data format：.jpg images
+
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend）
