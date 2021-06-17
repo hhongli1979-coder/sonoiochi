@@ -286,6 +286,7 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
                     << " backend node:" << AnfAlgo::GetNodeDebugString(backend_node.first);
       if (AnfAlgo::GetMutableOutputAddr(backend_node.first, backend_node.second).get() ==
           input_device_tensors_[from_index]) {
+        MS_LOG(ERROR) << "hello boy ********************************************** switch send";
         Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, backend_node.first, backend_node.second,
               result_arrow->to_input_index_, context);
         break;
