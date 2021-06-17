@@ -69,6 +69,7 @@ class AnalysisContext {
   AbstractBasePtrList args_spec_list_;
   std::unordered_map<FuncGraphPtr, AnalysisContextWeakPtr> parent_cache_;
   std::unordered_map<FuncGraphPtr, ArgsSpecToAnalysisContextMap> children_cache_;
+  std::mutex context_mutex_;
 };
 
 struct ContextHasher {

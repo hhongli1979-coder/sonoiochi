@@ -26,9 +26,6 @@ namespace abstract {
 AnalysisContextPtr AnalysisContext::NewContext(AnalysisContextPtr parent_context, FuncGraphPtr fg,
                                                const AbstractBasePtrList &args_spec_list) {
   MS_EXCEPTION_IF_NULL(parent_context);
-  // Add mutex for `children_cache_`
-  static std::mutex children_mutex;
-  std::lock_guard<std::mutex> lock(children_mutex);
   auto children_context_map_iter = parent_context->children_cache_.find(fg);
   if (children_context_map_iter != parent_context->children_cache_.end()) {
     auto children_context_map = children_context_map_iter->second;
@@ -47,6 +44,7 @@ AnalysisContextPtr AnalysisContext::NewContext(AnalysisContextPtr parent_context
 
 AnalysisContextPtr AnalysisContext::NewFuncGraphContext(const FuncGraphPtr &func_graph,
                                                         const AbstractBasePtrList &args_spec_list) {
+  std::lock_guard<std::mutex> lock(context_mutex_);
   MS_EXCEPTION_IF_NULL(func_graph);
   FuncGraphPtr parent_graph = func_graph->parent();
   AnalysisContextPtr parent_context = nullptr;
@@ -70,6 +68,7 @@ AnalysisContextPtr AnalysisContext::NewFuncGraphContext(const FuncGraphPtr &func
 }
 
 AnalysisContextPtr AnalysisContext::FindParentContext(const FuncGraphPtr &func_graph) {
+  std::lock_guard<std::mutex> lock(context_mutex_);
   auto p_iter = parent_cache_.find(func_graph);
   AnalysisContextPtr parent_context = nullptr;
   if (p_iter != parent_cache_.end()) {
