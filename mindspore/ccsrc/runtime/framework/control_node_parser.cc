@@ -725,6 +725,8 @@ void ControlNodeParser::FetchFrontToBackendKernel(const std::vector<KernelGraphP
 
 std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(const AnfNodePtr &front_output) {
   std::vector<KernelWithIndex> backend_outputs;
+  std::vector<AnfNodePtr> call_nodes;
+  std::vector<AnfNodePtr> switch_nodes;
 
   if (front_output->isa<ValueNode>()) {
     backend_outputs.push_back({front_output, 0});
@@ -771,8 +773,14 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(
   return backend_outputs;
 }
 
-std::vector<AnfNodePtr> ControlNodeParser::FetchOutputByCallNode(const AnfNodePtr &call_node) {
+std::vector<AnfNodePtr> ControlNodeParser::FetchOutputByCallNode(const AnfNodePtr &call_node,
+                                                                 std::vector<AnfNodePtr> *call_nodes,
+                                                                 std::vector<AnfNodePtr> *switch_nodes) {
   std::vector<AnfNodePtr> outputs;
+  if (find(call_nodes->begin(), call_nodes->end(), call_node) != call_nodes->end()) {
+    return outputs;
+  }
+  call_nodes->emplace_back(call_node);
 
   MS_LOG(ERROR) << "hello boy ***************************************** cc";
   const auto func_graphs = FetchFuncGraphbyCallNode(call_node->cast<CNodePtr>());
@@ -793,7 +801,7 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchOutputByCallNode(const AnfNodePt
           outputs.push_back(graph_output);
         } else if (AnfAlgo::CheckPrimitiveType(graph_output, prim::kPrimSwitch)) {
           MS_LOG(ERROR) << "hello boy ***************************************** cc";
-          const auto &switch_outputs = FetchInputNodeFromSwitchNode(graph_output);
+          const auto &switch_outputs = FetchInputNodeFromSwitchNode(graph_output, call_nodes, switch_nodes);
           MS_LOG(ERROR) << "hello boy ***************************************** cc";
           outputs.insert(outputs.end(), switch_outputs.begin(), switch_outputs.end());
           MS_LOG(ERROR) << "hello boy ***************************************** cc";
@@ -810,7 +818,17 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchOutputByCallNode(const AnfNodePt
   return outputs;
 }
 
-std::vector<AnfNodePtr> ControlNodeParser::FetchInputNodeFromSwitchNode(const AnfNodePtr &switch_node) {
+std::vector<AnfNodePtr> ControlNodeParser::FetchInputNodeFromSwitchNode(const AnfNodePtr &switch_node,
+                                                                        std::vector<AnfNodePtr> *call_nodes,
+                                                                        std::vector<AnfNodePtr> *switch_nodes) {
+  MS_LOG(ERROR) << "hello boy ***************************************** cc";
+
+  std::vector<AnfNodePtr> outputs;
+  if (find(switch_nodes->begin(), switch_nodes->end(), switch_node) != switch_nodes->end()) {
+    return outputs;
+  }
+  switch_nodes->emplace_back(switch_node);
+
   MS_LOG(ERROR) << "hello boy ***************************************** cc";
   if (!switch_node->isa<CNode>()) {
     MS_LOG(EXCEPTION) << "Invalid switch node:" << AnfAlgo::GetNodeDebugString(switch_node);
@@ -821,9 +839,6 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchInputNodeFromSwitchNode(const An
   if (inputs.size() != kSwitchInputNum) {
     MS_LOG(EXCEPTION) << "Invalid switch node:" << AnfAlgo::GetNodeDebugString(switch_node);
   }
-  MS_LOG(ERROR) << "hello boy ***************************************** cc";
-
-  std::vector<AnfNodePtr> outputs;
 
   MS_LOG(ERROR) << "hello boy ***************************************** cc";
   for (size_t i = kSwitchTrueBranchPos; i < kSwitchInputNum; ++i) {
