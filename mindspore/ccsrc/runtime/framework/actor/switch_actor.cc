@@ -323,81 +323,18 @@ void SwitchActor::SendMemoryFreeReq(OpContext<DeviceTensor> *context) {
   Async(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &input_device_tensors_, device_context_, context);
 }
 
-std::vector<AnfNodePtr> FetchInputNodeFromSwitchNode(const AnfNodePtr &switch_node) { 
-  if (!switch_node->isa<CNode>()) {
-    MS_LOG(EXCEPTION) << "Invalid switch node:" << AnfAlgo::GetNodeDebugString(switch_node);
-  }
-  const auto &inputs = switch_node->cast<CNodePtr>()->inputs();
-  if (inputs.size() != kSwitchInputNum) {
-    MS_LOG(EXCEPTION) << "Invalid switch node:" << AnfAlgo::GetNodeDebugString(switch_node);
-  }
-
-  std::vector<AnfNodePtr> outputs;
-
-  if (AnfAlgo::CheckPrimitiveType(inputs[kSwitchTrueBranchPos], prim::kPrimPartial) ||
-      AnfAlgo::CheckPrimitiveType(inputs[kSwitchFalseBranchPos], prim::kPrimPartial)) {
-    return outputs;
-  }
-
-  outputs.emplace_back(inputs[kSwitchTrueBranchPos]);
-  outputs.emplace_back(inputs[kSwitchFalseBranchPos]);
-
-  return outputs;
-}
-
-void SwitchActor::FetchInputNode(const std::vector<AnfNodePtr> &origin_parameters_order,
-                                 const FrontToBackendNodeWithContext &front_to_backend_parameters,
-                                 const std::unordered_map<AnfNodePtr, AnfNodePtr> &front_to_backend_kernel) {
+void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
   front_to_backend_parameter_.resize(input_nodes_.size());
 
   for (size_t i = 0; i < input_nodes_.size(); ++i) {
     const auto &input_node = input_nodes_[i];
-
-    if (input_node->isa<ValueNode>()) {
-      front_to_backend_parameter_[i].push_back({input_node, 0});
-    } else if (input_node->isa<Parameter>()) {
-      if (front_to_backend_parameters.find(input_node) != front_to_backend_parameters.end()) {
-        const auto backend_node = front_to_backend_parameters.at(input_node).first;
-        front_to_backend_parameter_[i].push_back({backend_node, 0});
-      }
-    } else if (input_node->isa<CNode>()) {
-      if (IsCallNode(input_node)) {
-        const auto func_graphs = FetchFuncGraphbyCallNode(input_node->cast<CNodePtr>());
-        for (const auto func_graph : func_graphs) {
-          if (func_graph->output()->isa<ValueNode>()) {
-            front_to_backend_parameter_[i].push_back({func_graph->output(), 0});
-          } else {
-            std::vector<AnfNodePtr> call_nodes;
-            const std::vector<AnfNodePtr> outputs = FetchFuncGraphOutput(func_graph, &call_nodes);
-            for (const auto &output : outputs) {
-              MS_LOG(ERROR) << "hello boy ****************************************** switch find output node:"
-                            << AnfAlgo::GetNodeDebugString(output);
-              if (output->isa<Parameter>()) {
-                const auto iter = front_to_backend_parameters.find(output);
-                if (iter != front_to_backend_parameters.end()) {
-                  front_to_backend_parameter_[i].push_back({iter->second.first, 0});
-                }
-              } else if (AnfAlgo::CheckPrimitiveType(output,prim::kPrimSwitch)) {
-                const auto &switch_outputs = FetchInputNodeFromSwitchNode(output);
-                for (const auto &switch_output : switch_outputs) {
-                  front_to_backend_parameter_[i].push_back(AnfAlgo::VisitKernelWithReturnType(switch_output, 0));
-                }
-              }else if (output->isa<CNode>()) {
-                const auto &output_with_index = AnfAlgo::VisitKernelWithReturnType(output, 0);
-                const auto iter = front_to_backend_kernel.find(output_with_index.first);
-                if (iter != front_to_backend_kernel.end()) {
-                  front_to_backend_parameter_[i].emplace_back(output_with_index);
-                }
-              }
-            }
-          }
-        }
-      } else {
-        const auto &kernel_with_index = AnfAlgo::VisitKernelWithReturnType(input_node, 0);
-        if (front_to_backend_kernel.find(input_node) != front_to_backend_kernel.end()) {
-          front_to_backend_parameter_[i].emplace_back(kernel_with_index);
-        }
-      }
+    front_to_backend_parameter_[i] = parser->FetchBackendNodeByFrontNode(input_node);
+  }
+  MS_LOG(ERROR) << "hello boy ***************************************** print switch front to backend node";
+  for (size_t i = 0; i < input_nodes_.size(); ++i) {
+    for (const auto backend_node : front_to_backend_parameter_[i]) {
+      MS_LOG(ERROR) << "hello boy ********************************************* front:"
+                    << AnfAlgo::GetNodeDebugString(input_nodes_[i]) << " backend:" << AnfAlgo::GetNodeDebugString(node);
     }
   }
 }

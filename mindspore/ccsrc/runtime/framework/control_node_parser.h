@@ -101,11 +101,13 @@ class ControlNodeParser {
   void FetchFrontToBackendParameterMap(const std::vector<KernelGraphPtr> &graphs,
                                        const std::vector<DeviceContext *> &device_contexts,
                                        const std::vector<AnfNodePtr> &control_nodes);
-
+  void FetchFrontToBackendKernel(const std::vector<KernelGraphPtr> &graphs,
+                                 const std::vector<DeviceContext *> &device_contexts);
   // Get inputs of control node which come from the host actor. These inputs generally come from the partial
   // nodes and call nodes of the root funcgraph.
   std::vector<AnfNodePtr> FetchControlNodeParameter(const std::vector<AnfNodePtr> &control_nodes);
-
+  std::vector<AnfNodePtr> FetchInputNodeFromSwitchNode(const AnfNodePtr &switch_node);
+  std::vector<AnfNodePtr> FetchOutputByCallNode(const AnfNodePtr &call_node);
   // Get all the input parameters of funcgraph. The call of funcgraph is realized through the call node,
   // and the input of the call node is the input parameter of the corresponding funcgraph.
   void FetchFuncGraphToParameterMap(const std::vector<AnfNodePtr> &control_nodes);
@@ -135,6 +137,7 @@ class ControlNodeParser {
 
   // The front to backend parameters is used to build and link the host data source actor in the control flow scenario.
   FrontToBackendNodeWithContext front_to_backend_parameters_;
+  FrontToBackendNodeWithContext front_to_backend_kernels_;
   // The funcgraph to parameters map records the input parameters of funcgraph and is used to initialize
   // the input node of gather.
   FuncGraphToParameter func_graph_to_parameters_;

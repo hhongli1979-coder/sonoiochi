@@ -94,9 +94,7 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   void SendMemoryFreeReq(OpContext<DeviceTensor> *context);
 
   // Collect all the backend inputs of switch actor.
-  void FetchInputNode(const std::vector<AnfNodePtr> &origin_parameters_order,
-                      const FrontToBackendNodeWithContext &front_to_backend_parameters,
-                      const std::unordered_map<AnfNodePtr, AnfNodePtr> &front_to_backend_kernel);
+  void FetchInputNode(const ControlNodeParserPtr &parser);
   // All inputs of the switch actor, excluding weight and tensor.
   // Used to receive input data, the first input is the condition of switch.
   std::vector<AnfNodePtr> input_nodes_;
