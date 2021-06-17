@@ -91,7 +91,7 @@ The entire code structure is as following:
 .Pix2Pix
 ├─ README.md                           # descriptions about Pix2Pix
 ├─ data
-  └─download_cyclegan_dataset.sh.py    # download dataset
+  └─download_Pix2Pix_dataset.sh.py     # download dataset
 ├── scripts
   └─run_train_ascend.sh                # launch ascend training(1 pcs)
   └─run_eval_ascend.sh                 # launch ascend eval
@@ -123,31 +123,32 @@ The entire code structure is as following:
 Major parameters in train.py and config.py as follows:
 
 ```python
-"device_target": Ascend             # run platform, only support Ascend.
-"device_num": 1                     # device num, default is 1.
-"device_id": 0                      # device id, default is 0.
-"save_graphs": False                # whether save graphs, default is False.
-"init_type": linear                 # network initialization, default is normal.
-"init_gain": 0.02                   # scaling factor for normal, xavier and orthogonal, default is 0.02.
-"load_size": 286                    # scale images to this size, default is 286..
-"batch_size": 1                     # batch_size, default is 1.
-"LAMBDA_Dis": 0.5                   # weight for Discriminator Loss, default is 0.5.
-"LAMBDA_GAN": 1                     # weight for GAN Loss, default is 1.
-"LAMBDA_L1": 100                    # weight for L1 Loss, default is 100.
-"beta1": 0.5                        # adam beta1, default is 0.5.
-"beta2": 0.999                      # adam beta1, default is 0.999.
-"lr": 0.0002                        # the initial learning rate, default is 0.0002.
-"lr_policy": linear                 # learning rate policy, default is linear.
-"epoch_num": 200                    # epoch number for training, default is 200.
-"n_epochs": 100                     # number of epochs with the initial learning rate, default is 100.
-"n_epochs_decay": 100               # number of epochs with the dynamic learning rate, default is 100.
-"dataset_size": 400                 # for Facade_dataset,the number is 400; for Maps_dataset,the number is 1096.
-"train_data_dir": None              # the file path of input data during training.
-"val_data_dir": None                # the file path of input data during validating.
-"train_fakeimg_dir": ./results/     # during training, the file path of stored fake img.
-"loss_show_dir": ./loss_show        # during training, the file path of stored loss img.
-"ckpt_dir": None                    # during training, the file path of stored CKPT.
-"predict_dir": ./predict/           # during validating, the file path of Generated images.
+"device_target": Ascend                     # run platform, only support Ascend.
+"device_num": 1                             # device num, default is 1.
+"device_id": 0                              # device id, default is 0.
+"save_graphs": False                        # whether save graphs, default is False.
+"init_type": normal                         # network initialization, default is normal.
+"init_gain": 0.02                           # scaling factor for normal, xavier and orthogonal, default is 0.02.
+"load_size": 286                            # scale images to this size, default is 286.
+"batch_size": 1                             # batch_size, default is 1.
+"LAMBDA_Dis": 0.5                           # weight for Discriminator Loss, default is 0.5.
+"LAMBDA_GAN": 1                             # weight for GAN Loss, default is 1.
+"LAMBDA_L1": 100                            # weight for L1 Loss, default is 100.
+"beta1": 0.5                                # adam beta1, default is 0.5.
+"beta2": 0.999                              # adam beta1, default is 0.999.
+"lr": 0.0002                                # the initial learning rate, default is 0.0002.
+"lr_policy": linear                         # learning rate policy, default is linear.
+"epoch_num": 200                            # epoch number for training, default is 200.
+"n_epochs": 100                             # number of epochs with the initial learning rate, default is 100.
+"n_epochs_decay": 100                       # number of epochs with the dynamic learning rate, default is 100.
+"dataset_size": 400                         # for Facade_dataset,the number is 400; for Maps_dataset,the number is 1096.
+"train_data_dir": None                      # the file path of input data during training.
+"val_data_dir": None                        # the file path of input data during validating.
+"train_fakeimg_dir": ./results/fake_img/    # during training, the file path of stored fake img.
+"loss_show_dir": ./results/loss_show        # during training, the file path of stored loss img.
+"ckpt_dir": ./results/ckpt                  # during training, the file path of stored CKPT.
+"ckpt": None                                # during validating, the file path of the CKPT used.
+"predict_dir": ./results/predict/           # during validating, the file path of Generated images.
 ```
 
 ## [Training](#contents)
@@ -193,12 +194,12 @@ python eval.py --device_target [Ascend] --device_id [0] --val_data_dir [./facade
 | Resource                   | Ascend 910                                               |
 | MindSpore Version          | 1.2                                                         |
 | Dataset                    | maps                                                     |
-| Training Parameters        | epoch=200, steps=1096, batch_size=1, lr=0.0002               |
+| Training Parameters        | epoch=200, steps=1096, batch_size=1, lr=0.0002              |
 | Optimizer                  | Adam                                                        |
 | Loss Function              | SigmoidCrossEntropyWithLogits Loss & L1 Loss                                   |
 | outputs                    | probability                                                 |
 | Speed                      | 1pc(Ascend): 20 ms/step                                  |
-| Total time                 | 1pc(Ascend): 1.58h                                        |
+| Total time                 | 1pc(Ascend): 1.58h                                       |
 | Checkpoint for Fine tuning | 207M (.ckpt file)                                            |
 
 ### Evaluation Performance
