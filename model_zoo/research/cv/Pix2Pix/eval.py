@@ -49,16 +49,15 @@ if __name__ == '__main__':
     d_loss_net = D_WithLossCell(backbone=pix2pix, loss_fn=d_loss_fn)
     g_loss_net = G_WithLossCell(backbone=pix2pix, loss_fn=g_loss_fn)
 
-    d_opt = nn.Adam(pix2pix.netD.trainable_params(), learning_rate=get_lr(), beta1=0.5, beta2=0.999, loss_scale=1)
-    g_opt = nn.Adam(pix2pix.netG.trainable_params(), learning_rate=get_lr(), beta1=0.5, beta2=0.999, loss_scale=1)
+    d_opt = nn.Adam(pix2pix.netD.trainable_params(), learning_rate=get_lr(),
+                    beta1=args.beta1, beta2=args.beta2, loss_scale=1)
+    g_opt = nn.Adam(pix2pix.netG.trainable_params(), learning_rate=get_lr(),
+                    beta1=args.beta1, beta2=args.beta2, loss_scale=1)
 
     train_net = TrainOneStepCell(loss_netD=d_loss_net, loss_netG=g_loss_net, optimizerD=d_opt, optimizerG=g_opt, sens=1)
     train_net.set_train()
 
     # Evaluating loop
-    G_losses = []
-    D_losses = []
-
     ckpt_url = args.ckpt
     print("CKPT:", ckpt_url)
     param_G = load_checkpoint(ckpt_url)
