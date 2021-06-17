@@ -162,7 +162,7 @@ sh ./scripts/run_train_ascend.sh
 ## [Evaluation](#contents)
 
 ```bash
-python eval.py --device_target [Ascend] --device_id [0] --val_data_dir [./facades/test] --ckpt [./results/ckpt/Generator_200.ckpt]"
+python eval.py --device_target [Ascend] --device_id [0] --val_data_dir [./facades/test] --ckpt [./results/ckpt/Generator_200.ckpt]
 
 ```
 
