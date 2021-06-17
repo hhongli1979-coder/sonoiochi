@@ -43,7 +43,7 @@ void SwitchActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTe
   if (input_data->index_==0 && input_op_datas_.find(sequential_num) != input_op_datas_.end()) {
     auto &datas = input_op_datas_[sequential_num];
     for (auto iter = datas.begin(); iter != datas.end(); ++iter) {
-      if (iter->index_ == 0) {
+      if ((*iter)->index_ == 0) {
         datas.erase(iter);
         break;
       }
