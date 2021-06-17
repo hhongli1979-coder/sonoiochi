@@ -166,6 +166,7 @@ class CpuFp16SubGraph : public CpuSubGraph {
 
   ~CpuFp16SubGraph() override = default;
   int Init() override { return CpuSubGraph::Init(); }
+  int Prepare() override;
   int PreProcess();
   int Execute() override {
     auto ret = PreProcess();
