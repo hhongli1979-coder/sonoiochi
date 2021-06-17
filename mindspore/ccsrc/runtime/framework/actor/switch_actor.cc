@@ -40,6 +40,14 @@ void SwitchActor::Init() {
 void SwitchActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   auto sequential_num = context->sequential_num_;
+  if (input_data->index_==0 && input_op_datas_.find(sequential_num) != input_op_datas_.end()) {
+    auto &datas = input_op_datas_[sequential_num];
+    for (auto iter = datas.begin(); iter != datas.end(); ++iter) {
+      if (iter->index_ == 0) {
+        datas.erase(iter);
+        break;
+      }
+  }
   input_op_datas_[sequential_num].emplace_back(input_data);
 
   // When all the inputs are collected, then allocate memory and callback launch.
