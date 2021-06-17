@@ -91,8 +91,13 @@ void CreateParameterDeviceAddress(const DeviceContext *device_context, const Ker
       const auto graph = item->func_graph();
       if (graph) {
         const auto kernel_graph = dynamic_cast<KernelGraph *>(graph.get());
-        MS_LOG(ERROR) << "hello boy ******************************************** funcgraph:"
-                      << kernel_graph->GetFuncGraph()->ToString();
+        if (kernel_graph) {
+          const auto func_graph = kernel_graph->GetFuncGraph();
+          if (func_graph) {
+            MS_LOG(ERROR) << "hello boy ******************************************** funcgraph:"
+                          << func_graph->ToString();
+          }
+        }
       }
       AnfAlgo::SetOutputAddr(device_address, index, item.get());
     }
