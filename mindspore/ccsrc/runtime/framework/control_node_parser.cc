@@ -785,12 +785,16 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchOutputByCallNode(const AnfNodePt
   for (const auto func_graph : func_graphs) {
     MS_LOG(ERROR) << "hello boy **************************** call funcgraph:" << func_graph->ToString();
     if (func_graph->output()->isa<ValueNode>()) {
+      MS_LOG(ERROR) << "hello boy ********************************* emplace value node:"
+                    << AnfAlgo::GetNodeDebugString(func_graph->output());
       outputs.push_back(func_graph->output());
     } else {
       std::vector<AnfNodePtr> sub_call_nodes;
       const std::vector<AnfNodePtr> graph_outputs = FetchFuncGraphOutput(func_graph, &sub_call_nodes);
       for (const auto &graph_output : graph_outputs) {
         if (graph_output->isa<Parameter>()) {
+          MS_LOG(ERROR) << "hello boy ********************************* emplace parameter node:"
+                        << AnfAlgo::GetNodeDebugString(graph_output);
           outputs.push_back(graph_output);
         } else if (AnfAlgo::CheckPrimitiveType(graph_output, prim::kPrimSwitch)) {
           const auto &switch_outputs = FetchInputNodeFromSwitchNode(graph_output, call_nodes, switch_nodes);
@@ -799,6 +803,8 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchOutputByCallNode(const AnfNodePt
           const auto &call_outputs = FetchOutputByCallNode(graph_output, call_nodes, switch_nodes);
           outputs.insert(outputs.end(), call_outputs.begin(), call_outputs.end());
         } else if (graph_output->isa<CNode>()) {
+          MS_LOG(ERROR) << "hello boy ********************************* emplace cnode:"
+                        << AnfAlgo::GetNodeDebugString(graph_output);
           outputs.emplace_back(graph_output);
         }
       }
@@ -832,10 +838,14 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchInputNodeFromSwitchNode(const An
                   << AnfAlgo::GetNodeDebugString(inputs[i]);
     if (AnfAlgo::CheckPrimitiveType(inputs[i], prim::kPrimPartial)) {
       continue;
-    }
-    if (IsCallNode(inputs[i])) {
+    } else if (AnfAlgo::CheckPrimitiveType(inputs[i], prim::kPrimSwitch)) {
+      const auto &switch_outputs = FetchInputNodeFromSwitchNode(inputs[i], call_nodes, switch_nodes);
+      outputs.insert(outputs.end(), switch_outputs.begin(), switch_outputs.end());
+    } else if (IsCallNode(inputs[i])) {
       const auto &call_outputs = FetchOutputByCallNode(inputs[i], call_nodes, switch_nodes);
       outputs.insert(outputs.end(), call_outputs.begin(), call_outputs.end());
+    } else {
+      outputs.emplace_back(inputs[i]);
     }
   }
 
