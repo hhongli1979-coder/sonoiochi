@@ -1752,7 +1752,7 @@ void GraphScheduler::LinkDataArrowByCallInput(const AnfNodePtr &call_node, OpAct
         const auto &from_actor = FetchActor(output_with_index.first->DebugString());
         MS_EXCEPTION_IF_NULL(from_actor);
         MS_LOG(ERROR) << "hello boy ************************************* link data arrow from:" << from_actor->GetAID()
-                      << " to:" << to_actor.GetAID();
+                      << " to:" << to_actor->GetAID();
         LinkDataArrowForSwitchActor(dynamic_cast<SwitchActor *>(from_actor), to_actor, to_index);
       } else if (IsKernelActor(output_with_index.first)) {
         // Input is a kernel actor.
