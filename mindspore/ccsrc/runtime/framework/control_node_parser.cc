@@ -799,8 +799,8 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchOutputByCallNode(const AnfNodePt
       outputs.push_back(func_graph->output());
     } else {
       MS_LOG(ERROR) << "hello boy ***************************************** cc";
-      std::vector<AnfNodePtr> call_nodes;
-      const std::vector<AnfNodePtr> graph_outputs = FetchFuncGraphOutput(func_graph, &call_nodes);
+      std::vector<AnfNodePtr> sub_call_nodes;
+      const std::vector<AnfNodePtr> graph_outputs = FetchFuncGraphOutput(func_graph, &sub_call_nodes);
       MS_LOG(ERROR) << "hello boy ***************************************** cc";
       for (const auto &graph_output : graph_outputs) {
         MS_LOG(ERROR) << "hello boy ***************************************** cc";
