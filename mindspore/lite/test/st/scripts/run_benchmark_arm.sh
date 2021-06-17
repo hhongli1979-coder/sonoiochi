@@ -1060,21 +1060,23 @@ function Run_arm64() {
         model_prefix=${line_array[0]}
         model_name=${line_array[0]}'_train'
         accuracy_limit=0.5
-	    enable_fp16="false"
+        enable_fp16="false"
+        virtual_batch="false"
+        suffix_print=""
         if [[ $model_name == \#* ]]; then
             continue
         fi
         if [[ "${line_array[1]}" == "weight_quant" ]]; then
             model_name=${line_array[0]}'_train_quant'
             accuracy_limit=${line_array[2]}
-	    elif [[ "${line_array[1]}" == "fp16" ]]; then
+        elif [[ "${line_array[1]}" == "fp16" ]]; then
             enable_fp16="true"
             suffix_print="_fp16"
             accuracy_limit=${line_array[2]}
         elif [[ "${line_array[1]}" == "vb" ]]; then
             virtual_batch="true"
             suffix_print="_virtual_batch"
-            accuracy_limit=${line_array[2]}    
+            accuracy_limit=${line_array[2]}
         fi
         export_file="${tmp_dir}/${model_name}_tod"
         inference_file="${tmp_dir}/${model_name}_infer"
@@ -1097,7 +1099,8 @@ function Run_arm64() {
         --accuracyThreshold=${accuracy_limit} \
         --enableFp16=${enable_fp16} \
         --inferenceFile=${inference_file} \
-        --exportFile=${export_file}
+        --exportFile=${export_file} \
+        --virtualBatch=${virtual_batch}
 ENDM
         )
         echo "${adb_cmd}" >> ${run_arm64_fp32_log_file}
