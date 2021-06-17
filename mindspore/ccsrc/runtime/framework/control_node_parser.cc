@@ -739,7 +739,7 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(
     }
   } else if (AnfAlgo::CheckPrimitiveType(front_output, prim::kPrimSwitch)) {
     MS_LOG(ERROR) << "hello boy ***************************************** bb";
-    const auto &switch_outputs = FetchInputNodeFromSwitchNode(front_output);
+    const auto &switch_outputs = FetchInputNodeFromSwitchNode(front_output, call_nodes, switch_nodes);
     MS_LOG(ERROR) << "hello boy ***************************************** bb";
     for (const auto &switch_output : switch_outputs) {
       MS_LOG(ERROR) << "hello boy ***************************************** bb";
@@ -751,7 +751,7 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(
     MS_LOG(ERROR) << "hello boy ***************************************** bb";
   } else if (IsCallNode(front_output)) {
     MS_LOG(ERROR) << "hello boy ***************************************** bb";
-    const auto &call_outputs = FetchOutputByCallNode(front_output);
+    const auto &call_outputs = FetchOutputByCallNode(front_output, call_nodes, switch_nodes);
     MS_LOG(ERROR) << "hello boy ***************************************** bb";
     for (const auto &call_output : call_outputs) {
       MS_LOG(ERROR) << "hello boy ***************************************** bb";
