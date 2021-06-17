@@ -811,13 +811,17 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchOutputByCallNode(const AnfNodePt
 }
 
 std::vector<AnfNodePtr> ControlNodeParser::FetchInputNodeFromSwitchNode(const AnfNodePtr &switch_node) {
+  MS_LOG(ERROR) << "hello boy ***************************************** cc";
   if (!switch_node->isa<CNode>()) {
     MS_LOG(EXCEPTION) << "Invalid switch node:" << AnfAlgo::GetNodeDebugString(switch_node);
   }
+  MS_LOG(ERROR) << "hello boy ***************************************** cc";
   const auto &inputs = switch_node->cast<CNodePtr>()->inputs();
+  MS_LOG(ERROR) << "hello boy ***************************************** cc";
   if (inputs.size() != kSwitchInputNum) {
     MS_LOG(EXCEPTION) << "Invalid switch node:" << AnfAlgo::GetNodeDebugString(switch_node);
   }
+  MS_LOG(ERROR) << "hello boy ***************************************** cc";
 
   std::vector<AnfNodePtr> outputs;
 
