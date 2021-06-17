@@ -18,7 +18,9 @@
 #include <math.h>
 #include <getopt.h>
 #include <stdio.h>
+#include <malloc.h>
 #include <cstring>
+#include <chrono>
 #include <iostream>
 #include <fstream>
 #include <utility>
@@ -267,7 +269,6 @@ bool NetRunner::ReadArgs(int argc, char *argv[]) {
         break;
       case 'b':
         virtual_batch_ = atoi(optarg);
-        std::cout << "virtual_batch_: " << virtual_batch_ << std::endl;
         break;
       case 'h':
       default:
