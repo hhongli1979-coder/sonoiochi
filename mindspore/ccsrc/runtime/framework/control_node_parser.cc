@@ -742,7 +742,7 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(
       backend_outputs.insert(backend_outputs.end(), outputs.begin(), outputs.end());
     }
   } else if (IsCallNode(front_output)) {
-    const auto &call_outputs = FetchOutputByCallNode(inputs[i]);
+    const auto &call_outputs = FetchOutputByCallNode(front_output);
     for (const auto &call_output : call_outputs) {
       const auto outputs = FetchBackendOutputByFrontOutput(call_output);
       backend_outputs.insert(backend_outputs.end(), outputs.begin(), outputs.end());
@@ -756,6 +756,8 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(
       MS_LOG(EXCEPTION) << "Cannot find backend node for front kernel:" << AnfAlgo::GetNodeDebugString(front_output);
     }
   }
+
+  return backend_outputs;
 }
 
 std::vector<AnfNodePtr> ControlNodeParser::FetchOutputByCallNode(const AnfNodePtr &call_node) {
