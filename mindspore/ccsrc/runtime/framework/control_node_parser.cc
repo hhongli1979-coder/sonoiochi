@@ -772,6 +772,7 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(
 std::vector<AnfNodePtr> ControlNodeParser::FetchOutputByCallNode(const AnfNodePtr &call_node,
                                                                  std::vector<AnfNodePtr> *call_nodes,
                                                                  std::vector<AnfNodePtr> *switch_nodes) {
+  MS_LOG(ERROR) << "hello boy **************************** call node:" << AnfAlgo::GetNodeDebugString(call_node);
   std::vector<AnfNodePtr> outputs;
   if (find(call_nodes->begin(), call_nodes->end(), call_node) != call_nodes->end()) {
     return outputs;
@@ -805,6 +806,7 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchOutputByCallNode(const AnfNodePt
 std::vector<AnfNodePtr> ControlNodeParser::FetchInputNodeFromSwitchNode(const AnfNodePtr &switch_node,
                                                                         std::vector<AnfNodePtr> *call_nodes,
                                                                         std::vector<AnfNodePtr> *switch_nodes) {
+  MS_LOG(ERROR) << "hello boy **************************** switch node:" << AnfAlgo::GetNodeDebugString(switch_node);
 
   std::vector<AnfNodePtr> outputs;
   if (find(switch_nodes->begin(), switch_nodes->end(), switch_node) != switch_nodes->end()) {
