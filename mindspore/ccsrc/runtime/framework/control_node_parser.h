@@ -81,7 +81,8 @@ class ControlNodeParser {
   // multiple branch outputs, there will be multiple output nodes.
   std::vector<AnfNodePtr> FetchAllBranchOutputs(const FuncGraphPtr &func_graph);
 
-  std::vector<KernelWithIndex> FetchBackendOutputByFrontOutput(const AnfNodePtr &front_output);
+  std::vector<KernelWithIndex> FetchBackendInputNodes(const AnfNodePtr &front_output);
+
  private:
   friend class GraphScheduler;
 
@@ -104,6 +105,9 @@ class ControlNodeParser {
                                        const std::vector<AnfNodePtr> &control_nodes);
   void FetchFrontToBackendKernel(const std::vector<KernelGraphPtr> &graphs,
                                  const std::vector<DeviceContext *> &device_contexts);
+  std::vector<KernelWithIndex> FetchBackendOutputByFrontOutput(const AnfNodePtr &front_output,
+                                                               std::vector<AnfNodePtr> *call_nodes,
+                                                               std::vector<AnfNodePtr> *switch_nodes);
   // Get inputs of control node which come from the host actor. These inputs generally come from the partial
   // nodes and call nodes of the root funcgraph.
   std::vector<AnfNodePtr> FetchControlNodeParameter(const std::vector<AnfNodePtr> &control_nodes);

@@ -723,10 +723,17 @@ void ControlNodeParser::FetchFrontToBackendKernel(const std::vector<KernelGraphP
   }
 }
 
-std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(const AnfNodePtr &front_output) {
-  std::vector<KernelWithIndex> backend_outputs;
+std::vector<KernelWithIndex> ControlNodeParser::FetchBackendInputNodes(const AnfNodePtr& front_output) {
   std::vector<AnfNodePtr> call_nodes;
   std::vector<AnfNodePtr> switch_nodes;
+  return FetchBackendOutputByFrontOutput(front_output, &call_nodes, &switch_nodes);
+}
+
+
+std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(const AnfNodePtr &front_output,
+                                                                                std::vector<AnfNodePtr> *call_nodes,
+                                                                                std::vector<AnfNodePtr> *switch_nodes) {
+  std::vector<KernelWithIndex> backend_outputs;
 
   if (front_output->isa<ValueNode>()) {
     backend_outputs.push_back({front_output, 0});
@@ -743,7 +750,7 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(
     MS_LOG(ERROR) << "hello boy ***************************************** bb";
     for (const auto &switch_output : switch_outputs) {
       MS_LOG(ERROR) << "hello boy ***************************************** bb";
-      const auto outputs = FetchBackendOutputByFrontOutput(switch_output);
+      const auto outputs = FetchBackendOutputByFrontOutput(switch_output, call_nodes, switch_nodes);
       MS_LOG(ERROR) << "hello boy ***************************************** bb";
       backend_outputs.insert(backend_outputs.end(), outputs.begin(), outputs.end());
       MS_LOG(ERROR) << "hello boy ***************************************** bb";
@@ -755,7 +762,7 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(
     MS_LOG(ERROR) << "hello boy ***************************************** bb";
     for (const auto &call_output : call_outputs) {
       MS_LOG(ERROR) << "hello boy ***************************************** bb";
-      const auto outputs = FetchBackendOutputByFrontOutput(call_output);
+      const auto outputs = FetchBackendOutputByFrontOutput(call_output, call_nodes, switch_nodes);
       MS_LOG(ERROR) << "hello boy ***************************************** bb";
       backend_outputs.insert(backend_outputs.end(), outputs.begin(), outputs.end());
       MS_LOG(ERROR) << "hello boy ***************************************** bb";
