@@ -729,7 +729,7 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(
   if (front_output->isa<ValueNode>()) {
     backend_outputs.push_back({front_output, 0});
   }else if (front_output->isa<Parameter>()) {
-    const auto iter = front_to_backend_parameters_.find(output);
+    const auto iter = front_to_backend_parameters_.find(front_output);
     if (iter != front_to_backend_parameters_.end()) {
       backend_outputs.push_back({iter->second.first, 0});
     } else {

@@ -335,7 +335,7 @@ void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
     for (const auto backend_node : front_to_backend_parameter_[i]) {
       MS_LOG(ERROR) << "hello boy ********************************************* front:"
                     << AnfAlgo::GetNodeDebugString(input_nodes_[i])
-                    << " backend:" << AnfAlgo::GetNodeDebugString(node.first);
+                    << " backend:" << AnfAlgo::GetNodeDebugString(backend_node.first);
     }
   }
 }

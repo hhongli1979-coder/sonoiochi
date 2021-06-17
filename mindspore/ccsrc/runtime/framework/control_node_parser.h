@@ -81,6 +81,7 @@ class ControlNodeParser {
   // multiple branch outputs, there will be multiple output nodes.
   std::vector<AnfNodePtr> FetchAllBranchOutputs(const FuncGraphPtr &func_graph);
 
+  std::vector<KernelWithIndex> FetchBackendOutputByFrontOutput(const AnfNodePtr &front_output);
  private:
   friend class GraphScheduler;
 
@@ -107,7 +108,6 @@ class ControlNodeParser {
   // nodes and call nodes of the root funcgraph.
   std::vector<AnfNodePtr> FetchControlNodeParameter(const std::vector<AnfNodePtr> &control_nodes);
   std::vector<AnfNodePtr> FetchInputNodeFromSwitchNode(const AnfNodePtr &switch_node);
-  std::vector<KernelWithIndex> FetchBackendOutputByFrontOutput(const AnfNodePtr &front_output);
   std::vector<AnfNodePtr> FetchOutputByCallNode(const AnfNodePtr &call_node);
   // Get all the input parameters of funcgraph. The call of funcgraph is realized through the call node,
   // and the input of the call node is the input parameter of the corresponding funcgraph.
