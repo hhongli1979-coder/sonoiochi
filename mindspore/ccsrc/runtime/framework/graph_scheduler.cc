@@ -384,7 +384,10 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
 
   PersistDeviceTensor(graph_compiler_info);
   const auto &actor_set = Build(graph_compiler_info, strategy);
+
+  MS_LOG(ERROR) << "hello boy ***************************************** aa";
   GetActorSetName(actor_set);
+  MS_LOG(ERROR) << "hello boy ***************************************** aa";
   CacheGraphOutputToActor(graph_compiler_info);
   Link(actor_set.get(), graph_compiler_info, strategy);
   // The copy actors are built in the link, so need push into the actor set after link.
@@ -611,8 +614,11 @@ ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info, 
   actor_set->kernel_actors_ = BuildKernelActor(graph_compiler_info);
   actor_set->loop_count_actor_ = BuildLoopCountActor(graph_compiler_info, strategy);
   actor_set->output_actor_ = BuildOutputActor(graph_compiler_info, strategy);
+  MS_LOG(ERROR) << "hello boy ***************************************** aa";
   actor_set->switch_actors_ = BuildSwitchActor(graph_compiler_info);
+  MS_LOG(ERROR) << "hello boy ***************************************** aa";
   actor_set->gather_actors_ = BuildGatherActor(graph_compiler_info);
+  MS_LOG(ERROR) << "hello boy ***************************************** aa";
 
   return actor_set;
 }
@@ -2612,20 +2618,27 @@ void GraphScheduler::DumpSwitchActor(const SwitchActor *actor, std::ofstream &of
 static std::map<std::string, std::string> names;
 void GraphScheduler::GetActorSetName(ActorSetPtr actor_set) {
   static int pos = 0;
+  MS_LOG(ERROR) << "hello boy ***************************************** aa";
   for_each(actor_set->data_source_actors_.begin(), actor_set->data_source_actors_.end(),
            [](DataSourceActorPtr actor) { names[actor->GetAID().Name()] = "node_" + std::to_string(pos++); });
+  MS_LOG(ERROR) << "hello boy ***************************************** aa";
   for_each(actor_set->kernel_actors_.begin(), actor_set->kernel_actors_.end(),
            [](KernelActorPtr actor) { names[actor->GetAID().Name()] = "node_" + std::to_string(pos++); });
+  MS_LOG(ERROR) << "hello boy ***************************************** aa";
   for_each(actor_set->switch_actors_.begin(), actor_set->switch_actors_.end(),
            [](SwitchActorPtr actor) { names[actor->GetAID().Name()] = "node_" + std::to_string(pos++); });
+  MS_LOG(ERROR) << "hello boy ***************************************** aa";
   for_each(actor_set->gather_actors_.begin(), actor_set->gather_actors_.end(),
            [](GatherActorPtr actor) { names[actor->GetAID().Name()] = "node_" + std::to_string(pos++); });
+  MS_LOG(ERROR) << "hello boy ***************************************** aa";
   if (actor_set->loop_count_actor_) {
     names[actor_set->loop_count_actor_->GetAID().Name()] = "node_" + std::to_string(pos++);
   }
+  MS_LOG(ERROR) << "hello boy ***************************************** aa";
   if (actor_set->output_actor_) {
     names[actor_set->output_actor_->GetAID().Name()] = "node_" + std::to_string(pos++);
   }
+  MS_LOG(ERROR) << "hello boy ***************************************** aa";
   for (auto name : names) {
     MS_LOG(ERROR) << "hello boy ****************** name:" << name.second << "  aid:" << name.first;
   }
