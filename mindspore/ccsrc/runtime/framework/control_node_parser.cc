@@ -795,6 +795,9 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchOutputByCallNode(const AnfNodePt
         } else if (AnfAlgo::CheckPrimitiveType(graph_output, prim::kPrimSwitch)) {
           const auto &switch_outputs = FetchInputNodeFromSwitchNode(graph_output, call_nodes, switch_nodes);
           outputs.insert(outputs.end(), switch_outputs.begin(), switch_outputs.end());
+        } else if (IsCallNode(graph_output)) {
+          const auto &call_outputs = FetchOutputByCallNode(graph_output, call_nodes, switch_nodes);
+          outputs.insert(outputs.end(), call_outputs.begin(), call_outputs.end());
         } else if (graph_output->isa<CNode>()) {
           outputs.emplace_back(graph_output);
         }
