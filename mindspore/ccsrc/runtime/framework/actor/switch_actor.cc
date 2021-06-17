@@ -238,6 +238,8 @@ void SwitchActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
     for (auto &input_data : data_iter->second) {
       MS_EXCEPTION_IF_NULL(input_data);
       input_device_tensors_[input_data->index_] = input_data->data_;
+      MS_LOG(ERROR) << "hello boy ********************************************* switch actor:" << GetAID()
+                    << " get input total:" << input_nodes_.size() << " index:" << input_data->index_;
       if (input_data->data_ == nullptr) {
         MS_LOG(ERROR) << "hello boy ********************************************* input num:" << input_data->index_
                       << "  for node:" << AnfAlgo::GetNodeDebugString(input_nodes_[input_data->index_])
@@ -257,6 +259,8 @@ void SwitchActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
     input_device_tensors_[device_tensor_store_key.first] = device_tensor;
+    MS_LOG(ERROR) << "hello boy ********************************************* switch actor:" << GetAID()
+                  << " get input total:" << input_nodes_.size() << " index:" << device_tensor_store_key.first;
   }
 }
 
