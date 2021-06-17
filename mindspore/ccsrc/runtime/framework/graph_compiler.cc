@@ -87,7 +87,13 @@ void CreateParameterDeviceAddress(const DeviceContext *device_context, const Ker
       auto device_address = device_context->CreateDeviceAddress(nullptr, tensor_size,
                                                                 AnfAlgo::GetOutputFormat(item, index), output_type_id);
       MS_LOG(ERROR) << "hello boy ******************************************** device addr:" << device_address << " "
-                    << static_cast<void *>(device_address.get());
+                    << static_cast<void *>(device_address.get()) << " node:" << AnfAlgo::GetNodeDebugString(item);
+      const auto graph = item->func_graph();
+      if (graph) {
+        const auto kernel_graph = dynamic_cast<KernelGraph *>(graph.get());
+        MS_LOG(ERROR) << "hello boy ******************************************** funcgraph:"
+                      << kernel_graph->GetFuncGraph()->ToString();
+      }
       AnfAlgo::SetOutputAddr(device_address, index, item.get());
     }
   }
