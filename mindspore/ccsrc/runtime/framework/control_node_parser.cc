@@ -781,7 +781,9 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchOutputByCallNode(const AnfNodePt
 
   const auto func_graphs = FetchFuncGraphbyCallNode(call_node->cast<CNodePtr>());
 
+  MS_LOG(ERROR) << "hello boy **************************** call node";
   for (const auto func_graph : func_graphs) {
+    MS_LOG(ERROR) << "hello boy **************************** call funcgraph:" << func_graph->ToString();
     if (func_graph->output()->isa<ValueNode>()) {
       outputs.push_back(func_graph->output());
     } else {
@@ -823,7 +825,7 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchInputNodeFromSwitchNode(const An
   }
 
   for (size_t i = kSwitchTrueBranchPos; i < kSwitchInputNum; ++i) {
-    MS_LOG(ERROR) << "hello boy *************************************** switch input:"
+    MS_LOG(ERROR) << "hello boy *************************************** switch input " << i << ":"
                   << AnfAlgo::GetNodeDebugString(inputs[i]);
     if (AnfAlgo::CheckPrimitiveType(inputs[i], prim::kPrimPartial)) {
       continue;
