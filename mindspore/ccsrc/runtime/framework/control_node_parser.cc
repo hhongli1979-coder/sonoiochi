@@ -771,12 +771,12 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchOutputByCallNode(const AnfNodePt
       const std::vector<AnfNodePtr> graph_outputs = FetchFuncGraphOutput(func_graph, &call_nodes);
       for (const auto &graph_output : graph_outputs) {
         if (graph_output->isa<Parameter>()) {
-          outputs.push_back(output);
+          outputs.push_back(graph_output);
         } else if (AnfAlgo::CheckPrimitiveType(graph_output, prim::kPrimSwitch)) {
-          const auto &switch_outputs = FetchInputNodeFromSwitchNode(output);
+          const auto &switch_outputs = FetchInputNodeFromSwitchNode(graph_output);
           outputs.insert(outputs.end(), switch_outputs.begin(), switch_outputs.end());
         } else if (graph_output->isa<CNode>()) {
-          outputs.emplace_back(output);
+          outputs.emplace_back(graph_output);
         }
       }
     }

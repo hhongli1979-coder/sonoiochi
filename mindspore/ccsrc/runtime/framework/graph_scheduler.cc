@@ -954,9 +954,7 @@ std::vector<SwitchActorPtr> GraphScheduler::BuildSwitchActor(const GraphCompiler
       switch_actor->Initialize();
 
       // Fetch all the input nodes of switch actor.
-      switch_actor->FetchInputNode(graph_compiler_info.origin_parameters_order_,
-                                   graph_compiler_info.control_node_parser_->front_to_backend_parameters_,
-                                   front_to_backend_kernel);
+      switch_actor->FetchInputNode(graph_compiler_info.control_node_parser_);
       InsertActor(switch_actor.get());
       switch_actors.emplace_back(switch_actor);
     }
