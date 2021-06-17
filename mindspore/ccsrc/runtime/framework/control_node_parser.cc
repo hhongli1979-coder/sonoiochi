@@ -856,7 +856,7 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchInputNodeFromSwitchNode(const An
     MS_LOG(ERROR) << "hello boy ***************************************** cc";
     if (IsCallNode(inputs[i])) {
       MS_LOG(ERROR) << "hello boy ***************************************** cc";
-      const auto &call_outputs = FetchOutputByCallNode(inputs[i]);
+      const auto &call_outputs = FetchOutputByCallNode(inputs[i], call_nodes, switch_nodes);
       MS_LOG(ERROR) << "hello boy ***************************************** cc";
       outputs.insert(outputs.end(), call_outputs.begin(), call_outputs.end());
       MS_LOG(ERROR) << "hello boy ***************************************** cc";
