@@ -75,6 +75,8 @@ void DataSourceActor::SendOutput(OpContext<DeviceTensor> *context) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "The output index is of range.");
     }
     output_data->data_ = output_device_tensors[data_arrow->from_output_index_];
+    MS_LOG(ERROR) << "hello boy *********************************** send addr:" << output_data->data_
+                  << " from:" << GetAID() << " to:" << data_arrow->to_op_id_;
     Async(data_arrow->to_op_id_, &OpActor::RunOpData, output_data.get(), context);
   }
 
