@@ -823,6 +823,8 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchInputNodeFromSwitchNode(const An
   }
 
   for (size_t i = kSwitchTrueBranchPos; i < kSwitchInputNum; ++i) {
+    MS_LOG(ERROR) << "hello boy *************************************** switch input:"
+                  << AnfAlgo::GetNodeDebugString(inputs[i]);
     if (AnfAlgo::CheckPrimitiveType(inputs[i], prim::kPrimPartial)) {
       continue;
     }
