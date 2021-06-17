@@ -107,8 +107,11 @@ class ControlNodeParser {
   // Get inputs of control node which come from the host actor. These inputs generally come from the partial
   // nodes and call nodes of the root funcgraph.
   std::vector<AnfNodePtr> FetchControlNodeParameter(const std::vector<AnfNodePtr> &control_nodes);
-  std::vector<AnfNodePtr> FetchInputNodeFromSwitchNode(const AnfNodePtr &switch_node);
-  std::vector<AnfNodePtr> FetchOutputByCallNode(const AnfNodePtr &call_node);
+  std::vector<AnfNodePtr> FetchInputNodeFromSwitchNode(const AnfNodePtr &switch_node,
+                                                       std::vector<AnfNodePtr> *call_nodes,
+                                                       std::vector<AnfNodePtr> *switch_nodes);
+  std::vector<AnfNodePtr> FetchOutputByCallNode(const AnfNodePtr &call_node, std::vector<AnfNodePtr> *call_nodes,
+                                                std::vector<AnfNodePtr> *switch_nodes);
   // Get all the input parameters of funcgraph. The call of funcgraph is realized through the call node,
   // and the input of the call node is the input parameter of the corresponding funcgraph.
   void FetchFuncGraphToParameterMap(const std::vector<AnfNodePtr> &control_nodes);
