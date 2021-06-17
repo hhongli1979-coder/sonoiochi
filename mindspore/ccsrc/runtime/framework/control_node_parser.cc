@@ -736,8 +736,12 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(
   std::vector<KernelWithIndex> backend_outputs;
 
   if (front_output->isa<ValueNode>()) {
+    MS_LOG(ERROR) << "hello boy ********************************* emplace value node:"
+                  << AnfAlgo::GetNodeDebugString(front_output);
     backend_outputs.push_back({front_output, 0});
   } else if (front_output->isa<Parameter>()) {
+    MS_LOG(ERROR) << "hello boy ********************************* emplace parameter node:"
+                  << AnfAlgo::GetNodeDebugString(front_output);
     const auto iter = front_to_backend_parameters_.find(front_output);
     if (iter != front_to_backend_parameters_.end()) {
       backend_outputs.push_back({iter->second.first, 0});
@@ -761,9 +765,13 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(
     if (iter != front_to_backend_kernels_.end()) {
       const auto &output_with_index = AnfAlgo::VisitKernelWithReturnType(iter->first, 0);
       backend_outputs.emplace_back(output_with_index);
+      MS_LOG(ERROR) << "hello boy ********************************* emplace cnode:"
+                    << AnfAlgo::GetNodeDebugString(front_output);
     } else {
       MS_LOG(EXCEPTION) << "Cannot find backend node for front kernel:" << AnfAlgo::GetNodeDebugString(front_output);
     }
+  } else {
+    MS_LOG(EXCEPTION) << "Invalid front node:" << AnfAlgo::GetNodeDebugString(front_output);
   }
 
   return backend_outputs;
@@ -806,6 +814,8 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchOutputByCallNode(const AnfNodePt
           MS_LOG(ERROR) << "hello boy ********************************* emplace cnode:"
                         << AnfAlgo::GetNodeDebugString(graph_output);
           outputs.emplace_back(graph_output);
+        } else {
+          MS_LOG(EXCEPTION) << "Invalid front output:" << AnfAlgo::GetNodeDebugString(graph_output);
         }
       }
     }
