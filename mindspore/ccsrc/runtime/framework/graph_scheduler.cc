@@ -1793,14 +1793,22 @@ void GraphScheduler::LinkDataArrowByCallInput(const AnfNodePtr &call_node, OpAct
           auto switch_actor = dynamic_cast<SwitchActor *>(actor);
           MS_EXCEPTION_IF_NULL(switch_actor);
 
+          const auto &iter =
+            find(switch_actor->input_nodes_.begin(), switch_actor->input_nodes_.end(), output_with_index.first);
+          if (iter == switch_actor->input_nodes_.end()) {
+            MS_LOG(EXCEPTION) << "Invalid input node for switch actor:" << switch_actor->GetAID()
+                              << " node:" << AnfAlgo::GetNodeDebugString(output_with_index.first);
+          }
+          size_t pos = iter - switch_actor->input_nodes_.begin();
+
           // Add output for each branch of switch.
           for (size_t i = 0; i < switch_actor->branch_inputs_pos_.size(); ++i) {
-            if (switch_actor->branch_inputs_pos_[i].empty()) {
-              MS_LOG(EXCEPTION) << "No input for switch actor:" << actor_name << " branch:" << i;
+            const auto poses = switch_actor->branch_inputs_pos_[i];
+            if (find(poses.begin(), poses.end(), pos) == poses.end()) {
+              continue;
             }
 
-            const auto from_index = switch_actor->branch_inputs_pos_[i][0];
-            auto op_arrow = std::make_shared<DataArrow>(from_index, to_actor->GetAID(), to_index);
+            auto op_arrow = std::make_shared<DataArrow>(pos, to_actor->GetAID(), to_index);
             MS_LOG(ERROR) << "hello boy ************************************* link data arrow from:"
                           << switch_actor->GetAID() << " to:" << to_actor->GetAID();
             switch_actor->output_branch_arrows_[i].emplace_back(op_arrow);
