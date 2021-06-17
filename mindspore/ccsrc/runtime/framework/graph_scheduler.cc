@@ -1801,6 +1801,8 @@ void GraphScheduler::LinkDataArrowByCallInput(const AnfNodePtr &call_node, OpAct
 
             const auto from_index = switch_actor->branch_inputs_pos_[i][0];
             auto op_arrow = std::make_shared<DataArrow>(from_index, to_actor->GetAID(), to_index);
+            MS_LOG(ERROR) << "hello boy ************************************* link data arrow from:"
+                          << switch_actor->GetAID() << " to:" << to_actor->GetAID();
             switch_actor->output_branch_arrows_[i].emplace_back(op_arrow);
           }
         } else {
@@ -1824,6 +1826,8 @@ void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *from_actor, OpActo
     }
     const auto from_index = from_actor->branch_inputs_pos_[i][0];
     auto op_arrow = std::make_shared<DataArrow>(from_index, to_actor->GetAID(), to_index);
+    MS_LOG(ERROR) << "hello boy ************************************* link data arrow from:" << from_actor->GetAID()
+                  << " to:" << to_actor->GetAID();
     from_actor->output_branch_arrows_[i].emplace_back(op_arrow);
   }
 }
@@ -1922,6 +1926,8 @@ void GraphScheduler::LinkDataArrowForSwitchActor(const GraphCompilerInfo &graph_
     for (size_t j = 0; j < actor->branch_inputs_pos_[i].size(); ++j) {
       auto pos = actor->branch_inputs_pos_[i][j];
       auto op_arrow = std::make_shared<DataArrow>(pos, to_actor->GetAID(), j);
+      MS_LOG(ERROR) << "hello boy ************************************* link data arrow from:" << actor->GetAID()
+                    << " to:" << to_actor->GetAID();
       actor->output_branch_arrows_[i].emplace_back(op_arrow);
     }
   }
