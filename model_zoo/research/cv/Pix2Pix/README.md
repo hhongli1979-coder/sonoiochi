@@ -18,8 +18,8 @@
 
 # [Pix2Pix Description](#contents)
 
-Many problems in image processing, computer graphics, and computer vision can be posed as “translating” an input image into a corresponding output image, each of these tasks has been tackled with separate, special-purpose machinery, despite the fact that the setting is always the same: predict pixels from pixels. 
-Our goal in this paper is to develop a common framework for all these problems. Pix2pix model is a conditional GAN, which includes two modules--generator and discriminator. This model transforms an input image into a corresponding output image. The essence of the model is the mapping from pixel to pixel. 
+Many problems in image processing, computer graphics, and computer vision can be posed as “translating” an input image into a corresponding output image, each of these tasks has been tackled with separate, special-purpose machinery, despite the fact that the setting is always the same: predict pixels from pixels.
+Our goal in this paper is to develop a common framework for all these problems. Pix2pix model is a conditional GAN, which includes two modules--generator and discriminator. This model transforms an input image into a corresponding output image. The essence of the model is the mapping from pixel to pixel.
 
 [Paper](https://arxiv.org/abs/1611.07004): Phillip Isola, Jun-Yan Zhu, Tinghui Zhou, and Alexei A. Efros. "Image-to-Image Translation with Conditional Adversarial Networks", in CVPR 2017.
 
@@ -29,36 +29,37 @@ Our goal in this paper is to develop a common framework for all these problems. 
 
 The Pix2Pix contains a generation network and a discriminant networks.In the generator part, the model can be any pixel to pixel mapping network (in the raw paper, the author proposed to use Unet). In the discriminator part, a patch GAN is used to judge whether each N*N patches is fake or true, thus can improve the reality of the generated image.
 
-**Generator(Unet-Based) architectures:** 
+**Generator(Unet-Based) architectures:**
 
-Encoder: 
+Encoder:
 
-C64-C128-C256-C512-C512-C512-C512-C512 
+C64-C128-C256-C512-C512-C512-C512-C512
 
-Decoder: 
+Decoder:
 
 CD512-CD1024-CD1024-C1024-C1024-C512-C256-C128
 
-**Discriminator(70 × 70 discriminator) architectures:** 
+**Discriminator(70 × 70 discriminator) architectures:**
 
 C64-C128-C256-C512
 
 **Note:**Let Ck denote a Convolution-BatchNorm-ReLU layer with k filters. CDk denotes a Convolution-BatchNorm-Dropout-ReLU layer with a dropout rate of 50%.
+
 # [Dataset](#contents)
 
 Dataset_1 used: [facades](http://efrosgans.eecs.berkeley.edu/pix2pix/datasets/facades.tar.gz)
 
-	Dataset size: 29M, 606 images
-    	          400 train images 
-		          100 validation images
+    Dataset size: 29M, 606 images
+                  400 train images
+                  100 validation images
                   106 test images
-	Data format：.jpg images
+    Data format：.jpg images
 Dataset_2 used: [maps](http://efrosgans.eecs.berkeley.edu/pix2pix/datasets/maps.tar.gz)
 
-	Dataset size: 239M, 2194 images
-    	          1096 train images 
-		          1098 validation images
-	Data format：.jpg images
+    Dataset size: 239M, 2194 images
+                  1096 train images
+                  1098 validation images
+    Data format：.jpg images
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend）
