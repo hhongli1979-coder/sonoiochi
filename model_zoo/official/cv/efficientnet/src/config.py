@@ -16,7 +16,7 @@
 network config setting
 """
 from easydict import EasyDict as edict
-
+# 测试
 efficientnet_b0_config_gpu = edict({
     'random_seed': 1,
     'model': 'efficientnet_b0',
