@@ -1845,6 +1845,12 @@ class Tensor(Tensor_):
                 repeated_subs.append(tensor_operator_registry.get('repeat_elements')(sub, rep, axis))
         return tensor_operator_registry.get('concatenate')(axis)(repeated_subs)
 
+    def __array__(self):
+        return self.asnumpy()
+
+    def __array_wrap__(self, array):
+        return self.from_numpy(array)
+
 
 class RowTensor:
     """
