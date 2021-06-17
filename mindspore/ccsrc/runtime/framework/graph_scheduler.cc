@@ -103,6 +103,7 @@ void PrepareDataForValueNodeTensor(const ValueNodePtr &node, const ValuePtr &nod
     }
 
     const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(node, i, false);
+    MS_LOG(ERROR) << "hello boy ******************************************** device addr:" << device_tensor;
     MS_EXCEPTION_IF_NULL(device_tensor);
     // If the ptr of device tensor is not nullptr, it indicates that the device data has been prepared.
     if (device_tensor->GetPtr() != nullptr) {

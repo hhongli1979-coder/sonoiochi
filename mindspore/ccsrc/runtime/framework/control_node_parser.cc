@@ -152,6 +152,7 @@ void CreateDeviceTensorForValueNode(const AnfNodePtr &front_node, const AnfNodeP
     device_context->CreateDeviceAddress(nullptr, tensor_size, output_format, output_type_id);
   MS_EXCEPTION_IF_NULL(address);
   AnfAlgo::SetOutputAddr(address, 0, front_node.get());
+  MS_LOG(ERROR) << "hello boy ******************************************** device addr:" << address;
 }
 }  // namespace
 
