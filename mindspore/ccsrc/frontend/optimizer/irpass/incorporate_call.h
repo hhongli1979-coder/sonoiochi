@@ -121,7 +121,9 @@ class IncorporateCall : public AnfVisitor {
       }
     }
 
-    return node->func_graph()->NewCNode(args);
+    auto new_node = node->func_graph()->NewCNode(args);
+    new_node->set_abstract(node->abstract());
+    return new_node;
   }
 
   void Visit(const CNodePtr &cnode) override {
@@ -205,7 +207,9 @@ class IncorporateCallSwitch : public AnfVisitor {
       }
     }
 
-    return fg->NewCNode(args);
+    auto new_node = fg->NewCNode(args);
+    new_node->set_abstract(node->abstract());
+    return new_node;
   }
 
   void Visit(const AnfNodePtr &node) override {
