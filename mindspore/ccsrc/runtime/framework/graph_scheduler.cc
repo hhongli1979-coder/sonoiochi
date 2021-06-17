@@ -952,29 +952,19 @@ std::vector<SwitchActorPtr> GraphScheduler::BuildSwitchActor(const GraphCompiler
   }
 
   for (const auto &control_node : graph_compiler_info.control_nodes_) {
-    MS_LOG(ERROR) << "hello boy ***************************************** aa";
     if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimSwitch) ||
         AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimSwitchLayer)) {
-      MS_LOG(ERROR) << "hello boy ***************************************** aa";
       auto actor_name = control_node->DebugString();
-      MS_LOG(ERROR) << "hello boy ***************************************** aa";
       auto switch_actor = std::make_shared<SwitchActor>(actor_name, graph_compiler_info.device_contexts_[0],
                                                         control_node->cast<CNodePtr>());
-      MS_LOG(ERROR) << "hello boy ***************************************** aa";
       switch_actor->Initialize();
 
-      MS_LOG(ERROR) << "hello boy ***************************************** aa";
       // Fetch all the input nodes of switch actor.
       switch_actor->FetchInputNode(graph_compiler_info.control_node_parser_);
-      MS_LOG(ERROR) << "hello boy ***************************************** aa";
       InsertActor(switch_actor.get());
-      MS_LOG(ERROR) << "hello boy ***************************************** aa";
       switch_actors.emplace_back(switch_actor);
-      MS_LOG(ERROR) << "hello boy ***************************************** aa";
     }
-    MS_LOG(ERROR) << "hello boy ***************************************** aa";
   }
-  MS_LOG(ERROR) << "hello boy ***************************************** aa";
   return switch_actors;
 }
 

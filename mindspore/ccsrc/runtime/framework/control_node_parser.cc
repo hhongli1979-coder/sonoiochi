@@ -737,7 +737,7 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(
 
   if (front_output->isa<ValueNode>()) {
     backend_outputs.push_back({front_output, 0});
-  }else if (front_output->isa<Parameter>()) {
+  } else if (front_output->isa<Parameter>()) {
     const auto iter = front_to_backend_parameters_.find(front_output);
     if (iter != front_to_backend_parameters_.end()) {
       backend_outputs.push_back({iter->second.first, 0});
@@ -745,27 +745,16 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(
       MS_LOG(EXCEPTION) << "Cannot find backend node for front parameter:" << AnfAlgo::GetNodeDebugString(front_output);
     }
   } else if (AnfAlgo::CheckPrimitiveType(front_output, prim::kPrimSwitch)) {
-    MS_LOG(ERROR) << "hello boy ***************************************** bb";
     const auto &switch_outputs = FetchInputNodeFromSwitchNode(front_output, call_nodes, switch_nodes);
-    MS_LOG(ERROR) << "hello boy ***************************************** bb";
     for (const auto &switch_output : switch_outputs) {
-      MS_LOG(ERROR) << "hello boy ***************************************** bb";
       const auto outputs = FetchBackendOutputByFrontOutput(switch_output, call_nodes, switch_nodes);
-      MS_LOG(ERROR) << "hello boy ***************************************** bb";
       backend_outputs.insert(backend_outputs.end(), outputs.begin(), outputs.end());
-      MS_LOG(ERROR) << "hello boy ***************************************** bb";
     }
-    MS_LOG(ERROR) << "hello boy ***************************************** bb";
   } else if (IsCallNode(front_output)) {
-    MS_LOG(ERROR) << "hello boy ***************************************** bb";
     const auto &call_outputs = FetchOutputByCallNode(front_output, call_nodes, switch_nodes);
-    MS_LOG(ERROR) << "hello boy ***************************************** bb";
     for (const auto &call_output : call_outputs) {
-      MS_LOG(ERROR) << "hello boy ***************************************** bb";
       const auto outputs = FetchBackendOutputByFrontOutput(call_output, call_nodes, switch_nodes);
-      MS_LOG(ERROR) << "hello boy ***************************************** bb";
       backend_outputs.insert(backend_outputs.end(), outputs.begin(), outputs.end());
-      MS_LOG(ERROR) << "hello boy ***************************************** bb";
     }
   } else if (front_output->isa<CNode>()) {
     const auto iter = front_to_backend_kernels_.find(front_output);
@@ -789,38 +778,26 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchOutputByCallNode(const AnfNodePt
   }
   call_nodes->emplace_back(call_node);
 
-  MS_LOG(ERROR) << "hello boy ***************************************** cc";
   const auto func_graphs = FetchFuncGraphbyCallNode(call_node->cast<CNodePtr>());
-  MS_LOG(ERROR) << "hello boy ***************************************** cc";
 
   for (const auto func_graph : func_graphs) {
-    MS_LOG(ERROR) << "hello boy ***************************************** cc";
     if (func_graph->output()->isa<ValueNode>()) {
       outputs.push_back(func_graph->output());
     } else {
-      MS_LOG(ERROR) << "hello boy ***************************************** cc";
       std::vector<AnfNodePtr> sub_call_nodes;
       const std::vector<AnfNodePtr> graph_outputs = FetchFuncGraphOutput(func_graph, &sub_call_nodes);
-      MS_LOG(ERROR) << "hello boy ***************************************** cc";
       for (const auto &graph_output : graph_outputs) {
-        MS_LOG(ERROR) << "hello boy ***************************************** cc";
         if (graph_output->isa<Parameter>()) {
           outputs.push_back(graph_output);
         } else if (AnfAlgo::CheckPrimitiveType(graph_output, prim::kPrimSwitch)) {
-          MS_LOG(ERROR) << "hello boy ***************************************** cc";
           const auto &switch_outputs = FetchInputNodeFromSwitchNode(graph_output, call_nodes, switch_nodes);
-          MS_LOG(ERROR) << "hello boy ***************************************** cc";
           outputs.insert(outputs.end(), switch_outputs.begin(), switch_outputs.end());
-          MS_LOG(ERROR) << "hello boy ***************************************** cc";
         } else if (graph_output->isa<CNode>()) {
           outputs.emplace_back(graph_output);
         }
       }
-      MS_LOG(ERROR) << "hello boy ***************************************** cc";
     }
-    MS_LOG(ERROR) << "hello boy ***************************************** cc";
   }
-  MS_LOG(ERROR) << "hello boy ***************************************** cc";
 
   return outputs;
 }
@@ -828,7 +805,6 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchOutputByCallNode(const AnfNodePt
 std::vector<AnfNodePtr> ControlNodeParser::FetchInputNodeFromSwitchNode(const AnfNodePtr &switch_node,
                                                                         std::vector<AnfNodePtr> *call_nodes,
                                                                         std::vector<AnfNodePtr> *switch_nodes) {
-  MS_LOG(ERROR) << "hello boy ***************************************** cc";
 
   std::vector<AnfNodePtr> outputs;
   if (find(switch_nodes->begin(), switch_nodes->end(), switch_node) != switch_nodes->end()) {
@@ -836,34 +812,23 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchInputNodeFromSwitchNode(const An
   }
   switch_nodes->emplace_back(switch_node);
 
-  MS_LOG(ERROR) << "hello boy ***************************************** cc";
   if (!switch_node->isa<CNode>()) {
     MS_LOG(EXCEPTION) << "Invalid switch node:" << AnfAlgo::GetNodeDebugString(switch_node);
   }
-  MS_LOG(ERROR) << "hello boy ***************************************** cc";
   const auto &inputs = switch_node->cast<CNodePtr>()->inputs();
-  MS_LOG(ERROR) << "hello boy ***************************************** cc";
   if (inputs.size() != kSwitchInputNum) {
     MS_LOG(EXCEPTION) << "Invalid switch node:" << AnfAlgo::GetNodeDebugString(switch_node);
   }
 
-  MS_LOG(ERROR) << "hello boy ***************************************** cc";
   for (size_t i = kSwitchTrueBranchPos; i < kSwitchInputNum; ++i) {
-    MS_LOG(ERROR) << "hello boy ***************************************** cc";
     if (AnfAlgo::CheckPrimitiveType(inputs[i], prim::kPrimPartial)) {
       continue;
     }
-    MS_LOG(ERROR) << "hello boy ***************************************** cc";
     if (IsCallNode(inputs[i])) {
-      MS_LOG(ERROR) << "hello boy ***************************************** cc";
       const auto &call_outputs = FetchOutputByCallNode(inputs[i], call_nodes, switch_nodes);
-      MS_LOG(ERROR) << "hello boy ***************************************** cc";
       outputs.insert(outputs.end(), call_outputs.begin(), call_outputs.end());
-      MS_LOG(ERROR) << "hello boy ***************************************** cc";
     }
-    MS_LOG(ERROR) << "hello boy ***************************************** cc";
   }
-  MS_LOG(ERROR) << "hello boy ***************************************** cc";
 
   return outputs;
 }
