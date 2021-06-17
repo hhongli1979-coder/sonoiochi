@@ -13,10 +13,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-echo "=============================================================================================================="
+echo "====================================================================================================================="
 echo "Please run the train as: "
 echo "python train.py device_target device_id dataset_size train_data_dir"
 echo "for example: python train.py --device_target Ascend --device_id 0 --dataset_size 400 --train_data_dir ./facades/train"
-echo "================================================================================================================="
+echo "====================================================================================================================="
 
 python train.py --device_target Ascend --device_id 0 --dataset_size 400 --train_data_dir ./facades/train

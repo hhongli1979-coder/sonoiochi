@@ -13,10 +13,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-echo "=============================================================================================================="
+echo "======================================================================================================================================="
 echo "Please run the eval as: "
 echo "python eval.py device_target device_id val_data_dir ckpt"
 echo "for example: python eval.py --device_target Ascend --device_id 0 --val_data_dir ./facades/test --ckpt ./results/ckpt/Generator_200.ckpt"
-echo "================================================================================================================="
+echo "======================================================================================================================================="
 
-python python eval.py --device_target Ascend --device_id 0 --val_data_dir ./facades/test --ckpt ./results/ckpt/Generator_200.ckpt"
+python python eval.py --device_target Ascend --device_id 0 --val_data_dir ./facades/test --ckpt ./results/ckpt/Generator_200.ckpt
