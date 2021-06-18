@@ -325,6 +325,8 @@ void KernelActor::SendOutput(OpContext<DeviceTensor> *context) const {
   // Send graph output result.
   for (const auto &result_arrow : output_result_arrows_) {
     MS_EXCEPTION_IF_NULL(result_arrow);
+    MS_LOG(ERROR) << "hello boy ********************************************* kernel actor:" << GetAID()
+                  << " send result num:" << result_arrow->to_input_index_;
     Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, kernel_, result_arrow->from_output_index_,
           result_arrow->to_input_index_, context);
   }
