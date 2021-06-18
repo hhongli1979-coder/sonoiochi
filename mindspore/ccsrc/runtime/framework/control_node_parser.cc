@@ -688,12 +688,18 @@ void ControlNodeParser::FetchFrontToBackendParameterMap(const std::vector<Kernel
   }
 
   // Fetch the mapping relationship between front parameters and backend parameters in the control nodes. First
-  // fetch the mapping relationship of the frontparameter. When the input of the call node or the partial node
+  // fetch the mapping relationship of the front parameter. When the input of the call node or the partial node
   // is a parameter node, it means that the parameter is directly transmitted. If a parameter does not have a
   // corresponding backend node, then recursively find whether the front parameter corresponding to the parameter
   // has one.
   std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> front_to_front_parameter;
   FetchFrontToFrontParameterMap(control_nodes, &front_to_front_parameter);
+  for (const auto pair : front_to_front_parameter) {
+    for (const auto front : pair.second) {
+      MS_LOG(ERROR) << "hello boy ************************************** from:"
+                    << AnfAlgo::GetNodeDebugString(pair.first) << " to" << AnfAlgo::GetNodeDebugString(front);
+    }
+  }
 
   for (const auto &front_pair : front_to_front_parameter) {
     std::set<AnfNodePtr> invalid_node;
