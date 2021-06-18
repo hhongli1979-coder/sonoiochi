@@ -194,6 +194,7 @@ void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
 
   for (const auto &device_tensor_store_key : device_tensor_store_keys_) {
     const auto &device_context = device_contexts_[device_tensor_store_key.first];
+    MS_EXCEPTION_IF_NULL(device_context);
     auto device_tensor =
       DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second, device_context->GetDeviceAddressType());
     if (device_tensor == nullptr) {
