@@ -2026,7 +2026,7 @@ void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> 
         const auto &gather_actor = FetchActor(actor_name);
         if (gather_actor != nullptr) {
           switch_actor->output_branch_control_arrows_[i].emplace_back(gather_actor->GetAID());
-          gather_actor->input_op_controls_++;
+          gather_actor->input_controls_num_++;
           MS_LOG(ERROR) << "hello boy ***************************************** link control arrow from:"
                         << switch_actor->GetAID() << " to:" << gather_actor->GetAID();
         }
