@@ -745,6 +745,9 @@ void ControlNodeParser::FetchFuncGraphToParameterMap(const std::vector<AnfNodePt
       for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
         if (CheckValidFuncGraphInput(inputs[i])) {
           parameters.emplace_back(inputs[i]);
+        } else {
+          MS_LOG(ERROR) << "hello boy ************************************* skip monad or weight node:"<<
+            AnfAlgo::GetNodeDebugString(inputs[i]);
         }
       }
       func_graph_to_parameters_[func_graph].emplace_back(parameters);
