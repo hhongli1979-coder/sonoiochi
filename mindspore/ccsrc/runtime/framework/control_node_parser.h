@@ -90,7 +90,7 @@ class ControlNodeParser {
   // value nodes will not enter the kernel graph, so these nodes need to be saved separately, and space is allocated for
   // them separately during initialization.
   // The interface is initialized by finding the backend node in the kernel graph that the front node finally sends to.
-  void FetchFrontValueNode(const std::vector<KernelGraphPtr> &graphs,
+  void FetchFrontValueNode(const std::vector<AnfNodePtr> &control_nodes, const std::vector<KernelGraphPtr> &graphs,
                            const std::vector<DeviceContext *> &device_contexts);
 
   // Find all value nodes in the switch recursively.

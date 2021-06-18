@@ -313,13 +313,13 @@ std::vector<AnfNodePtr> FetchFuncGraphOutput(const FuncGraphPtr &func_graph, std
   return outputs;
 }
 
-std::pair<AnfNodePtr, DeviceContext *> ControlNodeParser::FetchBackendNodeByFrontNode(
-  const AnfNodePtr &front_node, const std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> &front_to_front_parameter,
-  const std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>> &front_to_backend_parameter,
-  std::set<AnfNodePtr> *invalid_node) {
+std::pair<AnfNodePtr, DeviceContext*> ControlNodeParser::FetchBackendNodeByFrontNode(
+  const AnfNodePtr& front_node, const std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>>& front_to_front_parameter,
+  const std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext*>>& front_to_backend_parameter,
+  std::set<AnfNodePtr>* invalid_node) {
   // Check whether the front_node has been looked for.
   if ((*invalid_node).find(front_node) != (*invalid_node).end()) {
-    return std::pair<AnfNodePtr, DeviceContext *>();
+    return std::pair<AnfNodePtr, DeviceContext*>();
   }
   (*invalid_node).insert(front_node);
 
@@ -328,29 +328,29 @@ std::pair<AnfNodePtr, DeviceContext *> ControlNodeParser::FetchBackendNodeByFron
     return front_to_backend_iter->second;
   }
 
-  const auto &front_to_front_iter = front_to_front_parameter.find(front_node);
+  const auto& front_to_front_iter = front_to_front_parameter.find(front_node);
   if (front_to_front_iter == front_to_front_parameter.end()) {
-    return std::pair<AnfNodePtr, DeviceContext *>();
+    return std::pair<AnfNodePtr, DeviceContext*>();
   }
-  for (const auto &next_node : front_to_front_iter->second) {
+  for (const auto& next_node : front_to_front_iter->second) {
     auto banckend_node =
       FetchBackendNodeByFrontNode(next_node, front_to_front_parameter, front_to_backend_parameter, invalid_node);
     if (banckend_node.first != nullptr) {
       return banckend_node;
     }
   }
-  return std::pair<AnfNodePtr, DeviceContext *>();
+  return std::pair<AnfNodePtr, DeviceContext*>();
 }
 
-void ControlNodeParser::Parse(const std::vector<AnfNodePtr> &control_nodes, const std::vector<KernelGraphPtr> &graphs,
-                              const std::vector<DeviceContext *> &device_contexts, const FuncGraphPtr &root_graph) {
+void ControlNodeParser::Parse(const std::vector<AnfNodePtr>& control_nodes, const std::vector<KernelGraphPtr>& graphs,
+  const std::vector<DeviceContext*>& device_contexts, const FuncGraphPtr& root_graph) {
   FetchFrontToBackendParameterMap(graphs, device_contexts, control_nodes);
 
   FetchFuncGraphToParameterMap(control_nodes);
 
   FetchHostParameterToWeightMap(control_nodes);
 
-  FetchFrontValueNode(graphs, device_contexts);
+  FetchFrontValueNode(control_nodes, graphs, device_contexts);
 
   FetchFrontToBackendKernel(graphs, device_contexts);
 
@@ -360,37 +360,39 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr> &control_nodes, cons
   front_output_nodes_ = FetchAllBranchOutputs(root_graph);
 }
 
-void ControlNodeParser::FetchValueNodeInSwitchNode(const AnfNodePtr &switch_node,
-                                                   std::vector<AnfNodePtr> *value_nodes) {
-  const auto &cnode = switch_node->cast<CNodePtr>();
-  const auto &inputs = cnode->inputs();
+void ControlNodeParser::FetchValueNodeInSwitchNode(const AnfNodePtr& switch_node,
+  std::vector<AnfNodePtr>* value_nodes) {
+  const auto& cnode = switch_node->cast<CNodePtr>();
+  const auto& inputs = cnode->inputs();
   if (inputs.size() != kSwitchInputNum) {
     MS_LOG(EXCEPTION) << "Invalid switch node input num:" << inputs.size();
   }
 
-  for (const auto &input : inputs) {
+  for (const auto& input : inputs) {
     if (input->isa<ValueNode>()) {
-      const auto &node_value = input->cast<ValueNodePtr>()->value();
+      const auto& node_value = input->cast<ValueNodePtr>()->value();
       if (node_value->isa<tensor::Tensor>()) {
         (*value_nodes).emplace_back(input);
       }
-    } else if (IsCallNode(input)) {
+    }
+    else if (IsCallNode(input)) {
       // If input is a call not, should check the switch node in its input.
-      const auto &call_node = input->cast<CNodePtr>();
-      const auto &call_inputs = call_node->inputs();
+      const auto& call_node = input->cast<CNodePtr>();
+      const auto& call_inputs = call_node->inputs();
       if (call_inputs.empty() || (!AnfAlgo::CheckPrimitiveType(call_inputs[0], prim::kPrimSwitch))) {
         continue;
       }
       FetchValueNodeInSwitchNode(call_inputs[0], value_nodes);
-    } else if (AnfAlgo::CheckPrimitiveType(input, prim::kPrimPartial)) {
-      const auto &partial_node = input->cast<CNodePtr>();
-      const auto &partial_inputs = partial_node->inputs();
+    }
+    else if (AnfAlgo::CheckPrimitiveType(input, prim::kPrimPartial)) {
+      const auto& partial_node = input->cast<CNodePtr>();
+      const auto& partial_inputs = partial_node->inputs();
       if (partial_inputs.size() <= kPartialFuncGraphPos) {
         MS_LOG(EXCEPTION) << "Invalid partial node input num:" << partial_inputs.size();
       }
 
       // if input is a partial node, get the value node in its funcgraph.
-      const auto &func_graph = GetValueNode<FuncGraphPtr>(partial_inputs[kPartialFuncGraphPos]);
+      const auto& func_graph = GetValueNode<FuncGraphPtr>(partial_inputs[kPartialFuncGraphPos]);
       if (func_graph->output()->isa<ValueNode>()) {
         (*value_nodes).emplace_back(func_graph->output());
       }
@@ -398,8 +400,36 @@ void ControlNodeParser::FetchValueNodeInSwitchNode(const AnfNodePtr &switch_node
   }
 }
 
-void ControlNodeParser::FetchFrontValueNode(const std::vector<KernelGraphPtr> &graphs,
-                                            const std::vector<DeviceContext *> &device_contexts) {
+void ControlNodeParser::FetchFrontValueNode(const std::vector<AnfNodePtr>& control_nodes,
+  const std::vector<KernelGraphPtr>& graphs,
+  const std::vector<DeviceContext*>& device_contexts) {
+  for (const auto& control_node : control_nodes) {
+    CNodePtr cnode = control_node->cast<CNodePtr>();
+    auto inputs = cnode->inputs();
+    if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
+      auto func_graph = GetValueNode<FuncGraphPtr>(inputs[0]);
+      const auto parameters = func_graph->parameters();
+      if (parameters.size() != inputs.size() - kCallInputStartPos) {
+        MS_LOG(EXCEPTION) << "Invalid parameters num, need:" << parameters.size()
+          << " has:" << inputs.size() - kCallInputStartPos;
+      }
+      for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
+        if (inputs[i]->isa<ValueNode>) {
+          if (front_to_backend_parameters_.find(parameters[i - kCallInputStartPos]) ==
+              front_to_backend_parameters_.end()) {
+            MS_LOG(EXCEPTION) << "Cannot find backend parameter for front parameter:"
+                              << AnfAlgo::GetNodeDebugString(parameters[i - kCallInputStartPos]);
+          }
+          MS_LOG(ERROR) << "hello boy *********************************** create device tensor for value node:"
+                        << AnfAlgo::GetNodeDebugString(inputs[i]);
+          CreateDeviceTensorForValueNode(inputs[i], front_to_backend_parameters_[parameters[i - kCallInputStartPos]],
+                                         device_contexts[0]);
+          front_value_nodes_.push_back({value_node, device_contexts[index]});
+        }
+      }
+    }
+  }
+
   for (size_t index = 0; index < graphs.size(); ++index) {
     const auto &graph = graphs[index];
     MS_EXCEPTION_IF_NULL(graph);
