@@ -1726,6 +1726,8 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
   LinkControlArrowForGatherActor(&(actor_set->gather_actors_), actor_set->loop_count_actor_.get(),
                                  graph_compiler_info.graphs_);
 
+  LinkControlArrowForSwitchActor(&(actor_set->switch_actors_));
+
   LinkOutputResultArrowForGatherActor(graph_compiler_info, actor_set);
 
   LinkOutputResultArrowForSwitchActor(graph_compiler_info, actor_set);
