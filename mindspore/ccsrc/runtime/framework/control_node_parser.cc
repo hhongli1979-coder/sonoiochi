@@ -422,9 +422,10 @@ void ControlNodeParser::FetchFrontValueNode(const std::vector<AnfNodePtr>& contr
           }
           MS_LOG(ERROR) << "hello boy *********************************** create device tensor for value node:"
                         << AnfAlgo::GetNodeDebugString(inputs[i]);
-          CreateDeviceTensorForValueNode(inputs[i], front_to_backend_parameters_[parameters[i - kCallInputStartPos]],
-                                         device_contexts[0]);
-          front_value_nodes_.push_back({inputs[i], device_contexts[0]});
+          const auto &backend_node = front_to_backend_parameters_[parameters[i - kCallInputStartPos]].first;
+          const auto &device_context = front_to_backend_parameters_[parameters[i - kCallInputStartPos]].second;
+          CreateDeviceTensorForValueNode(inputs[i], backend_node, device_context);
+          front_value_nodes_.push_back({inputs[i], device_context});
         }
       }
     }
