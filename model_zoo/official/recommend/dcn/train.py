@@ -51,15 +51,14 @@ def test_train(configure):
             init()
         elif configure.device_target == "GPU":
             context.set_context(device_target=configure.device_target)
-            init()
+            init("nccl")
 
         configure.group_size = get_group_size()
         device_num = configure.group_size
-        context.reset_auto_parallel_context()
-        context.set_auto_parallel_context(device_num=device_num, parallel_mode=ParallelMode.DATA_PARALLEL,
-                                          gradients_mean=True)
+        #context.reset_auto_parallel_context()
+        context.set_context(mode=context.GRAPH_MODE)
     else:
-        context.set_context(device_target=configure.device_target, device_id=configure.device_id)
+        context.set_context(mode=context.GRAPH_MODE, device_target=configure.device_target, device_id=configure.device_id)
 
     data_path = configure.data_path
     batch_size = configure.batch_size
@@ -92,7 +91,7 @@ def test_train(configure):
     
     callback = LossCallBack(config=configure)
     ckptconfig = CheckpointConfig(save_checkpoint_steps=ds_train.get_dataset_size(),
-                                  keep_checkpoint_max=10)
+                                  keep_checkpoint_max=5)
     ckpoint_cb = ModelCheckpoint(prefix='deepcross_train', directory=configure.ckpt_path, config=ckptconfig)
     model.train(epochs, ds_train, callbacks=[TimeMonitor(ds_train.get_dataset_size()), callback, ckpoint_cb])
 
