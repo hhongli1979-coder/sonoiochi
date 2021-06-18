@@ -164,6 +164,9 @@ struct CallSite {
   // Parameter for return value.
   AnfNodePtr out_param = nullptr;
 
+  // Temporary Parameter for multi-calls return value.
+  AnfNodePtr temp_param = nullptr;
+
   // Label id for return.
   uint32_t return_label = kNoLabel;
 
@@ -553,8 +556,13 @@ class CallInfoFinder {
         const ShapeVector shape = {1};
         auto abs = std::make_shared<abstract::AbstractTensor>(kInt32, shape);
         call_info.label_param = context_.CreateParameter(abs);
+        auto &first_call_site = call_info.return_points.front().call_site;
         // Add label index for the first call site.
-        call_info.return_points.front().call_site->label_indexes.emplace(call_info.label_param, 0);
+        first_call_site->label_indexes.emplace(call_info.label_param, 0);
+        // Add temp_param for the first call site.
+        if (first_call_site->temp_param == nullptr) {
+          first_call_site->temp_param = context_.GetTempParameter(callee->output()->abstract());
+        }
         // Judge the last call_site whether is loop, set recursive attr if yes.
         if (!call_info.call_sites.empty() && call_info.call_sites.back().disable_tail) {
           SearchRecursiveCall(callee, &call_info.call_sites.back());
@@ -563,6 +571,9 @@ class CallInfoFinder {
       // Add label index for the current call site.
       auto label_index = static_cast<uint32_t>(call_info.return_points.size() - 1);
       call_site->label_indexes.emplace(call_info.label_param, label_index);
+      if (call_site->temp_param == nullptr) {
+        call_site->temp_param = context_.GetTempParameter(callee->output()->abstract());
+      }
     }
   }
 
@@ -966,7 +977,8 @@ class AscendAutoMonadConverter {
       } else {
         // For multi-return call, assign result from temp parameter to
         // output parameter, this prevent result be overwritten by next call.
-        auto tmp_param = context_.GetTempParameter(output->abstract());
+        auto tmp_param = call_site->temp_param;
+        MS_EXCEPTION_IF_NULL(tmp_param);
         output = AssignAll(output, tmp_param, false, false, true);
         monad_ = UpdateState(GetMonad(), output);
       }
