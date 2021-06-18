@@ -32,7 +32,6 @@ from mindspore.ops import operations as P
 grad_by_list = C.GradOperation(get_by_list=True)
 grad_all = C.GradOperation(get_all=True)
 
-
 def test_while_grad():
     class MyWhileNet(nn.Cell):
         def __init__(self):
