@@ -1691,7 +1691,8 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
                         << (gather_actor->device_contexts_[i - kCallInputStartPos - persist_input_num] == nullptr
                               ? "true"
                               : "false");
-        } else if(inputs[i]->isa<Parameter>() && AnfAlgo::IsParameterWeight(inputs[i]->cast<ParameterPtr>())){
+        } else if ((inputs[i]->isa<Parameter>() && AnfAlgo::IsParameterWeight(inputs[i]->cast<ParameterPtr>())) ||
+                   AnfAlgo::CheckPrimitiveType(inputs[i], prim::kPrimUpdateState)) {
           persist_input_num++;
         } else {
           MS_LOG(ERROR) << "hello boy ******************************** call LinkDataArrowByControlNode";
