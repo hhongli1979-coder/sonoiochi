@@ -404,7 +404,7 @@ void ControlNodeParser::FetchValueNodeInSwitchNode(const AnfNodePtr& switch_node
 DeviceContext* ControlNodeParser::GetFrontValueNodeDeviceContext(const AnfNodePtr& value_node) { 
   for (const auto front_node_with_context : front_value_nodes_) {
     if (front_node_with_context.first == value_node) {
-      return front_node_with_context;
+      return front_node_with_context.second;
     }
   }
   return nullptr;

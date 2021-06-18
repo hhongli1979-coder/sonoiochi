@@ -193,17 +193,18 @@ void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   }
 
   for (const auto &device_tensor_store_key : device_tensor_store_keys_) {
-    auto device_tensor = DeviceTensorStore::GetInstance().Fetch(
-      device_tensor_store_key.second, device_contexts_[device_tensor_store_key->first]->GetDeviceAddressType());
+    const auto &device_context = device_contexts_[device_tensor_store_key.first];
+    auto device_tensor =
+      DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second, device_context->GetDeviceAddressType());
     if (device_tensor == nullptr) {
       std::string error_info =
         GetAID().Name() + " get device tensor store failed: " + device_tensor_store_key.second->DebugString() +
-        ", device type:" + std::to_string(static_cast<int>(device_context_->GetDeviceAddressType()));
+        ", device type:" + std::to_string(static_cast<int>(device_context->GetDeviceAddressType()));
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
     input_device_tensors_[device_tensor_store_key.first] = device_tensor;
     MS_LOG(ERROR) << "hello boy ********************************************* gather actor:" << GetAID()
-                  << " get input total:" << input_nodes_.size() << " index:" << device_tensor_store_key.first;
+                  << " get input total:" << data_nodes_.size() << " index:" << device_tensor_store_key.first;
   }
 
   MS_LOG(ERROR) << "hello boy ************************************ print start";

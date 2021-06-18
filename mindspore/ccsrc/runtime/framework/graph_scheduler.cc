@@ -1681,7 +1681,7 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
             persist_input_num++;
             continue;
           }
-          gather_actor->device_tensor_store_keys_.push_back({i - kCallInputStartPos, inputs[i]});
+          gather_actor->device_tensor_store_keys_.push_back({i - kCallInputStartPos - persist_input_num, inputs[i]});
           gather_actor->device_contexts_[i] =
             graph_compiler_info.control_node_parser_->GetFrontValueNodeDeviceContext(inputs[i]);
         } else if(inputs[i]->isa<Parameter>() && AnfAlgo::IsParameterWeight(inputs[i]->cast<ParameterPtr>())){
