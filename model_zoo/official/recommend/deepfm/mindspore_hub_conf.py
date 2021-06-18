@@ -14,11 +14,13 @@
 # ============================================================================
 """hub config."""
 from src.deepfm import ModelBuilder
-from src.model_utils.config import config
+from src.config import ModelConfig, TrainConfig
 
 def create_network(name, *args, **kwargs):
     if name == 'deepfm':
-        model_builder = ModelBuilder(config, config)
+        model_config = ModelConfig()
+        train_config = TrainConfig()
+        model_builder = ModelBuilder(model_config, train_config)
         _, deepfm_eval_net = model_builder.get_train_eval_net()
         return deepfm_eval_net
     raise NotImplementedError(f"{name} is not implemented in the repo")
