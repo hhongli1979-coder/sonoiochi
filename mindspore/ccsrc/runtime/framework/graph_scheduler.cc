@@ -1698,7 +1698,7 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
                               ? "true"
                               : "false");
         } else if ((inputs[i]->isa<Parameter>() && AnfAlgo::IsParameterWeight(inputs[i]->cast<ParameterPtr>())) ||
-                   AnfAlgo::CheckPrimitiveType(inputs[i], prim::kPrimUpdateState)) {
+                   AnfAlgo::CheckPrimitiveType(inputs[i], prim::kPrimUpdateState) || HasAbstractMonad(inputs[i])) {
           persist_input_num++;
         } else {
           MS_LOG(ERROR) << "hello boy ******************************** call LinkDataArrowByControlNode";
