@@ -2300,6 +2300,7 @@ void AnfRuntimeAlgorithm::InferShape(const CNodePtr &node, std::map<uint32_t, te
       auto abs_i = abs->elements()[tuple_get_item_indexk];
       (void)args_spec_list.emplace_back(abs_i);
     } else if (cnode_input->isa<CNode>() && AnfAlgo::GetCNodeName(cnode_input) == prim::kPrimReshape->name()) {
+      // why this branch
       (void)args_spec_list.emplace_back(cnode_input->abstract());
     } else {
       (void)args_spec_list.emplace_back(real_input->abstract());

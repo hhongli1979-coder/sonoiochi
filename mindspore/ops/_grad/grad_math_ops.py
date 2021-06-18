@@ -27,8 +27,10 @@ from ..functional import broadcast_gradient_args, reduced_shape, tuple_div
 from .grad_base import bprop_getters
 from ..primitive import constexpr
 from ..composite.multitype_ops import _constexpr_utils as const_utils
-from ..operations._inner_ops import DynamicStitch
+from ..operations._inner_ops import DynamicBroadcastGradientArgs, DynamicReshape, DynamicBroadcastTo, DynamicStitch
+from .._utils.utils import is_shape_unknown
 from ...common import Tensor
+
 
 shape_op = P.Shape()
 dyn_shape_op = P.DynamicShape()
@@ -40,6 +42,23 @@ is_sub_class = P.IsSubClass()
 to_array = P.TupleToArray()
 real_div = P.RealDiv()
 
+
+def dyn_binop_grad_common(x, y, dx, dy):
+    """
+    Common grad definition for binary operations when the input is dynamic shape.
+
+    The function is usually used in backprop op to reduce additional dimensions created by broadcasting.
+    """
+    shape_of_x = dyn_shape_op(x)
+    shape_of_y = dyn_shape_op(y)
+    rx, ry = DynamicBroadcastGradientArgs()(shape_of_x, shape_of_y)
+    dx = reduce_sum(dx, rx)
+    dy = reduce_sum(dy, ry)
+    reduce_dx = DynamicReshape()(dx, shape_of_x)
+    reduce_dy = DynamicReshape()(dy, shape_of_y)
+    return reduce_dx, reduce_dy
+
+
 def binop_grad_common(x, y, dx, dy):
     """
     Common grad definition for binary operations.
@@ -48,6 +67,9 @@ def binop_grad_common(x, y, dx, dy):
     """
     shape_of_x = shape_op(x)
     shape_of_y = shape_op(y)
+    if is_shape_unknown(shape_of_x) or is_shape_unknown(shape_of_y):
+        return dyn_binop_grad_common(x, y, dx, dy)
+
     rx = broadcast_gradient_args(shape_of_x, shape_of_y)
     # if input shape is the same as dout shape, do not need to reduce
     reduce_dx = dx
@@ -86,16 +108,22 @@ def _dyn_reduced_shape(input_shape, axis):
                            [input_shape, P.Fill()(ms.int32, axis_shape, 1)])
 
 
+def _dyn_sum_grad(x, axis, dout):
+    """Grad definition for `Sum` operation."""
+    input_shape = dyn_shape_op(x)
+    output_shape_kept_dims = _dyn_reduced_shape(input_shape, axis)
+    grad = DynamicReshape()(dout, output_shape_kept_dims)
+    return DynamicBroadcastTo()(grad, input_shape)
+
+
 def _sum_grad(x, axis, dout):
     """Grad definition for `Sum` operation."""
     input_shape = shape_op(x)
-    if -1 in input_shape:
-        input_shape = dyn_shape_op(x)
-        output_shape_kept_dims = _dyn_reduced_shape(input_shape, axis)
-        tile_scaling = real_div(input_shape, output_shape_kept_dims)
-    else:
-        output_shape_kept_dims = reduced_shape(input_shape, axis)
-        tile_scaling = tuple_div(input_shape, output_shape_kept_dims)
+
+    if is_shape_unknown(input_shape):
+        return _dyn_sum_grad(x, axis, dout)
+    output_shape_kept_dims = reduced_shape(input_shape, axis)
+    tile_scaling = tuple_div(input_shape, output_shape_kept_dims)
     grad = reshape(dout, output_shape_kept_dims)
     return tile(grad, tile_scaling)
 

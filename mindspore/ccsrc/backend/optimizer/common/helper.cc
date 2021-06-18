@@ -365,6 +365,9 @@ void HideNopNode(session::KernelGraph *const graph) {
     } else {
       new_nodes.push_back(cnode);
     }
+    //if (is_dynamic_graph || !IsNopNode(cnode)) {
+    //  new_nodes.push_back(cnode);
+    //}
   }
   graph->set_execution_order(new_nodes);
   MS_LOG(INFO) << "nop node info (After Remove) size: " << graph->execution_order().size();
@@ -388,6 +391,9 @@ void RemoveNopNode(session::KernelGraph *const graph) {
         AnfAlgo::SetNodeAttr(kAttrSkipNopOpAddr, MakeValue(true), cnode);
         continue;
       }
+      //if (!is_dynamic_graph && IsNopNode(cnode)) {
+      //  continue;
+      //}
       // Replace the input which is nop node
       std::vector<AnfNodePtr> new_inputs;
       new_inputs.push_back(cnode->input(0));

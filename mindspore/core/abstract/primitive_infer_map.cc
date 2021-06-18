@@ -47,6 +47,7 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   const auto kStridedSlice = prim::kPrimStridedSlice->name();
   const auto kStridedSliceGrad = prim::kPrimStridedSliceGrad->name();
   const auto kReduceSum = prim::kPrimReduceSum->name();
+  const auto kTile = prim::kPrimTile->name();
   const auto kDynamicBroadcastTo = prim::kPrimDynamicBroadcastTo->name();
   const auto kUnsortedSegmentSum = prim::kPrimUnsortedSegmentSum->name();
   const auto kUnsortedSegmentMin = prim::kPrimUnsortedSegmentMin->name();
@@ -54,6 +55,7 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   const auto kGather = prim::kPrimGather->name();
   const auto kGatherV2 = prim::kPrimGatherV2->name();
   const auto kDynamicShape = prim::kPrimDynamicShape->name();
+  const auto kDynamicReshape = prim::kPrimDynamicReshape->name();
   const auto kRange = prim::kPrimRange->name();
 
   const auto kConv2DBackpropFilter = prim::kPrimConv2DBackpropFilter->name();
@@ -69,6 +71,7 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
                                                                               {kGather, {2}},
                                                                               {kGatherV2, {2}},
                                                                               {kDynamicShape, {0}},
+                                                                              {kDynamicReshape, {1}},
                                                                               {kRange, {0, 1, 2}},
                                                                               {kConv2DBackpropFilter, {2}},
                                                                               {kConv2DBackpropInput, {2}},
