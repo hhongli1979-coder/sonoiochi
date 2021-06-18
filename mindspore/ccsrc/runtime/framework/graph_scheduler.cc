@@ -1651,7 +1651,7 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ke
           auto real_to_actor = dynamic_cast<LoopCountActor *>(to_actor);
           real_to_actor->branch_id_to_input_controls_num_[kMainBranchID]++;
           MS_LOG(ERROR) << "hello boy ************************************** add copntrol num for main branch by actor:"
-                        << from_actor->GetAID();
+                        << kernel_actor->GetAID();
         } else {
           auto real_to_actor = dynamic_cast<KernelActor *>(to_actor);
           real_to_actor->input_controls_num_++;
