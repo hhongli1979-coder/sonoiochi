@@ -60,6 +60,8 @@ int ThreadPool::CreateThreads(size_t thread_num) {
 
 void ThreadPool::AsyncRunTask(Worker *worker) const {
   THREAD_RETURN_IF_NULL(worker);
+  static std::atomic_int id = 0;
+  pthread_setname_np(pthread_self(), ("KernelThread_" + std::to_string(id++)).c_str());
   while (alive_) {
     if (RunLocalKernelTask(worker)) {
       worker->spin = 0;
