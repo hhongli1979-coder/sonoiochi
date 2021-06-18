@@ -179,7 +179,8 @@ void SwitchActor::AddInput(const AnfNodePtr &node, const size_t branch) {
   }
 
   // Switch actor only receives parameter, updatestate node output is U, need to be skipped.
-  if (IsPersistentDeviceTensor(node) || AnfAlgo::CheckPrimitiveType(node, prim::kPrimUpdateState)|| (!HasAbstractMonad(node)) {
+  if (IsPersistentDeviceTensor(node) || AnfAlgo::CheckPrimitiveType(node, prim::kPrimUpdateState) ||
+      (!HasAbstractMonad(node))) {
     return;
   }
 
