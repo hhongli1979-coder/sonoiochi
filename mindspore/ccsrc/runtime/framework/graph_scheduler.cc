@@ -1309,6 +1309,8 @@ void GraphScheduler::LinkControlArrowForKernelActor(std::vector<KernelActorPtr> 
         auto to_aid = to_actor->GetAID();
         from_actor->output_control_arrows_.emplace_back(to_aid);
         to_actor->branch_id_to_input_controls_num_[kMainBranchID]++;
+        MS_LOG(ERROR) << "hello boy ************************************** add copntrol num for main branch by actor:"
+                      << from_actor->GetAID();
       }
     }
   }
@@ -1600,6 +1602,8 @@ void GraphScheduler::LinkOutputResultArrowForSwitchActor(const GraphCompilerInfo
       from_actor->output_branch_control_arrows_[i].emplace_back(loop_count_actor->GetAID());
     }
     loop_count_actor->branch_id_to_input_controls_num_[kMainBranchID]++;
+    MS_LOG(ERROR) << "hello boy ************************************** add copntrol num for main branch by actor:"
+                  << from_actor->GetAID();
   }
 }
 
@@ -1646,6 +1650,8 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ke
         if (output_contorl.Name().find("_LoopCountActor") != string::npos) {
           auto real_to_actor = dynamic_cast<LoopCountActor *>(to_actor);
           real_to_actor->branch_id_to_input_controls_num_[kMainBranchID]++;
+          MS_LOG(ERROR) << "hello boy ************************************** add copntrol num for main branch by actor:"
+                        << from_actor->GetAID();
         } else {
           auto real_to_actor = dynamic_cast<KernelActor *>(to_actor);
           real_to_actor->input_controls_num_++;
@@ -2013,6 +2019,8 @@ void GraphScheduler::LinkControlArrowForGatherActor(std::vector<GatherActorPtr> 
       auto to_aid = to_actor->GetAID();
       from_actor->output_control_arrows_.emplace_back(to_aid);
       to_actor->branch_id_to_input_controls_num_[kMainBranchID]++;
+      MS_LOG(ERROR) << "hello boy ************************************** add copntrol num for main branch by actor:"
+                    << from_actor->GetAID();
     }
   }
 }
