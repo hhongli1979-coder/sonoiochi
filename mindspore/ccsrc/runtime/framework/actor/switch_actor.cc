@@ -281,6 +281,7 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
   if (index >= output_branch_arrows_.size()) {
     MS_LOG(EXCEPTION) << "Switch actor invalid index:" << index;
   }
+  MS_LOG(ERROR) << "hello boy ******************************************** switch actor index:" << index;
 
   auto &output_branch_arrow = output_branch_arrows_[index];
   auto &output_data = output_data_[index];
@@ -321,6 +322,8 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
   // Send output control.
   auto source_aid = const_cast<AID *>(&GetAID());
   for (auto &output_control : output_branch_control_arrows_[index]) {
+    MS_LOG(ERROR) << "hello boy ****************************************** switch actor send control arrow to:"
+                  << output_control;
     Async(output_control, &OpActor::RunOpControl, source_aid, context);
   }
 }

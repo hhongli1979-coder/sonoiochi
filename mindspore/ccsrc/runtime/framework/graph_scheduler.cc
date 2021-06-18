@@ -2028,8 +2028,8 @@ void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> 
           const auto &gather_actor = dynamic_cast<GatherActor *>(actor);
           switch_actor->output_branch_control_arrows_[i].emplace_back(gather_actor->GetAID());
           gather_actor->input_controls_num_++;
-          MS_LOG(ERROR) << "hello boy ***************************************** link control arrow from:"
-                        << switch_actor->GetAID() << " to:" << gather_actor->GetAID();
+          MS_LOG(ERROR) << "hello boy ***************************************** link control arrow branch:" << i
+                        << " from:" << switch_actor->GetAID() << " to:" << gather_actor->GetAID();
         }
       }
     }
