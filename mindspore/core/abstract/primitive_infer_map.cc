@@ -38,6 +38,8 @@
 namespace mindspore {
 namespace abstract {
 std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
+  const auto kTile = prim::kPrimTile->name();
+  const auto kDynamicBroadcastTo = prim::kPrimDynamicBroadcastTo->name();
   const auto kUnsortedSegmentSum = prim::kPrimUnsortedSegmentSum->name();
   const auto kUnsortedSegmentMin = prim::kPrimUnsortedSegmentMin->name();
   const auto kUnsortedSegmentMax = prim::kPrimUnsortedSegmentMax->name();
@@ -47,7 +49,8 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   const auto kRange = prim::kPrimRange->name();
   static std::map<std::string, std::vector<int64_t>> dynamic_shape_depends = {
     {kUnsortedSegmentSum, {2}}, {kUnsortedSegmentMin, {2}}, {kUnsortedSegmentMax, {2}}, {kGather, {2}},
-    {kGatherV2, {2}},           {kDynamicShape, {0}},       {kRange, {0, 1, 2}},
+    {kGatherV2, {2}},           {kDynamicShape, {0}},       {kRange, {0, 1, 2}},        {kDynamicBroadcastTo, {1}},
+    {kTile, {1}},
   };
   MS_EXCEPTION_IF_NULL(cnode);
   if (cnode->inputs().empty()) {

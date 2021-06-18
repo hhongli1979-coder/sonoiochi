@@ -1961,13 +1961,7 @@ class Tile(PrimitiveWithInfer):
             return (True, base_tensor)
         return (False, None)
 
-    def __infer__(self, x, multiples):
-        multiples_v = multiples['value']
-        x_shp = x['shape']
-        validator.check_value_type("multiples", multiples_v, [tuple], self.name)
-        for i, multiple in enumerate(multiples_v):
-            validator.check_positive_int(multiple, "multiples[%d]" % i, self.name)
-        validator.check_value_type("x[\'dtype\']", x["dtype"], mstype.tensor_type, self.name)
+    def _cal(self, x_shp, multiples_v):
         len_sub = len(multiples_v) - len(x_shp)
         multiples_w = None
         if len_sub == 0:
@@ -1980,13 +1974,51 @@ class Tile(PrimitiveWithInfer):
             raise ValueError(f'For \'{self.name}\' the length of multiples can not be smaller than '
                              f'the length of dimension in input_x.')
         for i, a in enumerate(multiples_w):
+            if x_shp[i] == -1:
+                continue
             x_shp[i] *= a
+        return x_shp, multiples_w
+
+    def __infer__(self, x, multiples):
+        multiples_v = multiples['value']
+        x_shp = x['shape']
         value = None
-        if x['value'] is not None:
-            value = Tensor(np.tile(x['value'].asnumpy(), multiples_w))
-        return {'shape': x_shp,
-                'dtype': x['dtype'],
-                'value': value}
+        validator.check_value_type("x[\'dtype\']", x["dtype"], mstype.tensor_type, self.name)
+        if -1 in x_shp:
+            if multiples_v is None:
+                raise ValueError(f"For {self.name} axis with no value is not supported.")
+            # dynamic shape
+            validator.check_value_type("multiples", multiples_v, [tuple, mstype.tensor_type], self.name)
+            if isinstance(multiples_v['dtype'], mstype.tensor_type):
+                multiples_v = multiples_v.asnumpy().tolist()
+                for i, multiple in enumerate(multiples_v):
+                    validator.check_positive_int(multiple, "multiples[%d]" % i, self.name)
+            x_max_shape = x_shp
+            x_min_shape = x_shp
+            if -1 in x_shp:
+                if 'max_shape' not in x or 'min_shape' not in x:
+                    raise RuntimeError(f"For {self.name} input shape is dynamic, max and min shape must be contained.")
+                x_max_shape = x['max_shape']
+                x_min_shape = x['min_shape']
+            output_shape, _ = self._cal(x_shp, multiples_v)
+            max_shape, _ = self._cal(x_max_shape, multiples_v)
+            min_shape, _ = self._cal(x_min_shape, multiples_v)
+            return {'shape': output_shape,
+                    'max_shape': max_shape,
+                    'min_shape': min_shape,
+                    'dtype': x['dtype'],
+                    'value': value}
+        else:
+            # fixed shape
+            validator.check_value_type("multiples", multiples_v, [tuple], self.name)
+            for i, multiple in enumerate(multiples_v):
+                validator.check_positive_int(multiple, "multiples[%d]" % i, self.name)
+            output_shape, multiples_w = self._cal(x_shp, multiples_v)
+            if x['value'] is not None:
+                value = Tensor(np.tile(x['value'].asnumpy(), multiples_w))
+            return {'shape': output_shape,
+                    'dtype': x['dtype'],
+                    'value': value}
 
 
 class UnsortedSegmentSum(PrimitiveWithInfer):
