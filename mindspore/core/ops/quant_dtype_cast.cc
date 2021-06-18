@@ -35,7 +35,7 @@ AbstractBasePtr QuantDTypeCastInfer(const abstract::AnalysisEnginePtr &, const P
   const int64_t input_num = 1;
   const int64_t x_index = 0;
   CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, input_num, primitive->name());
-  auto input_type = CheckAndConvertUtils::GetInputTensorType(input_args, x_index, primitive->name());
+  auto input_type = CheckAndConvertUtils::GetTensorInputType(input_args, x_index, primitive->name());
   auto dst_type = TypeIdToType(TypeId(GetValue<int64_t>(primitive->GetAttr(kDstT))));
   MS_EXCEPTION_IF_NULL(dst_type);
   if (input_type != dst_type) {

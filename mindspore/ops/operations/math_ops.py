@@ -424,12 +424,12 @@ class _Reduce(PrimitiveWithInfer):
                     output_max_shape = max_v * np.ones_like(input_shp)
                     output_max_shape = output_max_shape.tolist()
             else:
-                out_shape = _infer_shape_reduce(input_shp, axis_v, self.keep_dims, self.name)
                 output_max_shape = _infer_shape_reduce(input_x['max_shape'], axis_v, self.keep_dims, self.name)
                 output_min_shape = _infer_shape_reduce(input_x['min_shape'], axis_v, self.keep_dims, self.name)
+                out_shape = _infer_shape_reduce(input_shp, axis_v, self.keep_dims, self.name)
         else:
             if axis_v is None:
-                raise ValueError(f"For {self.name}, axis could not be none.")
+                raise ValueError(f"For {self.name}, axis must be const, its value cannot be None.")
             out_shape = _infer_shape_reduce(input_shp, axis_v, self.keep_dims, self.name)
             output_max_shape = out_shape
             output_min_shape = out_shape

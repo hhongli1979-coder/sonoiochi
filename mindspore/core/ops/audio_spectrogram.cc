@@ -53,7 +53,7 @@ abstract::ShapePtr AudioSpectrogramInferShape(const PrimitivePtr &primitive,
 
 TypePtr AudioSpectrogramInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   const int64_t x_index = 0;
-  return CheckAndConvertUtils::GetInputTensorType(input_args, x_index, prim->name());
+  return CheckAndConvertUtils::GetTensorInputType(input_args, x_index, prim->name());
 }
 }  // namespace
 

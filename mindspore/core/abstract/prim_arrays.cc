@@ -1212,6 +1212,7 @@ AbstractBasePtr InferImplMaskedSelect(const AnalysisEnginePtr &, const Primitive
 AbstractBasePtr InferImplDynamicStitch(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const AbstractBasePtrList &args_spec_list) {
   MS_EXCEPTION_IF_NULL(primitive);
+  bool is_output_dynamic = false;
   auto prim_name = primitive->name();
   constexpr int64_t args_size = 2;
   (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(args_spec_list.size()), kEqual, args_size,
@@ -1224,6 +1225,31 @@ AbstractBasePtr InferImplDynamicStitch(const AnalysisEnginePtr &, const Primitiv
   auto input_tuple = args_spec_list[0]->cast<abstract::AbstractSequeuePtr>();
   MS_EXCEPTION_IF_NULL(input_tuple);
   auto indices = input_tuple->elements();
+  auto input_indice_size = input_tuple->size();
+  int fisrt_dim_size = 0;
+  for (size_t i = 0; i < input_indice_size; i++) {
+    auto indicei = indices[i]->cast<abstract::AbstractTensorPtr>();
+    MS_EXCEPTION_IF_NULL(indicei);
+    auto valuei = indicei->BuildValue();
+    if (!valuei->isa<tensor::Tensor>()) {
+      is_output_dynamic = true;
+      continue;
+    }
+    auto value_tensor = valuei->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(value_tensor);
+    auto value_size = value_tensor->DataSize();
+    auto value_data = reinterpret_cast<int *>(value_tensor->data_c());
+    MS_EXCEPTION_IF_NULL(value_data);
+    for (size_t j = 0; j < IntToSize(value_size); j++) {
+      auto valuej = *value_data + 1;
+      if (valuej < 0) {
+        MS_EXCEPTION(ValueError) << "indice value must >= 0.";
+      }
+      fisrt_dim_size = valuej > fisrt_dim_size ? valuej : fisrt_dim_size;
+      ++value_data;
+    }
+  }
+
   auto indices0 = indices[0]->cast<abstract::AbstractTensorPtr>();
   MS_EXCEPTION_IF_NULL(indices0);
   auto indices0_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(indices0->BuildShape())[kShape];
@@ -1253,7 +1279,12 @@ AbstractBasePtr InferImplDynamicStitch(const AnalysisEnginePtr &, const Primitiv
   std::set<TypePtr> valid_types = ops::common_valid_types;
   auto infer_type = CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim_name);
 
-  ShapeVector out_shape = {abstract::Shape::SHP_ANY};
+  ShapeVector out_shape;
+  if (is_output_dynamic) {
+    out_shape.push_back(abstract::Shape::SHP_ANY);
+  } else {
+    out_shape.push_back(static_cast<int64_t>(fisrt_dim_size));
+  }
   for (size_t i = indices0_shape.size(); i < data0_shape.size(); ++i) {
     out_shape.push_back(data0_shape[i]);
   }

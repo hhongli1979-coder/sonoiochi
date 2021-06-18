@@ -330,7 +330,7 @@ void HideNopNode(session::KernelGraph *const graph) {
   std::vector<CNodePtr> new_nodes;
   for (auto &cnode : execution_order) {
     MS_EXCEPTION_IF_NULL(cnode);
-    if (CheckNopNodeIsOutputNode(outputs, cnode, is_dynamic_graph)) {
+    if (is_dynamic_graph || !IsNopNode(cnode)) {
       new_nodes.push_back(cnode);
     }
   }
@@ -352,7 +352,7 @@ void RemoveNopNode(session::KernelGraph *const graph) {
     for (auto &cnode : graph->execution_order()) {
       MS_EXCEPTION_IF_NULL(cnode);
       // ignore nop node itself
-      if (!CheckNopNodeIsOutputNode(outputs, cnode, is_dynamic_graph)) {
+      if (!is_dynamic_graph && IsNopNode(cnode)) {
         continue;
       }
       // Replace the input which is nop node

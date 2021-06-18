@@ -225,7 +225,7 @@ abstract::ShapePtr StridedSliceInferShape(const PrimitivePtr &primitive,
 
 TypePtr StridedSliceInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   const int64_t x_index = 0;
-  return CheckAndConvertUtils::GetInputTensorType(input_args, x_index, primitive->name());
+  return CheckAndConvertUtils::GetTensorInputType(input_args, x_index, primitive->name());
 }
 }  // namespace
 

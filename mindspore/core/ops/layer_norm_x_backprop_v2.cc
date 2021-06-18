@@ -28,8 +28,8 @@ namespace {
 abstract::TupleShapePtr LayerNormXBackpropV2InferShape(const PrimitivePtr &primitive,
                                                        const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto x_shape = CheckAndConvertUtils::GetTensorInputShape(primitive->name(), input_args, 0);
-  auto res_for_gamma_shape = CheckAndConvertUtils::GetTensorInputShape(primitive->name(), input_args, 1);
+  auto x_shape = CheckAndConvertUtils::GetTensorInputShape(input_args, 0, primitive->name());
+  auto res_for_gamma_shape = CheckAndConvertUtils::GetTensorInputShape(input_args, 1, primitive->name());
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{x_shape, res_for_gamma_shape});
 }
 

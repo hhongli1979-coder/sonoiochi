@@ -32,8 +32,8 @@ constexpr size_t kStride4dSize = 4;
 
 void TransStrideTo4D(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
-  auto x_shape = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, kInputIndex);
-  auto dout_shape = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, kDoutIndex);
+  auto x_shape = CheckAndConvertUtils::GetTensorInputShape(input_args, kInputIndex, prim_name);
+  auto dout_shape = CheckAndConvertUtils::GetTensorInputShape(input_args, kDoutIndex, prim_name);
 
   if (!x_shape->IsDynamic() && !dout_shape->IsDynamic()) {
     return;
@@ -66,7 +66,7 @@ abstract::ShapePtr Conv2DBackpropFilterInferShape(const PrimitivePtr &primitive,
       out_shape = CheckAndConvertUtils::CheckTensorIntValue("filter size", filter_size_v, prim_name);
       ret_shape = std::make_shared<abstract::Shape>(out_shape);
     } else {
-      auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, kFilterSizeIdex);
+      auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape(input_args, kFilterSizeIdex, prim_name);
       MS_EXCEPTION_IF_NULL(shape_ptr);
       auto shape_shape = shape_ptr->shape();
       if (shape_shape.size() != 1) {

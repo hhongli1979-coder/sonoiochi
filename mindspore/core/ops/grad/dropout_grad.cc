@@ -52,7 +52,7 @@ AbstractBasePtr DropoutGradInfer(const abstract::AnalysisEnginePtr &, const Prim
   (void)CheckAndConvertUtils::CheckTensorTypeValid("mask", mask_type, {kTensorType}, op_name);
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
   auto out_type = CheckAndConvertUtils::CheckTensorTypeValid("x", dy_type, valid_types, op_name);
-  auto shape = CheckAndConvertUtils::GetTensorInputShape(op_name, input_args, dy_index);
+  auto shape = CheckAndConvertUtils::GetTensorInputShape(input_args, dy_index, op_name);
   return abstract::MakeAbstract(shape, out_type);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(DropoutGrad, prim::kPrimDropoutGrad, DropoutGradInfer, nullptr, true);
