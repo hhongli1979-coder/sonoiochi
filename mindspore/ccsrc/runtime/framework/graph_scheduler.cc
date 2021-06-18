@@ -1687,7 +1687,10 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
             graph_compiler_info.control_node_parser_->GetFrontValueNodeDeviceContext(inputs[i]);
           MS_LOG(ERROR) << "hello boy ******************************** set device context for actor:"
                         << gather_actor->GetAID() << " num:" << i - kCallInputStartPos - persist_input_num
-                        << "is empty:" << (gather_actor->device_contexts_[i] == nullptr ? "true" : "false");
+                        << "is empty:"
+                        << (gather_actor->device_contexts_[i - kCallInputStartPos - persist_input_num] == nullptr
+                              ? "true"
+                              : "false");
         } else if(inputs[i]->isa<Parameter>() && AnfAlgo::IsParameterWeight(inputs[i]->cast<ParameterPtr>())){
           persist_input_num++;
         } else {
