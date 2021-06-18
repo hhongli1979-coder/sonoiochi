@@ -2049,6 +2049,10 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
   // If there is only one branch output, set the branch id of the loop count to 0, no need to send the branch id.
   auto outputs = graph_compiler_info.control_node_parser_->front_output_nodes_;
   if (outputs.size() == 1) {
+    for (const auto &pair : loop_count_actor->branch_id_to_input_controls_num_) {
+      MS_LOG(ERROR) << "hello boy ******************************************** loop count control branch:" << pair.first
+                    << " num:" << pair.second;
+    }
     return;
   }
 
@@ -2090,8 +2094,11 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
       }
 
       if (graph_to_control_num.find(sub_func_graph) != graph_to_control_num.end()) {
+        MS_LOG(ERROR) << "hello boy ************************************** add copntrol num for func:"
+                      << sub_func_graph->ToString() << " by actor:" << kernel_actor->GetAID();
         graph_to_control_num[sub_func_graph]++;
       } else {
+        MS_LOG(ERROR) << "hello boy ************************************** add copntrol num for total";
         for (auto &pair : graph_to_control_num) {
           pair.second++;
         }
@@ -2122,6 +2129,8 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
     if (iter == graph_compiler_info.origin_outputs_order_.end()) {
       continue;
     }
+    MS_LOG(ERROR) << "hello boy ************************************** add copntrol numfor branch:"
+                  << iter->second.first << " by actor:" << from_actor->GetAID();
     loop_count_actor->branch_id_to_input_controls_num_[iter->second.first]++;
   }
   for (const auto &pair : loop_count_actor->branch_id_to_input_controls_num_) {
