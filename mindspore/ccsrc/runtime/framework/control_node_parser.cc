@@ -414,7 +414,7 @@ void ControlNodeParser::FetchFrontValueNode(const std::vector<AnfNodePtr>& contr
           << " has:" << inputs.size() - kCallInputStartPos;
       }
       for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
-        if (inputs[i]->isa<ValueNode>) {
+        if (inputs[i]->isa<ValueNode>()) {
           if (front_to_backend_parameters_.find(parameters[i - kCallInputStartPos]) ==
               front_to_backend_parameters_.end()) {
             MS_LOG(EXCEPTION) << "Cannot find backend parameter for front parameter:"
@@ -424,7 +424,7 @@ void ControlNodeParser::FetchFrontValueNode(const std::vector<AnfNodePtr>& contr
                         << AnfAlgo::GetNodeDebugString(inputs[i]);
           CreateDeviceTensorForValueNode(inputs[i], front_to_backend_parameters_[parameters[i - kCallInputStartPos]],
                                          device_contexts[0]);
-          front_value_nodes_.push_back({value_node, device_contexts[index]});
+          front_value_nodes_.push_back({inputs[i], device_contexts[0]});
         }
       }
     }
