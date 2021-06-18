@@ -2018,7 +2018,7 @@ void GraphScheduler::LinkControlArrowForGatherActor(std::vector<GatherActorPtr> 
 }
 
 void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> *switch_actors) {
-  for (auto &switch_actor : switch_actors) {
+  for (auto &switch_actor : (*switch_actors)) {
     for (size_t i = 0; i < switch_actor->output_branch_arrows_.size(); ++i) {
       const auto &arrows = switch_actor->output_branch_arrows_[i];
       if (arrows.empty() && switch_actor->branch_func_graph_[i] != nullptr) {
