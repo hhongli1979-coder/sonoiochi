@@ -2023,8 +2023,9 @@ void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> 
       const auto &arrows = switch_actor->output_branch_arrows_[i];
       if (arrows.empty() && switch_actor->branch_func_graph_[i] != nullptr) {
         const auto &actor_name = switch_actor->branch_func_graph_[i]->ToString();
-        const auto &gather_actor = FetchActor(actor_name);
+        const auto &actor = FetchActor(actor_name);
         if (gather_actor != nullptr) {
+          const auto &gather_actor = dynamic_cast<GatherActor *>(actor);
           switch_actor->output_branch_control_arrows_[i].emplace_back(gather_actor->GetAID());
           gather_actor->input_controls_num_++;
           MS_LOG(ERROR) << "hello boy ***************************************** link control arrow from:"
