@@ -77,6 +77,9 @@ class GatherActor : public OpActor<DeviceTensor> {
   // Parameters of sub funcgraph, which is the front node.
   std::vector<AnfNodePtr> data_nodes_;
 
+  // Pair<index, anfNode> points to the dependent device tensor store, anfNode is the key of the device tensor store.
+  std::vector<std::pair<size_t, AnfNode *>> device_tensor_store_keys_;
+
   // When the output is a parameter of the subgraph, the gather actor needs to send the anfnode to the output actor,
   // so all the nodes that may send the device tensor to gather actor are recorded. When the anfnode needs to be sent
   // to the output actor, the corresponding backend node will be found from the map.
