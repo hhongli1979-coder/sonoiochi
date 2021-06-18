@@ -41,7 +41,9 @@ class GatherActor : public OpActor<DeviceTensor> {
  public:
   GatherActor(const std::string &name, const std::vector<AnfNodePtr> &parameters, const AID loop_count_aid,
               const AID output_aid)
-      : OpActor(name), data_nodes_(parameters), loop_count_aid_(loop_count_aid), output_aid_(output_aid) {}
+      : OpActor(name), data_nodes_(parameters), loop_count_aid_(loop_count_aid), output_aid_(output_aid) {
+    device_contexts_.resize(parameters.size());
+  }
   ~GatherActor() override = default;
 
   // Get the index of the parameter, the data_node needs to be the front node.
@@ -76,7 +78,7 @@ class GatherActor : public OpActor<DeviceTensor> {
 
   // Parameters of sub funcgraph, which is the front node.
   std::vector<AnfNodePtr> data_nodes_;
-
+  std::vector<DeviceContext *> device_contexts_;
   // Pair<index, anfNode> points to the dependent device tensor store, anfNode is the key of the device tensor store.
   std::vector<std::pair<size_t, AnfNode *>> device_tensor_store_keys_;
 

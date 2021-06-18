@@ -193,8 +193,8 @@ void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   }
 
   for (const auto &device_tensor_store_key : device_tensor_store_keys_) {
-    auto device_tensor =
-      DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second, device_context_->GetDeviceAddressType());
+    auto device_tensor = DeviceTensorStore::GetInstance().Fetch(
+      device_tensor_store_key.second, device_contexts_[device_tensor_store_key->first]->GetDeviceAddressType());
     if (device_tensor == nullptr) {
       std::string error_info =
         GetAID().Name() + " get device tensor store failed: " + device_tensor_store_key.second->DebugString() +

@@ -83,6 +83,7 @@ class ControlNodeParser {
 
   std::vector<KernelWithIndex> FetchBackendInputNodes(const AnfNodePtr &front_output);
 
+  DeviceContext *GetFrontValueNodeDeviceContext(const AnfNodePtr &value_node);
  private:
   friend class GraphScheduler;
 

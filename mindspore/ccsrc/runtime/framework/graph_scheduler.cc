@@ -1671,9 +1671,25 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
       // Link the data arrow for the input of the call node.
       auto func_graph = GetValueNode<FuncGraphPtr>(inputs[0]);
       auto actor = actor_name_to_actor_[func_graph->ToString()];
+      size_t persist_input_num = 0;
       for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
-        MS_LOG(ERROR) << "hello boy ******************************** call LinkDataArrowByControlNode";
-        LinkDataArrowByControlNode(graph_compiler_info, inputs[i], actor, i - kCallInputStartPos);
+        MS_EXCEPTION_IF_NULL(actor);
+        auto gather_actor = dynamic_cast<GatherActor *>(actor);
+        if (inputs[i]->isa<ValueNode>()) {
+          const auto &node_value = inputs[i]->cast<ValueNodePtr>()->value();
+          if (!node_value->isa<tensor::Tensor>()) {
+            persist_input_num++;
+            continue;
+          }
+          gather_actor->device_tensor_store_keys_.push_back({i - kCallInputStartPos, inputs[i]});
+          gather_actor->device_contexts_[i] =
+            graph_compiler_info.control_node_parser_->GetFrontValueNodeDeviceContext(inputs[i]);
+        } else if(inputs[i]->isa<Parameter>() && AnfAlgo::IsParameterWeight(inputs[i]->cast<ParameterPtr>())){
+          persist_input_num++;
+        } else {
+          MS_LOG(ERROR) << "hello boy ******************************** call LinkDataArrowByControlNode";
+          LinkDataArrowByControlNode(graph_compiler_info, inputs[i], actor, i - kCallInputStartPos - persist_input_num);
+        }
       }
     } else if (inputs[0]->isa<CNode>()) {
       // Link switch inputs which is on the call node.

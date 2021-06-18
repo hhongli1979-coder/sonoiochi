@@ -400,6 +400,16 @@ void ControlNodeParser::FetchValueNodeInSwitchNode(const AnfNodePtr& switch_node
   }
 }
 
+
+DeviceContext* ControlNodeParser::GetFrontValueNodeDeviceContext(const AnfNodePtr& value_node) { 
+  for (const auto front_node_with_context : front_value_nodes_) {
+    if (front_node_with_context.first == value_node) {
+      return front_node_with_context;
+    }
+  }
+  return nullptr;
+}
+
 void ControlNodeParser::FetchFrontValueNode(const std::vector<AnfNodePtr>& control_nodes,
   const std::vector<KernelGraphPtr>& graphs,
   const std::vector<DeviceContext*>& device_contexts) {
@@ -415,6 +425,10 @@ void ControlNodeParser::FetchFrontValueNode(const std::vector<AnfNodePtr>& contr
       }
       for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
         if (inputs[i]->isa<ValueNode>()) {
+          const auto &node_value = inputs[i]->cast<ValueNodePtr>()->value();
+          if (!node_value->isa<tensor::Tensor>()) {
+            continue;
+          }
           if (front_to_backend_parameters_.find(parameters[i - kCallInputStartPos]) ==
               front_to_backend_parameters_.end()) {
             MS_LOG(EXCEPTION) << "Cannot find backend parameter for front parameter:"
