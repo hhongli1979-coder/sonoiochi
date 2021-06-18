@@ -72,8 +72,6 @@ class GatherActor : public OpActor<DeviceTensor> {
   // The device tensors for launch.
   std::vector<DeviceTensor *> input_device_tensors_;
 
-  DeviceContext *device_contexts_;
-
   std::vector<DataArrowPtr> output_result_arrows_;
 
   // Parameters of sub funcgraph, which is the front node.
