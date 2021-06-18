@@ -185,7 +185,7 @@ void GatherActor::SendOutput(OpContext<DeviceTensor> *context) const {
 
 void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
-
+  MS_LOG(ERROR) << "hello boy ******************************************** actor launch:" << GetAID();
   auto data_iter = input_op_datas_.find(context->sequential_num_);
   if (data_iter != input_op_datas_.end()) {
     for (auto &input_data : data_iter->second) {
