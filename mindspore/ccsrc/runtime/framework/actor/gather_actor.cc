@@ -63,6 +63,20 @@ void GatherActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTe
   }
 }
 
+void GatherActor::RunOpControl(AID *input_control, OpContext<DeviceTensor> *context) {
+  MS_EXCEPTION_IF_NULL(context);
+  auto &sequential_num = context->sequential_num_;
+  input_op_controls_[sequential_num].emplace_back(input_control);
+
+  // When all the inputs are collected, then allocate memory and callback launch.
+  if (CheckLaunchCondition(context)) {
+    // Infer kernel shape and update abstract info for dynamic shape kernel.
+    FetchInputDeviceTensor(context);
+    EraseInput(context);
+    SendOutput(context);
+  }
+}
+
 void GatherActor::FetchBackendInputNode(const FuncGraphPtr &func_graph,
                                         const std::vector<AnfNodePtr> &origin_parameters_order,
                                         const FrontToBackendNodeWithContext &front_to_backend_parameters,
@@ -248,6 +262,8 @@ void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
 
 bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
   MS_EXCEPTION_IF_NULL(context);
+  MS_LOG(ERROR) << "hello boy ************************************************ check gather launch cond, need data:"
+                << input_datas_num_ << " control:" << input_controls_num_;
   if (input_datas_num_ != 0) {
     auto data_iter = input_op_datas_.find(context->sequential_num_);
     if (data_iter == input_op_datas_.end()) {

@@ -49,8 +49,10 @@ class GatherActor : public OpActor<DeviceTensor> {
   // Get the index of the parameter, the data_node needs to be the front node.
   size_t FetchDataNodePosition(const AnfNodePtr &data_node) const;
 
-  // The kernel actor run when receive the input data.
+  // The gather actor run when receive the input data.
   void RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) override;
+  // The gather actor run when receive the input control.
+  void RunOpControl(AID *input_control, OpContext<DeviceTensor> *context) override;
 
   void Init() override;
 
