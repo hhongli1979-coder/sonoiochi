@@ -1672,6 +1672,7 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
       auto func_graph = GetValueNode<FuncGraphPtr>(inputs[0]);
       auto actor = actor_name_to_actor_[func_graph->ToString()];
       for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
+        MS_LOG(ERROR) << "hello boy ******************************** call LinkDataArrowByControlNode";
         LinkDataArrowByControlNode(graph_compiler_info, inputs[i], actor, i - kCallInputStartPos);
       }
     } else if (inputs[0]->isa<CNode>()) {
@@ -1690,6 +1691,7 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
       for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
         switch_actor->AddCommonInput(inputs[i]);
         auto pos = switch_actor->FetchDataNodePosition(inputs[i]);
+        MS_LOG(ERROR) << "hello boy ******************************** call LinkDataArrowByControlNode";
         LinkDataArrowByControlNode(graph_compiler_info, inputs[i], switch_actor, pos - kCallInputStartPos);
       }
     }
