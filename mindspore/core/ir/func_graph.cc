@@ -114,11 +114,10 @@ ParameterPtr FuncGraph::AddWeightParameter(const std::string &name) {
 }
 
 bool FuncGraph::has_flag(const std::string &key) {
-  auto iter = attrs_.find(key);
-  if (iter != attrs_.cend()) {
-    MS_EXCEPTION_IF_NULL(iter->second);
-    if (iter->second->isa<BoolImm>()) {
-      return GetValue<bool>(iter->second);
+  auto val = attrs_.get(key);
+  if (val != nullptr) {
+    if (val->isa<BoolImm>()) {
+      return GetValue<bool>(val);
     }
     MS_LOG(WARNING) << "key " << key << " is not a flag, please use has_attr function.";
   }
@@ -126,13 +125,11 @@ bool FuncGraph::has_flag(const std::string &key) {
 }
 
 bool FuncGraph::has_attr(const std::string &key) {
-  auto iter = attrs_.find(key);
-  return !(iter == attrs_.cend());
+  return (attrs_.get(key) != nullptr);
 }
 
 ValuePtr FuncGraph::get_attr(const std::string &key) {
-  auto iter = attrs_.find(key);
-  return iter == attrs_.cend() ? nullptr : iter->second;
+  return attrs_.get(key);
 }
 
 CNodePtr FuncGraph::NewCNode(const std::vector<AnfNodePtr> &inputs) {

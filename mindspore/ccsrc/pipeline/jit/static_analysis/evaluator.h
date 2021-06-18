@@ -34,7 +34,7 @@ namespace abstract {
 using EvaluatorCacheMgrPtr = std::shared_ptr<EvaluatorCacheMgr>;
 using EvaluatorAttrMap =
   std::unordered_map<AbstractBasePtrList, AttrValueMapPtr, AbstractBasePtrListHasher, AbstractBasePtrListEqual>;
-using EvaluatorAttrCache = SafetyCache<AbstractBasePtrList, AttrValueMapPtr, EvaluatorAttrMap>;
+using EvaluatorAttrCache = CriticalCache<AbstractBasePtrList, AttrValueMapPtr, EvaluatorAttrMap>;
 using EvaluatorAttrCachePtr = std::shared_ptr<EvaluatorAttrCache>;
 
 class Evaluator : public Base {

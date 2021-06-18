@@ -47,7 +47,7 @@ class KernelGraph : public FuncGraph {
     stream_distinction_label_ = kInvalidDistincLabel;
   }
 
-  KernelGraph(const KernelGraph &graph) : FuncGraph(graph) {
+  KernelGraph(const KernelGraph &graph) {
     inputs_ = graph.inputs_;
     child_graph_result_ = graph.child_graph_result_;
     execution_order_ = graph.execution_order_;

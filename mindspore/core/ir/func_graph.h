@@ -34,6 +34,7 @@
 #include "ir/manager.h"
 #include "utils/ordered_set.h"
 #include "utils/ordered_map.h"
+#include "utils/critical_cache.h"
 #include "base/base_ref.h"
 #include "base/effect_info.h"
 #include "ir/func_graph_cloner.h"
@@ -223,19 +224,19 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   void set_is_bprop(bool is_brop) { is_bprop_ = is_brop; }
   bool is_bprop() const { return is_bprop_; }
 
-  std::unordered_map<std::string, ValuePtr> &attrs() { return attrs_; }
-  void set_attrs(const std::unordered_map<std::string, ValuePtr> &attrs) {
+  CriticalCache<std::string, ValuePtr, std::unordered_map<std::string, ValuePtr>> &attrs() { return attrs_; }
+  void set_attrs(const CriticalCache<std::string, ValuePtr, std::unordered_map<std::string, ValuePtr>> &attrs) {
     for (auto &attr : attrs) {
-      attrs_[attr.first] = attr.second;
+      attrs_.set(attr.first, attr.second);
     }
   }
   bool has_flag(const std::string &key);
-  void set_flag(const std::string &key, bool flag) { attrs_[key] = MakeValue(flag); }
-  void erase_flag(const std::string &key) { (void)attrs_.erase(key); }
+  void set_flag(const std::string &key, bool flag) { attrs_.set(key, MakeValue(flag)); }
+  void erase_flag(const std::string &key) { attrs_.erase(key); }
 
   bool has_attr(const std::string &key);
   ValuePtr get_attr(const std::string &key);
-  void set_attr(const std::string &key, const ValuePtr &value) { attrs_[key] = value; }
+  void set_attr(const std::string &key, const ValuePtr &value) { attrs_.set(key, value); }
 
   std::unordered_map<std::string, FuncGraphTransform> &transforms() { return transforms_; }
   void set_transforms(const std::unordered_map<std::string, FuncGraphTransform> &transforms) {
@@ -352,7 +353,7 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   const std::vector<AnfNodePtr> &used_global_parameters() const { return used_global_parameters_; }
   void add_used_global_parameters(const AnfNodePtr &p) { used_global_parameters_.push_back(p); }
 
-  std::unordered_map<std::string, ValuePtr> attrs_;
+  CriticalCache<std::string, ValuePtr, std::unordered_map<std::string, ValuePtr>> attrs_;
   std::vector<BaseShapePtr> joined_shapes_;
   std::unordered_map<std::string, FuncGraphTransform> transforms_;
   // Parameter default value.

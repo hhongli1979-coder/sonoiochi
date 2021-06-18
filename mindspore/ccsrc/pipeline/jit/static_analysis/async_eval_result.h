@@ -16,10 +16,9 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PIPELINE_JIT_STATIC_ANALYSIS_MSRESULT_H_
-#define MINDSPORE_CCSRC_PIPELINE_JIT_STATIC_ANALYSIS_MSRESULT_H_
+#ifndef MINDSPORE_CCSRC_PIPELINE_JIT_STATIC_ANALYSIS_ASYNC_EVAL_RESULT_H_
+#define MINDSPORE_CCSRC_PIPELINE_JIT_STATIC_ANALYSIS_ASYNC_EVAL_RESULT_H_
 
-#include <iostream>
 #include <utility>
 #include <future>
 #include <thread>
@@ -31,67 +30,17 @@
 #include <list>
 #include <fstream>
 
+#include "mindspore/core/utils/critical_cache.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
 
 namespace mindspore {
 namespace abstract {
-template <typename KeyType, typename ValueType, typename CacheType>
-class SafetyCache {
- public:
-  using iterator = typename CacheType::iterator;
-  using const_iterator = typename CacheType::const_iterator;
-
-  ValueType get(const KeyType &key) {
-    std::lock_guard<std::mutex> lock(lock_);
-    auto it = cache_.find(key);
-    if (it != cache_.end()) {
-      return it->second;
-    }
-    return nullptr;
-  }
-
-  void set(const KeyType &key, const ValueType &data) {
-    std::lock_guard<std::mutex> lock(lock_);
-    cache_[key] = data;
-  }
-
-  void clear() {
-    std::lock_guard<std::mutex> lock(lock_);
-    cache_.clear();
-  }
-
-  size_t size() { return cache_.size(); }
-
-  bool empty() { return size() == 0; }
-
-  std::string dump() {
-    std::ostringstream buf;
-    for (auto &item : cache_) {
-      buf << "{" << item.first->ToString() << ":" << item.second->ToString() << "}" << std::endl;
-    }
-    return buf.str();
-  }
-
-  iterator begin() { return cache_.begin(); }
-  iterator end() { return cache_.end(); }
-
-  const_iterator begin() const { return cache_.cbegin(); }
-  const_iterator end() const { return cache_.cend(); }
-
-  const_iterator cbegin() const { return cache_.cbegin(); }
-  const_iterator cend() const { return cache_.cend(); }
-
- private:
-  std::mutex lock_;
-  CacheType cache_;
-};
-
 class AsyncEvalResult;
 using AsyncEvalResultPtr = std::shared_ptr<AsyncEvalResult>;
 
 using EvaluatorCacheMap =
   std::unordered_map<AbstractBasePtrList, EvalResultPtr, AbstractBasePtrListHasher, AbstractBasePtrListEqual>;
-using EvalResultCache = SafetyCache<AbstractBasePtrList, EvalResultPtr, EvaluatorCacheMap>;
+using EvalResultCache = CriticalCache<AbstractBasePtrList, EvalResultPtr, EvaluatorCacheMap>;
 
 class AsyncEvalResult {
  public:
@@ -137,11 +86,11 @@ class AnalysisResultCacheMgr {
   using AnalysisConfigAsyncResultMap =
     std::unordered_map<AnfNodeConfigPtr, AsyncEvalResultPtr, AnfNodeConfigHasher, AnfNodeConfigEqual>;
   using AnalysisConfigAsyncResultCache =
-    SafetyCache<AnfNodeConfigPtr, AsyncEvalResultPtr, AnalysisConfigAsyncResultMap>;
+    CriticalCache<AnfNodeConfigPtr, AsyncEvalResultPtr, AnalysisConfigAsyncResultMap>;
 
   using AnalysisConfigResultMap =
     std::unordered_map<AnfNodeConfigPtr, EvalResultPtr, AnfNodeConfigHasher, AnfNodeConfigEqual>;
-  using AnalysisConfigResultCache = SafetyCache<AnfNodeConfigPtr, EvalResultPtr, AnalysisConfigResultMap>;
+  using AnalysisConfigResultCache = CriticalCache<AnfNodeConfigPtr, EvalResultPtr, AnalysisConfigResultMap>;
 
   inline void SetValue(const AnfNodeConfigPtr &conf, const EvalResultPtr &arg) { cache_.set(conf, arg); }
   inline EvalResultPtr GetValue(const AnfNodeConfigPtr &conf) { return cache_.get(conf); }
@@ -177,4 +126,4 @@ inline std::string GetInferThread() { return std::string(" INFER:") + AnalysisRe
 
 }  // namespace abstract
 }  // namespace mindspore
-#endif  // MINDSPORE_MSMSResult_H
+#endif  // MINDSPORE_CCSRC_PIPELINE_JIT_STATIC_ANALYSIS_ASYNC_EVAL_RESULT_H_

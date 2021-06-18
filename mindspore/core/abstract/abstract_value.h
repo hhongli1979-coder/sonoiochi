@@ -48,6 +48,12 @@ class AbstractBase : public Base {
   explicit AbstractBase(const ValuePtr &value = nullptr, const TypePtr &type = kAnyType,
                         const BaseShapePtr &shape = kNoShape)
       : value_(value), type_(type), shape_(shape) {}
+  AbstractBase(const AbstractBase &other) {
+    value_ = other.value_;
+    type_ = other.type_;
+    shape_ = other.shape_;
+    value_desc_ = other.value_desc_;
+  };
   ~AbstractBase() override = default;
   MS_DECLARE_PARENT(AbstractBase, Base)
 
@@ -55,14 +61,36 @@ class AbstractBase : public Base {
   std::string ToString() const override;
 
   virtual bool operator==(const AbstractBase &other) const;
-  void set_value(const ValuePtr &value) { value_ = value; }
-  void set_type(const TypePtr &type) { type_ = type; }
-  void set_shape(const BaseShapePtr &shape) { shape_ = shape; }
+
+  void set_value(const ValuePtr &value) {
+    std::lock_guard<std::mutex> lock(value_lock_);
+    value_ = value;
+  }
+  ValuePtr GetValueTrack() const {
+    std::lock_guard<std::mutex> lock(value_lock_);
+    return value_;
+  }
+
+  void set_type(const TypePtr &type) {
+    std::lock_guard<std::mutex> lock(type_lock_);
+    type_ = type;
+  }
+  TypePtr GetTypeTrack() const {
+    std::lock_guard<std::mutex> lock(type_lock_);
+    return type_;
+  }
+
+  void set_shape(const BaseShapePtr &shape) {
+    std::lock_guard<std::mutex> lock(shape_lock_);
+    shape_ = shape;
+  }
+  BaseShapePtr GetShapeTrack() const {
+    std::lock_guard<std::mutex> lock(shape_lock_);
+    return shape_;
+  }
+
   void set_value_desc(const std::string &desc) { value_desc_ = desc; }
   const std::string &value_desc() const { return value_desc_; }
-  ValuePtr GetValueTrack() const { return value_; }
-  TypePtr GetTypeTrack() const { return type_; }
-  BaseShapePtr GetShapeTrack() const { return shape_; }
 
   // Try build a real value from an abstract value. If the value cannot be built,
   // a default value (AnyValue) is returned.
@@ -97,6 +125,10 @@ class AbstractBase : public Base {
   ValuePtr value_;
   TypePtr type_;
   BaseShapePtr shape_;
+  mutable std::mutex value_lock_;
+  mutable std::mutex type_lock_;
+  mutable std::mutex shape_lock_;
+
   std::string value_desc_;  // store initial value description for error report
 };
 

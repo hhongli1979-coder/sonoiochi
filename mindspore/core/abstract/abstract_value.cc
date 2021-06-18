@@ -68,6 +68,7 @@ bool AbstractBase::operator==(const AbstractBase &other) const {
 }
 
 ValuePtr AbstractBase::BuildValue() const {
+  std::lock_guard<std::mutex> lock(value_lock_);
   if (value_ == nullptr) {
     return RealBuildValue();
   }
