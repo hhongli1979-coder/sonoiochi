@@ -90,9 +90,11 @@ void GatherActor::FetchBackendInputNode(const FuncGraphPtr &func_graph,
   std::vector<AnfNodePtr> graph_inputs;
   for (const auto &input : func_graph->get_inputs()) {
     // Monad input would not send to gather actor.
-    if (!HasAbstractMonad(input)) {
-      graph_inputs.emplace_back(input);
+    if (HasAbstractMonad(input) ||
+        (input->isa<Parameter>() && AnfAlgo::IsParameterWeight(input->cast<ParameterPtr>()))) {
+      continue;
     }
+    graph_inputs.emplace_back(input);
   }
 
   // Collect all backend input node to gather, There are two situations:
