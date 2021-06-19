@@ -17,7 +17,7 @@
 import os
 import numpy as np
 from PIL import Image, ImageFile
-from src.config import config1, label_dict
+from src.model_utils.config import config
 ImageFile.LOAD_TRUNCATED_IMAGES = True
 
 
@@ -31,7 +31,7 @@ class IC03Dataset:
         device_target(str): platform of training, support Ascend and GPU.
     """
 
-    def __init__(self, img_root_dir, anno_file="annotation.txt", config=config1, filter_by_dict=True, filter_length=3):
+    def __init__(self, img_root_dir, anno_file="annotation.txt", config=configs, filter_by_dict=True, filter_length=3):
         if not os.path.exists(img_root_dir):
             raise RuntimeError("the input image dir {} is invalid!".format(img_root_dir))
         self.img_root_dir = img_root_dir
@@ -48,7 +48,7 @@ class IC03Dataset:
                 if filter_by_dict:
                     flag = True
                     for c in label:
-                        if c not in label_dict:
+                        if c not in config.label_dict:
                             flag = False
                             break
                     if not flag:
@@ -73,8 +73,8 @@ class IC03Dataset:
         label_str = self.img_names[img_name]
         label = []
         for c in label_str:
-            if c in label_dict:
-                label.append(label_dict.index(c))
+            if c in config.label_dict:
+                label.append(config.label_dict.index(c))
         label.extend([int(self.blank)] * (self.max_text_length - len(label)))
         label = np.array(label)
         return image, label

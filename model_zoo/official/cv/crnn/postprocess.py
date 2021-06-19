@@ -16,9 +16,9 @@
 import os
 import argparse
 import numpy as np
-
 from src.metric import CRNNAccuracy
-from src.config import config1 as config
+from src.model_utils.config import config
+
 
 parser = argparse.ArgumentParser(description="yolov3_darknet53 inference")
 parser.add_argument("--ann_file", type=str, required=True, help="ann file.")

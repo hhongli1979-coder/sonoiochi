@@ -20,7 +20,7 @@ import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as C
 import mindspore.dataset.vision.c_transforms as vc
-from src.config import config1, label_dict
+from src.model_utils.config import config
 from src.ic03_dataset import IC03Dataset
 from src.ic13_dataset import IC13Dataset
 from src.iiit5k_dataset import IIIT5KDataset
@@ -38,7 +38,7 @@ class CaptchaDataset:
         device_target(str): platform of training, support Ascend and GPU.
     """
 
-    def __init__(self, img_root_dir, is_training=True, config=config1):
+    def __init__(self, img_root_dir, is_training=True, config=configs):
         if not os.path.exists(img_root_dir):
             raise RuntimeError("the input image dir {} is invalid!".format(img_root_dir))
         self.img_root_dir = img_root_dir
@@ -75,14 +75,14 @@ class CaptchaDataset:
         label_str = self.img_names[img_name]
         label = []
         for c in label_str:
-            if c in label_dict:
-                label.append(label_dict.index(c))
+            if c in config.label_dict:
+                label.append(config.label_dict.index(c))
         label.extend([int(self.blank)] * (self.max_text_length - len(label)))
         label = np.array(label)
         return image, label
 
 
-def create_dataset(name, dataset_path, batch_size=1, num_shards=1, shard_id=0, is_training=True, config=config1):
+def create_dataset(name, dataset_path, batch_size=1, num_shards=1, shard_id=0, is_training=True, config=configs):
     """
      create train or evaluation dataset for crnn
 
