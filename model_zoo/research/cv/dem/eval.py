@@ -24,7 +24,7 @@ from mindspore import context
 from mindspore import load_checkpoint
 
 from src.dataset import dataset_AwA, dataset_CUB
-from src.utils import acc_cfg, backbone_cfg, ckpt_file_path_cfg, param_cfg, withlosscell_cfg
+from src.utils import acc_cfg, backbone_cfg, param_cfg, withlosscell_cfg
 from src.demnet import MyTrainOneStepCell, MyWithLossCell
 from src.set_parser import set_parser
 from src.accuracy import compute_accuracy_att, compute_accuracy_word, compute_accuracy_fusion
@@ -49,8 +49,7 @@ if __name__ == "__main__":
     # Initialize parameters
     pred_len = acc_cfg(args)
     lr, weight_decay, clip_param = param_cfg(args)
-    ckpt_path_root = args.ckpt_path_root
-    ckpt_path_dataset, ckpt_path_mode = ckpt_file_path_cfg(args)
+    save_ckpt = args.save_ckpt
 
     # Build network
     net = backbone_cfg(args)
@@ -61,20 +60,16 @@ if __name__ == "__main__":
     train_net = MyTrainOneStepCell(loss_net, optim)
 
     # Eval
-    ckpt_file_name = ckpt_path_root + '/train_' \
-                     + ckpt_path_dataset + '_' \
-                     + ckpt_path_mode + '.ckpt'
     print("============== Starting Evaluating ==============")
     if args.train_mode == 'att':
-        load_checkpoint(ckpt_file_name, net)
+        load_checkpoint(save_ckpt, net)
         acc = compute_accuracy_att(net, pred_len, test_att, test_x, test_id, test_label)
         print('accuracy _', args.dataset, '_', args.train_mode, "=", acc)
     elif args.train_mode == 'word':
-        load_checkpoint(ckpt_file_name, net)
+        load_checkpoint(save_ckpt, net)
         acc = compute_accuracy_word(net, pred_len, test_word, test_x, test_id, test_label)
         print('accuracy _', args.dataset, '_', args.train_mode, "=", acc)
-
     elif args.train_mode == 'fusion':
-        load_checkpoint(ckpt_file_name, net)
+        load_checkpoint(save_ckpt, net)
         acc = compute_accuracy_fusion(net, pred_len, test_att, test_word, test_x, test_id, test_label)
         print('accuracy _', args.dataset, '_', args.train_mode, "=", acc)

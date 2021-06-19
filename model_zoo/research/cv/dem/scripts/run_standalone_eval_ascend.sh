@@ -16,8 +16,8 @@
 DATASET=$1
 TRAIN_MODE=$2
 DATA_PATH=$3
-CKPT_PATH_ROOT=$4  # ../output
+SAVE_CKPT=$4  # ../train.ckpt
 python ../eval.py --dataset=$DATASET \
     --train_mode=$TRAIN_MODE \
     --data_path=$DATA_PATH \
-    --ckpt_path_root=$CKPT_PATH_ROOT  &> log_eval.txt &
+    --save_ckpt=$SAVE_CKPT  &> log_eval.txt &

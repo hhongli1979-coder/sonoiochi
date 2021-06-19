@@ -27,7 +27,7 @@ from mindspore import export
 from mindspore import Tensor
 
 from src.set_parser import set_parser
-from src.utils import acc_cfg, backbone_cfg, ckpt_file_path_cfg, param_cfg, withlosscell_cfg
+from src.utils import acc_cfg, backbone_cfg, param_cfg, withlosscell_cfg
 
 import numpy as np
 
@@ -51,8 +51,7 @@ if __name__ == "__main__":
     # Initialize parameters
     num = acc_cfg(args)
     lr, weight_decay, clip_param = param_cfg(args)
-    ckpt_path_root = args.ckpt_path_root
-    ckpt_path_dataset, ckpt_path_mode = ckpt_file_path_cfg(args)
+    save_ckpt = args.save_ckpt
 
     # Build network
     net = backbone_cfg(args)
@@ -62,25 +61,22 @@ if __name__ == "__main__":
     loss_net = MyWithLossCell(net, loss_fn)
     train_net = MyTrainOneStepCell(loss_net, optim)
 
-    ckpt_file_name = ckpt_path_root + '/train_' \
-                     + ckpt_path_dataset + '_' \
-                     + ckpt_path_mode + '.ckpt'
     print("============== Starting Exporting ==============")
     if args.train_mode == 'att':
         if args.dataset == 'AwA':
             input0 = Tensor(np.zeros([args.batch_size, 85]), mindspore.float32)
         elif args.dataset == 'CUB':
             input0 = Tensor(np.zeros([args.batch_size, 312]), mindspore.float32)
-        export(net, input0, file_name=ckpt_file_name, file_format=args.file_format)
+        export(net, input0, file_name=save_ckpt, file_format=args.file_format)
         print("Successfully convert to", args.file_format)
 
     elif args.train_mode == 'word':
         input0 = Tensor(np.zeros([args.batch_size, 1000]), mindspore.float32)
-        export(net, input0, file_name=ckpt_file_name, file_format=args.file_format)
+        export(net, input0, file_name=save_ckpt, file_format=args.file_format)
         print("Successfully convert to", args.file_format)
 
     elif args.train_mode == 'fusion':
         input1 = Tensor(np.zeros([args.batch_size, 85]), mindspore.float32)
         input2 = Tensor(np.zeros([args.batch_size, 1000]), mindspore.float32)
-        export(net, input1, input2, file_name=ckpt_file_name, file_format=args.file_format)
+        export(net, input1, input2, file_name=save_ckpt, file_format=args.file_format)
         print("Successfully convert to", args.file_format)

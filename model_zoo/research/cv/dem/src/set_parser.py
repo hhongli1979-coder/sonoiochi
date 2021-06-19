@@ -33,7 +33,7 @@ def set_parser():
     parser.add_argument('--interval_step', type=int, default=500, help='the interval of printing loss')
     parser.add_argument('--epoch_size', type=int, default=120, help='epoch of training')
     parser.add_argument('--data_path', type=str, default='/data/DEM_data', help='path where the dataset is saved')
-    parser.add_argument('--ckpt_path_root', type=str, default='./output',
+    parser.add_argument('--save_ckpt', type=str, default='../train.ckpt',
                         help='if is test, must provide path where the trained ckpt file')
 
     parser.add_argument("--file_format", type=str, default="ONNX", choices=["AIR", "ONNX", "MINDIR"], help="export")

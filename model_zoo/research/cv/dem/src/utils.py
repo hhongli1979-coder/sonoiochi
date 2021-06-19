@@ -39,20 +39,6 @@ def backbone_cfg(args):
             net = DEMNet4()
     return net
 
-def ckpt_file_path_cfg(args):
-    """set save path"""
-    if args.dataset == 'CUB':
-        ckpt_path_dataset = 'cub'
-    elif args.dataset == 'AwA':
-        ckpt_path_dataset = 'awa'
-    if args.train_mode == 'att':
-        ckpt_path_mode = 'att'
-    elif args.train_mode == 'word':
-        ckpt_path_mode = 'word'
-    elif args.train_mode == 'fusion':
-        ckpt_path_mode = 'fusion'
-    return ckpt_path_dataset, ckpt_path_mode
-
 def param_cfg(args):
     """set Hyperparameter"""
     if args.dataset == 'CUB':

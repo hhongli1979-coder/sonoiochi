@@ -70,17 +70,26 @@ DEM使用GoogLeNet进行特征提取，然后使用多模态融合方法，分�
 通过官方网站安装MindSpore后，您可以按照如下步骤进行训练和评估：
 
 ```bash
+# 安装依赖包
+pip install -r requirements.txt
+
 # 将数据集放置在'/data/DEM_data'目录下，重命名并解压
 mv data.zip DEM_data.zip
-mv ./data.zip /data
+mv ./DEM_data.zip /data
 cd /data
 unzip DEM_data.zip
 
+#1p example
 # 进入脚本目录，训练DEM
-sh run_standalone_train_ascend.sh CUB att /data/DEM_data ../output
+sh run_standalone_train_ascend.sh CUB att /data/DEM_data ../train.ckpt
 
 # 进入脚本目录，评估DEM
-sh run_standalone_eval_ascend.sh CUB att /data/DEM_data ../output
+sh run_standalone_eval_ascend.sh CUB att /data/DEM_data ../train.ckpt
+
+#8p example
+sh run_distributed_train_ascend.sh [hccl配置文件,.json格式] CUB att /data/DEM_data ../train.ckpt
+
+sh run_standalone_eval_ascend.sh CUB att /data/DEM_data ../train_parallel/7/auto_parallel-120_11.ckpt
 
 #注：暂不支持CUB数据集下词向量模式(word)及混合模式(fusion)的训练
 ```
@@ -129,7 +138,7 @@ sh run_standalone_eval_ascend.sh CUB att /data/DEM_data ../output
 --interval_step:输出loss值的间隔
 --epoch_size:训练轮数
 --data_path:数据集所在路径
---ckpt_path_root:模型保存路径
+--save_ckpt:模型保存路径
 --file_format:模型转换格式
 
 ```
@@ -139,13 +148,13 @@ sh run_standalone_eval_ascend.sh CUB att /data/DEM_data ../output
 ### 训练
 
 ```bash
-python train.py --data_path=/YourDataPath --ckpt_path_root=/YourCkptPath --dataset=[AwA|CUB] --train_mode=[att|word|fusion]
+python train.py --data_path=/YourDataPath --save_ckpt=/YourCkptPath --dataset=[AwA|CUB] --train_mode=[att|word|fusion]
 # 或进入./script目录, 运行脚本
-sh run_standalone_train_ascend.sh [AwA|CUB] [att|word|fusion] [DATA_PATH] [CKPT_PATH_ROOT]
+sh run_standalone_train_ascend.sh [AwA|CUB] [att|word|fusion] [DATA_PATH] [SAVE_CKPT]
 # 单卡示例:
-sh run_standalone_train_ascend.sh CUB att /data/DEM_data ../output
+sh run_standalone_train_ascend.sh CUB att /data/DEM_data ../train.ckpt
 # 8卡示例:
-sh run_distributed_train_ascend.sh CUB att /data/DEM_data ../output
+sh run_distributed_train_ascend.sh [hccl配置文件,.json格式] CUB att /data/DEM_data ../train.ckpt
 ```
 
 训练结束，损失值如下：
@@ -165,7 +174,7 @@ epoch: 17 step: 76, loss is 0.15123637
 ...
 ```
 
-模型检查点保存在已指定的目录[CKPT_PATH_ROOT]下。
+模型检查点保存在已指定的目录[SAVE_CKPT]下。
 
 ## 评估过程
 
@@ -174,11 +183,11 @@ epoch: 17 step: 76, loss is 0.15123637
 在运行以下命令之前，请检查用于评估的检查点路径。
 
 ```bash
-python eval.py --data_path=/YourDataPath --ckpt_path_root=/YourCkptPath --dataset=[AwA|CUB] --train_mode=[att|word|fusion]
+python eval.py --data_path=/YourDataPath --save_ckpt=/YourCkptPath --dataset=[AwA|CUB] --train_mode=[att|word|fusion]
 # 或进入./script目录, 运行脚本
-sh run_standalone_eval_ascend.sh [AwA|CUB] [att|word|fusion] [DATA_PATH] [CKPT_PATH_ROOT]
+sh run_standalone_eval_ascend.sh [AwA|CUB] [att|word|fusion] [DATA_PATH] [SAVE_CKPT]
 # 示例:
-sh run_standalone_eval_ascend.sh CUB att /data/DEM_data ../output
+sh run_standalone_eval_ascend.sh CUB att /data/DEM_data ../train.ckpt
 ```
 
 测试数据集的准确度如下：

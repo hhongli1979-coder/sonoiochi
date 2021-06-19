@@ -35,7 +35,7 @@ from mindspore.communication.management import init, get_rank, get_group_size
 from src.dataset import dataset_AwA, dataset_CUB, SingleDataIterable, DoubleDataIterable
 from src.demnet import MyTrainOneStepCell
 from src.set_parser import set_parser
-from src.utils import acc_cfg, backbone_cfg, ckpt_file_path_cfg, param_cfg, withlosscell_cfg, save_min_acc_cfg
+from src.utils import acc_cfg, backbone_cfg, param_cfg, withlosscell_cfg, save_min_acc_cfg
 from src.accuracy import compute_accuracy_att, compute_accuracy_word, compute_accuracy_fusion
 
 if __name__ == "__main__":
@@ -60,8 +60,7 @@ if __name__ == "__main__":
     if np.equal(args.distribute, True):
         lr = lr * 5
     batch_size = args.batch_size
-    ckpt_path_root = args.ckpt_path_root
-    ckpt_path_dataset, ckpt_path_mode = ckpt_file_path_cfg(args)
+    save_ckpt = args.save_ckpt
 
     # Loading datasets and iterators
     if args.dataset == 'AwA':
@@ -120,9 +119,7 @@ if __name__ == "__main__":
     start = time.time()
     acc_max = 0
     save_min_acc = save_min_acc_cfg(args)
-    ckpt_file_name = ckpt_path_root + '/train_' \
-                     + ckpt_path_dataset + '_' \
-                     + ckpt_path_mode + '.ckpt'
+    save_ckpt = args.save_ckpt
     interval_step = args.interval_step
     epoch_size = args.epoch_size
     print("============== Starting Training ==============")
@@ -157,7 +154,7 @@ if __name__ == "__main__":
             if acc > acc_max:
                 acc_max = acc
                 if acc_max > save_min_acc:
-                    save_checkpoint(net, ckpt_file_name)
+                    save_checkpoint(net, save_ckpt)
             print('epoch:', i + 1, 'accuracy = %.5f'%acc, 'speed = %.3f ms/step'%t3)
         end = time.time()
         print("total time:", end - start)

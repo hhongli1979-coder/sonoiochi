@@ -16,11 +16,9 @@
 DATASET=$1
 TRAIN_MODE=$2
 DATA_PATH=$3
-CKPT_PATH_ROOT=$4  # ../output
-if [ ! -d $CKPT_PATH_ROOT  ];then
-mkdir $CKPT_PATH_ROOT
-fi
+SAVE_CKPT=$4  # ../train.ckpt
+
 python ../train.py --dataset=$DATASET \
     --train_mode=$TRAIN_MODE \
     --data_path=$DATA_PATH \
-    --ckpt_path_root=$CKPT_PATH_ROOT  &> log_train_1p.txt &
+    --save_ckpt=$SAVE_CKPT  &> log_train_1p.txt &

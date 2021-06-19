@@ -17,7 +17,8 @@ ulimit -u unlimited
 export DEVICE_NUM=8
 export RANK_SIZE=8
 export HCCL_CONNECT_TIMEOUT=600
-export RANK_TABLE_FILE=/path/to/hccl_8p_01234567_127.0.0.1.json
+rank_table_file=$1
+export RANK_TABLE_FILE=rank_table_file
 
 export SERVER_ID=0
 rank_start=$((DEVICE_NUM * SERVER_ID))
@@ -36,13 +37,10 @@ get_real_path() {
 
 echo "device num=$DEVICE_NUM"
 
-DATASET=$1
-TRAIN_MODE=$2
-DATA_PATH=$3
-CKPT_PATH_ROOT=$4  # ../output
-if [ ! -d $CKPT_PATH_ROOT  ];then
-mkdir $CKPT_PATH_ROOT
-fi
+DATASET=$2
+TRAIN_MODE=$3
+DATA_PATH=$4
+SAVE_CKPT=$5  # ../train.ckpt
 
 for((i=0; i<${DEVICE_NUM}; i++))
 do
@@ -66,6 +64,6 @@ do
         --dataset=$DATASET \
         --train_mode=$TRAIN_MODE \
         --data_path=$DATA_PATH \
-        --ckpt_path_root=../$CKPT_PATH_ROOT  &> log_train_8p.txt &
+        --save_ckpt=../$SAVE_CKPT  &> log_train_8p.txt &
     cd ../../scripts
 done

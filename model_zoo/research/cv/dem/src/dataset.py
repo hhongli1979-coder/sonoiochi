@@ -38,12 +38,12 @@ def dataset_AwA(data_path):
 
     f = sio.loadmat(data_path+'/AwA_data/attribute/pca_te_con_10x85.mat')
     test_att_0 = np.array(f['pca_te_con_10x85'])
-    test_att_0 = test_att.astype("float16")
+    test_att_0 = test_att_0.astype("float16")
     test_att_0 = Tensor(test_att_0, mindspore.float32)
 
     f = sio.loadmat(data_path+'/AwA_data/wordvector/test_vectors.mat')
     test_word_0 = np.array(f['test_vectors'])
-    test_word_0 = test_word.astype("float16")
+    test_word_0 = test_word_0.astype("float16")
     test_word_0 = Tensor(test_word_0, mindspore.float32)
 
     f = sio.loadmat(data_path+'/AwA_data/test_labels.mat')

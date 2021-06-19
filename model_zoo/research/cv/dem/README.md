@@ -64,17 +64,26 @@ Dataset used: AwA, CUB. Download data from [here](https://www.robots.ox.ac.uk/~l
 After installing MindSpore via the official website, you can start training and evaluation as follows:
 
 ```bash
+# Install necessary package
+pip install -r requirements.txt
+
 # Place dataset in '/data/DEM_data', rename and unzip
 mv data.zip DEM_data.zip
-mv ./data.zip /data
+mv ./DEM_data.zip /data
 cd /data
 unzip DEM_data.zip
 
+#1p example
 # Enter the script dir and start training
-sh run_standalone_train_ascend.sh CUB att /data/DEM_data ../output
+sh run_standalone_train_ascend.sh CUB att /data/DEM_data ../train.ckpt
 
 # Enter the script dir and start evaluating
-sh run_standalone_eval_ascend.sh CUB att /data/DEM_data ../output
+sh run_standalone_eval_ascend.sh CUB att /data/DEM_data ../train.ckpt
+
+#8p example
+sh run_distributed_train_ascend.sh [hccl configuration,.json format] CUB att /data/DEM_data ../train.ckpt
+
+sh run_standalone_eval_ascend.sh CUB att /data/DEM_data ../train_parallel/7/auto_parallel-120_11.ckpt
 
 #Note: Word and fusion training in CUB dataset are not supported
 ```
@@ -122,7 +131,7 @@ sh run_standalone_eval_ascend.sh CUB att /data/DEM_data ../output
 --interval_step:the interval of printing loss
 --epoch_size:The number of training epoch
 --data_path:Path where the dataset is saved
---ckpt_path_root:Path where the ckpt is saved
+--save_ckpt:Path where the ckpt is saved
 --file_format:Model transformation format
 
 ```
@@ -132,13 +141,13 @@ sh run_standalone_eval_ascend.sh CUB att /data/DEM_data ../output
 ### Training
 
 ```bash
-python train.py --data_path=/YourDataPath --ckpt_path_root=/YourCkptPath --dataset=[AwA|CUB] --train_mode=[att|word|fusion]
+python train.py --data_path=/YourDataPath --save_ckpt=/YourCkptPath --dataset=[AwA|CUB] --train_mode=[att|word|fusion]
 # or enter script dir, and run the script
-sh run_standalone_train_ascend.sh [AwA|CUB] [att|word|fusion] [DATA_PATH] [CKPT_PATH_ROOT]
+sh run_standalone_train_ascend.sh [AwA|CUB] [att|word|fusion] [DATA_PATH] [SAVE_CKPT]
 # 1p example:
-sh run_standalone_train_ascend.sh CUB att /data/DEM_data ../output
+sh run_standalone_train_ascend.sh CUB att /data/DEM_data ../train.ckpt
 # 8p example:
-sh run_distributed_train_ascend.sh CUB att /data/DEM_data ../output
+sh run_distributed_train_ascend.sh [hccl configuration,.json format] CUB att /data/DEM_data ../train.ckpt
 ```
 
 After training, the loss value will be achieved as follows:
@@ -159,7 +168,7 @@ epoch: 17 step: 76, loss is 0.15123637
 ...
 ```
 
-The model checkpoint will be saved in [CKPT_PATH_ROOT], which has been designated in the script.
+The model checkpoint will be saved in [SAVE_CKPT], which has been designated in the script.
 
 ## [Evaluation Process](#contents)
 
@@ -168,11 +177,11 @@ The model checkpoint will be saved in [CKPT_PATH_ROOT], which has been designate
 Before running the command below, please check the checkpoint path used for evaluation.
 
 ```bash
-python eval.py --data_path=/YourDataPath --ckpt_path_root=/YourCkptPath --dataset=[AwA|CUB] --train_mode=[att|word|fusion]
+python eval.py --data_path=/YourDataPath --save_ckpt=/YourCkptPath --dataset=[AwA|CUB] --train_mode=[att|word|fusion]
 # or enter script dir, and run the script
-sh run_standalone_eval_ascend.sh [AwA|CUB] [att|word|fusion] [DATA_PATH] [CKPT_PATH_ROOT]
+sh run_standalone_eval_ascend.sh [AwA|CUB] [att|word|fusion] [DATA_PATH] [SAVE_CKPT]
 # Example:
-sh run_standalone_eval_ascend.sh CUB att /data/DEM_data ../output
+sh run_standalone_eval_ascend.sh CUB att /data/DEM_data ../train.ckpt
 ```
 
 The accuracy of the test dataset is as follows:
