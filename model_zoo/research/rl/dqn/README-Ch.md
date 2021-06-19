@@ -18,6 +18,7 @@
 <!-- /TOC -->
 
 # DQN介绍
+
 DQN是第一个利用强化学习直接从高位特征输入中成功学习控制策略的深度学习模型。
 [论文](https://www.nature.com/articles/nature14236) Mnih, Volodymyr, Koray Kavukcuoglu, David Silver, Andrei A. Rusu, Joel Veness, Marc G. Bellemare, Alex Graves et al. "Human-level control through deep reinforcement learning." nature 518, no. 7540 (2015): 529-533.
 
@@ -30,6 +31,7 @@ DQN网络的模型结构见论文：
 # 数据集
 
 # 环境要求
+
 - 硬件
     - GPU
 - 框架
@@ -42,7 +44,9 @@ DQN网络的模型结构见论文：
 ```bash
 pip install gym
 ```
+
 # 代码目录结构说明
+
 ```python
 ├── dqn
   ├── README.md              # DQN相关描述
@@ -70,6 +74,7 @@ pip install gym
 ```
 
 # 训练过程
+
 ```shell
   python
       python train.py --device_target GPU --ckpt_path ckpt > log.txt 2>&1 &  
