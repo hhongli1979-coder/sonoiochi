@@ -45,12 +45,12 @@ Yelp Review Polarity Dataset
 准备好数据集后，可以通过以下方式进行训练和推理：
 
 ```bash
-#单卡训练：
+#单卡训练
 cd ./scripts
 sh run_standalone_train.sh [TRAIN_DATASET] [DEVICEID]
-#多卡训练：
+#多卡训练
 sh run_distribute_train.sh [TRAIN_DATASET] [RANK_TABLE_PATH]
-#推理：
+#推理
 sh run_eval.sh [EVAL_DATASET_PATH] [DATASET_NAME] [MODEL_CKPT] [DEVICEID]
 ```
 
@@ -87,7 +87,6 @@ sh creat_dataset.sh [SOURCE_DATASET_PATH] [DATASET_NAME]
 # 配置文件
 
 训练和推理的参数在config.py文件中设置，所有的数据集使用相同的参数名称，参数值可以根据需要来修改。
-
 相关网络参数有
 
 ```text
@@ -116,32 +115,35 @@ sh creat_dataset.sh [SOURCE_DATASET_PATH] [DATASET_NAME]
 选项
 
 ```text
-  data_path		        #输入数据的文件路径
-  data_name		        #数据集的名称，默认为dbpedia”，可选项为dbpedia、ag、yelp_p
+  data_path                     #输入数据的文件路径
+  data_name                     #数据集的名称，默认为dbpedia”，可选项为dbpedia、ag、yelp_p
   is_distributed        #是否进行多卡训练，默认为0表示进行单卡训练
 ```
+
 或
 
 ```bash
-运行/scripts/run_standalone_train.sh [DATASET_PATH] [DEVICEID]
+  运行/scripts/run_standalone_train.sh [DATASET_PATH] [DEVICEID]
 ```
 
 多GPU环境下8P训练用法
 
 ```bash
-mpirun -n 8 python train.py [--data_path DATASET] [--data_name DATANAME] [--is_distributed 1]
+  mpirun -n 8 python train.py [--data_path DATASET] [--data_name DATANAME] [--is_distributed 1]
 ```
+
 选项
 
 ```text
-  data_path		               #输入数据的文件路径
-  data_name		               #数据集的名称，默认为dbpedia”，可选项为dbpedia、ag、yelp_p
+  data_path                            #输入数据的文件路径
+  data_name                            #数据集的名称，默认为dbpedia”，可选项为dbpedia、ag、yelp_p
   is_distributed               #是否进行多卡训练，默认为0表示进行单卡训练
 ```
+
 或
 
 ```bash
-运行/scripts/run_distributed_train.sh 
+  运行/scripts/run_distributed_train.sh 
 ```
 
 # 推理过程
@@ -149,7 +151,7 @@ mpirun -n 8 python train.py [--data_path DATASET] [--data_name DATANAME] [--is_d
 eval.py启动
 
 ```bash
-eval.py [--data_path DATASET][ --data_name DATANAME]
+  eval.py [--data_path DATASET][ --data_name DATANAME]
            [--model_ckpt MODEL_CKPT]
 ```
 
@@ -164,7 +166,7 @@ eval.py [--data_path DATASET][ --data_name DATANAME]
 run_eval.sh启动
 
 ```bash
-运行/scripts/run_eval.sh [DATASET_PATH] [DATASET_NAME] [MODEL_CKPT] [DEVICEID]
+  运行/scripts/run_eval.sh [DATASET_PATH] [DATASET_NAME] [MODEL_CKPT] [DEVICEID]
 ```
 
 # 训练性能
@@ -174,35 +176,36 @@ run_eval.sh启动
 | MindSpore版本              | 1.0.1                                                     |
 | 数据集             | AG's News Topic Classification Dataset                                    |
 | 训练参数          | epoch=5, batch_size=512                                                          |
-| 优化器	                    | Adam                                |
-| 损失函数	        | Softmax Cross Entropy                                        |
-| 输出	                  | 概率值                                                           |
-| Loss                       | 0.0085                                                          |
-| Params (M)                 | 22                                                            |
+| 优化器               | Adam                                |
+| 损失函数           | Softmax Cross Entropy                                        |
+| 输出| 概率值|
+| Loss| 0.0085|
+| Params (M)| 22|
 
 | 参数                       | 值|
 | -------------------------- | -------------------------------------------------------------- |
 | MindSpore版本              | 1.0.1                                                     |
 | 数据集             | DBPedia Ontology Classification Dataset                                    |
 | 训练参数          | epoch=5, batch_size=4096                                                          |
-| 优化器                    | Adam                                |
-| 损失函数	        | Softmax Cross Entropy                                        |
-| 输出	                  | 概率值                                                           |
-| Loss                       | 0.0022                                                          |
-| Params (M)                 | 106                                                            |
+| 优化器| Adam                                |
+| 损失函数| Softmax Cross Entropy                                        |
+| 输出| 概率值|
+| Loss| 0.0022 |
+| Params (M)| 106 |
 
 | 参数                       | 值|
 | -------------------------- | -------------------------------------------------------------- |
 | MindSpore版本              | 1.0.1                                                     |
 | 数据集             | DBPedia Ontology Classification Dataset                                    |
 | 训练参数          | epoch=5, batch_size=2048                                                          |
-| 优化器                    | Adam                                |
-| 损失函数	        | Softmax Cross Entropy                                        |
-| 输出	                  | 概率值                                                           |
-| Loss                       | 0.0012                                                          |
-| Params (M)                 | 103                                                            |
+| 优化器| Adam                                |
+| 损失函数| Softmax Cross Entropy                                        |
+| 输出| 概率值|
+| Loss| 0.0012|
+| Params (M)| 103|
 
 # 推理性能
+
 | 参数                       | 值|
 | -------------------------- | -------------------------------------------------------------- |
 | MindSpore版本              | 1.0.1                                                     |
