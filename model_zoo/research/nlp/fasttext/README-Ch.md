@@ -143,7 +143,7 @@ sh creat_dataset.sh [SOURCE_DATASET_PATH] [DATASET_NAME]
 或
 
 ```bash
-  运行/scripts/run_distributed_train.sh 
+  运行/scripts/run_distributed_train.sh
 ```
 
 # 推理过程
@@ -211,15 +211,15 @@ run_eval.sh启动
 | MindSpore版本              | 1.0.1                                                     |
 | 数据集             | AG's News Topic Classification Dataset                                    |
 | batch_size                    | 512|
-| 输出	                  | 标签索引                                                           |
-| 准确率                       | 0.9248                                                          |
+| 输出| 标签索引 |
+| 准确率| 0.9248                                                          |
 
 | 参数                       | 值|
 | -------------------------- | -------------------------------------------------------------- |
 | MindSpore版本              | 1.0.1                                                     |
 | 数据集             | DBPedia Ontology Classification Dataset                                   |
 | batch_size                    | 4096|
-| 输出	                  | 标签索引                                                           |
+| 输出| 标签索引 |
 | 准确率                       | 0.9861                                                          |
 
 | 参数                       | 值|
@@ -227,7 +227,7 @@ run_eval.sh启动
 | MindSpore版本              | 1.0.1                                                     |
 | 数据集             | DBPedia Ontology Classification Dataset                                   |
 | batch_size                    | 2048|
-| 输出	                  | 标签索引                                                           |
+| 输出| 标签索引 |
 | 准确率                       | 0.9589                                                          |
 
 # 随机情况描述
