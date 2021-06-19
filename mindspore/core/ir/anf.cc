@@ -259,6 +259,16 @@ bool GetPrimitiveFlag(const PrimitivePtr &prim, const std::string &attr) {
   return false;
 }
 
+std::vector<int64_t> GetPrimitiveReadWriteList(const PrimitivePtr &prim) {
+  if (prim != nullptr) {
+    auto flag = prim->GetAttr(GRAPH_FLAG_READ_WRITE_LIST);
+    if (flag) {
+      return GetValue<std::vector<int64_t>>(flag);
+    }
+  }
+  return {};
+}
+
 EffectInfo GetPrimEffectInfo(const PrimitivePtr &prim) {
   bool mem = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM);
   bool io = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO);

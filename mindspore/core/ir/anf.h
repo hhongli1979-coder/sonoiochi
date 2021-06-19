@@ -567,6 +567,9 @@ bool HasAbstractIOMonad(const AnfNodePtr &node);
 // Gets primitive attribute value as a bool flag.
 bool GetPrimitiveFlag(const PrimitivePtr &prim, const std::string &attr);
 
+// Gets primitive attribute value as a read write list.
+std::vector<int64_t> GetPrimitiveReadWriteList(const PrimitivePtr &prim);
+
 // Gets effect info from a primitive by its attributes.
 EffectInfo GetPrimEffectInfo(const PrimitivePtr &prim);
 

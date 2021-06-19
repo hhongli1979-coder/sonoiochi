@@ -73,6 +73,7 @@ class Assign(Primitive):
         """Initialize Assign."""
         self.init_prim_io_names(inputs=['ref', 'value'], outputs=['output'])
         self.add_prim_attr('side_effect_mem', True)
+        self.add_prim_attr('read_write_list', [1, 0])
 
 
 class InplaceAssign(PrimitiveWithInfer):
@@ -141,6 +142,7 @@ class Load(PrimitiveWithCheck):
     def __init__(self):
         """Initialize Load."""
         self.init_prim_io_names(inputs=['ref', 'u'], outputs=['output'])
+        self.add_prim_attr('read_write_list', [0])
 
     def check_dtype(self, variable):
         if variable != mstype.type_refkey:
