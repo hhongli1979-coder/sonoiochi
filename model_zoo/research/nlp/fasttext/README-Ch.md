@@ -83,12 +83,13 @@ sh run_eval.sh [EVAL_DATASET_PATH] [DATASET_NAME] [MODEL_CKPT] [DEVICEID]
 cd scripts
 sh creat_dataset.sh [SOURCE_DATASET_PATH] [DATASET_NAME]
 ```
- 
+
 # 配置文件
 
 训练和推理的参数在config.py文件中设置，所有的数据集使用相同的参数名称，参数值可以根据需要来修改。
 
-相关网络参数有：
+相关网络参数有
+
 ```text
    vocab_size                   #词汇量
    buckets                      #桶序列长度.
@@ -106,13 +107,13 @@ sh creat_dataset.sh [SOURCE_DATASET_PATH] [DATASET_NAME]
 
 # 训练过程
 
-1P训练用法：
+1P训练用法
 
 ```bash
   train.py [--data_path DATASET] [--data_name DATANAME][--is_distributed 0]
 ```
 
-选项：
+选项
 
 ```text
   data_path		        #输入数据的文件路径
@@ -130,7 +131,7 @@ sh creat_dataset.sh [SOURCE_DATASET_PATH] [DATASET_NAME]
 ```bash
 mpirun -n 8 python train.py [--data_path DATASET] [--data_name DATANAME] [--is_distributed 1]
 ```
-选项：
+选项
 
 ```text
   data_path		               #输入数据的文件路径
@@ -152,7 +153,7 @@ eval.py [--data_path DATASET][ --data_name DATANAME]
            [--model_ckpt MODEL_CKPT]
 ```
 
-选项：
+选项
 
 ```text
   data_path          #用于推理的数据集的路径
