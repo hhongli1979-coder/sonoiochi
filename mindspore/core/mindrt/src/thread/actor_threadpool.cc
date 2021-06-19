@@ -35,6 +35,8 @@ ActorThreadPool::~ActorThreadPool() {
 
 void ActorThreadPool::AsyncRunMultiTask(Worker *worker) {
   THREAD_RETURN_IF_NULL(worker);
+  static std::atomic_int id = 0;
+  pthread_setname_np(pthread_self(), ("ActorThread_" + std::to_string(id++)).c_str());
   while (alive_) {
     // only run either local KernelTask or PoolQueue ActorTask
     bool busy = RunLocalKernelTask(worker) || RunPoolQueueActorTask();
@@ -48,24 +50,22 @@ void ActorThreadPool::AsyncRunMultiTask(Worker *worker) {
 }
 
 bool ActorThreadPool::RunPoolQueueActorTask() {
-  ActorBase *actor = nullptr;
-  if (!PopActorFromQueue(&actor)) {
+  ActorReference actor = PopActorFromQueue();
+  if (actor == nullptr) {
     return false;
   }
-  if (actor != nullptr) {
-    actor->Run();
-  }
+  actor->Run();
   return true;
 }
 
-bool ActorThreadPool::PopActorFromQueue(ActorBase **actor) {
+ActorReference ActorThreadPool::PopActorFromQueue() {
   std::lock_guard<std::mutex> _l(actor_mutex_);
   if (actor_queue_.empty()) {
-    return false;
+    return nullptr;
   }
-  *actor = actor_queue_.front().get();
+  auto actor = actor_queue_.front();
   actor_queue_.pop();
-  return true;
+  return actor;
 }
 
 void ActorThreadPool::EnqueReadyActor(const ActorReference &actor) {

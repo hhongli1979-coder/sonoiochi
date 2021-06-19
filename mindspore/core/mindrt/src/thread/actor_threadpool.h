@@ -39,8 +39,8 @@ class ActorThreadPool : public ThreadPool {
   int CreateThreads(size_t actor_thread_num, size_t all_thread_num);
 
   void AsyncRunMultiTask(Worker *worker);
-  bool PopActorFromQueue(ActorBase **actor);
   bool RunPoolQueueActorTask();
+  ActorReference PopActorFromQueue();
 
   size_t actor_thread_num_{0};
 
