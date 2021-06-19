@@ -133,7 +133,11 @@ bool CpuInfo::ArmIsSupportFp16() {
 #endif
 #elif defined(ENABLE_ARM64)
   int hwcap_type = 16;
+#ifdef ENABLE_AOS
+  uint32_t hwcap = getauxval(hwcap_type);
+#else
   uint32_t hwcap = getHwCap(hwcap_type);
+#endif
   if (hwcap & HWCAP_FPHP) {
     MS_LOG(DEBUG) << "Hw cap support FP16, hwcap: 0x" << hwcap;
     fp16_flag_ = true;

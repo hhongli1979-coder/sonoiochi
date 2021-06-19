@@ -16,6 +16,7 @@
 
 #include "wrapper/base/optimize_handler_wrapper.h"
 
+#ifndef ENABLE_AOS
 extern void MatMulOptR4Int8Neon64(const int8_t *a, const int8_t *b, int *dst, int row4, int col4, int deep16,
                                   const int *input_sum, const int *bias);
 extern void MatmulInt8DpNeon64(const int8_t *a, const int8_t *b, int8_t *dst, int row8, int col8, int deep4,
@@ -46,4 +47,5 @@ void MatMulDpInt8_optimize_handler(const int8_t *a, const int8_t *b, int8_t *dst
   return MatmulInt8DpOpt(a, b, dst, row, col, deep_4, input_sum, bias, mini, maxi, output_zp, multiplier, left_shift,
                          right_shift, stride, per_channel, filter_zp);
 }
+#endif
 #endif

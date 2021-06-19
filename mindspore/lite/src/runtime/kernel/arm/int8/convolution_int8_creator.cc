@@ -15,8 +15,10 @@
  */
 
 #include "src/runtime/kernel/arm/int8/convolution_int8_creator.h"
+#ifndef ENABLE_AOS
 #include "src/runtime/kernel/arm/int8/convolution_int8.h"
 #include "src/runtime/kernel/arm/int8/convolution_1x1_int8.h"
+#endif
 #include "src/runtime/kernel/arm/int8/convolution_3x3_int8.h"
 #include "src/runtime/kernel/arm/int8/convolution_depthwise_int8.h"
 #include "src/runtime/kernel/arm/int8/convolution_depthwise_3x3_int8.h"
@@ -67,7 +69,11 @@ kernel::InnerKernel *CpuConvInt8KernelSelect(const std::vector<lite::Tensor *> &
       conv_param->stride_w_ == 1 && conv_param->dilation_h_ == 1 && conv_param->dilation_w_ == 1) {
 #ifdef ENABLE_ARM64
     if (mindspore::lite::IsSupportSDot()) {
+#ifdef ENABLE_AOS
+      kernel = new (std::nothrow) Convolution3x3Int8CPUKernel(op_parameter, inputs, outputs, ctx);
+#else
       kernel = new (std::nothrow) ConvolutionInt8CPUKernel(op_parameter, inputs, outputs, ctx);
+#endif
     } else {
       kernel = new (std::nothrow) Convolution3x3Int8CPUKernel(op_parameter, inputs, outputs, ctx);
     }
@@ -75,9 +81,17 @@ kernel::InnerKernel *CpuConvInt8KernelSelect(const std::vector<lite::Tensor *> &
     kernel = new (std::nothrow) kernel::Convolution3x3Int8CPUKernel(op_parameter, inputs, outputs, ctx);
 #endif
   } else if (conv_param->kernel_h_ == 1 && conv_param->kernel_w_ == 1) {
+#ifdef ENABLE_AOS
+    kernel = nullptr;
+#else
     kernel = new (std::nothrow) Convolution1x1Int8CPUKernel(op_parameter, inputs, outputs, ctx);
+#endif
   } else {
+#ifdef ENABLE_AOS
+    kernel = nullptr;
+#else
     kernel = new (std::nothrow) ConvolutionInt8CPUKernel(op_parameter, inputs, outputs, ctx);
+#endif
   }
   return kernel;
 }
@@ -87,11 +101,6 @@ kernel::InnerKernel *CpuGroupConvInt8KernelCreator(const std::vector<lite::Tenso
                                                    OpParameter *op_parameter, const lite::InnerContext *ctx,
                                                    int group) {
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
-  if (conv_param->group_ > conv_param->input_channel_ || conv_param->input_channel_ % conv_param->group_ != 0) {
-    MS_LOG(ERROR) << "group num " << conv_param->group_ << " is invalid for input channel "
-                  << conv_param->input_channel_;
-    return nullptr;
-  }
   GroupConvCreator group_conv_creator(inputs, outputs, op_parameter, ctx, true, kNumberTypeInt8);
   group_conv_creator.SetShapeOfTensors();
   for (int i = 0; i < conv_param->group_; ++i) {

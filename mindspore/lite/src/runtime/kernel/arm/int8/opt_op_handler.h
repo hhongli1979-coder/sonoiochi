@@ -22,6 +22,8 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+#ifndef ENABLE_AOS
 void MatMulOptR4Int8Neon64(const int8_t *a, const int8_t *b, int *dst, int row4, int col4, int deep16,
                            const int *input_sum, const int *bias);
 void MatmulInt8DpNeon64(const int8_t *a, const int8_t *b, int8_t *dst, int row8, int col8, int deep4, const int *a_sums,
@@ -47,6 +49,7 @@ void MatMulDpInt8_optimize_handler(const int8_t *a, const int8_t *b, int8_t *dst
                                    size_t stride, const int32_t *input_sum, const int32_t *bias, int32_t *left_shift,
                                    int32_t *right_shift, int32_t *multiplier, int32_t output_zp, int32_t mini,
                                    int32_t maxi, size_t per_channel, int32_t *filter_zp);
+#endif
 #endif
 
 #ifdef __cplusplus

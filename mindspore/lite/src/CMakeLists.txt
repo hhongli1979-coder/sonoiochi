@@ -240,13 +240,17 @@ if(SUPPORT_TRAIN)
 endif()
 
 if(NOT APPLE AND PLATFORM_ARM AND NOT TARGET_HIMIX200)
-    set(NDK_STRIP
-        "${ANDROID_NDK}/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64/aarch64-linux-android/bin/strip")
+    if(MSLITE_ENABLE_AOS STREQUAL "on")
+        set(STRIP_CMD "$ENV{AOS_SDK}/aos-linux/aarch64-target-linux-gnu/bin/strip")
+    else()
+        set(STRIP_CMD
+            "${ANDROID_NDK}/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64/aarch64-linux-android/bin/strip")
+    endif()
 endif()
 
 if(NOT APPLE AND "${CMAKE_BUILD_TYPE}" STREQUAL "Release")
     if(PLATFORM_ARM)
-        add_custom_command(TARGET mindspore-lite POST_BUILD COMMAND ${NDK_STRIP}
+        add_custom_command(TARGET mindspore-lite POST_BUILD COMMAND ${STRIP_CMD}
                 ${CMAKE_BINARY_DIR}/src/libmindspore-lite*.so)
     elseif(NOT WIN32)
         add_custom_command(TARGET mindspore-lite POST_BUILD COMMAND strip ${CMAKE_BINARY_DIR}/src/libmindspore-lite*.so)
@@ -256,8 +260,8 @@ endif()
 ########################## build optimize and float16 library #################################
 if(PLATFORM_ARM)
     if(PLATFORM_ARM64)
-        target_link_libraries(mindspore-lite cpu_opt_kernel_mid nnacl_optimize_mid)
-        target_link_libraries(mindspore-lite_static cpu_opt_kernel_mid nnacl_optimize_mid)
+        target_link_libraries(mindspore-lite cpu_opt_kernel_mid )
+        target_link_libraries(mindspore-lite_static cpu_opt_kernel_mid)
     endif()
     if(ENABLE_FP16)
         target_link_libraries(mindspore-lite cpu_fp16_kernel_mid nnacl_fp16_mid)

@@ -133,7 +133,7 @@ int ElementLogicalOr(const float *in0, const float *in1, float *out, int size) {
   uint32x4_t mask = vmovq_n_u32(((uint32_t)(1u << 31) - 1));
   uint32x4_t zeros = vdupq_n_u32(0);
   for (; index <= size - 4; index += C4NUM) {
-#ifndef SUPPORT_NNIE
+#if !defined(SUPPORT_NNIE) && !defined(ENABLE_AOS)
     uint32x4_t vin0 = vandq_u32(vreinterpretq_s32_f32(vld1q_f32(in0 + index)), mask);
     uint32x4_t vin1 = vandq_u32(vreinterpretq_s32_f32(vld1q_f32(in1 + index)), mask);
 #else

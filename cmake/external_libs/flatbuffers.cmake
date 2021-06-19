@@ -12,14 +12,25 @@ else()
     set(MD5 "02c64880acb89dbd57eebacfd67200d8")
 endif()
 
-mindspore_add_pkg(flatbuffers
-        VER 1.11.0
-        LIBS flatbuffers
-        EXE flatc
-        URL ${REQ_URL}
-        MD5 ${MD5}
-        CMAKE_OPTION -DCMAKE_C_COMPILER=${FLATC_GCC_COMPILER} -DCMAKE_CXX_COMPILER=${FLATC_GXX_COMPILER}
-        -DFLATBUFFERS_BUILD_TESTS=OFF -DCMAKE_INSTALL_LIBDIR=lib)
+if(NOT MSLITE_ENABLE_AOS STREQUAL "on")
+    mindspore_add_pkg(flatbuffers
+            VER 1.11.0
+            LIBS flatbuffers
+            EXE flatc
+            URL ${REQ_URL}
+            MD5 ${MD5}
+            CMAKE_OPTION -DCMAKE_C_COMPILER=${FLATC_GCC_COMPILER} -DCMAKE_CXX_COMPILER=${FLATC_GXX_COMPILER}
+            -DFLATBUFFERS_BUILD_TESTS=OFF -DCMAKE_INSTALL_LIBDIR=lib)
+else()
+    mindspore_add_pkg(flatbuffers
+            VER 1.11.0
+            LIBS flatbuffers
+            EXE flatc
+            URL ${REQ_URL}
+            MD5 ${MD5}
+            CMAKE_OPTION -DCMAKE_C_COMPILER=/usr/bin/gcc -DCMAKE_CXX_COMPILER=/usr/bin/g++
+            -DFLATBUFFERS_BUILD_TESTS=OFF -DCMAKE_INSTALL_LIBDIR=lib)
+endif()
 
 include_directories(${flatbuffers_INC})
 add_library(mindspore::flatbuffers ALIAS flatbuffers::flatbuffers)

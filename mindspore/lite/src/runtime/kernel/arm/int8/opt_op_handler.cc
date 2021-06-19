@@ -23,7 +23,7 @@ extern "C" {
 #endif
 
 #ifdef ENABLE_ARM64
-
+#ifndef ENABLE_AOS
 void MatMulR4Int8_optimize_handler(const int8_t *a, const int8_t *b, int *dst, int row4, int col4, int deep16,
                                    const int *input_sum, const int *bias) {
   return MatMulOptR4Int8Neon64(a, b, dst, row4, col4, deep16, input_sum, bias);
@@ -43,6 +43,7 @@ void MatMulDpInt8_optimize_handler(const int8_t *a, const int8_t *b, int8_t *dst
   return MatmulInt8DpOpt(a, b, dst, row, col, deep_4, input_sum, bias, mini, maxi, output_zp, multiplier, left_shift,
                          right_shift, stride, per_channel, filter_zp);
 }
+#endif
 #endif
 
 #ifdef __cplusplus
