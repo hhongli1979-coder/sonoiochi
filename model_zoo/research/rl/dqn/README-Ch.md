@@ -41,6 +41,7 @@ DQN网络的模型结构见论文：
     - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
 
 - 第三方库
+
 ```bash
 pip install gym
 ```
@@ -61,6 +62,7 @@ pip install gym
   ├── eval.py                # 推理文件
 ```
 相关参数设置
+
 ```python
     'gamma': 0.8             # 选择下一个状态值的比例
     'epsi_high': 0.9         # 最高探索率
