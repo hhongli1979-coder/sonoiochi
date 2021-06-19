@@ -1,6 +1,5 @@
 # FastText
 
-
 <!-- TOC -->
 
 - [FastText](#fasttext)
@@ -128,7 +127,6 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 
 ### [Training Process](#content)
 
-
 - Running on GPU
 
     - Start task training on a single device and run the shell script
@@ -144,7 +142,6 @@ Parameters for both training and evaluation can be set in config.py. All the dat
         cd ./scripts
         sh run_distributed_train.sh [DATASET_PATH] [NUM_OF_DEVICES]
         ```
-
 
 ## [Model Description](#content)
 
@@ -220,11 +217,3 @@ There only one random situation.
 - Initialization of some model weights.
 
 Some seeds have already been set in train.py to avoid the randomness of weight initialization.
-
-## [Others](#others)
-
-This model has been validated in the Ascend environment and is not validated on the CPU and GPU.
-
-## [ModelZoo HomePage](#contents)
-
-Please check the official [homepage](https://gitee.com/mindspore/mindspore/tree/master/model_zoo)
