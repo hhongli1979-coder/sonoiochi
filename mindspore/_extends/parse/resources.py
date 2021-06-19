@@ -17,8 +17,10 @@
 """Resources for ast tree parse."""
 import ast
 import math
+import numpy
 
 from mindspore import RowTensor, SparseTensor
+from mindspore import numpy as Mnumpy
 from mindspore.ops import functional as F, composite as C
 from mindspore.ops.composite import multitype_ops
 from . import standard_method as M
@@ -135,6 +137,7 @@ convert_object_map = {
     math.sin:       NO_IMPLEMENT,
     math.cos:       NO_IMPLEMENT,
     math.tan:       NO_IMPLEMENT,
+    numpy:          Mnumpy,
 
     # user defined
     RowTensor:      F.make_row_tensor,

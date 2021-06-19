@@ -28,6 +28,8 @@ nan = float('nan')
 # all three of inf, PINF, and NINF are defined in the original numpy, and as we aim for
 # consistency same thing is done here
 pi = 3.141592653589793
+e = 2.718281828459045
+euler_gamma = 0.5772156649015329
 
 int_ = int32
 uint = uint32
