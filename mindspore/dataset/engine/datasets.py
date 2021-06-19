@@ -58,7 +58,7 @@ from .validators import check_batch, check_shuffle, check_map, check_filter, che
     check_celebadataset, check_minddataset, check_generatordataset, check_sync_wait, check_zip_dataset, \
     check_add_column, check_textfiledataset, check_concat, check_random_dataset, check_split, \
     check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset, check_paddeddataset, \
-    check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send
+    check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send, check_stl10_dataset
 from ..core.config import get_callback_timeout, _init_device_info, get_enable_shared_mem, get_num_parallel_workers, \
     get_prefetch_size
 from ..core.datatypes import mstype_to_detype, mstypelist_to_detypelist
@@ -4418,6 +4418,112 @@ class Cifar100Dataset(MappableDataset):
     def parse(self, children=None):
         return cde.Cifar100Node(self.dataset_dir, self.usage, self.sampler)
 
+class STL10Dataset(MappableDataset):
+    """
+    A source dataset for reading and parsing STL10 dataset.
+
+    The generated dataset has two columns ['image', 'label'].
+    The type of the image tensor is uint8. The label is a scalar int32.
+    This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive. The table
+    below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using 'sampler' and 'shuffle'
+       :widths: 25 25 50
+       :header-rows: 1
+
+       * - Parameter 'sampler'
+         - Parameter 'shuffle'
+         - Expected Order Behavior
+       * - None
+         - None
+         - random order
+       * - None
+         - True
+         - random order
+       * - None
+         - False
+         - sequential order
+       * - Sampler object
+         - None
+         - order defined by sampler
+       * - Sampler object
+         - True
+         - not allowed
+       * - Sampler object
+         - False
+         - not allowed
+
+    Citation of STL10 dataset.
+
+    .. code-block::
+
+        @techreport{Coates10,
+        author       = {Adam Coates},
+        title        = {Learning multiple layers of features from tiny images},
+        institution  = {},
+        year         = {20010},
+        howpublished = {https://cs.stanford.edu/~acoates/stl10/},
+        description  = {The STL-10 dataset consists of 96x96 RGB images in 10 classes,
+                        with 500 training images and 800 testing images per class. There are 5000 training images and 8000 test images.
+                        It also has 100000 unlabeled images for unsupervised learning. These examples are extracted from a similar but broader distribution of images.
+                        }
+        }
+
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        usage (str, optional): Usage of this dataset, can be "train", "test", "unlabeled", "train+unlabled" or "all" . "train" will read from 5,000
+            train samples, "test" will read from 8,000 test samples, "unlabeled" will read from all 100,000 samples, and "train+unlabeled" will
+            read from 105000 samples, "all" will read all the samples (5000+8000+100000=113000)
+            (default=train)
+        num_samples (int, optional): The number of images to be included in the dataset.
+            (default=None, all images).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, number set in the config).
+        shuffle (bool, optional): Whether to perform shuffle on the dataset (default=None, expected
+            order behavior shown in the table).
+        sampler (Sampler, optional): Object used to choose samples from the
+            dataset (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided
+            into (default=None). When this argument is specified, 'num_samples' reflects
+            the max sample number of per shard.
+        shard_id (int, optional): The shard ID within num_shards (default=None). This
+            argument can only be specified when num_shards is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If sampler and shuffle are specified at the same time.
+        RuntimeError: If sampler and sharding are specified at the same time.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+    Examples:
+        >>> stl10_dataset_dir = "/path/to/stl10_dataset_directory"
+        >>>
+        >>> # 1) Get all samples from STL10 dataset in sequence
+        >>> dataset = ds.STL10Dataset(dataset_dir=stl10_dataset_dir, shuffle=False)
+        >>>
+        >>> # 2) Randomly select 350 samples from STL10 dataset
+        >>> dataset = ds.STL10Dataset(dataset_dir=stl10_dataset_dir, num_samples=350, shuffle=True)
+        >>>
+        >>> # 3) Get samples from STL10 dataset for shard 0 in a 2-way distributed training
+        >>> dataset = ds.STL10Dataset(dataset_dir=stl10_dataset_dir, num_shards=2, shard_id=0)
+        >>>
+        >>> # In STL10 dataset, each dictionary has keys "image" and "label"
+    """
+
+    @check_stl10_dataset
+    def __init__(self, dataset_dir, usage=None, num_samples=None, num_parallel_workers=None, shuffle=None, sampler=None,
+                 num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
+                         shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
+
+        self.dataset_dir = dataset_dir
+        self.usage = replace_none(usage, "train")
+
+    def parse(self, children=None):
+        return cde.STL10Node(self.dataset_dir, self.usage, self.sampler)
 
 class RandomDataset(SourceDataset):
     """
