@@ -28,6 +28,7 @@ from mindspore import context
 from mindspore import save_checkpoint
 from mindspore import dataset as ds
 from mindspore import Model
+from mindspore import set_seed
 from mindspore.train.callback import LossMonitor, ModelCheckpoint, CheckpointConfig
 from mindspore.communication.management import init, get_rank, get_group_size
 
@@ -39,6 +40,7 @@ from src.accuracy import compute_accuracy_att, compute_accuracy_word, compute_ac
 
 if __name__ == "__main__":
     # Set graph mode, device id
+    set_seed(1000)
     args = set_parser()
     context.set_context(mode=context.GRAPH_MODE, \
                         device_target=args.device_target, \
@@ -56,7 +58,7 @@ if __name__ == "__main__":
     pred_len = acc_cfg(args)
     lr, weight_decay, clip_param = param_cfg(args)
     if np.equal(args.distribute, True):
-        lr = lr * 4
+        lr = lr * 5
     batch_size = args.batch_size
     ckpt_path_root = args.ckpt_path_root
     ckpt_path_dataset, ckpt_path_mode = ckpt_file_path_cfg(args)
