@@ -31,6 +31,7 @@
 #include "ps/core/communicator/http_message_handler.h"
 #include "ps/core/communicator/ssl_wrapper.h"
 #include "ps/constants.h"
+#include "ps/ps_context.h"
 
 namespace mindspore {
 namespace ps {
@@ -47,7 +48,7 @@ class HttpRequestHandler {
 
   bool Initialize(int fd, const std::unordered_map<std::string, OnRequestReceive *> &handlers);
   void Run();
-  void Stop();
+  bool Stop();
   static bufferevent *BuffereventCallback(event_base *base, void *arg);
 
  private:

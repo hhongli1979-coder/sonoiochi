@@ -17,15 +17,15 @@
 #include "src/lite_session.h"
 #include <vector>
 #include <utility>
-#include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 #include "src/scheduler.h"
-#include "src/runtime/allocator.h"
+#include "src/runtime/inner_allocator.h"
 #include "src/executor.h"
 #include "src/common/utils.h"
 #include "src/common/prim_util.h"
 #include "src/common/graph_util.h"
+#include "src/common/tensor_util.h"
 #include "src/kernel_registry.h"
 #include "src/lite_model.h"
 #include "src/weight_decoder.h"
@@ -45,6 +45,12 @@ namespace lite {
 namespace {
 int DecompressTensor(const schema::Tensor &src_tensor, Tensor *dst_tensor) {
   MS_ASSERT(dst_tensor != nullptr);
+  if (src_tensor.weightQunatCompressType() == schema::WeightQunatCompressType_INDEXING) {
+    return IndexingDecompress(src_tensor, dst_tensor);
+  } else if (src_tensor.weightQunatCompressType() == schema::WeightQunatCompressType_SPARSE) {
+    return SparseDecompress(src_tensor, dst_tensor);
+  }
+
   bool need_bit_unpack = src_tensor.quantParams() != nullptr && src_tensor.quantParams()->size() > 0 &&
                          src_tensor.quantParams()->Get(0) != nullptr && src_tensor.quantParams()->Get(0)->inited();
   if (need_bit_unpack) {
@@ -151,8 +157,15 @@ lite::Tensor *LiteSession::ConvertTensor(const schema::Tensor &src_tensor) {
   lite::Tensor *dst_tensor = nullptr;
   if (TypeId(src_tensor.dataType()) == kObjectTypeTensorType) {
     dst_tensor = new (std::nothrow) TensorList(shape, std::vector<int>(), src_category);
+    // set tensor list datatype
+    auto tensor_list = reinterpret_cast<TensorList *>(dst_tensor);
+    if (src_tensor.data() != nullptr) {
+      auto tensor_data_type = TypeId(reinterpret_cast<const int *>(src_tensor.data()->data())[0]);
+      tensor_list->set_tensors_data_type(tensor_data_type);
+    }
   } else {
-    dst_tensor = new (std::nothrow) Tensor(TypeId(src_tensor.dataType()), shape, src_tensor.format(), src_category);
+    dst_tensor = new (std::nothrow)
+      Tensor(TypeId(src_tensor.dataType()), shape, static_cast<mindspore::Format>(src_tensor.format()), src_category);
   }
   return dst_tensor;
 }
@@ -182,9 +195,17 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
     }
     ConvertTensorsQuantParam(src_tensor, dst_tensor);
     if (IsContain(model_input_indices, i)) {
+      if (dst_tensor->data_c() != nullptr) {
+        MS_LOG(ERROR) << "Graph input shouldn't have data";
+        return RET_ERROR;
+      }
       dst_tensor->set_category(Tensor::GRAPH_INPUT);
     }
     if (IsContain(model_output_indices, i)) {
+      if (dst_tensor->data_c() != nullptr) {
+        MS_LOG(ERROR) << "Graph output shouldn't have data";
+        return RET_ERROR;
+      }
       dst_tensor->set_category(Tensor::GRAPH_OUTPUT);
     }
     if (src_tensor->name() != nullptr) {
@@ -345,13 +366,77 @@ void LiteSession::InitGraphInOutTensors(const lite::Model *model) {
   for (auto *tensor : this->inputs_) {
     tensor->set_category(Tensor::Category::GRAPH_INPUT);
   }
+  for (auto *tensor : this->outputs_) {
+    tensor->set_category(Tensor::Category::GRAPH_OUTPUT);
+  }
 }
 
-void LiteSession::FreePackOpWeight() {
-  for (auto *kernel : kernels_) {
+void LiteSession::IsolateOutputTensor() {
+  for (Tensor *src_tensor : outputs_) {
+    Tensor *new_tensor =
+      new Tensor(src_tensor->data_type(), src_tensor->shape(), src_tensor->format(), Tensor::GRAPH_OUTPUT);
+    new_tensor->set_allocator(src_tensor->allocator()); /* GPU use opencl allocator */
+    new_tensor->set_tensor_name(src_tensor->tensor_name() + "_duplicate");
+    for (QuantArg quant : src_tensor->quant_params()) {
+      new_tensor->AddQuantParam(quant);
+    }
+    new_tensor->set_init_ref_count(src_tensor->init_ref_count());
+
+    /* src tensor set for graph calculate */
+    if (src_tensor->data_type() == kNumberTypeFloat16) {
+      src_tensor->set_data_type(kNumberTypeFloat32);
+    }
+    src_tensor->set_ref_count(1);
+
+    graph_output_map_.insert(std::make_pair(new_tensor, src_tensor));
+
+    /* set new tensor for calculate */
+    for (auto subgraph : kernels_) {
+      /* subgraph input and output */
+      for (size_t i = 0; i < subgraph->in_tensors().size(); i++) {
+        if (subgraph->in_tensors()[i] == src_tensor) {
+          subgraph->set_in_tensor(new_tensor, i);
+        }
+      }
+      for (size_t i = 0; i < subgraph->out_tensors().size(); i++) {
+        if (subgraph->out_tensors()[i] == src_tensor) {
+          subgraph->set_out_tensor(new_tensor, i);
+        }
+      }
+
+      if (subgraph->desc().delegate != nullptr) {
+        continue;
+      }
+      /* node input and output */
+      auto nodes = reinterpret_cast<kernel::SubGraphKernel *>(subgraph)->nodes();
+      for (size_t i = 0; i < nodes.size(); i++) {
+        auto node = nodes[i];
+        for (size_t j = 0; j < node->out_tensors().size(); j++) {
+          if (node->out_tensors()[j] == src_tensor) {
+            node->set_out_tensor(new_tensor, j);
+          }
+        }
+        for (size_t j = 0; j < node->in_tensors().size(); j++) {
+          if (node->in_tensors()[j] == src_tensor) {
+            node->set_in_tensor(new_tensor, j);
+          }
+        }
+      }
+    }
+  }
+  return;
+}
+
+void LiteSession::FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kernels) {
+  for (auto *kernel : kernels) {
     MS_ASSERT(kernel != nullptr);
-    if (!IsPackedOp(kernel->Type())) {
-      continue;
+    if (kernel->subgraph_type() == kernel::kNotSubGraph) {
+      if (!IsPackedOp(kernel->type())) {
+        continue;
+      }
+    } else {
+      auto subgraph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
+      FreePackOpWeight(subgraph->nodes());
     }
     auto inputs = kernel->in_tensors();
     for (auto *tensor : inputs) {
@@ -362,6 +447,26 @@ void LiteSession::FreePackOpWeight() {
       tensor->FreeData();
     }
   }
+}
+
+bool LiteSession::IfUseMindrtExecutor() {
+  bool use_mindrt_run = true;
+#ifdef ENABLE_MINDRT
+  use_mindrt_run = (is_train_session_) ? false : true;
+#else
+  use_mindrt_run = false;
+#endif
+
+  for (auto kernel : kernels_) {
+    if (kernel->desc().delegate != nullptr) {
+      continue;
+    }
+    auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
+    if (sub_graph->nodes()[0]->type() == schema::PrimitiveType_Merge) {
+      use_mindrt_run = false; /* control-flow model */
+    }
+  }
+  return use_mindrt_run;
 }
 
 int LiteSession::CompileGraph(Model *model) {
@@ -395,10 +500,11 @@ int LiteSession::CompileGraph(Model *model) {
   }
   // scheduler kernels
 #if SUPPORT_NPU
-  Scheduler scheduler(context_, model, &tensors_, is_train_session_, npu_manager_, npu_pass_manager_);
+  Scheduler scheduler(context_, model, &tensors_, is_train_session_, npu_manager_, npu_pass_manager_, delegate_);
 #else
-  Scheduler scheduler(context_, model, &tensors_, is_train_session_);
+  Scheduler scheduler(context_, model, &tensors_, is_train_session_, delegate_);
 #endif
+  scheduler.SetupSchedulerCb(std::move(sched_cb_));
   ret = scheduler.Schedule(&kernels_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Schedule kernels failed: " << ret;
@@ -416,7 +522,9 @@ int LiteSession::CompileGraph(Model *model) {
 #endif
   InitGraphInOutTensors(model);
 
-  ret = PrepareKernels(model);
+  bool use_mindrt_run = IfUseMindrtExecutor();
+
+  ret = PrepareKernels(model, use_mindrt_run);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Prepare kernels failed: " << ret;
     is_running_.store(false);
@@ -424,46 +532,60 @@ int LiteSession::CompileGraph(Model *model) {
   }
 
 #ifdef ENABLE_MINDRT
-  if (kernels_.size() == 1) {
-    executor_ = new (std::nothrow) MindrtExecutor();
+  if (use_mindrt_run) {
+    IsolateOutputTensor();
+    executor_ = new (std::nothrow) MindrtExecutor(&graph_output_map_);
   } else {
-    executor_ = new (std::nothrow) Executor();
-  }
-#else
-  executor_ = new (std::nothrow) Executor();
 #endif
-  if (nullptr == executor_) {
+    executor_ = new (std::nothrow) Executor();
+#ifdef ENABLE_MINDRT
+  }
+#endif
+  if (executor_ == nullptr) {
     MS_LOG(ERROR) << "New Executor failed";
     is_running_.store(false);
     return RET_ERROR;
   }
 
-  ret = executor_->Prepare(this->kernels_);
+  ret = executor_->Prepare(this->kernels_, this->inputs_, this->outputs_, context_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Prepare executor failed: " << ret;
     is_running_.store(false);
     return ret;
   }
-  // For reducing runtime RAM, free packop weight because packop will pack weight and will not access to origin weight
-  FreePackOpWeight();
+  if (!is_train_session_) {
+    // For reducing runtime RAM, free packop weight because packop will pack weight and will not access to origin weight
+    FreePackOpWeight(kernels_);
+  }
   is_running_.store(false);
+  if (delegate_ != nullptr) {
+    delegate_->build_hook_(delegate_);
+  }
   return RET_OK;
-}  // namespace lite
+}
 
-int LiteSession::PrepareKernels(Model *model) {
+int LiteSession::PrepareKernels(Model *model, bool use_mindrt_run) {
   std::vector<kernel::LiteKernel *> all_kernels;
   // find in_kernels and out_kernels for subgraphs
   for (auto kernel : this->kernels_) {
     kernel->FindInoutKernels(this->kernels_);
-    auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
-    MS_ASSERT(sub_graph != nullptr);
-    auto kernel_in_subgraph = sub_graph->nodes();
-    all_kernels.insert(all_kernels.end(), kernel_in_subgraph.begin(), kernel_in_subgraph.end());
+    if (kernel->desc().delegate != nullptr) {
+      all_kernels.push_back(kernel);
+    } else {
+      auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
+      MS_ASSERT(sub_graph != nullptr);
+      auto kernel_in_subgraph = sub_graph->nodes();
+      all_kernels.insert(all_kernels.end(), kernel_in_subgraph.begin(), kernel_in_subgraph.end());
+    }
   }
-  // find in_kernels and out_kernels for kernels
-  for (auto *kernel : all_kernels) {
-    kernel->FindInoutKernels(all_kernels);
+
+  if (!use_mindrt_run) {
+    // find in_kernels and out_kernels for kernels
+    for (auto *kernel : all_kernels) {
+      kernel->FindInoutKernels(all_kernels);
+    }
   }
+
   // init init_ref_count for subgraphs and kernels
   for (auto *kernel : this->kernels_) {
     kernel->InitOutTensorInitRefCount();
@@ -487,7 +609,11 @@ int LiteSession::RunGraph(const KernelCallBack &before, const KernelCallBack &af
     MS_LOG(ERROR) << "Not support multi-threading";
     return RET_ERROR;
   }
-  STATUS ret;
+  STATUS ret = CheckTensorsInvalid(inputs_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "CheckInputs failed.";
+    return ret;
+  }
   MS_ASSERT(this->context_);
   if (before == nullptr && after == nullptr) {
     ret = executor_->Run(this->inputs_, this->outputs_, this->kernels_, this->context_->allocator.get());
@@ -498,6 +624,9 @@ int LiteSession::RunGraph(const KernelCallBack &before, const KernelCallBack &af
     MS_LOG(ERROR) << "RunGraph failed : " << ret;
   }
   is_running_.store(false);
+  if (delegate_ != nullptr) {
+    delegate_->run_hook_(delegate_);
+  }
   return ret;
 }
 
@@ -542,6 +671,16 @@ int LiteSession::Init(const Context *context) {
     is_running_.store(false);
     return ret;
   }
+  if (context->delegate != nullptr) {
+    delegate_ = context->delegate;
+  }
+  if (delegate_ != nullptr) {
+    auto delegate_ret = delegate_->Init();
+    if (delegate_ret != RET_OK) {
+      MS_LOG(ERROR) << "Delegate init failed";
+      return RET_ERROR;
+    }
+  }
   ret = KernelRegistry::GetInstance()->Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "KernelRegistry Init Failed.";
@@ -556,6 +695,9 @@ int LiteSession::Init(const Context *context) {
   }
 
   is_running_.store(false);
+  if (delegate_ != nullptr) {
+    delegate_->init_hook_(delegate_);
+  }
   return RET_OK;
 }
 
@@ -583,12 +725,20 @@ LiteSession::~LiteSession() {
     }
     delete tensor;
   }
+
+  for (auto item : graph_output_map_) {
+    auto isolate_output_tensor = item.first;
+    isolate_output_tensor->set_data(nullptr);
+    delete isolate_output_tensor;
+  }
+
   // Tensor * in input_map output_map are freed in tensors
   input_map_.clear();
   output_node_map_.clear();
   output_tensor_map_.clear();
   input_vec_.clear();
-  delete this->context_;
+  graph_output_map_.clear();
+
   delete this->executor_;
   this->executor_ = nullptr;
 #if SUPPORT_NPU
@@ -602,6 +752,8 @@ LiteSession::~LiteSession() {
 #if GPU_OPENCL
   delete opencl_runtime_wrapper_;
 #endif
+  delete this->context_;
+  this->context_ = nullptr;
   delete (model_);
   is_running_.store(false);
 }
@@ -660,6 +812,8 @@ int LiteSession::ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &
     inputs_[i]->FreeData();
     inputs_[i]->set_shape(dims[i]);
   }
+
+  executor_->Resize(inputs, dims);
   return RET_OK;
 }
 
@@ -671,7 +825,6 @@ void LiteSession::ResetInputsShape(const std::vector<std::vector<int>> &dims) {
 }
 
 int LiteSession::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels) {
-  bool infer_shape_interrupt = false;
   for (auto kernel : kernels) {
     if (kernel == nullptr) {
       MS_LOG(ERROR) << "input kernel is nullptr!";
@@ -689,11 +842,10 @@ int LiteSession::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels)
 #endif
     } else {
       auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
-      ret = sub_graph->ReSize(infer_shape_interrupt);
+      ret = sub_graph->ReSize();
     }
     if (ret == RET_INFER_INVALID) {
       MS_LOG(INFO) << "InferShape is interrupted";
-      infer_shape_interrupt = true;
       continue;
     }
     if (ret != RET_OK) {
@@ -737,6 +889,14 @@ int LiteSession::Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs
 }
 
 int LiteSession::InitGPURuntime() {
+  ActorThreadPool *thread_pool = this->context_->thread_pool();
+  if (thread_pool == nullptr) {
+    MS_LOG(ERROR) << "thread pool is nullptr";
+    is_running_.store(false);
+    return RET_NULL_PTR;
+  }
+  // Setting the binding core will affect the opencl drive scheduling.
+  thread_pool->SetProcessAffinity(static_cast<BindMode>(NO_BIND));
 #if GPU_OPENCL
   if (this->context_->IsGpuEnabled()) {
     opencl_runtime_wrapper_ = new (std::nothrow) opencl::OpenCLRuntimeWrapper();
@@ -752,6 +912,12 @@ int LiteSession::InitGPURuntime() {
       MS_LOG(WARNING) << "Init OpenCL runtime failed, change to CPU mode.";
     } else {
       MS_LOG(INFO) << "Init OpenCL runtime success.";
+    }
+
+    /* check chip support shared memory */
+    auto enable_arm_import_memory = opencl_runtime->isExtensionEnable(EXT_ARM_IMPORT_MEMORY_HOST);
+    if (!enable_arm_import_memory) {
+      MS_LOG(WARNING) << "GPU do not support shared memory!";
     }
   }
 #elif GPU_VULKAN

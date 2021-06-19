@@ -58,7 +58,7 @@ int SpaceToBatchCPUKernel::Init() {
   return ReSize();
 }
 
-int SpaceToBatchFp32Run(void *cdata, int task_id) {
+int SpaceToBatchFp32Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto op = reinterpret_cast<SpaceToBatchCPUKernel *>(cdata);
   op->DoRun(task_id);
   return RET_OK;
@@ -102,8 +102,7 @@ int SpaceToBatchCPUKernel::Run() {
     }
   }
 
-  ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, SpaceToBatchFp32Run, this,
-                 op_parameter_->thread_num_);
+  ParallelLaunch(this->context_, SpaceToBatchFp32Run, this, op_parameter_->thread_num_);
 
   return RET_OK;
 }

@@ -130,7 +130,7 @@ void ExecutionTree::PrintNode(std::ostream &out, const std::shared_ptr<DatasetOp
   }
 
   // Descend to children
-  for (int32_t i = 0; i < dataset_op->child_.size(); ++i) {
+  for (size_t i = 0; i < dataset_op->child_.size(); ++i) {
     this->PrintNode(out, dataset_op->child_[i], indent, (i == (dataset_op->child_.size() - 1)), detailed);
   }
 }
@@ -165,10 +165,8 @@ Status ExecutionTree::Launch() {
     std::string err_msg = "Invalid thread number.";
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
-  if (thread_num > 8)
-    cv::setNumThreads(8);
-  else
-    cv::setNumThreads(thread_num);
+  constexpr int32_t max_cv_threads_cnt = 8;
+  cv::setNumThreads(thread_num > max_cv_threads_cnt ? max_cv_threads_cnt : thread_num);
 #endif
 
   // Tree must be built and prepared before it can be launched!

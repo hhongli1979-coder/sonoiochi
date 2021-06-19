@@ -170,15 +170,13 @@ Status MatMul::CheckStrategy(const StrategyPtr &strategy) {
   // dev_matrix_shape:[2,4,8,16,32] (transpose_b is false)
   // [16] in the example above
   if (!transpose_b_ && (mat_a_strategy.back() != mat_b_strategy.at(SECOND_FROM_END(mat_b_size)))) {
-    MS_LOG(ERROR) << name_ << " : Can not do this operator in the strategy: (" << ShapeToString(mat_a_strategy) << ", "
-                  << ShapeToString(mat_b_strategy)
-                  << "), the transpose_b is false, the shard num of first input's column is " << mat_a_strategy.back()
+    MS_LOG(ERROR) << name_ << " : Can not do this operator in the strategy: " << StrategyToString(stra)
+                  << ", the transpose_b is false, the shard num of first input's column is " << mat_a_strategy.back()
                   << ", but the shard num of second input's row is " << mat_b_strategy.at(SECOND_FROM_END(mat_b_size));
     return FAILED;
   } else if (transpose_b_ && (mat_a_strategy.back() != mat_b_strategy.back())) {
-    MS_LOG(ERROR) << name_ << " : Can not do this operator in the strategy: (" << ShapeToString(mat_a_strategy) << ", "
-                  << ShapeToString(mat_b_strategy)
-                  << "), the transpose_b is true, the shard num of first input's column is " << mat_a_strategy.back()
+    MS_LOG(ERROR) << name_ << " : Can not do this operator in the strategy: " << StrategyToString(stra)
+                  << ", the transpose_b is true, the shard num of first input's column is " << mat_a_strategy.back()
                   << ", but the shard num of second input's column is " << mat_b_strategy.back();
     return FAILED;
   }
@@ -470,12 +468,18 @@ Status MatMulBase::GenerateStrategies(int64_t stage_id) {
   return Status::SUCCESS;
 }
 
+std::vector<StrategyPtr> MatMulBase::GenerateOpStrategies(int64_t) {
+  std::vector<StrategyPtr> sp_vector;
+  return sp_vector;
+}
+
 Status MatMulBase::PrepareStrategy(int64_t stage_id, size_t dev_num,
                                    mindspore::parallel::Dimensions combined_partitions, size_t input0_shape_size,
                                    size_t input1_shape_size, mindspore::parallel::StrategyPtr *const sp) {
   int64_t product =
     std::accumulate(combined_partitions.begin(), combined_partitions.end(), 1, std::multiplies<int64_t>());
-  if (!FULLY_USE_DEVICES) {
+  const auto fully_use_device = CostModelContext::GetInstance()->fully_use_device();
+  if (!fully_use_device) {
     if (LongToSize(product) > dev_num) {
       return FAILED;
     }
@@ -564,7 +568,9 @@ void MatMulBase::InitTensorInfoForCost(std::vector<TensorInfo> *relica_inputs_te
 }
 
 Status MatMulBase::CheckForTensorSliceValid() const {
-  if (!TENSOR_SLICE_ALIGNMENT_ENABLE) {
+  const auto align_enable = CostModelContext::GetInstance()->tensor_slice_alignment_enable();
+  const auto align_size = CostModelContext::GetInstance()->tensor_slice_alignment_size();
+  if (!align_enable) {
     return SUCCESS;
   }
   if (inputs_tensor_info_.empty()) {
@@ -572,8 +578,8 @@ Status MatMulBase::CheckForTensorSliceValid() const {
   }
   for (auto &one_input_tensor : inputs_tensor_info_) {
     auto slice_shape = one_input_tensor.slice_shape();
-    if ((LongToSize(slice_shape[LAST_INDEX(slice_shape.size())]) % TENSOR_SLICE_ALIGNMENT_SIZE != 0) ||
-        (LongToSize(slice_shape[SECOND_FROM_END(slice_shape.size())]) % TENSOR_SLICE_ALIGNMENT_SIZE != 0)) {
+    if ((LongToSize(slice_shape[LAST_INDEX(slice_shape.size())]) % align_size != 0) ||
+        (LongToSize(slice_shape[SECOND_FROM_END(slice_shape.size())]) % align_size != 0)) {
       return FAILED;
     }
   }
@@ -608,12 +614,12 @@ Status MatMulBase::SetCostUnderStrategy(const mindspore::parallel::StrategyPtr &
   double computation_cost =
     operator_cost()->GetForwardComputationCost(relica_inputs_tensor_vector, outputs_tensor_info_, stage_id);
   double communication_cost = operator_cost()->GetCommCost(relica_inputs_tensor_vector, outputs_tensor_info_, stage_id);
+  const auto gamma = CostModelContext::GetInstance()->costmodel_gamma();
   std::shared_ptr<Cost> result = std::make_shared<Cost>(computation_cost, communication_cost);
   result->communication_without_parameter_ =
     operator_cost()->GetForwardCommCost(relica_inputs_tensor_vector, outputs_tensor_info_, stage_id);
   result->communication_with_partial_para_ =
-    result->communication_without_parameter_ +
-    COST_MODEL_GAMMA * (communication_cost - result->communication_without_parameter_);
+    result->communication_without_parameter_ + gamma * (communication_cost - result->communication_without_parameter_);
 
   // Breaking ties for preferring data parallelization
   BreakingTiesForPerferringDataParallel(strategy, result);

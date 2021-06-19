@@ -33,18 +33,42 @@ def ps_context():
     return _ps_context
 
 _set_ps_context_func_map = {
-    "enable_ps": ps_context().set_ps_enable
+    "server_mode": ps_context().set_server_mode,
+    "ms_role": ps_context().set_ms_role,
+    "enable_ps": ps_context().set_ps_enable,
+    "enable_fl": ps_context().set_ps_enable,
+    "worker_num": ps_context().set_worker_num,
+    "server_num": ps_context().set_server_num,
+    "scheduler_ip": ps_context().set_scheduler_ip,
+    "scheduler_port": ps_context().set_scheduler_port,
+    "fl_server_port": ps_context().set_fl_server_port,
+    "enable_fl_client": ps_context().set_fl_client_enable,
+    "start_fl_job_threshold": ps_context().set_start_fl_job_threshold,
+    "start_fl_job_time_window": ps_context().set_start_fl_job_time_window,
+    "update_model_ratio": ps_context().set_update_model_ratio,
+    "update_model_time_window": ps_context().set_update_model_time_window,
+    "fl_name": ps_context().set_fl_name,
+    "fl_iteration_num": ps_context().set_fl_iteration_num,
+    "client_epoch_num": ps_context().set_client_epoch_num,
+    "client_batch_size": ps_context().set_client_batch_size,
+    "client_learning_rate": ps_context().set_client_learning_rate,
+    "enable_ps_ssl": ps_context().set_enable_ssl,
+    "scheduler_manage_port": ps_context().set_scheduler_manage_port,
+    "config_file_path": ps_context().set_config_file_path
 }
 
 _get_ps_context_func_map = {
-    "enable_ps": ps_context().is_ps_mode
+    "enable_ps": ps_context().is_ps_mode,
+    "ms_role": ps_context().ms_role
 }
+
 
 def _get_ps_mode_rank():
     ps_rank = ps_context().ps_rank_id()
     if ps_rank == -1:
         raise RuntimeError("The parameter server mode training is not enabled yet.")
     return ps_rank
+
 
 def _set_ps_context(**kwargs):
     """
@@ -83,6 +107,7 @@ def _set_ps_context(**kwargs):
         set_func = _set_ps_context_func_map[key]
         set_func(value)
 
+
 def _get_ps_context(attr_key):
     """
     Get parameter server training mode context attribute value according to the key.
@@ -102,6 +127,7 @@ def _get_ps_context(attr_key):
     value = get_func()
     return value
 
+
 def _reset_ps_context():
     """
     Reset parameter server training mode context attributes to the default values:
@@ -110,29 +136,38 @@ def _reset_ps_context():
     """
     ps_context().reset()
 
+
 def _is_role_worker():
     return ps_context().is_worker()
+
 
 def _is_role_pserver():
     return ps_context().is_server()
 
+
 def _is_role_sched():
     return ps_context().is_scheduler()
+
 
 def _insert_hash_table_size(name, cache_vocab_size, embedding_size, vocab_size):
     ps_context().insert_hash_table_size(name, cache_vocab_size, embedding_size, vocab_size)
 
+
 def _reinsert_hash_table_size(new_name, cur_name, cache_vocab_size, embedding_size):
     ps_context().reinsert_hash_table_size(new_name, cur_name, cache_vocab_size, embedding_size)
+
 
 def _insert_weight_init_info(name, global_seed, op_seed):
     ps_context().insert_weight_init_info(name, global_seed, op_seed)
 
+
 def _insert_accumu_init_info(name, init_val):
     ps_context().insert_accumu_init_info(name, init_val)
 
+
 def _clone_hash_table(dest_param_name, src_param_name):
     ps_context().clone_hash_table(dest_param_name, src_param_name)
+
 
 def _set_cache_enable(cache_enable):
     # Environment variables are used to specify a maximum number of OpenBLAS threads:
@@ -142,6 +177,7 @@ def _set_cache_enable(cache_enable):
         os.environ['GOTO_NUM_THREADS'] = '2'
         os.environ['OMP_NUM_THREADS'] = '2'
     ps_context().set_cache_enable(cache_enable)
+
 
 def _set_rank_id(rank_id):
     ps_context().set_rank_id(rank_id)

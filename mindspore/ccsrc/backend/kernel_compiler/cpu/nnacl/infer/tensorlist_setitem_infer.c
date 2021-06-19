@@ -18,7 +18,7 @@
 #include "nnacl/infer/infer_register.h"
 
 int PreJudge(const TensorC *get_index, TensorListC *input0, const TensorC *value_tensor) {
-  if (get_index->data_ == NULL || value_tensor->data_ == NULL) {
+  if (get_index->data_ == NULL) {
     return NNACL_INFER_INVALID;
   }
 
@@ -51,7 +51,7 @@ int TensorListSetItemInferShape(const TensorC *const *inputs, size_t inputs_size
   output0->format_ = input0->format_;
   output0->tensors_data_type_ = value_tensor->data_type_;
 
-  if (!parameter->infer_flag_) {
+  if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;
   }
 

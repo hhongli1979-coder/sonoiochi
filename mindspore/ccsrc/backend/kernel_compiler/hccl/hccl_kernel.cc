@@ -24,8 +24,8 @@
 #include "runtime/device/ascend/executor/hccl_dynamic_kernel.h"
 #include "runtime/hccl_adapter/hccl_adapter.h"
 
-using HcclTaskInfoPtr = std::shared_ptr<ge::model_runner::HcclTaskInfo>;
-using ge::model_runner::HcclTaskInfo;
+using HcclTaskInfoPtr = std::shared_ptr<mindspore::ge::model_runner::HcclTaskInfo>;
+using mindspore::ge::model_runner::HcclTaskInfo;
 
 namespace {
 static std::map<std::string, std::string> kMsOpNameToHcomHcclType = {
@@ -60,11 +60,11 @@ std::shared_ptr<HcclKernel> HcclKernelFactory::Get(const std::string &name) {
 }
 
 HcclKernelFactory &HcclKernelFactory::Get() {
-  static HcclKernelFactory _this;
+  static HcclKernelFactory _this{};
   return _this;
 }
 
-HcclKernel::HcclKernel() : hccl_count_(0), op_type_(HCCL_REDUCE_SUM), root_id_(0), receive_type_(0) {}
+HcclKernel::HcclKernel() : hccl_count_(0), op_type_(HCCL_REDUCE_SUM), root_id_(0) {}
 
 HcclKernel::~HcclKernel() {
   hccl_kernel_input_shape_list_.clear();
@@ -81,12 +81,6 @@ HcclKernel::~HcclKernel() {
 bool HcclKernel::Init(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   op_name_ = AnfAlgo::GetCNodeName(anf_node);
-  if (op_name_ == kReceive) {
-    if (!HcomUtil::GetHcomReceiveType(anf_node, &receive_type_)) {
-      MS_LOG(ERROR) << "GetHcomReceiveType fail!";
-      return false;
-    }
-  }
   if (!HcomUtil::GetKernelInputShape(anf_node, &hccl_kernel_input_shape_list_)) {
     MS_LOG(ERROR) << "GetKernelInputShape fail!";
     return false;
@@ -95,14 +89,7 @@ bool HcclKernel::Init(const AnfNodePtr &anf_node) {
     MS_LOG(ERROR) << "GetKernelOutputShape fail!";
     return false;
   }
-  if (op_name_ == kReceive) {
-    auto iter = CONST_OP_HCOM_DATA_TYPE_MAP.find(receive_type_);
-    if (iter == CONST_OP_HCOM_DATA_TYPE_MAP.end()) {
-      MS_LOG(ERROR) << "HcomDataType cannot support Current Ascend Data Type : " << receive_type_;
-      return false;
-    }
-    hccl_data_type_list_.emplace_back(iter->second);
-  } else if (!HcomUtil::GetHcomDataType(anf_node, &hccl_data_type_list_)) {
+  if (!HcomUtil::GetHcomDataType(anf_node, &hccl_data_type_list_)) {
     MS_LOG(ERROR) << "GetHcomDataType fail!";
     return false;
   }
@@ -169,7 +156,7 @@ const std::vector<size_t> &HcclKernel::GetOutputSizeList() const {
   }
   ulong loop_size = hccl_data_type_list_.size();
   if (AnfAlgo::GetInputTensorNum(anf_node) > 1 && op_name == kAllGatherOpName && fusion >= 1) {
-    loop_size *= rank_size;
+    loop_size *= static_cast<ulong>(rank_size);
   }
   if (op_name == kReduceScatterOpName && fusion >= 1) {
     loop_size = AnfAlgo::GetOutputTensorNum(anf_node);
@@ -188,7 +175,8 @@ const std::vector<size_t> &HcclKernel::GetWorkspaceSizeList() const {
     return workspace_size_list_;
   }
 
-  workspace_size_list_.emplace_back(hccl::CalcWorkspaceSize(anf_node_.lock(), hccl_data_type_list_[0]));
+  workspace_size_list_.emplace_back(
+    hccl::HcclAdapter::GetInstance().CalcWorkspaceSize(anf_node_.lock(), hccl_data_type_list_[0]));
   return workspace_size_list_;
 }
 
@@ -218,7 +206,7 @@ std::vector<TaskInfoPtr> HcclKernel::GenTask(const std::vector<AddressPtr> &inpu
   std::vector<uint8_t> private_def;
   HcclDataType data_type = hccl_data_type_list_[0];
   std::vector<hccl::HcclTaskInfo> task_info;
-  bool ret = hccl::GenTask(anf_node, data_type, &task_info);
+  bool ret = hccl::HcclAdapter::GetInstance().GenTask(anf_node, data_type, &task_info);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Gen Task for " << anf_node->DebugString() << " failed.";
   }
@@ -245,10 +233,11 @@ std::vector<TaskInfoPtr> HcclKernel::GenTask(const std::vector<AddressPtr> &inpu
       workspace_addr = workspace.at(0)->addr;
     }
 
-    results.emplace_back(std::make_shared<HcclTaskInfo>(
-      kernel_name_, stream_id, hccl::GetHcclType(anf_node), input_data_addr, output_data_addr, workspace_addr,
-      task.workspace_size, task.stream_num, private_def, hccl::GetHcclOpsKernelInfoStore(), hccl_count_, root_id_,
-      op_type_, data_type, group_, NeedDump()));
+    results.emplace_back(
+      std::make_shared<HcclTaskInfo>(kernel_name_, stream_id, hccl::HcclAdapter::GetHcclType(anf_node), input_data_addr,
+                                     output_data_addr, workspace_addr, task.workspace_size, task.stream_num,
+                                     private_def, hccl::HcclAdapter::GetInstance().GetHcclOpsKernelInfoStore(),
+                                     hccl_count_, root_id_, op_type_, data_type, group_, NeedDump()));
   }
 
   return results;

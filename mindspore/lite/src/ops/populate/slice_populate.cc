@@ -19,21 +19,36 @@ using mindspore::schema::PrimitiveType_SliceFusion;
 
 namespace mindspore {
 namespace lite {
-
 OpParameter *PopulateSliceParameter(const void *prim) {
-  SliceParameter *slice_param = reinterpret_cast<SliceParameter *>(malloc(sizeof(SliceParameter)));
-  if (slice_param == nullptr) {
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
+  auto value = primitive->value_as_SliceFusion();
+  if (value == nullptr) {
+    MS_LOG(ERROR) << "value is nullptr";
+    return nullptr;
+  }
+
+  auto *param = reinterpret_cast<SliceParameter *>(malloc(sizeof(SliceParameter)));
+  if (param == nullptr) {
     MS_LOG(ERROR) << "malloc SliceParameter failed.";
     return nullptr;
   }
-  memset(slice_param, 0, sizeof(SliceParameter));
-  auto primitive = static_cast<const schema::Primitive *>(prim);
-  auto value = primitive->value_as_SliceFusion();
-  slice_param->op_parameter_.type_ = primitive->value_type();
-  for (size_t i = 0; i < value->axes()->size(); ++i) {
-    slice_param->axis_[i] = value->axes()->Get(i);
+  memset(param, 0, sizeof(SliceParameter));
+
+  param->op_parameter_.type_ = primitive->value_type();
+  auto axes = value->axes();
+  // if begin is not const input, then axis can not be decided in converter
+  if (axes != nullptr) {
+    for (size_t i = 0; i < axes->size(); ++i) {
+      param->axis_[i] = axes->Get(i);
+    }
+  } else {
+    // use default axes
+    for (int32_t i = 0; i < DIMENSION_8D; i++) {
+      param->axis_[i] = i;
+    }
   }
-  return reinterpret_cast<OpParameter *>(slice_param);
+  return reinterpret_cast<OpParameter *>(param);
 }
 REG_POPULATE(PrimitiveType_SliceFusion, PopulateSliceParameter, SCHEMA_CUR)
 }  // namespace lite

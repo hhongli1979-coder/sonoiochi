@@ -73,7 +73,7 @@ class Cifar10ToMR:
         Execute transformation from cifar10 to MindRecord.
 
         Args:
-            fields (list[str], optional): A list of index fields, e.g.["label"] (default=None).
+            fields (list[str], optional): A list of index fields. Default: None.
 
         Returns:
             MSRStatus, whether cifar10 is successfully transformed to MindRecord.
@@ -104,6 +104,10 @@ class Cifar10ToMR:
         return SUCCESS
 
     def transform(self, fields=None):
+        """
+        Encapsulate the run function to exit normally
+        """
+
         t = ExceptionThread(target=self.run, kwargs={'fields': fields})
         t.daemon = True
         t.start()

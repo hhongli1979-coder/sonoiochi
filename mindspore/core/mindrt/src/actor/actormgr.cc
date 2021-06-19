@@ -98,14 +98,11 @@ void ActorMgr::TerminateAll() {
   }
 }
 
-void ActorMgr::Initialize(int threadCount) { threadPool.AddThread(threadCount); }
-
 void ActorMgr::Finalize() {
   this->TerminateAll();
   MS_LOG(INFO) << "mindrt Actors finish exiting.";
 
   // stop all actor threads;
-  threadPool.Finalize();
   MS_LOG(INFO) << "mindrt Threads finish exiting.";
 
   // stop iomgr thread
@@ -113,25 +110,36 @@ void ActorMgr::Finalize() {
     MS_LOG(INFO) << "finalize IOMgr=" << mgrIt->first.c_str();
     mgrIt->second->Finish();
   }
-
   MS_LOG(INFO) << "mindrt IOMGRS finish exiting.";
 }
 
-ActorReference ActorMgr::GetActor(const AID &id) {
-  ActorReference result;
+ActorBase *ActorMgr::GetActor(const AID &id) {
+#ifndef MS_COMPILE_IOS
+  actorsMutex.lock_shared();
+#else
   actorsMutex.lock();
-  auto actorIt = actors.find(id.Name());
+#endif
+  const auto &actorIt = actors.find(id.Name());
   if (actorIt != actors.end()) {
-    result = actorIt->second;
+    auto &result = actorIt->second;
+#ifndef MS_COMPILE_IOS
+    actorsMutex.unlock_shared();
+#else
+    actorsMutex.unlock();
+#endif
+    return result.get();
   } else {
+#ifndef MS_COMPILE_IOS
+    actorsMutex.unlock_shared();
+#else
+    actorsMutex.unlock();
+#endif
     MS_LOG(DEBUG) << "can't find ACTOR with name=" << id.Name().c_str();
-    result = nullptr;
+    return nullptr;
   }
-  // find the
-  actorsMutex.unlock();
-  return result;
 }
-int ActorMgr::Send(const AID &to, std::unique_ptr<MessageBase> msg, bool remoteLink, bool isExactNotRemote) {
+
+int ActorMgr::Send(const AID &to, std::unique_ptr<MessageBase> &&msg, bool remoteLink, bool isExactNotRemote) {
   // The destination is local
   if (IsLocalAddres(to)) {
     auto actor = GetActor(to);
@@ -143,7 +151,6 @@ int ActorMgr::Send(const AID &to, std::unique_ptr<MessageBase> msg, bool remoteL
     } else {
       return ACTOR_NOT_FIND;
     }
-
   } else {
     // send to remote actor
     if (msg->GetType() != MessageBase::Type::KMSG) {
@@ -153,7 +160,7 @@ int ActorMgr::Send(const AID &to, std::unique_ptr<MessageBase> msg, bool remoteL
       // null
     }
     msg->SetTo(to);
-    auto io = ActorMgr::GetIOMgrRef(to);
+    auto &io = ActorMgr::GetIOMgrRef(to);
     if (io != nullptr) {
       return io->Send(std::move(msg), remoteLink, isExactNotRemote);
     } else {

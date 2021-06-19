@@ -19,20 +19,19 @@
 #include <vector>
 #include <limits>
 #include <algorithm>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "nnacl/int8/add_int8.h"
 #include "nnacl/arithmetic.h"
-#include "src/runtime/runtime_api.h"
 
 namespace mindspore::kernel {
-class QuantizedAddCPUKernel : public LiteKernel {
+class QuantizedAddCPUKernel : public InnerKernel {
  public:
   explicit QuantizedAddCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                                  const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx) {
+      : InnerKernel(parameter, inputs, outputs, ctx) {
     arith_para_ = reinterpret_cast<ArithmeticParameter *>(parameter);
   }
-  ~QuantizedAddCPUKernel() override = default;
+  ~QuantizedAddCPUKernel() override;
 
   int Init() override;
   int ReSize() override;
@@ -40,10 +39,10 @@ class QuantizedAddCPUKernel : public LiteKernel {
   int DoExecute(int tId);
 
  private:
-  void BroadcastRun(int task_id);
+  int BroadcastRun(int task_id);
 
  private:
-  AddQuantParameter para_;
+  AddQuantParameter *para_ = nullptr;
   ArithmeticParameter *arith_para_ = nullptr;
   int in_size_ = 0;
   int out_size_ = 0;
@@ -55,7 +54,7 @@ class QuantizedAddCPUKernel : public LiteKernel {
   int8_t *output_data_ = nullptr;
 };
 
-int AddInt8Run(void *cdata, int task_id);
+int AddInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_ADD_INT8_H_

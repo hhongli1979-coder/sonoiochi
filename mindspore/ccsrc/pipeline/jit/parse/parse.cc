@@ -88,6 +88,7 @@ AnfNodePtr GetMixedPrecisionCastHelp(const FuncGraphPtr &func_graph, const AnfNo
 FuncGraphWeakPtr Parser::top_func_graph_ = FuncGraphWeakPtr();
 
 Parser::Parser(const std::shared_ptr<ParseAst> &ast) : ast_(ast) {
+  max_for_loop_count_str_ = common::GetEnv("ENV_FOR_TO_WHILE_LOOP");
   errcode_ = PARSE_SUCCESS;
   BuildMethodMap();
 }
@@ -410,12 +411,19 @@ FunctionBlockPtr Parser::ParseExpr(const FunctionBlockPtr &block, const py::obje
 LocationPtr Parser::GetLocation(const py::object &node) const {
   MS_EXCEPTION_IF_NULL(ast_);
   py::list ret = ast_->CallParserObjMethod(PYTHON_PARSE_GET_LOCATION, node);
-  if (ret.size() < 5) {
+  constexpr size_t list_size = 5;
+  if (ret.size() < list_size) {
     MS_LOG(EXCEPTION) << "List size should not be less than 5.";
   }
+  const size_t file_name_index = 0;
+  const size_t line_index = 1;
+  const size_t column_index = 2;
+  const size_t line_end_index = 3;
+  const size_t column_end_index = 4;
   // Refer to Location::Location() for each member of ret: line, column, line_end, column_end.
-  auto location = std::make_shared<Location>(ret[0].cast<std::string>(), ret[1].cast<int64_t>(), ret[2].cast<int64_t>(),
-                                             ret[3].cast<int64_t>(), ret[4].cast<int64_t>());
+  auto location = std::make_shared<Location>(ret[file_name_index].cast<std::string>(), ret[line_index].cast<int64_t>(),
+                                             ret[column_index].cast<int64_t>(), ret[line_end_index].cast<int64_t>(),
+                                             ret[column_end_index].cast<int64_t>());
   return location;
 }
 
@@ -518,20 +526,16 @@ AnfNodePtr Parser::ParseConstant(const FunctionBlockPtr &, const py::object &nod
   py::object obj = python_adapter::GetPyObjAttr(node, "value");
   if (py::isinstance<py::bool_>(obj)) {
     MS_LOG(INFO) << "The Constant is bool:" << (std::string)py::str(obj);
-    auto data = py::cast<bool>(obj);
-    return NewValueNode(data);
+    return NewValueNode(py::cast<bool>(obj));
   } else if (py::isinstance<py::int_>(obj)) {
     MS_LOG(INFO) << "The Constant is int64_t:" << (std::string)py::str(obj);
-    auto data = py::cast<int64_t>(obj);
-    return NewValueNode(data);
+    return NewValueNode(py::cast<int64_t>(obj));
   } else if (py::isinstance<py::float_>(obj)) {
     MS_LOG(INFO) << "The Constant is float:" << (std::string)py::str(obj);
-    auto data = py::cast<float>(obj);
-    return NewValueNode(data);
+    return NewValueNode(py::cast<float>(obj));
   } else if (py::isinstance<py::str>(obj)) {
     MS_LOG(INFO) << "The Constant is string:" << (std::string)py::str(obj);
-    auto data = py::cast<std::string>(obj);
-    return NewValueNode(data);
+    return NewValueNode(py::cast<std::string>(obj));
   } else if (py::isinstance<py::none>(obj)) {
     MS_LOG(INFO) << "The Constant is none:" << (std::string)py::str(obj);
     return NewValueNode(kNone);
@@ -572,9 +576,10 @@ AnfNodePtr Parser::GenerateMakeTuple(const FunctionBlockPtr &block, const std::v
 
 AnfNodePtr Parser::ParseSuper(const FunctionBlockPtr &block, const py::list &args) {
   py::object father_class;
+  const size_t expect_args_size = 2;
   if (args.empty()) {
     father_class = py::none();
-  } else if (args.size() == 2) {
+  } else if (args.size() == expect_args_size) {
     father_class = args[0];
     auto arg_type = AstSubType(py::cast<int32_t>(ast_->CallParseModFunction(PYTHON_PARSE_GET_AST_TYPE, args[1])));
     if (arg_type != AST_SUB_TYPE_NAME || py::cast<std::string>(python_adapter::GetPyObjAttr(args[1], "id")) != "self") {
@@ -751,13 +756,14 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
 // Process comparison expression : a == b. a > b  etc.
 AnfNodePtr Parser::ParseCompare(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Compare";
+  TraceGuard guard(GetLocation(node));
 
   // For python comparison ,there may be if x>y>5 ,
   // Which there is two ops , but we only support one now
   py::list ops = python_adapter::GetPyObjAttr(node, "ops");
   if (ops.size() > MAX_COMPARISON_OPS_SUPPORTED) {
-    MS_LOG(ERROR) << "MindSpore does not support comparison with operators more than one now, ops size =" << ops.size();
-    return nullptr;
+    MS_EXCEPTION(NotSupportError)
+      << "MindSpore does not support comparison with operators more than one now, ops size =" << ops.size();
   }
 
   py::object left = python_adapter::GetPyObjAttr(node, "left");
@@ -1170,18 +1176,18 @@ FunctionBlockPtr Parser::GenerateBlockInFor(const TraceInfoPtr &trace_info) {
   return body_block;
 }
 
-int64_t GetForTransToWhileLoop() {
-  static const auto loop_str = common::GetEnv("ENV_FOR_TO_WHILE_LOOP");
+int64_t Parser::GetForTransToWhileLoop() {
   // int64 support 63bits positive num mostly.
-  if (loop_str.size() > 63 || loop_str.empty()) {
+  if (max_for_loop_count_str_.size() > 63 || max_for_loop_count_str_.empty()) {
     return MAX_FOR_LOOP_COUNT;
   }
-  if (std::any_of(loop_str.begin(), loop_str.end(), [](char c) { return c < '0' || c > '9'; })) {
+  if (std::any_of(max_for_loop_count_str_.begin(), max_for_loop_count_str_.end(),
+                  [](char c) { return c < '0' || c > '9'; })) {
     return MAX_FOR_LOOP_COUNT;
   }
   int64_t loop_count;
   std::stringstream ss;
-  ss << loop_str;
+  ss << max_for_loop_count_str_;
   ss >> loop_count;
   return loop_count;
 }
@@ -1189,10 +1195,8 @@ int64_t GetForTransToWhileLoop() {
 // for x in xs:
 //    body
 // It is compiled to be following statement
-// if len(xs) < max_loop_cnt:
-//    ParseForIter()  // use iter to implement for loop, which always unroll loop
-// else:
-//    ParseForLoop()  // use loop var to implement for loop, which always sink loop
+// if len(xs) < max_loop_cnt, ParseForIter. Use iter to implement for loop, which always unroll loop
+// else, ParseForLoop. Use loop var to implement for loop, which always sink loop
 FunctionBlockPtr Parser::ParseFor(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast For, create an if else statement";
   MS_EXCEPTION_IF_NULL(block);
@@ -1357,11 +1361,16 @@ FunctionBlockPtr Parser::ParseForLoop(const FunctionBlockPtr &block, const py::o
   MS_EXCEPTION_IF_NULL(body_block);
   body_block->AddPrevBlock(header_block);
   // Create 'x = xs[i]'
-  CNodePtr target_var = body_block->func_graph()->NewCNodeInOrder({op_getitem, iter_node, loop_var});
+  auto body_func_graph = body_block->func_graph();
+  CNodePtr target_var = body_func_graph->NewCNodeInOrder({op_getitem, iter_node, loop_var});
   WriteAssignVars(body_block, target_node, target_var);
   // Create 'i = i + 1'
-  CNodePtr loop_var_inc = body_block->func_graph()->NewCNodeInOrder(
-    {NewValueNode(prim::kPrimScalarAdd), loop_var, NewValueNode(static_cast<int64_t>(1))});
+  auto prim_add = prim::GetPythonOps("Add", "mindspore.ops.operations");
+  auto add_node = body_func_graph->NewCNodeInOrder({NewValueNode(prim_add)});
+  auto body_scalar_to_tensor_node = body_func_graph->NewCNodeInOrder({NewValueNode(scalar_to_tensor)});
+  auto add_tensor_node =
+    body_func_graph->NewCNodeInOrder({body_scalar_to_tensor_node, NewValueNode(static_cast<int64_t>(1))});
+  CNodePtr loop_var_inc = body_func_graph->NewCNodeInOrder({add_node, loop_var, add_tensor_node});
   body_block->WriteVariable(loop_var->name(), loop_var_inc);
 
   // Link the variable name with the target
@@ -1377,7 +1386,9 @@ FunctionBlockPtr Parser::ParseForLoop(const FunctionBlockPtr &block, const py::o
   MS_EXCEPTION_IF_NULL(after_block);
   after_block->AddPrevBlock(header_block);
 
-  block->Jump(header_block, NewValueNode(static_cast<int64_t>(0)));
+  CNodePtr zero_tensor =
+    block->func_graph()->NewCNodeInOrder({scalar_to_tensor_node, NewValueNode(static_cast<int64_t>(0))});
+  block->Jump(header_block, zero_tensor);
   body_block->Mature();
 
   header_block->ConditionalJump(cond_node, body_block, after_block, false);
@@ -1490,14 +1501,17 @@ void Parser::HandleAssignClassMember(const FunctionBlockPtr &block, const py::ob
 
   // Now only support the self.xxx = yyy, where self.xxx must be a defined Parameter type
   if (!py::hasattr(ast()->obj(), common::SafeCStr(attr_name))) {
-    MS_EXCEPTION(TypeError) << "'" << var_name << "' should be a Parameter, but not defined.";
+    MS_EXCEPTION(TypeError) << "'" << var_name << "' should be defined in the class '__init__' function. \n\n"
+                            << trace::GetDebugInfo(target_node->debug_info());
   }
   auto obj = ast()->obj().attr(common::SafeCStr(attr_name));
   auto obj_type = obj.attr("__class__").attr("__name__");
   if (!py::hasattr(obj, "__parameter__")) {
-    MS_EXCEPTION(TypeError) << "'" << var_name << "' should be a Parameter, but got '"
+    MS_EXCEPTION(TypeError) << "'" << var_name
+                            << "' should be defined with a Parameter type in the class '__init__' function, but got '"
                             << py::str(obj).cast<std::string>() << "' with type '"
-                            << py::str(obj_type).cast<std::string>() << ".";
+                            << py::str(obj_type).cast<std::string>() << ".\n\n"
+                            << trace::GetDebugInfo(target_node->debug_info());
   }
 
   MS_EXCEPTION_IF_NULL(block);
@@ -1520,14 +1534,17 @@ void Parser::HandleAssignSubscript(const FunctionBlockPtr &block, const py::obje
     auto attr_name = value_obj.attr("attr").cast<std::string>();
     var_name = "self." + attr_name;
     if (!py::hasattr(ast()->obj(), common::SafeCStr(attr_name))) {
-      MS_EXCEPTION(TypeError) << "'" << var_name << "' was not defined in the class '__init__' function.";
+      MS_EXCEPTION(TypeError) << "'" << var_name << "' was not defined in the class '__init__' function.\n\n"
+                              << trace::GetDebugInfo(value_node->debug_info());
     }
     auto obj = ast()->obj().attr(common::SafeCStr(attr_name));
     auto obj_type = obj.attr("__class__").attr("__name__");
     if (!py::hasattr(obj, "__parameter__")) {
-      MS_EXCEPTION(TypeError) << "'" << var_name << "' should be a Parameter, but got '"
+      MS_EXCEPTION(TypeError) << "'" << var_name
+                              << "' should be defined with a Parameter in the class '__init__' function, but got '"
                               << py::str(obj).cast<std::string>() << "' with type '"
-                              << py::str(obj_type).cast<std::string>() << "'.";
+                              << py::str(obj_type).cast<std::string>() << "'.\n\n"
+                              << trace::GetDebugInfo(value_node->debug_info());
     }
     block->WriteVariable(var_name, setitem_app);
     return;
@@ -1538,7 +1555,8 @@ void Parser::HandleAssignSubscript(const FunctionBlockPtr &block, const py::obje
     return;
   }
   if (!py::hasattr(value_obj, "id")) {
-    MS_EXCEPTION(TypeError) << "Attribute id not found in " << py::str(value_obj).cast<std::string>();
+    MS_EXCEPTION(TypeError) << "Attribute id not found in " << py::str(value_obj).cast<std::string>() << "\n\n"
+                            << trace::GetDebugInfo(value_node->debug_info());
   }
   var_name = value_obj.attr("id").cast<std::string>();
   block->WriteVariable(var_name, setitem_app);
@@ -1557,11 +1575,11 @@ void Parser::WriteAssignVars(const FunctionBlockPtr &block, const py::object &ta
   } else if (ast_->IsClassMember(targ)) {
     HandleAssignClassMember(block, targ, value_node);
   } else if (ast_type == AST_SUB_TYPE_ATTRIBUTE) {
-    MS_LOG(EXCEPTION) << "The subnet attributes cannot be changed in the network"
-                      << " NodeInfo: " << trace::GetDebugInfo(value_node->debug_info());
+    MS_LOG(EXCEPTION) << "The subnet attributes cannot be changed in the network. \n\n"
+                      << trace::GetDebugInfo(value_node->debug_info());
   } else {
-    MS_LOG(EXCEPTION) << "Not supported assign type: " << ast_type
-                      << " NodeInfo: " << trace::GetDebugInfo(value_node->debug_info());
+    MS_LOG(EXCEPTION) << "Not support this assign type: " << ast_type << "\n\n"
+                      << trace::GetDebugInfo(value_node->debug_info());
   }
 }
 
@@ -1637,7 +1655,6 @@ void Parser::RemoveUnnecessaryPhis() {
   if (removable_phis.empty()) {
     return;
   }
-  auto fg_name = func_graph_->ToString();
   auto mng = Manage(func_graph_, false);
   // Replace the nodes
   // Remove from inside to outside
@@ -1662,7 +1679,7 @@ void Parser::RemoveUnnecessaryPhis() {
       });
 
     // Shrink container to new size
-    new_parameters.resize(std::distance(new_parameters.begin(), it));
+    new_parameters.resize(static_cast<size_t>(std::distance(new_parameters.begin(), it)));
     func_graph->set_parameters(new_parameters);
   }
 }
@@ -1743,7 +1760,8 @@ py::list ParseAst::GetArgsDefaultValues(const py::object &func_node) {
 
 AstNodeTypePtr ParseAst::GetNodeType(const py::object &node) {
   py::list list_value = python_adapter::CallPyModFn(module_, PYTHON_PARSE_GET_NODE_TYPE, node);
-  if (list_value.size() < 2) {
+  const size_t list_value_size = 2;
+  if (list_value.size() < list_value_size) {
     MS_LOG(ERROR) << "The node of python method must has 2 values.";
     return nullptr;
   }
@@ -1846,6 +1864,7 @@ FuncGraphPtr MakeTopGraph(const py::object &cell, const ValuePtr &cell_ptr) {
 
   auto func_graph = std::make_shared<FuncGraph>();
   func_graph->debug_info()->set_name(current_graph->debug_info()->name() + "_wrapper");
+  func_graph->debug_info()->set_location(current_graph->debug_info()->location());
 
   // Copy all parameters information
   for (auto &para : current_graph->parameters()) {
@@ -1854,6 +1873,7 @@ FuncGraphPtr MakeTopGraph(const py::object &cell, const ValuePtr &cell_ptr) {
     auto name = orig_param->name();
     param->set_name(name);
     param->debug_info()->set_name(name);
+    param->debug_info()->set_location(param->debug_info()->location());
   }
   func_graph->set_has_vararg(current_graph->has_vararg());
   func_graph->set_has_kwarg(current_graph->has_kwarg());
@@ -1872,6 +1892,7 @@ FuncGraphPtr MakeTopGraph(const py::object &cell, const ValuePtr &cell_ptr) {
   }
 
   auto unpacking = func_graph->has_vararg() || func_graph->has_kwarg();
+  TraceGuard guard(current_graph->get_return()->debug_info()->location());
   if (!unpacking) {
     std::vector<AnfNodePtr> inputs;
     inputs.emplace_back(NewValueNode(cell_ptr));

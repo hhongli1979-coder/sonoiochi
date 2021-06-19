@@ -95,7 +95,7 @@ Status GatherNdInfo::InferTensorMap() {
 
   // cannot use dev_matrix_shape_ replace inputs_shape_[0], because it may not be fully split in all devices.
   TensorMap indices_tensor_map;
-  int64_t size = SizeToLong(inputs_shape_[0].size());
+  int64_t size = SizeToLong(inputs_shape_[1].size());
   for (int64_t i = 0; i < size; ++i) {
     indices_tensor_map.push_back(size - i - 1);
   }
@@ -111,32 +111,6 @@ Status GatherNdInfo::InferTensorMap() {
   return SUCCESS;
 }
 
-Status GatherNdInfo::InferTensorInfo() {
-  if (inputs_shape_.empty() || outputs_shape_.empty() || inputs_tensor_map_.empty() || outputs_tensor_map_.empty()) {
-    MS_LOG(ERROR) << name_ << ": Invalid args";
-    return FAILED;
-  }
-
-  TensorLayout input_layout, output_layout;
-  for (size_t i = 0; i < inputs_shape_.size(); ++i) {
-    // infer tensor layout
-    if (input_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[i], inputs_shape_[i]) != SUCCESS) {
-      MS_LOG(ERROR) << name_ << ": Infer input tensor layout failed.";
-      return FAILED;
-    }
-    TensorInfo input_tensor_info(input_layout);
-    inputs_tensor_info_.push_back(input_tensor_info);
-  }
-
-  if (output_layout.InitFromVector(dev_matrix_shape_, outputs_tensor_map_[0], outputs_shape_[0]) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Infer output tensor layout failed.";
-    return FAILED;
-  }
-  TensorInfo output_tensor_info(output_layout);
-  outputs_tensor_info_.push_back(output_tensor_info);
-  return SUCCESS;
-}
-
 void GatherNdInfo::ReComputeBatchSplitFlagList() {
   split_flag_list_[0] = false;
   split_flag_list_[1] = true;
@@ -144,14 +118,9 @@ void GatherNdInfo::ReComputeBatchSplitFlagList() {
 
 Status GatherNdInfo::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
 
-Status GatherNdInfo::GenerateStrategies(int64_t stage_id) {
-  if (InferAttrs() != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Infer attrs failed";
-    return FAILED;
-  }
+std::vector<StrategyPtr> GatherNdInfo::GenerateOpStrategies(int64_t stage_id) {
   if (inputs_shape_.empty()) {
-    MS_LOG(ERROR) << name_ << ": The inputs shape is empty";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << ": The inputs shape is empty";
   }
 
   // to generate the indices' strategy
@@ -162,15 +131,13 @@ Status GatherNdInfo::GenerateStrategies(int64_t stage_id) {
 
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, tmp_inputs_shape, splittable_input, &sp_vector) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Generate strategies failed";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << ": Generate strategies failed";
   }
 
   // the others strategies are equal to the first input's strategy
   for (auto &sp : sp_vector) {
     if ((sp == nullptr) || sp->GetInputDim().empty()) {
-      MS_LOG(ERROR) << name_ << ": The strategy is null or empty";
-      return FAILED;
+      MS_LOG(EXCEPTION) << name_ << ": The strategy is null or empty";
     }
     Strategys tmp_strategy;
     Dimensions indices_strategy = sp->GetInputDim()[0];
@@ -180,16 +147,7 @@ Status GatherNdInfo::GenerateStrategies(int64_t stage_id) {
     sp->ResetInputs(tmp_strategy);
   }
 
-  size_t success = 0;
-  for (auto &sp : sp_vector) {
-    PrintStrategy(sp);
-    if (SetCostUnderStrategy(sp) == SUCCESS) {
-      success++;
-      MS_LOG(INFO) << name_ << ": Successfully generated " << success << " strategy.";
-      PrintStrategy(sp);
-    }
-  }
-  return SUCCESS;
+  return sp_vector;
 }
 
 Status GatherNdInfo::Init(const StrategyPtr &strategy) {

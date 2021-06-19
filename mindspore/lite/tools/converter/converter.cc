@@ -17,58 +17,78 @@
 #include "tools/converter/converter.h"
 #include <memory>
 #include <vector>
+#include <set>
 #include "tools/converter/converter_flags.h"
 #include "src/common/log_adapter.h"
 #include "tools/common/storage.h"
-#include "parser/caffe/caffe_converter.h"
-#include "parser/tflite/tflite_converter.h"
-#include "parser/onnx/onnx_converter.h"
-#include "parser/tf/tf_converter.h"
 #include "tools/anf_exporter/anf_exporter.h"
 #include "include/version.h"
 #include "src/train/train_populate_parameter.h"
-
+#include "include/registry/model_parser_registry.h"
+#include "src/common/dynamic_library_loader.h"
+#include "tools/converter/parser/parser_utils.h"
+#include "tools/converter/import/mindspore_importer.h"
 namespace mindspore {
 namespace lite {
-using FmkType = converter::FmkType;
-
-MindsporeImporter::MindsporeImporter() { kernel::PopulateTrainParameters(); }
-
-std::unique_ptr<Converter> Converter::CreateConverter(converter::FmkType fmk) {
-  switch (fmk) {
-    case FmkType::FmkType_MS:
-      return std::make_unique<MindsporeImporter>();
-    case FmkType::FmkType_CAFFE:
-      return std::make_unique<CaffeConverter>();
-    case FmkType::FmkType_TFLITE:
-      return std::make_unique<TfliteConverter>();
-    case FmkType::FmkType_ONNX:
-      return std::make_unique<OnnxConverter>();
-    case FmkType::FmkType_TF:
-      return std::make_unique<TFConverter>();
-    default: {
+FuncGraphPtr Converter::BuildFuncGraph(const converter::Flags &flag) {
+  FuncGraphPtr func_graph = nullptr;
+  if (flag.fmk == converter::FmkType::FmkType_MS) {
+    kernel::PopulateTrainParameters();
+    MindsporeImporter ms_import;
+    func_graph = ms_import.ImportMindIR(flag);
+    if (func_graph == nullptr) {
       return nullptr;
     }
+  } else {
+    model_parser_ = ModelParserRegistry::GetInstance()->GetModelParser(flag.fmkIn);
+    if (model_parser_ == nullptr) {
+      return nullptr;
+    }
+    func_graph = model_parser_->Parse(flag);
   }
+  if (func_graph == nullptr) {
+    MS_LOG(ERROR) << "Get funcGraph failed for fmk: " << flag.fmkIn;
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_NOT_SUPPORT);
+    return nullptr;
+  }
+  if (UpdateFuncGraphInputsAndOutputsDtype(func_graph) != RET_OK) {
+    MS_LOG(ERROR) << "Update graph inputs and outputs dtype failed.";
+    return nullptr;
+  }
+  return func_graph;
 }
 
-MetaGraphT *Converter::Convert(const std::unique_ptr<converter::Flags> &flag) {
+schema::MetaGraphT *Converter::Convert(const std::unique_ptr<converter::Flags> &flag) {
   if (flag == nullptr) {
     MS_LOG(ERROR) << "Input flag is nullptr";
     return nullptr;
   }
-  auto graph = BuildFuncGraph(flag->modelFile, flag->weightFile, flag->quantType);
+
+  // load plugin
+  if (!flag->pluginsPath.empty()) {
+    DynamicLibraryLoader dynamic_library_loader{};
+    for (auto &path : flag->pluginsPath) {
+      auto status = dynamic_library_loader.Open(path.c_str());
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "open dynamic library failed.";
+        return nullptr;
+      }
+      dynamic_library_loader.Close();
+    }
+  }
+
+  auto graph = BuildFuncGraph(*flag);
   if (graph == nullptr) {
     MS_LOG(ERROR) << "Parser/Import model return nullptr";
     return nullptr;
   }
+
   // funcgraph compile
   graph = funcgraph_transform_->Transform(graph, flag.get());
   if (graph == nullptr) {
     MS_LOG(ERROR) << "Transform anf graph return nullptr";
     return nullptr;
   }
-  MS_LOG(INFO) << "Run anfTransform success";
 
   // protobuf -> flatbuffer
   auto meta_graph = Export(graph, false, false, flag->trainModel);
@@ -76,7 +96,6 @@ MetaGraphT *Converter::Convert(const std::unique_ptr<converter::Flags> &flag) {
     MS_LOG(ERROR) << "Export to meta graph return nullptr";
     return nullptr;
   }
-  MS_LOG(INFO) << "export success";
 
   // metagraph compile
   metagraph_transform_->SetGraphDef(meta_graph);
@@ -91,7 +110,7 @@ MetaGraphT *Converter::Convert(const std::unique_ptr<converter::Flags> &flag) {
 
 int RunConverter(int argc, const char **argv) {
   std::ostringstream oss;
-  std::unique_ptr<converter::Flags> flags(new (std::nothrow) converter::Flags);
+  auto flags = std::make_unique<converter::Flags>();
   if (flags == nullptr) {
     oss.clear();
     oss << "NEW FLAGS ERROR:" << RET_MEMORY_FAILED << " " << GetErrorInfo(RET_MEMORY_FAILED);
@@ -111,16 +130,8 @@ int RunConverter(int argc, const char **argv) {
   }
   // Load graph
   MS_LOG(DEBUG) << "start reading model file";
-  auto converter = Converter::CreateConverter(flags->fmk);
-  if (converter == nullptr) {
-    oss.clear();
-    oss << "UNSUPPORTED FMKTYPE " << flags->fmk << ":" << RET_INPUT_PARAM_INVALID << " "
-        << GetErrorInfo(RET_INPUT_PARAM_INVALID);
-    MS_LOG(ERROR) << oss.str();
-    std::cout << oss.str() << std::endl;
-    return RET_INPUT_PARAM_INVALID;
-  }
-  auto meta_graph = converter->Convert(flags);
+  Converter cvt;
+  auto meta_graph = cvt.Convert(flags);
   NotSupportOp::GetInstance()->PrintOps();
   status = ReturnCode::GetSingleReturnCode()->status_code();
   if (meta_graph == nullptr) {

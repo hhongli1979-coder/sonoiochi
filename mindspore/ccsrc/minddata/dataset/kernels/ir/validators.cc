@@ -18,7 +18,7 @@
 namespace mindspore {
 namespace dataset {
 /* ####################################### Validator Functions ############################################ */
-Status ValidateProbability(const std::string &op_name, const float probability) {
+Status ValidateProbability(const std::string &op_name, const double probability) {
   if (probability < 0.0 || probability > 1.0) {
     std::string err_msg = op_name + ": probability must be between 0.0 and 1.0, got: " + std::to_string(probability);
     MS_LOG(ERROR) << err_msg;
@@ -60,7 +60,8 @@ Status ValidateVectorColorAttribute(const std::string &op_name, const std::strin
   for (auto &attr_val : attr) {
     RETURN_IF_NOT_OK(ValidateScalar(op_name, attr_name, attr_val, range, false, false));
   }
-  if (attr.size() == 2 && (attr[0] > attr[1])) {
+  constexpr size_t attr_size_two = 2;
+  if (attr.size() == attr_size_two && (attr[0] > attr[1])) {
     std::string err_msg = op_name + ":" + attr_name +
                           " lower bound must be less or equal to upper bound, got lb: " + std::to_string(attr[0]) +
                           ", ub: " + std::to_string(attr[1]);
@@ -73,13 +74,18 @@ Status ValidateVectorColorAttribute(const std::string &op_name, const std::strin
 
 Status ValidateVectorMeanStd(const std::string &op_name, const std::vector<float> &mean,
                              const std::vector<float> &std) {
-  if (mean.size() != 3) {
-    std::string err_msg = op_name + ": mean expecting size 3, got size: " + std::to_string(mean.size());
+  if (mean.size() == 0) {
+    std::string err_msg = op_name + ": mean expecting non-empty vector";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
-  if (std.size() != 3) {
-    std::string err_msg = op_name + ": std expecting size 3, got size: " + std::to_string(std.size());
+  if (std.size() == 0) {
+    std::string err_msg = op_name + ": std expecting non-empty vector";
+    MS_LOG(ERROR) << err_msg;
+    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
+  if (mean.size() != std.size()) {
+    std::string err_msg = op_name + ": mean and std vectors are expected to be of the same size";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
@@ -89,6 +95,18 @@ Status ValidateVectorMeanStd(const std::string &op_name, const std::vector<float
     RETURN_IF_NOT_OK(ValidateScalar(op_name, "std", std[i], {0.0, 255.0}, true, false));
   }
 
+  return Status::OK();
+}
+
+Status ValidateVectorOdd(const std::string &op_name, const std::string &vec_name, const std::vector<int32_t> &value) {
+  for (int i = 0; i < value.size(); i++) {
+    if (value[i] % 2 != 1) {
+      std::string err_msg = op_name + ":" + vec_name + " must be odd value, got: " + vec_name + "[" +
+                            std::to_string(i) + "]=" + std::to_string(value[i]);
+      MS_LOG(ERROR) << err_msg;
+      return Status(StatusCode::kMDSyntaxError, __LINE__, __FILE__, err_msg);
+    }
+  }
   return Status::OK();
 }
 
@@ -118,6 +136,19 @@ Status ValidateVectorNonNegative(const std::string &op_name, const std::string &
                                  const std::vector<int32_t> &vec) {
   for (const auto &vec_val : vec) {
     RETURN_IF_NOT_OK(ValidateScalar(op_name, vec_name, vec_val, {0}, false));
+  }
+
+  return Status::OK();
+}
+
+Status ValidateVectorSigma(const std::string &op_name, const std::vector<float> &sigma) {
+  if (sigma.empty() || sigma.size() > 2) {
+    std::string err_msg = op_name + ": sigma expecting size 2, got sigma.size(): " + std::to_string(sigma.size());
+    MS_LOG(ERROR) << err_msg;
+    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
+  for (const auto &sigma_val : sigma) {
+    RETURN_IF_NOT_OK(ValidateScalar(op_name, "sigma", sigma_val, {0}, false));
   }
 
   return Status::OK();

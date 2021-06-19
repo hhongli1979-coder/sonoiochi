@@ -79,17 +79,23 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 ├── MobileNetV1
   ├── README.md              # descriptions about MobileNetV1
   ├── scripts
-  │   ├──run_distribute_train.sh        # shell script for distribute train
-  │   ├──run_standalone_train.sh        # shell script for standalone train
-  │   ├──run_eval.sh                    # shell script for evaluation
+  │   ├──run_distribute_train.sh    # shell script for distribute train
+  │   ├──run_standalone_train.sh    # shell script for standalone train
+  │   ├──run_eval.sh                # shell script for evaluation
   ├── src
-  │   ├──config.py           # parameter configuration
-  │   ├──dataset.py          # creating dataset
-  │   ├──lr_generator.py     # learning rate config
-  │   ├──mobilenet_v1_fpn.py      # MobileNetV1 architecture
-  │   ├──CrossEntropySmooth.py           # loss function
-  ├── train.py               # training script
-  ├── eval.py                # evaluation script
+  │   ├──dataset.py                 # creating dataset
+  │   ├──lr_generator.py            # learning rate config
+  │   ├──mobilenet_v1_fpn.py        # MobileNetV1 architecture
+  │   ├──CrossEntropySmooth.py      # loss function
+  │   └──model_utils
+  │      ├──config.py               # Processing configuration parameters
+  │      ├──device_adapter.py       # Get cloud ID
+  │      ├──local_adapter.py        # Get local ID
+  │      └──moxing_adapter.py       # Parameter processing
+  ├── default_config.yaml           # Training parameter profile(cifar10)
+  ├── default_config_imagenet.yaml  # Training parameter profile(imagenet)
+  ├── train.py                      # training script
+  ├── eval.py                       # evaluation script
 ```
 
 ## [Training process](#contents)
@@ -143,8 +149,8 @@ You can start training using python or shell scripts.If the train method is trai
 ```shell
 # eval example
   python:
-      Ascend: python eval.py --dataset [cifar10|imagenet2012] --dataset_path [VAL_DATASET_PATH] --pretrain_ckpt [CHECKPOINT_PATH]
-      CPU: python eval.py --dataset [cifar10|imagenet2012] --dataset_path [VAL_DATASET_PATH] --pretrain_ckpt [CHECKPOINT_PATH] --device_target CPU
+      Ascend: python eval.py --dataset [cifar10|imagenet2012] --dataset_path [VAL_DATASET_PATH] --checkpoint_path [CHECKPOINT_PATH]
+      CPU: python eval.py --dataset [cifar10|imagenet2012] --dataset_path [VAL_DATASET_PATH] --checkpoint_path [CHECKPOINT_PATH] --device_target CPU
 
   shell:
       Ascend: sh run_eval.sh [cifar10|imagenet2012] [DATASET_PATH] [CHECKPOINT_PATH]
@@ -159,6 +165,40 @@ Inference result will be stored in the example path, you can find result like th
 
 ```shell
 result: {'top_5_accuracy': 0.9010016025641026, 'top_1_accuracy': 0.7128004807692307} ckpt=./train_parallel0/ckpt_0/mobilenetv1-90_1251.ckpt
+```
+
+## Inference Process
+
+### [Export MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+The ckpt_file parameter is required,
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+### Infer on Ascend310
+
+Before performing inference, the mindir file must be exported by `export.py` script. We only provide an example of inference using MINDIR model.
+Current batch_Size for imagenet2012 dataset can only be set to 1.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATASET_PATH] [DEVICE_ID]
+```
+
+- `MINDIR_PATH` specifies path of used "MINDIR" OR "AIR" model.
+- `DATASET_PATH` specifies path of cifar10 datasets
+- `DEVICE_ID` is optional, default value is 0.
+
+### Result
+
+Inference result is saved in current path, you can find result like this in acc.log file.
+
+```bash
+'top1 acc': 0.71966
+'top5 acc': 0.90424
 ```
 
 ## Model description

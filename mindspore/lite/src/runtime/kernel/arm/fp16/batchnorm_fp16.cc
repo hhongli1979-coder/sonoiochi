@@ -43,7 +43,11 @@ int BatchnormFp16CPUKernel::InitConstTensor() {
     Float32ToFloat16(reinterpret_cast<float *>(variance_fp32->MutableData()), reinterpret_cast<float16_t *>(variance_),
                      variance_fp32->ElementsNum());
   } else {
-    BatchnormCPUKernel::InitConstTensor();
+    auto ret = BatchnormCPUKernel::InitConstTensor();
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "InitConstTensor failed";
+      return RET_ERROR;
+    }
   }
   return RET_OK;
 }
@@ -59,8 +63,7 @@ int BatchnormFp16CPUKernel::Run() {
     return RET_ERROR;
   }
 
-  auto ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, BatchNormRun, this,
-                            op_parameter_->thread_num_);
+  auto ret = ParallelLaunch(this->context_, BatchNormRun, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "BatchnormRun error error_code[" << ret << "]";
   }

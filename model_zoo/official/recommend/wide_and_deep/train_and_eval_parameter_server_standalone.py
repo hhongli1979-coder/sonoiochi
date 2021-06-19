@@ -20,7 +20,6 @@ import sys
 from mindspore import Model, context
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, TimeMonitor
 from mindspore.common import set_seed
-from mindspore.parallel._ps_context import _is_role_worker
 
 from src.wide_and_deep import PredictWithSigmoid, TrainStepWrap, NetWithLossClass, WideDeepModel
 from src.callbacks import LossCallBack, EvalCallBack
@@ -47,6 +46,7 @@ class ModelBuilder():
     """
     ModelBuilder
     """
+
     def __init__(self):
         pass
 
@@ -98,7 +98,8 @@ def train_and_eval(config):
 
     eval_callback = EvalCallBack(model, ds_eval, auc_metric, config)
     callback = LossCallBack(config=config)
-    if _is_role_worker():
+    ms_role = os.getenv("MS_ROLE")
+    if ms_role == "MS_WORKER":
         if cache_enable:
             ckptconfig = CheckpointConfig(save_checkpoint_steps=ds_train.get_dataset_size() * epochs,
                                           keep_checkpoint_max=1)
@@ -124,6 +125,9 @@ if __name__ == "__main__":
         wide_deep_config.sparse = True
     if wide_deep_config.sparse:
         context.set_context(enable_sparse=True)
+    if wide_deep_config.device_target == "GPU":
+        context.set_context(enable_graph_kernel=True)
+        context.set_context(graph_kernel_flags="--enable_cluster_ops=MatMul")
     context.set_ps_context(enable_ps=True)
 
     train_and_eval(wide_deep_config)

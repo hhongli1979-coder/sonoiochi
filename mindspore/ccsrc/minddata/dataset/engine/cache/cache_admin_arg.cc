@@ -29,41 +29,38 @@
 #include "minddata/dataset/engine/cache/cache_server.h"
 #include "minddata/dataset/engine/cache/cache_ipc.h"
 #include "minddata/dataset/util/path.h"
-#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 
 namespace mindspore {
 namespace dataset {
-const int32_t CacheAdminArgHandler::kDefaultNumWorkers = std::thread::hardware_concurrency() > 2
-                                                           ? std::thread::hardware_concurrency() / 2
-                                                           : 1;
 const char CacheAdminArgHandler::kServerBinary[] = "cache_server";
 
 CacheAdminArgHandler::CacheAdminArgHandler()
-    : port_(kCfgDefaultCachePort),
+    : command_id_(CommandId::kCmdUnknown),
       num_workers_(kDefaultNumWorkers),
-      shm_mem_sz_(kDefaultSharedMemorySizeInGB),
+      shm_mem_sz_(kDefaultSharedMemorySize),
       log_level_(kDefaultLogLevel),
-      memory_cap_ratio_(kMemoryCapRatio),
+      memory_cap_ratio_(kDefaultMemoryCapRatio),
       hostname_(kCfgDefaultCacheHost),
-      spill_dir_(""),
-      command_id_(CommandId::kCmdUnknown) {
-  const char *env_cache_host = std::getenv("MS_CACHE_HOST");
-  const char *env_cache_port = std::getenv("MS_CACHE_PORT");
-  if (env_cache_host != nullptr) {
+      port_(kCfgDefaultCachePort),
+      spill_dir_("") {
+  std::string env_cache_host = common::GetEnv("MS_CACHE_HOST");
+  std::string env_cache_port = common::GetEnv("MS_CACHE_PORT");
+  if (!env_cache_host.empty()) {
     hostname_ = env_cache_host;
   }
-  if (env_cache_port != nullptr) {
+  if (!env_cache_port.empty()) {
     char *end = nullptr;
-    port_ = strtol(env_cache_port, &end, 10);
+    port_ = static_cast<int32_t>(strtol(env_cache_port.c_str(), &end, kDecimal));
     if (*end != '\0') {
       std::cerr << "Cache port from env variable MS_CACHE_PORT is invalid\n";
       port_ = 0;  // cause the port range validation to generate an error during the validation checks
     }
   }
-  const char *env_log_level = std::getenv("GLOG_v");
-  if (env_log_level != nullptr) {
+  std::string env_log_level = common::GetEnv("GLOG_v");
+  if (!env_log_level.empty()) {
     char *end = nullptr;
-    log_level_ = strtol(env_log_level, &end, 10);
+    log_level_ = static_cast<int32_t>(strtol(env_log_level.c_str(), &end, kDecimal));
     if (*end != '\0') {
       std::cerr << "Log level from env variable GLOG_v is invalid\n";
       log_level_ = -1;  // cause the log level range validation to generate an error during the validation checks
@@ -102,7 +99,7 @@ CacheAdminArgHandler::CacheAdminArgHandler()
 
 CacheAdminArgHandler::~CacheAdminArgHandler() = default;
 
-Status CacheAdminArgHandler::AssignArg(std::string option, std::vector<uint32_t> *out_arg,
+Status CacheAdminArgHandler::AssignArg(const std::string &option, std::vector<uint32_t> *out_arg,
                                        std::stringstream *arg_stream, CommandId command_id) {
   // Detect if the user tried to provide this argument more than once
   ArgValue selected_arg = arg_map_[option];
@@ -128,13 +125,12 @@ Status CacheAdminArgHandler::AssignArg(std::string option, std::vector<uint32_t>
 
   uint32_t value_as_uint;
   while (arg_stream->rdbuf()->in_avail() != 0) {
+    std::stringstream::pos_type pos = arg_stream->tellg();
     *arg_stream >> value_as_uint;
     if (arg_stream->fail()) {
       arg_stream->clear();
-      std::string value_as_string;
-      *arg_stream >> value_as_string;
-      std::string err_msg = "Invalid numeric value: " + value_as_string;
-      return Status(StatusCode::kMDSyntaxError, err_msg);
+      arg_stream->seekg(pos, arg_stream->beg);
+      break;
     } else {
       out_arg->push_back(value_as_uint);
     }
@@ -148,7 +144,7 @@ Status CacheAdminArgHandler::AssignArg(std::string option, std::vector<uint32_t>
   return Status::OK();
 }
 
-Status CacheAdminArgHandler::AssignArg(std::string option, int32_t *out_arg, std::stringstream *arg_stream,
+Status CacheAdminArgHandler::AssignArg(const std::string &option, int32_t *out_arg, std::stringstream *arg_stream,
                                        CommandId command_id) {
   // Detect if the user tried to provide this argument more than once
   ArgValue selected_arg = arg_map_[option];
@@ -183,7 +179,7 @@ Status CacheAdminArgHandler::AssignArg(std::string option, int32_t *out_arg, std
 
   // Now, attempt to convert the value into it's numeric format for output
   try {
-    *out_arg = std::stoul(value_as_string);
+    *out_arg = static_cast<int32_t>(std::stoul(value_as_string));
   } catch (const std::exception &e) {
     std::string err_msg = "Invalid numeric value: " + value_as_string;
     return Status(StatusCode::kMDSyntaxError, err_msg);
@@ -192,7 +188,7 @@ Status CacheAdminArgHandler::AssignArg(std::string option, int32_t *out_arg, std
   return Status::OK();
 }
 
-Status CacheAdminArgHandler::AssignArg(std::string option, std::string *out_arg, std::stringstream *arg_stream,
+Status CacheAdminArgHandler::AssignArg(const std::string &option, std::string *out_arg, std::stringstream *arg_stream,
                                        CommandId command_id) {
   // Detect if the user tried to provide this argument more than once
   ArgValue selected_arg = arg_map_[option];
@@ -235,7 +231,7 @@ Status CacheAdminArgHandler::AssignArg(std::string option, std::string *out_arg,
   return Status::OK();
 }
 
-Status CacheAdminArgHandler::AssignArg(std::string option, float *out_arg, std::stringstream *arg_stream,
+Status CacheAdminArgHandler::AssignArg(const std::string &option, float *out_arg, std::stringstream *arg_stream,
                                        CommandId command_id) {
   // Detect if the user tried to provide this argument more than once
   ArgValue selected_arg = arg_map_[option];
@@ -377,15 +373,17 @@ Status CacheAdminArgHandler::Validate() {
   }
 
   // Additional checks here
-  auto max_num_workers = std::max<int32_t>(std::thread::hardware_concurrency(), 100);
+  auto max_num_workers = std::max<int32_t>(std::thread::hardware_concurrency(), kMaxNumWorkers);
   if (used_args_[ArgValue::kArgNumWorkers] && (num_workers_ < 1 || num_workers_ > max_num_workers))
     // Check the value of num_workers only if it's provided by users.
     return Status(StatusCode::kMDSyntaxError,
                   "Number of workers must be in range of 1 and " + std::to_string(max_num_workers) + ".");
-  if (log_level_ < 0 || log_level_ > 4) return Status(StatusCode::kMDSyntaxError, "Log level must be in range (0..4).");
+  if (log_level_ < MsLogLevel::DEBUG || log_level_ > MsLogLevel::EXCEPTION)
+    return Status(StatusCode::kMDSyntaxError, "Log level must be in range (0..4).");
   if (memory_cap_ratio_ <= 0 || memory_cap_ratio_ > 1)
     return Status(StatusCode::kMDSyntaxError, "Memory cap ratio should be positive and no greater than 1");
-  if (port_ < 1025 || port_ > 65535) return Status(StatusCode::kMDSyntaxError, "Port must be in range (1025..65535).");
+  if (port_ < kMinLegalPort || port_ > kMaxLegalPort)
+    return Status(StatusCode::kMDSyntaxError, "Port must be in range (1025..65535).");
 
   return Status::OK();
 }
@@ -397,11 +395,11 @@ Status CacheAdminArgHandler::RunCommand() {
       break;
     }
     case CommandId::kCmdStart: {
-      RETURN_IF_NOT_OK(StartServer(command_id_));
+      RETURN_IF_NOT_OK(StartServer());
       break;
     }
     case CommandId::kCmdStop: {
-      RETURN_IF_NOT_OK(StopServer(command_id_));
+      RETURN_IF_NOT_OK(StopServer());
       break;
     }
     case CommandId::kCmdGenerateSession: {
@@ -493,18 +491,19 @@ Status CacheAdminArgHandler::ShowServerInfo() {
   if (spill_dir.empty()) spill_dir = "None";
 
   int name_w = 20;
-  int value_w = 15;
+  int value_w = 50;
   std::cout << "Cache Server Configuration: " << std::endl;
-  std::cout << "----------------------------------------" << std::endl;
-  std::cout << std::setw(name_w) << "config name" << std::setw(value_w) << "value" << std::endl;
-  std::cout << "----------------------------------------" << std::endl;
-  std::cout << std::setw(name_w) << "hostname" << std::setw(value_w) << hostname_ << std::endl;
-  std::cout << std::setw(name_w) << "port" << std::setw(value_w) << port_ << std::endl;
-  std::cout << std::setw(name_w) << "number of workers" << std::setw(value_w) << std::to_string(num_workers)
+  std::cout << std::string(name_w + value_w, '-') << std::endl;
+  std::cout << std::left << std::setw(name_w) << "config name" << std::setw(value_w) << "value" << std::endl;
+  std::cout << std::string(name_w + value_w, '-') << std::endl;
+  std::cout << std::left << std::setw(name_w) << "hostname" << std::setw(value_w) << hostname_ << std::endl;
+  std::cout << std::left << std::setw(name_w) << "port" << std::setw(value_w) << port_ << std::endl;
+  std::cout << std::left << std::setw(name_w) << "number of workers" << std::setw(value_w)
+            << std::to_string(num_workers) << std::endl;
+  std::cout << std::left << std::setw(name_w) << "log level" << std::setw(value_w) << std::to_string(log_level)
             << std::endl;
-  std::cout << std::setw(name_w) << "log level" << std::setw(value_w) << std::to_string(log_level) << std::endl;
-  std::cout << std::setw(name_w) << "spill dir" << std::setw(value_w) << spill_dir << std::endl;
-  std::cout << "----------------------------------------" << std::endl;
+  std::cout << std::left << std::setw(name_w) << "spill dir" << std::setw(value_w) << spill_dir << std::endl;
+  std::cout << std::string(name_w + value_w, '-') << std::endl;
 
   std::cout << "Active sessions: " << std::endl;
   if (!session_ids.empty()) {
@@ -518,7 +517,7 @@ Status CacheAdminArgHandler::ShowServerInfo() {
   return Status::OK();
 }
 
-Status CacheAdminArgHandler::StopServer(CommandId command_id) {
+Status CacheAdminArgHandler::StopServer() {
   CacheClientGreeter comm(hostname_, port_, 1);
   RETURN_IF_NOT_OK(comm.ServiceStart());
   SharedMessage msg;
@@ -529,7 +528,8 @@ Status CacheAdminArgHandler::StopServer(CommandId command_id) {
   if (rc.IsError()) {
     msg.RemoveResourcesOnExit();
     if (rc == StatusCode::kMDNetWorkError) {
-      std::string errMsg = "Server on port " + std::to_string(port_) + " is not up or has been shutdown already.";
+      std::string errMsg =
+        "Server on port " + std::to_string(port_) + " is not reachable or has been shutdown already.";
       return Status(StatusCode::kMDNetWorkError, errMsg);
     }
     return rc;
@@ -541,14 +541,14 @@ Status CacheAdminArgHandler::StopServer(CommandId command_id) {
   // The server will send a message back and remove the queue and we will then wake up. But on the safe
   // side, we will also set up an alarm and kill this process if we hang on
   // the message queue.
-  alarm(60);
+  (void)alarm(kAlarmDeadline);
   Status dummy_rc;
   (void)msg.ReceiveStatus(&dummy_rc);
   std::cout << "Cache server on port " << std::to_string(port_) << " has been stopped successfully." << std::endl;
   return Status::OK();
 }
 
-Status CacheAdminArgHandler::StartServer(CommandId command_id) {
+Status CacheAdminArgHandler::StartServer() {
   // There currently does not exist any "install path" or method to identify which path the installed binaries will
   // exist in. As a temporary approach, we will assume that the server binary shall exist in the same path as the
   // cache_admin binary (this process).
@@ -563,10 +563,10 @@ Status CacheAdminArgHandler::StartServer(CommandId command_id) {
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
   canonical_path.resize(strlen(canonical_path.data()));
-  int last_seperator = canonical_path.find_last_of('/');
-  CHECK_FAIL_RETURN_UNEXPECTED(last_seperator != std::string::npos, "No / found");
+  uint64_t last_separator = canonical_path.find_last_of('/');
+  CHECK_FAIL_RETURN_UNEXPECTED(last_separator != std::string::npos, "No / found");
   // truncate the binary name so we are left with the absolute path of cache_admin binary
-  canonical_path.resize(last_seperator + 1);
+  canonical_path.resize(last_separator + 1);
   std::string cache_server_binary = canonical_path + std::string(kServerBinary);
 
   // Create a pipe before we fork. If all goes well, the child will run as a daemon in the background
@@ -578,8 +578,7 @@ Status CacheAdminArgHandler::StartServer(CommandId command_id) {
   }
 
   // fork the child process to become the daemon
-  pid_t pid;
-  pid = fork();
+  pid_t pid = fork();
   // failed to fork
   if (pid < 0) {
     std::string err_msg = "Failed to fork process for cache server: " + std::to_string(errno);
@@ -587,39 +586,44 @@ Status CacheAdminArgHandler::StartServer(CommandId command_id) {
   } else if (pid > 0) {
     // As a parent, we close the write end. We only listen.
     close(fd[1]);
-    dup2(fd[0], 0);
+    (void)dup2(fd[0], STDIN_FILENO);
     close(fd[0]);
-    int status;
-    if (waitpid(pid, &status, 0) == -1) {
-      RETURN_STATUS_UNEXPECTED("waitpid fails. errno = " + std::to_string(errno));
-    }
     std::string msg;
-    const int32_t buf_sz = 1024;
+    const uint32_t buf_sz = 1024;
     msg.resize(buf_sz);
     auto n = read(0, msg.data(), buf_sz);
+    // keep reading until we drain the pipe
+    while (n > 0) {
+      msg.resize(n);
+      // Not an error, some info message goes to stdout
+      std::cout << msg;
+      msg.resize(buf_sz);
+      n = read(0, msg.data(), buf_sz);
+    }
     if (n < 0) {
       std::string err_msg = "Failed to read from pipeline " + std::to_string(errno);
       RETURN_STATUS_UNEXPECTED(err_msg);
     }
-    msg.resize(n);
+
+    int status;
+    if (waitpid(pid, &status, 0) == -1) {
+      RETURN_STATUS_UNEXPECTED("waitpid fails. errno = " + std::to_string(errno));
+    }
     if (WIFEXITED(status)) {
       auto exit_status = WEXITSTATUS(status);
       if (exit_status) {
         return Status(StatusCode::kMDUnexpectedError, msg);
-      } else {
-        // Not an error, some info message goes to stdout
-        std::cout << msg << std::endl;
       }
     }
     return Status::OK();
   } else {
     // Child here ...
     // Close all stdin, redirect stdout and stderr to the write end of the pipe.
-    close(fd[0]);
-    dup2(fd[1], 1);
-    dup2(fd[1], 2);
-    close(0);
-    close(fd[1]);
+    (void)close(fd[0]);
+    (void)dup2(fd[1], STDOUT_FILENO);
+    (void)dup2(fd[1], STDERR_FILENO);
+    (void)close(STDIN_FILENO);
+    (void)close(fd[1]);
     // exec the cache server binary in this process
     // If the user did not provide the value of num_workers, we pass -1 to cache server to allow it assign the default.
     // So that the server knows if the number is provided by users or by default.

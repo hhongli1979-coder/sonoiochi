@@ -19,13 +19,13 @@
 
 #include <utility>
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "nnacl/conv_parameter.h"
 
 namespace mindspore::kernel {
 struct TensorInfo {
   std::vector<int> shape_;
-  schema::Format format_;
+  mindspore::Format format_;
   TypeId data_type_;
   lite::Tensor::Category tensor_type_;
   bool is_in_;
@@ -37,9 +37,10 @@ class GroupConvCreator {
                    const lite::InnerContext *ctx, bool is_quant, TypeId data_type)
       : origin_inputs_(std::move(inputs)),
         origin_outputs_(std::move(outputs)),
-        infered_(op_parameter->infer_flag_),
         is_quant_(is_quant),
         data_type_(data_type) {
+    auto shape = origin_outputs_.front()->shape();
+    infered_ = std::find(shape.begin(), shape.end(), -1) == shape.end();
     conv_param_ = reinterpret_cast<ConvParameter *>(op_parameter);
   }
 
@@ -47,7 +48,7 @@ class GroupConvCreator {
 
  public:
   void SetShapeOfTensors();
-  std::vector<kernel::LiteKernel *> *get_group_conv() { return &group_convs_; }
+  std::vector<kernel::InnerKernel *> *get_group_conv() { return &group_convs_; }
   void CopyQuantParam(std::vector<lite::Tensor *> *tensors);
   int GetSingleConvParam(ConvParameter *conv_param, std::vector<lite::Tensor *> *new_inputs,
                          std::vector<lite::Tensor *> *new_outputs, int group_id);
@@ -65,7 +66,7 @@ class GroupConvCreator {
  private:
   std::vector<lite::Tensor *> origin_inputs_;
   std::vector<lite::Tensor *> origin_outputs_;
-  std::vector<kernel::LiteKernel *> group_convs_;
+  std::vector<kernel::InnerKernel *> group_convs_;
   std::vector<int> input_shape_;
   std::vector<int> output_shape_;
   std::vector<int> filter_shape_;

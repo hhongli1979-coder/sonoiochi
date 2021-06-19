@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "src/runtime/kernel/arm/int8/layer_norm_int8.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -24,6 +23,10 @@ using mindspore::schema::PrimitiveType_LayerNormFusion;
 
 namespace mindspore::kernel {
 LayerNormInt8CPUKernel::~LayerNormInt8CPUKernel() {
+  if (quant_param_ != nullptr) {
+    free(quant_param_);
+    quant_param_ = nullptr;
+  }
   if (gamma_ptr_ != nullptr) {
     free(gamma_ptr_);
     gamma_ptr_ = nullptr;
@@ -38,10 +41,15 @@ int LayerNormInt8CPUKernel::SetQuantArgs() {
   lite::Tensor *input = in_tensors_.at(0);
   lite::Tensor *output = out_tensors_.at(0);
 
-  quant_param_.in_zp_ = input->quant_params().front().zeroPoint;
-  quant_param_.in_scale_ = input->quant_params().front().scale;
-  quant_param_.out_zp_ = output->quant_params().front().zeroPoint;
-  quant_param_.out_scale_ = output->quant_params().front().scale;
+  quant_param_ = reinterpret_cast<LayerNormQuantArg *>(malloc(sizeof(LayerNormQuantArg)));
+  if (quant_param_ == nullptr) {
+    MS_LOG(ERROR) << "Malloc LayerNormQuantArg for LayerNorm int8 op failed!";
+    return RET_ERROR;
+  }
+  quant_param_->in_zp_ = input->quant_params().front().zeroPoint;
+  quant_param_->in_scale_ = input->quant_params().front().scale;
+  quant_param_->out_zp_ = output->quant_params().front().zeroPoint;
+  quant_param_->out_scale_ = output->quant_params().front().scale;
 
   lite::Tensor *gamma_tensor = in_tensors_.at(1);
   lite::Tensor *beta_tensor = in_tensors_.at(2);
@@ -67,7 +75,7 @@ int LayerNormInt8CPUKernel::SetQuantArgs() {
   }
   int32_t *src_beta = reinterpret_cast<int32_t *>(beta_tensor->data_c());
   for (int i = 0; i < beta_tensor->ElementsNum(); i++) {
-    beta_ptr_[i] = src_beta[i] * quant_param_.in_scale_ * gamma_scale;
+    beta_ptr_[i] = src_beta[i] * quant_param_->in_scale_ * gamma_scale;
   }
   return RET_OK;
 }
@@ -104,16 +112,16 @@ int LayerNormInt8CPUKernel::ReSize() {
   for (size_t i = param_->begin_params_axis_; i < shape.size(); ++i) {
     param_->params_inner_size_ *= shape.at(i);
   }
-  param_->op_parameter_.thread_num_ = MSMIN(param_->norm_outer_size_, context_->thread_num_);
+  param_->op_parameter_.thread_num_ = MSMIN(param_->norm_outer_size_, op_parameter_->thread_num_);
   return RET_OK;
 }
 
 int LayerNormInt8CPUKernel::DoExecute(int task_id) {
-  LayerNormInt8(src_ptr_, gamma_ptr_, beta_ptr_, dst_ptr_, param_, &quant_param_, task_id);
+  LayerNormInt8(src_ptr_, gamma_ptr_, beta_ptr_, dst_ptr_, param_, quant_param_, task_id);
   return RET_OK;
 }
 
-int LayerNormInt8Run(void *cdata, int task_id) {
+int LayerNormInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<LayerNormInt8CPUKernel *>(cdata);
   kernel->DoExecute(task_id);
   return RET_OK;
@@ -123,8 +131,7 @@ int LayerNormInt8CPUKernel::Run() {
   src_ptr_ = reinterpret_cast<int8_t *>(in_tensors_.at(0)->data_c());
   dst_ptr_ = reinterpret_cast<int8_t *>(out_tensors_.at(0)->data_c());
 
-  auto ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, LayerNormInt8Run,
-                            this, op_parameter_->thread_num_);
+  auto ret = ParallelLaunch(this->context_, LayerNormInt8Run, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "LayerNormInt8Run error error_code[" << ret << "]";
     return ret;

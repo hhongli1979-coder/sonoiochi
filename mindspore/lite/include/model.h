@@ -23,10 +23,11 @@ struct MS_API Model {
   struct Node {
     String name_;
     int node_type_;
-    const void *primitive_;
+    const void *primitive_ = nullptr;
     Uint32Vector input_indices_;
     Uint32Vector output_indices_;
     int quant_type_;
+    int device_type_ = -1;
   };
   using NodePtrVector = Vector<Node *>;
   struct SubGraph {
@@ -41,8 +42,17 @@ struct MS_API Model {
   String version_;
   TensorPtrVector all_tensors_;
   NodePtrVector all_nodes_;
-  char *buf;
+  char *buf = nullptr;
   SubGraphPtrVector sub_graphs_;
+#ifdef ENABLE_MODEL_OBF
+  using NodeStatVector = Vector<uint32_t>;
+  using PrimTypeVector = Vector<uint32_t>;
+  using PrimVector = Vector<unsigned char *>;
+  PrimTypeVector all_prims_type_;
+  NodeStatVector all_nodes_stat_;
+  bool model_obfuscated_ = false;
+  PrimVector deobf_prims_;
+#endif
 
   /// \brief Static method to create a Model pointer.
   static Model *Import(const char *model_buf, size_t size);

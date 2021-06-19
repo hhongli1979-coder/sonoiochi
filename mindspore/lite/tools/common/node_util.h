@@ -24,8 +24,10 @@
 #include "schema/inner/model_generated.h"
 #include "src/common/common.h"
 #include "src/common/log_adapter.h"
+#include "src/tensor.h"
 #include "include/errorcode.h"
 #include "securec/include/securec.h"
+#include "tools/optimizer/common/gllo_utils.h"
 
 namespace mindspore {
 namespace lite {
@@ -46,7 +48,13 @@ STATUS BroadCastQuantParam(schema::MetaGraphT *graphT, const std::unique_ptr<sch
 
 STATUS NodeInferShpae(const schema::CNodeT &node, const std::vector<Tensor *> &inputs, std::vector<Tensor *> *outputs);
 
-inline schema::PrimitiveType GetCNodeTType(const schema::CNodeT &cNodeT) { return cNodeT.primitive->value.type; }
+inline schema::PrimitiveType GetCNodeTType(const schema::CNodeT &cNodeT) {
+  if (cNodeT.primitive != nullptr) {
+    return cNodeT.primitive->value.type;
+  } else {
+    return schema::PrimitiveType_NONE;
+  }
+}
 
 inline std::string GetCNodeTTypeName(const schema::CNodeT &cNodeT) {
   return schema::EnumNamePrimitiveType(GetCNodeTType(cNodeT));
@@ -401,6 +409,8 @@ static STATUS TransFilterFormat(schema::TensorT *tensor, kTransFilterType type) 
 }
 
 STATUS TransFilterFormat(schema::TensorT *tensor, schema::Format dstFormat);
+
+size_t GetCNodeOutputsSize(const std::shared_ptr<AnfNode> &anf_node, bool train_flag = false);
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_TOOLS_COMMON_NODE_UTIL_H

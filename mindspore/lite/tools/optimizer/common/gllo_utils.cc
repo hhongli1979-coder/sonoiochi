@@ -23,18 +23,22 @@
 #include "Eigen/Core"
 #include "ops/fusion/conv2d_fusion.h"
 #include "ops/transpose.h"
-#include "ops/tuple_get_item.h"
+#include "tools/converter/ops/ops_def.h"
 #include "src/common/common.h"
 #include "tools/common/tensor_util.h"
 #include "frontend/operator/ops.h"
 #include "backend/optimizer/common/helper.h"
+#include "tools/converter/quant_param_holder.h"
 
 using float16 = Eigen::half;
 
 namespace mindspore {
 namespace opt {
 namespace {
+namespace {
 constexpr auto kAnfPrimitiveIndex = 0;
+constexpr auto kDeviceTypeNone = -1;
+}  // namespace
 bool IsRealKernel(const AnfNodePtr &node) {
   if (node == nullptr) {
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
@@ -117,7 +121,7 @@ AnfNodePtr HandleSexpVector(const BaseRef &sexp, const BaseRef &graph, Primitive
       AnfNodePtr node = SexpToNode(x, std::make_shared<Var>("G"), primitive_vars, true);
       input_nodes.push_back(node);
     }
-    VarPtr var_ptr = utils::cast<VarPtr>(graph);
+    auto var_ptr = utils::cast<VarPtr>(graph);
     return std::make_shared<CNode>(input_nodes, var_ptr);
   }
 
@@ -152,9 +156,8 @@ std::vector<int> CastToInt(const ValuePtr &value) {
     if (!value->cast<ValueSequeuePtr>()->value().empty()) {
       if (value->cast<ValueSequeuePtr>()->value().front()->type()->number_type() == kNumberTypeInt64) {
         auto origin_value = GetValue<std::vector<int64_t>>(value);
-        for (size_t index = 0; index < origin_value.size(); ++index) {
-          cur_value.push_back(static_cast<int>(origin_value[index]));
-        }
+        std::transform(origin_value.begin(), origin_value.end(), std::back_inserter(cur_value),
+                       [](int64_t index) { return static_cast<int>(index); });
       } else {
         cur_value = GetValue<std::vector<int>>(value);
       }
@@ -167,6 +170,31 @@ std::vector<int> CastToInt(const ValuePtr &value) {
     }
   }
   return cur_value;
+}
+
+std::vector<int> GetIntParameterData(const ParameterPtr &param_ptr) {
+  std::vector<int> result;
+  if (!param_ptr->has_default()) {
+    MS_LOG(DEBUG) << "param not have default";
+    return result;
+  }
+  auto default_param = param_ptr->default_param();
+  if (!utils::isa<tensor::TensorPtr>(default_param)) {
+    MS_LOG(DEBUG) << "tensor_info is not tensor::TensorPtr";
+    return result;
+  }
+  auto default_param_ptr = utils::cast<tensor::TensorPtr>(default_param);
+  if (default_param_ptr->data_type() != kNumberTypeInt32 && default_param_ptr->data_type() != kNumberTypeInt) {
+    MS_LOG(DEBUG) << "default param is not int";
+    return result;
+  }
+  auto ptr = reinterpret_cast<int *>(default_param_ptr->data_c());
+  int64_t shape_size =
+    std::accumulate(default_param_ptr->shape().begin(), default_param_ptr->shape().end(), 1, std::multiplies<int>());
+  for (int i = 0; i < shape_size; i++) {
+    result.emplace_back(ptr[i]);
+  }
+  return result;
 }
 
 std::vector<std::vector<int>> CastToVec2DInt(const ValuePtr &value) {
@@ -186,11 +214,10 @@ std::vector<std::vector<int>> CastToVec2DInt(const ValuePtr &value) {
           ->type()
           ->number_type() == kNumberTypeInt64) {
       auto origin_value = GetValue<std::vector<std::vector<int64_t>>>(value);
-      for (size_t i = 0; i < origin_value.size(); ++i) {
+      for (auto &i : origin_value) {
         std::vector<int> cur_value;
-        for (size_t j = 0; j < origin_value.at(i).size(); ++j) {
-          cur_value.push_back(static_cast<int>(origin_value[i][j]));
-        }
+        std::transform(i.begin(), i.end(), std::back_inserter(cur_value),
+                       [](int64_t j) { return static_cast<int>(j); });
         result_value.push_back(cur_value);
       }
     } else {
@@ -214,7 +241,7 @@ bool CheckPrimitiveType(const AnfNodePtr &node, const PrimitivePtr &primitive_ty
   return false;
 }
 
-bool AnfEqualPrimitive(AnfNodePtr a_node, AnfNodePtr b_node) {
+bool AnfEqualPrimitive(const AnfNodePtr &a_node, const AnfNodePtr &b_node) {
   auto a_value_node = a_node->cast<ValueNodePtr>();
   auto b_value_node = b_node->cast<ValueNodePtr>();
   if (a_value_node == nullptr || b_value_node == nullptr) {
@@ -238,7 +265,7 @@ bool AnfEqualPrimitive(AnfNodePtr a_node, AnfNodePtr b_node) {
   return a_prim->name() == b_prim->name();
 }
 
-bool AnfEqualValueNode(AnfNodePtr a_node, AnfNodePtr b_node) {
+bool AnfEqualValueNode(const AnfNodePtr &a_node, const AnfNodePtr &b_node) {
   auto a_value_node_ptr = a_node->cast<ValueNodePtr>();
   auto b_value_node_ptr = b_node->cast<ValueNodePtr>();
   if (a_value_node_ptr == nullptr || b_value_node_ptr == nullptr) {
@@ -326,6 +353,14 @@ AnfNodePtr SexpToNode(const BaseRef &sexp, const BaseRef &graph, PrimitiveVarMap
     return nullptr;
   }
   return value_node;
+}
+
+bool IsOpType(const BaseRef &n, const PrimitivePtr &prim) {
+  if (utils::isa<AnfNodePtr>(n)) {
+    auto anf_node = utils::cast<AnfNodePtr>(n);
+    return CheckPrimitiveType(anf_node, prim);
+  }
+  return false;
 }
 
 bool IsRealCNodeKernel(const AnfNodePtr &node) {
@@ -507,7 +542,7 @@ AbstractBasePtr GetCNodeInputAbstract(const CNodePtr &cnode, size_t index) {
     return nullptr;
   }
   auto inputs = cnode->inputs();
-  if (!(0 < index && index < inputs.size())) {
+  if (!(index > 0 && index < inputs.size())) {
     return nullptr;
   }
   auto input = inputs[index];
@@ -586,12 +621,35 @@ bool IsParamOrValueNodeWithData(const BaseRef &n) {
   return false;
 }
 
+bool IsParallelSplitConvNode(const BaseRef &n) {
+  if (utils::isa<AnfNodePtr>(n)) {
+    auto anf_node = utils::cast<AnfNodePtr>(n);
+    PrimitivePtr prim;
+    if (utils::isa<CNodePtr>(anf_node)) {
+      prim = GetValueNode<PrimitivePtr>(anf_node->cast<CNodePtr>()->input(kAnfPrimitiveIndex));
+    }
+    if (utils::isa<ValueNodePtr>(anf_node)) {
+      prim = GetValueNode<PrimitivePtr>(anf_node);
+    }
+    if (prim == nullptr) {
+      return false;
+    }
+    int device_type =
+      prim->GetAttr(ops::kDeviceType) != nullptr ? GetValue<int32_t>(prim->GetAttr(ops::kDeviceType)) : kDeviceTypeNone;
+    if (device_type != kDeviceTypeNone) {
+      return false;
+    }
+    return CheckPrimitiveType(anf_node, prim::kPrimConv2DFusion) || CheckPrimitiveType(anf_node, prim::kPrimConv2D);
+  }
+  return false;
+}
+
 bool IsConvNode(const BaseRef &n) {
   if (utils::isa<AnfNodePtr>(n)) {
     auto anf_node = utils::cast<AnfNodePtr>(n);
     PrimitivePtr prim;
     if (utils::isa<CNodePtr>(anf_node)) {
-      prim = GetValueNode<PrimitivePtr>(anf_node->cast<CNodePtr>()->input(0));
+      prim = GetValueNode<PrimitivePtr>(anf_node->cast<CNodePtr>()->input(kAnfPrimitiveIndex));
     }
     if (utils::isa<ValueNodePtr>(anf_node)) {
       prim = GetValueNode<PrimitivePtr>(anf_node);
@@ -609,6 +667,29 @@ bool IsConvNode(const BaseRef &n) {
       prim->GetAttr(ops::kIsDepthWise) != nullptr && GetValue<bool>(prim->GetAttr(ops::kIsDepthWise));
     return CheckPrimitiveType(anf_node, prim::kPrimConv2DFusion) ||
            (CheckPrimitiveType(anf_node, prim::kPrimConv2dTransposeFusion) && !is_depth_wise);
+  }
+  return false;
+}
+
+bool IsDwConvNode(const BaseRef &n) {
+  if (utils::isa<AnfNodePtr>(n)) {
+    auto anf_node = utils::cast<AnfNodePtr>(n);
+    PrimitivePtr prim;
+    if (utils::isa<CNodePtr>(anf_node)) {
+      prim = GetValueNode<PrimitivePtr>(anf_node->cast<CNodePtr>()->input(kAnfPrimitiveIndex));
+    }
+    if (utils::isa<ValueNodePtr>(anf_node)) {
+      prim = GetValueNode<PrimitivePtr>(anf_node);
+    }
+
+    if (prim == nullptr) {
+      return false;
+    }
+
+    bool is_depth_wise =
+      prim->GetAttr(ops::kIsDepthWise) != nullptr && GetValue<bool>(prim->GetAttr(ops::kIsDepthWise));
+
+    return CheckPrimitiveType(anf_node, prim::kPrimConv2DFusion) && is_depth_wise;
   }
   return false;
 }
@@ -636,10 +717,9 @@ bool IsQuantNode(const BaseRef &n) {
   return false;
 }
 
-bool IsSqueezeNode(const BaseRef &n) {
+bool IsConcatNode(const BaseRef &n) {
   if (utils::isa<AnfNodePtr>(n)) {
-    return CheckPrimitiveType(utils::cast<AnfNodePtr>(n), prim::kPrimSqueeze) ||
-           CheckPrimitiveType(utils::cast<AnfNodePtr>(n), prim::kPrimUnsqueeze);
+    return CheckPrimitiveType(utils::cast<AnfNodePtr>(n), prim::kPrimConcat);
   }
   return false;
 }
@@ -647,7 +727,7 @@ bool IsSqueezeNode(const BaseRef &n) {
 bool CheckIsAllInputsParam(const AnfNodePtr &node) {
   if (node == nullptr) {
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-    return 0;
+    return false;
   }
   if (utils::isa<CNode>(node)) {
     auto cnode = node->cast<CNodePtr>();
@@ -689,7 +769,7 @@ size_t GetOutputTensorNum(const AnfNodePtr &node) {
 bool IsMultiOutputTensors(const FuncGraphPtr &graph, const AnfNodePtr &node) {
   if (node == nullptr || graph == nullptr) {
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-    return 0;
+    return false;
   }
   auto output_node_list = GetRealNodeUsedList(graph, node);
   if (output_node_list == nullptr) {
@@ -1416,12 +1496,15 @@ CNodePtr GenTransposeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &inpu
   auto cnode = func_graph->NewCNode(trans_prim, {input_node, perm_node});
   MS_ASSERT(cnode != nullptr);
   cnode->set_fullname_with_scope(cnode_name);
+  auto quant_params_holder = std::make_shared<lite::QuantParamHolder>(2, 1);
+  auto trans_insert_prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+  trans_insert_prim->AddAttr("quant_params", quant_params_holder);
   return cnode;
 }
 
 CNodePtr GenTupleGetItemNode(const FuncGraphPtr &func_graph, const CNodePtr &input, size_t index) {
   MS_ASSERT(func_graph != nullptr && input != nullptr);
-  auto tuple_get_item_prim = std::make_shared<ops::TupleGetItem>();
+  auto tuple_get_item_prim = std::make_shared<lite::TupleGetItem>();
   auto second_input = NewValueNode(MakeValue<int>(index));
   auto tuple_cnode = func_graph->NewCNode(tuple_get_item_prim, {input, second_input});
   tuple_cnode->set_fullname_with_scope(input->fullname_with_scope() + "_getitem_" + std::to_string(index));

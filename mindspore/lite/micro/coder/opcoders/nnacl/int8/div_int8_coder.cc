@@ -23,7 +23,6 @@
 #include "coder/opcoders/file_collector.h"
 
 namespace mindspore::lite::micro::nnacl {
-
 int DivInt8Coder::Prepare(CoderContext *context) {
   input0 = input_tensors_.at(0);
   input1 = input_tensors_.at(1);
@@ -54,7 +53,7 @@ int DivInt8Coder::DoCode(CoderContext *const context) {
   int element_num = output_tensor_->ElementsNum();
   code.CodeStruct("param", param_);
   if (broadcast_) {
-    ArithmeticParameter tile_para;
+    ArithmeticParameter tile_para = {0};
     tile_para.ndim_ = output_tensor_->shape().size();
     for (size_t i = 0; i < tile_para.ndim_; i++) {
       tile_para.in_shape0_[i] = input0->DimensionSize(i);
@@ -74,5 +73,4 @@ int DivInt8Coder::DoCode(CoderContext *const context) {
 
   return RET_OK;
 }
-
 }  // namespace mindspore::lite::micro::nnacl

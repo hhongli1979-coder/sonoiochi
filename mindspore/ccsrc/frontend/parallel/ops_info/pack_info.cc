@@ -29,7 +29,7 @@
 namespace mindspore {
 namespace parallel {
 Status StackInfo::GetAttrs() {
-  int axis = 0;
+  int64_t axis = 0;
   auto axis_iter = attrs_.find(AXIS);
   if (axis_iter != attrs_.end()) {
     MS_EXCEPTION_IF_NULL(axis_iter->second);
@@ -48,12 +48,12 @@ Status StackInfo::GetAttrs() {
     MS_LOG(ERROR) << name_ << ": The inputs shape is empty";
     return FAILED;
   }
-  int dim = SizeToInt(inputs_shape_[0].size());
+  int64_t dim = SizeToLong(inputs_shape_[0].size());
 
   if (axis < 0) {
     axis = axis + dim;
   }
-  axis_ = SizeToInt(axis);
+  axis_ = LongToSize(axis);
   return SUCCESS;
 }
 
@@ -114,62 +114,8 @@ Status StackInfo::InferTensorMap() {
     inputs_tensor_map_.push_back(in_tensor_map);
   }
 
-  out_tensor_map.insert(out_tensor_map.begin() + axis_, MAP_NONE);
+  (void)out_tensor_map.insert(out_tensor_map.begin() + SizeToLong(axis_), MAP_NONE);
   outputs_tensor_map_.push_back(out_tensor_map);
-  return SUCCESS;
-}
-
-Status StackInfo::InferMirrorOps() {
-  mirror_ops_.clear();
-  if (inputs_tensor_map_.empty()) {
-    MS_LOG(ERROR) << name_ << ": The inputs tensor map is empty";
-    return FAILED;
-  }
-
-  Shape input_tensor_map = inputs_tensor_map_[0];
-  std::vector<Group> group;
-  if (CreateGroupByTensorMap(input_tensor_map, &group) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Create group for input failed.";
-    return FAILED;
-  }
-
-  if (group.empty()) {
-    MS_LOG(INFO) << name_ << ": The mirror group is empty.";
-    return SUCCESS;
-  }
-
-  OperatorVector input_op;
-  input_op = CreateMirrorOps(group[0].name(), group[0].GetDevNum());
-  for (size_t i = 0; i < inputs_shape_.size(); ++i) {
-    mirror_ops_.push_back(input_op);
-  }
-
-  return SUCCESS;
-}
-
-Status StackInfo::InferTensorInfo() {
-  if (inputs_shape_.empty() || outputs_shape_.empty() || inputs_tensor_map_.empty() || outputs_tensor_map_.empty()) {
-    MS_LOG(ERROR) << name_ << ": Invalid args";
-    return FAILED;
-  }
-
-  TensorLayout input_layout, output_layout;
-  for (size_t i = 0; i < inputs_shape_.size(); ++i) {
-    // infer tensor layout
-    if (input_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[i], inputs_shape_[i]) != SUCCESS) {
-      MS_LOG(ERROR) << name_ << ": Infer input tensor layout failed.";
-      return FAILED;
-    }
-    TensorInfo input_tensor_info(input_layout);
-    inputs_tensor_info_.push_back(input_tensor_info);
-  }
-
-  if (output_layout.InitFromVector(dev_matrix_shape_, outputs_tensor_map_[0], outputs_shape_[0]) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Infer output tensor layout failed.";
-    return FAILED;
-  }
-  TensorInfo output_tensor_info(output_layout);
-  outputs_tensor_info_.push_back(output_tensor_info);
   return SUCCESS;
 }
 
@@ -181,14 +127,9 @@ void StackInfo::ReComputeBatchSplitFlagList() {
 
 Status StackInfo::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
 
-Status StackInfo::GenerateStrategies(int64_t stage_id) {
-  if (InferAttrs() != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Infer attrs failed";
-    return FAILED;
-  }
+std::vector<StrategyPtr> StackInfo::GenerateOpStrategies(int64_t stage_id) {
   if (inputs_shape_.empty()) {
-    MS_LOG(ERROR) << name_ << ": The inputs shape is empty";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << ": The inputs shape is empty";
   }
   Shape input_split;
   for (size_t i = 0; i < inputs_shape_[0].size(); ++i) {
@@ -201,15 +142,13 @@ Status StackInfo::GenerateStrategies(int64_t stage_id) {
 
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, tmp_inputs_shape, splittable_input, &sp_vector) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Generate strategies failed";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << ": Generate strategies failed";
   }
 
   // the others strategies are equal to the first input's strategy
   for (auto &sp : sp_vector) {
     if ((sp == nullptr) || sp->GetInputDim().empty()) {
-      MS_LOG(ERROR) << name_ << ": The strategy is null or empty";
-      return FAILED;
+      MS_LOG(EXCEPTION) << name_ << ": The strategy is null or empty";
     }
     Strategys tmp_strategy;
     Dimensions first_input_strategy = sp->GetInputDim()[0];
@@ -219,16 +158,7 @@ Status StackInfo::GenerateStrategies(int64_t stage_id) {
     sp->ResetInputs(tmp_strategy);
   }
 
-  size_t success = 0;
-  for (auto &sp : sp_vector) {
-    PrintStrategy(sp);
-    if (SetCostUnderStrategy(sp) == SUCCESS) {
-      success++;
-      MS_LOG(INFO) << name_ << ": Successfully generated " << success << " strategy.";
-      PrintStrategy(sp);
-    }
-  }
-  return SUCCESS;
+  return sp_vector;
 }
 
 Status StackInfo::Init(const StrategyPtr &strategy) {

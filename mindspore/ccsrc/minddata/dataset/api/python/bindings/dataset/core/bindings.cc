@@ -21,7 +21,7 @@
 #include "minddata/dataset/core/client.h"  // DE client
 #include "minddata/dataset/util/status.h"
 #include "pybind11/numpy.h"
-#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 
 namespace mindspore {
 namespace dataset {
@@ -50,10 +50,14 @@ PYBIND_REGISTER(ConfigManager, 0, ([](const py::module *m) {
                     .def("set_monitor_sampling_interval", &ConfigManager::set_monitor_sampling_interval)
                     .def("stop_dataset_profiler", &ConfigManager::stop_dataset_profiler)
                     .def("get_profiler_file_status", &ConfigManager::get_profiler_file_status)
-                    .def("set_num_parallel_workers", &ConfigManager::set_num_parallel_workers)
+                    .def("set_num_parallel_workers",
+                         [](ConfigManager &c, int32_t num) { THROW_IF_ERROR(c.set_num_parallel_workers(num)); })
                     .def("set_op_connector_size", &ConfigManager::set_op_connector_size)
+                    .def("set_sending_batches", &ConfigManager::set_sending_batches)
                     .def("set_seed", &ConfigManager::set_seed)
                     .def("set_worker_connector_size", &ConfigManager::set_worker_connector_size)
+                    .def("set_enable_shared_mem", &ConfigManager::set_enable_shared_mem)
+                    .def("get_enable_shared_mem", &ConfigManager::enable_shared_mem)
                     .def("load", [](ConfigManager &c, std::string s) { THROW_IF_ERROR(c.LoadFile(s)); });
                 }));
 

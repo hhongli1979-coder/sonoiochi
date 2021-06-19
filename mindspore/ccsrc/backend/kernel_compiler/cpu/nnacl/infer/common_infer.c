@@ -61,7 +61,7 @@ int TensorListMergeShape(int *element_shape, size_t *element_shape_size, const i
   return NNACL_OK;
 }
 
-bool TensorListIsFullyDefined(int *shape, size_t shape_size) {
+bool TensorListIsFullyDefined(const int *shape, size_t shape_size) {
   for (size_t i = 0; i < shape_size; ++i) {
     if (shape[i] < 0) {
       return false;
@@ -145,7 +145,7 @@ int SetShapeTensor(TensorC *dst, const TensorC *src) {
   return NNACL_OK;
 }
 
-int SetShapeArray(TensorC *dst, int *src, size_t src_size) {
+int SetShapeArray(TensorC *dst, const int *src, size_t src_size) {
   for (size_t i = 0; i < src_size; i++) {
     dst->shape_[i] = src[i];
   }
@@ -302,7 +302,7 @@ int ShapeInsert(int *shape, size_t *shape_size, int index, int value) {
 }
 
 int ShapeErase(int *shape, size_t *shape_size, int index) {
-  if (index < 0 && index >= *shape_size) {
+  if (index < 0 || index >= *shape_size) {
     return NNACL_ERR;
   }
 
@@ -343,7 +343,7 @@ int CommonInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
     return NNACL_NULL_PTR;
   }
   SetDataTypeFormat(outputs[0], inputs[0]);
-  if (!parameter->infer_flag_) {
+  if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;
   }
   SetShapeTensor(outputs[0], inputs[0]);
@@ -356,10 +356,10 @@ int FftInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **ou
   TensorC *output = outputs[0];
   output->data_type_ = kNumberTypeFloat32;
   output->format_ = input->format_;
-  if (!parameter->infer_flag_) {
+  if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;
   }
-  int input_shape[MAX_SHAPE_SIZE];
+  int input_shape[MAX_SHAPE_SIZE] = {0};
   size_t input_shape_size = 0;
   ShapeSet(input_shape, &input_shape_size, input->shape_, input->shape_size_);
   input_shape_size--;
@@ -381,23 +381,30 @@ int VectorCInit(VectorC *vc, size_t per_malloc_size) {
   return NNACL_OK;
 }
 
-void VectorCSet(VectorC *vc, const int *src_shape, size_t src_shape_size) {
+int VectorCSet(VectorC *vc, const int *src_shape, size_t src_shape_size) {
   if (src_shape_size == 0) {
     vc->size_ = 0;
   } else {
     free(vc->data_);
     vc->max_size_ = (src_shape_size / vc->per_malloc_size_ + 1) * vc->per_malloc_size_;
     vc->data_ = (int *)malloc(sizeof(int) * vc->max_size_);
+    if (vc->data_ == NULL) {
+      return NNACL_ERR;
+    }
     for (size_t i = 0; i < src_shape_size; i++) {
       vc->data_[i] = src_shape[i];
     }
     vc->size_ = src_shape_size;
   }
+  return NNACL_OK;
 }
 
-void VectorCPush(VectorC *vc, int value) {
+int VectorCPush(VectorC *vc, int value) {
   if (vc->size_ + 1 > vc->max_size_) {
     int *tmp = (int *)malloc(vc->per_malloc_size_ * sizeof(int) + vc->max_size_ * sizeof(int));
+    if (tmp == NULL) {
+      return NNACL_ERR;
+    }
     memcpy(tmp, vc->data_, vc->size_ * sizeof(int));
     free(vc->data_);
     vc->data_ = tmp;
@@ -405,11 +412,15 @@ void VectorCPush(VectorC *vc, int value) {
   }
   vc->data_[vc->size_] = value;
   vc->size_++;
+  return NNACL_OK;
 }
 
-void VectorCInsert(VectorC *vc, int index, int value) {
+int VectorCInsert(VectorC *vc, int index, int value) {
   if (vc->size_ + 1 > vc->max_size_) {
     int *tmp = (int *)malloc(vc->per_malloc_size_ * sizeof(int) + vc->max_size_ * sizeof(int));
+    if (tmp == NULL) {
+      return NNACL_ERR;
+    }
     memcpy(tmp, vc->data_, vc->size_ * sizeof(int));
     free(vc->data_);
     vc->data_ = tmp;
@@ -418,6 +429,7 @@ void VectorCInsert(VectorC *vc, int index, int value) {
   memmove(vc->data_ + index + 1, vc->data_ + index, (vc->size_ - index) * sizeof(int));
   vc->data_[index] = value;
   vc->size_++;
+  return NNACL_OK;
 }
 
 void VectorCErase(VectorC *vc, int index) {
@@ -440,6 +452,30 @@ bool VectorCEqual(VectorC *vc1, VectorC *vc2) {
 void VectorCFree(VectorC *vc) {
   free(vc->data_);
   vc->data_ = NULL;
+}
+
+bool InferFlag(const TensorC *const *inputs, size_t inputs_size) {
+  if (inputs == NULL) {
+    return false;
+  }
+  for (size_t i = 0; i < inputs_size; i++) {
+    if (inputs[i] == NULL) {
+      return false;
+    }
+    if (inputs[i]->data_type_ == kObjectTypeTensorType) {
+      TensorListC *input_tensor_list = (TensorListC *)inputs[i];
+      if (input_tensor_list->shape_value_ == -1) {
+        return false;
+      }
+    } else {
+      for (size_t j = 0; j < inputs[i]->shape_size_; ++j) {
+        if (inputs[i]->shape_[j] == -1) {
+          return false;
+        }
+      }
+    }
+  }
+  return true;
 }
 
 REG_INFER(Abs, PrimType_Abs, CommonInferShape)

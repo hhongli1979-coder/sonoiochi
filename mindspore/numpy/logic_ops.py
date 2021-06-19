@@ -371,9 +371,9 @@ def isposinf(x):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> output = np.isposinf(np.array([-np.inf, 0., np.inf], np.float32))
+        >>> output = np.isposinf(np.array([-np.inf, 0., np.inf, np.nan], np.float32))
         >>> print(output)
-        [False False  True]
+        [False False  True False]
     """
     _check_input_tensor(x)
     return _is_sign_inf(x, F.tensor_gt)
@@ -402,9 +402,9 @@ def isneginf(x):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> output = np.isneginf(np.array([-np.inf, 0., np.inf], np.float32))
+        >>> output = np.isneginf(np.array([-np.inf, 0., np.inf, np.nan], np.float32))
         >>> print(output)
-        [ True False False]
+        [ True False False False]
     """
     return _is_sign_inf(x, F.tensor_lt)
 
@@ -461,6 +461,7 @@ def isclose(a, b, rtol=1e-05, atol=1e-08, equal_nan=False):
         For finite values, isclose uses the following equation to test whether two
         floating point values are equivalent.
         :math:`absolute(a - b) <= (atol + rtol * absolute(b))`
+        On Ascend, input arrays containing inf or NaN are not supported.
 
     Args:
         a (Union[Tensor, list, tuple]): Input first tensor to compare.
@@ -477,7 +478,7 @@ def isclose(a, b, rtol=1e-05, atol=1e-08, equal_nan=False):
         TypeError: If inputs have types not specified above.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> a = np.array([0,1,2,float('inf'),float('inf'),float('nan')])
@@ -749,6 +750,9 @@ def array_equal(a1, a2, equal_nan=False):
         In mindpsore, a bool tensor is returned instead, since in Graph mode, the
         value cannot be traced and computed at compile time.
 
+        Since on Ascend, :class:`nan` is treated differently, currently the argument
+        `equal_nan` is not supported on Ascend.
+
     Args:
         a1/a2 (Union[int, float, bool, list, tuple, Tensor]): Input arrays.
         equal_nan (bool): Whether to compare NaN’s as equal.
@@ -760,7 +764,7 @@ def array_equal(a1, a2, equal_nan=False):
         TypeError: If inputs have types not specified above.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``GPU`` ``CPU`` ``Ascend``
 
     Examples:
         >>> import mindspore.numpy as np
@@ -891,9 +895,9 @@ def sometrue(a, axis=None, keepdims=False):
     Examples:
         >>> import mindspore.numpy as np
         >>> x = np.array([1, -2.3, 2.1]).astype('float32')
-        >>> output = np.signbit(x)
+        >>> output = np.sometrue(x)
         >>> print(output)
-        [False  True False]
+        True
     """
     if not isinstance(keepdims, int):
         _raise_type_error("integer argument expected, but got ", keepdims)

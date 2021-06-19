@@ -298,7 +298,6 @@ def get_bprop_floor(self):
         bc_x = fill_(dtype_(x), shape_(x), 0.)
         return (bc_x,)
 
-
     return bprop
 
 
@@ -417,9 +416,10 @@ def get_bprop_xlogy(self):
 
     return bprop
 
+
 @bprop_getters.register(P.SquareSumAll)
 def get_bprop_square_sum_all(self):
-    """Grad definition for `Square` operation."""
+    """Grad definition for `SquareSumAll` operation."""
     mul_func = P.Mul()
     fill_func = P.Fill()
     dtype = P.DType()
@@ -491,7 +491,7 @@ def get_bprop_log(self):
     def bprop(x, out, dout):
         g = reciprocal(x)
         dx = g * dout
-        return dx, 0
+        return (dx,)
 
     return bprop
 
@@ -505,7 +505,7 @@ def get_bprop_log1p(self):
         x_1p = x + 1
         g = reciprocal(x_1p)
         dx = g * dout
-        return dx, 0
+        return (dx,)
 
     return bprop
 
@@ -553,7 +553,7 @@ def get_bprop_pow(self):
 
     def bprop(x, power, out, dout):
         bc_dx = power * pow_op(x, power - 1.0) * dout
-        x[x < 0] = 1
+        x = F.select(x < 0, F.fill(F.dtype(x), F.shape(x), 1), x)
         bc_dpower = out * ln(x) * dout
         return binop_grad_common(x, power, bc_dx, bc_dpower)
 

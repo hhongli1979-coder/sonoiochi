@@ -19,7 +19,7 @@
 #include <functional>
 #include "ops/lstm.h"
 #include "ops/squeeze.h"
-#include "ops/tuple_get_item.h"
+#include "tools/converter/ops/ops_def.h"
 #include "src/common/utils.h"
 #include "tools/common/tensor_util.h"
 #include "utils/utils.h"
@@ -40,17 +40,9 @@ const auto &p1 = std::placeholders::_1;
 constexpr float EPSILON = 1e-5;
 
 bool IsParameterNode(const BaseRef &n) { return utils::isa<ParameterPtr>(n); }
-
-bool IsOpType(const BaseRef &n, const PrimitivePtr &prim) {
-  if (utils::isa<AnfNodePtr>(n)) {
-    auto anf_node = utils::cast<AnfNodePtr>(n);
-    return CheckPrimitiveType(anf_node, prim);
-  }
-  return false;
-}
 }  // namespace
 
-STATUS TfliteLstmCellFusion::GetFloatScalarFromTensorInfo(const AnfNodePtr &tensor_info, float *v) const {
+STATUS TfliteLstmCellFusion::GetFloatScalarFromTensorInfo(const AnfNodePtr &tensor_info, float *v) {
   if (tensor_info == nullptr || v == nullptr) {
     MS_LOG(ERROR) << "tensor_info or v is nullptr";
     return RET_ERROR;
@@ -71,7 +63,7 @@ STATUS TfliteLstmCellFusion::GetFloatScalarFromTensorInfo(const AnfNodePtr &tens
   }
   auto default_param_ptr = utils::cast<tensor::TensorPtr>(default_param);
   auto tensor_shape = default_param_ptr->shape();
-  if (!(tensor_shape.size() == 0 || (tensor_shape.size() == 1 && tensor_shape[0] == 1))) {
+  if (!(tensor_shape.empty() || (tensor_shape.size() == 1 && tensor_shape[0] == 1))) {
     MS_LOG(DEBUG) << "default param is not scalar";
     return RET_ERROR;
   }
@@ -107,7 +99,7 @@ TfliteLstmCellFusion::TfliteLstmCellFusion(const std::string &name, bool multigr
   hidden_zoneout_new_ = std::make_shared<Var>();
 }
 
-AnfNodePtr TfliteLstmCellFusion::GetCondGraphPattern(const PrimitiveVarMapPtr &primitive_vars) const {
+AnfNodePtr TfliteLstmCellFusion::GetCondGraphPattern(const PrimitiveVarMapPtr &primitive_vars) {
   auto is_parameter1 = std::make_shared<CondVar>(IsParameterNode);
   auto is_parameter2 = std::make_shared<CondVar>(IsParameterNode);
   auto is_parameter3 = std::make_shared<CondVar>(IsParameterNode);
@@ -207,16 +199,14 @@ EquivPtr TfliteLstmCellFusion::MatchGraph(const FuncGraphPtr &func_graph, const 
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(pattern != nullptr);
   auto return_node = func_graph->get_return();
-  PatternEngine pattern_engine(PatternEngine(std::make_shared<DefaultVisitor>(),
-                                             std::function<bool(const BaseRef &, const BaseRef &)>(AnfEqual),
-                                             std::function<bool(const BaseRef &, const BaseRef &)>(CNodeTypeEqual)));
+  PatternEngine pattern_engine(std::make_shared<Visitor>());
   auto empty_equiv = std::make_shared<Equiv>();
   EquivPtr equiv = pattern_engine.Match(pattern, return_node, *primitive_vars, empty_equiv);
   return equiv;
 }
 
 // make sure that only 3,4,5 output of while is referenced
-bool TfliteLstmCellFusion::CheckReferencedOutputs(const FuncGraphPtr &func_graph, const CNodePtr &while_cnode) const {
+bool TfliteLstmCellFusion::CheckReferencedOutputs(const FuncGraphPtr &func_graph, const CNodePtr &while_cnode) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(while_cnode != nullptr);
   auto manager = func_graph->manager();
@@ -308,7 +298,7 @@ bool TfliteLstmCellFusion::CheckBodyGraph(const FuncGraphPtr &func_graph, const 
 }
 
 STATUS TfliteLstmCellFusion::GetConcatedParam(const std::vector<AnfNodePtr> &params, const ParameterPtr &new_param,
-                                              bool is_bias) const {
+                                              bool is_bias) {
   MS_ASSERT(new_param != nullptr);
   MS_ASSERT(params.size() == 4);
   std::vector<float *> data_ptrs;
@@ -495,7 +485,7 @@ CNodePtr TfliteLstmCellFusion::CreateOutputGetItem(const FuncGraphPtr &func_grap
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(node != nullptr);
   MS_ASSERT(get_items != nullptr);
-  auto tuple_get_item_prim = std::make_shared<ops::TupleGetItem>();
+  auto tuple_get_item_prim = std::make_shared<lite::TupleGetItem>();
   auto get_item_value = NewValueNode(MakeValue<int>(item_index));
   if (tuple_get_item_prim == nullptr || get_item_value == nullptr) {
     MS_LOG(ERROR) << "NewValueNode is nullptr";
@@ -514,7 +504,7 @@ CNodePtr TfliteLstmCellFusion::CreateOutputGetItem(const FuncGraphPtr &func_grap
 }
 
 STATUS TfliteLstmCellFusion::AdjustOtherGetItems(const FuncGraphPtr &func_graph, const CNodePtr &while_cnode,
-                                                 const CNodePtr &lstm_cnode, const CNodePtr &output_get_item) const {
+                                                 const CNodePtr &lstm_cnode, const CNodePtr &output_get_item) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(while_cnode != nullptr);
   auto manager = func_graph->manager();
@@ -597,7 +587,7 @@ STATUS TfliteLstmCellFusion::SetAbstractTuple(const CNodePtr &cnode, const int o
 }
 
 CNodePtr TfliteLstmCellFusion::CreateSqueezeNode(const FuncGraphPtr &func_graph, const CNodePtr &input_node,
-                                                 const std::vector<int> &axis) const {
+                                                 const std::vector<int> &axis) {
   MS_ASSERT(func_graph != nullptr);
   auto squeeze_prim = std::make_shared<ops::Squeeze>();
   std::vector<int64_t> axis_vec;

@@ -24,15 +24,13 @@
 
 #include "minddata/dataset/core/tensor.h"
 #include "minddata/dataset/kernels/tensor_op.h"
-#include "minddata/dataset/kernels/data/type_cast_op.h"
-#include "minddata/dataset/kernels/data/data_utils.h"
 
 namespace mindspore {
 namespace dataset {
 
 class TruncateSequencePairOp : public TensorOp {
  public:
-  explicit TruncateSequencePairOp(dsize_t length) : max_length_(length) {}
+  explicit TruncateSequencePairOp(dsize_t max_length) : max_length_(max_length) {}
 
   ~TruncateSequencePairOp() override = default;
 

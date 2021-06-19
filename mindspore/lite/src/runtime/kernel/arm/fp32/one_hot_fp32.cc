@@ -17,11 +17,10 @@
 #include "src/runtime/kernel/arm/fp32/one_hot_fp32.h"
 #include "nnacl/fp32/one_hot_fp32.h"
 #include "schema/model_generated.h"
-#include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_NULL_PTR;
@@ -46,7 +45,7 @@ int OneHotCPUKernel::Init() {
     MS_LOG(ERROR) << "OneHot context nullptr";
     return RET_NULL_PTR;
   }
-  thread_num_ = context_->thread_num_;
+  thread_num_ = op_parameter_->thread_num_;
 
   auto param = reinterpret_cast<OneHotParameter *>(op_parameter_);
   if (param == nullptr) {
@@ -82,7 +81,7 @@ int OneHotCPUKernel::ReSize() {
   return RET_OK;
 }
 
-int RunOneHot(void *cdata, int task_id) {
+int RunOneHot(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto onehot_kernel = reinterpret_cast<OneHotCPUKernel *>(cdata);
   if (onehot_kernel == nullptr) {
     MS_LOG(ERROR) << "cast OneHotCPUKernel failed";
@@ -181,8 +180,7 @@ int OneHotCPUKernel::GetParams() {
 }
 
 int OneHotCPUKernel::Run() {
-  int error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, RunOneHot,
-                                  this, context_->thread_num_);
+  int error_code = ParallelLaunch(this->context_, RunOneHot, this, op_parameter_->thread_num_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "OneHot function error error_code[" << error_code << "]";
     return RET_ERROR;

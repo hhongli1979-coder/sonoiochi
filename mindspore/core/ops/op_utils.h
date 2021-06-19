@@ -24,8 +24,7 @@
 #include "abstract/primitive_infer_map.h"
 #include "utils/check_convert_utils.h"
 
-namespace mindspore {
-namespace ops {
+namespace mindspore::ops {
 constexpr auto kAlpha = "alpha";
 constexpr auto kActivation = "activation";
 constexpr auto kActivationType = "activation_type";
@@ -125,6 +124,9 @@ constexpr auto kNumElements = "num_elements";
 constexpr auto kNumBits = "num_bits";
 constexpr auto kNumDirections = "num_directions";
 constexpr auto kNumProj = "num_proj";
+constexpr auto kNumHeads = "num_heads";
+constexpr auto kKeyDim = "key_dim";
+constexpr auto kValueDim = "value_dim";
 constexpr auto kOffset = "offset";
 constexpr auto kNmsIouThreshold = "nms_iou_threshold";
 constexpr auto kNmsScoreThreshold = "nms_score_threshold";
@@ -136,7 +138,7 @@ constexpr auto kOutChannel = "out_channel";
 constexpr auto kOutMaxValue = "out_max_value";
 constexpr auto kOutputChannel = "output_channel";
 constexpr auto kOutputNum = "output_num";
-constexpr auto koutputPaddings = "output_paddings";
+constexpr auto kOutputPaddings = "output_paddings";
 constexpr auto kOutputType = "output_type";
 constexpr auto kOutQuantized = "out_quantized";
 constexpr auto kP = "p";
@@ -152,6 +154,9 @@ constexpr auto kPadSize = "pad_size";
 constexpr auto kPooledH = "pooled_h";
 constexpr auto kPooledW = "pooled_w";
 constexpr auto kPoolMode = "pool_mode";
+constexpr auto kCeilMode = "ceil_mode";
+constexpr auto kCountIncludePad = "count_include_pad";
+constexpr auto kDivisorOverride = "divisor_override";
 constexpr auto kPostNmsTopn = "post_nms_topn";
 constexpr auto kPower = "power";
 constexpr auto kPreNmsTopn = "pre_nms_topn";
@@ -231,6 +236,16 @@ constexpr auto kSpliceContext = "context";
 constexpr auto kSpliceForwardIndexes = "forward_indexes";
 constexpr auto kSpliceOutputDims = "output_dim";
 constexpr auto kSideEffectIO = "side_effect_io";
+constexpr auto kDeviceType = "device_type";
+constexpr auto kExclusive = "exclusive";
+constexpr auto kReverse = "reverse";
+constexpr auto kSplitStride = "split_stride";
+constexpr auto kExtendTop = "extend_top";
+constexpr auto kExtendBottom = "extend_bottom";
+constexpr auto kNumberSplit = "number_split";
+constexpr auto kSplitDim = "split_dim";
+constexpr auto kPadTop = "pad_top";
+constexpr auto kTransFormat = "trans_format";
 const std::set<TypePtr> common_valid_types = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,  kUInt16,
                                               kUInt32, kUInt64, kFloat16, kFloat32, kFloat64};
 
@@ -240,6 +255,5 @@ const std::set<TypePtr> all_types = {
 };
 
 abstract::ShapePtr BroadCastInferShape(const std::string &op_name, const std::vector<AbstractBasePtr> &input_args);
-}  // namespace ops
-}  // namespace mindspore
+}  // namespace mindspore::ops
 #endif  // MINDSPORE_CORE_OPS_OP_UTILS_H

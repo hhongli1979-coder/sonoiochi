@@ -74,13 +74,13 @@ void UniqueCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, const 
     return;
   }
   if (inputs.size() < 1) {
-    MS_LOG(EXCEPTION) << "Input size should be large than 0";
+    MS_LOG(EXCEPTION) << "Input size should be large than 0!";
   }
   if (workspace.size() < 3) {
-    MS_LOG(EXCEPTION) << "workspace size should be large than 2";
+    MS_LOG(EXCEPTION) << "Workspace size should be large than 2!";
   }
   if (outputs.size() < 2) {
-    MS_LOG(EXCEPTION) << "Output size should be large than 1";
+    MS_LOG(EXCEPTION) << "Output size should be large than 1!";
   }
   auto params = std::make_shared<UniqueParam<DataType, IndexType>>();
   params->input_ = reinterpret_cast<DataType *>(inputs[0]->addr);
@@ -89,7 +89,7 @@ void UniqueCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, const 
   params->workspace_idx_ = reinterpret_cast<IndexType *>(workspace[2]->addr);
   params->output_ = reinterpret_cast<DataType *>(outputs[0]->addr);
   params->inverse_idx_ = reinterpret_cast<IndexType *>(outputs[1]->addr);
-  params->input_size_ = input_size_;
+  params->input_size_ = static_cast<IndexType>(input_size_);
   params->output_size_ = 0;
 
   params->thread_num_ = common::ThreadPool::GetInstance().GetSyncRunThreadNum();
@@ -104,7 +104,7 @@ void UniqueCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, const 
     params->need_sort_ = false;
     Unique(params);
   }
-  output_size_ = params->output_size_;
+  output_size_ = static_cast<size_t>(params->output_size_);
 }
 
 void UniqueCPUKernel::CheckParam(const CNodePtr &kernel_node) {

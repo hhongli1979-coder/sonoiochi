@@ -41,7 +41,8 @@ namespace core {
  */
 class TaskExecutor {
  public:
-  explicit TaskExecutor(size_t thread_num, size_t max_task_num = kMaxTaskNum, size_t submit_timeout = kSubmitTimeOut);
+  explicit TaskExecutor(size_t thread_num, size_t max_task_num = kMaxTaskNum,
+                        size_t submit_timeout = kSubmitTimeOutInMs);
   ~TaskExecutor();
 
   // If the number of submitted tasks is greater than the size of the queue, it will block the submission of subsequent
@@ -50,12 +51,12 @@ class TaskExecutor {
   bool Submit(Fun &&function, Args &&... args) {
     auto callee = std::bind(function, args...);
     std::function<void()> task = [callee]() -> void { callee(); };
-    auto index = 0;
+    size_t index = 0;
     for (size_t i = 0; i < submit_timeout_; i++) {
       std::unique_lock<std::mutex> lock(mtx_);
       if (task_num_ >= max_task_num_) {
         lock.unlock();
-        std::this_thread::sleep_for(std::chrono::milliseconds(kSubmitTaskInterval));
+        std::this_thread::sleep_for(std::chrono::milliseconds(kSubmitTaskIntervalInMs));
         index++;
       } else {
         break;

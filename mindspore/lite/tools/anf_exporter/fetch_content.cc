@@ -226,25 +226,8 @@ int FetchFromSequenceValue(const ValueNodePtr &value_node, const PrimitivePtr &p
 }
 }  // namespace
 
-int FetchDataFromParameterNode(const CNodePtr &cnode, size_t index, converter::FmkType fmk_type, bool train_flag,
-                               DataInfo *data_info) {
-  MS_ASSERT(cnode != nullptr && data_info != nullptr);
-  auto param_node = cnode->input(index)->cast<ParameterPtr>();
-  data_info->format_ = GetFormatByFmk(fmk_type);
-  if (data_info->format_ < 0) {
-    MS_LOG(ERROR) << "don't support current fmk: " << fmk_type;
-    return lite::RET_ERROR;
-  }
-  if (data_info->format_ != mindspore::NHWC && data_info->format_ != mindspore::NCHW) {
-    MS_LOG(ERROR) << "schema tensor format is wrong, " << data_info->format_;
-    return RET_ERROR;
-  }
-
-  // attr weightFormat is only used by conv-like ops' second input
-  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  if (index == 2 && prim->GetAttr(opt::kWeightFormat) != nullptr) {
-    data_info->format_ = GetValue<int64_t>(prim->GetAttr(opt::kWeightFormat));
-  }
+int FetchFromDefaultParam(const ParameterPtr &param_node, const converter::FmkType &fmk_type, DataInfo *data_info) {
+  MS_ASSERT(param_node != nullptr && data_info != nullptr);
   ShapeVector shape_vector;
   TypeId data_type;
   auto status = GetDataTypeAndShape(param_node, &data_type, &shape_vector);
@@ -274,9 +257,46 @@ int FetchDataFromParameterNode(const CNodePtr &cnode, size_t index, converter::F
       }
     }
   }
+
+  data_info->format_ = GetFormatByFmk(fmk_type);
+  if (data_info->format_ < 0) {
+    MS_LOG(ERROR) << "don't support current fmk: " << fmk_type;
+    return RET_ERROR;
+  }
+  if (data_info->format_ != mindspore::NHWC && data_info->format_ != mindspore::NCHW) {
+    MS_LOG(ERROR) << "schema tensor format is wrong, " << data_info->format_;
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int FetchDataFromParameterNode(const CNodePtr &cnode, size_t index, converter::FmkType fmk_type, bool train_flag,
+                               DataInfo *data_info) {
+  MS_ASSERT(cnode != nullptr && data_info != nullptr);
+  auto param_node = cnode->input(index)->cast<ParameterPtr>();
+  if (param_node == nullptr) {
+    MS_LOG(ERROR) << "input node is not parameter node.";
+    return RET_ERROR;
+  }
+
+  if (FetchFromDefaultParam(param_node, fmk_type, data_info) != RET_OK) {
+    MS_LOG(ERROR) << "fetch information from default param failed.";
+    return RET_ERROR;
+  }
+
+  // attr weightFormat is only used by conv-like ops' second input
+  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+  if ((opt::CheckPrimitiveType(cnode, prim::kPrimConv2DFusion) ||
+       opt::CheckPrimitiveType(cnode, opt::kPrimConv2DBackpropInputFusion) ||
+       opt::CheckPrimitiveType(cnode, prim::kPrimConv2dTransposeFusion)) &&
+      (index == 2 && prim->GetAttr(ops::kFormat) != nullptr)) {
+    data_info->format_ = mindspore::KHWC;
+  }
+
   QuantParamHolderPtr quant_param_holder =
     prim->GetAttr("quant_params") == nullptr ? nullptr : prim->GetAttr("quant_params")->cast<QuantParamHolderPtr>();
-  if (quant_param_holder != nullptr && quant_param_holder->enable_huffman_code() && data_type == kNumberTypeInt8) {
+  if (quant_param_holder != nullptr && quant_param_holder->enable_huffman_code() &&
+      data_info->data_type_ == kNumberTypeInt8) {
     data_info->enable_huffman_code_ = true;
   }
   data_info->node_type_ = NodeType_ValueNode;
@@ -287,14 +307,18 @@ int FetchDataFromValueNode(const CNodePtr &cnode, size_t index, converter::FmkTy
                            DataInfo *data_info) {
   MS_ASSERT(cnode != nullptr && data_info != nullptr);
   auto value_node = cnode->input(index)->cast<ValueNodePtr>();
+  if (value_node == nullptr) {
+    MS_LOG(ERROR) << "input node is not value node.";
+    return RET_ERROR;
+  }
   auto value = value_node->value();
   int ret = RET_OK;
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   MS_ASSERT(prim != nullptr);
   if (value->isa<tensor::Tensor>()) {
     ret = FetchFromTensorValue(value_node, prim, fmk_type, train_flag, data_info);
-    if (index == 2 && prim->GetAttr(opt::kWeightFormat) != nullptr) {
-      data_info->format_ = GetValue<int64_t>(prim->GetAttr(opt::kWeightFormat));
+    if (index == 2 && prim->GetAttr(ops::kFormat) != nullptr) {
+      data_info->format_ = GetValue<int64_t>(prim->GetAttr(ops::kFormat));
     }
   } else if (value->isa<mindspore::Int32Imm>() || value->isa<mindspore::Int64Imm>()) {
     ret = FetchFromInt32OrInt64ImmValue(value_node, prim, data_info);

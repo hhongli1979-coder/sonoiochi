@@ -34,29 +34,23 @@ class ModelParser {
 
   virtual ~ModelParser() = default;
 
-  FuncGraphPtr Parse(const std::string &model_file, const std::string &weight_file, const QuantType &quant_type) {
-    auto ret = ParseToFuncGraph(model_file, weight_file, quant_type);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Parse to func graph failed : " << ret;
-      return nullptr;
-    }
-    ret = PostAdjust();
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Adjust func graph failed : " << ret;
-      return nullptr;
-    }
-    return this->res_graph_;
-  }
-
- protected:
-  virtual int ParseToFuncGraph(const std::string &model_file, const std::string &weight_file,
-                               const QuantType &quant_type) = 0;
-
-  virtual int PostAdjust() = 0;
+  virtual FuncGraphPtr Parse(const converter::Flags &flag) { return this->res_graph_; }
 
  protected:
   FuncGraphPtr res_graph_ = nullptr;
 };
+
+typedef ModelParser *(*ModelParserCreator)();
+
+template <class T>
+ModelParser *LiteModelParserCreator() {
+  auto *parser = new (std::nothrow) T();
+  if (parser == nullptr) {
+    MS_LOG(ERROR) << "new model parser failed";
+    return nullptr;
+  }
+  return parser;
+}
 }  // namespace mindspore::lite
 
 #endif

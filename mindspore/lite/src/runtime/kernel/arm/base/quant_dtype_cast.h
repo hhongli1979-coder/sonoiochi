@@ -18,14 +18,14 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_QUANTDTYPECAST_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 
 namespace mindspore::kernel {
-class QuantDTypeCastCPUKernel : public LiteKernel {
+class QuantDTypeCastCPUKernel : public InnerKernel {
  public:
   QuantDTypeCastCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                           const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx), thread_num_(ctx->thread_num_) {}
+      : InnerKernel(parameter, inputs, outputs, ctx), thread_num_(ctx->thread_num_) {}
   ~QuantDTypeCastCPUKernel() = default;
 
   int Init() override;
@@ -35,16 +35,16 @@ class QuantDTypeCastCPUKernel : public LiteKernel {
 
  private:
   int thread_num_;
-  int thread_n_num_;
-  int thread_n_stride_;
-  int num_unit_;
+  int thread_n_num_{0};
+  int thread_n_stride_{0};
+  int num_unit_{0};
   int8_t *int8_ptr_ = nullptr;
   int8_t *int8_out_ptr_ = nullptr;
   uint8_t *uint8_ptr_ = nullptr;
   float *float32_ptr_ = nullptr;
 
-  int32_t src_dtype;
-  int32_t dst_dtype;
+  int32_t src_dtype{0};
+  int32_t dst_dtype{0};
 };
 }  // namespace mindspore::kernel
 

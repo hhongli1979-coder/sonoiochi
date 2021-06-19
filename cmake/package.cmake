@@ -52,7 +52,6 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     set(jpeg_turbo_LIBPATH ${jpeg_turbo_LIBPATH}/../bin/)
     set(sqlite_LIBPATH ${sqlite_LIBPATH}/../bin/)
     set(tinyxml2_LIBPATH ${tinyxml2_LIBPATH}/../bin/)
-    set(sentencepiece_LIBPATH ${sentencepiece_LIBPATH}/../bin/)
 else()
     set(INSTALL_LIB_DIR "lib")
 endif()
@@ -136,14 +135,6 @@ if(ENABLE_MINDDATA)
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
     )
-    file(GLOB_RECURSE SENTENCEPIECE_LIB_LIST
-        ${sentencepiece_LIBPATH}/libsentencepiece*
-    )
-    install(
-    FILES ${SENTENCEPIECE_LIB_LIST}
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore
-    )
     if(CMAKE_SYSTEM_NAME MATCHES "Windows")
         message("icu4c does not support windows system temporarily")
     else()
@@ -212,7 +203,7 @@ if(ENABLE_GPU)
     )
 endif()
 
-if(ENABLE_CPU AND (ENABLE_D OR ENABLE_GPU))
+if(ENABLE_CPU AND NOT WIN32)
     install(
         TARGETS ps_cache
         DESTINATION ${INSTALL_LIB_DIR}
@@ -236,25 +227,17 @@ if(NOT ENABLE_GE)
         endif()
         set(ASCEND_DRIVER_PATH ${ASCEND_PATH}/driver/lib64/common)
 
-        install(
-            FILES ${CMAKE_SOURCE_DIR}/build/graphengine/c_sec/lib/libc_sec.so
-            DESTINATION ${INSTALL_LIB_DIR}
-            COMPONENT mindspore
-        )
-
         if(ENABLE_D)
             install(
                 TARGETS ms_profile
                 DESTINATION ${INSTALL_LIB_DIR}
                 COMPONENT mindspore
             )
+
             install(
-                FILES
-                    ${CMAKE_BINARY_DIR}/graphengine/metadef/graph/libgraph.so
-                    ${CMAKE_BINARY_DIR}/graphengine/ge/common/libge_common.so
-                    ${CMAKE_BINARY_DIR}/graphengine/ge/ge_runtime/libge_runtime.so
-                DESTINATION ${INSTALL_LIB_DIR}
-                COMPONENT mindspore
+              TARGETS hccl_plugin
+              DESTINATION ${INSTALL_LIB_DIR}
+              COMPONENT mindspore
             )
         endif()
     elseif(ENABLE_TESTCASES)
@@ -320,6 +303,7 @@ install(
         ${CMAKE_SOURCE_DIR}/mindspore/profiler
         ${CMAKE_SOURCE_DIR}/mindspore/explainer
         ${CMAKE_SOURCE_DIR}/mindspore/compression
+        ${CMAKE_SOURCE_DIR}/mindspore/run_check
     DESTINATION ${INSTALL_PY_DIR}
     COMPONENT mindspore
 )
@@ -367,13 +351,15 @@ install(
 
 ## Public header files for minddata
 install(
-    FILES ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/constants.h
-          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/transforms.h
-          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/vision.h
-          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/vision_lite.h
-          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/vision_ascend.h
-          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/execute.h
-    DESTINATION ${INSTALL_BASE_DIR}/include/minddata/dataset/include
+    FILES ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/config.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/constants.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/execute.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/text.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/transforms.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/vision.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/vision_lite.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/vision_ascend.h
+    DESTINATION ${INSTALL_BASE_DIR}/include/dataset
     COMPONENT mindspore
 )
 

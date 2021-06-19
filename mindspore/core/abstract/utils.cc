@@ -21,6 +21,7 @@
 #include <string>
 #include <sstream>
 #include <memory>
+#include "utils/ms_context.h"
 #include "utils/symbolic.h"
 #include "abstract/param_validator.h"
 
@@ -50,44 +51,12 @@ TypePtr TypeJoin(const TypePtr &type1, const TypePtr &type2) {
   return kAnyType;
 }
 
-ShapePtr ShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) {
-  MS_EXCEPTION_IF_NULL(shape1);
-  MS_EXCEPTION_IF_NULL(shape2);
-  if (*shape1 == *shape2) {
-    return shape1;
-  }
-  // lengths of two shapes are not same, join failed
-  if (shape1->shape().size() != shape2->shape().size()) {
-    // special case: shape(1), shape() -> shape(1)
-    if (shape1->shape().size() == 1 && shape1->shape()[0] == 1 && shape2->shape().size() == 0) {
-      return shape1;
-    }
-    if (shape2->shape().size() == 1 && shape2->shape()[0] == 1 && shape1->shape().size() == 0) {
-      return shape2;
-    }
-    MS_EXCEPTION(ValueError) << "Unsupported shape join. shape1 = " << shape1->ToString()
-                             << ", shape2 = " << shape2->ToString();
-  }
-  ShapeVector dims;
-  bool has_dynamic_shape = false;
-  dims.resize(shape1->shape().size());
-  for (std::size_t i = 0; i < shape1->shape().size(); i++) {
-    if (shape1->shape()[i] == shape2->shape()[i]) {
-      dims[i] = shape1->shape()[i];
-      if (shape1->shape()[i] == Shape::SHP_ANY) {
-        has_dynamic_shape = true;
-      }
-    } else {
-      dims[i] = Shape::SHP_ANY;
-      has_dynamic_shape = true;
-    }
-  }
-  if (!has_dynamic_shape) {
-    return std::make_shared<Shape>(dims);
-  }
+ShapePtr CalculateDynamicShape(const ShapePtr &shape1, const ShapePtr &shape2, const ShapeVector &dims) {
   // calculate dynamic shape
   ShapeVector min_dims(dims.size());
   ShapeVector max_dims(dims.size());
+  MS_EXCEPTION_IF_NULL(shape1);
+  MS_EXCEPTION_IF_NULL(shape2);
   for (size_t i = 0; i < dims.size(); ++i) {
     if (dims[i] != Shape::SHP_ANY) {
       min_dims[i] = max_dims[i] = dims[i];
@@ -131,6 +100,43 @@ ShapePtr ShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) {
   return std::make_shared<Shape>(dims, min_dims, max_dims);
 }
 
+ShapePtr ShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) {
+  MS_EXCEPTION_IF_NULL(shape1);
+  MS_EXCEPTION_IF_NULL(shape2);
+  if (*shape1 == *shape2) {
+    return shape1;
+  }
+  // lengths of two shapes are not same, join failed
+  if (shape1->shape().size() != shape2->shape().size()) {
+    // special case: shape(1), shape() -> shape(1)
+    if (shape1->shape().size() == 1 && shape1->shape()[0] == 1 && shape2->shape().size() == 0) {
+      return shape1;
+    }
+    if (shape2->shape().size() == 1 && shape2->shape()[0] == 1 && shape1->shape().size() == 0) {
+      return shape2;
+    }
+    return nullptr;
+  }
+  ShapeVector dims;
+  bool has_dynamic_shape = false;
+  dims.resize(shape1->shape().size());
+  for (std::size_t i = 0; i < shape1->shape().size(); i++) {
+    if (shape1->shape()[i] == shape2->shape()[i]) {
+      dims[i] = shape1->shape()[i];
+      if (shape1->shape()[i] == Shape::SHP_ANY) {
+        has_dynamic_shape = true;
+      }
+    } else {
+      dims[i] = Shape::SHP_ANY;
+      has_dynamic_shape = true;
+    }
+  }
+  if (!has_dynamic_shape) {
+    return std::make_shared<Shape>(dims);
+  }
+  return CalculateDynamicShape(shape1, shape2, dims);
+}
+
 AbstractBasePtr AbstractJoin(const AbstractBasePtrList &args_spec_list) {
   if (args_spec_list.size() < 1) {
     MS_LOG(EXCEPTION) << "AbstractJoin requires at least 1 params, while the input size is " << args_spec_list.size()
@@ -138,7 +144,8 @@ AbstractBasePtr AbstractJoin(const AbstractBasePtrList &args_spec_list) {
   }
   AbstractBasePtr arg_spec_tmp = args_spec_list[0];
   MS_EXCEPTION_IF_NULL(arg_spec_tmp);
-  for (auto arg_spec : args_spec_list) {
+  for (const auto &arg_spec : args_spec_list) {
+    MS_EXCEPTION_IF_NULL(arg_spec);
     arg_spec_tmp = arg_spec_tmp->Join(arg_spec);
     MS_EXCEPTION_IF_NULL(arg_spec_tmp);
   }
@@ -153,7 +160,9 @@ AbstractBasePtrList AbstractJoin(const AbstractBasePtrList &spec1, const Abstrac
   AbstractBasePtrList joined_list;
   bool changes = false;
   for (std::size_t i = 0; i < spec1.size(); i++) {
+    MS_EXCEPTION_IF_NULL(spec1[i]);
     auto joined_elem = spec1[i]->Join(spec2[i]);
+    MS_EXCEPTION_IF_NULL(joined_elem);
     if (joined_elem != spec1[i]) {
       changes = true;
     }
@@ -189,7 +198,7 @@ TypePtr TypeJoin(const TypePtrList &args_type_list) {
 }  // namespace
 
 bool CheckType(const TypePtr &expected_type, const TypePtr &x) {
-  // As x and predicate both are mindspore type staticly, here we only to judge whether
+  // As x and predicate both are mindspore type statically, here we only to judge whether
   // x is predicate or is a subclass of predicate.
   return IsIdentidityOrSubclass(x, expected_type);
 }
@@ -318,8 +327,9 @@ void CheckMinMaxShape(const ShapeVector &shape, ShapeVector *min_shape, ShapeVec
 
 int64_t GetUnsortedSegmentOpScalarArg(const AbstractBasePtrList &args_spec_list, const std::string &op_name) {
   int64_t num_segments_value = 0;
-  if (args_spec_list[2]->isa<AbstractTensor>()) {  // num_segments is Tensor
-    auto num_segments = args_spec_list[2]->cast<AbstractTensorPtr>();
+  constexpr size_t scalar_index = 2;
+  if (args_spec_list[scalar_index]->isa<AbstractTensor>()) {  // num_segments is Tensor
+    auto num_segments = args_spec_list[scalar_index]->cast<AbstractTensorPtr>();
     MS_EXCEPTION_IF_NULL(num_segments);
     auto num_segments_value_ptr = num_segments->BuildValue();
     MS_EXCEPTION_IF_NULL(num_segments_value_ptr);
@@ -330,8 +340,8 @@ int64_t GetUnsortedSegmentOpScalarArg(const AbstractBasePtrList &args_spec_list,
     } else {
       num_segments_value = *static_cast<int32_t *>(num_segments_tensor->data_c());
     }
-  } else if (args_spec_list[2]->isa<AbstractScalar>()) {  // num_segments is Scalar
-    auto num_segments = CheckArg<AbstractScalar>(op_name, args_spec_list, 2);
+  } else if (args_spec_list[scalar_index]->isa<AbstractScalar>()) {  // num_segments is Scalar
+    auto num_segments = CheckArg<AbstractScalar>(op_name, args_spec_list, scalar_index);
     if (num_segments->GetTypeTrack()->type_id() == TypeId::kNumberTypeInt64) {
       num_segments_value = GetValue<int64_t>(num_segments->BuildValue());
     } else {
@@ -341,6 +351,97 @@ int64_t GetUnsortedSegmentOpScalarArg(const AbstractBasePtrList &args_spec_list,
     MS_LOG(EXCEPTION) << "num_segments incorrect type in " << op_name;
   }
   return num_segments_value;
+}
+
+AbstractBasePtr MakeAbstractTensor(const ShapePtr &shape, const TypePtr &type) {
+  MS_EXCEPTION_IF_NULL(shape);
+  MS_EXCEPTION_IF_NULL(type);
+  AbstractBasePtr tensor = nullptr;
+  auto ret_vec = shape->shape();
+  ShapeVector min_shape_vec;
+  ShapeVector max_shape_vec;
+
+  if (shape->IsDynamic()) {
+    if (!shape->min_shape().empty()) {
+      min_shape_vec = shape->min_shape();
+    }
+    if (!shape->max_shape().empty()) {
+      max_shape_vec = shape->max_shape();
+    }
+  }
+
+  auto ret_shape = std::make_shared<abstract::Shape>(ret_vec, min_shape_vec, max_shape_vec);
+  if (type->isa<TensorType>()) {
+    auto tensor_type = type->cast<TensorTypePtr>();
+    MS_EXCEPTION_IF_NULL(tensor_type);
+    auto element = std::make_shared<abstract::AbstractScalar>(kAnyValue, tensor_type->element());
+    tensor = std::make_shared<abstract::AbstractTensor>(element, ret_shape);
+  } else {
+    auto element = std::make_shared<abstract::AbstractScalar>(kAnyValue, type);
+    tensor = std::make_shared<abstract::AbstractTensor>(element, ret_shape);
+  }
+  return tensor;
+}
+
+AbstractBasePtr MakeMonadAbstract(const MonadTypePtr &type) {
+  if (type->isa<UMonadType>()) {
+    return kUMonad->ToAbstract();
+  } else if (type->isa<IOMonadType>()) {
+    return kIOMonad->ToAbstract();
+  }
+  MS_EXCEPTION(UnknownError) << "Unsupported to convert type " << type->ToString() << " to monad abstract";
+}
+
+AbstractBasePtr MakeAbstract(const BaseShapePtr &base_shape, const TypePtr &type) {
+  MS_EXCEPTION_IF_NULL(base_shape);
+  MS_EXCEPTION_IF_NULL(type);
+  if ((base_shape->isa<Shape>())) {
+    auto shape = base_shape->cast<ShapePtr>();
+    MS_EXCEPTION_IF_NULL(shape);
+    auto shape_vec = shape->shape();
+    // if the size of shape list is empty, return an scalar abstract
+    if (shape_vec.empty() && (!type->isa<TensorType>())) {
+      abstract::AbstractScalarPtr abs_scalar = std::make_shared<abstract::AbstractScalar>(kAnyValue, type);
+      return abs_scalar;
+    }
+    return MakeAbstractTensor(shape, type);
+  } else if (base_shape->isa<TupleShape>() && type->isa<Tuple>()) {
+    auto shape_tuple = base_shape->cast<TupleShapePtr>();
+    auto type_tuple = type->cast<TuplePtr>();
+    AbstractBasePtrList ptr_list;
+    for (size_t it = 0; it < shape_tuple->size(); ++it) {
+      auto tensor_it = MakeAbstract((*shape_tuple)[it], (*type_tuple)[it]);
+      ptr_list.push_back(tensor_it);
+    }
+    auto tuple = std::make_shared<abstract::AbstractTuple>(ptr_list);
+    return tuple;
+  } else if (base_shape->isa<ListShape>() && type->isa<List>()) {
+    auto shape_list = base_shape->cast<ListShapePtr>();
+    auto type_list = type->cast<ListPtr>();
+    AbstractBasePtrList ptr_list;
+    for (size_t it = 0; it < shape_list->size(); ++it) {
+      auto tensor_it = MakeAbstract((*shape_list)[it], (*type_list)[it]);
+      ptr_list.push_back(tensor_it);
+    }
+    auto list = std::make_shared<abstract::AbstractList>(ptr_list);
+    return list;
+  } else if (base_shape->isa<NoShape>() && type->isa<TypeNone>()) {
+    // AbstractNone indicates there is no output for this CNode node.
+    auto abstract_none = std::make_shared<abstract::AbstractNone>();
+    return abstract_none;
+  } else if (type->isa<Monad>()) {
+    // Return monad abstract if it is monad type.
+    return MakeMonadAbstract(type->cast<MonadTypePtr>());
+  } else {
+    // When sparse enabled, the undetermined might be raised and eliminated in opt passes
+    auto context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context);
+    bool enable_sparse = context->get_param<bool>(MS_CTX_ENABLE_SPARSE);
+    if (enable_sparse) {
+      return std::make_shared<abstract::AbstractUndetermined>();
+    }
+    MS_LOG(EXCEPTION) << "evaluator return invalid shape " << base_shape->ToString() << "or type. " << type->ToString();
+  }
 }
 }  // namespace abstract
 }  // namespace mindspore

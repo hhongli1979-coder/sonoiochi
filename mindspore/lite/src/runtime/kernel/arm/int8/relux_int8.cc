@@ -17,10 +17,9 @@
 #include "src/runtime/kernel/arm/int8/relux_int8.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -61,7 +60,7 @@ int ReluXInt8CPUKernel::DoActivation(int task_id) {
   return RET_OK;
 }
 
-int ReluXInt8Run(void *cdata, int task_id) {
+int ReluXInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto activation_kernel = reinterpret_cast<ReluXInt8CPUKernel *>(cdata);
   auto error_code = activation_kernel->DoActivation(task_id);
   if (error_code != RET_OK) {
@@ -72,8 +71,7 @@ int ReluXInt8Run(void *cdata, int task_id) {
 }
 
 int ReluXInt8CPUKernel::Run() {
-  int error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, ReluXInt8Run,
-                                  this, op_parameter_->thread_num_);
+  int error_code = ParallelLaunch(this->context_, ReluXInt8Run, this, op_parameter_->thread_num_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "ReluXInt8Run function error error_code[" << error_code << "]";
     return RET_ERROR;

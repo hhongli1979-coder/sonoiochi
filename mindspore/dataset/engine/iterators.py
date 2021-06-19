@@ -67,7 +67,7 @@ class Iterator:
         self._col_names = None
 
         # create a copy of tree and work on it.
-        self.ori_dataset = dataset
+        self.__ori_dataset = dataset
 
         self.ir_tree, self.dataset = dataset.create_ir_tree()
 
@@ -84,12 +84,10 @@ class Iterator:
                 self._transform_tensor = lambda t: Tensor(t.as_array())
             else:
                 self._transform_tensor = lambda t: Tensor.from_numpy(t.as_array())
-        self._index = 0
+        self.__index = 0
 
-        # todo remove next when ContextManager is done
         ITERATORS_LIST.append(weakref.ref(self))
         _unset_iterator_cleanup()
-        #######
 
     def __iter__(self):
         return self
@@ -123,12 +121,12 @@ class Iterator:
 
         data = self._get_next()
         if not data:
-            if self._index == 0:
+            if self.__index == 0:
                 logger.warning("No records available.")
-            if self.ori_dataset.dataset_size is None:
-                self.ori_dataset.dataset_size = self._index
+            if self.__ori_dataset.dataset_size is None:
+                self.__ori_dataset.dataset_size = self.__index
             raise StopIteration
-        self._index += 1
+        self.__index += 1
         return data
 
     def __deepcopy__(self, memo):
@@ -184,7 +182,6 @@ class TupleIterator(Iterator):
         if columns is not None:
             if not isinstance(columns, list):
                 columns = [columns]
-            # todo: move next to IR
             dataset = dataset.project(columns)
         super().__init__(dataset, num_epochs, output_numpy, do_copy)
 

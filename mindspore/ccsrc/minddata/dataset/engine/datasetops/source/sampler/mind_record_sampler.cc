@@ -28,7 +28,9 @@ MindRecordSamplerRT::MindRecordSamplerRT(mindrecord::ShardReader *shard_reader, 
 
 Status MindRecordSamplerRT::GetNextSample(TensorRow *out) {
   if (next_id_ > num_samples_) {
-    RETURN_STATUS_UNEXPECTED("MindRecordSampler Internal Error");
+    RETURN_STATUS_UNEXPECTED(
+      "Sampler index must be less than or equal to num_samples(total rows in dataset), but got: " +
+      std::to_string(next_id_) + ", num_samples_: " + std::to_string(num_samples_));
   } else if (next_id_ == num_samples_) {
     (*out) = TensorRow(TensorRow::kFlagEOE);
   } else {
@@ -51,7 +53,9 @@ Status MindRecordSamplerRT::InitSampler() {
 
   if (!sample_ids_) {
     // Note, sample_ids_.empty() is okay and will just give no sample ids.
-    RETURN_STATUS_UNEXPECTED("ShardReader did not provide a valid sample ids vector via MindRecordSamplerRT");
+    RETURN_STATUS_UNEXPECTED(
+      "Init Sampler failed as sample_ids is empty, here ShardReader did not provide a valid sample ids vector via"
+      " MindRecordSamplerRT");
   }
 
   // Usually, the num samples is given from the user interface. In our case, that data is in mindrecord.
@@ -62,6 +66,8 @@ Status MindRecordSamplerRT::InitSampler() {
 
 Status MindRecordSamplerRT::ResetSampler() {
   // drive the shard reader reshuffle tasks to redo the sampling for another epoch
+  // Note that when cache is attached, this function is driven by cache lookup op rather than mindrecord op.
+  // Therefore, the reshuffle of tasks might happen in the middle of mindrecord's epoch
   next_id_ = 0;
   shard_reader_->ShuffleTask();
   return Status::OK();

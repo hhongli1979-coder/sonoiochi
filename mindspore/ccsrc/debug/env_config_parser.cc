@@ -35,9 +35,8 @@ constexpr auto KEY_MEM_REUSE = "mem_reuse";
 namespace mindspore {
 std::optional<bool> GetRdrEnableFromEnv() {
   // get environment variable to configure RDR
-  const char *env_enable_char = std::getenv(ENV_RDR_ENABLE);
-  if (env_enable_char != nullptr) {
-    std::string env_enable_str = std::string(env_enable_char);
+  std::string env_enable_str = common::GetEnv(ENV_RDR_ENABLE);
+  if (!env_enable_str.empty()) {
     (void)std::transform(env_enable_str.begin(), env_enable_str.end(), env_enable_str.begin(), ::tolower);
     if (env_enable_str != "0" && env_enable_str != "1") {
       MS_LOG(WARNING) << "The environment variable '" << ENV_RDR_ENABLE << "' should be 0 or 1.";
@@ -52,11 +51,10 @@ std::optional<bool> GetRdrEnableFromEnv() {
 
 std::optional<std::string> GetRdrPathFromEnv() {
   // get environment variable to configure RDR
-  const char *path_char = std::getenv(ENV_RDR_PATH);
-  if (path_char != nullptr) {
+  std::string path = common::GetEnv(ENV_RDR_PATH);
+  if (!path.empty()) {
     std::string err_msg = "RDR path parse from environment variable failed. Please check the settings about '" +
                           std::string(ENV_RDR_PATH) + "' in environment variables.";
-    std::string path = std::string(path_char);
     if (!Common::IsPathValid(path, MAX_DIRECTORY_LENGTH, err_msg)) {
       return std::string("");
     }
@@ -66,7 +64,7 @@ std::optional<std::string> GetRdrPathFromEnv() {
 }
 
 bool EnvConfigParser::CheckJsonStringType(const nlohmann::json &content, const std::string &setting_key,
-                                          const std::string &key) {
+                                          const std::string &key) const {
   if (!content.is_string()) {
     MS_LOG(WARNING) << "Json Parse Failed. The '" << key << "' in '" << setting_key << "' should be string."
                     << " Please check the config file '" << config_file_ << "' set by 'env_config_path' in context.";
@@ -76,7 +74,7 @@ bool EnvConfigParser::CheckJsonStringType(const nlohmann::json &content, const s
 }
 
 std::optional<nlohmann::detail::iter_impl<const nlohmann::json>> EnvConfigParser::CheckJsonKeyExist(
-  const nlohmann::json &content, const std::string &setting_key, const std::string &key) {
+  const nlohmann::json &content, const std::string &setting_key, const std::string &key) const {
   auto iter = content.find(key);
   if (iter == content.end()) {
     MS_LOG(WARNING) << "Check json failed, '" << key << "' not found in '" << setting_key << "'."
@@ -86,7 +84,7 @@ std::optional<nlohmann::detail::iter_impl<const nlohmann::json>> EnvConfigParser
   return iter;
 }
 
-std::string EnvConfigParser::GetIfstreamString(const std::ifstream &ifstream) {
+std::string EnvConfigParser::GetIfstreamString(const std::ifstream &ifstream) const {
   std::stringstream buffer;
   buffer << ifstream.rdbuf();
   return buffer.str();
@@ -104,6 +102,9 @@ void EnvConfigParser::ParseFromEnv() {
     has_rdr_setting_ = true;
     std::string path = path_env.value();
     if (!path.empty()) {
+      if (path.back() != '/') {
+        path += '/';
+      }
       rdr_path_ = path;
     }
   }
@@ -235,7 +236,8 @@ void EnvConfigParser::ConfigToString() {
   cur_config.append("After parsed, rdr path: ");
   cur_config.append(rdr_path_);
   cur_config.append(", rdr_enable: ");
-  cur_config.append(std::to_string(rdr_enabled_));
+  std::string rdr_enable_flag = rdr_enabled_ ? "1" : "0";
+  cur_config.append(rdr_enable_flag);
   MS_LOG(INFO) << cur_config;
 }
 }  // namespace mindspore

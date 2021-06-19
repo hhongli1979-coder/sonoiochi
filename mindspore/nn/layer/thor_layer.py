@@ -26,25 +26,27 @@ from mindspore.nn.cell import Cell
 from mindspore.nn.layer.activation import get_activation
 
 
-__all__ = ['Dense_Thor', 'Conv2d_Thor', 'Embedding_Thor']
+__all__ = ['DenseThor', 'Conv2dThor', 'EmbeddingThor']
 
-class Dense_Thor(Cell):
+
+class DenseThor(Cell):
     r"""
-    The dense connected layer.
+    The dense connected layer and saving the information needed for THOR.
 
-    Applies dense connected layer for the input. This layer implements the operation as:
+    Applies dense connected layer for the input and saves the information A and G in the dense connected layer
+    needed for THOR, the detail can be seen in paper: https://www.aaai.org/AAAI21Papers/AAAI-6611.ChenM.pdf
+    This layer implements the operation as:
 
     .. math::
         \text{outputs} = \text{activation}(\text{inputs} * \text{kernel} + \text{bias}),
 
-    where :math:`\text{activation}` is the activation function passed as the activation
-    argument (if passed in), :math:`\text{kernel}` is a weight matrix with the same
+    where :math:`\text{activation}` is the activation function , :math:`\text{kernel}` is a weight matrix with the same
     data type as the inputs created by the layer, and :math:`\text{bias}` is a bias vector
     with the same data type as the inputs created by the layer (only if has_bias is True).
 
     Args:
-        in_channels (int): The number of channels in the input space.
-        out_channels (int): The number of channels in the output space.
+        in_channels (int): The number of the input channels.
+        out_channels (int): The number of the output channels.
         weight_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable weight_init parameter. The dtype
             is same as input x. The values of str refer to the function `initializer`. Default: 'normal'.
         bias_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable bias_init parameter. The dtype is
@@ -53,19 +55,19 @@ class Dense_Thor(Cell):
         activation (str): activate function applied to the output of the fully connected layer, eg. 'ReLU'.
             Default: None.
 
-    Raises:
-        ValueError: If weight_init or bias_init shape is incorrect.
-
     Inputs:
         - **input** (Tensor) - Tensor of shape :math:`(N, in\_channels)`.
 
     Outputs:
         Tensor of shape :math:`(N, out\_channels)`.
 
+    Raises:
+        ValueError: If the shape of `weight_init` or `bias_init` is incorrect.
+
     Examples:
-        >>> input = Tensor(np.random.randint(0, 255, [2, 3]), mindspore.float32)
-        >>> net = nn.Dense(3, 4)
-        >>> net(input)
+        >>> x = Tensor(np.random.randint(0, 255, [2, 3]), mindspore.float32)
+        >>> net = nn.DenseThor(3, 4)
+        >>> net(x)
         [[ 2.5246444   2.2738023   0.5711005  -3.9399147 ]
          [ 1.0739875   4.0155234   0.94188046 -5.459526  ]]
     """
@@ -76,7 +78,8 @@ class Dense_Thor(Cell):
                  bias_init='zeros',
                  has_bias=True,
                  activation=None):
-        super(Dense_Thor, self).__init__()
+        """Initialize DenseThor."""
+        super(DenseThor, self).__init__()
         self.thor = True
         self.in_channels = Validator.check_positive_int(in_channels)
         self.out_channels = Validator.check_positive_int(out_channels)
@@ -99,39 +102,42 @@ class Dense_Thor(Cell):
         self.activation = get_activation(activation)
         self.activation_flag = self.activation is not None
 
-        self.matrix_A = Parameter(Tensor(np.zeros([in_channels, in_channels]).astype(np.float32)),
-                                  name='matrix_A', requires_grad=False)
+        self.matrix_a = Parameter(Tensor(np.zeros([in_channels, in_channels]).astype(np.float32)),
+                                  name='matrix_a', requires_grad=False)
         self.shape = P.Shape()
         self.reshape = P.Reshape()
         self.transpose = P.Transpose()
         self.mul = P.Mul()
         self.is_Ascend = True
         if context.get_context("device_target") == "Ascend":
-            if out_channels == 1001:
-                self.matrix_G = Parameter(Tensor(np.zeros([1024, 1024]).astype(np.float32)),
-                                          name='matrix_G', requires_grad=False)
-                self.pad = P.Pad(((0, 23), (0, 23)))
-                self.pad1 = P.Pad(((0, 7), (0, 7)))
-                self.slice = P.Slice()
-                self.add = P.TensorAdd()
-            else:
-                self.matrix_G = Parameter(Tensor(np.eye(out_channels).astype(np.float32)),
-                                          name="matrix_G", requires_grad=False)
-                self.abs = P.Abs()
-                self.reduce_max = P.ReduceMax(keep_dims=False)
-                self.neg = P.Neg()
-                self.reduce_sum = P.ReduceSum()
-            self.matmul = P.MatMul(transpose_b=True)
-            self.cube_matmul = P.CusMatMulCube(transpose_a=True)
-            self.cast = P.Cast()
-            self.is_nsp_layer = (out_channels == 2)
+            self._process_ascend_dense_thor(out_channels)
         else:
             self.is_Ascend = False
-            self.matrix_G = Parameter(Tensor(np.eye(out_channels).astype(np.float32)),
-                                      name="matrix_G", requires_grad=False)
+            self.matrix_g = Parameter(Tensor(np.eye(out_channels).astype(np.float32)),
+                                      name="matrix_g", requires_grad=False)
             self.cube_matmul = P.MatMul(transpose_a=True)
         self.getG = P.InsertGradientOf(self.save_gradient)
 
+    def _process_ascend_dense_thor(self, out_channels):
+        """process ascend dense thor"""
+        if out_channels == 1001:
+            self.matrix_g = Parameter(Tensor(np.zeros([1024, 1024]).astype(np.float32)),
+                                      name='matrix_g', requires_grad=False)
+            self.pad = P.Pad(((0, 23), (0, 23)))
+            self.pad1 = P.Pad(((0, 7), (0, 7)))
+            self.slice = P.Slice()
+            self.add = P.TensorAdd()
+        else:
+            self.matrix_g = Parameter(Tensor(np.eye(out_channels).astype(np.float32)),
+                                      name="matrix_g", requires_grad=False)
+            self.abs = P.Abs()
+            self.reduce_max = P.ReduceMax(keep_dims=False)
+            self.neg = P.Neg()
+            self.reduce_sum = P.ReduceSum()
+        self.matmul = P.MatMul(transpose_b=True)
+        self.cube_matmul = P.CusMatMulCube(transpose_a=True)
+        self.cast = P.Cast()
+        self.is_nsp_layer = (out_channels == 2)
 
     def save_gradient(self, dout):
         """
@@ -143,17 +149,17 @@ class Dense_Thor(Cell):
             if not self.is_nsp_layer:
                 shape = self.shape(dout)
                 normalizer = self.cast(shape[0], mstype.float32)
-                matrix_G = self.cube_matmul(dout, dout)
-                matrix_G = self.mul(matrix_G, 1.0 / normalizer)
+                matrix_g = self.cube_matmul(dout, dout)
+                matrix_g = self.mul(matrix_g, 1.0 / normalizer)
                 if self.out_channels == 1001:
-                    matrix_G = P.Pad(((0, 23), (0, 23)))(matrix_G)
-                self.matrix_G = matrix_G
+                    matrix_g = P.Pad(((0, 23), (0, 23)))(matrix_g)
+                self.matrix_g = matrix_g
         else:
             dout_shape = self.shape(dout)
             normalizer = dout_shape[0]
-            matrix_G = self.cube_matmul(dout, dout)
-            matrix_G = self.mul(matrix_G, 1.0 / normalizer)
-            self.matrix_G = matrix_G
+            matrix_g = self.cube_matmul(dout, dout)
+            matrix_g = self.mul(matrix_g, 1.0 / normalizer)
+            self.matrix_g = matrix_g
         return out
 
     def construct(self, x):
@@ -162,14 +168,14 @@ class Dense_Thor(Cell):
                 inputs = self.cube_matmul(x, x)
                 shape = self.shape(x)
                 normalizer = self.cast(shape[0], mstype.float32)
-                matrix_A = self.mul(inputs, 1.0 / normalizer)
-                self.matrix_A = matrix_A
+                matrix_a = self.mul(inputs, 1.0 / normalizer)
+                self.matrix_a = matrix_a
             else:
                 inputs = self.cube_matmul(x, x)
                 inputs_shape = self.shape(inputs)
                 normalizer = inputs_shape[0]
-                matrix_A = self.mul(inputs, 1.0 / normalizer)
-                self.matrix_A = matrix_A
+                matrix_a = self.mul(inputs, 1.0 / normalizer)
+                self.matrix_a = matrix_a
             x = self.matmul(x, self.weight)
             x = self.getG(x)
         else:
@@ -187,67 +193,47 @@ class Dense_Thor(Cell):
         return s
 
 
-class _Conv(Cell):
+class _ConvThor(Cell):
     """
-    Applies a N-D convolution over an input signal composed of several input planes.
+    Applies a N-D convolution over an input signal composed of multiple input planes.
     """
 
-    def __init__(self,
-                 in_channels,
-                 out_channels,
-                 kernel_size,
-                 stride,
-                 pad_mode,
-                 padding,
-                 dilation,
-                 group,
-                 has_bias,
-                 weight_init,
-                 bias_init,
-                 transposed=False):
-        super(_Conv, self).__init__()
+    def __init__(self, in_channels, out_channels, kernel_size, stride, pad_mode,
+                 padding, dilation, group, has_bias, weight_init, bias_init, transposed=False):
+        """Initialize _ConvThor."""
+        super(_ConvThor, self).__init__()
         self.in_channels = Validator.check_positive_int(in_channels)
         self.out_channels = Validator.check_positive_int(out_channels)
         self.kernel_size = kernel_size
         self.stride = stride
         self.pad_mode = pad_mode
         self.bias_init = bias_init
-        if isinstance(padding, int):
-            Validator.check_non_negative_int(padding, 'padding', self.cls_name)
-            self.padding = padding
-        elif isinstance(padding, tuple):
+        if isinstance(padding, tuple):
             for pad in padding:
                 Validator.check_non_negative_int(pad, 'padding item', self.cls_name)
             self.padding = padding
+        elif isinstance(padding, int):
+            Validator.check_non_negative_int(padding, 'padding', self.cls_name)
+            self.padding = padding
         else:
-            raise TypeError("padding type must be int/tuple(int) cannot be {}!".format(type(padding)))
+            raise TypeError("padding type must be int or tuple(int) cannot be {}!".format(type(padding)))
 
         self.dilation = dilation
         self.group = Validator.check_positive_int(group)
         self.has_bias = has_bias
-        if (not isinstance(kernel_size[0], int)) or (not isinstance(kernel_size[1], int)) or \
-                isinstance(kernel_size[0], bool) or isinstance(kernel_size[1], bool) or \
-                kernel_size[0] < 1 or kernel_size[1] < 1:
-            raise ValueError("Attr 'kernel_size' of 'Conv2D' Op passed "
-                             + str(self.kernel_size) + ", should be a int or tuple and equal to or greater than 1.")
-        if (not isinstance(stride[0], int)) or (not isinstance(stride[1], int)) or \
-                isinstance(stride[0], bool) or isinstance(stride[1], bool) or stride[0] < 1 or stride[1] < 1:
-            raise ValueError("Attr 'stride' of 'Conv2D' Op passed "
-                             + str(self.stride) + ", should be a int or tuple and equal to or greater than 1.")
-        if (not isinstance(dilation[0], int)) or (not isinstance(dilation[1], int)) or \
-                isinstance(dilation[0], bool) or isinstance(dilation[1], bool) or dilation[0] < 1 or dilation[1] < 1:
-            raise ValueError("Attr 'dilation' of 'Conv2D' Op passed "
-                             + str(self.dilation) + ", should be a int or tuple and equal to or greater than 1.")
+        self.__validate_kernel_size(kernel_size)
+        self.__validate_stride(stride)
+        self.__validate_dilation(dilation)
         if in_channels % group != 0:
-            raise ValueError("Attr 'in_channels' of 'Conv2D' Op must be divisible by "
-                             "attr 'group' of 'Conv2D' Op.")
+            raise ValueError("Attr 'in_channels' of 'Conv2DThor' Op must be divisible by "
+                             "attr 'group' of 'Conv2DThor' Op.")
         if out_channels % group != 0:
-            raise ValueError("Attr 'out_channels' of 'Conv2D' Op must be divisible by "
-                             "attr 'group' of 'Conv2D' Op.")
-        if transposed:
-            shape = [in_channels, out_channels // group, *kernel_size]
-        else:
+            raise ValueError("Attr 'out_channels' of 'Conv2DThor' Op must be divisible by "
+                             "attr 'group' of 'Conv2DThor' Op.")
+        if not transposed:
             shape = [out_channels, in_channels // group, *kernel_size]
+        else:
+            shape = [in_channels, out_channels // group, *kernel_size]
         self.weight = Parameter(initializer(weight_init, shape), name='weight')
 
         if Validator.check_bool(has_bias):
@@ -257,18 +243,41 @@ class _Conv(Cell):
                 logger.warning("Value of 'has_bias' is False, value of 'bias_init' will be ignored.")
             self.bias = None
 
-    def construct(self, *inputs):
-        """Must be overridden by all subclasses."""
-        raise NotImplementedError
+    def __validate_kernel_size(self, kernel_size):
+        """validate kernel size."""
+        if (not isinstance(kernel_size[0], int)) or (not isinstance(kernel_size[1], int)) or \
+                isinstance(kernel_size[0], bool) or isinstance(kernel_size[1], bool) or \
+                kernel_size[0] < 1 or kernel_size[1] < 1:
+            raise ValueError("Attr 'kernel_size' of 'Conv2D' Op passed "
+                             + str(self.kernel_size) + ", should be a int or tuple and equal to or greater than 1.")
+
+    def __validate_stride(self, stride):
+        """validate stride."""
+        if (not isinstance(stride[0], int)) or (not isinstance(stride[1], int)) or \
+                isinstance(stride[0], bool) or isinstance(stride[1], bool) or stride[0] < 1 or stride[1] < 1:
+            raise ValueError("Attr 'stride' of 'Conv2D' Op passed "
+                             + str(self.stride) + ", should be a int or tuple and equal to or greater than 1.")
+
+    def __validate_dilation(self, dilation):
+        """validate dilation."""
+        if (not isinstance(dilation[0], int)) or (not isinstance(dilation[1], int)) or \
+                isinstance(dilation[0], bool) or isinstance(dilation[1], bool) or dilation[0] < 1 or dilation[1] < 1:
+            raise ValueError("Attr 'dilation' of 'Conv2D' Op passed "
+                             + str(self.dilation) + ", should be a int or tuple and equal to or greater than 1.")
 
 
-class Conv2d_Thor(_Conv):
+class Conv2dThor(_ConvThor):
     r"""
-    2D convolution layer.
+    2D convolution layer and saving the information needed for THOR.
+
 
     Applies a 2D convolution over an input tensor which is typically of shape :math:`(N, C_{in}, H_{in}, W_{in})`,
     where :math:`N` is batch size, :math:`C_{in}` is channel number, and :math:`H_{in}, W_{in})` are height and width.
+    And saves the information A and G in the 2D convolution layer needed for THOR.
+    The detail can be seen in paper: https://www.aaai.org/AAAI21Papers/AAAI-6611.ChenM.pdf
+
     For each batch of shape :math:`(C_{in}, H_{in}, W_{in})`, the formula is defined as:
+
 
     .. math::
 
@@ -288,55 +297,51 @@ class Conv2d_Thor(_Conv):
     :math:`\left \lfloor{1 + \frac{W_{in} + 2 \times \text{padding} - \text{ks_w} -
     (\text{ks_w} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor` respectively.
 
-    The first introduction can be found in paper `Gradient Based Learning Applied to Document Recognition
-    <http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf>`_.
 
     Args:
-        in_channels (int): The number of input channel :math:`C_{in}`.
-        out_channels (int): The number of output channel :math:`C_{out}`.
+        in_channels (int): The number of the input channel :math:`C_{in}`.
+        out_channels (int): The number of the output channel :math:`C_{out}`.
         kernel_size (Union[int, tuple[int]]): The data type is int or a tuple of 2 integers. Specifies the height
-            and width of the 2D convolution window. Single int means the value is for both the height and the width of
-            the kernel. A tuple of 2 ints means the first value is for the height and the other is for the
-            width of the kernel.
-        stride (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
-            the height and width of movement are both strides, or a tuple of two int numbers that
-            represent height and width of movement respectively. Default: 1.
+            and width of the 2D convolution window. Single int means that the value is not only the height, but also
+            the width of the kernel. A tuple of 2 integers means the height and the width of the kernel respectively.
+        stride (Union[int, tuple[int]]): The distance of kernel moving, an int number represents the height and width
+             of movement, or a tuple of two int numbers that represent height and width of movement, respectively.
+             Default: 1.
         pad_mode (str): Specifies padding mode. The optional values are
             "same", "valid", "pad". Default: "same".
 
-            - same: Adopts the way of completion. The height and width of the output will be the same as
+            - same: Adopts the way of completion. The shape of the output will be the same as
               the input. The total number of padding will be calculated in horizontal and vertical
               directions and evenly distributed to top and bottom, left and right if possible. Otherwise, the
               last extra padding will be done from the bottom and the right side. If this mode is set, `padding`
               must be 0.
 
             - valid: Adopts the way of discarding. The possible largest height and width of output will be returned
-              without padding. Extra pixels will be discarded. If this mode is set, `padding`
-              must be 0.
+              without padding. Extra pixels will be discarded. If this mode is set, `padding` must be 0.
 
             - pad: Implicit paddings on both sides of the input. The number of `padding` will be padded to the input
               Tensor borders. `padding` must be greater than or equal to 0.
 
-        padding (Union[int, tuple[int]]): Implicit paddings on both sides of the input. If `padding` is one integer,
+        padding (Union[int, tuple[int]]): Implicit paddings on both sides of the input. If `padding` is an integer,
                     the paddings of top, bottom, left and right are the same, equal to padding. If `padding` is a tuple
                     with four integers, the paddings of top, bottom, left and right will be equal to padding[0],
                     padding[1], padding[2], and padding[3] accordingly. Default: 0.
         dilation (Union[int, tuple[int]]): The data type is int or a tuple of 2 integers. Specifies the dilation rate
                                       to use for dilated convolution. If set to be :math:`k > 1`, there will
                                       be :math:`k - 1` pixels skipped for each sampling location. Its value must
-                                      be greater or equal to 1 and bounded by the height and width of the
-                                      input. Default: 1.
+                                      be greater or equal to 1 and bounded by the height and width of the  input.
+                                      Default: 1.
         group (int): Splits filter into groups, `in_ channels` and `out_channels` must be
             divisible by the number of groups. If the group is equal to `in_channels` and `out_channels`,
             this 2D convolution layer also can be called 2D depthwise convolution layer. Default: 1.
         has_bias (bool): Specifies whether the layer uses a bias vector. Default: False.
-        weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the convolution kernel.
+        weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initializes the convolution kernel.
             It can be a Tensor, a string, an Initializer or a number. When a string is specified,
             values from 'TruncatedNormal', 'Normal', 'Uniform', 'HeUniform' and 'XavierUniform' distributions as well
             as constant 'One' and 'Zero' distributions are possible. Alias 'xavier_uniform', 'he_uniform', 'ones'
             and 'zeros' are acceptable. Uppercase and lowercase are both acceptable. Refer to the values of
             Initializer for more details. Default: 'normal'.
-        bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the bias vector. Possible
+        bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initializes the bias vector. Possible
             Initializer and string are the same as 'weight_init'. Refer to the values of
             Initializer for more details. Default: 'zeros'.
 
@@ -347,102 +352,82 @@ class Conv2d_Thor(_Conv):
         Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
 
     Examples:
-        >>> net = nn.Conv2d(120, 240, 4, has_bias=False, weight_init='normal')
-        >>> input = Tensor(np.ones([1, 120, 1024, 640]), mindspore.float32)
-        >>> net(input).shape
+        >>> net = nn.Conv2dThor(120, 240, 4, has_bias=False, weight_init='normal')
+        >>> x = Tensor(np.ones([1, 120, 1024, 640]), mindspore.float32)
+        >>> print(net(x).shape)
         (1, 240, 1024, 640)
     """
 
-    def __init__(self,
-                 in_channels,
-                 out_channels,
-                 kernel_size,
-                 stride=1,
-                 pad_mode='same',
-                 padding=0,
-                 dilation=1,
-                 group=1,
-                 has_bias=False,
-                 weight_init='normal',
-                 bias_init='zeros'):
+    def __init__(self, in_channels, out_channels, kernel_size, stride=1,
+                 pad_mode='same', padding=0, dilation=1, group=1, has_bias=False,
+                 weight_init='normal', bias_init='zeros'):
+        """Initialize Conv2dThor."""
         kernel_size = twice(kernel_size)
         stride = twice(stride)
         self._dilation = dilation
         dilation = twice(dilation)
-        super(Conv2d_Thor, self).__init__(
-            in_channels,
-            out_channels,
-            kernel_size,
-            stride,
-            pad_mode,
-            padding,
-            dilation,
-            group,
-            has_bias,
-            weight_init,
-            bias_init)
-        self.conv2d = P.Conv2D(out_channel=self.out_channels,
-                               kernel_size=self.kernel_size,
-                               mode=1,
-                               pad_mode=self.pad_mode,
-                               pad=self.padding,
-                               stride=self.stride,
-                               dilation=self.dilation,
-                               group=self.group)
+        super(Conv2dThor, self).__init__(in_channels, out_channels, kernel_size,
+                                         stride, pad_mode, padding, dilation, group, has_bias, weight_init, bias_init)
+        self.conv2d = P.Conv2D(out_channel=self.out_channels, kernel_size=self.kernel_size,
+                               mode=1, pad_mode=self.pad_mode, pad=self.padding,
+                               stride=self.stride, dilation=self.dilation, group=self.group)
         self._init_depthwise_conv2d(weight_init)
         self.bias_add = P.BiasAdd()
 
         self.thor = True
         self.hw = kernel_size[0] * kernel_size[1]
-        self.matrix_A_dim = self.in_channels * self.kernel_size[0] * self.kernel_size[1]
-        self.matrix_G_dim = self.out_channels
+        self.matrix_a_dim = self.in_channels * self.kernel_size[0] * self.kernel_size[1]
+        self.matrix_g_dim = self.out_channels
         self.shape = P.Shape()
         self.reshape = P.Reshape()
         self.mul = P.Mul()
         self.cast = P.Cast()
-        self.A_normalizer = Parameter(initializer(0, [1], mstype.float32), name="A_normalizer", requires_grad=False)
-        self.G_normalizer = Parameter(initializer(0, [1], mstype.float32), name="G_normalizer", requires_grad=False)
+        self.a_normalizer = Parameter(initializer(0, [1], mstype.float32), name="a_normalizer", requires_grad=False)
+        self.g_normalizer = Parameter(initializer(0, [1], mstype.float32), name="g_normalizer", requires_grad=False)
         self.is_Ascend = True
         if context.get_context("device_target") == "Ascend":
-            ksizes = (1, kernel_size[0], kernel_size[1], 1)
-            strides = (1, stride[0], stride[1], 1)
-            self.img2col = P.CusImg2Col(ksizes=ksizes, strides=strides)
-            self.cube_matmul = P.CusMatMulCube(transpose_a=True)
-            self.transpose02314 = P.CusTranspose02314()
-            dampingA_dim = self.matrix_A_dim
-            self.diag_block_dim = 128
-            if (self.matrix_A_dim % self.diag_block_dim) != 0 and self.matrix_A_dim > self.diag_block_dim:
-                dampingA_dim = (self.matrix_A_dim // self.diag_block_dim + 1) * self.diag_block_dim
-            dampingG_dim = self.matrix_G_dim
-            if (self.matrix_G_dim % self.diag_block_dim) != 0 and self.matrix_G_dim > self.diag_block_dim:
-                dampingG_dim = (self.matrix_G_dim // self.diag_block_dim + 1) * self.diag_block_dim
-            self.matrix_A_cov = Parameter(Tensor(np.zeros([dampingA_dim, dampingA_dim]).astype(np.float32)),
-                                          name='matrix_A', requires_grad=False)
-            self.matrix_G_cov = Parameter(Tensor(np.zeros([dampingG_dim, dampingG_dim]).astype(np.float32)),
-                                          name='matrix_G', requires_grad=False)
-
-            self.channels_slice_flag = False
-            self.C0 = 16
-            if self.in_channels % self.C0 != 0:
-                self.channels_slice_flag = True
-            self.padA_flag = False
-            if (self.matrix_A_dim // self.diag_block_dim) * self.diag_block_dim != self.matrix_A_dim \
-                    and self.matrix_A_dim > self.diag_block_dim:
-                self.padA_flag = True
-                pad_dim = self.diag_block_dim - self.matrix_A_dim % self.diag_block_dim
-                self.padA = P.Pad(((0, pad_dim), (0, pad_dim)))
-            self.slice = P.Slice()
+            self._process_ascend_conv2d_thor(kernel_size, stride)
         else:
             self.is_Ascend = False
             self.img2col = P.Im2Col(kernel_size=kernel_size, stride=stride, pad_mode="same")
             self.matmul = P.MatMul(transpose_b=True)
             self.reduce_mean = P.ReduceMean(keep_dims=False)
-            self.matrix_A_cov = Parameter(Tensor(np.zeros([self.matrix_A_dim, self.matrix_A_dim]).astype(np.float32)),
-                                          name='matrix_A', requires_grad=False)
-            self.matrix_G_cov = Parameter(Tensor(np.zeros([self.matrix_G_dim, self.matrix_G_dim]).astype(np.float32)),
-                                          name='matrix_G', requires_grad=False)
+            self.matrix_a_cov = Parameter(Tensor(np.zeros([self.matrix_a_dim, self.matrix_a_dim]).astype(np.float32)),
+                                          name='matrix_a', requires_grad=False)
+            self.matrix_g_cov = Parameter(Tensor(np.zeros([self.matrix_g_dim, self.matrix_g_dim]).astype(np.float32)),
+                                          name='matrix_g', requires_grad=False)
         self.getG = P.InsertGradientOf(self.save_gradient)
 
+    def _process_ascend_conv2d_thor(self, kernel_size, stride):
+        """process ascend conv2d thor"""
+        ksizes = (1, kernel_size[0], kernel_size[1], 1)
+        strides = (1, stride[0], stride[1], 1)
+        self.img2col = P.CusImg2Col(ksizes=ksizes, strides=strides)
+        self.cube_matmul = P.CusMatMulCube(transpose_a=True)
+        self.transpose02314 = P.CusTranspose02314()
+        dampinga_dim = self.matrix_a_dim
+        self.diag_block_dim = 128
+        if (self.matrix_a_dim % self.diag_block_dim) != 0 and self.matrix_a_dim > self.diag_block_dim:
+            dampinga_dim = (self.matrix_a_dim // self.diag_block_dim + 1) * self.diag_block_dim
+        dampingg_dim = self.matrix_g_dim
+        if (self.matrix_g_dim % self.diag_block_dim) != 0 and self.matrix_g_dim > self.diag_block_dim:
+            dampingg_dim = (self.matrix_g_dim // self.diag_block_dim + 1) * self.diag_block_dim
+        self.matrix_a_cov = Parameter(Tensor(np.zeros([dampinga_dim, dampinga_dim]).astype(np.float32)),
+                                      name='matrix_a', requires_grad=False)
+        self.matrix_g_cov = Parameter(Tensor(np.zeros([dampingg_dim, dampingg_dim]).astype(np.float32)),
+                                      name='matrix_g', requires_grad=False)
+
+        self.channels_slice_flag = False
+        self.C0 = 16
+        if self.in_channels % self.C0 != 0:
+            self.channels_slice_flag = True
+        self.pada_flag = False
+        if (self.matrix_a_dim // self.diag_block_dim) * self.diag_block_dim != self.matrix_a_dim \
+                and self.matrix_a_dim > self.diag_block_dim:
+            self.pada_flag = True
+            pad_dim = self.diag_block_dim - self.matrix_a_dim % self.diag_block_dim
+            self.pada = P.Pad(((0, pad_dim), (0, pad_dim)))
+        self.slice = P.Slice()
 
     def _init_depthwise_conv2d(self, weight_init):
         """Initialize depthwise conv2d op"""
@@ -464,7 +449,6 @@ class Conv2d_Thor(_Conv):
                 self.weight_init.shape = weight_shape
             self.weight = Parameter(initializer(self.weight_init, weight_shape), name='weight')
 
-
     def save_gradient(self, dout):
         """save_gradient"""
         out = dout
@@ -472,11 +456,11 @@ class Conv2d_Thor(_Conv):
             dout = self.transpose02314(dout)
             dout_shape = self.shape(dout)
             normalizer = dout_shape[0]
-            matrix_G = self.cube_matmul(dout, dout)
+            matrix_g = self.cube_matmul(dout, dout)
             normalizer = self.cast(normalizer, mstype.float32)
-            matrix_G = self.mul(matrix_G, 1.0 / normalizer)
-            self.G_normalizer = normalizer
-            self.matrix_G_cov = matrix_G
+            matrix_g = self.mul(matrix_g, 1.0 / normalizer)
+            self.g_normalizer = normalizer
+            self.matrix_g_cov = matrix_g
         else:
             dout = self.reduce_mean(dout, 0)
             dout_shape = self.shape(dout)
@@ -484,43 +468,41 @@ class Conv2d_Thor(_Conv):
             dout_shape = self.shape(dout)
             normalizer = dout_shape[1]
             dout = self.cast(dout, mstype.float32)
-            matrix_G = self.matmul(dout, dout)
-            matrix_G = self.mul(matrix_G, 1.0 / normalizer)
-            self.G_normalizer = normalizer
-            self.matrix_G_cov = matrix_G
+            matrix_g = self.matmul(dout, dout)
+            matrix_g = self.mul(matrix_g, 1.0 / normalizer)
+            self.g_normalizer = normalizer
+            self.matrix_g_cov = matrix_g
         return out
-
-
 
     def construct(self, x):
         if self.thor:
-            matrix_A = self.img2col(x)
-            matrix_A_shape = self.shape(matrix_A)
+            matrix_a = self.img2col(x)
+            matrix_a_shape = self.shape(matrix_a)
             if self.is_Ascend:
-                normalizer = matrix_A_shape[0]
-                matrix_A = self.cube_matmul(matrix_A, matrix_A)
+                normalizer = matrix_a_shape[0]
+                matrix_a = self.cube_matmul(matrix_a, matrix_a)
                 if self.channels_slice_flag:
-                    matrix_A = self.reshape(matrix_A, (self.hw, self.C0, self.hw, self.C0))
-                    matrix_A = self.slice(matrix_A, (0, 0, 0, 0),
+                    matrix_a = self.reshape(matrix_a, (self.hw, self.C0, self.hw, self.C0))
+                    matrix_a = self.slice(matrix_a, (0, 0, 0, 0),
                                           (self.hw, self.in_channels, self.hw, self.in_channels))
-                    matrix_A = self.reshape(matrix_A, (self.matrix_A_dim, self.matrix_A_dim))
+                    matrix_a = self.reshape(matrix_a, (self.matrix_a_dim, self.matrix_a_dim))
                 normalizer = self.cast(normalizer, mstype.float32)
-                matrix_A = self.mul(matrix_A, 1.0 / normalizer)
-                if self.padA_flag:
-                    matrix_A = self.padA(matrix_A)
-                self.A_normalizer = normalizer
-                self.matrix_A_cov = matrix_A
+                matrix_a = self.mul(matrix_a, 1.0 / normalizer)
+                if self.pada_flag:
+                    matrix_a = self.pada(matrix_a)
+                self.a_normalizer = normalizer
+                self.matrix_a_cov = matrix_a
             else:
-                matrix_A = self.reshape(matrix_A, (matrix_A_shape[0] * matrix_A_shape[1] * matrix_A_shape[2],
-                                                   matrix_A_shape[3], -1))
-                matrix_A = self.reduce_mean(matrix_A, 1)
-                matrix_A_shape = self.shape(matrix_A)
-                normalizer = matrix_A_shape[1]
-                matrix_A = self.cast(matrix_A, mstype.float32)
-                matrix_A = self.matmul(matrix_A, matrix_A)
-                matrix_A = self.mul(matrix_A, 1.0 / normalizer)
-                self.A_normalizer = normalizer
-                self.matrix_A_cov = matrix_A
+                matrix_a = self.reshape(matrix_a, (matrix_a_shape[0] * matrix_a_shape[1] * matrix_a_shape[2],
+                                                   matrix_a_shape[3], -1))
+                matrix_a = self.reduce_mean(matrix_a, 1)
+                matrix_a_shape = self.shape(matrix_a)
+                normalizer = matrix_a_shape[1]
+                matrix_a = self.cast(matrix_a, mstype.float32)
+                matrix_a = self.matmul(matrix_a, matrix_a)
+                matrix_a = self.mul(matrix_a, 1.0 / normalizer)
+                self.a_normalizer = normalizer
+                self.matrix_a_cov = matrix_a
             output = self.conv2d(x, self.weight)
             output = self.getG(output)
         else:
@@ -530,54 +512,46 @@ class Conv2d_Thor(_Conv):
         return output
 
     def extend_repr(self):
-        s = 'input_channels={}, output_channels={}, kernel_size={},' \
-            'stride={},  pad_mode={}, padding={}, dilation={}, ' \
-            'group={}, has_bias={},' \
-            'weight_init={}, bias_init={}'.format(
-                self.in_channels,
-                self.out_channels,
-                self.kernel_size,
-                self.stride,
-                self.pad_mode,
-                self.padding,
-                self.dilation,
-                self.group,
-                self.has_bias,
-                self.weight_init,
-                self.bias_init)
+        s = 'input_channels={}, output_channels={}, kernel_size={},' 'stride={},  ' \
+            'pad_mode={}, padding={}, dilation={}, ' 'group={}, has_bias={},' \
+            'weight_init={}, bias_init={}'.format(self.in_channels, self.out_channels, self.kernel_size,
+                                                  self.stride, self.pad_mode, self.padding, self.dilation,
+                                                  self.group, self.has_bias, self.weight_init, self.bias_init)
         return s
 
-class Embedding_Thor(Cell):
+
+class EmbeddingThor(Cell):
     r"""
-    A simple lookup table that stores embeddings of a fixed dictionary and size.
+    A simple lookup table that stores embeddings of a fixed dictionary and size
+    and saving the information needed for THOR.
 
     This module is often used to store word embeddings and retrieve them using
     indices. The input to the module is a list of indices, and the output is
-    the corresponding word embeddings.
+    the corresponding word embeddings. And saves the information A and G in the dense connected layer
+    needed for THOR, the detail can be seen in paper: https://www.aaai.org/AAAI21Papers/AAAI-6611.ChenM.pdf
 
     Note:
         When 'use_one_hot' is set to True, the type of the input must be mindspore.int32.
 
     Args:
-        vocab_size (int): Size of the dictionary of embeddings.
+        vocab_size (int): The size of the dictionary of embeddings.
         embedding_size (int): The size of each embedding vector.
         use_one_hot (bool): Specifies whether to apply one_hot encoding form. Default: False.
-        embedding_table (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the embedding_table.
-            Refer to class `initializer` for the values of string when a string
-            is specified. Default: 'normal'.
+        embedding_table (Union[Tensor, str, Initializer, numbers.Number]): Initializes the embedding_table.
+            Refer to class `initializer` for the values of string when a string is specified. Default: 'normal'.
         dtype (:class:`mindspore.dtype`): Data type of input. Default: mindspore.float32.
         padding_idx (int, None): When the padding_idx encounters index, the output embedding vector of this index
                                  will be initialized to zero. Default: None. The feature is inactivated.
     Inputs:
-        - **input** (Tensor) - Tensor of shape :math:`(\text{batch_size}, \text{input_length})`. The elements of
+        - **input** (Tensor) - Tensor of input shape :math:`(\text{batch_size}, \text{input_length})`. The elements of
           the Tensor must be integer and not larger than vocab_size. Otherwise the corresponding embedding vector will
           be zero.
 
     Outputs:
-        Tensor of shape :math:`(\text{batch_size}, \text{input_length}, \text{embedding_size})`.
+        Tensor of output shape :math:`(\text{batch_size}, \text{input_length}, \text{embedding_size})`.
 
     Examples:
-        >>> net = nn.Embedding(20000, 768,  True)
+        >>> net = nn.EmbeddingThor(20000, 768,  True)
         >>> input_data = Tensor(np.ones([8, 128]), mindspore.int32)
         >>>
         >>> # Maps the input word IDs to word embedding.
@@ -588,7 +562,8 @@ class Embedding_Thor(Cell):
 
     def __init__(self, vocab_size, embedding_size, use_one_hot=False, embedding_table='normal',
                  dtype=mstype.float32, padding_idx=None):
-        super(Embedding_Thor, self).__init__()
+        """Initialize EmbeddingThor."""
+        super(EmbeddingThor, self).__init__()
         self.vocab_size = Validator.check_value_type('vocab_size', vocab_size, [int], self.cls_name)
         self.embedding_size = Validator.check_value_type('embedding_size', embedding_size, [int], self.cls_name)
         Validator.check_value_type('use_one_hot', use_one_hot, [bool], self.cls_name)
@@ -614,10 +589,10 @@ class Embedding_Thor(Cell):
         self.reshape = P.Reshape()
         self.get_shp = P.Shape()
         self.thor = True
-        self.matrix_A = Parameter(Tensor(np.zeros([vocab_size]).astype(np.float32)),
-                                  name='matrix_A', requires_grad=False)
-        self.matrix_G = Parameter(Tensor(np.zeros([embedding_size, embedding_size]).astype(np.float32)),
-                                  name="matrix_G", requires_grad=False)
+        self.matrix_a = Parameter(Tensor(np.zeros([vocab_size]).astype(np.float32)),
+                                  name='matrix_a', requires_grad=False)
+        self.matrix_g = Parameter(Tensor(np.zeros([embedding_size, embedding_size]).astype(np.float32)),
+                                  name="matrix_g", requires_grad=False)
         self.reduce_sum = P.ReduceSum(keep_dims=False)
         self.getG = P.InsertGradientOf(self.save_gradient)
         self.cast = P.Cast()
@@ -627,7 +602,6 @@ class Embedding_Thor(Cell):
             self.cube_matmul = P.MatMul(transpose_a=True)
         self.mul = P.Mul()
 
-
     def save_gradient(self, dout):
         """
            this function only for thor optimizer
@@ -636,9 +610,9 @@ class Embedding_Thor(Cell):
         out = dout
         shape = self.get_shp(dout)
         normalizer = self.cast(shape[0], mstype.float32)
-        matrix_G = self.cube_matmul(dout, dout)
-        matrix_G = self.mul(matrix_G, 1.0 / normalizer)
-        self.matrix_G = matrix_G
+        matrix_g = self.cube_matmul(dout, dout)
+        matrix_g = self.mul(matrix_g, 1.0 / normalizer)
+        self.matrix_g = matrix_g
         return out
 
     def construct(self, ids):
@@ -652,17 +626,15 @@ class Embedding_Thor(Cell):
         else:
             if self.thor:
                 one_hot_ids = self.one_hot(flat_ids, self.vocab_size, self.on_value, self.off_value)
-                matrix_A = self.reduce_sum(one_hot_ids, 0)
-                self.matrix_A = matrix_A
+                matrix_a = self.reduce_sum(one_hot_ids, 0)
+                self.matrix_a = matrix_a
                 output_for_reshape = self.gather(self.embedding_table, flat_ids, 0)
                 output_for_reshape = self.getG(output_for_reshape)
             else:
                 output_for_reshape = self.gather(self.embedding_table, flat_ids, 0)
 
-
         output = self.reshape(output_for_reshape, out_shape)
         return output
-
 
     def extend_repr(self):
         s = 'vocab_size={}, embedding_size={}, use_one_hot={}, embedding_table={}, dtype={}, padding_idx={}'.format(

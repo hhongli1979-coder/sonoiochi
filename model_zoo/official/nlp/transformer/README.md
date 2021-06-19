@@ -13,6 +13,10 @@
     - [Dataset Preparation](#dataset-preparation)
     - [Training Process](#training-process)
     - [Evaluation Process](#evaluation-process)
+    - [Inference Process](#inference-process)
+        - [Export MindIR](#export-mindir)
+        - [Infer on Ascend310](#infer-on-ascend310)
+        - [result](#result)
 - [Model Description](#model-description)
     - [Performance](#performance)
         - [Training Performance](#training-performance)
@@ -74,7 +78,10 @@ python eval.py > eval.log 2>&1 &
     ├─process_output.sh
     ├─replace-quote.perl
     ├─run_distribute_train_ascend.sh
-    └─run_standalone_train_ascend.sh
+    ├─run_distribute_train_ascend_multi_machines.sh
+    ├─run_eval.sh
+    ├─run_infer_310.sh
+    └─run_standalone_train.sh
   ├─src
     ├─__init__.py
     ├─beam_search.py
@@ -89,6 +96,10 @@ python eval.py > eval.log 2>&1 &
     └─weight_init.py
   ├─create_data.py
   ├─eval.py
+  ├─export.py
+  ├─mindspore_hub_conf.py
+  ├─postprocess.py
+  ├─preprocess.py
   └─train.py
 ```
 
@@ -197,7 +208,7 @@ Parameters for learning rate:
 - Run `run_standalone_train.sh` for non-distributed training of Transformer model.
 
     ``` bash
-    sh scripts/run_standalone_train.sh DEVICE_TARGET DEVICE_ID EPOCH_SIZE DATA_PATH
+    sh scripts/run_standalone_train.sh DEVICE_TARGET DEVICE_ID EPOCH_SIZE GRADIENT_ACCUMULATE_STEP DATA_PATH
     ```
 
 - Run `run_distribute_train_ascend.sh` for distributed training of Transformer model.
@@ -231,6 +242,33 @@ Parameters for learning rate:
     ```bash
     perl multi-bleu.perl REF_DATA.forbleu < EVAL_OUTPUT.forbleu
     ```
+
+## Inference Process
+
+### [Export MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+The ckpt_file parameter is required,
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+### Infer on Ascend310
+
+Before performing inference, the mindir file must be exported by `export.py` script. We only provide an example of inference using MINDIR model.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [NEED_PREPROCESS] [DEVICE_ID]
+```
+
+- `NEED_PREPROCESS` means weather need preprocess or not, it's value is 'y' or 'n'.
+- `DEVICE_ID` is optional, default value is 0.
+
+### result
+
+Inference result is saved in current path, 'output_file' will generate in path specified, For details about how to get BLEU score, see [Evaluation Process](#evaluation-process).
 
 ## [Model Description](#contents)
 

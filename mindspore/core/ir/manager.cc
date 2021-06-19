@@ -282,11 +282,10 @@ void FuncGraphManager::RemoveRoots() {
 void FuncGraphManager::AddIntoManaged(const FuncGraphPtr &fg) {
   MS_EXCEPTION_IF_NULL(fg);
   if (is_manage_) {
-    if (fg->manager() != nullptr && (&(*fg->manager()) != this)) {
+    if (fg->manager().get() != this) {
       MS_LOG(INFO) << "A func graph can only have one manager.";
     }
-    FuncGraphManagerPtr this_manager = shared_from_this();
-    fg->set_manager(this_manager);
+    fg->set_manager(shared_from_this());
   }
   func_graphs_.add(fg);
   fg->IncAttachedMngCnt();
@@ -295,7 +294,6 @@ void FuncGraphManager::AddIntoManaged(const FuncGraphPtr &fg) {
 void FuncGraphManager::MaybeDropFuncGraphs(const FuncGraphSet &func_graphs, bool ignore_users) {
   FuncGraphSet todo(func_graphs);
   std::set<FuncGraphPtr> dropped;
-  // int count = 0;
   while (!todo.empty()) {
     FuncGraphPtr func_graph = todo.pop();
     MS_EXCEPTION_IF_NULL(func_graph);

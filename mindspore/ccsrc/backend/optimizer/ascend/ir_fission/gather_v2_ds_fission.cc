@@ -24,6 +24,10 @@
 namespace mindspore {
 namespace opt {
 namespace {
+constexpr size_t kOriginPaddingSize = 2;
+constexpr size_t kGatherInputNum = 4;
+constexpr size_t kGatherInputIndicesIndex = 2;
+constexpr size_t kGatherInputAxisIndex = 3;
 // only pad operator can run in dynamic shape.
 CNodePtr CreatePad(const FuncGraphPtr &graph, const CNodePtr &origin_node, const size_t &pad_dim_size) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -46,23 +50,24 @@ CNodePtr CreatePad(const FuncGraphPtr &graph, const CNodePtr &origin_node, const
   if (shape[shape.size() - 1] == -1) {
     MS_LOG(EXCEPTION) << "Dim needs pad should not be dynamic";
   }
-  shape[shape.size() - 1] = pad_dim_size;
+  shape[shape.size() - 1] = SizeToLong(pad_dim_size);
   auto type_id = AnfAlgo::GetPrevNodeOutputInferDataType(origin_node, 0);
   auto abstract = std::make_shared<abstract::AbstractTensor>(TypeIdToType(type_id), shape);
+  MS_EXCEPTION_IF_NULL(abstract);
   if (param_dyn_shape->max_shape().size() == param_dyn_shape->shape().size() &&
       param_dyn_shape->min_shape().size() == param_dyn_shape->shape().size()) {
     ShapeVector max_shape(param_dyn_shape->max_shape());
     ShapeVector min_shape(param_dyn_shape->min_shape());
     ShapeVector new_shape(shape);
-    max_shape[max_shape.size() - 1] = pad_dim_size;
-    min_shape[min_shape.size() - 1] = pad_dim_size;
+    max_shape[max_shape.size() - 1] = SizeToLong(pad_dim_size);
+    min_shape[min_shape.size() - 1] = SizeToLong(pad_dim_size);
     abstract->set_shape(std::make_shared<abstract::Shape>(new_shape, min_shape, max_shape));
   }
   pad->set_abstract(abstract);
 
   std::vector<ValuePtr> elements;
   for (size_t i = 0; i < shape.size() - 1; ++i) {
-    ShapeVector padding_vector(2);
+    ShapeVector padding_vector(kOriginPaddingSize);
     auto padding_value = MakeValue(padding_vector);
     elements.push_back(padding_value);
   }
@@ -82,11 +87,12 @@ CNodePtr CreateGatherV2Ds(const FuncGraphPtr &graph, const CNodePtr &origin_node
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(origin_node);
   MS_EXCEPTION_IF_NULL(pad);
-  if (origin_node->size() != 4) {
+  if (origin_node->size() != kGatherInputNum) {
     MS_LOG(EXCEPTION) << "In dynamic shape scene, gatherv2 should have 3 inputs";
   }
   std::vector<AnfNodePtr> gatherv2_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimGather->name())), pad,
-                                             origin_node->input(2), origin_node->input(3)};
+                                             origin_node->input(kGatherInputIndicesIndex),
+                                             origin_node->input(kGatherInputAxisIndex)};
   auto gather_v2 = graph->NewCNode(gatherv2_inputs);
   MS_EXCEPTION_IF_NULL(gather_v2);
   gather_v2->set_scope(origin_node->scope());
@@ -129,7 +135,7 @@ bool CheckInputs(const CNodePtr &origin_node) {
   auto param_shape = AnfAlgo::GetPrevNodeOutputInferShape(origin_node, 0);
   auto indice_shape = AnfAlgo::GetPrevNodeOutputInferShape(origin_node, 1);
   // this optimizer only support embedding_table has dynamic shape
-  if (param_shape.empty() || indice_shape.empty() || AnfAlgo::IsDynamicShape(origin_node->input(2))) {
+  if (param_shape.empty() || indice_shape.empty() || AnfAlgo::IsDynamicShape(origin_node->input(kDim2))) {
     return false;
   }
   if (param_shape[param_shape.size() - 1] != 1) {
@@ -157,10 +163,12 @@ const AnfNodePtr GatherV2DsFission::Process(const FuncGraphPtr &graph, const Anf
   }
   size_t pad_dim_size;
   auto input_dtype = AnfAlgo::GetPrevNodeOutputInferDataType(origin_node, 0);
+  constexpr auto PADSIZE32 = 8;
+  constexpr auto PADSIZE16 = 16;
   if (input_dtype == kNumberTypeFloat32) {
-    pad_dim_size = 8;
+    pad_dim_size = PADSIZE32;
   } else if (input_dtype == kNumberTypeFloat16) {
-    pad_dim_size = 16;
+    pad_dim_size = PADSIZE16;
   } else {
     MS_LOG(DEBUG) << "GatherV2 data type not in (float32, float16), no need change";
     return nullptr;

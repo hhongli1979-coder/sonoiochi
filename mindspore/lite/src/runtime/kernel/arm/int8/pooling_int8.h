@@ -18,7 +18,7 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_POOLING_INT8_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 
 #include "include/context.h"
 #include "src/runtime/kernel/arm/base/pooling_base.h"
@@ -37,8 +37,6 @@ class PoolingInt8CPUKernel : public PoolingBaseCPUKernel {
   int ReSize() override;
   int Run() override;
   int RunImpl(int task_id);
-
- private:
 };
 }  // namespace mindspore::kernel
 

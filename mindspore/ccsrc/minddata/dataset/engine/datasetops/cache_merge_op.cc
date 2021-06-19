@@ -20,7 +20,7 @@
 #include <iomanip>
 #include <utility>
 #include "minddata/dataset/core/config_manager.h"
-#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/core/global_context.h"
 #include "minddata/dataset/engine/execution_tree.h"
 #include "minddata/dataset/util/system_pool.h"
@@ -115,8 +115,8 @@ Status CacheMergeOp::CacheMissWorkerEntry(int32_t workerId) {
       MS_LOG(DEBUG) << "Ignore eoe";
       // However we need to flush any left over from the async write buffer. But any error
       // we are getting will just to stop caching but the pipeline will continue
-      Status rc;
-      if ((rc = cache_client_->FlushAsyncWriteBuffer()).IsError()) {
+      Status rc = cache_client_->FlushAsyncWriteBuffer();
+      if (rc.IsError()) {
         cache_missing_rows_ = false;
         if (rc == StatusCode::kMDOutOfMemory || rc == kMDNoSpace) {
           cache_client_->ServerRunningOutOfResources();
@@ -127,7 +127,7 @@ Status CacheMergeOp::CacheMissWorkerEntry(int32_t workerId) {
     } else {
       row_id_type row_id = new_row.getId();
       if (row_id < 0) {
-        std::string errMsg = "Expect positive row id: " + std::to_string(row_id);
+        std::string errMsg = "Expect positive row id, but got: " + std::to_string(row_id);
         RETURN_STATUS_UNEXPECTED(errMsg);
       }
       if (cache_missing_rows_) {
@@ -138,8 +138,7 @@ Status CacheMergeOp::CacheMissWorkerEntry(int32_t workerId) {
         if (rq->GetState() == TensorRowCacheRequest::State::kEmpty) {
           // We will send the request async. But any error we most
           // likely ignore and continue.
-          Status rc;
-          rc = rq->AsyncSendCacheRequest(cache_client_, new_row);
+          Status rc = rq->AsyncSendCacheRequest(cache_client_, new_row);
           if (rc.IsOk()) {
             RETURN_IF_NOT_OK(io_que_->EmplaceBack(row_id));
           } else if (rc == StatusCode::kMDOutOfMemory || rc == kMDNoSpace) {
@@ -192,7 +191,9 @@ Status CacheMergeOp::Cleaner() {
 
 Status CacheMergeOp::PrepareOperator() {  // Run any common code from super class first before adding our own
                                           // specific logic
-  CHECK_FAIL_RETURN_UNEXPECTED(child_.size() == 2, "Incorrect number of children");
+  CHECK_FAIL_RETURN_UNEXPECTED(
+    child_.size() == kNumChildren,
+    "Incorrect number of children of CacheMergeOp, required num is 2, but got:" + std::to_string(child_.size()));
   RETURN_IF_NOT_OK(DatasetOp::PrepareOperator());
   // Get the computed check sum from all ops in the cache miss class
   uint32_t cache_crc = DatasetOp::GenerateCRC(child_[kCacheMissChildIdx]);
@@ -210,11 +211,12 @@ Status CacheMergeOp::PrepareOperator() {  // Run any common code from super clas
 }
 
 Status CacheMergeOp::ComputeColMap() {
-  CHECK_FAIL_RETURN_UNEXPECTED(child_[kCacheMissChildIdx] != nullptr, "Invalid data, cache miss stream empty.");
+  CHECK_FAIL_RETURN_UNEXPECTED(child_[kCacheMissChildIdx] != nullptr, "Invalid data, cache miss stream is empty.");
   if (column_name_id_map().empty()) {
     column_name_id_map_ = child_[kCacheMissChildIdx]->column_name_id_map();
   }
-  CHECK_FAIL_RETURN_UNEXPECTED(!column_name_id_map().empty(), "Invalid data, column_name_id_map is empty.");
+  CHECK_FAIL_RETURN_UNEXPECTED(!column_name_id_map().empty(),
+                               "Invalid data, column_name_id_map of CacheMergeOp is empty.");
   return Status::OK();
 }
 
@@ -287,8 +289,7 @@ Status CacheMergeOp::TensorRowCacheRequest::AsyncSendCacheRequest(const std::sha
   auto expected = State::kEmpty;
   if (st_.compare_exchange_strong(expected, State::kDirty)) {
     // We will do a deep copy but write directly into CacheRequest protobuf or shared memory
-    Status rc;
-    rc = cc->AsyncWriteRow(row);
+    Status rc = cc->AsyncWriteRow(row);
     if (rc.StatusCode() == StatusCode::kMDNotImplementedYet) {
       cleaner_copy_ = std::make_shared<CacheRowRequest>(cc.get());
       rc = cleaner_copy_->SerializeCacheRowRequest(cc.get(), row);

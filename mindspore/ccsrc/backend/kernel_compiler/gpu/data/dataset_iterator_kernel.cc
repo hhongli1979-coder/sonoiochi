@@ -35,7 +35,10 @@ DatasetIteratorKernel::DatasetIteratorKernel()
 
 DatasetIteratorKernel::~DatasetIteratorKernel() { GpuBufferMgr::GetInstance().Close(handle_); }
 
-void DatasetIteratorKernel::ReleaseResource() { GpuBufferMgr::GetInstance().Close(handle_); }
+void DatasetIteratorKernel::ReleaseResource() {
+  GpuBufferMgr::GetInstance().Close(handle_);
+  handle_ = HandleMgr::INVALID_HANDLE;
+}
 
 const std::vector<size_t> &DatasetIteratorKernel::GetInputSizeList() const { return input_size_list_; }
 
@@ -47,18 +50,8 @@ bool DatasetIteratorKernel::Init(const CNodePtr &kernel_node) {
   kernel_node_ = kernel_node;
   queue_name_ = GetAttr<std::string>(kernel_node, "shared_name");
   std::vector<std::vector<int>> shapes;
-  std::vector<std::vector<int64_t>> shapes_me = GetAttr<const std::vector<std::vector<int64_t>>>(kernel_node, "shapes");
-  (void)std::transform(shapes_me.begin(), shapes_me.end(), std::back_inserter(shapes),
-                       [](const std::vector<int64_t> &values) {
-                         std::vector<int> shape;
-                         (void)std::transform(values.begin(), values.end(), std::back_inserter(shape),
-                                              [](const int64_t &value) { return static_cast<int>(value); });
-                         return shape;
-                       });
-  auto types = GetAttr<const std::vector<TypePtr>>(kernel_node, "types");
-  if (shapes.size() != types.size()) {
-    MS_LOG(EXCEPTION) << "Invalid shapes: " << shapes << ", types: " << types;
-  }
+  std::vector<TypePtr> types;
+  GetShapeAndType(kernel_node, &shapes, &types);
 
   for (size_t i = 0; i < shapes.size(); i++) {
     int unit = UnitSizeInBytes(types[i]->type_id());
@@ -132,6 +125,13 @@ bool DatasetIteratorKernel::ReadDevice(void **addr, size_t *len) {
 
 bool DatasetIteratorKernel::Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
                                    const std::vector<AddressPtr> &outputs, void *stream) {
+  if (handle_ == HandleMgr::INVALID_HANDLE) {
+    handle_ = GpuBufferMgr::GetInstance().Open(0, queue_name_, output_size_list_);
+    if (handle_ == HandleMgr::INVALID_HANDLE) {
+      MS_LOG(EXCEPTION) << "Gpu Queue(" << queue_name_ << ") Open Failed";
+    }
+  }
+
   void *addr = nullptr;
   size_t len = 0;
   if (!ReadDevice(&addr, &len)) {

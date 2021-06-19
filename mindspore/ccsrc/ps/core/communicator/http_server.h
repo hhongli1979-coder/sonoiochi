@@ -64,9 +64,9 @@ class HttpServer {
   // Return: true if success, false if failed, check log to find failure reason
   bool RegisterRoute(const std::string &url, OnRequestReceive *func);
 
-  bool Start();
+  bool Start(bool is_detach = true);
   bool Wait();
-  void Stop();
+  bool Stop();
 
  private:
   std::string server_address_;

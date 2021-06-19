@@ -121,10 +121,11 @@ std::string CommUtil::NodeRoleToString(const NodeRole &role) {
       MS_LOG(EXCEPTION) << "The node role:" << role << " is illegal!";
   }
 }
-bool CommUtil::ValidateRankId(const enum NodeRole &node_role, const uint32_t &rank_id) {
-  if (node_role == NodeRole::SERVER && (rank_id > ClusterMetadata::instance()->total_server_num() - 1)) {
+bool CommUtil::ValidateRankId(const enum NodeRole &node_role, const uint32_t &rank_id, const int32_t &total_worker_num,
+                              const int32_t &total_server_num) {
+  if (node_role == NodeRole::SERVER && (rank_id > IntToUint(total_server_num) - 1)) {
     return false;
-  } else if (node_role == NodeRole::WORKER && (rank_id > ClusterMetadata::instance()->total_worker_num() - 1)) {
+  } else if (node_role == NodeRole::WORKER && (rank_id > IntToUint(total_worker_num) - 1)) {
     return false;
   }
   return true;
@@ -154,6 +155,21 @@ void CommUtil::LogCallback(int severity, const char *msg) {
     default:
       break;
   }
+}
+
+bool CommUtil::IsFileExists(const std::string &file) {
+  std::ifstream f(file.c_str());
+  if (!f.good()) {
+    return false;
+  } else {
+    f.close();
+    return true;
+  }
+}
+
+std::string CommUtil::ClusterStateToString(const ClusterState &state) {
+  MS_LOG(INFO) << "The cluster state:" << state;
+  return kClusterState.at(state);
 }
 }  // namespace core
 }  // namespace ps

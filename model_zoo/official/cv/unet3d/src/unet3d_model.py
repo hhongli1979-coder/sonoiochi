@@ -6,7 +6,7 @@
 #
 # http://www.apache.org/licenses/LICENSE-2.0
 #
-# less required by applicable law or agreed to in writing, software
+# Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
@@ -17,9 +17,10 @@ import mindspore.nn as nn
 from mindspore import dtype as mstype
 from mindspore.ops import operations as P
 from src.unet3d_parts import Down, Up
+from src.model_utils.config import config
 
 class UNet3d(nn.Cell):
-    def __init__(self, config=None):
+    def __init__(self):
         super(UNet3d, self).__init__()
         self.n_channels = config.in_channels
         self.n_classes = config.num_classes

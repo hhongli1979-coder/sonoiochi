@@ -23,13 +23,12 @@
 #include <fstream>
 #include <memory>
 #include "include/errorcode.h"
-#include "include/train/train_session.h"
+#include "include/lite_session.h"
 #include "src/common/utils.h"
 #include "src/tensor.h"
 
 namespace mindspore {
 namespace lite {
-
 int MultiplicativeLRLambda(float *lr, int epoch, void *lr_cb_data) {
   if ((lr == nullptr) || (lr_cb_data == nullptr)) {
     MS_LOG(ERROR) << "nullptr passed as input to MultiplicativeLRLambda";
@@ -70,6 +69,5 @@ int LRScheduler::EpochEnd(const session::TrainLoopCallBackData &cb_data) {
   }
   return mindspore::session::RET_CONTINUE;
 }
-
 }  // namespace lite
 }  // namespace mindspore

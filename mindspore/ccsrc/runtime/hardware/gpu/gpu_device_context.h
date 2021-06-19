@@ -48,24 +48,37 @@ class GPUDeviceContext : public DeviceContext {
                                        TypeId type_id) const override;
   DeviceAddressType GetDeviceAddressType() const override { return DeviceAddressType::kGPU; }
 
-  // General graph optimezer ignore device data type and format.
-  void OptimizeGraphWithoutDeviceInfo(const KernelGraphPtr &graph) const override;
-  // Optimize the kernel graph according to device type, such format transform.
-  void OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph) const override;
-
+  // Optimize the kernel graph for graph mode.
+  void OptimizeGraph(const KernelGraphPtr &graph) const override;
   // Optimize the single operator graph for PyNative mode.
   void OptimizeSingleOpGraph(const KernelGraphPtr &graph) const override;
 
   void SetOperatorInfo(const std::vector<CNodePtr> &nodes) const override;
   void CreateKernel(const std::vector<CNodePtr> &nodes) const override;
-  bool LaunchKernel(KernelMod *kernel_mod, const std::vector<AddressPtr> &inputs,
-                    const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs) const override;
+
+  // Infer kernel shape and update abstract info for dynamic shape kernel.
+  void UpdateDynamicShape(const CNodePtr &kernel) const override;
+
+  bool LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
+                    const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
+                    bool is_dynamic_shape = false) const override;
 
   bool SyncStream(size_t stream_id = 0) const override;
+
+  uint32_t GetRankID() const override;
+
+  // Create bucket for every allreduce operator. Bucket is used in PyNative distributed training mode, one bucket
+  // handles all resource to launch and sync allreduce operator.
+  std::shared_ptr<Bucket> CreateBucket(uint32_t bucket_id, uint32_t bucket_size) const override;
 
  private:
   DISABLE_COPY_AND_ASSIGN(GPUDeviceContext);
   bool InitDevice();
+
+  // General graph optimezer ignore device data type and format.
+  void OptimizeGraphWithoutDeviceInfo(const KernelGraphPtr &graph) const;
+  // Optimize the kernel graph according to device type, such format transform.
+  void OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph) const;
 
   // Operator fusion optimization.
   void FuseOperators(const KernelGraphPtr &graph) const;
@@ -74,6 +87,15 @@ class GPUDeviceContext : public DeviceContext {
   void UpdateGraphDynamicShapeAttr(const NotNull<KernelGraphPtr> &graph) const;
 
   bool BindDeviceToCurrentThread() const;
+
+  // Launch a kernel and record the elapsed time end to end.
+  bool LaunchKernelWithProfiling(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
+                                 const std::vector<AddressPtr> &workspace,
+                                 const std::vector<AddressPtr> &outputs) const;
+
+  // Launch a kernel by 'KernelMod' of the kernel.
+  bool DoLaunchKernel(KernelMod *kernel_mod, const std::vector<AddressPtr> &inputs,
+                      const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs) const;
 
   // The cublas handle is not thread safety specifically, it is not recommended that multiple threads access the same
   // cublas handle at the same time, so need the launch mutex when multiple threads launch the cublas kernels.

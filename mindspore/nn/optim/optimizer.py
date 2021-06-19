@@ -121,14 +121,9 @@ class Optimizer(Cell):
 
     def __init__(self, learning_rate, parameters, weight_decay=0.0, loss_scale=1.0):
         super(Optimizer, self).__init__(auto_prefix=False)
-        if parameters is not None and not isinstance(parameters, list):
-            parameters = list(parameters)
-
-        if not parameters:
-            raise ValueError("Optimizer got an empty parameter list.")
-
-        if not isinstance(parameters[0], (dict, Parameter)):
-            raise TypeError("Only a list of Parameter or dict can be supported.")
+        parameters = self._parameters_base_check(parameters, "parameters")
+        if not all(isinstance(x, Parameter) for x in parameters) and not all(isinstance(x, dict) for x in parameters):
+            raise TypeError("All elements of the optimizer parameters must be of type `Parameter` or `dict`.")
 
         if isinstance(loss_scale, int):
             loss_scale = float(loss_scale)
@@ -241,15 +236,36 @@ class Optimizer(Cell):
 
     @property
     def target(self):
-        """The method is used to determine whether the parameter is updated on host or device. The input type is str
-           and can only be 'CPU', 'Ascend' or 'GPU'."""
+        """
+        The method is used to determine whether the parameter is updated on host or device. The input type is str
+        and can only be 'CPU', 'Ascend' or 'GPU'."""
         return self._target
 
     @target.setter
     def target(self, value):
-        """If the input value is set to "CPU", the parameters will be updated on the host using the Fused
-           optimizer operation."""
+        """
+        If the input value is set to "CPU", the parameters will be updated on the host using the Fused
+        optimizer operation."""
         raise NotImplementedError
+
+    def _set_base_target(self, value):
+        """
+        If the input value is set to "CPU", the parameters will be updated on the host using the Fused
+        optimizer operation."""
+        if not isinstance(value, str):
+            raise TypeError("The value must be str type, but got value type is {}".format(type(value)))
+
+        if value not in ('CPU', 'Ascend', 'GPU'):
+            raise ValueError("The value must be 'CPU', 'Ascend' or 'GPU', but got value {}".format(value))
+
+        if self._target == "CPU" and value in ('Ascend', 'GPU'):
+            raise ValueError("In the CPU environment, target cannot be set to 'GPU' and 'Ascend'.")
+
+        if self._target == "Ascend" and value == 'GPU':
+            raise ValueError("In the Ascend environment, target cannot be set to 'GPU'.")
+
+        self._is_device = (value != 'CPU')
+        self._target = value
 
     def decay_weight(self, gradients):
         """
@@ -373,6 +389,17 @@ class Optimizer(Cell):
             return _IteratorLearningRate(learning_rate, name)
         return learning_rate
 
+    def _parameters_base_check(self, parameters, param_info):
+        if parameters is None:
+            raise ValueError(f"Optimizer {param_info} can not be None.")
+        if not isinstance(parameters, Iterable):
+            raise TypeError(f"Optimizer {param_info} must be Iterable.")
+        parameters = list(parameters)
+
+        if not parameters:
+            raise ValueError(f"Optimizer got an empty {param_info} list.")
+        return parameters
+
     def _check_group_params(self, parameters):
         """Check group params."""
         parse_keys = ['params', 'lr', 'weight_decay', 'order_params', 'grad_centralization']
@@ -389,12 +416,9 @@ class Optimizer(Cell):
                     raise TypeError("The value of 'order_params' should be an Iterable type.")
                 continue
 
-            if not group_param['params']:
-                raise ValueError("Optimizer got an empty group parameter list.")
-
-            for param in group_param['params']:
-                if not isinstance(param, Parameter):
-                    raise TypeError("The group param should be an iterator of Parameter type.")
+            parameters = self._parameters_base_check(group_param['params'], "group `params`")
+            if not all(isinstance(x, Parameter) for x in parameters):
+                raise TypeError("The group `params` should be an iterator of Parameter type.")
 
     def _parse_group_params(self, parameters, learning_rate):
         """Parse group params."""

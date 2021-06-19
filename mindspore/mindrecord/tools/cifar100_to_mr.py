@@ -24,7 +24,7 @@ from mindspore import log as logger
 from .cifar100 import Cifar100
 from ..common.exceptions import PathNotExistsError
 from ..filewriter import FileWriter
-from ..shardutils import check_filename, ExceptionThread, SUCCESS
+from ..shardutils import check_filename, ExceptionThread, SUCCESS, FAILED
 
 try:
     cv2 = import_module("cv2")
@@ -108,6 +108,10 @@ class Cifar100ToMR:
         return SUCCESS
 
     def transform(self, fields=None):
+        """
+        Encapsulate the run function to exit normally
+        """
+
         t = ExceptionThread(target=self.run, kwargs={'fields': fields})
         t.daemon = True
         t.start()

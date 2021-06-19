@@ -17,8 +17,8 @@
 
 #include "minddata/dataset/api/python/pybind_conversion.h"
 #include "minddata/dataset/api/python/pybind_register.h"
-#include "minddata/dataset/include/constants.h"
-#include "minddata/dataset/include/datasets.h"
+#include "minddata/dataset/include/dataset/constants.h"
+#include "minddata/dataset/include/dataset/datasets.h"
 
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/data_type.h"
@@ -101,9 +101,9 @@ PYBIND_REGISTER(CocoNode, 2, ([](const py::module *m) {
                   (void)py::class_<CocoNode, DatasetNode, std::shared_ptr<CocoNode>>(*m, "CocoNode",
                                                                                      "to create a CocoNode")
                     .def(py::init([](std::string dataset_dir, std::string annotation_file, std::string task,
-                                     bool decode, py::handle sampler) {
+                                     bool decode, py::handle sampler, bool extra_metadata) {
                       std::shared_ptr<CocoNode> coco = std::make_shared<CocoNode>(
-                        dataset_dir, annotation_file, task, decode, toSamplerObj(sampler), nullptr);
+                        dataset_dir, annotation_file, task, decode, toSamplerObj(sampler), nullptr, extra_metadata);
                       THROW_IF_ERROR(coco->ValidateParams());
                       return coco;
                     }));
@@ -173,25 +173,25 @@ PYBIND_REGISTER(MindDataNode, 2, ([](const py::module *m) {
                   (void)py::class_<MindDataNode, DatasetNode, std::shared_ptr<MindDataNode>>(*m, "MindDataNode",
                                                                                              "to create a MindDataNode")
                     .def(py::init([](std::string dataset_file, py::list columns_list, py::handle sampler,
-                                     py::dict padded_sample, int64_t num_padded) {
+                                     py::dict padded_sample, int64_t num_padded, ShuffleMode shuffle_mode) {
                       nlohmann::json padded_sample_json;
                       std::map<std::string, std::string> sample_bytes;
                       THROW_IF_ERROR(ToJson(padded_sample, &padded_sample_json, &sample_bytes));
-                      auto minddata =
-                        std::make_shared<MindDataNode>(dataset_file, toStringVector(columns_list),
-                                                       toSamplerObj(sampler, true), padded_sample_json, num_padded);
+                      auto minddata = std::make_shared<MindDataNode>(dataset_file, toStringVector(columns_list),
+                                                                     toSamplerObj(sampler, true), padded_sample_json,
+                                                                     num_padded, shuffle_mode, nullptr);
                       minddata->SetSampleBytes(&sample_bytes);
                       THROW_IF_ERROR(minddata->ValidateParams());
                       return minddata;
                     }))
                     .def(py::init([](py::list dataset_file, py::list columns_list, py::handle sampler,
-                                     py::dict padded_sample, int64_t num_padded) {
+                                     py::dict padded_sample, int64_t num_padded, ShuffleMode shuffle_mode) {
                       nlohmann::json padded_sample_json;
                       std::map<std::string, std::string> sample_bytes;
                       THROW_IF_ERROR(ToJson(padded_sample, &padded_sample_json, &sample_bytes));
-                      auto minddata =
-                        std::make_shared<MindDataNode>(toStringVector(dataset_file), toStringVector(columns_list),
-                                                       toSamplerObj(sampler, true), padded_sample_json, num_padded);
+                      auto minddata = std::make_shared<MindDataNode>(
+                        toStringVector(dataset_file), toStringVector(columns_list), toSamplerObj(sampler, true),
+                        padded_sample_json, num_padded, shuffle_mode, nullptr);
                       minddata->SetSampleBytes(&sample_bytes);
                       THROW_IF_ERROR(minddata->ValidateParams());
                       return minddata;
@@ -241,16 +241,16 @@ PYBIND_REGISTER(TextFileNode, 2, ([](const py::module *m) {
 PYBIND_REGISTER(TFRecordNode, 2, ([](const py::module *m) {
                   (void)py::class_<TFRecordNode, DatasetNode, std::shared_ptr<TFRecordNode>>(*m, "TFRecordNode",
                                                                                              "to create a TFRecordNode")
-                    .def(py::init([](py::list dataset_files, std::shared_ptr<SchemaObj> schema, py::list columns_list,
-                                     int64_t num_samples, int32_t shuffle, int32_t num_shards, int32_t shard_id,
-                                     bool shard_equal_rows) {
+                    .def(py::init([](const py::list dataset_files, std::shared_ptr<SchemaObj> schema,
+                                     const py::list columns_list, int64_t num_samples, int32_t shuffle,
+                                     int32_t num_shards, int32_t shard_id, bool shard_equal_rows) {
                       std::shared_ptr<TFRecordNode> tfrecord = std::make_shared<TFRecordNode>(
                         toStringVector(dataset_files), schema, toStringVector(columns_list), num_samples,
                         toShuffleMode(shuffle), num_shards, shard_id, shard_equal_rows, nullptr);
                       THROW_IF_ERROR(tfrecord->ValidateParams());
                       return tfrecord;
                     }))
-                    .def(py::init([](py::list dataset_files, std::string schema, py::list columns_list,
+                    .def(py::init([](const py::list dataset_files, std::string schema, py::list columns_list,
                                      int64_t num_samples, int32_t shuffle, int32_t num_shards, int32_t shard_id,
                                      bool shard_equal_rows) {
                       std::shared_ptr<TFRecordNode> tfrecord = std::make_shared<TFRecordNode>(
@@ -264,9 +264,10 @@ PYBIND_REGISTER(TFRecordNode, 2, ([](const py::module *m) {
 PYBIND_REGISTER(VOCNode, 2, ([](const py::module *m) {
                   (void)py::class_<VOCNode, DatasetNode, std::shared_ptr<VOCNode>>(*m, "VOCNode", "to create a VOCNode")
                     .def(py::init([](std::string dataset_dir, std::string task, std::string usage,
-                                     py::dict class_indexing, bool decode, py::handle sampler) {
-                      std::shared_ptr<VOCNode> voc = std::make_shared<VOCNode>(
-                        dataset_dir, task, usage, toStringMap(class_indexing), decode, toSamplerObj(sampler), nullptr);
+                                     py::dict class_indexing, bool decode, py::handle sampler, bool extra_metadata) {
+                      std::shared_ptr<VOCNode> voc =
+                        std::make_shared<VOCNode>(dataset_dir, task, usage, toStringMap(class_indexing), decode,
+                                                  toSamplerObj(sampler), nullptr, extra_metadata);
                       THROW_IF_ERROR(voc->ValidateParams());
                       return voc;
                     }));

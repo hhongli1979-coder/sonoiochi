@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,11 +26,17 @@ namespace mindspore::transform {
 DECLARE_OP_ADAPTER(ReluGrad)
 DECLARE_OP_USE_OUTPUT(ReluGrad)
 
+DECLARE_OP_ADAPTER(ReluGradV2)
+DECLARE_OP_USE_OUTPUT(ReluGradV2)
+
 DECLARE_OP_ADAPTER(Relu6)
 DECLARE_OP_USE_OUTPUT(Relu6)
 
 DECLARE_OP_ADAPTER(Relu6Grad)
 DECLARE_OP_USE_OUTPUT(Relu6Grad)
+
+DECLARE_OP_ADAPTER(Softsign)
+DECLARE_OP_USE_OUTPUT(Softsign)
 
 DECLARE_OP_ADAPTER(Softplus)
 DECLARE_OP_USE_OUTPUT(Softplus)
@@ -43,6 +49,9 @@ DECLARE_OP_USE_OUTPUT(Tanh)
 
 DECLARE_OP_ADAPTER(TanhGrad)
 DECLARE_OP_USE_OUTPUT(TanhGrad)
+
+DECLARE_OP_ADAPTER(Mish)
+DECLARE_OP_USE_OUTPUT(Mish)
 
 DECLARE_OP_ADAPTER(Gelu)
 DECLARE_OP_USE_OUTPUT(Gelu)
@@ -59,6 +68,9 @@ DECLARE_OP_USE_OUTPUT(FastGeluGrad)
 DECLARE_OP_ADAPTER(Relu)
 DECLARE_OP_USE_OUTPUT(Relu)
 
+DECLARE_OP_ADAPTER(ReluV2)
+DECLARE_OP_USE_OUTPUT(ReluV2)
+
 DECLARE_OP_ADAPTER(PRelu)
 DECLARE_OP_USE_OUTPUT(PRelu)
 
@@ -70,6 +82,9 @@ DECLARE_OP_USE_OUTPUT(EluGrad)
 
 DECLARE_OP_ADAPTER(PReluGrad)
 DECLARE_OP_USE_OUTPUT(PReluGrad)
+
+DECLARE_OP_ADAPTER(Selu)
+DECLARE_OP_USE_OUTPUT(Selu)
 
 DECLARE_OP_ADAPTER(Sigmoid)
 DECLARE_OP_USE_OUTPUT(Sigmoid)

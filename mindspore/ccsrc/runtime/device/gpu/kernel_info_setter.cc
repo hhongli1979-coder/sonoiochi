@@ -166,6 +166,7 @@ void SetTensorDeviceInfo(const kernel::KernelBuildInfo &selected_kernel_info, co
       std::vector<std::string> output_format = {selected_kernel_info.GetInputFormat(input_index)};
       builder->SetOutputsFormat(output_format);
       auto reduce_flag = kernel::GpuKernelFactory::GetInstance().reduce_flag_;
+      kernel::GpuKernelFactory::GetInstance().reduce_flag_.first.clear();
       std::vector<TypeId> output_type;
       if (std::find(reduce_flag.first.begin(), reduce_flag.first.end(), input_index) != reduce_flag.first.end()) {
         output_type = {reduce_flag.second};
@@ -220,7 +221,7 @@ bool IsNeedProcessFormatInfo(const CNodePtr &kernel_node, const std::vector<Type
   for (const auto &input_format_position : inputs_format_position) {
     auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, input_format_position);
     // Only support the transformer between NCHW and NHWC, so need the shape is 4 dimension.
-    if (input_shape.size() != 4) {
+    if (input_shape.size() != kFormatTransformDimension) {
       return false;
     }
   }
@@ -231,7 +232,7 @@ bool IsNeedProcessFormatInfo(const CNodePtr &kernel_node, const std::vector<Type
   for (const auto &output_format_position : outputs_format_position) {
     auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, output_format_position);
     // Only support the transformer between NCHW and NHWC, so need the shape is 4 dimension.
-    if (output_shape.size() != 4) {
+    if (output_shape.size() != kFormatTransformDimension) {
       return false;
     }
   }
@@ -423,14 +424,14 @@ void SetKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
     if (!result) {
       result = kernel::GpuKernelFactory::GetInstance().ReducePrecision(AnfAlgo::GetCNodeName(kernel_node), builder);
     }
-    if (!result) {
+    if (!result && (!AnfAlgo::IsControlOpExecInBackend(kernel_node))) {
       result = SelectAkgKernel(kernel_node, builder->Build());
       kernel_type = AKG_KERNEL;
     }
   } else if (kernel_type == AKG_KERNEL) {
     result = SelectAkgKernel(kernel_node, builder->Build());
   }
-  if (!result) {
+  if (!result && (!AnfAlgo::IsControlOpExecInBackend(kernel_node))) {
     PrintUnsupportedTypeException(kernel_node, inputs_type, outputs_type);
     return;
   }

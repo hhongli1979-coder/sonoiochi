@@ -42,6 +42,7 @@ def _is_in_parallel_mode():
     """Get parallel mode."""
     return auto_parallel_context().get_parallel_mode() in ["semi_auto_parallel", "auto_parallel"]
 
+
 def init_to_value(init):
     """Get value of initializer."""
     if isinstance(init, str):
@@ -85,18 +86,16 @@ class Parameter(Tensor_):
             Default: True.
 
     Examples:
-        >>> from mindspore import Parameter, Tensor
-        >>> from mindspore.common import initializer as init
-        >>> from mindspore.ops import operations as P
-        >>> from mindspore.nn import Cell
-        >>> import mindspore
         >>> import numpy as np
-        >>> from mindspore import context
+        >>> from mindspore import Parameter, Tensor
+        >>> import mindspore.ops as ops
+        >>> import mindspore.nn as nn
+        >>> import mindspore
         >>>
-        >>> class Net(Cell):
+        >>> class Net(nn.Cell):
         ...     def __init__(self):
         ...         super(Net, self).__init__()
-        ...         self.matmul = P.MatMul()
+        ...         self.matmul = ops.MatMul()
         ...         self.weight = Parameter(Tensor(np.ones((1, 2)), mindspore.float32), name="w", requires_grad=True)
         ...
         ...     def construct(self, x):
@@ -150,6 +149,8 @@ class Parameter(Tensor_):
         self._inited_param = None
         self._sliced = False
         self.is_param_ps = False
+        self.push_weight_to_server = False
+        self.pull_weight_from_server = False
         self._cast_type = None
         self._unique = False
         self.is_in_parallel = _is_in_parallel_mode()
@@ -232,6 +233,19 @@ class Parameter(Tensor_):
         self.is_param_ps = True
         self.init_in_server = init_in_server
         self.param_info.init_in_server = init_in_server
+
+    def set_param_fl(self, push_to_server=False, pull_from_server=False):
+        """
+        Set the way of parameter and server interaction.
+
+        Args:
+            push_to_server (bool): Whether the parameter should be pushed to server. Default: False.
+            pull_from_server (bool): Whether the parameter should be pulled from server. Default: False.
+        """
+        if push_to_server:
+            self.push_weight_to_server = True
+        if pull_from_server:
+            self.pull_weight_from_server = True
 
     @property
     def inited_param(self):
@@ -343,8 +357,12 @@ class Parameter(Tensor_):
         Clone the parameter.
 
         Args:
-            init (Union[Tensor, str, numbers.Number]): Initialize the shape of the parameter.
-                Default: 'same'.
+            init (Union[Tensor, str, numbers.Number]): Initialize the shape and dtype of the parameter.
+                If `init` is a `Tensor` or `numbers.Number`, clone a new parameter with the same shape
+                and dtype, and the data of the new parameter will be set according to `init`. If `init`
+                is a `str`, the `init` should be the alias of the class inheriting from `Initializer`.
+                For example, if `init` is 'same', clone a new parameter with the same data, shape, and
+                dtype. Default: 'same'.
 
         Returns:
             Parameter, a new parameter.
@@ -580,11 +598,14 @@ class ParameterTuple(tuple):
 
     def clone(self, prefix, init='same'):
         """
-        Clone the parameter.
+        Clone the parameters in ParameterTuple element-wisely to generate a new ParameterTuple.
 
         Args:
             prefix (str): Namespace of parameter.
-            init (str): Initialize the shape of the parameter. Default: 'same'.
+            init (Union[Tensor, str, numbers.Number]): Initialize the shape and dtype of the parameters.
+                The definition of `init` is the same as in `Parameter` API. If `init` is 'same', the
+                parameters in the new parameter tuple are the same as those in the original parameter tuple.
+                Default: 'same'.
 
         Returns:
             Tuple, the new Parameter tuple.
@@ -609,3 +630,6 @@ class ParameterTuple(tuple):
 
     def __parameter_tuple__(self):
         """For parse check."""
+
+    def __del__(self):
+        self.param_info = None

@@ -18,7 +18,7 @@ import pytest
 from tests.st.model_zoo_tests import utils
 
 
-@pytest.mark.level0
+@pytest.mark.level2
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
@@ -43,7 +43,7 @@ def test_lenet_MNIST():
 
     per_step_time = utils.get_perf_data(train_log)
     print("per_step_time is", per_step_time)
-    assert per_step_time < 1.3
+    assert per_step_time < 1.5
 
     pattern = r"'Accuracy': ([\d\.]+)}"
     acc = utils.parse_log_file(pattern, infer_log)

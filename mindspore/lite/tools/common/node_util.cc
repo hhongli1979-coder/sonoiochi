@@ -171,6 +171,10 @@ std::vector<schema::PrimitiveType> GetUint8NhwcOpList() { return int8NeedNhwcOpL
 std::vector<schema::PrimitiveType> GetInt8OpList() { return int8OpList; }
 
 const schema::Primitive *ConvertToPrimitive(schema::PrimitiveT *primitive_t, flatbuffers::FlatBufferBuilder *fbb) {
+  if (primitive_t == nullptr || fbb == nullptr) {
+    MS_LOG(ERROR) << "primitiveT or fbb is nullptr.";
+    return nullptr;
+  }
   auto prim_offset = schema::CreatePrimitive(*fbb, primitive_t);
   fbb->Finish(prim_offset);
   auto prim_buf = fbb->GetBufferPointer();
@@ -375,8 +379,7 @@ STATUS NodeInferShpae(const schema::CNodeT &node, const std::vector<Tensor *> &i
     MS_LOG(ERROR) << "parameter is nullptr.";
     return RET_ERROR;
   }
-  parameter->infer_flag_ = true;
-  auto ret = KernelInferShape(inputs, outputs, parameter);
+  auto ret = KernelInferShape(inputs, *outputs, parameter);
   fbb.Clear();
   free(parameter);
   return ret;
@@ -446,5 +449,20 @@ STATUS TransFilterFormat(schema::TensorT *tensor, schema::Format dstFormat) {
   }
   return RET_OK;
 }
+
+size_t GetCNodeOutputsSize(const std::shared_ptr<AnfNode> &anf_node, bool train_flag) {
+  auto cnode = anf_node->cast<CNodePtr>();
+  if (train_flag &&
+      (opt::CheckPrimitiveType(cnode, prim::kPrimConv2DFusion) || opt::CheckPrimitiveType(cnode, prim::kPrimAdam))) {
+    return 1;
+  }
+  if (utils::isa<abstract::AbstractTuple>(cnode->abstract())) {
+    auto tuple = std::reinterpret_pointer_cast<abstract::AbstractTuple>(cnode->abstract());
+    return tuple->elements().size();
+  } else {
+    return 1;
+  }
+}
+
 }  // namespace lite
 }  // namespace mindspore

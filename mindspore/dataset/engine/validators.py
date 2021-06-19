@@ -375,7 +375,9 @@ def check_generatordataset(method):
             try:
                 iter(source)
             except TypeError:
-                raise TypeError("source should be callable, iterable or random accessible.")
+                raise TypeError("Input `source` function of GeneratorDataset should be callable, iterable or random"
+                                " accessible, commonly it should implement one of the method like yield, __getitem__ or"
+                                " __next__(__iter__).")
 
         column_names = param_dict.get('column_names')
         if column_names is not None:
@@ -456,16 +458,16 @@ def check_pad_info(key, val):
     type_check(key, (str,), "key in pad_info")
 
     if val is not None:
-        assert len(val) == 2, "value of pad_info should be a tuple of size 2."
+        if len(val) != 2:
+            raise ValueError("value of pad_info should be a tuple of size 2.")
         type_check(val, (tuple,), "value in pad_info")
 
         if val[0] is not None:
-            type_check(val[0], (list,), "pad_shape")
+            type_check(val[0], (list,), "shape in pad_info")
 
             for dim in val[0]:
                 if dim is not None:
-                    type_check(dim, (int,), "dim in pad_shape")
-                    assert dim > 0, "pad shape should be positive integers"
+                    check_pos_int32(dim, "dim of shape in pad_info")
         if val[1] is not None:
             type_check(val[1], (int, float, str, bytes), "pad_value")
 
@@ -1108,7 +1110,7 @@ def check_gnn_get_all_neighbors(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [node_list, neighbour_type], _ = parse_user_args(method, *args, **kwargs)
+        [node_list, neighbour_type, _], _ = parse_user_args(method, *args, **kwargs)
 
         check_gnn_list_or_ndarray(node_list, 'node_list')
         type_check(neighbour_type, (int,), "neighbour_type")

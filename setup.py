@@ -23,8 +23,6 @@ from setuptools import setup, find_packages
 from setuptools.command.egg_info import egg_info
 from setuptools.command.build_py import build_py
 
-version = '1.2.0'
-
 backend_policy = os.getenv('BACKEND_POLICY')
 device_target = os.getenv('BACKEND_TARGET')
 commit_id = os.getenv('COMMIT_ID').replace("\n", "")
@@ -39,6 +37,7 @@ def _read_file(filename):
         return f.read()
 
 
+version = _read_file('VERSION').replace("\n", "")
 readme = _read_file('README.md')
 
 
@@ -113,7 +112,6 @@ required_package = [
     'asttokens >= 1.1.13',
     'pillow >= 6.2.0',
     'scipy >= 1.5.2',
-    'easydict >= 1.9',
     'sympy >= 1.4',
     'cffi >= 1.12.3',
     'wheel >= 0.32.0',
@@ -135,6 +133,7 @@ package_data = {
         'lib/*.dylib*',
         '.commit_id',
         'config/*',
+        'ops/bprop_mindir/*',
         'include/*',
         'include/*/*',
         'include/*/*/*',

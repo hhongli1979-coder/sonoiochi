@@ -12,6 +12,8 @@
     - [Dataset Preparation](#dataset-preparation)
     - [Training Process](#training-process)
     - [Evaluation Process](#evaluation-process)
+    - [Export MindIR](#export-mindir)
+    - [Inference Process](#inference-process)
 - [Model Description](#model-description)
     - [Performance](#performance)
         - [Training Performance](#training-performance)
@@ -92,13 +94,21 @@ Note that you can run the scripts based on the dataset mentioned in original pap
     │   ├── run_eval_cpu.sh     # shell script for evaluation on CPU
     │   ├── run_train_gpu.sh    # shell script for training on GPU
     │   ├── run_train_ascend.sh # shell script for training on Ascend
-    │   └── run_train_cpu.sh    # shell script for training on CPU
+    │   ├── run_train_cpu.sh    # shell script for training on CPU
+    │   └── run_infer_310.sh    # shell script for infer310
     ├── src
-    │   ├── config.py           # parameter configuration
+    │   ├── lstm.py             # Sentiment model
     │   ├── dataset.py          # dataset preprocess
     │   ├── imdb.py             # imdb dataset read script
     │   ├── lr_schedule.py      # dynamic_lr script
-    │   └── lstm.py             # Sentiment model
+    │   └─model_utils
+    │     ├── config.py               # Processing configuration parameters
+    │     ├── device_adapter.py       # Get cloud ID
+    │     ├── local_adapter.py        # Get local ID
+    │     └── moxing_adapter.py       # Parameter processing
+    ├── default_config.yaml           # Training parameter profile(cpu/gpu)
+    ├── config_ascend.yaml            # Training parameter profile(ascend)
+    ├── config_ascend_8p.yaml         # Training parameter profile(ascend_8p)
     ├── eval.py                 # evaluation script on GPU, CPU and Ascend
     └── train.py                # training script on GPU, CPU and Ascend
 ```
@@ -276,6 +286,34 @@ Ascend:
   ``` bash
   bash run_eval_cpu.sh ./aclimdb ./glove_dir lstm-20_390.ckpt
   ```
+
+## [Export MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+The ckpt_file parameter is required,
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+## [Inference Process](#contents)
+
+### Usage
+
+Before performing inference, the mindir file must be exported by export.py. Input files must be in bin format.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATASET_PATH] [NEED_PREPROCESS] [DEVICE_TARGET] [DEVICE_ID]
+```
+
+`DEVICE_TARGET` must choose from ['GPU', 'CPU', 'Ascend']
+`NEED_PREPROCESS` means weather need preprocess or not, it's value is 'y' or 'n'
+`DEVICE_ID` is optional, default value is 0.
+
+#### result
+
+Inference result is saved in current path, you can find result in acc.log file.
 
 # [Model Description](#contents)
 

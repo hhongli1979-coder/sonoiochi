@@ -495,13 +495,21 @@ NodeIter InsertNodeBefore(schema::MetaGraphT *graphT, NodeIter existNodeIter, si
     if (toAddNodeIn->primitive->value.type == schema::PrimitiveType_QuantDTypeCast) {
       auto prim = toAddNodeIn->primitive->value.AsQuantDTypeCast();
       MS_ASSERT(prim != nullptr);
+      if (prim->src_t == TypeId::kNumberTypeUInt8) {
+        if (preTensor->dataType == TypeId::kNumberTypeUInt8) {
+          toAddTensor->quantParams.front()->zeroPoint -= 128;
+        } else {
+          preTensor->quantParams.front()->zeroPoint += 128;
+        }
+      } else if (prim->dst_t == TypeId::kNumberTypeUInt8) {
+        if (preTensor->dataType == TypeId::kNumberTypeInt8) {
+          toAddTensor->quantParams.front()->zeroPoint += 128;
+        } else {
+          preTensor->quantParams.front()->zeroPoint -= 128;
+        }
+      }
       preTensor->dataType = prim->src_t;
       toAddTensor->dataType = prim->dst_t;
-      if (prim->src_t == TypeId::kNumberTypeUInt8 && prim->dst_t == TypeId::kNumberTypeInt8) {
-        preTensor->quantParams.front()->zeroPoint += 128;
-      } else if (prim->src_t == TypeId::kNumberTypeInt8 && prim->dst_t == TypeId::kNumberTypeUInt8) {
-        toAddTensor->quantParams.front()->zeroPoint += 128;
-      }
     }
     graphT->allTensors.emplace_back(std::move(toAddTensor));
     size_t toAddTensorIdx = graphT->allTensors.size() - 1;
@@ -565,13 +573,21 @@ NodeIter InsertNodeAfter(schema::MetaGraphT *graphT, NodeIter existNodeIter, siz
     if (toAddNodeIn->primitive->value.type == schema::PrimitiveType_QuantDTypeCast) {
       auto prim = toAddNodeIn->primitive->value.AsQuantDTypeCast();
       MS_ASSERT(prim != nullptr);
+      if (prim->dst_t == TypeId::kNumberTypeUInt8) {
+        if (postTensor->dataType == TypeId::kNumberTypeUInt8) {
+          postTensor->quantParams.front()->zeroPoint -= 128;
+        } else {
+          toAddTensor->quantParams.front()->zeroPoint += 128;
+        }
+      } else if (prim->src_t == TypeId::kNumberTypeUInt8) {
+        if (postTensor->dataType == TypeId::kNumberTypeUInt8) {
+          toAddTensor->quantParams.front()->zeroPoint -= 128;
+        } else {
+          postTensor->quantParams.front()->zeroPoint += 128;
+        }
+      }
       postTensor->dataType = prim->src_t;
       toAddTensor->dataType = prim->dst_t;
-      if (prim->src_t == TypeId::kNumberTypeInt8 && prim->dst_t == TypeId::kNumberTypeUInt8) {
-        toAddTensor->quantParams.front()->zeroPoint += 128;
-      } else if (prim->src_t == TypeId::kNumberTypeUInt8 && prim->dst_t == TypeId::kNumberTypeInt8) {
-        postTensor->quantParams.front()->zeroPoint += 128;
-      }
     }
     graphT->allTensors.emplace_back(std::move(toAddTensor));
     size_t toAddTensorIdx = graphT->allTensors.size() - 1;
@@ -678,5 +694,74 @@ std::vector<int> GetTransposePerm(MetaGraphT *graph, const std::unique_ptr<CNode
   }
   return perm;
 }
+std::string BoolVectorToString(const std::vector<bool> &bool_vec) {
+  size_t size_in_byte = ceil(bool_vec.size() / 8.0);
+  std::string str(size_in_byte, '\0');
+  auto iter = str.begin();
+  size_t shift = 8;
+  for (bool bit : bool_vec) {
+    *iter |= bit << (shift - 1);
+    if (--shift == 0) {
+      iter++;
+      shift = 8;
+    }
+  }
+  return str;
+}
+
+TypeId GetAbstractTensorDtype(const abstract::AbstractTensorPtr &tensor) {
+  if (tensor == nullptr || tensor->element() == nullptr) {
+    MS_LOG(ERROR) << "abstract_tensor or abstract_tensor->element() is nullptr";
+    return kTypeUnknown;
+  }
+  auto type_ptr = tensor->element()->GetTypeTrack();
+  return type_ptr->type_id();
+}
+
+TypeId GetParameterDtype(const ParameterPtr &param_node) {
+  auto abstract_base = param_node->abstract();
+  auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract_base);
+  auto type_ptr = abstract_tensor->element()->GetTypeTrack();
+  return type_ptr->type_id();
+}
+
+STATUS UpdateFuncGraphInputsAndOutputsDtype(const FuncGraphPtr &func_graph) {
+  MS_ASSERT(func_graph != nullptr);
+  // update graph inputs dtype
+  size_t idx = 0;
+  for (auto &input : func_graph->get_inputs()) {
+    TypeId type = GetParameterDtype(input->cast<ParameterPtr>());
+    TensorDataType::GetInstance()->UpdateGraphInputDType(idx, type);
+    idx++;
+  }
+  // update graph outputs dtype
+  auto graph_return = func_graph->get_return();
+  idx = 0;
+  for (auto &input : graph_return->inputs()) {
+    if (input->isa<CNode>()) {
+      if (utils::isa<abstract::AbstractTuple>(input->abstract())) {
+        auto tuple = std::reinterpret_pointer_cast<abstract::AbstractTuple>(input->abstract());
+        if (tuple == nullptr) {
+          MS_LOG(ERROR) << "tuple is nullptr";
+          return RET_ERROR;
+        }
+        for (const auto &tuple_item : tuple->elements()) {
+          TypeId type = GetAbstractTensorDtype(tuple_item->cast<abstract::AbstractTensorPtr>());
+          TensorDataType::GetInstance()->UpdateGraphOutputDType(idx, type);
+          idx++;
+        }
+      } else if (utils::isa<abstract::AbstractTensor>(input->abstract())) {
+        TypeId type = GetAbstractTensorDtype(input->abstract()->cast<abstract::AbstractTensorPtr>());
+        TensorDataType::GetInstance()->UpdateGraphOutputDType(idx, type);
+        idx++;
+      } else {
+        TensorDataType::GetInstance()->UpdateGraphOutputDType(idx, kTypeUnknown);
+        idx++;
+      }
+    }
+  }
+  return RET_OK;
+}
+
 }  // namespace lite
 }  // namespace mindspore

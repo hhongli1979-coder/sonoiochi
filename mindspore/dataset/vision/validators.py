@@ -21,7 +21,7 @@ from mindspore._c_dataengine import TensorOp, TensorOperation
 
 from mindspore.dataset.core.validator_helpers import check_value, check_uint8, FLOAT_MAX_INTEGER, check_pos_float32, \
     check_float32, check_2tuple, check_range, check_positive, INT32_MAX, parse_user_args, type_check, type_check_list, \
-    check_c_tensor_op, UINT8_MAX, check_value_normalize_std, check_value_cutoff, check_value_ratio
+    check_c_tensor_op, UINT8_MAX, check_value_normalize_std, check_value_cutoff, check_value_ratio, check_odd
 from .utils import Inter, Border, ImageBatchFormat
 
 
@@ -36,6 +36,17 @@ def check_crop_size(size):
             check_value(value, (1, FLOAT_MAX_INTEGER))
     else:
         raise TypeError("Size should be a single integer or a list/tuple (h, w) of length 2.")
+
+
+def check_crop_coordinates(coordinates):
+    """Wrapper method to check the parameters of crop size."""
+    type_check(coordinates, (list, tuple), "coordinates")
+    if isinstance(coordinates, (tuple, list)) and len(coordinates) == 2:
+        for index, value in enumerate(coordinates):
+            type_check(value, (int,), "coordinates[{}]".format(index))
+            check_value(value, (0, INT32_MAX), "coordinates[{}]".format(index))
+    else:
+        raise TypeError("Coordinates should be a list/tuple (y, x) of length 2.")
 
 
 def check_cut_mix_batch_c(method):
@@ -168,6 +179,33 @@ def check_erasing_value(value):
 
 def check_crop(method):
     """A wrapper that wraps a parameter checker around the original function(crop operation)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [coordinates, size], _ = parse_user_args(method, *args, **kwargs)
+        check_crop_coordinates(coordinates)
+        check_crop_size(size)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_center_crop(method):
+    """A wrapper that wraps a parameter checker around the original function(center crop operation)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [size], _ = parse_user_args(method, *args, **kwargs)
+        check_crop_size(size)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_five_crop(method):
+    """A wrapper that wraps a parameter checker around the original function(five crop operation)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -313,7 +351,7 @@ def check_normalize_py(method):
 
 
 def check_normalizepad_c(method):
-    """A wrapper that wraps a parameter checker around the original function(normalizepad operation written in C++)."""
+    """A wrapper that wraps a parameter checker around the original function(normalizepad written in C++)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -330,7 +368,7 @@ def check_normalizepad_c(method):
 
 
 def check_normalizepad_py(method):
-    """A wrapper that wraps a parameter checker around the original function(normalizepad operation written in Python)."""
+    """A wrapper that wraps a parameter checker around the original function(normalizepad written in Python)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -389,6 +427,30 @@ def check_random_rotation(method):
     def new_method(self, *args, **kwargs):
         [degrees, resample, expand, center, fill_value], _ = parse_user_args(method, *args, **kwargs)
         check_degrees(degrees)
+
+        if resample is not None:
+            type_check(resample, (Inter,), "resample")
+        if expand is not None:
+            type_check(expand, (bool,), "expand")
+        if center is not None:
+            check_2tuple(center, "center")
+        if fill_value is not None:
+            check_fill_value(fill_value)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_rotate(method):
+    """Wrapper method to check the parameters of rotate."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [degrees, resample, expand, center, fill_value], _ = parse_user_args(method, *args, **kwargs)
+
+        type_check(degrees, (numbers.Number,), "degrees")
+        check_float32(degrees, "degrees")
 
         if resample is not None:
             type_check(resample, (Inter,), "resample")
@@ -493,6 +555,7 @@ def check_rgb_to_hsv(method):
         [is_hwc], _ = parse_user_args(method, *args, **kwargs)
         type_check(is_hwc, (bool,), "is_hwc")
         return method(self, *args, **kwargs)
+
     return new_method
 
 
@@ -504,6 +567,7 @@ def check_hsv_to_rgb(method):
         [is_hwc], _ = parse_user_args(method, *args, **kwargs)
         type_check(is_hwc, (bool,), "is_hwc")
         return method(self, *args, **kwargs)
+
     return new_method
 
 
@@ -815,6 +879,42 @@ def check_random_solarize(method):
             check_value(element, (0, UINT8_MAX))
         if threshold[1] < threshold[0]:
             raise ValueError("threshold must be in min max format numbers.")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_gaussian_blur(method):
+    """Wrapper method to check the parameters of GaussianBlur."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [kernel_size, sigma], _ = parse_user_args(method, *args, **kwargs)
+
+        type_check(kernel_size, (int, list, tuple), "kernel_size")
+        if isinstance(kernel_size, int):
+            check_value(kernel_size, (1, FLOAT_MAX_INTEGER), "kernel_size")
+            check_odd(kernel_size, "kernel_size")
+        elif isinstance(kernel_size, (list, tuple)) and len(kernel_size) == 2:
+            for index, value in enumerate(kernel_size):
+                type_check(value, (int,), "kernel_size[{}]".format(index))
+                check_value(value, (1, FLOAT_MAX_INTEGER), "kernel_size")
+                check_odd(value, "kernel_size[{}]".format(index))
+        else:
+            raise TypeError(
+                "Kernel size should be a single integer or a list/tuple (kernel_width, kernel_height) of length 2.")
+
+        if sigma is not None:
+            type_check(sigma, (numbers.Number, list, tuple), "sigma")
+            if isinstance(sigma, numbers.Number):
+                check_value(sigma, (0, FLOAT_MAX_INTEGER), "sigma")
+            elif isinstance(sigma, (list, tuple)) and len(sigma) == 2:
+                for index, value in enumerate(sigma):
+                    type_check(value, (numbers.Number,), "size[{}]".format(index))
+                    check_value(value, (0, FLOAT_MAX_INTEGER), "sigma")
+            else:
+                raise TypeError("Sigma should be a single number or a list/tuple of length 2 for width and height.")
 
         return method(self, *args, **kwargs)
 

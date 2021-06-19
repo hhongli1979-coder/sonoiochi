@@ -15,7 +15,7 @@
  */
 
 #include "src/runtime/kernel/arm/fp32_grad/bn_grad.h"
-#include <math.h>
+#include <cmath>
 #include <algorithm>
 #include <vector>
 #include <string>
@@ -26,19 +26,23 @@
 #include "src/kernel_registry.h"
 #include "nnacl/fp32_grad/batch_norm.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_BatchNormGrad;
 
 namespace mindspore::kernel {
+namespace {
+constexpr int kWsMultiplier = 2;
+constexpr int kMaxTaskNum = 4;
+}  // namespace
+
 int BNGradCPUKernel::ReSize() {
   auto *input_x = in_tensors_.at(1);
   int channels = input_x->shape().at(kNHWC_C);
-  ws_size_ = 2 * channels;
+  ws_size_ = kWsMultiplier * channels;
   set_workspace_size(ws_size_ * sizeof(float));
   return RET_OK;
 }
@@ -85,7 +89,7 @@ int BNGradCPUKernel::Execute(int task_id) {
   count = (count < 0) ? 0 : count;
   switch (stage) {
     case 0: {
-      for (int job = task_id; job < 4; job += thread_num) {
+      for (int job = task_id; job < kMaxTaskNum; job += thread_num) {
         switch (job) {
           case 0:
             var2Invar(save_var, input_var->ElementsNum(), bn_param->epsilon_);
@@ -120,7 +124,7 @@ int BNGradCPUKernel::Execute(int task_id) {
   return RET_OK;
 }
 
-int BNGradRun(void *cdata, int task_id) {
+int BNGradRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   MS_ASSERT(cdata != nullptr);
   auto bn_kernel = reinterpret_cast<BNGradCPUKernel *>(cdata);
   auto error_code = bn_kernel->Execute(task_id);
@@ -133,10 +137,10 @@ int BNGradRun(void *cdata, int task_id) {
 
 int BNGradCPUKernel::Run() {
   stage_ = 0;
-  thread_num_ = context_->thread_num_;
+  thread_num_ = op_parameter_->thread_num_;
+  int error_code;
   if (thread_num_ == 1) {
-    int error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, BNGradRun,
-                                    this, thread_num_);
+    error_code = ParallelLaunch(this->context_, BNGradRun, this, thread_num_);
     if (error_code != RET_OK) {
       MS_LOG(ERROR) << "BN function error error_code[" << error_code << "]";
       return RET_ERROR;
@@ -145,8 +149,7 @@ int BNGradCPUKernel::Run() {
     const std::vector<int> threads = {thread_num_, 1, thread_num_};
     for (size_t stage = 0; stage < threads.size(); stage++) {
       stage_ = static_cast<int>(stage);
-      int error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, BNGradRun,
-                                      this, threads.at(stage));
+      error_code = ParallelLaunch(this->context_, BNGradRun, this, threads.at(stage));
       if (error_code != RET_OK) {
         MS_LOG(ERROR) << "BN function error error_code[" << error_code << "]";
         return RET_ERROR;
@@ -156,9 +159,9 @@ int BNGradCPUKernel::Run() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuBNGradFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                               const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
+kernel::InnerKernel *CpuBNGradFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                                const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_BatchNormGrad);
   auto *kernel =
@@ -166,13 +169,6 @@ kernel::LiteKernel *CpuBNGradFp32KernelCreator(const std::vector<lite::Tensor *>
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new BNGradCPUKernel fail!";
     free(opParameter);
-    return nullptr;
-  }
-  auto ret = kernel->Init();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    delete kernel;
     return nullptr;
   }
   return kernel;

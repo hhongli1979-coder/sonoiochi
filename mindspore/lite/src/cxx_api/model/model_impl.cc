@@ -24,7 +24,7 @@
 #include "include/lite_session.h"
 #include "include/context.h"
 #include "src/lite_model.h"
-#include "src/runtime/allocator.h"
+#include "src/runtime/inner_allocator.h"
 #include "src/common/string_util.h"
 #include "src/cxx_api/graph/graph_data.h"
 #include "src/cxx_api/tensor/tensor_impl.h"
@@ -88,17 +88,19 @@ Status ModelImpl::Build() {
     MS_LOG(ERROR) << "Invalid thread affinity.";
     return kLiteInputParamInvalid;
   }
-  lite::DeviceInfo cpu_info = {.cpu_device_info_ = {cpu_context->GetEnableFP16(), mode}};
+  lite::DeviceInfo cpu_info = {0};
+  cpu_info.cpu_device_info_ = {cpu_context->GetEnableFP16(), mode};
   model_context.device_list_.push_back({lite::DT_CPU, cpu_info});
   if (device_list.size() == 2) {
+    lite::DeviceInfo device_info = {0};
     if (device_list[1]->GetDeviceType() == kMaliGPU) {
       auto gpu_context = device_list[1]->Cast<MaliGPUDeviceInfo>();
-      lite::DeviceInfo gpu_info = {.gpu_device_info_ = {gpu_context->GetEnableFP16()}};
-      model_context.device_list_.push_back({lite::DT_GPU, gpu_info});
+      device_info.gpu_device_info_ = {gpu_context->GetEnableFP16()};
+      model_context.device_list_.push_back({lite::DT_GPU, device_info});
     } else if (device_list[1]->GetDeviceType() == kKirinNPU) {
       auto npu_context = device_list[1]->Cast<KirinNPUDeviceInfo>();
-      lite::DeviceInfo npu_info = {.npu_device_info_ = {npu_context->GetFrequency()}};
-      model_context.device_list_.push_back({lite::DT_NPU, npu_info});
+      device_info.npu_device_info_ = {npu_context->GetFrequency()};
+      model_context.device_list_.push_back({lite::DT_NPU, device_info});
     } else {
       MS_LOG(ERROR) << "Invalid device.";
       return kLiteInputParamInvalid;
@@ -127,6 +129,10 @@ static void ResetTensorData(std::vector<void *> old_data, std::vector<tensor::MS
 }
 
 Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) {
+  if (outputs == nullptr) {
+    MS_LOG(ERROR) << "outputs is nullptr.";
+    return kLiteError;
+  }
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Run graph failed.";
     return kLiteError;

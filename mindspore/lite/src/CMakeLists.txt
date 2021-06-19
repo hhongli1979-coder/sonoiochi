@@ -14,16 +14,24 @@ if(PLATFORM_ARM32 OR PLATFORM_ARM64)
         -fdata-sections -ffast-math -fno-rtti -fno-exceptions")
         set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}  -fomit-frame-pointer -fstrict-aliasing -ffunction-sections \
         -fdata-sections -ffast-math -fno-rtti -fno-exceptions")
+        if(TARGET_HIMIX200)
+            string(REPLACE "-fno-rtti " "" CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
+        endif()
     endif()
     if("${CMAKE_BUILD_TYPE}" STREQUAL "Release" AND APPLE)
         set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fstrict-aliasing -ffunction-sections \
-        -fdata-sections -ffast-math -fno-rtti -fno-exceptions -Wno-shorten-64-to-32")
+        -fdata-sections -ffast-math -fno-rtti -fno-exceptions -Wno-shorten-64-to-32 \
+        -fno-aligned-allocation -DTARGET_OS_OSX")
         set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fstrict-aliasing -ffunction-sections \
-        -fdata-sections -ffast-math -fno-rtti -fno-exceptions -Wno-shorten-64-to-32")
+        -fdata-sections -ffast-math -fno-rtti -fno-exceptions -Wno-shorten-64-to-32 \
+        -fno-aligned-allocation -DTARGET_OS_OSX")
     endif()
 endif()
 
-set(API_SRC
+if(TARGET_HIMIX200)
+    set(API_SRC)
+else()
+    set(API_SRC
         ${CORE_DIR}/utils/status.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/cell.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/serialization.cc
@@ -33,7 +41,8 @@ set(API_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/model/model_impl.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/graph/graph.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/tensor/tensor_impl.cc
-)
+        )
+endif()
 
 if(SUPPORT_NPU)
     include_directories(${DDK_PATH})
@@ -44,14 +53,15 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/common/file_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/graph_util.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/common/dynamic_library_loader.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/log_adapter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/string_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/prim_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/tensor_util.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/common/loader_util.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/allocator.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/runtime_api.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/thread_pool.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/common/dynamic_library_loader.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/delegate/delegate.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/common/quant_utils.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/inner_allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/infer_manager.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/tensor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/ms_tensor.cc
@@ -60,9 +70,7 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/inner_context.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_model.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel_registry.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/register_kernel.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/kernel_interface.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/kernel_interface_registry.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/inner_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_kernel_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/sub_graph_kernel.cc
@@ -72,9 +80,13 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/errorcode.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/weight_decoder.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/huffman_decode.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/cpu_info.cc
         )
 
-if(SUPPORT_GPU STREQUAL opencl)
+file(GLOB KERNEL_REG_SRC ${CMAKE_CURRENT_SOURCE_DIR}/registry/*.cc)
+set(LITE_SRC ${LITE_SRC} ${KERNEL_REG_SRC})
+
+if(MSLITE_GPU_BACKEND STREQUAL opencl)
     file(GLOB_RECURSE OPENCL_RUNTIME_SRC
             ${CMAKE_CURRENT_SOURCE_DIR}/runtime/gpu/opencl/*.cc
             )
@@ -84,7 +96,7 @@ if(SUPPORT_GPU STREQUAL opencl)
             )
 endif()
 
-if(SUPPORT_GPU STREQUAL vulkan)
+if(MSLITE_GPU_BACKEND STREQUAL vulkan)
     file(GLOB VULKAN_RUNTIME_SRC
             ${CMAKE_CURRENT_SOURCE_DIR}/runtime/gpu/*.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/runtime/gpu/vulkan/*.cc
@@ -95,7 +107,7 @@ if(SUPPORT_GPU STREQUAL vulkan)
             )
 endif()
 
-if(SUPPORT_GPU STREQUAL cuda)
+if(MSLITE_GPU_BACKEND STREQUAL cuda)
     file(GLOB CUDA_RUNTIME_SRC
             ${CMAKE_CURRENT_SOURCE_DIR}/runtime/gpu/*.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/runtime/gpu/cuda/*.cc
@@ -105,31 +117,25 @@ if(SUPPORT_GPU STREQUAL cuda)
             ${CUDA_RUNTIME_SRC}
             )
 endif()
-if(SUPPORT_TRAIN)
-    set(ANF_SRC
-            ${ANF_SRC}
+set(TRAIN_SRC
+        ${CMAKE_CURRENT_SOURCE_DIR}/train/train_populate_parameter.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/train/train_session.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/train/transfer_session.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/train/train_loop.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/train/train_utils.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/train/loss_monitor.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/train/lr_scheduler.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/train/accuracy_metrics.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/train/accuracy_monitor.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/train/classification_train_accuracy_monitor.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/train/train_export.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../tools/common/storage.cc
+        )
+if(ENABLE_V0)
+    set(TRAIN_SRC
+            ${TRAIN_SRC}
+            ${CMAKE_CURRENT_SOURCE_DIR}/train/train_populate_parameter_v0.cc
             )
-    set(PASS_SRC)
-    set(LITE_SRC
-            ${LITE_SRC}
-            ${ANF_SRC}
-            ${CMAKE_CURRENT_SOURCE_DIR}/train/train_populate_parameter.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/train/train_session.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/train/transfer_session.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/train/train_loop.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/train/train_utils.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/train/loss_monitor.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/train/lr_scheduler.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/train/accuracy_metrics.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/train/accuracy_monitor.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/train/classification_train_accuracy_monitor.cc
-            )
-    if(ENABLE_V0)
-      set(LITE_SRC
-              ${LITE_SRC}
-              ${CMAKE_CURRENT_SOURCE_DIR}/train/train_populate_parameter_v0.cc
-              )
-    endif()
 endif()
 
 if(ENABLE_MINDRT)
@@ -139,17 +145,50 @@ if(ENABLE_MINDRT)
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_mindrt.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/mindrt_executor.cc
         )
+elseif(TARGET_HIMIX200)
+    include_directories(${CORE_DIR}/mindrt)
+    include_directories(${CORE_DIR}/mindrt/include)
+    include_directories(${CORE_DIR}/mindrt/src)
+    set(LITE_SRC
+        ${LITE_SRC}
+        ${CORE_DIR}/mindrt/src/thread/core_affinity.cc
+        ${CORE_DIR}/mindrt/src/thread/actor_threadpool.cc
+        ${CORE_DIR}/mindrt/src/thread/threadpool.cc
+        )
 endif()
 
 add_subdirectory(ops)
 add_subdirectory(runtime/kernel/arm)
 
-add_library(mindspore-lite SHARED ${LITE_SRC})
-add_dependencies(mindspore-lite fbs_src)
+add_library(lite_src_mid OBJECT ${LITE_SRC})
+add_dependencies(lite_src_mid fbs_src)
+
+add_library(mindspore-lite SHARED $<TARGET_OBJECTS:lite_src_mid>)
 set_target_properties(mindspore-lite PROPERTIES CLEAN_DIRECT_OUTPUT 1)
 
-add_library(mindspore-lite_static STATIC ${LITE_SRC})
-add_dependencies(mindspore-lite_static fbs_src)
+if(DEFINED ARCHS)
+    set(MINDSPORE_LITE_PUB_HDRS
+            ${CMAKE_CURRENT_SOURCE_DIR}/../include/context.h
+            ${CMAKE_CURRENT_SOURCE_DIR}/../include/errorcode.h
+            ${CMAKE_CURRENT_SOURCE_DIR}/../include/lite_session.h
+            ${CMAKE_CURRENT_SOURCE_DIR}/../include/lite_types.h
+            ${CMAKE_CURRENT_SOURCE_DIR}/../include/lite_utils.h
+            ${CMAKE_CURRENT_SOURCE_DIR}/../include/model.h
+            ${CMAKE_CURRENT_SOURCE_DIR}/../include/ms_tensor.h
+            ${CMAKE_CURRENT_SOURCE_DIR}/../include/version.h
+            )
+    set(MINDSPORE_LITE_PUB_HDRS_IR_HDRS
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/type_id.h
+            )
+    add_library(mindspore-lite_static STATIC
+            ${LITE_SRC}
+            ${MINDSPORE_LITE_PUB_HDRS}
+            ${MINDSPORE_LITE_PUB_HDRS_IR_HDRS}
+            )
+    add_dependencies(mindspore-lite_static fbs_inner_src)
+else()
+    add_library(mindspore-lite_static STATIC $<TARGET_OBJECTS:lite_src_mid>)
+endif()
 set_target_properties(mindspore-lite_static PROPERTIES OUTPUT_NAME "mindspore-lite")
 set_target_properties(mindspore-lite_static PROPERTIES CLEAN_DIRECT_OUTPUT 1)
 
@@ -160,29 +199,24 @@ if(ENABLE_MINDRT)
     target_link_libraries(mindspore-lite_static mindrt_mid)
 endif()
 
-if(SUPPORT_GPU STREQUAL opencl)
+if(MSLITE_GPU_BACKEND STREQUAL opencl)
     add_subdirectory(runtime/kernel/opencl)
-    target_link_libraries(mindspore-lite cpu_kernel_mid opencl_kernel_mid
-                          -Wl,--whole-archive nnacl -Wl,--no-whole-archive cpu_ops_mid)
-    target_link_libraries(mindspore-lite_static cpu_kernel_mid opencl_kernel_mid
-                          -Wl,--whole-archive nnacl_mid -Wl,--no-whole-archive cpu_ops_mid)
-elseif(SUPPORT_GPU STREQUAL cuda)
-        add_subdirectory(runtime/kernel/cuda)
-        target_link_libraries(mindspore-lite cpu_kernel_mid cuda_kernel_mid
-                              -Wl,--whole-archive nnacl -Wl,--no-whole-archive cpu_ops_mid)
-        target_link_libraries(mindspore-lite_static cpu_kernel_mid cuda_kernel_mid
-                              -Wl,--whole-archive nnacl_mid -Wl,--no-whole-archive cpu_ops_mid)
+    target_link_libraries(mindspore-lite cpu_kernel_mid opencl_kernel_mid nnacl_mid cpu_ops_mid)
+    target_link_libraries(mindspore-lite_static cpu_kernel_mid opencl_kernel_mid nnacl_mid cpu_ops_mid)
+elseif(MSLITE_GPU_BACKEND STREQUAL cuda)
+    add_subdirectory(runtime/kernel/cuda)
+    target_link_libraries(mindspore-lite cpu_kernel_mid cuda_kernel_mid nnacl_mid cpu_ops_mid)
+    target_link_libraries(mindspore-lite_static cpu_kernel_mid cuda_kernel_mid nnacl_mid cpu_ops_mid)
 else()
-    target_link_libraries(mindspore-lite cpu_kernel_mid -Wl,--whole-archive nnacl -Wl,--no-whole-archive cpu_ops_mid)
-    target_link_libraries(mindspore-lite_static cpu_kernel_mid -Wl,--whole-archive nnacl_mid -Wl,--no-whole-archive
-                          cpu_ops_mid)
+    target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid)
+    target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid)
 endif()
 if(SUPPORT_NPU)
     add_subdirectory(runtime/agent/npu)
     target_link_libraries(mindspore-lite npu_kernel_mid)
     target_link_libraries(mindspore-lite_static npu_kernel_mid)
 endif()
-if(PLATFORM_ARM32 OR PLATFORM_ARM64)
+if(PLATFORM_ARM32 OR PLATFORM_ARM64 AND NOT TARGET_HIMIX200)
     target_link_libraries(mindspore-lite log)
     target_link_libraries(mindspore-lite_static log)
 endif()
@@ -190,23 +224,28 @@ if(BUILD_MINDDATA STREQUAL "lite")
     target_link_libraries(mindspore-lite minddata_eager_mid minddata-lite)
     target_link_libraries(mindspore-lite_static minddata_eager_mid)
 endif()
+
 if(SUPPORT_TRAIN)
-    target_link_libraries(mindspore-lite minddata-lite)
+  add_library(mindspore-lite-train SHARED ${TRAIN_SRC})
+  set_target_properties(mindspore-lite-train PROPERTIES OUTPUT_NAME "mindspore-lite-train")
+  add_dependencies(mindspore-lite-train fbs_src fbs_inner_src)
+  set_target_properties(mindspore-lite-train PROPERTIES CLEAN_DIRECT_OUTPUT 1)
+  target_link_libraries(mindspore-lite-train minddata-lite mindspore-lite)
+
+  add_library(mindspore-lite-train_static STATIC ${TRAIN_SRC})
+  set_target_properties(mindspore-lite-train_static PROPERTIES OUTPUT_NAME "mindspore-lite-train")
+  add_dependencies(mindspore-lite-train_static fbs_inner_src)
+  set_target_properties(mindspore-lite-train_static PROPERTIES CLEAN_DIRECT_OUTPUT 1)
+  target_link_libraries(mindspore-lite-train_static minddata-lite mindspore-lite)
 endif()
 
-
-if(NOT APPLE AND PLATFORM_ARM)
+if(NOT APPLE AND PLATFORM_ARM AND NOT TARGET_HIMIX200)
     set(NDK_STRIP
-            "${ANDROID_NDK}/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64/aarch64-linux-android/bin/strip")
+        "${ANDROID_NDK}/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64/aarch64-linux-android/bin/strip")
 endif()
 
-if(NOT APPLE AND "${CMAKE_BUILD_TYPE}" STREQUAL "Release" AND PLATFORM_ARM)
-    add_custom_command(TARGET mindspore-lite POST_BUILD COMMAND ${NDK_STRIP}
-            ${CMAKE_BINARY_DIR}/src/libmindspore-lite*.so)
-endif()
-
-if("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
-    if(NOT APPLE AND PLATFORM_ARM)
+if(NOT APPLE AND "${CMAKE_BUILD_TYPE}" STREQUAL "Release")
+    if(PLATFORM_ARM)
         add_custom_command(TARGET mindspore-lite POST_BUILD COMMAND ${NDK_STRIP}
                 ${CMAKE_BINARY_DIR}/src/libmindspore-lite*.so)
     elseif(NOT WIN32)
@@ -227,63 +266,27 @@ if(PLATFORM_ARM)
 endif()
 
 if(DEFINED ARCHS)
-    set(MINDSPORE_LITE_PUB_HDRS
-            ${CMAKE_CURRENT_SOURCE_DIR}/../include/context.h
-            ${CMAKE_CURRENT_SOURCE_DIR}/../include/errorcode.h
-            ${CMAKE_CURRENT_SOURCE_DIR}/../include/lite_session.h
-            ${CMAKE_CURRENT_SOURCE_DIR}/../include/lite_types.h
-            ${CMAKE_CURRENT_SOURCE_DIR}/../include/lite_utils.h
-            ${CMAKE_CURRENT_SOURCE_DIR}/../include/model.h
-            ${CMAKE_CURRENT_SOURCE_DIR}/../include/ms_tensor.h
-            ${CMAKE_CURRENT_SOURCE_DIR}/../include/version.h
-            )
-    set(MINDSPORE_LITE_PUB_HDRS_IR_HDRS
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/type_id.h
-            )
-    add_library(mindspore_lite STATIC
-            ${LITE_SRC}
-            ${MINDSPORE_LITE_PUB_HDRS}
-            ${MINDSPORE_LITE_PUB_HDRS_IR_HDRS}
-            )
-    add_dependencies(mindspore_lite fbs_src)
-    set_target_properties(mindspore_lite PROPERTIES OUTPUT_NAME "mindspore_lite")
-    set_target_properties(mindspore_lite PROPERTIES CLEAN_DIRECT_OUTPUT 1)
-    target_link_libraries(mindspore_lite cpu_kernel_mid nnacl_mid cpu_ops_mid)
-    target_link_libraries(mindspore_lite log)
-
-    if(ENABLE_MINDRT)
-        target_link_libraries(mindspore_lite mindrt_mid)
-    endif()
-
-    if(PLATFORM_ARM)
-        if(PLATFORM_ARM64)
-            target_link_libraries(mindspore_lite cpu_opt_kernel_mid nnacl_optimize_mid)
-        endif()
-        if(ENABLE_FP16)
-            target_link_libraries(mindspore_lite cpu_fp16_kernel_mid nnacl_fp16_mid)
-        endif()
-    endif()
-    set_target_properties(mindspore_lite PROPERTIES FRAMEWORK TRUE)
-    set_target_properties(mindspore_lite PROPERTIES
-            OUTPUT_NAME "mindspore_lite"
+    set_target_properties(mindspore-lite_static PROPERTIES FRAMEWORK TRUE)
+    set_target_properties(mindspore-lite_static PROPERTIES
+            OUTPUT_NAME "mindspore-lite"
             FRAMEWORK_VERSION C
             XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY "iPhone Developer"
             XCODE_ATTRIBUTE_INSTALL_PAYH "@rpath"
             )
     FOREACH(HDR ${MINDSPORE_LITE_PUB_HDRS})
-        SET_SOURCE_FILES_PROPERTIES(${HDR} PROPERTIES MACOSX_PACKAGE_LOCATION Headers/)
+        SET_SOURCE_FILES_PROPERTIES(${HDR} PROPERTIES MACOSX_PACKAGE_LOCATION Headers/include/)
     ENDFOREACH()
     FOREACH(HDR ${MINDSPORE_LITE_PUB_HDRS_IR_HDRS})
-        SET_SOURCE_FILES_PROPERTIES(${HDR} PROPERTIES MACOSX_PACKAGE_LOCATION Headers/ir/dtype/)
+        SET_SOURCE_FILES_PROPERTIES(${HDR} PROPERTIES MACOSX_PACKAGE_LOCATION Headers/include/ir/dtype/)
     ENDFOREACH()
-    target_link_libraries(mindspore_lite)
+    target_link_libraries(mindspore-lite_static)
 endif()
 
 if(NOT WIN32)
     target_link_libraries(mindspore-lite dl)
 endif()
 
-if(SUPPORT_TRAIN)
-    set_target_properties(mindspore-lite PROPERTIES OUTPUT_NAME "mindspore-lite-train")
-    set_target_properties(mindspore-lite_static PROPERTIES OUTPUT_NAME "mindspore-lite-train")
+if(ENABLE_MODEL_OBF)
+    target_link_libraries(mindspore-lite ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
+    target_link_libraries(mindspore-lite_static ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
 endif()

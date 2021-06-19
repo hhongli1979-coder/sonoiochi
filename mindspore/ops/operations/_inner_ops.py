@@ -21,7 +21,7 @@ from ..._checkparam import Rel
 from ..._checkparam import Validator as validator
 from ... import context
 from ...common import dtype as mstype
-from ..primitive import PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register
+from ..primitive import PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register, Primitive
 from ..operations.math_ops import _infer_shape_reduce
 from ...communication.management import GlobalComm
 from .. import signature as sig
@@ -60,14 +60,14 @@ class ExtractImagePatches(PrimitiveWithInfer):
         """init"""
 
         def _check_tuple_or_list(arg_name, arg_val, prim_name):
-            validator.check_value_type(f"{arg_name}s", ksizes, [tuple, list], self.name)
+            validator.check_value_type(f"{arg_name}s", arg_val, [tuple, list], self.name)
             if len(arg_val) != 4 or arg_val[0] != 1 or arg_val[1] != 1:
                 raise ValueError(f"For \'{prim_name}\' the format of {arg_name}s should be [1, {arg_name}_row, "
                                  f"{arg_name}_col, 1], but got {arg_val}.")
             if not isinstance(arg_val[2], int) or not isinstance(arg_val[3], int) or arg_val[2] < 1 or arg_val[3] < 1:
-                raise ValueError(f"For '{prim_name}' the {arg_name}_row and {arg_name}_col in {arg_name}s should be an "
-                                 f"positive integer number, but got {arg_name}_row is {arg_val[2]}, {arg_name}_col "
-                                 f"is {arg_val[3]}")
+                raise ValueError(f"For '{prim_name}' the {arg_name}_row and {arg_name}_col in {arg_name}s should be "
+                                 f"an positive integer number, but got {arg_name}_row is {arg_val[2]}, "
+                                 f"{arg_name}_col is {arg_val[3]}")
 
         _check_tuple_or_list("ksize", ksizes, self.name)
         _check_tuple_or_list("stride", strides, self.name)
@@ -78,13 +78,14 @@ class ExtractImagePatches(PrimitiveWithInfer):
 
     def infer_shape(self, input_x):
         """infer shape"""
+        if len(input_x) != 4:
+            raise ValueError("The `input_x` should be a 4-D tensor, "
+                             f"but got a {len(input_x)}-D tensor whose shape is {input_x}")
+
         in_batch, in_depth, in_row, in_col = input_x
         _, _, ksize_row, ksize_col = self.ksizes
         _, _, stride_row, stride_col = self.strides
         _, _, rate_row, rate_col = self.rates
-        if len(input_x) != 4:
-            raise ValueError("The `input_x` should be a 4-D tensor, "
-                             f"but got a {len(input_x)}-D tensor whose shape is {input_x}")
 
         out_batch = in_batch
         out_depth = ksize_row * ksize_col * in_depth
@@ -99,6 +100,11 @@ class ExtractImagePatches(PrimitiveWithInfer):
             out_col = (in_col - 1) // stride_col + 1
 
         out_shape = [out_batch, out_depth, out_row, out_col]
+        # avoiding empty outputs
+        validator.check("out_batch", out_batch, "", 0, Rel.GT, self.name)
+        validator.check("out_depth", out_depth, "", 0, Rel.GT, self.name)
+        validator.check("out_row", out_row, "", 0, Rel.GT, self.name)
+        validator.check("out_col", out_col, "", 0, Rel.GT, self.name)
         return out_shape
 
     def infer_dtype(self, input_x):
@@ -119,7 +125,7 @@ class Range(PrimitiveWithInfer):
         start (float): If `limit` is `None`, the value acts as limit in the range and first entry
             defaults to `0`. Otherwise, it acts as first entry in the range.
         limit (float): Acts as upper limit of sequence. If `None`, defaults to the value of `start`
-            while set the first entry of the range to `0`. It can not be equal to `start`.
+            while set the first entry of the range to `0`. It can not be equal to `start`. Default: None.
         delta (float): Increment of the range. It can not be equal to zero. Default: 1.0.
 
     Inputs:
@@ -129,9 +135,9 @@ class Range(PrimitiveWithInfer):
         Tensor, has the same shape and dtype as `input_x`.
 
     Examples:
-        >>> range = ops.Range(1.0, 8.0, 2.0)
+        >>> range_op = ops.Range(1.0, 8.0, 2.0)
         >>> x = Tensor(np.array([1, 2, 3, 2]), mindspore.int32)
-        >>> output = range(x)
+        >>> output = range_op(x)
         >>> print(output)
         [3, 5, 7, 5]
     """
@@ -412,7 +418,7 @@ class Send(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, sr_tag, dest_rank, group=GlobalComm.WORLD_COMM_GROUP):
+    def __init__(self, sr_tag, dest_rank, group=GlobalComm.WORLD_COMM_GROUP, group_back=GlobalComm.WORLD_COMM_GROUP):
         self.rank = dest_rank
         self.sr_tag = sr_tag
         self.group = group
@@ -422,7 +428,6 @@ class Send(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype):
-        self.add_prim_attr("dtype", x_dtype)
         return x_dtype
 
 
@@ -469,7 +474,8 @@ class Receive(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, sr_tag, src_rank, shape, dtype, group=GlobalComm.WORLD_COMM_GROUP):
+    def __init__(self, sr_tag, src_rank, shape, dtype, group=GlobalComm.WORLD_COMM_GROUP,
+                 group_back=GlobalComm.WORLD_COMM_GROUP):
         self.rank = src_rank
         self.tag = sr_tag
         self.shape = shape
@@ -683,6 +689,7 @@ class ErrorOnDynamicShapeInput(PrimitiveWithInfer):
         return input_shape
 
     def infer_type(self, input_dtype):
+        """Infer the dtype of input for ErrorOnDynamicShapeInput."""
         validator.check_subclass("input_dtype", input_dtype, mstype.tensor, self.name)
         return input_dtype
 
@@ -900,7 +907,7 @@ class StackInit(PrimitiveWithInfer):
     at the top of the stack using `StackPop`. Finally, the stack should be destroyed with `StackDestroy`.
 
     Args:
-        index (int): The index of the stack.
+        index (int): The index of the stack. Default: 1.
 
     Supported Platforms:
         ``Ascend``
@@ -934,7 +941,7 @@ class StackPush(PrimitiveWithInfer):
     Please refer to the usage in source code of `StackInit`.
 
     Args:
-        index (int): The index of the stack.
+        index (int): The index of the stack. Default: 1.
 
     Inputs:
         - **input** (Tensor) - A tensor to be pushed onto the stack.
@@ -960,9 +967,9 @@ class StackPop(PrimitiveWithInfer):
      Please refer to the usage in source code of `StackInit`.
 
     Args:
-        index (int): The index of the stack.
-        shape (tuple): The shape of the tensor at the top of the stack.
-        dtype (mindspore.dtype): The type of the tensor at the top of the stack.
+        index (int): The index of the stack. Default: 1.
+        shape (tuple): The shape of the tensor at the top of the stack. Default: (1,).
+        dtype (mindspore.dtype): The type of the tensor at the top of the stack. Default: mindspore.float32.
 
     Outputs:
         - **output** (Tensor) - The tensor at the top of the stack.
@@ -1004,7 +1011,7 @@ class StackDestroy(PrimitiveWithInfer):
      Please refer to the usage in source code of `StackInit`.
 
     Args:
-        index (int): The index of the stack.
+        index (int): The index of the stack. Default: 1.
 
     Supported Platforms:
         ``Ascend``
@@ -1016,3 +1023,134 @@ class StackDestroy(PrimitiveWithInfer):
     def __init__(self, index=1):
         """StackDestroy"""
         validator.check_value_type("index", index, [int], self.name)
+
+
+class DynamicStitch(PrimitiveWithCheck):
+    r"""
+    Interleave the values from the data tensors into a single tensor.
+
+    Inputs:
+        - **indices** (Union[tuple, list]) - A Tuple or list of Tensor objects with the same shape and type.
+        - **data** (Union[tuple, list]) - A Tuple or list of Tensor objects with the same shape and type.
+
+    Outputs:
+        Tensor. A stacked Tensor with the same type as `data`.
+
+    Raises:
+        TypeError: If the data types of elements in `data` or `indices` are not the same.
+        ValueError: If the length of `data` or `indices` is not greater than 1.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> x1 = Tensor([6], mstype.int32)
+        >>> x2 = Tensor(np.array([4, 1]), mstype.int32)
+        >>> x3 = Tensor(np.array([[5, 2], [0, 3]]), mstype.int32)
+        >>> y1 = Tensor(np.array([[6, 1]]), mstype.int32)
+        >>> y2 = Tensor(np.array([[41, 42], [11, 12]]), mstype.int32)
+        >>> y3 = Tensor(np.array([[[51, 52], [21, 22]], [[1, 2], [31, 32]]]), mstype.int32)
+        >>> stitch = ops.DynamicStitch()
+        >>> output = stitch([x1, x2, x3], [y1, y2, y3])
+        >>> print(output)
+        [[ 1  2]
+         [11 12]
+         [21 22]
+         [31 32]
+         [41 42]
+         [51 52]
+         [61 62]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize DynamicStitch"""
+
+    def check_shape(self, indices_shape, data_shape):
+        validator.check_value_type("shape of indices", indices_shape, [tuple, list], self.name)
+        validator.check_int(len(indices_shape), 1, Rel.GE, "len of indices_shape", self.name)
+        indices_dim0 = len(indices_shape[0])
+        indices_num = len(indices_shape)
+
+        validator.check_value_type("shape of data", data_shape, [tuple, list], self.name)
+        validator.check_int(len(data_shape), 1, Rel.GE, "len of data_shape", self.name)
+        data_dim0 = len(data_shape[0])
+        data_num = len(indices_shape)
+
+        validator.check("size of indices", indices_num, 'size of data', data_num, Rel.EQ, self.name)
+
+        # shape of `data` must start with shape of `indices`
+        for i in range(0, indices_num):
+            indices_dim = len(indices_shape[i])
+            data_dim = len(data_shape[i])
+            validator.check(f"dim of indices[{i}]", indices_dim, f"dim of data[{i}]", data_dim, Rel.LE, self.name)
+            if data_shape[i][:indices_dim] != data_shape[i][:indices_dim]:
+                raise ValueError(f"data[{i}].shape: {data_shape} does not start with indices[{i}].shape: {data_shape}")
+
+        # the last-(data_dim0-indices_dim0)-dim of data shape must end with same shape.
+        base_extra = data_dim0 - indices_dim0
+        for i in range(0, data_num):
+            indices_dim = len(indices_shape[i])
+            data_dim = len(data_shape[i])
+            extra = data_dim - indices_dim
+            validator.check(f"extra dim of data[{i}]", extra,
+                            f"extra dim of data[0]", base_extra, Rel.EQ, self.name)
+            validator.check(f"data[0].shape[{indices_dim0}:]", data_shape[0][indices_dim0:],
+                            f"data[{i}].shape[{len(indices_shape[i])}:]",
+                            data_shape[i][indices_dim:], Rel.EQ, self.name)
+
+        out_shape = [-1] + data_shape[0][indices_dim0:]
+        return out_shape
+
+    def check_dtype(self, indices_type, data_type):
+        validator.check_subclass("indices[0]", indices_type[0], mstype.tensor, self.name)
+        validator.check_subclass("data[0]", data_type[0], mstype.tensor, self.name)
+        indices_num = len(indices_type)
+        for i in range(0, indices_num):
+            validator.check_tensor_dtype_valid(f'indices[{i}]', indices_type[i], mstype.int32, self.name)
+            validator.check_tensor_dtype_valid(f'data[{i}]', data_type[i],
+                                               mstype.number_type + (mstype.bool_,), self.name)
+            validator.check(f"type of data[{i}]", data_type[i], f"type of data[0]", data_type[0], Rel.EQ, self.name)
+        return data_type[0]
+
+
+class DynamicBroadcastGradientArgs(Primitive):
+    """
+    Broadcast the two input shapes, return the dimensions that each need to be broadcast.
+
+    Input shape `s0` and shape `s1` can be broadcast to a common shape if for each dimension pair they are either equal
+    or input is one or the target dimension is -1. In case of -1 in target shape, it will be replaced by the input
+    shape's value in that dimension.
+
+    Inputs:
+        - **s0** (Tensor) - A `1-D` tensor. The data type should be one of the following types: int32, int64,
+          uint32, uint64.
+        - **s1** (Tensor) - A `1-D` tensor with the same type as `s0`.
+
+    Outputs:
+        Tuple(Tensor), tuple of 2 tensors, r0 and r1. The first one is the index tensor and the other one is the mask
+        tensor.
+
+        - **r0** (Tensor) - The output shape is 1-D with the same type as s0.
+        - **r1** (Tensor) - The output shape is 1-D with the same type as s0.
+
+    Raises:
+        ValueError: if the `s0` and `s1` are incompatible, or if a - 1 in the target shape is in an invalid
+                    location.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> shape0 = (4, 2, 1)
+        >>> shape1 = (2, 7)
+        >>> from mindspore.ops.operations import _inner_ops
+        >>> args = _inner_ops.DynamicBroadcastGradientArgs()
+        >>> r0, r1 = args(Tensor(shape0), Tensor(shape1))
+        >>> print(r0, r1)
+        [2], [0]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Init BroadcastGradientArgs"""

@@ -28,14 +28,14 @@ from ..nn.layer.basic import triu as nn_triu
 from .._c_expression import Tensor as Tensor_
 
 from .utils import _check_input_for_asarray, _deep_list, _deep_tensor_to_nparray, \
-    _broadcast_to_shape, _check_input_tensor, _convert_64_to_32, _get_dtype_from_scalar, \
+    _check_input_tensor, _convert_64_to_32, _get_dtype_from_scalar, \
     _expand, _to_tensor, _slice_along_axis, _callable
-from .utils_const import _raise_value_error, _empty, _check_axis_valid, _max, _min, \
+from .utils_const import _raise_value_error, _empty, _max, _min, \
     _check_same_type, _is_shape_empty, _check_shape, _check_dtype, _tile_size, _abs, \
     _raise_type_error, _expanded_shape, _check_is_float, _iota, _type_convert, \
     _canonicalize_axis, _list_comprehensions, _ceil, _tuple_slice, _raise_unimplemented_error, \
     _tuple_setitem
-from .array_ops import transpose, ravel, concatenate, broadcast_arrays, reshape, broadcast_to, flip, \
+from .array_ops import ravel, concatenate, broadcast_arrays, reshape, broadcast_to, flip, \
     apply_along_axis, where
 from .dtypes import nan, pi
 
@@ -83,7 +83,10 @@ def array(obj, dtype=None, copy=True, ndmin=0):
         [1 2 3]
     """
     res = asarray(obj, dtype)
+
     if ndmin > res.ndim:
+        if res.size == 0:
+            _raise_value_error("Empty tensor cannot be expanded beyond the current dimension.")
         res = _expand(res, ndmin)
 
     if copy:
@@ -216,8 +219,7 @@ def asfarray(a, dtype=mstype.float32):
         return asarray(a)
 
     dtype = _check_dtype(dtype)
-    # pylint: disable=consider-using-in
-    if dtype != mstype.float16 and dtype != mstype.float32 and dtype != mstype.float64:
+    if dtype not in (mstype.float16, mstype.float32, mstype.float64):
         dtype = mstype.float32
 
     if isinstance(a, Tensor):
@@ -251,18 +253,8 @@ def copy_(a):
         [[1. 1.]
          [1. 1.]]
     """
-    if not isinstance(a, Tensor):
-        a = asarray_const(a)
-    # The current implementation registers a new memory location for copied tensor by
-    # doing some reduandent operations.
-    origin_dtype = a.dtype
-    if origin_dtype == mstype.bool_:
-        return F.logical_not(F.logical_not(a))
-    if origin_dtype != mstype.float64:
-        a = a.astype("float32")
-    a = a / ones_like(a)
-    a = a.astype(origin_dtype)
-    return a
+    a = asarray(a)
+    return a.copy()
 
 
 def ones(shape, dtype=mstype.float32):
@@ -443,7 +435,7 @@ def arange(start, stop=None, step=None, dtype=None):
     return out.astype(dtype)
 
 
-def _type_checking_for_xspace(start, stop, num, endpoint, dtype, axis):
+def _type_checking_for_xspace(start, stop, num, endpoint, dtype):
     """utility parameter checking function for linspace, logspace, geomspace."""
     if not isinstance(start, ARRAY_TYPES):
         _raise_type_error("start should be int, float, bool, list, tuple, Tensor, but got", start)
@@ -462,8 +454,18 @@ def _type_checking_for_xspace(start, stop, num, endpoint, dtype, axis):
     else:
         dtype = mstype.float32
     start, stop = broadcast_arrays(start, stop)
-    axis = _canonicalize_axis(axis, start.ndim+1)
-    return start, stop, num, endpoint, dtype, axis
+    return start, stop, num, endpoint, dtype
+
+
+def _compute_shapes(start, axis, num, endpoint):
+    """Computes shapes for local variables for np.linspace"""
+    bounds_shape = start.shape
+    bounds_shape = _tuple_slice(bounds_shape, None, axis) + (1,) + _tuple_slice(bounds_shape, axis, None)
+    iota_shape = _list_comprehensions(start.ndim+1, 1, True)
+    iota_shape = _tuple_slice(iota_shape, None, axis) + (num,) + _tuple_slice(iota_shape, axis+1, None)
+    num_tensor = _type_convert(Tensor, num).astype(mstype.float32)
+    div = (num_tensor - 1) if endpoint else num_tensor
+    return bounds_shape, iota_shape, div
 
 
 def linspace(start, stop, num=50, endpoint=True, retstep=False, dtype=None, axis=0):
@@ -507,15 +509,11 @@ def linspace(start, stop, num=50, endpoint=True, retstep=False, dtype=None, axis
         [0. 1. 2. 3. 4. 5.]
     """
     # This implementation was inspired by jax.numpy.linspace and numpy.linspace
-    start, stop, num, endpoint, dtype, axis = _type_checking_for_xspace(start, stop, num, endpoint, dtype, axis)
+    start, stop, num, endpoint, dtype = _type_checking_for_xspace(start, stop, num, endpoint, dtype)
+    axis = _canonicalize_axis(axis, start.ndim+1)
     if not isinstance(retstep, bool):
         _raise_type_error("retstep should be an boolean, but got ", retstep)
-    bounds_shape = start.shape
-    bounds_shape = _tuple_slice(bounds_shape, None, axis) + (1,) + _tuple_slice(bounds_shape, axis, None)
-    iota_shape = _list_comprehensions(start.ndim+1, 1, True)
-    iota_shape = _tuple_slice(iota_shape, None, axis) + (num,) + _tuple_slice(iota_shape, axis+1, None)
-    num_tensor = _type_convert(Tensor, num).astype(mstype.float32)
-    div = (num_tensor - 1) if endpoint else num_tensor
+    bounds_shape, iota_shape, div = _compute_shapes(start, axis, num, endpoint)
     out = None
     delta = None
     if num > 1:
@@ -579,7 +577,8 @@ def logspace(start, stop, num=50, endpoint=True, base=10.0, dtype=None, axis=0):
         [ 1.  2.  4.  8. 16. 32.]
     """
     # This implementation was inspired by jax.numpy.linspace and numpy.linspace
-    start, stop, num, endpoint, dtype, axis = _type_checking_for_xspace(start, stop, num, endpoint, dtype, axis)
+    start, stop, num, endpoint, dtype = _type_checking_for_xspace(start, stop, num, endpoint, dtype)
+    axis = _canonicalize_axis(axis, start.ndim+1)
     if not isinstance(base, (int, float, bool)):
         _raise_type_error("base should be a number, but got ", base)
     linspace_res = linspace(start, stop, num, endpoint=endpoint, retstep=False, dtype=None, axis=axis)
@@ -627,7 +626,8 @@ def geomspace(start, stop, num=50, endpoint=True, dtype=None, axis=0):
         >>> print(output)
         [  1.   2.   4.   8.  16.  32.  64. 128.]
     """
-    start, stop, num, endpoint, dtype, axis = _type_checking_for_xspace(start, stop, num, endpoint, dtype, axis)
+    start, stop, num, endpoint, dtype = _type_checking_for_xspace(start, stop, num, endpoint, dtype)
+    axis = _canonicalize_axis(axis, start.ndim+1)
     root = num
     if endpoint:
         root -= 1
@@ -735,6 +735,7 @@ def identity(n, dtype=mstype.float32):
 
 @constexpr
 def empty_compile(dtype, shape):
+    """Returns an empty Tensor."""
     return Tensor_(dtype, shape)
 
 
@@ -1131,51 +1132,7 @@ def diagonal(a, offset=0, axis1=0, axis2=1):
         [[0 6]
         [1 7]]
     """
-    ndim = F.rank(a)
-    if ndim < 2:
-        return _raise_value_error('diagonal requires an array of at least two dimensions')
-    dtype = F.dtype(a)
-
-    if _is_shape_empty(F.shape(a)):
-        return _empty(dtype, (0,))
-
-    cast_type = dtype
-    if not _check_is_float(dtype):
-        # reduce_sum only supports float types
-        cast_type = mstype.float32
-        a = F.cast(a, cast_type)
-
-    axes = _check_axis_valid((axis1, axis2), ndim)
-    perm = ()
-    for i in range(ndim):
-        if i not in axes:
-            perm += (i,)
-    perm += axes
-    a = transpose(a, perm)
-
-    shape = F.shape(a)
-    n, m = shape[-2:]
-    e = eye(n, m, offset, cast_type)
-    e = _broadcast_to_shape(e, F.shape(a))
-
-    prod = F.tensor_mul(a, e)
-    res = F.reduce_sum(prod, -1)
-
-    begin = ()
-    for i in range(ndim-2):
-        begin += (0,)
-    last_dim_begin = _max(0, -offset)
-    begin += (last_dim_begin,)
-    size = F.shape(res)[:-1]
-    last_dim_end = _min(
-        shape[-2], _max(0, shape[-1] - offset)) - last_dim_begin
-    if last_dim_end <= 0:
-        return _empty(dtype, size + (0,))
-    size += (last_dim_end,)
-    res = F.tensor_slice(res, begin, size)
-    if not _check_same_type(cast_type, dtype):
-        res = F.cast(res, dtype)
-    return res
+    return a.diagonal(offset=offset, axis1=axis1, axis2=axis2)
 
 
 def trace(a, offset=0, axis1=0, axis2=1, dtype=None):
@@ -1231,27 +1188,12 @@ def trace(a, offset=0, axis1=0, axis2=1, dtype=None):
         >>> print(output)
         (2, 3)
     """
-    d = diagonal(a, offset, axis1=axis1, axis2=axis2)
-    shape = F.shape(d)
-    if dtype is None:
-        dtype = F.dtype(d)
-    if shape[-1] == 0:
-        return _empty(dtype, shape[:-1])
-
-    cast_type = dtype
-    if not _check_is_float(dtype):
-        # reduce sum only supports float types
-        cast_type = mstype.float32
-        d = F.cast(d, cast_type)
-    res = F.reduce_sum(d, -1)
-    if not _check_same_type(cast_type, dtype):
-        res = F.cast(res, dtype)
-    return res
+    return a.trace(offset=offset, axis1=axis1, axis2=axis2, dtype=dtype)
 
 
-def _index(i, size, Cartesian=True):
-    """If Cartesian=True, index 0 is swapped with index 1."""
-    if Cartesian:
+def _index(i, size, cartesian=True):
+    """If cartesian=True, index 0 is swapped with index 1."""
+    if cartesian:
         if i == 1:
             return 0
         if i == 0 and size >= 2:
@@ -1335,15 +1277,15 @@ def meshgrid(*xi, sparse=False, indexing='xy'):
             grids.append(ravel(x))
     ndim = len(grids)
 
-    Cartesian = indexing == 'xy'
+    cartesian = indexing == 'xy'
     shape_out = ()
     for i in range(len(grids)):
-        grid_index = _index(i, ndim, Cartesian=Cartesian)
+        grid_index = _index(i, ndim, cartesian=cartesian)
         shape_out += (F.shape(grids[grid_index])[0],)
 
     res = []
     for i, x in enumerate(grids):
-        grid_index = _index(i, ndim, Cartesian=Cartesian)
+        grid_index = _index(i, ndim, cartesian=cartesian)
         shape_expanded = _expanded_shape(ndim, shape_out[grid_index], grid_index)
         x = x.reshape(shape_expanded)
         if not sparse:
@@ -1352,11 +1294,11 @@ def meshgrid(*xi, sparse=False, indexing='xy'):
     return res
 
 
-class nd_grid:
+class NdGrid:
     """
     Construct a multi-dimensional "meshgrid".
 
-    ``grid = nd_grid()`` creates an instance which will return a mesh-grid
+    ``grid = NdGrid()`` creates an instance which will return a mesh-grid
     when indexed.
     If instantiated with an argument of ``sparse=True``, the mesh-grid is
     open (or not fleshed out) so that only one-dimension of each
@@ -1407,9 +1349,9 @@ class nd_grid:
         return res
 
 
-class mGridClass(nd_grid):
+class MGridClass(NdGrid):
     """
-    mgrid is an :class:`nd_grid` instance with ``sparse=False``.
+    mgrid is an :class:`NdGrid` instance with ``sparse=False``.
 
     The dimension and number of the output arrays are equal to the number
     of indexing dimensions. If the step length is not a complex number,
@@ -1452,12 +1394,12 @@ class mGridClass(nd_grid):
         [-1.  -0.5  0.   0.5  1. ]
     """
     def __init__(self):
-        super(mGridClass, self).__init__(sparse=False)
+        super(MGridClass, self).__init__(sparse=False)
 
 
-class oGridClass(nd_grid):
+class OGridClass(NdGrid):
     """
-    ogrid is an :class:`nd_grid` instance with ``sparse=True``.
+    ogrid is an :class:`NdGrid` instance with ``sparse=True``.
 
     The dimension and number of the output arrays are equal to the number
     of indexing dimensions. If the step length is not a complex number,
@@ -1494,13 +1436,13 @@ class oGridClass(nd_grid):
         [-1.  -0.5  0.   0.5  1. ]
     """
     def __init__(self):
-        super(oGridClass, self).__init__(sparse=True)
+        super(OGridClass, self).__init__(sparse=True)
 
 
-mgrid = mGridClass()
+mgrid = MGridClass()
 
 
-ogrid = oGridClass()
+ogrid = OGridClass()
 
 
 def diag(v, k=0):
@@ -1701,7 +1643,6 @@ def ix_(*args):
         [1]]), Tensor(shape=[1, 2], dtype=Int32, value=
         [[2, 4]]))
     """
-    # TODO boolean mask
     _check_input_tensor(*args)
     ndim = len(args)
     res = ()
@@ -1878,9 +1819,10 @@ def blackman(M):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> print(np.hamming(12))
-        [0.08000001 0.15302339 0.34890914 0.6054648  0.841236   0.9813669
-        0.9813668  0.8412359  0.6054647  0.34890908 0.15302327 0.08000001]
+        >>> print(np.blackman(12))
+        [-1.4901161e-08  3.2606430e-02  1.5990365e-01  4.1439798e-01
+        7.3604518e-01  9.6704674e-01  9.6704674e-01  7.3604518e-01
+        4.1439798e-01  1.5990365e-01  3.2606430e-02 -1.4901161e-08]
     """
     if not _check_window_size(M):
         return ones(_max(0, M))
@@ -2118,6 +2060,10 @@ def histogram_bin_edges(a, bins=10, range=None, weights=None): # pylint: disable
             not provided, `range` is simply ``(a.min(), a.max())``. Values outside
             the range are ignored. The first element of the range must be less than
             or equal to the second.
+        weights(Union[int, float, bool, list, tuple, Tensor], optional):  An array of weights,
+            of the same shape as `a`. Each value in `a` only contributes its associated weight
+            towards the bin count (instead of 1). This is currently not used by any of the bin
+            estimators, but may be in the future.
 
     Returns:
         Tensor, the edges to pass into `histogram`.
@@ -2134,6 +2080,11 @@ def histogram_bin_edges(a, bins=10, range=None, weights=None): # pylint: disable
         >>> print(np.histogram_bin_edges(arr, bins=2))
         [0.  2.5 5. ]
     """
+    a = _to_tensor(a)
+    if weights is not None:
+        weights = _to_tensor(weights)
+        if F.shape(a) != F.shape(weights):
+            _raise_value_error('weights should have the same shape as a')
     if isinstance(bins, (tuple, list, Tensor)):
         bins = _to_tensor(bins)
         if F.rank(bins) != 1:
@@ -2142,12 +2093,15 @@ def histogram_bin_edges(a, bins=10, range=None, weights=None): # pylint: disable
     if isinstance(bins, str):
         # linspace does not support Tensor for num
         _raise_unimplemented_error('string value for `bins` not implemented')
-    a = _to_tensor(a).ravel().astype(mstype.float32)
+    a = a.ravel().astype(mstype.float32)
     if range is None:
         start = F.reduce_min(a)
         end = F.reduce_max(a)
     else:
-        start, end = _to_tensor(*range)
+        start, end = range
+        if start > end:
+            _raise_value_error('max must be larger than min in range parameter')
+        start, end = _to_tensor(start, end)
     no_range = (end - start) == 0
     start = where(no_range, start - 0.5, start)
     end = where(no_range, end + 0.5, end)
@@ -2464,7 +2418,7 @@ def pad(arr, pad_width, mode="constant", stat_length=None, constant_values=0,
         end_values (Union[tuple, list, int], optional): Used in 'linear_ramp'.  The values
             used for the ending value of the linear_ramp and that will form the edge of
             the padded `arr`. :class:`((before_1, after_1), ... (before_N, after_N))`
-            unique end values for each axis. :class`((before, after),)` yields same before
+            unique end values for each axis. :class:`((before, after),)` yields same before
             and after end values for each axis. :class:`(constant,)` or :class:`constant`
             is a shortcut for :class:`before = after = constant` for all axes. Default is 0.
         reflect_type(string, optional) can choose between \'even\' and \'odd\'. Used in
@@ -2494,7 +2448,7 @@ def pad(arr, pad_width, mode="constant", stat_length=None, constant_values=0,
         [0. 0. 0. 1. 2. 3. 4. 5. 0. 0. 0. 0.]
         >>> print(np.pad(tensor, (3, 4), mode="wrap"))
         [3. 4. 5. 1. 2. 3. 4. 5. 1. 2. 3. 4.]
-        >>> >>> print(np.pad(tensor, (3, 4), mode="linear_ramp", end_values=(10, 10)))
+        >>> print(np.pad(tensor, (3, 4), mode="linear_ramp", end_values=(10, 10)))
         [10.    7.    4.    1.    2.    3.    4.    5.    6.25  7.5   8.75 10.  ]
     """
     arr = _to_tensor(arr)

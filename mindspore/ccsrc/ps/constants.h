@@ -24,6 +24,7 @@
 #include <memory>
 #include <map>
 #include <string>
+#include <functional>
 
 #include "ps/core/communicator/request_process_result_code.h"
 
@@ -35,6 +36,7 @@ constexpr char kEnvPServerNum[] = "MS_SERVER_NUM";
 constexpr char kEnvWorkerNum[] = "MS_WORKER_NUM";
 constexpr char kEnvSchedulerHost[] = "MS_SCHED_HOST";
 constexpr char kEnvSchedulerPort[] = "MS_SCHED_PORT";
+constexpr char kEnvSchedulerManagePort[] = "MS_SCHED_MANAGE_PORT";
 
 constexpr char kCommTypeOfIBVerbs[] = "ibverbs";
 constexpr char kRoleOfPServer[] = "server";
@@ -54,7 +56,8 @@ constexpr char kSparseLazyAdamOp[] = "LazyAdam";
 constexpr char kSparseFtrlOp[] = "FTRL";
 
 constexpr char kCertificateChain[] = "server.crt";
-constexpr char kPrivateKey[] = "server.key.unsecure";
+constexpr char kPrivateKey[] = "server.key";
+constexpr char kCAcrt[] = "ca.crt";
 
 constexpr int64_t kInitWeightsCmd = 10;
 constexpr int64_t kInitWeightToOptimIdCmd = 11;
@@ -75,10 +78,35 @@ constexpr int64_t kInvalidID = -1;
 constexpr uint32_t kMaxMessageSize = static_cast<uint32_t>(100 * (uint32_t(1) << 20));
 constexpr char kServerNum[] = "server_num";
 constexpr char kWorkerNum[] = "worker_num";
+constexpr char kNodesIds[] = "node_ids";
 
-constexpr int64_t kSubmitTaskInterval = 1;
-constexpr int64_t kMaxTaskNum = 1024;
-constexpr int64_t kSubmitTimeOut = 3000;
+constexpr int64_t kSubmitTaskIntervalInMs = 1;
+constexpr int64_t kMaxTaskNum = 10240;
+constexpr int64_t kSubmitTimeOutInMs = 30000;
+constexpr int64_t kRetryCount = 60;
+constexpr int64_t kRetryIntervalInMs = 10;
+
+constexpr int64_t kThreadNum = 32;
+
+// The timeout period for the scale in node to send the finish message to scheduler.
+constexpr uint32_t kScaleInTimeoutInSenconds = 30;
+// The number of retries to determine whether all nodes are successfully registered.
+constexpr uint32_t kCheckRegisteredRetryCount = 30;
+// The timeout interval for judging whether all nodes are successfully registered.
+constexpr uint32_t kCheckRegisteredIntervalInMs = 1000;
+
+// The type of persistent storage, currently only supports file storage.
+constexpr char kStoreType[] = "storge_type";
+// The file used to storage metadata.
+constexpr char kStoreFilePath[] = "storge_file_path";
+// 1 indicates that the persistent storage type is file.
+constexpr char kFileStorage[] = "1";
+// The recovery key of json_config.
+constexpr char kKeyRecovery[] = "recovery";
+constexpr char kRecoveryWorkerNum[] = "worker_num";
+constexpr char kRecoveryServerNum[] = "server_num";
+constexpr char kRecoverySchedulerIp[] = "scheduler_ip";
+constexpr char kRecoverySchedulerPort[] = "scheduler_port";
 
 using DataPtr = std::shared_ptr<unsigned char[]>;
 using VectorPtr = std::shared_ptr<std::vector<unsigned char>>;
@@ -98,6 +126,8 @@ using InputsShapePtr = std::shared_ptr<std::vector<std::shared_ptr<std::vector<s
 constexpr size_t INDEX_NOT_SEND = UINT_MAX;
 using OptimOriginIdx = std::map<std::string, size_t>;
 using OptimPSSendIdx = std::map<std::string, size_t>;
+
+using EventCallback = std::function<void(void)>;
 
 const OptimOriginIdx kMomentumOriginIdx = {{"weight", 0}, {"accum", 1}, {"lr", 2}, {"grad", 3}, {"momentum", 4}};
 const OptimPSSendIdx kMomentumPSSendIdx = {
@@ -130,6 +160,20 @@ const std::map<std::string, OptimOriginIdx> kOptimToPSSendIdx = {{kApplyMomentum
                                                                  {kSparseAdam, kSparseAdamPSSendIdx},
                                                                  {kSparseLazyAdam, kSparseAdamPSSendIdx},
                                                                  {kSparseFtrl, kSparseFtrlPSSendIdx}};
+
+// The barrier function which should be called before doing scaling out/in operations.
+// It's easy for us to scale out/in nodes after one iteration is completed and keep consistent.
+using BarrierBeforeScaleOut = std::function<void(void)>;
+using BarrierBeforeScaleIn = std::function<void(void)>;
+
+// These handlers helps worker/server node to reinitialize or recover data after scaling out/in operation of scheduler
+// is done.
+using HandlerAfterScaleOut = std::function<void(void)>;
+using HandlerAfterScaleIn = std::function<void(void)>;
+
+constexpr char kClusterSafeMode[] = "The cluster is in safemode.";
+
+enum class CustomEvent { kIterationRunning = 0, kIterationCompleted };
 
 #define EXC_IF_VEC_IDX_OOB(vec, idx)                                                            \
   {                                                                                             \

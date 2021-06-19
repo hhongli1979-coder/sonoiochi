@@ -25,32 +25,10 @@ namespace mindspore {
 namespace dataset {
 class SkipOp : public PipelineOp {
  public:
-  class Builder {
-   public:
-    // Builder constructor.  Creates the builder object.
-    // @note No default args
-    // @param count - The number of skip to do
-    // @return This is a constructor.
-    explicit Builder(int32_t count);
-
-    // Default destructor
-    ~Builder() = default;
-
-    // The builder "build" method creates the final object.
-    // @return shared_ptr to the new SkipOp object
-    Status Build(std::shared_ptr<SkipOp> *);
-
-   private:
-    int32_t build_max_skips_;
-    int32_t builder_op_connector_size_;
-
-    Status SanityCheck() const;
-  };
-
   // Constructor of the SkipOp.
   // @note The builder class should be used to call it
   // @param count - The number of skips to do
-  explicit SkipOp(int32_t count, int32_t op_connector_size);
+  explicit SkipOp(int32_t count);
 
   // Destructor
   ~SkipOp();
@@ -69,6 +47,9 @@ class SkipOp : public PipelineOp {
   // Op name getter
   // @return Name of the current Op
   std::string Name() const override { return kSkipOp; }
+  Status GetNextRow(TensorRow *row, int32_t worker_id, bool retry_if_eoe) override;
+  int32_t num_consumers() const override;
+  int32_t num_producers() const override;
 
  private:
   int32_t max_skips_;   // The number of skips that the user requested

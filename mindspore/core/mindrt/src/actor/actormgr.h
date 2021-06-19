@@ -22,8 +22,11 @@
 #include <map>
 #include <memory>
 #include <string>
-
-#include "actor/actorthread.h"
+#ifndef MS_COMPILE_IOS
+#include <shared_mutex>
+#endif
+#include "actor/actor.h"
+#include "thread/actor_threadpool.h"
 
 namespace mindspore {
 
@@ -47,13 +50,13 @@ class ActorMgr {
   ~ActorMgr();
 
   void Finalize();
-  void Initialize(int threadCount);
+  void Initialize() {}
   void RemoveActor(const std::string &name);
-  ActorReference GetActor(const AID &id);
+  ActorBase *GetActor(const AID &id);
   const std::string GetUrl(const std::string &protocol = "tcp");
   void AddUrl(const std::string &protocol, const std::string &url);
   void AddIOMgr(const std::string &protocol, const std::shared_ptr<IOMgr> &ioMgr);
-  int Send(const AID &to, std::unique_ptr<MessageBase> msg, bool remoteLink = false, bool isExactNotRemote = false);
+  int Send(const AID &to, std::unique_ptr<MessageBase> &&msg, bool remoteLink = false, bool isExactNotRemote = false);
   AID Spawn(ActorReference &actor, bool shareThread = true, bool start = true);
   void Terminate(const AID &id);
   void TerminateAll();
@@ -61,7 +64,14 @@ class ActorMgr {
   inline const std::string &GetDelegate() const { return delegate; }
 
   inline void SetDelegate(const std::string &d) { delegate = d; }
-  inline void SetActorReady(const std::shared_ptr<ActorBase> &actor) { threadPool.EnqueReadyActor(actor); }
+  inline void SetActorReady(const std::shared_ptr<ActorBase> &actor) const {
+    auto pool = actor->pool_;
+    if (pool == nullptr) {
+      MS_LOG(ERROR) << "ThreadPOol is nullptr, actor: " << actor->GetAID().Name();
+      return;
+    }
+    pool->EnqueReadyActor(actor);
+  }
   void SetActorStatus(const AID &pid, bool start);
 
  private:
@@ -74,10 +84,11 @@ class ActorMgr {
   }
   // Map of all local spawned and running processes.
   std::map<std::string, ActorReference> actors;
+#ifndef MS_COMPILE_IOS
+  std::shared_mutex actorsMutex;
+#else
   std::mutex actorsMutex;
-
-  ActorThread threadPool;
-
+#endif
   std::map<std::string, std::string> procotols;
   std::set<std::string> urls;
   std::string delegate;

@@ -41,7 +41,7 @@
 #include "ops/reshape.h"
 #include "ops/split.h"
 #include "ops/transpose.h"
-#include "ops/tuple_get_item.h"
+#include "tools/converter/ops/ops_def.h"
 #include "tools/anf_exporter/anf_exporter.h"
 #include "tools/converter/quantizer/bitpacking.h"
 #include "src/common/utils.h"
@@ -100,12 +100,12 @@ bool QuantStrategy::CanConvOpQuantized(const CNodePtr &node) const {
   return true;
 }
 
-bool QuantStrategy::CanOpPostQuantized(AnfNodePtr &node) const {
+bool QuantStrategy::CanOpPostQuantized(const AnfNodePtr &node) {
   MS_ASSERT(node != nullptr);
   if (!node->isa<mindspore::CNode>()) {
     return false;
   }
-  auto cnode = std::dynamic_pointer_cast<mindspore::CNode>(node);
+  const auto cnode = std::dynamic_pointer_cast<mindspore::CNode>(node);
   auto type = NodePrimitiveType(cnode);
   static const std::vector<std::string> int8OpList = {
     ops::kNameAddFusion,     ops::kNameActivation,      ops::kNameAvgPoolFusion,
@@ -113,7 +113,7 @@ bool QuantStrategy::CanOpPostQuantized(AnfNodePtr &node) const {
     ops::kNameCrop,          ops::kNameEltwise,         ops::kNameFullConnection,
     ops::kNameGather,        ops::kNameLayerNormFusion, ops::kNameMatMul,
     ops::kNameMaxPoolFusion, ops::kNameMulFusion,       ops::kNameReshape,
-    ops::kNameSplit,         ops::kNameTranspose,       ops::kNameTupleGetItem,
+    ops::kNameSplit,         ops::kNameTranspose,       lite::kNameTupleGetItem,
   };
   bool contain = IsContain(int8OpList, type);
   if (!contain) {
@@ -249,8 +249,20 @@ QuantParamHolderPtr GetCNodeQuantHolder(const PrimitivePtr &primitive) {
   return quant_params_holder;
 }
 
-STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, double mMax, bool narrowRange, int quant_max,
-                             int quant_min, int num_bits) {
+bool TensorQuantParamsInited(const schema::TensorT &tensor) {
+  if (tensor.quantParams.empty()) {
+    return false;
+  }
+
+  for (auto &quant_param : tensor.quantParams) {
+    if (!quant_param->inited) {
+      return false;
+    }
+  }
+  return true;
+}
+
+STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, double mMax, bool narrowRange, int numBits) {
   MS_ASSERT(quantParam != nullptr);
   if (mMin > 0.0f) {
     MS_LOG(DEBUG) << "min " << mMin << " is bigger then 0, set to 0, this may course low precision";
@@ -275,70 +287,12 @@ STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, doubl
     quantParam->scale = 0.0f;
     quantParam->zeroPoint = 0;
     quantParam->narrowRange = narrowRange;
-    quantParam->numBits = num_bits;
-    return RET_OK;
-  }
-
-  auto quantMinFloat = static_cast<double>(quant_min);
-  auto quantMaxFloat = static_cast<double>(quant_max);
-  if (fabs(quantMaxFloat - quantMinFloat) <= 0.0f) {
-    MS_LOG(ERROR) << "divisor cannot be 0";
-    return RET_ERROR;
-  }
-  double scale = (mMax - mMin) / (quantMaxFloat - quantMinFloat);
-  if (fabs(scale) <= 0.0f) {
-    MS_LOG(ERROR) << "divisor 'scale' cannot be 0";
-    return RET_ERROR;
-  }
-  const double zeroPointFromMin = quantMinFloat - mMin / scale;
-  int zeroPoint = static_cast<int32_t>(std::round(zeroPointFromMin));
-
-  // The zero point should always be in the range of quantized value,
-  // [qmin, qmax].
-  MS_ASSERT(zeroPoint >= quantMin);
-  MS_ASSERT(zeroPoint <= quantMax);
-  quantParam->inited = true;
-  quantParam->min = mMin;
-  quantParam->max = mMax;
-  quantParam->scale = scale;
-  quantParam->zeroPoint = zeroPoint;
-  quantParam->narrowRange = narrowRange;
-  quantParam->numBits = num_bits;
-
-  return RET_OK;
-}
-
-STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, double mMax, bool narrowRange, int numBits) {
-  MS_ASSERT(quantParam != nullptr);
-  if (mMin > 0.0f) {
-    MS_LOG(DEBUG) << "min " << mMin << " is bigger then 0, set to 0, this may course low precision";
-    mMin = 0.0f;
-  }
-  if (mMax < 0.0f) {
-    MS_LOG(DEBUG) << "mMax " << mMax << " is smaller than 0, set to 0, this may course low precision";
-    mMax = 0.0f;
-  }
-  if (mMin > mMax) {
-    MS_LOG(ERROR) << "cal error while min" << mMin << ">" << mMax;
-    return RET_PARAM_INVALID;
-  }
-  if (mMin == mMax) {
-    if (mMin != 0.0f) {
-      MS_LOG(ERROR) << "min and max should both be zero if they are equal to each other";
-      return RET_ERROR;
-    }
-    quantParam->inited = false;
-    quantParam->min = mMin;
-    quantParam->max = mMax;
-    quantParam->scale = 0.0f;
-    quantParam->zeroPoint = 0;
-    quantParam->narrowRange = narrowRange;
     quantParam->numBits = numBits;
     return RET_OK;
   }
 
-  const int8_t quantMin = std::numeric_limits<int8_t>::min() + (narrowRange ? 1 : 0);
-  const int8_t quantMax = std::numeric_limits<int8_t>::max();
+  const int8_t quantMax = (1 << (unsigned int)(numBits - 1)) - 1;
+  const int8_t quantMin = -1 * (1 << (unsigned int)(numBits - 1)) + (narrowRange ? 1 : 0);
   auto quantMinFloat = static_cast<double>(quantMin);
   auto quantMaxFloat = static_cast<double>(quantMax);
   if (fabs(quantMaxFloat - quantMinFloat) <= 0.0f) {
@@ -429,7 +383,7 @@ static bool SearchUpperBound(const std::vector<float> &data, const size_t &index
 
 static float CalPercentile(const std::vector<float> &data, const int &outlier_percent) {
   const int size = data.size();
-  float val = outlier_percent / 100.0 * size;
+  float val = outlier_percent / kPercentBase * size;
   int index = std::ceil(val);
   float result;
   if (index - val > 0) {
@@ -444,7 +398,7 @@ std::pair<float, float> OutlierMethod(std::vector<float> min_datas, std::vector<
   std::sort(max_datas.begin(), max_datas.end());
   std::sort(min_datas.begin(), min_datas.end());
   float min_val = CalPercentile(min_datas, percent);
-  float max_val = CalPercentile(max_datas, 100 - percent);
+  float max_val = CalPercentile(max_datas, kPercentBase - percent);
   std::reverse(max_datas.begin(), max_datas.end());
   MS_ASSERT(min_val < max_val);
   MS_ASSERT(min_datas.size() == max_datas.size());
@@ -621,12 +575,12 @@ void ParseImagePath(PostQuantConfig *post_quant_config, std::string raw_image_pa
   post_quant_config->image_paths.push_back(raw_image_paths);
 }
 
-void ParseBatchCount(PostQuantConfig *post_quant_config, std::string value) {
+void ParseBatchCount(PostQuantConfig *post_quant_config, const std::string &value) {
   MS_ASSERT(post_quant_config != nullptr);
   post_quant_config->batch_count = std::stoul(value);
 }
 
-void ParseThreadNum(PostQuantConfig *post_quant_config, std::string value) {
+void ParseThreadNum(PostQuantConfig *post_quant_config, const std::string &value) {
   MS_ASSERT(post_quant_config != nullptr);
   post_quant_config->thread_num = std::stoul(value);
 }
@@ -648,7 +602,7 @@ void ParseMixed(PostQuantConfig *post_quant_config, std::string value) {
   }
 }
 
-void ParseMeanErrorThreshold(PostQuantConfig *post_quant_config, std::string value) {
+void ParseMeanErrorThreshold(PostQuantConfig *post_quant_config, const std::string &value) {
   MS_ASSERT(post_quant_config != nullptr);
   post_quant_config->mean_error_threshold = std::stof(value);
 }
@@ -664,7 +618,7 @@ void ParseBiasCorrection(PostQuantConfig *post_quant_config, std::string value) 
 STATUS ParseConfigFile(std::string config_file, PostQuantConfig *post_quant_config) {
   MS_ASSERT(post_quant_config != nullptr);
 
-  if (config_file.empty() || config_file.length() > PATH_MAX) {
+  if (config_file.empty() || config_file.length() >= PATH_MAX) {
     MS_LOG(ERROR) << "invalid config path!";
     return RET_PARAM_INVALID;
   }
@@ -675,7 +629,7 @@ STATUS ParseConfigFile(std::string config_file, PostQuantConfig *post_quant_conf
     return RET_ERROR;
   }
 #ifdef _WIN32
-  if (_fullpath(resolved_path.get(), config_file.c_str(), 1024) != nullptr) {
+  if (_fullpath(resolved_path.get(), config_file.c_str(), kMaxNum1024) != nullptr) {
     config_file = string(resolved_path.get());
   }
 #else
@@ -763,7 +717,7 @@ SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const conv
   }
   meta_graph->version = Version();
 
-  flatbuffers::FlatBufferBuilder builder(1024);
+  flatbuffers::FlatBufferBuilder builder(kMaxNum1024);
   auto offset = schema::MetaGraph::Pack(builder, meta_graph);
   builder.Finish(offset);
   schema::FinishMetaGraphBuffer(builder, offset);
@@ -834,10 +788,7 @@ STATUS CollectCalibInputs(const std::vector<std::string> &input_dirs, size_t cou
       string file_name(image_dir->d_name);
       if (file_name != "." && file_name != "..") {
         const std::string file_path = image_path + "/" + file_name;
-        if (multi_input || count == 0) {
-          AddImage(file_path, input_i);
-          count++;
-        } else if (count < count_limited) {
+        if (multi_input || count == 0 || count < count_limited) {
           AddImage(file_path, input_i);
           count++;
         } else {
@@ -885,9 +836,8 @@ STATUS CopyInputDataToTensor(size_t input_index, size_t image_index,
                   << " input tensor size: " << tensor->Size();
     return RET_ERROR;
   }
-  auto ret = memcpy_s(data, tensor->Size(), bin_buf, size);
-  if (ret != EOK) {
-    MS_LOG(ERROR) << "memcpy_s error: " << ret;
+  if (memcpy_s(data, tensor->Size(), bin_buf, size) != EOK) {
+    MS_LOG(ERROR) << "memcpy data failed.";
     delete[] bin_buf;
     return RET_ERROR;
   }
@@ -974,28 +924,11 @@ STATUS UpdateTensorDataAndSize(const tensor::TensorPtr &weight, void *quant_data
     MS_LOG(ERROR) << "Data size of tensor info is error.";
     return RET_ERROR;
   }
-  memcpy(weight->data_c(), quant_datas, new_size);
-  return RET_OK;
-}
-
-void GetMaxMinPerchannel(int channels, int one_filter_size, int i, int elem_count, const float *raw_datas,
-                         bool channel_at_first, float *desired_max, float *desired_min) {
-  float min = FLT_MAX;
-  float max = -FLT_MAX;
-  // find min and max
-  for (int j = 0; j < one_filter_size; j++) {
-    auto index = j + i * one_filter_size;
-    if (!channel_at_first) {
-      index = j * channels + i;
-    }
-    if (index >= elem_count) {
-      MS_LOG(ERROR) << "over flow!";
-    }
-    min = std::min(min, raw_datas[index]);
-    max = std::max(max, raw_datas[index]);
+  if (memcpy_s(weight->data_c(), new_size, quant_datas, new_size) != EOK) {
+    MS_LOG(ERROR) << "memcpy data failed.";
+    return RET_ERROR;
   }
-  *desired_max = max;
-  *desired_min = min;
+  return RET_OK;
 }
 
 int CalChannels(const ShapeVector &dims, int channel_cnt, bool *channel_at_first) {
@@ -1069,5 +1002,4 @@ void CalQuantAssitInfo(const schema::PrimitiveT &primitive, const std::vector<in
     }
   }
 }
-
 }  // namespace mindspore::lite::quant

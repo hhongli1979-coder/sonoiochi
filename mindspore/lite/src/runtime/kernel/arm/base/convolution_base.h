@@ -17,8 +17,8 @@
 #ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CONVOLUTION_BASE_H_
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CONVOLUTION_BASE_H_
 
-#include <unistd.h>
 #include <vector>
+#include <unordered_map>
 #include <string>
 #include <limits>
 #ifdef ENABLE_ARM
@@ -27,7 +27,7 @@
 #include <android/log.h>
 #endif
 #endif
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "include/context.h"
 #include "src/runtime/kernel/arm/base/layout_transform.h"
 #include "src/weight_decoder.h"
@@ -35,12 +35,11 @@
 using mindspore::lite::InnerContext;
 
 namespace mindspore::kernel {
-class ConvolutionBaseCPUKernel : public LiteKernel {
+class ConvolutionBaseCPUKernel : public InnerKernel {
  public:
   ConvolutionBaseCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                            const std::vector<lite::Tensor *> &outputs, const InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx), ctx_(ctx), thread_count_(ctx->thread_num_) {
-    op_parameter_->thread_num_ = ctx->thread_num_;
+      : InnerKernel(parameter, inputs, outputs, ctx), ctx_(ctx), thread_count_(op_parameter_->thread_num_) {
     conv_param_ = reinterpret_cast<ConvParameter *>(op_parameter_);
   }
   ~ConvolutionBaseCPUKernel() override;
@@ -58,14 +57,19 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
   void SetRoundingAndMultipilerMode();
   int CheckResizeValid();
   void FreeQuantParam();
+  void *MallocAlignedData(size_t alignment, size_t size);
+  void FreeAlignedData(void **ptr);
 
  protected:
+  bool IsRepack() { return is_repack_; }
+  std::unordered_map<uintptr_t, void *> addr_map;
   void *bias_data_ = nullptr;
   const InnerContext *ctx_ = nullptr;
   ConvParameter *conv_param_ = nullptr;
   ConvQuantArg *conv_quant_arg_ = nullptr;
   int tile_num_ = 0;
   int thread_count_ = 1;
+  bool is_repack_ = false;
 };
 }  // namespace mindspore::kernel
 

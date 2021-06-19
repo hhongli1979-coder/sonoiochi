@@ -2,7 +2,7 @@
  * Copyright 2019 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
-j* you may not use this file except in compliance with the License.
+ * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
@@ -31,15 +31,12 @@ j* you may not use this file except in compliance with the License.
 #define EXT_ARM_IMPORT_MEMORY_HOST "cl_arm_import_memory_host"
 
 namespace mindspore::lite::opencl {
-
 enum GpuType { OTHER = 0, ADRENO = 1, MALI = 2, MALI_T = 3, MALI_G = 4 };
 enum TuningMode { DEFAULT = 0, FAST = 1, EXTREME = 2 };
 enum InitState { UnInit = 0, InitSuccess = 1, InitFailed = 2 };
 
 struct GpuInfo {
   GpuType type = OTHER;
-  int model_num = 0;
-  float opencl_version = 0;
 };
 class OpenCLRuntimeWrapper;
 class OpenCLRuntime {
@@ -55,7 +52,7 @@ class OpenCLRuntime {
 
   cl::Context *Context();
   cl::Device *Device();
-  OpenCLAllocator *GetAllocator() { return allocator_; }
+  std::shared_ptr<OpenCLAllocator> GetAllocator() { return allocator_; }
   cl::CommandQueue *GetDefaultCommandQueue() { return profiling_ ? profiling_command_queue_ : default_command_queue_; }
   uint64_t DeviceGlobalMemoryCacheSize() const;
   int DeviceMaxWorkGroupSize() const;
@@ -175,7 +172,7 @@ class OpenCLRuntime {
   cl::CommandQueue *profiling_command_queue_{nullptr};
   cl::Context *context_{nullptr};
   cl::Device *device_{nullptr};
-  OpenCLAllocator *allocator_{nullptr};
+  std::shared_ptr<OpenCLAllocator> allocator_{nullptr};
   std::map<std::pair<std::string, std::string>, cl::Program> program_map_;
   cl::Program binary_program_;
   uint64_t global_memery_cachesize_{0};

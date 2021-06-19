@@ -29,7 +29,7 @@ from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, TimeMonitor
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.train.train_thor import ConvertModelUtils
-from mindspore.nn.optim import Lamb, Momentum, AdamWeightDecay, THOR
+from mindspore.nn.optim import Lamb, Momentum, AdamWeightDecay, thor
 from mindspore import log as logger
 from mindspore.common import set_seed
 from src import BertNetworkWithLoss, BertTrainOneStepCell, BertTrainOneStepWithLossScaleCell, \
@@ -106,20 +106,14 @@ def _get_optimizer(args_opt, network):
         damping = get_bert_thor_damping(cfg.Thor.damping_max, cfg.Thor.damping_min, cfg.Thor.damping_power,
                                         cfg.Thor.damping_total_steps)
         split_indices = None
-        if bert_net_cfg.num_hidden_layers == 12:
-            if bert_net_cfg.use_relative_positions:
-                split_indices = [29, 58, 87, 116, 145, 174, 203, 217]
-            else:
-                split_indices = [28, 55, 82, 109, 136, 163, 190, 205]
-        elif bert_net_cfg.num_hidden_layers == 24:
-            if bert_net_cfg.use_relative_positions:
-                split_indices = [30, 90, 150, 210, 270, 330, 390, 421]
-            else:
-                split_indices = [38, 93, 148, 203, 258, 313, 368, 397]
-        optimizer = THOR(network, lr, damping, cfg.Thor.momentum,
+        if bert_net_cfg.num_hidden_layers == 12 and not bert_net_cfg.use_relative_positions:
+            split_indices = [28, 55, 77]
+        elif bert_net_cfg.num_hidden_layers == 24 and not bert_net_cfg.use_relative_positions:
+            split_indices = [38, 93, 149]
+        optimizer = thor(network, lr, damping, cfg.Thor.momentum,
                          cfg.Thor.weight_decay, cfg.Thor.loss_scale, cfg.batch_size,
                          decay_filter=lambda x: 'layernorm' not in x.name.lower() and 'bias' not in x.name.lower(),
-                         split_indices=split_indices)
+                         split_indices=split_indices, enable_clip_grad=True, frequency=cfg.Thor.frequency)
     else:
         raise ValueError("Don't support optimizer {}, only support [Lamb, Momentum, AdamWeightDecay, Thor]".
                          format(cfg.optimizer))
@@ -129,21 +123,24 @@ def _get_optimizer(args_opt, network):
 def _auto_enable_graph_kernel(device_target, graph_kernel_mode):
     """Judge whether is suitable to enable graph kernel."""
     return graph_kernel_mode in ("auto", "true") and device_target == 'GPU' and \
-        cfg.bert_network == 'base' and cfg.optimizer == 'AdamWeightDecay'
+        cfg.bert_network in ('base', 'large') and cfg.optimizer == 'AdamWeightDecay'
 
 
 def _set_graph_kernel_context(device_target, enable_graph_kernel, is_auto_enable_graph_kernel):
     if enable_graph_kernel == "true" or is_auto_enable_graph_kernel:
         if device_target == 'GPU':
-            context.set_context(enable_graph_kernel=True,
-                                graph_kernel_flags="--enable_stitch_fusion=true --enable_parallel_fusion=true")
+            if cfg.bert_network == 'base':
+                context.set_context(enable_graph_kernel=True,
+                                    graph_kernel_flags="--enable_stitch_fusion=true --enable_parallel_fusion=true")
+            else:
+                context.set_context(enable_graph_kernel=True)
         else:
             logger.warning('Graph kernel only supports GPU back-end now, run with graph kernel off.')
 
 
 def _check_compute_type(args_opt, is_auto_enable_graph_kernel):
     if args_opt.device_target == 'GPU' and bert_net_cfg.compute_type != mstype.float32 and \
-       not is_auto_enable_graph_kernel:
+       not is_auto_enable_graph_kernel and cfg.bert_network != 'base':
         warning_message = 'Gpu only support fp32 temporarily, run with fp32.'
         bert_net_cfg.compute_type = mstype.float32
         if args_opt.enable_lossscale == "true":
@@ -275,11 +272,14 @@ def run_pretrain():
                                                    accumulation_steps=accumulation_steps,
                                                    enable_global_norm=enable_global_norm)
     else:
-        net_with_grads = BertTrainOneStepCell(net_with_loss, optimizer=optimizer)
+        net_with_grads = BertTrainOneStepCell(net_with_loss, optimizer=optimizer, enable_clip_grad=True)
+        if cfg.optimizer == "Thor":
+            net_with_grads = BertTrainOneStepCell(net_with_loss, optimizer=optimizer, sens=cfg.Thor.loss_scale,
+                                                  enable_clip_grad=False)
+
 
     model = Model(net_with_grads)
-    model = ConvertModelUtils().convert_to_thor_model(model, network=net_with_grads, optimizer=optimizer,
-                                                      frequency=cfg.Thor.frequency)
+    model = ConvertModelUtils().convert_to_thor_model(model, network=net_with_grads, optimizer=optimizer)
     model.train(new_repeat_count, ds, callbacks=callback,
                 dataset_sink_mode=(args_opt.enable_data_sink == "true"), sink_size=args_opt.data_sink_steps)
 

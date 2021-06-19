@@ -43,7 +43,7 @@ int MatMulFP32BaseCoder::ReSize() {
 }
 
 int MatMulFP32BaseCoder::InitBiasData() {
-  if (input_tensors_.size() == 3) {
+  if (input_tensors_.size() == DIMENSION_3D) {
     int max_bias_data = params_->col_align_;
     bias_pack_ptr_size_ = static_cast<size_t>(max_bias_data * sizeof(float));
     if (bias_tensor_->ElementsNum() == 1) {
@@ -142,12 +142,16 @@ int MatMulFP32BaseCoder::CollectFilesForTarget(CoderContext *const context) {
               "MatmulFp32.S",
               "MatmulFp32Opt.S",
               "MatmulFp32Opt12x4.S",
+              "MatVecMulFp32.S",
             });
   } else if (target_ == kARM64) {
     Collect(context, {}, {},
             {
               "MatmulFp32.S",
               "MatmulFp32Opt.S",
+              "MatmulFp32OptRow4.S",
+              "MatmulFp32OptRow8.S",
+              "MatmulFp32OptRow12.S",
               "MatVecMulFp32.S",
             });
   }

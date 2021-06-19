@@ -27,14 +27,17 @@ int SparseToDenseInferShape(const TensorC *const *inputs, size_t inputs_size, Te
 #endif
 
   TensorC *output = outputs[0];
+  if (inputs_size < 3) {
+    return NNACL_INPUT_TENSOR_ERROR;
+  }
   const TensorC *input1 = inputs[1];
   const TensorC *input2 = inputs[2];
   SetDataTypeFormat(output, input2);
-  if (!parameter->infer_flag_) {
+  if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;
   }
   int *input1_data = (int *)(input1->data_);
-  int output_shape[MAX_SHAPE_SIZE];
+  int output_shape[MAX_SHAPE_SIZE] = {0};
   size_t output_shape_size = 0;
   for (int i = 0; i < GetElementNum(input1); i++) {
     ShapePush(output_shape, &output_shape_size, input1_data[i]);

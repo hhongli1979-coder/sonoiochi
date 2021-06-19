@@ -17,7 +17,6 @@
 #include "src/runtime/kernel/arm/fp32_grad/smooth_l1_loss.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -25,7 +24,6 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_SmoothL1Loss;
 
 namespace mindspore::kernel {
-
 int SmoothL1LossCPUKernel::ReSize() { return RET_OK; }
 
 int SmoothL1LossCPUKernel::Execute(int task_id) {
@@ -62,7 +60,7 @@ int SmoothL1LossCPUKernel::Execute(int task_id) {
   return RET_OK;
 }
 
-int SmoothL1LossRun(void *cdata, int task_id) {
+int SmoothL1LossRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto smooth_l1_loss_kernel = reinterpret_cast<SmoothL1LossCPUKernel *>(cdata);
   auto error_code = smooth_l1_loss_kernel->Execute(task_id);
   if (error_code != RET_OK) {
@@ -73,8 +71,7 @@ int SmoothL1LossRun(void *cdata, int task_id) {
 }
 
 int SmoothL1LossCPUKernel::Run() {
-  int error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_,
-                                  SmoothL1LossRun, this, thread_count_);
+  int error_code = ParallelLaunch(this->context_, SmoothL1LossRun, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "SmoothL1Loss function error error_code[" << error_code << "]";
     return RET_ERROR;
@@ -84,23 +81,16 @@ int SmoothL1LossCPUKernel::Run() {
 
 int SmoothL1LossCPUKernel::Init() { return RET_OK; }
 
-kernel::LiteKernel *CpuSmoothL1LossFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                                     const std::vector<lite::Tensor *> &outputs,
-                                                     OpParameter *opParameter, const lite::Context *ctx,
-                                                     const kernel::KernelKey &desc) {
+kernel::InnerKernel *CpuSmoothL1LossFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                      const std::vector<lite::Tensor *> &outputs,
+                                                      OpParameter *opParameter, const lite::Context *ctx,
+                                                      const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_SmoothL1Loss);
   auto *kernel = new (std::nothrow)
     SmoothL1LossCPUKernel(opParameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new SmoothL1Loss failed";
-    return nullptr;
-  }
-  auto ret = kernel->Init();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    delete kernel;
     return nullptr;
   }
   return kernel;

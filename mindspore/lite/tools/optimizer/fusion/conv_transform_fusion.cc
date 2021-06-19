@@ -6,7 +6,7 @@
  * You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
- *conv_activation_fusion.h
+ *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
@@ -56,16 +56,10 @@ void GenerateNewWeightConv2D(float *dst_weight, const float *conv_weight, const 
   if (dst_weight == nullptr || conv_weight == nullptr || scale_weight == nullptr) {
     return;
   }
-  if (fmk == lite::converter::FmkType_TF) {
-    for (int i = 0; i < weight_shape_size; i++) {
-      dst_weight[i] = conv_weight[i] * scale_weight[i % kernel_num];
-    }
-  } else {
-    auto kernel_size = weight_shape_size / kernel_num;
-    for (int i = 0; i < kernel_num; i++) {
-      for (int j = 0; j < kernel_size; j++) {
-        dst_weight[i * kernel_size + j] = conv_weight[i * kernel_size + j] * scale_weight[i];
-      }
+  auto kernel_size = weight_shape_size / kernel_num;
+  for (int i = 0; i < kernel_num; i++) {
+    for (int j = 0; j < kernel_size; j++) {
+      dst_weight[i * kernel_size + j] = conv_weight[i * kernel_size + j] * scale_weight[i];
     }
   }
 }
@@ -77,29 +71,13 @@ void GenerateNewWeightConv2DTranspose(float *dst_weight, const float *scale_weig
   }
   MS_ASSERT(group > 0);
   auto weight_data = reinterpret_cast<float *>(weight_tensor->data_c());
-  if (fmk == lite::converter::FmkType_TF) {
-    auto cin_group = weight_tensor->shape()[3] / group;
-    int area_size = weight_tensor->shape()[0] * weight_tensor->shape()[1];
+  auto cin_group = weight_tensor->shape()[0] / group;
+  int area_size = weight_tensor->shape()[1] * weight_tensor->shape()[2];
+  for (int k = 0; k < cin_group; ++k) {
     for (int j = 0; j < area_size; j++) {
       for (int i = 0; i < kernel_num; ++i) {
-        for (int k = 0; k < cin_group; ++k) {
-          dst_weight[k + i * cin_group + j * kernel_num * cin_group] =
-            weight_data[k + i * cin_group + j * kernel_num * cin_group] * scale_weight[i];
-        }
-      }
-    }
-  } else {
-    MS_ASSERT(group > 0);
-    auto cin_group = weight_tensor->shape()[0] / group;
-    int area_size = weight_tensor->shape()[2] * weight_tensor->shape()[3];
-    int cout_size = kernel_num * area_size;
-    for (int k = 0; k < cin_group; ++k) {
-      for (int i = 0; i < kernel_num; ++i) {
-        auto row_addr = weight_data + k * cout_size + i * area_size;
-        auto new_row_addr = dst_weight + k * cout_size + i * area_size;
-        for (int j = 0; j < area_size; j++) {
-          new_row_addr[j] = row_addr[j] * scale_weight[i];
-        }
+        dst_weight[i + j * kernel_num + k * area_size * kernel_num] =
+          weight_data[i + j * kernel_num + k * area_size * kernel_num] * scale_weight[i];
       }
     }
   }
@@ -161,12 +139,12 @@ void ConvTransformFusion::GenTransParam(const CNodePtr &transform_node, int kern
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
     return;
   }
-  if (0 != memset_s(trans_scale, kernel_nums * sizeof(float), 0, kernel_nums * sizeof(float))) {
+  if (memset_s(trans_scale, kernel_nums * sizeof(float), 0, kernel_nums * sizeof(float)) != 0) {
     MS_LOG(ERROR) << "memset transScale failed";
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_MEMORY_FAILED);
     return;
   }
-  if (0 != memset_s(trans_bias, kernel_nums * sizeof(float), 0, kernel_nums * sizeof(float))) {
+  if (memset_s(trans_bias, kernel_nums * sizeof(float), 0, kernel_nums * sizeof(float)) != 0) {
     MS_LOG(ERROR) << "memset transBias failed";
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_MEMORY_FAILED);
     return;
@@ -261,7 +239,7 @@ void ConvTransformFusion::CalNewWeightTensor(const CNodePtr &conv_node, const te
   }
   MS_ASSERT(new_weight_data != nullptr);
   auto data_size = weight_shape_size * sizeof(float);
-  if (0 != memset_s(tmp_weight_data, data_size, 0, data_size)) {
+  if (memset_s(tmp_weight_data, data_size, 0, data_size) != 0) {
     MS_LOG(ERROR) << "memset newWeightData failed";
     delete[] tmp_weight_data;
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_MEMORY_FAILED);
@@ -291,7 +269,7 @@ void ConvTransformFusion::CalNewWeightTensor(const CNodePtr &conv_node, const te
 }
 
 void ConvTransformFusion::CalNewBiasTensor(float *bias_data, int kernel_num, bool bias_flag, const float *trans_scale,
-                                           const float *trans_bias) const {
+                                           const float *trans_bias) {
   MS_ASSERT(bias_data != nullptr);
   MS_ASSERT(trans_bias != nullptr);
   MS_ASSERT(trans_scale != nullptr);

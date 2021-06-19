@@ -145,6 +145,10 @@ std::unique_ptr<T[]> CopyData(const ShapeVector &shape, void *const data, TypeId
       auto buf = static_cast<double *>(data);
       return NewData<T>(buf, size);
     }
+    case kNumberTypeComplex64: {
+      auto buf = static_cast<double *>(data);
+      return NewData<T>(buf, size);
+    }
     default:
       break;
   }
@@ -326,9 +330,9 @@ class TensorDataImpl : public TensorData {
     if (depth == static_cast<ssize_t>(ndim_) - 1) {  // Bottom dimension
       ssize_t num = shape[depth];
       if (num > kThreshold && ndim_ > 1) {
-        OutputDataString(ss, *cursor, 0, kThreshold / 2, use_comma, max_width);
+        OutputDataString(ss, *cursor, 0, kThreshold >> 1, use_comma, max_width);
         ss << ' ' << kEllipsis << ' ';
-        OutputDataString(ss, *cursor, num - kThreshold / 2, num, use_comma, max_width);
+        OutputDataString(ss, *cursor, num - (kThreshold >> 1), num, use_comma, max_width);
       } else {
         OutputDataString(ss, *cursor, 0, num, use_comma, max_width);
       }
@@ -336,7 +340,7 @@ class TensorDataImpl : public TensorData {
     } else {  // Middle dimension
       ssize_t num = shape[depth];
       // Handle the first half.
-      for (ssize_t i = 0; i < std::min(static_cast<ssize_t>(kThreshold / 2), num); i++) {
+      for (ssize_t i = 0; i < std::min(static_cast<ssize_t>(kThreshold >> 1), num); i++) {
         if (i > 0) {
           if (use_comma) {
             ss << ',';
@@ -356,7 +360,8 @@ class TensorDataImpl : public TensorData {
         ss << kEllipsis;
         // Ignored at this layer.
         ssize_t ignored = shape[depth + 1];
-        for (ssize_t i = depth + 2; i < static_cast<ssize_t>(ndim_); i++) {
+        const size_t offset = 2;
+        for (ssize_t i = depth + offset; i < static_cast<ssize_t>(ndim_); i++) {
           ignored *= shape[i];
         }
         // Multiple with ignored layers number.
@@ -364,8 +369,9 @@ class TensorDataImpl : public TensorData {
         *cursor += ignored;
       }
       // Handle the second half.
-      if (num > kThreshold / 2) {
-        ssize_t iter_times = std::min(static_cast<ssize_t>(num - kThreshold / 2), static_cast<ssize_t>(kThreshold / 2));
+      if (num > (kThreshold >> 1)) {
+        ssize_t iter_times =
+          std::min(static_cast<ssize_t>(num - (kThreshold >> 1)), static_cast<ssize_t>(kThreshold >> 1));
         for (ssize_t i = 0; i < iter_times; i++) {
           if (use_comma && (i != 0 || num <= kThreshold)) {  // Not just after ignored part || Not handle ignored part
             ss << ',';
@@ -393,7 +399,7 @@ class TensorDataImpl : public TensorData {
         pos++;
       }
       size_t len = pos - index;
-      std::string space(max_width - len, ' ');
+      std::string space(max_width - SizeToInt(len), ' ');
       str = str.replace(index, len, space);
       index = str.find('#', index);
     }
@@ -446,6 +452,8 @@ TensorDataPtr MakeTensorData(TypeId data_type, const ShapeVector &shape, const A
     case kNumberTypeFloat32:
       return std::make_shared<TensorDataImpl<float>>(shape, args...);
     case kNumberTypeFloat64:
+      return std::make_shared<TensorDataImpl<double>>(shape, args...);
+    case kNumberTypeComplex64:
       return std::make_shared<TensorDataImpl<double>>(shape, args...);
     case kObjectTypeString:
       return std::make_shared<TensorDataImpl<uint8_t>>(shape, args...);

@@ -20,17 +20,17 @@
 #include <vector>
 #include <limits>
 #include <algorithm>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "nnacl/int8/tanh_int8.h"
 #include "nnacl/int8/quantize.h"
 #include "include/errorcode.h"
 
 namespace mindspore::kernel {
-class TanhInt8CPUKernel : public LiteKernel {
+class TanhInt8CPUKernel : public InnerKernel {
  public:
   TanhInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                     const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx) {}
+      : InnerKernel(parameter, inputs, outputs, ctx) {}
   ~TanhInt8CPUKernel() override = default;
 
   int Init() override;
@@ -41,11 +41,11 @@ class TanhInt8CPUKernel : public LiteKernel {
   int DoActivation(int task_id);
 
  private:
-  int8_t *in_ptr_;
-  int8_t *out_ptr_;
-  int element_size_;
-  int thread_count_;
-  int thread_stride_;
+  int8_t *in_ptr_{nullptr};
+  int8_t *out_ptr_{nullptr};
+  int element_size_{0};
+  int thread_count_{0};
+  int thread_stride_{0};
   TanhQuantParameter tanh_quant_;
 };
 }  // namespace mindspore::kernel

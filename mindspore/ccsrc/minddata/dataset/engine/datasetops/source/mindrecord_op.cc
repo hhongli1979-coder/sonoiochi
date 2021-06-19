@@ -22,7 +22,7 @@
 
 #include "utils/ms_utils.h"
 #include "minddata/dataset/core/config_manager.h"
-#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/core/global_context.h"
 
 #include "minddata/dataset/engine/datasetops/source/sampler/mind_record_sampler.h"
@@ -39,85 +39,14 @@ using mindrecord::Schema;
 using mindrecord::ShardOperator;
 using mindrecord::ShardReader;
 
-// Builder constructor.  Creates the builder object.
-MindRecordOp::Builder::Builder() : build_dataset_file_({}) {
-  // Some arguments to the MindRecordOp constructor have a default argument that is taken
-  // from the client config.
-  // The user may choose to change these values for the construction of the MindRecordOp by
-  // using the various builder set methods.
-
-  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
-  build_num_mind_record_workers_ = kDefaultMindRecordWorkers;
-  build_op_connector_queue_size_ = cfg->op_connector_size();
-  builder_num_workers_ = 0;
-  build_load_dataset_ = false;
-  build_num_padded_ = 0;
-  build_sample_ = nullptr;
-}
-
-// The builder "build" method creates the final object.
-Status MindRecordOp::Builder::Build(std::shared_ptr<MindRecordOp> *ptr) {
-  std::shared_ptr<MindRecordOp> new_mind_record_op;
-
-  if (build_dataset_file_.empty()) {
-    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__,
-                  "Invalid file, MindRecord path is invalid or not set.");
-  }
-  mindrecord::json sample_json;
-  if (build_num_padded_ > 0) {
-    sample_json = ToJson(build_sample_);
-  }
-
-  std::unique_ptr<ShardReader> shard_reader = std::make_unique<ShardReader>();
-
-  new_mind_record_op =
-    std::make_shared<MindRecordOp>(build_num_mind_record_workers_, build_dataset_file_, build_load_dataset_,
-                                   build_op_connector_queue_size_, build_columns_to_load_, build_operators_,
-                                   build_num_padded_, sample_json, build_sample_bytes_, std::move(shard_reader));
-
-  RETURN_IF_NOT_OK(new_mind_record_op->Init());
-  *ptr = std::move(new_mind_record_op);
-  return Status::OK();
-}
-
-Status MindRecordOp::Builder::SanityCheck() const { return Status::OK(); }
-
-mindrecord::json MindRecordOp::Builder::ToJson(const py::handle &obj) {
-  if (obj.is_none()) {
-    return nullptr;
-  }
-  if (py::isinstance<py::int_>(obj)) {
-    return obj.cast<int64_t>();
-  }
-  if (py::isinstance<py::float_>(obj)) {
-    return obj.cast<double>();
-  }
-  if (py::isinstance<py::str>(obj)) {  // also catch py::bytes
-    return obj.cast<std::string>();
-  }
-  if (py::isinstance<py::dict>(obj)) {
-    auto out = mindrecord::json::object();
-    for (const py::handle &key : obj) {
-      if (py::isinstance<py::bytes>(obj[key])) {
-        build_sample_bytes_[py::str(key).cast<std::string>()] = obj[key].cast<std::string>();
-      } else {
-        out[py::str(key).cast<std::string>()] = ToJson(obj[key]);
-      }
-    }
-    return out;
-  }
-  MS_LOG(ERROR) << "Python object convert to json failed, object is: " << py::cast<std::string>(obj);
-  return mindrecord::json();
-}
-
 // Constructor of the MindRecordOp.
 MindRecordOp::MindRecordOp(int32_t num_mind_record_workers, std::vector<std::string> dataset_file, bool load_dataset,
                            int32_t op_connector_queue_size, const std::vector<std::string> &columns_to_load,
                            const std::vector<std::shared_ptr<ShardOperator>> &operators, int64_t num_padded,
                            const mindrecord::json &sample_json, const std::map<std::string, std::string> &sample_bytes,
-                           std::unique_ptr<ShardReader> shard_reader)
-    : MappableLeafOp(num_mind_record_workers, op_connector_queue_size,
-                     std::make_shared<MindRecordSamplerRT>(shard_reader.get())),
+                           const ShuffleMode shuffle_mode, std::unique_ptr<ShardReader> shard_reader,
+                           std::shared_ptr<SamplerRT> sampler)
+    : MappableLeafOp(num_mind_record_workers, op_connector_queue_size, std::move(sampler)),
       dataset_file_(dataset_file),
       load_dataset_(load_dataset),
       columns_to_load_(columns_to_load),
@@ -127,6 +56,7 @@ MindRecordOp::MindRecordOp(int32_t num_mind_record_workers, std::vector<std::str
       num_padded_(num_padded),
       sample_json_(sample_json),
       sample_bytes_(sample_bytes),
+      shuffle_mode_(shuffle_mode),
       shard_reader_(std::move(shard_reader)) {
   io_block_queues_.Init(num_workers_, op_connector_queue_size);
   epoch_sync_flag_ = true;  // MindRecordOp needs to turn this flag on, otherwise, calling ShuffleTask() before all
@@ -182,8 +112,9 @@ Status MindRecordOp::Init() {
   if (!load_all_cols) {
     std::unique_ptr<DataSchema> tmp_schema = std::make_unique<DataSchema>();
     for (std::string colname : columns_to_load_) {
-      CHECK_FAIL_RETURN_UNEXPECTED(colname_to_ind.find(colname) != colname_to_ind.end(),
-                                   "Invalid parameter, column name: " + colname + " does not exist.");
+      CHECK_FAIL_RETURN_UNEXPECTED(
+        colname_to_ind.find(colname) != colname_to_ind.end(),
+        "Invalid data, specified loading column name: " + colname + " does not exist in data file.");
       RETURN_IF_NOT_OK(tmp_schema->AddColumn(data_schema_->column(colname_to_ind[colname])));
     }
     data_schema_ = std::move(tmp_schema);
@@ -275,6 +206,7 @@ Status MindRecordOp::GetRowFromReader(TensorRow *fetched_row, int64_t row_id, in
     RETURN_IF_NOT_OK(LoadTensorRow(fetched_row, {}, mindrecord::json(), task_type));
     std::vector<std::string> file_path(fetched_row->size(), dataset_file_[0]);
     fetched_row->setPath(file_path);
+    fetched_row->setId(row_id);
   }
   if (tupled_buffer.empty()) return Status::OK();
   if (task_type == mindrecord::TaskType::kCommonTask) {
@@ -284,6 +216,7 @@ Status MindRecordOp::GetRowFromReader(TensorRow *fetched_row, int64_t row_id, in
       RETURN_IF_NOT_OK(LoadTensorRow(fetched_row, columns_blob, columns_json, task_type));
       std::vector<std::string> file_path(fetched_row->size(), dataset_file_[0]);
       fetched_row->setPath(file_path);
+      fetched_row->setId(row_id);
     }
   }
 
@@ -312,8 +245,8 @@ Status MindRecordOp::LoadTensorRow(TensorRow *tensor_row, const std::vector<uint
         RETURN_STATUS_UNEXPECTED("Invalid parameter, column_name: " + column_name + "does not exist in dataset.");
       }
       if (rc.second == mindrecord::ColumnInRaw) {
-        auto has_column = shard_column->GetColumnFromJson(column_name, sample_json_, &data_ptr, &n_bytes);
-        if (has_column == MSRStatus::FAILED) {
+        auto column_in_raw = shard_column->GetColumnFromJson(column_name, sample_json_, &data_ptr, &n_bytes);
+        if (column_in_raw == MSRStatus::FAILED) {
           RETURN_STATUS_UNEXPECTED("Invalid data, failed to retrieve raw data from padding sample.");
         }
       } else if (rc.second == mindrecord::ColumnInBlob) {
@@ -344,7 +277,7 @@ Status MindRecordOp::LoadTensorRow(TensorRow *tensor_row, const std::vector<uint
     DataType type = column.type();
 
     // Set shape
-    CHECK_FAIL_RETURN_UNEXPECTED(column_data_type_size != 0, "The divisor cannot be 0.");
+    CHECK_FAIL_RETURN_UNEXPECTED(column_data_type_size != 0, "Found memory size of column data type is 0.");
     auto num_elements = n_bytes / column_data_type_size;
     if (type == DataType::DE_STRING) {
       std::string s{data, data + n_bytes};
@@ -396,7 +329,9 @@ Status MindRecordOp::CountTotalRows(const std::vector<std::string> dataset_path,
   std::unique_ptr<ShardReader> shard_reader = std::make_unique<ShardReader>();
   MSRStatus rc = shard_reader->CountTotalRows(dataset_path, load_dataset, op, count, num_padded);
   if (rc == MSRStatus::FAILED) {
-    RETURN_STATUS_UNEXPECTED("Invalid data, MindRecordOp failed to count total rows.");
+    RETURN_STATUS_UNEXPECTED(
+      "Invalid data, MindRecordOp failed to count total rows. Check whether there are corresponding .db files "
+      "and the value of dataset_file parameter is given correctly.");
   }
   return Status::OK();
 }

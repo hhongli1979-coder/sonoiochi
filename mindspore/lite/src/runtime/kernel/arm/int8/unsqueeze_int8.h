@@ -17,7 +17,7 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_UNSQUEEZE_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "include/context.h"
 #include "nnacl/int8/unsqueeze_int8.h"
 #include "src/runtime/kernel/arm/base/layout_transform.h"
@@ -25,11 +25,11 @@
 using mindspore::lite::InnerContext;
 
 namespace mindspore::kernel {
-class Unsqueezeint8CPUKernel : public LiteKernel {
+class Unsqueezeint8CPUKernel : public InnerKernel {
  public:
   Unsqueezeint8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                          const std::vector<lite::Tensor *> &outputs, const InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx), thread_count_(ctx->thread_num_) {
+      : InnerKernel(parameter, inputs, outputs, ctx), thread_count_(ctx->thread_num_) {
     param_ = reinterpret_cast<UnSqueezeParameter *>(op_parameter_);
     param_->thread_count_ = op_parameter_->thread_num_;
   }
@@ -41,13 +41,13 @@ class Unsqueezeint8CPUKernel : public LiteKernel {
   int DoUnsqueeze(int task_id);
 
  private:
-  UnSqueezeParameter *param_;
-  int thread_sz_count_;
-  int thread_sz_stride_;
-  int data_size_;
-  float *in_ptr_;
-  float *out_ptr_;
-  int thread_count_;
+  UnSqueezeParameter *param_{nullptr};
+  int thread_sz_count_{0};
+  int thread_sz_stride_{0};
+  int data_size_{0};
+  float *in_ptr_{nullptr};
+  float *out_ptr_{nullptr};
+  int thread_count_{0};
 };
 }  // namespace mindspore::kernel
 

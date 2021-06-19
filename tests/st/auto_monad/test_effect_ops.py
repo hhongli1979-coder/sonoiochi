@@ -39,7 +39,7 @@ class AssignAddNet(nn.Cell):
         return self.para
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -63,7 +63,7 @@ class AssignSubNet(nn.Cell):
         return self.para
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -87,7 +87,7 @@ class ScatterAddNet(nn.Cell):
         return self.input_x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -112,7 +112,7 @@ class ScatterSubNet(nn.Cell):
         return self.input_x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -137,7 +137,7 @@ class ScatterMulNet(nn.Cell):
         return self.input_x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -162,7 +162,7 @@ class ScatterDivNet(nn.Cell):
         return self.input_x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -187,7 +187,7 @@ class ScatterMaxNet(nn.Cell):
         return self.input_x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -212,7 +212,7 @@ class ScatterMinNet(nn.Cell):
         return self.input_x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -237,7 +237,7 @@ class ScatterUpdateNet(nn.Cell):
         return self.input_x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -262,7 +262,7 @@ class ScatterNdAddNet(nn.Cell):
         return self.input_x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -287,7 +287,7 @@ class ScatterNdSubNet(nn.Cell):
         return self.input_x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -380,7 +380,7 @@ def train_summary_record(test_writer, steps):
     return out_me_dict
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -390,7 +390,7 @@ def test_summary():
         with SummaryRecord(tmp_dir) as test_writer:
             train_summary_record(test_writer, steps=steps)
 
-            file_name = os.path.realpath(test_writer.full_file_name)
+            file_name = os.path.realpath(test_writer.log_dir)
         with SummaryReader(file_name) as summary_writer:
             for _ in range(steps):
                 event = summary_writer.read_event()

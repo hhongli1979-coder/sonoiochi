@@ -16,6 +16,7 @@
 
 package com.mindspore.lite;
 
+import java.nio.MappedByteBuffer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -29,15 +30,47 @@ public class LiteSession {
         System.loadLibrary("mindspore-lite-jni");
     }
 
-    private long sessionPtr;
+    private long sessionPtr = 0;
 
+    // Deprecated, please use "public static LiteSession createSession(final MSConfig config)" instead.
     public LiteSession() {
         this.sessionPtr = 0;
     }
 
+    // Deprecated, please use "public static LiteSession createSession(final MSConfig config)" instead.
     public boolean init(MSConfig config) {
         this.sessionPtr = createSession(config.getMSConfigPtr());
         return this.sessionPtr != 0;
+    }
+
+    public static LiteSession createSession(final MSConfig config) {
+        LiteSession liteSession = new LiteSession();
+        liteSession.sessionPtr = liteSession.createSession(config.getMSConfigPtr());
+        if (liteSession.sessionPtr == 0) {
+            return null;
+        } else {
+            return liteSession;
+        }
+    }
+
+    public static LiteSession createSession(final MappedByteBuffer buffer, final MSConfig config) {
+        LiteSession liteSession = new LiteSession();
+        liteSession.sessionPtr = liteSession.createSessionWithModel(buffer, config.getMSConfigPtr());
+        if (liteSession.sessionPtr == 0) {
+            return null;
+        } else {
+            return liteSession;
+        }
+    }
+
+    public static LiteSession createTrainSession(String modelname, final MSConfig config, boolean train_mode) {
+        LiteSession liteSession = new LiteSession();
+        liteSession.sessionPtr = liteSession.createTrainSession(modelname, config.getMSConfigPtr(), train_mode, 0);
+        if (liteSession.sessionPtr == 0) {
+            return null;
+        } else {
+            return liteSession;
+        }
     }
 
     public long getSessionPtr() {
@@ -122,7 +155,56 @@ public class LiteSession {
         return this.resize(this.sessionPtr, inputsArray, dims);
     }
 
+    public boolean export(String modelFilename, int model_type, int quantization_type) {
+        return this.export(this.sessionPtr, modelFilename, model_type, quantization_type);
+    }
+
+    public boolean train() {
+        return this.train(this.sessionPtr);
+    }
+
+    public boolean eval() {
+        return this.eval(this.sessionPtr);
+    }
+
+    public boolean isTrain() {
+        return this.isTrain(this.sessionPtr);
+    }
+
+    public boolean isEval() {
+        return this.isEval(this.sessionPtr);
+    }
+
+    public boolean setLearningRate(float learning_rate) {
+        return this.setLearningRate(this.sessionPtr, learning_rate);
+    }
+
+    public boolean setupVirtualBatch(int virtualBatchMultiplier, float learningRate, float momentum) {
+        return this.setupVirtualBatch(this.sessionPtr, virtualBatchMultiplier, learningRate, momentum);
+    }
+
+   public List<MSTensor> getFeaturesMap() {
+         List<Long> ret = this.getFeaturesMap(this.sessionPtr);
+                ArrayList<MSTensor> tensors = new ArrayList<MSTensor>();
+                for (Long msTensorAddr : ret) {
+                    MSTensor msTensor = new MSTensor(msTensorAddr);
+                    tensors.add(msTensor);
+                }
+                return tensors;
+   }
+   public boolean updateFeatures(List<MSTensor> features) {
+            long[] inputsArray = new long[features.size()];
+            for (int i = 0; i < features.size(); i++) {
+                inputsArray[i] = features.get(i).getMSTensorPtr();
+            }
+             return this.updateFeatures(this.sessionPtr, inputsArray);
+   }
+
     private native long createSession(long msConfigPtr);
+
+    private native long createSessionWithModel(MappedByteBuffer buffer, long msConfigPtr);
+
+    private native long createTrainSession(String filename, long msContextPtr, boolean train_mode, long msTrainCfgPtr);
 
     private native boolean compileGraph(long sessionPtr, long modelPtr);
 
@@ -145,4 +227,22 @@ public class LiteSession {
     private native void free(long sessionPtr);
 
     private native boolean resize(long sessionPtr, long[] inputs, int[][] dims);
+
+    private native boolean export(long sessionPtr, String modelFilename, int model_type, int quantization_type);
+
+    private native boolean train(long sessionPtr);
+
+    private native boolean eval(long sessionPtr);
+
+    private native boolean isTrain(long sessionPtr);
+
+    private native boolean isEval(long sessionPtr);
+
+    private native boolean setLearningRate(long sessionPtr, float learning_rate);
+
+    private native boolean setupVirtualBatch(long sessionPtr, int virtualBatchMultiplier, float learningRate, float momentum);
+
+    private native boolean updateFeatures(long sessionPtr, long[] newFeatures);
+
+    private native List<Long> getFeaturesMap(long sessionPtr);
 }

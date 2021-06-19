@@ -16,7 +16,7 @@
 #include "src/runtime/kernel/arm/fp32/arithmetic_fp32.h"
 #include "src/kernel_registry.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -72,8 +72,12 @@ int ArithmeticCPUKernel::CheckDataType() {
   auto in0_dataType = in_tensors_.at(0)->data_type();
   auto in1_dataType = in_tensors_.at(1)->data_type();
   if (in0_dataType != in1_dataType) {
-    MS_LOG(ERROR) << "The dataTypes of input tensor0 and input tensor1 should be the same.";
+    MS_LOG(ERROR) << "The dataTypes of input tensor0 and input tensor1 should be the same. input 0 dataType: "
+                  << in0_dataType << " input 1 dataType: " << in1_dataType;
     return RET_ERROR;
+  }
+  if (op_parameter_->is_train_session_) {
+    data_type_len_ = lite::DataTypeSize(in_tensors_.at(0)->data_type());
   }
   return RET_OK;
 }
@@ -298,7 +302,7 @@ int ArithmeticCPUKernel::BatchScalarCalc(int task_id) {
     return RET_ERROR;
   }
   int batch = param_->out_elements_num_ / param_->out_strides_[break_pos_ - 1];
-  int batch_per_thread = UP_DIV(batch, context_->thread_num_);
+  int batch_per_thread = UP_DIV(batch, op_parameter_->thread_num_);
 
   int start_batch = batch_per_thread * task_id;
   int end_batch = MSMIN(start_batch + batch_per_thread, batch);
@@ -326,7 +330,7 @@ int ArithmeticCPUKernel::BatchScalarCalc(int task_id) {
 int ArithmeticCPUKernel::BiasCalc(int task_id) {
   int last_shape = param_->out_shape_[param_->ndim_ - 1];
   int batch = param_->out_elements_num_ / last_shape;
-  int batch_per_thread = UP_DIV(batch, context_->thread_num_);
+  int batch_per_thread = UP_DIV(batch, op_parameter_->thread_num_);
 
   int start_batch = batch_per_thread * task_id;
   int end_batch = MSMIN(start_batch + batch_per_thread, batch);
@@ -359,7 +363,7 @@ int ArithmeticCPUKernel::BiasCalc(int task_id) {
 
 int ArithmeticCPUKernel::DoArithmetic(int task_id) {
   auto element_num = out_tensors_[0]->ElementsNum();
-  int stride = UP_DIV(element_num, context_->thread_num_);
+  int stride = UP_DIV(element_num, op_parameter_->thread_num_);
   int count = MSMIN(stride, element_num - stride * task_id);
   if (count <= 0) {
     return RET_OK;
@@ -385,7 +389,7 @@ int ArithmeticCPUKernel::DoArithmetic(int task_id) {
   }
   /* need broadcast in runtime */
   if (param_->broadcasting_) {
-    stride = UP_DIV(outside_, context_->thread_num_);
+    stride = UP_DIV(outside_, op_parameter_->thread_num_);
     int out_count = MSMIN(stride, outside_ - stride * task_id);
     if (out_count <= 0) {
       return RET_OK;
@@ -397,7 +401,7 @@ int ArithmeticCPUKernel::DoArithmetic(int task_id) {
                  static_cast<uint8_t *>(output_ptr_) + offset, count, false);
 }
 
-int ArithmeticsRun(void *cdata, int task_id) {
+int ArithmeticsRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<ArithmeticCPUKernel *>(cdata);
   auto ret = kernel->DoArithmetic(task_id);
   if (ret != RET_OK) {
@@ -408,7 +412,7 @@ int ArithmeticsRun(void *cdata, int task_id) {
 
 int ArithmeticCPUKernel::Run() {
   if (CheckDataType() != RET_OK) {
-    MS_LOG(ERROR) << "ArithmeticCPUKernel check dataType failed.";
+    MS_LOG(ERROR) << "ArithmeticCPUKernel check dataType failed, kernel name: " << this->name();
     return RET_ERROR;
   }
   if (!input0_broadcast_) {
@@ -418,12 +422,12 @@ int ArithmeticCPUKernel::Run() {
     input1_ptr_ = in_tensors_[1]->data_c();
   }
   output_ptr_ = out_tensors_[0]->data_c();
-  return ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, ArithmeticsRun, this,
-                        context_->thread_num_);
+  return ParallelLaunch(this->context_, ArithmeticsRun, this, op_parameter_->thread_num_);
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_MulFusion, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_MulFusion, LiteKernelCreator<ArithmeticCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeBool, PrimitiveType_AddFusion, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_AddFusion, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_AddFusion, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_SubFusion, LiteKernelCreator<ArithmeticCPUKernel>)

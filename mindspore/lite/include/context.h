@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,7 +16,7 @@
 
 #ifndef MINDSPORE_LITE_INCLUDE_CONTEXT_H_
 #define MINDSPORE_LITE_INCLUDE_CONTEXT_H_
-
+#include <string>
 #include "include/ms_tensor.h"
 #include "include/lite_utils.h"
 #include "include/lite_types.h"
@@ -35,40 +35,38 @@ typedef struct {
 
 /// \brief NpuDeviceInfo defined for NPU's configuration information.
 typedef struct {
-  int frequency_ = 3; /**< npu frequency inference */
+  int frequency_ = 3; /**< npu frequency inference, low 1, medium 2, high 3, extreme 4, other values will be set to 3 */
 } NpuDeviceInfo;
 
 /// \brief DeviceInfo defined for backend's configuration information.
-#ifdef NOT_USE_STL
-// DeviceInfo() is implicitly deleted because
-// the default definition of union struct would be ill-formed
 struct DeviceInfo {
-  CpuDeviceInfo cpu_device_info_;
-};
-#else
-union DeviceInfo {
   CpuDeviceInfo cpu_device_info_;
   GpuDeviceInfo gpu_device_info_;
   NpuDeviceInfo npu_device_info_;
 };
-#endif  // NOT_USE_STL
 
 /// \brief DeviceContext defined for holding backend's configuration information.
 struct DeviceContext {
   DeviceType device_type_ = DT_CPU;
   DeviceInfo device_info_;
+  std::string provider_{};
+  std::string provider_device_{};
+  AllocatorPtr allocator_ = nullptr;
 };
 
 /// \brief Context defined for holding environment variables during runtime.
 struct Context {
   String vendor_name_;
   int thread_num_ = 2; /**< thread number config for thread pool */
+  bool enable_parallel_ = false;
+  Vector<int> affinity_core_list_; /**< explicitly specify the core to be bound. priority use affinity core list */
   AllocatorPtr allocator = nullptr;
 #ifndef NOT_USE_STL
   DeviceContextVector device_list_ = {{DT_CPU, {false, MID_CPU}}};
 #else
   DeviceContextVector device_list_;
 #endif  // NOT_USE_STL
+  DelegatePtr delegate = nullptr;
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_INCLUDE_CONTEXT_H_

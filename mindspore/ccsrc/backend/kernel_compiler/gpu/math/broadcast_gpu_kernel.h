@@ -25,6 +25,8 @@
 #include "backend/kernel_compiler/gpu/gpu_kernel_factory.h"
 #include "backend/kernel_compiler/gpu/cuda_impl/broadcast_impl.cuh"
 #include "backend/kernel_compiler/gpu/kernel_constants.h"
+#include "backend/session/anf_runtime_algorithm.h"
+
 namespace mindspore {
 namespace kernel {
 constexpr int MAX_DIMS = 7;
@@ -68,9 +70,9 @@ class BroadcastOpGpuKernel : public GpuKernel {
     auto shape1 = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 0);
     auto shape2 = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 1);
     auto shape3 = AnfAlgo::GetOutputRealDeviceShapeIfExist(kernel_node, 0);
-    need_broadcast_ = IsBroadcast(shape1, shape2);
-    if (need_broadcast_ && shape1.size() > 7) {
-      MS_LOG(EXCEPTION) << "Broadcast operation not support dim greater than 7";
+    need_broadcast_ = AnfAlgo::IsTensorBroadcast(shape1, shape2);
+    if (need_broadcast_ && shape1.size() > MAX_DIMS) {
+      MS_LOG(EXCEPTION) << "Broadcast operation not support dim greater than " << MAX_DIMS;
     }
 
     lhs_shape_.resize(MAX_DIMS, 1);
@@ -133,6 +135,11 @@ class BroadcastOpGpuKernel : public GpuKernel {
       {"Greater", BROADCAST_TYPE_GREATER},
       {"Less", BROADCAST_TYPE_LESS},
       {"Equal", BROADCAST_TYPE_EQUAL},
+      {"GreaterEqual", BROADCAST_TYPE_GREATER_EQUAL},
+      {"LessEqual", BROADCAST_TYPE_LESS_EQUAL},
+      {"NotEqual", BROADCAST_TYPE_NOT_EQUAL},
+      {"LogicalAnd", BROADCAST_TYPE_LOGICAL_AND},
+      {"LogicalOr", BROADCAST_TYPE_LOGICAL_OR},
     };
 
     auto iter = kBroadcastCmpTypeMap.find(kernel_name);
@@ -147,7 +154,7 @@ class BroadcastOpGpuKernel : public GpuKernel {
       {"RealDiv", BROADCAST_TYPE_REALDIV},   {"Mul", BROADCAST_TYPE_MUL},           {"Sub", BROADCAST_TYPE_SUB},
       {"Add", BROADCAST_TYPE_ADD},           {"FloorDiv", BROADCAST_TYPE_FLOORDIV}, {"AbsGrad", BROADCAST_TYPE_ABSGRAD},
       {"Div", BROADCAST_TYPE_DIV},           {"DivNoNan", BROADCAST_TYPE_DIVNONAN}, {"Mod", BROADCAST_TYPE_MOD},
-      {"FloorMod", BROADCAST_TYPE_FLOORMOD},
+      {"FloorMod", BROADCAST_TYPE_FLOORMOD}, {"Atan2", BROADCAST_TYPE_ATAN2},
     };
 
     iter = kBroadcastArithmetricTypeMap.find(kernel_name);
@@ -158,18 +165,6 @@ class BroadcastOpGpuKernel : public GpuKernel {
     }
 
     MS_LOG(EXCEPTION) << "operation " << kernel_name << " is not supported.";
-  }
-
-  bool IsBroadcast(const std::vector<size_t> &lhs, const std::vector<size_t> &rhs) {
-    if (lhs.size() != rhs.size()) {
-      return true;
-    }
-    for (size_t i = 0; i < lhs.size(); i++) {
-      if (lhs[i] != rhs[i]) {
-        return true;
-      }
-    }
-    return false;
   }
 
   BroadcastOpType op_type_;

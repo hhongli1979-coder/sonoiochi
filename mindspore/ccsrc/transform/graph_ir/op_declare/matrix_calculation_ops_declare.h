@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -35,11 +35,44 @@ DECLARE_OP_USE_OUTPUT(ScatterNdUpdate)
 DECLARE_OP_ADAPTER(ScatterMax)
 DECLARE_OP_USE_OUTPUT(ScatterMax)
 
+DECLARE_OP_ADAPTER(ScatterMin)
+DECLARE_OP_USE_OUTPUT(ScatterMin)
+
+DECLARE_OP_ADAPTER(ScatterAdd)
+DECLARE_OP_USE_OUTPUT(ScatterAdd)
+
+DECLARE_OP_ADAPTER(ScatterSub)
+DECLARE_OP_USE_OUTPUT(ScatterSub)
+
+DECLARE_OP_ADAPTER(ScatterMul)
+DECLARE_OP_USE_OUTPUT(ScatterMul)
+
+DECLARE_OP_ADAPTER(ScatterDiv)
+DECLARE_OP_USE_OUTPUT(ScatterDiv)
+
+DECLARE_OP_ADAPTER(ScatterNdAdd)
+DECLARE_OP_USE_OUTPUT(ScatterNdAdd)
+
+DECLARE_OP_ADAPTER(ScatterNdSub)
+DECLARE_OP_USE_OUTPUT(ScatterNdSub)
+
 DECLARE_OP_ADAPTER(BatchMatMul)
 DECLARE_OP_USE_OUTPUT(BatchMatMul)
 
+DECLARE_OP_ADAPTER(MatMul)
+DECLARE_OP_USE_OUTPUT(MatMul)
+
 DECLARE_OP_ADAPTER(MatMulV2)
 DECLARE_OP_USE_OUTPUT(MatMulV2)
+
+DECLARE_OP_ADAPTER(MatrixDiagD)
+DECLARE_OP_USE_OUTPUT(MatrixDiagD)
+
+DECLARE_OP_ADAPTER(MatrixDiagPartD)
+DECLARE_OP_USE_OUTPUT(MatrixDiagPartD)
+
+DECLARE_OP_ADAPTER(MatrixSetDiagD)
+DECLARE_OP_USE_OUTPUT(MatrixSetDiagD)
 
 DECLARE_OP_ADAPTER(DiagPart)
 DECLARE_OP_USE_OUTPUT(DiagPart)

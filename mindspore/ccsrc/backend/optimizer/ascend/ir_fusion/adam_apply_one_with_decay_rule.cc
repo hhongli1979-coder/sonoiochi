@@ -325,9 +325,9 @@ const AnfNodePtr AdamApplyOneWithDecayRule::Process(const FuncGraphPtr &graph, c
 
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  (void)manager->Replace(add1, fusion_node_outputs[0]);
-  (void)manager->Replace(add0, fusion_node_outputs[1]);
-  return fusion_node_outputs[2];
+  (void)manager->Replace(add1, fusion_node_outputs[kIndex0]);
+  (void)manager->Replace(add0, fusion_node_outputs[kIndex1]);
+  return fusion_node_outputs[kIndex2];
 }
 }  // namespace opt
 }  // namespace mindspore

@@ -18,7 +18,7 @@
 #include <memory>
 #include <utility>
 #include "minddata/dataset/core/config_manager.h"
-#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/core/global_context.h"
 #include "minddata/dataset/engine/datasetops/repeat_op.h"
 #include "minddata/dataset/engine/dataset_iterator.h"
@@ -123,7 +123,7 @@ Status CacheOp::CacheAllRows(int32_t worker_id) {
         // from again.
         RETURN_IF_NOT_OK(child_iterator->FetchNextTensorRow(&row));
         if (!row.eof()) {
-          RETURN_STATUS_UNEXPECTED("Cache op expects to get an eof after eoe from child.");
+          RETURN_STATUS_UNEXPECTED("[Internal ERROR] Cache op expects to get an eof after eoe from child.");
         }
         break;
       }
@@ -161,7 +161,7 @@ Status CacheOp::WaitForCachingAllRows() {
       case CacheServiceState::kBuildPhase:
         // Do nothing. Continue to wait.
         BuildPhaseDone = false;
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        std::this_thread::sleep_for(std::chrono::milliseconds(kPhaseCheckIntervalInMilliSec));
         break;
       case CacheServiceState::kFetchPhase:
         BuildPhaseDone = true;
@@ -173,7 +173,7 @@ Status CacheOp::WaitForCachingAllRows() {
       case CacheServiceState::kNone:
       case CacheServiceState::kError:
       default:
-        RETURN_STATUS_UNEXPECTED("Unexpected state: " + std::to_string(out));
+        RETURN_STATUS_UNEXPECTED("Unexpected Cache server state: " + std::to_string(out));
     }
   } while (!BuildPhaseDone);
   // Get statistics from the server, and if we are not the one to create the cache,

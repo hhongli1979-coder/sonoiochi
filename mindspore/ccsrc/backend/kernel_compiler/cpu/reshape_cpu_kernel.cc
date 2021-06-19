@@ -25,8 +25,7 @@ void ReshapeCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   type_size_ = GetTypeByte(TypeIdToType(x_data_type_));
 }
 
-bool ReshapeCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                              const std::vector<kernel::AddressPtr> & /*workspace*/,
+bool ReshapeCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                               const std::vector<kernel::AddressPtr> &outputs) {
   auto node_ = node_wpt_.lock();
   if (!node_) {
@@ -34,7 +33,7 @@ bool ReshapeCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   }
   auto x_shape = AnfAlgo::GetPrevNodeOutputInferShape(node_, 0);
   if (inputs.empty() || outputs.empty()) {
-    MS_LOG(EXCEPTION) << "input or output empty!";
+    MS_LOG(EXCEPTION) << "Input or output empty!";
   }
   if (inputs[0]->size != outputs[0]->size) {
     return false;

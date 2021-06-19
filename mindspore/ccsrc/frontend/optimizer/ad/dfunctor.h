@@ -33,17 +33,10 @@
 #include "frontend/optimizer/ad/adjoint.h"
 #include "frontend/operator/ops.h"
 #include "debug/trace.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace ad {
-struct PrimitiveTotalEqual {
-  bool operator()(PrimitivePtr const &t1, PrimitivePtr const &t2) const {
-    MS_EXCEPTION_IF_NULL(t1);
-    MS_EXCEPTION_IF_NULL(t2);
-    return *t1 == *t2;
-  }
-};
-
 using Registry = std::unordered_map<PrimitivePtr, FuncGraphPtr, PrimitiveHasher, PrimitiveTotalEqual>;
 class KPrim;
 extern KPrim g_k_prims;
@@ -66,7 +59,6 @@ class DFunctor : public std::enable_shared_from_this<DFunctor> {
   // Register functor objects to form a global view.
   void Init(bool is_top = false);
   void Finish();
-  bool IsInScope(const AnfNodePtr &node);
 
   // Clear resources.
   static void Clear();
@@ -127,7 +119,6 @@ class DFunctor : public std::enable_shared_from_this<DFunctor> {
   bool is_top_;
   static std::unordered_map<FuncGraphPtr, std::shared_ptr<DFunctor>> func_graph_to_functor_;
   static std::unordered_map<AnfNodePtr, AdjointPtr> anfnode_to_adjoin_definition_;
-  static FuncGraphSet scope_;
 };
 
 // D Functor's rules to map primitive object.
@@ -147,9 +138,10 @@ class KPrim {
     bprop_registry_meta_.clear();
     bprop_registry_.clear();
   }
+  FuncGraphPtr GetPossibleBprop(const PrimitivePtr &prim);
 
  private:
-  FuncGraphPtr GetBprop(const PrimitivePtr &prim);
+  FuncGraphPtr GetBprop(const PrimitivePtr &prim, const pipeline::ResourceBasePtr &resources = nullptr);
   FuncGraphPtr GetFprop(const PrimitivePtr &prim);
   FuncGraphPtr FakeBprop(const ValueNodePtr &value_node, const pipeline::ResourceBasePtr &resources);
   FuncGraphPtr BpropCut(const ValueNodePtr &value_node, const pipeline::ResourceBasePtr &resources);
@@ -158,7 +150,8 @@ class KPrim {
   // Refer the comment in KUserDefinedCellBprop.
   template <typename T>
   FuncGraphPtr BpropToK(const T &primal, const FuncGraphPtr &bprop_g, const FuncGraphPtr &current_primal_fg,
-                        const CNodePtr &cnode);
+                        const CNodePtr &cnode, const std::unordered_map<std::string, ValuePtr> &primal_attrs,
+                        const std::vector<NodeDebugInfoPtr> &primal_debug_infos);
   AnfNodePtr BuildOutput(const FuncGraphPtr &bprop_fg, const FuncGraphPtr &current_primal_fg);
   void TransformArgsForPrimitive(const FuncGraphManagerPtr &mng, const FuncGraphPtr &bprop_fg,
                                  const PrimitivePtr &primitive, const FuncGraphPtr &outer,
@@ -175,15 +168,20 @@ class KPrim {
 
 template <typename T>
 FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg, const FuncGraphPtr &current_primal_fg,
-                             const CNodePtr &cnode) {
+                             const CNodePtr &cnode, const std::unordered_map<std::string, ValuePtr> &primal_attrs,
+                             const std::vector<NodeDebugInfoPtr> &primal_debug_infos) {
   MS_EXCEPTION_IF_NULL(primal);
   MS_EXCEPTION_IF_NULL(bprop_fg);
   CheckBprop(bprop_fg, primal->ToString());
 
   auto debug_info = std::make_shared<GraphDebugInfo>();
   debug_info->set_name(primal->ToString());
-
-  auto cloned_bprop_fg = BasicClone(bprop_fg);
+  FuncGraphPtr cloned_bprop_fg;
+  {
+    PrimalAttrGuard primal_attr_guard(primal_attrs);
+    PrimalDebugInfoGuard primal_debug_info_guard(primal_debug_infos);
+    cloned_bprop_fg = BasicClone(bprop_fg);
+  }
   MS_EXCEPTION_IF_NULL(cloned_bprop_fg);
 
   cloned_bprop_fg->debug_info()->set_name("");
@@ -230,7 +228,7 @@ FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg, cons
     TraceGuard trace_guard(std::make_shared<TraceEquiv>(cnode->debug_info()));
     out_value = outer->NewCNode(transf_args);
     if constexpr (std::is_same<T, PrimitivePtr>::value) {
-      out_value->CloneUserData(cnode);
+      out_value->CloneCNodeInfo(cnode);
     }
   } else {
     out_value = outer->NewCNode(transf_args);

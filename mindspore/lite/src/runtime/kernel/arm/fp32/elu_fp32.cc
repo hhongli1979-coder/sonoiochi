@@ -17,7 +17,6 @@
 #include "src/runtime/kernel/arm/fp32/elu_fp32.h"
 #include "include/errorcode.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -40,11 +39,15 @@ int EluCPUKernel::ReSize() {
 int EluCPUKernel::DoExcute(int task_id) {
   auto input_addr = reinterpret_cast<float *>(in_tensors_.front()->MutableData());
   auto output_addr = reinterpret_cast<float *>(out_tensors_.front()->MutableData());
-  Elu(input_addr, output_addr, elu_parameter_, task_id);
+  auto error_code = Elu(input_addr, output_addr, elu_parameter_, task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "EluCPUKernel DoExcute error error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
-int EluRun(void *cdata, int task_id) {
+int EluRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto EluData = reinterpret_cast<EluCPUKernel *>(cdata);
   auto ret = EluData->DoExcute(task_id);
   if (ret != RET_OK) {
@@ -55,8 +58,7 @@ int EluRun(void *cdata, int task_id) {
 }
 
 int EluCPUKernel::Run() {
-  auto ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, EluRun, this,
-                            op_parameter_->thread_num_);
+  auto ret = ParallelLaunch(this->context_, EluRun, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Elu error: error_code[" << ret << "]";
     return RET_ERROR;

@@ -30,10 +30,11 @@
 #include <cfloat>
 #include <utility>
 #include <algorithm>
+
 #include "tools/common/flag_parser.h"
 #include "src/common/file_utils.h"
 #include "src/common/utils.h"
-#include "include/train/train_session.h"
+#include "include/lite_session.h"
 
 namespace mindspore::lite {
 enum MS_API DataType { kImage = 0, kBinary = 1 };
@@ -41,24 +42,16 @@ enum MS_API DataType { kImage = 0, kBinary = 1 };
 constexpr float relativeTolerance = 1e-5;
 constexpr float absoluteTolerance = 1e-8;
 
-struct MS_API CheckTensor {
-  CheckTensor(const std::vector<size_t> &shape, const std::vector<float> &data) {
-    this->shape = shape;
-    this->data = data;
-  }
-  std::vector<size_t> shape;
-  std::vector<float> data;
-};
-
 template <typename T>
-T TensorSum(void *data, int size) {
+float TensorSum(void *data, int size) {
   T *typed_data = reinterpret_cast<T *>(data);
-  T sum = static_cast<T>(0);
+  float sum = 0.f;
   for (int i = 0; i < size; i++) {
-    sum += typed_data[i];
+    sum += static_cast<float>(typed_data[i]);
   }
   return sum;
 }
+
 class MS_API NetTrainFlags : public virtual FlagParser {
  public:
   NetTrainFlags() {
@@ -77,13 +70,11 @@ class MS_API NetTrainFlags : public virtual FlagParser {
     AddFlag(&NetTrainFlags::layer_checksum_, "layerCheckSum", "layer output checksum print (debug)", false);
     AddFlag(&NetTrainFlags::enable_fp16_, "enableFp16", "Enable float16", false);
     AddFlag(&NetTrainFlags::loss_name_, "lossName", "loss layer name", "");
+    AddFlag(&NetTrainFlags::inference_file_, "inferenceFile", "MS file to export inference model", "");
+    AddFlag(&NetTrainFlags::virtual_batch_, "virtualBatch", "use virtual batch", false);
   }
 
   ~NetTrainFlags() override = default;
-
-  void InitInputDataList();
-
-  void InitResizeDimsList();
 
  public:
   // common
@@ -94,6 +85,7 @@ class MS_API NetTrainFlags : public virtual FlagParser {
   std::string in_data_type_in_ = "bin";
   int cpu_bind_mode_ = 1;
   bool enable_fp16_ = false;
+  bool virtual_batch_ = false;
   // MarkPerformance
   int num_threads_ = 1;
   int warm_up_loop_count_ = 0;
@@ -109,30 +101,28 @@ class MS_API NetTrainFlags : public virtual FlagParser {
   bool layer_checksum_ = false;
   std::vector<std::vector<int64_t>> resize_dims_;
   std::string loss_name_ = "";
+  std::string inference_file_ = "";
 };
 
 class MS_API NetTrain {
  public:
   explicit NetTrain(NetTrainFlags *flags) : flags_(flags) {}
-
-  virtual ~NetTrain();
+  virtual ~NetTrain() = default;
 
   int Init();
   int RunNetTrain();
-  int RunExportedNet();
 
  private:
   // call GenerateInputData or ReadInputFile to init inputTensors
-  int LoadInput();
-
+  int LoadInput(Vector<tensor::MSTensor *> *ms_inputs);
+  void CheckSum(mindspore::tensor::MSTensor *tensor, std::string node_type, int id, std::string in_out);
   // call GenerateRandomData to fill inputTensors
-  int GenerateInputData();
+  int GenerateInputData(std::vector<mindspore::tensor::MSTensor *> *ms_inputs);
 
   int GenerateRandomData(size_t size, void *data);
 
-  int ReadInputFile();
-
-  int CompareOutput();
+  int ReadInputFile(std::vector<mindspore::tensor::MSTensor *> *ms_inputs);
+  int CreateAndRunNetwork(const std::string &filename, int train_session, int epochs, bool check_accuracy = true);
 
   int InitCallbackParameter();
 
@@ -166,6 +156,7 @@ class MS_API NetTrain {
     for (int j = 0; j < std::min(50, size); j++) {
       std::cout << refOutput[j] << " ";
     }
+    std::cout << std::endl;
     for (int j = 0; j < size; j++) {
       if (std::isnan(msTensorData[j]) || std::isinf(msTensorData[j])) {
         std::cerr << "Output tensor has nan or inf data, compare fail" << std::endl;
@@ -174,7 +165,7 @@ class MS_API NetTrain {
       }
 
       auto tolerance = absoluteTolerance + relativeTolerance * fabs(refOutput[j]);
-      auto absoluteError = std::fabs(msTensorData[j] - refOutput[j]);
+      auto absoluteError = std::fabs(static_cast<float>(msTensorData[j]) - refOutput[j]);
       if (absoluteError > tolerance) {
         if (fabs(refOutput[j]) == 0) {
           if (absoluteError > 1e-5) {
@@ -203,18 +194,12 @@ class MS_API NetTrain {
     return meanError;
   }
 
-  int MarkPerformance();
-
-  int MarkAccuracy();
-
- private:
+  int MarkPerformance(const std::unique_ptr<session::LiteSession> &session);
+  int MarkAccuracy(const std::unique_ptr<session::LiteSession> &session, bool enforce_accuracy = true);
+  int CompareOutput(const session::LiteSession &lite_session);
+  int SaveModels(const std::unique_ptr<session::LiteSession> &session);
+  int CheckExecutionOfSavedModels();
   NetTrainFlags *flags_;
-  session::TrainSession *session_ = nullptr;
-  std::vector<mindspore::tensor::MSTensor *> ms_inputs_;
-  std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> ms_outputs_;
-  std::unordered_map<std::string, CheckTensor *> data_;
-  std::unordered_map<std::string, TypeId> data_type_map_{{"FLOAT", TypeId::kNumberTypeFloat},
-                                                         {"INT32", TypeId::kNumberTypeInt32}};
 
   // callback parameters
   uint64_t op_begin_ = 0;
@@ -225,7 +210,6 @@ class MS_API NetTrain {
 
   mindspore::KernelCallBack before_call_back_;
   mindspore::KernelCallBack after_call_back_;
-  bool layer_checksum_ = false;
 };
 
 int MS_API RunNetTrain(int argc, const char **argv);

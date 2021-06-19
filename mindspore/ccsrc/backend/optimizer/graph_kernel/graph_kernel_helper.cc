@@ -105,11 +105,11 @@ AnfNodePtrList EliminateMakeTuple(const FuncGraphPtr &fg, const FuncGraphManager
   return outs;
 }
 
-bool GenJson(const AnfNodePtrList &op_nodes, const AnfNodePtrList &inputs, const AnfNodePtrList &outputs,
+bool GenJson(const AnfNodePtrList &op_nodes, const std::pair<AnfNodePtrList, AnfNodePtrList> &in_and_out,
              const DumpOption &dump_option, nlohmann::json *op_desc,
              std::map<std::string, AnfNodePtr> *address_node_map = nullptr) {
   kernel::AkgKernelJsonGenerator akg_kernel_json_generator(dump_option);
-  if (!akg_kernel_json_generator.CollectFusedJson(op_nodes, inputs, outputs)) {
+  if (!akg_kernel_json_generator.CollectFusedJson(op_nodes, in_and_out.first, in_and_out.second)) {
     MS_LOG(ERROR) << "Collect json desc failed.";
     return false;
   }
@@ -126,31 +126,12 @@ bool GenJson(const AnfNodePtrList &op_nodes, const AnfNodePtrList &inputs, const
   return true;
 }
 
-bool TensorElementAllTheSame(const tensor::TensorPtr &tensor) {
-  MS_EXCEPTION_IF_NULL(tensor);
-  if (tensor->DataSize() == 1) {
-    return true;
-  }
-
-  auto data = static_cast<char *>(tensor->data_c());
-  auto itemsize = static_cast<size_t>(tensor->data().itemsize());
-  auto total_cnt = static_cast<size_t>(tensor->DataSize());
-  for (size_t i = 1; i < total_cnt; ++i) {
-    for (size_t ei = 0; ei < itemsize; ++ei) {
-      if (data[ei] != data[i * itemsize + ei]) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
-
 AnfNodePtr ConvertToScalarTensor(const AnfNodePtr &value_node) {
   auto tensor = GetValueNode<tensor::TensorPtr>(value_node);
   MS_EXCEPTION_IF_NULL(tensor);
   auto type_id = tensor->data_type();
   ShapeVector new_shape;
-  auto origin_ndim = static_cast<size_t>(tensor->DataDim());
+  auto origin_ndim = IntToSize(tensor->DataDim());
   for (size_t i = 0; i < origin_ndim; ++i) {
     new_shape.push_back(1);
   }
@@ -222,17 +203,13 @@ bool ConvertNonscalarTensorToParameter(const FuncGraphPtr &fg, AnfNodePtrList *i
       if (tensor == nullptr || tensor->DataSize() == 1) {
         continue;
       }
-      if (TensorElementAllTheSame(tensor)) {
-        scalar_tensors.emplace_back(tnode);
+      auto tensor_iter = std::find_if(
+        v_replace.begin(), v_replace.end(),
+        [&tensor](const std::pair<tensor::TensorPtr, AnfNodePtrList> &vl) { return vl.first->ValueEqual(*tensor); });
+      if (tensor_iter == v_replace.end()) {
+        v_replace.emplace_back(tensor, AnfNodePtrList{tnode});
       } else {
-        auto tensor_iter = std::find_if(
-          v_replace.begin(), v_replace.end(),
-          [&tensor](const std::pair<tensor::TensorPtr, AnfNodePtrList> &vl) { return vl.first->ValueEqual(*tensor); });
-        if (tensor_iter == v_replace.end()) {
-          v_replace.emplace_back(tensor, AnfNodePtrList{tnode});
-        } else {
-          tensor_iter->second.push_back(tnode);
-        }
+        tensor_iter->second.push_back(tnode);
       }
     }
   }
@@ -306,6 +283,7 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> MixedNodesTransToGraph(
   return std::make_tuple(fg, inputs, outputs);
 }
 
+// Rebuild as node inputs or outputs have changed, processor comes from node itself
 kernel::KernelBuildInfoPtr BuildSelectKernelBuildInfo(const std::vector<std::string> &inputs_format,
                                                       const std::vector<TypeId> &inputs_type,
                                                       const std::vector<std::string> &output_formats,
@@ -316,6 +294,22 @@ kernel::KernelBuildInfoPtr BuildSelectKernelBuildInfo(const std::vector<std::str
   graph_info_builder.SetOutputsFormat(output_formats);
   graph_info_builder.SetOutputsDeviceType(output_types);
   graph_info_builder.SetProcessor(AnfAlgo::GetProcessor(node));
+  graph_info_builder.SetKernelType(KernelType::AKG_KERNEL);
+  graph_info_builder.SetFusionType(kernel::FusionType::OPAQUE);
+  return graph_info_builder.Build();
+}
+
+// Build for new node, processor comes from context
+kernel::KernelBuildInfoPtr BuildSelectKernelBuildInfo(const std::vector<std::string> &inputs_format,
+                                                      const std::vector<TypeId> &inputs_type,
+                                                      const std::vector<std::string> &output_formats,
+                                                      const std::vector<TypeId> &output_types) {
+  kernel::KernelBuildInfo::KernelBuildInfoBuilder graph_info_builder;
+  graph_info_builder.SetInputsFormat(inputs_format);
+  graph_info_builder.SetInputsDeviceType(inputs_type);
+  graph_info_builder.SetOutputsFormat(output_formats);
+  graph_info_builder.SetOutputsDeviceType(output_types);
+  graph_info_builder.SetProcessor(kernel::GetProcessorFromContext());
   graph_info_builder.SetKernelType(KernelType::AKG_KERNEL);
   graph_info_builder.SetFusionType(kernel::FusionType::OPAQUE);
   return graph_info_builder.Build();
@@ -335,6 +329,13 @@ void SetNewKernelInfo(const AnfNodePtr &new_node, const FuncGraphPtr &fg, const 
     graph_input_type.push_back(input_type);
     auto input_abs = GetOutputAbstract(kernel_with_index.first, kernel_with_index.second);
     fg->parameters()[i]->set_abstract(input_abs);
+    fg->parameters()[i]->set_kernel_info(std::make_shared<device::KernelInfo>());
+    kernel::KernelBuildInfo::KernelBuildInfoBuilder para_info_builder;
+    para_info_builder.SetOutputsFormat({input_format});
+    para_info_builder.SetOutputsDeviceType({input_type});
+    para_info_builder.SetKernelType(KernelType::AKG_KERNEL);
+    para_info_builder.SetProcessor(kernel::GetProcessorFromContext());
+    AnfAlgo::SetSelectKernelBuildInfo(para_info_builder.Build(), fg->parameters()[i].get());
   }
   auto new_outputs = outputs;
   if (outputs.size() == 1 && AnfAlgo::IsGraphKernel(outputs[0])) {
@@ -429,7 +430,7 @@ void ReplaceNewFuseCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &new_f
       auto value_node = value_input->cast<ValueNodePtr>();
       MS_EXCEPTION_IF_NULL(value_node);
       auto item_idx = GetValue<int64_t>(value_node->value());
-      int64_t new_item_idx = SizeToLong(out_idx) + offset + item_idx;
+      int64_t new_item_idx = SizeToLong(out_idx + offset) + item_idx;
       fn_inputs.clear();
       fn_inputs.push_back(NewValueNode(prim::kPrimTupleGetItem));
       fn_inputs.push_back(new_fuse_cnode);
@@ -507,8 +508,8 @@ bool AnfToJsonDesc(const AnfNodePtrList &nodes, const DumpOption &dump_option, n
     // If address_node_map is wanted, we should map the new node in new graph to the old nodes. But... not support now.
     MS_LOG(EXCEPTION) << "No support mixed with basic and composite ops now!";
   }
-
-  return GenJson(op_nodes, inputs, outputs, dump_option, op_desc, address_node_map);
+  std::pair<AnfNodePtrList, AnfNodePtrList> in_and_out = std::make_pair(inputs, outputs);
+  return GenJson(op_nodes, in_and_out, dump_option, op_desc, address_node_map);
 }
 
 bool AnfToJsonDesc(const AnfNodePtrList &nodes, const DumpOption &dump_option, nlohmann::json *op_desc) {
@@ -535,8 +536,8 @@ bool AnfToJsonDesc(const AnfNodePtrList &nodes, const DumpOption &dump_option, n
     mng = Manage(fg, false);
     fg->set_manager(mng);
   }
-
-  return GenJson(op_nodes, inputs, outputs, dump_option, op_desc);
+  std::pair<AnfNodePtrList, AnfNodePtrList> in_and_out = std::make_pair(inputs, outputs);
+  return GenJson(op_nodes, in_and_out, dump_option, op_desc);
 }
 
 bool AnfToJsonDesc(const std::vector<AnfNodePtrList> &graphs, const DumpOption &dump_option, nlohmann::json *op_desc) {
@@ -567,7 +568,7 @@ bool AnfToJsonDesc(const std::vector<AnfNodePtrList> &graphs, const DumpOption &
   return true;
 }
 
-FuncGraphPtr JsonDescToAnf(const std::string &json_desc, const std::vector<AnfNodePtr> &inputs) {
+FuncGraphPtr JsonDescToAnf(const std::string &json_desc) {
   kernel::AkgKernelJsonDecoder akg_kernel_json_decoder;
   auto fg = akg_kernel_json_decoder.DecodeFusedNodes(json_desc);
   if (fg == nullptr) {
@@ -593,116 +594,15 @@ std::string ExtractGraphKernelName(const AnfNodePtrList &cnodes, const string &p
   return name.str();
 }
 
-std::vector<PrimitivePtr> GetFusibleOpList() {
-#if ENABLE_D
-  std::vector<PrimitivePtr> fusible_basic_ops = {
-    prim::kPrimAbs,      prim::kPrimRound,      prim::kPrimNeg,     prim::kPrimExp,       prim::kPrimAdd,
-    prim::kPrimCast,     prim::kPrimMul,        prim::kPrimMinimum, prim::kPrimMaximum,   prim::kPrimLog,
-    prim::kPrimPow,      prim::kPrimSub,        prim::kPrimRsqrt,   prim::kPrimSqrt,      prim::kPrimAddN,
-    prim::kPrimEqual,    prim::kPrimReciprocal, prim::kPrimTanh,    prim::kPrimReshape,   prim::kPrimTranspose,
-    prim::kPrimRealDiv,  prim::kPrimMatMul,     prim::kPrimAssign,  prim::kPrimReduceSum, prim::kPrimInplaceAssign,
-    prim::KPrimTransData};
-#elif ENABLE_GPU
-  std::vector<PrimitivePtr> fusible_basic_ops = {
-    prim::kPrimAbs,     prim::kPrimRound,        prim::kPrimNeg,          prim::kPrimExp,       prim::kPrimAdd,
-    prim::kPrimRealDiv, prim::kPrimMul,          prim::kPrimMinimum,      prim::kPrimMaximum,   prim::kPrimLog,
-    prim::kPrimPow,     prim::kPrimSub,          prim::kPrimRsqrt,        prim::kPrimSqrt,      prim::kPrimAddN,
-    prim::kPrimEqual,   prim::kPrimReciprocal,   prim::KPrimTransData,    prim::kPrimSelect,    prim::kPrimGreater,
-    prim::kPrimCast,    prim::kPrimReduceSum,    prim::kPrimTanh,         prim::kPrimReshape,   prim::kPrimTranspose,
-    prim::kPrimAssign,  prim::kPrimLessEqual,    prim::kPrimGreaterEqual, prim::kPrimReduceMax, prim::kPrimReduceMin,
-    prim::kPrimLess,    prim::kPrimInplaceAssign};
-#else
-  std::vector<PrimitivePtr> fusible_basic_ops;
-#endif
-  const auto &flags = context::GraphKernelFlags::GetInstance();
-  OpListFilter(&fusible_basic_ops, flags.enable_cluster_ops_only, flags.enable_cluster_ops, flags.disable_cluster_ops);
-  return fusible_basic_ops;
-}
-
-bool CheckProcessor(const AnfNodePtr &node, kernel::Processor processor = kernel::Processor::AICORE) {
-  MS_EXCEPTION_IF_NULL(node);
-
-  auto node_kernel_info = static_cast<device::KernelInfo *>(node->kernel_info());
-  if (node_kernel_info == nullptr) {
-    return false;
-  }
-
-  auto node_build_info = node_kernel_info->GetMutableSelectKernelBuildInfo();
-  if (node_build_info == nullptr) {
-    return false;
-  }
-
-  return node_build_info->processor() == processor;
-}
-
-bool IsBasicFuseOp(const AnfNodePtr &node) {
-  std::vector<PrimitivePtr> basic_ops = GetFusibleOpList();
-#if ENABLE_D
-  if (!CheckProcessor(node)) {
-    std::vector<PrimitivePtr> fused_aicpu_op = {prim::kPrimExpandDims, prim::kPrimReshape};
-    if (!std::any_of(fused_aicpu_op.begin(), fused_aicpu_op.end(),
-                     [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); })) {
-      return false;
-    }
-  }
-#endif
-  return std::any_of(basic_ops.begin(), basic_ops.end(),
-                     [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
-}
-
-bool IsFusibleOp(const AnfNodePtr &node) {
-#if ENABLE_D
-  const std::set<std::string> graph_kernel_black_list = {"BNTrainingUpdateSum", "ApplyMomentum", "LayerNormForward",
-                                                         "LambNextMV", "LambUpdateWithLR"};
-  if (AnfAlgo::IsGraphKernel(node)) {
-    auto fg_attr = AnfAlgo::GetCNodeFuncGraphPtr(node)->get_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL);
-    if (fg_attr != nullptr) {
-      return graph_kernel_black_list.count(GetValue<std::string>(fg_attr)) == 0;
-    }
-  }
-#endif
-  return IsBasicFuseOp(node) || AnfAlgo::IsGraphKernel(node);
-}
-
 void ResetKernelInfo(const AnfNodePtr &node, KernelType kernel_type) {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
 #if ENABLE_D
   device::ascend::SetKernelInfo(cnode, kernel_type);
 #elif ENABLE_GPU
+  cnode->set_kernel_info(std::make_shared<device::KernelInfo>());
   device::gpu::SetKernelInfo(cnode, kernel_type);
 #endif
-}
-
-void ReplaceNewFuseCNodeForDependPrior(std::multimap<AnfNodePtr, std::pair<AnfNodePtr, AnfNodePtr>> *depend_prior,
-                                       const AnfNodePtr &new_fuse_cnode, const AnfNodePtrList &outputs) {
-  std::multimap<AnfNodePtr, std::pair<AnfNodePtr, AnfNodePtr>> new_fuse_cnode_dep_pri;
-
-  for (size_t out_idx = 0; out_idx < outputs.size(); ++out_idx) {
-    if (IsPrimitiveCNode(outputs[out_idx], prim::kPrimMakeTuple)) {
-      MS_LOG(ERROR) << "Need real outputs of makeTuple";
-    }
-    if (IsPrimitiveCNode(outputs[out_idx], prim::kPrimTupleGetItem)) {
-      continue;
-    }
-    for (auto iter = (*depend_prior).begin(); iter != (*depend_prior).end();) {
-      if (iter->first == outputs[out_idx]) {
-        new_fuse_cnode_dep_pri.insert({new_fuse_cnode, iter->second});
-        iter = depend_prior->erase(iter);
-        continue;
-      }
-      if (iter->second.first == outputs[out_idx]) {
-        new_fuse_cnode_dep_pri.insert({iter->first, std::make_pair(new_fuse_cnode, iter->second.second)});
-        iter = depend_prior->erase(iter);
-        continue;
-      }
-      ++iter;
-    }
-  }
-
-  for (auto item : new_fuse_cnode_dep_pri) {
-    depend_prior->insert(item);
-  }
 }
 
 std::string GetFormat(const AnfNodePtr &node) {
@@ -864,19 +764,21 @@ bool IsKeepBasicNode(const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
 
-  static std::vector<std::string> contagious_attrs = {"inplace_group", "inplace_algo", "inplace_output_index",
-                                                      "aggregate", "aggregate_input_indexx"};
-  static std::vector<std::function<bool(const AnfNodePtr &node)>> attrs_with_value = {
-    [](const AnfNodePtr &n) -> bool { return AnfAlgo::GetBooleanAttr(n, "skip"); }};
-  // If node contain attribute in contagious_attrs, it have to keep basic no matter what the value is.
-  // If node contain attribute in attrs_with_value, it only have to keep basic when the check result is true.
-  if (std::any_of(contagious_attrs.cbegin(), contagious_attrs.cend(),
-                  [&cnode](const std::string &attr_name) -> bool { return AnfAlgo::HasNodeAttr(attr_name, cnode); }) ||
-      std::any_of(attrs_with_value.cbegin(), attrs_with_value.cend(),
-                  [&cnode](std::function<bool(const AnfNodePtr &node)> func) -> bool { return func(cnode); })) {
+  // Dynamic shape is unsupported yet.
+  if (AnfAlgo::HasDynamicShapeFlag(AnfAlgo::GetCNodePrimitive(cnode))) {
     return true;
   }
 
+  static const std::vector<std::string> contagious_attrs = {"inplace_group", "inplace_algo", "inplace_output_index",
+                                                            "aggregate", "aggregate_input_indexx"};
+  // If node contain attribute in contagious_attrs, it have to keep basic no matter what the value is.
+  if (std::any_of(contagious_attrs.cbegin(), contagious_attrs.cend(),
+                  [&cnode](const std::string &attr_name) -> bool { return AnfAlgo::HasNodeAttr(attr_name, cnode); })) {
+    return true;
+  }
+  if (AnfAlgo::GetBooleanAttr(cnode, "skip")) {
+    return true;
+  }
   return false;
 }
 

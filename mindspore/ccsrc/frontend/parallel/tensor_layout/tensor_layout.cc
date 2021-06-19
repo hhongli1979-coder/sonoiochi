@@ -21,6 +21,7 @@
 #include "ir/value.h"
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/status.h"
+#include "frontend/parallel/context.h"
 #include "frontend/parallel/tensor_layout/shape_util.h"
 #include "utils/log_adapter.h"
 
@@ -364,23 +365,24 @@ bool TensorLayout::operator!=(const TensorLayout &t1) const {
 /*
  * remove elements equal to 1 in tensor_shape, if all elements are 1, squeeze the tensor_shape to [ 1 ]
  * example 1:
- * original tensor layout:
- * device arrangement = [ 8 ]
- * tensor map = [ 0 -1 -1 -1 ]
- * tensor shape = [ 128 64 1 1 ]
- * return tensor layout:
- * device arrangement = [ 8 ]
- * tensor map = [ 0 -1 ]
- * tensor shape = [ 128 64 ]
+ *  original tensor layout:
+ *    device arrangement = [ 8 ]
+ *    tensor map = [ 0 -1 -1 -1 ]
+ *    tensor shape = [ 128 64 1 1 ]
+ *  return tensor layout:
+ *    device arrangement = [ 8 ]
+ *    tensor map = [ 0 -1 ]
+ *    tensor shape = [ 128 64 ]
  *
  * example 2:
- * device arrangement = [ 8 ]
- * tensor map = [ -1 -1 -1 -1 ]
- * tensor shape = [ 1 1 1 1 ]
- * return tensor layout:
- * device arrangement = [ 8 ]
- * tensor map = [ -1 ]
- * tensor shape = [ 1 ]
+ *  original tensor layout:
+ *    device arrangement = [ 8 ]
+ *    tensor map = [ -1 -1 -1 -1 ]
+ *    tensor shape = [ 1 1 1 1 ]
+ *  return tensor layout:
+ *    device arrangement = [ 8 ]
+ *    tensor map = [ -1 ]
+ *    tensor shape = [ 1 ]
  */
 TensorLayout TensorLayout::SqueezeShape() const {
   TensorLayout out;
@@ -419,7 +421,7 @@ Status TensorLayout::GenerateOptShardSliceShape() {
   Shape tensor_map = tensor_map_.array();
   Shape repeated_dev;
   for (size_t i = 0; i < dev_max.size(); i++) {
-    if (tensor_map_.GetIndexByValue(i) == MAP_NONE) {
+    if (tensor_map_.GetIndexByValue(static_cast<int64_t>(i)) == MAP_NONE) {
       repeated_dev.push_back(dev_max[dev_max.size() - 1 - i]);
       dev_max[dev_max.size() - 1 - i] = 1;
     }
@@ -431,10 +433,14 @@ Status TensorLayout::GenerateOptShardSliceShape() {
   int64_t repeated_num =
     std::accumulate(repeated_dev.begin(), repeated_dev.end(), static_cast<int64_t>(1), std::multiplies<int64_t>());
   int64_t split_num;
+  int64_t optimizer_weight_shard_size = ParallelContext::GetInstance()->optimizer_weight_shard_size();
+  if (optimizer_weight_shard_size != -1) {
+    repeated_num = optimizer_weight_shard_size;
+  }
   if (tensor_map[0] == MAP_NONE) {
     split_num = repeated_num;
   } else {
-    split_num = dev_max[dev_max.size() - 1 - tensor_map[0]] * repeated_num;
+    split_num = dev_max[dev_max.size() - 1 - static_cast<size_t>(tensor_map[0])] * repeated_num;
   }
   if (tensor_shape_.array()[0] % split_num != 0) {
     MS_LOG(INFO) << "Tensor could not be shard on the first dimension.";

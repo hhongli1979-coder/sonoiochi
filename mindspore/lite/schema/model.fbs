@@ -38,6 +38,12 @@ table QuantParam {
     multiplier: int = 1; // calculate fixed point multiplier method
 }
 
+enum WeightQunatCompressType: int {
+    NONE,
+    INDEXING,
+    SPARSE
+}
+
 table Tensor {
     nodeType: int;
     // data type
@@ -52,6 +58,7 @@ table Tensor {
     quantClusters: [float];
     name: string;
     enableHuffmanCode: bool = false;
+    weightQunatCompressType: WeightQunatCompressType = NONE;
 }
 
 enum QuantType: int {
@@ -74,6 +81,7 @@ table CNode {
     inputIndex: [uint];
     outputIndex: [uint];
     quantType: QuantType = QUANT_NONE;
+    deviceType: int = -1; // 1 = CPU, 2 = GPU, 3 = NPU, -1 = UNKNOWN
 }
 
 table SubGraph {
@@ -94,6 +102,8 @@ table MetaGraph {
     nodes: [CNode];
     allTensors: [Tensor]; // weight + input + output
     subGraph : [SubGraph];
+    obfuscate: bool = false;
+    obfMetaData: [ubyte];
 }
 
 root_type MetaGraph;

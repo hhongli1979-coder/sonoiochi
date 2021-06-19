@@ -36,7 +36,6 @@
 namespace mindspore {
 namespace session {
 namespace {
-
 // Pair of graph and its actual arguments.
 using GraphArgPair = std::pair<KernelGraphPtr, std::vector<AnfNodePtr>>;
 
@@ -52,6 +51,9 @@ const char KEEP[] = "keep";
 
 // Attribute to indicate that this is an assign for output.
 const char OUTPUT[] = "output";
+
+// Attribute to indicate that the node is last node in an iteration.
+const char ITEREND[] = "PROFILING_ITER_END";
 
 bool IsSaveGraph() {
   auto context_ptr = MsContext::GetInstance();
@@ -87,6 +89,10 @@ void DumpExecuteOrder(NotNull<KernelGraphPtr> kg) {
   }
   std::string filename = "ascend_execute_order_" + std::to_string(kg->graph_id()) + ".dat";
   auto filepath = pipeline::GetSaveGraphsPathName(filename);
+  if (filepath.size() >= PATH_MAX) {
+    MS_LOG(ERROR) << "File path: " << filepath << " is too long.";
+    return;
+  }
   char real_path[PATH_MAX] = {0};
 #if defined(_WIN32) || defined(_WIN64)
   if (_fullpath(filepath, filename.c_str(), PATH_MAX) == nullptr) {
@@ -169,6 +175,9 @@ struct CallSite {
 
   // True if this is a tail call.
   bool tail = false;
+
+  // True if this call is a disable tail-opt call.
+  bool disable_tail = false;
 };
 
 struct ReturnPoint {
@@ -185,6 +194,9 @@ struct CallInfo {
   // Parameter to store label index, if there are
   // multi return points, this should be set.
   AnfNodePtr label_param = nullptr;
+
+  // Return monad.
+  AnfNodePtr return_monad_ = nullptr;
 
   // True if current graph is involved with recursive calls.
   bool recursive = false;
@@ -256,6 +268,8 @@ class BaseContext {
   const std::set<KernelGraphPtr> &visited_graphs() const { return visited_graphs_; }
 
   void ClearVisited() { visited_graphs_.clear(); }
+
+  virtual ~BaseContext() {}
 
  private:
   std::set<KernelGraphPtr> visited_graphs_;
@@ -364,11 +378,14 @@ class CallInfoFinder {
       if (HasAbstractUMonad(node)) {
         // Found a node with UMonad abstract, set it as the last monad.
         last_monad = node;
+        call_info->return_monad_ = last_monad;
       } else if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimCall)) {
         MakeCallSite(node->cast<CNodePtr>(), last_monad, call_info);
+        call_info->return_monad_ = nullptr;
       } else if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimSwitch) ||
                  AnfAlgo::CheckPrimitiveType(node, prim::kPrimSwitchLayer)) {
         MakeSwitchCallSite(node->cast<CNodePtr>(), last_monad, call_info);
+        call_info->return_monad_ = nullptr;
       }
     }
     // Set the last call as tail call if it is the output node.
@@ -405,6 +422,7 @@ class CallInfoFinder {
       auto &call_info = entry.second;
       if (call_info.recursive && !call_info.call_sites.empty()) {
         call_info.call_sites.back().tail = false;
+        call_info.call_sites.back().disable_tail = true;
       }
     }
   }
@@ -457,7 +475,7 @@ class CallInfoFinder {
           call_sites.push(&sites.back());
         } else {
           // Find a call-return relation.
-          HandleCallReturn(caller, call_site, kg);
+          HandleCallReturn(call_site, kg);
         }
       }
     }
@@ -512,7 +530,7 @@ class CallInfoFinder {
   }
 
   // Handle a call-return relation.
-  void HandleCallReturn(const KernelGraphPtr &caller, CallSite *call_site, const KernelGraphPtr &callee) {
+  void HandleCallReturn(CallSite *call_site, const KernelGraphPtr &callee) {
     // Create a label for the return point.
     if (call_site->return_label == kNoLabel) {
       call_site->return_label = context_.NewLabel();
@@ -528,14 +546,19 @@ class CallInfoFinder {
 
     // Setup label index if there are multi return points.
     const auto n_return_points = call_info.return_points.size();
+    const size_t return_point_sizes = 2;
     if (n_return_points > 1) {
-      if (n_return_points == 2) {
+      if (n_return_points == return_point_sizes) {
         // Create a parameter to store label index.
         const ShapeVector shape = {1};
         auto abs = std::make_shared<abstract::AbstractTensor>(kInt32, shape);
         call_info.label_param = context_.CreateParameter(abs);
         // Add label index for the first call site.
         call_info.return_points.front().call_site->label_indexes.emplace(call_info.label_param, 0);
+        // Judge the last call_site whether is loop, set recursive attr if yes.
+        if (!call_info.call_sites.empty() && call_info.call_sites.back().disable_tail) {
+          SearchRecursiveCall(callee, &call_info.call_sites.back());
+        }
       }
       // Add label index for the current call site.
       auto label_index = static_cast<uint32_t>(call_info.return_points.size() - 1);
@@ -574,7 +597,7 @@ class CallInfoFinder {
     MS_EXCEPTION_IF_NULL(input_graph);
     auto kg = GetValueNode<KernelGraphPtr>(input_graph);
     MS_EXCEPTION_IF_NULL(kg);
-    constexpr size_t call_arg_index = 2;
+    constexpr int64_t call_arg_index = 2;
     auto &inputs = cnode->inputs();
     std::vector<AnfNodePtr> args{inputs.begin() + call_arg_index, inputs.end()};
     return {.graph = kg, .args = std::move(args)};
@@ -599,7 +622,7 @@ class CallInfoFinder {
       MS_LOG(EXCEPTION) << "Invalid switch node: " << cnode->DebugString();
     }
     auto graph = GetValueNode<KernelGraphPtr>(inputs.at(1));
-    constexpr size_t arg_index = 2;
+    constexpr int64_t arg_index = 2;
     std::vector<AnfNodePtr> args{inputs.begin() + arg_index, inputs.end()};
     return {.graph = graph, .args = std::move(args)};
   }
@@ -611,7 +634,6 @@ class CallInfoFinder {
     return GetRealNode(node->cast<CNodePtr>()->input(1));
   }
 
- private:
   const KernelGraphPtr &kernel_graph_;
   AscendAutoMonadContext &context_;
 };
@@ -627,6 +649,8 @@ class AscendAutoMonadConverter {
       AscendAutoMonadConverter converter(entry.first, context, &entry.second);
       converter.Run();
     }
+    const auto &top_graph = context->TopGraph();
+    SetIterEndAttrForTopGraph(context, top_graph);
   }
 
  private:
@@ -666,6 +690,95 @@ class AscendAutoMonadConverter {
         MS_LOG(INFO) << "graph:" << kernel_graph_->ToString() << ", loop call_site:" << call_site.cnode->DebugString();
         InsertStackOps(call_site);
       }
+    }
+  }
+
+  // Set iteration end points for Profiling.
+  static void SetIterEndAttrForTopGraph(AscendAutoMonadContext *context, const KernelGraphPtr &kg) {
+    kg->SetExecOrderByDefault();
+    auto &nodes = kg->execution_order();
+    auto end_iter = nodes.rend();
+    std::set<KernelGraphPtr> memo;
+    memo.insert(kg);
+    auto call_info = context->call_info_map[kg];
+    if (call_info.call_sites.empty()) {
+      SetIterEndAttr(context, kg, false);
+      return;
+    } else {
+      const auto &end_node = call_info.call_sites.back().cnode;
+      end_iter = std::find(nodes.rbegin(), nodes.rend(), end_node);
+    }
+    for (auto iter = nodes.rbegin(); iter != end_iter; iter++) {
+      if (!AnfAlgo::IsRealCNodeKernel(*iter)) {
+        continue;
+      }
+      if (AnfAlgo::CheckPrimitiveType(*iter, prim::kPrimLabelSet)) {
+        const auto &last_call_site = context->call_info_map[kg].call_sites.back();
+        for (auto &branch : last_call_site.callees) {
+          if (memo.find(branch.graph) != memo.end()) {
+            continue;
+          }
+          FindProfilingEndPoints(context, branch.graph, &memo);
+        }
+        break;
+      }
+      AnfAlgo::SetNodeAttr(ITEREND, prim::kValueOne, *iter);
+      MS_LOG(INFO) << "Set profiling iter-end points: " << (*iter)->DebugString();
+      return;
+    }
+  }
+
+  // Set Attr to the iter-end points.
+  static void SetIterEndAttr(AscendAutoMonadContext *context, const KernelGraphPtr &kg, bool has_call_site) {
+    kg->SetExecOrderByDefault();
+    auto &nodes = kg->execution_order();
+    auto end_iter = nodes.rend();
+    if (has_call_site) {
+      const auto &end_node = context->call_info_map[kg].call_sites.back().cnode;
+      end_iter = std::find(nodes.rbegin(), nodes.rend(), end_node);
+    }
+    for (auto iter = nodes.rbegin(); iter != end_iter; iter++) {
+      if (!AnfAlgo::IsRealCNodeKernel(*iter)) {
+        continue;
+      }
+      if (AnfAlgo::CheckPrimitiveType(*iter, prim::kPrimLabelGoto) && AnfAlgo::HasNodeAttr(kAttrReturn, *iter)) {
+        continue;
+      }
+      if (AnfAlgo::CheckPrimitiveType(*iter, prim::kPrimLabelGoto) ||
+          AnfAlgo::CheckPrimitiveType(*iter, prim::kPrimLabelSwitch) ||
+          AnfAlgo::CheckPrimitiveType(*iter, prim::kPrimLabelSet)) {
+        MS_LOG(ERROR) << "this node is Labelxxxx, do not found iter end.";
+        break;
+      }
+      AnfAlgo::SetNodeAttr(ITEREND, prim::kValueOne, *iter);
+      MS_LOG(INFO) << "Set profiling iter-end points: " << (*iter)->DebugString();
+      return;
+    }
+    MS_LOG(ERROR) << "Do not find iter_end point";
+  }
+
+  // Find all iteration end points recursively.
+  static void FindProfilingEndPoints(AscendAutoMonadContext *context, const KernelGraphPtr &kg,
+                                     std::set<KernelGraphPtr> *memo) {
+    memo->insert(kg);
+    auto call_info = context->call_info_map[kg];
+    // 1. find the last call site; if no call site, goto step 3.
+    // 2. Judge the call site whether is tail call or not.
+    // 3. if yes, recursively find call site in subgraph; if no, find the last TBE node and set extra attr.
+    if (!call_info.call_sites.empty()) {
+      const auto &last_call_site = call_info.call_sites.back();
+      if (last_call_site.tail) {
+        for (auto &branch : last_call_site.callees) {
+          if (memo->find(branch.graph) != memo->end()) {
+            continue;
+          }
+          FindProfilingEndPoints(context, branch.graph, memo);
+        }
+      } else {
+        SetIterEndAttr(context, kg, true);
+      }
+    } else {
+      SetIterEndAttr(context, kg, false);
     }
   }
 
@@ -808,14 +921,19 @@ class AscendAutoMonadConverter {
     std::vector<uint32_t> labels;
     graphes.reserve(branches.size());
     labels.reserve(branches.size());
+    bool monad_update = false;
     for (auto &[graph, args] : branches) {
       MS_EXCEPTION_IF_NULL(graph);
       auto linked_args = LinkArguments(args, graph);
       if (linked_args != nullptr) {
         monad_ = UpdateState(GetMonad(), linked_args);
+        monad_update = true;
       }
       graphes.push_back(graph);
       labels.push_back(GetGraphLabel(graph));
+    }
+    if (!monad_update) {
+      monad_ = last_monad_;
     }
 
     // Assign label indexes if required.
@@ -895,7 +1013,7 @@ class AscendAutoMonadConverter {
   // Replace a node with new node in current kernel graph.
   // We also replace the arguments used for sub-graph calls.
   void ReplaceNode(const AnfNodePtr &old_node, const AnfNodePtr &new_node) {
-    kernel_graph_->ReplaceNode(NOT_NULL(old_node), NOT_NULL(new_node));
+    kernel_graph_->ReplaceNode(old_node, new_node);
     for (auto &call_site : call_info_.call_sites) {
       for (auto &callee : call_site.callees) {
         std::replace(callee.args.begin(), callee.args.end(), old_node, new_node);
@@ -920,16 +1038,17 @@ class AscendAutoMonadConverter {
     return label_goto_switch;
   }
 
-  //
   // Handle return points.
   // use label_goto for single return point;
   // use label_switch for multi return points.
-  //
   void HandleReturnPoints() {
     auto &return_points = call_info_.return_points;
     // No return points.
     if (return_points.empty()) {
       return;
+    }
+    if (call_info_.return_monad_ != nullptr) {
+      monad_ = call_info_.return_monad_;
     }
     // Assign output according the return points.
     AssignOutput(return_points);
@@ -975,24 +1094,20 @@ class AscendAutoMonadConverter {
     monad_ = UpdateState(GetMonad(), assign_output);
   }
 
-  //
   // Link actual arguments to graph's formal arguments.
-  // for multi-args:
+  // 1. for multi-args:
   //   r = Call(fg, arg1, arg2, u)
   // linked arguments:
   //   r1 = Assign(para1, arg1, c)
   //   r2 = Assign(para2, arg2, c)
   //   tuple = MakeTuple(r1, r2, u)
-  //
-  // for single-arg:
+  // 2. for single-arg:
   //   r = Call(fg, arg)
   // linked arguments:
   //   r = Assign(para1, arg1, c)
-  //
-  // for empty-arg:
+  // 3. for empty-arg:
   //   r = Call(fg)
   // linked arguments return null.
-  //
   AnfNodePtr LinkArguments(const std::vector<AnfNodePtr> &args, const KernelGraphPtr &graph) {
     auto &paras = graph->inputs();
     if (args.size() != paras.size()) {
@@ -1031,7 +1146,13 @@ class AscendAutoMonadConverter {
       }
       tuple_inputs.emplace_back(AssignAll(target, value, true, keep, false));
     }
-    return kernel_graph_->NewCNode(tuple_inputs);
+    auto new_tuple = kernel_graph_->NewCNode(tuple_inputs);
+    // Set abstract for the MakeTuple node.
+    abstract::AbstractBasePtrList element_abstracts;
+    (void)std::transform(tuple_inputs.begin() + 1, tuple_inputs.end(), std::back_inserter(element_abstracts),
+                         [](const AnfNodePtr &input) { return input->abstract(); });
+    new_tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(element_abstracts));
+    return new_tuple;
   }
 
   // Return true if the graph is involved with recursive calls.
@@ -1087,7 +1208,13 @@ class AscendAutoMonadConverter {
     for (size_t i = 0; i < targets.size(); ++i) {
       tuple_inputs.emplace_back(Assign(targets[i], sources[i], link, keep, output));
     }
-    return kernel_graph_->NewCNode(tuple_inputs);
+    auto new_tuple = kernel_graph_->NewCNode(tuple_inputs);
+    // Set abstract for the MakeTuple node.
+    abstract::AbstractBasePtrList element_abstracts;
+    (void)std::transform(tuple_inputs.begin() + 1, tuple_inputs.end(), std::back_inserter(element_abstracts),
+                         [](const AnfNodePtr &input) { return input->abstract(); });
+    new_tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(element_abstracts));
+    return new_tuple;
   }
 
   // Insert UpdateState after input node.
@@ -1098,7 +1225,6 @@ class AscendAutoMonadConverter {
     return update_state_cnode;
   }
 
-  //
   // Make entry label for current graph.
   // from:
   //   def sub_graph(x, y):
@@ -1107,7 +1233,6 @@ class AscendAutoMonadConverter {
   //   def sub_graph(x, y, c):
   //     c = LabelSet(c) : entry_label
   //     return add(x, y)
-  //
   void SetupEntryLabel() {
     auto entry_label = GetGraphLabel(kernel_graph_);
     if (entry_label != kNoLabel) {
@@ -1238,7 +1363,6 @@ class AscendAutoMonadConverter {
     return cnode;
   }
 
- private:
   const KernelGraphPtr &kernel_graph_;
   AscendAutoMonadContext &context_;
 
@@ -1312,7 +1436,7 @@ class ExecuteOrderGenerator {
         continue;
       }
       (void)new_labels.emplace_back(++max_label_);
-      (void)labels_multimap->insert({*iter, max_label_});
+      (void)labels_multimap->emplace(*iter, max_label_);
       (void)labels->emplace_back(label_id);
       is_new_labels = true;
     }
@@ -1331,7 +1455,7 @@ class ExecuteOrderGenerator {
       return;
     }
     AnfAlgo::SetNodeAttr(kAttrLabelIndex, MakeValue(++max_label_), node);
-    (void)labels_multimap->insert({*iter, max_label_});
+    (void)labels_multimap->emplace(*iter, max_label_);
     (void)labels->emplace_back(max_label_);
   }
 
@@ -1442,13 +1566,13 @@ class ExecuteOrderGenerator {
     graph_->set_execution_order(std::move(execution_order));
   }
 
-  std::set<CNodePtr> GetAllNodes(std::set<CNodePtr> *search_list) {
+  std::set<CNodePtr> GetAllNodes(std::map<CNodePtr, size_t> *search_list) {
     const auto &all_graphs = context_.visited_graphs();
     std::set<CNodePtr> all_nodes;
     for (auto &graph : all_graphs) {
       auto out = graph->get_return();
       MS_EXCEPTION_IF_NULL(out);
-      (void)search_list->insert(out->cast<CNodePtr>());
+      (void)search_list->emplace(out->cast<CNodePtr>(), 0);
       auto nodes = TopoSort(out);
       for (auto &node : nodes) {
         MS_EXCEPTION_IF_NULL(node);
@@ -1485,7 +1609,10 @@ class ExecuteOrderGenerator {
   void EraseParameter() {
     // Copy out execution order list.
     auto exec_order = graph_->execution_order();
-    std::set<CNodePtr> search_list(exec_order.begin(), exec_order.end());
+    std::map<CNodePtr, size_t> search_list;
+    for (size_t i = 0; i < exec_order.size(); i++) {
+      search_list.emplace(exec_order[i], i);
+    }
 
     // Remove assigns that target and source are same.
     RemoveSameInputsAssigns(&exec_order);
@@ -1495,7 +1622,7 @@ class ExecuteOrderGenerator {
     auto &all_graphs = context_.visited_graphs();
 
     // Count parameter write times by check all assign nodes.
-    auto param_write_times = CountParameterAssigns(search_list);
+    auto param_write_times = CountParameterAssigns(search_list, exec_order);
 
     // Erase redundant assigns.
     for (auto iter = exec_order.begin(); iter != exec_order.end();) {
@@ -1506,13 +1633,14 @@ class ExecuteOrderGenerator {
         auto &target = node->inputs().at(kAssignTargetIndex);
         MS_EXCEPTION_IF_NULL(target);
         auto para = param_write_times.find(target);
-        if (para != param_write_times.end() && para->second == 1) {
+        if (para != param_write_times.end() && para->second.first == 1) {
           // Check source of the Assign.
           auto &source = node->inputs().at(kAssignSourceIndex);
           MS_EXCEPTION_IF_NULL(source);
           if (source->isa<Parameter>()) {
             auto it = param_write_times.find(source);
-            if (it != param_write_times.end() && it->second > 0) {
+            auto index = search_list[node];
+            if (it != param_write_times.end() && it->second.first > 0 && it->second.second > index) {
               // Skip if Assign source is a parameter and be written in other place.
               ++iter;
               continue;
@@ -1522,7 +1650,7 @@ class ExecuteOrderGenerator {
           // replace target with source and erase the Assign node.
           auto kg = target->func_graph()->cast<KernelGraphPtr>();
           MS_EXCEPTION_IF_NULL(kg);
-          kg->ReplaceNode(NOT_NULL(target), NOT_NULL(source));
+          kg->ReplaceNode(target, source);
 
           // replace parameter in graph input
           for (auto &g : all_graphs) {
@@ -1554,7 +1682,8 @@ class ExecuteOrderGenerator {
   }
 
   // Count parameter write times by check all assign nodes.
-  std::map<AnfNodePtr, int> CountParameterAssigns(const std::set<CNodePtr> &search_list) {
+  std::map<AnfNodePtr, std::pair<int, size_t>> CountParameterAssigns(const std::map<CNodePtr, size_t> &search_list,
+                                                                     const std::vector<CNodePtr> &exec_order) {
     auto ref_map = graph_->GetRefMap();
     std::multimap<AnfNodePtr, std::tuple<size_t, AnfNodePtr, size_t>> ref_multimap;
     std::set<AnfNodePtr> root_inputs(graph_->inputs().begin(), graph_->inputs().end());
@@ -1575,17 +1704,22 @@ class ExecuteOrderGenerator {
     };
 
     // Find all graph input parameters.
-    std::map<AnfNodePtr, int> param_write_times;
+    std::map<AnfNodePtr, std::pair<int, size_t>> param_write_times;
     const auto &all_graphs = context_.visited_graphs();
     for (const auto &graph : all_graphs) {
       for (auto &input : graph->inputs()) {
         if (input->isa<Parameter>()) {
-          param_write_times.emplace(input, 0);
+          param_write_times.emplace(input, std::make_pair(0, 0));
         }
       }
     }
-    // Search all nodes for parameter write assigns.
-    for (auto &node : search_list) {
+
+    // Search all refnodes for parameter write assigns.
+    for (auto &node : exec_order) {
+      if (ref_multimap.find(node) == ref_multimap.end()) {
+        // if node is not refnode which cannot write param, skip it.
+        continue;
+      }
       std::set<AnfNodePtr> refed_parameters;
       for (auto [iter, end] = ref_multimap.equal_range(node); iter != end; ++iter) {
         (void)refed_parameters.insert(validate_ref_parameter(std::get<1>(iter->second)));
@@ -1600,7 +1734,11 @@ class ExecuteOrderGenerator {
           auto iter = param_write_times.find(visit_node);
           if (iter != param_write_times.end()) {
             // Found a parameter writer, count it.
-            ++(iter->second);
+            ++(iter->second.first);
+            if (search_list.find(node) == search_list.end()) {
+              MS_LOG(EXCEPTION) << "node: " << node->DebugString() << " cannot found in search list.";
+            }
+            iter->second.second = search_list.at(node);
           }
         }
       }
@@ -1667,7 +1805,6 @@ class ExecuteOrderGenerator {
   const KernelGraphPtr graph_;
   uint32_t max_label_ = 0;
 };
-
 }  // namespace
 
 void AscendAutoMonad::Run() {

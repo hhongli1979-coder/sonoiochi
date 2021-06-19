@@ -21,7 +21,7 @@
 
 namespace mindspore::lite {
 using kernel::KERNEL_ARCH::kNPU;
-enum InsertState { InsertNone, PreInsert, PostInsert, BothInsert };
+enum class InsertState : int { InsertNone, PreInsert, PostInsert, BothInsert };
 std::set<mindspore::schema::PrimitiveType> npu_insert_nodes = {
   schema::PrimitiveType_Concat,      schema::PrimitiveType_AddFusion, schema::PrimitiveType_Eltwise,
   schema::PrimitiveType_Activation,  schema::PrimitiveType_Split,     schema::PrimitiveType_PadFusion,
@@ -31,7 +31,6 @@ std::set<mindspore::schema::PrimitiveType> npu_insert_nodes = {
 // by inserting nchw2nhwc or nhwc2nchw before or after the operator (e.g. concat, add, etc..) together with
 // fusion pass. If transpose inserted are more than half of input output, we will insert remaining input
 // output with transpose and hopefully do a fusion pass. Otherwise, we don't insert anything.
-//
 // Typically concat accept output from nchw2nhwc, we fill other input with nh2nc and nc2nh so that inputs to concat are
 // format same and then fusion all nchw2nhwc op.
 // e.g.
@@ -39,17 +38,15 @@ std::set<mindspore::schema::PrimitiveType> npu_insert_nodes = {
 // current pass (conv->nchw2nhwc, add->nhwc2nchw->nchw2nhwc) -> concat -> (nhwc2nchw->conv)
 // fusion pass  (conv, add->nhwc2nchw) -> concat -> conv
 // original 2 cpusubgraph, after 2 pass, only 1 cpu subgraph
-//
-// node:
-// Such ops require inputs all have same format, could be nchw or nhwc or other format.
+// note: Such ops require inputs all have same format, could be nchw or nhwc or other format.
 // Their inputs outputs may not be 4d, or are already format ok,
 // so we won't insert nc2nh or nh2nc when op's in kernels and out kernels contains no nc2nh or nh2nc.
 // This pass should be run after npu_transform_pass, which insert transpose for nchw-input-limited op like conv2d.
 
 int NPUInsertTransformPass::GetInsertState(kernel::LiteKernel *kernel) {
   // filter out irrelevant kernel
-  if (npu_insert_nodes.find(kernel->Type()) == npu_insert_nodes.end()) {
-    return InsertNone;
+  if (npu_insert_nodes.find(kernel->type()) == npu_insert_nodes.end()) {
+    return static_cast<int>(InsertState::InsertNone);
   }
 
   // current kernel is target kernel
@@ -87,20 +84,20 @@ int NPUInsertTransformPass::GetInsertState(kernel::LiteKernel *kernel) {
   size_t transpose_tensor_num = transpose_input_num + transpose_output_num;
   if (transpose_tensor_num == 0 || transpose_tensor_num * 2 < in_out_tensor_num ||
       transpose_tensor_num == in_out_tensor_num) {
-    return InsertNone;
+    return static_cast<int>(InsertState::InsertNone);
   }
   InsertState ret;
   if (need_pre_insert && !need_post_insert) {
-    ret = PreInsert;
+    ret = InsertState::PreInsert;
   } else if (need_pre_insert && need_post_insert) {
-    ret = BothInsert;
+    ret = InsertState::BothInsert;
   } else if (!need_pre_insert && need_post_insert) {
-    ret = PostInsert;
+    ret = InsertState::PostInsert;
   } else {
-    ret = InsertNone;
+    ret = InsertState::InsertNone;
   }
 
-  return ret;
+  return static_cast<int>(ret);
 }
 
 int NPUInsertTransformPass::InsertNode(kernel::LiteKernel *kernel, kernel::LiteKernel *post_kernel,
@@ -118,30 +115,36 @@ int NPUInsertTransformPass::InsertNode(kernel::LiteKernel *kernel, kernel::LiteK
   }
   std::vector<kernel::LiteKernel *> in_kernels;
   // If kernel equals nullptr, post_kernel is the input of whole graph.
-  if (kernel != nullptr) {
+  if (kernel != nullptr && !kernel->out_tensors().empty()) {
     in_kernels.push_back(kernel);
     kernel_name = kernel->name() + "_post";
     in_tensor = kernel->out_tensors()[0];
   }
   std::vector<int> nhwc_shape = in_tensor->shape();
+  if (nhwc_shape.size() < 4) {
+    MS_LOG(ERROR) << "nhwc_shape size < " << 4;
+    return RET_ERROR;
+  }
   std::vector<int> nchw_shape = {nhwc_shape[0], nhwc_shape[3], nhwc_shape[1], nhwc_shape[2]};
 
   auto nh2nc_name = kernel_name + "_nh2nc_" + std::to_string(total++);
-  auto nh2nc_tensor = new (std::nothrow) Tensor(in_tensor->data_type(), nchw_shape, schema::Format_NCHW, Tensor::VAR);
+  auto nh2nc_tensor = new (std::nothrow) Tensor(in_tensor->data_type(), nchw_shape, mindspore::NCHW, Tensor::VAR);
   if (nh2nc_tensor == nullptr) {
     MS_LOG(ERROR) << "New nchw tensor failed when inserting nchw2nhwc kernel.";
     return RET_ERROR;
   }
+  nh2nc_tensor->set_allocator(context_->allocator);
   nh2nc_tensor->set_tensor_name(nh2nc_name + "/output0");
   std::vector<Tensor *> nh2nc_tensors = {nh2nc_tensor};
   all_tensors_->push_back(nh2nc_tensors[0]);
 
   auto nc2nh_name = kernel_name + "_nc2nh_" + std::to_string(total++);
-  auto nc2nh_tensor = new (std::nothrow) Tensor(in_tensor->data_type(), nhwc_shape, schema::Format_NHWC, Tensor::VAR);
+  auto nc2nh_tensor = new (std::nothrow) Tensor(in_tensor->data_type(), nhwc_shape, mindspore::NHWC, Tensor::VAR);
   if (nc2nh_tensor == nullptr) {
     MS_LOG(ERROR) << "New nhwc tensor failed when inserting nhwc2nchw kernel.";
     return RET_ERROR;
   }
+  nc2nh_tensor->set_allocator(context_->allocator);
   nc2nh_tensor->set_tensor_name(nc2nh_name + "/output0");
   std::vector<Tensor *> nc2nh_tensors = {nc2nh_tensor};
   all_tensors_->push_back(nc2nh_tensors[0]);
@@ -152,7 +155,12 @@ int NPUInsertTransformPass::InsertNode(kernel::LiteKernel *kernel, kernel::LiteK
   auto *nc2nh_kernel = NPUPassUtils::CreateNchw2NhwcKernel(nh2nc_tensors, nc2nh_tensors, context_, nc2nh_name);
   trans_kernels->push_back(nc2nh_kernel);
 
-  auto nh2nc_perm_tensor = new Tensor(kNumberTypeInt32, {4}, schema::Format_NHWC, Tensor::CONST_TENSOR);
+  auto nh2nc_perm_tensor = new (std::nothrow) Tensor(kNumberTypeInt32, {4}, mindspore::NHWC, Tensor::CONST_TENSOR);
+  if (nh2nc_perm_tensor == nullptr) {
+    MS_LOG(ERROR) << "nh2nc_perm_tensor is nullptr.";
+    return RET_ERROR;
+  }
+
   auto nh2nc_data = nh2nc_perm_tensor->MutableData();
   if (nh2nc_data == nullptr) {
     return RET_ERROR;
@@ -161,7 +169,11 @@ int NPUInsertTransformPass::InsertNode(kernel::LiteKernel *kernel, kernel::LiteK
   memcpy(nh2nc_data, nh2nc_perm_vector.data(), 4 * sizeof(int));
   all_tensors_->push_back(nh2nc_perm_tensor);
 
-  auto nc2nh_perm_tensor = new Tensor(kNumberTypeInt32, {4}, schema::Format_NHWC, Tensor::CONST_TENSOR);
+  auto nc2nh_perm_tensor = new (std::nothrow) Tensor(kNumberTypeInt32, {4}, mindspore::NHWC, Tensor::CONST_TENSOR);
+  if (nc2nh_perm_tensor == nullptr) {
+    MS_LOG(ERROR) << "nh2nc_perm_tensor is nullptr.";
+    return RET_ERROR;
+  }
   auto nc2nh_data = nc2nh_perm_tensor->MutableData();
   if (nc2nh_data == nullptr) {
     return RET_ERROR;
@@ -272,7 +284,7 @@ int NPUInsertTransformPass::Run() {
       // If the every output kernel is nhwc2nchw, insert
       // modify loop index add post_kernels.size() to the next kernel in the origin vector
       switch (insert_state) {
-        case PreInsert: {
+        case static_cast<int>(InsertState::PreInsert): {
           auto ret = InsertPreNodes(kernel, &insert_kernels);
           if (ret != RET_OK) {
             MS_LOG(ERROR) << "Insert nhwc2nchw kernel and nchw2nhwc kernel before kernel " << kernel->name()
@@ -283,7 +295,7 @@ int NPUInsertTransformPass::Run() {
           i += insert_kernels.size();
           break;
         }
-        case PostInsert: {
+        case static_cast<int>(InsertState::PostInsert): {
           auto ret = InsertPostNodes(kernel, &insert_kernels);
           if (ret != RET_OK) {
             MS_LOG(ERROR) << "Insert nhwc2nchw kernel and nchw2nhwc kernel after kernel " << kernel->name()
@@ -294,7 +306,7 @@ int NPUInsertTransformPass::Run() {
           i += insert_kernels.size();
           break;
         }
-        case BothInsert: {
+        case static_cast<int>(InsertState::BothInsert): {
           auto ret = InsertPreNodes(kernel, &insert_kernels);
           if (ret != RET_OK) {
             MS_LOG(ERROR) << "Insert nhwc2nchw kernel and nchw2nhwc kernel before kernel " << kernel->name()

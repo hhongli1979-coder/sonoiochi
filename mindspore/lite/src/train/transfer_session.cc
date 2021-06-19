@@ -29,18 +29,20 @@
 #include "src/train/optimizer_kernel.h"
 #include "src/sub_graph_kernel.h"
 #include "src/train/train_populate_parameter.h"
-#include "src/runtime/runtime_api.h"
 #include "src/executor.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/fp32_grad/convolution.h"
 #include "nnacl/fp32/pack_fp32.h"
+#include "src/train/train_export.h"
+#include "src/train/train_utils.h"
 
 namespace mindspore {
 namespace lite {
 
-TransferSession::TransferSession(const char *model_buf_backbone, size_t size_backbone, lite::Context *context)
+TransferSession::TransferSession(const char *model_buf_backbone, size_t size_backbone, const lite::Context *context)
     : is_valid_(false) {
   lite_model_ = reinterpret_cast<char *>(malloc(size_backbone));
+  size_backbone_ = size_backbone;
   if (lite_model_ != nullptr) {
     std::copy(model_buf_backbone, model_buf_backbone + size_backbone, lite_model_);
     backbone_session_ =
@@ -154,12 +156,81 @@ int TransferSession::RunGraph(const KernelCallBack &before, const KernelCallBack
   return ret;
 }
 
+std::unordered_map<size_t, size_t> TransferSession::ConnectionMap() {
+  std::unordered_map<size_t, size_t> map;
+  for (auto &backbone_head_pair : backbone_head_map_) {
+    auto input = backbone_head_pair.first;
+    auto output = backbone_head_pair.second;
+    auto in_id = TSFindTensorByName(tensors_, input->tensor_name());
+    if (in_id == tensors_.size()) {
+      MS_LOG(ERROR) << "cannot find input tensor " << input->tensor_name();
+      map.clear();
+      return map;
+    }
+    auto out_id = TSFindTensorByName(backbone_session_->tensors_, output->tensor_name());
+    if (out_id == backbone_session_->tensors_.size()) {
+      MS_LOG(ERROR) << "cannot find input tensor " << output->tensor_name();
+      map.clear();
+      return map;
+    }
+    map[in_id] = out_id;
+  }
+  return map;
+}
+
+int TransferSession::Export(const std::string &filename, ModelType model_type, QuantizationType quant_type,
+                            FormatType format) {
+  if (format != FT_FLATBUFFERS) {
+    MS_LOG(ERROR) << "Currently only flatbuffer format is supported";
+    return RET_ERROR;
+  }
+
+  if (quant_type != QT_DEFAULT) {
+    MS_LOG(ERROR) << "Currently only QuantType default is supported";
+    return RET_ERROR;
+  }
+
+  if (model_type == MT_TRAIN) {
+    return TrainSession::Export(filename, model_type, quant_type, format);
+  }
+
+  bool orig_train_state = IsTrain();
+  Eval();
+  TrainExport texport(filename);
+  int status = texport.LoadModel(lite_model_, size_backbone_);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "cannot init export";
+    return status;
+  }
+  auto connect_map = ConnectionMap();
+  texport.set_connect(connect_map);
+  if (nchw2nhwc_) {
+    status = texport.AddTransformNode();
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "cannot add transform node";
+      return status;
+    }
+  }
+  status = texport.ExportNet(inference_kernels_, tensors_, GetOutputTensorNames(), model_, quant_type);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "cannot serialize head";
+    return status;
+  }
+  status = texport.SaveToFile();
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "failed to save to " << filename;
+    return status;
+  }
+  if (orig_train_state) Train();
+  return status;
+}
+
 }  // namespace lite
 
-session::TrainSession *session::TrainSession::CreateTransferSession(const char *model_buf_backbone,
-                                                                    size_t size_backbone, const char *model_buf_head,
-                                                                    size_t size_head, lite::Context *context,
-                                                                    bool train_mode) {
+static session::LiteSession *CreateTransferSessionInt(const char *model_buf_backbone, size_t size_backbone,
+                                                      const char *model_buf_head, size_t size_head,
+                                                      const lite::Context *context, bool train_mode,
+                                                      const lite::TrainCfg *cfg) {
   auto ValidModelSize = [](size_t size) -> bool {
     constexpr size_t MaxModelSize = 1024 * 1024 * 1024ULL;  // 1G B
     return size < MaxModelSize && size > 0;
@@ -183,7 +254,7 @@ session::TrainSession *session::TrainSession::CreateTransferSession(const char *
     return nullptr;
   }
 
-  auto ret = session->Init(context);
+  auto ret = session->Init(context, cfg);
   if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "init transfer session failed";
     delete session;
@@ -223,11 +294,12 @@ session::TrainSession *session::TrainSession::CreateTransferSession(const char *
   return session;
 }
 
-session::TrainSession *session::TrainSession::CreateTransferSession(const std::string &filename_backbone,
-                                                                    const std::string &filename_head,
-                                                                    lite::Context *context, bool train_mode) {
-  size_t size_head = -1;
-  size_t size_backbone = -1;
+session::LiteSession *session::LiteSession::CreateTransferSession(const std::string &filename_backbone,
+                                                                  const std::string &filename_head,
+                                                                  const lite::Context *ctxt, bool train_mode,
+                                                                  const lite::TrainCfg *cfg) {
+  size_t size_head = 0;
+  size_t size_backbone = 0;
   auto buf_head = lite::ReadFileToBuf(filename_head, &size_head);
   if (buf_head == nullptr) {
     return nullptr;
@@ -236,8 +308,7 @@ session::TrainSession *session::TrainSession::CreateTransferSession(const std::s
   if (buf_backbone == nullptr) {
     return nullptr;
   }
-  return session::TrainSession::CreateTransferSession(buf_backbone.get(), size_backbone, buf_head.get(), size_head,
-                                                      context, train_mode);
+  return CreateTransferSessionInt(buf_backbone.get(), size_backbone, buf_head.get(), size_head, ctxt, train_mode, cfg);
 }
 
 }  // namespace mindspore

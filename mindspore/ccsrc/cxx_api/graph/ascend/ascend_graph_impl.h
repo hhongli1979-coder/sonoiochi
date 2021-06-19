@@ -86,9 +86,9 @@ class PythonEnvGuard {
   ~PythonEnvGuard();
 
  private:
-  bool PythonIsInited();
-  void InitPython();
-  void FinalizePython();
+  bool PythonIsInited() const;
+  void InitPython() const;
+  void FinalizePython() const;
   bool origin_init_status_;
 };
 }  // namespace mindspore

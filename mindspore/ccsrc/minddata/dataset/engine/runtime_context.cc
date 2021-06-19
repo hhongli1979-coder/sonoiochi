@@ -18,7 +18,6 @@
 #include <memory>
 #include <utility>
 namespace mindspore::dataset {
-
 void RuntimeContext::AssignConsumer(std::shared_ptr<TreeConsumer> tree_consumer) {
   tree_consumer_ = std::move(tree_consumer);
 }
@@ -43,6 +42,5 @@ NativeRuntimeContext::~NativeRuntimeContext() {
 
 TreeConsumer *RuntimeContext::GetConsumer() { return tree_consumer_.get(); }
 
-Status RuntimeContext::Init() { return GlobalInit(); }
-
+Status RuntimeContext::Init() const { return GlobalInit(); }
 }  // namespace mindspore::dataset

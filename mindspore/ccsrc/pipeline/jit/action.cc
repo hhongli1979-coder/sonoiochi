@@ -33,6 +33,7 @@
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/static_analysis/auto_monad.h"
 #include "pipeline/jit/static_analysis/order_enforce.h"
+#include "pipeline/jit/static_analysis/remove_random_op_monad.h"
 #include "abstract/abstract_value.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "pipeline/jit/static_analysis/program_specialize.h"
@@ -43,10 +44,13 @@
 #include "vm/transform.h"
 #include "parse/python_adapter.h"
 #include "frontend/optimizer/py_pass_manager.h"
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+#include "runtime/framework/actor/actor_common.h"
+#if (ENABLE_CPU && !_WIN32)
 #include "ps/parameter_server.h"
 #include "ps/scheduler.h"
 #include "ps/worker.h"
+#include "ps/worker/fl_worker.h"
+#include "ps/server/server.h"
 #endif
 
 namespace mindspore {
@@ -59,16 +63,16 @@ void TaskEmitActionForMindRT(const ResourcePtr &res) {
   auto mindrt_bc_ptr = std::dynamic_pointer_cast<compile::MindRTBackend>(bc_ptr);
   MS_EXCEPTION_IF_NULL(mindrt_bc_ptr);
 
-  // The output of graph compiler is graph id.
+  // The output of graph compiler is actor.
   res->results()[kOutput] = mindrt_bc_ptr->CompileGraphs(res->func_graph());
 }
 
 void ExecuteActionForMindRT(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
-  if (!res->results()[kOutput].is<GraphId>()) {
+  if (!res->results()[kOutput].is<compile::ActorInfo>()) {
     MS_LOG(EXCEPTION) << "Execute args error";
   }
-  auto graph_id = res->results()[kOutput].cast<GraphId>();
+  const auto &actor_info = res->results()[kOutput].cast<compile::ActorInfo>();
 
   // Get the mindRT backend.
   std::shared_ptr<compile::Backend> bc_ptr = res->results()[kBackend].cast<std::shared_ptr<compile::Backend>>();
@@ -77,11 +81,12 @@ void ExecuteActionForMindRT(const ResourcePtr &res) {
 
   // Construct the graph run function ptr.
   compile::VmEvalFuncPtr run =
-    std::make_shared<compile::VmEvalFunc>([mindrt_bc_ptr, graph_id](const VectorRef &args) -> BaseRef {
+    std::make_shared<compile::VmEvalFunc>([mindrt_bc_ptr, actor_info](const VectorRef &args) -> BaseRef {
       MS_LOG(INFO) << "Execute args size " << args.size();
-      auto outs = mindrt_bc_ptr->RunGraph(graph_id, args);
-      MS_LOG(DEBUG) << "out size " << outs.size();
-      return outs[0];
+      VectorRef outputs;
+      mindrt_bc_ptr->RunGraph(actor_info, args, &outputs);
+      MS_LOG(DEBUG) << "out size " << outputs.size();
+      return outputs[0];
     });
   res->results()[kOutput] = run;
 }
@@ -114,6 +119,8 @@ abstract::AnalysisResult AbstractAnalyze(const ResourcePtr &res, const FuncGraph
     }
   }
   auto ret = engine->Run(func_graph, args_spec);
+  MS_LOG(INFO) << "function call max depth: " << engine->function_call_max_depth()
+               << ", simulate call max depth: " << engine->stack_frame_max_depth();
   MS_LOG(DEBUG) << "AbstractAnalyze end";
   return ret;
 }
@@ -273,7 +280,7 @@ bool CombineLikeGraphs(const ResourcePtr &res) {
     auto base_graph = cloner->cloned_func_graph()[fg];
     MS_LOG(DEBUG) << "Basegraph:" << base_graph->ToString();
 
-    if (fg->used_global_parameters().empty() || graphs.size() <= 1) {
+    if (fg->used_global_parameters().empty() || graphs.size() <= 1 || fg->has_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE)) {
       continue;
     }
     auto &cloned_nodes = *cloner->cloned_node();
@@ -288,7 +295,7 @@ bool CombineLikeGraphs(const ResourcePtr &res) {
           continue;
         }
         auto repl_n = cloned->cast<CNodePtr>();
-        repl_n->set_input(n.second, param);
+        repl_n->set_input(IntToSize(n.second), param);
       }
     }
     MS_LOG(DEBUG) << "Fg0 used_global_parameters size :" << fg->used_global_parameters().size();
@@ -304,7 +311,8 @@ bool CombineLikeGraphs(const ResourcePtr &res) {
       (void)new_node_inputs.insert(new_node_inputs.end(), fvs.begin(), fvs.end());
       AnfNodePtr out = g->NewCNodeBefore(g->get_return(), new_node_inputs);
       g->set_output(out);
-      MS_LOG(DEBUG) << "Combine graph newout:" << out->DebugString(4);
+      const int recursive_level = 4;
+      MS_LOG(DEBUG) << "Combine graph newout:" << out->DebugString(recursive_level);
     }
     MS_LOG(DEBUG) << "End combine graph:" << it.first;
   }
@@ -353,6 +361,18 @@ bool OrderEnforceAction(const ResourcePtr &res) {
     MS_LOG(EXCEPTION) << "Order-Enforce error, graph is null";
   }
   pipeline::OrderEnforce(func_graph);
+  return true;
+}
+
+bool RemoveRandomOpMonadAction(const ResourcePtr &res) {
+  if (res->manager() == nullptr) {
+    MS_LOG(EXCEPTION) << "Remove-Random-Op-Monad error, manager is null";
+  }
+  auto func_graph = res->func_graph();
+  if (func_graph == nullptr) {
+    MS_LOG(EXCEPTION) << "Remove-Random-Op-Monad error, graph is null";
+  }
+  pipeline::RemoveRandomOpMonad(func_graph);
   return true;
 }
 
@@ -458,7 +478,14 @@ bool OptInlineAction(const ResourcePtr &res) {
 
 bool GeOptimizeAction(const ResourcePtr &res) { return OptimizeAction(res, kGePasses); }
 
-bool VmOptimizeAction(const ResourcePtr &res) { return OptimizeAction(res, kVmPasses); }
+bool VmOptimizeAction(const ResourcePtr &res) {
+#if (ENABLE_CPU && !_WIN32)
+  if (ps::PSContext::instance()->is_ps_mode()) {
+    kVmPasses.push_back({"server_communication_op_fusion", ps::Util::FuseServerCommOps});
+  }
+#endif
+  return OptimizeAction(res, kVmPasses);
+}
 
 bool PynativeOptimizeAction(const ResourcePtr &resource) {
   WITH(MsProfile::GetProfile())[&resource]() { (void)OptimizeAction(resource, kPynativePasses); };
@@ -519,6 +546,7 @@ bool TaskEmitAction(const ResourcePtr &res) {
     MS_LOG(EXCEPTION) << "TaskEmit args error";
   }
   FuncGraphPtr func_graph = res->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
   auto bc_ptr = res->results()[kBackend].cast<compile::BackendPtr>();
   auto context_ptr = MsContext::GetInstance();
   std::string backend = MsContext::GetInstance()->backend_policy();
@@ -537,7 +565,7 @@ bool TaskEmitAction(const ResourcePtr &res) {
   }
 
   // The graph compiling of mindRT.
-  if ((backend == kMsConvert) && compile::IsMindRTUsed()) {
+  if ((backend == kMsConvert) && IsMindRTUsed()) {
     TaskEmitActionForMindRT(res);
     return true;
   }
@@ -567,7 +595,7 @@ bool ExecuteAction(const ResourcePtr &res) {
   std::string backend = MsContext::GetInstance()->backend_policy();
 
   // The graph running of mindRT.
-  if ((backend == kMsConvert) && compile::IsMindRTUsed()) {
+  if ((backend == kMsConvert) && IsMindRTUsed()) {
     ExecuteActionForMindRT(res);
     return true;
   }
@@ -606,9 +634,13 @@ bool ExecuteAction(const ResourcePtr &res) {
   return true;
 }
 
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+#if (ENABLE_CPU && !_WIN32)
 bool StartPSWorkerAction(const ResourcePtr &res) {
   ps::Worker::GetInstance().Run();
+  return true;
+}
+bool StartFLWorkerAction(const ResourcePtr &) {
+  ps::worker::FLWorker::GetInstance().Run();
   return true;
 }
 
@@ -616,6 +648,44 @@ bool StartPSServerAction(const ResourcePtr &res) {
   FuncGraphPtr func_graph = res->func_graph();
   auto &ps = ps::ParameterServer::GetInstance();
   ps.Run(func_graph);
+  return true;
+}
+
+bool StartServerAction(const ResourcePtr &res) {
+  FuncGraphPtr func_graph = res->func_graph();
+  const std::string &server_mode_ = ps::PSContext::instance()->server_mode();
+  uint32_t worker_num = ps::PSContext::instance()->initial_worker_num();
+  uint32_t server_num = ps::PSContext::instance()->initial_server_num();
+  uint64_t fl_server_port = ps::PSContext::instance()->fl_server_port();
+
+  // Update model threshold is a certain ratio of start_fl_job threshold.
+  // update_model_threshold = start_fl_job_threshold * update_model_ratio.
+  size_t start_fl_job_threshold = ps::PSContext::instance()->start_fl_job_threshold();
+  float update_model_ratio = ps::PSContext::instance()->update_model_ratio();
+  size_t update_model_threshold = static_cast<size_t>(std::ceil(start_fl_job_threshold * update_model_ratio));
+  uint64_t start_fl_job_time_window = ps::PSContext::instance()->start_fl_job_time_window();
+  uint64_t update_model_time_window = ps::PSContext::instance()->update_model_time_window();
+
+  std::vector<ps::server::RoundConfig> rounds_config = {
+    {"startFLJob", true, start_fl_job_time_window, true, start_fl_job_threshold},
+    {"updateModel", true, update_model_time_window, true, update_model_threshold},
+    {"getModel"},
+    {"pullWeight"},
+    {"pushWeight", false, 3000, true, server_num, true}};
+
+  size_t executor_threshold = 0;
+  if (server_mode_ == ps::kServerModeFL || server_mode_ == ps::kServerModeHybrid) {
+    executor_threshold = update_model_threshold;
+    ps::server::Server::GetInstance().Initialize(true, true, fl_server_port, rounds_config, func_graph,
+                                                 executor_threshold);
+  } else if (server_mode_ == ps::kServerModePS) {
+    executor_threshold = worker_num;
+    ps::server::Server::GetInstance().Initialize(true, false, 0, rounds_config, func_graph, executor_threshold);
+  } else {
+    MS_LOG(EXCEPTION) << "Server mode " << server_mode_ << " is not supported.";
+    return false;
+  }
+  ps::server::Server::GetInstance().Run();
   return true;
 }
 
@@ -766,6 +836,7 @@ std::vector<ActionItem> GePipeline() {
   actions.emplace_back(std::make_pair("py_opt", OptActionGePyStub));
   actions.emplace_back(std::make_pair("remove_value_node_duplications", RemoveValueNodeDuplicationsAction));
   actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
+  actions.emplace_back(std::make_pair("remove_monad_from_random_op", RemoveRandomOpMonadAction));
   actions.emplace_back(std::make_pair("validate", ValidateAction));
   return actions;
 }
@@ -781,10 +852,17 @@ std::vector<ActionItem> VmPipeline() {
 
   actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
 
+  actions.emplace_back(std::make_pair("remove_monad_from_random_op", RemoveRandomOpMonadAction));
+
   actions.emplace_back(std::make_pair("validate", ValidateAction));
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+#if (ENABLE_CPU && !_WIN32)
   if (ps::PSContext::instance()->is_worker()) {
-    actions.emplace_back(std::make_pair("worker", StartPSWorkerAction));
+    std::string server_mode = ps::PSContext::instance()->server_mode();
+    if (server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid) {
+      actions.emplace_back(std::make_pair("worker", StartFLWorkerAction));
+    } else {
+      actions.emplace_back(std::make_pair("worker", StartPSWorkerAction));
+    }
   }
 #endif
   // compile the ANF graph
@@ -796,11 +874,29 @@ std::vector<ActionItem> VmPipeline() {
   return actions;
 }
 
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+std::vector<ActionItem> BackendPipeline() {
+  std::vector<ActionItem> actions;
+  // compile the ANF graph
+  actions.emplace_back(std::make_pair("task_emit", TaskEmitAction));
+  // to execute the graph
+  actions.emplace_back(std::make_pair("execute", ExecuteAction));
+  return actions;
+}
+
+#if (ENABLE_CPU && !_WIN32)
+std::vector<ActionItem> ServerPipeline() {
+  auto actions = CommonPipeline();
+  actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
+  actions.emplace_back(std::make_pair("validate", ValidateAction));
+  actions.emplace_back(std::make_pair("server", StartServerAction));
+  return actions;
+}
+
 std::vector<ActionItem> PServerPipeline() {
   auto actions = CommonPipeline();
   actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
   actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
+  actions.emplace_back(std::make_pair("remove_monad_from_random_op", RemoveRandomOpMonadAction));
   actions.emplace_back(std::make_pair("validate", ValidateAction));
   actions.emplace_back(std::make_pair("pserver", StartPSServerAction));
   return actions;

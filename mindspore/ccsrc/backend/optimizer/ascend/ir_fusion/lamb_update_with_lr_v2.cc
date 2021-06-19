@@ -25,16 +25,15 @@ namespace opt {
 const BaseRef LambUpdateWithLrV2::DefinePattern() const {
   const auto prim_greater = std::make_shared<Primitive>(kGreaterOpName);
   const auto prim_deal_div = std::make_shared<Primitive>(kRealDivOpName);
+  VectorRef greater0({prim_greater, input_varptr_[kIndex0], input_varptr_[kIndex5]});
+  VectorRef greater1({prim_greater, input_varptr_[kIndex1], input_varptr_[kIndex5]});
+  VectorRef real_div0({prim_deal_div, input_varptr_[kIndex0], input_varptr_[kIndex1]});
+  VectorRef select0({prim::kPrimSelect, greater1, real_div0, input_varptr_[kIndex6]});
+  VectorRef select1({prim::kPrimSelect, greater0, select0, input_varptr_[kIndex6]});
+  VectorRef mul0({prim::kPrimMul, select1, input_varptr_[kIndex2]});
+  VectorRef mul1({prim::kPrimMul, mul0, input_varptr_[kIndex3]});
 
-  VectorRef greater0({prim_greater, input_varptr_[0], input_varptr_[5]});
-  VectorRef greater1({prim_greater, input_varptr_[1], input_varptr_[5]});
-  VectorRef real_div0({prim_deal_div, input_varptr_[0], input_varptr_[1]});
-  VectorRef select0({prim::kPrimSelect, greater1, real_div0, input_varptr_[6]});
-  VectorRef select1({prim::kPrimSelect, greater0, select0, input_varptr_[6]});
-  VectorRef mul0({prim::kPrimMul, select1, input_varptr_[2]});
-  VectorRef mul1({prim::kPrimMul, mul0, input_varptr_[3]});
-
-  return VectorRef({prim::kPrimSub, input_varptr_[4], mul1});
+  return VectorRef({prim::kPrimSub, input_varptr_[kIndex4], mul1});
 }
 
 const AnfNodePtr LambUpdateWithLrV2::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,

@@ -33,24 +33,30 @@ class DumpJsonParser {
   }
 
   void Parse();
-  static bool DumpToFile(const std::string &filename, const void *data, size_t len);
-  void CopyJsonToDir();
+  static bool DumpToFile(const std::string &filename, const void *data, size_t len, const ShapeVector &shape,
+                         TypeId type);
+  void CopyJsonToDir(uint32_t device_id);
+  void CopyHcclJsonToDir(uint32_t device_id);
+  void CopyMSCfgJsonToDir(uint32_t device_id);
   bool NeedDump(const std::string &op_full_name) const;
   void MatchKernel(const std::string &kernel_name);
   void PrintUnusedKernel();
+  bool IsDumpIter(uint32_t iteration) const;
+  bool DumpAllIter();
+  bool IsSingleIter();
 
   bool async_dump_enabled() const { return async_dump_enabled_; }
   bool e2e_dump_enabled() const { return e2e_dump_enabled_; }
   uint32_t dump_mode() const { return dump_mode_; }
   std::string path() const { return path_; }
+  std::string iteration_string() const { return iteration_; }
   std::string net_name() const { return net_name_; }
-  uint32_t iteration() const { return iteration_; }
   uint32_t input_output() const { return input_output_; }
   uint32_t op_debug_mode() const { return op_debug_mode_; }
   bool trans_flag() const { return trans_flag_; }
   uint32_t cur_dump_iter() const { return cur_dump_iter_; }
   void UpdateDumpIter() { ++cur_dump_iter_; }
-  bool GetIterDumpFlag();
+  bool GetIterDumpFlag() const;
   bool InputNeedDump() const;
   bool OutputNeedDump() const;
   std::string GetOpOverflowBinPath(uint32_t graph_id, uint32_t device_id) const;
@@ -67,7 +73,7 @@ class DumpJsonParser {
   uint32_t dump_mode_{0};
   std::string path_;
   std::string net_name_;
-  uint32_t iteration_{0};
+  std::string iteration_;
   uint32_t input_output_{0};
   std::map<std::string, uint32_t> kernels_;
   std::set<uint32_t> support_devices_;
@@ -77,7 +83,6 @@ class DumpJsonParser {
   bool already_parsed_{false};
 
   void ParseCommonDumpSetting(const nlohmann::json &content);
-  void ParseAsyncDumpSetting(const nlohmann::json &content);
   void ParseE2eDumpSetting(const nlohmann::json &content);
   bool IsDumpEnabled();
 

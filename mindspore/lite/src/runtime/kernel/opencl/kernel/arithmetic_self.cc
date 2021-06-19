@@ -27,17 +27,16 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
-
 int ArithmeticSelfOpenCLKernel::CheckSpecs() {
-  if (in_tensors_.size() != 1 || out_tensors_.size() != 1) {
+  if (in_tensors_.size() != INPUT_TENSOR_SIZE_1 || out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
     MS_LOG(ERROR) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
     return RET_ERROR;
   }
-  if (!IsArithmeticSelf(Type())) {
-    MS_LOG(ERROR) << "UnSupported Operator: " << schema::EnumNamePrimitiveType(Type());
+  if (!IsArithmeticSelf(type())) {
+    MS_LOG(ERROR) << "UnSupported Operator: " << schema::EnumNamePrimitiveType(type());
     return RET_ERROR;
   }
-  if (in_tensors_[0]->shape().size() != 4 && in_tensors_[0]->shape().size() != 2) {
+  if (in_tensors_[0]->shape().size() != DIMENSION_4D && in_tensors_[0]->shape().size() != DIMENSION_2D) {
     MS_LOG(ERROR) << " only support dim = 4 or 2 but your dim = " << in_tensors_[0]->shape().size();
     return RET_ERROR;
   }
@@ -61,12 +60,12 @@ void ArithmeticSelfGetWorkGroup(const std::vector<size_t> &global, std::vector<s
 void ArithmeticSelfOpenCLKernel::SetGlobalLocal() {
   auto output_shape = out_tensors_[0]->shape();
   uint32_t OH = 1, OW = 1, OC = 1;
-  if (output_shape.size() == 4) {
+  if (output_shape.size() == DIMENSION_4D) {
     output_shape_ = {output_shape[0], output_shape[1], output_shape[2], UP_DIV(output_shape[3], C4NUM)};
     OH = output_shape[0] * output_shape[1];
     OW = output_shape[2];
     OC = UP_DIV(output_shape[3], C4NUM);
-  } else if (output_shape.size() == 2) {
+  } else if (output_shape.size() == DIMENSION_2D) {
     output_shape_ = {output_shape[0], 1, 1, UP_DIV(output_shape[1], C4NUM)};
     OH = output_shape[0];
     OW = 1;
@@ -81,16 +80,23 @@ void ArithmeticSelfOpenCLKernel::SetGlobalLocal() {
 
 int ArithmeticSelfOpenCLKernel::Prepare() {
   std::string kernel_name = "ArithmeticSelf_Element";
-  if (Type() == schema::PrimitiveType_ExpFusion) {
+  if (type() == schema::PrimitiveType_ExpFusion) {
     kernel_name += "Exp_NHWC4";
   } else {
-    kernel_name += std::string(schema::EnumNamePrimitiveType(Type())) + "_NHWC4";
+    kernel_name += std::string(schema::EnumNamePrimitiveType(type())) + "_NHWC4";
   }
   MS_LOG(DEBUG) << "execute kernel name : " << kernel_name;
   std::string program_name = "ArithmeticSelf";
-  ocl_runtime_->LoadSource(program_name, arithmeticself_source);
-  auto build_options_ext = CreateBuildOptionsExtByDType(desc_.data_type);
-  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
+  if (!ocl_runtime_->LoadSource(program_name, arithmeticself_source)) {
+    MS_LOG(ERROR) << "Load source failed.";
+    return RET_ERROR;
+  }
+  auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
+  auto ret = ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Build kernel failed.";
+    return ret;
+  }
   SetGlobalLocal();
   SetConstArgs();
   return RET_OK;
@@ -130,5 +136,4 @@ REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Sin, OpenCLKernelCreator<Arit
 REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Neg, OpenCLKernelCreator<ArithmeticSelfOpenCLKernel>)
 REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Sqrt, OpenCLKernelCreator<ArithmeticSelfOpenCLKernel>)
 REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Square, OpenCLKernelCreator<ArithmeticSelfOpenCLKernel>)
-
 }  // namespace mindspore::kernel

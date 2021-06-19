@@ -15,8 +15,6 @@
 
 """Operators for math."""
 
-import copy
-
 import numpy as np
 from ... import context
 from .. import signature as sig
@@ -86,6 +84,7 @@ class _MathBinaryOp(_BinaryOp):
 
     @staticmethod
     def do_infer_dtype(x_dtype, y_dtype, valid_dtype=mstype.number_type, prim_name=None):
+        """Staticmethod of infer dtype for _MathBinaryOp."""
         args_type = {"x": x_dtype, "y": y_dtype}
         validator.check_tensors_dtypes_same_and_valid(args_type, valid_dtype, prim_name)
         return x_dtype
@@ -174,6 +173,7 @@ class TensorAdd(_MathBinaryOp):
     @deprecated("1.1", "Add", True)
     @prim_attr_register
     def __init__(self):
+        """Initialize TensorAdd."""
         _MathBinaryOp.__init__(self)
 
     def infer_value(self, x, y):
@@ -311,7 +311,7 @@ class _Reduce(PrimitiveWithInfer):
 
     Args:
          keep_dims (bool): If true, keep these reduced dimensions and the length is 1.
-                           If false, don't keep these dimensions.
+                           If false, don't keep these dimensions. Default: False.
     """
 
     __mindspore_signature__ = (
@@ -604,7 +604,7 @@ class ReduceMax(_Reduce):
 
     @prim_attr_register
     def __init__(self, keep_dims=False):
-        """ReduceMax"""
+        """Initialize ReduceMax."""
         super(ReduceMax, self).__init__(keep_dims)
         self.__setattr_flag__ = True
 
@@ -721,7 +721,7 @@ class CumProd(PrimitiveWithInfer):
         ValueError: If `axis` is None.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> a, b, c, = 1, 2, 3
@@ -746,6 +746,7 @@ class CumProd(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, exclusive=False, reverse=False):
+        """Initialize CumProd."""
         cls_name = self.name
         self.exclusive = validator.check_value_type("exclusive", exclusive, [bool], cls_name)
         self.reverse = validator.check_value_type("reverse", reverse, [bool], cls_name)
@@ -804,12 +805,14 @@ class MatMul(PrimitiveWithCheck):
 
     @prim_attr_register
     def __init__(self, transpose_a=False, transpose_b=False):
+        """Initialize MatMul."""
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['output'])
         cls_name = self.name
         validator.check_value_type("transpose_a", transpose_a, [bool], cls_name)
         validator.check_value_type("transpose_b", transpose_b, [bool], cls_name)
 
     def check_shape_size(self, x1, x2):
+        """Check the shape size of inputs for MatMul."""
         if len(x1) != 2 or len(x2) != 2:
             raise ValueError('P.MatMul inputs x1, x2 should have the same dimension size and '
                              + f'equal to 2, while x1 size is ({len(x1)}) and x2 size is ({len(x2)}).')
@@ -831,6 +834,7 @@ class MatMul(PrimitiveWithCheck):
         if np.all(np.array(x1) != -1) and np.all(np.array(x2) != -1):
             if x1_col != x2_row:
                 raise ValueError(f'For \'{cls_name}\' evaluator shapes of inputs can not do this operator,'
+                                 f' dimensions must be equal,'
                                  + f' got {x1_col} and {x2_row}, with x1 shape {x1}(transpose_a={self.transpose_a})'
                                  + f', x2 shape {x2}(transpose_b={self.transpose_b}).')
         # set attribute
@@ -907,6 +911,7 @@ class BatchMatMul(MatMul):
 
     @prim_attr_register
     def __init__(self, transpose_a=False, transpose_b=False):
+        """Initialize BatchMatMul."""
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['output'])
         cls_name = self.name
         validator.check_value_type("transpose_a", transpose_a, [bool], cls_name)
@@ -977,7 +982,7 @@ class CumSum(PrimitiveWithInfer):
                 'value': None}
 
 
-class AddN(PrimitiveWithInfer):
+class AddN(Primitive):
     """
     Computes addition of all input tensors element-wise.
 
@@ -1015,51 +1020,15 @@ class AddN(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
+        """Initialize AddN."""
         self.init_prim_io_names(inputs=["inputs"], outputs=["sum"])
 
     def check_elim(self, inputs):
         if len(inputs) != 1:
-            return (False, None)
+            return False, None
         if isinstance(inputs[0], Tensor):
-            return (True, inputs[0])
+            return True, inputs[0]
         raise TypeError("Expecting Tensor, got : {}".format(type(inputs[0])))
-
-    def infer_shape(self, inputs):
-        cls_name = self.name
-        validator.check_int(len(inputs), 1, Rel.GE, "inputs", cls_name)
-        self.add_prim_attr('n', len(inputs))
-        shp0 = inputs[0]
-        for i, shp in enumerate(inputs):
-            validator.check(f"shape of inputs[{i}]", shp, 'shape of inputs[0]', shp0, Rel.EQ, cls_name)
-        return shp0
-
-    def infer_dtype(self, inputs):
-        cls_name = self.name
-        validator.check_value_type("inputs", inputs, [tuple, list], cls_name)
-        validator.check_int(len(inputs), 1, Rel.GE, "inputs", cls_name)
-        args = {}
-        contains_undetermined = False
-        for i, dtype in enumerate(inputs):
-            args[f"inputs[{i}]"] = dtype
-            if dtype == mstype.undetermined:
-                contains_undetermined = True
-        if not contains_undetermined:
-            validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type + (mstype.bool_,), cls_name)
-        return inputs[0]
-
-    def infer_value(self, inputs):
-        if inputs is None:
-            return None
-
-        for x in inputs:
-            if x is None:
-                return None
-
-        added = copy.deepcopy(inputs[0].asnumpy())
-        for x in inputs[1:]:
-            added += x.asnumpy()
-        out = np.array(added, inputs[0].asnumpy().dtype)
-        return Tensor(out)
 
 
 class AccumulateNV2(PrimitiveWithInfer):
@@ -1104,14 +1073,15 @@ class AccumulateNV2(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
+        """Initialize AccumulateNV2."""
         self.__setattr_flag__ = True
         self.init_prim_io_names(inputs=["inputs"], outputs=["sum"])
 
     def check_elim(self, inputs):
         if len(inputs) != 1:
-            return (False, None)
+            return False, None
         if isinstance(inputs[0], Tensor):
-            return (True, inputs[0])
+            return True, inputs[0]
         raise TypeError("Expecting Tensor, got : {}".format(type(inputs[0])))
 
     def infer_shape(self, inputs):
@@ -1489,6 +1459,7 @@ class Square(PrimitiveWithCheck):
         validator.check_tensor_dtype_valid("x", x_dtype, mstype.number_type, self.name)
 
     def infer_value(self, x):
+        """Infer the value of input for Square."""
         if x is not None:
             x = x.asnumpy()
             out = x * x
@@ -1576,6 +1547,7 @@ class Sqrt(PrimitiveWithCheck):
         validator.check_tensor_dtype_valid("x", x_type, mstype.number_type, self.name)
 
     def infer_value(self, x):
+        """Infer the value of input for Sqrt."""
         if x is not None:
             x = x.asnumpy()
             out = np.sqrt(x)
@@ -1766,7 +1738,7 @@ class Expm1(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        """Initialize Exp"""
+        """Initialize Expm1."""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
     def infer_shape(self, x_shape):
@@ -1804,15 +1776,16 @@ class HistogramFixedWidth(PrimitiveWithInfer):
 
     Examples:
         >>> x = Tensor([-1.0, 0.0, 1.5, 2.0, 5.0, 15], mindspore.float16)
-        >>> range = Tensor([0.0, 5.0], mindspore.float16)
+        >>> range_op = Tensor([0.0, 5.0], mindspore.float16)
         >>> hist = ops.HistogramFixedWidth(5)
-        >>> output = hist(x, range)
+        >>> output = hist(x, range_op)
         >>> print(output)
         [2 1 1 0 2]
     """
 
     @prim_attr_register
     def __init__(self, nbins, dtype='int32'):
+        """Initialize HistogramFixedWidth."""
         self.nbins = validator.check_value_type("nbins", nbins, [int], self.name)
         validator.check_int(nbins, 1, Rel.GE, "nbins", self.name)
         valid_values = ['int32', 'int64']
@@ -1859,6 +1832,7 @@ class Log(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
+        """Initialize Log."""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
     def infer_shape(self, x):
@@ -1882,7 +1856,8 @@ class Log1p(Primitive):
     Returns the natural logarithm of one plus the input tensor element-wise.
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor. With float16 or float32 data type. The value must be greater than -1.
+        - **input_x** (Tensor) - The input tensor. With float16 or float32 data type.
+          The value must be greater than -1.
 
     Outputs:
         Tensor, has the same shape as the `input_x`.
@@ -1903,6 +1878,7 @@ class Log1p(Primitive):
 
     @prim_attr_register
     def __init__(self):
+        """Initialize Log1p."""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
@@ -2421,7 +2397,7 @@ class Mod(_MathBinaryOp):
         ValueError: When `input_x` and `input_y` are not the same dtype.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([-4.0, 5.0, 6.0]), mindspore.float32)
@@ -2470,6 +2446,7 @@ class Floor(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
+        """Initialize Floor."""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
     def infer_shape(self, x_shape):
@@ -2482,7 +2459,8 @@ class Floor(PrimitiveWithInfer):
 
 class FloorMod(_MathBinaryOp):
     """
-    Computes the remainder of division element-wise.
+    Computes the remainder of division element-wise. It's a flooring divide.
+    E.g. :math:`floor(x / y) * y + mod(x, y) = x`.
 
     Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
@@ -2547,6 +2525,7 @@ class Ceil(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
+        """Initialize Ceil."""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
     def infer_shape(self, x_shape):
@@ -2641,7 +2620,7 @@ class Xlogy(_MathBinaryOp):
 
 class Acosh(PrimitiveWithInfer):
     """
-    Computes inverse hyperbolic cosine of the input element-wise.
+    Computes inverse hyperbolic cosine of the inputs element-wise.
 
     .. math::
 
@@ -2661,8 +2640,12 @@ class Acosh(PrimitiveWithInfer):
         ``Ascend`` ``GPU``
 
     Examples:
+        >>> import numpy as np
+        >>> import mindspore.ops as ops
+        >>> from mindspore import Tensor
+        >>> from mindspore.common import dtype as mstype
         >>> acosh = ops.Acosh()
-        >>> input_x = Tensor(np.array([1.0, 1.5, 3.0, 100.0]), mindspore.float32)
+        >>> input_x = Tensor(np.array([1.0, 1.5, 3.0, 100.0]), mstype.float32)
         >>> output = acosh(input_x)
         >>> print(output)
         [0. 0.9624236 1.7627472 5.298292]
@@ -2800,6 +2783,7 @@ class _LogicBinaryOp(_BinaryOp):
 
     @staticmethod
     def do_infer_dtype(x_dtype, y_dtype, valid_type=mstype.number_type, prim_name=None):
+        """Staticmethod of infer dtype for _LogicBinaryOp."""
         args_dtype = {"x": x_dtype, "y": y_dtype}
         validator.check_tensors_dtypes_same_and_valid(args_dtype, valid_type, prim_name)
         return mstype.tensor_type(mstype.bool_)
@@ -3325,7 +3309,7 @@ class IsNan(PrimitiveWithInfer):
         TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> is_nan = ops.IsNan()
@@ -3747,9 +3731,9 @@ class Asin(PrimitiveWithInfer):
 class NMSWithMask(PrimitiveWithInfer):
     r"""
     When object detection problem is performed in the computer vision field, object detection algorithm generates
-    a plurality of bounding boxes. Selects some bounding boxes in descending order of score. Use the box with the
-    highest score calculate the overlap between other boxes and the current box, and delete the box based on a
-    certain threshold(IOU). The IOU is as follows,
+    a plurality of bounding boxes. Selects some bounding boxes in descending order of score(Descending order is not
+    supported in Ascend platform currently). Use the box with the highest score calculate the overlap between other
+    boxes and the current box, and delete the box based on a certain threshold(IOU). The IOU is as follows,
 
     .. math::
         \text{IOU} = \frac{\text{Area of Overlap}}{\text{Area of Union}}
@@ -3809,11 +3793,11 @@ class NMSWithMask(PrimitiveWithInfer):
         validator.check_positive_int(bboxes_shape[0], "bboxes.shape[0]", cls_name)
         validator.check_equal_int(bboxes_shape[1], 5, "bboxes.shape[1]", cls_name)
         num = bboxes_shape[0]
-        return (bboxes_shape, (num,), (num,))
+        return bboxes_shape, (num,), (num,)
 
     def infer_dtype(self, bboxes_dtype):
         validator.check_tensor_dtype_valid("bboxes", bboxes_dtype, [mstype.float16, mstype.float32], self.name)
-        return (bboxes_dtype, mstype.int32, mstype.bool_)
+        return bboxes_dtype, mstype.int32, mstype.bool_
 
 
 class Abs(PrimitiveWithInfer):
@@ -3838,8 +3822,8 @@ class Abs(PrimitiveWithInfer):
 
     Examples:
         >>> input_x = Tensor(np.array([-1.0, 1.0, 0.0]), mindspore.float32)
-        >>> abs = ops.Abs()
-        >>> output = abs(input_x)
+        >>> abs_op = ops.Abs()
+        >>> output = abs_op(input_x)
         >>> print(output)
         [1. 1. 0.]
     """
@@ -3883,7 +3867,7 @@ class Sign(PrimitiveWithInfer):
         TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
          >>> input_x = Tensor(np.array([[2.0, 0.0, -1.0]]), mindspore.float32)
@@ -3919,12 +3903,12 @@ class Round(PrimitiveWithInfer):
         TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
          >>> input_x = Tensor(np.array([0.8, 1.5, 2.3, 2.5, -4.5]), mindspore.float32)
-         >>> round = ops.Round()
-         >>> output = round(input_x)
+         >>> round_op = ops.Round()
+         >>> output = round_op(input_x)
          >>> print(output)
          [ 1.  2.  2.  2. -4.]
     """
@@ -4084,7 +4068,7 @@ class Atan2(_MathBinaryOp):
         TypeError: If `input_x` or `input_y` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> input_x = Tensor(np.array([0, 1]), mindspore.float32)

@@ -21,6 +21,7 @@
 #include <vector>
 #include <memory>
 #include "runtime/device/device_address.h"
+#include "runtime/device/bucket.h"
 #include "backend/session/kernel_graph.h"
 #include "backend/session/anf_runtime_algorithm.h"
 
@@ -70,11 +71,8 @@ class DeviceContext {
   // Get device address type according different device type, such GPU, Ascend.
   virtual DeviceAddressType GetDeviceAddressType() const = 0;
 
-  // The two functions below will be merged to one in the future.
-  // General graph optimezer ignore device data type and format.
-  virtual void OptimizeGraphWithoutDeviceInfo(const KernelGraphPtr &graph) const {}
-  // Optimize the kernel graph according to device data type and format.
-  virtual void OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph) const {}
+  // Optimize the kernel graph for graph mode.
+  virtual void OptimizeGraph(const KernelGraphPtr &graph) const {}
 
   // Optimize the single operator graph for PyNative mode.
   virtual void OptimizeSingleOpGraph(const KernelGraphPtr &graph) const {}
@@ -88,9 +86,13 @@ class DeviceContext {
   // 'KernelMod' is real executive object of kernel.
   virtual void CreateKernel(const std::vector<CNodePtr> &nodes) const = 0;
 
+  // Infer kernel shape and update abstract info for dynamic shape kernel.
+  virtual void UpdateDynamicShape(const CNodePtr &kernel) const { AnfAlgo::InferShape(kernel); }
+
   // Launch a kernel via 'KernelMod' of the kernel.
-  virtual bool LaunchKernel(KernelMod *kernel_mod, const std::vector<AddressPtr> &inputs,
-                            const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs) const = 0;
+  virtual bool LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
+                            const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
+                            bool is_dynamic_shape = false) const = 0;
 
   // Synchronize stream, device such as GPU and Ascend need stream to launch kernel asynchronously,
   // using 'SyncStream' to block thread and wait for completing all tasks in stream.
@@ -99,6 +101,13 @@ class DeviceContext {
 
   // Get device_context_key_ to obtain device name and device id.
   const DeviceContextKey &device_context_key() const { return device_context_key_; }
+
+  // Get rank id for distributed training.
+  virtual uint32_t GetRankID() const { return 0; }
+
+  // Create and initialize bucket for every allreduce operator. Bucket is used in PyNative distributed training mode,
+  // one bucket handles all resource to launch and sync allreduce operator.
+  virtual std::shared_ptr<Bucket> CreateBucket(uint32_t bucket_id, uint32_t bucket_size) const { return nullptr; }
 
  protected:
   DeviceContextKey device_context_key_;

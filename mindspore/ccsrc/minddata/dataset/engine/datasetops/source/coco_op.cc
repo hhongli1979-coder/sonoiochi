@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include "debug/common.h"
 #include "utils/ms_utils.h"
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/tensor_shape.h"
@@ -100,7 +101,7 @@ Status CocoOp::Builder::Build(std::shared_ptr<CocoOp> *ptr) {
   }
   *ptr = std::make_shared<CocoOp>(builder_task_type_, builder_dir_, builder_file_, builder_num_workers_,
                                   builder_op_connector_size_, builder_decode_, std::move(builder_schema_),
-                                  std::move(builder_sampler_));
+                                  std::move(builder_sampler_), false);
   return Status::OK();
 }
 
@@ -112,7 +113,7 @@ Status CocoOp::Builder::SanityCheck() {
                ? "Invalid parameter, Coco image folder path is invalid or not set, path: " + builder_dir_ + ".\n"
                : "";
   err_msg += file.Exists() == false
-               ? "Invalid parameter, Coco annotation json path is invalid or not set, path: " + builder_dir_ + ".\n"
+               ? "Invalid parameter, Coco annotation JSON path is invalid or not set, path: " + builder_dir_ + ".\n"
                : "";
   err_msg += builder_num_workers_ <= 0 ? "Invalid parameter, num_parallel_workers must be greater than 0, but got " +
                                            std::to_string(builder_num_workers_) + ".\n"
@@ -122,13 +123,14 @@ Status CocoOp::Builder::SanityCheck() {
 
 CocoOp::CocoOp(const TaskType &task_type, const std::string &image_folder_path, const std::string &annotation_path,
                int32_t num_workers, int32_t queue_size, bool decode, std::unique_ptr<DataSchema> data_schema,
-               std::shared_ptr<SamplerRT> sampler)
+               std::shared_ptr<SamplerRT> sampler, bool extra_metadata)
     : MappableLeafOp(num_workers, queue_size, std::move(sampler)),
       decode_(decode),
       task_type_(task_type),
       image_folder_path_(image_folder_path),
       annotation_path_(annotation_path),
-      data_schema_(std::move(data_schema)) {
+      data_schema_(std::move(data_schema)),
+      extra_metadata_(extra_metadata) {
   io_block_queues_.Init(num_workers_, queue_size);
 }
 
@@ -153,7 +155,7 @@ Status CocoOp::LoadTensorRow(row_id_type row_id, TensorRow *trow) {
   auto itr = coordinate_map_.find(image_id);
   if (itr == coordinate_map_.end()) {
     RETURN_STATUS_UNEXPECTED("Invalid data, image_id: " + image_id +
-                             " in annotation node is not found in image node in json file.");
+                             " in annotation node is not found in image node in JSON file.");
   }
 
   std::string kImageFile = image_folder_path_ + std::string("/") + image_id;
@@ -195,13 +197,6 @@ Status CocoOp::LoadTensorRow(row_id_type row_id, TensorRow *trow) {
   return Status::OK();
 }
 
-// When task is Detection, user can get data with four columns:
-// column ["image"] with datatype=uint8
-// column ["bbox"] with datatype=float32
-// column ["category_id"] with datatype=uint32
-// column ["iscrowd"] with datatype=uint32
-// By the way, column ["iscrowd"] is used for some testcases, like fasterRcnn.
-// If "iscrowd" is not existed, user will get default value 0.
 Status CocoOp::LoadDetectionTensorRow(row_id_type row_id, const std::string &image_id, std::shared_ptr<Tensor> image,
                                       std::shared_ptr<Tensor> coordinate, TensorRow *trow) {
   std::shared_ptr<Tensor> category_id, iscrowd;
@@ -210,7 +205,7 @@ Status CocoOp::LoadDetectionTensorRow(row_id_type row_id, const std::string &ima
   auto itr_item = simple_item_map_.find(image_id);
   if (itr_item == simple_item_map_.end()) {
     RETURN_STATUS_UNEXPECTED("Invalid data, image_id: " + image_id +
-                             " in annotation node is not found in image node in json file.");
+                             " in annotation node is not found in image node in JSON file.");
   }
 
   std::vector<uint32_t> annotation = itr_item->second;
@@ -229,14 +224,23 @@ Status CocoOp::LoadDetectionTensorRow(row_id_type row_id, const std::string &ima
 
   (*trow) = TensorRow(row_id, {std::move(image), std::move(coordinate), std::move(category_id), std::move(iscrowd)});
   std::string image_full_path = image_folder_path_ + std::string("/") + image_id;
-  trow->setPath({image_full_path, annotation_path_, annotation_path_, annotation_path_});
+  std::vector<std::string> path_list = {image_full_path, annotation_path_, annotation_path_, annotation_path_};
+  if (extra_metadata_) {
+    std::string img_id;
+    size_t pos = image_id.find(".");
+    if (pos == image_id.npos) {
+      RETURN_STATUS_UNEXPECTED("Invalid image : " + image_id + ", should be with suffix like \".jpg\"");
+    }
+    std::copy(image_id.begin(), image_id.begin() + pos, std::back_inserter(img_id));
+    std::shared_ptr<Tensor> filename;
+    RETURN_IF_NOT_OK(Tensor::CreateScalar(img_id, &filename));
+    trow->push_back(std::move(filename));
+    path_list.push_back(image_full_path);
+  }
+  trow->setPath(path_list);
   return Status::OK();
 }
 
-// When task is "Stuff"/"Keypoint", user can get data with three columns:
-// column ["image"] with datatype=uint8
-// column ["segmentation"]/["keypoints"] with datatype=float32
-// column ["iscrowd"]/["num_keypoints"] with datatype=uint32
 Status CocoOp::LoadSimpleTensorRow(row_id_type row_id, const std::string &image_id, std::shared_ptr<Tensor> image,
                                    std::shared_ptr<Tensor> coordinate, TensorRow *trow) {
   std::shared_ptr<Tensor> item;
@@ -244,7 +248,7 @@ Status CocoOp::LoadSimpleTensorRow(row_id_type row_id, const std::string &image_
   auto itr_item = simple_item_map_.find(image_id);
   if (itr_item == simple_item_map_.end()) {
     RETURN_STATUS_UNEXPECTED("Invalid data, image_id: " + image_id +
-                             " in annotation node is not found in image node in json file.");
+                             " in annotation node is not found in image node in JSON file.");
   }
 
   item_queue = itr_item->second;
@@ -253,16 +257,23 @@ Status CocoOp::LoadSimpleTensorRow(row_id_type row_id, const std::string &image_
 
   (*trow) = TensorRow(row_id, {std::move(image), std::move(coordinate), std::move(item)});
   std::string image_full_path = image_folder_path_ + std::string("/") + image_id;
-  trow->setPath({image_full_path, annotation_path_, annotation_path_});
+  std::vector<std::string> path_list = {image_full_path, annotation_path_, annotation_path_};
+  if (extra_metadata_) {
+    std::string img_id;
+    size_t pos = image_id.find(".");
+    if (pos == image_id.npos) {
+      RETURN_STATUS_UNEXPECTED("Invalid image : " + image_id + ", should be with suffix like \".jpg\"");
+    }
+    std::copy(image_id.begin(), image_id.begin() + pos, std::back_inserter(img_id));
+    std::shared_ptr<Tensor> filename;
+    RETURN_IF_NOT_OK(Tensor::CreateScalar(img_id, &filename));
+    trow->push_back(std::move(filename));
+    path_list.push_back(image_full_path);
+  }
+  trow->setPath(path_list);
   return Status::OK();
 }
 
-// When task is "Panoptic", user can get data with five columns:
-// column ["image"] with datatype=uint8
-// column ["bbox"] with datatype=float32
-// column ["category_id"] with datatype=uint32
-// column ["iscrowd"] with datatype=uint32
-// column ["area"] with datatype=uint32
 Status CocoOp::LoadMixTensorRow(row_id_type row_id, const std::string &image_id, std::shared_ptr<Tensor> image,
                                 std::shared_ptr<Tensor> coordinate, TensorRow *trow) {
   std::shared_ptr<Tensor> category_id, iscrowd, area;
@@ -272,7 +283,7 @@ Status CocoOp::LoadMixTensorRow(row_id_type row_id, const std::string &image_id,
   auto itr_item = simple_item_map_.find(image_id);
   if (itr_item == simple_item_map_.end()) {
     RETURN_STATUS_UNEXPECTED("Invalid data, image_id: " + image_id +
-                             " in annotation node is not found in image node in json file.");
+                             " in annotation node is not found in image node in JSON file.");
   }
 
   std::vector<uint32_t> annotation = itr_item->second;
@@ -296,14 +307,28 @@ Status CocoOp::LoadMixTensorRow(row_id_type row_id, const std::string &image_id,
   (*trow) = TensorRow(
     row_id, {std::move(image), std::move(coordinate), std::move(category_id), std::move(iscrowd), std::move(area)});
   std::string image_full_path = image_folder_path_ + std::string("/") + image_id;
-  trow->setPath({image_full_path, annotation_path_, annotation_path_, annotation_path_, annotation_path_});
+  std::vector<std::string> path_list = {image_full_path, annotation_path_, annotation_path_, annotation_path_,
+                                        annotation_path_};
+  if (extra_metadata_) {
+    std::string img_id;
+    size_t pos = image_id.find(".");
+    if (pos == image_id.npos) {
+      RETURN_STATUS_UNEXPECTED("Invalid image : " + image_id + ", should be with suffix like \".jpg\"");
+    }
+    std::copy(image_id.begin(), image_id.begin() + pos, std::back_inserter(img_id));
+    std::shared_ptr<Tensor> filename;
+    RETURN_IF_NOT_OK(Tensor::CreateScalar(img_id, &filename));
+    trow->push_back(std::move(filename));
+    path_list.push_back(image_full_path);
+  }
+  trow->setPath(path_list);
   return Status::OK();
 }
 
 template <typename T>
 Status CocoOp::SearchNodeInJson(const nlohmann::json &input_tree, std::string node_name, T *output_node) {
   auto node = input_tree.find(node_name);
-  CHECK_FAIL_RETURN_UNEXPECTED(node != input_tree.end(), "Invalid data, invalid node found in json: " + node_name);
+  CHECK_FAIL_RETURN_UNEXPECTED(node != input_tree.end(), "Invalid data, required node not found in JSON: " + node_name);
   (*output_node) = *node;
   return Status::OK();
 }
@@ -311,10 +336,16 @@ Status CocoOp::SearchNodeInJson(const nlohmann::json &input_tree, std::string no
 Status CocoOp::ParseAnnotationIds() {
   nlohmann::json js;
   try {
-    std::ifstream in(annotation_path_);
+    auto realpath = Common::GetRealPath(annotation_path_);
+    if (!realpath.has_value()) {
+      MS_LOG(ERROR) << "Get real path failed, path=" << annotation_path_;
+      RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + annotation_path_);
+    }
+
+    std::ifstream in(realpath.value());
     in >> js;
   } catch (const std::exception &err) {
-    RETURN_STATUS_UNEXPECTED("Invalid file, failed to open json file: " + annotation_path_);
+    RETURN_STATUS_UNEXPECTED("Invalid file, failed to open JSON file: " + annotation_path_ + ".");
   }
 
   std::vector<std::string> image_que;
@@ -335,7 +366,7 @@ Status CocoOp::ParseAnnotationIds() {
     auto itr_file = image_index_.find(image_id);
     if (itr_file == image_index_.end()) {
       RETURN_STATUS_UNEXPECTED("Invalid data, image_id: " + std::to_string(image_id) +
-                               " in annotation node is not found in image node in json file.");
+                               " in annotation node is not found in image node in JSON file.");
     }
     file_name = itr_file->second;
     switch (task_type_) {
@@ -364,14 +395,15 @@ Status CocoOp::ParseAnnotationIds() {
   num_rows_ = image_ids_.size();
   if (num_rows_ == 0) {
     RETURN_STATUS_UNEXPECTED(
-      "Invalid data, no valid data matching the dataset API CocoDataset. Please check file path or dataset API.");
+      "Invalid data, data file may not suitable to read with CocoDataset API. Check file in directory: " +
+      image_folder_path_ + ".");
   }
   return Status::OK();
 }
 
 Status CocoOp::ImageColumnLoad(const nlohmann::json &image_tree, std::vector<std::string> *image_vec) {
   if (image_tree.size() == 0) {
-    RETURN_STATUS_UNEXPECTED("Invalid data, no \"image\" node found in json file: " + annotation_path_);
+    RETURN_STATUS_UNEXPECTED("Invalid data, no \"image\" node found in JSON file: " + annotation_path_ + ".");
   }
   for (auto img : image_tree) {
     std::string file_name;
@@ -394,8 +426,8 @@ Status CocoOp::DetectionColumnLoad(const nlohmann::json &annotation_tree, const 
   RETURN_IF_NOT_OK(SearchNodeInJson(annotation_tree, std::string(kJsonAnnoCategoryId), &category_id));
   auto search_category = category_set_.find(category_id);
   if (search_category == category_set_.end())
-    RETURN_STATUS_UNEXPECTED("Invalid data, category_id can't find in categories where category_id: " +
-                             std::to_string(category_id));
+    RETURN_STATUS_UNEXPECTED(
+      "Invalid data, category_id can't find in categories where category_id: " + std::to_string(category_id) + ".");
   auto node_iscrowd = annotation_tree.find(kJsonAnnoIscrowd);
   if (node_iscrowd != annotation_tree.end()) iscrowd = *node_iscrowd;
   bbox.insert(bbox.end(), node_bbox.begin(), node_bbox.end());
@@ -432,12 +464,13 @@ Status CocoOp::KeypointColumnLoad(const nlohmann::json &annotation_tree, const s
                                   const int32_t &unique_id) {
   auto itr_num_keypoint = annotation_tree.find(kJsonAnnoNumKeypoints);
   if (itr_num_keypoint == annotation_tree.end())
-    RETURN_STATUS_UNEXPECTED("Invalid data, no num_keypoint found in annotations where id: " +
-                             std::to_string(unique_id));
+    RETURN_STATUS_UNEXPECTED(
+      "Invalid data, no num_keypoint found in annotation file where image_id: " + std::to_string(unique_id) + ".");
   simple_item_map_[image_file].push_back(*itr_num_keypoint);
   auto itr_keypoint = annotation_tree.find(kJsonAnnoKeypoints);
   if (itr_keypoint == annotation_tree.end())
-    RETURN_STATUS_UNEXPECTED("Invalid data, no keypoint found in annotations where id: " + std::to_string(unique_id));
+    RETURN_STATUS_UNEXPECTED(
+      "Invalid data, no keypoint found in annotation file where image_id: " + std::to_string(unique_id) + ".");
   coordinate_map_[image_file].push_back(*itr_keypoint);
   return Status::OK();
 }
@@ -446,31 +479,31 @@ Status CocoOp::PanopticColumnLoad(const nlohmann::json &annotation_tree, const s
                                   const int32_t &image_id) {
   auto itr_segments = annotation_tree.find(kJsonAnnoSegmentsInfo);
   if (itr_segments == annotation_tree.end())
-    RETURN_STATUS_UNEXPECTED("Invalid data, no segments_info found in annotations where image_id: " +
-                             std::to_string(image_id));
+    RETURN_STATUS_UNEXPECTED(
+      "Invalid data, no segments_info found in annotation file where image_id: " + std::to_string(image_id) + ".");
   for (auto info : *itr_segments) {
     std::vector<float> bbox;
     uint32_t category_id = 0;
     auto itr_bbox = info.find(kJsonAnnoBbox);
     if (itr_bbox == info.end())
-      RETURN_STATUS_UNEXPECTED("Invalid data, no bbox found in segments_info where image_id: " +
-                               std::to_string(image_id));
+      RETURN_STATUS_UNEXPECTED("Invalid data, no bbox found in segments_info(in annotation file) where image_id: " +
+                               std::to_string(image_id) + ".");
     bbox.insert(bbox.end(), itr_bbox->begin(), itr_bbox->end());
     coordinate_map_[image_file].push_back(bbox);
 
     RETURN_IF_NOT_OK(SearchNodeInJson(info, std::string(kJsonAnnoCategoryId), &category_id));
     auto search_category = category_set_.find(category_id);
     if (search_category == category_set_.end())
-      RETURN_STATUS_UNEXPECTED("Invalid data, category_id can't find in categories where category_id: " +
-                               std::to_string(category_id));
+      RETURN_STATUS_UNEXPECTED(
+        "Invalid data, category_id can't find in categories where category_id: " + std::to_string(category_id) + ".");
     auto itr_iscrowd = info.find(kJsonAnnoIscrowd);
     if (itr_iscrowd == info.end())
-      RETURN_STATUS_UNEXPECTED("Invalid data, no iscrowd found in segments_info where image_id: " +
-                               std::to_string(image_id));
+      RETURN_STATUS_UNEXPECTED(
+        "Invalid data, no iscrowd found in segments_info where image_id: " + std::to_string(image_id) + ".");
     auto itr_area = info.find(kJsonAnnoArea);
     if (itr_area == info.end())
-      RETURN_STATUS_UNEXPECTED("Invalid data, no area found in segments_info where image_id: " +
-                               std::to_string(image_id));
+      RETURN_STATUS_UNEXPECTED(
+        "Invalid data, no area found in segments_info where image_id: " + std::to_string(image_id) + ".");
     simple_item_map_[image_file].push_back(category_id);
     simple_item_map_[image_file].push_back(*itr_iscrowd);
     simple_item_map_[image_file].push_back(*itr_area);
@@ -488,7 +521,7 @@ Status CocoOp::CategoriesColumnLoad(const nlohmann::json &categories_tree) {
     std::vector<int32_t> label_info;
     auto itr_id = category.find(kJsonId);
     if (itr_id == category.end()) {
-      RETURN_STATUS_UNEXPECTED("Invalid data, no json id found in categories of " + annotation_path_);
+      RETURN_STATUS_UNEXPECTED("Invalid data, no JSON id found in categories of " + annotation_path_);
     }
     id = *itr_id;
     label_info.push_back(id);

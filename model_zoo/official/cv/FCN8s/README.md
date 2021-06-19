@@ -12,6 +12,10 @@
         - [训练](#训练)
     - [评估步骤](#评估步骤)
         - [评估](#评估)
+    - [导出过程](#导出过程)
+        - [导出](#导出)
+    - [推理过程](#推理过程)
+        - [推理](#推理)
 - [模型介绍](#模型介绍)
     - [性能](#性能)  
         - [评估性能](#评估性能)
@@ -55,11 +59,32 @@ Dataset used:
 - running on Ascend with default parameters
 
   ```python
-  # run training example
+  # Ascend单卡训练示例
   python train.py --device_id device_id
 
-  # run evaluation example with default parameters
+  # Ascend评估示例
   python eval.py --device_id device_id
+  ```
+
+- running on GPU with gpu default parameters
+
+  ```python
+  # GPU单卡训练示例
+  python train.py  \
+  --config_path=gpu_default_config.yaml  \
+  --device_target=GPU
+
+  # GPU多卡训练示例
+  export RANK_SIZE=8
+  mpirun --allow-run-as-root -n $RANK_SIZE --output-filename log_output --merge-stderr-to-stdout  \
+  python train.py  \
+  --config_path=gpu_default_config.yaml \
+  --device_target=GPU
+
+  # GPU评估示例
+  python eval.py  \
+  --config_path=gpu_default_config.yaml  \
+  --device_target=GPU
   ```
 
 # [脚本介绍](#contents)
@@ -71,10 +96,14 @@ Dataset used:
     ├── README.md                     // descriptions about all the models
     ├── FCN8s
         ├── README.md                 // descriptions about FCN
+        ├── ascend310_infer           // 实现310推理源代码
         ├── scripts
             ├── run_train.sh
             ├── run_standalone_train.sh
+            ├── run_standalone_train_gpu.sh             // train in gpu with single device
+            ├── run_distribute_train_gpu.sh             // train in gpu with multi device
             ├── run_eval.sh
+            ├── run_infer_310.sh         // Ascend推理shell脚本
             ├── build_data.sh
         ├── src
         │   ├──data
@@ -85,21 +114,30 @@ Dataset used:
         │   ├──loss
         │       ├──loss.py            // loss function
         │   ├──utils
-        │       ├──lr_scheduler.py            // getting learning_rateFCN-8s  
+        │       ├──lr_scheduler.py            // getting learning_rateFCN-8s
+        │   ├──model_utils
+        │       ├──config.py                     // getting config parameters
+        │       ├──device_adapter.py            // getting device info
+        │       ├──local_adapter.py            // getting device info
+        │       ├──moxing_adapter.py          // Decorator
+        ├── default_config.yaml               // Ascend parameters config
+        ├── gpu_default_config.yaml           // GPU parameters config
         ├── train.py                 // training script
+        ├── postprogress.py          // 310推理后处理脚本
+        ├── export.py                // 将checkpoint文件导出到air/mindir
         ├── eval.py                  //  evaluation script
 ```
 
 ## [脚本参数](#contents)
 
-训练以及评估的参数可以在config.py中设置
+训练以及评估的参数可以在default_config.yaml中设置
 
 - config for FCN8s
 
-  ```python
+  ```default_config.yaml
      # dataset
     'data_file': '/data/workspace/mindspore_dataset/FCN/FCN/dataset/MINDRECORED_NAME.mindrecord', # path and name of one mindrecord file
-    'batch_size': 32,
+    'train_batch_size': 32,
     'crop_size': 512,
     'image_mean': [103.53, 116.28, 123.675],
     'image_std': [57.375, 57.120, 58.395],
@@ -124,7 +162,7 @@ Dataset used:
     'ckpt_dir': './ckpt',
   ```
 
-如需获取更多信息，请查看`config.py`.
+如需获取更多信息，Ascend请查看`default_config.yaml`, GPU请查看`gpu_default_config.yaml`.
 
 ## [生成数据步骤](#contents)
 
@@ -152,10 +190,41 @@ Dataset used:
 - running on Ascend with default parameters
 
   ```python
+  # Ascend单卡训练示例
   python train.py --device_id device_id
+  or
+  sh scripts/run_standalone_train.sh [DEVICE_ID]
+
+  #Ascend八卡并行训练
+  sh scripts/run_train.sh [DEVICE_NUM] rank_table.json
   ```
 
-  训练时，训练过程中的epch和step以及此时的loss和精确度会呈现在终端上：
+- running on GPU with gpu default parameters
+
+  ```python
+  # GPU单卡训练示例
+  python train.py  \
+  --config_path=gpu_default_config.yaml  \
+  --device_target=GPU
+  or
+  sh scripts/run_standalone_train_gpu.sh DEVICE_ID
+
+  # GPU八卡训练示例
+  export RANK_SIZE=8
+  mpirun --allow-run-as-root -n $RANK_SIZE --output-filename log_output --merge-stderr-to-stdout  \
+  python train.py  \
+  --config_path=gpu_default_config.yaml \
+  --device_target=GPU
+  or
+  sh run_distribute_train_gpu.sh [RANK_SIZE] [TRAIN_DATA_DIR]
+
+  # GPU评估示例
+  python eval.py  \
+  --config_path=gpu_default_config.yaml \
+  --device_target=GPU
+  ```
+
+  训练时，训练过程中的epch和step以及此时的loss和精确度会呈现log.txt中:
 
   ```python
   epoch: * step: **, loss is ****
@@ -164,22 +233,142 @@ Dataset used:
 
   此模型的checkpoint会在默认路径下存储
 
+- 如果要在modelarts上进行模型的训练，可以参考modelarts的[官方指导文档](https://support.huaweicloud.com/modelarts/) 开始进行模型的训练和推理，具体操作如下：
+
+```ModelArts
+#  在ModelArts上使用分布式训练示例:
+#  数据集存放方式
+
+#  ├── VOC2012                                                     # dir
+#    ├── VOCdevkit                                                 # VOCdevkit dir
+#      ├── Please refer to VOCdevkit structure  
+#    ├── benchmark_RELEASE                                         # benchmark_RELEASE dir
+#      ├── Please refer to benchmark_RELEASE structure
+#    ├── backbone                                                  # backbone dir
+#      ├── vgg_predtrained.ckpt
+#    ├── predtrained                                               # predtrained dir
+#      ├── FCN8s_1-133_300.ckpt
+#    ├── checkpoint                                                # checkpoint dir
+#      ├── FCN8s_1-133_300.ckpt
+#    ├── vocaug_mindrecords                                        # train dataset dir
+#      ├── voctrain.mindrecords0
+#      ├── voctrain.mindrecords0.db
+#      ├── voctrain.mindrecords1
+#      ├── voctrain.mindrecords1.db
+#      ├── voctrain.mindrecords2
+#      ├── voctrain.mindrecords2.db
+#      ├── voctrain.mindrecords3
+#      ├── voctrain.mindrecords3.db
+#      ├── voctrain.mindrecords4
+#      ├── voctrain.mindrecords4.db
+#      ├── voctrain.mindrecords5
+#      ├── voctrain.mindrecords5.db
+#      ├── voctrain.mindrecords6
+#      ├── voctrain.mindrecords6.db
+#      ├── voctrain.mindrecords7
+#      ├── voctrain.mindrecords7.db
+
+# (1) 选择a(修改yaml文件参数)或者b(ModelArts创建训练作业修改参数)其中一种方式
+#       a. 设置 "enable_modelarts=True"
+#          设置 "ckpt_dir=/cache/train/outputs_FCN8s/"
+#          设置 "ckpt_vgg16=/cache/data/backbone/vgg_predtrain file"  如果没有预训练 ckpt_vgg16=""
+#          设置 "ckpt_pre_trained=/cache/data/predtrained/pred file" 如果无需继续训练 ckpt_pre_trained=""
+#          设置 "data_file=/cache/data/vocaug_mindrecords/voctrain.mindrecords0"
+
+#       b. 增加 "enable_modelarts=True" 参数在modearts的界面上
+#          在modelarts的界面上设置方法a所需要的参数
+#          注意：路径参数不需要加引号
+
+# (2)设置网络配置文件的路径 "_config_path=/The path of config in default_config.yaml/"
+# (3) 在modelarts的界面上设置代码的路径 "/path/FCN8s"
+# (4) 在modelarts的界面上设置模型的启动文件 "train.py"
+# (5) 在modelarts的界面上设置模型的数据路径 ".../VOC2012"(选择VOC2012文件夹路径)
+# 模型的输出路径"Output file path" 和模型的日志路径 "Job log path"
+# (6) 开始模型的训练
+
+# 在modelarts上使用模型推理的示例
+# (1) 把训练好的模型地方到桶的对应位置
+# (2) 选择a或者b其中一种方式
+#       a. 设置 "enable_modelarts=True"
+#          设置 "data_root=/cache/data/VOCdevkit/VOC2012/"
+#          设置 "data_lst=./ImageSets/Segmentation/val.txt"
+#          设置 "ckpt_file=/cache/data/checkpoint/ckpt file name"
+
+#       b. 增加 "enable_modelarts=True" 参数在modearts的界面上
+#          在modelarts的界面上设置方法a所需要的参数
+#          注意：路径参数不需要加引号
+
+# (3) 设置网络配置文件的路径 "_config_path=/The path of config in default_config.yaml/"
+# (4) 在modelarts的界面上设置代码的路径 "/path/FCN8s"
+# (5) 在modelarts的界面上设置模型的启动文件 "eval.py"
+# (6) 在modelarts的界面上设置模型的数据路径 ".../VOC2012"(选择VOC2012文件夹路径) ,
+# 模型的输出路径"Output file path" 和模型的日志路径 "Job log path"
+# (7) 开始模型的推理
+```
+
 ## [评估步骤](#contents)
 
 ### 评估
 
-- 在Ascend上使用PASCAL VOC 2012 验证集进行评估
+- 在Ascend或GPU上使用PASCAL VOC 2012 验证集进行评估
 
   在使用命令运行前，请检查用于评估的checkpoint的路径。请设置路径为到checkpoint的绝对路径，如 "/data/workspace/mindspore_dataset/FCN/FCN/model_new/FCN8s-500_82.ckpt"。
+
+- eval on Ascend
 
   ```python
   python eval.py
   ```
 
-  以上的python命令会在终端上运行，你可以在终端上查看此次评估的结果。测试集的精确度会以如下方式呈现：
+  ```shell 评估
+  sh scripts/run_eval.sh DATA_ROOT DATA_LST CKPT_PATH
+  ```
+
+  以上的python命令会在终端上运行，你可以在终端上查看此次评估的结果。测试集的精确度会以类似如下方式呈现：
 
   ```python
   mean IoU  0.6467
+  ```
+
+## 导出过程
+
+### 导出
+
+在导出之前需要修改default_config.yaml配置文件中的ckpt_file配置项，file_name和file_format配置项根据情况修改.
+
+```shell
+python export.py
+```
+
+## 推理过程
+
+### 推理
+
+在还行推理之前我们需要先导出模型。Air模型只能在昇腾910环境上导出，mindir可以在任意环境上导出。batch_size只支持1。
+
+  ```shell
+  # Ascend310 inference
+  bash run_infer_310.sh [MINDIR_PATH] [DATA_LIST_FILE] [IMAGE_PATH] [MASK_PATH] [DEVICE_ID]
+  ```
+
+推理的结果保存在当前目录下，在acc.log日志文件中可以找到类似以下的结果。
+
+  ```python
+  mean IoU  0.0.64519877
+  ```
+
+- eval on GPU
+
+  ```python
+  python eval.py  \
+  --config_path=gpu_default_config.yaml  \
+  --device_target=GPU
+  ```
+
+  以上的python命令会在终端上运行，你可以在终端上查看此次评估的结果。测试集的精确度会以类似如下方式呈现：
+
+  ```python
+  mean IoU  0.6472
   ```
 
 # [模型介绍](#contents)
@@ -190,35 +379,35 @@ Dataset used:
 
 #### FCN8s on PASCAL VOC 2012
 
-| Parameters                 | Ascend
-| -------------------------- | -----------------------------------------------------------
-| Model Version              | FCN-8s
-| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8
-| uploaded Date              | 12/30/2020 (month/day/year)
-| MindSpore Version          | 1.1.0-alpha
-| Dataset                    | PASCAL VOC 2012 and SBD
-| Training Parameters        | epoch=500, steps=330, batch_size = 32, lr=0.015
-| Optimizer                  | Momentum
-| Loss Function              | Softmax Cross Entropy
-| outputs                    | probability
-| Loss                       | 0.038
-| Speed                      | 1pc: 564.652 ms/step;
+| Parameters                 | Ascend                                                      | GPU                                              |
+| -------------------------- | ------------------------------------------------------------| -------------------------------------------------|
+| Model Version              | FCN-8s                                                      | FCN-8s                                           |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8 | NV SMX2 V100-32G                                 |
+| uploaded Date              | 12/30/2020 (month/day/year)                                 | 06/11/2021 (month/day/year)                      |
+| MindSpore Version          | 1.1.0-alpha                                                 | 1.2.0                                            |
+| Dataset                    | PASCAL VOC 2012 and SBD                                     | PASCAL VOC 2012 and SBD                          |
+| Training Parameters        | epoch=500, steps=330, batch_size = 32, lr=0.015             | epoch=500, steps=330, batch_size = 8, lr=0.005   |
+| Optimizer                  | Momentum                                                    | Momentum                                         |
+| Loss Function              | Softmax Cross Entropy                                       | Softmax Cross Entropy                            |
+| outputs                    | probability                                                 | probability                                      |
+| Loss                       | 0.038                                                       | 0.036                                            |
+| Speed                      | 1pc: 564.652 ms/step;                                       | 1pc: 455.460 ms/step;                            |
 | Scripts                    | [FCN script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/FCN8s)
 
 ### Inference Performance
 
 #### FCN8s on PASCAL VOC
 
-| Parameters          | Ascend
-| ------------------- | ---------------------------
-| Model Version       | FCN-8s
-| Resource            | Ascend 910; OS Euler2.8
-| Uploaded Date       | 10/29/2020 (month/day/year)
-| MindSpore Version   | 1.1.0-alpha
-| Dataset             | PASCAL VOC 2012
-| batch_size          | 16
-| outputs             | probability
-| mean IoU            | 64.67
+| Parameters          | Ascend                      | GPU
+| ------------------- | --------------------------- | ---------------------------
+| Model Version       | FCN-8s                      | FCN-8s
+| Resource            | Ascend 910; OS Euler2.8     | NV SMX2 V100-32G
+| Uploaded Date       | 10/29/2020 (month/day/year) | 06/11/2021 (month/day/year)
+| MindSpore Version   | 1.1.0-alpha                 | 1.2.0
+| Dataset             | PASCAL VOC 2012             | PASCAL VOC 2012
+| batch_size          | 16                          | 16
+| outputs             | probability                 | probability
+| mean IoU            | 64.67                       | 64.72
 
 ## [如何使用](#contents)
 

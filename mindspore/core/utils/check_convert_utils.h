@@ -27,6 +27,7 @@
 #include "base/base.h"
 #include "ir/anf.h"
 #include "ir/dtype/type_id.h"
+#include "ir/format.h"
 #include "utils/log_adapter.h"
 namespace mindspore {
 typedef std::pair<std::map<std::string, int64_t>, std::map<int64_t, std::string>> AttrConverterPair;
@@ -50,26 +51,6 @@ enum CompareRange {
   kIncludeRight = 3,    // (a,b]
   kIncludeBoth = 4,     // [a,b]
 };
-enum Format : int64_t {
-  NCHW = 0,
-  NHWC = 1,
-  NHWC4 = 2,
-  HWKC = 3,
-  HWCK = 4,
-  KCHW = 5,
-  CKHW = 6,
-  KHWC = 7,
-  CHWK = 8,
-  HW = 9,
-  HW4 = 10,
-  NC = 11,
-  NC4 = 12,
-  NC4HW4 = 13,
-  NUM_OF_FORMAT = 14,
-  NCDHW = 15,
-  NWC = 16,
-  NCW = 17
-};
 enum ActivationType : int64_t {
   NO_ACTIVATION = 0,
   RELU = 1,
@@ -91,7 +72,8 @@ enum ActivationType : int64_t {
   SIGN = 17,
   SWISH = 18,
   GELU = 19,
-  UNKNOWN = 20
+  GLU = 20,
+  UNKNOWN = 21
 };
 enum ReduceMode : int64_t {
   Reduce_Mean = 0,
@@ -237,7 +219,8 @@ class CheckAndConvertUtils {
   }
 
   static ShapeMap ConvertShapePtrToShapeMap(const BaseShapePtr &shape);
-
+  static abstract::ShapePtr GetTensorInputShape(const std::string &prim_name,
+                                                const std::vector<AbstractBasePtr> &input_args, int64_t index);
   static void Check(const std::string &arg_name, int64_t arg_value, CompareEnum compare_type,
                     const std::string &value_name, int64_t value, const std::string &prim_name = "",
                     ExceptionType exception_type = ValueError);
@@ -320,6 +303,11 @@ class CheckAndConvertUtils {
   static void CheckMode(const std::string &class_name);
   static std::vector<int64_t> CheckAttrIntOrTupleInt(const std::string &prim_name, const ValuePtr &attr,
                                                      const std::string &arg_name);
+  static std::vector<int64_t> CheckAttrTupleInt(const std::string &prim_name, const ValuePtr &attr,
+                                                const std::string &arg_name);
+  static void CheckMinMaxShape(const ShapeVector &shape, ShapeVector *min_shape, ShapeVector *max_shape);
+  static int64_t GetAndCheckFormat(const ValuePtr &value);
+  static int64_t GetRemoveMonadAbsNum(const AbstractBasePtrList &abs_list);
 
  private:
   static bool IsEqualVector(const std::vector<int64_t> &vec_1, const std::vector<int64_t> &vec_2);

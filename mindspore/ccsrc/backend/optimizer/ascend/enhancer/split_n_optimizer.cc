@@ -30,7 +30,7 @@ namespace {
 using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
 const std::set<std::string> InvalidOps = {kSplitOpName, kSplitVOpName, kConcatOpName};
 
-void GetSplitOutputs(const FuncGraphPtr &func_graph, const AnfNodePtr &node, std::vector<AnfNodePtr> *out_nodes) {
+void GetSplitOutputs(const FuncGraphPtr &func_graph, const AnfNodePtr &node, std::vector<AnfNodePtr> *const out_nodes) {
   MS_EXCEPTION_IF_NULL(func_graph);
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
@@ -108,7 +108,7 @@ bool InputCheck(const AnfNodePtr &node) {
         MS_LOG(INFO) << "Data->TransData->split, can not optimizer.";
         return false;
       }
-      if (in_node_name == prim::kPrimDepend->name()) {
+      if (in_node_name == prim::kPrimDepend->name() || in_node_name == prim::kPrimLoad->name()) {
         return false;
       }
       if ((AnfAlgo::HasNodeAttr("non_task", in_cnode) && AnfAlgo::GetNodeAttr<bool>(in_node, "non_task")) ||

@@ -19,14 +19,16 @@ using mindspore::schema::PrimitiveType_Assign;
 namespace mindspore {
 namespace lite {
 OpParameter *PopulateAssignParameter(const void *prim) {
-  OpParameter *param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
+
+  auto *param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
   if (param == nullptr) {
     MS_LOG(ERROR) << "malloc Assign Parameter failed.";
     return nullptr;
   }
   memset(param, 0, sizeof(OpParameter));
 
-  auto primitive = static_cast<const schema::Primitive *>(prim);
   param->type_ = primitive->value_type();
   return param;
 }

@@ -25,7 +25,6 @@
 #include "ir/func_graph_cloner.h"
 #include "ir/manager.h"
 #include "pipeline/jit/resource.h"
-#include "pipeline/pynative/pynative_execute.h"
 #include "frontend/optimizer/ad/adjoint.h"
 #include "frontend/operator/ops.h"
 #include "utils/symbolic.h"
@@ -37,7 +36,6 @@ namespace mindspore {
 namespace ad {
 std::unordered_map<FuncGraphPtr, DFunctorPtr> DFunctor::func_graph_to_functor_;
 std::unordered_map<AnfNodePtr, AdjointPtr> DFunctor::anfnode_to_adjoin_definition_;
-FuncGraphSet DFunctor::scope_;
 
 DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBasePtr &resources)
     : primal_graph_(primal_graph), resources_(resources), need_cut_(false), is_top_(false) {
@@ -62,9 +60,6 @@ DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBas
 void DFunctor::Init(bool is_top) {
   func_graph_to_functor_[primal_graph_] = shared_from_this();
   is_top_ = is_top;
-  if (is_top) {
-    scope_ = primal_graph_->scope();
-  }
 }
 
 void DFunctor::Finish() {
@@ -75,7 +70,6 @@ void DFunctor::Finish() {
 void DFunctor::Clear() {
   func_graph_to_functor_.clear();
   anfnode_to_adjoin_definition_.clear();
-  scope_.clear();
 }
 
 void DFunctor::BackPropagateFv(const AnfNodePtr &fv, const AnfNodePtr &din) {
@@ -133,7 +127,8 @@ void DFunctor::BackPropagateFv(const AnfNodePtr &fv, const AnfNodePtr &din) {
 
 void DFunctor::BackPropagateSwitchLayer(const CNodePtr &cnode_morph, const CNodePtr &env) {
   // Take switch_layer as a set of candidate functions.
-  auto input = cnode_morph->input(2);
+  constexpr size_t input_tuple_index = 2;
+  auto input = cnode_morph->input(input_tuple_index);
   if (!IsPrimitiveCNode(input, prim::kPrimMakeTuple)) {
     MS_LOG(EXCEPTION) << "The 2th input of switch_layer expect a tuple of graphs, but got " << input->ToString() << ".";
   }
@@ -347,11 +342,13 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
     return;
   }
   auto cnode_output = output->cast<CNodePtr>();
-  auto &cnode_input = cnode_output->input(1);
+  const size_t forward_output_index = 1;
+  auto &cnode_input = cnode_output->input(forward_output_index);
   if (!cnode_input->isa<CNode>()) {
     return;
   }
-  auto &input_fg = cnode_output->input(2);
+  const size_t bprop_graph_index = 2;
+  auto &input_fg = cnode_output->input(bprop_graph_index);
   if (!IsValueNode<FuncGraph>(input_fg)) {
     return;
   }
@@ -361,13 +358,7 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
   auto func_graph = GetValueNode<FuncGraphPtr>(input_fg);
   MS_EXCEPTION_IF_NULL(func_graph);
   auto manager = Manage({fg, func_graph}, false);
-  auto need_replace_forward = pynative::PynativeExecutor::GetInstance()->need_replace_forward();
-  auto forward_value = GenNewTensor(manager, equivdout, forward, need_replace_forward);
-  if (!need_replace_forward) {
-    cnode_morph->clear_inputs_value();
-    MS_LOG(DEBUG) << "No need replace forward result";
-    return;
-  }
+  auto forward_value = GenNewTensor(manager, equivdout, forward, true);
   MS_LOG(DEBUG) << "Replace: " << equivdout->ToString() << " with " << forward;
   auto value_node = NewValueNode(forward_value);
   value_node->set_has_new_value(true);
@@ -406,7 +397,7 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
   }
   auto out_node = c_input->cast<ValueNodePtr>();
   MS_EXCEPTION_IF_NULL(out_node);
-  out_node->set_value(GenNewTensor(manager, out_node, out_node->value(), need_replace_forward));
+  out_node->set_value(GenNewTensor(manager, out_node, out_node->value(), true));
 }
 
 bool DFunctor::IsFreeMorphism(const AnfNodePtr &node) {
@@ -460,7 +451,8 @@ AnfNodePtr DFunctor::AttachFvDoutToTape(const AnfNodePtr &grad_fv) {
       node,
       sens,
     });
-    fv_adjoint->second->RegisterDoutUser(new_grad_fv->cast<CNodePtr>(), 3);
+    constexpr size_t sens_index = 3;
+    fv_adjoint->second->RegisterDoutUser(new_grad_fv->cast<CNodePtr>(), sens_index);
     MS_LOG(DEBUG) << "AttachFvDoutToTape add fv sens " << sens->ToString() << " to " << new_grad_fv->ToString() << " "
                   << fv->ToString() << " " << primal_graph_->ToString() << ".";
   }
@@ -482,7 +474,8 @@ AnfNodePtr DFunctor::AttachIndirectFvDoutToTape(const AnfNodePtr &grad_fv) {
       node,
       sens,
     });
-    fv_adjoint.second->RegisterDoutUser(new_grad_fv->cast<CNodePtr>(), 3);
+    constexpr size_t sens_index = 3;
+    fv_adjoint.second->RegisterDoutUser(new_grad_fv->cast<CNodePtr>(), sens_index);
     MS_LOG(DEBUG) << "AttachIndirectFvDoutToTape add indirect fv sens " << sens->ToString() << " to "
                   << new_grad_fv->ToString() << ".";
   }
@@ -515,8 +508,9 @@ void DFunctor::MapMorphism() {
     param_adjoints.push_back(param_adjoint->second);
   }
   auto tape_output = tape_->NewCNode(inputs);
+  constexpr size_t offset_num = 2;
   for (size_t i = 0; i < param_adjoints.size(); ++i) {
-    param_adjoints[i]->RegisterDoutUser(tape_output, i + 2);
+    param_adjoints[i]->RegisterDoutUser(tape_output, i + offset_num);
   }
   tape_->set_output(tape_output);
   // Set output for k_graph_, K:: cnode->forward_app.
@@ -627,11 +621,6 @@ AnfNodePtr DFunctor::MapParameterToK(const AnfNodePtr &primal) {
   TraceGuard trace_guard(std::make_shared<TraceGradFprop>(primal->debug_info()));
   auto ret = k_graph_->add_parameter();
   return ret;
-}
-
-bool DFunctor::IsInScope(const AnfNodePtr &node) {
-  return std::any_of(scope_.begin(), scope_.end(),
-                     [&](const FuncGraphPtr &graph) { return node->func_graph() == graph; });
 }
 
 void DFunctor::MapFvObject() {
@@ -880,7 +869,7 @@ static std::vector<std::pair<CNodePtr, CNodePtr>> FindPrimalJPair(const FuncGrap
     } else if (IsPrimitive(cnode->inputs().at(0), prim::kPrimJ)) {
       // To find J user.
       auto j_user = GetJUser(node_user_map, cnode, index);
-      primal_j_pair.emplace_back(std::pair<CNodePtr, CNodePtr>(nullptr, j_user));
+      (void)primal_j_pair.emplace_back(std::pair<CNodePtr, CNodePtr>(nullptr, j_user));
     }
   }
 
@@ -965,7 +954,6 @@ void DFunctor::EliminatePrimalGraph() {
 
     // Replace primal graph with k graph.
     auto k_vnode = NewValueNode(k_graph_);
-    auto primal_abs = primal_user->abstract();
     primal_user->set_input(0, k_vnode);
     primal_user->set_abstract(j_user->abstract());
 
@@ -984,7 +972,7 @@ void DFunctor::EliminatePrimalGraph() {
     auto idx0 = NewValueNode(SizeToLong(0));
     idx0->set_abstract(std::make_shared<abstract::AbstractScalar>(imm0));
     auto getitem0 = construct_wrapper->NewCNode({tuple_getitem, primal_user, idx0});
-    getitem0->set_abstract(primal_abs);
+    getitem0->CloneCNodeInfo(primal_user);
     (void)manager->Replace(primal_user, getitem0);
   }
 }

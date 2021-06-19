@@ -17,7 +17,7 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_SPARSETODENSE_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 
 #include "include/context.h"
 #include "nnacl/fp32/sparse_to_dense_fp32.h"
@@ -26,11 +26,11 @@
 using mindspore::lite::InnerContext;
 
 namespace mindspore::kernel {
-class SparseToDenseCPUKernel : public LiteKernel {
+class SparseToDenseCPUKernel : public InnerKernel {
  public:
   SparseToDenseCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                          const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx), ctx_(ctx), thread_count_(ctx->thread_num_) {
+      : InnerKernel(parameter, inputs, outputs, ctx), ctx_(ctx), thread_count_(ctx->thread_num_) {
     s2d_param = (reinterpret_cast<SparseToDenseParameter *>(op_parameter_));
     s2d_param->thread_num_ = thread_count_;
   }
@@ -51,14 +51,14 @@ class SparseToDenseCPUKernel : public LiteKernel {
  private:
   int **sparse_indices_vect = nullptr;
   float *sparse_values = nullptr;
-  float default_value;
+  float default_value = 0;
   bool isScalar = false;
-  int index_num;
-  int index_dim;
+  int index_num = 0;
+  int index_dim = 0;
   float *output_data = nullptr;
-  int output_shape[4];
-  int output_num;
-  int64_t count_unit_;
+  int output_shape[4] = {0};
+  int output_num = 0;
+  int64_t count_unit_ = 0;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_SPARSETODENSE_H_

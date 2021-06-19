@@ -40,6 +40,10 @@ using MetaTensorPtr = mindspore::tensor::MetaTensorPtr;
 
 using InstanceCheckFunc = std::function<bool(const py::object &)>;
 using InstanceConvertFunc = std::function<ValuePtr(const py::object &, bool, const TypePtr &)>;
+static constexpr int kBit8 = 8;
+static constexpr int kBit16 = 16;
+static constexpr int kBit32 = 32;
+static constexpr int kBit64 = 64;
 class DataConverter {
  public:
   explicit DataConverter(InstanceConvertFunc convert_func) : convert_func_(std::move(convert_func)) {}
@@ -126,7 +130,8 @@ FuncGraphPtr ConvertToBpropCut(const py::object &obj) {
 
   py::object code_obj = py::getattr(bprop_func, "__code__");
   // Three parameters self, out and dout need to be excluded
-  size_t inputs_num = py::cast<int64_t>(py::getattr(code_obj, "co_argcount")) - 3;
+  constexpr auto kBpropExcludeParamNum = 3;
+  size_t inputs_num = py::cast<int64_t>(py::getattr(code_obj, "co_argcount")) - kBpropExcludeParamNum;
   for (size_t i = 0; i < inputs_num; ++i) {
     auto param = bprop_graph->add_parameter();
     outputs.push_back(param);
@@ -285,7 +290,6 @@ ValuePtr ConvertFuncGraph(const py::object &obj) {
 ValuePtr ConvertSlice(const py::object &obj) {
   MS_LOG(DEBUG) << "Converting slice object";
 
-  auto slice_obj = obj.cast<py::slice>();
   auto convert_func = [obj](const std::string &attr) -> ValuePtr {
     auto py_attr = py::getattr(obj, attr.c_str());
     if (py::isinstance<py::none>(py_attr)) {
@@ -321,7 +325,17 @@ ValuePtr ConvertCellObjToFuncGraph(const py::object &obj) {
     }
   }
   if (py::hasattr(obj, STAGE_NAME)) {
+    auto obj_stage = py::getattr(obj, STAGE_NAME);
+    if (py::isinstance<py::bool_>(obj_stage)) {
+      MS_LOG(EXCEPTION) << "The type of pipeline stage must be int, but got bool.";
+    }
+    if (!py::isinstance<py::int_>(obj_stage)) {
+      MS_LOG(EXCEPTION) << "The type of pipeline stage must be int.";
+    }
     auto stage = py::cast<int>(py::getattr(obj, STAGE_NAME));
+    if (stage < 0) {
+      MS_LOG(EXCEPTION) << "Pipeline stage can't be less than 0, but got: " << stage;
+    }
     func_graph->set_stage(stage);
   }
   return func_graph;
@@ -357,21 +371,21 @@ ValuePtr ConvertOtherObj(const py::object &obj) {
 }
 
 template <typename T>
-ValuePtr ConvertNumberWithType(const T &obj, TypePtr dtype) {
+ValuePtr ConvertNumberWithType(const T &obj, const TypePtr &dtype) {
   ValuePtr data = nullptr;
   auto int_dypte = dyn_cast<Int>(dtype);
   if (int_dypte != nullptr) {
     switch (int_dypte->nbits()) {
-      case 8:
+      case kBit8:
         data = std::make_shared<Int8Imm>(obj);
         break;
-      case 16:
+      case kBit16:
         data = std::make_shared<Int16Imm>(obj);
         break;
-      case 32:
+      case kBit32:
         data = std::make_shared<Int32Imm>(obj);
         break;
-      case 64:
+      case kBit64:
         data = std::make_shared<Int64Imm>(obj);
         break;
       default:
@@ -383,16 +397,16 @@ ValuePtr ConvertNumberWithType(const T &obj, TypePtr dtype) {
   auto uint_dypte = dyn_cast<UInt>(dtype);
   if (uint_dypte != nullptr) {
     switch (uint_dypte->nbits()) {
-      case 8:
+      case kBit8:
         data = std::make_shared<UInt8Imm>(obj);
         break;
-      case 16:
+      case kBit16:
         data = std::make_shared<UInt16Imm>(obj);
         break;
-      case 32:
+      case kBit32:
         data = std::make_shared<UInt32Imm>(obj);
         break;
-      case 64:
+      case kBit64:
         data = std::make_shared<UInt64Imm>(obj);
         break;
       default:
@@ -404,10 +418,10 @@ ValuePtr ConvertNumberWithType(const T &obj, TypePtr dtype) {
   auto float_dypte = dyn_cast<Float>(dtype);
   if (float_dypte != nullptr) {
     switch (float_dypte->nbits()) {
-      case 32:
+      case kBit32:
         data = std::make_shared<FP32Imm>(obj);
         break;
-      case 64:
+      case kBit64:
         data = std::make_shared<FP64Imm>(obj);
         break;
       default:
@@ -481,7 +495,7 @@ std::vector<DataConverterPtr> GetDataConverters() {
 }  // namespace
 
 bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature, const TypePtr &dtype) {
-  // check parameter valid
+  // Check parameter valid
   if (data == nullptr) {
     MS_LOG(ERROR) << "Data is null pointer";
     return false;
@@ -503,7 +517,7 @@ bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature
   return converted != nullptr;
 }
 
-// convert data to graph
+// Convert data to graph
 FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python_mod_get_parse_method) {
   std::vector<std::string> results = data_converter::GetObjKey(obj);
   std::string obj_id = results[0] + python_mod_get_parse_method;
@@ -531,6 +545,7 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python
     MS_LOG(DEBUG) << "Add graph:" << obj_key << ", func_graph:" << func_graph->ToString();
     data_converter::SetObjGraphValue(obj_key, func_graph);
   }
+
   return func_graph;
 }
 namespace data_converter {
@@ -565,7 +580,7 @@ std::vector<std::string> GetObjKey(const py::object &obj) {
   return {py::cast<std::string>(obj_tuple[0]), py::cast<std::string>(obj_tuple[1])};
 }
 
-// get obj detail type
+// Get obj detail type
 ResolveTypeDef GetObjType(const py::object &obj) {
   py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
   auto obj_type =
@@ -573,7 +588,7 @@ ResolveTypeDef GetObjType(const py::object &obj) {
   return obj_type;
 }
 
-// get class instance detail type
+// Get class instance detail type.
 ClassInstanceTypeDef GetClassInstanceType(const py::object &obj) {
   py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
   auto class_type =
@@ -581,26 +596,27 @@ ClassInstanceTypeDef GetClassInstanceType(const py::object &obj) {
   return class_type;
 }
 
-// check the object is Cell Instance
+// Check the object is Cell Instance.
 bool IsCellInstance(const py::object &obj) {
   auto class_type = GetClassInstanceType(obj);
   bool isCell = (class_type == CLASS_INSTANCE_TYPE_CELL);
   return isCell;
 }
 
-// create the python class instance
-py::object CreatePythonObject(const py::object &type, const py::tuple &params) {
+// Create the python class instance.
+py::object CreatePythonObject(const py::object &type, const py::tuple &args_kwargs) {
   py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
-  return params.empty() ? python_adapter::CallPyModFn(mod, PYTHON_MOD_CREATE_OBJ_INSTANCE, type)
-                        : python_adapter::CallPyModFn(mod, PYTHON_MOD_CREATE_OBJ_INSTANCE, type, params);
+  // `args_kwargs` maybe a tuple(*args), tuple(**kwargs), or tuple(*args, **kwargs).
+  return args_kwargs.empty() ? python_adapter::CallPyModFn(mod, PYTHON_MOD_CREATE_OBJ_INSTANCE, type)
+                             : python_adapter::CallPyModFn(mod, PYTHON_MOD_CREATE_OBJ_INSTANCE, type, args_kwargs);
 }
 
-// Generate an appropriate name and set to graph debuginfo
-// character <> can not used in the dot file, so change to another symbol
+// Generate an appropriate name and set to graph debuginfo,
+// character <> can not used in the dot file, so change to another symbol.
 void MakeProperNameToFuncGraph(const FuncGraphPtr &func_graph, std::string name) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(func_graph->debug_info());
-  // set detail name info of function
+  // Set detail name info of function
   std::ostringstream oss;
   for (size_t i = 0; i < name.size(); i++) {
     if (name[i] == '<') {
@@ -629,7 +645,7 @@ void ClearObjectCache() {
 
 static std::unordered_map<std::string, ClassPtr> g_dataClassToClass = {};
 
-// parse dataclass to mindspore Class type
+// Parse dataclass to mindspore Class type
 ClassPtr ParseDataClass(const py::object &cls_obj) {
   std::string cls_name = py::cast<std::string>(python_adapter::GetPyObjAttr(cls_obj, "__name__"));
   std::string cls_module = py::cast<std::string>(python_adapter::GetPyObjAttr(cls_obj, "__module__"));

@@ -17,10 +17,9 @@
 #include "src/runtime/kernel/arm/int8/pooling_int8.h"
 #include "nnacl/int8/pooling_int8.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
@@ -85,7 +84,7 @@ int PoolingInt8CPUKernel::RunImpl(int task_id) {
   return RET_OK;
 }
 
-int PoolingInt8Impl(void *cdata, int task_id) {
+int PoolingInt8Impl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto pooling = reinterpret_cast<PoolingInt8CPUKernel *>(cdata);
   auto error_code = pooling->RunImpl(task_id);
   if (error_code != RET_OK) {
@@ -96,8 +95,7 @@ int PoolingInt8Impl(void *cdata, int task_id) {
 }
 
 int PoolingInt8CPUKernel::Run() {
-  int error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_,
-                                  PoolingInt8Impl, this, thread_count_);
+  int error_code = ParallelLaunch(this->context_, PoolingInt8Impl, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "poolingInt8 error error_code[" << error_code << "]";
     return RET_ERROR;

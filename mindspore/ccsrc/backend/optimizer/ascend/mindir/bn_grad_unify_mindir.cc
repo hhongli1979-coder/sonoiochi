@@ -21,7 +21,6 @@
 #include "utils/utils.h"
 #include "utils/ms_context.h"
 #include "backend/optimizer/common/helper.h"
-#include "runtime/device/kernel_info.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/trace_base.h"
 
@@ -37,11 +36,11 @@ AnfNodePtr CreateNewBatchNormGrad(const FuncGraphPtr &graph, const CNodePtr &bn_
   const auto &bn_grad_node_inputs = bn_grad_node->inputs();
   CheckCNodeInputSize(bn_grad_node, kBNGradInputNum);
   std::vector<AnfNodePtr> bn_grad_inputs = {NewValueNode(std::make_shared<Primitive>(kBatchNormGradOpName)),
-                                            bn_grad_node_inputs[1],
-                                            bn_grad_node_inputs[2],
-                                            bn_grad_node_inputs[3],
-                                            bn_grad_node_inputs[4],
-                                            bn_grad_node_inputs[5]};
+                                            bn_grad_node_inputs[kDim1],
+                                            bn_grad_node_inputs[kDim2],
+                                            bn_grad_node_inputs[kDim3],
+                                            bn_grad_node_inputs[kDim4],
+                                            bn_grad_node_inputs[kDim5]};
   auto new_bn_grad = graph->NewCNode(bn_grad_inputs);
   MS_EXCEPTION_IF_NULL(new_bn_grad);
   new_bn_grad->set_scope(bn_grad_node->scope());

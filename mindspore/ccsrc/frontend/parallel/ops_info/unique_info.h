@@ -38,7 +38,7 @@ class UniqueInfo : public OperatorInfo {
   Status Init(const StrategyPtr &strategy) override;
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
   Status InitForCostModel(const StrategyPtr &strategy) override;
-  Status GenerateStrategies(int64_t stage_id) override;
+  std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
   ReplaceGraphPtr replace_graph(const CNodePtr &cnode) override;
 
  protected:
@@ -46,12 +46,10 @@ class UniqueInfo : public OperatorInfo {
   Status GetAttrs() override;
   Status InferTensorMap() override;
   Status InferTensorLayout(TensorLayouts *inputs_layout, TensorLayouts *outputs_layout);
-  Status InferTensorInfo() override;
   Status InferDevMatrixShape() override;
-  Status InferMirrorOps() override;
   Status InferForwardCommunication() override { return SUCCESS; }
   Status InferAsLossDivisor() override { return SUCCESS; }
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+#if (ENABLE_CPU && !_WIN32)
   Status ComputeReplaceGraph(const CNodePtr &cnode);
 #endif
 

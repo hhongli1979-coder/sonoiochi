@@ -15,6 +15,7 @@
 """Context of auto parallel"""
 import threading
 import mindspore.context as context
+import mindspore.log as logger
 from mindspore.parallel._dp_allreduce_fusion import _set_fusion_strategy_by_idx, _set_fusion_strategy_by_size
 from mindspore.parallel._ps_context import _is_role_pserver
 from mindspore._c_expression import AutoParallelContext
@@ -98,6 +99,12 @@ class _AutoParallelContext:
 
     def set_pipeline_stages(self, stages):
         """Set the stages of the pipeline"""
+        if isinstance(stages, bool):
+            raise TypeError("The type of pipeline_stage_num must be int, but got bool.")
+        if not isinstance(stages, int):
+            raise TypeError("The type of pipeline_stage_num must be int.")
+        if stages < 1:
+            raise ValueError("pipeline_stage_num can't be less than 1.")
         self.check_context_handle()
         self._context_handle.set_pipeline_stage_split_num(stages)
 
@@ -327,20 +334,9 @@ class _AutoParallelContext:
         if sorted(indices) != indices:
             raise ValueError('elements in indices must be sorted in ascending order')
 
-        if isinstance(group, (str)):
-            group_len = len(group)
-            if group_len > _MAX_GROUP_NAME_LEN:
-                raise ValueError('Group name len is out of range {_MAX_GROUP_NAME_LEN}')
-        else:
-            raise TypeError('Group must be a python str')
+        new_group = self._check_and_default_group(group)
 
-        if group == "":
-            if context.get_context("device_target") == "Ascend":
-                group = _DEFAULT_HCCL_FUSION_GROUP_NAME
-            else:
-                group = _DEFAULT_NCCL_FUSION_GROUP_NAME
-
-        self._context_handle.set_all_reduce_fusion_split_indices(indices, group)
+        self._context_handle.set_all_reduce_fusion_split_indices(indices, new_group)
         if context.get_context("device_target") == "Ascend" and context.get_context("enable_ge"):
             _set_fusion_strategy_by_idx(indices)
 
@@ -358,19 +354,8 @@ class _AutoParallelContext:
             TypeError: If group is not a python str.
         """
         self.check_context_handle()
-        if isinstance(group, (str)):
-            group_len = len(group)
-            if group_len > _MAX_GROUP_NAME_LEN:
-                raise ValueError('Group name len is out of range {_MAX_GROUP_NAME_LEN}')
-        else:
-            raise TypeError('Group must be a python str')
-
-        if group == "":
-            if context.get_context("device_target") == "Ascend":
-                group = _DEFAULT_HCCL_FUSION_GROUP_NAME
-            else:
-                group = _DEFAULT_NCCL_FUSION_GROUP_NAME
-        return self._context_handle.get_all_reduce_fusion_split_indices(group)
+        new_group = self._check_and_default_group(group)
+        return self._context_handle.get_all_reduce_fusion_split_indices(new_group)
 
     def set_all_reduce_fusion_split_sizes(self, sizes, group=""):
         """
@@ -392,20 +377,8 @@ class _AutoParallelContext:
         else:
             raise TypeError('sizes must be a python list')
 
-        if isinstance(group, (str)):
-            group_len = len(group)
-            if group_len > _MAX_GROUP_NAME_LEN:
-                raise ValueError('Group name len is out of range {_MAX_GROUP_NAME_LEN}')
-        else:
-            raise TypeError('Group must be a python str')
-
-        if group == "":
-            if context.get_context("device_target") == "Ascend":
-                group = _DEFAULT_HCCL_FUSION_GROUP_NAME
-            else:
-                group = _DEFAULT_NCCL_FUSION_GROUP_NAME
-
-        self._context_handle.set_all_reduce_fusion_split_sizes(sizes, group)
+        new_group = self._check_and_default_group(group)
+        self._context_handle.set_all_reduce_fusion_split_sizes(sizes, new_group)
         if context.get_context("device_target") == "Ascend":
             _set_fusion_strategy_by_size(sizes)
 
@@ -423,19 +396,8 @@ class _AutoParallelContext:
             TypeError: If group is not a python str.
         """
         self.check_context_handle()
-        if isinstance(group, (str)):
-            group_len = len(group)
-            if group_len > _MAX_GROUP_NAME_LEN:
-                raise ValueError('Group name len is out of range {_MAX_GROUP_NAME_LEN}')
-        else:
-            raise TypeError('Group must be a python str')
-
-        if group == "":
-            if context.get_context("device_target") == "Ascend":
-                group = _DEFAULT_HCCL_FUSION_GROUP_NAME
-            else:
-                group = _DEFAULT_NCCL_FUSION_GROUP_NAME
-        return self._context_handle.get_all_reduce_fusion_split_sizes(group)
+        new_group = self._check_and_default_group(group)
+        return self._context_handle.get_all_reduce_fusion_split_sizes(new_group)
 
     def set_enable_all_reduce_fusion(self, enable_all_reduce_fusion):
         """
@@ -501,10 +463,69 @@ class _AutoParallelContext:
         self.check_context_handle()
         return self._context_handle.get_communi_parallel_mode()
 
+    def set_optimizer_weight_shard_size(self, optimizer_weight_shard_size):
+        """
+        Set optimizer_weight_shard_size.
+
+        Args:
+            optimizer_weight_shard_size (int): Opt shard group size when not globally use parallel
+                                               optimizer across devices.
+        """
+        self.check_context_handle()
+        if not isinstance(optimizer_weight_shard_size, int):
+            raise TypeError('optimizer_weight_shard_size is invalid type')
+        if optimizer_weight_shard_size <= 1:
+            logger.warning("The setting 'optimizer_weight_shard_size' is invalid. "
+                           "Please use the integer larger than 1.")
+            return
+        self._context_handle.set_optimizer_weight_shard_size(optimizer_weight_shard_size)
+
+    def get_optimizer_weight_shard_size(self):
+        """Get optimizer_weight_shard_size."""
+        self.check_context_handle()
+        return self._context_handle.get_optimizer_weight_shard_size()
+
+    def set_optimizer_weight_shard_aggregated_save(self, optimizer_weight_shard_aggregated_save):
+        """
+        Set optimizer_weight_shard_aggregated_save.
+
+        Args:
+            optimizer_weight_shard_aggregated_save (bool): Whether to integrated save weight shard when
+                                                           enable parallel optimizer.
+        """
+        self.check_context_handle()
+        if not isinstance(optimizer_weight_shard_aggregated_save, bool):
+            raise TypeError('optimizer_weight_shard_aggregated_save is invalid type')
+        self._context_handle.set_optimizer_weight_shard_aggregated_save(optimizer_weight_shard_aggregated_save)
+
+
+    def get_optimizer_weight_shard_aggregated_save(self):
+        """Get optimizer_weight_shard_size."""
+        self.check_context_handle()
+        return self._context_handle.get_optimizer_weight_shard_aggregated_save()
+
+
     def reset(self):
         """Reset all settings."""
         self.check_context_handle()
         self._context_handle.reset()
+
+
+    def _check_and_default_group(self, group):
+        """Validate the given group, if group is empty, returns a default fusion group"""
+        if isinstance(group, (str)):
+            group_len = len(group)
+            if group_len > _MAX_GROUP_NAME_LEN:
+                raise ValueError('Group name len is out of range {_MAX_GROUP_NAME_LEN}')
+        else:
+            raise TypeError('Group must be a python str')
+
+        if group == "":
+            if context.get_context("device_target") == "Ascend":
+                group = _DEFAULT_HCCL_FUSION_GROUP_NAME
+            else:
+                group = _DEFAULT_NCCL_FUSION_GROUP_NAME
+        return group
 
 
 _auto_parallel_context = None
@@ -540,7 +561,9 @@ _set_auto_parallel_context_func_map = {
     "enable_parallel_optimizer": auto_parallel_context().set_enable_parallel_optimizer,
     "grad_accumulation_step": auto_parallel_context().set_grad_accumulation_step,
     "all_reduce_fusion_config": auto_parallel_context().set_all_reduce_fusion_split_indices,
-    "communi_parallel_mode": auto_parallel_context().set_communi_parallel_mode}
+    "communi_parallel_mode": auto_parallel_context().set_communi_parallel_mode,
+    "optimizer_weight_shard_size": auto_parallel_context().set_optimizer_weight_shard_size,
+    "optimizer_weight_shard_aggregated_save": auto_parallel_context().set_optimizer_weight_shard_aggregated_save}
 
 
 _get_auto_parallel_context_func_map = {
@@ -559,7 +582,9 @@ _get_auto_parallel_context_func_map = {
     "enable_parallel_optimizer": auto_parallel_context().get_enable_parallel_optimizer,
     "grad_accumulation_step": auto_parallel_context().get_grad_accumulation_step,
     "all_reduce_fusion_config": auto_parallel_context().get_all_reduce_fusion_split_indices,
-    "communi_parallel_mode": auto_parallel_context().get_communi_parallel_mode}
+    "communi_parallel_mode": auto_parallel_context().get_communi_parallel_mode,
+    "optimizer_weight_shard_size": auto_parallel_context().get_optimizer_weight_shard_size,
+    "optimizer_weight_shard_aggregated_save": auto_parallel_context().get_optimizer_weight_shard_aggregated_save}
 
 
 @args_type_check(device_num=int, global_rank=int, gradients_mean=bool, gradient_fp32_sync=bool,
@@ -567,7 +592,8 @@ _get_auto_parallel_context_func_map = {
                  parameter_broadcast=bool, strategy_ckpt_load_file=str,
                  strategy_ckpt_save_file=str, full_batch=bool, enable_parallel_optimizer=bool,
                  grad_accumulation_step=int, all_reduce_fusion_config=list, group_ckpt_save_file=str,
-                 communi_parallel_mode=str)
+                 communi_parallel_mode=str, optimizer_weight_shard_size=int,
+                 optimizer_weight_shard_aggregated_save=bool)
 
 def _set_auto_parallel_context(**kwargs):
     """
@@ -615,7 +641,7 @@ def _set_auto_parallel_context(**kwargs):
         pipeline_stages (int): Set the stage information for pipeline parallel. This indicates how
                         the devices are distributed alone the pipeline. The total devices will be divided into
                         'pipeline_stags' stages. This currently could only be used when
-                        parall mode semi_auto_parallel is enabled. Default: 0
+                        parallel mode semi_auto_parallel is enabled. Default: 0
         communi_parallel_mode (str): There are tree kinds of communication parallel modes, "all_group_parallel",
                      "same_server_group_parallel" and "no_group_parallel". Default: "all_group_parallel".
 
@@ -624,6 +650,11 @@ def _set_auto_parallel_context(**kwargs):
                      - same_server_group_parallel: Only the communication groups within the same server are parallel.
 
                      - no_group_parallel: All communication groups are not parallel.
+        optimizer_weight_shard_size (int): Set optimizer shard group size when not fully use parallel optimizer.
+                                    It should be larger than one and less than or equal with the data parallel size.
+                                    Default: -1, which means fully use parallel optimizer in data parallel dimension.
+        optimizer_weight_shard_aggregated_save (bool): Whether to integrated save weight shard when enable parallel
+                                                       optimizer. Default: False.
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
@@ -652,6 +683,7 @@ def _get_auto_parallel_context(attr_key):
         raise ValueError("Get context keyword %s is not recognized!" % attr_key)
     get_func = _get_auto_parallel_context_func_map[attr_key]
     return get_func()
+
 
 def _reset_auto_parallel_context():
     """

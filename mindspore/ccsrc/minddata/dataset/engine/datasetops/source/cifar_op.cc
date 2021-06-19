@@ -30,60 +30,12 @@
 
 namespace mindspore {
 namespace dataset {
+
 constexpr uint32_t kCifarImageHeight = 32;
 constexpr uint32_t kCifarImageWidth = 32;
 constexpr uint32_t kCifarImageChannel = 3;
 constexpr uint32_t kCifarBlockImageNum = 5;
 constexpr uint32_t kCifarImageSize = kCifarImageHeight * kCifarImageWidth * kCifarImageChannel;
-
-CifarOp::Builder::Builder() : sampler_(nullptr), usage_("") {
-  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
-  num_workers_ = cfg->num_parallel_workers();
-  op_connect_size_ = cfg->op_connector_size();
-  cifar_type_ = kCifar10;
-}
-
-Status CifarOp::Builder::Build(std::shared_ptr<CifarOp> *ptr) {
-  RETURN_IF_NOT_OK(SanityCheck());
-  if (sampler_ == nullptr) {
-    const int64_t num_samples = 0;
-    const int64_t start_index = 0;
-    sampler_ = std::make_shared<SequentialSamplerRT>(start_index, num_samples);
-  }
-  schema_ = std::make_unique<DataSchema>();
-  TensorShape scalar = TensorShape::CreateScalar();
-  RETURN_IF_NOT_OK(schema_->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kFlexible, 1)));
-  if (cifar_type_ == kCifar10) {
-    RETURN_IF_NOT_OK(
-      schema_->AddColumn(ColDescriptor("label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &scalar)));
-  } else {
-    RETURN_IF_NOT_OK(schema_->AddColumn(
-      ColDescriptor("coarse_label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &scalar)));
-    TensorShape another_scalar = TensorShape::CreateScalar();
-    RETURN_IF_NOT_OK(schema_->AddColumn(
-      ColDescriptor("fine_label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &another_scalar)));
-  }
-
-  *ptr = std::make_shared<CifarOp>(cifar_type_, usage_, num_workers_, dir_, op_connect_size_, std::move(schema_),
-                                   std::move(sampler_));
-  return Status::OK();
-}
-
-Status CifarOp::Builder::SanityCheck() {
-  const std::set<std::string> valid = {"test", "train", "all", ""};
-  Path dir(dir_);
-  std::string err_msg;
-  err_msg +=
-    dir.IsDirectory() == false ? "Invalid parameter, Cifar path is invalid or not set, path: " + dir_ + ".\n" : "";
-  err_msg += num_workers_ <= 0 ? "Invalid parameter, num_parallel_workers must be greater than 0, but got " +
-                                   std::to_string(num_workers_) + ".\n"
-                               : "";
-  err_msg += valid.find(usage_) == valid.end()
-               ? "Invalid parameter, usage must be 'train','test' or 'all', but got " + usage_ + ".\n"
-               : "";
-  return err_msg.empty() ? Status::OK() : Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, err_msg);
-}
-
 CifarOp::CifarOp(CifarType type, const std::string &usage, int32_t num_works, const std::string &file_dir,
                  int32_t queue_size, std::unique_ptr<DataSchema> data_schema, std::shared_ptr<SamplerRT> sampler)
     : MappableLeafOp(num_works, queue_size, std::move(sampler)),
@@ -186,11 +138,13 @@ Status CifarOp::ReadCifar10BlockData() {
     }
 
     std::ifstream in(file, std::ios::binary);
-    CHECK_FAIL_RETURN_UNEXPECTED(in.is_open(), "Invalid file, failed to open cifar10 file: " + file);
+    CHECK_FAIL_RETURN_UNEXPECTED(in.is_open(), "Invalid file, failed to open cifar10 file: " + file +
+                                                 ", make sure file not damaged or permission denied.");
 
     for (uint32_t index = 0; index < num_cifar10_records / kCifarBlockImageNum; ++index) {
       (void)in.read(reinterpret_cast<char *>(&(image_data[0])), block_size * sizeof(unsigned char));
-      CHECK_FAIL_RETURN_UNEXPECTED(!in.fail(), "Invalid data, failed to read data from cifar10 file: " + file);
+      CHECK_FAIL_RETURN_UNEXPECTED(!in.fail(), "Invalid data, failed to read data from cifar10 file: " + file +
+                                                 ", re-download dataset(make sure it is CIFAR-10 binary version).");
       (void)cifar_raw_data_block_->EmplaceBack(image_data);
       // Add file path info
       path_record_.push_back(file);
@@ -205,7 +159,9 @@ Status CifarOp::ReadCifar10BlockData() {
 Status CifarOp::ReadCifar100BlockData() {
   // CIFAR 100 has 2 bin files. train.bin (60K imgs)  153,700KB and test.bin (30,740KB) (10K imgs)
   // each img has two labels. Each row then is 32 * 32 *5 + 2 = 3,074 Bytes
-  uint32_t num_cifar100_records = 0;                                  // test:10000, train:50000
+  uint32_t num_cifar100_records = 0;  // test:10000, train:50000
+  constexpr uint32_t num_cifar100_test_records = 10000;
+  constexpr uint32_t num_cifar100_train_records = 50000;
   uint32_t block_size = (kCifarImageSize + 2) * kCifarBlockImageNum;  // about 2M
   std::vector<unsigned char> image_data(block_size * sizeof(unsigned char), 0);
   for (auto &file : cifar_files_) {
@@ -220,19 +176,21 @@ Status CifarOp::ReadCifar100BlockData() {
     if (usage_ == "test" && file_name.find("test") == std::string::npos) continue;
 
     if (file_name.find("test") != std::string::npos) {
-      num_cifar100_records = 10000;
+      num_cifar100_records = num_cifar100_test_records;
     } else if (file_name.find("train") != std::string::npos) {
-      num_cifar100_records = 50000;
+      num_cifar100_records = num_cifar100_train_records;
     } else {
       RETURN_STATUS_UNEXPECTED("Invalid file, Cifar100 train/test file not found in: " + file_name);
     }
 
     std::ifstream in(file, std::ios::binary);
-    CHECK_FAIL_RETURN_UNEXPECTED(in.is_open(), "Invalid file, failed to open cifar100 file: " + file);
+    CHECK_FAIL_RETURN_UNEXPECTED(in.is_open(), "Invalid file, failed to open cifar100 file: " + file +
+                                                 ", make sure file not damaged or permission denied.");
 
     for (uint32_t index = 0; index < num_cifar100_records / kCifarBlockImageNum; index++) {
       (void)in.read(reinterpret_cast<char *>(&(image_data[0])), block_size * sizeof(unsigned char));
-      CHECK_FAIL_RETURN_UNEXPECTED(!in.fail(), "Invalid data, failed to read data from cifar100 file: " + file);
+      CHECK_FAIL_RETURN_UNEXPECTED(!in.fail(), "Invalid data, failed to read data from cifar100 file: " + file +
+                                                 ", re-download dataset(make sure it is CIFAR-100 binary version).");
       (void)cifar_raw_data_block_->EmplaceBack(image_data);
       // Add file path info
       path_record_.push_back(file);
@@ -255,7 +213,8 @@ Status CifarOp::GetCifarFiles() {
       }
     }
   } else {
-    RETURN_STATUS_UNEXPECTED("Invalid file, failed to open directory: " + dir_path.toString());
+    RETURN_STATUS_UNEXPECTED("Invalid file, failed to open directory: " + dir_path.toString() +
+                             ", make sure file not damaged or permission denied.");
   }
   CHECK_FAIL_RETURN_UNEXPECTED(!cifar_files_.empty(), "Invalid file, no .bin files found under " + folder_path_);
   std::sort(cifar_files_.begin(), cifar_files_.end());
@@ -281,10 +240,10 @@ Status CifarOp::ParseCifarData() {
                                            data_schema_->column(0).type(), &image_tensor));
       auto itr = image_tensor->begin<uint8_t>();
       uint32_t total_pix = kCifarImageHeight * kCifarImageWidth;
-      for (int pix = 0; pix < total_pix; ++pix) {
-        for (int ch = 0; ch < kCifarImageChannel; ++ch) {
+      for (uint32_t pix = 0; pix < total_pix; ++pix) {
+        for (uint32_t ch = 0; ch < kCifarImageChannel; ++ch) {
           *itr = block[cur_block_index + ch * total_pix + pix];
-          itr++;
+          ++itr;
         }
       }
       cur_block_index += total_pix * kCifarImageChannel;
@@ -297,8 +256,8 @@ Status CifarOp::ParseCifarData() {
   num_rows_ = cifar_image_label_pairs_.size();
   if (num_rows_ == 0) {
     std::string api = cifar_type_ == kCifar10 ? "Cifar10Dataset" : "Cifar100Dataset";
-    RETURN_STATUS_UNEXPECTED("Invalid data, no valid data matching the dataset API " + api +
-                             ". Please check file path or dataset API.");
+    RETURN_STATUS_UNEXPECTED("Invalid data, data file may not suitable to read with " + api +
+                             " API. Check file in directory:" + folder_path_);
   }
   cifar_raw_data_block_->Reset();
   return Status::OK();
@@ -308,7 +267,7 @@ Status CifarOp::ParseCifarData() {
 Status CifarOp::GetClassIds(std::map<int32_t, std::vector<int64_t>> *cls_ids) const {
   if (cls_ids == nullptr || !cls_ids->empty()) {
     RETURN_STATUS_UNEXPECTED(
-      "Map for storaging image-index pair is nullptr or has been set in other place,"
+      "[Internal ERROR] Map for containing image-index pair is nullptr or has been set in other place,"
       "it must be empty before using GetClassIds.");
   }
 
@@ -325,16 +284,42 @@ Status CifarOp::GetClassIds(std::map<int32_t, std::vector<int64_t>> *cls_ids) co
 
 Status CifarOp::CountTotalRows(const std::string &dir, const std::string &usage, bool isCIFAR10, int64_t *count) {
   // the logic of counting the number of samples is copied from ReadCifar100Block() and ReadCifar10Block()
-  std::shared_ptr<CifarOp> op;
+  // Note that this count logic is flawed, should be able to copy the sampler of original CifarOp without state
   *count = 0;
-  RETURN_IF_NOT_OK(Builder().SetCifarDir(dir).SetCifarType(isCIFAR10).SetUsage(usage).Build(&op));
+  const int64_t num_samples = 0;
+  const int64_t start_index = 0;
+  auto new_sampler = std::make_shared<SequentialSamplerRT>(start_index, num_samples);
+
+  CifarType type = isCIFAR10 ? kCifar10 : kCifar100;
+  // build a new unique schema object
+  auto new_schema = std::make_unique<DataSchema>();
+  TensorShape scalar = TensorShape::CreateScalar();
+  RETURN_IF_NOT_OK(
+    new_schema->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kFlexible, 1)));
+  if (type == kCifar10) {
+    RETURN_IF_NOT_OK(
+      new_schema->AddColumn(ColDescriptor("label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &scalar)));
+  } else {
+    RETURN_IF_NOT_OK(new_schema->AddColumn(
+      ColDescriptor("coarse_label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &scalar)));
+    TensorShape another_scalar = TensorShape::CreateScalar();
+    RETURN_IF_NOT_OK(new_schema->AddColumn(
+      ColDescriptor("fine_label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &another_scalar)));
+  }
+  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
+  int32_t num_workers = cfg->num_parallel_workers();
+  int32_t op_connect_size = cfg->op_connector_size();
+  std::shared_ptr<CifarOp> op = std::make_shared<CifarOp>(type, usage, num_workers, dir, op_connect_size,
+                                                          std::move(new_schema), std::move(new_sampler));
+
   RETURN_IF_NOT_OK(op->GetCifarFiles());
   if (op->cifar_type_ == kCifar10) {
     constexpr int64_t num_cifar10_records = 10000;
     for (auto &file : op->cifar_files_) {
       Path file_path(file);
-      CHECK_FAIL_RETURN_UNEXPECTED(file_path.Exists() && !file_path.IsDirectory(),
-                                   "Invalid file, failed to open cifar10 file: " + file);
+      CHECK_FAIL_RETURN_UNEXPECTED(
+        file_path.Exists() && !file_path.IsDirectory(),
+        "Invalid file, failed to open cifar10 file: " + file + ", make sure file not damaged or permission denied.");
       std::string file_name = file_path.Basename();
 
       if (op->usage_ == "train") {
@@ -347,29 +332,34 @@ Status CifarOp::CountTotalRows(const std::string &dir, const std::string &usage,
 
       std::ifstream in(file, std::ios::binary);
 
-      CHECK_FAIL_RETURN_UNEXPECTED(in.is_open(), "Invalid file, failed to open cifar10 file: " + file);
+      CHECK_FAIL_RETURN_UNEXPECTED(in.is_open(), "Invalid file, failed to open cifar10 file: " + file +
+                                                   ", make sure file not damaged or permission denied.");
       *count = *count + num_cifar10_records;
     }
     return Status::OK();
   } else {
+    const uint32_t kCifar100RecordsPerTestFile = 10000;
+    const uint32_t kCifar100RecordsPerTrainFile = 50000;
     int64_t num_cifar100_records = 0;
     for (auto &file : op->cifar_files_) {
       Path file_path(file);
       std::string file_name = file_path.Basename();
 
-      CHECK_FAIL_RETURN_UNEXPECTED(file_path.Exists() && !file_path.IsDirectory(),
-                                   "Invalid file, failed to find cifar100 file: " + file);
+      CHECK_FAIL_RETURN_UNEXPECTED(
+        file_path.Exists() && !file_path.IsDirectory(),
+        "Invalid file, failed to find cifar100 file: " + file + ", make sure file not damaged or permission denied.");
 
       if (op->usage_ == "train" && file_path.Basename().find("train") == std::string::npos) continue;
       if (op->usage_ == "test" && file_path.Basename().find("test") == std::string::npos) continue;
 
       if (file_name.find("test") != std::string::npos) {
-        num_cifar100_records += 10000;
+        num_cifar100_records += kCifar100RecordsPerTestFile;
       } else if (file_name.find("train") != std::string::npos) {
-        num_cifar100_records += 50000;
+        num_cifar100_records += kCifar100RecordsPerTrainFile;
       }
       std::ifstream in(file, std::ios::binary);
-      CHECK_FAIL_RETURN_UNEXPECTED(in.is_open(), "Invalid file, failed to open cifar100 file: " + file);
+      CHECK_FAIL_RETURN_UNEXPECTED(in.is_open(), "Invalid file, failed to open cifar100 file: " + file +
+                                                   ", make sure file not damaged or permission denied.");
     }
     *count = num_cifar100_records;
     return Status::OK();

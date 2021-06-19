@@ -32,8 +32,7 @@ void ConcatCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
 }
 
 template <typename T>
-bool ConcatCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                const std::vector<kernel::AddressPtr> & /*workspace*/,
+bool ConcatCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                                 const std::vector<kernel::AddressPtr> &outputs) {
   auto node_ = node_wpt_.lock();
   if (!node_) {
@@ -48,7 +47,6 @@ bool ConcatCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
   }
 
   auto output_addr = reinterpret_cast<T *>(outputs[0]->addr);
-  auto buff_size = outputs[0]->size;
   // each input's row of shape after flat are same
   auto before_axis = input_flat_shape_list[0][0];
   for (size_t i = 0; i < before_axis; ++i) {
@@ -59,19 +57,18 @@ bool ConcatCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
       auto input_j_addr = reinterpret_cast<T *>(inputs[j]->addr);
       auto copy_num = input_flat_shape_list[j][1];
       auto offset = copy_num * i;
-      auto ret = memcpy_s(output_addr, buff_size, input_j_addr + offset, copy_num * sizeof(T));
+      auto ret = memcpy_s(output_addr, copy_num * sizeof(T), input_j_addr + offset, copy_num * sizeof(T));
       if (ret != EOK) {
-        MS_LOG(EXCEPTION) << "memcpy failed.";
+        MS_LOG(EXCEPTION) << "Memcpy failed.";
       }
       output_addr += copy_num;
-      buff_size -= copy_num * sizeof(T);
     }
   }
   return true;
 }
 
 template <typename T>
-void ConcatCPUKernel<T>::CheckParam(const CNodePtr &kernel_node) {
+void ConcatCPUKernel<T>::CheckParam(const CNodePtr &kernel_node) const {
   size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
   if (output_num != 1) {
     MS_LOG(EXCEPTION) << "Output number is " << output_num << ", but ConcatCPUKernel needs 1 output.";

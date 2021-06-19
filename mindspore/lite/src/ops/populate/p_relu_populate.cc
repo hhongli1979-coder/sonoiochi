@@ -19,16 +19,22 @@ using mindspore::schema::PrimitiveType_PReLUFusion;
 
 namespace mindspore {
 namespace lite {
-
 OpParameter *PopulatePReLUParameter(const void *prim) {
-  PReluParameter *param = reinterpret_cast<PReluParameter *>(malloc(sizeof(PReluParameter)));
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
+  auto value = primitive->value_as_PReLUFusion();
+  if (value == nullptr) {
+    MS_LOG(ERROR) << "value is nullptr";
+    return nullptr;
+  }
+
+  auto *param = reinterpret_cast<PReluParameter *>(malloc(sizeof(PReluParameter)));
   if (param == nullptr) {
     MS_LOG(ERROR) << "malloc PReluParameter failed.";
     return nullptr;
   }
   memset(param, 0, sizeof(PReluParameter));
-  auto primitive = static_cast<const schema::Primitive *>(prim);
-  auto value = primitive->value_as_PReLUFusion();
+
   param->op_parameter_.type_ = primitive->value_type();
   param->channelShared = value->channel_shared();
   return reinterpret_cast<OpParameter *>(param);

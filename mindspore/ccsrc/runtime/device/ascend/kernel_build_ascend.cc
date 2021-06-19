@@ -114,12 +114,13 @@ static std::vector<size_t> CalCleanZerosSize(const CNodePtr &pre_node) {
   auto kernel_mod = AnfAlgo::GetKernelMod(pre_node);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   std::vector<size_t> clean_size_list;
+  constexpr size_t kAlignBytes = 32 - 1;
   // clean output
   if (AnfAlgo::HasNodeAttr(kAttrAtomicOutputIndexs, pre_node)) {
     auto output_indexs = AnfAlgo::GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAtomicOutputIndexs);
     auto output_men_size = kernel_mod->GetOutputSizeList();
     for (auto index : output_indexs) {
-      auto clean_item = (output_men_size.at(index) + kMemAlignSize + 31) / kMemAlignSize * kMemAlignSize;
+      auto clean_item = (output_men_size.at(index) + kMemAlignSize + kAlignBytes) / kMemAlignSize * kMemAlignSize;
       clean_size_list.emplace_back(clean_item);
     }
   }
@@ -128,7 +129,7 @@ static std::vector<size_t> CalCleanZerosSize(const CNodePtr &pre_node) {
     auto workspace_indexs = AnfAlgo::GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAtomicWorkspaceIndexs);
     auto workspace_men_sizes = kernel_mod->GetWorkspaceSizeList();
     for (const auto &index : workspace_indexs) {
-      auto clean_item = (workspace_men_sizes.at(index) + kMemAlignSize + 31) / kMemAlignSize * kMemAlignSize;
+      auto clean_item = (workspace_men_sizes.at(index) + kMemAlignSize + kAlignBytes) / kMemAlignSize * kMemAlignSize;
       clean_size_list.emplace_back(clean_item);
     }
   }
@@ -199,10 +200,25 @@ static bool IsAtomicNode(const CNodePtr &kernel_node) {
   size_t param_num = parameters_indexs.size();
   size_t total_num = input_num + workspace_num + output_num;
   size_t pad_index = param_num;
+
+  if (AnfAlgo::IsDynamicShape(kernel_node)) {
+    parameters_indexs.pop_back();
+  }
   for (; pad_index < total_num; ++pad_index) {
     parameters_indexs.emplace_back(0);
   }
   // process input
+  auto op_info = kernel::OpLib::FindOp(AnfAlgo::GetCNodeName(kernel_node), kernel::OpImplyType::kTBE,
+                                       AnfAlgo::IsDynamicShape(kernel_node));
+  if (op_info != nullptr) {
+    const auto &ref_infos = op_info->ref_infos();
+    for (auto [out, in] : ref_infos) {
+      if (parameters_indexs[in] == 1) {
+        parameters_indexs[in] = 0;
+        parameters_indexs[input_num + workspace_num + out] = 1;
+      }
+    }
+  }
   for (size_t j = 0; j < input_num; ++j) {
     if (parameters_indexs.at(j) == 1) {
       MS_LOG(EXCEPTION) << "Atomic addr clean doesn't support clean input address, input index: " << j;

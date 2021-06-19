@@ -14,11 +14,53 @@
  * limitations under the License.
  */
 #include "pybind11/pybind11.h"
-
 #include "minddata/dataset/api/python/pybind_conversion.h"
 #include "minddata/dataset/api/python/pybind_register.h"
-#include "minddata/dataset/include/transforms.h"
-#include "minddata/dataset/kernels/ir/vision/vision_ir.h"
+#include "minddata/dataset/include/dataset/transforms.h"
+
+#include "minddata/dataset/kernels/ir/vision/auto_contrast_ir.h"
+#include "minddata/dataset/kernels/ir/vision/bounding_box_augment_ir.h"
+#include "minddata/dataset/kernels/ir/vision/center_crop_ir.h"
+#include "minddata/dataset/kernels/ir/vision/crop_ir.h"
+#include "minddata/dataset/kernels/ir/vision/cutmix_batch_ir.h"
+#include "minddata/dataset/kernels/ir/vision/cutout_ir.h"
+#include "minddata/dataset/kernels/ir/vision/decode_ir.h"
+#include "minddata/dataset/kernels/ir/vision/equalize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/gaussian_blur_ir.h"
+#include "minddata/dataset/kernels/ir/vision/horizontal_flip_ir.h"
+#include "minddata/dataset/kernels/ir/vision/hwc_to_chw_ir.h"
+#include "minddata/dataset/kernels/ir/vision/invert_ir.h"
+#include "minddata/dataset/kernels/ir/vision/mixup_batch_ir.h"
+#include "minddata/dataset/kernels/ir/vision/normalize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/normalize_pad_ir.h"
+#include "minddata/dataset/kernels/ir/vision/pad_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_affine_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_color_adjust_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_color_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_crop_decode_resize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_crop_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_crop_with_bbox_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_horizontal_flip_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_horizontal_flip_with_bbox_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_posterize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_resized_crop_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_resized_crop_with_bbox_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_resize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_resize_with_bbox_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_rotation_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_select_subpolicy_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_sharpness_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_solarize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_vertical_flip_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_vertical_flip_with_bbox_ir.h"
+#include "minddata/dataset/kernels/ir/vision/rescale_ir.h"
+#include "minddata/dataset/kernels/ir/vision/resize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/resize_with_bbox_ir.h"
+#include "minddata/dataset/kernels/ir/vision/rotate_ir.h"
+#include "minddata/dataset/kernels/ir/vision/softdvpp_decode_random_crop_resize_jpeg_ir.h"
+#include "minddata/dataset/kernels/ir/vision/softdvpp_decode_resize_jpeg_ir.h"
+#include "minddata/dataset/kernels/ir/vision/uniform_aug_ir.h"
+#include "minddata/dataset/kernels/ir/vision/vertical_flip_ir.h"
 
 namespace mindspore {
 namespace dataset {
@@ -56,6 +98,19 @@ PYBIND_REGISTER(
         return center_crop;
       }));
   }));
+
+PYBIND_REGISTER(CropOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<vision::CropOperation, TensorOperation, std::shared_ptr<vision::CropOperation>>(
+                    *m, "CropOperation", "Tensor operation to crop images")
+                    .def(py::init([](std::vector<int32_t> coordinates, std::vector<int32_t> size) {
+                      // In Python API, the order of coordinates is first top then left, which is different from
+                      // those in CropOperation. So we need to swap the coordinates.
+                      std::swap(coordinates[0], coordinates[1]);
+                      auto crop = std::make_shared<vision::CropOperation>(coordinates, size);
+                      THROW_IF_ERROR(crop->ValidateParams());
+                      return crop;
+                    }));
+                }));
 
 PYBIND_REGISTER(
   CutMixBatchOperation, 1, ([](const py::module *m) {
@@ -103,6 +158,27 @@ PYBIND_REGISTER(EqualizeOperation, 1, ([](const py::module *m) {
                         THROW_IF_ERROR(equalize->ValidateParams());
                         return equalize;
                       }));
+                }));
+
+PYBIND_REGISTER(
+  GaussianBlurOperation, 1, ([](const py::module *m) {
+    (void)py::class_<vision::GaussianBlurOperation, TensorOperation, std::shared_ptr<vision::GaussianBlurOperation>>(
+      *m, "GaussianBlurOperation")
+      .def(py::init([](std::vector<int32_t> kernel_size, std::vector<float> sigma) {
+        auto gaussian_blur = std::make_shared<vision::GaussianBlurOperation>(kernel_size, sigma);
+        THROW_IF_ERROR(gaussian_blur->ValidateParams());
+        return gaussian_blur;
+      }));
+  }));
+
+PYBIND_REGISTER(HorizontalFlipOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<vision::HorizontalFlipOperation, TensorOperation,
+                                   std::shared_ptr<vision::HorizontalFlipOperation>>(*m, "HorizontalFlipOperation")
+                    .def(py::init([]() {
+                      auto horizontal_flip = std::make_shared<vision::HorizontalFlipOperation>();
+                      THROW_IF_ERROR(horizontal_flip->ValidateParams());
+                      return horizontal_flip;
+                    }));
                 }));
 
 PYBIND_REGISTER(HwcToChwOperation, 1, ([](const py::module *m) {
@@ -453,6 +529,18 @@ PYBIND_REGISTER(ResizeWithBBoxOperation, 1, ([](const py::module *m) {
                     }));
                 }));
 
+PYBIND_REGISTER(RotateOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<vision::RotateOperation, TensorOperation, std::shared_ptr<vision::RotateOperation>>(
+                    *m, "RotateOperation")
+                    .def(py::init([](float degrees, InterpolationMode resample, bool expand, std::vector<float> center,
+                                     std::vector<uint8_t> fill_value) {
+                      auto rotate =
+                        std::make_shared<vision::RotateOperation>(degrees, resample, expand, center, fill_value);
+                      THROW_IF_ERROR(rotate->ValidateParams());
+                      return rotate;
+                    }));
+                }));
+
 PYBIND_REGISTER(SoftDvppDecodeRandomCropResizeJpegOperation, 1, ([](const py::module *m) {
                   (void)py::class_<vision::SoftDvppDecodeRandomCropResizeJpegOperation, TensorOperation,
                                    std::shared_ptr<vision::SoftDvppDecodeRandomCropResizeJpegOperation>>(
@@ -488,6 +576,17 @@ PYBIND_REGISTER(
           std::make_shared<vision::UniformAugOperation>(std::move(toTensorOperations(transforms)), num_ops);
         THROW_IF_ERROR(uniform_aug->ValidateParams());
         return uniform_aug;
+      }));
+  }));
+
+PYBIND_REGISTER(
+  VerticalFlipOperation, 1, ([](const py::module *m) {
+    (void)py::class_<vision::VerticalFlipOperation, TensorOperation, std::shared_ptr<vision::VerticalFlipOperation>>(
+      *m, "VerticalFlipOperation")
+      .def(py::init([]() {
+        auto vertical_flip = std::make_shared<vision::VerticalFlipOperation>();
+        THROW_IF_ERROR(vertical_flip->ValidateParams());
+        return vertical_flip;
       }));
   }));
 }  // namespace dataset

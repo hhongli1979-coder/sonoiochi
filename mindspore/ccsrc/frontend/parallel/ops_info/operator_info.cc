@@ -33,6 +33,29 @@
 
 namespace mindspore {
 namespace parallel {
+std::string StrategyToString(const Strategys &strategy) {
+  std::string strategy_str = "";
+  strategy_str += "(";
+  for (size_t i = 0; i < strategy.size(); ++i) {
+    strategy_str += "(";
+    for (size_t j = 0; j < strategy[i].size(); ++j) {
+      strategy_str += std::to_string(strategy[i][j]);
+      if (j != strategy[i].size() - 1) {
+        strategy_str += ", ";
+      }
+    }
+    strategy_str += ")";
+    if (i != strategy.size() - 1) {
+      strategy_str += ", ";
+    }
+  }
+  if (strategy.size() == 1) {
+    strategy_str += ",";
+  }
+  strategy_str += ")";
+  return strategy_str;
+}
+
 Status OperatorInfo::CheckStrategyValue(const StrategyPtr &strategy, const Shapes &inputs_shape) {
   if (strategy == nullptr) {
     MS_LOG(ERROR) << name_ << ": The strategy is null.";
@@ -41,18 +64,18 @@ Status OperatorInfo::CheckStrategyValue(const StrategyPtr &strategy, const Shape
 
   size_t strategy_size = strategy->GetInputNumber();
   size_t inputs_shape_size = inputs_shape.size();
+  Strategys stra = strategy->GetInputDim();
   if (strategy_size != inputs_shape_size) {
     if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << ": Strategy size: " << strategy_size
+      MS_LOG(DEBUG) << name_ << ": The strategy is " << StrategyToString(stra) << ", strategy size: " << strategy_size
                     << " is not equal to inputs size: " << inputs_shape_size;
     } else {
-      MS_LOG(ERROR) << name_ << ": Strategy size: " << strategy_size
+      MS_LOG(ERROR) << name_ << ": The strategy is " << StrategyToString(stra) << ", strategy size: " << strategy_size
                     << " is not equal to inputs size: " << inputs_shape_size;
     }
     return FAILED;
   }
 
-  Strategys stra = strategy->GetInputDim();
   for (size_t i = 0; i < strategy_size; ++i) {
     Shape sub_strategy = stra.at(i);
     Shape sub_input_shape = inputs_shape.at(i);
@@ -60,11 +83,11 @@ Status OperatorInfo::CheckStrategyValue(const StrategyPtr &strategy, const Shape
     size_t inputs_len = sub_input_shape.size();
     if (strategy_len != inputs_len) {
       if (is_auto_parallel_) {
-        MS_LOG(DEBUG) << name_ << ": Strategy len: " << strategy_len << " is not equal to inputs len: " << inputs_len
-                      << ", index: " << i;
+        MS_LOG(DEBUG) << name_ << ": The strategy is " << StrategyToString(stra) << ", strategy len: " << strategy_len
+                      << " is not equal to inputs len: " << inputs_len << ", index: " << i;
       } else {
-        MS_LOG(ERROR) << name_ << ": Strategy len: " << strategy_len << " is not equal to inputs len: " << inputs_len
-                      << ", index: " << i;
+        MS_LOG(ERROR) << name_ << ": The strategy is " << StrategyToString(stra) << ", strategy len: " << strategy_len
+                      << " is not equal to inputs len: " << inputs_len << ", index: " << i;
       }
       return FAILED;
     }
@@ -73,18 +96,22 @@ Status OperatorInfo::CheckStrategyValue(const StrategyPtr &strategy, const Shape
       int64_t strategy_value = sub_strategy.at(j);
       if (strategy_value < MIN_SLICE_NUM) {
         if (is_auto_parallel_) {
-          MS_LOG(DEBUG) << name_ << ": Invalid strategy value: " << strategy_value;
+          MS_LOG(DEBUG) << name_ << ": The strategy is " << StrategyToString(stra)
+                        << ", the value of strategy must be larger than 0, but get " << strategy_value;
         } else {
-          MS_LOG(ERROR) << name_ << ": Invalid strategy value: " << strategy_value;
+          MS_LOG(ERROR) << name_ << ": The strategy is " << StrategyToString(stra)
+                        << ", the value of strategy must be larger than 0, but get " << strategy_value;
         }
         return FAILED;
       }
 
       if ((LongToUlong(strategy_value) & LongToUlong(strategy_value - 1)) != 0) {
         if (is_auto_parallel_) {
-          MS_LOG(DEBUG) << name_ << ": Invalid Strategy value it is not the power of 2, " << strategy_value;
+          MS_LOG(DEBUG) << name_ << ": The strategy is " << StrategyToString(stra)
+                        << ", the value of strategy must be the power of 2, but get " << strategy_value;
         } else {
-          MS_LOG(ERROR) << name_ << ": Invalid Strategy value it is not the power of 2, " << strategy_value;
+          MS_LOG(ERROR) << name_ << ": The strategy is " << StrategyToString(stra)
+                        << ", the value of strategy must be the power of 2, but get " << strategy_value;
         }
         return FAILED;
       }
@@ -92,9 +119,11 @@ Status OperatorInfo::CheckStrategyValue(const StrategyPtr &strategy, const Shape
       int64_t shape_value = sub_input_shape.at(j);
       if ((shape_value % strategy_value) != 0) {
         if (is_auto_parallel_) {
-          MS_LOG(DEBUG) << name_ << ": Shape " << shape_value << " cannot be divisible by strategy " << strategy_value;
+          MS_LOG(DEBUG) << name_ << ": The strategy is " << StrategyToString(stra) << ", shape " << shape_value
+                        << " cannot be divisible by strategy value " << strategy_value;
         } else {
-          MS_LOG(ERROR) << name_ << ": Shape " << shape_value << " cannot be divisible by strategy " << strategy_value;
+          MS_LOG(ERROR) << name_ << ": The strategy is " << StrategyToString(stra) << ", shape " << shape_value
+                        << " cannot be divisible by strategy value " << strategy_value;
         }
         return FAILED;
       }
@@ -170,6 +199,35 @@ Status OperatorInfo::InferMirrorOps() {
   return SUCCESS;
 }
 
+Status OperatorInfo::InferTensorInfo() {
+  if (inputs_shape_.empty() || outputs_shape_.empty() || inputs_tensor_map_.empty() || outputs_tensor_map_.empty()) {
+    MS_LOG(ERROR) << name_ << ": Invalid args";
+    return FAILED;
+  }
+
+  for (size_t i = 0; i < inputs_tensor_map_.size(); ++i) {
+    TensorLayout input_layout;
+    if (input_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[i], inputs_shape_[i]) != SUCCESS) {
+      MS_LOG(ERROR) << name_ << ": Infer input tensor layout failed, the index is " << i;
+      return FAILED;
+    }
+    TensorInfo input_tensor_info(input_layout);
+    inputs_tensor_info_.push_back(input_tensor_info);
+  }
+
+  for (size_t i = 0; i < outputs_tensor_map_.size(); ++i) {
+    TensorLayout output_layout;
+    if (output_layout.InitFromVector(dev_matrix_shape_, outputs_tensor_map_[i], outputs_shape_[i]) != SUCCESS) {
+      MS_LOG(ERROR) << name_ << ": Infer output tensor layout failed, the index is " << i;
+      return FAILED;
+    }
+    TensorInfo output_tensor_info(output_layout);
+    outputs_tensor_info_.push_back(output_tensor_info);
+  }
+
+  return SUCCESS;
+}
+
 Status OperatorInfo::InferRepeatedCalcInfo() {
   int64_t g_dev_list_size = stage_device_size_;
   int64_t dev_matrix_size =
@@ -184,7 +242,9 @@ Status OperatorInfo::InferRepeatedCalcInfo() {
   } else if (g_dev_list_size % dev_matrix_size == 0) {
     repeated_calc_num_ = ((int64_t)(g_dev_list_size / dev_matrix_size));
   } else {
-    MS_LOG(ERROR) << name_ << ": Dev list size " << g_dev_list_size << " can not be divisible by dev matrix size "
+    MS_LOG(ERROR) << name_ << ": The strategy is " << StrategyToString(strategy_->GetInputDim()) << ", it requires "
+                  << dev_matrix_size << " devices, "
+                  << "but the device number of this stage is " << g_dev_list_size << ", it can not be divisible by "
                   << dev_matrix_size;
     return FAILED;
   }
@@ -247,11 +307,9 @@ Operator CreateVirtualDivOp(int64_t div_num) {
   return op;
 }
 
-// use for forward all reduce
-Operator CreateAllReduceOp(const std::string &reduce_op, const std::string &group) {
-  OperatorName operator_name = ALL_REDUCE;
-  ValuePtr attr0_value = MakeValue(reduce_op);  // ReduceOP.SUM
-  ValuePtr attr1_value = MakeValue(group);      // group
+static OperatorArgs CreateReduceCommunicationOpArgs(const std::string &reduce_op, const std::string &group) {
+  ValuePtr attr0_value = MakeValue(reduce_op);
+  ValuePtr attr1_value = MakeValue(group);
   Attr attr0 = std::make_pair(OP, attr0_value);
   Attr attr1 = std::make_pair(GROUP, attr1_value);
   OperatorAttrs operator_attrs;
@@ -259,7 +317,13 @@ Operator CreateAllReduceOp(const std::string &reduce_op, const std::string &grou
   operator_attrs.push_back(attr1);
 
   OperatorParams operator_param;
-  OperatorArgs operator_arg = std::make_pair(operator_attrs, operator_param);
+  return std::make_pair(operator_attrs, operator_param);
+}
+
+// use for forward all reduce
+Operator CreateAllReduceOp(const std::string &reduce_op, const std::string &group) {
+  OperatorName operator_name = ALL_REDUCE;
+  OperatorArgs operator_arg = CreateReduceCommunicationOpArgs(reduce_op, group);
 
   Operator op = std::make_pair(operator_name, operator_arg);
   MS_LOG(INFO) << "Create all reduce op success, the reduce_op is  " << reduce_op << ", the group is " << group;
@@ -268,16 +332,7 @@ Operator CreateAllReduceOp(const std::string &reduce_op, const std::string &grou
 
 Operator CreateReduceScatterOp(const std::string &reduce_op, const std::string &group) {
   OperatorName operator_name = REDUCE_SCATTER;
-  ValuePtr attr0_value = MakeValue(reduce_op);  // ReduceOP.SUM
-  ValuePtr attr1_value = MakeValue(group);      // group
-  Attr attr0 = std::make_pair(OP, attr0_value);
-  Attr attr1 = std::make_pair(GROUP, attr1_value);
-  OperatorAttrs operator_attrs;
-  operator_attrs.push_back(attr0);
-  operator_attrs.push_back(attr1);
-
-  OperatorParams operator_param;
-  OperatorArgs operator_arg = std::make_pair(operator_attrs, operator_param);
+  OperatorArgs operator_arg = CreateReduceCommunicationOpArgs(reduce_op, group);
 
   Operator op = std::make_pair(operator_name, operator_arg);
   MS_LOG(INFO) << "Create reduce scatter op success, the reduce_op is  " << reduce_op << ", the group is " << group;
@@ -287,11 +342,12 @@ Operator CreateReduceScatterOp(const std::string &reduce_op, const std::string &
 void AddCommOpFusionType(const CNodePtr &comm_node, const AnfNodePtr &param_node) {
   MS_EXCEPTION_IF_NULL(comm_node);
   MS_EXCEPTION_IF_NULL(param_node);
+  ParameterPtr param;
   if (IsPrimitiveCNode(param_node, prim::kPrimReceive)) {
-    MS_LOG(WARNING) << "The mirror of Receive does not support fusion type now.";
-    return;
+    param = param_node->user_data<AnfNode>(PIPELINE_PARAM)->cast<ParameterPtr>();
+  } else {
+    param = param_node->cast<ParameterPtr>();
   }
-  auto param = param_node->cast<ParameterPtr>();
   MS_EXCEPTION_IF_NULL(param);
   auto prim = GetValueNode<PrimitivePtr>(comm_node->input(0));
   MS_EXCEPTION_IF_NULL(prim);
@@ -315,6 +371,22 @@ void AddCommOpMeanFlag(const CNodePtr &comm_node) {
   bool mean_flag = ParallelContext::GetInstance()->gradients_mean();
   attrs[MEAN_FLAG] = MakeValue<bool>(mean_flag);
   prim->SetAttrs(attrs);
+}
+
+void AddCommOpParamFlag(const CNodePtr &comm_node) {
+  MS_EXCEPTION_IF_NULL(comm_node);
+  auto graph = comm_node->func_graph();
+  MS_EXCEPTION_IF_NULL(graph);
+  auto manager = graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto node_users = manager->node_users()[comm_node->input(1)];
+  for (auto &node_user : node_users) {
+    if (IsPrimitiveCNode(node_user.first, prim::kPrimSend)) {
+      auto prim = GetCNodePrimitive(comm_node);
+      prim->AddAttr(PARAMETER_MICRO, MakeValue(0));
+      return;
+    }
+  }
 }
 
 Operator CreateAllGatherOp(const std::string &group) {
@@ -383,6 +455,7 @@ OperatorVector CreateMirrorOps(const std::string &group_name, size_t dev_num) {
   OperatorVector op_for_weight;
   bool mean_flag = ParallelContext::GetInstance()->gradients_mean();
   int64_t grad_accumulation_step = ParallelContext::GetInstance()->grad_accumulation_step();
+  int64_t split_stage_num = ParallelContext::GetInstance()->pipeline_stage_split_num();
 
   ValuePtr attr0_value = MakeValue(group_name);
   ValuePtr attr1_value = MakeValue(SizeToLong(dev_num));
@@ -404,6 +477,8 @@ OperatorVector CreateMirrorOps(const std::string &group_name, size_t dev_num) {
     Attr attr3 = std::make_pair(GRAD_ACCUMULATION_STEP, attr3_value);
     operator_attrs.push_back(attr3);
     MS_LOG(INFO) << "The grad accumulation step is " << grad_accumulation_step << ", use mini step mirror";
+  } else if (split_stage_num > 1) {
+    operator_name = MIRROR_MICRO_STEP_OPERATOR;
   } else {
     operator_name = MIRROR_OPERATOR;
   }
@@ -439,6 +514,77 @@ Status OperatorInfo::CreateGroupByTensorMap(const Shape &tensor_map, std::vector
 
   Group g = g_device_manager->CreateGroup(group_devices);
   group->push_back(g);
+  return SUCCESS;
+}
+
+Status OperatorInfo::CreateGroupForOptShard(TensorLayout *const tensor_layout, std::vector<Group> *groups) {
+  if (groups == nullptr) {
+    MS_LOG(ERROR) << "The group is null. Operator is " << name_;
+    return FAILED;
+  }
+  CheckGlobalDeviceManager();
+  int64_t rank = g_device_manager->global_rank();
+  DeviceMatrix dev_matrix(rank, stage_device_list_, dev_matrix_shape_);
+  RankList group_devices;
+  Shape tensor_map = tensor_layout->origin_tensor_map().array();
+  if (dev_matrix.GetDevicesByTensorMap(tensor_map, &group_devices) != SUCCESS) {
+    return FAILED;
+  }
+
+  if (group_devices.size() == 1) {
+    MS_LOG(INFO) << "The dev size is 1, no need to create group.";
+    return SUCCESS;
+  }
+  int64_t optimizer_weight_shard_size = ParallelContext::GetInstance()->optimizer_weight_shard_size();
+  if (optimizer_weight_shard_size != -1) {
+    // not fully use opt shard
+    int64_t index = std::find(group_devices.begin(), group_devices.end(), rank) - group_devices.begin();
+    int64_t repeated_size = SizeToLong(group_devices.size());
+    if (repeated_size % optimizer_weight_shard_size != 0) {
+      MS_LOG(WARNING) << "Parallel optimizer: optimizer_weight_shard_size " << optimizer_weight_shard_size
+                      << " can not be applied. The repeated size of Operator " << name_ << " is " << repeated_size;
+      return FAILED;
+    }
+    repeated_size = repeated_size / optimizer_weight_shard_size;
+    // create allgather group
+    // eg: optimizer_weight_shard_size = 2, [0, 8, 16, 24] -> [0, 8], [16, 24]
+    RankList new_group_devices(
+      group_devices.begin() + index / optimizer_weight_shard_size * optimizer_weight_shard_size,
+      group_devices.begin() + (index / optimizer_weight_shard_size + 1) * optimizer_weight_shard_size);
+    Group allgather_group = g_device_manager->CreateGroup(new_group_devices);
+    groups->push_back(allgather_group);
+    tensor_layout->set_opt_shard_group(allgather_group.name());
+    MS_LOG(INFO) << "Parallel optimizer: create allgather group " << allgather_group.name();
+    // create mirror group
+    // eg: optimizer_weight_shard_size = 2, [0, 8, 16, 24] -> [0, 16], [8, 24]
+    int64_t device_num = g_device_manager->stage_device_num();
+    Shape dev_mat = {repeated_size, device_num / repeated_size};
+    DeviceMatrix temp_dev_matrix(rank, stage_device_list_, dev_mat);
+    RankList mirror_group_devices;
+    if (temp_dev_matrix.GetDevicesAlongDim(0, &mirror_group_devices) != SUCCESS) {
+      return FAILED;
+    }
+    Group mirror_group = g_device_manager->CreateGroup(mirror_group_devices);
+    groups->push_back(mirror_group);
+    tensor_layout->set_opt_shard_mirror_group(mirror_group.name());
+    MS_LOG(INFO) << "Parallel optimizer: create mirror group " << mirror_group.name();
+  } else {
+    // fully use opt shard
+    // create allgather group
+    Group allgather_group = g_device_manager->CreateGroup(group_devices);
+    groups->push_back(allgather_group);
+    tensor_layout->set_opt_shard_group(allgather_group.name());
+    MS_LOG(INFO) << "Parallel optimizer: create allgather group " << allgather_group.name();
+  }
+  // save in tensor_layout for strategy ckpt
+  auto integrated_save = ParallelContext::GetInstance()->optimizer_weight_shard_aggregated_save();
+  if (!integrated_save) {
+    tensor_layout->set_opt_weight_shard_size(LongToInt(optimizer_weight_shard_size));
+    int64_t opt_weight_shard_step =
+      (group_devices.back() - group_devices.front()) / (SizeToLong(group_devices.size()) - 1);
+    tensor_layout->set_opt_weight_shard_step(LongToInt(opt_weight_shard_step));
+    MS_LOG(INFO) << "Parallel optimizer: save opt_weight_shard_step " << opt_weight_shard_step << " in strategy ckpt";
+  }
   return SUCCESS;
 }
 
@@ -730,62 +876,63 @@ std::vector<std::shared_ptr<Edge>> OperatorInfo::GetAlivePrevEdges() {
   return ret;
 }
 
-void OperatorInfo::ReplacePreEdge(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &new_edge) {
+void OperatorInfo::ReplacePreEdge(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &replace_edge) {
   if (op == nullptr) {
     MS_LOG(ERROR) << name_ << ": ReplacePreEdge: the op is null.";
     return;
   }
   for (auto &edge : prev_edges_) {
     if (edge->prev_operator() == op) {
-      edge = new_edge;
+      edge = replace_edge;
       return;
     }
   }
   MS_LOG(EXCEPTION) << name_ << ": Replace edge failed: no edge has been replaced";
 }
 
-void OperatorInfo::ReplaceSuccEdge(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &new_edge) {
+void OperatorInfo::ReplaceSuccEdge(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &replace_edge) {
   if (op == nullptr) {
     MS_LOG(ERROR) << name_ << ": ReplaceSuccEdge: the op is null.";
     return;
   }
   for (auto &edge : succ_edges_) {
     if (edge->next_operator() == op) {
-      edge = new_edge;
+      edge = replace_edge;
       return;
     }
   }
   MS_LOG(EXCEPTION) << name_ << ": Replace edge failed: no edge has been replaced";
 }
 
-void OperatorInfo::ReplacePreEdges(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &new_edge) {
+void OperatorInfo::ReplacePreEdges(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &replace_edge) {
   if (op == nullptr) {
     MS_LOG(ERROR) << name_ << ": ReplacePreEdges: the op is null.";
     return;
   }
-  std::vector<std::shared_ptr<Edge>> new_pre_edges;
+  std::vector<std::shared_ptr<Edge>> update_pre_edges;
   for (auto &edge : prev_edges_) {
     if (edge->prev_operator() != op) {
-      new_pre_edges.push_back(edge);
+      update_pre_edges.push_back(edge);
     }
   }
-  new_pre_edges.push_back(new_edge);
-  prev_edges_ = new_pre_edges;
+  update_pre_edges.push_back(replace_edge);
+  prev_edges_ = update_pre_edges;
 }
 
-void OperatorInfo::ReplaceSuccEdges(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &new_edge) {
+void OperatorInfo::ReplaceSuccEdges(const std::shared_ptr<OperatorInfo> &op,
+                                    const std::shared_ptr<Edge> &replace_edge) {
   if (op == nullptr) {
     MS_LOG(ERROR) << name_ << ": ReplaceSuccEdges: the op is null";
     return;
   }
-  std::vector<std::shared_ptr<Edge>> new_succ_edges;
+  std::vector<std::shared_ptr<Edge>> update_pre_edges;
   for (auto &edge : succ_edges_) {
     if (edge->next_operator() != op) {
-      new_succ_edges.push_back(edge);
+      update_pre_edges.push_back(edge);
     }
   }
-  new_succ_edges.push_back(new_edge);
-  succ_edges_ = new_succ_edges;
+  update_pre_edges.push_back(replace_edge);
+  succ_edges_ = update_pre_edges;
 }
 
 std::shared_ptr<Strategys> GenerateBatchStrategiesBySplitFlag(const Shapes &shapes,
@@ -839,7 +986,8 @@ Status PrepareStrategyBase(int64_t stage_id, size_t dev_num, const Shapes &input
   for (auto &input_partition : inputs_partitions) {
     product *= std::accumulate(input_partition.begin(), input_partition.end(), 1, std::multiplies<int64_t>());
   }
-  if (!FULLY_USE_DEVICES) {
+  const auto fully_use_device = CostModelContext::GetInstance()->fully_use_device();
+  if (!fully_use_device) {
     if (LongToSize(product) > dev_num) {
       return FAILED;
     }
@@ -1202,12 +1350,12 @@ Status OperatorInfo::SetCostUnderStrategyBase(const StrategyPtr &strategy) {
   double computation_cost =
     operator_cost()->GetForwardComputationCost(inputs_tensor_info_, outputs_tensor_info_, stage_id);
   double communication_cost = operator_cost()->GetCommCost(inputs_tensor_info_, outputs_tensor_info_, stage_id);
+  const auto gamma = CostModelContext::GetInstance()->costmodel_gamma();
   std::shared_ptr<Cost> result = std::make_shared<Cost>(computation_cost, communication_cost);
   result->communication_without_parameter_ =
     operator_cost()->GetForwardCommCost(inputs_tensor_info_, outputs_tensor_info_, stage_id);
   result->communication_with_partial_para_ =
-    result->communication_without_parameter_ +
-    COST_MODEL_GAMMA * (communication_cost - result->communication_without_parameter_);
+    result->communication_without_parameter_ + gamma * (communication_cost - result->communication_without_parameter_);
 
   // Breaking ties for preferring data parallelization
   BreakingTiesForPerferringDataParallel(strategy, result);
@@ -1407,7 +1555,7 @@ int64_t ComputeRepeatDeviceNumByTensorMap(const Shape &dev_matrix_shape, const S
     }
   }
 
-  return (int64_t)device_num;
+  return device_num;
 }
 
 Status OperatorInfo::InferAsLossDivisor() {
@@ -1544,6 +1692,113 @@ void OperatorInfo::CheckSelectedStrategy(const StrategyPtr &s_strategy) {
 
 void OperatorInfo::SetStrategyCost(const std::vector<std::shared_ptr<StrategyWithCost>> &stra_cost) {
   strategy_cost_ = stra_cost;
+}
+
+Status OperatorInfo::GenerateStrategies(int64_t stage_id) {
+  if (InferAttrs() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": Infer attrs failed";
+    return FAILED;
+  }
+
+  std::vector<StrategyPtr> sp_vector = GenerateOpStrategies(stage_id);
+
+  size_t success = 0;
+  for (auto &sp : sp_vector) {
+    PrintStrategy(sp);
+    if (SetCostUnderStrategy(sp) == SUCCESS) {
+      success++;
+      MS_LOG(INFO) << name_ << ": Successfully generated " << success << " strategy.";
+      PrintStrategy(sp);
+    }
+  }
+  return SUCCESS;
+}
+
+int64_t OperatorInfo::GetIntAttr(const std::string &attr_name) {
+  auto attr_iter = attrs_.find(attr_name);
+  if (attr_iter == attrs_.end()) {
+    MS_LOG(EXCEPTION) << name_ << ": Can not find the attribution of " << attr_name;
+  }
+
+  MS_EXCEPTION_IF_NULL(attr_iter->second);
+  if (!attr_iter->second->isa<Int64Imm>()) {
+    MS_LOG(EXCEPTION) << name_ << ": The value of " << attr_name << " is not int";
+  }
+
+  return attr_iter->second->cast<Int64ImmPtr>()->value();
+}
+
+bool OperatorInfo::GetBoolAttr(const std::string &attr_name) {
+  auto attr_iter = attrs_.find(attr_name);
+  if (attr_iter == attrs_.end()) {
+    MS_LOG(EXCEPTION) << name_ << ": Can not find the attribution of " << attr_name;
+  }
+
+  MS_EXCEPTION_IF_NULL(attr_iter->second);
+  if (!attr_iter->second->isa<BoolImm>()) {
+    MS_LOG(EXCEPTION) << name_ << ": The value of " << attr_name << " is not int";
+  }
+
+  return attr_iter->second->cast<BoolImmPtr>()->value();
+}
+
+std::string OperatorInfo::GetStringAttr(const std::string &attr_name) {
+  std::string string_attr;
+  auto attr_iter = attrs_.find(attr_name);
+  if (attr_iter == attrs_.end()) {
+    MS_LOG(EXCEPTION) << name_ << ": Can not find the attribution of " << attr_name;
+  }
+
+  MS_EXCEPTION_IF_NULL(attr_iter->second);
+  if (!attr_iter->second->isa<StringImm>()) {
+    MS_LOG(EXCEPTION) << name_ << ": The value of " << attr_name << " is not string";
+  }
+
+  string_attr = attr_iter->second->cast<StringImmPtr>()->value();
+  return string_attr;
+}
+
+std::vector<int64_t> OperatorInfo::GetTupleIntAttr(const std::string &attr_name) {
+  std::vector<int64_t> tuple_attr;
+  auto tuple_attr_iter = attrs_.find(attr_name);
+  if (tuple_attr_iter == attrs_.end()) {
+    MS_LOG(EXCEPTION) << name_ << ": Can not find the attribution of " << attr_name;
+  }
+
+  MS_EXCEPTION_IF_NULL(tuple_attr_iter->second);
+  tuple_attr = GetValue<std::vector<int64_t>>(tuple_attr_iter->second);
+
+  return tuple_attr;
+}
+
+float OperatorInfo::GetFloatAttr(const std::string &attr_name) {
+  auto attr_iter = attrs_.find(attr_name);
+  if (attr_iter == attrs_.end()) {
+    MS_LOG(EXCEPTION) << name_ << ": Can not find the attribution of " << attr_name;
+  }
+
+  MS_EXCEPTION_IF_NULL(attr_iter->second);
+  if (!attr_iter->second->isa<FP32Imm>()) {
+    MS_LOG(EXCEPTION) << name_ << ": The value of " << attr_name << " is not float";
+  }
+
+  return attr_iter->second->cast<FP32ImmPtr>()->value();
+}
+
+std::vector<ValuePtr> GetValueSequeue(const ValuePtr &sequeue) {
+  MS_EXCEPTION_IF_NULL(sequeue);
+  std::vector<ValuePtr> ret;
+  if (!sequeue->isa<ValueTuple>() && !sequeue->isa<ValueList>()) {
+    MS_LOG(ERROR) << "The arg is not value tuple or value list";
+    return ret;
+  }
+
+  if (sequeue->isa<ValueTuple>()) {
+    auto val_tuple = sequeue->cast<ValueTuplePtr>();
+    return val_tuple->value();
+  }
+  auto val = sequeue->cast<ValueListPtr>();
+  return val->value();
 }
 }  // namespace parallel
 }  // namespace mindspore

@@ -71,6 +71,7 @@ class IrExporter {
   explicit IrExporter(IrExportBuilderPtr builder) : builder_(builder) {}
   virtual ~IrExporter() = default;
   std::string GetDumpString(const FuncGraphPtr &func_graph);
+  mind_ir::ModelProto GetDumpProto(const FuncGraphPtr &func_graph);
 
  private:
   IrExportBuilderPtr builder_;
@@ -83,6 +84,7 @@ class IrExportBuilder {
   std::string GetProtoString(const FuncGraphPtr &func_graph);
   void BuildModelInfo();
   void BuildModel(const FuncGraphPtr &func_graph);
+  mind_ir::ModelProto Model() { return model_; }
 
  private:
   void BuildFuncGraph(const FuncGraphPtr &func_graph, mind_ir::GraphProto *const graph_proto);
@@ -146,6 +148,20 @@ std::string IrExporter::GetDumpString(const FuncGraphPtr &func_graph) {
   return builder_->GetProtoString(func_graph);
 }
 
+mind_ir::ModelProto IrExporter::GetDumpProto(const FuncGraphPtr &func_graph) {
+  if ((builder_ == nullptr) || (func_graph == nullptr)) {
+    MS_LOG(EXCEPTION) << "Input params is null.";
+  }
+
+  // Export model info
+  builder_->BuildModelInfo();
+
+  // Export model and return string
+  builder_->BuildModel(func_graph);
+
+  return builder_->Model();
+}
+
 std::string IrExportBuilder::GetProtoString(const FuncGraphPtr &func_graph) {
   MS_LOG(DEBUG) << "BuildModel complete!";
   return model_.SerializeAsString();
@@ -160,6 +176,7 @@ void IrExportBuilder::BuildModelInfo() {
 void IrExportBuilder::BuildModel(const FuncGraphPtr &func_graph) {
   mind_ir::GraphProto *graph_proto = model_.mutable_graph();
   graph_proto->set_name(func_graph->ToString());
+  graph_proto->set_bprop_hash(func_graph->bprop_hash());
   ResetNodeIndex();
   todo_.clear();
   todo_.push_back(func_graph);
@@ -231,6 +248,9 @@ void IrExportBuilder::SetValueInfoProto(const AnfNodePtr &node, mind_ir::ValueIn
   MS_LOG(DEBUG) << "SetValueInfoProto: " << node->DebugString();
   const TypePtr &type = node->Type();
   const BaseShapePtr &shape = node->Shape();
+  if (type == nullptr || shape == nullptr) {
+    return;
+  }
   if (type->isa<TensorType>() && shape->isa<abstract::Shape>()) {
     auto tensor = type->cast<TensorTypePtr>();
     auto elem_type = tensor->element();
@@ -367,7 +387,14 @@ void IrExportBuilder::SetShapeToNodeProto(const TypePtr &type, const BaseShapePt
     mind_ir::TensorProto *tensor_proto = attr_proto->add_tensors();
     tensor_proto->set_name(shape_name);
     SetTensorProto(type, shape, tensor_proto);
-  } else if (type->isa<Number>() || type->isa<String>() || type->isa<UMonadType>() || type->isa<IOMonadType>()) {
+  } else if (type->isa<Number>()) {
+    string shape_name = "shape" + std::to_string(GetTupleIndex());
+    *seq_string += shape_name + ",";
+    mind_ir::TensorProto *tensor_proto = attr_proto->add_tensors();
+    tensor_proto->set_name(shape_name);
+    tensor_proto->set_data_type(mind_ir::TensorProto_DataType_UINT64);
+    tensor_proto->add_dims(1);
+  } else if (type->isa<String>() || type->isa<UMonadType>() || type->isa<IOMonadType>()) {
     *seq_string += type->type_name() + ",";
   } else {
     MS_LOG(EXCEPTION) << "Type of cnode need to be supported: " << type->type_name();
@@ -381,9 +408,10 @@ void IrExportBuilder::SetShapeToNodeProto(const CNodePtr &node, mind_ir::NodePro
   // 3. save tuple string in ref_attr_name
   MS_EXCEPTION_IF_NULL(node);
   auto type = node->Type();
-  MS_EXCEPTION_IF_NULL(type);
   auto shape = node->Shape();
-  MS_EXCEPTION_IF_NULL(shape);
+  if (type == nullptr || shape == nullptr) {
+    return;
+  }
   ResetTupleIndex();
   std::string seq_string = "shape:";
   mind_ir::AttributeProto *attr_proto = node_proto->add_attribute();
@@ -721,5 +749,10 @@ std::string GetBinaryProtoString(const FuncGraphPtr &func_graph) {
     return "";
   }
   return exporter->GetDumpString(func_graph);
+}
+
+mind_ir::ModelProto GetBinaryProto(const FuncGraphPtr &func_graph) {
+  auto exporter = std::make_shared<IrExporter>(std::make_shared<IrExportBuilder>());
+  return exporter->GetDumpProto(func_graph);
 }
 }  // namespace mindspore

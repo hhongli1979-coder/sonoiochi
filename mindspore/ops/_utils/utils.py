@@ -15,9 +15,11 @@
 
 """utils for operator"""
 
+from mindspore.common.tensor import Tensor
 from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
+from ..primitive import constexpr
 
 
 def get_broadcast_shape(x_shape, y_shape, prim_name):
@@ -89,3 +91,31 @@ def get_concat_offset(x_shp, x_type, axis, prim_name):
         else:
             all_shp += v[axis]
     return offset, all_shp, axis
+
+
+@constexpr
+def range_op(start, limit, delta, dtype):
+    """helper function to get tensor in specified range."""
+    output_tensor = Tensor(list(range(start, limit, delta)), dtype)
+    return output_tensor
+
+
+@constexpr
+def get_1d_shape(in_shape):
+    """helper function to get 1d shape."""
+    out_shape = 1
+    for i in in_shape:
+        out_shape *= i
+    return (out_shape,)
+
+
+@constexpr
+def generate_shape_index(out_shape, indices_shape, axis):
+    out_rank = len(out_shape)
+    ind_rank = len(indices_shape)
+    if axis < 0:
+        axis += out_rank - ind_rank + 1
+    perm_part1 = tuple(range(axis, axis + ind_rank))
+    index = tuple(range(out_rank))
+    perm = perm_part1 + index[:axis] + index[axis + ind_rank:]
+    return perm

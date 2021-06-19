@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -26,7 +26,7 @@ from . import signature as sig
 
 class Primitive(Primitive_):
     """
-    Primitive is the base class of primitives in python.
+    Primitive is the base class of operator primitives in python.
 
     Args:
         name (str): Name for the current Primitive.
@@ -144,6 +144,12 @@ class Primitive(Primitive_):
             strategy (tuple): Strategy describes the distributed parallel mode of the current primitive.
         """
         mode = context.get_auto_parallel_context("parallel_mode")
+        if strategy is not None:
+            if not isinstance(strategy, tuple):
+                raise TypeError('strategy must be tuple type.')
+            for ele in strategy:
+                if not isinstance(ele, tuple):
+                    raise TypeError('The element of strategy must be tuple type.')
         if not _is_in_auto_parallel_mode() and strategy:
             logger.warning(f"The shard strategy {strategy} of {self.name} is not valid in {mode}. "
                            f"Please use semi auto or auto parallel mode.")
@@ -175,15 +181,33 @@ class Primitive(Primitive_):
 
     def check_elim(self, *args):
         """
-        Check if certain inputs should go to the backend. Subclass in need should override this method.
+        Check if the primitive can be eliminated. Subclass in need should override this method.
 
         Args:
             args(Primitive args): Same as arguments of current Primitive.
 
         Returns:
-            A tuple consisting of two elements. The first element indicates whether we should filter out current
-            arguments; the second element is the output if we need to filter out the arguments.
-        """
+            A tuple consisting of two elements.
+            The first element means if the primitive can be calculated in compiling stage
+            the second element is calculated result .
+
+        Examples:
+            >>> class AddN(Primitive):
+            ...     @prim_attr_register
+            ...     def __init__(self):
+            ...         self.init_prim_io_names(inputs=["inputs"], outputs=["sum"])
+            ...     def check_elim(self, inputs):
+            ...         if len(inputs) != 1:
+            ...             return (False, None)
+            ...         if isinstance(inputs[0], Tensor):
+            ...             return (True, inputs[0])
+            ...
+            >>> addn = AddN()
+            >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.float32)
+            >>> output = addn.check_elim((input_x,))
+            >>> print(output)
+            (True, Tensor(shape = [3], dtype = Float32, value = [1.0000000e+00,2.0000000e+00，3.0000000e+00]))
+    """
         return (False, None)
 
     def __call__(self, *args):
@@ -223,7 +247,7 @@ class Primitive(Primitive_):
 
     @property
     def update_parameter(self):
-        """ Whether the primitive will update the value of parameter."""
+        """Return whether the primitive will update the value of parameter."""
         return self._update_parameter
 
     def recompute(self, mode=True):
@@ -249,8 +273,8 @@ class Primitive(Primitive_):
 
 class PrimitiveWithCheck(Primitive):
     """
-    PrimitiveWithCheck is the base class of primitives in python defines functions for checking operator input arguments
-    but used the infer method registered in c++ source codes.
+    PrimitiveWithCheck is the base class of primitives in python defines functions for checking operator
+    input arguments but used the infer method registered in c++ source codes.
 
     There are three methods can be override to define the check logic of the primitive: __check__(), check_shape(),
     check_dtype(). If __check__() is defined in primitive, the __check__() has highest priority to be called.
@@ -321,7 +345,7 @@ class PrimitiveWithCheck(Primitive):
         return None
 
     def __check__(self, *args):
-        """Check shape, type, and value at the same time by using dictionary as arguments."""
+        """Checking the input shape and the input type of ops is valid """
         tracks = ['dtype', 'shape']
         for track in tracks:
             fn = getattr(self, 'check_' + track)
@@ -330,7 +354,8 @@ class PrimitiveWithCheck(Primitive):
 
 class PrimitiveWithInfer(Primitive):
     """
-    PrimitiveWithInfer is the base class of primitives in python and defines functions for tracking inference in python.
+    PrimitiveWithInfer is the base class of primitives in python and defines functions for tracking inference
+    in python.
 
     There are four method can be override to define the infer logic of the primitive: __infer__(), infer_shape(),
     infer_dtype(), and infer_value(). If __infer__() is defined in primitive, the __infer__() has highest priority
@@ -477,13 +502,23 @@ def prim_attr_register(fn):
     Primitive attributes register.
 
     Register the decorator of the built-in operator primitive '__init__'.
-    The function will add all the parameters of '__init__' as operator attributes.
+    The function will add all the parameters of '__init__' as operator attributes ,
+    and init primtive name.
 
     Args:
         fn (function): __init__ function of primitive.
 
     Returns:
         function, original function.
+
+    Examples:
+        >>> class MatMul(PrimitiveWithCheck):
+        ...     @prim_attr_register
+        ...     def __init__(self, transpose_a=False, transpose_b=False):
+        ...         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['output'])
+        ...
+        >>> # init a Primitive obj
+        >>> matmul = MatMul()
     """
 
     def deco(self, *args, **kwargs):
@@ -537,10 +572,13 @@ def constexpr(fn=None, get_instance=True, name=None):
     """
 
     def deco(fn):
+        """Decorator for CompileOp."""
+
         class CompileOp(PrimitiveWithInfer):
             """
             CompileOp is a temporary operator used to execute the constexpr function.
             """
+
             def __init__(self):
                 op_name = name if name else fn.__name__
                 PrimitiveWithInfer.__init__(self, op_name)

@@ -14,6 +14,7 @@
  * limitations under the License.
 */
 #include "minddata/dataset/engine/cache/cache_hw.h"
+
 #ifdef NUMA_ENABLED
 #include <numa.h>
 #endif
@@ -24,7 +25,10 @@
 #include <fstream>
 #include <regex>
 #include <thread>
+
+#include "debug/common.h"
 #include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace dataset {
 CacheServerHW::CacheServerHW() {
@@ -87,7 +91,7 @@ Status CacheServerHW::GetNumaNodeInfo() {
   }
   auto isdigit_string = [](const char *str) -> bool {
     bool r = true;
-    for (auto i = 0; i < strlen(str); ++i) {
+    for (size_t i = 0; i < strlen(str); ++i) {
       if (!std::isdigit(str[i])) {
         r = false;
         break;
@@ -101,7 +105,7 @@ Status CacheServerHW::GetNumaNodeInfo() {
     auto p = it->next();
     const std::string entry = p.Basename();
     const char *name = entry.data();
-    if (strncmp(name, kNodeName, 4) == 0 && isdigit_string(name + strlen(kNodeName))) {
+    if (strncmp(name, kNodeName, strlen(kNodeName)) == 0 && isdigit_string(name + strlen(kNodeName))) {
       numa_nodes_.insert(p);
     }
   }
@@ -116,9 +120,16 @@ Status CacheServerHW::GetNumaNodeInfo() {
   auto r = std::regex("[0-9]*-[0-9]*");
   for (Path p : numa_nodes_) {
     auto node_dir = p.Basename();
-    numa_id_t numa_node = strtol(node_dir.data() + strlen(kNodeName), nullptr, 10);
+    numa_id_t numa_node = static_cast<numa_id_t>(strtol(node_dir.data() + strlen(kNodeName), nullptr, kDecimal));
     Path f = p / kCpuList;
-    std::ifstream fs(f.toString());
+
+    auto realpath = Common::GetRealPath(f.toString());
+    if (!realpath.has_value()) {
+      MS_LOG(ERROR) << "Get real path failed, path=" << f.toString();
+      RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + f.toString());
+    }
+
+    std::ifstream fs(realpath.value());
     CHECK_FAIL_RETURN_UNEXPECTED(!fs.fail(), "Fail to open file: " + f.toString());
     std::string cpu_string;
     cpu_set_t cpuset;
@@ -134,8 +145,8 @@ Status CacheServerHW::GetNumaNodeInfo() {
         CHECK_FAIL_RETURN_UNEXPECTED(pos != std::string::npos, "Failed to parse numa node file");
         std::string min = match.substr(0, pos);
         std::string max = match.substr(pos + 1);
-        cpu_id_t cpu_min = strtol(min.data(), nullptr, 10);
-        cpu_id_t cpu_max = strtol(max.data(), nullptr, 10);
+        cpu_id_t cpu_min = static_cast<cpu_id_t>(strtol(min.data(), nullptr, kDecimal));
+        cpu_id_t cpu_max = static_cast<cpu_id_t>(strtol(max.data(), nullptr, kDecimal));
         MS_LOG(DEBUG) << "Numa node " << numa_node << " CPU(s) : " << cpu_min << "-" << cpu_max;
         for (int i = cpu_min; i <= cpu_max; ++i) {
           CPU_SET(i, &cpuset);
@@ -218,7 +229,7 @@ void CacheServerHW::InterleaveMemory(void *ptr, size_t sz) {
 #endif
 }
 
-void CacheServerHW::AssignToNode(numa_id_t numa_id, void *ptr, size_t sz) {
+void CacheServerHW::AssignToNode(numa_id_t numa_id, void *ptr, size_t sz) const {
 #ifdef NUMA_ENABLED
   if (numa_enabled()) {
     numa_tonode_memory(ptr, sz, numa_id);
@@ -235,7 +246,13 @@ bool CacheServerHW::numa_enabled() {
 }
 
 uint64_t CacheServerHW::GetAvailableMemory() {
-  std::ifstream mem_file(kMemInfoFileName);
+  auto realpath = Common::GetRealPath(kMemInfoFileName);
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed, path=" << kMemInfoFileName;
+    return 0;
+  }
+
+  std::ifstream mem_file(realpath.value());
   if (mem_file.fail()) {
     MS_LOG(WARNING) << "Fail to open file: " << kMemInfoFileName;
     return 0;

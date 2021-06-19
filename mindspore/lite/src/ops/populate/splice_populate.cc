@@ -17,57 +17,78 @@
 #include "nnacl/op_base.h"
 #include "nnacl/splice_parameter.h"
 using mindspore::schema::PrimitiveType_Splice;
+
 namespace mindspore {
 namespace lite {
 OpParameter *PopulateSpliceParameter(const void *prim) {
-  auto *splice_parameter = reinterpret_cast<SpliceParameter *>(malloc(sizeof(SpliceParameter)));
-  if (splice_parameter == nullptr) {
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
+  auto value = primitive->value_as_Splice();
+  if (value == nullptr) {
+    MS_LOG(ERROR) << "value is nullptr";
+    return nullptr;
+  }
+
+  auto *param = reinterpret_cast<SpliceParameter *>(malloc(sizeof(SpliceParameter)));
+  if (param == nullptr) {
     MS_LOG(ERROR) << "malloc Splice Parameter failed.";
     return nullptr;
   }
-  memset(splice_parameter, 0, sizeof(SpliceParameter));
-  auto primitive = static_cast<const schema::Primitive *>(prim);
-  auto splice_primitive = primitive->value_as_Splice();
-  splice_parameter->op_parameter_.type_ = primitive->value_type();
+  memset(param, 0, sizeof(SpliceParameter));
 
-  std::vector<int> primitive_context(splice_primitive->context()->begin(), splice_primitive->context()->end());
-  splice_parameter->context_dim_ = static_cast<int>(primitive_context.size());
+  param->op_parameter_.type_ = primitive->value_type();
+  auto context = value->context();
+  if (context == nullptr) {
+    MS_LOG(ERROR) << "context is nullptr";
+    free(param);
+    return nullptr;
+  }
+  std::vector<int> primitive_context(context->begin(), context->end());
+  param->context_dim_ = static_cast<int>(primitive_context.size());
 
   // malloc && memset for context
-  splice_parameter->context_ = reinterpret_cast<int *>(malloc(splice_parameter->context_dim_ * sizeof(int)));
-  if (splice_parameter->context_ == nullptr) {
-    MS_LOG(ERROR) << "malloc splice_parameter context_ error";
-    free(splice_parameter);
+  param->context_ = reinterpret_cast<int *>(malloc(param->context_dim_ * sizeof(int)));
+  if (param->context_ == nullptr) {
+    MS_LOG(ERROR) << "malloc param context_ error";
+    free(param);
     return nullptr;
   }
   // src_to_dst_row_offset
   int src_to_dst_row_offset = INT32_MIN;
-  memset(splice_parameter->context_, 0, splice_parameter->context_dim_ * sizeof(int));
-  for (int i = 0; i < splice_parameter->context_dim_; ++i) {
-    splice_parameter->context_[i] = primitive_context.at(i);
+  memset(param->context_, 0, param->context_dim_ * sizeof(int));
+  for (int i = 0; i < param->context_dim_; ++i) {
+    param->context_[i] = primitive_context.at(i);
     src_to_dst_row_offset = std::max(src_to_dst_row_offset, std::abs(primitive_context.at(i)));
   }
 
-  std::vector<int> primitive_forward_indexes(splice_primitive->forward_indexes()->begin(),
-                                             splice_primitive->forward_indexes()->end());
-  splice_parameter->forward_indexes_dim_ = static_cast<int>(primitive_forward_indexes.size());
-
-  // malloc && memset for forward_indexes
-  splice_parameter->forward_indexes_ =
-    reinterpret_cast<int *>(malloc(splice_parameter->forward_indexes_dim_ * sizeof(int)));
-  if (splice_parameter->forward_indexes_ == nullptr) {
-    MS_LOG(ERROR) << "malloc splice_parameter forward_indexes_ error";
-    free(splice_parameter->context_);
-    free(splice_parameter);
+  auto forward_indexes = value->forward_indexes();
+  if (forward_indexes == nullptr) {
+    MS_LOG(ERROR) << "forward_indexes is nullptr";
+    free(param->context_);
+    free(param);
     return nullptr;
   }
-  memset(splice_parameter->forward_indexes_, 0, splice_parameter->forward_indexes_dim_ * sizeof(int));
-  for (int i = 0; i < splice_parameter->context_dim_; ++i) {
-    splice_parameter->context_[i] = primitive_context.at(i);
+  std::vector<int> primitive_forward_indexes(forward_indexes->begin(), forward_indexes->end());
+  param->forward_indexes_dim_ = static_cast<int>(primitive_forward_indexes.size());
+
+  // malloc && memset for forward_indexes
+  param->forward_indexes_ = reinterpret_cast<int *>(malloc(param->forward_indexes_dim_ * sizeof(int)));
+  if (param->forward_indexes_ == nullptr) {
+    MS_LOG(ERROR) << "malloc param forward_indexes_ error";
+    free(param->context_);
+    free(param);
+    return nullptr;
   }
-  splice_parameter->output_dim_ = splice_primitive->output_dim();
-  return reinterpret_cast<OpParameter *>(splice_parameter);
+  memset(param->forward_indexes_, 0, param->forward_indexes_dim_ * sizeof(int));
+  memcpy(param->forward_indexes_, primitive_forward_indexes.data(), param->forward_indexes_dim_ * sizeof(int));
+
+  for (int i = 0; i < param->context_dim_; ++i) {
+    param->context_[i] = primitive_context.at(i);
+  }
+  param->output_dim_ = value->output_dim();
+  return reinterpret_cast<OpParameter *>(param);
 }
+
 REG_POPULATE(PrimitiveType_Splice, PopulateSpliceParameter, SCHEMA_CUR)
 }  // namespace lite
 }  // namespace mindspore

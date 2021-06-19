@@ -19,23 +19,26 @@ using mindspore::schema::PrimitiveType_LshProjection;
 
 namespace mindspore {
 namespace lite {
-
 OpParameter *PopulateLshProjectionParameter(const void *prim) {
-  LshProjectionParameter *lsh_project_param =
-    reinterpret_cast<LshProjectionParameter *>(malloc(sizeof(LshProjectionParameter)));
-  if (lsh_project_param == nullptr) {
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
+  auto value = primitive->value_as_LshProjection();
+  if (value == nullptr) {
+    MS_LOG(ERROR) << "value is nullptr";
+    return nullptr;
+  }
+
+  auto *param = reinterpret_cast<LshProjectionParameter *>(malloc(sizeof(LshProjectionParameter)));
+  if (param == nullptr) {
     MS_LOG(ERROR) << "malloc LshProjectionParameter failed.";
     return nullptr;
   }
-  memset(lsh_project_param, 0, sizeof(LshProjectionParameter));
+  memset(param, 0, sizeof(LshProjectionParameter));
 
-  auto primitive = static_cast<const schema::Primitive *>(prim);
-  auto value = primitive->value_as_LshProjection();
-  lsh_project_param->op_parameter_.type_ = primitive->value_type();
-  lsh_project_param->lsh_type_ = value->type();
-  return reinterpret_cast<OpParameter *>(lsh_project_param);
+  param->op_parameter_.type_ = primitive->value_type();
+  param->lsh_type_ = value->type();
+  return reinterpret_cast<OpParameter *>(param);
 }
 REG_POPULATE(PrimitiveType_LshProjection, PopulateLshProjectionParameter, SCHEMA_CUR);
-
 }  // namespace lite
 }  // namespace mindspore

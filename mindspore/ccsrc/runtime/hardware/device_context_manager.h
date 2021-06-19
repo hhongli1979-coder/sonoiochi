@@ -37,6 +37,7 @@ class DeviceContextManager {
   }
   void Register(const std::string &device_name, DeviceContextCreator &&device_context_creator);
   DeviceContext *GetOrCreateDeviceContext(const DeviceContextKey &device_context_key);
+  void UpdataDeviceContextKey(const DeviceContextKey &old_key, const DeviceContextKey &new_key);
   void ClearDeviceContexts();
 
  private:
@@ -48,7 +49,6 @@ class DeviceContextManager {
   std::map<std::string, DeviceContextPtr> device_contexts_;
   // The name of device -> DeviceContextCreator.
   std::map<std::string, DeviceContextCreator> device_context_creators_;
-  std::mutex lock_;
 };
 
 class DeviceContextRegister {

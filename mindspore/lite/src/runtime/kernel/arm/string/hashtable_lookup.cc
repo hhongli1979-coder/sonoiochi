@@ -70,21 +70,14 @@ int HashtableLookupCPUKernel::Run() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuHashtableLookupKernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                                    const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
-                                                    const lite::Context *ctx, const kernel::KernelKey &desc) {
+kernel::InnerKernel *CpuHashtableLookupKernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                     const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
+                                                     const lite::Context *ctx, const kernel::KernelKey &desc) {
   auto *kernel = new (std::nothrow)
     HashtableLookupCPUKernel(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new HashtableLookupCPUKernel fail!";
     free(parameter);
-    return nullptr;
-  }
-  auto ret = kernel->Init();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << parameter->name_
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(parameter->type_));
-    delete kernel;
     return nullptr;
   }
   return kernel;

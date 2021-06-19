@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,8 +17,10 @@ network config setting, will be used in train.py and eval.py
 """
 from easydict import EasyDict as ed
 # config optimizer for resnet50, imagenet2012. Momentum is default, Thor is optional.
+# infer_label is a directory and label mapping table. such as 'infer_label': {"directory0": 0, "directory1": 1, ...}
 cfg = ed({
     'optimizer': 'Momentum',
+    'infer_label': {}
     })
 
 # config for resent50, cifar10
@@ -151,3 +153,24 @@ config_thor_gpu = ed({
     "damping_decay": 0.5467,
     "frequency": 834,
 })
+
+# config for resnet34, imagenet2012, Ascend
+config_resnet34 = ed({
+    "class_num": 1001,
+    "batch_size": 256,
+    "loss_scale": 1024,
+    "momentum": 0.9,
+    "weight_decay": 1e-4,
+    "epoch_size": 90,
+    "pretrain_epoch_size": 0,
+    "save_checkpoint": True,
+    "save_checkpoint_epochs": 5,
+    "keep_checkpoint_max": 1,
+    "save_checkpoint_path": "./",
+    "warmup_epochs": 0,
+    "optimizer": 'Momentum',
+    "use_label_smooth": True,
+    "label_smooth_factor": 0.1,
+    "lr_init": 0.0,
+    "lr_max": 1.0,
+    "lr_end": 0.0})

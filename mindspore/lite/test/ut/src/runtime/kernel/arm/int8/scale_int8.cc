@@ -46,7 +46,7 @@ class TestScaleInt8 : public mindspore::CommonTest {
   kernel::KernelKey desc_ = {kernel::KERNEL_ARCH::kCPU, kNumberTypeInt8, schema::PrimitiveType_ScaleFusion};
   kernel::KernelCreator creator_ = nullptr;
   lite::InnerContext ctx_ = lite::InnerContext();
-  kernel::LiteKernel *kernel_ = nullptr;
+  kernel::InnerKernel *kernel_ = nullptr;
   const QuantArg quant_in_ = {0.005f, 5};
   const QuantArg quant_scale_ = {0.1f, 1};
   const QuantArg quant_bias_ = {0.002f, 2};
@@ -95,6 +95,8 @@ void TestScaleInt8::Prepare(const std::vector<int> &in_shape, int8_t *input_data
   ctx_.thread_num_ = thread_num_;
   ASSERT_EQ(lite::RET_OK, ctx_.Init());
   kernel_ = creator_(inputs, outputs, reinterpret_cast<OpParameter *>(&param_), &ctx_, desc_);
+  auto ret = kernel_->Init();
+  EXPECT_EQ(0, ret);
 }
 
 TEST_F(TestScaleInt8, scale1) {

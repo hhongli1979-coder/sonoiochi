@@ -18,13 +18,11 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_MATMUL_H_
 
 #include <vector>
-
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
 #include "src/common/utils.h"
 #include "nnacl/matmul_parameter.h"
 
 namespace mindspore::kernel {
-
 class MatMulOpenCLKernel : public OpenCLKernel {
  public:
   using OpenCLKernel::OpenCLKernel;
@@ -38,6 +36,7 @@ class MatMulOpenCLKernel : public OpenCLKernel {
   void SetGlobalLocal() override;
   int Tune() override { return lite::RET_OK; }
   int InitBias();
+  int StoreConstData() override;
 
  protected:
   void *padWeight_{nullptr};
@@ -47,10 +46,15 @@ class MatMulOpenCLKernel : public OpenCLKernel {
   int dims{};
   void *bias_{nullptr};
   int CO_{1};
+  void *stored_weight_{nullptr};
+  void *stored_bias_{nullptr};
   static constexpr int MAX_DIMS{4};  // max supported matmul dims
   bool act_weight_{false};
   std::vector<int> inShape{std::vector<int>(MAX_DIMS, 1)};
   std::vector<int> outShape{std::vector<int>(MAX_DIMS, 1)};
+
+ private:
+  void PadWeight(std::vector<int> weight_shape_4d, int ci, int co);
 };
 }  // namespace mindspore::kernel
 

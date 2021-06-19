@@ -50,27 +50,54 @@ AnfNodePtrList SpreadTuples(const AnfNodePtrList &nodes, size_t begin_index) {
   return result;
 }
 
+AnfNodePtrList SpreadUpdateState::ExtendInputsOfUpdateState(const AnfNodePtrList &nodes,
+                                                            const FuncGraphPtr &func_graph) {
+  AnfNodePtrList result;
+  for (auto node : nodes) {
+    if (node->abstract()->isa<abstract::AbstractTuple>()) {
+      auto node_abstract = node->abstract()->cast<abstract::AbstractTuplePtr>()->elements();
+      auto num = node_abstract.size();
+      for (size_t i = 0; i < num; i++) {
+        auto idx_val = SizeToLong(i);
+
+        auto idx = NewValueNode(idx_val);
+        MS_EXCEPTION_IF_NULL(idx);
+        idx->set_abstract(std::make_shared<abstract::AbstractScalar>(idx_val));
+
+        auto tuple_getitem = func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), node, idx});
+        MS_EXCEPTION_IF_NULL(tuple_getitem);
+        tuple_getitem->set_abstract(node_abstract[i]);
+        tuple_getitem->set_kernel_info(std::make_shared<device::KernelInfo>());
+        result.push_back(tuple_getitem);
+      }
+    } else {
+      result.push_back(node);
+    }
+  }
+  return result;
+}
+
 bool SpreadUpdateState::Run(const FuncGraphPtr &func_graph) {
   auto todos = GetUpdateStateList(func_graph);
   bool changed = false;
+  auto mng = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(mng);
   for (auto node : todos) {
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     if (cnode->size() <= kUpdateStateRealInput) continue;
     auto inputs = SpreadTuples(cnode->inputs(), kUpdateStateRealInput);
-    if (inputs.size() + 2 != cnode->size() || inputs[0] != cnode->input(2)) {
-      AnfNodePtrList node_inputs = {cnode->input(0), cnode->input(1)};
+    // extend inputs of UpdateState if which have multiple outputs
+    inputs = ExtendInputsOfUpdateState(inputs, func_graph);
+    if (inputs.size() + kUpdateStateRealInput != cnode->size() || inputs[0] != cnode->input(kUpdateStateRealInput)) {
+      AnfNodePtrList node_inputs = {cnode->input(kAnfPrimitiveIndex), cnode->input(kUpdateStateStateInput)};
       node_inputs.insert(node_inputs.end(), inputs.begin(), inputs.end());
-      cnode->set_inputs(node_inputs);
+      // Create a new UpdateState
+      auto new_node = func_graph->NewCNode(node_inputs);
+      new_node->set_abstract(node->abstract());
+      mng->Replace(node, new_node);
       changed = true;
     }
-  }
-
-  if (changed) {
-    auto mng = func_graph->manager();
-    MS_EXCEPTION_IF_NULL(mng);
-    mng->RemoveRoots();
-    mng->KeepRoots({func_graph});
   }
   return changed;
 }
@@ -78,10 +105,12 @@ bool SpreadUpdateState::Run(const FuncGraphPtr &func_graph) {
 bool ShrinkUpdateState::Run(const FuncGraphPtr &func_graph) {
   auto todos = GetUpdateStateList(func_graph);
   bool changed = false;
-  for (auto node : todos) {
+  auto mng = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(mng);
+  for (const auto &node : todos) {
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
-    if (cnode->size() <= kUpdateStateRealInput) continue;
+    if (cnode->size() <= kUpdateStateRealInput + 1) continue;
     AnfNodePtrList mt_inputs = SpreadTuples(cnode->inputs(), kUpdateStateRealInput);
     AbstractBasePtrList abs_list;
     std::transform(mt_inputs.begin(), mt_inputs.end(), std::back_inserter(abs_list),
@@ -92,15 +121,11 @@ bool ShrinkUpdateState::Run(const FuncGraphPtr &func_graph) {
     mt_node->set_kernel_info(std::make_shared<device::KernelInfo>());
 
     AnfNodePtrList inputs = {cnode->input(0), cnode->input(1), mt_node};
-    cnode->set_inputs(inputs);
+    auto new_node = func_graph->NewCNode(inputs);
+    new_node->set_abstract(node->abstract());
+    new_node->set_kernel_info(std::make_shared<device::KernelInfo>());
+    mng->Replace(node, new_node);
     changed = true;
-  }
-
-  if (changed) {
-    auto mng = func_graph->manager();
-    MS_EXCEPTION_IF_NULL(mng);
-    mng->RemoveRoots();
-    mng->KeepRoots({func_graph});
   }
   return changed;
 }
@@ -220,7 +245,7 @@ bool ExtendOutputForUpdateState::ProcessIndex(const FuncGraphPtr &func_graph, co
   MS_EXCEPTION_IF_NULL(mng);
   for (auto user : mng->node_users()[getitems_[index]]) {
     if (IsPrimitiveCNode(user.first, prim::kPrimUpdateState)) {
-      user.first->cast<CNodePtr>()->set_input(user.second, new_node);
+      user.first->cast<CNodePtr>()->set_input(IntToSize(user.second), new_node);
     }
   }
   return true;
@@ -242,7 +267,7 @@ bool MergeOutputForUpdateState::Run(const FuncGraphPtr &func_graph) {
         if (node_set.insert(gt_input).second) {
           inputs.push_back(input);
         }
-      } else if (!HasAbstractUMonad(input)) /*filter the UMonad that was added in "ExtendOutputForUpdateState" */ {
+      } else if (!HasAbstractUMonad(input)) { /* filter the UMonad that was added in "ExtendOutputForUpdateState" */
         if (node_set.insert(input).second) {
           inputs.push_back(input);
         }

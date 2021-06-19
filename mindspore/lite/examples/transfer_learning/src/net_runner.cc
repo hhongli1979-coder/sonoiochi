@@ -15,16 +15,20 @@
  */
 
 #include "src/net_runner.h"
-#include <math.h>
 #include <getopt.h>
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <fstream>
 #include <iostream>
 #include "include/context.h"
+#include "include/lite_session.h"
 #include "src/utils.h"
 
 static unsigned int seed = time(NULL);
+constexpr int kBatchNum = 20;
+constexpr int kPrintNum = 10;
+constexpr float kThreshold = 0.9f;
 
 // Definition of callback function after forwarding operator.
 bool after_callback(const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
@@ -34,7 +38,7 @@ bool after_callback(const std::vector<mindspore::tensor::MSTensor *> &after_inpu
   for (size_t i = 0; i < after_inputs.size(); i++) {
     int num2p = (after_inputs.at(i)->ElementsNum());
     std::cout << "in" << i << "(" << num2p << "): ";
-    if (num2p > 10) num2p = 10;
+    if (num2p > kPrintNum) num2p = kPrintNum;
     if (after_inputs.at(i)->data_type() == mindspore::kNumberTypeInt32) {
       auto d = reinterpret_cast<int *>(after_inputs.at(i)->MutableData());
       for (int j = 0; j < num2p; j++) {
@@ -52,7 +56,7 @@ bool after_callback(const std::vector<mindspore::tensor::MSTensor *> &after_inpu
     auto d = reinterpret_cast<float *>(after_outputs.at(i)->MutableData());
     int num2p = (after_outputs.at(i)->ElementsNum());
     std::cout << "ou" << i << "(" << num2p << "): ";
-    if (num2p > 10) num2p = 10;
+    if (num2p > kPrintNum) num2p = kPrintNum;
     for (int j = 0; j < num2p; j++) {
       std::cout << d[j] << ", ";
     }
@@ -68,10 +72,11 @@ NetRunner::~NetRunner() {
 void NetRunner::InitAndFigureInputs() {
   mindspore::lite::Context context;
   context.device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_ = mindspore::lite::NO_BIND;
+  context.device_list_[0].device_info_.cpu_device_info_.enable_float16_ = enable_fp16_;
   context.thread_num_ = 1;
 
-  session_ = mindspore::session::TrainSession::CreateTransferSession(ms_backbone_file_, ms_head_file_, &context);
-  MS_ASSERT(nullptr != session_);
+  session_ = mindspore::session::LiteSession::CreateTransferSession(ms_backbone_file_, ms_head_file_, &context);
+  MS_ASSERT(session_ != nullptr);
 
   auto inputs = session_->GetInputs();
   MS_ASSERT(inputs.size() > 1);
@@ -107,7 +112,8 @@ std::vector<int> NetRunner::FillInputData(const std::vector<DataLabelTuple> &dat
   std::fill(labels, labels + inputs.at(label_index_)->ElementsNum(), 0.f);
   for (int i = 0; i < batch_size_; i++) {
     if (serially >= 0) {
-      idx = ++idx % total_size;
+      auto reminder = ++idx % total_size;
+      idx = reminder;
     } else {
       idx = rand_r(&seed) % total_size;
     }
@@ -122,14 +128,14 @@ std::vector<int> NetRunner::FillInputData(const std::vector<DataLabelTuple> &dat
   return labels_vec;
 }
 
-float NetRunner::CalculateAccuracy(const std::vector<DataLabelTuple> &dataset) const {
+float NetRunner::CalculateAccuracy(const std::vector<DataLabelTuple> &dataset,
+                                   mindspore::session::LiteSession *session) const {
   float accuracy = 0.0;
   int tests = dataset.size() / batch_size_;
 
-  session_->Eval();
   for (int i = 0; i < tests; i++) {
     auto labels = FillInputData(dataset, i);
-    session_->RunGraph();
+    session->RunGraph();
     auto outputsv = SearchOutputsForSize(batch_size_ * num_of_classes_);
     MS_ASSERT(outputsv != nullptr);
     auto scores = reinterpret_cast<float *>(outputsv->MutableData());
@@ -145,7 +151,6 @@ float NetRunner::CalculateAccuracy(const std::vector<DataLabelTuple> &dataset) c
       if (labels[b] == max_idx) accuracy += 1.0;
     }
   }
-  session_->Train();
   accuracy /= static_cast<float>(batch_size_ * tests);
   return accuracy;
 }
@@ -187,15 +192,17 @@ int NetRunner::TrainLoop() {
     if (save_checkpoint_ != 0 && (i + 1) % save_checkpoint_ == 0) {
       auto cpkt_fn =
         ms_head_file_.substr(0, ms_head_file_.find_last_of('.')) + "_trained_" + std::to_string(i + 1) + ".ms";
-      mindspore::lite::Model::Export(head_model_, cpkt_fn.c_str());
+      session_->Export(cpkt_fn);
     }
 
     std::cout << i + 1 << ": Loss is " << loss << " [min=" << min_loss << "]" << std::endl;
-    if ((i + 1) % 20 == 0) {
-      float acc = CalculateAccuracy(ds_.test_data());
+    if ((i + 1) % kBatchNum == 0) {
+      session_->Eval();
+      float acc = CalculateAccuracy(ds_.test_data(), session_);
+      session_->Train();
       if (max_acc < acc) max_acc = acc;
       std::cout << "accuracy on test data = " << acc << " max accuracy = " << max_acc << std::endl;
-      if (acc > 0.9) return 0;
+      if (acc > kThreshold) return 0;
     }
   }
   return 0;
@@ -207,13 +214,20 @@ int NetRunner::Main() {
   InitDB();
 
   TrainLoop();
-
-  float acc = CalculateAccuracy(ds_.val_data());
+  session_->Eval();
+  float acc = CalculateAccuracy(ds_.val_data(), session_);
   std::cout << "accuracy on validation data = " << acc << std::endl;
 
-  if (cycles_ > 0 && head_model_ != nullptr) {
+  if (cycles_ > 0) {
     auto trained_fn = ms_head_file_.substr(0, ms_head_file_.find_last_of('.')) + "_trained.ms";
-    mindspore::lite::Model::Export(head_model_, trained_fn.c_str());
+    session_->Export(trained_fn);
+  }
+  if (!save_inference_.empty()) {
+    int status = session_->Export(save_inference_, mindspore::lite::MT_INFERENCE);
+    if (status != mindspore::lite::RET_OK) {
+      std::cout << "Failed to save inference file";
+      return mindspore::lite::RET_ERROR;
+    }
   }
   return 0;
 }
@@ -221,12 +235,14 @@ int NetRunner::Main() {
 void NetRunner::Usage() {
   std::cout << "Usage: net_runner -f <.ms head model file> -b <.ms backbone model file> -d <data_dir> "
             << "[-c <num of training cycles>] [-v (verbose mode)] "
-            << "[-s <save checkpoint every X iterations>]" << std::endl;
+            << "[-s <save checkpoint every X iterations>]"
+            << "[-i <save inference file>]"
+            << "[-o <enable fp16 mode>]" << std::endl;
 }
 
 bool NetRunner::ReadArgs(int argc, char *argv[]) {
   int opt;
-  while ((opt = getopt(argc, argv, "b:f:e:d:s:ihc:v")) != -1) {
+  while ((opt = getopt(argc, argv, "b:f:e:d:s:i:hc:vo")) != -1) {
     switch (opt) {
       case 'b':
         ms_backbone_file_ = std::string(optarg);
@@ -245,6 +261,12 @@ bool NetRunner::ReadArgs(int argc, char *argv[]) {
         break;
       case 's':
         save_checkpoint_ = atoi(optarg);
+        break;
+      case 'i':
+        save_inference_ = std::string(optarg);
+        break;
+      case 'o':
+        enable_fp16_ = true;
         break;
       case 'h':
       default:

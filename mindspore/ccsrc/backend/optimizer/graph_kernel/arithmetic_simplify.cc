@@ -452,10 +452,10 @@ AnfNodePtr SimplifyDiv3(const AnfNodePtr &node) {
   return nullptr;
 }
 
-#define PERFORM_REPLACE(OldNode, NewNode, Graph, FLAG) \
-  if ((NewNode) != nullptr) {                          \
-    (Graph)->manager()->Replace((OldNode), (NewNode)); \
-    (FLAG) = true;                                     \
+#define PERFORM_REPLACE(OldNode, NewNode, Graph, FLAG)                    \
+  if ((NewNode) != nullptr) {                                             \
+    static_cast<void>((Graph)->manager()->Replace((OldNode), (NewNode))); \
+    (FLAG) = true;                                                        \
   }
 
 bool TryTransposeToReshape(const AnfNodePtr &node) {
@@ -463,11 +463,11 @@ bool TryTransposeToReshape(const AnfNodePtr &node) {
   auto ori_shape = AnfAlgo::GetPrevNodeOutputInferShape(node, 0);
   std::vector<int64_t> remove_one_perm;
   for (auto idx : perm) {
-    if (idx < 0 || IntToSize(idx) >= ori_shape.size()) {
+    if (idx < 0 || LongToSize(idx) >= ori_shape.size()) {
       MS_EXCEPTION(ValueError);
       return false;
     }
-    if (ori_shape[idx] != 1) {
+    if (ori_shape[LongToSize(idx)] != 1) {
       remove_one_perm.emplace_back(idx);
     }
   }
@@ -550,7 +550,8 @@ ShapeVector GetNodeShape(const AnfNodePtr &node) {
 
 std::vector<std::pair<int64_t, int64_t>> GetUnmodifiedDim(const ShapeVector &a, const ShapeVector &b) {
   std::vector<std::pair<int64_t, int64_t>> unmodified;
-  for (size_t i = 0, j = 0, patial_a = 1, patial_b = 1;;) {
+  int64_t patial_a = 1, patial_b = 1;
+  for (size_t i = 0, j = 0;;) {
     if (i >= a.size() && j >= b.size()) {
       break;
     }
@@ -655,27 +656,36 @@ AnfNodePtr SimplifyReduce2(const AnfNodePtr &node) {
   }
   PatternNode<AnfNodePtr> x;
   auto reduce_reduce_lambda = [&node, &x](PrimitivePtr &operation) -> AnfNodePtr {
-    auto tmp_node = node->cast<CNodePtr>();
-    auto arg_node = tmp_node->input(1);
-    auto arg_dimensions = TransAxisValueToVector(AnfAlgo::GetNodeAttr<ValuePtr>(arg_node, "axis"));
-    auto reduce_dimensions = TransAxisValueToVector(AnfAlgo::GetNodeAttr<ValuePtr>(tmp_node, "axis"));
-    ShapeVector new_dimensions;
-    for (size_t i = 0; i < arg_dimensions.size(); ++i) {
-      for (size_t j = 0; j < reduce_dimensions.size(); ++j) {
-        if (reduce_dimensions[j] >= arg_dimensions[i]) {
-          ++reduce_dimensions[j];
+    auto reduce2 = node->cast<CNodePtr>();
+    auto reduce1 = reduce2->input(1);
+    // if the "keep_dims" of two nodes are different, the result "keep_dims" could not match the output shape.
+    // inferring shape and another "Reshape" is needed, or skip this case.
+    if (AnfAlgo::GetBooleanAttr(reduce1, "keep_dims") != AnfAlgo::GetBooleanAttr(reduce2, "keep_dims")) {
+      return nullptr;
+    }
+    auto reduce1_axis = TransAxisValueToVector(AnfAlgo::GetNodeAttr<ValuePtr>(reduce1, "axis"));
+    auto reduce2_axis = TransAxisValueToVector(AnfAlgo::GetNodeAttr<ValuePtr>(reduce2, "axis"));
+    ShapeVector new_axis;
+    // offset the second node's reduction axes.
+    if (!AnfAlgo::GetBooleanAttr(reduce1, "keep_dims")) {
+      for (size_t i = 0; i < reduce1_axis.size(); ++i) {
+        for (size_t j = 0; j < reduce2_axis.size(); ++j) {
+          if (reduce2_axis[j] >= reduce1_axis[i]) {
+            ++reduce2_axis[j];
+          }
         }
       }
     }
-    std::merge(arg_dimensions.begin(), arg_dimensions.end(), reduce_dimensions.begin(), reduce_dimensions.end(),
-               std::back_inserter(new_dimensions));
+    std::merge(reduce1_axis.begin(), reduce1_axis.end(), reduce2_axis.begin(), reduce2_axis.end(),
+               std::back_inserter(new_axis));
+    new_axis.erase(std::unique(new_axis.begin(), new_axis.end()), new_axis.end());
     auto new_cnode = NewCNodeWithInfo({NewValueNode(operation), x.GetNode(node)}, node);
-    AnfAlgo::SetNodeAttr("axis", MakeValue(new_dimensions), new_cnode);
+    SetNodeAttrSafely("axis", MakeValue(new_axis), new_cnode);
     AnfAlgo::CopyNodeAttr("keep_dims", node, new_cnode);
     return new_cnode;
   };
   auto neg_reducesum_lambda = [&node, &x]() -> AnfNodePtr {
-    auto arg_node = NewCNodeWithInfo({NewValueNode(prim::kPrimReduceSum), x.GetNode(node)}, node);
+    auto arg_node = NewCNodeWithInfo({NewValueNode(prim::kPrimReduceSum->Clone()), x.GetNode(node)}, node);
     AnfAlgo::CopyNodeAttr("axis", node, arg_node);
     AnfAlgo::CopyNodeAttr("keep_dims", node, arg_node);
     auto new_cnode = NewCNodeWithInfo({NewValueNode(prim::kPrimNeg), arg_node}, node);
@@ -835,7 +845,9 @@ void EliminateEmptyGraph(const FuncGraphPtr &func_graph) {
       auto node = cnode->cast<AnfNodePtr>();
       auto new_node = MatchIdentity(node);
       if (new_node != nullptr) {
-        mng->Replace(node, new_node);
+        if (!mng->Replace(node, new_node)) {
+          MS_LOG(EXCEPTION) << "Manager replace node failed in arithmetic simplify";
+        }
       }
     }
   }

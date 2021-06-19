@@ -25,15 +25,15 @@
 #include <unordered_set>
 #include "runtime/device/kernel_runtime.h"
 #include "runtime/context.h"
-#include "framework/ge_runtime/davinci_model.h"
+#include "runtime/device/ascend/ge_runtime/davinci_model.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "backend/session/session_basic.h"
 #include "runtime/device/ascend/dump/data_dumper.h"
 
-using ge::model_runner::TaskInfo;
 using std::unordered_map;
 using std::vector;
 namespace mindspore::device::ascend {
+using ge::model_runner::TaskInfo;
 class AscendKernelRuntime : public KernelRuntime {
  public:
   AscendKernelRuntime() = default;
@@ -59,6 +59,7 @@ class AscendKernelRuntime : public KernelRuntime {
   void PreInit() override;
   uint64_t GetAvailableMemMaxSize() const override;
   DeviceAddressType GetTargetDeviceAddressType() const override { return DeviceAddressType::kAscend; };
+  std::shared_ptr<DeviceEvent> CreateDeviceEvent() override;
   void *compute_stream() const override { return stream_; }
   void *communication_stream() const override { return communication_stream_; }
 
@@ -68,7 +69,6 @@ class AscendKernelRuntime : public KernelRuntime {
   bool KernelMemNotReuse(const AnfNodePtr &node) override;
 
   void KernelLaunchProfiling(const std::string &kernel_name) override;
-  void GenKernelEvents(const session::KernelGraph *graph) override;
 
  private:
   bool InitDevice();
@@ -76,7 +76,6 @@ class AscendKernelRuntime : public KernelRuntime {
   static bool HcclInit();
   static bool NeedDestroyHccl();
   static bool DestroyHccl();
-  static bool DestroySingleOpHccl();
   void SetCurrentContext();
 
   void ClearGraphModelMap();

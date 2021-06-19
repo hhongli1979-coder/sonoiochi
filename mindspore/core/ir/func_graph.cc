@@ -60,8 +60,9 @@ abstract::AbstractBasePtr FuncGraph::ToAbstract() {
 }
 
 AnfNodePtr FuncGraph::output() const {
+  constexpr size_t return_input_num = 2;
   // If return value is set, return should have two inputs.
-  if (return_ != nullptr && return_->inputs().size() == 2) {
+  if (return_ != nullptr && return_->inputs().size() == return_input_num) {
     return return_->input(1);
   } else {
     // If not set yet, return nullptr.
@@ -74,6 +75,7 @@ const std::vector<AnfNodePtr> FuncGraph::get_inputs() const {
   for (auto const &node : parameters_) {
     MS_EXCEPTION_IF_NULL(node);
     auto parameter = dyn_cast<Parameter>(node);
+    MS_EXCEPTION_IF_NULL(parameter);
     if (!parameter->has_default()) {
       input_params.push_back(parameter);
     }
@@ -114,6 +116,7 @@ ParameterPtr FuncGraph::AddWeightParameter(const std::string &name) {
 bool FuncGraph::has_flag(const std::string &key) {
   auto iter = attrs_.find(key);
   if (iter != attrs_.cend()) {
+    MS_EXCEPTION_IF_NULL(iter->second);
     if (iter->second->isa<BoolImm>()) {
       return GetValue<bool>(iter->second);
     }
@@ -176,7 +179,11 @@ void FuncGraph::DumpCNodeList() {
 }
 
 std::string FuncGraph::ToString() const {
-  return mindspore::label_manage::Label(const_cast<FuncGraph *>(this)->shared_from_base<FuncGraph>()->debug_info());
+  std::ostringstream buffer;
+  auto debug_info = const_cast<FuncGraph *>(this)->shared_from_base<FuncGraph>()->debug_info();
+  buffer << mindspore::label_manage::Label(debug_info);
+  buffer << "." << debug_info->get_id();
+  return buffer.str();
 }
 
 GraphDebugInfoPtr FuncGraph::debug_info() {
@@ -187,15 +194,15 @@ GraphDebugInfoPtr FuncGraph::debug_info() {
   return this->debug_info_;
 }
 
-const AnfNodeSet &FuncGraph::nodes() { return nodes_; }
+const AnfNodeSet &FuncGraph::nodes() const { return nodes_; }
 
 void FuncGraph::CopyNodes(const FuncGraphPtr &source) { nodes_ = source->nodes(); }
 
 void FuncGraph::ClearNodes() { nodes_.clear(); }
 
-void FuncGraph::AddNode(AnfNodePtr node) { nodes_.add(node); }
+void FuncGraph::AddNode(const AnfNodePtr &node) { nodes_.add(node); }
 
-void FuncGraph::DropNode(AnfNodePtr node) {
+void FuncGraph::DropNode(const AnfNodePtr &node) {
   nodes_.erase(node);
   auto graph = node->func_graph();
   // Remove the node from order list.
@@ -204,7 +211,7 @@ void FuncGraph::DropNode(AnfNodePtr node) {
   }
 }
 
-const AnfNodeCounterMap &FuncGraph::value_nodes() { return value_nodes_; }
+const AnfNodeCounterMap &FuncGraph::value_nodes() const { return value_nodes_; }
 
 void FuncGraph::CopyValueNodes(const FuncGraphPtr &source) {
   auto &others = source->value_nodes();
@@ -215,7 +222,7 @@ void FuncGraph::CopyValueNodes(const FuncGraphPtr &source) {
 
 void FuncGraph::ClearValueNodes() { value_nodes_.clear(); }
 
-void FuncGraph::AddValueNode(AnfNodePtr node, int count) {
+void FuncGraph::AddValueNode(const AnfNodePtr &node, int count) {
   if (value_nodes_.count(node) == 0) {
     value_nodes_[node] = count;
   } else {
@@ -223,7 +230,7 @@ void FuncGraph::AddValueNode(AnfNodePtr node, int count) {
   }
 }
 
-void FuncGraph::DropValueNode(AnfNodePtr node) {
+void FuncGraph::DropValueNode(const AnfNodePtr &node) {
   if (value_nodes_.count(node) != 0) {
     if (value_nodes_[node] == 1) {
       (void)value_nodes_.erase(node);
@@ -237,20 +244,22 @@ void FuncGraph::DropValueNode(AnfNodePtr node) {
   }
 }
 
-const AnfNodeCounterMap &FuncGraph::free_variables() { return free_variables_; }
+const AnfNodeCounterMap &FuncGraph::free_variables() const { return free_variables_; }
 
 void FuncGraph::CopyFreeVariables(const FuncGraphPtr &source) {
   auto &others = source->free_variables();
   for (auto it = others.begin(); it != others.end(); it++) {
-    if (it->first->func_graph().get() != this) {
-      (void)AddFreeVariable(it->first, it->second);
+    const auto &free_var = it->first;
+    MS_EXCEPTION_IF_NULL(free_var);
+    if (free_var->func_graph().get() != this) {
+      (void)AddFreeVariable(free_var, it->second);
     }
   }
 }
 
 void FuncGraph::ClearFreeVariables() { free_variables_.clear(); }
 
-bool FuncGraph::AddFreeVariable(AnfNodePtr node, int count) {
+bool FuncGraph::AddFreeVariable(const AnfNodePtr &node, int count) {
   if (free_variables_.count(node) == 0) {
     free_variables_[node] = count;
     return true;
@@ -260,7 +269,7 @@ bool FuncGraph::AddFreeVariable(AnfNodePtr node, int count) {
   }
 }
 
-bool FuncGraph::DropFreeVariable(AnfNodePtr node) {
+bool FuncGraph::DropFreeVariable(const AnfNodePtr &node) {
   if (free_variables_.count(node) != 0) {
     if (free_variables_[node] == 1) {
       (void)free_variables_.erase(node);
@@ -292,7 +301,6 @@ std::vector<AnfNodePtr> FuncGraph::free_variables_nodes() {
       nodes.push_back(utils::cast<AnfNodePtr>(key));
     }
   }
-
   return nodes;
 }
 
@@ -309,7 +317,7 @@ std::vector<FuncGraphPtr> FuncGraph::free_variables_func_graphs() {
   return func_graphs;
 }
 
-const FuncGraphCounterMap &FuncGraph::func_graphs_used() { return func_graphs_used_; }
+const FuncGraphCounterMap &FuncGraph::func_graphs_used() const { return func_graphs_used_; }
 
 void FuncGraph::CopyFuncGraphsUsed(const FuncGraphPtr &source) {
   auto &others = source->func_graphs_used();
@@ -321,7 +329,7 @@ void FuncGraph::CopyFuncGraphsUsed(const FuncGraphPtr &source) {
 
 void FuncGraph::ClearFuncGraphsUsed() { func_graphs_used_.clear(); }
 
-bool FuncGraph::AddFuncGraphUsed(FuncGraphPtr fg, int count) {
+bool FuncGraph::AddFuncGraphUsed(const FuncGraphPtr &fg, int count) {
   if (func_graphs_used_.count(fg) == 0) {
     func_graphs_used_[fg] = count;
     return true;
@@ -331,7 +339,7 @@ bool FuncGraph::AddFuncGraphUsed(FuncGraphPtr fg, int count) {
   }
 }
 
-bool FuncGraph::DropFuncGraphUsed(FuncGraphPtr fg) {
+bool FuncGraph::DropFuncGraphUsed(const FuncGraphPtr &fg) {
   if (func_graphs_used_.count(fg) != 0) {
     if (func_graphs_used_[fg] == 1) {
       (void)func_graphs_used_.erase(fg);
@@ -354,7 +362,7 @@ const FuncGraphSet &FuncGraph::func_graphs_used_total() {
   return used;
 }
 
-const CNodeIndexCounterMap &FuncGraph::func_graph_cnodes_index() { return func_graph_cnodes_index_; }
+const CNodeIndexCounterMap &FuncGraph::func_graph_cnodes_index() const { return func_graph_cnodes_index_; }
 
 void FuncGraph::CopyFuncGraphCNodesIndex(const FuncGraphPtr &source) {
   auto &others = source->func_graph_cnodes_index();
@@ -370,7 +378,7 @@ void FuncGraph::CopyFuncGraphCNodesIndex(const FuncGraphPtr &source) {
 
 void FuncGraph::ClearFuncGraphCNodesIndex() { func_graph_cnodes_index_.clear(); }
 
-void FuncGraph::AddFuncGraphCNodeIndex(CNodeIndexPairPtr pair, int count) {
+void FuncGraph::AddFuncGraphCNodeIndex(const CNodeIndexPairPtr &pair, int count) {
   if (func_graph_cnodes_index_.count(pair) == 0) {
     func_graph_cnodes_index_[pair] = count;
   } else {
@@ -378,7 +386,7 @@ void FuncGraph::AddFuncGraphCNodeIndex(CNodeIndexPairPtr pair, int count) {
   }
 }
 
-void FuncGraph::DropFuncGraphCNodeIndex(CNodeIndexPairPtr pair) {
+void FuncGraph::DropFuncGraphCNodeIndex(const CNodeIndexPairPtr &pair) {
   if (func_graph_cnodes_index_.count(pair) != 0) {
     if (func_graph_cnodes_index_[pair] == 1) {
       (void)func_graph_cnodes_index_.erase(pair);
@@ -392,9 +400,10 @@ void FuncGraph::DropFuncGraphCNodeIndex(CNodeIndexPairPtr pair) {
   }
 }
 
-const std::unordered_map<AnfNodePtr, int> &FuncGraph::j_value_nodes() { return j_value_nodes_; }
+const std::unordered_map<AnfNodePtr, int> &FuncGraph::j_value_nodes() const { return j_value_nodes_; }
 
 void FuncGraph::CopyJValueNodes(const FuncGraphPtr &source) {
+  MS_EXCEPTION_IF_NULL(source);
   auto &others = source->j_value_nodes();
   for (const auto &other : others) {
     AddJValueNode(other.first, other.second);
@@ -512,12 +521,14 @@ AnfNodePtr FuncGraph::GetVariableArgParameter() {
     return nullptr;
   }
 
+  // one vararg + kwarg so the min param num is 2;
+  constexpr size_t min_param_num = 2;
   if (has_kwarg_) {
-    if (parameters_.size() < hyper_param_count_ + 2) {
+    if (parameters_.size() < hyper_param_count_ + min_param_num) {
       MS_LOG(EXCEPTION) << "Length of parameters is " << parameters_.size() << ", hyper_param_count is "
                         << hyper_param_count_ << ", parameters is less than 2 + hyper_param_count";
     }
-    return parameters_[parameters_.size() - hyper_param_count_ - 2];
+    return parameters_[parameters_.size() - hyper_param_count_ - min_param_num];
   }
 
   if (parameters_.size() < hyper_param_count_ + 1) {
@@ -532,19 +543,25 @@ std::string FuncGraph::GetVariableArgName() {
     return "";
   }
 
+  // one vararg + kwarg so the min param num is 2;
+  constexpr size_t min_param_num = 2;
   if (has_kwarg_) {
-    if (parameters_.size() < hyper_param_count_ + 2) {
+    if (parameters_.size() < hyper_param_count_ + min_param_num) {
       MS_LOG(EXCEPTION) << "Length of parameters is " << parameters_.size() << ", hyper_param_count is "
                         << hyper_param_count_ << ", parameters is less than 2 + hyper_param_count";
     }
-    return parameters_[parameters_.size() - hyper_param_count_ - 2]->cast<ParameterPtr>()->name();
+    const auto &parameter = parameters_[parameters_.size() - hyper_param_count_ - min_param_num]->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(parameter);
+    return parameter->name();
   }
 
   if (parameters_.size() < hyper_param_count_ + 1) {
     MS_LOG(EXCEPTION) << "Length of parameters is " << parameters_.size() << ", hyper_param_count is "
                       << hyper_param_count_ << ", parameters is less than 1 + hyper_param_count";
   }
-  return parameters_[parameters_.size() - hyper_param_count_ - 1]->cast<ParameterPtr>()->name();
+  const auto &parameter = parameters_[parameters_.size() - hyper_param_count_ - 1]->cast<ParameterPtr>();
+  MS_EXCEPTION_IF_NULL(parameter);
+  return parameter->name();
 }
 
 AnfNodePtr FuncGraph::GetVariableKwargParameter() {
@@ -564,7 +581,9 @@ std::string FuncGraph::GetVariableKwargName() {
       MS_LOG(EXCEPTION) << "Length of parameters is " << parameters_.size() << ", hyper_param_count is "
                         << hyper_param_count_ << ", parameters is less than 1 + hyper_param_count";
     }
-    return parameters_[parameters_.size() - hyper_param_count_ - 1]->cast<ParameterPtr>()->name();
+    const auto &parameter = parameters_[parameters_.size() - hyper_param_count_ - 1]->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(parameter);
+    return parameter->name();
   }
   return "";
 }

@@ -123,7 +123,7 @@ class ControlGraphSupportNotEqual(Cell):
         return out, out2, out3
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -143,7 +143,7 @@ def test_ctrl_if_while_graph_support_not_equal_true():
     allclose_nparray(out3, out_me[2].asnumpy(), 0.0001, 0.0001)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -186,7 +186,7 @@ class ControlBprop(Cell):
         return x*2, y*3, z, input_data*5.1
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -237,7 +237,7 @@ class InlineBpropTwoInput1(Cell):
         return grads[0]*2, grads[1]*2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -315,7 +315,7 @@ class SideEffectMemoryCellAddnNet(Cell):
         return grad_out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -347,7 +347,7 @@ class SideEffectIOCellAddnNet(Cell):
         return grad_out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -379,7 +379,7 @@ class SideEffectReturnParameterNet(Cell):
         return grad_out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -462,7 +462,7 @@ class SideEffectPrintInHighOrdeAddnNet(Cell):
         return grad_out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -540,7 +540,7 @@ class SideEffectTwoAddnSwitchNet(Cell):
         return grad_out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -550,9 +550,12 @@ def test_side_effect_grad_two_addn_switch():
     inputs = Tensor([9.0], ms.float32)
     out1 = net.grad_mindspore_impl(inputs, grad_ys)
     net = SideEffectTwoAddnSwitchNet()
-    context.set_context(mode=context.PYNATIVE_MODE)
-    out2 = net.grad_mindspore_impl(inputs, grad_ys)
-    allclose_nparray(out1[0][0].asnumpy(), out2[0][0].asnumpy(), 0.001, 0.001)
+    try:
+        context.set_context(mode=context.PYNATIVE_MODE)
+        out2 = net.grad_mindspore_impl(inputs, grad_ys)
+        allclose_nparray(out1[0][0].asnumpy(), out2[0][0].asnumpy(), 0.001, 0.001)
+    finally:
+        context.set_context(mode=context.GRAPH_MODE)
 
 
 class SideEffectGradIfNet(Cell):
@@ -579,7 +582,7 @@ class SideEffectGradIfNet(Cell):
         return grad_out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -590,9 +593,12 @@ def test_side_effect_grad_if():
     inputs = Tensor([9.0], ms.float32)
     out1 = net.grad_mindspore_impl(inputs, grad_ys)
     net = SideEffectGradIfNet()
-    context.set_context(mode=context.PYNATIVE_MODE)
-    out2 = net.grad_mindspore_impl(inputs, grad_ys)
-    allclose_nparray(out1.asnumpy(), out2.asnumpy(), 0.001, 0.001)
+    try:
+        context.set_context(mode=context.PYNATIVE_MODE)
+        out2 = net.grad_mindspore_impl(inputs, grad_ys)
+        allclose_nparray(out1.asnumpy(), out2.asnumpy(), 0.001, 0.001)
+    finally:
+        context.set_context(mode=context.GRAPH_MODE)
 
 
 class OneInputBprop(Cell):
@@ -633,7 +639,7 @@ def test_highgrad_one_input_sec_grad():
     assert (dxdx.asnumpy() == np.array([5, 5]).astype(np.float32)).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -683,8 +689,11 @@ def test_side_effect_grad_control_flow_assign_depend_while_net():
     inputs2 = Tensor([6.0], ms.float32)
     inputs3 = Tensor([3.0], ms.float32)
     out1 = net.grad_mindspore_impl(inputs1, inputs2, inputs3, grad_ys)
-    context.set_context(mode=context.PYNATIVE_MODE)
-    net = SideEffectControlFlowAssignDependWhileNet()
-    out2 = net.grad_mindspore_impl(inputs1, inputs2, inputs3, grad_ys)
-    allclose_nparray(out1[0][0].asnumpy(), out2[0][0].asnumpy(), 0.001, 0.001)
-    allclose_nparray(out1[1][0].asnumpy(), out2[1][0].asnumpy(), 0.001, 0.001)
+    try:
+        context.set_context(mode=context.PYNATIVE_MODE)
+        net = SideEffectControlFlowAssignDependWhileNet()
+        out2 = net.grad_mindspore_impl(inputs1, inputs2, inputs3, grad_ys)
+        allclose_nparray(out1[0][0].asnumpy(), out2[0][0].asnumpy(), 0.001, 0.001)
+        allclose_nparray(out1[1][0].asnumpy(), out2[1][0].asnumpy(), 0.001, 0.001)
+    finally:
+        context.set_context(mode=context.GRAPH_MODE)

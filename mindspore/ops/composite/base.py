@@ -194,9 +194,9 @@ class GradOperation(GradOperation_):
         sens_param (bool): Whether to append sensitivity (gradient with respect to output) as input.
             If sens_param is False, a 'ones_like(outputs)' sensitivity will be attached automatically.
             Default: False.
-            If the sensor_param is True, a sensitivity (gradient with respect to output) needs to be transferred through
-            the location parameter or key-value pair parameter. If the value is transferred through the key-value pair
-            parameter, the key must be sens.
+            If the sensor_param is True, a sensitivity (gradient with respect to output) needs to be transferred
+            through the location parameter or key-value pair parameter. If the value is transferred through
+            the key-value pair parameter, the key must be sens.
 
     Returns:
         The higher-order function which takes a function as argument and returns gradient function for it.
@@ -316,6 +316,7 @@ class GradOperation(GradOperation_):
     """
 
     def __init__(self, get_all=False, get_by_list=False, sens_param=False):
+        """Initialize GradOperation."""
         if not isinstance(get_all, bool):
             raise TypeError(f'get_all should be bool, but got {type(get_all)}')
         if not isinstance(get_by_list, bool):
@@ -354,29 +355,30 @@ class GradOperation(GradOperation_):
                 fn(*args, **new_kwargs)
 
     def __call__(self, fn, weights=None):
+        if self.grad_fn is not None and self.fn == fn:
+            return self.grad_fn
         grad_ = GradOperation(self.get_all, self.get_by_list, self.sens_param)
-        if self.grad_fn is None or self.fn != fn:
-            if context.get_context("mode") == context.GRAPH_MODE:
-                if self.get_by_list:
-                    @ms_function(obj=fn)
-                    def after_grad(*args):
-                        return grad_(fn, weights)(*args)
-                else:
-                    @ms_function(obj=fn)
-                    def after_grad(*args):
-                        return grad_(fn)(*args)
+        if context.get_context("mode") == context.GRAPH_MODE:
+            if self.get_by_list:
+                @ms_function(obj=fn)
+                def after_grad(*args):
+                    return grad_(fn, weights)(*args)
             else:
-                @_wrap_func
-                def after_grad(*args, **kwargs):
-                    if _pynative_exec.check_graph(fn, *args, **kwargs):
-                        print("Another grad step is running")
-                    self._pynative_forward_run(args, kwargs, fn)
-                    _pynative_exec.grad(grad_, fn, weights, *args, **kwargs)
-                    out = _pynative_exec(fn, *args, **kwargs)
-                    _pynative_exec.clear_grad(fn, *args, **kwargs)
-                    return out
-            self.grad_fn = after_grad
-            self.fn = fn
+                @ms_function(obj=fn)
+                def after_grad(*args):
+                    return grad_(fn)(*args)
+        else:
+            @_wrap_func
+            def after_grad(*args, **kwargs):
+                if _pynative_exec.check_graph(fn, *args, **kwargs):
+                    print("Another grad step is running")
+                self._pynative_forward_run(args, kwargs, fn)
+                _pynative_exec.grad(grad_, fn, weights, *args, **kwargs)
+                out = _pynative_exec(fn, *args, **kwargs)
+                _pynative_exec.clear_grad(fn, *args, **kwargs)
+                return out
+        self.grad_fn = after_grad
+        self.fn = fn
         return self.grad_fn
 
 
@@ -424,6 +426,7 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
     """
 
     def __init__(self, name, read_value=False):
+        """Initialize MultitypeFuncGraph."""
         MultitypeFuncGraph_.__init__(self, name)
         self.entries = list()
         if read_value:
@@ -482,10 +485,10 @@ class HyperMap(HyperMap_):
             the operations should be put in the first input of the instance.
 
     Inputs:
-        - **args** (Tuple[sequence]) - If `ops` is `None`, all the inputs should be sequences with the same length.
+        - **args** (Tuple[sequence]) - If `ops` is not `None`, all the inputs should be sequences with the same length.
           And each row of the sequences will be the inputs of the operation.
 
-          If `ops` is not `None`, the first input is the operation, and the others are inputs.
+          If `ops` is `None`, the first input is the operation, and the others are inputs.
 
     Outputs:
         Sequence or nested sequence, the sequence of output after applying the function.
@@ -522,6 +525,7 @@ class HyperMap(HyperMap_):
     """
 
     def __init__(self, ops=None):
+        """Initialize HyperMap."""
         self.ops = ops
         if ops:
             HyperMap_.__init__(self, ops)
@@ -557,7 +561,7 @@ class Map(Map_):
           and each row of the sequences. e.g. If args length is 2, and for `i` in length of each sequence
           `(args[0][i], args[1][i])` will be the input of the operation.
 
-          If `ops` is not `None`, the first input is the operation, and the other is inputs.
+          If `ops` is `None`, the first input is the operation, and the other is inputs.
 
     Outputs:
         Sequence, the sequence of output after applying the function. e.g. `operation(args[0][i], args[1][i])`.
@@ -585,6 +589,7 @@ class Map(Map_):
     """
 
     def __init__(self, ops=None):
+        """Initialize Map."""
         self.ops = ops
         if ops:
             Map_.__init__(self, ops)
@@ -609,6 +614,7 @@ class _ListAppend(ListAppend_):
     """
 
     def __init__(self, name):
+        """Initialize _ListAppend."""
         ListAppend_.__init__(self, name)
 
     def __call__(self, *args):
@@ -627,6 +633,7 @@ class _Tail(Tail_):
     """
 
     def __init__(self, name):
+        """Initialize _Tail."""
         Tail_.__init__(self, name)
 
     def __call__(self, *args):
@@ -640,6 +647,7 @@ class _ZipOperation(ZipOperation_):
     """Generates a tuple of zip iterations for inputs."""
 
     def __init__(self, name):
+        """Initialize _ZipOperation."""
         ZipOperation_.__init__(self, name)
 
     def __call__(self, *args):

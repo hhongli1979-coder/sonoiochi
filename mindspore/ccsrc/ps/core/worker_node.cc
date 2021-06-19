@@ -21,45 +21,74 @@ namespace mindspore {
 namespace ps {
 namespace core {
 bool WorkerNode::Start(const uint32_t &timeout) {
-  MS_LOG(INFO) << "Starting worker node!";
+  MS_LOG(INFO) << "[Worker start]: 1. Begin to start worker node!";
   Initialize();
   Register(client_to_scheduler_);
+  MS_LOG(INFO) << "[Worker start]: 4. The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
+               << " the node id:" << node_info_.node_id_ << " successfully registered to the scheduler!";
+
   StartHeartbeatTimer(client_to_scheduler_);
+  MS_LOG(INFO) << "[Worker start]: 5. Worker start heartbeat timer!";
 
   if (!WaitForStart(timeout)) {
     MS_LOG(ERROR) << "Start Worker node timeout!";
     return false;
   }
-  MS_LOG(INFO) << "The node is ready to fetch servers!";
 
-  // If the cluster is ready to use, then Get the address of all the servers
-  if (!is_timeout_.load()) {
-    FetchServers(client_to_scheduler_);
-    MS_LOG(INFO) << "Worker node get all the servers address successful!";
-  }
   MsException::Instance().CheckException();
-  MS_LOG(INFO) << "The Worker node has successfully started.";
+  MS_LOG(INFO) << "[Worker start]: 6. Successfully start worker node!";
   return true;
 }
 
 void WorkerNode::Initialize() {
   is_already_stopped_ = false;
-  node_info_.node_id_ = CommUtil::GenerateUUID();
-  node_info_.node_role_ = NodeRole::WORKER;
-  MS_LOG(INFO) << "The node role is:" << CommUtil::NodeRoleToString(node_info_.node_role_)
-               << ", the node id is:" << node_info_.node_id_;
+  config_ = std::make_unique<FileConfiguration>(PSContext::instance()->config_file_path());
+  if (!config_->Initialize()) {
+    MS_LOG(INFO) << "The config file is empty, then init node by context.";
+    InitNodeNum();
+  } else {
+    if (!Recover()) {
+      MS_LOG(WARNING) << "Recover the worker node is failed.";
+    }
+  }
+  InitServerHandler();
+  CreateTcpServer();
+  InitNodeInfo(NodeRole::WORKER);
+
+  MS_LOG(INFO) << "[Worker start]: 2. Worker node create tcp server successful!";
+
   InitCommandHandler();
   if (!InitClientToScheduler()) {
-    MS_LOG(EXCEPTION) << "Worker node init client timeout!";
+    MS_LOG(EXCEPTION) << "Worker node connect to scheduler timeout!";
   }
-  MS_LOG(INFO) << "Worker node init client successful!";
+  MS_LOG(INFO) << "[Worker start]: 3. Worker node crete tcp client to scheduler successful!";
+}
+
+void WorkerNode::CreateTcpServer() {
+  std::string interface;
+  std::string server_ip;
+  CommUtil::GetAvailableInterfaceAndIP(&interface, &server_ip);
+  server_ = std::make_shared<TcpServer>(server_ip, 0);
+  server_->SetMessageCallback([&](std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta,
+                                  const Protos &protos, const void *data, size_t size) {
+    if (server_handler_.count(meta->cmd()) == 0) {
+      MS_LOG(EXCEPTION) << "The cmd:" << meta->cmd() << " is not supported!";
+    }
+    const auto &handler_ptr = server_handler_[meta->cmd()];
+    (this->*handler_ptr)(conn, meta, protos, data, size);
+  });
+  server_->Init();
+  server_thread_ = std::make_unique<std::thread>([&]() {
+    MS_LOG(INFO) << "The worker node start a tcp server!";
+    server_->Start();
+  });
+  server_thread_->detach();
 }
 
 bool WorkerNode::Stop() {
   if (!is_already_stopped_.load()) {
     MS_LOG(INFO) << "Stop worker node!";
     is_ready_ = true;
-    is_timeout_ = true;
     is_finish_ = true;
     client_to_scheduler_->Stop();
     if (!connected_nodes_.empty()) {
@@ -67,6 +96,7 @@ bool WorkerNode::Stop() {
         connected_node.second->Stop();
       }
     }
+    server_->Stop();
     is_already_stopped_ = true;
   }
   return true;
@@ -77,9 +107,16 @@ bool WorkerNode::Finish(const uint32_t &timeout) {
     MS_LOG(INFO) << "Worker node already finish!";
     return true;
   }
-  MS_LOG(INFO) << "Finish worker node!";
+  MS_LOG(INFO) << "[Worker finish]: 1. Begin to finish worker node!";
   is_already_finished_ = true;
-  return Disconnect(client_to_scheduler_, timeout);
+  bool res = Disconnect(client_to_scheduler_, timeout);
+  if (res) {
+    MS_LOG(INFO) << "[Worker finish]: 2. Successfully finish worker node!";
+  } else {
+    MS_LOG(WARNING) << "[Worker finish]: 2. finish worker node timeout!";
+  }
+
+  return res;
 }
 }  // namespace core
 }  // namespace ps

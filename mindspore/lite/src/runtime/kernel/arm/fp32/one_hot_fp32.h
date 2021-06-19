@@ -17,14 +17,14 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ONE_HOT_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 
 namespace mindspore::kernel {
-class OneHotCPUKernel : public LiteKernel {
+class OneHotCPUKernel : public InnerKernel {
  public:
   OneHotCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                   const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx) {}
+      : InnerKernel(parameter, inputs, outputs, ctx) {}
 
   ~OneHotCPUKernel() override = default;
 
@@ -37,10 +37,10 @@ class OneHotCPUKernel : public LiteKernel {
   int GetParams();
 
  private:
-  int thread_num_;
-  int axis_;
-  int outer_size_;
-  int inner_size_;
+  int thread_num_ = 1;
+  int axis_ = 0;
+  int outer_size_ = 0;
+  int inner_size_ = 0;
 };
 }  // namespace mindspore::kernel
 

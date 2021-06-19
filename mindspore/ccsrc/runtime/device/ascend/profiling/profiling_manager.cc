@@ -15,7 +15,7 @@
  */
 
 #include "runtime/device/ascend/profiling/profiling_manager.h"
-#include <stdlib.h>
+#include <cstdlib>
 #include <vector>
 #include "securec/include/securec.h"
 #include "./prof_mgr_core.h"
@@ -26,9 +26,10 @@
 #include "runtime/base.h"
 #include "toolchain/prof_acl_api.h"
 #include "runtime/device/ascend/profiling/profiling_callback_register.h"
+#include <nlohmann/json.hpp>
 
 namespace {
-constexpr uint32_t kProfilingDeviceNum = 1;
+constexpr int32_t kProfilingDeviceNum = 1;
 constexpr auto kRtSetDeviceRegName = "profiling";
 constexpr Status PROF_SUCCESS = 0;
 constexpr Status PROF_FAILED = 0xFFFFFFFF;
@@ -38,15 +39,16 @@ namespace mindspore {
 namespace device {
 namespace ascend {
 ProfilingManager &ProfilingManager::GetInstance() {
-  static ProfilingManager inst;
+  static ProfilingManager inst{};
   return inst;
 }
 
 ProfilingManager::ProfilingManager() : device_id_(0), prof_cb_({0}), hccl_enabled_bef_profiling_enabled_(false) {}
 
 uint64_t ProfilingManager::GetJobId() const {
+  constexpr int kDecimal = 10;
   const char *job_id = std::getenv("JOB_ID");
-  return ((job_id != nullptr) ? std::strtoul(job_id, nullptr, 10) : 0);
+  return ((job_id != nullptr) ? std::strtoul(job_id, nullptr, kDecimal) : 0);
 }
 
 bool ProfilingManager::ReportProfilingData(const map<uint32_t, string> &op_taskId_map) const {
@@ -92,9 +94,8 @@ Status ProfilingManager::PluginInit() const {
     MS_LOG(ERROR) << "MsprofReporterCallback callback is nullptr.";
     return PROF_FAILED;
   }
-  return prof_cb_.msprofReporterCallback(static_cast<uint32_t>(MsprofReporterModuleId::MSPROF_MODULE_FRAMEWORK),
-                                         static_cast<uint32_t>(MsprofReporterCallbackType::MSPROF_REPORTER_INIT),
-                                         nullptr, 0);
+  return prof_cb_.msprofReporterCallback(IntToUint(MsprofReporterModuleId::MSPROF_MODULE_FRAMEWORK),
+                                         IntToUint(MsprofReporterCallbackType::MSPROF_REPORTER_INIT), nullptr, 0);
 }
 
 void ProfilingManager::PluginUnInit() const {
@@ -124,8 +125,19 @@ Status ProfilingManager::GetProfConf(const NotNull<MsprofGeOptions *> prof) {
   }
 
   const string prof_options_str = context->get_param<std::string>(MS_CTX_PROFILING_OPTIONS);
+  const nlohmann::json options_all = nlohmann::json::parse(prof_options_str);
+  nlohmann::json options_for_cann;
+  options_for_cann["output"] = options_all["output"];
+  options_for_cann["fp_point"] = options_all["fp_point"];
+  options_for_cann["bp_point"] = options_all["bp_point"];
+  options_for_cann["training_trace"] = options_all["training_trace"];
+  options_for_cann["task_trace"] = options_all["task_trace"];
+  options_for_cann["aic_metrics"] = options_all["aic_metrics"];
+  options_for_cann["aicpu"] = options_all["aicpu"];
 
-  if (memcpy_s(prof->options, MSPROF_OPTIONS_DEF_LEN_MAX, prof_options_str.c_str(), prof_options_str.size()) != EOK) {
+  const string options_for_cann_str = options_for_cann.dump();
+  if (memcpy_s(prof->options, MSPROF_OPTIONS_DEF_LEN_MAX, options_for_cann_str.c_str(), options_for_cann_str.size()) !=
+      EOK) {
     MS_LOG(ERROR) << "Copy profiling_options failed";
     return PROF_FAILED;
   }
@@ -179,7 +191,7 @@ bool ProfilingManager::ProfStartUp(const NotNull<MsprofGeOptions *> prof_conf) c
   int32_t cb_ret =
     prof_cb_.msprofCtrlCallback(static_cast<uint32_t>(MsprofCtrlCallbackType::MSPROF_CTRL_INIT_GE_OPTIONS),
                                 static_cast<void *>(prof_conf.get()), sizeof(MsprofGeOptions));
-  if (cb_ret != PROF_SUCCESS) {
+  if (cb_ret != UintToInt(PROF_SUCCESS)) {
     MS_LOG(ERROR) << "Call msprofCtrlCallback failed, ret: " << cb_ret;
     return false;
   }
@@ -202,7 +214,7 @@ bool ProfilingManager::StopProfiling() {
   uint32_t device_ids[kProfilingDeviceNum] = {GetCurrentDeviceId()};
 
   auto rt_ret = rtProfilerStop(module, kProfilingDeviceNum, device_ids);
-  if (rt_ret != RT_ERROR_NONE) {
+  if (rt_ret != UintToInt(RT_ERROR_NONE)) {
     MS_LOG(ERROR) << "Call rtProfilerStop failed";
     return false;
   }
@@ -227,8 +239,8 @@ Status ProfilingManager::CallMsprofReport(const NotNull<ReporterData *> reporter
     MS_LOG(ERROR) << "MsprofReporterCallback callback is nullptr.";
     return PROF_FAILED;
   }
-  return prof_cb_.msprofReporterCallback(static_cast<uint32_t>(MsprofReporterModuleId::MSPROF_MODULE_FRAMEWORK),
-                                         static_cast<uint32_t>(MsprofReporterCallbackType::MSPROF_REPORTER_REPORT),
+  return prof_cb_.msprofReporterCallback(IntToUint(MsprofReporterModuleId::MSPROF_MODULE_FRAMEWORK),
+                                         IntToUint(MsprofReporterCallbackType::MSPROF_REPORTER_REPORT),
                                          static_cast<void *>(reporter_data.get()), sizeof(ReporterData));
 }
 
@@ -254,10 +266,10 @@ Status RegProfSetDeviceCallback(MsprofSetDeviceCallback func) {
   ProfilingManager::GetInstance().SetMsprofSetDeviceCallback(func);
   // Pass MsprofSetDeviceCallback to runtime
   MS_LOG(INFO) << "GE pass setdevice callback to runtime.";
-  Status rt_ret = rtRegDeviceStateCallback(kRtSetDeviceRegName, static_cast<rtDeviceStateCallback>(func));
-  if (rt_ret != PROF_SUCCESS) {
+  rtError_t rt_ret = rtRegDeviceStateCallback(kRtSetDeviceRegName, static_cast<rtDeviceStateCallback>(func));
+  if (rt_ret != UintToInt(PROF_SUCCESS)) {
     MS_LOG(WARNING) << "Pass MsprofSetDeviceCallback to runtime failed.";
-    return rt_ret;
+    return IntToUint(rt_ret);
   }
   return PROF_SUCCESS;
 }
@@ -273,17 +285,17 @@ Status RegProfReporterCallback(MsprofReporterCallback func) {
     MS_LOG(INFO) << "GE register Msprof reporter callback.";
     ProfilingManager::GetInstance().SetMsprofReporterCallback(func);
     // Pass MsprofReporterCallback to runtime
-    Status rt_ret = rtSetMsprofReporterCallback(func);
-    if (rt_ret != PROF_SUCCESS) {
+    rtError_t rt_ret = rtSetMsprofReporterCallback(func);
+    if (rt_ret != UintToInt(PROF_SUCCESS)) {
       MS_LOG(WARNING) << "Pass MsprofReporterCallback to runtime failed, ret: " << rt_ret;
-      return rt_ret;
+      return IntToUint(rt_ret);
     }
     // Pass MsprofReporterCallback to hccl
   }
   return PROF_SUCCESS;
 }
 
-Status ProfCommandHandle(ProfCommandHandleType type, void *data, uint32_t len) {
+Status ProfCommandHandle(ProfCommandHandleType type, void *, uint32_t) {
   MS_LOG(INFO) << "ProfCommandHandle start, type:" << type;
   if (type == kProfCommandhandleInit) {
     auto cb_ret = ProfilingManager::GetInstance().PluginInit();
@@ -304,7 +316,7 @@ Status ProfCommandHandle(ProfCommandHandleType type, void *data, uint32_t len) {
   return PROF_SUCCESS;
 }
 
-bool DoRegiste() {
+bool DoRegiste() noexcept {
   MS_LOG(INFO) << "VM profiling register start";
   return VMCallbackRegister::GetInstance().Register(RegProfCtrlCallback, RegProfSetDeviceCallback,
                                                     RegProfReporterCallback, ProfCommandHandle);

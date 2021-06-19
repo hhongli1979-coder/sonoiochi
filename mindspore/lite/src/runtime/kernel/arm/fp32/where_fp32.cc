@@ -20,10 +20,9 @@
 #include "nnacl/fp32/where_fp32.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 #include "nnacl/common_func.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -39,7 +38,7 @@ int WhereCPUKernel::Init() {
 
 int WhereCPUKernel::PreProcess() {
   if (in_tensors_.size() == kTripleNum) {
-    return LiteKernel::PreProcess();
+    return InnerKernel::PreProcess();
   } else {
     return RET_OK;
   }
@@ -55,7 +54,7 @@ int WhereCPUKernel::DoExcute(int task_id) {
   return RET_OK;
 }
 
-int WhereRun(void *cdata, int task_id) {
+int WhereRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto wheredata = reinterpret_cast<WhereCPUKernel *>(cdata);
   auto ret = wheredata->DoExcute(task_id);
   if (ret != RET_OK) {
@@ -132,8 +131,7 @@ int WhereCPUKernel::RunWithTripleInputs() {
     MS_LOG(ERROR) << "Error, inputs' length are zero !!!";
     return RET_ERROR;
   }
-  auto ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, WhereRun, this,
-                            where_param_->thread_num_);
+  auto ret = ParallelLaunch(this->context_, WhereRun, this, where_param_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "WhereDwRun error: error_code[" << ret << "]";
     return RET_ERROR;

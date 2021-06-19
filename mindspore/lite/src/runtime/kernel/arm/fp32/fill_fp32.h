@@ -17,18 +17,18 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_FILL_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "include/context.h"
 #include "nnacl/base/fill_base.h"
 
 using mindspore::lite::InnerContext;
 
 namespace mindspore::kernel {
-class FillCPUKernel : public LiteKernel {
+class FillCPUKernel : public InnerKernel {
  public:
   FillCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                 const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx), thread_count_(ctx->thread_num_) {}
+      : InnerKernel(parameter, inputs, outputs, ctx), thread_count_(ctx->thread_num_) {}
   ~FillCPUKernel() override = default;
 
   int Init() override;
@@ -39,12 +39,12 @@ class FillCPUKernel : public LiteKernel {
  private:
   int thread_sz_count_ = 0;
   int thread_sz_stride_ = 0;
-  int data_size_;
-  float src_data_;
-  float *out_ptr_;
-  int int32_src_data_;
-  int *int32_out_ptr_;
-  int thread_count_;
+  int data_size_ = 0;
+  float src_data_ = 0.0f;
+  float *out_ptr_ = nullptr;
+  int int32_src_data_ = 0;
+  int *int32_out_ptr_ = nullptr;
+  int thread_count_ = 1;
 };
 }  // namespace mindspore::kernel
 

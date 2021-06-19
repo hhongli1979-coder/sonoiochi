@@ -16,14 +16,11 @@
 
 #include "src/runtime/kernel/opencl/kernel/softmax.h"
 #include <string>
-#include <set>
 #include "include/errorcode.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/opencl/utils.h"
 #include "nnacl/softmax_parameter.h"
-#ifndef PROGRAM_WITH_IL
 #include "src/runtime/kernel/opencl/cl/softmax.cl.inc"
-#endif
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
@@ -32,7 +29,6 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Softmax;
 
 namespace mindspore::kernel {
-
 std::vector<float> SoftmaxOpenCLKernel::GetMaskForLastChannel(int channels) {
   std::vector<float> mask{0.0f, 0.0f, 0.0f, 0.0f};
   const int reminder = channels % 4 == 0 ? 4 : channels % 4;
@@ -43,21 +39,21 @@ std::vector<float> SoftmaxOpenCLKernel::GetMaskForLastChannel(int channels) {
 }
 
 int SoftmaxOpenCLKernel::CheckSpecs() {
-  if (in_tensors_.size() != 1 || out_tensors_.size() != 1) {
+  if (in_tensors_.size() != INPUT_TENSOR_SIZE_1 || out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
     MS_LOG(ERROR) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
     return RET_ERROR;
   }
   SoftmaxParameter *parameter = reinterpret_cast<SoftmaxParameter *>(op_parameter_);
   axis_ = parameter->axis_;
   auto in_shape = in_tensors_[0]->shape();
-  if (in_shape.size() > 4) {
+  if (in_shape.size() > DIMENSION_4D) {
     MS_LOG(ERROR) << "Init Softmax kernel failed: Unsupported shape size: " << in_shape.size();
     return RET_ERROR;
   }
   if (axis_ < 0) {
     axis_ = in_shape.size() + axis_;
   }
-  axis_ += 4 - in_shape.size();
+  axis_ += DIMENSION_4D - in_shape.size();
   if (axis_ != 1 && axis_ != 2 && axis_ != 3) {
     MS_LOG(ERROR) << "Init Softmax kernel failed: softmax axis should be H W or C";
     return RET_ERROR;
@@ -79,21 +75,24 @@ int SoftmaxOpenCLKernel::Prepare() {
     kernel_name += "Axis" + std::to_string(axis_);
   }
   kernel_name += "_NHWC4";
-#ifdef PROGRAM_WITH_IL
-  kernel_ = ocl_runtime->GetKernelFromBinary(kernel_name);
-#else
   std::string program_name = "Softmax";
-  ocl_runtime_->LoadSource(program_name, source);
+  if (!ocl_runtime_->LoadSource(program_name, source)) {
+    MS_LOG(ERROR) << "Load source failed.";
+    return RET_ERROR;
+  }
   std::vector<std::string> build_options_ext;
-  if (desc_.data_type == kNumberTypeFloat32) {
+  if (this->registry_data_type_ == kNumberTypeFloat32) {
     build_options_ext = {
       " -DOUT_FLT4=convert_float4 -DWRITE_IMAGEOUT=write_imagef -DWRITE_IMAGE=write_imagef -DREAD_IMAGE=read_imagef "};
-  } else if (desc_.data_type == kNumberTypeFloat16) {
+  } else if (this->registry_data_type_ == kNumberTypeFloat16) {
     build_options_ext = {
       " -DOUT_FLT4=convert_half4 -DWRITE_IMAGEOUT=write_imageh -DWRITE_IMAGE=write_imageh -DREAD_IMAGE=read_imageh "};
   }
-  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
-#endif
+  auto ret = ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Build kernel failed.";
+    return ret;
+  }
   SetConstArgs();
   SetGlobalLocal();
   MS_LOG(DEBUG) << kernel_name << " Init Done!";

@@ -21,7 +21,6 @@
 #include "coder/log.h"
 
 namespace mindspore::lite::micro::nnacl {
-
 namespace {
 std::string wrap_void(const std::string &a) { return "(void *)(" + a + ")"; }
 std::string wrap_uint8(const std::string &a) { return "(uint8_t *)(" + a + ")"; }
@@ -93,7 +92,11 @@ int ArithmeticFP32Coder::ReSize(CoderContext *const context) {
   CalcMultiplesAndStrides(arithmetic_parameter_);
   if (arithmetic_parameter_->broadcasting_) {
     outside_ = 1;
-    for (auto i = arithmetic_parameter_->ndim_ - 1; i >= 0; --i) {
+    int resize_n_index = static_cast<int>(arithmetic_parameter_->ndim_) - 1;
+    if (resize_n_index < 0) {
+      return RET_ERROR;
+    }
+    for (auto i = resize_n_index; i >= 0; --i) {
       if (arithmetic_parameter_->in_shape0_[i] != arithmetic_parameter_->in_shape1_[i]) {
         break_pos_ = i;
         break;
@@ -366,7 +369,6 @@ int ArithmeticFP32Coder::BatchScalarCalc(int task_id, CoderContext *const contex
   int out_offset = out_stride * start_batch;
 
   arithmetic_wrapper_info_ = {offset0, stride0, offset1, stride1, out_offset, out_stride, arithmetic_func_type_};
-
   code->CodeStruct("arithmetic_wrapper_info", arithmetic_wrapper_info_);
   code->CodeStruct("arithmetic_parameter", *arithmetic_parameter_);
   code->CodeFunction("BatchScalarCalc", wrap_uint8(input0_ptr_str_), wrap_uint8(input1_ptr_str_),
@@ -515,5 +517,4 @@ REG_OPERATOR_CODER(kAllTargets, kNumberTypeFloat32, PrimitiveType_Greater, CPUOp
 REG_OPERATOR_CODER(kAllTargets, kNumberTypeFloat32, PrimitiveType_GreaterEqual, CPUOpCoderCreator<ArithmeticFP32Coder>)
 
 REG_OPERATOR_CODER(kAllTargets, kNumberTypeFloat32, PrimitiveType_Eltwise, CPUOpCoderCreator<ArithmeticFP32Coder>)
-
 }  // namespace mindspore::lite::micro::nnacl

@@ -70,7 +70,7 @@ void GatherDGradCPUKernel<I, T>::InitKernel(const CNodePtr &kernel_node) {
 
 template <typename I, typename T>
 bool GatherDGradCPUKernel<I, T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                        const std::vector<kernel::AddressPtr> & /*workspace*/,
+                                        const std::vector<kernel::AddressPtr> &,
                                         const std::vector<kernel::AddressPtr> &outputs) {
   size_t input_size = get_element_num(input_shape_) * sizeof(T);
   size_t index_size = get_element_num(index_shape_) * sizeof(I);
@@ -109,7 +109,9 @@ bool GatherDGradCPUKernel<I, T>::Launch(const std::vector<kernel::AddressPtr> &i
     }
   }
   auto out_size = get_element_num(output_shape_);
-  memset_s(out, out_size * sizeof(T), 0x00, out_size * sizeof(T));
+  if (memset_s(out, out_size * sizeof(T), 0x00, out_size * sizeof(T)) != EOK) {
+    MS_LOG(EXCEPTION) << "Memset Failed!";
+  }
 
   // out_cargo_size
   std::vector<size_t> out_cargo_size = std::vector<size_t>(output_shape_.size(), 1);

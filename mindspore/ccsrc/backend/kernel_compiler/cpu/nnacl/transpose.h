@@ -19,22 +19,24 @@
 
 #include "nnacl/op_base.h"
 
-#define MAX_TRANSPOSE_DIM_SIZE 6
+// MAX_TRANSPOSE_SERIAL_SIZE = 64 * 3 * 512 * 512
+#define MAX_TRANSPOSE_SERIAL_SIZE 50331648
+#define MAX_TRANSPOSE_DIM_SIZE 20
 
 typedef struct TransposeParameter {
   // primitive parameter
   OpParameter op_parameter_;
-  int perm_[MAX_SHAPE_SIZE];
+  int perm_[MAX_TRANSPOSE_DIM_SIZE];
   size_t perm_size_;
   bool conjugate_;
 
   // shape correlative
-  int strides_[MAX_SHAPE_SIZE];
-  int out_strides_[MAX_SHAPE_SIZE];
+  int strides_[MAX_TRANSPOSE_DIM_SIZE];
+  int out_strides_[MAX_TRANSPOSE_DIM_SIZE];
 
   // other parameter
   int num_axes_;
-  int data_size_;
+  int data_num_;
 } TransposeParameter;
 
 #endif  // MINDSPORE_NNACL_TRANSPOSE_H_

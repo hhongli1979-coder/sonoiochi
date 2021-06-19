@@ -26,6 +26,7 @@
 using mindspore::schema::PrimitiveType_AddFusion;
 
 namespace mindspore::lite::micro::nnacl {
+constexpr int kLeftShift = 20;
 
 int AddInt8Coder::Prepare(CoderContext *const context) {
   input0 = input_tensors().at(0);
@@ -49,7 +50,7 @@ int AddInt8Coder::Init() {
   const double in1_scale = input1->quant_params().front().scale;
   const double out_scale = output_tensor_->quant_params().front().scale;
 
-  para_.left_shift_ = 20;
+  para_.left_shift_ = kLeftShift;
   const double twice_max_input_scale = 2 * std::max(in0_scale, in1_scale);
   const double in0_multiplier = in0_scale / twice_max_input_scale;
   const double in1_multiplier = in1_scale / twice_max_input_scale;
@@ -155,15 +156,15 @@ int AddInt8Coder::DoCode(CoderContext *const context) {
                       support_opt_add_, input0, input1, output_tensor_);
   if (support_parallel_) {
     if (arith_para_->broadcasting_) {
-      code.CodeFunction(kParallelLaunch, gThreadPool, "AddBroadcastInt8Run", kRunArgsAddr, gThreadNum);
+      code.CodeFunction(kParallelLaunch, "AddBroadcastInt8Run", kRunArgsAddr, gThreadNum);
     } else {
-      code.CodeFunction(kParallelLaunch, gThreadPool, "AddInt8Run", kRunArgsAddr, gThreadNum);
+      code.CodeFunction(kParallelLaunch, "AddInt8Run", kRunArgsAddr, gThreadNum);
     }
   } else {
     if (arith_para_->broadcasting_) {
-      code.CodeFunction("AddBroadcastInt8Run", kRunArgsAddr, kDefaultTaskId);
+      code.CodeFunction("AddBroadcastInt8Run", kRunArgsAddr, kDefaultTaskId, kLhsScale, kRhsScale);
     } else {
-      code.CodeFunction("AddInt8Run", kRunArgsAddr, kDefaultTaskId);
+      code.CodeFunction("AddInt8Run", kRunArgsAddr, kDefaultTaskId, kLhsScale, kRhsScale);
     }
   }
   context->AppendCode(code.str());

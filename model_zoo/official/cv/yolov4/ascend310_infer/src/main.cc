@@ -28,8 +28,8 @@
 #include "include/api/model.h"
 #include "include/api/serialization.h"
 #include "include/api/context.h"
-#include "include/minddata/dataset/include/execute.h"
-#include "include/minddata/dataset/include/vision_ascend.h"
+#include "include/dataset/execute.h"
+#include "include/dataset/vision_ascend.h"
 #include "../inc/utils.h"
 #include "include/api/types.h"
 
@@ -69,7 +69,6 @@ int main(int argc, char **argv) {
   mindspore::Graph graph;
   Serialization::Load(FLAGS_mindir_path, ModelType::kMindIR, &graph);
 
-
   if (!FLAGS_precision_mode.empty()) {
     ascend310->SetPrecisionMode(FLAGS_precision_mode);
   }
@@ -83,7 +82,7 @@ int main(int argc, char **argv) {
   Model model;
   Status ret = model.Build(GraphCell(graph), context);
   if (ret != kSuccess) {
-    std::cout << "EEEEEEEERROR Build failed." << std::endl;
+    std::cout << "ERROR Build failed." << std::endl;
     return 1;
   }
 
@@ -112,13 +111,10 @@ int main(int argc, char **argv) {
       std::cout << "preprocess " << all_files[i] << " failed." << std::endl;
       return 1;
     }
-    std::vector<float> input_shape = {608, 608};
 
     inputs.clear();
     inputs.emplace_back(model_inputs[0].Name(), model_inputs[0].DataType(), model_inputs[0].Shape(),
         img.Data().get(), img.DataSize());
-    inputs.emplace_back(model_inputs[1].Name(), model_inputs[1].DataType(), model_inputs[1].Shape(),
-        input_shape.data(), input_shape.size() * sizeof(float));
 
     gettimeofday(&start, NULL);
     ret = model.Predict(inputs, &outputs);

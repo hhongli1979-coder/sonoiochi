@@ -15,7 +15,7 @@
  */
 #include "minddata/dataset/engine/datasetops/cache_lookup_op.h"
 #include "minddata/dataset/core/config_manager.h"
-#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/core/global_context.h"
 #include "minddata/dataset/engine/execution_tree.h"
 #ifndef ENABLE_ANDROID
@@ -108,7 +108,7 @@ Status CacheLookupOp::GetNextSample(TensorRow *out) {
     std::shared_ptr<Tensor> sample_ts;
     RETURN_IF_NOT_OK(CreateSamplerTensor(&sample_ts, cache_miss.size()));
     auto idPtr = sample_ts->begin<int64_t>();
-    for (auto i = 0; i < cache_miss.size(); ++i) {
+    for (size_t i = 0; i < cache_miss.size(); ++i) {
       *idPtr = cache_miss.at(i);
       ++idPtr;
     }

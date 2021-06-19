@@ -22,14 +22,14 @@ int Fp32Relu(const float *src, int length, float *dst) {
   int i = 0;
 #if defined(ENABLE_AVX)
   MS_FLOAT32X8 zero_8 = MS_MOV256_F32(0.0f);
-  for (; i < length - 8; i += 8) {
+  for (; i <= length - 8; i += 8) {
     MS_ST256_F32(dst + i, MS_MAX256_F32(MS_LD256_F32(src + i), zero_8));
   }
 #endif
 
 #if defined(ENABLE_SSE) || defined(ENABLE_ARM)
   MS_FLOAT32X4 zero = MS_MOVQ_F32(0.0f);
-  for (; i < length - 4; i += 4) {
+  for (; i <= length - 4; i += 4) {
     MS_STQ_F32(dst + i, MS_MAXQ_F32(MS_LDQ_F32(src + i), zero));
   }
 #endif
@@ -45,7 +45,7 @@ int Fp32Relu6(const float *src, int length, float *dst) {
 #if defined(ENABLE_AVX)
   MS_FLOAT32X8 zero_8 = MS_MOV256_F32(0.0f);
   MS_FLOAT32X8 six_8 = MS_MOV256_F32(6.0f);
-  for (; i < length - 8; i += 8) {
+  for (; i <= length - 8; i += 8) {
     MS_FLOAT32X8 dst_tmp = MS_MAX256_F32(MS_LD256_F32(src + i), zero_8);
     dst_tmp = MS_MIN256_F32(dst_tmp, six_8);
     MS_ST256_F32(dst + i, dst_tmp);
@@ -55,7 +55,7 @@ int Fp32Relu6(const float *src, int length, float *dst) {
 #if defined(ENABLE_ARM) || defined(ENABLE_SSE)
   MS_FLOAT32X4 zero = MS_MOVQ_F32(0.0f);
   MS_FLOAT32X4 six = MS_MOVQ_F32(6.0f);
-  for (; i < length - 4; i += 4) {
+  for (; i <= length - 4; i += 4) {
     MS_FLOAT32X4 dst_tmp = MS_MAXQ_F32(MS_LDQ_F32(src + i), zero);
     dst_tmp = MS_MINQ_F32(dst_tmp, six);
     MS_STQ_F32(dst + i, dst_tmp);
@@ -74,7 +74,7 @@ int Fp32Relu6(const float *src, int length, float *dst) {
 int LRelu(const float *src, int length, float *dst, float alpha) {
   int i = 0;
 #if defined(ENABLE_AVX)
-  for (; i < length - 8; i += 8) {
+  for (; i <= length - 8; i += 8) {
     MS_FLOAT32X8 src_tmp = MS_LD256_F32(src + i);
     MS_FLOAT32X8 mul_tmp = MS_MUL256_N_F32(src_tmp, alpha);
     MS_FLOAT32X8 mask = MS_CMP256_F32(src_tmp, MS_MOV256_F32(0.0f), 30);
@@ -83,10 +83,14 @@ int LRelu(const float *src, int length, float *dst, float alpha) {
 #endif
 
 #if defined(ENABLE_ARM) || defined(ENABLE_SSE)
-  for (; i < length - 4; i += 4) {
+  for (; i <= length - 4; i += 4) {
     MS_FLOAT32X4 src_tmp = MS_LDQ_F32(src + i);
     MS_FLOAT32X4 mul_tmp = MS_MULQ_N_F32(src_tmp, alpha);
+#ifdef ENABLE_ARM
+    MS_UINT32X4 mask = MS_CMPGTQ_F32(src_tmp, MS_MOVQ_F32(0.0f));
+#else
     MS_FLOAT32X4 mask = MS_CMPGTQ_F32(src_tmp, MS_MOVQ_F32(0.0f));
+#endif
     MS_STQ_F32(dst + i, MS_BLENDQ_F32(mul_tmp, src_tmp, mask));
   }
 #endif
@@ -99,7 +103,7 @@ int LRelu(const float *src, int length, float *dst, float alpha) {
 int Sigmoid(const float *src, int length, float *dst) {
   int i = 0;
 #if defined(ENABLE_AVX)
-  for (; i < length - 8; i += 8) {
+  for (; i <= length - 8; i += 8) {
     simd_exp_avx(-(MS_LD256_F32(src + i)), dst + i);
     MS_ST256_F32(dst + i,
                  MS_DIV256_F32(MS_MOV256_F32(1.0f), MS_ADD256_F32(MS_MOV256_F32(1.0f), MS_LD256_F32(dst + i))));
@@ -107,8 +111,8 @@ int Sigmoid(const float *src, int length, float *dst) {
 #endif
 
 #if defined(ENABLE_ARM) || defined(ENABLE_SSE)
-  for (; i < length - 4; i += 4) {
-    simd_exp(-(MS_LDQ_F32(src + i)), dst + i);
+  for (; i <= length - 4; i += 4) {
+    simd_exp(MS_SUBQ_F32(MS_MOVQ_F32(0.0f), MS_LDQ_F32(src + i)), dst + i);
     MS_STQ_F32(dst + i, MS_DIVQ_F32(MS_MOVQ_F32(1.0f), MS_ADDQ_F32(MS_MOVQ_F32(1.0f), MS_LDQ_F32(dst + i))));
   }
 #endif
@@ -135,14 +139,14 @@ float TanhOpt(float src) {
 int Tanh(const float *src, int length, float *dst) {
   int i = 0;
 #if defined(ENABLE_AVX)
-  for (; i < length - 8; i += 8) {
+  for (; i <= length - 8; i += 8) {
     MS_FLOAT32X8 input = MS_LD256_F32(src + i);
     MS_ST256_F32(dst + i, MS_TANHX8_F32(input));
   }
 #endif
 
 #if defined(ENABLE_ARM) || defined(ENABLE_SSE)
-  for (; i < length - 4; i += 4) {
+  for (; i <= length - 4; i += 4) {
     MS_FLOAT32X4 input = MS_LDQ_F32(src + i);
     MS_STQ_F32(dst + i, MS_TANHX4_F32(input));
   }
@@ -176,7 +180,7 @@ int Swish(const float *src, int length, float *dst) {
     MS_STQ_F32(dst + index, result);
   }
 #endif
-  for (; index < length; index++) {
+  for (; index < length; ++index) {
     dst[index] = src[index] * dst[index];
   }
   return NNACL_OK;
@@ -228,18 +232,25 @@ int Gelu(const float *src, int length, float *dst, bool approximate) {
   if (approximate) {
     // dst = 0.5 * x * (1 + tanh((2 / pi) ^ 0.5 * (x + 0.044715x^3)))
 #if defined(ENABLE_AVX)
-    int C8 = UP_ROUND(length, C8NUM);
+    int C8 = DOWN_ROUND(length, C8NUM);
     for (; i < C8; i += C8NUM) {
       MS_FLOAT32X8 in = MS_LD256_F32(src + i);
-      MS_FLOAT32X8 res = 0.5 * in * (1.0 + MS_TANHX8_F32((0.79788456080287f + 0.035677408136f * in * in) * in));
+      const MS_FLOAT32X8 res = 0.5 * in * (1.0 + MS_TANHX8_F32((0.79788456080287f + 0.035677408136f * in * in) * in));
       MS_ST256_F32(dst + i, res);
     }
 #endif
 #if defined(ENABLE_SSE) || defined(ENABLE_ARM)
-    int C4 = UP_ROUND(length, C4NUM);
+    MS_FLOAT32X4 para1 = MS_MOVQ_F32(0.79788456080287f);
+    MS_FLOAT32X4 para2 = MS_MOVQ_F32(0.035677408136f);
+    MS_FLOAT32X4 para3 = MS_MOVQ_F32(1.0f);
+    MS_FLOAT32X4 para4 = MS_MOVQ_F32(0.5f);
+    int C4 = DOWN_ROUND(length, C4NUM);
     for (; i < C4; i += C4NUM) {
       MS_FLOAT32X4 in = MS_LDQ_F32(src + i);
-      MS_FLOAT32X4 res = 0.5 * in * (1.0 + MS_TANHX4_F32((0.79788456080287f + 0.035677408136f * in * in) * in));
+      MS_FLOAT32X4 res = MS_MULQ_F32(
+        MS_MULQ_F32(para4, in),
+        MS_ADDQ_F32(para3,
+                    MS_TANHX4_F32(MS_MULQ_F32(MS_ADDQ_F32(para1, MS_MULQ_F32(MS_MULQ_F32(para2, in), in)), in))));
       MS_STQ_F32(dst + i, res);
     }
 #endif
@@ -248,16 +259,28 @@ int Gelu(const float *src, int length, float *dst, bool approximate) {
     }
   } else {
 #if defined(ENABLE_AVX) || defined(ENABLE_SSE) || defined(ENABLE_ARM)
-    int C4 = UP_ROUND(length, C4NUM);
+    MS_FLOAT32X4 para1 = MS_MOVQ_F32(1.4142135623730951f);
+    MS_FLOAT32X4 para2 = MS_MOVQ_F32(1.0f);
+    MS_FLOAT32X4 para3 = MS_MOVQ_F32(0.5f);
+    int C4 = DOWN_ROUND(length, C4NUM);
     for (; i < C4; i += C4NUM) {
       MS_FLOAT32X4 in = MS_LDQ_F32(src + i);
-      MS_FLOAT32X4 res = 0.5 * in * (1.0 + MS_ERFX4_F32(in / 1.4142135623730951f));
+      MS_FLOAT32X4 res = MS_MULQ_F32(MS_MULQ_F32(para3, in), MS_ADDQ_F32(para2, MS_ERFX4_F32(MS_DIVQ_F32(in, para1))));
       MS_STQ_F32(dst + i, res);
     }
 #endif
     for (; i < length; i++) {
       dst[i] = 0.5 * src[i] * (1.0 + erf(src[i] / 1.4142135623730951f));
     }
+  }
+  return NNACL_OK;
+}
+
+int Softplus(const float *src, int length, float *dst) {
+  int i = 0;
+  for (; i < length; ++i) {
+    single_exp(src[i], dst + i);
+    dst[i] = log1p(dst[i]);
   }
   return NNACL_OK;
 }

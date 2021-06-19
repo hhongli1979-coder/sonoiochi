@@ -48,12 +48,15 @@ void SetAttrForSplitVNode(const AnfNodePtr &splitv, const std::vector<int64_t> &
 size_t GetSmallSplitSize(const AnfNodePtr &split_node, int64_t split_dim, int64_t num_split) {
   auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(split_node, 0);
   if (split_dim < 0) {
-    split_dim += input_shape.size();
+    split_dim += SizeToLong(input_shape.size());
   }
   if (LongToSize(split_dim) >= input_shape.size()) {
     MS_LOG(EXCEPTION) << "The split_dim value should be less than the shape size of input 0";
   }
-  return input_shape[split_dim] / num_split;
+  if (num_split == 0) {
+    MS_LOG(EXCEPTION) << "Divisor 'num_split' should not be 0.";
+  }
+  return input_shape[LongToSize(split_dim)] / LongToSize(num_split);
 }
 
 void AddNewOutputs(const FuncGraphPtr &func_graph, const AnfNodePtr &new_splitv, int64_t outputs_num,
@@ -64,11 +67,11 @@ void AddNewOutputs(const FuncGraphPtr &func_graph, const AnfNodePtr &new_splitv,
   inputs->insert(inputs->end(), new_splitv_output.begin(), new_splitv_output.end());
 }
 
-AnfNodePtr CreateTupleGetItem(const FuncGraphPtr &func_graph, const AnfNodePtr &input, size_t index) {
+AnfNodePtr CreateTupleGetItem(const FuncGraphPtr &func_graph, const AnfNodePtr &input, int64_t index) {
   MS_EXCEPTION_IF_NULL(func_graph);
-  auto idx = NewValueNode(SizeToLong(index));
+  auto idx = NewValueNode(index);
   MS_EXCEPTION_IF_NULL(idx);
-  auto imm = std::make_shared<Int64Imm>(SizeToLong(index));
+  auto imm = std::make_shared<Int64Imm>(index);
   auto abstract_scalar = std::make_shared<abstract::AbstractScalar>(imm);
   idx->set_abstract(abstract_scalar);
   auto tuple_getitem = func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), input, idx});
@@ -82,9 +85,9 @@ void CreateOutputShapeAndTypeId(const CNodePtr &origin_cnode, int64_t split_dim,
   MS_EXCEPTION_IF_NULL(new_output_shapes);
   auto output_shape = AnfAlgo::GetOutputInferShape(origin_cnode, 0);
   if (split_dim < 0) {
-    split_dim += output_shape.size();
+    split_dim += SizeToLong(output_shape.size());
   }
-  output_shape[split_dim] = split_size;
+  output_shape[LongToSize(split_dim)] = LongToSize(split_size);
   TypeId type_id = AnfAlgo::GetOutputInferDataType(origin_cnode, 0);
   for (int64_t i = 0; i < num_split; ++i) {
     new_type_ids->emplace_back(type_id);
@@ -102,19 +105,25 @@ void SetAttrAndAbstractForBaseSplitv(const CNodePtr &origin_cnode, const CNodePt
   std::vector<TypeId> base_type_ids(num_split, type_id);
   std::vector<std::vector<size_t>> base_output_shapes_base;
   if (split_dim < 0) {
-    split_dim += output_shape.size();
+    split_dim += SizeToLong(output_shape.size());
   }
-  for (int64_t i = 0; i < num_split; ++i) {
-    output_shape[split_dim] = size_splits_base[i];
+  if (split_dim < 0) {
+    MS_LOG(EXCEPTION) << "Error split dim: " << split_dim;
+  }
+  auto split_dim_l = LongToSize(split_dim);
+  auto num_split_l = LongToSize(num_split);
+  for (size_t i = 0; i < num_split_l; ++i) {
+    output_shape[split_dim_l] = LongToSize(size_splits_base[i]);
     base_output_shapes_base.emplace_back(output_shape);
     AnfAlgo::SetOutputInferTypeAndShape({type_id}, {output_shape}, base_splitv_outputs[i].get());
   }
   AnfAlgo::SetOutputInferTypeAndShape(base_type_ids, base_output_shapes_base, base_splitv.get());
 }
+}  // namespace
 
-AnfNodePtr DoFission(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int64_t num_split, int64_t divisor) {
+AnfNodePtr SplitFission::DoFission(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int64_t num_split,
+                                   int64_t divisor, int64_t split_dim) const {
   MS_EXCEPTION_IF_NULL(func_graph);
-  auto split_dim = AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrAxis);
   CNodePtr base_splitv = CreateBaseSplitVNode(func_graph, cnode);
 
   // Create new size_splits for "size_splits" attr of each new Splitv node which has full inputs.
@@ -173,7 +182,6 @@ AnfNodePtr DoFission(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int6
   AnfNodePtr make_tuple = func_graph->NewCNode(make_tuple_inputs);
   return make_tuple;
 }
-}  // namespace
 
 const BaseRef SplitFission::DefinePattern() const {
   VarPtr Xs = std::make_shared<SeqVar>();
@@ -196,7 +204,7 @@ const AnfNodePtr SplitFission::Process(const FuncGraphPtr &func_graph, const Anf
   if (num_split <= outputs_divisor_) {
     return nullptr;
   }
-  return DoFission(func_graph, cnode, num_split, outputs_divisor_);
+  return DoFission(func_graph, cnode, num_split, outputs_divisor_, AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrAxis));
 }
 }  // namespace opt
 }  // namespace mindspore

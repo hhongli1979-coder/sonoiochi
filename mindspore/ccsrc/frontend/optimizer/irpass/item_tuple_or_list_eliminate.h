@@ -32,10 +32,10 @@ namespace opt {
 namespace irpass {
 // (a, b, c, ...)[-1] => (a, b, c, ...)[length-1]
 // [a, b, c, ...][-1] => [a, b, c, ...][length-1]
+// (a, b, c, ...)[-1] = z => (a, b, c, ...)[length - 1] = z
+// [a, b, c, ...][-1] = z => [a, b, c, ...][length - 1] = z
 // {prim::kPrimTupleGetItem, T, N}
 // {prim::kPrimListGetItem, L, N}
-// setitem((a, b, c, ...), -1, z) => setitem((a, b, c, ...), length - 1, z)
-// setitem([a, b, c, ...], -1, z) => setitem([a, b, c, ...], length - 1, z)
 // {prim::kPrimTupleSetItem, T, N, Z}
 // {prim::kPrimListSetItem, L, N, Z}
 class TupleListConvertItemIndexToPositive : public AnfVisitor {
@@ -154,6 +154,7 @@ class TupleListGetitemConstEliminator : public AnfVisitor {
     if (is_match_) {
       auto out = NewValueNode((*tuple_)[id_]);
       out->set_has_new_value(has_new_value_);
+      out->set_abstract((*tuple_)[id_]->ToAbstract());
       return out;
     }
     return nullptr;
@@ -189,8 +190,8 @@ class TupleListGetitemConstEliminator : public AnfVisitor {
   bool has_new_value_{false};
 };
 
-// setitem((a, b, c, ...), 0, z) => (z, b, c, ...)
-// setitem((a, b, c, ...), 1, z) => (a, z, c, ...)
+// (a, b, c, ...)[0] = z => (z, b, c, ...)
+// [a, b, c, ...][0] = z => [z, b, c, ...]
 // {prim::kPrimTupleSetItem, {prim::kPrimMakeTuple, a, b, c, ...}, 0, z} => {prim::kPrimMakeTuple, z, b, c, ...}
 // {prim::kPrimListSetItem, {prim::kPrimMakeList, a, b, c, ...}, 0, z} => {prim::kPrimMakeList, z, b, c, ...}
 // {prim::kPrimTupleSetItem, (a, b, c, ...), 0, z} => {prim::kPrimMakeTuple, z, b, c, ...}
@@ -207,7 +208,21 @@ class TupleListSetitemEliminator : public AnfVisitor {
     auto fg = node->func_graph();
     if (fg != nullptr && z_ != nullptr) {
       args_[id_] = z_;
-      return fg->NewCNode(args_);
+      auto make_tuple = fg->NewCNode(args_);
+      // This pass runs after renormalize has finished in pynative mode, so output abstract should be set.
+      auto ms_context = MsContext::GetInstance();
+      MS_EXCEPTION_IF_NULL(ms_context);
+      auto execution_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
+      if (execution_mode == kPynativeMode) {
+        AbstractBasePtrList abs_list;
+        for (size_t i = 1; i < args_.size(); ++i) {
+          auto abs = args_[i]->abstract();
+          MS_EXCEPTION_IF_NULL(abs);
+          abs_list.emplace_back(abs->Broaden());
+        }
+        make_tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(abs_list));
+      }
+      return make_tuple;
     }
     return nullptr;
   }
@@ -314,6 +329,7 @@ class TupleListGetSetitemEliminator : public AnfVisitor {
     if (tuple_ != nullptr && IsValueNode<Int64Imm>(vnode)) {
       auto key = GetValue<int64_t>(vnode->value());
       if (key < 0) {
+        MS_EXCEPTION_IF_NULL(tuple_->abstract());
         auto sequeue_abstract = tuple_->abstract()->cast<abstract::AbstractSequeuePtr>();
         if (sequeue_abstract == nullptr) {
           return;
@@ -344,10 +360,8 @@ class TupleListGetSetitemEliminator : public AnfVisitor {
   AnfNodePtr tuple_{nullptr}, last_{nullptr}, c2_{nullptr};
 };
 
-// {prim::kPrimTupleGetItem, {prim::kPrimDepend, X, Y}, C} ->
-// {prim::kPrimDepend, {prim::kPrimTupleGetItem, X, C}, Y}
-// {prim::kPrimListGetItem, {prim::kPrimDepend, X, Y}, C} ->
-// {prim::kPrimDepend, {prim::kPrimListGetItem, X, C}, Y}
+// {prim::kPrimTupleGetItem, {prim::kPrimDepend, X, Y}, C} => {prim::kPrimDepend, {prim::kPrimTupleGetItem, X, C}, Y}
+// {prim::kPrimListGetItem, {prim::kPrimDepend, X, Y}, C} => {prim::kPrimDepend, {prim::kPrimListGetItem, X, C}, Y}
 class TupleListGetitemDependReorder : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {

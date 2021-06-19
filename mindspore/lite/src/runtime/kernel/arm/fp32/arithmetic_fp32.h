@@ -17,7 +17,7 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_FP32_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "nnacl/fp32/arithmetic_fp32.h"
 
 using mindspore::schema::PrimitiveType_AddFusion;
@@ -57,7 +57,7 @@ using mindspore::schema::PrimitiveType_SubFusion;
   } while (0);
 
 namespace mindspore::kernel {
-class ArithmeticCPUKernel : public LiteKernel {
+class ArithmeticCPUKernel : public InnerKernel {
   typedef int (*ArithmeticRun)(const float *input0, const float *input1, float *output, const int element_size);
   typedef int (*ArithmeticOptRun)(const float *input0, const float *input1, float *output, const int element_size,
                                   const ArithmeticParameter *param);
@@ -79,7 +79,7 @@ class ArithmeticCPUKernel : public LiteKernel {
  public:
   ArithmeticCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                       const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx) {
+      : InnerKernel(parameter, inputs, outputs, ctx) {
     param_ = reinterpret_cast<ArithmeticParameter *>(parameter);
   }
   ~ArithmeticCPUKernel() { FreeConstTileBuff(); }
@@ -120,6 +120,6 @@ class ArithmeticCPUKernel : public LiteKernel {
   ArithmeticOptIntRun arithmetic_opt_run_int_ = nullptr;
   ArithmeticBoolRun arithmetic_run_bool_ = nullptr;
 };
-int ArithmeticsRun(void *cdata, int task_id);
+int ArithmeticsRun(void *cdata, int task_id, float lhs_scale, float rhs_scale);
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_FP32_H_

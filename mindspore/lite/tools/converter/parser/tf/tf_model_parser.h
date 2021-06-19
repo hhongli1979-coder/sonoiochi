@@ -22,6 +22,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <set>
 #include <utility>
 #include "proto/graph.pb.h"
 #include "proto/node_def.pb.h"
@@ -29,6 +30,7 @@
 #include "securec/include/securec.h"
 #include "tools/common/tensor_util.h"
 #include "tools/converter/model_parser.h"
+#include "include/registry/model_parser_registry.h"
 #include "ops/primitive_c.h"
 
 namespace mindspore {
@@ -38,14 +40,15 @@ class TFModelParser : public ModelParser {
   TFModelParser() = default;
   ~TFModelParser() override = default;
 
-  int ParseToFuncGraph(const std::string &modelFile, const std::string &weightFile, const QuantType &quantType);
+  FuncGraphPtr Parse(const converter::Flags &flag) override;
 
-  int PostAdjust() override;
+  static int TF2AnfAdjust(const std::set<FuncGraphPtr> &all_func_graphs);
 
  private:
   static STATUS ConvertConstVariant(const tensorflow::TensorProto &tensor_proto, tensor::TensorPtr *tensor_info);
-  STATUS ConvertConstTensor(const tensorflow::NodeDef &node_def, const tensorflow::AttrValue &attr_value,
-                            const TypeId &type, const ParameterPtr &parameter, std::vector<int64_t> *shape_vector);
+  static STATUS ConvertConstTensor(const tensorflow::NodeDef &node_def, const tensorflow::AttrValue &attr_value,
+                                   const TypeId &type, const ParameterPtr &parameter,
+                                   std::vector<int64_t> *shape_vector);
   static STATUS SetTensorInfoFromType(const tensorflow::TensorProto &tensor_proto, tensor::TensorPtr *tensor_info);
   STATUS ConvertParameter(const tensorflow::NodeDef &node, const ParameterPtr &parameter,
                           std::unordered_map<std::string, AnfNodePtr> *anf_node_map);
@@ -63,31 +66,41 @@ class TFModelParser : public ModelParser {
                     const std::map<std::string, const tensorflow::NodeDef *> &tf_node_map,
                     const FuncGraphPtr &func_graph_ptr, std::unordered_map<std::string, AnfNodePtr> *anf_node_map);
 
-  STATUS ProcessControlFlowOp(CNodePtr anf_node, const string op_type, const tensorflow::NodeDef &node_def);
+  STATUS ProcessControlFlowOp(const CNodePtr &anf_node, const string &op_type, const tensorflow::NodeDef &node_def);
 
   STATUS ConvertRootGraphOutputs();
+
+  void UpdateMap(const CNodePtr &cnode, const FuncGraphPtr &sub_func_graph, const std::string &sub_graph_name);
 
   STATUS ConvertSubgraph();
 
   STATUS ConvertSubgraphInputs(std::map<std::string, const tensorflow::NodeDef *> *tf_sub_node_map,
                                std::unordered_map<std::string, AnfNodePtr> *anf_sub_node_map,
-                               const tensorflow::FunctionDef &tf_sub_fuction, CNodePtr cnode,
-                               FuncGraphPtr sub_func_graph);
+                               const tensorflow::FunctionDef &tf_sub_fuction, const CNodePtr &cnode,
+                               const FuncGraphPtr &sub_func_graph);
 
   static STATUS ConvertSubgraphOutputs(std::map<std::string, const tensorflow::NodeDef *> *tf_sub_node_map,
                                        const std::unordered_map<std::string, AnfNodePtr> &anf_sub_node_map,
-                                       const tensorflow::FunctionDef &tf_sub_fuction, FuncGraphPtr sub_func_graph);
+                                       const tensorflow::FunctionDef &tf_sub_fuction,
+                                       const FuncGraphPtr &sub_func_graph);
 
   STATUS ControlFlowNodePostProcess(const std::map<CNodePtr, FuncGraphPtr> &first_func_map,
                                     const std::map<CNodePtr, FuncGraphPtr> &second_func_map);
 
-  STATUS ConvertQuantParams(const size_t &input_size, const size_t &output_size, ops::PrimitiveC *primitive_c);
+  static STATUS ConvertQuantParams(const size_t &input_size, const size_t &output_size, ops::PrimitiveC *primitive_c);
 
   static STATUS MakeAnfGraphOutputs(std::vector<AnfNodePtr> *output_nodes, const FuncGraphPtr &anf_graph);
 
   STATUS RecordNullInput(const CNodePtr &node, const std::vector<std::string> &input_name_not_found);
 
   STATUS ConnectNullInput();
+
+  STATUS WeightFormatTransform(const FuncGraphPtr &graph);
+
+  STATUS HardCodeTF(const CNodePtr &conv_node, const tensor::TensorPtr &tensor_info, const FuncGraphPtr &graph);
+
+  int DoWeightFormatTransform(const CNodePtr &conv_node, const AnfNodePtr &weight_node, const FuncGraphPtr &graph,
+                              schema::Format weight_src_format, schema::Format weight_dst_format);
 
   std::unique_ptr<tensorflow::GraphDef> tf_root_graph_;                     // tf root graph def
   std::map<std::string, const tensorflow::NodeDef *> tf_root_graph_nodes_;  // tf root graph node map
@@ -100,6 +113,8 @@ class TFModelParser : public ModelParser {
   std::vector<std::string> while_cond_branch_name_;
   std::vector<std::string> if_then_branch_name_;
   std::unordered_map<std::string, int> node_output_num_;
+  QuantType quant_type_ = schema::QuantType_QUANT_NONE;
+  std::map<CNodePtr, FuncGraphPtr> while_cond_map_, while_body_map_, if_then_map_, if_else_map_;
 };
 }  // namespace lite
 }  // namespace mindspore

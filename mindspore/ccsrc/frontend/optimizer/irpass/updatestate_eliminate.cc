@@ -28,6 +28,7 @@ namespace {
 // data = Load(input, attach)
 // data = Depend(input, attach)
 // monad = UpdateState(input, attach)
+constexpr size_t kFirstInputIndex = 0;
 constexpr size_t kInputIndex = 1;
 constexpr size_t kAttachIndex = 2;
 constexpr size_t kMakeTupleSize = 3;
@@ -120,6 +121,13 @@ AnfNodePtr EliminateUpdateStateForPureNode(const CNodePtr &update_state, const A
       return nullptr;
     }
   }
+  // Skip Call/Switch/SwitchLayer.
+  auto first_input_node = cnode->input(kFirstInputIndex);
+  if (IsPrimitiveCNode(first_input_node, prim::kPrimCall) || IsPrimitiveCNode(first_input_node, prim::kPrimSwitch) ||
+      IsPrimitiveCNode(first_input_node, prim::kPrimSwitchLayer)) {
+    return nullptr;
+  }
+
   // Remove UpdateState by replace it with its input monad.
   return update_state->input(kInputIndex);
 }
@@ -166,6 +174,7 @@ AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state, const CN
     auto inputs = depend->inputs();
     inputs.pop_back();
     auto fg = depend->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
     auto new_depend = fg->NewCNode(inputs);
     new_depend->set_abstract(depend->abstract());
     mgr->Replace(depend, new_depend);
@@ -242,6 +251,7 @@ AnfNodePtr EliminateUpdateStateWithMakeTupleFunc(const CNodePtr &update_state, c
   if (input_node != nullptr) {
     auto update_state_op = NewValueNode(prim::kPrimUpdateState);
     auto fg = update_state->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
     auto new_update_state = fg->NewCNode({update_state_op, update_state->input(kInputIndex), input_node});
     new_update_state->set_abstract(update_state->abstract());
     new_update_state->set_scope(update_state->scope());
@@ -722,7 +732,8 @@ AnfNodePtr EliminateMonadParameterForSwitchCall(const AnfNodePtr &node) {
   if (mgr == nullptr) {
     return nullptr;
   }
-  if (switch_call->inputs().size() < 2) {
+  const size_t switch_call_input_size = 2;
+  if (switch_call->inputs().size() < switch_call_input_size) {
     return nullptr;
   }
   constexpr size_t primary_index = 0;

@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <fstream>
 #include <iomanip>
+#include "debug/common.h"
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/util/path.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sequential_sampler.h"
@@ -31,50 +32,6 @@
 
 namespace mindspore {
 namespace dataset {
-CelebAOp::Builder::Builder() : builder_decode_(false), builder_sampler_(nullptr) {
-  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
-  builder_num_workers_ = cfg->num_parallel_workers();
-  builder_op_connector_size_ = cfg->op_connector_size();
-}
-
-Status CelebAOp::Builder::Build(std::shared_ptr<CelebAOp> *op) {
-  MS_LOG(DEBUG) << "Celeba dataset directory is " << builder_dir_.c_str() << ".";
-  MS_LOG(DEBUG) << "Celeba dataset type is " << builder_usage_.c_str() << ".";
-  RETURN_IF_NOT_OK(SanityCheck());
-  if (builder_sampler_ == nullptr) {
-    const int64_t num_samples = 0;
-    const int64_t start_index = 0;
-    builder_sampler_ = std::make_shared<SequentialSamplerRT>(start_index, num_samples);
-  }
-
-  builder_schema_ = std::make_unique<DataSchema>();
-  RETURN_IF_NOT_OK(
-    builder_schema_->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kFlexible, 1)));
-  // label is like this:0 1 0 0 1......
-  RETURN_IF_NOT_OK(
-    builder_schema_->AddColumn(ColDescriptor("attr", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 1)));
-  *op = std::make_shared<CelebAOp>(builder_num_workers_, builder_dir_, builder_op_connector_size_, builder_decode_,
-                                   builder_usage_, builder_extensions_, std::move(builder_schema_),
-                                   std::move(builder_sampler_));
-  if (*op == nullptr) {
-    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "CelebAOp init failed.");
-  }
-
-  return Status::OK();
-}
-
-Status CelebAOp::Builder::SanityCheck() {
-  Path dir(builder_dir_);
-  std::string err_msg;
-  err_msg += dir.IsDirectory() == false
-               ? "Invalid parameter, CelebA path is invalid or not set, path: " + builder_dir_ + ".\n"
-               : "";
-  err_msg += builder_num_workers_ <= 0 ? "Invalid parameter, num_parallel_workers must be greater than 0, but got " +
-                                           std::to_string(builder_num_workers_) + ".\n"
-                                       : "";
-  return err_msg.empty() ? Status::OK() : Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, err_msg);
-}
-
 CelebAOp::CelebAOp(int32_t num_workers, const std::string &dir, int32_t queue_size, bool decode,
                    const std::string &usage, const std::set<std::string> &exts, std::unique_ptr<DataSchema> schema,
                    std::shared_ptr<SamplerRT> sampler)
@@ -113,7 +70,14 @@ Status CelebAOp::LaunchThreadsAndInitOp() {
 Status CelebAOp::ParseAttrFile() {
   TaskManager::FindMe()->Post();
   Path folder_path(folder_path_);
-  std::ifstream attr_file((folder_path / "list_attr_celeba.txt").toString());
+
+  auto realpath = Common::GetRealPath((folder_path / "list_attr_celeba.txt").toString());
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed, path=" << (folder_path / "list_attr_celeba.txt").toString();
+    RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + (folder_path / "list_attr_celeba.txt").toString());
+  }
+
+  std::ifstream attr_file(realpath.value());
   if (!attr_file.is_open()) {
     std::string attr_file_name = (folder_path / "list_attr_celeba.txt").toString();
     return Status(StatusCode::kMDFileNotExist, __LINE__, __FILE__,
@@ -138,10 +102,11 @@ Status CelebAOp::ParseAttrFile() {
     num_rows_in_attr_file_ = static_cast<int64_t>(std::stoul(rows_num));  // First line is rows number in attr file
   } catch (std::invalid_argument &e) {
     RETURN_STATUS_UNEXPECTED(
-      "Invalid data, failed to convert rows_num from attr_file to unsigned long, invalid argument: " + rows_num);
+      "Invalid data, failed to convert rows_num from attr_file to unsigned long, invalid value: " + rows_num + ".");
   } catch (std::out_of_range &e) {
     RETURN_STATUS_UNEXPECTED(
-      "Invalid data, failed to convert rows_num from attr_file to unsigned long, out of range: " + rows_num);
+      "Invalid data, failed to convert rows_num from attr_file to unsigned long, value out of range: " + rows_num +
+      ".");
   }
 
   (void)getline(attr_file, attr_name);  // Second line is attribute name,ignore it
@@ -186,18 +151,22 @@ bool CelebAOp::CheckDatasetTypeValid() {
   try {
     type = std::stoi(vec[1]);
   } catch (std::invalid_argument &e) {
-    MS_LOG(WARNING) << "Invalid data, failed to convert to unsigned long, invalid argument: " << vec[1] << ".";
+    MS_LOG(WARNING) << "Invalid data, failed to convert to int, invalid value: " << vec[1] << ".";
     return false;
   } catch (std::out_of_range &e) {
-    MS_LOG(WARNING) << "Invalid data, failed to convert to unsigned long, out of range: " << vec[1] << ".";
+    MS_LOG(WARNING) << "Invalid data, failed to convert to int, value out of range: " << vec[1] << ".";
     return false;
   }
   // train:0, valid=1, test=2
-  if (usage_ == "train" && (type == 0)) {
+  constexpr int32_t train_type = 0;
+  constexpr int32_t valid_type = 1;
+  constexpr int32_t test_type = 2;
+
+  if (usage_ == "train" && (type == train_type)) {
     return true;
-  } else if (usage_ == "valid" && (type == 1)) {
+  } else if (usage_ == "valid" && (type == valid_type)) {
     return true;
-  } else if (usage_ == "test" && (type == 2)) {
+  } else if (usage_ == "test" && (type == test_type)) {
     return true;
   }
 
@@ -227,9 +196,12 @@ Status CelebAOp::ParseImageAttrInfo() {
         try {
           value = std::stoi(split[label_index]);
         } catch (std::invalid_argument &e) {
-          RETURN_STATUS_UNEXPECTED("Invalid data, failed to convert to ulong, invalid argument: " + split[label_index]);
+          RETURN_STATUS_UNEXPECTED("Invalid data, failed to convert item from attr_file to int, corresponding value: " +
+                                   split[label_index] + ".");
         } catch (std::out_of_range &e) {
-          RETURN_STATUS_UNEXPECTED("Conversion to int failed, out of range: " + split[label_index]);
+          RETURN_STATUS_UNEXPECTED(
+            "Invalid data, failed to convert item from attr_file to int as out of range, corresponding value: " +
+            split[label_index] + ".");
         }
         image_labels.second.push_back(value);
       }
@@ -243,7 +215,8 @@ Status CelebAOp::ParseImageAttrInfo() {
   num_rows_ = image_labels_vec_.size();
   if (num_rows_ == 0) {
     RETURN_STATUS_UNEXPECTED(
-      "Invalid data, no valid data matching the dataset API CelebADataset. Please check file path or dataset API.");
+      "Invalid data, data file may not be suitable to read with CelebADataset API. Check attr_file in directory:" +
+      folder_path_ + ".");
   }
   MS_LOG(DEBUG) << "Celeba dataset rows number is " << num_rows_ << ".";
   return Status::OK();

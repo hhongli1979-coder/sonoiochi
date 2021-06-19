@@ -48,6 +48,13 @@ void GetShape(std::vector<size_t> *shape, const std::vector<size_t> &shape_, con
     (*shape)[k] = shape_[i];
   }
 }
+
+void CheckShape(std::vector<size_t> *shape) {
+  MS_EXCEPTION_IF_NULL(shape);
+  if (shape->empty()) {
+    shape->push_back(1);
+  }
+}
 }  // namespace
 
 void MinimumGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
@@ -57,14 +64,14 @@ void MinimumGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   dout_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
   dx_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
   dy_shape = AnfAlgo::GetOutputInferShape(kernel_node, 1);
-  dtype_ = AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, 0);
-  if (!x_shape_.size() || !y_shape_.size() || !dout_shape.size()) {
-    MS_LOG(EXCEPTION) << "Input NULL";
-  }
+  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
+  CheckShape(&x_shape_);
+  CheckShape(&y_shape_);
+  CheckShape(&dout_shape);
 }
 
 bool MinimumGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                  const std::vector<kernel::AddressPtr> & /*workspace*/,
+                                  const std::vector<kernel::AddressPtr> &,
                                   const std::vector<kernel::AddressPtr> &outputs) {
   if (dtype_ == kNumberTypeInt32) {
     LaunchKernel<int>(inputs, outputs);
@@ -116,8 +123,12 @@ void MinimumGradCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, c
 
   size_t x_tensor_len = GetTensorLen(x_shape_);
   size_t y_tensor_len = GetTensorLen(y_shape_);
-  memset_s(dx_addr, x_tensor_len * sizeof(T), 0x00, x_tensor_len * sizeof(T));
-  memset_s(dy_addr, y_tensor_len * sizeof(T), 0x00, y_tensor_len * sizeof(T));
+  if (memset_s(dx_addr, x_tensor_len * sizeof(T), 0x00, x_tensor_len * sizeof(T)) != EOK) {
+    MS_LOG(EXCEPTION) << "Memset Failed!";
+  }
+  if (memset_s(dy_addr, y_tensor_len * sizeof(T), 0x00, y_tensor_len * sizeof(T)) != EOK) {
+    MS_LOG(EXCEPTION) << "Memset Failed!";
+  }
 
   std::vector<size_t> x_shape(dout_shape.size(), 1);
   std::vector<size_t> y_shape(dout_shape.size(), 1);

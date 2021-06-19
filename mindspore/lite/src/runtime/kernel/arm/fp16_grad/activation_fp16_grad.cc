@@ -18,10 +18,9 @@
 #include "nnacl/fp16_grad/activation_grad.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -53,10 +52,26 @@ int ActivationGradCPUKernelFp16::DoActivation(int task_id) {
   auto error_code = RET_OK;
 
   if (param_act_grad_->type_ == schema::ActivationType_RELU) {
-    error_code = Fp16ReluGrad(yt_addr + start, input_addr + start, count, output_addr + start);
+    error_code = ReluFp16Grad(yt_addr + start, input_addr + start, count, output_addr + start);
+  } else if (param_act_grad_->type_ == schema::ActivationType_RELU6) {
+    error_code = Relu6Fp16Grad(yt_addr + start, input_addr + start, count, output_addr + start);
+  } else if (param_act_grad_->type_ == schema::ActivationType_LEAKY_RELU) {
+    error_code = LReluFp16Grad(yt_addr + start, input_addr + start, count, output_addr + start,
+                               (float16_t)param_act_grad_->alpha_);
   } else if (param_act_grad_->type_ == schema::ActivationType_SIGMOID) {
     // Sigmoid gets the input tensors in reverse order!
-    error_code = Fp16SigmoidGrad(input_addr + start, yt_addr + start, count, output_addr + start);
+    error_code = SigmoidFp16Grad(input_addr + start, yt_addr + start, count, output_addr + start);
+  } else if (param_act_grad_->type_ == schema::ActivationType_TANH) {
+    error_code = TanhFp16Grad(yt_addr + start, input_addr + start, count, output_addr + start);
+  } else if (param_act_grad_->type_ == schema::ActivationType_HSWISH) {
+    error_code = HSwishFp16Grad(yt_addr + start, input_addr + start, count, output_addr + start);
+  } else if (param_act_grad_->type_ == schema::ActivationType_HSIGMOID) {
+    error_code = HSigmoidFp16Grad(yt_addr + start, input_addr + start, count, output_addr + start);
+  } else if (param_act_grad_->type_ == schema::ActivationType_ELU) {
+    error_code =
+      EluFp16Grad(yt_addr + start, input_addr + start, count, output_addr + start, (float16_t)param_act_grad_->alpha_);
+  } else if (param_act_grad_->type_ == schema::ActivationType_GELU) {
+    error_code = GeluFp16Grad(yt_addr + start, input_addr + start, count, output_addr + start);
   } else {
     MS_LOG(ERROR) << "Activation type error";
     return RET_ERROR;
@@ -67,7 +82,7 @@ int ActivationGradCPUKernelFp16::DoActivation(int task_id) {
   return RET_OK;
 }
 
-int ActivationGradRunFp16(void *cdata, int task_id) {
+int ActivationGradRunFp16(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   MS_ASSERT(cdata != nullptr);
   auto activationGrad_kernel = reinterpret_cast<ActivationGradCPUKernelFp16 *>(cdata);
   auto error_code = activationGrad_kernel->DoActivation(task_id);
@@ -79,8 +94,7 @@ int ActivationGradRunFp16(void *cdata, int task_id) {
 }
 
 int ActivationGradCPUKernelFp16::Run() {
-  int error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_,
-                                  ActivationGradRunFp16, this, thread_count_);
+  int error_code = ParallelLaunch(this->context_, ActivationGradRunFp16, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Activation Grad function error error_code[" << error_code << "]";
     return RET_ERROR;

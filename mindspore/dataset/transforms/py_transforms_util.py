@@ -18,7 +18,7 @@ Built-in py_transforms_utils functions.
 import random
 import numpy as np
 
-from ..core.py_util_helpers import is_numpy
+from ..core.py_util_helpers import is_numpy, ExceptionHandler
 
 
 def all_numpy(args):
@@ -42,15 +42,17 @@ def compose(transforms, *args):
     Returns:
         img (numpy.ndarray), An augmented image in NumPy ndarray.
     """
-    if all_numpy(args):
-        for transform in transforms:
+    for transform in transforms:
+        try:
             args = transform(*args)
-            args = (args,) if not isinstance(args, tuple) else args
+        except Exception:
+            result = ExceptionHandler(where="in map(or batch) worker and execute Python function")
+            result.reraise()
+        args = (args,) if not isinstance(args, tuple) else args
 
-        if all_numpy(args):
-            return args
-        raise TypeError('args should be NumPy ndarray. Got {}. Append ToTensor() to transforms.'.format(type(args)))
-    raise TypeError('args should be NumPy ndarray. Got {}.'.format(type(args)))
+    if all_numpy(args):
+        return args
+    raise TypeError('args should be NumPy ndarray. Got {}. Append ToTensor() to transforms.'.format(type(args)))
 
 
 def one_hot_encoding(label, num_classes, epsilon):
@@ -127,3 +129,33 @@ def random_choice(img, transforms):
         img, Transformed image.
     """
     return random.choice(transforms)(img)
+
+
+class FuncWrapper:
+    """
+    Wrap function with try except logic, mainly for warping python function.
+
+    Args:
+        transform: Callable python function.
+
+    Returns:
+        result, data after apply transformation.
+    """
+    def __init__(self, transform):
+        if not callable(transform):
+            raise ValueError("Input operations should be callable python function, but got: " + str(transform))
+        self.transform = transform
+        try:
+            if hasattr(self.transform, "random") and not self.transform.random:
+                self.random = False
+        except Exception:
+            self.random = True
+
+    def __call__(self, *args):
+        result = None
+        try:
+            result = self.transform(*args)
+        except Exception:
+            result = ExceptionHandler(where="in map(or batch) worker and execute python function")
+            result.reraise()
+        return result

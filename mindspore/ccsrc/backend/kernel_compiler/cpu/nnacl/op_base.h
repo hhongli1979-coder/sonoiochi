@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,22 +31,29 @@
 #define C8NUM 8
 #define C12NUM 12
 #define C16NUM 16
+#define C32NUM 32
 #define TILE_NUM 8
 
 #define MSMIN(x, y) ((x) < (y) ? (x) : (y))
 #define MSMAX(x, y) ((x) > (y) ? (x) : (y))
+#define MSCEIL(x) (int)((x) + (((x) - (int)(x)) > 0 ? 1 : 0))
 
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
 #define UP_ROUND(x, y) (((x) + (y) - (1)) / (y) * (y))
 #define UP_ROUND_DIV(x, y) (x % y == 0 ? (x / y) : (x / y) + 1)
-#define DOWN_DIV(x, y) (((x) - (y) + (1)) / (y))
+#define DOWN_DIV(x, y) ((x) / (y))
+#define DOWN_ROUND(x, y) ((x) / (y) * (y))
 
 #define MSVALID(left, x, right) (MSMIN((MSMAX(left, x)), right))
 
 #define COMM_SHAPE_SIZE 4
 #define MAX_SHAPE_SIZE 8
 
+#define DIMENSION_1D 1
+#define DIMENSION_2D 2
+#define DIMENSION_3D 3
 #define DIMENSION_4D 4
+#define DIMENSION_5D 5
 #define DIMENSION_6D 6
 #define DIMENSION_7D 7
 #define DIMENSION_8D 8
@@ -69,7 +76,8 @@ typedef enum LiteDataType {
   kDataTypeFloat16,
   kDataTypeInt,
   kDataTypeInt8,
-  KDataTypeBool,
+  kDataTypeBool,
+  kDataTypeFloat64
 } LiteDataType;
 
 typedef enum DataOrder {
@@ -79,10 +87,10 @@ typedef enum DataOrder {
 
 typedef struct OpParameter {
   char name_[100];
-  bool infer_flag_;
   int type_;
   int thread_num_;
   int quant_type_;
+  bool is_train_session_;
 } OpParameter;
 
 typedef struct QuantArg {

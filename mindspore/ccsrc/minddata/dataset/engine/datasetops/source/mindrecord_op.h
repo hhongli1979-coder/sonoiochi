@@ -25,6 +25,7 @@
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include "minddata/dataset/engine/data_schema.h"
@@ -45,7 +46,7 @@ class Queue;
 
 using mindrecord::ShardOperator;
 using mindrecord::ShardReader;
-using ShardTuple = std::vector<std::tuple<std::vector<uint8_t>, mindrecord::json>>;  // Row of data from ShardReader
+using ShardTuple = std::vector<std::tuple<std::vector<uint8_t>, mindrecord::json>>;  /// Row of data from ShardReader
 
 const int32_t LOG_INTERVAL = 19;
 
@@ -107,6 +108,19 @@ class MindRecordOp : public MappableLeafOp {
       return *this;
     }
 
+    // Setter method
+    // @param std::shared_ptr<Sampler> sampler
+    // @return Builder setter method returns reference to the builder.
+    Builder &SetSampler(std::shared_ptr<SamplerRT> sampler) {
+      builder_sampler_ = std::move(sampler);
+      return *this;
+    }
+
+    Builder &SetShuffleMode(const ShuffleMode shuffle_mode) {
+      build_shuffle_mode_ = shuffle_mode;
+      return *this;
+    }
+
     Status SanityCheck() const;
 
     static int32_t num_mind_record_workers() { return kDefaultMindRecordWorkers; }
@@ -128,6 +142,8 @@ class MindRecordOp : public MappableLeafOp {
     int64_t build_num_padded_;
     py::handle build_sample_;
     std::map<std::string, std::string> build_sample_bytes_;
+    std::shared_ptr<SamplerRT> builder_sampler_;
+    ShuffleMode build_shuffle_mode_;
   };
 
   // Constructor of the MindRecordOp.
@@ -137,25 +153,27 @@ class MindRecordOp : public MappableLeafOp {
   // @param op_connector_queue_size - The output connector queue size
   // @param columns_to_load - The list of columns to use (column name)
   // @param operators - ShardOperators for Shuffle, Category, Sample
+  // @param sampler - sampler tells MindRecordOp what to read
   MindRecordOp(int32_t num_mind_record_workers, std::vector<std::string> dataset_file, bool load_dataset,
                int32_t op_connector_queue_size, const std::vector<std::string> &columns_to_load,
                const std::vector<std::shared_ptr<ShardOperator>> &operators, int64_t num_padded_,
                const mindrecord::json &sample_json, const std::map<std::string, std::string> &sample_bytes_,
-               std::unique_ptr<ShardReader> shard_reader);
+               const ShuffleMode shuffle_mode_, std::unique_ptr<ShardReader> shard_reader,
+               std::shared_ptr<SamplerRT> sampler);
 
-  // Destructor
+  /// Destructor
   ~MindRecordOp() override;
 
-  // A print method typically used for debugging
-  // @param out - The output stream to write output to
-  // @param show_all - A bool to control if you want to show all info or just a summary
+  /// A print method typically used for debugging
+  /// @param out - The output stream to write output to
+  /// @param show_all - A bool to control if you want to show all info or just a summary
   void Print(std::ostream &out, bool show_all) const override;
 
-  // << Stream output operator overload
-  // @notes This allows you to write the debug print info using stream operators
-  // @param out - reference to the output stream being overloaded
-  // @param op - reference to the MindRecordOp to display
-  // @return - the output stream must be returned
+  /// << Stream output operator overload
+  /// @notes This allows you to write the debug print info using stream operators
+  /// @param out - reference to the output stream being overloaded
+  /// @param op - reference to the MindRecordOp to display
+  /// @return - the output stream must be returned
   friend std::ostream &operator<<(std::ostream &out, const MindRecordOp &op) {
     op.Print(out, false);
     return out;
@@ -170,10 +188,10 @@ class MindRecordOp : public MappableLeafOp {
   // @return
   Status LaunchThreadsAndInitOp() override;
 
-  // Overrides base class reset method.  When an operator does a reset, it cleans up any state
-  // info from it's previous execution and then initializes itself so that it can be executed
-  // again.
-  // @return Status The status code returned
+  /// Overrides base class reset method.  When an operator does a reset, it cleans up any state
+  /// info from it's previous execution and then initializes itself so that it can be executed
+  /// again.
+  /// @return Status The status code returned
   Status Reset() override;
 
   static Status CountTotalRows(const std::vector<std::string> dataset_path, bool load_dataset,
@@ -182,24 +200,24 @@ class MindRecordOp : public MappableLeafOp {
   // Getter method
   std::vector<std::string> dataset_file() const { return dataset_file_; }
 
-  // Getter method
+  /// Getter method
   std::vector<std::string> columns_to_load() const { return columns_to_load_; }
 
   bool load_dataset() const { return load_dataset_; }
 
   Status Init();
 
-  // Op name getter
-  // @return Name of the current Op
+  /// Op name getter
+  /// @return Name of the current Op
   std::string Name() const override { return "MindRecordOp"; }
 
  private:
   Status GetRowFromReader(TensorRow *fetched_row, int64_t row_id, int32_t worker_id);
 
-  // Parses a single cell and puts the data into a tensor
-  // @param tensor_row - the tensor row to put the parsed data in
-  // @param columns_blob - the blob data received from the reader
-  // @param columns_json - the data for fields received from the reader
+  /// Parses a single cell and puts the data into a tensor
+  /// @param tensor_row - the tensor row to put the parsed data in
+  /// @param columns_blob - the blob data received from the reader
+  /// @param columns_json - the data for fields received from the reader
   Status LoadTensorRow(TensorRow *tensor_row, const std::vector<uint8_t> &columns_blob,
                        const mindrecord::json &columns_json, const mindrecord::TaskType task_type);
 
@@ -229,6 +247,8 @@ class MindRecordOp : public MappableLeafOp {
   std::unique_ptr<ShardReader> shard_reader_;
 
   std::mutex ended_worker_mutex_;
+
+  ShuffleMode shuffle_mode_;
 };
 }  // namespace dataset
 }  // namespace mindspore

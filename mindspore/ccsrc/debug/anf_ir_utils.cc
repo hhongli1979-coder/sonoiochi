@@ -52,9 +52,9 @@ std::string AnfExporter::GetNodeType(const AnfNodePtr &nd) {
   abstract::ShapePtr shape = nd->Shape() == nullptr ? nullptr : dyn_cast<abstract::Shape>(nd->Shape());
   TypePtr type = dyn_cast<Type>(nd->Type());
   std::ostringstream oss;
-  if ((nullptr != shape) && (nullptr != type)) {
+  if ((shape != nullptr) && (type != nullptr)) {
     oss << type->DumpText() << shape->DumpText();
-  } else if (nullptr != type) {
+  } else if (type != nullptr) {
     oss << type->DumpText();
   } else {
     oss << "Undefined";
@@ -73,7 +73,7 @@ int AnfExporter::GetParamIndex(const FuncGraphPtr &func_graph, const AnfNodePtr 
       if (!check_integrity_) {
         break;
       }
-      MS_LOG(EXCEPTION) << "Can not find func graph '" << fg->DumpText() << "." << fg->debug_info()->get_id() << "'";
+      MS_LOG(EXCEPTION) << "Can not find func graph '" << fg->DumpText() << "'";
     }
     auto param_map = exported[fg];
     if (param_map.find(param) != param_map.end()) {
@@ -83,7 +83,7 @@ int AnfExporter::GetParamIndex(const FuncGraphPtr &func_graph, const AnfNodePtr 
   }
   if (throw_excp) {
     MS_LOG(EXCEPTION) << "Can not find index for param '" << param->DumpText() << "' for func graph '"
-                      << func_graph->DumpText() << "." << func_graph->debug_info()->get_id() << "'";
+                      << func_graph->DumpText() << "'";
   }
   return -1;
 }
@@ -457,7 +457,7 @@ void AnfExporter::OutputStatementComment(std::ofstream &ofs, const CNodePtr &nod
     }
     FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(arg);
     std::string func_graph_id = fg->debug_info()->get_id();
-    comment << " fg_" << func_graph_id << "=" << fg->ToString() << "." << func_graph_id;
+    comment << " fg_" << func_graph_id << "=" << fg->ToString();
   }
   if (has_comment) {
     ofs << comment.str();
@@ -552,8 +552,7 @@ void AnfExporter::ExportOneFuncGraph(std::ofstream &ofs, const FuncGraphPtr &fun
   if (*(func_graph->switch_layer_input())) {
     ofs << "switch_layer_input: " << *(func_graph->switch_layer_input()) << "\n";
   }
-  ofs << "# [No." << (exported.size() + 1) << "] " << func_graph->DumpText() << "."
-      << func_graph->debug_info()->get_id() << "\n";
+  ofs << "# [No." << (exported.size() + 1) << "] " << func_graph->DumpText() << "\n";
   if (label_manage::GetGlobalTraceLabelType() == label_manage::TraceLabelType::kWithUniqueId) {
     ofs << trace::GetDebugInfo(func_graph->debug_info(), "# ", kSourceLineTipDiscard) << "#"
         << label_manage::Label(func_graph->debug_info()) << "\n";
@@ -635,24 +634,34 @@ void ExportIR(const std::string &filename, const FuncGraphPtr &func_graph) {
     return;
   }
 
-  auto real_filename = pipeline::GetSaveGraphsPathName(Common::AddId(filename, ".dat"));
+  auto filepath = pipeline::GetSaveGraphsPathName(Common::AddId(filename, ".dat"));
+  auto real_filepath = Common::GetRealPath(filepath);
+  if (!real_filepath.has_value()) {
+    MS_LOG(ERROR) << "The export ir path: " << filepath << " is not illegal.";
+    return;
+  }
+  ChangeFileMode(real_filepath.value(), S_IWUSR);
   AnfExporter exporter;
-  ChangeFileMode(real_filename, S_IRWXU);
-  exporter.ExportFuncGraph(real_filename, func_graph);
+  exporter.ExportFuncGraph(real_filepath.value(), func_graph);
   // set file mode to read only by user
-  ChangeFileMode(real_filename, S_IRUSR);
+  ChangeFileMode(real_filepath.value(), S_IRUSR);
 }
 
 void ExportIR(const std::string &filename, const std::vector<TaggedGraph> &graphs) {
-  auto real_filename = pipeline::GetSaveGraphsPathName(Common::AddId(filename, ".dat"));
+  auto filepath = pipeline::GetSaveGraphsPathName(Common::AddId(filename, ".dat"));
+  auto real_filepath = Common::GetRealPath(filepath);
+  if (!real_filepath.has_value()) {
+    MS_LOG(ERROR) << "The export ir path: " << filepath << " is not illegal.";
+    return;
+  }
+  ChangeFileMode(real_filepath.value(), S_IWUSR);
   AnfExporter exporter("", false);
-  ChangeFileMode(real_filename, S_IRWXU);
-  exporter.ExportFuncGraph(real_filename, graphs);
+  exporter.ExportFuncGraph(real_filepath.value(), graphs);
   // set file mode to read only by user
-  ChangeFileMode(real_filename, S_IRUSR);
+  ChangeFileMode(real_filepath.value(), S_IRUSR);
 }
 #else
-void ExportIR(const std::string &, const std::string &, const FuncGraphPtr &) {
+void ExportIR(const std::string &, const FuncGraphPtr &) {
   static bool already_printed = false;
   if (already_printed) {
     return;

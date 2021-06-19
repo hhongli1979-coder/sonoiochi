@@ -19,7 +19,6 @@ from ..common import dtype as mstype
 from ..common import Tensor
 from ..ops import operations as P
 from ..ops import functional as F
-from ..ops import composite as C
 from ..ops.primitive import constexpr
 from ..nn import Cell
 
@@ -31,7 +30,7 @@ from .utils_const import _check_axes_range, _check_start_normalize, \
     _check_is_float, _check_axis_in_range, _check_axis_type, _canonicalize_axis, \
     _list_comprehensions, _check_element_int, _is_shape_empty, _type_convert, \
     _tuple_slice, _expanded_shape, _seq_prod, _tuple_setitem, _iota, \
-    _raise_unimplemented_error, _cumprod, _get_device
+    _raise_unimplemented_error, _cumprod, _get_device, _check_is_int
 
 # According to official numpy reference, the dimension of a numpy array must be less
 # than 32
@@ -1445,16 +1444,22 @@ def _split(x, indices_or_sections, opname, axis=0):
             should be integer, tuple(int) or list(int), but got", indices_or_sections)
     return res
 
+@constexpr
+def convert_neg_indices(indices, ndim):
+    """converts negative values in tuple/list indices"""
+    def canonicalizer(ax):
+        return ax + ndim if ax < 0 else ax
+    indices = tuple([canonicalizer(axis) for axis in indices])
+    return indices
 
 def _split_sub_tensors(x, indices, axis):
     """
     Splits the input tensor `x` into multiple sub-tensors
     along the axis according to the given indices.
     """
-    if isinstance(indices, list):
-        indices.append(x.shape[axis])
-    elif isinstance(indices, tuple):
-        indices += (x.shape[axis],)
+    length_along_dim = x.shape[axis]
+    indices = convert_neg_indices(indices, length_along_dim)
+    indices += (length_along_dim,)
 
     sub_tensors = []
     strides = _list_comprehensions(x.ndim, 1, True)
@@ -1847,7 +1852,7 @@ def take(a, indices, axis=None, mode='clip'):
         mode (‘raise’, ‘wrap’, ‘clip’, optional): Specifies how out-of-bounds
             indices will behave.
 
-            ‘raise’ – raise an error (default);
+            ‘raise’ – raise an error;
 
             ‘wrap’ – wrap around;
 
@@ -1879,30 +1884,7 @@ def take(a, indices, axis=None, mode='clip'):
         [5 7]]
     """
     _check_input_tensor(a, indices)
-    if mode not in ('raise', 'wrap', 'clip'):
-        _raise_value_error('raise should be one of "raise", "wrap", or "clip"')
-    if axis is None:
-        a = ravel(a)
-        axis = 0
-    ndim = F.rank(a)
-    axis = _check_axis_in_range(axis, ndim)
-
-    shape_a = F.shape(a)
-    shape_indices = F.shape(indices)
-    size_indices = indices.size
-    indices = _check_indices(shape_a[axis], indices, mode)
-
-    # reshapes indices to shape (Ni..., Nj..., Nk)
-    shape_ni = _tuple_slice(shape_a, None, axis)
-    shape_nk = _tuple_slice(shape_a, axis + 1, None)
-    shape_out = shape_ni + shape_indices + shape_nk
-    shape_indices = _expanded_shape(ndim, size_indices, axis)
-    indices = F.reshape(indices, shape_indices)
-    shape_indices = shape_ni + (indices.size,) + shape_nk
-    indices = _broadcast_to_shape(indices, shape_indices)
-
-    res = F.gather_d(a, axis, indices)
-    return F.reshape(res, shape_out)
+    return a.take(indices, axis=axis, mode=mode)
 
 
 def repeat(a, repeats, axis=None):
@@ -1946,30 +1928,8 @@ def repeat(a, repeats, axis=None):
         [3 4]
         [3 4]]
     """
-    _check_input_tensor(a)
-    if not isinstance(repeats, (tuple, list)):
-        repeats = (repeats,)
-    _check_element_int(repeats)
-    if axis is None:
-        a = ravel(a)
-        axis = 0
-    ndim = F.rank(a)
-    axis = _check_axis_in_range(axis, ndim)
-    if len(repeats) == 1:
-        repeats = repeats[0]
-        if repeats == 0:
-            return _empty(F.dtype(a), (0,))
-        return C.repeat_elements(a, repeats, axis)
-    shape = F.shape(a)
-    dims = shape[axis]
-    if len(repeats) != dims:
-        _raise_value_error('operands could not be broadcast together')
-    subs = split(a, dims, axis)
-    repeated_subs = []
-    for sub, rep in zip(subs, repeats):
-        if rep != 0:
-            repeated_subs.append(C.repeat_elements(sub, rep, axis))
-    return concatenate(repeated_subs, axis)
+    a = _to_tensor(a)
+    return a.repeat(repeats, axis)
 
 
 def rot90(a, k=1, axes=(0, 1)):
@@ -2066,11 +2026,11 @@ def select(condlist, choicelist, default=0):
         `choicelist` where the `m-th` element of the corresponding array in `condlist`
         is `True`.
 
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
     Raises:
         ValueError: if ``len(condlist) != len(choicelist)``.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore.numpy as np
@@ -2169,7 +2129,7 @@ def choose(a, choices, mode='clip'):
         mode (‘raise’, ‘wrap’, ‘clip’, optional): Specifies how indices outside
             ``[0, n-1]`` will be treated:
 
-            ‘raise’ – raise an error (default);
+            ‘raise’ – raise an error;
 
             ‘wrap’ – wrap around;
 
@@ -2180,16 +2140,15 @@ def choose(a, choices, mode='clip'):
     Returns:
         Tensor, the merged result.
 
+    Raises:
+        ValueError: if `a` and any of the `choices` cannot be broadcast.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
-    Raises:
-        ValueError: if ``len(condlist) != len(choicelist)``.
-
     Examples:
         >>> import mindspore.numpy as np
-        >>> choices = [[0, 1, 2, 3], [10, 11, 12, 13],
-            [20, 21, 22, 23], [30, 31, 32, 33]]
+        >>> choices = [[0, 1, 2, 3], [10, 11, 12, 13], [20, 21, 22, 23], [30, 31, 32, 33]]
         >>> print(np.choose([2, 3, 1, 0], choices))
         [20 31 12  3]
         >>> print(np.choose([2, 4, 1, 0], choices, mode='clip'))
@@ -2200,21 +2159,12 @@ def choose(a, choices, mode='clip'):
         >>> choices = [-10, 10]
         >>> print(np.choose(a, choices))
         [[ 10 -10  10]
-        [-10  10 -10]
-        [ 10 -10  10]]
-        >>> a = np.array([0, 1]).reshape((2,1,1))
-        >>> c1 = np.array([1, 2, 3]).reshape((1,3,1))
-        >>> c2 = np.array([-1, -2, -3, -4, -5]).reshape((1,1,5))
-        >>> print(np.choose(a, (c1, c2)))
-        [[[ 1  1  1  1  1]
-        [ 2  2  2  2  2]
-        [ 3  3  3  3  3]]
-
-        [[-1 -2 -3 -4 -5]
-        [-1 -2 -3 -4 -5]
-        [-1 -2 -3 -4 -5]]]
+         [-10  10 -10]
+         [ 10 -10  10]]
     """
     a = _to_tensor(a)
+    if not _check_is_int(F.dtype(a)):
+        _raise_value_error('`a` should be an int array')
     if isinstance(choices, (tuple, list)):
         # broadcasts choices to the same shape if choices is a sequence
         choices = _to_tensor(*choices)
@@ -2234,14 +2184,10 @@ def choose(a, choices, mode='clip'):
     if F.rank(a) == 0 or F.rank(choices) == 0:
         _raise_value_error('input cannot be scalars')
     a = broadcast_to(a, shape_choice)
-    dtype = F.dtype(choices)
-    # adjusts dtype for F.tensor_mul and F.gather_nd
-    a = a.astype(mstype.int32)
-    choices = choices.astype(mstype.int32)
     a = _check_indices(F.shape(choices)[0], a, mode, allow_negative_index=False)
     grid = _get_grid(F.shape(a))
     indices = concatenate((a.reshape(F.shape(a) + (1,)), grid), -1)
-    return F.gather_nd(choices, indices).astype(dtype)
+    return F.gather_nd(choices, indices)
 
 
 def size(a, axis=None):
@@ -2260,7 +2206,7 @@ def size(a, axis=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Raises:
-        TypeError: If input is not array_like or `axis` is not int or tuple of ints.
+        TypeError: If input is not array_like or `axis` is not int.
         ValueError: If any axis is out of range or duplicate axes exist.
 
     Examples:
@@ -2292,7 +2238,7 @@ def array_str(a):
         Numpy argument `max_line_width`, `precision` and `suppress_small` are not supported.
 
     Args:
-        a (Union[int, float, bool, list, tuple, Tensor]): Input data.
+        a (Tensor): Input data.
 
     Returns:
         String.
@@ -2301,7 +2247,7 @@ def array_str(a):
         ``Ascend`` ``GPU`` ``CPU``
 
     Raises:
-        TypeError: If input is not array_like.
+        TypeError: If input is not tensor.
 
     Examples:
         >>> import mindspore.numpy as np
@@ -2309,7 +2255,8 @@ def array_str(a):
         >>> np.array_str(x)
         '[0 1 2 3 4]'
     """
-    a = _to_tensor(a)
+    if not isinstance(a, Tensor):
+        _raise_type_error("Expect input to be tensor.")
     return a.__str__()
 
 
@@ -2346,11 +2293,9 @@ def apply_along_axis(func1d, axis, arr, *args, **kwargs):
         [[[1 0 0]
         [0 2 0]
         [0 0 3]]
-
         [[4 0 0]
         [0 5 0]
         [0 0 6]]
-
         [[7 0 0]
         [0 8 0]
         [0 0 9]]]
@@ -2427,7 +2372,7 @@ def piecewise(x, condlist, funclist, *args, **kw):
         >>> import mindspore.numpy as np
         >>> x = np.linspace(-2.5, 2.5, 6)
         >>> print(np.piecewise(x, [x < 0, x >= 0], [-1, 1]))
-        [2.5 1.5 0.5 0.5 1.5 2.5]
+        [-1 -1 -1  1  1  1]
     """
     x = _to_tensor(x)
     choicelist = funclist

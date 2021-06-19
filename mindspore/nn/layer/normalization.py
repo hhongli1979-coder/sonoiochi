@@ -39,6 +39,7 @@ __all__ = ['BatchNorm1d', 'BatchNorm2d', 'BatchNorm3d', 'LayerNorm', 'GroupNorm'
 
 SYNC_BN_GROUP_NAME = ""
 
+
 class _BatchNorm(Cell):
     """Batch Normalization base class."""
 
@@ -57,6 +58,7 @@ class _BatchNorm(Cell):
                  process_groups=0,
                  input_dims='2d',
                  data_format='NCHW'):
+        """Initialize _BatchNorm."""
         super(_BatchNorm, self).__init__()
         validator.check_value_type('num_features', num_features, [int], self.cls_name)
         if num_features < 1:
@@ -69,6 +71,8 @@ class _BatchNorm(Cell):
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError("NHWC format only support in GPU target.")
         self.use_batch_statistics = use_batch_statistics
+        if self.use_batch_statistics is not None and not isinstance(self.use_batch_statistics, bool):
+            raise ValueError("use_batch_statistics should be a boolean value or None.")
         self.num_features = num_features
         self.eps = eps
         self.moving_mean = Parameter(initializer(
@@ -91,12 +95,7 @@ class _BatchNorm(Cell):
             self.device_list = [i for i in range(0, self.rank_size)]
             self.rank_list = self.list_group(self.device_list, self.group_device_num)
             self.rank_list_idx = len(self.rank_list)
-            for i in range(self.rank_list_idx):
-                if self.rank_id in self.rank_list[i]:
-                    self.is_global = True
-                    if SYNC_BN_GROUP_NAME == "":
-                        SYNC_BN_GROUP_NAME = "sync_bn_group"+ str(i)
-                        management.create_group(SYNC_BN_GROUP_NAME, self.rank_list[i])
+            self._create_global_groups()
         # for SyncBatchNorm
         if self.process_groups != 0:
             self.rank_id = get_rank()
@@ -104,14 +103,7 @@ class _BatchNorm(Cell):
             if self.process_groups is not None:
                 validator.check_isinstance("process_groups", self.process_groups, list)
                 self._check_rank_ids(self.process_groups, self.rank_size)
-                for i in range(len(self.process_groups)):
-                    validator.check_isinstance("process_groups[" + str(i) +"]", self.process_groups[i], list)
-                    self.group_device_num = len(self.process_groups[i])
-                    if self.rank_id in self.process_groups[i] and self.group_device_num > 1:
-                        self.is_global = True
-                        if SYNC_BN_GROUP_NAME == "":
-                            SYNC_BN_GROUP_NAME = "sync_bn_group" + str(i)
-                            management.create_group(SYNC_BN_GROUP_NAME, self.process_groups[i])
+                self._create_sync_groups()
             elif self.rank_size > 1:
                 self.is_global = True
                 self.group_device_num = self.rank_size
@@ -180,14 +172,43 @@ class _BatchNorm(Cell):
                 raise ValueError("rank id in process_groups should not be duplicated.")
             seen.add(rid)
 
+    def _create_global_groups(self):
+        for i in range(self.rank_list_idx):
+            if self.rank_id in self.rank_list[i]:
+                self.is_global = True
+                global SYNC_BN_GROUP_NAME
+                if SYNC_BN_GROUP_NAME == "":
+                    SYNC_BN_GROUP_NAME = "sync_bn_group" + str(i)
+                    management.create_group(SYNC_BN_GROUP_NAME, self.rank_list[i])
+
+    def _create_sync_groups(self):
+        for i in range(len(self.process_groups)):
+            validator.check_isinstance("process_groups[" + str(i) + "]", self.process_groups[i], list)
+            self.group_device_num = len(self.process_groups[i])
+            if self.rank_id in self.process_groups[i] and self.group_device_num > 1:
+                self.is_global = True
+                global SYNC_BN_GROUP_NAME
+                if SYNC_BN_GROUP_NAME == "":
+                    SYNC_BN_GROUP_NAME = "sync_bn_group" + str(i)
+                    management.create_group(SYNC_BN_GROUP_NAME, self.process_groups[i])
+
     def construct(self, x):
         _shape_check_bn(self.shape(x), self.input_dims)
         if self.use_batch_statistics is None:
-            flag = self.training
-        else:
-            flag = self.use_batch_statistics
+            if self.training:
+                return self.bn_train(x,
+                                     self.gamma,
+                                     self.beta,
+                                     self.moving_mean,
+                                     self.moving_variance)[0]
+            if not self.training:
+                return self.bn_infer(x,
+                                     self.gamma,
+                                     self.beta,
+                                     self.moving_mean,
+                                     self.moving_variance)[0]
 
-        if flag:
+        if self.use_batch_statistics is True:
             return self.bn_train(x,
                                  self.gamma,
                                  self.beta,
@@ -297,13 +318,16 @@ class BatchNorm1d(_BatchNorm):
         ValueError: If `momentum` is not in range [0, 1].
 
     Examples:
+        >>> import numpy as np
+        >>> import mindspore.nn as nn
+        >>> from mindspore import Tensor
         >>> net = nn.BatchNorm1d(num_features=4)
-        >>> np.random.seed(0)
-        >>> input = Tensor(np.random.randint(0, 255, [2, 4]), mindspore.float32)
-        >>> output = net(input)
+        >>> input_tensor = Tensor(np.array([[0.7, 0.5, 0.5, 0.6],
+        ...                                 [0.5, 0.4, 0.6, 0.9]]).astype(np.float32))
+        >>> output = net(input_tensor)
         >>> print(output)
-        [[171.99915   46.999763  116.99941  191.99904 ]
-         [ 66.999664 250.99875   194.99902  102.99948 ]]
+        [[ 0.6999965   0.4999975  0.4999975  0.59999704 ]
+         [ 0.4999975   0.399998   0.59999704 0.89999545 ]]
     """
 
     def __init__(self,
@@ -316,6 +340,7 @@ class BatchNorm1d(_BatchNorm):
                  moving_mean_init='zeros',
                  moving_var_init='ones',
                  use_batch_statistics=None):
+        """Initialize BatchNorm1d."""
         super(BatchNorm1d, self).__init__(num_features,
                                           eps,
                                           momentum,
@@ -368,10 +393,16 @@ class BatchNorm2d(_BatchNorm):
             The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'zeros'.
         moving_var_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the moving variance.
             The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'ones'.
-        use_batch_statistics (bool): If true, use the mean value and variance value of current batch data. If false,
-            use the mean value and variance value of specified value. If None, the training process will use the mean
-            and variance of current batch data and track the running mean and variance, the evaluation process will use
-            the running mean and variance. Default: None.
+        use_batch_statistics (bool):
+
+            - If true, use the mean value and variance value of current batch data and track running mean
+              and running varance.
+            - If false, use the mean value and variance value of specified value, and not track statistical value.
+            - If None, The use_batch_statistics is automatically assigned process according to
+              the training and eval mode. During training, batchnorm2d process will be the same
+              with use_batch_statistics=True. Contrarily, in eval, batchnorm2d process will be the same
+              with use_batch_statistics=False. Default: None.
+
         data_format (str): The optional value for data format, is 'NHWC' or 'NCHW'.
             Default: 'NCHW'.
 
@@ -392,17 +423,19 @@ class BatchNorm2d(_BatchNorm):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> import mindspore.nn as nn
+        >>> from mindspore import Tensor
         >>> net = nn.BatchNorm2d(num_features=3)
-        >>> np.random.seed(0)
-        >>> input = Tensor(np.random.randint(0, 255, [1, 3, 2, 2]), mindspore.float32)
-        >>> output = net(input)
+        >>> input_tensor = Tensor(np.ones([1, 3, 2, 2]).astype(np.float32))
+        >>> output = net(input_tensor)
         >>> print(output)
-        [[[[171.99915   46.999763 ]
-           [116.99941  191.99904  ]]
-          [[ 66.999664 250.99875  ]
-           [194.99902  102.99948  ]]
-          [[  8.999955 210.99895  ]
-           [ 20.999895 241.9988   ]]]]
+        [[[[ 0.999995 0.999995 ]
+           [ 0.999995 0.999995 ]]
+          [[ 0.999995 0.999995 ]
+           [ 0.999995 0.999995 ]]
+          [[ 0.999995 0.999995 ]
+           [ 0.999995 0.999995 ]]]]
     """
 
     def __init__(self,
@@ -416,6 +449,7 @@ class BatchNorm2d(_BatchNorm):
                  moving_var_init='ones',
                  use_batch_statistics=None,
                  data_format='NCHW'):
+        """Initialize BatchNorm2d."""
         super(BatchNorm2d, self).__init__(num_features,
                                           eps,
                                           momentum,
@@ -494,10 +528,12 @@ class BatchNorm3d(Cell):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> import mindspore.nn as nn
+        >>> from mindspore import Tensor
         >>> net = nn.BatchNorm3d(num_features=3)
-        >>> np.random.seed(0)
-        >>> input = Tensor(np.random.randint(0, 255, [16, 3, 10, 32, 32]), mindspore.float32)
-        >>> output = net(input)
+        >>> input_tensor = Tensor(np.ones([16, 3, 10, 32, 32]).astype(np.float32))
+        >>> output = net(input_tensor)
         >>> print(output.shape)
         (16, 3, 10, 32, 32)
     """
@@ -513,6 +549,7 @@ class BatchNorm3d(Cell):
                  moving_var_init='ones',
                  use_batch_statistics=None,
                  data_format='NCDHW'):
+        """Initialize BatchNorm3d."""
         super(BatchNorm3d, self).__init__()
         self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.cls_name)
         self.reshape = P.Reshape()
@@ -530,7 +567,7 @@ class BatchNorm3d(Cell):
     def construct(self, input_x):
         x_shape = F.shape(input_x)
         _check_3d_shape(x_shape)
-        input_x = self.reshape(input_x, (x_shape[0], x_shape[1], x_shape[2]*x_shape[3], x_shape[4]))
+        input_x = self.reshape(input_x, (x_shape[0], x_shape[1], x_shape[2] * x_shape[3], x_shape[4]))
         bn2d_out = self.bn2d(input_x)
         bn3d_out = self.reshape(bn2d_out, x_shape)
         return bn3d_out
@@ -599,24 +636,24 @@ class GlobalBatchNorm(_BatchNorm):
         >>> from mindspore.communication import init
         >>> from mindspore import context
         >>> from mindspore.context import ParallelMode
-        >>> from mindspore import nn, Tensor
+        >>> from mindspore import nn
+        >>> from mindspore import Tensor
         >>> from mindspore.common import dtype as mstype
         >>>
         >>> context.set_context(mode=context.GRAPH_MODE)
         >>> init()
         >>> context.reset_auto_parallel_context()
         >>> context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL)
-        >>> np.random.seed(0)
         >>> global_bn_op = nn.GlobalBatchNorm(num_features=3, device_num_each_group=2)
-        >>> input = Tensor(np.random.randint(0, 255, [1, 3, 2, 2]), mstype.float32)
-        >>> output = global_bn_op(input)
+        >>> input_tensor = Tensor(np.ones([1, 3, 2, 2]).astype(np.float32))
+        >>> output = global_bn_op(input_tensor)
         >>> print(output)
-        [[[[171.99915    46.999763]
-           [116.99941   191.99904 ]]
-          [[ 66.999664  250.99875 ]
-           [194.99902   102.99948 ]]
-          [[  8.999955  210.99895 ]
-           [ 20.9999895 241.9988  ]]]]
+        [[[[ 0.999995 0.999995 ]
+           [ 0.999995 0.999995 ]]
+          [[ 0.999995 0.999995 ]
+           [ 0.999995 0.999995 ]]
+          [[ 0.999995 0.999995 ]
+           [ 0.999995 0.999995 ]]]]
     """
 
     @deprecated("1.2", "SyncBatchNorm", True)
@@ -631,6 +668,7 @@ class GlobalBatchNorm(_BatchNorm):
                  moving_var_init='ones',
                  use_batch_statistics=None,
                  device_num_each_group=2):
+        """Initialize GlobalBatchNorm."""
         super(GlobalBatchNorm, self).__init__(num_features,
                                               eps,
                                               momentum,
@@ -718,24 +756,24 @@ class SyncBatchNorm(_BatchNorm):
         >>> from mindspore.communication import init
         >>> from mindspore import context
         >>> from mindspore.context import ParallelMode
-        >>> from mindspore import nn, Tensor
+        >>> from mindspore import Tensor
+        >>> from mindspore import nn
         >>> from mindspore.common import dtype as mstype
         >>>
         >>> context.set_context(mode=context.GRAPH_MODE)
         >>> init()
         >>> context.reset_auto_parallel_context()
         >>> context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL)
-        >>> np.random.seed(0)
         >>> sync_bn_op = nn.SyncBatchNorm(num_features=3, process_groups=[[0, 1], [2, 3]])
-        >>> input = Tensor(np.random.randint(0, 255, [1, 3, 2, 2]), mstype.float32)
-        >>> output = sync_bn_op(input)
+        >>> input_tensor = Tensor(np.ones([1, 3, 2, 2]), mstype.float32)
+        >>> output = sync_bn_op(input_tensor)
         >>> print(output)
-        [[[[171.99915    46.999763]
-           [116.99941   191.99904 ]]
-          [[ 66.999664  250.99875 ]
-           [194.99902   102.99948 ]]
-          [[  8.999955  210.99895 ]
-           [ 20.9999895 241.9988  ]]]]
+        [[[[ 0.999995 0.999995 ]
+           [ 0.999995 0.999995 ]]
+          [[ 0.999995 0.999995 ]
+           [ 0.999995 0.999995 ]]
+          [[ 0.999995 0.999995 ]
+           [ 0.999995 0.999995 ]]]]
     """
 
     def __init__(self,
@@ -749,6 +787,7 @@ class SyncBatchNorm(_BatchNorm):
                  moving_var_init='ones',
                  use_batch_statistics=None,
                  process_groups=None):
+        """Initialize SyncBatchNorm."""
         super(SyncBatchNorm, self).__init__(num_features,
                                             eps,
                                             momentum,
@@ -809,7 +848,7 @@ class LayerNorm(Cell):
         TypeError: If `epsilon` is not a float.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.ones([20, 5, 10, 10]), mindspore.float32)
@@ -828,6 +867,7 @@ class LayerNorm(Cell):
                  beta_init='zeros',
                  epsilon=1e-7
                  ):
+        """Initialize LayerNorm."""
         super(LayerNorm, self).__init__()
         if not isinstance(normalized_shape, (tuple, list)):
             raise TypeError("The type of 'normalized_shape' should be tuple[int] or list[int], but '{}' type is {}."
@@ -869,11 +909,7 @@ class InstanceNorm2d(Cell):
     \gamma and \beta are learnable parameter vectors of size num_features if affine is True. The standard-deviation
     is calculated via the biased estimator.
 
-    By default, this layer uses instance statistics computed from input data in both training and evaluation modes.
-
-    If use_batch_statistics is set to True, it means training phases, and this layer keeps running estimates of its
-    computed mean and variance, which are then used for normalization during evaluation. The running estimates are
-    kept with a default momentum of 0.1.
+    This layer uses instance statistics computed from input data in both training and evaluation modes.
 
     InstanceNorm2d and BatchNorm2d are very similar, but have some differences. InstanceNorm2d is applied on each
     channel of channeled data like RGB images, but BatchNorm2d is usually applied on each batch of batched data.
@@ -893,12 +929,6 @@ class InstanceNorm2d(Cell):
             The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'ones'.
         beta_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the beta weight.
             The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'zeros'.
-        moving_mean_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the moving mean.
-            The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'zeros'.
-        moving_var_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the moving variance.
-            The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'ones'.
-        use_batch_statistics (bool): If true, use the mean value and variance value of current batch data. If false,
-            use the mean value and variance value of specified value. Default: True.
 
     Inputs:
         - **input** (Tensor) - Tensor of shape :math:`(N, C, H, W)`. Data type: float16 or float32.
@@ -915,18 +945,21 @@ class InstanceNorm2d(Cell):
         TypeError: If `eps` is not a float.
         TypeError: If `momentum` is not a float.
         TypeError: If `affine` is not a bool.
-        TypeError: If the type of `gamma_init`/`beta_init`/`moving_mean_init`/`moving_var_init` is not same, or if
-            the initialized element type is not float32.
+        TypeError: If the type of `gamma_init`/`beta_init` is not same, or if the initialized element type is not
+            float32.
         ValueError: If `num_features` is less than 1.
         ValueError: If `momentum` is not in range [0, 1].
-        KeyError: If any of `gamma_init`/`beta_init`/`moving_mean_init`/`moving_var_init` is str and the homonymous
-            class inheriting from `Initializer` not exists.
+        KeyError: If any of `gamma_init`/`beta_init` is str and the homonymous class inheriting from `Initializer` not
+            exists.
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> import mindspore.nn as nn
+        >>> from mindspore import Tensor
         >>> net = nn.InstanceNorm2d(3)
-        >>> np.random.seed(0)
-        >>> input = Tensor(np.random.randint(0, 255, [2, 3, 2, 2]), mindspore.float32)
-        >>> output = net(input)
+        >>> input_tensor = Tensor(np.ones([2, 3, 2, 2]), mindspore.float32)
+        >>> output = net(input_tensor)
         >>> print(output.shape)
         (2, 3, 2, 2)
     """
@@ -938,31 +971,25 @@ class InstanceNorm2d(Cell):
                  momentum=0.1,
                  affine=True,
                  gamma_init='ones',
-                 beta_init='zeros',
-                 moving_mean_init='zeros',
-                 moving_var_init='ones',
-                 use_batch_statistics=True):
+                 beta_init='zeros'):
+        """Initialize InstanceNorm2d."""
         super(InstanceNorm2d, self).__init__()
         validator.check_value_type('num_features', num_features, [int], self.cls_name)
         validator.check_value_type('eps', eps, [float], self.cls_name)
         validator.check_value_type('momentum', momentum, [float], self.cls_name)
         validator.check_value_type('affine', affine, [bool], self.cls_name)
-        args_input = {"gamma_init": gamma_init, "beta_init": beta_init,
-                      "moving_mean_init": moving_mean_init, "moving_var_init": moving_var_init}
+        args_input = {"gamma_init": gamma_init, "beta_init": beta_init}
         self.check_types_valid(args_input, 'InstanceNorm2d')
         if num_features < 1:
             raise ValueError("num_features must be at least 1")
 
         if momentum < 0 or momentum > 1:
             raise ValueError("momentum should be a number in range [0, 1], but got {}".format(momentum))
-        self.use_batch_statistics = use_batch_statistics
         self.num_features = num_features
         self.eps = eps
         self.input_dims = '2d'
-        self.moving_mean = Parameter(initializer(
-            moving_mean_init, num_features), name="mean", requires_grad=False)
-        self.moving_variance = Parameter(initializer(
-            moving_var_init, num_features), name="variance", requires_grad=False)
+        self.moving_mean = Parameter(initializer('zeros', num_features), name="mean", requires_grad=False)
+        self.moving_variance = Parameter(initializer('ones', num_features), name="variance", requires_grad=False)
         self.gamma = Parameter(initializer(
             gamma_init, num_features), name="gamma", requires_grad=affine)
         self.beta = Parameter(initializer(
@@ -970,9 +997,7 @@ class InstanceNorm2d(Cell):
 
         self.shape = P.Shape()
         self.momentum = momentum
-        self.instance_bn = P.InstanceNorm(is_training=self.use_batch_statistics,
-                                          epsilon=self.eps,
-                                          momentum=self.momentum)
+        self.instance_bn = P.InstanceNorm(epsilon=self.eps, momentum=self.momentum)
 
     def _check_data_dim(self, x):
         raise NotImplementedError
@@ -1056,6 +1081,7 @@ class GroupNorm(Cell):
     """
 
     def __init__(self, num_groups, num_channels, eps=1e-05, affine=True, gamma_init='ones', beta_init='zeros'):
+        """Initialize GroupNorm."""
         super(GroupNorm, self).__init__()
         self.num_groups = validator.check_positive_int(num_groups)
         self.num_channels = validator.check_positive_int(num_channels)

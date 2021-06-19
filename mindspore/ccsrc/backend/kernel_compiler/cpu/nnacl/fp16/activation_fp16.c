@@ -56,12 +56,12 @@ int Relu6Fp16(const float16_t *data, float16_t *dst, int ele_num) {
 int LReluFp16(const float16_t *src, float16_t *dst, int ele_num, float16_t alpha) {
   int i = 0;
 #ifdef ENABLE_NEON
-  int ele_c8 = UP_ROUND(ele_num, C8NUM);
+  int ele_c8 = DOWN_ROUND(ele_num, C8NUM);
   for (; i < ele_c8; i += C8NUM) {
     float16x8_t src_tmp = vld1q_f16(src + i);
     float16x8_t mul_tmp = vmulq_n_f16(src_tmp, alpha);
-    float16x8_t mask = vcgtq_f16(src_tmp, vdupq_n_f16(0.0f));
-    vst1q_f16(dst + i, vbslq_f32(mask, src_tmp, mul_tmp));
+    uint16x8_t mask = vcgtq_f16(src_tmp, vdupq_n_f16(0.0f));
+    vst1q_f16(dst + i, vbslq_f16(mask, src_tmp, mul_tmp));
   }
 #endif
   for (; i < ele_num; ++i) {
@@ -138,7 +138,19 @@ int TanhFp16(const float16_t *src, float16_t *dst, int ele_num) {
 }
 
 int HSwishFp16(const float16_t *src, float16_t *dst, int ele_num) {
-  for (int i = 0; i < ele_num; ++i) {
+  int i = 0;
+#ifdef ENABLE_NEON
+  const MS_FLOAT16X8 zero_data = vdupq_n_f16(0);
+  const MS_FLOAT16X8 three_data = vdupq_n_f16(3);
+  const MS_FLOAT16X8 six_data = vdupq_n_f16(6);
+  for (; i <= ele_num - C8NUM; i += C8NUM) {
+    MS_FLOAT16X8 in_data = MS_LDQ_F16(src + i);
+    MS_FLOAT16X8 tmp = MS_MAXQ_F16(in_data + three_data, zero_data);
+    tmp = MS_MINQ_F16(tmp, six_data);
+    MS_STQ_F16(dst + i, vmulq_f16(in_data, MS_DIVQ_F16(tmp, six_data)));
+  }
+#endif
+  for (; i < ele_num; ++i) {
     float16_t in = src[i];
     float16_t relu6 = MSMIN(MSMAX(in + 3.0f, 0.0f), 6.0f);
     dst[i] = in * relu6 / (float16_t)6.0f;
@@ -155,6 +167,28 @@ int SwishFp16(const float16_t *src, float16_t *dst, int ele_num) {
   for (; index < ele_num; index++) {
     dst[index] = src[index] * dst[index];
   }
+  return NNACL_OK;
+}
+
+int HSigmoidFp16(const float16_t *src, float16_t *dst, int ele_num) {
+  int offset = 0;
+#ifdef ENABLE_NEON
+  const MS_FLOAT16X8 zero_data = vdupq_n_f16(0);
+  const MS_FLOAT16X8 three_data = vdupq_n_f16(3);
+  const MS_FLOAT16X8 six_data = vdupq_n_f16(6);
+  for (; offset <= ele_num - C8NUM; offset += C8NUM) {
+    MS_FLOAT16X8 relu6_data = MS_LDQ_F16(src + offset) + three_data;
+    relu6_data = MS_MAXQ_F16(relu6_data, zero_data);
+    relu6_data = MS_MINQ_F16(relu6_data, six_data);
+    MS_STQ_F16(dst + offset, MS_DIVQ_F16(relu6_data, six_data));
+  }
+#endif
+
+  for (; offset < ele_num; offset++) {
+    float16_t tmp = (src[offset] + 3.0 < 0.0) ? 0.0 : src[offset] + 3.0;
+    dst[offset] = ((tmp < 6.0) ? tmp : 6.0) / 6.0;
+  }
+
   return NNACL_OK;
 }
 
@@ -187,7 +221,7 @@ int GeluFp16(const float16_t *src, int length, float16_t *dst, bool approximate)
   if (approximate) {
     // dst = 0.5 * x * (1 + tanh((2 / pi) ^ 0.5 * (x + 0.044715x^3)))
 #ifdef ENABLE_NEON
-    int C8 = UP_ROUND(length, C8NUM);
+    int C8 = DOWN_ROUND(length, C8NUM);
     for (; i < C8; i += C8NUM) {
       float16x8_t in = vld1q_f16(src + i);
       float16x8_t res =
@@ -202,7 +236,7 @@ int GeluFp16(const float16_t *src, int length, float16_t *dst, bool approximate)
     }
   } else {
 #ifdef ENABLE_NEON
-    int C8 = UP_ROUND(length, C8NUM);
+    int C8 = DOWN_ROUND(length, C8NUM);
     for (; i < C8; i += C8NUM) {
       float16x8_t in = vld1q_f16(src + i);
       const float16x8_t res = 0.5f * in * (1.0f + MS_ERFX8_F16(in / (float16_t)1.4142135623730951f));

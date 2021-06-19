@@ -17,9 +17,8 @@
 #include "src/runtime/kernel/arm/fp32/pad_fp32.h"
 #include "src/kernel_registry.h"
 #include "schema/model_generated.h"
-#include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_NULL_PTR;
@@ -85,7 +84,7 @@ void PadCPUKernel::InitMirrorPadBlock() {
   int cur_input = 1;
   int cur_output = 1;
   for (size_t i = 0; i < COMM_SHAPE_SIZE; ++i) {
-    if (1 < cur_input) {
+    if (cur_input > 1) {
       input_separate_dims.emplace_back(cur_input);
       output_separate_dims.emplace_back(cur_output);
       separate_offset.emplace_back(0);
@@ -212,7 +211,7 @@ int PadCPUKernel::ExtendPaddings(int *paddings, int length, const int *ori_paddi
   return RET_OK;
 }
 
-int PadImpl(void *cdata, int task_id) {
+int PadImpl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto padKernel = reinterpret_cast<PadCPUKernel *>(cdata);
   int error_code = padKernel->RunImpl(task_id);
   if (error_code != NNACL_OK) {
@@ -231,12 +230,12 @@ int PadCPUKernel::RunImpl(int task_id) {
   auto output_data = reinterpret_cast<float *>(output->data_c());
   MS_ASSERT(input_data);
   MS_ASSERT(output_data);
-  Pad(input_data, output_data, in_, out_, pad_param_->paddings_, task_id, context_->thread_num_);
+  Pad(input_data, output_data, in_, out_, pad_param_->paddings_, task_id, op_parameter_->thread_num_);
 
   return RET_OK;
 }
 
-int MirrorPadImpl(void *cdata, int task_id) {
+int MirrorPadImpl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto padKernel = reinterpret_cast<PadCPUKernel *>(cdata);
   int error_code = padKernel->RunMirrorPadImpl(task_id);
   if (error_code != NNACL_OK) {
@@ -255,10 +254,10 @@ int PadCPUKernel::RunMirrorPadImpl(int task_id) {
   /* Fast Mirror pad */
   if (mirror_pad_block_.size() != 0) {
     /* copy center part */
-    Pad(input_data, output_data, in_, out_, pad_param_->paddings_, task_id, context_->thread_num_);
+    Pad(input_data, output_data, in_, out_, pad_param_->paddings_, task_id, op_parameter_->thread_num_);
 
     /* calculate region part */
-    for (size_t i = task_id; i < mirror_pad_block_.size(); i += context_->thread_num_) {
+    for (size_t i = task_id; i < mirror_pad_block_.size(); i += op_parameter_->thread_num_) {
       auto block = mirror_pad_block_[i];
 
       for (int a = 0; a < block.size_[0]; a++) {
@@ -276,7 +275,7 @@ int PadCPUKernel::RunMirrorPadImpl(int task_id) {
   }
 
   /* Common Mirror pad */
-  int unit = UP_DIV(output->ElementsNum(), context_->thread_num_);
+  int unit = UP_DIV(output->ElementsNum(), op_parameter_->thread_num_);
   int begin = unit * task_id;
   int end = MSMIN(begin + unit, output->ElementsNum());
   MirrorPad(input_data, output_data, in_, pad_param_, begin, end);
@@ -355,20 +354,21 @@ void PadCPUKernel::CalculateStrides() {
 }
 
 int PadCPUKernel::HandleMirrorPad() {
+  int ret;
   if (in_tensors_.size() == 1) {
     auto input_shape = in_tensors_.at(0)->shape();
     int rank = static_cast<int>(input_shape.size());
-    auto ret = ExtendShape(in_, COMM_SHAPE_SIZE, input_shape.data(), rank);
+    ret = ExtendShape(in_, COMM_SHAPE_SIZE, input_shape.data(), rank);
     if (ret != RET_OK) {
       return ret;
     }
   } else {
-    auto ret = CopyPaddingFromInput();
+    ret = CopyPaddingFromInput();
     if (ret != RET_OK) {
       return ret;
     }
   }
-  auto ret = CheckPaddings(pad_param_->paddings_, COMM_SHAPE_SIZE, in_, pad_param_->pad_mode_);
+  ret = CheckPaddings(pad_param_->paddings_, COMM_SHAPE_SIZE, in_, pad_param_->pad_mode_);
   if (ret != RET_OK) {
     return ret;
   }
@@ -380,10 +380,23 @@ int PadCPUKernel::HandleMirrorPad() {
 }
 
 int PadCPUKernel::Run() {
-  int error_code;
+  if (in_tensors_.size() == 3) {
+    auto pad_value = in_tensors_.at(2);
+    auto value_num = pad_value->ElementsNum();
+    if (value_num != 1) {
+      MS_LOG(ERROR) << "The number of padding value should be only one, but got " << value_num;
+      return RET_ERROR;
+    }
+    pad_param_->constant_value_ = *(reinterpret_cast<float *>(pad_value->data_c()));
+  }
+  int error_code = 0;
   if (pad_param_->pad_mode_ == static_cast<int>(schema::PaddingMode_CONSTANT)) {
     if (in_tensors_.size() == kPadMaxInputSize) {
-      CopyPaddingFromInput();
+      error_code = CopyPaddingFromInput();
+      if (error_code != RET_OK) {
+        MS_LOG(ERROR) << "Pad run error, error_code[" << error_code << "]";
+        return RET_ERROR;
+      }
     }
     auto output = out_tensors_.at(0);
     int output_size = output->ElementsNum();
@@ -395,8 +408,7 @@ int PadCPUKernel::Run() {
         output_data[i] = pad_param_->constant_value_;
       }
     }
-    error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, PadImpl, this,
-                                context_->thread_num_);
+    error_code = ParallelLaunch(this->context_, PadImpl, this, op_parameter_->thread_num_);
     if (error_code != RET_OK) {
       MS_LOG(ERROR) << "Pad run error, error_code[" << error_code << "]";
       return RET_ERROR;
@@ -409,8 +421,7 @@ int PadCPUKernel::Run() {
       return error_code;
     }
 
-    error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, MirrorPadImpl,
-                                this, context_->thread_num_);
+    error_code = ParallelLaunch(this->context_, MirrorPadImpl, this, op_parameter_->thread_num_);
     if (error_code != RET_OK) {
       MS_LOG(ERROR) << "Pad Reflect or Symmetric mode run error, error_code[" << error_code << "]";
       return RET_ERROR;

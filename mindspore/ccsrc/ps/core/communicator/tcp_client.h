@@ -17,11 +17,10 @@
 #ifndef MINDSPORE_CCSRC_PS_CORE_COMMUNICATOR_TCP_CLIENT_H_
 #define MINDSPORE_CCSRC_PS_CORE_COMMUNICATOR_TCP_CLIENT_H_
 
-#include "ps/core/communicator/tcp_message_handler.h"
-
 #include <event2/event.h>
 #include <event2/bufferevent.h>
 #include <event2/thread.h>
+#include <event2/bufferevent_ssl.h>
 
 #include <functional>
 #include <string>
@@ -32,9 +31,13 @@
 #include <atomic>
 #include <condition_variable>
 
-#include "ps/core/cluster_metadata.h"
+#include "ps/core/cluster_config.h"
 #include "utils/convert_utils_base.h"
 #include "ps/core/comm_util.h"
+#include "ps/core/communicator/ssl_wrapper.h"
+#include "ps/constants.h"
+#include "ps/ps_context.h"
+#include "ps/core/communicator/tcp_message_handler.h"
 
 namespace mindspore {
 namespace ps {
@@ -54,7 +57,8 @@ class TcpClient {
   std::string GetServerAddress() const;
   void set_disconnected_callback(const OnDisconnected &disconnected);
   void set_connected_callback(const OnConnected &connected);
-  bool WaitConnected(const uint32_t &connected_timeout = ClusterMetadata::instance()->cluster_available_timeout());
+  bool WaitConnected(
+    const uint32_t &connected_timeout = PSContext::instance()->cluster_config().cluster_available_timeout);
   void Init();
   void StartWithDelay(int seconds);
   void Stop();

@@ -20,21 +20,27 @@ using mindspore::schema::PrimitiveType_ActivationGrad;
 namespace mindspore {
 namespace lite {
 OpParameter *PopulateActivationGradParameter(const void *prim) {
-  ActivationGradParameter *act_param =
-    reinterpret_cast<ActivationGradParameter *>(malloc(sizeof(ActivationGradParameter)));
-  if (act_param == nullptr) {
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
+  auto value = primitive->value_as_ActivationGrad();
+  if (value == nullptr) {
+    MS_LOG(ERROR) << "value is nullptr";
+    return nullptr;
+  }
+
+  auto *param = reinterpret_cast<ActivationGradParameter *>(malloc(sizeof(ActivationGradParameter)));
+  if (param == nullptr) {
     MS_LOG(ERROR) << "malloc ActivationParameter failed.";
     return nullptr;
   }
-  memset(act_param, 0, sizeof(ActivationGradParameter));
+  memset(param, 0, sizeof(ActivationGradParameter));
 
-  auto primitive = static_cast<const schema::Primitive *>(prim);
-  auto value = primitive->value_as_ActivationGrad();
-  act_param->op_parameter.type_ = primitive->value_type();
-  act_param->type_ = static_cast<int>(value->activation_type());
-  act_param->alpha_ = value->alpha();
-  return reinterpret_cast<OpParameter *>(act_param);
+  param->op_parameter.type_ = primitive->value_type();
+  param->type_ = static_cast<int>(value->activation_type());
+  param->alpha_ = value->alpha();
+  return reinterpret_cast<OpParameter *>(param);
 }
+
 REG_POPULATE(PrimitiveType_ActivationGrad, PopulateActivationGradParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

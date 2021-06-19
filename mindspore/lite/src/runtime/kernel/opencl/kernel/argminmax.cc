@@ -15,9 +15,6 @@
  */
 #include <cstring>
 #include <string>
-#include <algorithm>
-#include <set>
-#include <utility>
 #include <functional>
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/opencl/utils.h"
@@ -32,9 +29,8 @@ using mindspore::schema::PrimitiveType_ArgMaxFusion;
 using mindspore::schema::PrimitiveType_ArgMinFusion;
 
 namespace mindspore::kernel {
-
 int ArgMinMaxOpenCLKernel::CheckSpecs() {
-  if (in_tensors_.size() != 1 || out_tensors_.size() != 1) {
+  if (in_tensors_.size() != INPUT_TENSOR_SIZE_1 || out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
     MS_LOG(ERROR) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
     return RET_ERROR;
   }
@@ -44,9 +40,12 @@ int ArgMinMaxOpenCLKernel::CheckSpecs() {
                   << " output data type is " << out_tensors_[0]->data_type();
     return RET_ERROR;
   }
-  if (in_tensors_[0]->shape().size() > 4 && in_tensors_[0]->shape().size() == 0) {
-    MS_LOG(ERROR) << "input shape size must be (1-4), actual: " << in_tensors_[0]->shape().size() << ", "
-                  << out_tensors_[0]->shape().size();
+  if (in_tensors_[0]->shape().size() < DIMENSION_1D || in_tensors_[0]->shape().size() > DIMENSION_4D) {
+    MS_LOG(ERROR) << "input shape size must be (1-4), actual: " << in_tensors_[0]->shape().size();
+    return RET_ERROR;
+  }
+  if (out_tensors_[0]->shape().size() != DIMENSION_1D) {
+    MS_LOG(ERROR) << "output shape size must be 1, actual" << out_tensors_[0]->shape().size();
     return RET_ERROR;
   }
   auto *param = reinterpret_cast<ArgMinMaxParameter *>(this->op_parameter_);
@@ -141,23 +140,23 @@ int ArgMinMaxOpenCLKernel::InitWeights() {
 
 int ArgMinMaxOpenCLKernel::Prepare() {
   std::string kernel_name = "argminmax";
-
-#ifdef PROGRAM_WITH_IL
-  kernel_ = ocl_runtime_->GetKernelFromBinary(kernel_name);
-#else
-
   std::string source = argminmax_source;
   std::string program_name = "argminmax";
-  ocl_runtime_->LoadSource(program_name, source);
-  auto build_options_ext = CreateBuildOptionsExtByDType(desc_.data_type);
-  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
-#endif
-
+  if (!ocl_runtime_->LoadSource(program_name, source)) {
+    MS_LOG(ERROR) << "Load source failed.";
+    return RET_ERROR;
+  }
+  auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
+  auto ret = ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Build kernel failed.";
+    return ret;
+  }
   auto *param = reinterpret_cast<ArgMinMaxParameter *>(this->op_parameter_);
   param->dims_size_ = in_tensors_[0]->shape().size();
   param->axis_ = (param->axis_ + param->dims_size_) % param->dims_size_;
   param->axis_ = GetBroadcastGpuAxis(param->dims_size_, param->axis_);
-  param->get_max_ = (Type() == PrimitiveType_ArgMaxFusion);
+  param->get_max_ = (type() == PrimitiveType_ArgMaxFusion);
   param->keep_dims_ =
     param->keep_dims_ || param->topk_ > 1 || in_tensors_[0]->shape().size() == out_tensors_[0]->shape().size();
 

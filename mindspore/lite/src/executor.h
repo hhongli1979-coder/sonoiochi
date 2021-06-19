@@ -18,7 +18,7 @@
 #define MINDSPORE_LITE_SRC_EXECUTOR_H_
 
 #include <vector>
-#include "src/runtime/allocator.h"
+#include "src/runtime/inner_allocator.h"
 #include "src/lite_kernel.h"
 #include "include/lite_session.h"
 
@@ -28,8 +28,9 @@ class Executor {
   Executor() = default;
   virtual ~Executor() = default;
 
-  virtual int Prepare(const std::vector<kernel::LiteKernel *> &kernels) {
-    ctx_ = static_cast<const lite::InnerContext *>(kernels[0]->context());
+  virtual int Prepare(const std::vector<kernel::LiteKernel *> &kernels, const std::vector<Tensor *> &inputs,
+                      const std::vector<Tensor *> &outputs, const lite::InnerContext *ctx) {
+    ctx_ = ctx;
     return RET_OK;
   }
 
@@ -37,7 +38,12 @@ class Executor {
                   const std::vector<kernel::LiteKernel *> &kernels, mindspore::Allocator *allocator = nullptr,
                   const KernelCallBack &before = nullptr, const KernelCallBack &after = nullptr);
 
- private:
+  virtual int Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs,
+                     const std::vector<std::vector<int>> &dims) {
+    return RET_OK;
+  }
+
+ protected:
   const lite::InnerContext *ctx_ = nullptr;
 };
 }  // namespace mindspore::lite

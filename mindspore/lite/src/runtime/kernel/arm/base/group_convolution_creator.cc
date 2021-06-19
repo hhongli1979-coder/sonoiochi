@@ -33,16 +33,22 @@ ConvParameter *CreateNewConvParameter(ConvParameter *parameter) {
   return conv_parameter;
 }
 
-void FreeCurrentConv(ConvParameter *conv_param, const std::vector<lite::Tensor *> *new_inputs,
-                     const std::vector<lite::Tensor *> *new_outputs) {
+void FreeCurrentConv(ConvParameter *conv_param, std::vector<lite::Tensor *> *new_inputs,
+                     std::vector<lite::Tensor *> *new_outputs) {
   if (conv_param != nullptr) {
     free(conv_param);
   }
-  for (auto &in_tensor : *new_inputs) {
-    delete in_tensor;
+  if (new_inputs != nullptr) {
+    for (auto &in_tensor : *new_inputs) {
+      delete in_tensor;
+      in_tensor = nullptr;
+    }
   }
-  for (auto &out_tensor : *new_outputs) {
-    delete out_tensor;
+  if (new_outputs != nullptr) {
+    for (auto &out_tensor : *new_outputs) {
+      delete out_tensor;
+      out_tensor = nullptr;
+    }
   }
 }
 
@@ -56,8 +62,8 @@ static inline lite::Tensor *TensorMalloc(lite::Tensor *tensor) {
 }
 
 lite::Tensor *CreateConstTensor(lite::Tensor *tensor, const std::vector<int> &shape, const int index) {
-  auto new_tensor = new (std::nothrow)
-    lite::Tensor(tensor->data_type(), shape, schema::Format_NHWC, lite::Tensor::Category::CONST_TENSOR);
+  auto new_tensor =
+    new (std::nothrow) lite::Tensor(tensor->data_type(), shape, mindspore::NHWC, lite::Tensor::Category::CONST_TENSOR);
   if (new_tensor == nullptr) {
     MS_LOG(ERROR) << "Create new_tensor failed.";
     return nullptr;
@@ -112,13 +118,14 @@ void GroupConvCreator::FreeGroupConvs() {
       delete out_tensor;
     }
     delete sub_conv;
+    sub_conv = nullptr;
   }
   group_convs_.clear();
 }
 
 int GroupConvCreator::NewInputTensor(std::vector<lite::Tensor *> *tensors) {
   auto in_tensor =
-    CreateVarTensor({input_shape_, schema::Format_NHWC, data_type_, lite::Tensor::Category::VAR, true}, infered_);
+    CreateVarTensor({input_shape_, mindspore::NHWC, data_type_, lite::Tensor::Category::VAR, true}, infered_);
   if (in_tensor == nullptr) {
     return lite::RET_ERROR;
   }

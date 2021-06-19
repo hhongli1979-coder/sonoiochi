@@ -171,13 +171,16 @@ void TransposeDim6Fp32(const float *in_data, float *out_data, const int *strides
   }
 }
 
-void TransposeDimsFp32(const float *in_data, float *out_data, const int *output_shape, int *size, int *position,
-                       TransposeParameter *transpose_param, int task_id, int thread_num) {
-  int *perm = transpose_param->perm_;
-  int *strides = transpose_param->strides_;
-  int *out_strides = transpose_param->out_strides_;
+void TransposeDimsFp32(const float *in_data, float *out_data, const int *output_shape,
+                       const TransposeParameter *transpose_param, int task_id, int thread_num) {
+  if (thread_num == 0) {
+    return;
+  }
+  int *perm = (int *)(transpose_param->perm_);
+  int *strides = (int *)(transpose_param->strides_);
+  int *out_strides = (int *)(transpose_param->out_strides_);
   int num_axes = transpose_param->num_axes_;
-  size_t data_size = (*size) * output_shape[0];
+  size_t data_size = (*out_strides) * output_shape[0];
   size_t offset_size = UP_DIV(data_size, thread_num);
   size_t task_offset = offset_size * task_id;
   int count = data_size - task_offset;
@@ -190,30 +193,26 @@ void TransposeDimsFp32(const float *in_data, float *out_data, const int *output_
     int output_idx = 0;
     int input_idx = 0;
     for (int i = 0; i < num_axes; ++i) {
-      *(position + i) = pos / *(size + i);
+      int position = pos / *(out_strides + i);
       int out_stride = i < num_axes - 1 ? out_strides[i] : 1;
-      output_idx += (*(position + i) * out_stride);
-      input_idx += (*(position + i) * strides[perm[i]]);
-      pos -= *(position + i) * (*(size + i));
+      output_idx += (position * out_stride);
+      input_idx += (position * strides[perm[i]]);
+      pos -= position * (*(out_strides + i));
     }
     out_data[output_idx] = in_data[input_idx];
   }
 }
 
 int DoTransposeFp32(const float *in_data, float *out_data, const int *output_shape,
-                    TransposeParameter *transpose_param) {
+                    const TransposeParameter *transpose_param) {
   if (in_data == NULL || out_data == NULL) {
     return NNACL_ERR;
   }
-  int *perm = transpose_param->perm_;
-  int *strides = transpose_param->strides_;
-  int *out_strides = transpose_param->out_strides_;
-  int data_size = transpose_param->data_size_;
+  int *perm = (int *)(transpose_param->perm_);
+  int *strides = (int *)(transpose_param->strides_);
+  int *out_strides = (int *)(transpose_param->out_strides_);
+  int data_size = transpose_param->data_num_ * sizeof(float);
   int num_axes = transpose_param->num_axes_;
-
-  if (num_axes < 2) {
-    return NNACL_ERR;
-  }
 
   // check if transpose is needed
   bool needTranspose = false;

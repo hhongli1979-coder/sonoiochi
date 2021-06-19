@@ -17,9 +17,8 @@
 #include "include/ms_tensor.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/base/tensorlist_getitem.h"
-#include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_NULL_PTR;
@@ -27,7 +26,6 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_TensorListGetItem;
 
 namespace mindspore::kernel {
-
 int TensorListGetItemCPUKernel::Init() { return RET_OK; }
 
 int TensorListGetItemCPUKernel::Run() {
@@ -42,9 +40,9 @@ int TensorListGetItemCPUKernel::Run() {
   dtype_ = input0->tensors_data_type();
   MS_ASSERT(in_tensors_.at(1)->data_c() != nullptr);
   index_ = reinterpret_cast<int *>(in_tensors_.at(1)->data_c())[0];
-  int dim0 = input0->ElementsNum() - 1;
-  if (index_ < 0 || index_ > dim0) {
-    MS_LOG(ERROR) << "index tensor:[" << index_ << "] must be in [0, " << dim0 << "]!";
+  int dim0 = input0->ElementsNum();
+  if (index_ < 0 || index_ >= dim0) {
+    MS_LOG(ERROR) << "index tensor:[" << index_ << "] must be in [0, " << dim0 << ")!";
     return RET_ERROR;
   }
   auto src_ptr = input0->GetTensor(index_);

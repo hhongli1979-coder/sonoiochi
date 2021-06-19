@@ -31,6 +31,14 @@ namespace mindspore {
 namespace opt {
 namespace {
 constexpr auto kGradientsFlag = "Gradients";
+
+bool CanNotRecomputed(const CNodePtr &node) {
+  static std::unordered_set<PrimitivePtr> not_recomputed_op_list{prim::kPrimAllGather, prim::kPrimDropoutGenMask};
+
+  return std::any_of(not_recomputed_op_list.begin(), not_recomputed_op_list.end(),
+                     [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
+}
+
 bool IsBpropNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
@@ -102,6 +110,10 @@ void GetMaxSubGraph(const FuncGraphManagerPtr &mng, std::unordered_set<CNodePtr>
     auto current_node = nodes_to_visit.front();
     nodes_to_visit.pop();
     recomputed_nodes->insert(current_node);
+    // No need to find nodes through side-effect dependency.
+    if (IsPrimitiveCNode(current_node, prim::kPrimUpdateState)) {
+      continue;
+    }
     if (get_inputs) {
       for (const auto &input : current_node->inputs()) {
         MS_EXCEPTION_IF_NULL(input);
@@ -219,11 +231,8 @@ bool HasForwardOutput(const FuncGraphManagerPtr &mng, const AnfNodePtr &node) {
     return false;
   }
 
-  if (std::any_of(output_set_iter->second.begin(), output_set_iter->second.end(),
-                  [](const auto &node_index_set) { return !IsBpropNode(node_index_set.first); })) {
-    return true;
-  }
-  return false;
+  return std::any_of(output_set_iter->second.begin(), output_set_iter->second.end(),
+                     [](const auto &node_index_set) { return !IsBpropNode(node_index_set.first); });
 }
 
 void GetTupleGetItemOutputNodes(const FuncGraphManagerPtr &mng, const AnfNodePtr &node,
@@ -242,6 +251,11 @@ void GetTupleGetItemOutputNodes(const FuncGraphManagerPtr &mng, const AnfNodePtr
   }
 }
 
+bool SetRecomputedScope(const CNodePtr &node) {
+  return WithRecomputedScope(node) ||
+         (IsPrimitiveCNode(node, prim::kPrimDepend) && WithRecomputedScope(node->input(kRealInputIndexInDepend)));
+}
+
 // Set 'recompute' cnode attr for the nodes according to its scope.
 // A node set 'recompute' cnode attr can become the candidate recomputed node.
 void SetRecomputedAttr(const FuncGraphPtr &graph, const std::vector<CNodePtr> &origin_nodes_topological) {
@@ -254,8 +268,8 @@ void SetRecomputedAttr(const FuncGraphPtr &graph, const std::vector<CNodePtr> &o
     if (IsBpropNode(node)) {
       continue;
     }
-    // Do not recompute the communicate op.
-    if (IsPrimitiveCNode(node, prim::kPrimAllGather)) {
+    // Filter some unrecomputable operators.
+    if (CanNotRecomputed(node)) {
       continue;
     }
     if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
@@ -276,7 +290,7 @@ void SetRecomputedAttr(const FuncGraphPtr &graph, const std::vector<CNodePtr> &o
     if (prim_recompute_attr != nullptr && prim_recompute_attr->isa<BoolImm>()) {
       prim_recompute_val = GetValue<bool>(prim_recompute_attr);
     }
-    if ((WithRecomputedScope(node) && prim_recompute_val != 0) || prim_recompute_val == 1) {
+    if ((SetRecomputedScope(cnode) && prim_recompute_val != 0) || prim_recompute_val == 1) {
       cnode->AddAttr(kAttrRecompute, MakeValue(true));
     }
     if (!HasRecomputeCNodeAttr(node)) {
@@ -327,7 +341,13 @@ CNodePtr NewRecomputedNode(const FuncGraphPtr &graph, const CNodePtr &origin_nod
     }
     auto input_cnode = input->cast<CNodePtr>();
     if (recomputed_origin_nodes.find(input_cnode) == recomputed_origin_nodes.end()) {
-      new_inputs.emplace_back(input);
+      if (IsPrimitiveCNode(input_cnode, prim::kPrimUpdateState)) {
+        auto u = NewValueNode(kUMonad);
+        u->set_abstract(kUMonad->ToAbstract());
+        new_inputs.emplace_back(u);
+      } else {
+        new_inputs.emplace_back(input);
+      }
     } else {
       has_recomputed_inputs = true;
       new_inputs.emplace_back(NewRecomputedNode(graph, input_cnode, first_target_inputs, recomputed_origin_nodes,
@@ -380,8 +400,8 @@ void DuplicateRecomputedNodes(const FuncGraphPtr &graph, const std::unordered_se
       }
     }
     auto new_target_node = graph->NewCNode(new_target_inputs);
+    new_target_node->CloneCNodeInfo(target_node);
     new_target_node->AddAttr("target_grad", MakeValue(true));
-    new_target_node->set_abstract(target_node->abstract());
     new_target_node->set_scope(target_node->scope());
     mng->Replace(target_node, new_target_node);
   }

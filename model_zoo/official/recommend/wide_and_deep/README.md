@@ -19,6 +19,10 @@
     - [Distribute Training](#distribute-training)
     - [Parameter Server](#parameter-server)
     - [Evaluation Process](#evaluation-process)
+    - [Inference Process](#inference-process)
+        - [Export MindIR](#export-mindir)
+        - [Infer on Ascend310](#infer-on-ascend310)
+        - [result](#result)
 - [Model Description](#model-description)
     - [Performance](#performance)
     - [Training Performance](#training-performance)
@@ -34,7 +38,7 @@ Wide&Deep model is a classical model in Recommendation and Click Prediction area
 
 Wide&Deep model jointly trained wide linear models and deep neural network, which combined the benefits of memorization and generalization for recommender systems.
 
-Currently we support host-device mode with column partition and  parameter server mode.
+Currently we support host-device mode with multi-dimensional partition parallel for embedding table and parameter server mode, and we implement the cache mode for huge embedding table which cooperated with Noah's Ark Lab([ScaleFreeCTR](https://arxiv.org/abs/2104.08542)).
 
 # [Dataset](#contents)
 
@@ -174,6 +178,7 @@ optional arguments:
   --host_device_mix                   Enable host device mode or not.(Default:0)
   --dataset_type                      The data type of the training files, chosen from tfrecord/mindrecord/hd5.(Default:tfrecord)
   --parameter_server                  Open parameter server of not.(Default:0)
+  --vocab_cache_size                  Enable cache mode.(Default:0)
 ```
 
 ### [Preprocess Script Parameters](#contents)
@@ -258,6 +263,14 @@ To train and evaluate the model, command as follows:
 python train_and_eval.py
 ```
 
+### [SingleDevice For Cache Mode](#contents)
+
+To train and evaluate the model, command as follows:
+
+```python
+python train_and_eval.py  --vocab_size=200000  --vocab_cache_size=160000
+```
+
 ### [Distribute Training](#contents)
 
 To train the model in data distributed training, command as follows:
@@ -306,6 +319,38 @@ To evaluate the model, command as follows:
 
 ```python
 python eval.py
+```
+
+## Inference Process
+
+### [Export MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+The ckpt_file parameter is required,
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+### Infer on Ascend310
+
+Before performing inference, the mindir file must be exported by `export.py` script. We only provide an example of inference using MINDIR model.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATASET_PATH] [DATA_TYPE] [NEED_PREPROCESS] [DEVICE_ID]
+```
+
+- `DATA_TYPE` means dataset type, it's value is ['tfrecord', 'mindrecord', 'hd5'].
+- `NEED_PREPROCESS` means weather need preprocess or not, it's value is 'y' or 'n'.
+- `DEVICE_ID` is optional, default value is 0.
+
+### result
+
+Inference result is saved in current path, you can find result like this in acc.log file.
+
+```bash
+================================================================================ auc : 0.8080494136248402
 ```
 
 # [Model Description](#contents)

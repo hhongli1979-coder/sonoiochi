@@ -19,75 +19,73 @@
 #include <memory>
 #include <iomanip>
 #include <optional>
+#include <fstream>
 #include "utils/ms_context.h"
 #include "utils/system/env.h"
 #include "utils/system/file_system.h"
 #include "utils/log_adapter.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 std::optional<std::string> Common::GetRealPath(const std::string &input_path) {
-  std::string out_path;
-  auto path_split_pos = input_path.find_last_of('/');
-  if (path_split_pos == std::string::npos) {
-    path_split_pos = input_path.find_last_of('\\');
+  if (input_path.length() >= PATH_MAX) {
+    MS_LOG(EXCEPTION) << "The length of path: " << input_path << " exceeds limit: " << PATH_MAX;
   }
+#if defined(SYSTEM_ENV_POSIX)
+  size_t path_split_pos = input_path.find_last_of('/');
+#elif defined(SYSTEM_ENV_WINDOWS)
+  size_t path_split_pos = input_path.find_last_of('\\');
+#else
+  MS_LOG(EXCEPTION) << "Unsupported platform.";
+#endif
   // get real path
   char real_path[PATH_MAX] = {0};
+  // input_path is dir + file_name
   if (path_split_pos != std::string::npos) {
     std::string prefix_path = input_path.substr(0, path_split_pos);
-    if (prefix_path.length() >= PATH_MAX) {
-      MS_LOG(ERROR) << "Prefix path is too longer!";
-      return std::nullopt;
-    }
-    std::string last_path = input_path.substr(path_split_pos, input_path.length() - path_split_pos);
-    auto ret = CreateNotExistDirs(prefix_path);
-    if (!ret) {
-      MS_LOG(ERROR) << "CreateNotExistDirs Failed!";
+    std::string file_name = input_path.substr(path_split_pos);
+    if (!CreateNotExistDirs(prefix_path)) {
+      MS_LOG(ERROR) << "Create dir " << prefix_path << " Failed!";
       return std::nullopt;
     }
 #if defined(SYSTEM_ENV_POSIX)
-    if (nullptr == realpath(prefix_path.c_str(), real_path)) {
-      MS_LOG(ERROR) << "dir " << prefix_path << " does not exist.";
+    if (file_name.length() > NAME_MAX) {
+      MS_LOG(EXCEPTION) << "The length of file name : " << file_name.length() << " exceeds limit: " << NAME_MAX;
+    }
+    if (realpath(common::SafeCStr(prefix_path), real_path) == nullptr) {
+      MS_LOG(ERROR) << "The dir " << prefix_path << " does not exist.";
       return std::nullopt;
     }
 #elif defined(SYSTEM_ENV_WINDOWS)
-    if (nullptr == _fullpath(real_path, prefix_path.c_str(), PATH_MAX)) {
-      MS_LOG(ERROR) << "dir " << prefix_path << " does not exist.";
+    if (_fullpath(real_path, common::SafeCStr(prefix_path), PATH_MAX) == nullptr) {
+      MS_LOG(ERROR) << "The dir " << prefix_path << " does not exist.";
       return std::nullopt;
     }
-#else
-    MS_LOG(EXCEPTION) << "Unsupported platform.";
 #endif
-    out_path = std::string(real_path) + last_path;
+    return std::string(real_path) + file_name;
   }
-
-  if (path_split_pos == std::string::npos) {
-    if (input_path.length() >= PATH_MAX) {
-      MS_LOG(ERROR) << "Prefix path is too longer!";
-      return std::nullopt;
-    }
+  // input_path is only file_name
 #if defined(SYSTEM_ENV_POSIX)
-    if (nullptr == realpath(input_path.c_str(), real_path)) {
-      MS_LOG(ERROR) << "File " << input_path << " does not exist, it will be created.";
-    }
-#elif defined(SYSTEM_ENV_WINDOWS)
-    if (nullptr == _fullpath(real_path, input_path.c_str(), PATH_MAX)) {
-      MS_LOG(ERROR) << "File " << input_path << " does not exist, it will be created.";
-    }
-#else
-    MS_LOG(EXCEPTION) << "Unsupported platform.";
-#endif
-    out_path = std::string(real_path);
+  if (input_path.length() > NAME_MAX) {
+    MS_LOG(EXCEPTION) << "The length of file name : " << input_path.length() << " exceeds limit: " << NAME_MAX;
   }
-  return out_path;
+  if (realpath(common::SafeCStr(input_path), real_path) == nullptr) {
+    MS_LOG(INFO) << "The file " << input_path << " does not exist, it will be created.";
+  }
+#elif defined(SYSTEM_ENV_WINDOWS)
+  if (_fullpath(real_path, common::SafeCStr(input_path), PATH_MAX) == nullptr) {
+    MS_LOG(INFO) << "The file " << input_path << " does not exist, it will be created.";
+  }
+#endif
+  return std::string(real_path);
 }
 
 bool Common::CreateNotExistDirs(const std::string &path) {
   std::shared_ptr<system::FileSystem> fs = system::Env::GetFileSystem();
   MS_EXCEPTION_IF_NULL(fs);
   char temp_path[PATH_MAX] = {0};
-  if (path.length() > PATH_MAX) {
-    MS_LOG(ERROR) << "Path lens is max than " << PATH_MAX;
+  if (path.length() >= PATH_MAX) {
+    MS_LOG(ERROR) << "Path length is equal to or max than " << PATH_MAX;
     return false;
   }
   for (uint32_t i = 0; i < path.length(); i++) {
@@ -172,8 +170,8 @@ std::optional<std::string> Common::GetEnvConfigFile() {
   return config_file;
 }
 
-bool Common::IsStrLengthValid(const std::string &str, const int &length_limit, const std::string &error_message) {
-  const int len_str = str.length();
+bool Common::IsStrLengthValid(const std::string &str, size_t length_limit, const std::string &error_message) {
+  auto len_str = str.length();
   if (len_str > length_limit) {
     MS_LOG(WARNING) << error_message << "The length is " << str.length() << ", exceeding the limit of " << length_limit
                     << ".";
@@ -182,17 +180,17 @@ bool Common::IsStrLengthValid(const std::string &str, const int &length_limit, c
   return true;
 }
 
-bool Common::IsEveryFilenameValid(const std::string &path, const int &length_limit, const std::string &error_message) {
-  int left_pos = 0;
+bool Common::IsEveryFilenameValid(const std::string &path, size_t length_limit, const std::string &error_message) {
   if (path.empty()) {
     MS_LOG(WARNING) << error_message << "The path is empty.";
     return false;
   }
-  int len_path = path.length();
-  for (int i = 0; i < len_path; i++) {
+  size_t len_path = path.length();
+  size_t left_pos = 0;
+  for (size_t i = 0; i < len_path; i++) {
     if (i != 0) {
       if (path[i] == '\\' || path[i] == '/') {
-        int cur_len = i - left_pos;
+        auto cur_len = i - left_pos;
         if (cur_len > length_limit) {
           MS_LOG(WARNING) << error_message << "The name length of '" << path.substr(left_pos, cur_len) << "' is "
                           << cur_len << ". It is out of the limit which is " << length_limit << ".";
@@ -203,7 +201,7 @@ bool Common::IsEveryFilenameValid(const std::string &path, const int &length_lim
     }
   }
   if (!(path[len_path - 1] == '\\' || path[len_path - 1] == '/')) {
-    int cur_len = len_path - left_pos;
+    auto cur_len = len_path - left_pos;
     if (cur_len > length_limit) {
       MS_LOG(WARNING) << error_message << "The name length of '" << path.substr(left_pos, cur_len) << "' is " << cur_len
                       << ". It is out of the limit which is " << length_limit << ".";
@@ -213,7 +211,7 @@ bool Common::IsEveryFilenameValid(const std::string &path, const int &length_lim
   return true;
 }
 
-bool Common::IsPathValid(const std::string &path, const int &length_limit, const std::string &error_message) {
+bool Common::IsPathValid(const std::string &path, size_t length_limit, const std::string &error_message) {
   std::string err_msg = "Detail: ";
   if (!error_message.empty()) {
     err_msg = error_message + " " + err_msg;
@@ -245,7 +243,7 @@ bool Common::IsPathValid(const std::string &path, const int &length_limit, const
   return true;
 }
 
-bool Common::IsFilenameValid(const std::string &filename, const int &length_limit, const std::string &error_message) {
+bool Common::IsFilenameValid(const std::string &filename, size_t length_limit, const std::string &error_message) {
   std::string err_msg = "Detail: ";
   if (!error_message.empty()) {
     err_msg = error_message + " " + err_msg;
@@ -273,17 +271,51 @@ std::string Common::AddId(const std::string &filename, const std::string &suffix
   static size_t g_id = 0;
   std::ostringstream s;
   auto i = filename.rfind(suffix);
+  const int spaces = 4;
   if (i >= filename.size()) {
     s << filename;
-    s << "_" << std::setfill('0') << std::setw(4) << g_id;
+    s << "_" << std::setfill('0') << std::setw(spaces) << g_id;
   } else {
     s << filename.substr(0, i);
-    s << "_" << std::setfill('0') << std::setw(4) << g_id;
+    s << "_" << std::setfill('0') << std::setw(spaces) << g_id;
     if (i + 1 < filename.size()) {
       s << filename.substr(i);
     }
   }
   g_id++;
   return s.str();
+}
+
+bool Common::SaveStringToFile(const std::string filename, const std::string string_info) {
+  if (filename.size() >= PATH_MAX) {
+    MS_LOG(ERROR) << "File path " << filename << " is too long.";
+    return false;
+  }
+  auto real_path = GetRealPath(filename);
+  if (!real_path.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed. path=" << filename;
+    return false;
+  }
+
+  ChangeFileMode(real_path.value(), S_IRWXU);
+  std::ofstream ofs;
+  ofs.open(real_path.value());
+
+  if (!ofs.is_open()) {
+    MS_LOG(ERROR) << "Open dump file '" << real_path.value() << "' failed!";
+    return false;
+  }
+  ofs << string_info << std::endl;
+  ofs.close();
+  // set file mode to read only by user
+  ChangeFileMode(real_path.value(), S_IRUSR);
+  return true;
+}
+
+bool Common::FileExists(const std::string &filepath) {
+  std::ifstream f(filepath);
+  bool cache_file_existed = f.good();
+  f.close();
+  return cache_file_existed;
 }
 }  // namespace mindspore
