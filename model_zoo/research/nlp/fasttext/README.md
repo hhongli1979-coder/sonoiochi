@@ -50,7 +50,7 @@ architecture. In the following sections, we will introduce how to run the script
 
 - Framework
     - [MindSpore](https://gitee.com/mindspore/mindspore)
-- For more information, please check the resources below：
+- For more information, please check the resources below:
     - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
     - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
 
@@ -112,7 +112,7 @@ Parameters for both training and evaluation can be set in config.py. All the dat
     ```text
       vocab_size               # vocabulary size.
       buckets                  # bucket sequence length.
-      test_buckets             # test dataset bucket sequence length
+      test_buckets             # test dataset bucket sequence length.
       batch_size               # batch size of input dataset.
       embedding_dims           # The size of each embedding vector.
       num_class                # number of labels.
@@ -150,35 +150,35 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 #### Training Performance
 
 | Parameters               | GPU                                                       |
-| ------------------------ | ------------------------------------------------------------ |                         
+| ------------------------ | ------------------------------------------------------------ |
 | MindSpore Version        | 1.1.0                                                        |
-| Dataset                  | AG's News Topic Classification Dataset                       |                
-| Training Parameters      | epoch=5, batch_size=512                                      |                                  
+| Dataset                  | AG's News Topic Classification Dataset                       |
+| Training Parameters      | epoch=5, batch_size=512                                      |
 | Optimizer                | Adam                                                         |
 | Loss Function            | Softmax Cross Entropy                                        |
-| outputs                  | probability                                                  |                   
+| outputs                  | probability                                                  |
 | Loss                     | 0.0085                                                     |
 | Params (M)               | 22                                                           |
 
 | Parameters               | GPU                                                       |
-| ------------------------ | ------------------------------------------------------------ |                         
+| ------------------------ | ------------------------------------------------------------ |
 | MindSpore Version        | 1.1.0                                                        |
-| Dataset                  | DBPedia Ontology Classification Dataset                       |                 
-| Training Parameters      | epoch=5, batch_size=4096                                       |                                    
+| Dataset                  | DBPedia Ontology Classification Dataset                       |
+| Training Parameters      | epoch=5, batch_size=4096                                       |
 | Optimizer                | Adam                                                         |
 | Loss Function            | Softmax Cross Entropy                                        |
-| outputs                  | probability                                                  |                   
+| outputs                  | probability                                                  |
 | Loss                     | 0.0022                                                     |
 | Params (M)               | 106                                                          |
 
 | Parameters               | GPU                                                       |
-| ------------------------ | ------------------------------------------------------------ |                         
+| ------------------------ | ------------------------------------------------------------ |
 | MindSpore Version        | 1.1.0                                                        |
-| Dataset                  | Yelp Review Polarity Dataset                      |     
-| Training Parameters      | epoch=5, batch_size=2048                                       |                                
+| Dataset                  | Yelp Review Polarity Dataset                      |
+| Training Parameters      | epoch=5, batch_size=2048                                       |
 | Optimizer                | Adam                                                         |
 | Loss Function            | Softmax Cross Entropy                                        |
-| outputs                  | probability                                                  |                     
+| outputs                  | probability                                                  |
 | Loss                     | 0.062                                                     |
 | Params (M)               | 103                                                          |
 
@@ -189,7 +189,7 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 | MindSpore Version   | 1.1.0                       |
 | Dataset             | AG's News Topic Classification Dataset            |
 | batch_size          | 512                         |
-| outputs             | label index                 | 
+| outputs             | label index                 |
 | Accuracy            | 92.48                        |
 
 | Parameters          | GPU                      |
