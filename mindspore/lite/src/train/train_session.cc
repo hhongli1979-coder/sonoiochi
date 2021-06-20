@@ -250,18 +250,16 @@ bool TrainSession::IsLossTensor(Tensor *tensor) {
 
 bool TrainSession::AllInputsNeedScale(kernel::LiteKernel *kernel) {
   auto type = kernel->type();
-  auto is_scale = false;
-
-  for (auto &tensor : kernel->in_tensors()) {
-    is_scale |= tensor->IsScale();
-  }
-
+  bool is_scale = false;
   switch (type) {
     case schema::PrimitiveType_AbsGrad:
     case schema::PrimitiveType_AddFusion:
     case schema::PrimitiveType_SubFusion:
     case schema::PrimitiveType_AddN:
-      return (true && is_scale);
+     for (auto &tensor : kernel->in_tensors()) {
+       is_scale  = is_scale || tensor->IsScale();
+      }
+      return (is_scale);
     default:
       return false;
   }
@@ -269,23 +267,23 @@ bool TrainSession::AllInputsNeedScale(kernel::LiteKernel *kernel) {
 }
 
 int TrainSession::MixPrecisionPreProcess(kernel::LiteKernel *kernel, float scale) {
-  auto kernel_type = kernel->desc().data_type;
-  auto all_scale = AllInputsNeedScale(kernel);
+    auto kernel_type = kernel->desc().data_type;
+    auto all_scale = AllInputsNeedScale(kernel);
 
-  for (auto &tensor : kernel->in_tensors()) {
-    if ((tensor->IsScale() == false) && ((!IsLossKernel(kernel) && IsLossTensor(tensor)) || (all_scale == true))) {
-      ScaleTensor(tensor, scale);
-    }
-    // adjust tensor data type
-    if (tensor->data_type() != kernel_type) {
-      auto restore_tensor = CastTensor(tensor, kernel_type);
-      if (restore_tensor != nullptr) {
-        restored_origin_tensors_[tensor] = restore_tensor;
+    for (auto &tensor : kernel->in_tensors()) {
+      if ((tensor->IsScale() == false) && ((!IsLossKernel(kernel) && IsLossTensor(tensor)) || (all_scale == true))) {
+        ScaleTensor(tensor, scale);
+      }
+      // adjust tensor data type
+      if (tensor->data_type() != kernel_type) {
+        auto restore_tensor = CastTensor(tensor, kernel_type);
+        if (restore_tensor != nullptr) {
+          restored_origin_tensors_[tensor] = restore_tensor;
+        }
       }
     }
+    return RET_OK;
   }
-  return RET_OK;
-}
 
 int TrainSession::MixPrecisionPostProcess(kernel::LiteKernel *kernel) {
   RestoreTensorData();
