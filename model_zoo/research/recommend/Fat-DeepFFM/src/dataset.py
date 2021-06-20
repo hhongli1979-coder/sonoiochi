@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ===========================================================================
-
+"""Get dataset"""
 import os
 
 import mindspore.dataset as ds
@@ -21,6 +21,7 @@ import numpy as np
 
 def get_mindrecord_dataset(directory, train_mode=True, epochs=1, batch_size=1000,
                            rank_size=None, rank_id=None, line_per_sample=1000):
+    """Get Mindrecord dataset"""
     file_prefix_name = 'train_input_part.mindrecord' if train_mode else 'test_input_part.mindrecord'
     file_suffix_name = '00' if train_mode else '0'
     shuffle = train_mode

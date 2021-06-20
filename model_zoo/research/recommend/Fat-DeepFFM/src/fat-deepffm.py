@@ -12,11 +12,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ===========================================================================
-
+""" Fat-deepFFM"""
 import mindspore.common.dtype as mstype
 import mindspore.ops as P
 import numpy as np
-from mindspore import nn, Tensor, Parameter, ParameterTuple
+from lr_generator import get_warmup_linear_lr
+from mindspore import Parameter
+from mindspore import ParameterTuple
+from mindspore import Tensor
+from mindspore import nn
 from mindspore.common.initializer import initializer
 from mindspore.context import ParallelMode
 from mindspore.nn import Adam, DistributedGradReducer, Dropout
@@ -25,10 +29,9 @@ from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 from mindspore.parallel._utils import _get_parallel_mode, _get_gradients_mean, _get_device_num
 
-from lr_generator import get_warmup_linear_lr
-
 
 def init_method(method, shape, name, max_val=1.0):
+    """ Initialize weight"""
     params = None
     if method in ['uniform']:
         params = Parameter(initializer(Uniform(max_val), shape, mstype.float32), name=name)
@@ -43,6 +46,7 @@ def init_method(method, shape, name, max_val=1.0):
 
 
 class DenseFeaturesLinear(nn.Cell):
+    """ First order linear combination of dense features"""
 
     def __init__(self, nume_dims=13, output_dim=1):
         super().__init__()
@@ -55,6 +59,7 @@ class DenseFeaturesLinear(nn.Cell):
 
 
 class DenseHighFeaturesLinear(nn.Cell):
+    """High-order linear combinations of dense features"""
 
     def __init__(self, num_dims=13, output_dim=1):
         super().__init__()
@@ -72,6 +77,7 @@ class DenseHighFeaturesLinear(nn.Cell):
 
 # 计算FFM一阶类别特征
 class SparseFeaturesLinear(nn.Cell):
+    """First-order linear combination of sparse features"""
 
     def __init__(self, modelConfig, output_dim=1):
         super().__init__()
@@ -90,6 +96,7 @@ class SparseFeaturesLinear(nn.Cell):
 
 
 class SparseFeaturesFFMEmbedding(nn.Cell):
+    """The sparse features are dense"""
 
     def __init__(self, modelConfig):
         super().__init__()
@@ -97,10 +104,10 @@ class SparseFeaturesFFMEmbedding(nn.Cell):
         self.gather = P.Gather()
         self.concat = P.Concat(axis=1)
         self.weights = []
-        for i in range(self.num_field):
+        for _ in range(self.num_field):
             weight = Parameter(Tensor(
                 np.random.normal(loc=0.0, scale=0.01, size=[modelConfig.vocb_size, modelConfig.emb_dim]).astype(
-                    dtype=np.float32)), name="FF2")
+                    dtype=np.float32)))
             self.weights.append(weight)
 
     def construct(self, x):
@@ -112,6 +119,8 @@ class SparseFeaturesFFMEmbedding(nn.Cell):
 
 
 class DenseLayer(nn.Cell):
+    """Full connection layer templates"""
+
     def __init__(self, input_dim, output_dim, weight_bias_init, act_str, keep_prob=0.9, convert_dtype=True,
                  use_dropout=True, use_act=True, use_bn=True):
         super(DenseLayer, self).__init__()
@@ -168,6 +177,7 @@ class DenseLayer(nn.Cell):
 
 
 class AttentionFeaturelayer(nn.Cell):
+    """Attentional mechanism"""
 
     def __init__(self, modelConfig):
         super().__init__()
@@ -201,6 +211,7 @@ class AttentionFeaturelayer(nn.Cell):
 
 # 计算FFM二阶类别特征
 class FieldAwareFactorizationMachine(nn.Cell):
+    """ Sparse feature crossover"""
 
     def __init__(self):
         super().__init__()
@@ -233,6 +244,7 @@ class FieldAwareFactorizationMachine(nn.Cell):
 
 # 计算深度网络mlp
 class MultiLayerPerceptron(nn.Cell):
+    """Deep network layer"""
 
     def __init__(self, modelConfig, input_dim):
         super().__init__()
@@ -264,6 +276,7 @@ class MultiLayerPerceptron(nn.Cell):
 
 
 class Fat_DeepFFM(nn.Cell):
+    """"The general model"""
 
     def __init__(self, modelConfig):
         super().__init__()
@@ -290,6 +303,7 @@ class Fat_DeepFFM(nn.Cell):
 
 
 class NetWithLossClass(nn.Cell):
+    """Get the model results"""
 
     def __init__(self, network):
         super(NetWithLossClass, self).__init__(auto_prefix=False)
@@ -303,6 +317,7 @@ class NetWithLossClass(nn.Cell):
 
 
 class TrainStepWrap(nn.Cell):
+    """Reverse passing"""
 
     def __init__(self, network, Config):
         super(TrainStepWrap, self).__init__(auto_prefix=False)
@@ -336,6 +351,7 @@ class TrainStepWrap(nn.Cell):
 
 
 class ModelBuilder:
+    """Get the model"""
 
     def __init__(self, model_config):
         self.model_config = model_config
@@ -349,6 +365,7 @@ class ModelBuilder:
 
 
 class PredictWithSigmoid(nn.Cell):
+    """Model to predict"""
 
     def __init__(self, network):
         super(PredictWithSigmoid, self).__init__(auto_prefix=False)

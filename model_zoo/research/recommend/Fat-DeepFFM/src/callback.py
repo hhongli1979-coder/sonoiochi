@@ -12,20 +12,21 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ===========================================================================
+""" Callback"""
 import time
-
 import numpy as np
 from mindspore import Tensor
 from mindspore.train.callback import Callback
 
 
 def add_write(file_path, out_str):
+    """ Write info"""
     with open(file_path, 'a+', encoding='utf-8') as file_out:
         file_out.write(out_str + '\n')
 
 
 class AUCCallBack(Callback):
-
+    """ AUCCallBack"""
     def __init__(self, model, eval_dataset, eval_file_path):
         self.model = model
         self.eval_dataset = eval_dataset
@@ -43,7 +44,7 @@ class AUCCallBack(Callback):
 
 
 class LossCallback(Callback):
-
+    """ LossCallBack"""
     def __init__(self, loss_file_path, per_print_times=1):
         super(LossCallback, self).__init__()
         if not isinstance(per_print_times, int) or per_print_times < 0:
@@ -76,7 +77,7 @@ class LossCallback(Callback):
 
 
 class TimeMonitor(Callback):
-
+    """ TimeMonitor"""
     def __init__(self, data_size):
         super(TimeMonitor, self).__init__()
         self.data_size = data_size

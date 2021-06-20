@@ -12,22 +12,23 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ===========================================================================
-
+"""lr"""
 import numpy as np
 
 
 def _generate_linear_lr(lr_init, lr_end, total_steps, warmup_steps, useWarmup=False):
+    """ warmup  lr"""
     lr_each_step = []
     if useWarmup:
         for i in range(0, total_steps):
-            lr = lr_init + (lr_end - lr_init) * i / warmup_steps
+            l_rate = lr_init + (lr_end - lr_init) * i / warmup_steps
             if i >= warmup_steps:
-                lr = lr_end - (lr_end - lr_init) * (i - warmup_steps) / (total_steps - warmup_steps)
-            lr_each_step.append(lr)
+                l_rate = lr_end - (lr_end - lr_init) * (i - warmup_steps) / (total_steps - warmup_steps)
+            lr_each_step.append(l_rate)
     else:
         for i in range(total_steps):
-            lr = lr_end - (lr_end - lr_init) * i / total_steps
-            lr_each_step.append(lr)
+            l_rate = lr_end - (lr_end - lr_init) * i / total_steps
+            lr_each_step.append(l_rate)
 
     return lr_each_step
 

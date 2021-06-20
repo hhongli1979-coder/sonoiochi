@@ -12,23 +12,22 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ===========================================================================
-
+""" eval model"""
 import argparse
 import os
 
-from deepffm import ModelBuilder
-from mindspore import context, Model, nn
-from mindspore.common import set_seed
-from mindspore.communication.management import init
-from mindspore.context import ParallelMode
-from mindspore.train.callback import CheckpointConfig, ModelCheckpoint
-from mindspore.train.serialization import load_checkpoint, load_param_into_net
-
 from callback import AUCCallBack
-from callback import TimeMonitor, LossCallback
+from callback import LossCallback
+from callback import TimeMonitor
 from config import ModelConfig
 from dataset import get_mindrecord_dataset
+from deepffm import ModelBuilder
 from metrics import AUCMetric
+from mindspore import context, Model
+from mindspore.common import set_seed
+from mindspore.train.callback import CheckpointConfig
+from mindspore.train.callback import ModelCheckpoint
+from mindspore.train.serialization import load_checkpoint, load_param_into_net
 
 parser = argparse.ArgumentParser(description='CTR Prediction')
 parser.add_argument('--dataset_path', type=str, default="/data/FM/mindrecord", help='Dataset path')

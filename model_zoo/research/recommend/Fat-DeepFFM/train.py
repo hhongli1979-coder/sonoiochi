@@ -12,21 +12,21 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ===========================================================================
+"""train_criteo."""
 import argparse
 import os
-
-from deepffm import ModelBuilder
-from mindspore import context, Model, nn
-from mindspore.common import set_seed
-from mindspore.communication.management import init
-from mindspore.context import ParallelMode
-from mindspore.train.callback import CheckpointConfig, ModelCheckpoint
 
 from callback import AUCCallBack
 from callback import TimeMonitor, LossCallback
 from config import ModelConfig
 from dataset import get_mindrecord_dataset
+from deepffm import ModelBuilder
 from metrics import AUCMetric
+from mindspore import context, Model
+from mindspore.common import set_seed
+from mindspore.communication.management import init
+from mindspore.context import ParallelMode
+from mindspore.train.callback import CheckpointConfig, ModelCheckpoint
 
 parser = argparse.ArgumentParser(description='CTR Prediction')
 parser.add_argument('--dataset_path', type=str, default="./data/mindrecord", help='Dataset path')
@@ -48,7 +48,7 @@ set_seed(1)
 if __name__ == '__main__':
     model_config = ModelConfig()
     if rank_size > 1:
-        device_id = int(os.getenv('DEVICE_ID', default=0))
+        device_id = int(os.getenv('DEVICE_ID'))
         context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target,
                             device_id=device_id)
         context.reset_auto_parallel_context()
@@ -58,7 +58,7 @@ if __name__ == '__main__':
         init()
         rank_id = int(os.environ.get('RANK_ID'))
     else:
-        device_id = int(os.getenv('DEVICE_ID', default=0))
+        device_id = int(os.getenv('DEVICE_ID'))
         context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target,
                             device_id=device_id)
         rank_size = None
@@ -75,7 +75,7 @@ if __name__ == '__main__':
     if rank_size == 1 or device_id == 0:
         config_ck = CheckpointConfig(save_checkpoint_steps=ds_train.get_dataset_size() * model_config.epoch_size,
                                      keep_checkpoint_max=model_config.keep_checkpoint_max)
-        ckpoint_cb = ModelCheckpoint(prefix=args.ckpt_path, config=config_ck, )
+        ckpoint_cb = ModelCheckpoint(prefix=args.ckpt_path, config=config_ck)
         cb += [ckpoint_cb]
     if args.do_eval:
         ds_test = get_mindrecord_dataset(args.dataset_path, train_mode=False)

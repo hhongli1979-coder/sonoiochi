@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ===========================================================================
-
+"""Download raw data and preprocessed data."""
 import argparse
 import collections
 import os
@@ -24,6 +24,7 @@ from mindspore.mindrecord import FileWriter
 
 
 class StatsDict:
+    """preprocessed data"""
 
     def __init__(self, field_size, dense_dim, slot_dim, skip_id_convert):
         self.field_size = field_size  # 40
@@ -263,7 +264,7 @@ if __name__ == '__main__':
 
     args, _ = parser.parse_known_args()
     data_path = args.data_path
-    device_id = int(os.getenv('DEVICE_ID', default=1))
+    device_id = int(os.getenv('DEVICE_ID'))
     context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend",
                         device_id=device_id)
     target_field_size = args.dense_dim + args.slot_dim
