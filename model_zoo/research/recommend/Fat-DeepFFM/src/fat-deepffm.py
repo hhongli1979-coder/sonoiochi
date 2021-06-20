@@ -13,19 +13,24 @@
 # limitations under the License.
 # ===========================================================================
 """ Fat-deepFFM"""
-import mindspore.common.dtype as mstype
-import mindspore.ops as P
 import numpy as np
 from lr_generator import get_warmup_linear_lr
-from mindspore import Parameter, ParameterTuple
-from mindspore import Tensor
-from mindspore import nn
+
+import mindspore.common.dtype as mstype
 from mindspore.common.initializer import initializer
-from mindspore.context import ParallelMode
-from mindspore.nn import Adam, DistributedGradReducer, Dropout
-from mindspore.nn.probability.distribution import Uniform
+
+import mindspore.ops as P
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
+
+from mindspore import Parameter, ParameterTuple
+from mindspore import Tensor
+
+from mindspore import nn
+from mindspore.nn import Adam, DistributedGradReducer, Dropout
+from mindspore.nn.probability.distribution import Uniform
+from mindspore.context import ParallelMode
+
 from mindspore.parallel._utils import _get_parallel_mode, _get_gradients_mean, _get_device_num
 
 
