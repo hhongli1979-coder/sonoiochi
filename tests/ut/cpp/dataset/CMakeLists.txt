@@ -29,6 +29,7 @@ SET(DE_UT_SRCS
         c_api_dataset_tfrecord_test.cc
         c_api_dataset_voc_test.cc
         c_api_datasets_test.cc
+        c_api_datasets_stl10_test.cc
         c_api_epoch_ctrl_test.cc
         c_api_pull_based_test.cc
         c_api_repeat_test.cc
@@ -130,6 +131,7 @@ SET(DE_UT_SRCS
         slice_op_test.cc
         sliding_window_op_test.cc
         solarize_op_test.cc
+        stl10_op_test.cc
         stand_alone_samplers_test.cc
         status_test.cc
         storage_container_test.cc

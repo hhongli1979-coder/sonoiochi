@@ -18,6 +18,7 @@ set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
         text_file_node.cc
         tf_record_node.cc
         voc_node.cc
+        stl10_node.cc
         )
 
 if(ENABLE_PYTHON)
