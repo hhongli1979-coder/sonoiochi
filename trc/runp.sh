@@ -11,10 +11,10 @@ if [ "$?" != "0" ]; then
   echo "fail in export"
   exit 1
 fi
-lib_base=${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-1.2.0-train-linux-x64
+lib_base=${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-1.2.0-linux-x64
 model_name=${models_path}/$1_train.mindir
 LD_LIBRARY_PATH=${lib_base}/tools/converter/lib:${lib_base}/tools/converter/third_party/glog/lib \
-${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-1.2.0-train-linux-x64/tools/converter/converter/converter_lite \
+${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-1.2.0-linux-x64/tools/converter/converter/converter_lite \
 --fmk=MINDIR --trainModel=true --modelFile=${model_name} --outputFile=${model_name}
 #trc/run_converter.sh ${models_path}/$1_train.mindir
 if [ "$?" != "0" ]; then
