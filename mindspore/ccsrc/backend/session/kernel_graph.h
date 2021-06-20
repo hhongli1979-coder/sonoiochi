@@ -42,6 +42,8 @@ class KernelGraph : public FuncGraph {
     inputs_ = std::make_shared<std::vector<AnfNodePtr>>();
     execution_order_ = {};
     mem_reuse_exec_order_ = {};
+    section_order_ = {};
+    section_to_times_ = {};
     executable_ = true;
     summary_node_exist_ = false;
     stream_distinction_label_ = kInvalidDistincLabel;
@@ -52,6 +54,8 @@ class KernelGraph : public FuncGraph {
     child_graph_result_ = graph.child_graph_result_;
     execution_order_ = graph.execution_order_;
     mem_reuse_exec_order_ = graph.mem_reuse_exec_order_;
+    section_order_ = graph.section_order_;
+    section_to_times_ = graph.section_to_times_;
     graph_id_ = graph.graph_id_;
     stream_distinction_label_ = graph.stream_distinction_label_;
     front_backend_anf_map_ = graph.front_backend_anf_map_;
@@ -123,6 +127,10 @@ class KernelGraph : public FuncGraph {
   // Set new exec_order for mem_reuse
   void set_mem_reuse_exec_order(const std::vector<CNodePtr> &order) { mem_reuse_exec_order_ = order; }
   const std::vector<CNodePtr> &mem_reuse_exec_order() const { return mem_reuse_exec_order_; }
+  void set_mem_reuse_section_order(const std::vector<size_t> &order) { section_order_ = order; }
+  const std::vector<size_t> &mem_reuse_section_order() const { return section_order_; }
+  void set_mem_reuse_section_to_times(const std::map<CNodePtr, size_t> &times_map) { section_to_times_ = times_map; }
+  const std::map<CNodePtr, size_t> &mem_reuse_section_to_times() const { return section_to_times_; }
   void SetExecOrderByDefault();
   uint32_t graph_id() const { return graph_id_; }
   void set_graph_id(uint32_t graph_id) { graph_id_ = graph_id; }
@@ -356,6 +364,8 @@ class KernelGraph : public FuncGraph {
   std::vector<AnfNodePtr> child_graph_result_;
   std::vector<CNodePtr> execution_order_;
   std::vector<CNodePtr> mem_reuse_exec_order_;
+  std::vector<size_t> section_order_;
+  std::map<CNodePtr, size_t> section_to_times_;
   uint32_t graph_id_;
   uint32_t stream_distinction_label_;
   uint32_t root_graph_id_{0};

@@ -215,6 +215,8 @@ void GPUSession::GraphKernelOptimize(const std::shared_ptr<KernelGraph> &kernel_
   }
   opt::GraphKernelOptimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
+  std::vector<size_t> section_order(kernel_graph->execution_order().size(), 0);
+  kernel_graph->set_mem_reuse_section_order(section_order);
 }
 
 void GPUSession::AssignStream(const std::shared_ptr<KernelGraph> &kernel_graph) {

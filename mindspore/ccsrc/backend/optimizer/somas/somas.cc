@@ -408,10 +408,18 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
   MS_EXCEPTION_IF_NULL(graph);
   tensors_list_ = {};
   size_t tensor_index = 0;
-  auto kernel_cnodes = graph->execution_order();
-  for (const auto &kernel : kernel_cnodes) {
+  std::vector<CNodePtr> kernel_cnodes;
+  const auto &section_order = graph->mem_reuse_section_order();
+  if (graph->subgraph_multi_call()) {
+    kernel_cnodes = graph->mem_reuse_exec_order();
+  } else {
+    kernel_cnodes = graph->execution_order();
+  }
+  for (size_t i = 0; i < kernel_cnodes.size(); i++) {
+    auto kernel = kernel_cnodes[i];
     auto nodes = nodes_map_[kernel.get()];
-    auto node = nodes[0];
+    auto node = nodes[section_order[i]];
+    // auto node = nodes[0];
     MS_EXCEPTION_IF_NULL(node);
     auto stream = node->GetStream();
     MS_EXCEPTION_IF_NULL(stream);
@@ -428,7 +436,7 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
       auto tensor = std::make_shared<SomasTensor>(output_tensor_index, node, stream, size, kLifeLongNone);
       MS_EXCEPTION_IF_NULL(tensor);
       tensor->lifetime_.start_ = node->GetId();
-      tensor->lifetime_.end_ = (nodes.size() > 1) ? nodes.back()->GetId() : node->GetId();
+      tensor->lifetime_.end_ = node->GetId();
       tensor->type_ = kOutputOnly;
       if (AnfAlgo::OutputAddrExist(kernel, index)) {
         tensor->aligned_size_ = 0;
@@ -437,11 +445,8 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
       tensors_list_.push_back(tensor);
       tensors_map_[output_tensor_index] = tensor;
       stream->tensors_.push_back(tensor);
-      std::for_each(nodes.begin(), nodes.end(), [tensor](auto &node) {
-        MS_EXCEPTION_IF_NULL(node);
-        node->tensors_.insert(tensor);
-        node->output_tensors_.push_back(tensor);
-      });
+      node->tensors_.insert(tensor);
+      node->output_tensors_.push_back(tensor);
       index++;
     }
 
@@ -455,18 +460,15 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
       MS_EXCEPTION_IF_NULL(tensor);
       tensor->type_ = kWorkspace;
       tensor->lifetime_.start_ = node->GetId();
-      tensor->lifetime_.end_ = (nodes.size() > 1) ? nodes.back()->GetId() : node->GetId();
+      tensor->lifetime_.end_ = node->GetId();
       if (AnfAlgo::WorkspaceAddrExist(kernel, index)) {
         tensor->aligned_size_ = 0;
       }
       tensors_list_.push_back(tensor);
       tensors_map_[workspace_tensor_index] = tensor;
       stream->tensors_.push_back(tensor);
-      std::for_each(nodes.begin(), nodes.end(), [tensor](auto &node) {
-        MS_EXCEPTION_IF_NULL(node);
-        node->tensors_.insert(tensor);
-        node->workspace_tensors_.push_back(tensor);
-      });
+      node->tensors_.insert(tensor);
+      node->workspace_tensors_.push_back(tensor);
       index++;
     }
   }
@@ -476,19 +478,26 @@ void Somas::InitSomasInputTensors(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   bool is_all_nop_node = opt::IsAllNopNode(graph);
   static const auto enable_fusion_clear = (common::GetEnv("ENV_FUSION_CLEAR") == "1");
-  auto kernel_cnodes = graph->execution_order();
-  for (const auto &kernel : kernel_cnodes) {
+  std::vector<CNodePtr> kernel_cnodes;
+  const auto &section_order = graph->mem_reuse_section_order();
+  if (graph->subgraph_multi_call()) {
+    kernel_cnodes = graph->mem_reuse_exec_order();
+  } else {
+    kernel_cnodes = graph->execution_order();
+  }
+  for (size_t i = 0; i < kernel_cnodes.size(); i++) {
+    auto kernel = kernel_cnodes[i];
     if (AnfAlgo::GetCNodeName(kernel) != kAtomicAddrCleanOpName) {
-      InitCommonNodeInputs(is_all_nop_node, kernel);
+      InitCommonNodeInputs(is_all_nop_node, kernel, i, section_order);
     } else {
-      InitAtomicCleanInputs(enable_fusion_clear, kernel);
+      InitAtomicCleanInputs(enable_fusion_clear, kernel, i, section_order);
     }
   }
 }
-
-void Somas::InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel) {
+void Somas::InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel, size_t index,
+                                 const std::vector<size_t> &section_order) {
   auto nodes = nodes_map_[kernel.get()];
-  auto node = nodes[0];
+  auto node = nodes[section_order[index]];
   MS_EXCEPTION_IF_NULL(node);
   auto stream = node->GetStream();
   MS_EXCEPTION_IF_NULL(stream);
@@ -527,7 +536,7 @@ void Somas::InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel) {
       MS_LOG(EXCEPTION) << "Kernel[" << kernel->fullname_with_scope() << "]'s input " << i << " ["
                         << prenode_index.first->fullname_with_scope() << "] is not init.";
     }
-    auto pre_somas_node = iter->second.at(0);
+    auto pre_somas_node = iter->second.at(section_order[index]);
     if (prenode_index.second > pre_somas_node->output_tensors_.size()) {
       MS_LOG(EXCEPTION) << "Output index " << prenode_index.second << " exceed input node ["
                         << prenode_index.first->fullname_with_scope() << "]'s outputs size "
@@ -535,18 +544,15 @@ void Somas::InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel) {
     }
     auto input_somas_tensor = pre_somas_node->output_tensors_[prenode_index.second];
     MS_EXCEPTION_IF_NULL(input_somas_tensor);
-    std::for_each(nodes.begin(), nodes.end(),
-                  [input_somas_tensor](auto &node) { node->input_tensors_.push_back(input_somas_tensor); });
+    node->input_tensors_.push_back(input_somas_tensor);
     real_input_index++;
     if (input_somas_tensor->type_ == kOutputOnly) {
       input_somas_tensor->type_ = kCommon;
     }
     input_somas_tensor->destinationStreams_.insert(stream);
-    for (auto &repeat_node : nodes) {
-      input_somas_tensor->destinations_.insert(repeat_node);
-      if (input_somas_tensor->lifetime_.end_ < repeat_node->GetId()) {
-        input_somas_tensor->lifetime_.end_ = repeat_node->GetId();
-      }
+    input_somas_tensor->destinations_.insert(node);
+    if (input_somas_tensor->lifetime_.end_ < node->GetId()) {
+      input_somas_tensor->lifetime_.end_ = node->GetId();
     }
 
     if (node != pre_somas_node) {
@@ -560,8 +566,10 @@ void Somas::InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel) {
   }
 }
 
-void Somas::InitAtomicCleanInputs(bool enable_fusion_clear, const CNodePtr &kernel) {
-  auto node = nodes_map_[kernel.get()].at(0);
+void Somas::InitAtomicCleanInputs(bool enable_fusion_clear, const CNodePtr &kernel, size_t index,
+                                  const std::vector<size_t> &section_order) {
+  auto nodes = nodes_map_[kernel.get()];
+  auto node = nodes[section_order[index]];
   MS_EXCEPTION_IF_NULL(node);
   auto stream = node->GetStream();
   MS_EXCEPTION_IF_NULL(stream);
@@ -575,7 +583,7 @@ void Somas::InitAtomicCleanInputs(bool enable_fusion_clear, const CNodePtr &kern
       MS_LOG(EXCEPTION) << "Kernel[" << kernel->fullname_with_scope() << "]'s input ["
                         << pre_node->fullname_with_scope() << "] is not init.";
     }
-    auto pre_somas_node = iter->second.at(0);
+    auto pre_somas_node = iter->second[section_order[index]];
     MS_EXCEPTION_IF_NULL(pre_somas_node);
     // set clean output tensors
     if (AnfAlgo::HasNodeAttr(kAttrAtomicOutputIndexs, pre_node)) {
@@ -688,14 +696,16 @@ void Somas::GetNextOutputProcess(const session::KernelGraph *graph) {
     }
     auto iter = nodes_map_.find(kernel.get());
     if (iter != nodes_map_.end()) {
-      auto &node = iter->second.at(0);
-      MS_EXCEPTION_IF_NULL(node);
-      auto getnext_output_tensors = node->output_tensors_;
-      for (auto &tensor : getnext_output_tensors) {
-        MS_EXCEPTION_IF_NULL(tensor);
-        total_size += tensor->GetAlignedSize();
-        tensor->lifelong_value_ = kLifeLongGraphAll;
-        tensor->type_ = kGetNextOutput;
+      for (size_t index = 0; index < iter->second.size(); index++) {
+        auto &node = iter->second.at(0);
+        MS_EXCEPTION_IF_NULL(node);
+        auto getnext_output_tensors = node->output_tensors_;
+        for (auto &tensor : getnext_output_tensors) {
+          MS_EXCEPTION_IF_NULL(tensor);
+          total_size += tensor->GetAlignedSize();
+          tensor->lifelong_value_ = kLifeLongGraphAll;
+          tensor->type_ = kGetNextOutput;
+        }
       }
     }
   }
@@ -713,13 +723,15 @@ void Somas::IndependentNodeOutputProcess(const session::KernelGraph *graph) {
     }
     auto iter = nodes_map_.find(kernel.get());
     if (iter != nodes_map_.end()) {
-      auto &node = iter->second.at(0);
-      MS_EXCEPTION_IF_NULL(node);
-      auto semi_reuse_output_tensors = node->output_tensors_;
-      for (auto &tensor : semi_reuse_output_tensors) {
-        MS_EXCEPTION_IF_NULL(tensor);
-        total_size += tensor->GetAlignedSize();
-        tensor->lifelong_value_ = kLifeLongGraphAll;
+      for (size_t index = 0; index < iter->second.size(); index++) {
+        auto &node = iter->second[index];
+        MS_EXCEPTION_IF_NULL(node);
+        auto semi_reuse_output_tensors = node->output_tensors_;
+        for (auto &tensor : semi_reuse_output_tensors) {
+          MS_EXCEPTION_IF_NULL(tensor);
+          total_size += tensor->GetAlignedSize();
+          tensor->lifelong_value_ = kLifeLongGraphAll;
+        }
       }
     }
   }
@@ -745,19 +757,21 @@ void Somas::SummaryInputProcess(const session::KernelGraph *graph) {
     size_t index = IntToSize(node_item.second.second);
     auto iter = nodes_map_.find(node.get());
     if (iter != nodes_map_.end()) {
-      auto input_node = iter->second.at(0);
-      MS_EXCEPTION_IF_NULL(input_node);
-      if (index < input_node->output_tensors_.size()) {
-        auto tensor = input_node->output_tensors_[index];
-        MS_EXCEPTION_IF_NULL(tensor);
-        tensor->lifelong_value_ = kLifeLongGraphAll;
-        tensor->type_ = kSummaryInput;
-        total_summary_size += tensor->GetAlignedSize();
-        MS_LOG(INFO) << "Set summary node input tensor's lifelong, node: " << node->fullname_with_scope()
-                     << " index: " << index;
-      } else {
-        MS_LOG(WARNING) << "Index exceed size, node " << node->fullname_with_scope() << " index: " << index
-                        << " size: " << input_node->output_tensors_.size();
+      for (size_t index = 0; index < iter->second.size(); index++) {
+        auto input_node = iter->second[index];
+        MS_EXCEPTION_IF_NULL(input_node);
+        if (index < input_node->output_tensors_.size()) {
+          auto tensor = input_node->output_tensors_[index];
+          MS_EXCEPTION_IF_NULL(tensor);
+          tensor->lifelong_value_ = kLifeLongGraphAll;
+          tensor->type_ = kSummaryInput;
+          total_summary_size += tensor->GetAlignedSize();
+          MS_LOG(INFO) << "Set summary node input tensor's lifelong, node: " << node->fullname_with_scope()
+                       << " index: " << index;
+        } else {
+          MS_LOG(WARNING) << "Index exceed size, node " << node->fullname_with_scope() << " index: " << index
+                          << " size: " << input_node->output_tensors_.size();
+        }
       }
     } else {
       MS_LOG(WARNING) << "Can't find summary input node " << node->fullname_with_scope() << " index: " << index;
