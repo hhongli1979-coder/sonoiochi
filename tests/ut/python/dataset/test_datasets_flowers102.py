@@ -45,7 +45,7 @@ def load_flowers102(path, usage):
     elif usage == 'validation':
         indices = split["valid"][0]
 
-    file_paths = [os.path.join(path,"jpg","image_" + np.array2string(index).zfill(5) + ".jpg") for index in indices]
+    file_paths = [os.path.join(path, "jpg", "image_" + np.array2string(index).zfill(5) + ".jpg") for index in indices]
     images = [np.asarray(Image.open(file_path).convert("RGB")) for file_path in file_paths]
     labels = [imagelabels[index - 1] for index in indices]
 
@@ -265,7 +265,8 @@ def test_flowers102_sequential_sampler():
     train_data_2 = ds.Flowers102Dataset(DATA_DIR, "train", decode=True, shuffle=False, num_samples=num_samples)
     label_list_1, label_list_2 = [], []
     num_iter = 0
-    for item1, item2 in zip(train_data_1.create_dict_iterator(num_epochs=1), train_data_2.create_dict_iterator(num_epochs=1)):
+    for item1, item2 in zip(train_data_1.create_dict_iterator(num_epochs=1),
+                            train_data_2.create_dict_iterator(num_epochs=1)):
         label_list_1.append(item1["label"].asnumpy())
         label_list_2.append(item2["label"].asnumpy())
         num_iter += 1
@@ -278,7 +279,8 @@ def test_flowers102_sequential_sampler():
     test_data_2 = ds.Flowers102Dataset(DATA_DIR, "test", decode=True, shuffle=False, num_samples=num_samples)
     label_list_1, label_list_2 = [], []
     num_iter = 0
-    for item1, item2 in zip(test_data_1.create_dict_iterator(num_epochs=1), test_data_2.create_dict_iterator(num_epochs=1)):
+    for item1, item2 in zip(test_data_1.create_dict_iterator(num_epochs=1),
+                            test_data_2.create_dict_iterator(num_epochs=1)):
         label_list_1.append(item1["label"].asnumpy())
         label_list_2.append(item2["label"].asnumpy())
         num_iter += 1
@@ -291,7 +293,8 @@ def test_flowers102_sequential_sampler():
     val_data_2 = ds.Flowers102Dataset(DATA_DIR, "validation", decode=True, shuffle=False, num_samples=num_samples)
     label_list_1, label_list_2 = [], []
     num_iter = 0
-    for item1, item2 in zip(val_data_1.create_dict_iterator(num_epochs=1), val_data_2.create_dict_iterator(num_epochs=1)):
+    for item1, item2 in zip(val_data_1.create_dict_iterator(num_epochs=1),
+                            val_data_2.create_dict_iterator(num_epochs=1)):
         label_list_1.append(item1["label"].asnumpy())
         label_list_2.append(item2["label"].asnumpy())
         num_iter += 1
@@ -314,7 +317,8 @@ def test_flowers102_exception():
     with pytest.raises(RuntimeError, match=error_msg_2):
         ds.Flowers102Dataset(DATA_DIR, "train", sampler=ds.SequentialSampler(1), decode=True, num_shards=2, shard_id=0)
         ds.Flowers102Dataset(DATA_DIR, "test", sampler=ds.SequentialSampler(1), decode=True, num_shards=2, shard_id=0)
-        ds.Flowers102Dataset(DATA_DIR, "validation", sampler=ds.SequentialSampler(1), decode=True, num_shards=2, shard_id=0)
+        ds.Flowers102Dataset(DATA_DIR, "validation", sampler=ds.SequentialSampler(1), decode=True, num_shards=2,
+                             shard_id=0)
 
     error_msg_3 = "num_shards is specified and currently requires shard_id as well"
     with pytest.raises(RuntimeError, match=error_msg_3):
@@ -476,15 +480,15 @@ def test_flowers102_usage():
     assert "Argument usage with value ['list'] is not of type [<class 'str'>]" in test_config(["list"])
 
 
-    _path = None
-    # the following tests on the entire datasets
-    if _path is not None:
-        assert test_config("train",_path) == 1020
-        assert test_config("test",_path) == 6149
-        assert test_config("validation",_path) == 1020
-        assert ds.Flowers102Dataset(_path, usage="train").get_dataset_size() == 1020
-        assert ds.Flowers102Dataset(_path, usage="test").get_dataset_size() == 6149
-        assert ds.Flowers102Dataset(_path, usage="validation").get_dataset_size() == 1020
+    # _path = None
+    # # the following tests on the entire datasets
+    # if _path is not None:
+    #     assert test_config("train", _path) == 1020
+    #     assert test_config("test", _path) == 6149
+    #     assert test_config("validation", _path) == 1020
+    #     assert ds.Flowers102Dataset(_path, usage="train").get_dataset_size() == 1020
+    #     assert ds.Flowers102Dataset(_path, usage="test").get_dataset_size() == 6149
+    #     assert ds.Flowers102Dataset(_path, usage="validation").get_dataset_size() == 1020
 
 if __name__ == '__main__':
     test_flowers102_content_check()

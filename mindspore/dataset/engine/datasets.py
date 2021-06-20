@@ -5313,16 +5313,16 @@ class _Flowers102Dataset:
         self.usage = usage
         self.decode = decode
 
-        for i in range(1,8190):
+        for i in range(1, 8190):
             if not os.path.exists(os.path.join(self.dataset_dir,"jpg", "image_"+str(i).zfill(5)+".jpg")):
                 raise RuntimeError("Can not find image file: " +
                                    os.path.join(self.dataset_dir,"jpg", "image_"+str(i).zfill(5)+".jpg"))
 
         if self.task == "Segmentation":
-            for i in range(1,8190):
-                if not os.path.exists(os.path.join(self.dataset_dir,"segmim", "segmim_"+str(i).zfill(5)+".jpg")):
+            for i in range(1, 8190):
+                if not os.path.exists(os.path.join(self.dataset_dir, "segmim", "segmim_"+str(i).zfill(5)+".jpg")):
                     raise RuntimeError("Can not find image file: " +
-                                       os.path.join(self.dataset_dir,"segmim", "segmim_"+str(i).zfill(5)+".jpg"))
+                                       os.path.join(self.dataset_dir, "segmim", "segmim_"+str(i).zfill(5)+".jpg"))
 
         # minus one for 0 ~ 101
         self.labels = (sio.loadmat(os.path.join(self.dataset_dir, "imagelabels.mat"))["labels"][0] - 1).astype(np.uint32)
@@ -5342,7 +5342,7 @@ class _Flowers102Dataset:
 
     def __getitem__(self, index):
         # range: 1 ~ 8189
-        image_path = os.path.join(self.dataset_dir,"jpg","image_" + str(self.indices[index]).zfill(5) + ".jpg")
+        image_path = os.path.join(self.dataset_dir, "jpg", "image_" + str(self.indices[index]).zfill(5) + ".jpg")
 
         if self.decode is True:
             image = np.asarray(Image.open(image_path).convert("RGB"))
@@ -5352,7 +5352,7 @@ class _Flowers102Dataset:
         label = self.labels[self.indices[index] - 1]
 
         if self.task == "Segmentation":
-            segmentation_path = os.path.join(self.dataset_dir,"segmim","segmim_" + str(self.indices[index]).zfill(5) + ".jpg")
+            segmentation_path = os.path.join(self.dataset_dir, "segmim", "segmim_" + str(self.indices[index]).zfill(5) + ".jpg")
             segmentation = np.asarray(Image.open(segmentation_path).convert("RGB"))
             return (image, segmentation, label)
 
@@ -5420,7 +5420,7 @@ class Flowers102Dataset(GeneratorDataset):
     """
 
     @check_flowers102dataset
-    def __init__(self, dataset_dir, task="Classification" ,usage="train", num_samples=None, num_parallel_workers=1,
+    def __init__(self, dataset_dir, task="Classification", usage="train", num_samples=None, num_parallel_workers=1,
                  shuffle=None, decode=False, sampler=None, num_shards=None, shard_id=None):
         self.usage = replace_none(usage, "train")
         self.task = replace_none(task, "Classification")
@@ -5446,7 +5446,7 @@ class Flowers102Dataset(GeneratorDataset):
         Returns:
             dict, a str-to-int mapping from label name to index.
         """
-        class_names=[
+        class_names = [
             "pink primrose", "hard-leaved pocket orchid", "canterbury bells",
             "sweet pea", "english marigold", "tiger lily", "moon orchid",
             "bird of paradise", "monkshood", "globe thistle", "snapdragon",
@@ -5473,7 +5473,7 @@ class Flowers102Dataset(GeneratorDataset):
             "blackberry lily"
         ]
 
-        class_dict={}
+        class_dict = {}
         for i in range(len(class_names)):
             class_dict[class_names[i]] = i
 
