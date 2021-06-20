@@ -52,7 +52,8 @@ Status USPSOp::Builder::SanityCheck() {
              ? "Invalid parameter, usage must be 'train' or 'test', but got " + usage_ + ".\n"
              : "";
   err_msg += num_workers_ <= 0
-             ? "Invalid parameter, num_parallel_workers must be greater than 0, but got " + std::to_string(num_workers_) + ".\n"
+             ? "Invalid parameter, num_parallel_workers must be greater than 0, but got "
+                   + std::to_string(num_workers_) + ".\n"
              : "";
   return err_msg.empty() ? Status::OK() : Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, err_msg);
 }
@@ -69,23 +70,15 @@ Status USPSOp::Builder::Build(std::shared_ptr<USPSOp> *ptr) {
   // set schema_
   schema_ = std::make_unique<DataSchema>();
   RETURN_IF_NOT_OK(
-    schema_->AddColumn(
-      ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kCv, 1)
-    )
-  );
+    schema_->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kCv, 1)));
   TensorShape scalar = TensorShape::CreateScalar();
   RETURN_IF_NOT_OK(
-    schema_->AddColumn(
-      ColDescriptor("label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &scalar)
-    )
-  );
+    schema_->AddColumn(ColDescriptor("label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &scalar)));
   // build op
   *ptr = std::make_shared<USPSOp>(dir_, usage_, std::move(schema_), std::move(sampler_),
                                   num_workers_, op_connector_size_);
   return Status::OK();
 }
-
-
 
 USPSOp::USPSOp(const std::string folder_path, const std::string &usage, std::unique_ptr<DataSchema> data_schema,
                std::shared_ptr<SamplerRT> sampler, int32_t num_workers, int32_t queue_size)
@@ -183,9 +176,8 @@ Status USPSOp::GetFiles() {
     use_train_ = true;
   } else if (usage_ == "test") {
     use_test_ = true;
-  }
-  // match usage == "" or "all"
-  else if (usage_ == "all") {
+  } else if (usage_ == "all") {
+    // match usage == "" or "all"
     use_train_ = true;
     use_test_ = true;
   }
@@ -198,8 +190,7 @@ Status USPSOp::GetFiles() {
     train_path_ = root_dir / train_file_name;
     CHECK_FAIL_RETURN_UNEXPECTED(
       train_path_.Exists() && !train_path_.IsDirectory(),
-      "Invalid file, failed to find USPS train data file: " + train_path_.toString()
-    );
+      "Invalid file, failed to find USPS train data file: " + train_path_.toString());
     MS_LOG(INFO) << "USPS operator found train data file " << train_path_.toString() << ".";
   }
 
@@ -207,8 +198,7 @@ Status USPSOp::GetFiles() {
     test_path_ = root_dir / test_file_name;
     CHECK_FAIL_RETURN_UNEXPECTED(
       test_path_.Exists() && !test_path_.IsDirectory(),
-      "Invalid file, failed to find USPS test data file: " + test_path_.toString()
-    );
+      "Invalid file, failed to find USPS test data file: " + test_path_.toString());
     MS_LOG(INFO) << "USPS operator found test data file " << test_path_.toString() << ".";
   }
 
@@ -219,14 +209,12 @@ Status USPSOp::CheckAndCount(int64_t *count) {
   if (use_train_) {
     CHECK_FAIL_RETURN_UNEXPECTED(
       train_path_.Exists() && !train_path_.IsDirectory(),
-      "Invalid file, failed to find USPS train data file: " + train_path_.toString()
-    );
+      "Invalid file, failed to find USPS train data file: " + train_path_.toString());
     std::ifstream train_file_reader;
     train_file_reader.open(train_path_.toString(), std::ios::in);
     CHECK_FAIL_RETURN_UNEXPECTED(
       train_file_reader.is_open(),
-      "Invalid file, failed to open USPS train data file: " + train_path_.toString()
-    );
+      "Invalid file, failed to open USPS train data file: " + train_path_.toString());
     RETURN_IF_NOT_OK(this->CountLines(train_path_, train_file_reader, count));
     train_file_reader.close();
   }
@@ -234,14 +222,12 @@ Status USPSOp::CheckAndCount(int64_t *count) {
   if (use_test_) {
     CHECK_FAIL_RETURN_UNEXPECTED(
       test_path_.Exists() && !test_path_.IsDirectory(),
-      "Invalid file, failed to find USPS test data file: " + test_path_.toString()
-    );
+      "Invalid file, failed to find USPS test data file: " + test_path_.toString());
     std::ifstream test_file_reader;
     test_file_reader.open(test_path_.toString(), std::ios::in);
     CHECK_FAIL_RETURN_UNEXPECTED(
       test_file_reader.is_open(),
-      "Invalid file, failed to open USPS test data file: " + test_path_.toString()
-    );
+      "Invalid file, failed to open USPS test data file: " + test_path_.toString());
     RETURN_IF_NOT_OK(this->CountLines(test_path_, test_file_reader, count));
     test_file_reader.close();
   }
@@ -261,8 +247,7 @@ Status USPSOp::CountLines(const Path &file_path, std::ifstream &file_reader, int
 
   CHECK_FAIL_RETURN_UNEXPECTED(
     line_num > 0,
-    "Invalid data, no valid data in file: " + file_path.toString()
-  );
+    "Invalid data, no valid data in file: " + file_path.toString());
   *count += line_num;
   return Status::OK();
 }
@@ -275,8 +260,7 @@ Status USPSOp::LaunchThreadsAndInitOp() {
   RETURN_IF_NOT_OK(io_block_queues_.Register(tree_->AllTasks()));
   RETURN_IF_NOT_OK(wait_for_workers_post_.Register(tree_->AllTasks()));
   RETURN_IF_NOT_OK(
-    tree_->LaunchWorkers(num_workers_, std::bind(&USPSOp::WorkerEntry, this, std::placeholders::_1), "", id())
-  );
+    tree_->LaunchWorkers(num_workers_, std::bind(&USPSOp::WorkerEntry, this, std::placeholders::_1), "", id()));
   TaskManager::FindMe()->Post();
 
   RETURN_IF_NOT_OK(this->GetFiles());
@@ -310,8 +294,7 @@ Status USPSOp::ParseUSPSData() {
     train_file_reader.open(train_path_.toString(), std::ios::in);
     CHECK_FAIL_RETURN_UNEXPECTED(
       train_file_reader.is_open(),
-      "Invalid file, failed to open USPS train data file: " + train_path_.toString()
-    );
+      "Invalid file, failed to open USPS train data file: " + train_path_.toString());
     RETURN_IF_NOT_OK(ParseFile(train_file_reader, images_buffer, labels_buffer, &current_index));
     // Close the readers
     train_file_reader.close();
@@ -322,8 +305,7 @@ Status USPSOp::ParseUSPSData() {
     test_file_reader.open(test_path_.toString(), std::ios::in);
     CHECK_FAIL_RETURN_UNEXPECTED(
       test_file_reader.is_open(),
-      "Invalid file, failed to open USPS test data file: " + test_path_.toString()
-    );
+      "Invalid file, failed to open USPS test data file: " + test_path_.toString());
     RETURN_IF_NOT_OK(ParseFile(test_file_reader, images_buffer, labels_buffer, &current_index));
     // Close the readers
     test_file_reader.close();
@@ -338,8 +320,7 @@ Status USPSOp::ParseUSPSData() {
       image_tensor_shape,
       data_schema_->column(0).type(),
       reinterpret_cast<unsigned char *>(pixels),
-      &image)
-    );
+      &image));
     image_label_pairs_.emplace_back(std::make_pair(image, labels_buffer[index]));
   }
 
@@ -348,25 +329,23 @@ Status USPSOp::ParseUSPSData() {
 
   CHECK_FAIL_RETURN_UNEXPECTED(
     num_rows_ == count,
-    "Invalid data, wrong number of data. Please check the data file."
-  );
+    "Invalid data, wrong number of data. Please check the data file.");
 
   CHECK_FAIL_RETURN_UNEXPECTED(
     num_rows_ != 0,
-    "Invalid data, no valid data matching the USPSDataset. Please check the data file."
-  );
+    "Invalid data, no valid data matching the USPSDataset. Please check the data file.");
 
   return Status::OK();
 }
 
 Status USPSOp::ParseFile(std::ifstream &file_reader,
-                         std::unique_ptr<char[]> &images_buffer,
-                         std::unique_ptr<char[]> &labels_buffer,
+                         const std::unique_ptr<char[]> &images_buffer,
+                         const std::unique_ptr<char[]> &labels_buffer,
                          int64_t *current_index) {
   std::string line;
   while (std::getline(file_reader, line)) {
     if (!line.empty()) {
-      RETURN_IF_NOT_OK(this->ParseLine(line, images_buffer, labels_buffer, current_index));
+      RETURN_IF_NOT_OK(this->ParseLine(&line, images_buffer, labels_buffer, current_index));
       (*current_index)++;
     }
   }
@@ -374,45 +353,41 @@ Status USPSOp::ParseFile(std::ifstream &file_reader,
   return Status::OK();
 }
 
-Status USPSOp::ParseLine(std::string &line,
-                         std::unique_ptr<char[]> &images_buffer,
-                         std::unique_ptr<char[]> &labels_buffer,
+Status USPSOp::ParseLine(std::string *line,
+                         const std::unique_ptr<char[]> &images_buffer,
+                         const std::unique_ptr<char[]> &labels_buffer,
                          int64_t *current_index) {
   auto label = &labels_buffer[*current_index];
   auto pixels = &images_buffer[(*current_index) * kUSPSImageSize];
 
   size_t pos = 0;
   int32_t split_num = 0;
-  while ((pos = line.find(" ")) != std::string::npos) {
+  while ((pos = line->find(" ")) != std::string::npos) {
     split_num += 1;
-    std::string item = line.substr(0, pos);
+    std::string item = line->substr(0, pos);
 
     if (split_num == 1) {
       label[0] = static_cast<uint8_t>(std::stoi(item)) - 1;
-    }
-    else {
+    } else {
       size_t split_pos = item.find(":");
 
       CHECK_FAIL_RETURN_UNEXPECTED(
         split_pos != std::string::npos,
-        "Invalid data, USPS data file is corrupted."
-      );
+        "Invalid data, USPS data file is corrupted.");
 
       CHECK_FAIL_RETURN_UNEXPECTED(
         std::stoi(item.substr(0, split_pos)) == (split_num - 1),
-        "Invalid data, USPS data file is corrupted."
-      );
+        "Invalid data, USPS data file is corrupted.");
 
       std::string pixel_str = item.substr(split_pos + 1, item.length()-split_pos);
       pixels[split_num - 2] = static_cast<uint8_t>((std::stof(pixel_str) + 1.0) / 2.0 * 255.0);
     }
-    line.erase(0, pos + 1);
+    line->erase(0, pos + 1);
   }
 
   CHECK_FAIL_RETURN_UNEXPECTED(
     split_num == (kUSPSImageSize + 1),
-    "Invalid data, USPS data file is corrupted."
-  );
+    "Invalid data, USPS data file is corrupted.");
 
   return Status::OK();
 }

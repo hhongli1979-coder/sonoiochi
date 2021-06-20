@@ -116,7 +116,7 @@ class USPSOp : public MappableLeafOp {
   // @param int32_t num_workers - number of workers reading images in parallel
   // @param int32_t queue_size - connector queue size
   USPSOp(const std::string folder_path, const std::string &usage, std::unique_ptr<DataSchema> data_schema,
-         std::shared_ptr<SamplerRT> sampler,int32_t num_workers, int32_t queue_size);
+         std::shared_ptr<SamplerRT> sampler, int32_t num_workers, int32_t queue_size);
 
   // Destructor.
   ~USPSOp() = default;
@@ -185,13 +185,13 @@ class USPSOp : public MappableLeafOp {
 
 
   Status ParseFile(std::ifstream &file_reader,
-                   std::unique_ptr<char[]> &images_buffer,
-                   std::unique_ptr<char[]> &labels_buffer,
+                   const std::unique_ptr<char[]> &images_buffer,
+                   const std::unique_ptr<char[]> &labels_buffer,
                    int64_t *current_index);
 
-  Status ParseLine(std::string &line,
-                   std::unique_ptr<char[]> &images_buffer,
-                   std::unique_ptr<char[]> &labels_buffer,
+  Status ParseLine(std::string *line,
+                   const std::unique_ptr<char[]> &images_buffer,
+                   const std::unique_ptr<char[]> &labels_buffer,
                    int64_t *current_index);
 
 
@@ -204,7 +204,6 @@ class USPSOp : public MappableLeafOp {
   Path train_path_;
   Path test_path_;
   std::vector<USPSImageLabelPair> image_label_pairs_;
-
 };
 }  // namespace dataset
 }  // namespace mindspore
