@@ -259,7 +259,9 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   MS_LOG(DEBUG) << this << "(" << type_name() << "/" << ToString()
                 << "), leave, function call depth: " << engine->function_call_depth() << " - "
                 << engine->stack_frame_depth();
-  return std::make_shared<EvalResult>(res_base, nullptr);
+  auto res = std::make_shared<EvalResult>(res_base, nullptr);
+  evaluator_cache_mgr_->SetValue(args_abs_list, res);
+  return res;
 }
 
 AbstractBasePtrList FuncGraphEvaluator::NormalizeArgs(const AbstractBasePtrList &args_spec_list) {
@@ -427,7 +429,7 @@ EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args
       MS_LOG(EXCEPTION) << "Evaluator " << evaluator_name << " result is nullptr.";
     }
     MS_LOG(DEBUG) << evaluator_name << " set cache. return: " << res->abstract()->ToString() << ".";
-    evaluator_cache_mgr_->SetValue(args_spec_list, res);
+    // evaluator_cache_mgr_->SetValue(args_spec_list, res);
     trace::TraceGraphEvalLeave(shared_from_base<Evaluator>());
     return res;
   } else {
