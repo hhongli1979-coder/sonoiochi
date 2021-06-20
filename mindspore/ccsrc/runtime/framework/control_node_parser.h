@@ -85,7 +85,7 @@ class ControlNodeParser {
 
   DeviceContext *GetFrontValueNodeDeviceContext(const AnfNodePtr &value_node);
 
-  void GetBranchIDByFuncGraph(const FuncGraphPtr &func_graph);
+  int GetBranchIDByFuncGraph(const FuncGraphPtr &func_graph);
  private:
   friend class GraphScheduler;
 

@@ -671,7 +671,7 @@ void ControlNodeParser::SetBranchIDForFuncGraph(const std::vector<AnfNodePtr> &c
   bool is_main_return = true;
   int branch_id = 1;
 
-  for (const auto &control_node : graph_compiler_info.control_nodes_) {
+  for (const auto &control_node : control_nodes) {
     // Root funcgraph does not need to create a gather actor.
     if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimReturn)) {
       if (is_main_return) {
@@ -680,7 +680,7 @@ void ControlNodeParser::SetBranchIDForFuncGraph(const std::vector<AnfNodePtr> &c
       }
 
       const auto &cnode = control_node->cast<CNodePtr>();
-      const auto inputs = cnode->inputs();
+      const auto &inputs = cnode->inputs();
       // If the output of funcgraph is a value node, no need to create gather actor.
       if (inputs[kReturnInputPos]->isa<ValueNode>()) {
         continue;
@@ -692,7 +692,7 @@ void ControlNodeParser::SetBranchIDForFuncGraph(const std::vector<AnfNodePtr> &c
   }
 }
 
-void ControlNodeParser::GetBranchIDByFuncGraph(const FuncGraphPtr &func_graph) {
+int ControlNodeParser::GetBranchIDByFuncGraph(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
 
   if (func_graph_to_branch_id_.find(func_graph) == func_graph_to_branch_id_.end()) {
