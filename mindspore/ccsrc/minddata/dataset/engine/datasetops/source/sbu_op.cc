@@ -46,7 +46,8 @@ Status SBUOp::Builder::SanityCheck() {
              ? "Invalid parameter, SBU path is invalid or not set, path: " + dir_ + ".\n"
              : "";
   err_msg += num_workers_ <= 0
-             ? "Invalid parameter, num_parallel_workers must be greater than 0, but got " + std::to_string(num_workers_) + ".\n"
+             ? "Invalid parameter, num_parallel_workers must be greater than 0, but got " +
+                   std::to_string(num_workers_) + ".\n"
              : "";
   return err_msg.empty() ? Status::OK() : Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, err_msg);
 }
@@ -63,15 +64,9 @@ Status SBUOp::Builder::Build(std::shared_ptr<SBUOp> *ptr) {
   // set schema_
   schema_ = std::make_unique<DataSchema>();
   RETURN_IF_NOT_OK(
-    schema_->AddColumn(
-      ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kFlexible, 1)
-    )
-  );
+    schema_->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kFlexible, 1)));
   RETURN_IF_NOT_OK(
-    schema_->AddColumn(
-      ColDescriptor("caption", DataType(DataType::DE_UINT8), TensorImpl::kFlexible, 1)
-    )
-  );
+    schema_->AddColumn(ColDescriptor("caption", DataType(DataType::DE_UINT8), TensorImpl::kFlexible, 1)));
   // build op
   *ptr = std::make_shared<SBUOp>(dir_, decode_, std::move(schema_), std::move(sampler_),
                                  num_workers_, op_connector_size_);
@@ -159,8 +154,7 @@ Status SBUOp::LaunchThreadsAndInitOp() {
   RETURN_IF_NOT_OK(io_block_queues_.Register(tree_->AllTasks()));
   RETURN_IF_NOT_OK(wait_for_workers_post_.Register(tree_->AllTasks()));
   RETURN_IF_NOT_OK(
-    tree_->LaunchWorkers(num_workers_, std::bind(&SBUOp::WorkerEntry, this, std::placeholders::_1), "", id())
-  );
+    tree_->LaunchWorkers(num_workers_, std::bind(&SBUOp::WorkerEntry, this, std::placeholders::_1), "", id()));
   TaskManager::FindMe()->Post();
 
   int64_t count;
@@ -178,22 +172,19 @@ Status SBUOp::ParseSBUData(int64_t *count) {
   url_path = root_dir / url_file_name;
   CHECK_FAIL_RETURN_UNEXPECTED(
     url_path.Exists() && !url_path.IsDirectory(),
-    "Invalid file, failed to find SBU urls file: " + url_path.toString()
-  );
+    "Invalid file, failed to find SBU urls file: " + url_path.toString());
   MS_LOG(INFO) << "SBU operator found urls file " << url_path.toString() << ".";
 
   caption_path = root_dir / caption_file_name;
   CHECK_FAIL_RETURN_UNEXPECTED(
     caption_path.Exists() && !caption_path.IsDirectory(),
-    "Invalid file, failed to find SBU captions file: " + caption_path.toString()
-  );
+    "Invalid file, failed to find SBU captions file: " + caption_path.toString());
   MS_LOG(INFO) << "SBU operator found captions file " << caption_path.toString() << ".";
 
   image_folder = root_dir / image_folder_name;
   CHECK_FAIL_RETURN_UNEXPECTED(
     image_folder.Exists() && image_folder.IsDirectory(),
-    "Invalid folder, failed to find SBU image folder: " + image_folder.toString()
-  );
+    "Invalid folder, failed to find SBU image folder: " + image_folder.toString());
   MS_LOG(INFO) << "SBU operator found image folder " << image_folder.toString() << ".";
 
   std::ifstream url_file_reader;
@@ -204,12 +195,10 @@ Status SBUOp::ParseSBUData(int64_t *count) {
 
   CHECK_FAIL_RETURN_UNEXPECTED(
     url_file_reader.is_open(),
-    "Invalid file, failed to open SBU urls file: " + url_path.toString()
-  );
+    "Invalid file, failed to open SBU urls file: " + url_path.toString());
   CHECK_FAIL_RETURN_UNEXPECTED(
     caption_file_reader.is_open(),
-    "Invalid file, failed to open SBU captions file: " + caption_path.toString()
-  );
+    "Invalid file, failed to open SBU captions file: " + caption_path.toString());
 
   RETURN_IF_NOT_OK(this->GetAvailablePairs(url_file_reader, caption_file_reader, count));
 
@@ -227,8 +216,8 @@ Status SBUOp::GetAvailablePairs(std::ifstream &url_file_reader, std::ifstream &c
   while (std::getline(url_file_reader, url_line) && std::getline(caption_file_reader, caption_line)) {
     CHECK_FAIL_RETURN_UNEXPECTED(
       !((url_line.empty() && !caption_line.empty()) || (!url_line.empty() && caption_line.empty())),
-      "Invalid data, SBU urls or captions file is corrupted: " + url_path.toString() + " and " + caption_path.toString()
-    );
+      "Invalid data, SBU urls or captions file is corrupted: " + url_path.toString()
+        + " and " + caption_path.toString());
     if (!url_line.empty() && !caption_line.empty()) {
       line_num++;
       RETURN_IF_NOT_OK(this->ParsePair(url_line, caption_line));
@@ -239,8 +228,7 @@ Status SBUOp::GetAvailablePairs(std::ifstream &url_file_reader, std::ifstream &c
 
   CHECK_FAIL_RETURN_UNEXPECTED(
     path_caption_pairs.size() > 0,
-    "No valid images in " + image_folder.toString()
-  );
+    "No valid images in " + image_folder.toString());
 
   // base field of RandomAccessOp
   num_rows_ = path_caption_pairs.size();
@@ -251,7 +239,7 @@ Status SBUOp::GetAvailablePairs(std::ifstream &url_file_reader, std::ifstream &c
 
 Status SBUOp::ParsePair(const std::string &url, const std::string &caption) {
   std::string image_name = url.substr(23, std::string::npos);
-  RETURN_IF_NOT_OK(this->ReplaceAll(image_name, "/", "_"));
+  RETURN_IF_NOT_OK(this->ReplaceAll(&image_name, "/", "_"));
 
   Path image_path = image_folder / Path(image_name);
   if (image_path.Exists() && !image_path.IsDirectory()) {
@@ -262,10 +250,10 @@ Status SBUOp::ParsePair(const std::string &url, const std::string &caption) {
   return Status::OK();
 }
 
-Status SBUOp::ReplaceAll(std::string &str, const std::string &from, const std::string &to) {
+Status SBUOp::ReplaceAll(std::string *str, const std::string &from, const std::string &to) {
   size_t pos = 0;
-  while ((pos = str.find(from, pos)) != std::string::npos) {
-    str.replace(pos, from.length(), to);
+  while ((pos = str->find(from, pos)) != std::string::npos) {
+    str->replace(pos, from.length(), to);
     pos += to.length();
   }
   return Status::OK();

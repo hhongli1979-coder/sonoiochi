@@ -72,15 +72,9 @@ Status SBUNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops) {
   // Do internal Schema generation.
   auto schema = std::make_unique<DataSchema>();
   RETURN_IF_NOT_OK(
-    schema->AddColumn(
-      ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kFlexible, 1)
-    )
-  );
+    schema->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kFlexible, 1)));
   RETURN_IF_NOT_OK(
-    schema->AddColumn(
-      ColDescriptor("caption", DataType(DataType::DE_UINT8), TensorImpl::kFlexible, 1)
-    )
-  );
+    schema->AddColumn(ColDescriptor("caption", DataType(DataType::DE_UINT8), TensorImpl::kFlexible, 1)));
   std::shared_ptr<SamplerRT> sampler_rt = nullptr;
   RETURN_IF_NOT_OK(sampler_->SamplerBuild(&sampler_rt));
 

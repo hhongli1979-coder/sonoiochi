@@ -116,7 +116,7 @@ class SBUOp : public MappableLeafOp {
   // @param int32_t num_workers - number of workers reading images in parallel
   // @param int32_t queue_size - connector queue size
   SBUOp(const std::string folder_path, const bool &decode, std::unique_ptr<DataSchema> data_schema,
-        std::shared_ptr<SamplerRT> sampler,int32_t num_workers, int32_t queue_size);
+        std::shared_ptr<SamplerRT> sampler, int32_t num_workers, int32_t queue_size);
 
   // Destructor.
   ~SBUOp() = default;
@@ -176,11 +176,11 @@ class SBUOp : public MappableLeafOp {
   Status ParsePair(const std::string &url, const std::string &caption);
 
   // a util for string replace
-  // @param std::string &str - string to be replaces
+  // @param std::string *str - string to be replaces
   // @param const std::string &from - string from
   // @param const std::string &to - string to
   // @return Status - The status code returned
-  Status ReplaceAll(std::string &str, const std::string &from, const std::string &to);
+  Status ReplaceAll(std::string *str, const std::string &from, const std::string &to);
 
   std::string folder_path_;  // directory of data files
   const bool decode_;

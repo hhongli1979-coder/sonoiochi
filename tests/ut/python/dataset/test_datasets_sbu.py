@@ -42,7 +42,7 @@ def load_sbu(path):
 
     for line1, line2 in zip(open(file1), open(file2)):
         url = line1.rstrip()
-        image = url[23:].replace("/","_")
+        image = url[23:].replace("/", "_")
         filename = os.path.join(path, 'sbu_images', image)
         if os.path.exists(filename):
             caption = line2.rstrip()
@@ -76,9 +76,12 @@ def test_sbu_content_check():
         assert data["image"].shape == images[i].shape
         assert data["caption"].item().decode("utf8") == captions[i]
         num_iter += 1
-    assert num_iter == 50
+    assert num_iter == 5
 
 def test_sbu_case():
+    """
+    Validate SBUDataset cases
+    """
     dataset = ds.SBUDataset(DATA_DIR, decode=True)
 
     dataset = dataset.map(operations=[vision.Resize((224, 224))], input_columns=["image"])
@@ -90,8 +93,8 @@ def test_sbu_case():
     num = 0
     for _ in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         num += 1
-    # 4 x 50 / 2
-    assert num == 100
+    # 4 x 5 / 2
+    assert num == 10
 
     dataset = ds.SBUDataset(DATA_DIR, decode=False)
 
@@ -104,8 +107,8 @@ def test_sbu_case():
     num = 0
     for _ in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         num += 1
-    # 4 x 50 / 2
-    assert num == 100
+    # 4 x 5 / 2
+    assert num == 10
 
 def test_sbu_basic():
     """
@@ -118,35 +121,34 @@ def test_sbu_basic():
     num_iter = 0
     for _ in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         num_iter += 1
-    assert num_iter == 50
+    assert num_iter == 5
 
 
     # case 2: test num_samples
-    dataset = ds.SBUDataset(DATA_DIR, decode=True, num_samples=30)
+    dataset = ds.SBUDataset(DATA_DIR, decode=True, num_samples=5)
     num_iter = 0
     for _ in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         num_iter += 1
-    assert num_iter == 30
+    assert num_iter == 5
 
     # case 3: test repeat
-    dataset = ds.SBUDataset(DATA_DIR, decode=True, num_samples=10)
+    dataset = ds.SBUDataset(DATA_DIR, decode=True, num_samples=5)
     dataset = dataset.repeat(5)
     num_iter = 0
     for _ in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         num_iter += 1
-    assert num_iter == 50
+    assert num_iter == 25
 
 
     # case 4: test batch
-    dataset = ds.SBUDataset(DATA_DIR, decode=True, num_samples=50)
-    assert dataset.get_dataset_size() == 50
+    dataset = ds.SBUDataset(DATA_DIR, decode=True, num_samples=5)
+    assert dataset.get_dataset_size() == 5
     assert dataset.get_batch_size() == 1
 
     num_iter = 0
     for _ in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         num_iter += 1
-    assert num_iter == 50
-
+    assert num_iter == 5
 
 
 def test_sbu_sequential_sampler():
@@ -154,13 +156,14 @@ def test_sbu_sequential_sampler():
     Test SBUDataset with SequentialSampler
     """
     logger.info("Test SBUDataset Op with SequentialSampler")
-    num_samples = 50
+    num_samples = 5
     sampler = ds.SequentialSampler(num_samples=num_samples)
     dataset_1 = ds.SBUDataset(DATA_DIR, decode=True, sampler=sampler)
     dataset_2 = ds.SBUDataset(DATA_DIR, decode=True, shuffle=False, num_samples=num_samples)
 
     num_iter = 0
-    for item1, item2 in zip(dataset_1.create_dict_iterator(num_epochs=1, output_numpy=True), dataset_2.create_dict_iterator(num_epochs=1, output_numpy=True)):
+    for item1, item2 in zip(dataset_1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            dataset_2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         np.testing.assert_array_equal(item1["caption"], item2["caption"])
         num_iter += 1
     assert num_iter == num_samples
@@ -254,12 +257,11 @@ def test_sbu_visualize(plot=False):
         assert isinstance(image, np.ndarray)
 
         assert image.dtype == np.uint8
-        assert type(caption) == type("")
+        assert isinstance(caption, str)
         num_iter += 1
-    assert num_iter == 10
+    assert num_iter == 5
     if plot:
         visualize_dataset(image_list, caption_list)
-
 
 
 def test_sbu_decode():
@@ -268,7 +270,7 @@ def test_sbu_decode():
     """
     logger.info("Test SBUDataset decode flag")
 
-    sampler = ds.SequentialSampler(num_samples = 50)
+    sampler = ds.SequentialSampler(num_samples=50)
     dataset = ds.SBUDataset(dataset_dir=DATA_DIR, decode=False, sampler=sampler)
     dataset_1 = dataset.map(operations=[vision.Decode(rgb=True)], input_columns=["image"])
 
@@ -276,11 +278,12 @@ def test_sbu_decode():
 
 
     num_iter = 0
-    for item1, item2 in zip(dataset_1.create_dict_iterator(num_epochs=1, output_numpy=True), dataset_2.create_dict_iterator(num_epochs=1, output_numpy=True)):
+    for item1, item2 in zip(dataset_1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            dataset_2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         np.testing.assert_array_equal(item1["caption"], item2["caption"])
         num_iter += 1
 
-    assert num_iter == 50
+    assert num_iter == 5
 
 
 
