@@ -42,7 +42,7 @@ EvalResultPtr AsyncEvalResult::GetResult() {
     return result_;
   }
   std::unique_lock<std::mutex> lock(lock_);
-  auto time = std::chrono::seconds(30);
+  auto time = std::chrono::seconds(60);
   (void)condition_var_.wait_for(lock, time, [this] { return result_ != nullptr; });
   return result_;
 }
