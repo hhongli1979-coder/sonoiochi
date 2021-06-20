@@ -49,9 +49,6 @@ class Conv2DInfo : public OperatorInfo {
   Status InferForwardCommunication() override;
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
-  int64_t GetIntAttr(const std::string &attr_name);
-  std::string GetStringAttr(const std::string &attr_name);
-  std::vector<int64_t> GetTupleAttr(const std::string &attr_name);
   ReplaceGraphPtr replace_graph(const CNodePtr &cnode) override;
 
  private:

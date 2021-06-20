@@ -182,7 +182,7 @@ int NetTrain::CompareOutput(const session::LiteSession &lite_session) {
       MS_LOG(ERROR) << "Output buffer and output file differ by size. Tensor size: " << tensor->Size()
                     << ", read size: " << size;
       std::cout << "Output buffer and output file differ by size. Tensor size: " << tensor->Size()
-                    << ", read size: " << size << std::endl;
+                << ", read size: " << size << std::endl;
       return RET_ERROR;
     }
     float bias = CompareData<float>(bin_buf.get(), tensor->ElementsNum(), reinterpret_cast<float *>(outputs));

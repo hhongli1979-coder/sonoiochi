@@ -42,6 +42,7 @@
 #include "frontend/parallel/ops_info/matmul_info.h"
 #include "ir/param_info.h"
 #include "ir/tensor.h"
+#include "utils/trace_base.h"
 #include "utils/comm_manager.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
@@ -786,9 +787,11 @@ std::vector<AnfNodePtr> ReplaceOpInput(const Operator &replace_op, const std::st
     MS_LOG(EXCEPTION) << "Failure: " << node->ToString() << " size is smaller than 2";
   }
   std::vector<AnfNodePtr> replace_input = {NewValueNode(pyop_instance), node->input(1)};
+
   if (replace_op.first == EMBEDDING_LOOKUP) {
     replace_input = {NewValueNode(pyop_instance), node->input(1), node->input(2)};
   }
+
   if (!params.empty()) {
     Param param_first = *(params.begin());
     int64_t first_position = param_first.second;
@@ -802,6 +805,10 @@ std::vector<AnfNodePtr> ReplaceOpInput(const Operator &replace_op, const std::st
       }
       int64_t position = param.second;
       (void)replace_input.insert(replace_input.begin() + position, val);
+    }
+  } else if (replace_op.first == SYNC_BATCH_NORM) {
+    for (size_t i = 2; i < node->inputs().size(); ++i) {
+      replace_input.push_back(node->input(i));
     }
   }
 
@@ -2158,7 +2165,8 @@ void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes, bool is_traini
 
     MS_EXCEPTION_IF_NULL(strategyPtr);
     if (operator_->Init(strategyPtr) == FAILED) {
-      MS_LOG(EXCEPTION) << "Failure:operator " << prim->name() << " init failed";
+      MS_LOG(EXCEPTION) << "Failure:operator " << prim->name() << " init failed"
+                        << " trace: " << trace::DumpSourceLines(cnode);
     }
     cnode->set_user_data<OperatorInfo>(operator_);
   }

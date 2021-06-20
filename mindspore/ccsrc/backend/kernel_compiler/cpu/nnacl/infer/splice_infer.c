@@ -19,12 +19,10 @@
 
 int SpliceInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                      OpParameter *parameter) {
-#ifdef Debug
   int check_ret = CheckAugmentNullSize(inputs, inputs_size, outputs, outputs_size, parameter, 1, 1);
   if (check_ret == NNACL_NULL_PTR) {
     return NNACL_NULL_PTR;
   }
-#endif
 
   const TensorC *input = inputs[0];
   TensorC *output = outputs[0];
@@ -43,14 +41,21 @@ int SpliceInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
       max_dims_idx = i;
     }
   }
+  if (inputs[max_dims_idx]->shape_size_ > MAX_SHAPE_SIZE) {
+    return NNACL_INPUT_TENSOR_ERROR;
+  }
   SpliceParameter *param = (SpliceParameter *)parameter;
   if (param == NULL) {
     return NNACL_NULL_PTR;
   }
-  int context_size = param->context_dim_;
   int out_dim = param->output_dim_;
   ShapeSet(output->shape_, &output->shape_size_, inputs[max_dims_idx]->shape_, inputs[max_dims_idx]->shape_size_);
-  output->shape_[1] = input->shape_[1] - context_size + 1;
+
+  if (param->forward_indexes_dim_ % param->context_dim_ != 0) {
+    return NNACL_PARAM_INVALID;
+  }
+  int out_size = param->forward_indexes_dim_ / param->context_dim_;
+  output->shape_[1] = out_size;
   output->shape_[2] = out_dim;
   return NNACL_OK;
 }

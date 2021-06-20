@@ -82,6 +82,7 @@ const char FUNC_GRAPH_FLAG_AFTER_BLOCK[] = "after_block";
 const char FUNC_GRAPH_FLAG_CORE[] = "core";
 const char FUNC_GRAPH_ATTR_GRAPH_KERNEL[] = "graph_kernel";
 const char FUNC_GRAPH_FLAG_SPECIALIZE_PARAMETER[] = "spec_param";
+const char FUNC_GRAPH_OUTPUT_NO_RECOMPUTE[] = "output_no_recompute";
 
 const char kFuncGraphFlagUndetermined[] = "Undeterminate";
 const char kFuncGraphFlagBackPropEntry[] = "BackPropEntry";
@@ -336,17 +337,18 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
       return false;
     }
   }
-  void GenerateVarParams(const FuncGraphPtr &specialized_graph, std::vector<AnfNodePtr> *specialized_parameter_list,
-                         std::unordered_map<AnfNodePtr, AnfNodePtr> *repl_nodes, int variable_args_count,
-                         int pos_args_input_count);
+  void GenerateVarParams(const FuncGraphPtr &specialized_graph, int variable_args_count, int pos_args_input_count,
+                         std::vector<AnfNodePtr> *specialized_parameter_list,
+                         std::unordered_map<AnfNodePtr, AnfNodePtr> *repl_nodes) const;
 
-  void GenerateKwParams(const FuncGraphPtr &specialized_graph, std::vector<AnfNodePtr> *specialized_parameter_list,
+  void GenerateKwParams(const FuncGraphPtr &specialized_graph,
                         const std::vector<abstract::AbstractKeywordArgPtr> &kwarg_list,
-                        std::unordered_map<AnfNodePtr, AnfNodePtr> *repl_nodes);
+                        std::vector<AnfNodePtr> *specialized_parameter_list,
+                        std::unordered_map<AnfNodePtr, AnfNodePtr> *repl_nodes) const;
 
   void GenerateDefaultValue(const FuncGraphPtr &specialized_graph,
                             const std::vector<AnfNodePtr> &specialized_parameter_list,
-                            std::unordered_map<AnfNodePtr, AnfNodePtr> *repl_nodes);
+                            std::unordered_map<AnfNodePtr, AnfNodePtr> *repl_nodes) const;
 
   const std::vector<AnfNodePtr> &used_global_parameters() const { return used_global_parameters_; }
   void add_used_global_parameters(const AnfNodePtr &p) { used_global_parameters_.push_back(p); }
@@ -391,6 +393,9 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
 
   bool dropped() const { return dropped_; }
   void set_dropped(bool dropped) { dropped_ = dropped; }
+
+  std::string bprop_hash() const { return bprop_hash_; }
+  void set_bprop_hash(const std::string &bprop_hash) { bprop_hash_ = bprop_hash; }
 
  private:
   // Only used for func_graph manager to control resource free.
@@ -456,9 +461,9 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
 
   GraphDebugInfoPtr debug_info_;
   void GenerateKwargReplNode(const FuncGraphPtr &specialized_graph,
-                             std::unordered_map<AnfNodePtr, AnfNodePtr> *repl_nodes,
                              const std::vector<AnfNodePtr> &kwarg_keys_tuple_nodes,
-                             const std::vector<AnfNodePtr> &kwarg_values_tuple_nodes);
+                             const std::vector<AnfNodePtr> &kwarg_values_tuple_nodes,
+                             std::unordered_map<AnfNodePtr, AnfNodePtr> *repl_nodes) const;
 
   // CNode order which relates to origin code order.
   OrderedSet<CNodePtr> order_;
@@ -476,6 +481,8 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   // If the graph was changed, it should be dropped in cache data_converter::object_map_
   // which used by ConvertToFuncGraph.
   bool dropped_ = false;
+  // If the graph is a bprop graph, it should has a hash of the bprop directory.
+  std::string bprop_hash_;
 };
 
 inline CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &fg) {

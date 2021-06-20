@@ -21,7 +21,7 @@ from ..._checkparam import Rel
 from ..._checkparam import Validator as validator
 from ... import context
 from ...common import dtype as mstype
-from ..primitive import PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register
+from ..primitive import PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register, Primitive
 from ..operations.math_ops import _infer_shape_reduce
 from ...communication.management import GlobalComm
 from .. import signature as sig
@@ -78,13 +78,14 @@ class ExtractImagePatches(PrimitiveWithInfer):
 
     def infer_shape(self, input_x):
         """infer shape"""
+        if len(input_x) != 4:
+            raise ValueError("The `input_x` should be a 4-D tensor, "
+                             f"but got a {len(input_x)}-D tensor whose shape is {input_x}")
+
         in_batch, in_depth, in_row, in_col = input_x
         _, _, ksize_row, ksize_col = self.ksizes
         _, _, stride_row, stride_col = self.strides
         _, _, rate_row, rate_col = self.rates
-        if len(input_x) != 4:
-            raise ValueError("The `input_x` should be a 4-D tensor, "
-                             f"but got a {len(input_x)}-D tensor whose shape is {input_x}")
 
         out_batch = in_batch
         out_depth = ksize_row * ksize_col * in_depth
@@ -124,7 +125,7 @@ class Range(PrimitiveWithInfer):
         start (float): If `limit` is `None`, the value acts as limit in the range and first entry
             defaults to `0`. Otherwise, it acts as first entry in the range.
         limit (float): Acts as upper limit of sequence. If `None`, defaults to the value of `start`
-            while set the first entry of the range to `0`. It can not be equal to `start`.
+            while set the first entry of the range to `0`. It can not be equal to `start`. Default: None.
         delta (float): Increment of the range. It can not be equal to zero. Default: 1.0.
 
     Inputs:
@@ -134,9 +135,9 @@ class Range(PrimitiveWithInfer):
         Tensor, has the same shape and dtype as `input_x`.
 
     Examples:
-        >>> range = ops.Range(1.0, 8.0, 2.0)
+        >>> range_op = ops.Range(1.0, 8.0, 2.0)
         >>> x = Tensor(np.array([1, 2, 3, 2]), mindspore.int32)
-        >>> output = range(x)
+        >>> output = range_op(x)
         >>> print(output)
         [3, 5, 7, 5]
     """
@@ -906,7 +907,7 @@ class StackInit(PrimitiveWithInfer):
     at the top of the stack using `StackPop`. Finally, the stack should be destroyed with `StackDestroy`.
 
     Args:
-        index (int): The index of the stack.
+        index (int): The index of the stack. Default: 1.
 
     Supported Platforms:
         ``Ascend``
@@ -940,7 +941,7 @@ class StackPush(PrimitiveWithInfer):
     Please refer to the usage in source code of `StackInit`.
 
     Args:
-        index (int): The index of the stack.
+        index (int): The index of the stack. Default: 1.
 
     Inputs:
         - **input** (Tensor) - A tensor to be pushed onto the stack.
@@ -966,9 +967,9 @@ class StackPop(PrimitiveWithInfer):
      Please refer to the usage in source code of `StackInit`.
 
     Args:
-        index (int): The index of the stack.
-        shape (tuple): The shape of the tensor at the top of the stack.
-        dtype (mindspore.dtype): The type of the tensor at the top of the stack.
+        index (int): The index of the stack. Default: 1.
+        shape (tuple): The shape of the tensor at the top of the stack. Default: (1,).
+        dtype (mindspore.dtype): The type of the tensor at the top of the stack. Default: mindspore.float32.
 
     Outputs:
         - **output** (Tensor) - The tensor at the top of the stack.
@@ -1010,7 +1011,7 @@ class StackDestroy(PrimitiveWithInfer):
      Please refer to the usage in source code of `StackInit`.
 
     Args:
-        index (int): The index of the stack.
+        index (int): The index of the stack. Default: 1.
 
     Supported Platforms:
         ``Ascend``
@@ -1111,3 +1112,45 @@ class DynamicStitch(PrimitiveWithCheck):
                                                mstype.number_type + (mstype.bool_,), self.name)
             validator.check(f"type of data[{i}]", data_type[i], f"type of data[0]", data_type[0], Rel.EQ, self.name)
         return data_type[0]
+
+
+class DynamicBroadcastGradientArgs(Primitive):
+    """
+    Broadcast the two input shapes, return the dimensions that each need to be broadcast.
+
+    Input shape `s0` and shape `s1` can be broadcast to a common shape if for each dimension pair they are either equal
+    or input is one or the target dimension is -1. In case of -1 in target shape, it will be replaced by the input
+    shape's value in that dimension.
+
+    Inputs:
+        - **s0** (Tensor) - A `1-D` tensor. The data type should be one of the following types: int32, int64,
+          uint32, uint64.
+        - **s1** (Tensor) - A `1-D` tensor with the same type as `s0`.
+
+    Outputs:
+        Tuple(Tensor), tuple of 2 tensors, r0 and r1. The first one is the index tensor and the other one is the mask
+        tensor.
+
+        - **r0** (Tensor) - The output shape is 1-D with the same type as s0.
+        - **r1** (Tensor) - The output shape is 1-D with the same type as s0.
+
+    Raises:
+        ValueError: if the `s0` and `s1` are incompatible, or if a - 1 in the target shape is in an invalid
+                    location.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> shape0 = (4, 2, 1)
+        >>> shape1 = (2, 7)
+        >>> from mindspore.ops.operations import _inner_ops
+        >>> args = _inner_ops.DynamicBroadcastGradientArgs()
+        >>> r0, r1 = args(Tensor(shape0), Tensor(shape1))
+        >>> print(r0, r1)
+        [2], [0]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Init BroadcastGradientArgs"""
