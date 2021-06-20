@@ -84,6 +84,8 @@ class ControlNodeParser {
   std::vector<KernelWithIndex> FetchBackendInputNodes(const AnfNodePtr &front_output);
 
   DeviceContext *GetFrontValueNodeDeviceContext(const AnfNodePtr &value_node);
+
+  void GetBranchIDByFuncGraph(const FuncGraphPtr &func_graph);
  private:
   friend class GraphScheduler;
 
@@ -93,6 +95,8 @@ class ControlNodeParser {
   // The interface is initialized by finding the backend node in the kernel graph that the front node finally sends to.
   void FetchFrontValueNode(const std::vector<AnfNodePtr> &control_nodes, const std::vector<KernelGraphPtr> &graphs,
                            const std::vector<DeviceContext *> &device_contexts);
+
+  void SetBranchIDForFuncGraph(const std::vector<AnfNodePtr> &control_nodes);
 
   // Find all value nodes in the switch recursively.
   void FetchValueNodeInSwitchNode(const AnfNodePtr &switch_node, std::vector<AnfNodePtr> *value_nodes);
@@ -150,6 +154,8 @@ class ControlNodeParser {
   // The funcgraph to parameters map records the input parameters of funcgraph and is used to initialize
   // the input node of gather.
   FuncGraphToParameter func_graph_to_parameters_;
+
+  std::unordered_map<FuncGraphPtr, int> func_graph_to_branch_id_;
   // host parameter to weights records the weights in the subgraph corresponding to the node in the root funcgraph.
   // When initializing the weights, all related weights need to be recorded as the same device tensor.
   HostParameterToWeight host_parameter_to_weights_;

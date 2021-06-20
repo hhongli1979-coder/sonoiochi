@@ -662,8 +662,9 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
     // there are multi-branch output scenarios. Different branches may have different weight nodes. When output
     // actor run, the corresponding weight node needs to be obtained according to different branches. Therefore,
     // the branch of the output nodes needs to be recorded.
-    const int branch_id = ((all_branch_output.size() == 1 ? runtime::kMainBranchID : (j + runtime::kSubBranchStartID)));
     const auto &branch_output = all_branch_output[j];
+    const int branch_id =
+      (all_branch_output.size() == 1 ? runtime::kMainBranchID : parser->GetBranchIDByFuncGraph(branch_output->func_graph()));
     size_t position = 0;
     auto outputs = AnfAlgo::GetAllOutputWithIndex(branch_output);
     outputs_num = outputs.size();

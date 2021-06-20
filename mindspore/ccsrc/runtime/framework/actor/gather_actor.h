@@ -40,8 +40,12 @@ constexpr size_t kReturnInputPos = 1;
 class GatherActor : public OpActor<DeviceTensor> {
  public:
   GatherActor(const std::string &name, const std::vector<AnfNodePtr> &parameters, const AID loop_count_aid,
-              const AID output_aid)
-      : OpActor(name), data_nodes_(parameters), loop_count_aid_(loop_count_aid), output_aid_(output_aid) {
+              const AID output_aid, const int branch_id)
+      : OpActor(name),
+        data_nodes_(parameters),
+        loop_count_aid_(loop_count_aid),
+        output_aid_(output_aid),
+        branch_id_(branch_id) {
     device_contexts_.resize(parameters.size());
   }
   ~GatherActor() override = default;
@@ -102,7 +106,7 @@ class GatherActor : public OpActor<DeviceTensor> {
 
   // When the result of the graph is sent to the output actor, the gather actor of the graph needs
   // to send branch_id to the output actor to determine the corresponding weight.
-  int branch_id_{kInvalidBranchID};
+  int branch_id_;
 };
 
 using GatherActorPtr = std::shared_ptr<GatherActor>;

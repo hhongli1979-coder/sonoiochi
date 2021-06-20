@@ -979,6 +979,7 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
   for (const auto &pair : front_node_to_actor_) {
     front_to_backend_kernel[pair.first] = pair.second->kernel_;
   }
+  int branch_id = 1;
 
   for (const auto &control_node : graph_compiler_info.control_nodes_) {
     // Root funcgraph does not need to create a gather actor.
@@ -1011,8 +1012,8 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
       const auto &output_actor = FetchActor(output_actor_name);
       MS_EXCEPTION_IF_NULL(output_actor);
 
-      auto gather_actor =
-        std::make_shared<GatherActor>(actor_name, parameters, loop_count_actor->GetAID(), output_actor->GetAID());
+      auto gather_actor = std::make_shared<GatherActor>(actor_name, parameters, loop_count_actor->GetAID(),
+                                                        output_actor->GetAID(), branch_id++);
       gather_actor->FetchBackendInputNode(func_graph, graph_compiler_info.origin_parameters_order_,
                                           graph_compiler_info.control_node_parser_->front_to_backend_parameters_,
                                           graph_compiler_info.control_node_parser_->func_graph_to_parameters_,
@@ -2083,8 +2084,6 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
     }
     const auto &from_actor = dynamic_cast<GatherActor *>(actor);
     MS_EXCEPTION_IF_NULL(from_actor);
-
-    from_actor->branch_id_ = i;
     graph_to_control_num[output_func_graph] = 0;
     if ((from_actor->output_data_arrows_.size() == 0) && (from_actor->output_control_arrows_.size() == 0)) {
       graph_to_control_num[output_func_graph]++;
@@ -2115,9 +2114,9 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
   }
 
   for (size_t i = 0; i < graph_to_control_num.size(); ++i) {
-    // Branch id starts from 1.
-    auto branch_id = SizeToInt(i) + kSubBranchStartID;
     auto sub_func_graph = output_func_graphs[i];
+    // Branch id starts from 1.
+    auto branch_id = graph_compiler_info.control_node_parser_->GetBranchIDByFuncGraph(sub_func_graph);
     auto gather_actor_name = sub_func_graph->ToString();
     auto actor = FetchActor(gather_actor_name);
     MS_EXCEPTION_IF_NULL(actor);

@@ -667,6 +667,40 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchAllBranchOutputs(const FuncGraph
   return FetchFuncGraphOutput(func_graph, &call_nodes);
 }
 
+void ControlNodeParser::SetBranchIDForFuncGraph(const std::vector<AnfNodePtr> &control_nodes) {
+  bool is_main_return = true;
+  int branch_id = 1;
+
+  for (const auto &control_node : graph_compiler_info.control_nodes_) {
+    // Root funcgraph does not need to create a gather actor.
+    if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimReturn)) {
+      if (is_main_return) {
+        is_main_return = false;
+        continue;
+      }
+
+      const auto &cnode = control_node->cast<CNodePtr>();
+      const auto inputs = cnode->inputs();
+      // If the output of funcgraph is a value node, no need to create gather actor.
+      if (inputs[kReturnInputPos]->isa<ValueNode>()) {
+        continue;
+      }
+
+      auto func_graph = control_node->func_graph();
+      func_graph_to_branch_id_[func_graph] = branch_id++;
+    }
+  }
+}
+
+void ControlNodeParser::GetBranchIDByFuncGraph(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+
+  if (func_graph_to_branch_id_.find(func_graph) == func_graph_to_branch_id_.end()) {
+    return kInvalidBranchID;
+  }
+  return func_graph_to_branch_id_[func_graph];
+}
+
 void ControlNodeParser::FetchFrontToBackendParameterMap(const std::vector<KernelGraphPtr> &graphs,
                                                         const std::vector<DeviceContext *> &device_contexts,
                                                         const std::vector<AnfNodePtr> &control_nodes) {
@@ -697,7 +731,7 @@ void ControlNodeParser::FetchFrontToBackendParameterMap(const std::vector<Kernel
   for (const auto pair : front_to_front_parameter) {
     for (const auto front : pair.second) {
       MS_LOG(ERROR) << "hello boy ************************************** from:"
-                    << AnfAlgo::GetNodeDebugString(pair.first) << " to" << AnfAlgo::GetNodeDebugString(front);
+                    << AnfAlgo::GetNodeDebugString(pair.first) << " to:" << AnfAlgo::GetNodeDebugString(front);
     }
   }
 
