@@ -188,9 +188,10 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
 EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const AbstractBasePtrList &args_abs_list) {
   auto eval_result = evaluator_cache_mgr_->GetValue(args_abs_list);
   if (eval_result != nullptr) {
+    MS_LOG(WARNING) << ToString() << " entered again.";
     return eval_result;
   } else {
-    MS_LOG(WARNING) << ToString() << " entered again.";
+    MS_LOG(WARNING) << ToString() << " entered first.";
   }
 
   MS_EXCEPTION_IF_NULL(engine);
