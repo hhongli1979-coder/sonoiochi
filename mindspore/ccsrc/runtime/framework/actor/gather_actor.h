@@ -80,6 +80,8 @@ class GatherActor : public OpActor<DeviceTensor> {
 
   std::vector<DataArrowPtr> output_result_arrows_;
 
+  std::vector<AID> output_branch_arrows_;
+
   // Parameters of sub funcgraph, which is the front node.
   std::vector<AnfNodePtr> data_nodes_;
   std::vector<DeviceContext *> device_contexts_;

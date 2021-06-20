@@ -185,9 +185,6 @@ bool LoopCountActor::CheckLoopCountIncreaseCondition(OpContext<DeviceTensor> *co
     return false;
   }
 
-  if (branch_id_ >= SizeToInt(branch_id_to_input_controls_num_.size())) {
-    MS_LOG(ERROR) << "Branch id is invalid, id:" << branch_id_;
-  }
   MS_LOG(ERROR) << "hello boy *************************************** loop count receive control branch:" << branch_id_
                 << "  need:" << branch_id_to_input_controls_num_[branch_id_]
                 << " received:" << input_op_controls_[sequential_num].size();

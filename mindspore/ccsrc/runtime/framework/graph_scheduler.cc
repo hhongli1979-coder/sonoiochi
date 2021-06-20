@@ -2124,6 +2124,8 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
     MS_EXCEPTION_IF_NULL(gather_actor);
 
     loop_count_actor->branch_id_to_input_controls_num_[branch_id] = graph_to_control_num[sub_func_graph];
+    gather_actor->output_branch_arrows_.emplace_back(loop_count_actor->GetAID());
+    gather_actor->output_branch_arrows_.emplace_back(output_actor->GetAID());
   }
 
   // If the switch actor is linked to the output actor, it will link a control arrow to the loop count actor,

@@ -161,8 +161,12 @@ void GatherActor::SendOutput(OpContext<DeviceTensor> *context) const {
 
   // Branch arrow and result arrow must be executed before the data arrow and control arrow, otherwise the output
   // actor may receive the loop count message first and cause the output to be abnormal.
-  if (branch_id_ > kInvalidBranchID) {
+  if (find(output_branch_arrows_.begin(), output_branch_arrows_.end(), loop_count_aid_) !=
+      output_branch_arrows_.end()) {
     Async(loop_count_aid_, &LoopCountActor::CollectBranchId, branch_id_, context);
+  }
+  if (find(output_branch_arrows_.begin(), output_branch_arrows_.end(), output_aid_) !=
+      output_branch_arrows_.end()) {
     Async(output_aid_, &OutputActor::CollectBranchId, branch_id_, context);
   }
 
