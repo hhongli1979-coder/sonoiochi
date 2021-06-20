@@ -345,6 +345,8 @@ std::pair<AnfNodePtr, DeviceContext*> ControlNodeParser::FetchBackendNodeByFront
 
 void ControlNodeParser::Parse(const std::vector<AnfNodePtr>& control_nodes, const std::vector<KernelGraphPtr>& graphs,
   const std::vector<DeviceContext*>& device_contexts, const FuncGraphPtr& root_graph) {
+  SetBranchIDForFuncGraph(control_nodes);
+
   FetchFrontToBackendParameterMap(graphs, device_contexts, control_nodes);
 
   FetchFuncGraphToParameterMap(control_nodes);
@@ -670,7 +672,7 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchAllBranchOutputs(const FuncGraph
 
 void ControlNodeParser::SetBranchIDForFuncGraph(const std::vector<AnfNodePtr> &control_nodes) {
   bool is_main_return = true;
-  int branch_id = 1;
+  int branch_id = kSubBranchStartID;
 
   for (const auto &control_node : control_nodes) {
     // Root funcgraph does not need to create a gather actor.

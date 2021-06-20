@@ -979,7 +979,7 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
   for (const auto &pair : front_node_to_actor_) {
     front_to_backend_kernel[pair.first] = pair.second->kernel_;
   }
-  int branch_id = 1;
+  int branch_id = kSubBranchStartID;
 
   for (const auto &control_node : graph_compiler_info.control_nodes_) {
     // Root funcgraph does not need to create a gather actor.
@@ -2123,7 +2123,6 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
     auto gather_actor = dynamic_cast<GatherActor *>(actor);
     MS_EXCEPTION_IF_NULL(gather_actor);
 
-    gather_actor->branch_id_ = branch_id;
     loop_count_actor->branch_id_to_input_controls_num_[branch_id] = graph_to_control_num[sub_func_graph];
   }
 
