@@ -75,6 +75,7 @@ bool AnfNodeConfigEqual::operator()(const AnfNodeConfigPtr lhs, const AnfNodeCon
 AnalysisResult AnalysisEngine::Run(const FuncGraphPtr &func_graph, const AbstractBasePtrList &args_spec_list) {
   StaticAnalysisException::Instance().ClearException();
   pybind11::gil_scoped_release release;
+  TiggerToken_scoped_acquire tiggerToken_acquire;
 
   ConfigPtrList args_conf_list;
   (void)std::transform(args_spec_list.begin(), args_spec_list.end(), std::back_inserter(args_conf_list),
@@ -98,7 +99,12 @@ AnalysisResult AnalysisEngine::Run(const FuncGraphPtr &func_graph, const Abstrac
   MS_EXCEPTION_IF_NULL(output_conf);
   result.inferred = output_conf->ObtainEvalResult();
   result.context = root_context;
-  AnalysisResultCacheMgr::GetInstance().Wait();
+  StaticAnalysisException::Instance().CheckException();
+  // release the token when wait for branches to finish.
+  {
+    TiggerToken_scoped_release tiggerToken_release;
+    AnalysisResultCacheMgr::GetInstance().Wait();
+  }
   StaticAnalysisException::Instance().CheckException();
   return result;
 }
@@ -681,7 +687,7 @@ std::string JoinBranchesFailedInfo(const AbstractBasePtr &spec, const AbstractBa
   return buffer.str();
 }
 
-EvalResultPtr AnalysisEngine::ProcessEvalResults(const AbstractBasePtrList &out_specs) {
+EvalResultPtr AnalysisEngine::ProcessEvalResults(const AbstractBasePtrList &out_specs, const AnfNodePtr &node) {
   if (out_specs.empty()) {
     MS_LOG(EXCEPTION) << "There is an endless loop for evaluator.";
   }
@@ -734,6 +740,8 @@ bool NeedWaitForTwoBranches(const AbstractBasePtr &abstract) {
 EvalResultPtr ExecEvaluetor(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigPtrList args_conf_list,
                             AnfNodeConfigPtr out_conf, std::string caller, AsyncEvalResultPtr async_result_branch,
                             AsyncEvalResultPtr async_result_main) {
+  TiggerToken_scoped_acquire tigger_token_acquire;
+
   EvalResultPtr result = nullptr;
   try {
     AnalysisResultCacheMgr::UpdateCaller(caller);
@@ -763,6 +771,7 @@ EvalResultPtr ExecEvaluetor(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigP
 EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::vector<EvaluatorPtr> &evaluators,
                                                                    const AnfNodeConfigPtr &out_conf,
                                                                    const ConfigPtrList &args_conf_list) {
+  TiggerToken_scoped_release tigger_token_release;
   // Wait for the switch node to finish.
   MS_LOG(DEBUG) << GetInferThread() << "async : entry switch  " << out_conf->ToString();
   auto eval_result = AnalysisResultCacheMgr::GetInstance().GetSwitchValue(out_conf);
@@ -781,7 +790,6 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
   AsyncEvalResultPtr asyncResult0 = std::make_shared<AsyncEvalResult>();
   AsyncEvalResultPtr asyncResult1 = std::make_shared<AsyncEvalResult>();
   AsyncEvalResultPtr asyncResult_main = std::make_shared<AsyncEvalResult>();
-
   SetUndeterminedFlag(evaluators[0]);
   SetUndeterminedFlag(evaluators[1]);
   std::string threadId = AnalysisResultCacheMgr::GetThreadid();
@@ -839,7 +847,7 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
       out_specs.push_back(asyncResult1->GetResult()->abstract());
     }
   }
-  return ProcessEvalResults(out_specs);
+  return ProcessEvalResults(out_specs, out_conf->node());
 }
 
 EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<EvaluatorPtr> &evaluators,

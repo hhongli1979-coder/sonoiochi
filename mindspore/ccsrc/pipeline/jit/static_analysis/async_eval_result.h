@@ -130,6 +130,7 @@ class AnalysisResultCacheMgr {
   AnalysisResultCacheMgr(const AnalysisResultCacheMgr &) = delete;
   AnalysisResultCacheMgr &operator=(const AnalysisResultCacheMgr &) = delete;
   static AnalysisResultCacheMgr &GetInstance();
+  static std::mutex &tiggerToken() { return tiggerToken_; }
   void Clear();
 
   using AnalysisConfigAsyncResultMap =
@@ -161,6 +162,7 @@ class AnalysisResultCacheMgr {
  private:
   AnalysisResultCacheMgr() = default;
 
+  static std::mutex tiggerToken_;
   std::recursive_mutex lock_;
   std::list<std::shared_future<EvalResultPtr>> waiting_;
   std::list<AnfNodeConfigPtr> todo_;
@@ -169,6 +171,16 @@ class AnalysisResultCacheMgr {
   AnalysisConfigAsyncResultCache switch_cache_;
 };
 
+class TiggerToken_scoped_release {
+ public:
+  TiggerToken_scoped_release() { AnalysisResultCacheMgr::tiggerToken().unlock(); }
+  ~TiggerToken_scoped_release() { AnalysisResultCacheMgr::tiggerToken().lock(); }
+};
+class TiggerToken_scoped_acquire {
+ public:
+  TiggerToken_scoped_acquire() { AnalysisResultCacheMgr::tiggerToken().lock(); }
+  ~TiggerToken_scoped_acquire() { AnalysisResultCacheMgr::tiggerToken().unlock(); }
+};
 std::string ArgsToString(const AbstractBasePtrList &args_spec_list);
 
 inline std::string GetInferThread() { return std::string(" INFER:") + AnalysisResultCacheMgr::GetThreadid() + ":"; }

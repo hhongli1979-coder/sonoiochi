@@ -100,7 +100,7 @@ void AnalysisResultCacheMgr::UpdateCaller(const std::string &caller) {
   buffer << caller << "." << std::this_thread::get_id();
   local_threadid = buffer.str();
 }
-
+std::mutex AnalysisResultCacheMgr::tiggerToken_;
 std::string &AnalysisResultCacheMgr::GetThreadid() { return local_threadid; }
 
 void AnalysisResultCacheMgr::PushTowait(const std::shared_future<EvalResultPtr> &future) {

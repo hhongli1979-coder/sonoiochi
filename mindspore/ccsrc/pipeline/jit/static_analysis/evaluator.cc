@@ -166,7 +166,7 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchStackFrame(const AnalysisEnginePtr
 
 AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEnginePtr &engine, const FuncGraphPtr &fg) {
   const AnfNodePtr &func_node = fg->get_return();
-  const auto &all_nodes = TopoSort(func_node, SuccIncoming, [&fg](const AnfNodePtr &node) -> IncludeType {
+  const auto &all_nodes = TopoSort(func_node, SuccIncoming, [](const AnfNodePtr &node) -> IncludeType {
     if (node->isa<ValueNode>() || node->isa<Parameter>()) {
       return EXCLUDE;
     }
@@ -215,7 +215,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
                   << parent_context_->func_graph()->ToString() << "()->" << AnalysisResultCacheMgr::GetThreadid() << ":"
                   << fg->ToString() << "();";
   }
-  std::lock_guard<std::recursive_mutex> eval_lock(this->eval_loc);
+
   context_ = parent_context_->NewFuncGraphContext(fg, args_abs_list);
   const auto &parameters = fg->parameters();
   for (size_t i = 0; i < nargs; i++) {
@@ -394,8 +394,11 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
 
 EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                              const AnfNodeConfigPtr &out_conf) {
-  const std::string &evaluator_name = ToString();
+  AnalysisResultCacheMgr::tiggerToken().unlock();
+  std::lock_guard<std::recursive_mutex> eval_lock(this->eval_loc);
+  AnalysisResultCacheMgr::tiggerToken().lock();
 
+  const std::string &evaluator_name = ToString();
   AbstractBasePtrList args_spec_list;
   (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_spec_list),
                        [](const ConfigPtr &conf) -> AbstractBasePtr {
@@ -569,8 +572,17 @@ EvalResultPtr VirtualEvaluator::Eval(AnalysisEnginePtr, const AbstractBasePtrLis
 EvalResultPtr Evaluator::SingleRun(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                    const AnfNodeConfigPtr &out_conf) {
   pybind11::gil_scoped_release release;
+  TiggerToken_scoped_acquire tigger_token_acquire;
   auto result = this->Run(engine, args_conf_list, out_conf);
-  AnalysisResultCacheMgr::GetInstance().Wait();
+
+  StaticAnalysisException::Instance().CheckException();
+  // release the token when wait for branches to finish.
+  {
+    TiggerToken_scoped_release tiggerToken_release;
+    AnalysisResultCacheMgr::GetInstance().Wait();
+  }
+  StaticAnalysisException::Instance().CheckException();
+
   return result;
 }
 }  // namespace abstract
