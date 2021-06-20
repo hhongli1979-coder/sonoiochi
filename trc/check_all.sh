@@ -54,9 +54,10 @@ fi
 
 function run_script() {
   ./scripts/run_net_train.sh -r ${base}/trc/system_test/release \
-    -M ${base}/mindspore/lite/examples/export_models/mindir \
+    -m  ${base}/mindspore/lite/examples/export_models/mindir \
     -c ${base}/trc/models_ms_train.cfg \
     -i ${base}/mindspore/lite/examples/export_models/train_io \
+    -e ${backend} \
     -d 66J0218B22000854 -q 2 ${epoch_num} ${valgrind}
   if [ "$?" == 0 ] ; then
     echo "Execution Success"
@@ -65,16 +66,20 @@ function run_script() {
   fi
 }
 
-if [ "${valgrind}" = "" ]; then
+run_script_lock() {
 (
   echo "wait for lock..."
   flock 200
   run_script
 ) 200> /var/lock/mylock
-else
-  run_script 
-fi
- 
- popd
- popd
+}
+
+backend=x86-train
+run_script
+backend=arm64_train
+run_script_lock
+backend=arm32_train
+run_script_lock
+popd
+popd
 
