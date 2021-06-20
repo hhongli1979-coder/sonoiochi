@@ -126,22 +126,16 @@ int TrainSession::InitCallBack() {
     if (node_type == schema::PrimitiveType_Cast) {
       return false;
     }
-    TensorPtrVector inputs;
     auto in_size = node->input_indices_.size();
-    inputs.reserve(in_size);
-    for (size_t k = 0; k < in_size; ++k) {
-      inputs.emplace_back(model_->all_tensors_.at(node->input_indices_[k]));
+    bool force_fp16 = false;
+    for (std::size_t k = 0; k < in_size; k++) {
+      schema::Tensor *tensor = model_->all_tensors_.at(node->input_indices_[k]);
+      if ((tensor->dataType() == kNumberTypeFloat16) && (tensor->nodeType() == NodeType_ValueNode)) {
+        force_fp16 = true;
+        break;
+      }
     }
-    bool force_fp16 = (inputs.size() > 0 && std::any_of(inputs.begin(), inputs.end(),
-                                                        [&](schema::Tensor *tensor) {
-                                                          return ((tensor->dataType() == kNumberTypeFloat16) &&
-                                                                  (tensor->nodeType() == NodeType_ValueNode));
-                                                        }))
-                        ? true
-                        : false;
-    inputs.clear();
-    auto node_name = node->name_;
-
+    const auto &node_name = node->name_;
     bool is_fp16 = true;
     if (!force_fp16) {
       // optimizer runs in fp32
@@ -161,7 +155,7 @@ int TrainSession::InitCallBack() {
     }
     MS_LOG(DEBUG) << "Debug: " << node_name << ((is_fp16) ? " fp16" : " fp32");
     return is_fp16;
-  };
+    };
   return RET_OK;
 }
 
@@ -256,18 +250,16 @@ bool TrainSession::IsLossTensor(Tensor *tensor) {
 
 bool TrainSession::AllInputsNeedScale(kernel::LiteKernel *kernel) {
   auto type = kernel->type();
-  auto is_scale = false;
-
-  for (auto &tensor : kernel->in_tensors()) {
-    is_scale |= tensor->IsScale();
-  }
-
+  bool is_scale = false;
   switch (type) {
     case schema::PrimitiveType_AbsGrad:
     case schema::PrimitiveType_AddFusion:
     case schema::PrimitiveType_SubFusion:
     case schema::PrimitiveType_AddN:
-      return (true && is_scale);
+     for (auto &tensor : kernel->in_tensors()) {
+       is_scale  = is_scale || tensor->IsScale();
+      }
+      return (is_scale);
     default:
       return false;
   }
@@ -275,23 +267,23 @@ bool TrainSession::AllInputsNeedScale(kernel::LiteKernel *kernel) {
 }
 
 int TrainSession::MixPrecisionPreProcess(kernel::LiteKernel *kernel, float scale) {
-  auto kernel_type = kernel->desc().data_type;
-  auto all_scale = AllInputsNeedScale(kernel);
+    auto kernel_type = kernel->desc().data_type;
+    auto all_scale = AllInputsNeedScale(kernel);
 
-  for (auto &tensor : kernel->in_tensors()) {
-    if ((tensor->IsScale() == false) && ((!IsLossKernel(kernel) && IsLossTensor(tensor)) || (all_scale == true))) {
-      ScaleTensor(tensor, scale);
-    }
-    // adjust tensor data type
-    if (tensor->data_type() != kernel_type) {
-      auto restore_tensor = CastTensor(tensor, kernel_type);
-      if (restore_tensor != nullptr) {
-        restored_origin_tensors_[tensor] = restore_tensor;
+    for (auto &tensor : kernel->in_tensors()) {
+      if ((tensor->IsScale() == false) && ((!IsLossKernel(kernel) && IsLossTensor(tensor)) || (all_scale == true))) {
+        ScaleTensor(tensor, scale);
+      }
+      // adjust tensor data type
+      if (tensor->data_type() != kernel_type) {
+        auto restore_tensor = CastTensor(tensor, kernel_type);
+        if (restore_tensor != nullptr) {
+          restored_origin_tensors_[tensor] = restore_tensor;
+        }
       }
     }
+    return RET_OK;
   }
-  return RET_OK;
-}
 
 int TrainSession::MixPrecisionPostProcess(kernel::LiteKernel *kernel) {
   RestoreTensorData();
@@ -791,8 +783,7 @@ session::LiteSession *session::LiteSession::CreateTrainSession(const std::string
     MS_LOG(ERROR) << "Could not switch to Train Modei " << train_mode;
     return nullptr;
   }
-
-  return session.release();
+   return session.release();
 }
 
 }  // namespace mindspore
