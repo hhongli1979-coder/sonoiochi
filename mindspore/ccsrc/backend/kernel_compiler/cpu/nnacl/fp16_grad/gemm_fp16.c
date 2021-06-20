@@ -144,8 +144,8 @@ void AddMatrixFp16(const float16_t *restrict v1, float16_t *restrict v2, float16
     for (; c <= (col - C8NUM); c += C8NUM) {
       float16x8_t dst_0 = vld1q_f16(dst_ptr + c);
       float16x8_t src_0 = vld1q_f16(src_ptr + c);
-      dst_0 = vfmaq_f16(dst_0, beta_0, src_0);
-      vst1q_f16(dst_ptr + c, dst_0);
+      float16x8_t sum_0 = vfmaq_f16(dst_0, beta_0, src_0);
+      vst1q_f16(dst_ptr + c, sum_0);
     }
 #endif
     for ( ; c < col; c++) {
