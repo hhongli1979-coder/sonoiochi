@@ -6,8 +6,7 @@
 
 - **Prerequisites**
     - MindSpore (1.2.0+)
-    - Python 3.7.5 
-
+    - Python 3.7.5
 - **Dataset**
     - MNIST Dataset
     - We follow the settings of infoGAN, kindly refer to [
@@ -16,19 +15,16 @@
 
 
 ## Quick Start
-
 Exemplar commands are listed here for a quick start.
 
-
-
 ### Training
-
-```python
-python train.py --device=deviceId --rundistributed=True/False
+```bash
+cd script
+bash run_with_ckpt.sh
 ```
 
-
-
 ### Distributed Training (Ascend 910 **Only**)
-
-Still in progress
+```bash
+cd script
+bash run_distributed.sh
+```
