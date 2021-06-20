@@ -189,7 +189,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   auto py_tstate = PyEval_SaveThread();
   std::lock_guard<std::recursive_mutex> eval_lock(eval_loc);
   PyEval_RestoreThread(py_tstate);
-    
+
   auto eval_result = evaluator_cache_mgr_->GetValue(args_abs_list);
   if (eval_result != nullptr) {
     return eval_result;
