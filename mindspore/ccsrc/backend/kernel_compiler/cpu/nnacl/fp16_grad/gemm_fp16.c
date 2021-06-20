@@ -136,7 +136,7 @@ void AddMatrixFp16(const float16_t *restrict v1, float16_t *restrict v2, float16
   const float16_t *src_ptr = v1;
   float16_t *dst_ptr = v2;
 #ifdef ENABLE_NEON
-    float16x8_t beta_0 = vdupq_n_f16(beta);
+  float16x8_t beta_0 = vdupq_n_f16(beta);
 #endif
   for (int r = 0; r < row; r++) {
     int c = 0;
@@ -148,7 +148,7 @@ void AddMatrixFp16(const float16_t *restrict v1, float16_t *restrict v2, float16
       vst1q_f16(dst_ptr + c, sum_0);
     }
 #endif
-    for ( ; c < col; c++) {
+    for (; c < col; c++) {
       dst_ptr[c] += beta * src_ptr[c];
     }
     src_ptr += stride;

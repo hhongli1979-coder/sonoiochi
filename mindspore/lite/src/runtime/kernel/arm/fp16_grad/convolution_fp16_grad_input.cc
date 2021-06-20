@@ -114,7 +114,7 @@ int ConvolutionGradInputCPUKernelFp16::Execute(int task_id) {
     count = MSMIN(stride, groups - stride * task_id);
     count = (count < 0) ? 0 : count;
     start = stride * task_id;
-    ConvDwInputGradFp16(dy_addr , w_addr, dx_addr, start, count, conv_param);
+    ConvDwInputGradFp16(dy_addr, w_addr, dx_addr, start, count, conv_param);
     return RET_OK;
   }
 

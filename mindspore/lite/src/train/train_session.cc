@@ -155,7 +155,7 @@ int TrainSession::InitCallBack() {
     }
     MS_LOG(DEBUG) << "Debug: " << node_name << ((is_fp16) ? " fp16" : " fp32");
     return is_fp16;
-    };
+  };
   return RET_OK;
 }
 
@@ -256,8 +256,8 @@ bool TrainSession::AllInputsNeedScale(kernel::LiteKernel *kernel) {
     case schema::PrimitiveType_AddFusion:
     case schema::PrimitiveType_SubFusion:
     case schema::PrimitiveType_AddN:
-     for (auto &tensor : kernel->in_tensors()) {
-       is_scale  = is_scale || tensor->IsScale();
+      for (auto &tensor : kernel->in_tensors()) {
+        is_scale = is_scale || tensor->IsScale();
       }
       return (is_scale);
     default:
@@ -267,23 +267,23 @@ bool TrainSession::AllInputsNeedScale(kernel::LiteKernel *kernel) {
 }
 
 int TrainSession::MixPrecisionPreProcess(kernel::LiteKernel *kernel, float scale) {
-    auto kernel_type = kernel->desc().data_type;
-    auto all_scale = AllInputsNeedScale(kernel);
+  auto kernel_type = kernel->desc().data_type;
+  auto all_scale = AllInputsNeedScale(kernel);
 
-    for (auto &tensor : kernel->in_tensors()) {
-      if ((tensor->IsScale() == false) && ((!IsLossKernel(kernel) && IsLossTensor(tensor)) || (all_scale == true))) {
-        ScaleTensor(tensor, scale);
-      }
-      // adjust tensor data type
-      if (tensor->data_type() != kernel_type) {
-        auto restore_tensor = CastTensor(tensor, kernel_type);
-        if (restore_tensor != nullptr) {
-          restored_origin_tensors_[tensor] = restore_tensor;
-        }
+  for (auto &tensor : kernel->in_tensors()) {
+    if ((tensor->IsScale() == false) && ((!IsLossKernel(kernel) && IsLossTensor(tensor)) || (all_scale == true))) {
+      ScaleTensor(tensor, scale);
+    }
+    // adjust tensor data type
+    if (tensor->data_type() != kernel_type) {
+      auto restore_tensor = CastTensor(tensor, kernel_type);
+      if (restore_tensor != nullptr) {
+        restored_origin_tensors_[tensor] = restore_tensor;
       }
     }
-    return RET_OK;
   }
+  return RET_OK;
+}
 
 int TrainSession::MixPrecisionPostProcess(kernel::LiteKernel *kernel) {
   RestoreTensorData();
@@ -783,7 +783,7 @@ session::LiteSession *session::LiteSession::CreateTrainSession(const std::string
     MS_LOG(ERROR) << "Could not switch to Train Modei " << train_mode;
     return nullptr;
   }
-   return session.release();
+  return session.release();
 }
 
 }  // namespace mindspore
