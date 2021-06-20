@@ -53,7 +53,7 @@ FuncGraph::FuncGraph()
   switch_input_ = std::make_shared<bool>(false);
   switch_layer_input_ = std::make_shared<bool>(false);
 }
-
+std::recursive_mutex FuncGraph::fun_graph_loc_;
 abstract::AbstractBasePtr FuncGraph::ToAbstract() {
   auto temp_context = abstract::AnalysisContext::DummyContext();
   return std::make_shared<abstract::FuncGraphAbstractClosure>(shared_from_base<FuncGraph>(), temp_context);
@@ -180,6 +180,7 @@ void FuncGraph::DumpCNodeList() {
 
 std::string FuncGraph::ToString() const {
   std::ostringstream buffer;
+  // std::lock_guard<std::recursive_mutex> lock(FuncGraph::fun_graph_loc_);
   auto debug_info = const_cast<FuncGraph *>(this)->shared_from_base<FuncGraph>()->debug_info();
   buffer << mindspore::label_manage::Label(debug_info);
   buffer << "." << debug_info->get_id();

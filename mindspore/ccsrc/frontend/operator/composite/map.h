@@ -56,7 +56,7 @@ class Map : public MetaFuncGraph {
   }
   ~Map() override = default;
   MS_DECLARE_PARENT(Map, MetaFuncGraph)
-  abstract::AbstractBasePtrList NormalizeArgs(const abstract::AbstractBasePtrList &args_spec_list) const override;
+  abstract::AbstractBasePtrList NormalizeArgs(const abstract::AbstractBasePtrList &args_spec_list) override;
   FuncGraphPtr GenerateFromTypes(const TypePtrList &args_spec_list) override;
   MetaFuncGraphPtr GetFnLeaf() { return fn_leaf_; }
 

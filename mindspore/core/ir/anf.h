@@ -135,6 +135,7 @@ class AnfNode : public Base {
 
   NodeDebugInfoPtr debug_info() {
     MS_EXCEPTION_IF_NULL(debug_info_);
+    // std::lock_guard<std::recursive_mutex> lock(anf_node_loc_);
     if (debug_info_->get_node() == nullptr) {
       debug_info_->set_node(shared_from_base<AnfNode>());
     }
@@ -142,6 +143,7 @@ class AnfNode : public Base {
   }
   void set_debug_info(const NodeDebugInfoPtr &debug_info) {
     MS_EXCEPTION_IF_NULL(debug_info);
+    // std::lock_guard<std::recursive_mutex> lock(anf_node_loc_);
     debug_info_ = debug_info;
     if (debug_info_->get_node() == nullptr) {
       debug_info_->set_node(shared_from_base<AnfNode>());
@@ -158,8 +160,14 @@ class AnfNode : public Base {
   virtual std::string DebugString(bool recursive) const { return DebugString(recursive ? 1 : 0); }
   std::string ToString() const override;
   void dump() const override { std::cout << DebugString() << std::endl; }
-  std::string UniqueId() { return std::to_string(debug_info()->unique_id()); }
-  std::string UniqueIdThroughCopy() { return std::to_string(debug_info()->unique_id_through_copy()); }
+  std::string UniqueId() {
+    // std::lock_guard<std::recursive_mutex> lock(anf_node_loc_);
+    return std::to_string(debug_info()->unique_id());
+  }
+  std::string UniqueIdThroughCopy() {
+    // std::lock_guard<std::recursive_mutex> lock(anf_node_loc_);
+    return std::to_string(debug_info()->unique_id_through_copy());
+  }
   virtual bool operator==(const AnfNode &other) const { return &other == this; }
   friend std::ostream &operator<<(std::ostream &os, const AnfNode &node) {
     os << node.ToString();
@@ -202,6 +210,7 @@ class AnfNode : public Base {
 
   bool grad() { return need_grad_; }
   void set_grad(const bool &need_grad) { need_grad_ = need_grad; }
+  static std::recursive_mutex anf_node_loc_;
 
  protected:
   // Hold a weak ref to Graph as Graph also hold ref to AnfNode.
