@@ -66,7 +66,7 @@ function run_arm_lock() {
 
 function run_pc() {
    if [ "${save_inference}" = "1" ]; then
-   inference=${base}/mindspore/lite/test/benchmark_train_test/${model_name}_infer
+   inference=${base}/mindspore/lite/test/st/benchmark_train_test/${model_name}_infer
    fi
    ${debug} ${app_path} \
    --epochs=${epoch_num} \
@@ -136,7 +136,7 @@ while getopts "fhi:t:pdve:m:Fo" opt; do
             exit 1;;
     esac
 done
-model_path=${base}/mindspore/lite/test/benchmark_train_test/${model_name}_train.ms
+model_path=${base}/mindspore/lite/test/st/benchmark_train_test/${model_name}_train.ms
 
 if [ ${platform} = "pc" ]; then 
         run_pc
