@@ -17,15 +17,20 @@ def init_weights(net, init_type='normal', init_gain=0.02):
     for _, cell in net.cells_and_names():
         if isinstance(cell, (nn.Conv2d, nn.Conv2dTranspose)):
             if init_type == 'normal':
-                cell.weight.set_data(init.initializer(init.Normal(init_gain), cell.weight.shape))
+                cell.weight.set_data(init.initializer(
+                    init.Normal(init_gain), cell.weight.shape))
             elif init_type == 'xavier':
-                cell.weight.set_data(init.initializer(init.XavierUniform(init_gain), cell.weight.shape))
+                cell.weight.set_data(init.initializer(
+                    init.XavierUniform(init_gain), cell.weight.shape))
             elif init_type == 'KaimingUniform':
-                cell.weight.set_data(init.initializer(init.HeUniform(init_gain), cell.weight.shape))
+                cell.weight.set_data(init.initializer(
+                    init.HeUniform(init_gain), cell.weight.shape))
             elif init_type == 'constant':
-                cell.weight.set_data(init.initializer(0.001, cell.weight.shape))
+                cell.weight.set_data(
+                    init.initializer(0.001, cell.weight.shape))
             else:
-                raise NotImplementedError('initialization method [%s] is not implemented' % init_type)
+                raise NotImplementedError(
+                    'initialization method [%s] is not implemented' % init_type)
         elif isinstance(cell, nn.GroupNorm):
             cell.gamma.set_data(init.initializer('ones', cell.gamma.shape))
             cell.beta.set_data(init.initializer('zeros', cell.beta.shape))
@@ -44,21 +49,25 @@ class Generator(nn.Cell):
             nn.Dense(self.input_dim + self.class_num, 1024),
             nn.BatchNorm1d(1024),
             nn.ReLU(),
-            nn.Dense(1024, 128 * (self.input_size // 4) * (self.input_size // 4)),
-            nn.BatchNorm1d(128 * (self.input_size // 4) * (self.input_size // 4)),
+            nn.Dense(1024, 128 * (self.input_size // 4)
+                     * (self.input_size // 4)),
+            nn.BatchNorm1d(128 * (self.input_size // 4)
+                           * (self.input_size // 4)),
             nn.ReLU(),
         )
         self.deconv = nn.SequentialCell(
-            nn.Conv2dTranspose(128, 64, 4, 2, padding=0, has_bias=True, pad_mode='same'),
+            nn.Conv2dTranspose(128, 64, 4, 2, padding=0,
+                               has_bias=True, pad_mode='same'),
             nn.BatchNorm2d(64),
             nn.ReLU(),
-            nn.Conv2dTranspose(64, self.output_dim, 4, 2, padding=0, has_bias=True, pad_mode='same'),
+            nn.Conv2dTranspose(64, self.output_dim, 4, 2,
+                               padding=0, has_bias=True, pad_mode='same'),
             nn.Tanh(),
         )
         init_weights(self.deconv, 'KaimingUniform', math.sqrt(5))
 
-    def construct(self, input, label):
-        x = self.concat((input, label))
+    def construct(self, input_param, label):
+        x = self.concat((input_param, label))
         x = self.fc(x)
         x = x.view(-1, 128, (self.input_size // 4), (self.input_size // 4))
         x = self.deconv(x)
@@ -79,27 +88,29 @@ class Discriminator(nn.Cell):
         self.expand = P.BroadcastTo
 
         self.conv = nn.SequentialCell(
-            nn.Conv2d(self.input_dim + self.class_num, 64, 4, 2, padding=0, has_bias=True, pad_mode='same'),
+            nn.Conv2d(self.input_dim + self.class_num, 64, 4, 2,
+                      padding=0, has_bias=True, pad_mode='same'),
             nn.LeakyReLU(0.2),
-            nn.Conv2d(64, 128, 4, 2, padding=0, has_bias=True, pad_mode='same'),
+            nn.Conv2d(64, 128, 4, 2, padding=0,
+                      has_bias=True, pad_mode='same'),
             nn.BatchNorm2d(128),
             nn.LeakyReLU(0.2),
         )
         self.fc = nn.SequentialCell(
-            nn.Dense(128 * (self.input_size // 4) * (self.input_size // 4), 1024),
+            nn.Dense(128 * (self.input_size // 4) *
+                     (self.input_size // 4), 1024),
             nn.BatchNorm1d(1024),
             nn.LeakyReLU(0.2),
             nn.Dense(1024, self.output_dim),
             nn.Sigmoid(),
         )
         init_weights(self.conv, 'KaimingUniform', math.sqrt(5))
-        
 
     def construct(self, input, label):
-        
+
         # expand_fill
-        label_fill = self.ExpandDims(label,2)
-        label_fill = self.ExpandDims(label_fill,3)
+        label_fill = self.ExpandDims(label, 2)
+        label_fill = self.ExpandDims(label_fill, 3)
         shape = (self.batch_size, 10, self.input_size, self.input_size)
         label_fill = self.expand(shape)(label_fill)
 

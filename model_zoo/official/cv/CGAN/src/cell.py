@@ -17,12 +17,9 @@ class GenWithLossCell(nn.Cell):
         self.netD = netD
         self.loss_fn = nn.BCELoss(reduction="mean")
 
-
     def construct(self, latent_code, label):
-        
         # fake_data
         fake_data = self.netG(latent_code, label)
-        
         # loss
         fake_out = self.netD(fake_data, label)
         ones = OnesLike()(fake_out)
@@ -42,12 +39,12 @@ class DisWithLossCell(nn.Cell):
 
         # fake_data
         fake_data = self.netG(latent_code, label)
-        
+
         # fake_loss
         fake_out = self.netD(fake_data, label)
         zeros = ZerosLike()(fake_out)
         fake_loss = self.loss_fn(fake_out, zeros)
-        
+
         # real loss
         real_out = self.netD(real_data, label)
         ones = OnesLike()(real_out)
@@ -102,7 +99,8 @@ class TrainOneStepCell(nn.Cell):
 
     def trainD(self, real_data, latent_code, label, loss):
         sens = P.Fill()(P.DType()(loss), P.Shape()(loss), self.sens)
-        grads = self.grad(self.netD, self.weights_D)(real_data, latent_code, label, sens)
+        grads = self.grad(self.netD, self.weights_D)(
+            real_data, latent_code, label, sens)
         grads = self.grad_reducer_D(grads)
         return F.depend(loss, self.optimizerD(grads))
 

@@ -1,3 +1,4 @@
+#!/bin/sh
 cd ..
 ulimit -u unlimited
 export DEVICE_NUM=8
@@ -26,19 +27,19 @@ do
 
     export DEVICE_ID=${i}
     export RANK_ID=$((rank_start + i))
-    
+
     # mkdirs
     mkdir ./train_parallel/$i
     mkdir ./train_parallel/$i/src
     mkdir ./train_parallel/$i/gif
     mkdir ./train_parallel/$i/data
     mkdir ./train_parallel/$i/imgs4
-    
+
     # move files
     cp ./*.py ./train_parallel/$i
     cp ./src/*.py ./train_parallel/$i/src
     cp -r ./data/* ./train_parallel/$i/data
-    
+
     # goto the training dirs of each training
     cd ./train_parallel/$i || exit
     echo "start training for rank $RANK_ID, device $DEVICE_ID"

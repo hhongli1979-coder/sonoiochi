@@ -1,7 +1,7 @@
 # import non-mindspore libs
 import os
-import imageio
 import argparse
+import imageio
 import itertools
 import numpy as np
 import matplotlib.pyplot as plt
@@ -27,13 +27,18 @@ def preLauch():
     parser = argparse.ArgumentParser(description='MindSpore cgan training')
     parser.add_argument("--distribute", type=bool, default=False,
                         help="Run distribute, default is false.")
-    parser.add_argument('--device_id', type=int, default=0, help='device id of Ascend (Default: 0)')
-    parser.add_argument('--ckpt_dir', type=str, default='ckpt', help='checkpoint dir of CGAN')
-    parser.add_argument('--img_s4', type=str, default='imgs4', help='the dir of output img')
-    parser.add_argument('--img_gif', type=str, default='gif', help='the dir of output gif')
-    parser.add_argument('--dataset', type=str, default='data/MNIST_Data/train', help='dataset dir (default data/MNISt_Data/train)')
+    parser.add_argument('--device_id', type=int, default=0,
+                        help='device id of Ascend (Default: 0)')
+    parser.add_argument('--ckpt_dir', type=str,
+                        default='ckpt', help='checkpoint dir of CGAN')
+    parser.add_argument('--img_s4', type=str, default='imgs4',
+                        help='the dir of output img')
+    parser.add_argument('--img_gif', type=str, default='gif',
+                        help='the dir of output gif')
+    parser.add_argument('--dataset', type=str, default='data/MNIST_Data/train',
+                        help='dataset dir (default data/MNISt_Data/train)')
     args = parser.parse_args()
-    
+
     # if not exists 'imgs4', 'gif' or 'ckpt_dir', make it
     if not os.path.exists(args.img_s4):
         os.mkdir(args.img_s4)
@@ -96,14 +101,15 @@ def main():
 
     netG.set_train()
     netD.set_train()
-    
-    latent_code_eval = Tensor(np.random.randn(200, input_dim), dtype=mstype.float32)
+
+    latent_code_eval = Tensor(np.random.randn(
+        200, input_dim), dtype=mstype.float32)
 
     label_eval = np.zeros((200, 10))
     for i in range(200):
         j = i // 20
         label_eval[i][j] = 1
-    label_eval = Tensor(label_eval, dtype=mstype.float32) 
+    label_eval = Tensor(label_eval, dtype=mstype.float32)
 
     for epoch in range(epoch_end):
         if os.path.exists(os.path.join(args.ckpt_dir, f"G_{epoch}.ckpt")):
@@ -112,17 +118,18 @@ def main():
             load_ckpt(args, netG, netD, epoch)
             print("===========success===========================")
             break
-            
+
     for epoch in range(epoch_start, epoch_end):
         step = 0
         for data in dataset:
             img = data[0]
             label = data[1]
-            img = ops.Reshape()(img,(batch_size,1,28,28))
-            latent_code = Tensor(np.random.randn(batch_size, input_dim), dtype=mstype.float32)
+            img = ops.Reshape()(img, (batch_size, 1, 28, 28))
+            latent_code = Tensor(np.random.randn(
+                batch_size, input_dim), dtype=mstype.float32)
             dout, gout = net_train(img, latent_code, label)
             step += 1
-            
+
             if step % 100 == 0:
                 print(
                     "epoch {} step {}, d_loss is {:.4f}, g_loss is {:.4f}".format(
@@ -132,15 +139,15 @@ def main():
         for digit, num in itertools.product(range(10), range(20)):
             ax[digit, num].get_xaxis().set_visible(False)
             ax[digit, num].get_yaxis().set_visible(False)
-            
-        gen_imgs_eval = netG(latent_code_eval, label_eval)  
+
+        gen_imgs_eval = netG(latent_code_eval, label_eval)
         for i in range(200):
             digit = i // 20
             num = i % 20
             img = gen_imgs_eval[i].asnumpy().reshape((28, 28))
             ax[digit, num].cla()
             ax[digit, num].imshow(img * 127.5 + 127.5, cmap="gray")
-        
+
         label = 'Epoch {0}'.format(epoch)
         fig.text(0.5, 0.01, label, ha='center')
         fig.tight_layout()
@@ -150,12 +157,12 @@ def main():
         print("===========saving model===========")
         save_ckpt(args, netG, netD, epoch)
         print("===========success================")
-    
+
     images = []
     for epoch in range(epoch_end):
         img_name = "./imgs4/{}.png".format(epoch)
         images.append(imageio.imread(img_name))
-    
+
     print("===========saving gif=============")
     imageio.mimsave('./gif/lr_10e-4_rn.gif', images, fps=5)
     print("===========success================")
