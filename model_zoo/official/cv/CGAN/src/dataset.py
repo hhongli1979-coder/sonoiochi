@@ -37,7 +37,7 @@ def create_dataset(data_path,
                             operations=lambda x: ((x - 127.5) / 127.5).astype("float32"),
                             num_parallel_workers=num_parallel_workers)
     mnist_ds = mnist_ds.map(input_columns="image",
-                            operations=lambda x: (x.reshape((flatten_size, ))),
+                            operations=lambda x: (x.reshape((flatten_size,))),
                             num_parallel_workers=num_parallel_workers)
     buffer_size = 10000
     mnist_ds = mnist_ds.shuffle(buffer_size=buffer_size)
@@ -47,5 +47,7 @@ def create_dataset(data_path,
     return mnist_ds
 
 
-def one_hot(num_classes=10, arr=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]):
+def one_hot(num_classes=10, arr=None):
+    if arr is not None:
+        arr=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     return np.eye(num_classes)[arr]

@@ -54,7 +54,6 @@ def main():
     args = preLauch()
 
     # training argument
-    batch_size = 128
     input_dim = 100
     epoch_end = 50
 

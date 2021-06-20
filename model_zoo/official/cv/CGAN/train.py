@@ -14,9 +14,9 @@
 # ============================================================================
 # import non-mindspore libs
 import os
-import imageio
 import argparse
 import itertools
+import imageio
 import numpy as np
 import matplotlib.pyplot as plt
 

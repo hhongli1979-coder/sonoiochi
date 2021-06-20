@@ -33,7 +33,7 @@ avg=`expr $cpus \/ $DEVICE_NUM`
 gap=`expr $avg \- 1`
 
 i=0
-while [ $i -lt ${DEVICE_NUM} ]
+while [ $i -lt ${DEVICE_NUM} ]; do
     start=`expr $i \* $avg`
     end=`expr $start \+ $gap`
     cmdopt=$start"-"$end
@@ -61,5 +61,5 @@ while [ $i -lt ${DEVICE_NUM} ]
     # start training single task
     taskset -c $cmdopt python -u train.py --device_id=$i --distribute=True --ckpt_dir=./ckpt &> log &
     cd ../..
-    i=(($i + 1))
+    i=$((i + 1))
 done
