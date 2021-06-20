@@ -186,10 +186,6 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
 }
 
 EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const AbstractBasePtrList &args_abs_list) {
-  auto py_tstate = PyEval_SaveThread();
-  std::lock_guard<std::recursive_mutex> eval_lock(eval_loc);
-  PyEval_RestoreThread(py_tstate);
-
   auto eval_result = evaluator_cache_mgr_->GetValue(args_abs_list);
   if (eval_result != nullptr) {
     return eval_result;
@@ -407,6 +403,10 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
 
 EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                              const AnfNodeConfigPtr &out_conf) {
+  auto py_tstate = PyEval_SaveThread();
+  std::lock_guard<std::recursive_mutex> eval_lock(eval_loc);
+  PyEval_RestoreThread(py_tstate);
+
   const std::string &evaluator_name = ToString();
 
   AbstractBasePtrList args_spec_list;
