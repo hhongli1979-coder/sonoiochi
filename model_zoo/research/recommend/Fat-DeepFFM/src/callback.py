@@ -53,6 +53,7 @@ class LossCallback(Callback):
         self.loss_file_path = loss_file_path
 
     def step_end(self, run_context):
+        """ run after step_end """
         cb_params = run_context.original_args()
         loss = cb_params.net_outputs
 

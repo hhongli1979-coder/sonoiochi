@@ -16,22 +16,17 @@
 import argparse
 import os
 
-from callback import AUCCallBack
-from callback import LossCallback
-from callback import TimeMonitor
 from config import ModelConfig
 from dataset import get_mindrecord_dataset
 from deepffm import ModelBuilder
 from metrics import AUCMetric
 from mindspore import context, Model
 from mindspore.common import set_seed
-from mindspore.train.callback import CheckpointConfig
-from mindspore.train.callback import ModelCheckpoint
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 
 parser = argparse.ArgumentParser(description='CTR Prediction')
 parser.add_argument('--dataset_path', type=str, default="/data/FM/mindrecord", help='Dataset path')
-parser.add_argument('--ckpt_path', type=str, default="checkpoint_Fat-DeepFFM", help='Checkpoint path')
+parser.add_argument('--ckpt_path', type=str, default="/ checkpoint/Fat-DeepFFM-24_5166.ckpt", help='Checkpoint path')
 parser.add_argument('--eval_file_name', type=str, default="./auc.log",
                     help='Auc log file path. Default: "./auc.log"')
 parser.add_argument('--loss_file_name', type=str, default="./loss.log",
@@ -56,7 +51,7 @@ if __name__ == '__main__':
     auc_metric = AUCMetric()
     model = Model(train_net, eval_network=test_net, metrics={"AUC": auc_metric})
     ds_test = get_mindrecord_dataset(args.dataset_path, train_mode=False)
-    param_dict = load_checkpoint("/data/dsj/FM/log0/checkpoint_Fat-DeepFFM-24_5166.ckpt")
+    param_dict = load_checkpoint(args.ckpt_path)
     load_param_into_net(train_net, param_dict)
     print("训练开始")
     res = model.eval(ds_test, dataset_sink_mode=False)

@@ -17,8 +17,7 @@ import mindspore.common.dtype as mstype
 import mindspore.ops as P
 import numpy as np
 from lr_generator import get_warmup_linear_lr
-from mindspore import Parameter
-from mindspore import ParameterTuple
+from mindspore import Parameter, ParameterTuple
 from mindspore import Tensor
 from mindspore import nn
 from mindspore.common.initializer import initializer
@@ -82,8 +81,7 @@ class SparseFeaturesLinear(nn.Cell):
     def __init__(self, modelConfig, output_dim=1):
         super().__init__()
         self.weight = Parameter(Tensor(
-            np.random.normal(loc=0.0, scale=0.01, size=[modelConfig.vocb_size, output_dim]).astype(dtype=np.float32)),
-            name="FF1", )
+            np.random.normal(loc=0.0, scale=0.01, size=[modelConfig.vocb_size, output_dim]).astype(dtype=np.float32)))
         self.reduceSum = P.ReduceSum(keep_dims=True)
         self.gather = P.Gather()
         self.squeeze = P.Squeeze(2)
@@ -226,6 +224,7 @@ class FieldAwareFactorizationMachine(nn.Cell):
         self.transpose = P.Transpose()
 
     def construct(self, x):  # [b,676,8]
+        """ Sparse feature crossover """
         ix = ()
         for i in range(25):
             for j in range(i + 1, 26):
@@ -290,6 +289,7 @@ class Fat_DeepFFM(nn.Cell):
         self.mlp = MultiLayerPerceptron(modelConfig, self.embed_output_dim)
 
     def construct(self, cats_vals, num_vals):
+        """"cats_vals:[b,13], num_vals:[b 26]"""
         X_dense, X_sparse = num_vals, cats_vals
         FFME = self.FFMEmb(X_sparse)  # [b,676,8]
         dense_1st_res = self.dense_1st(X_dense)  # [b,1]

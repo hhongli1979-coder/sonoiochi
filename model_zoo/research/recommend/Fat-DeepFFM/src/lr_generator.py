@@ -21,14 +21,14 @@ def _generate_linear_lr(lr_init, lr_end, total_steps, warmup_steps, useWarmup=Fa
     lr_each_step = []
     if useWarmup:
         for i in range(0, total_steps):
-            l_rate = lr_init + (lr_end - lr_init) * i / warmup_steps
+            lrate = lr_init + (lr_end - lr_init) * i / warmup_steps
             if i >= warmup_steps:
-                l_rate = lr_end - (lr_end - lr_init) * (i - warmup_steps) / (total_steps - warmup_steps)
-            lr_each_step.append(l_rate)
+                lrate = lr_end - (lr_end - lr_init) * (i - warmup_steps) / (total_steps - warmup_steps)
+            lr_each_step.append(lrate)
     else:
         for i in range(total_steps):
-            l_rate = lr_end - (lr_end - lr_init) * i / total_steps
-            lr_each_step.append(l_rate)
+            lrate = lr_end - (lr_end - lr_init) * i / total_steps
+            lr_each_step.append(lrate)
 
     return lr_each_step
 

@@ -16,11 +16,11 @@
 import argparse
 import os
 
-from callback import AUCCallBack
-from callback import TimeMonitor, LossCallback
-from config import ModelConfig
-from dataset import get_mindrecord_dataset
-from deepffm import ModelBuilder
+from src.callback import AUCCallBack
+from src.callback import TimeMonitor, LossCallback
+from src.config import ModelConfig
+from src.dataset import get_mindrecord_dataset
+from src.deepffm import ModelBuilder
 from metrics import AUCMetric
 from mindspore import context, Model
 from mindspore.common import set_seed
