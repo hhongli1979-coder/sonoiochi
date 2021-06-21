@@ -1058,7 +1058,6 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
   const auto &graph_with_device_contexts = graph_compiler_info.control_node_parser_->call_input_kernel_graphs_;
   for (const auto &graph_with_device_context : graph_with_device_contexts) {
     const auto &graph = graph_with_device_context.first;
-    const auto &device_context = graph_with_device_context.second;
     std::vector<AnfNodePtr> parameters;
     const auto &graph_parameters = graph->parameters();
 
@@ -1100,7 +1099,7 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const GraphCompilerInf
     const auto actor_name = graph->ToString();
     auto actor = FetchActor(actor_name);
     MS_EXCEPTION_IF_NULL(actor);
-    const auto &front_node = GetFrontNodeByKernelGraph(from_kernel);
+    const auto &front_node = GetFrontNodeByKernelGraph(from_kernel, graph);
     LinkDataArrowForGatherActor(dynamic_cast<GatherActor *>(actor), front_node, to_actor,
                                 to_kernel_with_input_idx.second);
     return;
@@ -1862,7 +1861,7 @@ void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, const 
   to_actor->input_datas_num_++;
 }
 
-void GraphScheduler::LinkDataArrowByCallInput(const AnfNodePtr &call_node, const ControlNodeParser &parser,
+void GraphScheduler::LinkDataArrowByCallInput(const AnfNodePtr &call_node, const ControlNodeParserPtr &parser,
                                               OpActor<DeviceTensor> *to_actor, const size_t to_index) {
   // Fetch all the funcgraph that call node would call.
   const auto cnode = call_node->cast<CNodePtr>();
@@ -1878,7 +1877,7 @@ void GraphScheduler::LinkDataArrowByCallInput(const AnfNodePtr &call_node, const
       const size_t branch_index = switch_actor->branch_id_to_index_.size();
       LinkDataArrowForSwitchActor(switch_actor, to_actor, to_index, branch_index);
 
-      const auto &func_graph_to_branch_id = parser.func_graph_to_branch_id_;
+      const auto &func_graph_to_branch_id = parser->func_graph_to_branch_id_;
       if (func_graph_to_branch_id.find(func_graph) == func_graph_to_branch_id.end()) {
         MS_LOG(EXCEPTION) << "Cannot Find branch id for funcgraph:" << func_graph->ToString();
       }

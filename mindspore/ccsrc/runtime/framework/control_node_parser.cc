@@ -757,7 +757,7 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchAllBranchOutputs(const FuncGraph
   return FetchFuncGraphOutput(func_graph, &call_nodes);
 }
 
-void ControlNodeParser::IsCallInputKernelGraph(const KernelGraphPtr &graph) {
+bool ControlNodeParser::IsCallInputKernelGraph(const KernelGraphPtr &graph) {
   if (call_input_kernel_graphs_.find(graph) == call_input_kernel_graphs_.end()) {
     return false;
   }
