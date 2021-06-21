@@ -1999,7 +1999,7 @@ void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *from_actor, OpActo
     const auto from_index = from_actor->branch_inputs_pos_[i][0];
     auto op_arrow = std::make_shared<DataArrow>(from_index, to_actor->GetAID(), to_index);
     MS_LOG(WARNING) << "hello boy ************************************* link data arrow from:" << from_actor->GetAID()
-                    << " to:" << to_actor->GetAID();
+                    << " to:" << to_actor->GetAID() << " branch:" << i;
     from_actor->output_branch_arrows_[i].emplace_back(op_arrow);
   }
 }
