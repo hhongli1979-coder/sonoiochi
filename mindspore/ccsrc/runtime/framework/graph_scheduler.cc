@@ -1023,7 +1023,7 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
       gather_actors.emplace_back(gather_actor);
     } else if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
       std::vector<AnfNodePtr> parameters;
-      for (size_t i = kCallInputStartPos; i < inputs[i]; ++i) {
+      for (size_t i = kCallInputStartPos; i < inputs[i].size(); ++i) {
         if (!HasAbstractMonad(inputs[i])) {
           parameters.emplace_back(inputs[i]);
         }
