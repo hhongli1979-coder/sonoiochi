@@ -109,7 +109,6 @@ FuncGraphPtr FuncGraphManager::parent(const FuncGraphPtr &fg) const {
   MS_EXCEPTION_IF_NULL(fg);
   MS_EXCEPTION_IF_NULL(func_graph_parent_);
   MS_LOG(DEBUG) << "Start parents func graph " << fg->ToString();
-  // std::lock_guard<std::recursive_mutex> lock(FuncGraph::fun_graph_loc_);
   func_graph_parent_->Recompute(fg);
   if (func_graph_parent_->parent_analysis().count(fg) == 0) {
     MS_LOG(WARNING) << "This func graph is not in manager:" << fg->ToString();
@@ -123,7 +122,6 @@ FuncGraphSet &FuncGraphManager::children(const FuncGraphPtr &fg) const {
   MS_EXCEPTION_IF_NULL(fg);
   MS_EXCEPTION_IF_NULL(children_);
   MS_LOG(DEBUG) << "Start child func graph " << fg->ToString();
-  // std::lock_guard<std::recursive_mutex> lock(FuncGraph::fun_graph_loc_);
   children_->Recompute(fg);
   return children_->children_analysis()[fg];
 }
@@ -150,7 +148,6 @@ FuncGraphSet &FuncGraphManager::func_graphs_used_total(const FuncGraphPtr &fg) c
 }
 
 bool FuncGraphManager::recursive(const FuncGraphPtr &fg) const {
-  // std::lock_guard<std::recursive_mutex> lock(FuncGraph::fun_graph_loc_);
   MS_EXCEPTION_IF_NULL(fg);
   recursive_->Recompute(fg);
   if (recursive_->recursive_analysis().count(fg) == 0) {
@@ -191,7 +188,6 @@ bool FuncGraphManager::func_graph_j_total(const FuncGraphPtr &fg) const {
 // Add a func graph to this manager, optionally as a root func graph.
 void FuncGraphManager::AddFuncGraph(FuncGraphPtr func_graph, bool is_root) {
   MS_EXCEPTION_IF_NULL(func_graph);
-  // std::lock_guard<std::recursive_mutex> lock(FuncGraph::fun_graph_loc_);
   if (is_root) {
     roots_.add(func_graph);
   }

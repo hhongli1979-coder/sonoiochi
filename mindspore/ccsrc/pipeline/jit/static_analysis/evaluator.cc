@@ -366,7 +366,7 @@ FuncGraphPtr FuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, const Ab
     res = iter->second;
   }
 
-  //  For the top graph, if it is replaced by generated graph, update the top graph to the new one.
+  // For the top graph, if it is replaced by generated graph, update the top graph to the new one.
   if (parse::Parser::GetTopFuncGraph() == func_graph()) {
     if (res != func_graph()) {
       parse::Parser::UpdateTopFuncGraph(res);

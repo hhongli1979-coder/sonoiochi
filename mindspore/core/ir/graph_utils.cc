@@ -54,7 +54,6 @@ std::vector<AnfNodePtr> TopoSort(const AnfNodePtr &root, const SuccFunc &succ, c
   if (root == nullptr) {
     return res;
   }
-  // std::lock_guard<std::recursive_mutex> lock(FuncGraph::fun_graph_loc_);
   size_t seen = NewSeenGeneration();
   std::deque<AnfNodePtr> todo;
   todo.push_back(root);
@@ -103,7 +102,6 @@ std::vector<AnfNodePtr> TopoSort(const AnfNodePtr &root, const SuccFunc &succ, c
 std::vector<CNodePtr> BroadFirstSearchGraphCNodes(const std::vector<CNodePtr> &starts) {
   std::vector<CNodePtr> todo;
   todo.reserve(1024);
-  // std::lock_guard<std::recursive_mutex> lock(FuncGraph::fun_graph_loc_);
   todo.insert(todo.end(), starts.begin(), starts.end());
   auto seen = NewSeenGeneration();
   size_t top_idx = 0;
@@ -128,7 +126,6 @@ std::vector<CNodePtr> BroadFirstSearchGraphCNodes(const std::vector<CNodePtr> &s
 // search the cnode match the predicate inside this graph only
 CNodePtr BroadFirstSearchFirstOf(const std::vector<CNodePtr> &starts, const MatchFunc &match_predicate) {
   std::deque<CNodePtr> todo;
-  // std::lock_guard<std::recursive_mutex> lock(FuncGraph::fun_graph_loc_);
   todo.insert(todo.end(), starts.begin(), starts.end());
   auto seen = NewSeenGeneration();
   while (!todo.empty()) {
@@ -155,7 +152,6 @@ CNodePtr BroadFirstSearchFirstOf(const std::vector<CNodePtr> &starts, const Matc
 std::vector<FuncGraphPtr> BroadFirstSearchGraphUsed(const FuncGraphPtr &root) {
   std::vector<FuncGraphPtr> todo;
   todo.reserve(128);
-  // std::lock_guard<std::recursive_mutex> lock(FuncGraph::fun_graph_loc_);
   todo.push_back(root);
   auto seen = NewSeenGeneration();
   size_t top_idx = 0;

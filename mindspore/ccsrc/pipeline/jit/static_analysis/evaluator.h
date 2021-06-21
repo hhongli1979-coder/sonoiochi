@@ -238,7 +238,7 @@ class FuncGraphEvaluator : public BaseFuncGraphEvaluator {
 
   FuncGraphPtr func_graph() { return func_graph_; }
 
-  AbstractBasePtrList NormalizeArgs(const AbstractBasePtrList &args_spec_list) override;
+  AbstractBasePtrList NormalizeArgs(const AbstractBasePtrList &args_spec_list) const override;
   AbstractBasePtrList BroadenUndeterminedArgs(const AbstractBasePtrList &args_spec_list) override;
   std::string ToString() const override { return identifier_ + "_" + func_graph_->ToString(); }
 
@@ -260,7 +260,7 @@ class MetaFuncGraphEvaluator : public BaseFuncGraphEvaluator {
   FuncGraphPtr GetFuncGraph(AnalysisEnginePtr engine, const AbstractBasePtrList &args_spec_list) override;
 
   // Return normalized versions of the arguments.
-  AbstractBasePtrList NormalizeArgs(const AbstractBasePtrList &args_spec_list) override {
+  AbstractBasePtrList NormalizeArgs(const AbstractBasePtrList &args_spec_list) const override {
     return meta_func_graph_->NormalizeArgs(args_spec_list);
   }
   std::string ToString() const override { return identifier_ + "_" + meta_func_graph_->ToString(); }

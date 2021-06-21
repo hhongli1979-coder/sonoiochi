@@ -144,7 +144,7 @@ class UniformPrimEvaluator : public TrivialPrimEvaluator {
   ValuePtr RunImpl(const ValuePtrList &args) const;
 
   // If eval_value_ is False, return broadened arguments.
-  AbstractBasePtrList NormalizeArgs(const AbstractBasePtrList &args_spec_list) override {
+  AbstractBasePtrList NormalizeArgs(const AbstractBasePtrList &args_spec_list) const override {
     if (!eval_value_) {
       AbstractBasePtrList broadened_args_spec_list;
       (void)std::transform(args_spec_list.begin(), args_spec_list.end(), std::back_inserter(broadened_args_spec_list),
