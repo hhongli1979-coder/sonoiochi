@@ -18,7 +18,6 @@
 #include <cstring>
 #include <string>
 #include <algorithm>
-#include <set>
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/opencl/cl/split.cl.inc"
 
@@ -30,7 +29,6 @@ using mindspore::lite::opencl::ImageSize;
 using mindspore::schema::PrimitiveType_Split;
 
 namespace mindspore::kernel {
-
 int SplitOpenCLKernel::RunAxis0() {
   auto allocator_ = ocl_runtime_->GetAllocator();
   auto src_data = in_tensors_[0]->data_c();
@@ -59,7 +57,9 @@ int SplitOpenCLKernel::RunAxis0() {
 
 int SplitOpenCLKernel::CheckSpecs() {
   auto param = reinterpret_cast<SplitParameter *>(this->op_parameter_);
-  if ((out_tensors_.size() != 2 || (out_tensors_.size() != 3 && param->split_dim_ == 0)) && in_tensors_.size() != 1) {
+  if ((out_tensors_.size() != OUTPUT_TENSOR_SIZE_2 ||
+       (out_tensors_.size() != OUTPUT_TENSOR_SIZE_3 && param->split_dim_ == 0)) &&
+      in_tensors_.size() != INPUT_TENSOR_SIZE_1) {
     MS_LOG(ERROR) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
     return RET_ERROR;
   }
@@ -74,8 +74,8 @@ int SplitOpenCLKernel::CheckSpecs() {
     }
   }
 
-  if (param->num_split_ != 2 && (param->num_split_ != 3 && param->split_dim_ == 0)) {
-    MS_LOG(ERROR) << "num_split_ only supported 2 or (3 && split_dim_ = 0) yet";
+  if (!(param->num_split_ == 2 || param->split_dim_ == 0)) {
+    MS_LOG(ERROR) << "num_split_ only supported = 2 or split_dim_ = 0 yet";
     return RET_ERROR;
   }
   if (param->split_dim_ < 0 || param->split_dim_ > 3) {
@@ -86,6 +86,10 @@ int SplitOpenCLKernel::CheckSpecs() {
     MS_LOG(ERROR) << "split_sizes_ can not nullptr";
     return RET_ERROR;
   }
+  if (param->num_split_ == 1 && param->split_sizes_[0] == 0) {
+    MS_LOG(ERROR) << "param->split_sizes_[0] is zero.";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
@@ -94,13 +98,13 @@ void SplitOpenCLKernel::AlignSplitSizes(SplitParameter *param, const std::vector
   int shape_dim = in_shape.at(param->split_dim_);
   if (num_split_ == 1) {
     size_t num_split = UP_DIV(shape_dim, param->split_sizes_[0]);
-    split_sizes_ = reinterpret_cast<int *>(allocator->Malloc(num_split * sizeof(int)));
+    split_sizes_ = reinterpret_cast<int *>(allocator->Malloc(num_split * sizeof(int), lite::opencl::MemType::BUF));
     for (int i = 0; i < num_split - 1; ++i) {
       split_sizes_[i] = (i + 1) * param->split_sizes_[0];
     }
   } else {
     int sum = 0;
-    split_sizes_ = reinterpret_cast<int *>(allocator->Malloc(num_split_ * sizeof(int)));
+    split_sizes_ = reinterpret_cast<int *>(allocator->Malloc(num_split_ * sizeof(int), lite::opencl::MemType::BUF));
     for (int i = 0; i < num_split_ - 1; ++i) {
       sum += param->split_sizes_[i];
       split_sizes_[i] = sum;
@@ -127,7 +131,7 @@ int SplitOpenCLKernel::Prepare() {
   }
   AlignSplitSizes(param, in_shape);
   std::string kernel_name = "split_out";
-  kernel_name += num_split_ == 1 ? std::to_string(out_tensors().size()) : std::to_string(num_split_);
+  kernel_name += std::to_string(num_split_);
   kernel_name += "_axis" + std::to_string(split_dim_);
   if (!Align_) {
     kernel_name += "_unalign";
@@ -135,8 +139,17 @@ int SplitOpenCLKernel::Prepare() {
   MS_LOG(DEBUG) << "kernel_name=: " << kernel_name;
   std::string source = split_source;
   std::string program_name = "split";
-  ocl_runtime_->LoadSource(program_name, source);
-  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name);
+  if (!ocl_runtime_->LoadSource(program_name, source)) {
+    MS_LOG(ERROR) << "Load source failed.";
+    return RET_ERROR;
+  }
+  auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
+
+  auto ret = ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Build kernel failed.";
+    return ret;
+  }
   MS_LOG(DEBUG) << kernel_name << " Init Done!";
   SetConstArgs();
   SetGlobalLocal();

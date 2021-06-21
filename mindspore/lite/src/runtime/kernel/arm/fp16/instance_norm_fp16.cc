@@ -20,7 +20,7 @@
 #include "nnacl/fp16/cast_fp16.h"
 #include "nnacl/fp16/instance_norm_fp16.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -79,7 +79,6 @@ int InstanceNormFp16CPUKernel::Init() {
 }
 
 int InstanceNormFp16CPUKernel::ReSize() {
-  param_->op_parameter_.thread_num_ = context_->thread_num_;
   auto shape = in_tensors_.front()->shape();
   param_->batch_ = shape[0];
   param_->inner_size_ = shape[2] * shape[3];
@@ -96,7 +95,7 @@ int InstanceNormFp16CPUKernel::DoInstanceNorm(int task_id) {
   return RET_OK;
 }
 
-int InstanceNormFp16Run(void *cdata, int task_id) {
+int InstanceNormFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<InstanceNormFp16CPUKernel *>(cdata);
   auto ret = kernel->DoInstanceNorm(task_id);
   if (ret != RET_OK) {
@@ -109,7 +108,7 @@ int InstanceNormFp16Run(void *cdata, int task_id) {
 int InstanceNormFp16CPUKernel::Run() {
   src_data_ = reinterpret_cast<float16_t *>(in_tensors_[0]->data_c());
   dst_data_ = reinterpret_cast<float16_t *>(out_tensors_[0]->data_c());
-  auto ret = ParallelLaunch(this->context_->thread_pool_, InstanceNormFp16Run, this, op_parameter_->thread_num_);
+  auto ret = ParallelLaunch(this->context_, InstanceNormFp16Run, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "InstanceNormFp16Run error error_code[" << ret << "]";
     return ret;

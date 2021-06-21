@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,9 +18,8 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -37,7 +36,9 @@ int StridedSliceCPUKernel::Init() {
 void StridedSliceCPUKernel::InitFastRunParam() {
   auto in_shape = in_tensors_.front()->shape();
   auto out_shape = out_tensors_.front()->shape();
-  // cal inner, outer
+  // reset && cal inner, outer
+  outer_ = 1;
+  inner_ = 1;
   for (int i = 0; i < split_axis_; ++i) {
     outer_ *= in_shape[i];
   }
@@ -47,14 +48,20 @@ void StridedSliceCPUKernel::InitFastRunParam() {
   // decide multi-thread launch strategy
   if (outer_ == 1) {
     parallel_on_split_axis_ = true;
-    cal_num_per_thread_ = UP_DIV(out_shape[split_axis_], context_->thread_num_);
+    cal_num_per_thread_ = UP_DIV(out_shape[split_axis_], op_parameter_->thread_num_);
   } else {
     parallel_on_outer_ = true;
-    cal_num_per_thread_ = UP_DIV(outer_, context_->thread_num_);
+    cal_num_per_thread_ = UP_DIV(outer_, op_parameter_->thread_num_);
   }
 }
 
 int StridedSliceCPUKernel::ReSize() {
+  auto input_tensor = in_tensors_.at(0);
+  auto begin_tensor = in_tensors_.at(1);
+  if (input_tensor->shape().size() > DIMENSION_8D || begin_tensor->shape().size() > DIMENSION_8D) {
+    MS_LOG(ERROR) << "StridedSlice not support input rank or begin num exceeds " << DIMENSION_8D;
+    return RET_ERROR;
+  }
   fast_run_ = MatchFastPattern();
   if (fast_run_) {
     InitFastRunParam();
@@ -122,7 +129,7 @@ int StridedSliceCPUKernel::FastRunImpl(int task_id) {
   return RET_OK;
 }
 
-int StrideRun(void *cdata, int task_id) {
+int StrideRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto stride = reinterpret_cast<StridedSliceCPUKernel *>(cdata);
   auto ret = stride->FastRunImpl(task_id);
   if (ret != RET_OK) {
@@ -155,7 +162,7 @@ int StridedSliceCPUKernel::FastRun() {
   }
   input_ptr_ = reinterpret_cast<uint8_t *>(in_tensors_.front()->data_c());
   output_ptr_ = reinterpret_cast<uint8_t *>(out_tensors_.front()->data_c());
-  auto ret = ParallelLaunch(this->context_->thread_pool_, StrideRun, this, context_->thread_num_);
+  auto ret = ParallelLaunch(this->context_, StrideRun, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Stride run error error_code[" << ret << "]";
     return ret;

@@ -30,11 +30,12 @@ bool LambNextMVRule::IsRuleMatched(const FuncGraphPtr &func_graph, const AnfNode
   MS_EXCEPTION_IF_NULL(equiv);
   auto real_div0 = GetAnfNodeByVar(equiv, real_div0_var_);
   auto real_div2 = GetAnfNodeByVar(equiv, real_div2_var_);
+  constexpr size_t kRealDiv0Size = 2;
 
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   auto &users = manager->node_users();
-  if (users.find(real_div0) == users.end() || users[real_div0].size() < 2) {
+  if (users.find(real_div0) == users.end() || users[real_div0].size() < kRealDiv0Size) {
     return false;
   }
   AnfNodeIndexSet real_div0_outputs = users[real_div0];
@@ -91,9 +92,9 @@ AnfNodePtr LambNextMVRule::CreateLambNextMVNode(const FuncGraphPtr &func_graph,
 
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  (void)manager->Replace(old_pattern_outputs[1], lamb_next_mv_rule_outputs[1]);
-  (void)manager->Replace(old_pattern_outputs[2], lamb_next_mv_rule_outputs[2]);
-  (void)manager->Replace(old_pattern_outputs[3], lamb_next_mv_rule_outputs[3]);
+  (void)manager->Replace(old_pattern_outputs[kIndex1], lamb_next_mv_rule_outputs[kIndex1]);
+  (void)manager->Replace(old_pattern_outputs[kIndex2], lamb_next_mv_rule_outputs[kIndex2]);
+  (void)manager->Replace(old_pattern_outputs[kIndex3], lamb_next_mv_rule_outputs[kIndex3]);
 
   return lamb_next_mv_rule_outputs[0];
 }

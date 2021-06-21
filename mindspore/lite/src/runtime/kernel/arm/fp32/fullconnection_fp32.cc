@@ -16,9 +16,8 @@
 
 #include "src/runtime/kernel/arm/fp32/fullconnection_fp32.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -28,13 +27,13 @@ namespace mindspore::kernel {
 int FullconnectionCPUKernel::Init() {
   MatmulFp32BaseCPUKernel::InitParameter();
 
-  if (params_->a_const_ == true) {
+  if (params_->a_const_) {
     auto a_shape = in_tensors_.at(0)->shape();
     params_->row_ = a_shape[0];
     params_->deep_ = a_shape[1];
   }
 
-  if (params_->b_const_ == true) {
+  if (params_->b_const_) {
     auto b_shape = in_tensors_.at(1)->shape();
     params_->col_ = b_shape[0];
     params_->deep_ = b_shape[1];

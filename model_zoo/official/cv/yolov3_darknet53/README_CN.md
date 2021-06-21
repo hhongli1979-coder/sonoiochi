@@ -16,6 +16,10 @@
         - [分布式训练](#分布式训练)
     - [评估过程](#评估过程)
         - [评估](#评估)
+    - [导出mindir模型](#导出mindir模型)
+    - [推理过程](#推理过程)
+        - [用法](#用法-2)
+        - [结果](#结果-2)
 - [模型描述](#模型描述)
     - [性能](#性能)
         - [评估性能](#评估性能)
@@ -49,13 +53,31 @@ YOLOv3使用DarkNet53执行特征提取，这是YOLOv2中的Darknet-19和残差�
     - 训练集：13G，82783张图像  
     - 验证集：6GM，40504张图像
     - 标注：241M，训练/验证标注
-- 数据格式：zip文件
-    - 注：数据将在yolo_dataset.py中处理，并在使用前解压文件。
+- 数据集的文件目录结构如下所示
+
+    ```ext
+        ├── dataset
+            ├── coco2014
+                ├── annotations
+                │   ├─ train.json
+                │   └─ val.json
+                ├─ train
+                │   ├─picture1.jpg
+                │   ├─ ...
+                │   └─picturen.jpg
+                └─ val
+                    ├─picture1.jpg
+                    ├─ ...
+                    └─picturen.jpg
+    ```
+
+- 如果，用户使用的是用户自己的数据集，则需要将数据集格式转化为coco数据格式，并且，json文件中的数据要和图片数据对应好。
+  接入用户数据后，因为图片数据尺寸和数量不一样，lr、anchor_scale和training_shape可能需要适当调整。
 
 # 环境要求
 
 - 硬件（Ascend/GPU）
-    - 使用Ascend或GPU处理器来搭建硬件环境。如需试用Ascend处理器，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei.com，审核通过即可获得资源。
+    - 使用Ascend或GPU处理器来搭建硬件环境。
 - 框架
     - [MindSpore](https://www.mindspore.cn/install)
 - 如需查看详情，请参见如下资源：
@@ -64,53 +86,115 @@ YOLOv3使用DarkNet53执行特征提取，这是YOLOv2中的Darknet-19和残差�
 
 # 快速入门
 
-通过官方网站安装MindSpore后，您可以按照如下步骤进行训练和评估：如果在GPU上运行，请在python命令中添加`--device_target=GPU`，或者使用“_gpu”shell脚本（“xxx_gpu.sh”）。
+- 通过官方网站安装MindSpore后，您可以按照如下步骤进行训练和评估：如果在GPU上运行，请在python命令中添加`--device_target=GPU`，或者使用“_gpu”shell脚本（“xxx_gpu.sh”）。
+- 在运行任务之前，需要准备backbone_darknet53.ckpt和hccl_8p.json文件。
+    - 使用yolov3_darknet53路径下的convert_weight.py脚本将darknet53.conv.74转换成mindspore ckpt格式。
 
-```python
-# 下面的脚本中的darknet53_backbone.ckpt是从darknet53训练得到的。
-# pretrained_backbone可以使用src/convert_weight.py，将darknet53.conv.74转换为MindSpore checkpoint。可通过`https://pjreddie.com/media/files/darknet53.conv.74`获取darknet53.conv.74。
-# training_shape参数定义网络图像形状，默认为""。
-# 意思是使用10种形状作为输入形状，或者可以设置某种形状。
-# 通过python命令执行训练示例(1卡)。
-python train.py \
-    --data_dir=./dataset/coco2014 \
-    --pretrained_backbone=darknet53_backbone.ckpt \
-    --is_distributed=0 \
-    --lr=0.1 \
-    --T_max=320 \
-    --max_epoch=320 \
-    --warmup_epochs=4 \
-    --training_shape=416 \
-    --lr_scheduler=cosine_annealing > log.txt 2>&1 &
-```
+      ```command
+      python convert_weight.py --input_file ./darknet53.conv.74
+      ```
 
-```shell script
-# shell脚本单机训练示例(1卡)
-sh run_standalone_train.sh dataset/coco2014 darknet53_backbone.ckpt
-```
+      可以从网站[下载](https://pjreddie.com/media/files/darknet53.conv.74) darknet53.conv.74文件。
+      也可以在linux系统中使用指令下载该文件。
 
-```shell script
-# 对于Ascend设备，使用shell脚本分布式训练示例(8卡)
-sh run_distribute_train.sh dataset/coco2014 darknet53_backbone.ckpt rank_table_8p.json
-```
+   ```command
+      wget https://pjreddie.com/media/files/darknet53.conv.74
+      ```
 
-```shell script
-# 对于GPU设备，使用shell脚本分布式训练示例(8卡)
-sh run_distribute_train_gpu.sh dataset/coco2014 darknet53_backbone.ckpt
-```
+    - 可以运行model_zoo/utils/hccl_tools/路径下的hccl_tools.py脚本生成hccl_8p.json文件，下面指令中参数"[0, 8)"表示生成0-7的8卡hccl_8p.json文件。
 
-```python
-# 使用python命令评估
-python eval.py \
-    --data_dir=./dataset/coco2014 \
-    --pretrained=yolov3.ckpt \
-    --testing_shape=416 > log.txt 2>&1 &
-```
+      ```command
+      python hccl_tools.py --device_num "[0,8)"
+      ```
 
-```shell script
-# 通过shell脚本运行评估
-sh run_eval.sh dataset/coco2014/ checkpoint/0-319_102400.ckpt
-```
+- 在本地进行训练
+
+  ```constet
+  # training_shape参数定义网络图像形状，默认为""。
+  # 意思是使用10种形状作为输入形状，或者可以设置某种形状。
+  # 通过python命令执行训练示例(1卡)。
+  python train.py \
+      --data_dir=./dataset/coco2014 \
+      --pretrained_backbone=darknet53_backbone.ckpt \
+      --is_distributed=0 \
+      --lr=0.1 \
+      --T_max=320 \
+      --max_epoch=320 \
+      --warmup_epochs=4 \
+      --training_shape=416 \
+      --lr_scheduler=cosine_annealing > log.txt 2>&1 &
+
+  # 对于Ascend设备，shell脚本单机训练示例(1卡)
+  bash run_standalone_train.sh dataset/coco2014 darknet53_backbone.ckpt
+
+  # 对于GPU设备，shell脚本单机训练示例(1卡)
+  bash run_standalone_train_gpu.sh dataset/coco2014 darknet53_backbone.ckpt
+
+  # 对于Ascend设备，使用shell脚本分布式训练示例(8卡)
+  bash run_distribute_train.sh dataset/coco2014 darknet53_backbone.ckpt rank_table_8p.json
+
+  # 对于GPU设备，使用shell脚本分布式训练示例(8卡)
+  bash run_distribute_train_gpu.sh dataset/coco2014 darknet53_backbone.ckpt
+
+  # 使用python命令评估
+  python eval.py \
+      --data_dir=./dataset/coco2014 \
+      --pretrained=yolov3.ckpt \
+      --testing_shape=416 > log.txt 2>&1 &
+
+  # 通过shell脚本运行评估
+  bash run_eval.sh dataset/coco2014/ checkpoint/0-319_102400.ckpt
+  ```
+
+- 在 [ModelArts](https://support.huaweicloud.com/modelarts/) 上训练
+
+  ```python
+  # 在modelarts上进行8卡训练（Ascend）
+  # (1) 执行a或者b
+  #       a. 在 base_config.yaml 文件中配置 "enable_modelarts=True"
+  #          在 base_config.yaml 文件中配置 "data_dir='/cache/data/coco2014/'"
+  #          在 base_config.yaml 文件中配置 "checkpoint_url='s3://dir_to_your_pretrain/'"
+  #          在 base_config.yaml 文件中配置 "pretrained_backbone='/cache/checkpoint_path/0-148_92000.ckpt'"
+  #          在 base_config.yaml 文件中配置 "weight_decay=0.016"
+  #          在 base_config.yaml 文件中配置 "warmup_epochs=4"
+  #          在 base_config.yaml 文件中配置 "lr_scheduler='cosine_annealing'"
+  #          在 base_config.yaml 文件中配置 其他参数
+  #       b. 在网页上设置 "enable_modelarts=True"
+  #          在网页上设置 "data_dir=/cache/data/coco2014/"
+  #          在网页上设置 "checkpoint_url=s3://dir_to_your_pretrain/"
+  #          在网页上设置 "pretrained_backbone=/cache/checkpoint_path/0-148_92000.ckpt"
+  #          在网页上设置 "weight_decay=0.016"
+  #          在网页上设置 "warmup_epochs=4"
+  #          在网页上设置 "lr_scheduler=cosine_annealing"
+  #          在网页上设置 其他参数
+  # (2) 上传你的预训练模型到 S3 桶上
+  # (3) 上传你的压缩数据集到 S3 桶上 (你也可以上传原始的数据集，但那可能会很慢。)
+  # (4) 在网页上设置你的代码路径为 "/path/deeplabv3"
+  # (5) 在网页上设置启动文件为 "train.py"
+  # (6) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+  # (7) 创建训练作业
+  #
+  # 在modelarts上进行验证（Ascend）
+  # (1) 执行a或者b
+  #       a. 在 base_config.yaml 文件中配置 "enable_modelarts=True"
+  #          在 base_config.yaml 文件中配置 "data_dir='/cache/data/coco2014/'"
+  #          在 base_config.yaml 文件中配置 "checkpoint_url='s3://dir_to_your_trained_ckpt/'"
+  #          在 base_config.yaml 文件中配置 "pretrained='/cache/checkpoint_path/0-320_102400.ckpt'"
+  #          在 base_config.yaml 文件中配置 "testing_shape=416"
+  #          在 base_config.yaml 文件中配置 其他参数
+  #       b. 在网页上设置 "enable_modelarts=True"
+  #          在网页上设置 "data_dir=/cache/data/coco2014/"
+  #          在网页上设置 "checkpoint_url=s3://dir_to_your_trained_ckpt/"
+  #          在网页上设置 "pretrained=/cache/checkpoint_path/0-320_102400.ckpt"
+  #          在网页上设置 "testing_shape=416"
+  #          在网页上设置 其他参数
+  # (2) 上传你的预训练模型到 S3 桶上
+  # (3) 上传你的压缩数据集到 S3 桶上 (你也可以上传原始的数据集，但那可能会很慢。)
+  # (4) 在网页上设置你的代码路径为 "/path/deeplabv3"
+  # (5) 在网页上设置启动文件为 "train.py"
+  # (6) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+  # (7) 创建训练作业
+  ```
 
 # 脚本说明
 
@@ -238,13 +322,13 @@ python train.py \
 对于Ascend设备，使用shell脚本分布式训练示例(8卡)
 
 ```shell script
-sh run_distribute_train.sh dataset/coco2014 darknet53_backbone.ckpt rank_table_8p.json
+bash run_distribute_train.sh dataset/coco2014 darknet53_backbone.ckpt rank_table_8p.json
 ```
 
 对于GPU设备，使用shell脚本分布式训练示例(8卡)
 
 ```shell script
-sh run_distribute_train_gpu.sh dataset/coco2014 darknet53_backbone.ckpt
+bash run_distribute_train_gpu.sh dataset/coco2014 darknet53_backbone.ckpt
 ```
 
 上述shell脚本将在后台运行分布训练。您可以通过`train_parallel[X]/log.txt`文件查看结果。损失值的实现如下：
@@ -280,13 +364,57 @@ python eval.py \
 或者
 
 ```shell script
-sh run_eval.sh dataset/coco2014/ checkpoint/0-319_102400.ckpt
+bash run_eval.sh dataset/coco2014/ checkpoint/0-319_102400.ckpt
 ```
 
 上述python命令将在后台运行，您可以通过log.txt文件查看结果。测试数据集的mAP如下：
 
 ```text
 # log.txt
+=============coco eval reulst=========
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.311
+ Average Precision  (AP) @[ IoU=0.50      | area=   all | maxDets=100 ] = 0.528
+ Average Precision  (AP) @[ IoU=0.75      | area=   all | maxDets=100 ] = 0.322
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.127
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.323
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.428
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=  1 ] = 0.259
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets= 10 ] = 0.398
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.423
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.224
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.442
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.551
+```
+
+## 导出mindir模型
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT] --keep_detect [Bool]
+```
+
+参数`ckpt_file` 是必需的，目前,`EXPORT_FORMAT` 必须在 ["AIR", "MINDIR"]中进行选择。
+参数`keep_detect` 是否保留坐标检测模块, 默认为True
+
+## 推理过程
+
+### 用法
+
+在执行推理之前，需要通过export.py导出mindir文件。
+目前仅可处理batch_Size为1，由于使用了DVPP硬件进行图片处理，因此图片必须满足JPEG编码格式，否则将会报错。比如coco2014数据集中的COCO_val2014_000000320612.jpg需要删除。
+
+```shell
+# Ascend310 推理
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANNO_PATH] [DEVICE_ID]
+```
+
+`DEVICE_ID` 可选，默认值为 0。
+
+### 结果
+
+推理结果保存在当前路径，可在acc.log中看到最终精度结果。
+
+```eval log
+# acc.log
 =============coco eval reulst=========
  Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.311
  Average Precision  (AP) @[ IoU=0.50      | area=   all | maxDets=100 ] = 0.528
@@ -311,17 +439,17 @@ sh run_eval.sh dataset/coco2014/ checkpoint/0-319_102400.ckpt
 | 参数                 | YOLO                                                        |YOLO                                                         |
 | -------------------------- | ----------------------------------------------------------- |------------------------------------------------------------ |
 | 模型版本              | YOLOv3                                                      |YOLOv3                                                       |
-| 资源                   | Ascend 910；CPU 2.60GHz，192核；内存：755G             | NV SMX2 V100-16G；CPU 2.10GHz，96核；内存：251G        |
+| 资源                   | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8             | NV SMX2 V100-16G；CPU 2.10GHz，96核；内存：251G        |
 | 上传日期              | 2020-06-31                                 | 2020-09-02                                  |
-| MindSpore版本          | 0.5.0-alpha                                                 | 0.7.0                                                       |
+| MindSpore版本          | 1.1.1                                                 | 1.1.1                                                       |
 | 数据集                    | COCO2014                                                    | COCO2014                                                    |
-| 训练参数        | epoch=320，batch_size=32，lr=0.001，momentum=0.9            | epoch=320，batch_size=32，lr=0.001，momentum=0.9            |
+| 训练参数        | epoch=320，batch_size=32，lr=0.001，momentum=0.9            | epoch=320，batch_size=32，lr=0.1，momentum=0.9            |
 | 优化器                  | Momentum                                                    | Momentum                                                    |
 | 损失函数              | 带logits的Sigmoid交叉熵                           | 带logits的Sigmoid交叉熵                           |
 | 输出                    | 边界框和标签                                             | 边界框和标签                                             |
 | 损失                       | 34                                                          | 34                                                          |
 | 速度                      | 1卡：350毫秒/步;                                           | 1卡: 600毫秒/步;                                           |
-| 总时长                 | 8卡：18.5小时                                             | 8卡: 18小时(shape=416)                                    |
+| 总时长                 | 8卡：13小时                                               | 8卡: 18小时(shape=416)                                    |
 | 参数(M)             | 62.1                                                        | 62.1                                                        |
 | 微调检查点 | 474M (.ckpt文件)                                           | 474M (.ckpt文件)                                           |
 | 脚本                    | https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/yolov3_darknet53 | https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/yolov3_darknet53 |
@@ -331,9 +459,9 @@ sh run_eval.sh dataset/coco2014/ checkpoint/0-319_102400.ckpt
 | 参数          | YOLO                        |YOLO                          |
 | ------------------- | --------------------------- |------------------------------|
 | 模型版本       | YOLOv3                      | YOLOv3                       |
-| 资源            | Ascend 910                  | NV SMX2 V100-16G             |
+| 资源            | Ascend 910；系统 Euler2.8                   | NV SMX2 V100-16G             |
 | 上传日期       |  2020-06-31 | 2020-08-20  |
-| MindSpore版本   | 0.5.0-alpha                 | 0.7.0                        |
+| MindSpore版本   | 1.1.1                 | 1.1.1                        |
 | 数据集             | COCO2014，40504张图像    | COCO2014，40504张图像     |
 | batch_size          | 1                           | 1                            |
 | 输出             | mAP                         | mAP                          |

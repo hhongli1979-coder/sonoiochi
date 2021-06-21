@@ -64,6 +64,8 @@ def _op_select_format(kernel_info):
 
     except Exception as e:
         raise TBEException(str(e))
+    finally:
+        pass
 
     return ret
 
@@ -111,9 +113,15 @@ def _check_supported(kernel_info):
         outputs_args = get_args(kernel_info['op_info'], 'outputs')
         attrs_args = get_args(kernel_info['op_info'], 'attrs')
         kernel_name = kernel_info['op_info']['kernel_name']
+        if op_name in ("resize_nearest_neighbor_v2_grad_d", "resize_bilinear_v2_grad"):
+            attrs_args.pop(-1)
         ret = op_func(*inputs_args, *outputs_args, *attrs_args, kernel_name=kernel_name)
+        if isinstance(ret, tuple) and len(ret) == 2:
+            ret = ret[0]
 
     except Exception as e:
         raise TBEException(str(e))
+    finally:
+        pass
 
     return ret

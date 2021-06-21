@@ -23,18 +23,17 @@
 #include <iosfwd>
 #include <vector>
 #include <fstream>
+#include <sstream>
 
 #include "include/api/model.h"
 #include "include/api/serialization.h"
 #include "include/api/context.h"
-#include "include/minddata/dataset/include/execute.h"
-#include "include/minddata/dataset/include/vision_ascend.h"
+#include "include/dataset/execute.h"
+#include "include/dataset/vision_ascend.h"
 #include "../inc/utils.h"
 #include "include/api/types.h"
 
 using mindspore::Context;
-using mindspore::GlobalContext;
-using mindspore::ModelContext;
 using mindspore::Serialization;
 using mindspore::Model;
 using mindspore::Status;
@@ -63,26 +62,27 @@ int main(int argc, char **argv) {
     return 1;
   }
 
-  GlobalContext::SetGlobalDeviceTarget(mindspore::kDeviceTypeAscend310);
-  GlobalContext::SetGlobalDeviceID(FLAGS_device_id);
-
-  auto graph = Serialization::LoadModel(FLAGS_mindir_path, ModelType::kMindIR);
-  auto model_context = std::make_shared<Context>();
+  auto context = std::make_shared<Context>();
+  auto ascend310 = std::make_shared<mindspore::Ascend310DeviceInfo>();
+  ascend310->SetDeviceID(FLAGS_device_id);
+  context->MutableDeviceInfo().push_back(ascend310);
+  mindspore::Graph graph;
+  Serialization::Load(FLAGS_mindir_path, ModelType::kMindIR, &graph);
 
   if (!FLAGS_precision_mode.empty()) {
-    ModelContext::SetPrecisionMode(model_context, FLAGS_precision_mode);
+    ascend310->SetPrecisionMode(FLAGS_precision_mode);
   }
   if (!FLAGS_op_select_impl_mode.empty()) {
-    ModelContext::SetOpSelectImplMode(model_context, FLAGS_op_select_impl_mode);
+    ascend310->SetOpSelectImplMode(FLAGS_op_select_impl_mode);
   }
   if (!FLAGS_aipp_path.empty()) {
-    ModelContext::SetInsertOpConfigPath(model_context, FLAGS_aipp_path);
+    ascend310->SetInsertOpConfigPath(FLAGS_aipp_path);
   }
 
-  Model model(GraphCell(graph), model_context);
-  Status ret = model.Build();
+  Model model;
+  Status ret = model.Build(GraphCell(graph), context);
   if (ret != kSuccess) {
-    std::cout << "EEEEEEEERROR Build failed." << std::endl;
+    std::cout << "ERROR Build failed." << std::endl;
     return 1;
   }
 
@@ -111,13 +111,10 @@ int main(int argc, char **argv) {
       std::cout << "preprocess " << all_files[i] << " failed." << std::endl;
       return 1;
     }
-    std::vector<float> input_shape = {608, 608};
 
     inputs.clear();
     inputs.emplace_back(model_inputs[0].Name(), model_inputs[0].DataType(), model_inputs[0].Shape(),
         img.Data().get(), img.DataSize());
-    inputs.emplace_back(model_inputs[1].Name(), model_inputs[1].DataType(), model_inputs[1].Shape(),
-        input_shape.data(), input_shape.size() * sizeof(float));
 
     gettimeofday(&start, NULL);
     ret = model.Predict(inputs, &outputs);
@@ -133,7 +130,7 @@ int main(int argc, char **argv) {
   }
   double average = 0.0;
   int infer_cnt = 0;
-  char tmpCh[256] = {0};
+
   for (auto iter = costTime_map.begin(); iter != costTime_map.end(); iter++) {
     double diff = 0.0;
     diff = iter->second - iter->first;
@@ -141,11 +138,12 @@ int main(int argc, char **argv) {
     infer_cnt++;
   }
   average = average/infer_cnt;
-  snprintf(tmpCh, sizeof(tmpCh), "NN inference cost average time: %4.3f ms of infer_count %d \n", average, infer_cnt);
+  std::stringstream timeCost;
+  timeCost << "NN inference cost average time: "<< average << " ms of infer_count " << infer_cnt << std::endl;
   std::cout << "NN inference cost average time: "<< average << "ms of infer_count " << infer_cnt << std::endl;
   std::string file_name = "./time_Result" + std::string("/test_perform_static.txt");
   std::ofstream file_stream(file_name.c_str(), std::ios::trunc);
-  file_stream << tmpCh;
+  file_stream << timeCost.str();
   file_stream.close();
   costTime_map.clear();
   return 0;

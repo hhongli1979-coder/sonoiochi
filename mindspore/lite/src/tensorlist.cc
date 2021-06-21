@@ -23,9 +23,8 @@
 #include "src/tensor.h"
 
 namespace mindspore::lite {
-
 TensorList::TensorList(std::vector<int> shape, std::vector<int> element_shape, Category category)
-    : Tensor(kObjectTypeTensorType, std::move(shape), schema::Format::Format_NHWC, category),
+    : Tensor(kObjectTypeTensorType, std::move(shape), mindspore::NHWC, category),
       element_shape_(std::move(element_shape)) {}
 
 TensorList::~TensorList() {
@@ -113,9 +112,9 @@ int TensorList::MallocTensorListData(TypeId dtype, const std::vector<std::vector
   return RET_OK;
 }
 
-int TensorList::MallocData(const mindspore::lite::Allocator *allocator) {
+int TensorList::MallocData(const AllocatorPtr allocator) {
   if (allocator != nullptr) {
-    allocator_ = const_cast<mindspore::lite::Allocator *>(allocator);
+    allocator_ = allocator;
   }
   // malloc data buf of each tensor in tensors_
   for (int i = 0; i < this->ElementsNum(); ++i) {
@@ -142,6 +141,9 @@ int TensorList::MallocData(const mindspore::lite::Allocator *allocator) {
 void TensorList::FreeData() {
   // free data buf of each tensor in tensors_
   for (auto tensor : tensors_) {
+    if (tensor == nullptr) {
+      continue;
+    }
     tensor->FreeData();
   }
 }
@@ -199,23 +201,15 @@ int TensorList::CheckTensorListParam() {
   return RET_OK;
 }
 
-int TensorList::set_root_tensor(Tensor *tensor) {
-  auto ret = Tensor::set_root_tensor(tensor);
-  if (ret != RET_OK) {
-    return ret;
-  }
-  if (this->data_type_ != kObjectTypeTensorType) {
-    return RET_OK;
+void TensorList::set_root_tensor(Tensor *tensor) {
+  Tensor::set_root_tensor(tensor);
+  if (this->data_type_ != kObjectTypeTensorType || tensor == nullptr) {
+    return;
   }
   auto root_tensorlist = reinterpret_cast<TensorList *>(this->root_tensor_);
-  if (root_tensorlist == nullptr) {
-    MS_LOG(ERROR) << "root_tensor of tensorlist should be a tensorlist";
-    return RET_INFER_INVALID;
-  }
   this->element_shape_ = root_tensorlist->element_shape_;
   this->max_elements_num_ = root_tensorlist->max_elements_num_;
   this->tensors_data_type_ = root_tensorlist->tensors_data_type_;
-  return RET_OK;
 }
 
 Tensor *TensorList::GetTensor(int index) {
@@ -282,7 +276,11 @@ STATUS TensorList::Decode(const int *data) {
     element_shape_.push_back(data[2 + j]);
   }
   int tensors_num = data[2 + data[1]];
-  tensors_.resize(tensors_num);
+  if (this->ElementsNum() != tensors_num) {
+    MS_LOG(WARNING) << "Input tensorlist data is invalid: shape size(" << this->ElementsNum() << ") != tensors_num("
+                    << tensors_num << ").";
+  }
+  tensors_.reserve(tensors_num);
   int tensor_index = 2 + data[1] + 1;
   for (int i = 0; i < tensors_num; i++) {
     int tensor_dims_size = data[tensor_index++];
@@ -290,15 +288,15 @@ STATUS TensorList::Decode(const int *data) {
     for (int j = 0; j < tensor_dims_size; j++) {
       shape[j] = data[tensor_index++];
     }
-    tensors_[i] = new (std::nothrow) Tensor(tensors_data_type_, shape);
-    if (tensors_[i] == nullptr) {
+    auto tensor = new (std::nothrow) Tensor(tensors_data_type_, shape);
+    if (tensor == nullptr) {
       MS_LOG(ERROR) << "new Tensor failed";
       return RET_NULL_PTR;
     }
+    tensors_.emplace_back(tensor);
   }
   return RET_OK;
 }
 
 bool TensorList::IsConst() const { return this->category_ == CONST_TENSOR || this->category_ == CONST_SCALAR; }
-
 }  // namespace mindspore::lite

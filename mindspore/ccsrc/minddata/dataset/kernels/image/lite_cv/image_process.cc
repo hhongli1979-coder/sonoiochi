@@ -16,40 +16,38 @@
 
 #include "minddata/dataset/kernels/image/lite_cv/image_process.h"
 
-#include <float.h>
-#include <limits.h>
-#include <string.h>
+#include <cfloat>
+#include <climits>
 #include <cmath>
+#include <cstring>
 #include <limits>
-#include <vector>
-#include <utility>
 #include <random>
+#include <utility>
+#include <vector>
 
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
 #endif
 
-#define R2GRAY 9798
-#define G2GRAY 19235
-#define B2GRAY 3735
-#define GRAYSHIFT 15
-#define GRAYSHIFT_DELTA (1 << (GRAYSHIFT - 1))
-#define U32TOU8CAST(value) ((uint8_t)std::min(value, (uint32_t)UCHAR_MAX))
-
-#define YSCALE 0x0101
-#define UTOB (-128)
-#define UTOG 25
-#define VTOR (-102)
-#define VTOG 52
-#define YTOG 18997
-#define YTOGB (-1160)
-#define BTOB (UTOB * 128 + YTOGB)
-#define BTOG (UTOG * 128 + VTOG * 128 + YTOGB)
-#define BTOR (VTOR * 128 + YTOGB)
-#define Equ(a, b) ((std::fabs((a) - (b)) < 1e-6))
-
 namespace mindspore {
 namespace dataset {
+constexpr uint32_t kR2Gray = 9798;
+constexpr uint32_t kG2Gray = 19235;
+constexpr uint32_t kB2Gray = 3735;
+constexpr int32_t kGrayShift = 15;
+constexpr int32_t kGrayShiftDelta = 1 << (kGrayShift - 1);
+constexpr int32_t kYScale = 0x0101;
+constexpr int32_t kU2B = -128;
+constexpr int32_t kU2G = 25;
+constexpr int32_t kV2R = -102;
+constexpr int32_t kV2G = 52;
+constexpr int32_t kY2G = 18997;
+constexpr int32_t kY2GB = -1160;
+constexpr int32_t kB2B = kU2B * 128 + kY2GB;
+constexpr int32_t kB2G = kU2G * 128 + kV2G * 128 + kY2GB;
+constexpr int32_t kB2R = kV2R * 128 + kY2GB;
+
+static bool Equal(const float &a, const float &b) { return std::fabs(a - b) < 1e-6; }
 
 static inline void InitBilinearWeight(int *data_ptr, int16_t *weight_ptr, double scale, int dst_length, int src_length,
                                       int a) {
@@ -240,7 +238,7 @@ static void ResizeBilinear1C(const unsigned char *src, int src_width, int src_he
   delete[] data_buf;
 }
 
-static inline uint8_t clip(float value, int min = 0, int max = 255) {
+static inline uint8_t clip(float value) {
   int int_val = roundf(value);
   return std::max<int32_t>(std::numeric_limits<uint8_t>::min(),
                            std::min<int32_t>(std::numeric_limits<uint8_t>::max(), int_val));
@@ -261,7 +259,6 @@ static bool Conv2DImplement(const LiteMat &src, const LiteMat &kernel, T2 *dst, 
 
   const T1 *pad_ptr = pad_mat;
   const float *kernel_ptr = kernel;
-  T2 *dst_ptr = dst;
 
   int pad_step = pad_mat.width_ * pad_mat.channel_;
   int dst_step = src.width_ * src.channel_;
@@ -277,9 +274,9 @@ static bool Conv2DImplement(const LiteMat &src, const LiteMat &kernel, T2 *dst, 
           }
         }
         if (dst_type == LDataType::UINT8) {
-          dst_ptr[(y - border_y) * dst_step + (x - border_x) * src.channel_] = clip(conv_sum);
+          dst[(y - border_y) * dst_step + (x - border_x) * src.channel_] = clip(conv_sum);
         } else {
-          dst_ptr[(y - border_y) * dst_step + (x - border_x) * src.channel_] = conv_sum;
+          dst[(y - border_y) * dst_step + (x - border_x) * src.channel_] = conv_sum;
         }
       }
     }
@@ -300,13 +297,13 @@ static bool Conv2DImplement(const LiteMat &src, const LiteMat &kernel, T2 *dst, 
           }
         }
         if (dst_type == LDataType::UINT8) {
-          dst_ptr[(y - border_y) * dst_step + (x - border_x) * src.channel_] = clip(conv_sum_b);
-          dst_ptr[(y - border_y) * dst_step + (x - border_x) * src.channel_ + 1] = clip(conv_sum_g);
-          dst_ptr[(y - border_y) * dst_step + (x - border_x) * src.channel_ + 2] = clip(conv_sum_r);
+          dst[(y - border_y) * dst_step + (x - border_x) * src.channel_] = clip(conv_sum_b);
+          dst[(y - border_y) * dst_step + (x - border_x) * src.channel_ + 1] = clip(conv_sum_g);
+          dst[(y - border_y) * dst_step + (x - border_x) * src.channel_ + 2] = clip(conv_sum_r);
         } else {
-          dst_ptr[(y - border_y) * dst_step + (x - border_x) * src.channel_] = conv_sum_b;
-          dst_ptr[(y - border_y) * dst_step + (x - border_x) * src.channel_ + 1] = conv_sum_g;
-          dst_ptr[(y - border_y) * dst_step + (x - border_x) * src.channel_ + 2] = conv_sum_r;
+          dst[(y - border_y) * dst_step + (x - border_x) * src.channel_] = conv_sum_b;
+          dst[(y - border_y) * dst_step + (x - border_x) * src.channel_ + 1] = conv_sum_g;
+          dst[(y - border_y) * dst_step + (x - border_x) * src.channel_ + 2] = conv_sum_r;
         }
       }
     }
@@ -468,18 +465,18 @@ static bool ConvertYUV420SPToBGR(const uint8_t *data, LDataType data_type, bool 
           u = uv_buf[0];
           v = uv_buf[1];
         }
-        uint32_t tmp_y = (uint32_t)(y_buf[0] * YSCALE * YTOG) >> 16;
+        uint32_t tmp_y = (uint32_t)(y_buf[0] * kYScale * kY2G) >> 16;
         // b
-        bgr_buf[0] = std::clamp((int32_t)(-(u * UTOB) + tmp_y + BTOB) >> 6, 0, 255);
+        bgr_buf[0] = std::clamp((int32_t)(-(u * kU2B) + tmp_y + kB2B) >> 6, 0, 255);
         // g
-        bgr_buf[1] = std::clamp((int32_t)(-(u * UTOG + v * VTOG) + tmp_y + BTOG) >> 6, 0, 255);
+        bgr_buf[1] = std::clamp((int32_t)(-(u * kU2G + v * kV2G) + tmp_y + kB2G) >> 6, 0, 255);
         // r
-        bgr_buf[2] = std::clamp((int32_t)(-(v * VTOR) + tmp_y + BTOR) >> 6, 0, 255);
+        bgr_buf[2] = std::clamp((int32_t)(-(v * kV2R) + tmp_y + kB2R) >> 6, 0, 255);
 
-        tmp_y = (uint32_t)(y_buf[1] * YSCALE * YTOG) >> 16;
-        bgr_buf[3] = std::clamp((int32_t)(-(u * UTOB) + tmp_y + BTOB) >> 6, 0, 255);
-        bgr_buf[4] = std::clamp((int32_t)(-(u * UTOG + v * VTOG) + tmp_y + BTOG) >> 6, 0, 255);
-        bgr_buf[5] = std::clamp((int32_t)(-(v * VTOR) + tmp_y + BTOR) >> 6, 0, 255);
+        tmp_y = (uint32_t)(y_buf[1] * kYScale * kY2G) >> 16;
+        bgr_buf[3] = std::clamp((int32_t)(-(u * kU2B) + tmp_y + kB2B) >> 6, 0, 255);
+        bgr_buf[4] = std::clamp((int32_t)(-(u * kU2G + v * kV2G) + tmp_y + kB2G) >> 6, 0, 255);
+        bgr_buf[5] = std::clamp((int32_t)(-(v * kV2R) + tmp_y + kB2R) >> 6, 0, 255);
 
         y_buf += 2;
         uv_buf += 2;
@@ -495,10 +492,10 @@ static bool ConvertYUV420SPToBGR(const uint8_t *data, LDataType data_type, bool 
           u = uv_buf[0];
           v = uv_buf[1];
         }
-        uint32_t tmp_y = (uint32_t)(y_buf[0] * YSCALE * YTOG) >> 16;
-        bgr_buf[0] = std::clamp((int32_t)(-(u * UTOB) + tmp_y + BTOB) >> 6, 0, 255);
-        bgr_buf[1] = std::clamp((int32_t)(-(u * UTOG + v * VTOG) + tmp_y + BTOG) >> 6, 0, 255);
-        bgr_buf[2] = std::clamp((int32_t)(-(v * VTOR) + tmp_y + BTOR) >> 6, 0, 255);
+        uint32_t tmp_y = (uint32_t)(y_buf[0] * kYScale * kY2G) >> 16;
+        bgr_buf[0] = std::clamp((int32_t)(-(u * kU2B) + tmp_y + kB2B) >> 6, 0, 255);
+        bgr_buf[1] = std::clamp((int32_t)(-(u * kU2G + v * kV2G) + tmp_y + kB2G) >> 6, 0, 255);
+        bgr_buf[2] = std::clamp((int32_t)(-(v * kV2R) + tmp_y + kB2R) >> 6, 0, 255);
       }
 
       bgr_ptr += bgr_stride;
@@ -511,79 +508,6 @@ static bool ConvertYUV420SPToBGR(const uint8_t *data, LDataType data_type, bool 
   return true;
 }
 
-#ifdef ENABLE_NEON
-static uint8x8_t RGBToGray(const uint16x8_t &r_value, const uint16x8_t &g_value, const uint16x8_t &b_value,
-                           const uint16x4_t &r2y_value, const uint16x4_t &g2y_value, const uint16x4_t &b2y_value) {
-  uint32x4_t dst0_value = vmull_u16(vget_low_u16(g_value), g2y_value);
-  uint32x4_t dst1_value = vmull_u16(vget_high_u16(g_value), g2y_value);
-
-  dst0_value = vmlal_u16(dst0_value, vget_low_u16(r_value), r2y_value);
-  dst1_value = vmlal_u16(dst1_value, vget_high_u16(r_value), r2y_value);
-
-  dst0_value = vmlal_u16(dst0_value, vget_low_u16(b_value), b2y_value);
-  dst1_value = vmlal_u16(dst1_value, vget_high_u16(b_value), b2y_value);
-
-  uint8x8_t v_gray = vqmovn_u16(vcombine_u16(vrshrn_n_u32(dst0_value, GRAYSHIFT), vrshrn_n_u32(dst1_value, GRAYSHIFT)));
-
-  return v_gray;
-}
-
-static bool ConvertRGBAToGRAY_Neon(const uint8_t *srcBase, uint8_t *dstBase, int w, int h) {
-  const uint32_t r_to_gray = R2GRAY;
-  const uint32_t g_to_gray = G2GRAY;
-  const uint32_t b_to_gray = B2GRAY;
-
-  uint16x4_t r2y_value = vdup_n_u16(R2GRAY);
-  uint16x4_t g2y_value = vdup_n_u16(G2GRAY);
-  uint16x4_t b2y_value = vdup_n_u16(B2GRAY);
-
-  size_t w16b = w >= 15 ? w - 15 : 0;
-  size_t w8b = w >= 7 ? w - 7 : 0;
-
-  for (size_t i = 0; i < h; ++i) {
-    const uint8_t *src_ptr = srcBase + w * i * 4;
-    uint8_t *dst_ptr = dstBase + w * i * 4;
-    size_t src_j = 0u;
-    size_t dst_j = 0u;
-
-    for (; dst_j < w16b; src_j += 64, dst_j += 16) {
-      uint8x16x4_t src_value0 = vld4q_u8(src_ptr + src_j);
-
-      // 0
-      uint16x8_t r_value = vmovl_u8(vget_low_u8(src_value0.val[0]));
-      uint16x8_t g_value = vmovl_u8(vget_low_u8(src_value0.val[1]));
-      uint16x8_t b_value = vmovl_u8(vget_low_u8(src_value0.val[2]));
-      uint8x8_t gray_value0 = RGBToGray(r_value, g_value, b_value, r2y_value, g2y_value, b2y_value);
-
-      r_value = vmovl_u8(vget_high_u8(src_value0.val[0]));
-      g_value = vmovl_u8(vget_high_u8(src_value0.val[1]));
-      b_value = vmovl_u8(vget_high_u8(src_value0.val[2]));
-      uint8x8_t gray_value1 = RGBToGray(r_value, g_value, b_value, r2y_value, g2y_value, b2y_value);
-
-      vst1q_u8(dst_ptr + dst_j, vcombine_u8(gray_value0, gray_value1));
-    }
-
-    if (dst_j < w8b) {
-      uint8x8x4_t v_src = vld4_u8(src_ptr + src_j);
-      uint16x8_t r_value = vmovl_u8(v_src.val[0]);
-      uint16x8_t g_value = vmovl_u8(v_src.val[1]);
-      uint16x8_t b_value = vmovl_u8(v_src.val[2]);
-      uint8x8_t gray_value = RGBToGray(r_value, g_value, b_value, r2y_value, g2y_value, b2y_value);
-
-      vst1_u8(dst_ptr + dst_j, gray_value);
-      src_j += 32;
-      dst_j += 8;
-    }
-
-    for (; dst_j < w; src_j += 4, dst_j++) {
-      uint32_t val = src_ptr[src_j] * r_to_gray + src_ptr[src_j + 1] * g_to_gray + src_ptr[src_j + 2] * b_to_gray;
-      dst_ptr[dst_j] = U32TOU8CAST((val + GRAYSHIFT_DELTA) >> GRAYSHIFT);
-    }
-  }
-  return true;
-}
-#endif
-
 static bool ConvertRGBAToGRAY(const unsigned char *data, LDataType data_type, int w, int h, LiteMat &mat) {
   if (data_type == LDataType::UINT8) {
     mat.Init(w, h, 1, LDataType::UINT8);
@@ -592,17 +516,13 @@ static bool ConvertRGBAToGRAY(const unsigned char *data, LDataType data_type, in
     }
     unsigned char *ptr = mat;
     const unsigned char *data_ptr = data;
-#ifdef ENABLE_NEON
-    ConvertRGBAToGRAY_Neon(data_ptr, ptr, w, h);
-#else
     for (int y = 0; y < h; y++) {
       for (int x = 0; x < w; x++) {
-        *ptr = (data_ptr[2] * B2GRAY + data_ptr[1] * G2GRAY + data_ptr[0] * R2GRAY + GRAYSHIFT_DELTA) >> GRAYSHIFT;
+        *ptr = (data_ptr[2] * kB2Gray + data_ptr[1] * kG2Gray + data_ptr[0] * kR2Gray + kGrayShiftDelta) >> kGrayShift;
         ptr++;
         data_ptr += 4;
       }
     }
-#endif
   } else {
     return false;
   }
@@ -743,7 +663,7 @@ bool Crop(const LiteMat &src, LiteMat &dst, int x, int y, int w, int h) {
 
 static bool CheckZero(const std::vector<float> &vs) {
   for (int i = 0; i < vs.size(); i++) {
-    if (Equ(vs[i], 0.0f)) {
+    if (Equal(vs[i], 0.0f)) {
       return true;
     }
   }
@@ -825,7 +745,7 @@ bool SubStractMeanNormalize(const LiteMat &src, LiteMat &dst, const std::vector<
         uint32_t src_start = (h * src.width_ + w) * src.channel_;
         for (int c = 0; c < src.channel_; c++) {
           uint32_t index = src_start + c;
-          dst_start_p[index] = (src_start_p[index] - mean[c]) / std[c];
+          dst_start_p[index] = (src_start_p[index] / std[c]) - mean[c];
         }
       }
     }
@@ -882,6 +802,7 @@ static int PadFromPos(int p, int len, PaddBorderType pad_type) {
   if (pad_type == PaddBorderType::PADD_BORDER_REPLICATE) {
     return p < 0 ? 0 : len - 1;
   } else {
+    // calculate the position of pixel in reflect mode like edcb|abcdef|edcb
     return p < 0 ? -p : 2 * len - p - 2;
   }
 }
@@ -1291,6 +1212,9 @@ bool TransposeImpl(const LiteMat &src, LiteMat &dst) {
 }
 
 bool Transpose(const LiteMat &src, LiteMat &dst) {
+  if (src.IsEmpty()) {
+    return false;
+  }
   if (src.data_type_ == LDataType::DOUBLE) {
     return TransposeImpl<double>(src, dst);
   } else if (src.data_type_ == LDataType::FLOAT32) {
@@ -1412,21 +1336,21 @@ void CalculationMatrix(int n, int m, std::vector<double> &W, LiteMat &A, LiteMat
   }
 
   for (int i = 0; i < n - 1; i++) {
-    int j = i;
-    for (int k = i + 1; k < n; k++) {
-      if (W[j] < W[k]) {
-        j = k;
+    int mid = i;
+    for (int j = i + 1; j < n; j++) {
+      if (W[mid] < W[j]) {
+        mid = j;
       }
     }
 
-    if (i != j) {
-      std::swap(W[i], W[j]);
-      for (int k = 0; k < m; k++) {
-        std::swap(A.ptr<T>(i)[k], A.ptr<T>(j)[k]);
+    if (i != mid) {
+      std::swap(W[i], W[mid]);
+      for (int j = 0; j < m; j++) {
+        std::swap(A.ptr<T>(i)[j], A.ptr<T>(mid)[j]);
       }
 
-      for (int k = 0; k < n; k++) {
-        std::swap(V.ptr<T>(i)[k], V.ptr<T>(j)[k]);
+      for (int j = 0; j < n; j++) {
+        std::swap(V.ptr<T>(i)[j], V.ptr<T>(mid)[j]);
       }
     }
   }
@@ -1451,8 +1375,8 @@ void JacobiSVD(LiteMat &A, LiteMat &_W, LiteMat &V) {
   std::uniform_int_distribution<unsigned int> dis(0, 4294967294);
 
   for (int i = 0; i < urows; i++) {
-    double sd = i < n ? W[i] : 0;
-    for (int ii = 0; ii < 100 && sd <= min_val; ii++) {
+    double mid = i < n ? W[i] : 0;
+    for (int ii = 0; ii < 100 && mid <= min_val; ii++) {
       const T val0 = (T)(1. / m);
       for (int k = 0; k < m; k++) {
         unsigned int rng = dis(gen);
@@ -1460,15 +1384,15 @@ void JacobiSVD(LiteMat &A, LiteMat &_W, LiteMat &V) {
         A.ptr<T>(i)[k] = val;
       }
 
-      for (int iter = 0; iter < 2; iter++) {
+      for (int inner = 0; inner < 2; inner++) {
         for (int j = 0; j < i; j++) {
-          sd = 0;
+          mid = 0;
           for (int k = 0; k < m; k++) {
-            sd += A.ptr<T>(i)[k] * A.ptr<T>(j)[k];
+            mid += A.ptr<T>(i)[k] * A.ptr<T>(j)[k];
           }
           T asum = 0;
           for (int k = 0; k < m; k++) {
-            T t = (T)(A.ptr<T>(i)[k] - sd * A.ptr<T>(j)[k]);
+            T t = (T)(A.ptr<T>(i)[k] - mid * A.ptr<T>(j)[k]);
             A.ptr<T>(i)[k] = t;
             asum += std::abs(t);
           }
@@ -1480,15 +1404,15 @@ void JacobiSVD(LiteMat &A, LiteMat &_W, LiteMat &V) {
         }
       }
 
-      sd = 0;
+      mid = 0;
       for (int k = 0; k < m; k++) {
         T t = A.ptr<T>(i)[k];
-        sd += static_cast<double>(t * t);
+        mid += static_cast<double>(t * t);
       }
-      sd = std::sqrt(sd);
+      mid = std::sqrt(mid);
     }
 
-    T s = (T)(sd > min_val ? 1 / sd : 0.);
+    T s = (T)(mid > min_val ? 1 / mid : 0.);
     for (int k = 0; k < m; k++) {
       A.ptr<T>(i)[k] *= s;
     }
@@ -1560,6 +1484,9 @@ bool GetPerspectiveTransformImpl(const LiteMat &src1, const LiteMat &src2, LiteM
 }
 
 bool GetPerspectiveTransform(std::vector<Point> src_point, std::vector<Point> dst_point, LiteMat &M) {
+  if (src_point.size() != 4 || dst_point.size() != 4) {
+    return false;
+  }
   double m[8][8];
   double n[8];
   LiteMat src1(8, 8, m, LDataType(LDataType::DOUBLE));
@@ -1578,17 +1505,15 @@ bool GetPerspectiveTransform(std::vector<Point> src_point, std::vector<Point> ds
     n[i + 4] = dst_point[i].y;
   }
 
-  double x[9] = {0};
-  LiteMat dst(1, 8, x, LDataType(LDataType::DOUBLE));
+  M.Init(3, 3, LDataType(LDataType::DOUBLE));
+  LiteMat dst(1, 8, M.data_ptr_, LDataType(LDataType::DOUBLE));
 
   GetPerspectiveTransformImpl(src1, src2, dst);
   dst.ptr<double>(8)[0] = 1;
-  M.Init(3, 3, dst.data_ptr_, dst.data_type_);
-
   return true;
 }
 
-bool GetAffineTransformImpl(LiteMat src, LiteMat dst) {
+bool GetAffineTransformImpl(LiteMat &src, LiteMat &dst) {
   int m = src.height_;
   int n = dst.width_;
   for (int i = 0; i < m; i++) {
@@ -1600,6 +1525,8 @@ bool GetAffineTransformImpl(LiteMat src, LiteMat dst) {
     }
 
     if (std::abs(src.ptr<double>(k)[i]) < DBL_EPSILON * 100) {
+      double x[6] = {0};
+      dst.Init(1, 6, x, LDataType(LDataType::DOUBLE));
       return false;
     }
     if (k != i) {
@@ -1614,7 +1541,7 @@ bool GetAffineTransformImpl(LiteMat src, LiteMat dst) {
       }
     }
 
-    double d = -1 / src.ptr<double>(i)[i];
+    const double d = -1 / src.ptr<double>(i)[i];
     for (int j = i + 1; j < m; j++) {
       double alpha = src.ptr<double>(j)[i] * d;
       for (k = i + 1; k < m; k++) {
@@ -1645,6 +1572,9 @@ bool GetAffineTransformImpl(LiteMat src, LiteMat dst) {
 }
 
 bool GetAffineTransform(std::vector<Point> src_point, std::vector<Point> dst_point, LiteMat &M) {
+  if (src_point.size() != 3 || dst_point.size() != 3) {
+    return false;
+  }
   double m[6 * 6];
   double n[6];
   LiteMat src1(6, 6, m, LDataType(LDataType::DOUBLE));
@@ -1663,7 +1593,7 @@ bool GetAffineTransform(std::vector<Point> src_point, std::vector<Point> dst_poi
   }
 
   GetAffineTransformImpl(src1, src2);
-  M.Init(3, 2, LDataType(LDataType::DOUBLE));
+  M.Init(3, 2, 1, LDataType(LDataType::DOUBLE));
   for (int i = 0; i < M.height_; i++) {
     for (int j = 0; j < M.width_; j++) {
       M.ptr<double>(i)[j] = src2.ptr<double>(i * M.width_ + j)[0];
@@ -1674,14 +1604,23 @@ bool GetAffineTransform(std::vector<Point> src_point, std::vector<Point> dst_poi
 
 bool ConvertRgbToGray(const LiteMat &src, LDataType data_type, int w, int h, LiteMat &mat) {
   if (data_type == LDataType::UINT8) {
+    if (src.IsEmpty()) {
+      return false;
+    }
     if (mat.IsEmpty()) {
       mat.Init(w, h, 1, LDataType::UINT8);
+    }
+    if (mat.channel_ != 1) {
+      return false;
+    }
+    if ((src.width_ != w) || (src.height_ != h)) {
+      return false;
     }
     unsigned char *ptr = mat;
     const unsigned char *data_ptr = src;
     for (int y = 0; y < h; y++) {
       for (int x = 0; x < w; x++) {
-        *ptr = (data_ptr[2] * B2GRAY + data_ptr[1] * G2GRAY + data_ptr[0] * R2GRAY + GRAYSHIFT_DELTA) >> GRAYSHIFT;
+        *ptr = (data_ptr[2] * kB2Gray + data_ptr[1] * kG2Gray + data_ptr[0] * kR2Gray + kGrayShiftDelta) >> kGrayShift;
         ptr++;
         data_ptr += 3;
       }
@@ -1689,6 +1628,300 @@ bool ConvertRgbToGray(const LiteMat &src, LDataType data_type, int w, int h, Lit
   } else {
     return false;
   }
+  return true;
+}
+
+void UpdateOrientationAfineMat(const LiteMat &src, int *rotationDstWidth, int *rotationDstHeight, float (*varM)[2][3],
+                               int img_orientation) {
+  int srcOrientation = img_orientation;
+  if (IM_TOOL_EXIF_ORIENTATION_0_DEG_MIRROR == srcOrientation) {
+    (*varM)[0][0] *= -1;
+    (*varM)[0][2] += *rotationDstWidth - 1;
+  } else if ((IM_TOOL_EXIF_ORIENTATION_180_DEG == srcOrientation) ||
+             (IM_TOOL_EXIF_ORIENTATION_180_DEG_MIRROR == srcOrientation)) {
+    // 0, 1, 2 is the matrix index of varM
+    (*varM)[0][0] = -1;
+    (*varM)[0][1] = 0;
+    (*varM)[0][2] = *rotationDstWidth - 1;
+    (*varM)[1][0] = 0;
+    (*varM)[1][1] = -1;
+    (*varM)[1][2] = *rotationDstHeight - 1;
+    if (IM_TOOL_EXIF_ORIENTATION_180_DEG_MIRROR == srcOrientation) {
+      /* with (*varM)irror */
+      (*varM)[0][0] *= -1;
+      (*varM)[0][2] -= *rotationDstWidth - 1;
+    }
+  } else if ((IM_TOOL_EXIF_ORIENTATION_90_DEG_MIRROR == srcOrientation) ||
+             (IM_TOOL_EXIF_ORIENTATION_90_DEG == srcOrientation)) {
+    /* 90 Deg rotation */
+    *rotationDstWidth = src.height_;
+    *rotationDstHeight = src.width_;
+    (*varM)[0][0] = 0;
+    (*varM)[0][1] = -1;
+    (*varM)[0][2] = *rotationDstWidth - 1;
+    (*varM)[1][0] = 1;
+    (*varM)[1][1] = 0;
+    (*varM)[1][2] = 0;
+    if (IM_TOOL_EXIF_ORIENTATION_90_DEG_MIRROR == srcOrientation) {
+      /* with Mirror */
+      (*varM)[0][1] *= -1;
+      (*varM)[0][2] -= *rotationDstWidth - 1;
+    }
+  } else if ((IM_TOOL_EXIF_ORIENTATION_270_DEG_MIRROR == srcOrientation) ||
+             (IM_TOOL_EXIF_ORIENTATION_270_DEG == srcOrientation)) {
+    /* 270 Deg rotation */
+    *rotationDstWidth = src.height_;
+    *rotationDstHeight = src.width_;
+    (*varM)[0][0] = 0;
+    (*varM)[0][1] = 1;
+    (*varM)[0][2] = 0;
+    (*varM)[1][0] = -1;
+    (*varM)[1][1] = 0;
+    (*varM)[1][2] = *rotationDstHeight - 1;
+    if (IM_TOOL_EXIF_ORIENTATION_270_DEG_MIRROR == srcOrientation) {
+      /* with Mirror */
+      (*varM)[0][1] *= -1;
+      (*varM)[0][2] += *rotationDstWidth - 1;
+    }
+  }
+}
+
+void ImageToolsConvertImage(const LiteMat &src, const LiteMat &dst, imageToolsImage_t *imageIn,
+                            imageToolsImage_t *imageOut) {
+  imageIn->image_buff = src.data_ptr_;
+  imageIn->h = src.height_;
+  imageIn->w = src.width_;
+  imageIn->stride = src.width_;
+  imageIn->dataType = IM_TOOL_DATA_TYPE_UINT8;
+
+  imageOut->image_buff = dst.data_ptr_;
+  imageOut->h = dst.height_;
+  imageOut->w = dst.width_;
+  imageOut->stride = dst.width_;
+  imageOut->dataType = IM_TOOL_DATA_TYPE_FLOAT;
+}
+
+void InvAffine2x3(float M[2][3], float invM[][3]) {
+  float inv_det = M[0][0] * M[1][1] - M[1][0] * M[0][1];
+  invM[1][1] = M[0][0] / inv_det;
+  invM[0][1] = -M[0][1] / inv_det;
+  invM[1][0] = -M[1][0] / inv_det;
+  invM[0][0] = M[1][1] / inv_det;
+  invM[0][2] = (M[0][1] * M[1][2] - M[1][1] * M[0][2]) / inv_det;
+  invM[1][2] = -(M[0][0] * M[1][2] - M[1][0] * M[0][2]) / inv_det;
+}
+
+static float *CalDst(float *dst, float v1, float v2, float v3) {
+  *dst++ = v1;
+  *dst++ = v2;
+  *dst++ = v3;
+  return dst;
+}
+
+static void ImageWarpAffineHWCFloat(imageToolsImage_t image, imageToolsImage_t warped_image, float invM[2][3]) {
+  // 3 is r, g, b
+  warped_image.stride *= 3;
+  image.stride *= 3;
+
+  float *warped_image_buff = reinterpret_cast<float *>(warped_image.image_buff);
+
+  float *image_buff = reinterpret_cast<float *>(image.image_buff);
+  for (int y0 = 0; y0 < warped_image.h; y0++) {
+    // Init pointers to start of rows
+    float *dst = warped_image_buff + y0 * warped_image.stride;
+
+    for (int x0 = 0; x0 < warped_image.w; x0++) {
+      // number 0, 1, 2 is the index of MATRIX 'invM'
+      float fPosx = (static_cast<float>(x0) * invM[0][0]) + (static_cast<float>(y0) * invM[0][1]) + invM[0][2];
+      float fPosy = (static_cast<float>(x0) * invM[1][0]) + (static_cast<float>(y0) * invM[1][1]) + invM[1][2];
+      int iPosy = static_cast<int>(fPosy + 2) - 2;  // for floor like result until -2.
+      int iPosx = static_cast<int>(fPosx + 2) - 2;  // for floor like result until -2.
+      if ((iPosx < -1) || (iPosx >= image.w) || (iPosy < -1) || (iPosy >= image.h)) {
+        dst = CalDst(dst, 0.0f, 0.0f, 0.0f);
+        continue;
+      }
+      float fRsiduy = fPosy - iPosy;
+      float fRsidux = fPosx - iPosx;
+      float fOut0 = 0;
+      float fOut1 = 0;
+      float fOut2 = 0;
+      float *fTopeLeft = image_buff + iPosy * image.stride + iPosx * 3;
+      float fCoeff = 1 - fRsidux - fRsiduy + fRsidux * fRsiduy;
+      if ((iPosx >= 0) && (iPosy >= 0)) {
+        // number 0, 1, 2 is the index of MATRIX 'fTopeLeft'
+        fOut0 += fCoeff * fTopeLeft[0];
+        fOut1 += fCoeff * fTopeLeft[1];
+        fOut2 += fCoeff * fTopeLeft[2];
+      }
+      float fSum = fCoeff;
+      fCoeff = fRsiduy - fRsidux * fRsiduy;
+      if ((iPosx >= 0) && (iPosy < image.h - 1)) {
+        // Image channel G and B could be accessed by adding number of 1, 2
+        fOut0 += fCoeff * fTopeLeft[image.stride];
+        fOut1 += fCoeff * fTopeLeft[image.stride + 1];
+        fOut2 += fCoeff * fTopeLeft[image.stride + 2];
+      }
+      fSum += fCoeff;
+      fCoeff = fRsidux - fRsidux * fRsiduy;
+      if ((iPosx < image.w - 1) && (iPosy >= 0)) {
+        // Image channel G and B could be accessed by adding number of 1, 2
+        fOut0 += fCoeff * fTopeLeft[3];
+        fOut1 += fCoeff * fTopeLeft[3 + 1];
+        fOut2 += fCoeff * fTopeLeft[3 + 2];
+      }
+      fSum += fCoeff;
+      if ((iPosx < image.w - 1) && (iPosy < image.h - 1)) {
+        // Image channel G and B could be accessed by adding number of 1, 2
+        fOut0 += (1 - fSum) * fTopeLeft[image.stride + 3];
+        fOut1 += (1 - fSum) * fTopeLeft[image.stride + 3 + 1];
+        fOut2 += (1 - fSum) * fTopeLeft[image.stride + 3 + 2];
+      }
+      dst = CalDst(dst, fOut0, fOut1, fOut2);
+    }
+  }
+}
+
+static void ImageWarpAffineHWCUint8(imageToolsImage_t image, imageToolsImage_t warped_image, float invM[2][3]) {
+  // 3 is r, g, b
+  warped_image.stride *= 3;
+  image.stride *= 3;
+  float *warped_image_buff = reinterpret_cast<float *>(warped_image.image_buff);
+
+  uint8_t *image_buff = reinterpret_cast<uint8_t *>(image.image_buff);
+  for (int y0 = 0; y0 < warped_image.h; y0++) {
+    // Init pointers to start of rows
+    float *dst = warped_image_buff + y0 * warped_image.stride;
+
+    for (int x0 = 0; x0 < warped_image.w; x0++) {
+      float fPosx = (static_cast<float>(x0) * invM[0][0]) + (static_cast<float>(y0) * invM[0][1]) + invM[0][2];
+      float fPosy = (static_cast<float>(x0) * invM[1][0]) + (static_cast<float>(y0) * invM[1][1]) + invM[1][2];
+
+      int iPosy = static_cast<int>(fPosy + 2) - 2;  // for floor like result until -2.
+      int iPosx = static_cast<int>(fPosx + 2) - 2;  // for floor like result until -2.
+      if ((iPosx < -1) || (iPosx >= image.w) || (iPosy < -1) || (iPosy >= image.h)) {
+        dst = CalDst(dst, 0.0f, 0.0f, 0.0f);
+        continue;
+      }
+      float fRsiduy = fPosy - iPosy;
+      float fRsidux = fPosx - iPosx;
+      float fOut0 = 0;
+      float fOut1 = 0;
+      float fOut2 = 0;
+      uint8_t *uiTopeLeft = image_buff + iPosy * image.stride + iPosx * 3;
+      float fCoeff = 1 - fRsidux - fRsiduy + fRsidux * fRsiduy;
+      if ((iPosx >= 0) && (iPosy >= 0)) {
+        // number 0, 1, 2 is the index of MATRIX round.
+        fOut0 += fCoeff * static_cast<float>(uiTopeLeft[0]);
+        fOut1 += fCoeff * static_cast<float>(uiTopeLeft[1]);
+        fOut2 += fCoeff * static_cast<float>(uiTopeLeft[2]);
+      }
+      float fSum = fCoeff;
+      fCoeff = fRsiduy - fRsidux * fRsiduy;
+      if ((iPosx >= 0) && (iPosy < image.h - 1)) {
+        fOut0 += fCoeff * static_cast<float>(uiTopeLeft[image.stride]);
+        fOut1 += fCoeff * static_cast<float>(uiTopeLeft[image.stride + 1]);
+        fOut2 += fCoeff * static_cast<float>(uiTopeLeft[image.stride + 2]);
+      }
+      fSum += fCoeff;
+      fCoeff = fRsidux - fRsidux * fRsiduy;
+      if ((iPosx < image.w - 1) && (iPosy >= 0)) {
+        fOut0 += fCoeff * static_cast<float>(uiTopeLeft[3]);
+        fOut1 += fCoeff * static_cast<float>(uiTopeLeft[3 + 1]);
+        fOut2 += fCoeff * static_cast<float>(uiTopeLeft[3 + 2]);
+      }
+      fSum += fCoeff;
+      if ((iPosx < image.w - 1) && (iPosy < image.h - 1)) {
+        fOut0 += (1 - fSum) * static_cast<float>(uiTopeLeft[image.stride + 3]);
+        fOut1 += (1 - fSum) * static_cast<float>(uiTopeLeft[image.stride + 3 + 1]);
+        fOut2 += (1 - fSum) * static_cast<float>(uiTopeLeft[image.stride + 3 + 2]);
+      }
+      dst = CalDst(dst, fOut0, fOut1, fOut2);
+    }
+  }
+}
+
+int ImageWarpAffineHWC(imageToolsImage_t image, imageToolsImage_t warped_image, float M[2][3], bool bIsMInv) {
+  if ((IM_TOOL_DATA_TYPE_FLOAT != warped_image.dataType) ||
+      ((IM_TOOL_DATA_TYPE_FLOAT != image.dataType) && (IM_TOOL_DATA_TYPE_UINT8 != image.dataType))) {
+    return IM_TOOL_RETURN_STATUS_INVALID_INPUT;
+  }
+  float invM[2][3];
+  if (bIsMInv) {
+    for (int iy = 0; iy < 2; iy++) {
+      for (int ix = 0; ix < 3; ix++) {
+        invM[iy][ix] = M[iy][ix];
+      }
+    }
+  } else {
+    InvAffine2x3(M, invM);
+  }
+
+  if (IM_TOOL_DATA_TYPE_FLOAT == image.dataType) {
+    ImageWarpAffineHWCFloat(image, warped_image, invM);
+  } else {
+    ImageWarpAffineHWCUint8(image, warped_image, invM);
+  }
+  return IM_TOOL_RETURN_STATUS_SUCCESS;
+}
+
+bool ResizePreserveARWithFiller(LiteMat &src, LiteMat &dst, int h, int w, float (*ratioShiftWShiftH)[3],
+                                float (*invM)[2][3], int img_orientation) {
+  if (src.IsEmpty() || src.channel_ != 3 || h <= 0 || w <= 0 || h > 10000 || w > 10000) {
+    return false;
+  }
+  if (ratioShiftWShiftH == nullptr || invM == nullptr) {
+    return false;
+  }
+  if (dst.IsEmpty()) {
+    dst.Init(w, h, src.channel_, LDataType::FLOAT32);
+  }
+
+  float varM[2][3] = {{1.0, 0, 0}, {0, 1.0, 0}};
+  const float divisor = 2.0;
+  int rotationDstWidth = src.width_;
+  int rotationDstHeight = src.height_;
+  if (img_orientation > IM_TOOL_EXIF_ORIENTATION_0_DEG) {
+    UpdateOrientationAfineMat(src, &rotationDstWidth, &rotationDstHeight, &varM, img_orientation);
+  }
+
+  /* Resize after orientation fix */
+  float srcAR = static_cast<float>(rotationDstWidth) / static_cast<float>(rotationDstHeight);
+  float dstAR = static_cast<float>(dst.width_) / static_cast<float>(dst.height_);
+  auto dstActiveWidth = static_cast<float>(dst.width_);
+  auto dstActiveHeight = static_cast<float>(dst.height_);
+  float ratio, shiftW, shiftH;
+  if (srcAR < dstAR) {
+    ratio = static_cast<float>(dst.height_) / static_cast<float>(rotationDstHeight);
+    dstActiveWidth = static_cast<float>(rotationDstWidth) * ratio;
+  } else {
+    ratio = static_cast<float>(dst.width_) / static_cast<float>(rotationDstWidth);
+    dstActiveHeight = static_cast<float>(rotationDstHeight) * ratio;
+  }
+  shiftW = (static_cast<float>(dst.width_) - dstActiveWidth) / divisor;
+  shiftH = (static_cast<float>(dst.height_) - dstActiveHeight) / divisor;
+  for (auto &iy : varM) {
+    for (float &ix : iy) {
+      // cppcheck-suppress useStlAlgorithm
+      ix *= ratio;
+    }
+  }
+
+  varM[0][2] += shiftW;
+  varM[1][2] += shiftH;
+  /* Resize and shift by affine transform  */
+  imageToolsImage_t imageIn, imageOut;
+  ImageToolsConvertImage(src, dst, &imageIn, &imageOut);
+  InvAffine2x3(varM, *invM);
+  int retVal = ImageWarpAffineHWC(imageIn, imageOut, *invM, true);
+  if (retVal != 0) {
+    return false;
+  }
+
+  // 0, 1, 2 is the index of corresponding elem in ratioShiftWShiftH
+  (*ratioShiftWShiftH)[0] = ratio;
+  (*ratioShiftWShiftH)[1] = shiftW;
+  (*ratioShiftWShiftH)[2] = shiftH;
+
   return true;
 }
 

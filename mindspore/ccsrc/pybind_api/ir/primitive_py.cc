@@ -18,6 +18,7 @@
 
 #include <mutex>
 #include <map>
+#include <utility>
 #include "ir/signature.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/parse/python_adapter.h"
@@ -51,28 +52,27 @@ void SyncData(const py::object &arg) {
   }
   if (py::isinstance<tensor::Tensor>(arg)) {
     auto tensor = py::cast<tensor::TensorPtr>(arg);
-    (void)tensor->data_sync();
+    tensor->data_sync();
   }
 }
 }  // namespace
 std::map<std::string, py::object> PrimitivePy::hook_grad_;
 
-PrimitivePy::PrimitivePy(const py::str &name, const py::object &python_obj)
-    : Primitive(name, false), python_obj_(python_obj), signatures_() {
-  auto &mem_cleaner = pipeline::Resource::mem_cleaner();
-  mem_cleaner.RecordPrimitivePy(this);
-  MS_LOG(DEBUG) << "New primitive:" << name;
-  if (mem_cleaner.IsInPynativeConstructProcess() && !mem_cleaner.IsInPynativeEndGraphProcess()) {
-    mem_cleaner.RecordPynativeShortLifePrimitivePy(this);
-  }
+PrimitivePy::PrimitivePy(const std::string &name) : Primitive(name, false), python_obj_(py::none()) {}
+
+PrimitivePy::PrimitivePy(const py::object &python_obj, const PrimitivePyAdapterPtr &adapter)
+    : Primitive(adapter->name_, false), python_obj_(python_obj), adapter_(adapter) {
+  MS_LOG(DEBUG) << "New primitive:" << adapter->name_;
+  set_signatures(adapter->signatures_);
+  Primitive::SetAttrs(adapter->attrs_);
+  Primitive::set_prim_type(adapter->prim_type_);
+  Primitive::set_const_prim(adapter->is_const_prim_);
+  Primitive::set_const_input_indexes(adapter->const_input_indexes_);
+  set_hook(adapter->hook_);
+  set_instance_name(adapter->instance_name_);
 }
-PrimitivePy::~PrimitivePy() {
-  // Erase primitive here to set released flag false, to avoid calling released pointer when clear primitives in
-  // resource.
-  pipeline::Resource::mem_cleaner().ReleasePrimitivePyObj(this);
-  MS_LOG(DEBUG) << "Release:" << ToString();
-}
-void PrimitivePy::SetPyObj(const py::object &obj) { python_obj_ = obj; }
+PrimitivePy::~PrimitivePy() { MS_LOG(DEBUG) << "Release:" << ToString(); }
+
 void PrimitivePy::set_signatures(const std::vector<Signature> &signatures) {
   signatures_ = signatures;
   set_has_signature(!signatures.empty());
@@ -96,9 +96,10 @@ py::tuple check_bprop_out(const py::object &grads_obj, const py::tuple &py_args)
   } else {
     grads = py::cast<py::tuple>(grads_obj);
   }
-  if (grads.size() != py_args.size() - 2) {
-    MS_EXCEPTION(ValueError) << "For user define net bprop, the gradients number: " << grads.size()
-                             << " is not equal to the args number: " << py_args.size() - 2 << ".";
+  constexpr int filter_args_size = 2;
+  if (grads.size() != py_args.size() - filter_args_size) {
+    MS_EXCEPTION(TypeError) << "For user define net bprop, the gradients number: " << grads.size()
+                            << " is not equal to the args number: " << (py_args.size() - filter_args_size) << ".";
   }
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_CHECK_BPROP_FLAG)) {
     for (size_t i = 0; i < grads.size(); i++) {
@@ -182,69 +183,88 @@ void PrimitivePy::CheckHookConsistency(const py::object &grad_out, const py::obj
   }
 }
 
+BaseRef PrimitivePy::RunCellBpropFunction(const py::tuple &py_args) const {
+  SyncData(py_args);
+  auto size = py_args.size();
+  constexpr size_t grad_param_nums = 2;
+  py::tuple input_args(size - grad_param_nums);
+  for (size_t i = 0; i < size - grad_param_nums; ++i) {
+    input_args[i] = py_args[i];
+  }
+  py::tuple convert_args(py_args.size());
+  ConvertCTensorToPyTensor(py_args, &convert_args);
+  auto inst = pynative::PynativeExecutor::GetInstance();
+  MS_EXCEPTION_IF_NULL(inst);
+  try {
+    MS_LOG(DEBUG) << "Run bprop function start";
+    inst->NewGraph(hook_, input_args.cast<py::args>());
+    py::object grads_obj = hook_(*convert_args);
+    py::tuple grads = check_bprop_out(grads_obj, py_args);
+    inst->EndGraph(hook_, grads_obj, input_args.cast<py::args>());
+    MS_LOG(DEBUG) << "Run bprop function end";
+    return std::make_shared<PyObjectRef>(grads);
+  } catch (std::exception &bt) {
+    inst->ClearRes();
+    std::rethrow_exception(std::current_exception());
+  }
+}
+
+BaseRef PrimitivePy::RunCellHookFunction(const py::tuple &py_args) const {
+  constexpr size_t grad_input_index = 1;
+  constexpr size_t grad_output_index = 2;
+  constexpr size_t input_param_nums = 3;
+  SyncData(py_args[grad_output_index]);
+
+  py::object obj;
+  auto cell_id = GetValue<std::string>(this->GetAttr(kCellIDAttrName));
+  auto iter = hook_grad_.find(cell_id);
+  if (iter != hook_grad_.end()) {
+    py::tuple convert_args(input_param_nums - 1);
+    py::tuple input_args(input_param_nums - 1);
+    input_args[0] = iter->second;
+    input_args[1] = py_args[grad_output_index];
+    ConvertCTensorToPyTensor(input_args, &convert_args);
+    auto hook_args = py::tuple(input_param_nums);
+    hook_args[0] = cell_id;
+    hook_args[grad_input_index] = py::make_tuple(convert_args[0]);
+    hook_args[grad_output_index] = py::make_tuple(convert_args[1]);
+    obj = hook_(*hook_args);
+    if (py::isinstance<py::none>(obj)) {
+      obj = py_args[grad_output_index];
+    }
+    CheckHookConsistency(obj, py_args[grad_output_index]);
+    (void)hook_grad_.erase(cell_id);
+  } else {
+    hook_grad_[cell_id] = py_args[grad_output_index];
+    obj = py_args[grad_output_index];
+  }
+  obj = py::make_tuple(obj);
+  return std::make_shared<PyObjectRef>(obj);
+}
+
+BaseRef PrimitivePy::RunVariableHookFunction(const py::tuple &py_args) const {
+  constexpr size_t grad_output_index = 2;
+  SyncData(py_args[grad_output_index]);
+  py::object obj = hook_(py::make_tuple(py_args[grad_output_index]));
+  if (py::isinstance<py::none>(obj)) {
+    obj = py_args[grad_output_index];
+  }
+  CheckHookConsistency(obj, py_args[grad_output_index]);
+  obj = py::make_tuple(obj);
+  return std::make_shared<PyObjectRef>(obj);
+}
+
 BaseRef PrimitivePy::RunHookFunction(const VectorRef &args) const {
   py::tuple py_args = ConvertDatatoPyTuple(args);
   bool is_bprop = this->HasAttr(kBpropAttrName);
   if (is_bprop) {
-    SyncData(py_args);
-    auto size = py_args.size();
-    py::tuple input_args(size - 2);
-    for (size_t i = 0; i < size - 2; ++i) {
-      input_args[i] = py_args[i];
-    }
-    py::tuple convert_args(py_args.size());
-    ConvertCTensorToPyTensor(py_args, &convert_args);
-    auto inst = pynative::PynativeExecutor::GetInstance();
-    MS_EXCEPTION_IF_NULL(inst);
-    try {
-      MS_LOG(DEBUG) << "Run bprop function start";
-      inst->NewGraph(hook_, input_args.cast<py::args>());
-      py::object grads_obj = hook_(*convert_args);
-      py::tuple grads = check_bprop_out(grads_obj, py_args);
-      inst->EndGraph(hook_, grads_obj, input_args.cast<py::args>());
-      MS_LOG(DEBUG) << "Run bprop function end";
-      return std::make_shared<PyObjectRef>(grads);
-    } catch (std::exception &bt) {
-      inst->ClearRes();
-      std::rethrow_exception(std::current_exception());
-    }
+    return RunCellBpropFunction(py_args);
   }
-  SyncData(py_args[2]);
   bool is_cell = this->HasAttr(kCellHookAttrName);
-  py::object obj;
   if (is_cell) {
-    auto cell_id = GetValue<std::string>(this->GetAttr(kCellIDAttrName));
-    auto iter = hook_grad_.find(cell_id);
-    if (iter != hook_grad_.end()) {
-      py::tuple convert_args(2);
-      py::tuple input_args(2);
-      input_args[0] = iter->second;
-      input_args[1] = py_args[2];
-      ConvertCTensorToPyTensor(input_args, &convert_args);
-      auto hook_args = py::tuple(3);
-      hook_args[0] = cell_id;
-      hook_args[1] = py::make_tuple(convert_args[0]);
-      hook_args[2] = py::make_tuple(convert_args[1]);
-      obj = hook_(*hook_args);
-      if (py::isinstance<py::none>(obj)) {
-        obj = py_args[2];
-      }
-      CheckHookConsistency(obj, py_args[2]);
-      hook_grad_.erase(cell_id);
-    } else {
-      hook_grad_[cell_id] = py_args[2];
-      obj = py_args[2];
-    }
-  } else {
-    // Hook operator for execute variable hook function
-    obj = hook_(py::make_tuple(py_args[2]));
-    if (py::isinstance<py::none>(obj)) {
-      obj = py_args[2];
-    }
-    CheckHookConsistency(obj, py_args[2]);
+    return RunCellHookFunction(py_args);
   }
-  obj = py::make_tuple(obj);
-  return std::make_shared<PyObjectRef>(obj);
+  return RunVariableHookFunction(py_args);
 }
 
 py::function PrimitivePy::GetComputeFunction() const {
@@ -268,29 +288,6 @@ py::function PrimitivePy::GetComputeFunction() const {
   return vm_fn;
 }
 
-void PrimitivePy::AddPyAttr(const py::str &name, const py::object &obj) {
-  std::string attr_name = name;
-  ValuePtr converted_ret = nullptr;
-  if (py::isinstance<py::module>(obj)) {
-    MS_LOG(EXCEPTION) << "AddPyAttr failed, obj should not be py::module";
-  }
-  bool converted = parse::ConvertData(obj, &converted_ret);
-  if (!converted) {
-    MS_LOG(EXCEPTION) << "Attribute convert error with type: " << std::string(py::str(obj));
-  }
-  if (kOpAttrNameReplaceMap.find(attr_name) != kOpAttrNameReplaceMap.end()) {
-    attr_name = kOpAttrNameReplaceMap[attr_name];
-  }
-  const std::string &prim_name = this->name();
-  CheckAndConvertUtils::ConvertAttrValueToInt(prim_name, attr_name, &converted_ret);
-  (void)this->AddAttr(attr_name, converted_ret);
-}
-
-void PrimitivePy::DelPyAttr(const py::str &name) {
-  std::string attr_name = name;
-  (void)this->DelAttr(attr_name);
-}
-
 py::dict PrimitivePy::GetAttrDict() {
   py::dict attr_dict;
   for (auto &attr : attrs_) {
@@ -307,6 +304,9 @@ void PrimitivePy::CopyHookFunction(const PrimitivePtr &primitive) {
   auto primitive_py = primitive->cast<PrimitivePyPtr>();
   MS_EXCEPTION_IF_NULL(primitive_py);
   this->set_hook(primitive_py->hook());
+  if (primitive_py->HasAttr(kBpropAttrName)) {
+    this->AddAttr(kBpropAttrName, primitive_py->GetAttr(kBpropAttrName));
+  }
 }
 
 BaseRef PrimitivePy::RunComputeFunction(const VectorRef &args) const {
@@ -334,9 +334,11 @@ bool PrimitivePy::HasComputeFunction() const {
 
 PrimitivePtr PrimitivePy::Clone() {
   auto clone_fn = python_obj_.attr("_clone");
-  py::object new_obj = clone_fn();
-  auto cloned_prim = new_obj.cast<PrimitivePyPtr>();
-  return cloned_prim;
+  py::object obj_adapter = clone_fn();
+  auto prim_adapter = obj_adapter.cast<PrimitivePyAdapterPtr>();
+  auto prim = std::make_shared<PrimitivePy>(obj_adapter, prim_adapter);
+  prim_adapter->set_attached_primitive(prim);
+  return prim;
 }
 
 py::dict PrimitivePy::RunInfer(const py::tuple &args) {
@@ -375,25 +377,125 @@ py::object PrimitivePy::RunInferValue(const py::tuple &args) {
   return infer_value(*args);
 }
 
+PrimitivePyAdapter::PrimitivePyAdapter(const py::str &name) : name_(name) {}
+
+void PrimitivePyAdapter::AddPyAttr(const py::str &name, const py::object &obj) {
+  std::string attr_name = name;
+  ValuePtr converted_ret = nullptr;
+  if (py::isinstance<py::module>(obj)) {
+    MS_LOG(EXCEPTION) << "AddPyAttr failed, obj should not be py::module";
+  }
+  bool converted = parse::ConvertData(obj, &converted_ret);
+  if (!converted) {
+    MS_LOG(EXCEPTION) << "Attribute convert error with type: " << std::string(py::str(obj));
+  }
+  if (kOpAttrNameReplaceMap.find(attr_name) != kOpAttrNameReplaceMap.end()) {
+    attr_name = kOpAttrNameReplaceMap[attr_name];
+  }
+  CheckAndConvertUtils::ConvertAttrValueToInt(name_, name, &converted_ret);
+  attrs_[attr_name] = converted_ret;
+  auto prim = attached_primitive_.lock();
+  if (prim != nullptr) {
+    prim->AddAttr(attr_name, converted_ret);
+  }
+}
+
+void PrimitivePyAdapter::DelPyAttr(const py::str &name) {
+  attrs_.erase(name);
+  auto prim = attached_primitive_.lock();
+  if (prim != nullptr) {
+    prim->DelAttr(name);
+  }
+}
+
+py::dict PrimitivePyAdapter::GetAttrDict() {
+  auto prim = attached_primitive_.lock();
+  if (prim != nullptr) {
+    return prim->GetAttrDict();
+  }
+
+  py::dict attr_dict;
+  for (auto &attr : attrs_) {
+    attr_dict[py::str(attr.first)] = ValuePtrToPyData(attr.second);
+  }
+  return attr_dict;
+}
+
+void PrimitivePyAdapter::set_prim_type(const PrimType t) {
+  prim_type_ = t;
+  auto prim = attached_primitive_.lock();
+  if (prim != nullptr) {
+    prim->set_prim_type(t);
+  }
+}
+void PrimitivePyAdapter::set_const_prim(bool is_const_prim) {
+  is_const_prim_ = is_const_prim;
+  auto prim = attached_primitive_.lock();
+  if (prim != nullptr) {
+    prim->set_const_prim(is_const_prim);
+  }
+}
+void PrimitivePyAdapter::set_const_input_indexes(const std::vector<size_t> &const_input_indexes) {
+  const_input_indexes_ = const_input_indexes;
+  auto prim = attached_primitive_.lock();
+  if (prim != nullptr) {
+    prim->set_const_input_indexes(const_input_indexes);
+  }
+}
+
+void PrimitivePyAdapter::set_signatures(const std::vector<Signature> &signatures) {
+  signatures_ = signatures;
+  auto prim = attached_primitive_.lock();
+  if (prim != nullptr) {
+    prim->set_signatures(signatures);
+  }
+}
+
+void PrimitivePyAdapter::set_hook(const py::function &hook) {
+  hook_ = hook;
+  auto prim = attached_primitive_.lock();
+  if (prim != nullptr) {
+    prim->set_hook(hook);
+  }
+}
+
+void PrimitivePyAdapter::set_instance_name(const std::string &s) {
+  instance_name_ = s;
+  auto prim = attached_primitive_.lock();
+  if (prim != nullptr) {
+    prim->set_instance_name(s);
+  }
+}
+
+void PrimitivePyAdapter::set_attached_primitive(const PrimitivePyPtr &prim) {
+  if (attached_primitive_.lock() != nullptr) {
+    MS_LOG(EXCEPTION) << "PrimitivePyAdapter can't attach to multi Primitive.";
+  }
+  MS_EXCEPTION_IF_NULL(prim);
+  attached_primitive_ = prim;
+}
+
 REGISTER_PYBIND_DEFINE(Primitive_, ([](const py::module *m) {
                          (void)py::enum_<PrimType>(*m, "prim_type", py::arithmetic())
                            .value("unknown", PrimType::kPrimTypeUnknown)
                            .value("builtin", PrimType::kPrimTypeBuiltIn)
-                           .value("py_infer_shape", PrimType::kPrimTypePyInferShape)
+                           .value("py_infer_shape", PrimType::kPrimTypePyInfer)
                            .value("user_custom", PrimType::kPrimTypeUserCustom)
-                           .value("py_infer_check", PrimType::kPrimTypePyInferCheck);
-                         (void)py::class_<PrimitivePy, std::shared_ptr<PrimitivePy>>(*m, "Primitive_")
-                           .def_readonly(PYTHON_PRIMITIVE_FLAG, &PrimitivePy::parse_info_)
-                           .def(py::init<py::str &, py::object>())
-                           .def("add_attr", &PrimitivePy::AddPyAttr, "add primitive attr")
-                           .def("del_attr", &PrimitivePy::DelPyAttr, "del primitive attr")
-                           .def("get_attr_dict", &PrimitivePy::GetAttrDict, "get primitive attr")
-                           .def("set_prim_type", &PrimitivePy::set_prim_type, "Set primitive type.")
-                           .def("set_const_prim", &PrimitivePy::set_const_prim, "Set primitive is const.")
-                           .def("set_const_input_indexes", &PrimitivePy::set_const_input_indexes,
+                           .value("py_infer_check", PrimType::kPrimTypePyCheck);
+                         (void)py::class_<PrimitivePyAdapter, std::shared_ptr<PrimitivePyAdapter>>(*m, "Primitive_")
+                           .def_readonly(PYTHON_PRIMITIVE_FLAG, &PrimitivePyAdapter::parse_info_)
+                           .def(py::init<py::str &>())
+                           .def("add_attr", &PrimitivePyAdapter::AddPyAttr, "add primitive attr")
+                           .def("del_attr", &PrimitivePyAdapter::DelPyAttr, "del primitive attr")
+                           .def("get_attr_dict", &PrimitivePyAdapter::GetAttrDict, "get primitive attr")
+                           .def("set_prim_type", &PrimitivePyAdapter::set_prim_type, "Set primitive type.")
+                           .def("set_const_prim", &PrimitivePyAdapter::set_const_prim, "Set primitive is const.")
+                           .def("set_const_input_indexes", &PrimitivePyAdapter::set_const_input_indexes,
                                 "Set primitive const input indexes.")
-                           .def("set_signatures", &PrimitivePy::set_signatures, "Set primitive inputs signature.")
-                           .def("register_hook", &PrimitivePy::set_hook, "Set primitive hook function.")
-                           .def("set_instance_name", &PrimitivePy::set_instance_name, "Set primitive instance name.");
+                           .def("set_signatures", &PrimitivePyAdapter::set_signatures,
+                                "Set primitive inputs signature.")
+                           .def("register_hook", &PrimitivePyAdapter::set_hook, "Set primitive hook function.")
+                           .def("set_instance_name", &PrimitivePyAdapter::set_instance_name,
+                                "Set primitive instance name.");
                        }));
 }  // namespace mindspore

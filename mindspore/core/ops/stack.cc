@@ -21,9 +21,6 @@ namespace ops {
 namespace {
 abstract::AbstractBasePtr StackInfer(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto stack_prim = primitive->cast<PrimStackPtr>();
-  MS_EXCEPTION_IF_NULL(stack_prim);
-  auto prim_name = stack_prim->name();
 
   if (input_args.size() != 1) {
     MS_LOG(ERROR) << "Invalid output size:" << input_args.size();
@@ -31,25 +28,23 @@ abstract::AbstractBasePtr StackInfer(const PrimitivePtr &primitive, const std::v
   if (input_args.size() < 1) {
     MS_LOG(ERROR) << "Invalid input size " << input_args.size();
   }
-  auto input_shape =
-    CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), prim_name);
-  for (int64_t i = 1; i < (int64_t)input_args.size(); ++i) {
-    auto input_shape_tmp =
-      CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[i]->BuildShape(), prim_name);
+  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  for (int64_t i = 1; i < SizeToLong(input_args.size()); ++i) {
+    auto input_shape_tmp = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[i]->BuildShape())[kShape];
     if (input_shape_tmp.size() != input_shape.size()) {
       MS_LOG(ERROR) << "All input shape size should be the same!";
     }
-    for (int64_t j = 0; j < (int64_t)input_shape.size(); ++j) {
+    for (int64_t j = 0; j < SizeToLong(input_shape.size()); ++j) {
       if (input_shape_tmp.at(j) != input_shape.at(j)) {
         MS_LOG(ERROR) << "All input shape should be the same!";
       }
     }
   }
   std::vector<int64_t> infer_shape = input_shape;
-  infer_shape.insert(infer_shape.begin() + stack_prim->get_axis(), input_args.size());
+  infer_shape.insert(infer_shape.begin() + GetValue<int64_t>(primitive->GetAttr(kAxis)), input_args.size());
 
   auto infer_type0 = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
-  for (int64_t i = 1; i < (int64_t)input_args.size(); i++) {
+  for (int64_t i = 1; i < SizeToLong(input_args.size()); i++) {
     if (input_args[i]->BuildType()->cast<TensorTypePtr>()->element() == infer_type0) {
       MS_LOG(ERROR) << "All input should have the same data type!input[" << i
                     << "] data type = " << input_args[i]->BuildType()->cast<TensorTypePtr>()->element();
@@ -64,10 +59,7 @@ abstract::AbstractBasePtr StackInfer(const PrimitivePtr &primitive, const std::v
 
 void Stack::set_axis(const int64_t axis) { AddAttr(kAxis, MakeValue(axis)); }
 
-int64_t Stack::get_axis() const {
-  auto value_ptr = this->GetAttr(kAxis);
-  return GetValue<int64_t>(value_ptr);
-}
+int64_t Stack::get_axis() const { return GetValue<int64_t>(GetAttr(kAxis)); }
 
 void Stack::Init(const int64_t axis) { this->set_axis(axis); }
 

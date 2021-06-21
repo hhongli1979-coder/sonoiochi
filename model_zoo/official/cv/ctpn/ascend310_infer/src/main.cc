@@ -23,23 +23,24 @@
 #include <iosfwd>
 #include <vector>
 #include <fstream>
+#include <sstream>
 
 #include "../inc/utils.h"
-#include "minddata/dataset/include/execute.h"
-#include "minddata/dataset/include/transforms.h"
-#include "minddata/dataset/include/vision.h"
-#include "minddata/dataset/include/vision_ascend.h"
+#include "include/dataset/execute.h"
+#include "include/dataset/transforms.h"
+#include "include/dataset/vision.h"
+#include "include/dataset/vision_ascend.h"
 #include "include/api/types.h"
 #include "include/api/model.h"
 #include "include/api/serialization.h"
 #include "include/api/context.h"
 
-using mindspore::GlobalContext;
 using mindspore::Serialization;
 using mindspore::Model;
-using mindspore::ModelContext;
+using mindspore::Context;
 using mindspore::Status;
 using mindspore::ModelType;
+using mindspore::Graph;
 using mindspore::GraphCell;
 using mindspore::kSuccess;
 using mindspore::MSTensor;
@@ -71,17 +72,26 @@ int main(int argc, char **argv) {
       return 1;
     }
 
-    GlobalContext::SetGlobalDeviceTarget(FLAGS_device_target);
-    GlobalContext::SetGlobalDeviceID(FLAGS_device_id);
+    auto context = std::make_shared<Context>();
+    auto ascend310_info = std::make_shared<mindspore::Ascend310DeviceInfo>();
+    ascend310_info->SetDeviceID(FLAGS_device_id);
+    context->MutableDeviceInfo().push_back(ascend310_info);
 
-    auto graph = Serialization::LoadModel(FLAGS_model_path, ModelType::kMindIR);
-
-    Model model((GraphCell(graph)));
-    Status ret = model.Build();
+    Graph graph;
+    Status ret = Serialization::Load(FLAGS_model_path, ModelType::kMindIR, &graph);
     if (ret != kSuccess) {
-        std::cout << "ERROR Build failed." << std::endl;
+        std::cout << "Load model failed." << std::endl;
         return 1;
     }
+
+    Model model;
+    ret = model.Build(GraphCell(graph), context);
+    if (ret != kSuccess) {
+        std::cout << "ERROR: Build failed." << std::endl;
+        return 1;
+    }
+
+    std::vector<MSTensor> modelInputs = model.GetInputs();
 
     auto all_files = GetAllFiles(FLAGS_dataset_path);
     if (all_files.empty()) {
@@ -89,11 +99,11 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    std::shared_ptr<TensorTransform> decode(new Decode());
-    std::shared_ptr<TensorTransform> resize(new Resize({576, 960}));
-    std::shared_ptr<TensorTransform> normalize(new Normalize({123.675, 116.28, 103.53}, {58.395, 57.12, 57.375}));
-    std::shared_ptr<TensorTransform> hwc2chw(new HWC2CHW());
-    std::shared_ptr<TensorTransform> typeCast(new TypeCast("float16"));
+    auto decode = Decode();
+    auto resize = Resize({576, 960});
+    auto normalize = Normalize({123.675, 116.28, 103.53}, {58.395, 57.12, 57.375});
+    auto hwc2chw = HWC2CHW();
+    auto typeCast = TypeCast(DataType::kNumberTypeFloat16);
 
     mindspore::dataset::Execute transformDecode(decode);
     mindspore::dataset::Execute transform({resize, normalize, hwc2chw});
@@ -118,7 +128,8 @@ int main(int argc, char **argv) {
         transform(image, &image);
         transformCast(image, &image);
 
-        inputs.emplace_back(image);
+        inputs.emplace_back(modelInputs[0].Name(), modelInputs[0].DataType(), modelInputs[0].Shape(),
+                            image.Data().get(), image.DataSize());
 
         gettimeofday(&start, NULL);
         model.Predict(inputs, &outputs);
@@ -131,7 +142,7 @@ int main(int argc, char **argv) {
     }
     double average = 0.0;
     int infer_cnt = 0;
-    char tmpCh[256] = {0};
+
     for (auto iter = costTime_map.begin(); iter != costTime_map.end(); iter++) {
         double diff = 0.0;
         diff = iter->second - iter->first;
@@ -139,13 +150,14 @@ int main(int argc, char **argv) {
         infer_cnt++;
     }
 
-    average = average/infer_cnt;
+    average = average / infer_cnt;
 
-    snprintf(tmpCh, sizeof(tmpCh), "NN inference cost average time: %4.3f ms of infer_count %d\n", average, infer_cnt);
+    std::stringstream timeCost;
+    timeCost << "NN inference cost average time: "<< average << " ms of infer_count " << infer_cnt << std::endl;
     std::cout << "NN inference cost average time: "<< average << "ms of infer_count " << infer_cnt << std::endl;
     std::string file_name = "./time_Result" + std::string("/test_perform_static.txt");
     std::ofstream file_stream(file_name.c_str(), std::ios::trunc);
-    file_stream << tmpCh;
+    file_stream << timeCost.str();
     file_stream.close();
     costTime_map.clear();
   return 0;

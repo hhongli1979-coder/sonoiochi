@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,12 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include "include/api/cell.h"
-#include "include/api/lite_context.h"
 #include "src/common/log_adapter.h"
 
 namespace mindspore {
-
 class GraphImpl {};
 
 std::vector<Output> CellBase::operator()(const std::vector<Input> &inputs) const {
@@ -77,7 +76,7 @@ Status GraphCell::Run(const std::vector<MSTensor> &inputs, std::vector<MSTensor>
   return kLiteError;
 }
 
-Status GraphCell::Load() {
+Status GraphCell::Load(uint32_t device_id) {
   MS_LOG(ERROR) << "Unsupported feature.";
   return kLiteError;
 }
@@ -91,5 +90,4 @@ InputAndOutput::InputAndOutput(const std::shared_ptr<CellBase> &cell, const std:
                                int32_t index) {
   MS_LOG(ERROR) << "Unsupported feature.";
 }
-
 }  // namespace mindspore

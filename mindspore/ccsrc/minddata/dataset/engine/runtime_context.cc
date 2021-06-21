@@ -18,7 +18,6 @@
 #include <memory>
 #include <utility>
 namespace mindspore::dataset {
-
 void RuntimeContext::AssignConsumer(std::shared_ptr<TreeConsumer> tree_consumer) {
   tree_consumer_ = std::move(tree_consumer);
 }
@@ -36,10 +35,12 @@ Status NativeRuntimeContext::TerminateImpl() {
   return tree_consumer_->Terminate();
 }
 
-NativeRuntimeContext::~NativeRuntimeContext() { TerminateImpl(); }
+NativeRuntimeContext::~NativeRuntimeContext() {
+  Status rc = Terminate();
+  if (rc.IsError()) MS_LOG(ERROR) << "Error while terminating the consumer. Message:" << rc;
+}
 
 TreeConsumer *RuntimeContext::GetConsumer() { return tree_consumer_.get(); }
 
-Status RuntimeContext::Init() { return GlobalInit(); }
-
+Status RuntimeContext::Init() const { return GlobalInit(); }
 }  // namespace mindspore::dataset

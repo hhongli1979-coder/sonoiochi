@@ -340,7 +340,7 @@ GPU:
 sh run_gpu.sh [--options]
 ```
 
-The usage of `run_ascend.sh` is shown as bellow:
+The usage of `run_ascend.sh` is shown as below:
 
 ```text
 Usage: run_ascend.sh [-h, --help] [-t, --task <CHAR>] [-n, --device_num <N>]
@@ -362,7 +362,7 @@ options:
 
 Notes: Be sure to assign the hccl_json file while running a distributed-training.
 
-The usage of `run_gpu.sh` is shown as bellow:
+The usage of `run_gpu.sh` is shown as below:
 
 ```text
 Usage: run_gpu.sh [-h, --help] [-t, --task <CHAR>] [-n, --device_num <N>]
@@ -508,7 +508,7 @@ The comparisons between MASS and other baseline methods in terms of PPL on Corne
 | Parameters                 | Masked Sequence to Sequence Pre-training for Language Generation          |
 |:---------------------------|:--------------------------------------------------------------------------|
 | Model Version              | v1                                                                        |
-| Resource                   | Ascend 910, cpu 2.60GHz, 56cores；memory, 314G                            |
+| Resource                   |  Ascend 910; cpu 2.60GHz, 56cores; memory 314G; OS Euler2.8                           |
 | uploaded Date              | 05/24/2020                                                                |
 | MindSpore Version          | 0.2.0                                                                     |
 | Dataset                    | News Crawl 2007-2017 English monolingual corpus, Gigaword corpus, Cornell Movie Dialog corpus |
@@ -546,7 +546,7 @@ The comparisons between MASS and other baseline methods in terms of PPL on Corne
 ## Platform
 
 - Hardware(Ascend)
-    - Prepare hardware environment with Ascend processor. If you want to try Ascend, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you could get the resources for trial.
+    - Prepare hardware environment with Ascend processor.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：

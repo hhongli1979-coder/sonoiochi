@@ -18,10 +18,9 @@
 #include <limits>
 #include "nnacl/int8/power_int8.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -89,7 +88,7 @@ int PowerInt8CPUKernel::DoPower(int task_id) {
   return ret;
 }
 
-int PowerInt8Run(void *cdata, int task_id) {
+int PowerInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto power_kernel = reinterpret_cast<PowerInt8CPUKernel *>(cdata);
   auto ret = power_kernel->DoPower(task_id);
   if (ret != RET_OK) {
@@ -99,7 +98,7 @@ int PowerInt8Run(void *cdata, int task_id) {
 }
 
 int PowerInt8CPUKernel::Run() {
-  auto ret = ParallelLaunch(this->context_->thread_pool_, PowerInt8Run, this, op_parameter_->thread_num_);
+  auto ret = ParallelLaunch(this->context_, PowerInt8Run, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "PowerInt8Run error, error_code[" << ret << "]";
   }

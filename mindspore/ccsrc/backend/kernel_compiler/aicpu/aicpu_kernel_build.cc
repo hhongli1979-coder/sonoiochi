@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -64,16 +64,10 @@ bool SetIOIputSize(const std::shared_ptr<AnfNode> &anf_node, const size_t &input
       }
     } else {
       auto type_ptr = TypeIdToType(AnfAlgo::GetInputDeviceDataType(anf_node, i));
-      MS_EXCEPTION_IF_NULL(type_ptr);
       int64_t size_i = 1;
-      for (size_t j = 0; j < shape_i.size(); j++) {
-        size_i = LongMulWithOverflowCheck(size_i, static_cast<int>(shape_i[j]));
-      }
-      size_t type_byte = GetTypeByte(type_ptr);
-      if (type_byte == 0) {
+      if (!GetShapeSize(shape_i, type_ptr, &size_i)) {
         return false;
       }
-      size_i = LongMulWithOverflowCheck(size_i, SizeToInt(type_byte));
       input_size_list->push_back(LongToSize(size_i));
     }
   }
@@ -92,20 +86,16 @@ bool SetIOSize(const std::shared_ptr<AnfNode> &anf_node, const std::shared_ptr<A
     return false;
   }
   kernel_mod_ptr->SetInputSizeList(input_size_list);
-
+  if (output_num == 1 && HasAbstractMonad(anf_node)) {
+    output_num = 0;
+  }
   for (size_t i = 0; i < output_num; i++) {
     std::vector<size_t> shape_i = AnfAlgo::GetOutputDeviceShape(anf_node, i);
     TypePtr type_ptr = TypeIdToType(AnfAlgo::GetOutputDeviceDataType(anf_node, i));
-    MS_EXCEPTION_IF_NULL(type_ptr);
     int64_t size_i = 1;
-    for (size_t j = 0; j < shape_i.size(); j++) {
-      size_i = LongMulWithOverflowCheck(size_i, static_cast<int>(shape_i[j]));
-    }
-    size_t type_byte = GetTypeByte(type_ptr);
-    if (type_byte == 0) {
+    if (!GetShapeSize(shape_i, type_ptr, &size_i)) {
       return false;
     }
-    size_i = LongMulWithOverflowCheck(size_i, SizeToInt(type_byte));
     output_size_list.push_back(LongToSize(size_i));
   }
   kernel_mod_ptr->SetOutputSizeList(output_size_list);
@@ -229,6 +219,9 @@ void SetNodeOutputs(const std::shared_ptr<AnfNode> &anf_node, mindspore::NodeDef
   MS_EXCEPTION_IF_NULL(proto);
   MS_EXCEPTION_IF_NULL(anf_node);
   size_t output_num = AnfAlgo::GetOutputTensorNum(anf_node);
+  if (output_num == 1 && HasAbstractMonad(anf_node)) {
+    output_num = 0;
+  }
   if (output_num == 0) {
     MS_LOG(INFO) << "Node [" << AnfAlgo::GetCNodeName(anf_node) << "] does not have output. ";
     return;

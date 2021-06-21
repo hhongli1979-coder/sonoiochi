@@ -48,13 +48,13 @@ from PIL import Image
 import mindspore._c_dataengine as cde
 
 from .utils import Inter, Border, ImageBatchFormat
-from .validators import check_prob, check_crop, check_resize_interpolation, check_random_resize_crop, \
+from .validators import check_prob, check_crop, check_center_crop, check_resize_interpolation, check_random_resize_crop, \
     check_mix_up_batch_c, check_normalize_c, check_normalizepad_c, check_random_crop, check_random_color_adjust, \
     check_random_rotation, check_range, check_resize, check_rescale, check_pad, check_cutout, \
     check_uniform_augment_cpp, \
     check_bounding_box_augment_cpp, check_random_select_subpolicy_op, check_auto_contrast, check_random_affine, \
     check_random_solarize, check_soft_dvpp_decode_random_crop_resize_jpeg, check_positive_degrees, FLOAT_MAX_INTEGER, \
-    check_cut_mix_batch_c, check_posterize
+    check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate
 from ..transforms.c_transforms import TensorOperation
 
 
@@ -84,10 +84,12 @@ DE_C_IMAGE_BATCH_FORMAT = {ImageBatchFormat.NHWC: cde.ImageBatchFormat.DE_IMAGE_
 DE_C_INTER_MODE = {Inter.NEAREST: cde.InterpolationMode.DE_INTER_NEAREST_NEIGHBOUR,
                    Inter.LINEAR: cde.InterpolationMode.DE_INTER_LINEAR,
                    Inter.CUBIC: cde.InterpolationMode.DE_INTER_CUBIC,
-                   Inter.AREA: cde.InterpolationMode.DE_INTER_AREA}
+                   Inter.AREA: cde.InterpolationMode.DE_INTER_AREA,
+                   Inter.PILCUBIC: cde.InterpolationMode.DE_INTER_PILCUBIC}
 
 
 def parse_padding(padding):
+    """ Parses and prepares the padding tuple"""
     if isinstance(padding, numbers.Number):
         padding = [padding] * 4
     if len(padding) == 2:
@@ -101,12 +103,13 @@ def parse_padding(padding):
 
 class AutoContrast(ImageTensorOperation):
     """
-    Apply automatic contrast on input image.
+    Apply automatic contrast on input image. This operator calculates histogram of image, reassign cutoff percent
+    of lightest pixels from histogram to 255, and reassign cutoff percent of darkest pixels from histogram to 0.
 
     Args:
-        cutoff (float, optional): Percent of pixels to cut off from the histogram,
-            the value must be in the range [0.0, 50.0) (default=0.0).
-        ignore (Union[int, sequence], optional): Pixel values to ignore (default=None).
+        cutoff (float, optional): Percent of lightest and darkest pixels to cut off from
+            the histogram of input image. the value must be in the range [0.0, 50.0) (default=0.0).
+        ignore (Union[int, sequence], optional): The background pixel values to ignore (default=None).
 
     Examples:
         >>> transforms_list = [c_vision.Decode(), c_vision.AutoContrast(cutoff=10.0, ignore=[10, 20])]
@@ -132,7 +135,7 @@ class BoundingBoxAugment(ImageTensorOperation):
     Apply a given image transform on a random selection of bounding box regions of a given image.
 
     Args:
-        transform: C++ transformation function to be applied on random selection
+        transform: C++ transformation operator to be applied on random selection
             of bounding box regions of a given image.
         ratio (float, optional): Ratio of bounding boxes to apply augmentation on.
             Range: [0, 1] (default=0.3).
@@ -162,7 +165,8 @@ class BoundingBoxAugment(ImageTensorOperation):
 
 class CenterCrop(ImageTensorOperation):
     """
-    Crop the input image at the center to the given size.
+    Crop the input image at the center to the given size. If input image size is smaller than output size,
+    input image will be padded with 0 before cropping.
 
     Args:
         size (Union[int, sequence]): The output size of the cropped image.
@@ -180,7 +184,7 @@ class CenterCrop(ImageTensorOperation):
         ...                                                     input_columns=["image"])
     """
 
-    @check_crop
+    @check_center_crop
     def __init__(self, size):
         if isinstance(size, int):
             size = (size, size)
@@ -190,10 +194,40 @@ class CenterCrop(ImageTensorOperation):
         return cde.CenterCropOperation(self.size)
 
 
+class Crop(ImageTensorOperation):
+    """
+    Crop the input image at a specific location.
+
+    Args:
+        coordinates(sequence): Coordinates of the upper left corner of the cropping image. Must be a sequence of two
+            values, in the form of (top, left).
+        size (Union[int, sequence]): The output size of the cropped image.
+            If size is an integer, a square crop of size (size, size) is returned.
+            If size is a sequence of length 2, it should be (height, width).
+
+    Examples:
+        >>> decode_op = c_vision.Decode()
+        >>> crop_op = c_vision.Crop((0, 0), 32)
+        >>> transforms_list = [decode_op, crop_op]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+
+    @check_crop
+    def __init__(self, coordinates, size):
+        if isinstance(size, int):
+            size = (size, size)
+        self.coordinates = coordinates
+        self.size = size
+
+    def parse(self):
+        return cde.CropOperation(self.coordinates, self.size)
+
+
 class CutMixBatch(ImageTensorOperation):
     """
     Apply CutMix transformation on input batch of images and labels.
-    Note that you need to make labels into one-hot format and batch before calling this function.
+    Note that you need to make labels into one-hot format and batched before calling this operator.
 
     Args:
         image_batch_format (Image Batch Format): The method of padding. Can be any of
@@ -224,7 +258,7 @@ class CutMixBatch(ImageTensorOperation):
 
 class CutOut(ImageTensorOperation):
     """
-    Randomly cut (mask) out a given number of square patches from the input NumPy image array.
+    Randomly cut (mask) out a given number of square patches from the input image array.
 
     Args:
         length (int): The side length of each square patch.
@@ -247,7 +281,7 @@ class CutOut(ImageTensorOperation):
 
 class Decode(ImageTensorOperation):
     """
-    Decode the input image in RGB mode.
+    Decode the input image in RGB mode(default) or BGR mode(deprecated).
 
     Args:
         rgb (bool, optional): Mode of decoding input image (default=True).
@@ -294,9 +328,58 @@ class Equalize(ImageTensorOperation):
         return cde.EqualizeOperation()
 
 
+class GaussianBlur(ImageTensorOperation):
+    """
+    BLur input image with the specified Gaussian kernel.
+
+    Args:
+        kernel_size (Union[int, sequence]): Size of the Gaussian kernel to use. The value must be positive and odd. If
+            only an integer is provied, the kernel size will be (size, size). If a sequence of integer is provied, it
+            must be a sequence of 2 values which represents (width, height).
+        sigma (Union[float, sequence], optional): Standard deviation of the Gaussian kernel to use (default=None). The
+            value must be positive. If only an float is provied, the sigma will be (sigma, sigma). If a sequence of
+            float is provied, it must be a sequence of 2 values which represents the sigma of width and height. If None
+            is provided, the sigma will be calculated as ((kernel_size - 1) * 0.5 - 1) * 0.3 + 0.8.
+
+
+    Examples:
+        >>> transforms_list = [c_vision.Decode(), c_vision.GaussianBlur(3, 3)]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+
+    @check_gaussian_blur
+    def __init__(self, kernel_size, sigma=None):
+        if isinstance(kernel_size, int):
+            kernel_size = (kernel_size,)
+        if sigma is None:
+            sigma = (0,)
+        elif isinstance(sigma, (int, float)):
+            sigma = (float(sigma),)
+        self.kernel_size = kernel_size
+        self.sigma = sigma
+
+    def parse(self):
+        return cde.GaussianBlurOperation(self.kernel_size, self.sigma)
+
+
+class HorizontalFlip(ImageTensorOperation):
+    """
+    Flip the input image horizontally.
+
+    Examples:
+        >>> transforms_list = [c_vision.Decode(), c_vision.HorizontalFlip()]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+
+    def parse(self):
+        return cde.HorizontalFlipOperation()
+
+
 class HWC2CHW(ImageTensorOperation):
     """
-    Transpose the input image; shape (H, W, C) to shape (C, H, W).
+    Transpose the input image from shape (H, W, C) to shape (C, H, W). The input image should be 3 channels image.
 
     Examples:
         >>> transforms_list = [c_vision.Decode(),
@@ -313,7 +396,7 @@ class HWC2CHW(ImageTensorOperation):
 
 class Invert(ImageTensorOperation):
     """
-    Apply invert on input image in RGB mode.
+    Apply invert on input image in RGB mode. This operator will reassign every pixel to (255 - pixel).
 
     Examples:
         >>> transforms_list = [c_vision.Decode(), c_vision.Invert()]
@@ -327,10 +410,10 @@ class Invert(ImageTensorOperation):
 
 class MixUpBatch(ImageTensorOperation):
     """
-    Apply MixUp transformation on input batch of images and labels. Each image is multiplied by a random weight (lambda)
-    and then added to a randomly selected image from the batch multiplied by (1 - lambda). The same formula is also
-    applied to the one-hot labels.
-    Note that you need to make labels into one-hot format and batch before calling this function.
+    Apply MixUp transformation on input batch of images and labels. Each image is
+    multiplied by a random weight (lambda) and then added to a randomly selected image from the batch
+    multiplied by (1 - lambda). The same formula is also applied to the one-hot labels.
+    Note that you need to make labels into one-hot format and batched before calling this operator.
 
     Args:
         alpha (float, optional): Hyperparameter of beta distribution (default = 1.0).
@@ -355,7 +438,8 @@ class MixUpBatch(ImageTensorOperation):
 
 class Normalize(ImageTensorOperation):
     """
-    Normalize the input image with respect to mean and standard deviation.
+    Normalize the input image with respect to mean and standard deviation. This operator will normalize
+    the input image with: output = (input - mean) / std.
 
     Args:
         mean (sequence): List or tuple of mean values for each channel, with respect to channel order.
@@ -373,10 +457,6 @@ class Normalize(ImageTensorOperation):
 
     @check_normalize_c
     def __init__(self, mean, std):
-        if len(mean) == 1:
-            mean = [mean[0]] * 3
-        if len(std) == 1:
-            std = [std[0]] * 3
         self.mean = mean
         self.std = std
 
@@ -650,8 +730,8 @@ class RandomColorAdjust(ImageTensorOperation):
 
 class RandomCrop(ImageTensorOperation):
     """
-    Crop the input image at a random location.
-
+    Crop the input image at a random location. If input image size is smaller than output size,
+    input image will be padded before cropping.
 
     Args:
         size (Union[int, sequence]): The output size of the cropped image.
@@ -716,17 +796,18 @@ class RandomCrop(ImageTensorOperation):
 
 class RandomCropDecodeResize(ImageTensorOperation):
     """
-    A combination of `Crop`, `Decode` and `Resize`. It will get better performance for JPEG images.
+    A combination of `Crop`, `Decode` and `Resize`. It will get better performance for JPEG images. This operator
+    will crop the input image at a random location, decode the cropped image in RGB mode, and resize the decoded image.
 
     Args:
-        size (Union[int, sequence]): The size of the output image.
+        size (Union[int, sequence]): The output size of the resized image.
             If size is an integer, a square crop of size (size, size) is returned.
             If size is a sequence of length 2, it should be (height, width).
-        scale (tuple, optional): Range [min, max) of respective size of the
+        scale (list, tuple, optional): Range [min, max) of respective size of the
             original size to be cropped (default=(0.08, 1.0)).
-        ratio (tuple, optional): Range [min, max) of aspect ratio to be
+        ratio (list, tuple, optional): Range [min, max) of aspect ratio to be
             cropped (default=(3. / 4., 4. / 3.)).
-        interpolation (Inter mode, optional): Image interpolation mode (default=Inter.BILINEAR).
+        interpolation (Inter mode, optional): Image interpolation mode for resize operator(default=Inter.BILINEAR).
             It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC].
 
             - Inter.BILINEAR, means interpolation method is bilinear interpolation.
@@ -862,7 +943,7 @@ class RandomHorizontalFlip(ImageTensorOperation):
 
 class RandomHorizontalFlipWithBBox(ImageTensorOperation):
     """
-    Flip the input image horizontally, randomly with a given probability and adjust bounding boxes accordingly.
+    Flip the input image horizontally randomly with a given probability and adjust bounding boxes accordingly.
 
     Args:
         prob (float, optional): Probability of the image being flipped (default=0.5).
@@ -883,7 +964,7 @@ class RandomHorizontalFlipWithBBox(ImageTensorOperation):
 
 class RandomPosterize(ImageTensorOperation):
     """
-    Reduce the number of bits for each color channel.
+    Reduce the number of bits for each color channel to posterize the input image randomly with a given probability.
 
     Args:
         bits (sequence or int, optional): Range of random posterize to compress image.
@@ -911,17 +992,18 @@ class RandomPosterize(ImageTensorOperation):
 
 class RandomResizedCrop(ImageTensorOperation):
     """
-    Crop the input image to a random size and aspect ratio.
+    Crop the input image to a random size and aspect ratio. This operator will crop the input image randomly, and
+    resize the cropped image using a selected interpolation mode.
 
     Args:
-        size (Union[int, sequence]): The size of the output image.
+        size (Union[int, sequence]): The output size of the resized image.
             If size is an integer, a square crop of size (size, size) is returned.
             If size is a sequence of length 2, it should be (height, width).
-        scale (tuple, optional): Range [min, max) of respective size of the original
+        scale (list, tuple, optional): Range [min, max) of respective size of the original
             size to be cropped (default=(0.08, 1.0)).
-        ratio (tuple, optional): Range [min, max) of aspect ratio to be cropped
+        ratio (list, tuple, optional): Range [min, max) of aspect ratio to be cropped
             (default=(3. / 4., 4. / 3.)).
-        interpolation (Inter mode, optional): Image interpolation mode (default=Inter.BILINEAR).
+        interpolation (Inter mode, optional): Image interpolation mode for resize operator (default=Inter.BILINEAR).
             It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC].
 
             - Inter.BILINEAR, means interpolation method is bilinear interpolation.
@@ -929,6 +1011,10 @@ class RandomResizedCrop(ImageTensorOperation):
             - Inter.NEAREST, means interpolation method is nearest-neighbor interpolation.
 
             - Inter.BICUBIC, means interpolation method is bicubic interpolation.
+
+            - Inter.AREA, means interpolation method is pixel area interpolation.
+
+            - Inter.PILCUBIC, means interpolation method is bicubic interpolation like implemented in pillow.
 
         max_attempts (int, optional): The maximum number of attempts to propose a valid
             crop_area (default=10). If exceeded, fall back to use center_crop instead.
@@ -967,9 +1053,9 @@ class RandomResizedCropWithBBox(ImageTensorOperation):
         size (Union[int, sequence]): The size of the output image.
             If size is an integer, a square crop of size (size, size) is returned.
             If size is a sequence of length 2, it should be (height, width).
-        scale (tuple, optional): Range (min, max) of respective size of the original
+        scale (list, tuple, optional): Range (min, max) of respective size of the original
             size to be cropped (default=(0.08, 1.0)).
-        ratio (tuple, optional): Range (min, max) of aspect ratio to be cropped
+        ratio (list, tuple, optional): Range (min, max) of aspect ratio to be cropped
             (default=(3. / 4., 4. / 3.)).
         interpolation (Inter mode, optional): Image interpolation mode (default=Inter.BILINEAR).
             It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC].
@@ -1010,7 +1096,7 @@ class RandomResizedCropWithBBox(ImageTensorOperation):
 
 class RandomResize(ImageTensorOperation):
     """
-    Tensor operation to resize the input image using a randomly selected interpolation mode.
+    Resize the input image using a randomly selected interpolation mode.
 
     Args:
         size (Union[int, sequence]): The output size of the resized image.
@@ -1078,7 +1164,7 @@ class RandomRotation(ImageTensorOperation):
     Rotate the input image by a random angle.
 
     Args:
-        degrees (Union[int, float, sequence): Range of random rotation degrees.
+        degrees (Union[int, float, sequence]): Range of random rotation degrees.
             If degrees is a number, the range will be converted to (-degrees, degrees).
             If degrees is a sequence, it should be (min, max).
         resample (Inter mode, optional): An optional resampling filter (default=Inter.NEAREST).
@@ -1114,6 +1200,13 @@ class RandomRotation(ImageTensorOperation):
 
     @check_random_rotation
     def __init__(self, degrees, resample=Inter.NEAREST, expand=False, center=None, fill_value=0):
+        if isinstance(degrees, numbers.Number):
+            degrees = degrees % 360
+        if isinstance(degrees, (list, tuple)):
+            degrees = [degrees[0] % 360, degrees[1] % 360]
+            if degrees[0] > degrees[1]:
+                degrees[1] += 360
+
         self.degrees = degrees
         self.resample = resample
         self.expand = expand
@@ -1121,6 +1214,8 @@ class RandomRotation(ImageTensorOperation):
         self.fill_value = fill_value
 
     def parse(self):
+        # pylint false positive
+        # pylint: disable=E1130
         degrees = (-self.degrees, self.degrees) if isinstance(self.degrees, numbers.Number) else self.degrees
         interpolation = DE_C_INTER_MODE[self.resample]
         expand = self.expand
@@ -1264,7 +1359,8 @@ class RandomVerticalFlipWithBBox(ImageTensorOperation):
 
 class Rescale(ImageTensorOperation):
     """
-    Tensor operation to rescale the input image.
+    Rescale the input image with the given rescale and shift. This operator will rescale the input image
+    with: output = (image + rescale) / shift.
 
     Args:
         rescale (float): Rescale factor.
@@ -1287,7 +1383,7 @@ class Rescale(ImageTensorOperation):
 
 class Resize(ImageTensorOperation):
     """
-    Resize the input image to the given size.
+    Resize the input image to the given size with a given interpolation mode.
 
     Args:
         size (Union[int, sequence]): The output size of the resized image.
@@ -1304,6 +1400,8 @@ class Resize(ImageTensorOperation):
             - Inter.BICUBIC, means interpolation method is bicubic interpolation.
 
             - Inter.AREA, means interpolation method is pixel area interpolation.
+
+            - Inter.PILCUBIC, means interpolation method is bicubic interpolation like implemented in pillow.
 
     Examples:
         >>> from mindspore.dataset.vision import Inter
@@ -1364,10 +1462,69 @@ class ResizeWithBBox(ImageTensorOperation):
         return cde.ResizeWithBBoxOperation(size, DE_C_INTER_MODE[self.interpolation])
 
 
+class Rotate(ImageTensorOperation):
+    """
+    Rotate the input image by specified degrees.
+
+    Args:
+        degrees (Union[int, float]): Rotation degrees.
+
+        resample (Inter mode, optional): An optional resampling filter (default=Inter.NEAREST).
+            If omitted, or if the image has mode "1" or "P", it is set to be Inter.NEAREST.
+            It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC].
+
+            - Inter.BILINEAR, means resample method is bilinear interpolation.
+
+            - Inter.NEAREST, means resample method is nearest-neighbor interpolation.
+
+            - Inter.BICUBIC, means resample method is bicubic interpolation.
+
+        expand (bool, optional):  Optional expansion flag (default=False). If set to True, expand the output
+            image to make it large enough to hold the entire rotated image.
+            If set to False or omitted, make the output image the same size as the input.
+            Note that the expand flag assumes rotation around the center and no translation.
+        center (tuple, optional): Optional center of rotation (a 2-tuple) (default=None).
+            Origin is the top left corner. None sets to the center of the image.
+        fill_value (Union[int, tuple], optional): Optional fill color for the area outside the rotated image.
+            If it is a 3-tuple, it is used to fill R, G, B channels respectively.
+            If it is an integer, it is used for all RGB channels.
+            The fill_value values must be in range [0, 255] (default=0).
+
+    Examples:
+        >>> from mindspore.dataset.vision import Inter
+        >>> transforms_list = [c_vision.Decode(),
+        ...                    c_vision.Rotate(degrees=30.0,
+        ...                    resample=Inter.NEAREST,
+        ...                    expand=True)]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+
+    @check_rotate
+    def __init__(self, degrees, resample=Inter.NEAREST, expand=False, center=None, fill_value=0):
+        if isinstance(degrees, numbers.Number):
+            degrees = degrees % 360
+
+        self.degrees = degrees
+        self.resample = resample
+        self.expand = expand
+        self.center = center
+        self.fill_value = fill_value
+
+    def parse(self):
+        # pylint false positive
+        # pylint: disable=E1130
+        degrees = self.degrees
+        interpolation = DE_C_INTER_MODE[self.resample]
+        expand = self.expand
+        center = (-1, -1) if self.center is None else self.center
+        fill_value = tuple([self.fill_value] * 3) if isinstance(self.fill_value, int) else self.fill_value
+        return cde.RotateOperation(degrees, interpolation, expand, center, fill_value)
+
+
 class SoftDvppDecodeRandomCropResizeJpeg(ImageTensorOperation):
     """
-    Tensor operation to decode, random crop and resize JPEG image using the simulation algorithm of
-    Ascend series chip DVPP module.
+    A combination of `Crop`, `Decode` and `Resize` using the simulation algorithm of Ascend series chip DVPP module.
 
     The usage scenario is consistent with SoftDvppDecodeResizeJpeg.
     The input image size should be in range [32*32, 8192*8192].
@@ -1378,9 +1535,9 @@ class SoftDvppDecodeRandomCropResizeJpeg(ImageTensorOperation):
         size (Union[int, sequence]): The size of the output image.
             If size is an integer, a square crop of size (size, size) is returned.
             If size is a sequence of length 2, it should be (height, width).
-        scale (tuple, optional): Range [min, max) of respective size of the
+        scale (list, tuple, optional): Range [min, max) of respective size of the
             original size to be cropped (default=(0.08, 1.0)).
-        ratio (tuple, optional): Range [min, max) of aspect ratio to be
+        ratio (list, tuple, optional): Range [min, max) of aspect ratio to be
             cropped (default=(3. / 4., 4. / 3.)).
         max_attempts (int, optional): The maximum number of attempts to propose a valid crop_area (default=10).
             If exceeded, fall back to use center_crop instead.
@@ -1411,8 +1568,7 @@ class SoftDvppDecodeRandomCropResizeJpeg(ImageTensorOperation):
 
 class SoftDvppDecodeResizeJpeg(ImageTensorOperation):
     """
-    Tensor operation to decode and resize JPEG image using the simulation algorithm of
-    Ascend series chip DVPP module.
+    Decode and resize JPEG image using the simulation algorithm of Ascend series chip DVPP module.
 
     It is recommended to use this algorithm in the following scenarios:
     When training, the DVPP of the Ascend chip is not used,
@@ -1451,7 +1607,7 @@ class SoftDvppDecodeResizeJpeg(ImageTensorOperation):
 
 class UniformAugment(ImageTensorOperation):
     """
-    Tensor operation to perform randomly selected augmentation.
+    Perform randomly selected augmentation on input image.
 
     Args:
         transforms: List of C++ operations (Python operations are not accepted).
@@ -1484,3 +1640,17 @@ class UniformAugment(ImageTensorOperation):
             else:
                 transforms.append(op)
         return cde.UniformAugOperation(transforms, self.num_ops)
+
+
+class VerticalFlip(ImageTensorOperation):
+    """
+    Flip the input image vertically.
+
+    Examples:
+        >>> transforms_list = [c_vision.Decode(), c_vision.VerticalFlip()]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+
+    def parse(self):
+        return cde.VerticalFlipOperation()

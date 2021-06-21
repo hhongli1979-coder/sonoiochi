@@ -49,6 +49,7 @@ constexpr char kTruncateSequencePairOperation[] = "TruncateSequencePair";
 constexpr char kUnicodeCharTokenizerOperation[] = "UnicodeCharTokenizer";
 constexpr char kUnicodeScriptTokenizerOperation[] = "UnicodeScriptTokenizer";
 constexpr char kWhitespaceTokenizerOperation[] = "WhitespaceTokenizer";
+constexpr char kWordpieceTokenizerOperation[] = "WordpieceTokenizer";
 
 /* ####################################### Derived TensorOperation classes ################################# */
 
@@ -141,7 +142,9 @@ class JiebaTokenizerOperation : public TensorOperation {
 class LookupOperation : public TensorOperation {
  public:
   explicit LookupOperation(const std::shared_ptr<Vocab> &vocab, const std::optional<std::string> &unknown_token,
-                           const std::string &data_type);
+                           DataType data_type);  // Used for C++ API
+  explicit LookupOperation(const std::shared_ptr<Vocab> &vocab, const std::optional<std::string> &unknown_token,
+                           const std::string &data_type);  // Used for Pybind
 
   ~LookupOperation();
 
@@ -155,7 +158,7 @@ class LookupOperation : public TensorOperation {
   std::shared_ptr<Vocab> vocab_;
   std::optional<std::string> unknown_token_;
   int32_t default_id_;
-  std::string data_type_;
+  DataType data_type_;
 };
 
 class NgramOperation : public TensorOperation {
@@ -272,7 +275,8 @@ class SlidingWindowOperation : public TensorOperation {
 
 class ToNumberOperation : public TensorOperation {
  public:
-  explicit ToNumberOperation(std::string data_type);
+  explicit ToNumberOperation(DataType data_type);     // Used for C++ API
+  explicit ToNumberOperation(std::string data_type);  // Used for Pybind
 
   ~ToNumberOperation() = default;
 
@@ -282,8 +286,10 @@ class ToNumberOperation : public TensorOperation {
 
   std::string Name() const override { return kToNumberOperation; }
 
+  Status to_json(nlohmann::json *out_json) override;
+
  private:
-  std::string data_type_;
+  DataType data_type_;
 };
 
 class TruncateSequencePairOperation : public TensorOperation {
@@ -315,6 +321,28 @@ class UnicodeCharTokenizerOperation : public TensorOperation {
   std::string Name() const override { return kUnicodeCharTokenizerOperation; }
 
  private:
+  bool with_offsets_;
+};
+
+class WordpieceTokenizerOperation : public TensorOperation {
+ public:
+  explicit WordpieceTokenizerOperation(const std::shared_ptr<Vocab> &vocab, const std::string &suffix_indicator,
+                                       int32_t max_bytes_per_token, const std::string &unknown_token,
+                                       bool with_offsets);
+
+  ~WordpieceTokenizerOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  Status ValidateParams() override;
+
+  std::string Name() const override { return kWordpieceTokenizerOperation; }
+
+ private:
+  std::shared_ptr<Vocab> vocab_;
+  std::string suffix_indicator_;
+  int32_t max_bytes_per_token_;
+  std::string unknown_token_;
   bool with_offsets_;
 };
 

@@ -14,21 +14,25 @@
  * limitations under the License.
  */
 
-#include "minddata/dataset/include/datasets.h"
+#include "minddata/dataset/include/dataset/datasets.h"
 #include <algorithm>
 #include <fstream>
 #include <unordered_set>
 #include <utility>
+#include <nlohmann/json.hpp>
 
 #include "minddata/dataset/core/tensor.h"
 #include "minddata/dataset/engine/runtime_context.h"
-#include "minddata/dataset/include/samplers.h"
-#include "minddata/dataset/include/transforms.h"
+#include "minddata/dataset/include/dataset/constants.h"
+#include "minddata/dataset/include/dataset/iterator.h"
+#include "minddata/dataset/include/dataset/samplers.h"
+#include "minddata/dataset/include/dataset/transforms.h"
 #include "minddata/dataset/util/path.h"
 #include "minddata/dataset/util/status.h"
-#include "minddata/dataset/include/type_id.h"
 #include "minddata/dataset/core/client.h"
+#include "minddata/dataset/core/type_id.h"
 #include "minddata/dataset/engine/consumers/tree_consumer.h"
+#include "minddata/dataset/engine/consumers/pull_based_tree_consumer.h"
 
 #include "minddata/dataset/kernels/c_func_op.h"
 #include "minddata/dataset/kernels/tensor_op.h"
@@ -272,8 +276,10 @@ int64_t Dataset::GetDatasetSize(bool estimate) {
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   RETURN_SECOND_IF_ERROR(runtime_context->Init(), -1);
   std::shared_ptr<DatasetSizeGetter> size_getter = std::make_shared<DatasetSizeGetter>();
-  RETURN_SECOND_IF_ERROR(size_getter->Init(this->IRNode()), -1);
-  RETURN_SECOND_IF_ERROR(size_getter->GetDatasetSize(&dataset_size, estimate), -1);
+  DatasetSizeGetter *consumer = size_getter.get();
+  runtime_context->AssignConsumer(size_getter);
+  RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), -1);
+  RETURN_SECOND_IF_ERROR(consumer->GetDatasetSize(&dataset_size, estimate), -1);
   return dataset_size;
 }
 
@@ -281,8 +287,10 @@ std::vector<mindspore::DataType> Dataset::GetOutputTypes() {
   std::vector<DataType> types;
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   RETURN_SECOND_IF_ERROR(runtime_context->Init(), {});
-  RETURN_SECOND_IF_ERROR(tree_getters_->Init(this->IRNode()), {});
-  RETURN_SECOND_IF_ERROR(tree_getters_->GetOutputTypes(&types), {});
+  TreeGetters *consumer = tree_getters_.get();
+  runtime_context->AssignConsumer(tree_getters_);
+  RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), {});
+  RETURN_SECOND_IF_ERROR(consumer->GetOutputTypes(&types), {});
   std::vector<mindspore::DataType> ret_types;
   std::transform(
     types.begin(), types.end(), std::back_inserter(ret_types),
@@ -294,8 +302,10 @@ std::vector<std::vector<int64_t>> Dataset::GetOutputShapes() {
   std::vector<TensorShape> shapes;
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   RETURN_SECOND_IF_ERROR(runtime_context->Init(), {});
-  RETURN_SECOND_IF_ERROR(tree_getters_->Init(this->IRNode()), {});
-  RETURN_SECOND_IF_ERROR(tree_getters_->GetOutputShapes(&shapes), {});
+  TreeGetters *consumer = tree_getters_.get();
+  runtime_context->AssignConsumer(tree_getters_);
+  RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), {});
+  RETURN_SECOND_IF_ERROR(consumer->GetOutputShapes(&shapes), {});
   std::vector<std::vector<int64_t>> ret_shapes;
   std::transform(shapes.begin(), shapes.end(), std::back_inserter(ret_shapes),
                  [](const TensorShape &s) -> std::vector<int64_t> { return s.AsVector(); });
@@ -306,8 +316,10 @@ int64_t Dataset::GetNumClasses() {
   int64_t num_classes;
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   RETURN_SECOND_IF_ERROR(runtime_context->Init(), -1);
-  RETURN_SECOND_IF_ERROR(tree_getters_->Init(this->IRNode()), -1);
-  RETURN_SECOND_IF_ERROR(tree_getters_->GetNumClasses(&num_classes), -1);
+  TreeGetters *consumer = tree_getters_.get();
+  runtime_context->AssignConsumer(tree_getters_);
+  RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), -1);
+  RETURN_SECOND_IF_ERROR(consumer->GetNumClasses(&num_classes), -1);
   return num_classes;
 }
 
@@ -315,8 +327,10 @@ std::vector<std::vector<char>> Dataset::GetColumnNamesCharIF() {
   std::vector<std::string> col_names;
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   RETURN_SECOND_IF_ERROR(runtime_context->Init(), {});
-  RETURN_SECOND_IF_ERROR(tree_getters_->Init(this->IRNode()), {});
-  RETURN_SECOND_IF_ERROR(tree_getters_->GetColumnNames(&col_names), {});
+  TreeGetters *consumer = tree_getters_.get();
+  runtime_context->AssignConsumer(tree_getters_);
+  RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), {});
+  RETURN_SECOND_IF_ERROR(consumer->GetColumnNames(&col_names), {});
   return VectorStringToChar(col_names);
 }
 
@@ -324,8 +338,10 @@ std::vector<std::pair<std::vector<char>, std::vector<int32_t>>> Dataset::GetClas
   std::vector<std::pair<std::string, std::vector<int32_t>>> output_class_indexing;
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   RETURN_SECOND_IF_ERROR(runtime_context->Init(), {});
-  RETURN_SECOND_IF_ERROR(tree_getters_->Init(this->IRNode()), {});
-  RETURN_SECOND_IF_ERROR(tree_getters_->GetClassIndexing(&output_class_indexing), {});
+  TreeGetters *consumer = tree_getters_.get();
+  runtime_context->AssignConsumer(tree_getters_);
+  RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), {});
+  RETURN_SECOND_IF_ERROR(consumer->GetClassIndexing(&output_class_indexing), {});
   return ClassIndexStringToChar(output_class_indexing);
 }
 
@@ -785,7 +801,7 @@ AlbumDataset::AlbumDataset(const std::vector<char> &dataset_dir, const std::vect
 }
 
 AlbumDataset::AlbumDataset(const std::vector<char> &dataset_dir, const std::vector<char> &data_schema,
-                           const std::vector<std::vector<char>> &column_names, bool decode, Sampler *sampler,
+                           const std::vector<std::vector<char>> &column_names, bool decode, const Sampler *sampler,
                            const std::shared_ptr<DatasetCache> &cache) {
   auto sampler_obj = sampler ? sampler->Parse() : nullptr;
   auto ds = std::make_shared<AlbumNode>(CharToString(dataset_dir), CharToString(data_schema),
@@ -811,8 +827,8 @@ CelebADataset::CelebADataset(const std::vector<char> &dataset_dir, const std::ve
                                          SetCharToString(extensions), cache);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
-CelebADataset::CelebADataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, Sampler *sampler,
-                             bool decode, const std::set<std::vector<char>> &extensions,
+CelebADataset::CelebADataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                             const Sampler *sampler, bool decode, const std::set<std::vector<char>> &extensions,
                              const std::shared_ptr<DatasetCache> &cache) {
   auto sampler_obj = sampler ? sampler->Parse() : nullptr;
   auto ds = std::make_shared<CelebANode>(CharToString(dataset_dir), CharToString(usage), sampler_obj, decode,
@@ -835,8 +851,8 @@ Cifar10Dataset::Cifar10Dataset(const std::vector<char> &dataset_dir, const std::
   auto ds = std::make_shared<Cifar10Node>(CharToString(dataset_dir), CharToString(usage), sampler_obj, cache);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
-Cifar10Dataset::Cifar10Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, Sampler *sampler,
-                               const std::shared_ptr<DatasetCache> &cache) {
+Cifar10Dataset::Cifar10Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                               const Sampler *sampler, const std::shared_ptr<DatasetCache> &cache) {
   auto sampler_obj = sampler ? sampler->Parse() : nullptr;
   auto ds = std::make_shared<Cifar10Node>(CharToString(dataset_dir), CharToString(usage), sampler_obj, cache);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
@@ -855,8 +871,8 @@ Cifar100Dataset::Cifar100Dataset(const std::vector<char> &dataset_dir, const std
   auto ds = std::make_shared<Cifar100Node>(CharToString(dataset_dir), CharToString(usage), sampler_obj, cache);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
-Cifar100Dataset::Cifar100Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, Sampler *sampler,
-                                 const std::shared_ptr<DatasetCache> &cache) {
+Cifar100Dataset::Cifar100Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                                 const Sampler *sampler, const std::shared_ptr<DatasetCache> &cache) {
   auto sampler_obj = sampler ? sampler->Parse() : nullptr;
   auto ds = std::make_shared<Cifar100Node>(CharToString(dataset_dir), CharToString(usage), sampler_obj, cache);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
@@ -879,26 +895,27 @@ CLUEDataset::CLUEDataset(const std::vector<std::vector<char>> &dataset_files, co
 
 CocoDataset::CocoDataset(const std::vector<char> &dataset_dir, const std::vector<char> &annotation_file,
                          const std::vector<char> &task, const bool &decode, const std::shared_ptr<Sampler> &sampler,
-                         const std::shared_ptr<DatasetCache> &cache) {
+                         const std::shared_ptr<DatasetCache> &cache, const bool &extra_metadata) {
   auto sampler_obj = sampler ? sampler->Parse() : nullptr;
   auto ds = std::make_shared<CocoNode>(CharToString(dataset_dir), CharToString(annotation_file), CharToString(task),
-                                       decode, sampler_obj, cache);
+                                       decode, sampler_obj, cache, extra_metadata);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 CocoDataset::CocoDataset(const std::vector<char> &dataset_dir, const std::vector<char> &annotation_file,
-                         const std::vector<char> &task, const bool &decode, Sampler *sampler,
-                         const std::shared_ptr<DatasetCache> &cache) {
+                         const std::vector<char> &task, const bool &decode, const Sampler *sampler,
+                         const std::shared_ptr<DatasetCache> &cache, const bool &extra_metadata) {
   auto sampler_obj = sampler ? sampler->Parse() : nullptr;
   auto ds = std::make_shared<CocoNode>(CharToString(dataset_dir), CharToString(annotation_file), CharToString(task),
-                                       decode, sampler_obj, cache);
+                                       decode, sampler_obj, cache, extra_metadata);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 CocoDataset::CocoDataset(const std::vector<char> &dataset_dir, const std::vector<char> &annotation_file,
                          const std::vector<char> &task, const bool &decode,
-                         const std::reference_wrapper<Sampler> sampler, const std::shared_ptr<DatasetCache> &cache) {
+                         const std::reference_wrapper<Sampler> sampler, const std::shared_ptr<DatasetCache> &cache,
+                         const bool &extra_metadata) {
   auto sampler_obj = sampler.get().Parse();
   auto ds = std::make_shared<CocoNode>(CharToString(dataset_dir), CharToString(annotation_file), CharToString(task),
-                                       decode, sampler_obj, cache);
+                                       decode, sampler_obj, cache, extra_metadata);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
@@ -927,7 +944,7 @@ ImageFolderDataset::ImageFolderDataset(const std::vector<char> &dataset_dir, boo
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
-ImageFolderDataset::ImageFolderDataset(const std::vector<char> &dataset_dir, bool decode, Sampler *sampler,
+ImageFolderDataset::ImageFolderDataset(const std::vector<char> &dataset_dir, bool decode, const Sampler *sampler,
                                        const std::set<std::vector<char>> &extensions,
                                        const std::map<std::vector<char>, int32_t> &class_indexing,
                                        const std::shared_ptr<DatasetCache> &cache) {
@@ -966,7 +983,7 @@ ManifestDataset::ManifestDataset(const std::vector<char> &dataset_file, const st
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 ManifestDataset::ManifestDataset(const std::vector<char> &dataset_file, const std::vector<char> &usage,
-                                 Sampler *sampler, const std::map<std::vector<char>, int32_t> &class_indexing,
+                                 const Sampler *sampler, const std::map<std::vector<char>, int32_t> &class_indexing,
                                  bool decode, const std::shared_ptr<DatasetCache> &cache) {
   auto sampler_obj = sampler ? sampler->Parse() : nullptr;
   auto ds = std::make_shared<ManifestNode>(CharToString(dataset_file), CharToString(usage), sampler_obj,
@@ -985,54 +1002,92 @@ ManifestDataset::ManifestDataset(const std::vector<char> &dataset_file, const st
 
 MindDataDataset::MindDataDataset(const std::vector<char> &dataset_file,
                                  const std::vector<std::vector<char>> &columns_list,
-                                 const std::shared_ptr<Sampler> &sampler, nlohmann::json padded_sample,
-                                 int64_t num_padded) {
+                                 const std::shared_ptr<Sampler> &sampler, const nlohmann::json *padded_sample,
+                                 int64_t num_padded, ShuffleMode shuffle_mode,
+                                 const std::shared_ptr<DatasetCache> &cache) {
   auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  nlohmann::json sample = nullptr;
+  if (padded_sample) {
+    sample = *padded_sample;
+  }
   auto ds = std::make_shared<MindDataNode>(CharToString(dataset_file), VectorCharToString(columns_list), sampler_obj,
-                                           padded_sample, num_padded);
+                                           sample, num_padded, shuffle_mode, cache);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
+
 MindDataDataset::MindDataDataset(const std::vector<char> &dataset_file,
-                                 const std::vector<std::vector<char>> &columns_list, Sampler *sampler,
-                                 nlohmann::json padded_sample, int64_t num_padded) {
+                                 const std::vector<std::vector<char>> &columns_list, const Sampler *sampler,
+                                 const nlohmann::json *padded_sample, int64_t num_padded, ShuffleMode shuffle_mode,
+                                 const std::shared_ptr<DatasetCache> &cache) {
   auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  nlohmann::json sample = nullptr;
+  if (padded_sample) {
+    sample = *padded_sample;
+  }
   auto ds = std::make_shared<MindDataNode>(CharToString(dataset_file), VectorCharToString(columns_list), sampler_obj,
-                                           padded_sample, num_padded);
+                                           sample, num_padded, shuffle_mode, cache);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
+
 MindDataDataset::MindDataDataset(const std::vector<char> &dataset_file,
                                  const std::vector<std::vector<char>> &columns_list,
-                                 const std::reference_wrapper<Sampler> sampler, nlohmann::json padded_sample,
-                                 int64_t num_padded) {
+                                 const std::reference_wrapper<Sampler> sampler, const nlohmann::json *padded_sample,
+                                 int64_t num_padded, ShuffleMode shuffle_mode,
+                                 const std::shared_ptr<DatasetCache> &cache) {
   auto sampler_obj = sampler.get().Parse();
+  nlohmann::json sample = nullptr;
+  if (padded_sample) {
+    sample = *padded_sample;
+  }
+
   auto ds = std::make_shared<MindDataNode>(CharToString(dataset_file), VectorCharToString(columns_list), sampler_obj,
-                                           padded_sample, num_padded);
+                                           sample, num_padded, shuffle_mode, cache);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
+
 MindDataDataset::MindDataDataset(const std::vector<std::vector<char>> &dataset_files,
                                  const std::vector<std::vector<char>> &columns_list,
-                                 const std::shared_ptr<Sampler> &sampler, nlohmann::json padded_sample,
-                                 int64_t num_padded) {
+                                 const std::shared_ptr<Sampler> &sampler, const nlohmann::json *padded_sample,
+                                 int64_t num_padded, ShuffleMode shuffle_mode,
+                                 const std::shared_ptr<DatasetCache> &cache) {
   auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  nlohmann::json sample = nullptr;
+  if (padded_sample) {
+    sample = *padded_sample;
+  }
+
   auto ds = std::make_shared<MindDataNode>(VectorCharToString(dataset_files), VectorCharToString(columns_list),
-                                           sampler_obj, padded_sample, num_padded);
+                                           sampler_obj, sample, num_padded, shuffle_mode, cache);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
+
 MindDataDataset::MindDataDataset(const std::vector<std::vector<char>> &dataset_files,
-                                 const std::vector<std::vector<char>> &columns_list, Sampler *sampler,
-                                 nlohmann::json padded_sample, int64_t num_padded) {
+                                 const std::vector<std::vector<char>> &columns_list, const Sampler *sampler,
+                                 const nlohmann::json *padded_sample, int64_t num_padded, ShuffleMode shuffle_mode,
+                                 const std::shared_ptr<DatasetCache> &cache) {
   auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  nlohmann::json sample = nullptr;
+  if (padded_sample) {
+    sample = *padded_sample;
+  }
+
   auto ds = std::make_shared<MindDataNode>(VectorCharToString(dataset_files), VectorCharToString(columns_list),
-                                           sampler_obj, padded_sample, num_padded);
+                                           sampler_obj, sample, num_padded, shuffle_mode, cache);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
+
 MindDataDataset::MindDataDataset(const std::vector<std::vector<char>> &dataset_files,
                                  const std::vector<std::vector<char>> &columns_list,
-                                 const std::reference_wrapper<Sampler> sampler, nlohmann::json padded_sample,
-                                 int64_t num_padded) {
+                                 const std::reference_wrapper<Sampler> sampler, const nlohmann::json *padded_sample,
+                                 int64_t num_padded, ShuffleMode shuffle_mode,
+                                 const std::shared_ptr<DatasetCache> &cache) {
   auto sampler_obj = sampler.get().Parse();
+  nlohmann::json sample = nullptr;
+  if (padded_sample) {
+    sample = *padded_sample;
+  }
   auto ds = std::make_shared<MindDataNode>(VectorCharToString(dataset_files), VectorCharToString(columns_list),
-                                           sampler_obj, padded_sample, num_padded);
+                                           sampler_obj, sample, num_padded, shuffle_mode, cache);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 #endif
@@ -1043,7 +1098,7 @@ MnistDataset::MnistDataset(const std::vector<char> &dataset_dir, const std::vect
   auto ds = std::make_shared<MnistNode>(CharToString(dataset_dir), CharToString(usage), sampler_obj, cache);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
-MnistDataset::MnistDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, Sampler *sampler,
+MnistDataset::MnistDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, const Sampler *sampler,
                            const std::shared_ptr<DatasetCache> &cache) {
   auto sampler_obj = sampler ? sampler->Parse() : nullptr;
   auto ds = std::make_shared<MnistNode>(CharToString(dataset_dir), CharToString(usage), sampler_obj, cache);
@@ -1067,28 +1122,29 @@ TextFileDataset::TextFileDataset(const std::vector<std::vector<char>> &dataset_f
 
 VOCDataset::VOCDataset(const std::vector<char> &dataset_dir, const std::vector<char> &task,
                        const std::vector<char> &usage, const std::map<std::vector<char>, int32_t> &class_indexing,
-                       bool decode, const std::shared_ptr<Sampler> &sampler,
-                       const std::shared_ptr<DatasetCache> &cache) {
+                       bool decode, const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache,
+                       bool extra_metadata) {
   auto sampler_obj = sampler ? sampler->Parse() : nullptr;
   auto ds = std::make_shared<VOCNode>(CharToString(dataset_dir), CharToString(task), CharToString(usage),
-                                      MapCharToString(class_indexing), decode, sampler_obj, cache);
+                                      MapCharToString(class_indexing), decode, sampler_obj, cache, extra_metadata);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 VOCDataset::VOCDataset(const std::vector<char> &dataset_dir, const std::vector<char> &task,
                        const std::vector<char> &usage, const std::map<std::vector<char>, int32_t> &class_indexing,
-                       bool decode, Sampler *sampler, const std::shared_ptr<DatasetCache> &cache) {
+                       bool decode, const Sampler *sampler, const std::shared_ptr<DatasetCache> &cache,
+                       bool extra_metadata) {
   auto sampler_obj = sampler ? sampler->Parse() : nullptr;
   auto ds = std::make_shared<VOCNode>(CharToString(dataset_dir), CharToString(task), CharToString(usage),
-                                      MapCharToString(class_indexing), decode, sampler_obj, cache);
+                                      MapCharToString(class_indexing), decode, sampler_obj, cache, extra_metadata);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 VOCDataset::VOCDataset(const std::vector<char> &dataset_dir, const std::vector<char> &task,
                        const std::vector<char> &usage, const std::map<std::vector<char>, int32_t> &class_indexing,
                        bool decode, const std::reference_wrapper<Sampler> sampler,
-                       const std::shared_ptr<DatasetCache> &cache) {
+                       const std::shared_ptr<DatasetCache> &cache, bool extra_metadata) {
   auto sampler_obj = sampler.get().Parse();
   auto ds = std::make_shared<VOCNode>(CharToString(dataset_dir), CharToString(task), CharToString(usage),
-                                      MapCharToString(class_indexing), decode, sampler_obj, cache);
+                                      MapCharToString(class_indexing), decode, sampler_obj, cache, extra_metadata);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }  // namespace dataset
 
@@ -1119,7 +1175,6 @@ TFRecordDataset::TFRecordDataset(const std::vector<std::vector<char>> &dataset_f
                                  const std::vector<std::vector<char>> &columns_list, int64_t num_samples,
                                  ShuffleMode shuffle, int32_t num_shards, int32_t shard_id, bool shard_equal_rows,
                                  std::shared_ptr<DatasetCache> cache) {
-  // std::cout << "SchemaObj.to_string2 " << schema->to_json() << std::endl;
   auto ds = std::make_shared<TFRecordNode>(VectorCharToString(dataset_files), schema, VectorCharToString(columns_list),
                                            num_samples, shuffle, num_shards, shard_id, shard_equal_rows, cache);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);

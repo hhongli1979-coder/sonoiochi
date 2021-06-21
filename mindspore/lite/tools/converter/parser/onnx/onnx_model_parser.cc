@@ -18,22 +18,30 @@
 #include <algorithm>
 #include <memory>
 #include <set>
+#include <vector>
 #include <unordered_map>
 #include <utility>
-#include "src/common/utils.h"
+#include "tools/optimizer/common/gllo_utils.h"
 #include "tools/common/graph_util.h"
 #include "tools/common/protobuf_utils.h"
-#include "ops/return.h"
-#include "ops/make_tuple.h"
+#include "tools/common/tensor_util.h"
+#include "tools/converter/ops/ops_def.h"
 #include "ops/tensor_list_stack.h"
-#include "ops/tuple_get_item.h"
 #include "ir/func_graph.h"
-#include "src/param_value_lite.h"
 #include "tools/converter/converter_flags.h"
+#include "tools/converter/quant_param_holder.h"
+#include "tools/converter/converter_context.h"
+#include "tools/converter/parser/onnx/onnx_inputs_adjust.h"
+#include "tools/converter/parser/onnx/onnx_pad_adjust.h"
+#include "tools/converter/parser/parser_utils.h"
+#include "ops/transpose.h"
 
 namespace mindspore {
 namespace lite {
-static const std::unordered_map<int, mindspore::TypeId> TYPE_MAP = {
+namespace {
+constexpr size_t kConvWeightIndex = 2;
+}  // namespace
+std::unordered_map<int, mindspore::TypeId> TYPE_MAP = {
   {onnx::TensorProto_DataType_INT8, mindspore::kNumberTypeInt8},
   {onnx::TensorProto_DataType_UINT8, mindspore::kNumberTypeUInt8},
   {onnx::TensorProto_DataType_INT16, mindspore::kNumberTypeInt16},
@@ -44,11 +52,11 @@ static const std::unordered_map<int, mindspore::TypeId> TYPE_MAP = {
   {onnx::TensorProto_DataType_FLOAT, mindspore::kNumberTypeFloat32},
   {onnx::TensorProto_DataType_BOOL, mindspore::kNumberTypeBool}};
 
-std::set<std::string> SPECIAL_NODE = {"Gemm"};
-FuncGraphPtr OnnxModelParser::Parse(const std::string &model_file, const std::string &weight_file,
-                                    const QuantType &quant_type) {
-  NoSupportOp::GetInstance()->SetFmkType("ONNX");
-  anf_root_graph_ = std::make_shared<FuncGraph>();
+FuncGraphPtr OnnxModelParser::Parse(const converter::Flags &flag) {
+  string model_file = flag.modelFile;
+  quant_type_ = flag.quantType;
+  NotSupportOp::GetInstance()->set_fmk_type("ONNX");
+  res_graph_ = std::make_shared<FuncGraph>();
   auto status = InitOriginModel(model_file);
   if (RET_OK != status) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
@@ -56,20 +64,173 @@ FuncGraphPtr OnnxModelParser::Parse(const std::string &model_file, const std::st
     return nullptr;
   }
 
-  status = ConvertOnnxGraph(onnx_root_graph_, anf_root_graph_, &anf_nodes_map_, {}, "root_node");
+  status = ConvertOnnxGraph(onnx_root_graph_, res_graph_, &anf_nodes_map_, {}, "root_node");
   if (RET_OK != status) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     MS_LOG(ERROR) << "convert onnx graph failed.";
     return nullptr;
   }
-  static auto root_func_manager = Manage(anf_root_graph_);
+  static auto root_func_manager = Manage(res_graph_);
   for (auto &subgraph : all_subgraphs_) {
     subgraph->set_manager(root_func_manager);
     subgraph->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_ONNX)));
   }
-  anf_root_graph_->set_attr("graph_name", MakeValue("main_graph"));
-  anf_root_graph_->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_ONNX)));
-  return anf_root_graph_;
+  res_graph_->set_attr("graph_name", MakeValue("main_graph"));
+  res_graph_->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_ONNX)));
+  std::set<FuncGraphPtr> all_func_graphs = {};
+  GetAllFuncGraph(res_graph_, &all_func_graphs);
+  if ((status = CommonAnfAdjust(all_func_graphs)) != RET_OK) {
+    MS_LOG(ERROR) << "AdjustForAnf failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    return nullptr;
+  }
+  if ((status = Onnx2AnfAdjust(all_func_graphs)) != RET_OK) {
+    MS_LOG(ERROR) << "Onnx2AnfAdjust failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    return nullptr;
+  }
+  if ((status = WeightFormatTransform(all_func_graphs)) != RET_OK) {
+    MS_LOG(ERROR) << "WeightFormatTransform failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    return nullptr;
+  }
+  return res_graph_;
+}
+
+STATUS OnnxModelParser::WeightFormatTransform(const std::set<FuncGraphPtr> &all_func_graphs) {
+  for (const auto &graph : all_func_graphs) {
+    MS_ASSERT(graph != nullptr);
+    auto node_list = TopoSort(graph->get_return());
+    for (auto &node : node_list) {
+      if (!utils::isa<CNodePtr>(node)) {
+        continue;
+      }
+      auto conv_cnode = node->cast<CNodePtr>();
+      if (!opt::CheckPrimitiveType(node, prim::kPrimConv2DFusion) &&
+          !opt::CheckPrimitiveType(node, opt::kPrimConv2DBackpropInputFusion) &&
+          !opt::CheckPrimitiveType(node, prim::kPrimConv2dTransposeFusion)) {
+        continue;
+      }
+      MS_ASSERT(conv_cnode->inputs().size() > kConvWeightIndex);
+      auto weight_node = conv_cnode->input(kConvWeightIndex);
+      MS_ASSERT(weight_node != nullptr);
+      auto tensor_info = opt::GetTensorInfo(weight_node);
+      lite::STATUS status;
+      status = HardCodeONNX(conv_cnode, tensor_info, graph);
+      if (status != lite::RET_OK) {
+        MS_LOG(ERROR) << "Format hard code failed: " << status << ", node: " << node->fullname_with_scope();
+        return RET_ERROR;
+      }
+    }
+  }
+  return RET_OK;
+}
+
+lite::STATUS OnnxModelParser::HardCodeONNX(const CNodePtr &conv_node, const tensor::TensorPtr &tensor_info,
+                                           const FuncGraphPtr &graph) {
+  MS_ASSERT(conv_cnode != nullptr);
+  MS_ASSERT(tensor_info != nullptr);
+  auto prim = GetValueNode<PrimitivePtr>(conv_node->input(0));
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "Invalid anfnode, which don't have primitive.";
+    return lite::RET_ERROR;
+  }
+  bool is_depth_wise = prim->GetAttr(ops::kIsDepthWise) != nullptr && GetValue<bool>(prim->GetAttr(ops::kIsDepthWise));
+  int64_t format = prim->GetAttr(ops::kFormat) != nullptr ? GetValue<int64_t>(prim->GetAttr(ops::kFormat)) : 0;
+  schema::Format weight_dst_format = schema::Format::Format_KHWC;
+  STATUS status = RET_OK;
+  schema::Format weight_src_format = Format_NUM_OF_FORMAT;
+  auto weight_node = conv_node->input(kConvWeightIndex);
+  switch (quant_type_) {
+    case QuantType_AwareTraining: {
+      // sum up from current onnx quant models
+      if (opt::CheckPrimitiveType(conv_node, prim::kPrimConv2DFusion)) {
+        if (!is_depth_wise) {
+          weight_src_format = schema::Format::Format_KHWC;
+          prim->AddAttr(ops::kFormat, MakeValue<int64_t>(weight_dst_format));
+        } else {
+          prim->AddAttr(ops::kFormat, MakeValue<int64_t>(weight_dst_format));
+          weight_src_format = schema::Format::Format_CHWK;
+        }
+      } else if (opt::CheckPrimitiveType(conv_node, prim::kPrimConv2dTransposeFusion) && !is_depth_wise) {
+        prim->AddAttr(ops::kFormat, MakeValue<int64_t>(weight_dst_format));
+        weight_src_format = schema::Format::Format_KCHW;
+      } else {
+        MS_LOG(ERROR) << "Unsupported op: " << conv_node->fullname_with_scope();
+        return lite::RET_ERROR;
+      }
+    } break;
+    case QuantType_PostTraining:
+    case QuantType_WeightQuant:
+    case QuantType_QUANT_NONE: {
+      // conv (K x C/group x kH x kW) group = 1
+      // depth (K x C/group x kH x kW) group = channelOut ==> (K, multiplier, H, W)
+      // deconv (C x K/group x kH x kW) group = 1
+      // dedepth (C x K/group x kH x kW) group = channelIn ==> (C, multiplier, H, W)
+      if (opt::CheckPrimitiveType(conv_node, prim::kPrimConv2DFusion) ||
+          opt::CheckPrimitiveType(conv_node, prim::kPrimConv2dTransposeFusion)) {
+        if (format == schema::Format::Format_NHWC) {
+          prim->AddAttr(ops::kFormat, MakeValue<int64_t>(Format_NHWC));
+          weight_src_format = schema::Format::Format_KHWC;
+        } else if (format == schema::Format::Format_KHWC) {
+          weight_src_format = schema::Format::Format_KHWC;
+        } else {
+          prim->AddAttr(ops::kFormat, MakeValue<int64_t>(weight_dst_format));
+          weight_src_format = schema::Format::Format_KCHW;
+        }
+      }
+    } break;
+    default: {
+      MS_LOG(ERROR) << "Unsupported quantType: " << EnumNameQuantType(quant_type_)
+                    << ", node: " << conv_node->fullname_with_scope();
+      return lite::RET_ERROR;
+    }
+  }
+  status = DoWeightFormatTransform(conv_node, weight_node, graph, weight_src_format, weight_dst_format);
+  if (status != RET_OK) {
+    return RET_ERROR;
+  }
+  return lite::RET_OK;
+}
+int OnnxModelParser::DoWeightFormatTransform(const CNodePtr &conv_node, const AnfNodePtr &weight_node,
+                                             const FuncGraphPtr &graph, schema::Format weight_src_format,
+                                             schema::Format weight_dst_format) {
+  if (utils::isa<CNodePtr>(weight_node)) {
+    auto status =
+      HandleWeightConst(graph, conv_node, weight_node->cast<CNodePtr>(), weight_src_format, weight_dst_format);
+    if (status != lite::RET_OK) {
+      MS_LOG(ERROR) << "handle weight-const failed.";
+      return RET_ERROR;
+    }
+  }
+  auto weight_value = opt::GetTensorInfo(weight_node);
+  if (weight_value != nullptr) {
+    auto status = opt::TransFilterFormat(weight_value, weight_src_format, weight_dst_format);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "TransFilter " << EnumNameFormat(schema::EnumValuesFormat()[weight_src_format]) << "To"
+                    << EnumNameFormat(weight_dst_format) << " failed, node : " << conv_node->fullname_with_scope()
+                    << "quant type:" << quant_type_;
+      return RET_ERROR;
+    }
+    auto type_id = static_cast<TypeId>(weight_value->data_type());
+    auto shape = weight_value->shape();
+    std::vector<int64_t> shape_vector(shape.begin(), shape.end());
+    auto abstract = lite::CreateTensorAbstract(shape_vector, type_id);
+    if (abstract == nullptr) {
+      MS_LOG(ERROR) << "Create tensor abstarct failed";
+      return RET_ERROR;
+    }
+    weight_node->set_abstract(abstract);
+  }
+  if (utils::isa<ParameterPtr>(weight_node)) {
+    auto status =
+      HandleWeightSharing(graph, KHWC, weight_node->cast<ParameterPtr>(), weight_src_format, weight_dst_format);
+    if (status != lite::RET_OK) {
+      MS_LOG(ERROR) << "handle weight-sharing failed.";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
 }
 
 STATUS OnnxModelParser::InitOriginModel(const std::string &model_file) {
@@ -79,7 +240,7 @@ STATUS OnnxModelParser::InitOriginModel(const std::string &model_file) {
     return status;
   }
 
-  status = ReadProtoFromBinaryFile((const char *)model_file.c_str(), &onnx_model_);
+  status = ReadProtoFromBinaryFile(model_file, &onnx_model_);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Read onnx model file failed, model path: " << model_file;
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
@@ -88,9 +249,9 @@ STATUS OnnxModelParser::InitOriginModel(const std::string &model_file) {
   OnnxNodeParser::set_opset_version(onnx_model_.opset_import().Get(0).version());
   onnx_root_graph_ = onnx_model_.graph();
   if (OnnxNodeParser::opset_version() > 15) {
-    anf_root_graph_->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_ONNX)));
+    res_graph_->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_ONNX)));
   } else {
-    anf_root_graph_->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_ONNX_LOW_VERSION)));
+    res_graph_->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_ONNX_LOW_VERSION)));
   }
   return RET_OK;
 }
@@ -170,13 +331,16 @@ STATUS OnnxModelParser::ConvertGraphInputs(const onnx::GraphProto &onnx_graph, c
                     << static_cast<onnx::TensorProto_DataType>(input_value.type().tensor_type().elem_type());
       return RET_ERROR;
     }
-    auto type_ptr = TypeIdToType(data_type);
     std::vector<int64_t> shape_vector;
     auto onnx_shape = input_value.type().tensor_type().shape().dim();
     std::transform(onnx_shape.begin(), onnx_shape.end(), std::back_inserter(shape_vector),
                    [](const onnx::TensorShapeProto_Dimension &val) { return static_cast<int64_t>(val.dim_value()); });
     std::replace(shape_vector.begin(), shape_vector.end(), 0, -1);
-    auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector);
+    auto abstract_tensor = CreateTensorAbstract(shape_vector, data_type);
+    if (abstract_tensor == nullptr) {
+      MS_LOG(ERROR) << "Create tensor abstarct failed";
+      return RET_ERROR;
+    }
     parameter->set_abstract(abstract_tensor);
     parameter->set_name(input_value.name());
     anf_nodes_map->emplace(input_value.name(), parameter);
@@ -195,7 +359,7 @@ STATUS OnnxModelParser::ConvertNodes(const onnx::GraphProto &onnx_graph, const F
   for (const auto &onnx_node : onnx_graph.node()) {
     auto node_parser = OnnxNodeParserRegistry::GetInstance()->GetNodeParser(onnx_node.op_type());
     if (node_parser == nullptr) {
-      NoSupportOp::GetInstance()->InsertOp(onnx_node.op_type());
+      NotSupportOp::GetInstance()->InsertOp(onnx_node.op_type());
       status = status == RET_OK ? RET_NOT_FIND_OP : status;
       MS_LOG(ERROR) << "not support onnx data type " << onnx_node.op_type();
     }
@@ -210,14 +374,12 @@ STATUS OnnxModelParser::ConvertNodes(const onnx::GraphProto &onnx_graph, const F
       status = RET_ERROR;
       continue;
     }
+    if (primitive_c->GetAttr(ops::kFormat) == nullptr) {
+      primitive_c->AddAttr(mindspore::ops::kFormat, MakeValue<int64_t>(Format_NCHW));
+    }
     status = ConvertOpQuantParams(onnx_node, primitive_c);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "convert " << onnx_node.op_type() << " quant param failed.";
-      continue;
-    }
-    if (IsSpecialOnnxNode(onnx_node)) {
-      auto status_node = ConvertSpecialOnnxNode(onnx_node, anf_graph, anf_nodes_map, primitive_c);
-      status = status == RET_OK ? status_node : status;
       continue;
     }
     // build CNode
@@ -343,7 +505,7 @@ STATUS OnnxModelParser::ConvertGraphOutputs(const onnx::GraphProto &onnx_graph, 
   std::vector<AnfNodePtr> return_inputs;
   if (onnx_graph.output_size() > 1) {
     std::vector<AnfNodePtr> make_tuple_inputs;
-    auto make_tuple_prim_ptr = std::make_shared<ops::MakeTuple>();
+    auto make_tuple_prim_ptr = std::make_shared<lite::MakeTuple>();
     if (make_tuple_prim_ptr == nullptr) {
       MS_LOG(ERROR) << "new MakeTuple failed";
       return RET_NULL_PTR;
@@ -354,7 +516,7 @@ STATUS OnnxModelParser::ConvertGraphOutputs(const onnx::GraphProto &onnx_graph, 
         return RET_ERROR;
       }
       auto cnode = anf_nodes_map.at(graph_out.name());
-      if (nullptr == cnode) {
+      if (cnode == nullptr) {
         MS_LOG(ERROR) << "Can't find input node.";
         return RET_NOT_FIND_OP;
       }
@@ -374,7 +536,7 @@ STATUS OnnxModelParser::ConvertGraphOutputs(const onnx::GraphProto &onnx_graph, 
       return RET_ERROR;
     }
     auto cnode = anf_nodes_map.at(graph_out.name());
-    if (nullptr == cnode) {
+    if (cnode == nullptr) {
       MS_LOG(ERROR) << "Can't find input node.";
       return RET_NOT_FIND_OP;
     }
@@ -392,7 +554,7 @@ STATUS OnnxModelParser::BuildReturnNode(const FuncGraphPtr &anf_graph, const std
     MS_LOG(ERROR) << "parameter has null.";
     return RET_NULL_PTR;
   }
-  auto returnPrim = std::make_shared<ops::Return>();
+  auto returnPrim = std::make_shared<lite::Return>();
   if (returnPrim == nullptr) {
     MS_LOG(ERROR) << "new Return failed";
     return RET_NULL_PTR;
@@ -406,14 +568,13 @@ STATUS OnnxModelParser::BuildReturnNode(const FuncGraphPtr &anf_graph, const std
   anf_graph->set_return(returnCnode);
   return RET_OK;
 }
+
 STATUS OnnxModelParser::BuildCNode(const onnx::NodeProto &onnx_node, const FuncGraphPtr &anf_graph,
                                    std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map,
                                    std::vector<AnfNodePtr> *graph_inputs, ops::PrimitiveC *primitive_c,
                                    std::string loop_name) {
-  if (primitive_c == nullptr || anf_graph == nullptr) {
-    MS_LOG(ERROR) << "primitive_c is nullptr.";
-    return RET_NULL_PTR;
-  }
+  MS_ASSERT(primitive_c != nullptr);
+  MS_ASSERT(anf_graph != nullptr);
   std::vector<AnfNodePtr> op_inputs;
   for (const auto &input_name : onnx_node.input()) {
     if (input_name.empty()) {
@@ -435,25 +596,14 @@ STATUS OnnxModelParser::BuildCNode(const onnx::NodeProto &onnx_node, const FuncG
           ext_subgraph_input->set_abstract(outside_input_node->abstract());
           ext_subgraph_input->set_name(input_name);
           if (outside_input_node->isa<Parameter>()) {
-            auto param_value = outside_input_node->cast<ParameterPtr>()->default_param()->cast<ParamValueLitePtr>();
-            auto copy_param_value = std::make_shared<ParamValueLite>();
-            auto copy_data = new (std::nothrow) char[param_value->tensor_size()];
-            if (copy_data == nullptr) {
-              MS_LOG(ERROR) << "new char[] failed";
-              return RET_MEMORY_FAILED;
-            }
-            auto ret =
-              memcpy_s(copy_data, param_value->tensor_size(), param_value->tensor_addr(), param_value->tensor_size());
-            if (ret != EOK) {
-              delete[](copy_data);
-              MS_LOG(ERROR) << "memcpy error: " << ret;
+            auto tensor_info = outside_input_node->cast<ParameterPtr>()->default_param()->cast<tensor::TensorPtr>();
+            auto copy_tensor_info = CreateTensorInfo(tensor_info->data_c(), tensor_info->Size(), tensor_info->shape(),
+                                                     tensor_info->data_type());
+            if (copy_tensor_info == nullptr) {
+              MS_LOG(ERROR) << "memcpy failed.";
               return RET_ERROR;
             }
-            copy_param_value->set_tensor_shape(param_value->tensor_shape());
-            copy_param_value->set_format(param_value->format());
-            copy_param_value->set_tensor_type(param_value->tensor_type());
-            copy_param_value->SetTensorData(copy_data, param_value->tensor_size());
-            ext_subgraph_input->set_default_param(copy_param_value);
+            ext_subgraph_input->set_default_param(copy_tensor_info);
           } else {
             // output inside cnode need make extra input
             graph_inputs->emplace_back(ext_subgraph_input);
@@ -505,18 +655,24 @@ STATUS OnnxModelParser::BuildOpOutputs(const onnx::NodeProto &onnx_node, const F
     return RET_NULL_PTR;
   }
   if (onnx_node.output_size() == 1) {
-    auto type_ptr = TypeIdToType(kNumberTypeFloat32);
-    std::vector<int64_t> shape_vector;
-    cnode->set_abstract(std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector));
+    auto abstract_tensor = CreateTensorAbstract({}, kNumberTypeFloat32);
+    if (abstract_tensor == nullptr) {
+      MS_LOG(ERROR) << "Create tensor abstarct failed";
+      return RET_ERROR;
+    }
+    cnode->set_abstract(abstract_tensor);
     anf_nodes_map->emplace(onnx_node.output(0), cnode);
   } else {
     AbstractBasePtrList abstract_list;
     int op_idx = 0;
     for (const auto &output_name : onnx_node.output()) {
-      std::vector<int64_t> shape_vector;
-      auto type_ptr = TypeIdToType(kNumberTypeFloat32);
-      abstract_list.emplace_back(std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector));
-      auto tuple_get_item_prim_ptr = std::make_shared<ops::TupleGetItem>();
+      auto abstract_tensor = CreateTensorAbstract({}, kNumberTypeFloat32);
+      if (abstract_tensor == nullptr) {
+        MS_LOG(ERROR) << "Create tensor abstarct failed";
+        return RET_ERROR;
+      }
+      abstract_list.emplace_back(abstract_tensor);
+      auto tuple_get_item_prim_ptr = std::make_shared<lite::TupleGetItem>();
       if (tuple_get_item_prim_ptr == nullptr) {
         MS_LOG(ERROR) << "new TupleGetItem failed";
         return RET_NULL_PTR;
@@ -550,7 +706,7 @@ STATUS OnnxModelParser::ConvertOpQuantParams(const onnx::NodeProto &onnx_node, o
     return RET_ERROR;
   }
   // set input tensors
-  auto quant_params_holder = std::make_shared<QuantParamHolder>();
+  auto quant_params_holder = std::make_shared<QuantParamHolder>(onnx_node.input_size(), onnx_node.output_size());
   for (int i = 0; i < onnx_node.input_size(); ++i) {
     const auto &input_name = onnx_node.input(i);
     std::vector<schema::QuantParamT> quant_params;
@@ -559,7 +715,7 @@ STATUS OnnxModelParser::ConvertOpQuantParams(const onnx::NodeProto &onnx_node, o
       MS_LOG(ERROR) << "set input tensor quant param failed.";
       return status;
     }
-    quant_params_holder->AddInputQuantParam(quant_params);
+    quant_params_holder->set_input_quant_param(i, quant_params);
   }
   // set out tensors
   for (int i = 0; i < onnx_node.output_size(); ++i) {
@@ -570,7 +726,7 @@ STATUS OnnxModelParser::ConvertOpQuantParams(const onnx::NodeProto &onnx_node, o
       MS_LOG(ERROR) << "set output tensor quant param failed.";
       return status;
     }
-    quant_params_holder->AddOutputQuantParam(quant_params);
+    quant_params_holder->set_output_quant_param(i, quant_params);
   }
   primitive_c->AddAttr("quant_params", quant_params_holder);
   return RET_OK;
@@ -681,16 +837,16 @@ STATUS OnnxModelParser::CopyTensorQuantParam(const std::string &tensor_name, Qua
     MS_LOG(ERROR) << "quant param get failed";
     return RET_ERROR;
   }
-  auto param_value_lite = quant_parameter_node->default_param()->cast<ParamValueLitePtr>();
-  if (param_value_lite == nullptr) {
-    MS_LOG(ERROR) << "parameterNode's default param is not paramValueLite";
+  auto tensor_info = quant_parameter_node->default_param()->cast<tensor::TensorPtr>();
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "parameterNode's default param is not tensor::TensorPtr";
     return RET_ERROR;
   }
   if (scale_or_not) {
-    quant_param->scale = *reinterpret_cast<float *>(param_value_lite->tensor_addr());
+    quant_param->scale = *reinterpret_cast<float *>(tensor_info->data_c());
     quant_param->inited = true;
   } else {
-    quant_param->zeroPoint = *reinterpret_cast<int64_t *>(param_value_lite->tensor_addr());
+    quant_param->zeroPoint = *reinterpret_cast<int64_t *>(tensor_info->data_c());
     quant_param->inited = true;
   }
   return RET_OK;
@@ -702,7 +858,11 @@ ParameterPtr CreateConstParamter(const FuncGraphPtr &anf_graph, int val) {
     return nullptr;
   }
   auto const_node = anf_graph->add_parameter();
-  auto const_abstract = std::make_shared<abstract::AbstractTensor>(kInt32, std::vector<int64_t>());
+  auto const_abstract = CreateTensorAbstract({}, kNumberTypeInt32);
+  if (const_abstract == nullptr) {
+    MS_LOG(ERROR) << "Create tensor abstarct failed";
+    return nullptr;
+  }
   const_node->set_abstract(const_abstract);
   int *tensor_data = new (std::nothrow) int[1];
   if (tensor_data == nullptr) {
@@ -710,14 +870,18 @@ ParameterPtr CreateConstParamter(const FuncGraphPtr &anf_graph, int val) {
     return nullptr;
   }
   tensor_data[0] = val;
-  auto param_value = std::make_shared<ParamValueLite>();
-  param_value->set_tensor_shape({});
-  param_value->SetTensorData(tensor_data, sizeof(int));
-  const_node->set_default_param(param_value);
+  auto tensor_info = CreateTensorInfo(tensor_data, 1 * sizeof(int), {1}, kNumberTypeInt32);
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "create tensor info failed.";
+    delete[] tensor_data;
+    return nullptr;
+  }
+  delete[] tensor_data;
+  const_node->set_default_param(tensor_info);
   return const_node;
 }
 
-ValueNodePtr CreateValueNode(const PrimitiveType &op_type) {
+ValueNodePtr CreateValueNode(const schema::PrimitiveType &op_type) {
   auto node_type = schema::EnumNamePrimitiveType(op_type);
   auto op_primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
   if (op_primc_fns.find(node_type) == op_primc_fns.end()) {
@@ -845,12 +1009,18 @@ STATUS OnnxModelParser::AddTensorArrayEdge(const FuncGraphPtr &anf_graph, std::v
   for (int i = 0; i < act_output_num; i++) {
     // tensor_array need as root while input
     auto while_tensor_array_input = anf_root_graph->add_parameter();
-    std::vector<int64_t> shape_vector;
-    auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(kTensorType, shape_vector);
-    auto param_value = std::make_shared<ParamValueLite>();
-    param_value->set_tensor_type(kObjectTypeTensorType);
+    auto tensor_info = CreateTensorInfo(nullptr, 0, {}, kObjectTypeTensorType);
+    if (tensor_info == nullptr) {
+      MS_LOG(ERROR) << "Create tensor info failed";
+      return RET_ERROR;
+    }
+    auto abstract_tensor = tensor_info->ToAbstract();
+    if (abstract_tensor == nullptr) {
+      MS_LOG(ERROR) << "Create tensor abstarct failed";
+      return RET_ERROR;
+    }
     while_tensor_array_input->set_abstract(abstract_tensor);
-    while_tensor_array_input->set_default_param(param_value);
+    while_tensor_array_input->set_default_param(tensor_info);
     while_tensor_array_input->set_name(loop_node_name + "_scan_outputs_tensorarray");
     root_while_node->add_input(while_tensor_array_input);
 
@@ -987,7 +1157,11 @@ STATUS OnnxModelParser::BuildCondGraph(const FuncGraphPtr &cond_graph, const Anf
     auto input_paramter = cond_graph->add_parameter();
     input_paramter->set_name(cond_graph_name + "_input_" + std::to_string(i) + "_parameter");
     auto root_while_inputs = root_while_node->cast<CNodePtr>()->inputs();
-    auto input_abstract = std::make_shared<abstract::AbstractTensor>(kInt32, std::vector<int64_t>());
+    auto input_abstract = CreateTensorAbstract({}, kNumberTypeInt32);
+    if (input_abstract == nullptr) {
+      MS_LOG(ERROR) << "Create tensor abstarct failed";
+      return RET_ERROR;
+    }
     input_paramter->set_abstract(input_abstract);
     if (i == 0) {
       auto zero_parameter = CreateConstParamter(cond_graph, 0);
@@ -999,7 +1173,11 @@ STATUS OnnxModelParser::BuildCondGraph(const FuncGraphPtr &cond_graph, const Anf
         MS_LOG(ERROR) << "new cnode error";
         return RET_ERROR;
       }
-      auto less_abstract = std::make_shared<abstract::AbstractTensor>(kBool, std::vector<int64_t>());
+      auto less_abstract = CreateTensorAbstract({}, kNumberTypeBool);
+      if (less_abstract == nullptr) {
+        MS_LOG(ERROR) << "Create tensor abstarct failed";
+        return RET_ERROR;
+      }
       less_cnode->set_abstract(less_abstract);
       less_cnode->set_fullname_with_scope(cond_graph_name + "_less_cnode");
     }
@@ -1023,117 +1201,6 @@ STATUS OnnxModelParser::BuildCondGraph(const FuncGraphPtr &cond_graph, const Anf
   return status;
 }
 
-STATUS OnnxModelParser::ConvertSpecialOnnxNode(const onnx::NodeProto &onnx_node, const FuncGraphPtr &anf_graph,
-                                               std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map,
-                                               ops::PrimitiveC *primitive_c) {
-  if (primitive_c == nullptr || anf_graph == nullptr) {
-    MS_LOG(ERROR) << "imitive_c is nullptr.";
-    return RET_NULL_PTR;
-  }
-  STATUS status = RET_OK;
-  if (onnx_node.op_type() == "Gemm") {
-    status = ConvertOnnxGemmNode(onnx_node, anf_graph, anf_nodes_map, primitive_c);
-  } else {
-    MS_LOG(ERROR) << "the node is not special node.";
-    status = RET_ERROR;
-  }
-  delete primitive_c;
-  return status;
-}
-
-STATUS OnnxModelParser::ConvertOnnxGemmNode(const onnx::NodeProto &onnx_node, const FuncGraphPtr &anf_graph,
-                                            std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map,
-                                            ops::PrimitiveC *primitive_c) {
-  if (primitive_c == nullptr || anf_graph == nullptr) {
-    MS_LOG(ERROR) << "parameter has nullptr.";
-    return RET_NULL_PTR;
-  }
-  if (onnx_node.op_type() != "Gemm") {
-    MS_LOG(ERROR) << "this op is not gemm, it is " << onnx_node.op_type();
-    return RET_ERROR;
-  }
-  if (primitive_c == nullptr) {
-    MS_LOG(ERROR) << "primitive_c is nullptr.";
-    return RET_NULL_PTR;
-  }
-  auto status = BuildCNodeForGemm(onnx_node, anf_graph, anf_nodes_map, primitive_c, "MatMul");
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "convert gemm node failed.";
-    return status;
-  }
-  status = BuildCNodeForGemm(onnx_node, anf_graph, anf_nodes_map, primitive_c, "BiasAdd");
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "convert gemm node failed.";
-    return status;
-  }
-  return RET_OK;
-}
-
-STATUS OnnxModelParser::BuildCNodeForGemm(const onnx::NodeProto &onnx_node, const FuncGraphPtr &anf_graph,
-                                          std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map,
-                                          ops::PrimitiveC *primitive_c, const std::string &name) {
-  if (primitive_c == nullptr || anf_graph == nullptr) {
-    MS_LOG(ERROR) << "parameter has nullptr.";
-    return RET_NULL_PTR;
-  }
-  auto value = primitive_c->GetAttr(name);
-  primitive_c->EraseAttr(name);
-  if (value == nullptr) {
-    MS_LOG(ERROR) << "op parse failed.";
-    return RET_NULL_PTR;
-  }
-  auto prim_ptr = value->cast<std::shared_ptr<ops::PrimitiveC>>();
-  if (prim_ptr == nullptr) {
-    MS_LOG(ERROR) << "primitive parse failed.";
-    return RET_NULL_PTR;
-  }
-  auto type_ptr = TypeIdToType(kTypeUnknown);
-  std::vector<int64_t> shape_vector;
-  std::vector<AnfNodePtr> op_inputs;
-  auto quant_params_holder = std::make_shared<QuantParamHolder>();
-  auto quant_params_holder_origin = primitive_c->GetAttr("quant_params")->cast<QuantParamHolderPtr>();
-  if (name == "MatMul") {
-    for (int i = 0; i < 2; ++i) {
-      if (anf_nodes_map->find(onnx_node.input(i)) == anf_nodes_map->end()) {
-        MS_LOG(ERROR) << "op " << onnx_node.op_type() << " inputs get failed.";
-        return RET_ERROR;
-      } else {
-        op_inputs.push_back(anf_nodes_map->at(onnx_node.input(i)));
-        quant_params_holder->AddInputQuantParam(quant_params_holder_origin->input_quant_params().at(i));
-      }
-    }
-    quant_params_holder->AddOutputQuantParam(std::vector<schema::QuantParamT>(1));
-    auto new_cnode = anf_graph->NewCNode(prim_ptr, op_inputs);
-    if (new_cnode == nullptr) {
-      MS_LOG(ERROR) << "new cnode error";
-      return RET_ERROR;
-    }
-    new_cnode->set_fullname_with_scope("Gemm_MatMul_" + onnx_node.output(0));
-    new_cnode->set_abstract(std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector));
-    anf_nodes_map->emplace("Gemm_MatMul_" + onnx_node.output(0), new_cnode);
-  } else {
-    if (anf_nodes_map->find("Gemm_MatMul_" + onnx_node.output(0)) == anf_nodes_map->end() ||
-        anf_nodes_map->find(onnx_node.input(2)) == anf_nodes_map->end()) {
-      MS_LOG(ERROR) << "op " << onnx_node.op_type() << " inputs get failed.";
-      return RET_ERROR;
-    }
-    op_inputs.push_back(anf_nodes_map->at("Gemm_MatMul_" + onnx_node.output(0)));
-    op_inputs.push_back(anf_nodes_map->at(onnx_node.input(2)));
-    quant_params_holder->AddInputQuantParam(std::vector<schema::QuantParamT>(1));
-    quant_params_holder->AddInputQuantParam(quant_params_holder_origin->input_quant_params().at(2));
-    quant_params_holder->AddOutputQuantParam(quant_params_holder_origin->output_quant_params().front());
-    auto new_cnode = anf_graph->NewCNode(prim_ptr, op_inputs);
-    if (new_cnode == nullptr) {
-      MS_LOG(ERROR) << "new cnode error";
-      return RET_ERROR;
-    }
-    new_cnode->set_fullname_with_scope("Gemm_BiasAdd_" + onnx_node.output(0));
-    new_cnode->set_abstract(std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector));
-    anf_nodes_map->emplace(onnx_node.output(0), new_cnode);
-  }
-  return RET_OK;
-}
-
 STATUS OnnxModelParser::BuildParameterNodeForQuantParam(const void *data, const std::string &name, TypeId type) {
   if (data == nullptr) {
     MS_LOG(ERROR) << "value is nullptr.";
@@ -1143,42 +1210,26 @@ STATUS OnnxModelParser::BuildParameterNodeForQuantParam(const void *data, const 
     MS_LOG(ERROR) << "quant param type don't support.";
     return RET_NOT_SUPPORT;
   }
-  std::vector<int64_t> shape_vector;
-  auto parameter_node = anf_root_graph_->add_parameter();
-  auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(TypeIdToType(type), shape_vector);
+  auto parameter_node = res_graph_->add_parameter();
+  auto abstract_tensor = CreateTensorAbstract({}, type);
   if (abstract_tensor == nullptr) {
-    MS_LOG(ERROR) << "new abstract_tensor failed";
-    return RET_MEMORY_FAILED;
+    MS_LOG(ERROR) << "Create tensor abstarct failed";
+    return RET_ERROR;
   }
   parameter_node->set_abstract(abstract_tensor);
   parameter_node->set_name(name);
-  std::vector<int> shape;
-  ParamValueLitePtr param_value = std::make_shared<ParamValueLite>();
-  if (param_value == nullptr) {
-    MS_LOG(ERROR) << "new param_value failed";
-    return RET_MEMORY_FAILED;
-  }
-  param_value->set_tensor_shape(shape);
-  param_value->set_format(schema::Format_NUM_OF_FORMAT);
-  param_value->set_tensor_type(type);
   int data_size = 0;
   if (type == kNumberTypeFloat32) {
     data_size = sizeof(float);
   } else {
     data_size = sizeof(int64_t);
   }
-  auto *tensor_data = new (std::nothrow) char[data_size];
-  if (tensor_data == nullptr) {
-    MS_LOG(ERROR) << "new char[] failed";
-    return RET_MEMORY_FAILED;
-  }
-  if (memcpy_s(tensor_data, data_size, data, data_size) != EOK) {
-    MS_LOG(ERROR) << "memcpy data failed.";
-    delete[] tensor_data;
+  auto tensor_info = CreateTensorInfo(data, data_size, {1}, type);
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "create tensor info failed.";
     return RET_ERROR;
   }
-  param_value->SetTensorData(tensor_data, data_size);
-  parameter_node->set_default_param(param_value);
+  parameter_node->set_default_param(tensor_info);
   anf_nodes_map_.emplace(name, parameter_node);
   return RET_OK;
 }
@@ -1189,32 +1240,32 @@ STATUS OnnxModelParser::BuildParameterNode(const ParameterPtr &parameter_node, c
     MS_LOG(ERROR) << "not support onnx data type " << static_cast<onnx::TensorProto_DataType>(tensor.data_type());
     return RET_ERROR;
   }
-  auto type_ptr = TypeIdToType(data_type);
   std::vector<int64_t> shape_vector(tensor.dims().begin(), tensor.dims().end());
-  auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector);
+  auto abstract_tensor = CreateTensorAbstract(shape_vector, data_type);
+  if (abstract_tensor == nullptr) {
+    MS_LOG(ERROR) << "Create tensor abstarct failed";
+    return RET_ERROR;
+  }
   parameter_node->set_abstract(abstract_tensor);
   parameter_node->set_name(tensor.name());
 
-  ParamValueLitePtr param_value = std::make_shared<ParamValueLite>();
+  auto tensor_info = std::make_shared<tensor::Tensor>(data_type, shape_vector);
   std::vector<int> shape;
   std::transform(shape_vector.begin(), shape_vector.end(), std::back_inserter(shape),
                  [](const int64_t &value) { return static_cast<int>(value); });
-  param_value->set_tensor_shape(shape);
-  param_value->set_tensor_type(data_type);
-  param_value->set_format(schema::Format::Format_NCHW);
-  auto status = CopyOnnxTensorData(tensor, param_value);
+  auto status = CopyOnnxTensorData(tensor, tensor_info);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "copy data failed.";
     return status;
   }
-  parameter_node->set_default_param(param_value);
+  parameter_node->set_default_param(tensor_info);
   return RET_OK;
 }
 
 STATUS OnnxModelParser::CopyOnnxTensorData(const onnx::TensorProto &onnx_const_tensor,
-                                           const ParamValueLitePtr &param_value_lite) {
-  if (param_value_lite == nullptr) {
-    MS_LOG(ERROR) << "param_value_lite is nullptr.";
+                                           const tensor::TensorPtr &tensor_info) {
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "tensor_info is nullptr.";
     return RET_NULL_PTR;
   }
   size_t data_count = 1;
@@ -1267,22 +1318,12 @@ STATUS OnnxModelParser::CopyOnnxTensorData(const onnx::TensorProto &onnx_const_t
     MS_LOG(ERROR) << "origin data in onnx model is nullptr";
     return RET_MEMORY_FAILED;
   }
-  char *param_data = new (std::nothrow) char[data_size];
-  if (param_data == nullptr) {
-    MS_LOG(ERROR) << "new char[] failed";
-    return RET_MEMORY_FAILED;
-  }
-  if (memcpy_s(static_cast<void *>(param_data), data_size, onnx_data, data_size) != EOK) {
+  auto tensor_data = reinterpret_cast<uint8_t *>(tensor_info->data_c());
+  if (memcpy_s(tensor_data, tensor_info->data().nbytes(), onnx_data, data_size) != EOK) {
     MS_LOG(ERROR) << "memcpy_s failed";
-    delete[] param_data;
     return RET_ERROR;
   }
-  param_value_lite->SetTensorData(param_data, data_size);
   return RET_OK;
-}
-
-bool OnnxModelParser::IsSpecialOnnxNode(const onnx::NodeProto &onnx_node) {
-  return SPECIAL_NODE.find(onnx_node.op_type()) != SPECIAL_NODE.end();
 }
 
 TypeId OnnxModelParser::GetDataTypeFromOnnx(onnx::TensorProto_DataType onnx_type) {
@@ -1293,5 +1334,25 @@ TypeId OnnxModelParser::GetDataTypeFromOnnx(onnx::TensorProto_DataType onnx_type
   }
   return iter->second;
 }
+
+int OnnxModelParser::Onnx2AnfAdjust(const std::set<FuncGraphPtr> &all_func_graphs) {
+  for (const auto &func_graph : all_func_graphs) {
+    auto onnx_adjust = std::make_shared<OnnxInputAdjust>();
+    if (!onnx_adjust->Run(func_graph)) {
+      MS_LOG(ERROR) << "onnx adjust failed.";
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+      return RET_ERROR;
+    }
+    auto onnx_pad_adjust = std::make_shared<OnnxPadAdjust>();
+    if (!onnx_pad_adjust->Run(func_graph)) {
+      MS_LOG(ERROR) << "onnx pad adjust failed.";
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
+
+REG_MODEL_PARSER(ONNX, LiteModelParserCreator<OnnxModelParser>)
 }  // namespace lite
 }  // namespace mindspore

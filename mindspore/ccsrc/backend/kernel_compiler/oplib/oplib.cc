@@ -34,6 +34,7 @@ constexpr auto kKernelName = "kernel_name";
 constexpr auto kPartialFlag = "partial_flag";
 constexpr auto kReshapeType = "reshape_type";
 constexpr auto kOpPattern = "op_pattern";
+constexpr auto kIsDynamicFormat = "is_dynamic_format";
 constexpr auto kDynamicFormat = "dynamicFormat";
 constexpr auto kFormatAgnostic = "formatAgnostic";
 constexpr auto kNeedCheckSupported = "need_check_supported";
@@ -49,6 +50,7 @@ constexpr auto kAiCore = "AiCore";
 constexpr auto kCUDA = "CUDA";
 constexpr auto kTbe = "TBE";
 constexpr auto kAkg = "AKG";
+constexpr auto kCpu = "CPU";
 constexpr auto kName = "name";
 constexpr auto kParamType = "param_type";
 constexpr auto kDtype = "dtype";
@@ -89,6 +91,9 @@ bool OpLib::RegOp(const std::string &json_string, const std::string &impl_path) 
     } else if (imply_type_string == kAiCPU) {
       OpImplyType imply_type = kAICPU;
       ret = DecodeOpInfo(op_json, imply_type, impl_path);
+    } else if (imply_type_string == kCpu) {
+      OpImplyType imply_type = kCPU;
+      ret = DecodeOpInfo(op_json, imply_type, impl_path);
     } else {
       MS_LOG(ERROR) << "Not support imply_type";
     }
@@ -102,10 +107,8 @@ bool OpLib::RegOp(const std::string &json_string, const std::string &impl_path) 
 }
 
 void OpLib::DecodeTBESpecificInfo(const nlohmann::json &obj, const std::shared_ptr<OpInfo> &op_info) {
-  const std::map<std::string, kernel::OpPattern> kOpPatternMap = {{kFormatAgnostic, kFormatAgnosticPattern},
-                                                                  {kBroadcast, kBroadcastPattern},
-                                                                  {kReduce, kReducePattern},
-                                                                  {kDynamicFormat, kDynamicFormatPattern}};
+  const std::map<std::string, kernel::OpPattern> kOpPatternMap = {
+    {kFormatAgnostic, kFormatAgnosticPattern}, {kBroadcast, kBroadcastPattern}, {kReduce, kReducePattern}};
   MS_EXCEPTION_IF_NULL(op_info);
   op_info->set_async_flag(obj.at(kAsyncFlag));
   op_info->set_binfile_name(obj.at(kBinfileName));
@@ -116,6 +119,10 @@ void OpLib::DecodeTBESpecificInfo(const nlohmann::json &obj, const std::shared_p
 
   if (obj.find(kDynamicShape) != obj.end()) {
     op_info->set_dynamic_shape(obj.at(kDynamicShape));
+  }
+
+  if (obj.find(kIsDynamicFormat) != obj.end()) {
+    op_info->set_is_dynamic_format(obj.at(kIsDynamicFormat));
   }
 
   if (obj.find(kOpPattern) != obj.end()) {
@@ -164,6 +171,10 @@ bool OpLib::RegOpFromLocalInfo() {
     MS_LOG(ERROR) << "Op info path is invalid: " << dir;
     return false;
   }
+  if (strlen(real_path) >= PATH_MAX) {
+    MS_LOG(ERROR) << "Op info path is invalid, the absolute path length is greater than PATH_MAX";
+    return false;
+  }
 #endif
   MS_LOG(INFO) << "Start to read op info from local file.";
   std::ifstream file(real_path);
@@ -177,6 +188,7 @@ bool OpLib::RegOpFromLocalInfo() {
       (void)OpLib::RegOp(line, "");
     }
   }
+  file.close();
   MS_LOG(INFO) << "End";
   return true;
 }

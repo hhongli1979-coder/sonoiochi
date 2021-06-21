@@ -23,6 +23,7 @@ import numpy
 
 from mindspore import log as logger
 from mindspore.common.parameter import PARAMETER_NAME_DEFAULT
+from mindspore.common._decorator import deprecated
 from mindspore.context import ParallelMode
 from .. import context
 from .._c_expression import init_pipeline, Cell_, FuncGraph
@@ -54,6 +55,8 @@ class Cell(Cell_):
 
     Args:
         auto_prefix (bool): Recursively generate namespaces. Default: True.
+        flags (dict): Network configuration information, currently it is used for the binding of network and dataset.
+                      Users can also customize network attributes by this parameter. Default: None.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -324,6 +327,31 @@ class Cell(Cell_):
             _pynative_exec.leave_construct(self)
         return output
 
+    def check_construct_args(self, *inputs, **kwargs):
+        """Check the args needed by the function construct"""
+        if kwargs:
+            raise ValueError("For 'graph' mode, the outermost network does not support passing "
+                             "variable key-value pair parameters.")
+        positional_args = 0
+        default_args = 0
+        for value in inspect.signature(self.construct).parameters.values():
+            if value.kind is inspect.Parameter.VAR_POSITIONAL or value.kind is inspect.Parameter.VAR_KEYWORD:
+                return
+            if value.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD:
+                if value.default is inspect.Parameter.empty:
+                    positional_args += 1
+                else:
+                    default_args += 1
+
+        if len(inputs) < positional_args:
+            raise TypeError(
+                f"The function construct need {positional_args} positional argument, but only provided {len(inputs)}.")
+
+        if len(inputs) > positional_args + default_args:
+            raise TypeError(
+                f"The function construct need {positional_args} positional argument and {default_args} default "
+                f"argument, but provided {len(inputs)}")
+
     def __call__(self, *inputs, **kwargs):
         if self.__class__.construct is Cell.construct:
             logger.warning(f"The '{self.__class__}' does not override the method 'construct', "
@@ -333,9 +361,7 @@ class Cell(Cell_):
             inputs = bound_args.args
             kwargs = bound_args.kwargs
         if context.get_context("mode") == context.GRAPH_MODE:
-            if kwargs:
-                raise ValueError("For 'graph' mode, the outermost network does not support passing "
-                                 "variable key-value pair parameters.")
+            self.check_construct_args(*inputs, **kwargs)
             if self.enable_hook:
                 raise ValueError("The graph mode does not support hook function.")
             out = self.compile_and_run(*inputs)
@@ -345,15 +371,9 @@ class Cell(Cell_):
         for item in inputs:
             if isinstance(item, numpy.ndarray):
                 raise TypeError("cell inputs should not be numpy array.")
-        origin_grad = []
         if self.requires_grad is True:
             _pynative_exec.set_grad_flag(True)
-            _pynative_exec.new_graph(self, *inputs, **kwargs)
-            for cell in self.cells():
-                origin_grad.append(cell.requires_grad)
-                cell.set_grad(True)
-        else:
-            _pynative_exec.set_grad_flag(False)
+        _pynative_exec.new_graph(self, *inputs, **kwargs)
         cast_inputs = list()
         if hasattr(self, "_mindspore_flags"):
             if self._mindspore_flags.get('fp16'):
@@ -365,10 +385,7 @@ class Cell(Cell_):
         output = self.run_construct(cast_inputs, kwargs)
         if isinstance(output, Parameter):
             output = output.data
-        if self.requires_grad is True:
-            _pynative_exec.end_graph(self, output, *inputs, **kwargs)
-            for i, cell in enumerate(self.cells()):
-                cell.set_grad(origin_grad[i])
+        _pynative_exec.end_graph(self, output, *inputs, **kwargs)
         return output
 
     def _add_attr(self, name, value):
@@ -733,7 +750,7 @@ class Cell(Cell_):
         """
         Initialize all parameters and replace the original saved parameters in cell.
 
-        Notes:
+        Note:
             trainable_params() and other similar interfaces may return different parameter instance after
             `init_parameters_data`, do not save these result.
 
@@ -1001,11 +1018,13 @@ class Cell(Cell_):
 
     def add_flags_recursive(self, **flags):
         self.add_flags(**flags)
-        if hasattr(self, '_cell_init_args'):
-            self._cell_init_args += str({**flags})
         for cell in self.cells():
             cell.add_flags_recursive(**flags)
         return self
+
+    def _add_init_args(self, **args):
+        if hasattr(self, '_cell_init_args'):
+            self._cell_init_args += str({**args})
 
     def get_flags(self):
         if not hasattr(self, "_mindspore_flags"):
@@ -1034,11 +1053,37 @@ class Cell(Cell_):
             raise ValueError("dst_type should inside float32 or float16.")
         flags = {'fp16': dst_type == mstype.float16, 'fp32': dst_type == mstype.float32}
         self.add_flags_recursive(**flags)
+        self._add_init_args(**flags)
+        return self
+
+    def set_acc(self, acc_type):
+        """
+        In order to improve the network performance, configure the network auto enable to
+        accelerate the algorithm in the algorithm library.
+
+        If `acc_type is not in the algorithm library`, Please view the algorithm in the algorithm library
+        through `algorithm library`.
+
+        Note:
+            Some acceleration algorithms may affect the accuracy of the network, please choose carefully.
+
+        Args:
+            acc_type (str): accelerate algorithm.
+
+        Raises:
+            ValueError: If acc_type is not in the algorithm library.
+        """
+        if acc_type not in ("less_bn",):
+            raise ValueError("acc_type is not in the algorithm library.")
+        flags = {"less_bn": acc_type == "less_bn"}
+        self.add_flags_recursive(**flags)
         return self
 
     def set_grad(self, requires_grad=True):
         """
-        Sets the cell flag for gradient.
+        Sets the cell flag for gradient. In pynative mode, this parameter specifies whether the network require
+        gradients. If True, the backward network needed to compute the gradients will be generated when the forward
+        network is executed.
 
         Args:
             requires_grad (bool): Specifies if the net need to grad, if it is
@@ -1051,7 +1096,9 @@ class Cell(Cell_):
         """
         Sets the cell to training mode.
 
-        The cell itself and all children cells will be set to training mode.
+        The cell itself and all children cells will be set to training mode. Layers that have different constructions
+        for training and predicting, such as `BatchNorm`, will distinguish between the branches by this attribute. If
+        set to True, the training branch will be executed, otherwise another branch.
 
         Args:
             mode (bool): Specifies whether the model is training. Default: True.
@@ -1128,6 +1175,18 @@ class Cell(Cell_):
         for param in params:
             param.set_param_ps(init_in_server)
 
+    def set_param_fl(self, push_to_server=False, pull_from_server=False):
+        """
+        Set the way of parameter and server interaction.
+
+        Args:
+            push_to_server (bool): Whether the parameter should be pushed to server. Default: False.
+            pull_from_server (bool): Whether the parameter should be pulled from server. Default: False.
+        """
+        params = self.parameters_and_names()
+        for param in params:
+            param[1].set_param_fl(push_to_server, pull_from_server)
+
     def set_comm_fusion(self, fusion_type, recurse=True):
         """
         Set `comm_fusion` for all the parameters in the Net. Please refer to the description of
@@ -1155,27 +1214,33 @@ class Cell(Cell_):
         elif not self._scope is None and self._scope.startswith(prefix):
             self._scope = self._scope[len(prefix):]
 
-    def recompute(self, mode=True):
+    def recompute(self, mode=True, output_recompute=False):
         """
         Set the cell recomputed. All the primitive in the cell will be set recomputed. If a primitive
         set recomputed feeds into some backward nodes for computing gradient, rather than storing the
         intermediate activation computed in forward pass, we will recompute it in backward pass.
 
         Note:
+
             - If the computation involves something like randomization or global variable, the equivalence
-            is not guaranteed currently.
+              is not guaranteed currently.
             - If the recompute api of a primitive in this cell is also called, the recompute mode of this
-            primitive is subject to the recompute api of the primitive.
+              primitive is subject to the recompute api of the primitive.
 
         Args:
             mode (bool): Specifies whether the cell is recomputed. Default: True.
+            output_recompute (bool): Specifies whether the output of this cell is recomputed when
+                the mode is true. Note that when the mode is false, this arg is not working. Default: False.
         """
         if context.get_context("mode") == context.PYNATIVE_MODE:
             raise TypeError("Recompute is not supported in pynative mode currently.")
         Validator.check_bool(mode)
+        Validator.check_bool(output_recompute)
         self._set_recompute_scope(mode)
+        if mode and not output_recompute:
+            self.add_flags(output_no_recompute=True)
         for cell in self.cells():
-            cell.recompute(mode)
+            cell.recompute(mode, True)
 
 
 class GraphKernel(Cell):
@@ -1185,9 +1250,17 @@ class GraphKernel(Cell):
     A `GraphKernel` a composite of basic primitives and can be compiled into a fused kernel automatically when
     enable_graph_kernel in context is set to True.
 
+    This class is deprecated from version 1.3 and will be removed in a future version, use Cell instead.
+
+    GraphKernel is not supported user-defined cells anymore, the `GraphKernel` objects will be treated as
+    normal `Cell` objects.
+
     Args:
         auto_prefix (bool): Recursively generate namespaces. Default: True.
         flags (dict) : Set graph flags. Default: None.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> class Relu(nn.GraphKernel):
@@ -1199,10 +1272,9 @@ class GraphKernel(Cell):
         ...        return self.max(P.Fill()(P.DType()(x), P.Shape()(x), 0.0), x)
     """
 
+    @deprecated("1.3", "Cell", True)
     def __init__(self, auto_prefix=True, flags=None):
         super(GraphKernel, self).__init__(auto_prefix, flags)
-        class_name = self.__class__.__name__
-        self.add_flags(graph_kernel=class_name)
 
     def construct(self):
         raise NotImplementedError
@@ -1217,6 +1289,9 @@ class GraphCell(Cell):
 
     Args:
         graph (object): A compiled graph loaded from MindIR.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import numpy as np

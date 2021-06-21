@@ -26,17 +26,13 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameShape = "Shape";
 class Shape : public PrimitiveC {
  public:
-  Shape() : PrimitiveC(kNameShape) {}
+  Shape() : PrimitiveC(prim::kPrimShape->name()) {}
   ~Shape() = default;
   MS_DECLARE_PARENT(Shape, PrimitiveC);
   void Init() {}
 };
-
-AbstractBasePtr ShapeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                           const std::vector<AbstractBasePtr> &input_args);
 using PrimShapePtr = std::shared_ptr<Shape>;
 }  // namespace ops
 }  // namespace mindspore

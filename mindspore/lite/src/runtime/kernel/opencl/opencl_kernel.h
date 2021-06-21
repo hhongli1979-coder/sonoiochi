@@ -17,47 +17,57 @@
 #ifndef MINDSPORE_LITE_SRC_OPENCL_KERNEL_H_
 #define MINDSPORE_LITE_SRC_OPENCL_KERNEL_H_
 #define MAX_PROFILING_TIME_MILLI_SECOND 10 * 1000  // 10 seconds
-
 #include <vector>
 #include <set>
 #include <map>
 #include <string>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "include/errorcode.h"
 #include "src/runtime/gpu/opencl/opencl_runtime.h"
-#include "mindspore/lite/src/dequant.h"
+#include "mindspore/lite/src/weight_decoder.h"
 #include "src/runtime/kernel/opencl/utils.h"
+#include "nnacl/resize_parameter.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
+constexpr int INPUT_TENSOR_SIZE_1 = 1;
+constexpr int INPUT_TENSOR_SIZE_2 = 2;
+constexpr int INPUT_TENSOR_SIZE_3 = 3;
+constexpr int INPUT_TENSOR_SIZE_4 = 4;
+constexpr int INPUT_TENSOR_SIZE_5 = 5;
+constexpr int INPUT_TENSOR_SIZE_6 = 6;
+constexpr int OUTPUT_TENSOR_SIZE_1 = 1;
+constexpr int OUTPUT_TENSOR_SIZE_2 = 2;
+constexpr int OUTPUT_TENSOR_SIZE_3 = 3;
+constexpr int OUTPUT_TENSOR_SIZE_4 = 4;
 
 struct OpenCLToFormatParameter {
   OpParameter op_parameter{};
-  schema::Format src_format{schema::Format::Format_NHWC};
-  schema::Format dst_format{schema::Format::Format_NHWC4};
   lite::opencl::MemType out_mem_type{lite::opencl::MemType::IMG};
 };
 
 template <typename SrcT, typename DstT>
 void Broadcast2GpuShape(DstT *dst, const SrcT *src, int src_num) {
   MS_ASSERT(dst);
-  MS_ASSERT(src);
+  if (src == nullptr || src_num <= 0) {
+    return;
+  }
   auto *N = dst;
   auto *H = dst + 1;
   auto *W = dst + 2;
   auto *C = dst + 3;
-  if (src_num == 1) {
+  if (src_num == 1) {  // 1 1 1 C
     *C = src[0];
-  } else if (src_num == 2) {
+  } else if (src_num == 2) {  // N 1 1 C
     *N = src[0];
     *C = src[1];
-  } else if (src_num == 3) {
+  } else if (src_num == 3) {  // N 1 W C
     *N = src[0];
     *W = src[1];
     *C = src[2];
-  } else if (src_num == 4) {
+  } else if (src_num == 4) {  // N H W C
     *N = src[0];
     *H = src[1];
     *W = src[2];
@@ -70,9 +80,11 @@ void Broadcast2GpuShape(DstT *dst, const SrcT *src, int src_num) {
 template <typename SrcT, typename DstT>
 void Broadcast2GpuShape(DstT *dst, const SrcT *src, int src_num, DstT default_value) {
   MS_ASSERT(dst);
-  MS_ASSERT(src);
   for (int i = 0; i < 4; ++i) {
     dst[i] = default_value;
+  }
+  if (src == nullptr || src_num <= 0) {
+    return;
   }
   Broadcast2GpuShape(dst, src, src_num);
 }
@@ -92,6 +104,10 @@ struct GpuTensorInfo {
     H = shape.s[1];
     W = shape.s[2];
     C = shape.s[3];
+    MS_ASSERT(N > 0);
+    MS_ASSERT(H > 0);
+    MS_ASSERT(W > 0);
+    MS_ASSERT(C > 0);
     Slice = UP_DIV(C, C4NUM);
 
     FLT_size = tensor->data_type() == kNumberTypeFloat16 ? sizeof(cl_half) : sizeof(cl_float);
@@ -161,20 +177,18 @@ struct BaseTuningParameter {
     return ostrm;
   }
 };
-class OpenCLKernel : public LiteKernel {
+class OpenCLKernel : public InnerKernel {
  public:
   OpenCLKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx) {
+      : InnerKernel(parameter, inputs, outputs, ctx) {
     ocl_runtime_ = ocl_runtime_wrap_.GetInstance();
-    infer_shape_flag_ = parameter->infer_flag_;
   }
   ~OpenCLKernel() override = default;
   int AlignGlobalLocal(const std::vector<size_t> &global, const std::vector<size_t> &local);
 
   int Prepare() override { return RET_OK; }
   int PreProcess() override;
-  int PostProcess() override;
   int ReSize() override;
   int Run() override { return RET_ERROR; }
 
@@ -189,24 +203,21 @@ class OpenCLKernel : public LiteKernel {
   virtual std::vector<BaseTuningParameter> GenerateTuningParam();
   virtual int AssignTuningParam(const BaseTuningParameter &param);
   virtual int Tune();
+  virtual int StoreConstData() { return RET_OK; }
 
   int GetImageSize(size_t idx, lite::opencl::ImageSize *img_size);
   void PrintOutput(int print_num = 10, const std::string &out_file = "");
   lite::opencl::MemType GetMemType() { return out_mem_type_; }
   void SetMemType(lite::opencl::MemType mem_type) { out_mem_type_ = mem_type; }
   OpParameter *GetParameter() { return op_parameter_; }
-  double GetProfilingTimeMs();
-  int DequantWeight();
-  void FreeDequantedWeight();
+  virtual double GetProfilingTimeMs();
   virtual int InferShape();
-  bool GetInferShapeFlag() { return infer_shape_flag_; }
-  void SetInferShapeFlag(bool flag) { infer_shape_flag_ = flag; }
 
  protected:
   static std::set<size_t> GenerateLocalByGlobal(size_t global_i);
 
   virtual std::string Key() {
-    std::string key = type_str();
+    std::string key = schema::EnumNamePrimitiveType(type());
     key += "_global";
     for (auto i : global_size_) {
       key += "_" + std::to_string(i);
@@ -225,24 +236,25 @@ class OpenCLKernel : public LiteKernel {
   cl::Event event_;
   void *restore_quant_data_{nullptr};
   bool dequant_flag_{false};
-  bool infer_shape_flag_{false};
 
  private:
   lite::opencl::OpenCLRuntimeWrapper ocl_runtime_wrap_;
   static inline std::map<std::string, BaseTuningParameter> tuned_param_cache_;
 };
 template <class T>
-kernel::LiteKernel *OpenCLKernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                        const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                        const lite::InnerContext *ctx, const kernel::KernelKey &desc) {
-  auto *kernel = new (std::nothrow) T(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs, ctx);
+kernel::InnerKernel *OpenCLKernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                         const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                         const lite::Context *ctx, const kernel::KernelKey &desc) {
+  auto *kernel = new (std::nothrow)
+    T(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "kernel " << opParameter->name_ << "is nullptr.";
     free(opParameter);
     return nullptr;
   }
-  if (!reinterpret_cast<kernel::OpenCLKernel *>(kernel)->GetInferShapeFlag()) {
-    MS_LOG(WARNING) << "kernel don't infer shape yet!";
+  auto shape = outputs.front()->shape();
+  if (std::find(shape.begin(), shape.end(), -1) != shape.end()) {
+    MS_LOG(WARNING) << "kernel " << opParameter->name_ << "don't infer shape yet!";
     return kernel;
   }
   auto ret = kernel->CheckSpecs();
@@ -254,6 +266,12 @@ kernel::LiteKernel *OpenCLKernelCreator(const std::vector<lite::Tensor *> &input
   ret = kernel->OpenCLKernel::CheckSpecs();
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "Check " << opParameter->name_ << " specification failed!";
+    delete kernel;
+    return nullptr;
+  }
+  ret = reinterpret_cast<OpenCLKernel *>(kernel)->StoreConstData();
+  if (ret != mindspore::lite::RET_OK) {
+    MS_LOG(ERROR) << "Store " << opParameter->name_ << " const data failed!";
     delete kernel;
     return nullptr;
   }

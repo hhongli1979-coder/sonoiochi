@@ -23,8 +23,6 @@ from setuptools import setup, find_packages
 from setuptools.command.egg_info import egg_info
 from setuptools.command.build_py import build_py
 
-version = '1.2.0'
-
 backend_policy = os.getenv('BACKEND_POLICY')
 device_target = os.getenv('BACKEND_TARGET')
 commit_id = os.getenv('COMMIT_ID').replace("\n", "")
@@ -39,6 +37,7 @@ def _read_file(filename):
         return f.read()
 
 
+version = _read_file('VERSION').replace("\n", "")
 readme = _read_file('README.md')
 
 
@@ -108,14 +107,13 @@ def build_dependencies():
 build_dependencies()
 
 required_package = [
-    'numpy >= 1.17.0, <= 1.17.5',
+    'numpy >= 1.17.0',
     'protobuf >= 3.8.0',
     'asttokens >= 1.1.13',
     'pillow >= 6.2.0',
-    'scipy >= 1.5.3',
-    'easydict >= 1.9',
+    'scipy >= 1.5.2',
     'sympy >= 1.4',
-    'cffi >= 1.13.2',
+    'cffi >= 1.12.3',
     'wheel >= 0.32.0',
     'decorator >= 4.4.0',
     'setuptools >= 40.8.0',
@@ -135,6 +133,7 @@ package_data = {
         'lib/*.dylib*',
         '.commit_id',
         'config/*',
+        'ops/bprop_mindir/*',
         'include/*',
         'include/*/*',
         'include/*/*/*',
@@ -179,7 +178,7 @@ class BuildPy(build_py):
         super().run()
         mindspore_dir = os.path.join(pkg_dir, 'build', 'lib', 'mindspore')
         update_permissions(mindspore_dir)
-        mindspore_dir = os.path.join(pkg_dir, 'build', 'lib', 'akg')
+        mindspore_dir = os.path.join(pkg_dir, 'build', 'lib', 'mindspore', '_akg')
         update_permissions(mindspore_dir)
 
 
@@ -189,14 +188,14 @@ setup(
     author='The MindSpore Authors',
     author_email='contact@mindspore.cn',
     url='https://www.mindspore.cn',
-    download_url='https://gitee.com/mindspore/mindspore/tags',
+    download_url='https://github.com/mindspore-ai/mindspore/tags',
     project_urls={
-        'Sources': 'https://gitee.com/mindspore/mindspore',
-        'Issue Tracker': 'https://gitee.com/mindspore/mindspore/issues',
+        'Sources': 'https://github.com/mindspore-ai/mindspore',
+        'Issue Tracker': 'https://github.com/mindspore-ai/mindspore/issues',
     },
     description='MindSpore is a new open source deep learning training/inference '
     'framework that could be used for mobile, edge and cloud scenarios.',
-    long_description="\n\n".join(readme),
+    long_description=readme,
     long_description_content_type="text/markdown",
     packages=find_packages(),
     package_data=package_data,

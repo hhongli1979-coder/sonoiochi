@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "common/common.h"
-#include "minddata/dataset/include/datasets.h"
+#include "minddata/dataset/include/dataset/datasets.h"
 #include "minddata/dataset/core/tensor.h"
 
 using namespace mindspore::dataset;
@@ -41,15 +41,15 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess1) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    // auto image = row["file_name"];
-    // MS_LOG(INFO) << "Tensor image file name: " << *image;
+    auto image = row["file_name"];
+    TEST_MS_LOG_MSTENSOR(INFO, "Tensor image file name: ", image);
 
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   // Each *.mindrecord file has 5 rows, so there are 20 rows in total(imagenet.mindrecord0 ~ imagenet.mindrecord3)
@@ -91,14 +91,15 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess2) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    // auto image = row["file_name"];
-    // MS_LOG(INFO) << "Tensor image file name: " << *image;
-    iter->GetNextRow(&row);
+    auto image = row["file_name"];
+    TEST_MS_LOG_MSTENSOR(INFO, "Tensor image file name: ", image);
+
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   // Only records in imagenet.mindrecord0 are read
@@ -126,14 +127,15 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess3) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    // auto image = row["file_name"];
-    // MS_LOG(INFO) << "Tensor image file name: " << *image;
-    iter->GetNextRow(&row);
+    auto image = row["file_name"];
+    TEST_MS_LOG_MSTENSOR(INFO, "Tensor image file name: ", image);
+
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   // Only records in imagenet.mindrecord0 and imagenet.mindrecord1 are read
@@ -160,14 +162,14 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess4) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    // auto label = row["label"];
-    // MS_LOG(INFO) << "Tensor label: " << *label;
-    iter->GetNextRow(&row);
+    auto label = row["label"];
+    TEST_MS_LOG_MSTENSOR(INFO, "Tensor label: ", label);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   // Shard file "mindrecord0/mindrecord1/mindrecord2/mindrecord3" have same dataset info,
@@ -195,7 +197,7 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess5) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   std::shared_ptr<Tensor> de_expect_item;
   ASSERT_OK(Tensor::CreateScalar((int64_t)0, &de_expect_item));
@@ -208,7 +210,7 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess5) {
 
     EXPECT_MSTENSOR_EQ(label, expect_item);
 
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   // SequentialSampler will return 3 samples
@@ -261,13 +263,14 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess6) {
 
     // Iterate the dataset and get each row
     std::unordered_map<std::string, mindspore::MSTensor> row;
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
 
     uint64_t j = 0;
     while (row.size() != 0) {
       j++;
-      // MS_LOG(INFO) << "Tensor label: " << *row["label"];
-      iter->GetNextRow(&row);
+      auto label = row["label"];
+      TEST_MS_LOG_MSTENSOR(INFO, "Tensor label: ", label);
+      ASSERT_OK(iter->GetNextRow(&row));
     }
     EXPECT_EQ(j, expected_samples[i]);
 
@@ -289,7 +292,7 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess7) {
   std::string file_path1 = datasets_root_path_ + "/../mindrecord/testMindDataSet/testImageNetData/imagenet.mindrecord0";
   std::vector<std::string> file_list = {file_path1};
   std::shared_ptr<Dataset> ds =
-    MindData(file_list, {"file_name", "label"}, std::make_shared<SequentialSampler>(), pad, 4);
+    MindData(file_list, {"file_name", "label"}, std::make_shared<SequentialSampler>(), &pad, 4);
   EXPECT_NE(ds, nullptr);
 
   // Create a Skip operation on ds, skip original data in mindrecord and get padded samples
@@ -303,7 +306,7 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess7) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   std::shared_ptr<Tensor> de_expect_item;
   ASSERT_OK(Tensor::CreateScalar((int64_t)999, &de_expect_item));
@@ -312,14 +315,14 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess7) {
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    // auto image = row["file_name"];
+    auto image = row["file_name"];
     auto label = row["label"];
-    // MS_LOG(INFO) << "Tensor file name: " << *image;
-    // MS_LOG(INFO) << "Tensor label: " << *label;
+    TEST_MS_LOG_MSTENSOR(INFO, "Tensor image file name: ", image);
+    TEST_MS_LOG_MSTENSOR(INFO, "Tensor label: ", label);
 
     EXPECT_MSTENSOR_EQ(label, expect_item);
 
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 4);
@@ -341,7 +344,7 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess8) {
   std::string file_path1 = datasets_root_path_ + "/../mindrecord/testMindDataSet/testImageNetData/imagenet.mindrecord0";
   std::vector<std::string> file_list = {file_path1};
   std::shared_ptr<Dataset> ds =
-    MindData(file_list, {"file_name", "label"}, std::make_shared<SequentialSampler>(), pad, 4);
+    MindData(file_list, {"file_name", "label"}, std::make_shared<SequentialSampler>(), &pad, 4);
   EXPECT_NE(ds, nullptr);
 
   std::vector<mindspore::dataset::DataType> types = ToDETypes(ds->GetOutputTypes());
@@ -374,7 +377,7 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess8) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   std::shared_ptr<Tensor> de_expect_item;
   ASSERT_OK(Tensor::CreateScalar((int64_t)999, &de_expect_item));
@@ -383,14 +386,14 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess8) {
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    // auto image = row["file_name"];
+    auto image = row["file_name"];
     auto label = row["label"];
-    // MS_LOG(INFO) << "Tensor file name: " << *image;
-    // MS_LOG(INFO) << "Tensor label: " << *label;
+    TEST_MS_LOG_MSTENSOR(INFO, "Tensor image file name: ", image);
+    TEST_MS_LOG_MSTENSOR(INFO, "Tensor label: ", label);
 
     EXPECT_MSTENSOR_EQ(label, expect_item);
 
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 8);
@@ -412,13 +415,13 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess9) {
   std::string file_path1 = datasets_root_path_ + "/../mindrecord/testMindDataSet/testImageNetData/imagenet.mindrecord0";
   std::vector<std::string> file_list = {file_path1};
   std::shared_ptr<Dataset> ds1 =
-    MindData(file_list, {"file_name", "label"}, std::make_shared<SequentialSampler>(), pad, 4);
+    MindData(file_list, {"file_name", "label"}, std::make_shared<SequentialSampler>(), &pad, 4);
   EXPECT_NE(ds1, nullptr);
   ds1 = ds1->Skip(5);
   EXPECT_NE(ds1, nullptr);
 
   std::shared_ptr<Dataset> ds2 =
-    MindData(file_list, {"file_name", "label"}, std::make_shared<SequentialSampler>(), pad, 4);
+    MindData(file_list, {"file_name", "label"}, std::make_shared<SequentialSampler>(), &pad, 4);
   EXPECT_NE(ds2, nullptr);
   ds2 = ds2->Skip(5);
   EXPECT_NE(ds2, nullptr);
@@ -449,7 +452,7 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess9) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   std::shared_ptr<Tensor> de_expect_item;
   ASSERT_OK(Tensor::CreateScalar((int64_t)999, &de_expect_item));
@@ -459,11 +462,11 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess9) {
   while (row.size() != 0) {
     i++;
     auto label = row["label"];
-    // MS_LOG(INFO) << "Tensor label: " << *label;
+    TEST_MS_LOG_MSTENSOR(INFO, "Tensor label: ", label);
 
     EXPECT_MSTENSOR_EQ(label, expect_item);
 
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 20);
@@ -588,7 +591,7 @@ TEST_F(MindDataTestPipeline, TestMindDataFail4) {
 
   // Create a MindData Dataset
   std::string file_path2 = datasets_root_path_ + "/../mindrecord/testMindDataSet/testImageNetData/imagenet.mindrecord0";
-  std::shared_ptr<Dataset> ds2 = MindData(file_path2, {"label"}, std::make_shared<RandomSampler>(), pad, -2);
+  std::shared_ptr<Dataset> ds2 = MindData(file_path2, {"label"}, std::make_shared<RandomSampler>(), &pad, -2);
   EXPECT_NE(ds2, nullptr);
 
   // Create an iterator over the result of the above dataset
@@ -598,7 +601,7 @@ TEST_F(MindDataTestPipeline, TestMindDataFail4) {
 
   // Create a MindData Dataset
   std::string file_path3 = datasets_root_path_ + "/../mindrecord/testMindDataSet/testImageNetData/imagenet.mindrecord0";
-  std::shared_ptr<Dataset> ds3 = MindData(file_path3, {}, std::make_shared<RandomSampler>(), pad, 1);
+  std::shared_ptr<Dataset> ds3 = MindData(file_path3, {}, std::make_shared<RandomSampler>(), &pad, 1);
   EXPECT_NE(ds3, nullptr);
 
   // Create an iterator over the result of the above dataset
@@ -614,7 +617,7 @@ TEST_F(MindDataTestPipeline, TestMindDataFail4) {
   // Create a MindData Dataset
   std::string file_path4 = datasets_root_path_ + "/../mindrecord/testMindDataSet/testImageNetData/imagenet.mindrecord0";
   std::shared_ptr<Dataset> ds4 =
-    MindData(file_path4, {"file_name", "label"}, std::make_shared<RandomSampler>(), pad2, 1);
+    MindData(file_path4, {"file_name", "label"}, std::make_shared<RandomSampler>(), &pad2, 1);
   EXPECT_NE(ds4, nullptr);
 
   // Create an iterator over the result of the above dataset

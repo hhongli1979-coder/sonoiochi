@@ -21,6 +21,7 @@ import numpy as np
 import mindspore.dataset as ds
 from mindspore import log as logger
 from mindspore.dataset.engine import SamplingStrategy
+from mindspore.dataset.engine import OutputFormat
 
 DATASET_FILE = "../data/mindrecord/testGraphData/testdata"
 
@@ -105,12 +106,24 @@ def test_graphdata_distributed():
                                       [0, 1, 1, 0, 0], [0, 1, 0, 1, 0]]
     assert row_tensor[2].tolist() == [1, 2, 3, 1, 4, 3, 5, 3, 5, 4]
 
+    neighbor_normal = g.get_all_neighbors(nodes, 2, OutputFormat.NORMAL)
+    assert neighbor_normal.shape == (10, 6)
+    neighbor_coo = g.get_all_neighbors(nodes, 2, OutputFormat.COO)
+    assert neighbor_coo.shape == (20, 2)
+    offset_table, neighbor_csr = g.get_all_neighbors(nodes, 2, OutputFormat.CSR)
+    assert offset_table.shape == (10,)
+    assert neighbor_csr.shape == (20,)
+
     edges = g.get_all_edges(0)
     assert edges.tolist() == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
                               21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
     features = g.get_edge_feature(edges, [1, 2])
     assert features[0].tolist() == [0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0,
                                     0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0]
+
+    nodes_pair_list = [(101, 201), (103, 207), (204, 105), (108, 208), (110, 210), (202, 102), (201, 107), (208, 108)]
+    edges = g.get_edges_from_nodes(nodes_pair_list)
+    assert edges.tolist() == [1, 9, 31, 17, 20, 25, 34, 37]
 
     batch_num = 2
     edge_num = g.graph_info()['edge_num'][0]

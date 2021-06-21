@@ -17,7 +17,9 @@
 #include "src/runtime/kernel/opencl/opencl_subgraph.h"
 #include <set>
 #include <map>
+#include <memory>
 #include <string>
+#include <utility>
 #include "src/runtime/gpu/opencl/opencl_executor.h"
 #include "src/runtime/kernel/opencl/utils.h"
 #include "src/runtime/kernel/opencl/kernel/to_format.h"
@@ -33,47 +35,12 @@ using mindspore::lite::opencl::MemType;
 
 OpenCLSubGraph::~OpenCLSubGraph() { UnInit(); }
 
-void OpenCLSubGraph::ReplaceOutTensorAndKernelToNull(const std::vector<lite::Tensor *> &in_tensors,
-                                                     const std::vector<std::vector<kernel::LiteKernel *>> &in_kernels,
-                                                     MemType mem_type) {
-  for (size_t i = 0; i < in_tensors.size(); ++i) {
-    for (auto &jv : in_kernels.at(i)) {
-      MS_ASSERT(jv);
-      auto tensors = (mem_type == MemType::IMG) ? jv->in_tensors() : jv->out_tensors();
-      auto ft = std::find_if(tensors.begin(), tensors.end(),
-                             [&in_tensors, &i](lite::Tensor *kv) { return kv == in_tensors.at(i); });
-      if (ft != tensors.end()) {
-        *ft = nullptr;
-      }
-      auto kernels = (mem_type == MemType::IMG) ? jv->in_kernels() : jv->out_kernels();
-      std::replace_if(
-        kernels.begin(), kernels.end(),
-        [this, &in_tensors, &i](kernel::LiteKernel *kv) {
-          MS_ASSERT(kv);
-          if (kv == nullptr) return false;
-          return std::find_if(kv->in_tensors().begin(), kv->in_tensors().end(),
-                              [&in_tensors, &i](lite::Tensor *xv) { return xv == in_tensors.at(i); }) !=
-                   kv->in_tensors().end() &&
-                 this->nodes_set_.count(kv) == 0;
-        },
-        nullptr);
-      if (mem_type == MemType::IMG) {
-        jv->set_in_tensors(tensors);
-        jv->set_in_kernels(kernels);
-      } else {
-        jv->set_out_tensors(tensors);
-        jv->set_out_kernels(kernels);
-      }
-    }
-  }
-}
-
 void OpenCLSubGraph::ReplaceOutTensorAndKernelToConvert(const lite::Tensor *in_tensor,
                                                         const std::vector<kernel::LiteKernel *> &in_kernels,
                                                         lite::Tensor *new_tensor, kernel::LiteKernel *in_convert_op,
                                                         MemType mem_type) {
   MS_ASSERT(in_convert_op);
-  auto in_opencl_op = reinterpret_cast<OpenCLKernel *>(in_convert_op);
+  auto in_opencl_op = in_convert_op;
   for (auto &iv : in_kernels) {
     MS_ASSERT(iv);
     auto kernels = (mem_type == MemType::IMG) ? iv->in_kernels() : iv->out_kernels();
@@ -120,8 +87,6 @@ int OpenCLSubGraph::GenToFormatOp(const std::vector<lite::Tensor *> &in_tensors,
 
   for (size_t i = 0; i < in_tensors.size(); ++i) {
     auto *in_tensor = in_tensors.at(i);
-    auto dst_format = (mem_type == MemType::IMG) ? schema::Format::Format_NHWC4 : schema::Format::Format_NHWC;
-    auto src_format = (mem_type == MemType::IMG) ? schema::Format::Format_NHWC : schema::Format::Format_NHWC4;
     auto *new_tensor = new (std::nothrow)
       lite::Tensor(in_tensor->data_type(), in_tensor->shape(), in_tensor->format(), lite::Tensor::VAR);
     MS_ASSERT(new_tensor);
@@ -129,20 +94,12 @@ int OpenCLSubGraph::GenToFormatOp(const std::vector<lite::Tensor *> &in_tensors,
       MS_LOG(ERROR) << "OpenCLSubGraph new tensor failed!";
       return RET_ERROR;
     }
-    if (mem_type == MemType::IMG) {
-      new_tensor->set_format(dst_format);
-      in_tensor->set_format(src_format);
-    } else {
-      new_tensor->set_format(src_format);
-      in_tensor->set_format(dst_format);
+    for (const auto &param : in_tensor->quant_params()) {
+      new_tensor->AddQuantParam(param);
     }
 
     out_tensors->emplace_back(new_tensor);
     KernelKey desc{kGPU, kNumberTypeFloat32, PRIM_TO_FORMAT};
-    if (mem_type == MemType::IMG && ocl_runtime_->GetFp16Enable()) {
-      desc.data_type = kNumberTypeFloat16;
-      new_tensor->set_data_type(kNumberTypeFloat16);
-    }
     auto *parameter = static_cast<OpenCLToFormatParameter *>(malloc(sizeof(OpenCLToFormatParameter)));
     MS_ASSERT(parameter);
     if (parameter == nullptr) {
@@ -152,27 +109,28 @@ int OpenCLSubGraph::GenToFormatOp(const std::vector<lite::Tensor *> &in_tensors,
       return RET_ERROR;
     }
     parameter->op_parameter.type_ = PRIM_TO_FORMAT;
-    bool output_shape_setted = true;
-    for (auto output : *out_tensors) {
-      if (output->shape().empty() || output->ElementsNum() < 0) {
-        output_shape_setted = false;
-        break;
-      }
-    }
-    parameter->op_parameter.infer_flag_ = output_shape_setted;
-    parameter->src_format = src_format;
-    parameter->dst_format = dst_format;
     parameter->out_mem_type = mem_type;
     out_parameters->emplace_back(parameter);
-    LiteKernel *in_convert_op = nullptr;
+    InnerKernel *in_convert_op_inner = nullptr;
     if (mem_type == MemType::IMG) {
-      in_convert_op = OpenCLKernelCreator<ToFormatOpenCLKernel>(
-        {in_tensor}, {new_tensor}, reinterpret_cast<OpParameter *>(parameter), context_, desc);
+      in_convert_op_inner = OpenCLKernelCreator<ToFormatOpenCLKernel>(
+        {in_tensor}, {new_tensor}, reinterpret_cast<OpParameter *>(parameter), this->kernel()->context(), desc);
     } else {
-      in_convert_op = OpenCLKernelCreator<ToFormatOpenCLKernel>(
-        {new_tensor}, {in_tensor}, reinterpret_cast<OpParameter *>(parameter), context_, desc);
+      in_convert_op_inner = OpenCLKernelCreator<ToFormatOpenCLKernel>(
+        {new_tensor}, {in_tensor}, reinterpret_cast<OpParameter *>(parameter), this->kernel()->context(), desc);
     }
-    MS_ASSERT(in_convert_op);
+    MS_ASSERT(in_convert_op_inner);
+    if (in_convert_op_inner == nullptr ||
+        reinterpret_cast<ToFormatOpenCLKernel *>(in_convert_op_inner)->CheckSpecs() != RET_OK) {
+      MS_LOG(ERROR) << "OpenCLSubGraph create op failed!";
+      delete new_tensor;
+      new_tensor = nullptr;
+      free(parameter);
+      parameter = nullptr;
+      return RET_ERROR;
+    }
+    std::shared_ptr<kernel::Kernel> inner_convert_op(in_convert_op_inner);
+    auto *in_convert_op = new (std::nothrow) kernel::LiteKernel(inner_convert_op);
     if (in_convert_op == nullptr) {
       MS_LOG(ERROR) << "OpenCLSubGraph create op failed!";
       delete new_tensor;
@@ -203,22 +161,23 @@ int OpenCLSubGraph::GenToFormatOp(const std::vector<lite::Tensor *> &in_tensors,
   }
   return RET_OK;
 }
+
 int OpenCLSubGraph::InsertOpsPass() {
   GetInOutNodes();
 
   std::vector<std::vector<kernel::LiteKernel *>> from_kernels_;
-  GetKernelFromToTensor(in_tensors_, in_nodes_, &from_kernels_, true);
+  GetKernelFromToTensor(in_tensors(), in_nodes_, &from_kernels_, true);
   int ret =
-    GenToFormatOp(in_tensors_, from_kernels_, &in_convert_tensors_, &in_parameters_, &in_convert_ops_, MemType::IMG);
+    GenToFormatOp(in_tensors(), from_kernels_, &in_convert_tensors_, &in_parameters_, &in_convert_ops_, MemType::IMG);
   if (ret != RET_OK) {
     return ret;
   }
   nodes_.insert(nodes_.begin(), in_convert_ops_.begin(), in_convert_ops_.end());
 
   std::vector<std::vector<kernel::LiteKernel *>> to_kernels_;
-  GetKernelFromToTensor(out_tensors_, out_nodes_, &to_kernels_, false);
+  GetKernelFromToTensor(out_tensors(), out_nodes_, &to_kernels_, false);
   ret =
-    GenToFormatOp(out_tensors_, to_kernels_, &out_convert_tensors_, &out_parameters_, &out_convert_ops_, MemType::BUF);
+    GenToFormatOp(out_tensors(), to_kernels_, &out_convert_tensors_, &out_parameters_, &out_convert_ops_, MemType::BUF);
   if (ret != RET_OK) {
     return ret;
   }
@@ -226,14 +185,20 @@ int OpenCLSubGraph::InsertOpsPass() {
   GetInOutNodes();
   return RET_OK;
 }
+
 int OpenCLSubGraph::Init() {
+  // The fp16 operator in heterogeneous scenes needs to be set to fp32
+  // to prevent the frame from being converted to fp16 in advance.
+  if (in_tensors()[0]->data_type() == kNumberTypeFloat32 || in_tensors()[0]->data_type() == kNumberTypeFloat16) {
+    desc_.data_type = in_tensors()[0]->data_type();
+  }
   allocator_ = ocl_runtime_->GetAllocator();
-  MS_LOG(DEBUG) << "input num=" << in_tensors_.size() << ", output num=" << out_tensors_.size();
-  for (const auto tensor : in_tensors_) {
+  MS_LOG(DEBUG) << "input num=" << in_tensors().size() << ", output num=" << out_tensors().size();
+  for (const auto tensor : in_tensors()) {
     MS_ASSERT(tensor);
     tensor->set_allocator(allocator_);
   }
-  for (const auto tensor : out_tensors_) {
+  for (const auto tensor : out_tensors()) {
     MS_ASSERT(tensor);
     tensor->set_allocator(allocator_);
   }
@@ -254,19 +219,20 @@ int OpenCLSubGraph::Init() {
 
 int OpenCLSubGraph::UpdateTensorDataTypePass() {
   bool is_fp16 = ocl_runtime_->GetFp16Enable();
-  MS_ASSERT(in_tensors_[0]);
-  if (is_fp16 && (in_tensors_[0]->data_type() == kNumberTypeFloat32)) {
+  if (is_fp16) {
     std::set<lite::Tensor *> out_set;
-    out_set.insert(in_tensors_.begin(), in_tensors_.end());
-    out_set.insert(out_tensors_.begin(), out_tensors_.end());
+    auto in_tensors = this->in_tensors();
+    auto out_tensors = this->out_tensors();
+    out_set.insert(in_tensors.begin(), in_tensors.end());
+    out_set.insert(out_tensors.begin(), out_tensors.end());
     for (auto iv : nodes_) {
       MS_ASSERT(iv);
       auto cur_outs = iv->out_tensors();
       // if softmax is last kernel, output fp32 tensor
-      if (iv->Type() == schema::PrimitiveType_Softmax) {
+      if (iv->type() == schema::PrimitiveType_Softmax) {
         bool last_kernel = true;
         for (auto k : iv->out_kernels()) {
-          if (static_cast<int>(k->Type()) != lite::PRIM_TO_FORMAT) {
+          if (static_cast<int>(k->type()) != lite::PRIM_TO_FORMAT) {
             last_kernel = false;
             break;
           }
@@ -313,15 +279,17 @@ void OpenCLSubGraph::GetKernelFromToTensor(const std::vector<lite::Tensor *> &in
 void OpenCLSubGraph::GetInOutNodes() {
   this->in_nodes_.clear();
   this->out_nodes_.clear();
+  auto in_tensors = this->in_tensors();
+  auto out_tensors = this->out_tensors();
   for (auto *node : nodes_) {
     for (auto *tensor : node->in_tensors()) {
-      if (std::find(in_tensors_.begin(), in_tensors_.end(), tensor) != in_tensors_.end()) {
+      if (std::find(in_tensors.begin(), in_tensors.end(), tensor) != in_tensors.end()) {
         in_nodes_.emplace_back(node);
         break;
       }
     }
     for (auto *tensor : node->out_tensors()) {
-      if (std::find(out_tensors_.begin(), out_tensors_.end(), tensor) != out_tensors_.end()) {
+      if (std::find(out_tensors.begin(), out_tensors.end(), tensor) != out_tensors.end()) {
         out_nodes_.emplace_back(node);
         break;
       }
@@ -329,22 +297,12 @@ void OpenCLSubGraph::GetInOutNodes() {
   }
 }
 
-bool OpenCLSubGraph::IsSubGraphInferShapeDone() {
-  for (auto node : this->nodes_) {
-    auto opencl_kernel = reinterpret_cast<kernel::OpenCLKernel *>(node);
-    if (!opencl_kernel->GetInferShapeFlag()) {
-      return false;
-    }
-  }
-  return true;
-}
-
 int OpenCLSubGraph::Prepare() {
-  for (const auto tensor : in_tensors_) {
+  for (const auto tensor : in_tensors()) {
     MS_ASSERT(tensor);
     tensor->set_allocator(allocator_);
   }
-  for (const auto tensor : out_tensors_) {
+  for (const auto tensor : out_tensors()) {
     MS_ASSERT(tensor);
     tensor->set_allocator(allocator_);
   }
@@ -353,35 +311,36 @@ int OpenCLSubGraph::Prepare() {
     MS_LOG(ERROR) << "Create OpenCLExecutor fail";
     return RET_ERROR;
   }
-  auto ret = RET_OK;
   for (auto node : this->nodes_) {
     if (node == nullptr) {
       MS_LOG(ERROR) << "node in Subgraph is nullptr";
       return mindspore::lite::RET_NULL_PTR;
     }
-    auto opencl_kernel = reinterpret_cast<kernel::OpenCLKernel *>(node);
+    auto opencl_kernel = reinterpret_cast<kernel::OpenCLKernel *>(node->kernel());
     std::set<int> pre_init_weight_list = {schema::PrimitiveType_MatMul, schema::PrimitiveType_BiasAdd};
-    if (pre_init_weight_list.find(opencl_kernel->Type()) != pre_init_weight_list.end()) {
-      ret = opencl_kernel->InitWeights();
+    if (pre_init_weight_list.find(opencl_kernel->type()) != pre_init_weight_list.end()) {
+      auto ret = opencl_kernel->InitWeights();
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "init weights " << node->name() << " failed";
         return ret;
       }
     }
-    if (opencl_kernel->GetInferShapeFlag()) {
-      ret = node->Prepare();
+    if (opencl_kernel->InferShapeDone()) {
+      auto ret = node->Prepare();
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "prepare node " << node->name() << " failed";
         return ret;
       }
     }
   }
-  auto opencl_exec = reinterpret_cast<lite::opencl::OpenCLExecutor *>(executor_);
-  // If tuning_mode is DEFAULT, just malloc memory for reuse.
-  ret = opencl_exec->RunOrTune(in_tensors_, out_tensors_, nodes_, allocator_, nullptr, nullptr, true);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Run opencl executor failed: " << ret;
-    return ret;
+  if (all_kernels_infer_done_) {
+    auto opencl_exec = reinterpret_cast<lite::opencl::OpenCLExecutor *>(executor_);
+    // If tuning_mode is DEFAULT, just malloc memory for reuse.
+    auto ret = opencl_exec->RunOrTune(in_tensors(), out_tensors(), nodes_, allocator_.get(), nullptr, nullptr, true);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Run opencl Tuning failed: " << ret;
+      return ret;
+    }
   }
   return RET_OK;
 }
@@ -412,20 +371,18 @@ int OpenCLSubGraph::ReSize(bool interrupt) {
       MS_LOG(ERROR) << "input kernel is nullptr!";
       return RET_ERROR;
     }
-    auto opencl_kernel = reinterpret_cast<kernel::OpenCLKernel *>(kernel);
     if (kernel->subgraph_type() != kernel::kNotSubGraph) {
       MS_LOG(ERROR) << "all nodes in should be kernel";
       return RET_ERROR;
     }
-    std::vector<lite::Tensor *> inputs = kernel->in_tensors();
     std::vector<lite::Tensor *> outputs = kernel->out_tensors();
     for (auto &output : outputs) {
       output->FreeData();
+      output->set_shape({-1});
     }
-    opencl_kernel->SetInferShapeFlag(false);
   }
   for (auto kernel : nodes_) {
-    auto opencl_kernel = reinterpret_cast<kernel::OpenCLKernel *>(kernel);
+    auto opencl_kernel = reinterpret_cast<kernel::OpenCLKernel *>(kernel->kernel());
     auto ret = opencl_kernel->ReSize();
     if (ret != RET_OK) {
       MS_LOG(WARNING) << "ReSize " << opencl_kernel->name() << "failed!";
@@ -439,13 +396,13 @@ int OpenCLSubGraph::ReSize(bool interrupt) {
   return RET_OK;
 }
 
-int OpenCLSubGraph::Run() {
+int OpenCLSubGraph::Execute() {
   if (executor_ == nullptr) {
     MS_LOG(ERROR) << "executor is nullptr";
     return RET_ERROR;
   }
   int ret;
-  for (auto &tensor : in_tensors_) {
+  for (auto &tensor : in_tensors()) {
     MS_ASSERT(tensor);
     if (tensor->data_c() == nullptr) {
       MS_LOG(ERROR) << "OpenCL subgraph input tensor data is null";
@@ -457,7 +414,36 @@ int OpenCLSubGraph::Run() {
     }
   }
 
-  ret = executor_->Run(in_tensors_, out_tensors_, nodes_, allocator_);
+  ret = executor_->Run(in_tensors(), out_tensors(), nodes_, allocator_.get());
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Run opencl executor failed: " << ret;
+    return ret;
+  }
+  if (!ocl_runtime_->SyncCommandQueue()) {
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int OpenCLSubGraph::Execute(const KernelCallBack &before, const KernelCallBack &after) {
+  if (executor_ == nullptr) {
+    MS_LOG(ERROR) << "executor is nullptr";
+    return RET_ERROR;
+  }
+  int ret;
+  for (auto &tensor : in_tensors()) {
+    MS_ASSERT(tensor);
+    if (tensor->data_c() == nullptr) {
+      MS_LOG(ERROR) << "OpenCL subgraph input tensor data is null";
+      return RET_ERROR;
+    }
+    ret = allocator_->UnmapBuffer(tensor->data_c());
+    if (ret != RET_OK) {
+      return ret;
+    }
+  }
+
+  ret = executor_->Run(in_tensors(), out_tensors(), nodes_, allocator_.get(), before, after);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Run opencl executor failed: " << ret;
     return ret;

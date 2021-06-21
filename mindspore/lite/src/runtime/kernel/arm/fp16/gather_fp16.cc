@@ -18,11 +18,10 @@
 #include <limits>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 #include "nnacl/fp16/cast_fp16.h"
 #include "src/runtime/infer_manager.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_MEMORY_FAILED;
@@ -30,7 +29,22 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Gather;
 
 namespace mindspore::kernel {
+GatherFp16CPUKernel::~GatherFp16CPUKernel() {
+  if (input_data_) {
+    context_->allocator->Free(input_data_);
+    input_data_ = nullptr;
+  }
+}
+
 int GatherFp16CPUKernel::Init() {
+  auto input_tensor = in_tensors_.at(0);
+  if (input_tensor->data_type() == kNumberTypeFloat32 && input_tensor->data_c() != nullptr) {
+    const_input_ = true;
+    input_data_ =
+      reinterpret_cast<float16_t *>(context_->allocator->Malloc(input_tensor->ElementsNum() * sizeof(float16_t)));
+    Float32ToFloat16(reinterpret_cast<float *>(input_tensor->data_c()), input_data_, input_tensor->ElementsNum());
+  }
+  (reinterpret_cast<GatherParameter *>(op_parameter_))->axis_ = *(reinterpret_cast<int *>(in_tensors_.at(2)->data_c()));
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -41,10 +55,8 @@ int GatherFp16CPUKernel::ReSize() { return RET_OK; }
 
 int GatherFp16CPUKernel::PreProcess() {
   if (!InferShapeDone()) {
-    op_parameter_->infer_flag_ = true;
-    auto ret = lite::KernelInferShape(in_tensors_, &out_tensors_, op_parameter_);
+    auto ret = lite::KernelInferShape(in_tensors_, out_tensors_, op_parameter_);
     if (ret != 0) {
-      op_parameter_->infer_flag_ = false;
       MS_LOG(ERROR) << "InferShape fail!";
       return ret;
     }
@@ -55,16 +67,15 @@ int GatherFp16CPUKernel::PreProcess() {
     }
     out_tensors_[0]->set_data_type(kNumberTypeFloat16);
   }
-
-  for (auto *output : this->out_tensors()) {
+  for (auto *output : out_tensors_) {
     MS_ASSERT(output != nullptr);
-    if (output->ElementsNum() >= lite::MAX_MALLOC_SIZE / static_cast<int>(sizeof(int64_t))) {
+    auto ret = output->MallocData();
+    if (output->ElementsNum() >= MAX_MALLOC_SIZE / static_cast<int>(sizeof(int64_t))) {
       MS_LOG(ERROR) << "The size of output tensor is too big";
       return RET_ERROR;
     }
-    auto ret = output->MallocData();
     if (ret != RET_OK) {
-      MS_LOG(ERROR) << "MallocData failed";
+      MS_LOG(ERROR) << "gather out tensor malloc data failed.";
       return ret;
     }
   }
@@ -104,13 +115,13 @@ int GatherFp16CPUKernel::DoGather(int task_id) {
   }
   int8_t *int8_out = reinterpret_cast<int8_t *>(out_tensor->data_c());
   int data_size = lite::DataTypeSize(kNumberTypeFloat16);
-  int8_in += thread_stride * limit * data_size;
-  int8_out += thread_stride * indices_element_size * data_size;
+  int8_in += thread_stride * limit * inner_size * data_size;
+  int8_out += thread_stride * indices_element_size * inner_size * data_size;
   int error_code = Gather(int8_in, count, inner_size, limit, indices_data_, indices_element_size, int8_out, data_size);
   return error_code;
 }
 
-int GatherRunFp16(void *cdata, int task_id) {
+int GatherRunFp16(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto gather_kernel = reinterpret_cast<GatherFp16CPUKernel *>(cdata);
   auto error_code = gather_kernel->DoGather(task_id);
   if (error_code != RET_OK) {
@@ -128,13 +139,15 @@ int GatherFp16CPUKernel::Run() {
     MS_LOG(ERROR) << "AssignIndicesData failed, error_code[" << ret << "]";
     return ret;
   }
-  auto input_tensor = in_tensors_.at(0);
-  if (input_tensor->data_type() == kNumberTypeFloat32) {
-    input_data_ =
-      reinterpret_cast<float16_t *>(context_->allocator->Malloc(input_tensor->ElementsNum() * sizeof(float16_t)));
-    Float32ToFloat16(reinterpret_cast<float *>(input_tensor->data_c()), input_data_, input_tensor->ElementsNum());
+  if (!const_input_) {
+    auto input_tensor = in_tensors_.at(0);
+    if (input_tensor->data_type() == kNumberTypeFloat32) {
+      input_data_ =
+        reinterpret_cast<float16_t *>(context_->allocator->Malloc(input_tensor->ElementsNum() * sizeof(float16_t)));
+      Float32ToFloat16(reinterpret_cast<float *>(input_tensor->data_c()), input_data_, input_tensor->ElementsNum());
+    }
   }
-  ret = ParallelLaunch(this->context_->thread_pool_, GatherRunFp16, this, op_parameter_->thread_num_);
+  ret = ParallelLaunch(this->context_, GatherRunFp16, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Gather function error error_code[" << ret << "]";
   }
@@ -142,7 +155,7 @@ int GatherFp16CPUKernel::Run() {
     context_->allocator->Free(indices_data_);
     indices_data_ = nullptr;
   }
-  if (input_data_) {
+  if (!const_input_ && input_data_) {
     context_->allocator->Free(input_data_);
     input_data_ = nullptr;
   }

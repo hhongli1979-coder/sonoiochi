@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -39,7 +39,13 @@ class OptimizeIRPassLib {
   SubstitutionPtr adjust_all_reduce_mul_add_;
   SubstitutionPtr float_depend_g_call_;
   //  ops eliminate
-  SubstitutionPtr item_tuple_or_list_eliminate_;
+  SubstitutionPtr tuple_list_get_item_eliminator_;
+  SubstitutionPtr tuple_list_get_item_const_eliminator_;
+  SubstitutionPtr tuple_list_set_item_eliminator_;
+  SubstitutionPtr tuple_list_get_set_item_eliminator_;
+  SubstitutionPtr tuple_list_get_item_depend_reorder_;
+  SubstitutionPtr tuple_list_convert_item_index_to_positive_;
+
   SubstitutionPtr tile_eliminate_;
   SubstitutionPtr cast_eliminate_;
   SubstitutionPtr reshape_eliminate_;
@@ -57,7 +63,9 @@ class OptimizeIRPassLib {
 
   // Env Item Eliminate
   SubstitutionPtr env_get_item_eliminate_;
-  SubstitutionPtr new_env_get_item_;
+  SubstitutionPtr env_get_item_add_eliminate_;
+  SubstitutionPtr env_get_set_item_eliminate_;
+  SubstitutionPtr env_get_item_depend_swap_;
   SubstitutionPtr incorporate_env_getitem_;
   SubstitutionPtr incorporate_env_getitem_bypass_recursive_;
   SubstitutionPtr incorporate_env_getitem_switch_;
@@ -84,6 +92,9 @@ class OptimizeIRPassLib {
   // AccumulateNV2
   SubstitutionPtr accumulaten_eliminater_;
 
+  // Accelerated Algorithm
+  SubstitutionPtr less_batch_normalization_;
+
   // Gradient irpasses
   SubstitutionPtr minmaximum_grad_;
 
@@ -101,31 +112,26 @@ class OptimizeIRPassLib {
 
   // Incorporation
   SubstitutionPtr incorporate_getitem_set_;
-  SubstitutionPtr incorporate_getitem_from_param_;
   SubstitutionPtr incorporate_call_;
   SubstitutionPtr incorporate_call_switch_;
 
   // virtual dataset
   SubstitutionPtr virtual_dataset_eliminate_;
 
-  // Receive
+  // virtual output
+  SubstitutionPtr virtual_output_eliminate_;
+
+  // PipelineSplit
   SubstitutionPtr receive_eliminate_;
+  SubstitutionPtr virtual_accu_grad_;
+  SubstitutionPtr virtual_assign_add_;
+  SubstitutionPtr mirror_micro_step_;
 
   // Convert
   SubstitutionPtr print_tuple_wrapper_;
 
-  // Unused parameter eliminate
-  SubstitutionPtr unused_parameter_eliminate_;
-  SubstitutionPtr unused_output_eliminate_;
-
   // tuple parameter graph transform
   SubstitutionPtr call_graph_tuple_transform_;
-
-  // AddN eliminate
-  SubstitutionPtr addn_eliminate_;
-
-  // Fusion
-  SubstitutionPtr mark_interface_fusion_;
 
   // RowTensor Eliminate
   SubstitutionPtr row_tensor_eliminate_;
@@ -139,11 +145,20 @@ class OptimizeIRPassLib {
   // Value_Based Eliminate
   SubstitutionPtr value_based_eliminate_;
 
+  // Switch defer inline
+  SubstitutionPtr switch_defer_inline_;
+
   // SwitchLayer defer inline
   SubstitutionPtr switch_layer_defer_inline_;
 
   // Pynative Eliminate
   SubstitutionPtr pynative_eliminate_;
+
+  // Eliminate getattr bool scalar
+  SubstitutionPtr bool_scalar_eliminate_;
+
+  // Recompute
+  SubstitutionPtr set_cell_output_no_recompute_;
 };
 
 // the collection of irpass for resolve action
@@ -204,23 +219,6 @@ inline bool IsCNodeGraph(const AnfNodePtr &node) {
 
   auto inp0 = node->cast<CNodePtr>()->input(0);
   return IsValueNode<FuncGraph>(inp0);
-}
-
-// Check if CNode Input 0 is Func Graph of graph kernel.
-inline bool IsCNodeGraphKernel(const AnfNodePtr &node) {
-  if (node == nullptr || !node->isa<CNode>()) {
-    return false;
-  }
-
-  auto inp0 = node->cast<CNodePtr>()->input(0);
-  if (IsValueNode<FuncGraph>(inp0)) {
-    auto fg = GetValueNode<FuncGraphPtr>(inp0);
-    if (fg == nullptr) {
-      return false;
-    }
-    return fg->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL);
-  }
-  return false;
 }
 
 // Check if CNode Input 0 is CNode

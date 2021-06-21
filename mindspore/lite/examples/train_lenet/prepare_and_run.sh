@@ -2,7 +2,7 @@
 
 display_usage()
 {
-  echo -e "\nUsage: prepare_and_run.sh -D dataset_path [-d mindspore_docker] [-r release.tar.gz] [-t arm64|x86]\n"
+  echo -e "\nUsage: prepare_and_run.sh -D dataset_path [-d mindspore_docker] [-r release.tar.gz] [-t arm64|x86] [-q] [-o] [-b virtual_batch]\n"
 }
 
 checkopts()
@@ -10,7 +10,10 @@ checkopts()
   TARGET="arm64"
   DOCKER=""
   MNIST_DATA_PATH=""
-  while getopts 'D:d:r:t:' opt
+  QUANTIZE=""
+  ENABLEFP16=false
+  VIRTUAL_BATCH=-1
+  while getopts 'D:d:r:t:qob:' opt
   do
     case "${opt}" in
       D)
@@ -31,6 +34,15 @@ checkopts()
       r)
         TARBALL=$OPTARG
         ;;
+      q)
+        QUANTIZE="QUANTIZE"
+        ;;
+      o)
+        ENABLEFP16=true
+        ;; 
+      b)
+        VIRTUAL_BATCH=$OPTARG
+        ;;    
       *)
         echo "Unknown option ${opt}!"
         display_usage
@@ -48,9 +60,9 @@ fi
 
 if [ "$TARBALL" == "" ]; then
   if [ "${TARGET}" == "arm64" ]; then
-    file=$(ls ../../../../output/mindspore-lite-*-train-android-aarch64.tar.gz)
+    file=$(ls ../../../../output/mindspore-lite-*-android-aarch64.tar.gz)
   else
-    file=$(ls ../../../../output/mindspore-lite-*-train-linux-x64.tar.gz)
+    file=$(ls ../../../../output/mindspore-lite-*-linux-x64.tar.gz)
   fi
   if [[ ${file} != "" ]] && [[ -f ${file} ]]; then
     TARBALL=${file}
@@ -61,10 +73,18 @@ if [ "$TARBALL" == "" ]; then
   fi
 fi
 
+
 # Prepare the model
+if [[ "${VIRTUAL_BATCH}" == "-1" ]]; then
+  BATCH=32
+else
+  BATCH=1
+fi
+
+
 cd model/ || exit 1
 rm -f *.ms
-./prepare_model.sh $DOCKER || exit 1
+QUANTIZE=${QUANTIZE} ./prepare_model.sh $BATCH $DOCKER || exit 1
 cd ../
 
 # Copy the .ms model to the package folder
@@ -79,24 +99,22 @@ cp model/*.ms ${PACKAGE}/model || exit 1
 cp scripts/*.sh ${PACKAGE}/
 
 # Copy the shared MindSpore ToD library
-tar -xzf ${TARBALL} 
-mv mindspore-*/lib ${PACKAGE}/
-mv mindspore-*/minddata/lib/* ${PACKAGE}/lib/
-mv mindspore-*/minddata/third_party/libjpeg-turbo/lib/* ${PACKAGE}/lib/
+tar -xzf ${TARBALL}
+mv mindspore-*/runtime/lib ${PACKAGE}/
+mv mindspore-*/runtime/third_party/libjpeg-turbo/lib/* ${PACKAGE}/lib/
 if [ "${TARGET}" == "arm64" ]; then
   tar -xzf ${TARBALL} --wildcards --no-anchored hiai_ddk
-  mv mindspore-*/third_party/hiai_ddk/lib/* ${PACKAGE}/lib/
+  mv mindspore-*/runtime/third_party/hiai_ddk/lib/* ${PACKAGE}/lib/
 fi
 
 rm -rf msl
-mkdir msl
-mv mindspore-*/* msl/
-rm -rf mindspore-*
+mv mindspore-* msl/
 
 # Copy the dataset to the package
 cp -r $MNIST_DATA_PATH ${PACKAGE}/dataset || exit 1
 
 echo "==========Compiling============"
+make clean
 make TARGET=${TARGET}
  
 # Copy the executable to the package
@@ -109,11 +127,21 @@ if [ "${TARGET}" == "arm64" ]; then
   adb push ${PACKAGE} /data/local/tmp/
 
   echo "========Training on Device====="
-  adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh train.sh"
+  if "$ENABLEFP16"; then
+    echo "Training fp16.."
+    adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh train.sh -o -b ${VIRTUAL_BATCH}"
+  else
+    adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh train.sh -b ${VIRTUAL_BATCH}"
+  fi   
 
   echo
   echo "===Evaluating trained Model====="
-  adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh eval.sh"
+  if "$ENABLEFP16"; then
+    echo "Evaluating fp16 Model.."
+    adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh eval.sh -o"
+  else
+    adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh eval.sh"
+  fi
   echo
 else
   cd ${PACKAGE} || exit 1
@@ -122,6 +150,7 @@ else
 
   echo "===Evaluating trained Model====="
   ./eval.sh
+  
   cd ..
 fi
 

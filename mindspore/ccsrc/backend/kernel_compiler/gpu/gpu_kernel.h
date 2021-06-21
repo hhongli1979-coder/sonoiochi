@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,9 +21,12 @@
 #include <cudnn.h>
 #include <string>
 #include <vector>
+#include <initializer_list>
 #include <utility>
 #include <map>
 #include <memory>
+#include <numeric>
+#include <functional>
 #include "backend/kernel_compiler/kernel.h"
 #include "backend/kernel_compiler/gpu/kernel_constants.h"
 #include "runtime/device/gpu/gpu_device_manager.h"
@@ -31,6 +34,9 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/executor/dynamic_kernel.h"
 using AnfAlgo = mindspore::session::AnfRuntimeAlgorithm;
+
+// The max_limit of tensor shape size: 2 Giga-elements(2^31, the largest number in 32 bits).
+#define SHAPE_SIZE_LIMIT 2147483648
 
 namespace mindspore {
 namespace kernel {
@@ -136,15 +142,21 @@ class GpuKernel : public KernelMod {
     std::swap((*shape)[2], (*shape)[1]);
   }
 
+  // transpose shape: NCDHW To NDHWC
+  void ShapeNCDHW2NDHWC(std::vector<size_t> *shape) {
+    std::swap((*shape)[1], (*shape)[2]);
+    std::swap((*shape)[2], (*shape)[3]);
+    std::swap((*shape)[3], (*shape)[4]);
+  }
+
   void SetDimA(const std::vector<size_t> &shape, int *dimA, size_t len, const std::string &format) {
     if (shape.size() != len) {
       MS_EXCEPTION(ValueError) << "Invalid size of input shape " << shape.size() << "-D with dimA " << len << "-D.";
     }
-    if (format == "NCHW" || format == "DefaultFormat") {
-      dimA[0] = SizeToInt(shape[0]);
-      dimA[1] = SizeToInt(shape[1]);
-      dimA[2] = SizeToInt(shape[2]);
-      dimA[3] = SizeToInt(shape[3]);
+    if (format == "NCHW" || format == "DefaultFormat" || format == "NCDHW") {
+      for (size_t i = 0; i < len; ++i) {
+        dimA[i] = SizeToInt(shape[i]);
+      }
     } else if (format == "NHWC") {
       dimA[0] = SizeToInt(shape[0]);
       dimA[1] = SizeToInt(shape[3]);
@@ -158,11 +170,10 @@ class GpuKernel : public KernelMod {
     if (shape.size() != len) {
       MS_EXCEPTION(ValueError) << "Invalid size of input shape " << shape.size() << "-D with strideA " << len << "-D.";
     }
-    if (format == "NCHW" || format == "DefaultFormat") {
-      strideA[0] = SizeToInt(shape[1] * shape[2] * shape[3]);
-      strideA[1] = SizeToInt(shape[2] * shape[3]);
-      strideA[2] = SizeToInt(shape[3]);
-      strideA[3] = 1;
+    if (format == "NCHW" || format == "DefaultFormat" || format == "NCDHW") {
+      for (size_t i = 0; i < len; ++i) {
+        strideA[i] = SizeToInt(accumulate(shape.begin() + i + 1, shape.end(), 1, std::multiplies<size_t>()));
+      }
     } else if (format == "NHWC") {
       strideA[0] = SizeToInt(shape[1] * shape[2] * shape[3]);
       strideA[1] = 1;
@@ -189,6 +200,24 @@ class GpuKernel : public KernelMod {
     }
   }
 
+  void SetNCDHW(const std::vector<size_t> &shape, int *n, int *c, int *d, int *h, int *w, const std::string &format) {
+    if (format == "NCDHW" || format == "DefaultFormat") {
+      *n = SizeToInt(shape[0]);
+      *c = SizeToInt(shape[1]);
+      *d = SizeToInt(shape[2]);
+      *h = SizeToInt(shape[3]);
+      *w = SizeToInt(shape[4]);
+    } else if (format == "NDHWC") {
+      *n = SizeToInt(shape[0]);
+      *c = SizeToInt(shape[4]);
+      *d = SizeToInt(shape[1]);
+      *h = SizeToInt(shape[2]);
+      *w = SizeToInt(shape[3]);
+    } else {
+      MS_LOG(ERROR) << "Unsupported data format " << format;
+    }
+  }
+
   inline void CheckBroadcast4TensorOp(const std::vector<int> &A, const std::vector<int> &B,
                                       const std::vector<int> &Out) {
     if (A != Out && B != Out) {
@@ -200,6 +229,20 @@ class GpuKernel : public KernelMod {
     }
   }
 
+  // The tensor size is limited to 2G by cudnn.
+  inline void CheckTensorSize(const std::initializer_list<std::vector<size_t>> &shapes) {
+    for (auto shape : shapes) {
+      size_t total_size = 1;
+      for (auto i : shape) {
+        total_size *= i;
+      }
+      if (total_size >= SHAPE_SIZE_LIMIT) {
+        MS_EXCEPTION(ValueError) << "The total size of the tensor exceeds the max_limit of 2 Giga-elements, which is "
+                                 << total_size << " elements (" << shape << ").";
+      }
+    }
+  }
+
   // set the tensor descriptor for cudnn/cublas
   void CudnnSetTensorNdDescriptor(const std::vector<size_t> &shape, cudnnTensorDescriptor_t descriptor,
                                   cudnnDataType_t data_type, const std::weak_ptr<CNode> &node) {
@@ -207,14 +250,8 @@ class GpuKernel : public KernelMod {
       MS_EXCEPTION(ValueError) << "cudnnSetTensorNdDescriptor don't support" << shape.size() << "D.";
     }
     const int nbDims = shape.size();
-    int *dim = new (std::nothrow) int[nbDims];
-    if (dim == nullptr) {
-      MS_LOG(EXCEPTION) << "malloc dim failed.";
-    }
-    int *stride = new (std::nothrow) int[nbDims];
-    if (stride == nullptr) {
-      MS_LOG(EXCEPTION) << "malloc stride failed.";
-    }
+    std::unique_ptr<int[]> dim = std::make_unique<int[]>(nbDims);
+    std::unique_ptr<int[]> stride = std::make_unique<int[]>(nbDims);
 
     for (int i = 0; i < nbDims; i++) {
       dim[i] = SizeToInt(shape[i]);
@@ -225,13 +262,9 @@ class GpuKernel : public KernelMod {
       stride[i] = stride[i + 1] * SizeToInt(shape[i + 1]);
     }
 
-    CHECK_CUDNN_RET_WITH_EXCEPT(node, cudnnSetTensorNdDescriptor(descriptor, data_type, nbDims, dim, stride),
+    CHECK_CUDNN_RET_WITH_EXCEPT(node,
+                                cudnnSetTensorNdDescriptor(descriptor, data_type, nbDims, dim.get(), stride.get()),
                                 "cudnnSetTensorNdDescriptor failed");
-
-    delete[] dim;
-    dim = nullptr;
-    delete[] stride;
-    stride = nullptr;
   }
 
   // choose the suitable datatype for cudnn/cublas

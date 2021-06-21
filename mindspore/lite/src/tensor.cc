@@ -14,25 +14,22 @@
  * limitations under the License.
  */
 
+#include "src/tensor.h"
 #include <vector>
 #include <string>
 #include <utility>
 #include <algorithm>
 #include <functional>
-#include "src/tensor.h"
 #include "securec/include/securec.h"
 #include "include/errorcode.h"
 
 namespace mindspore {
 namespace lite {
-#define kMaxMallocSize 1024 * 1024 * 100
-Tensor::Tensor(const TypeId data_type, std::vector<int> shape, const schema::Format &format, Category category)
+namespace {
+constexpr int kMaxMallocSize = 1024 * 1024 * 300;
+}  // namespace
+Tensor::Tensor(const TypeId data_type, std::vector<int> shape, const mindspore::Format &format, Category category)
     : data_type_(data_type), shape_(std::move(shape)), format_(format), category_(category) {}
-
-Tensor::Tensor(const std::string &name, enum TypeId type, const std::vector<int32_t> &shape, const void *data)
-    : tensor_name_(name), data_type_(type), shape_(std::move(shape)), category_(VAR) {
-  data_ = const_cast<void *>(data);
-}
 
 int Tensor::CopyTensorData(const Tensor &src_tensor, Tensor *dst_tensor) {
   if (dst_tensor == nullptr) {
@@ -48,16 +45,9 @@ int Tensor::CopyTensorData(const Tensor &src_tensor, Tensor *dst_tensor) {
     MS_LOG(ERROR) << "Size of dst tensor is not compatible with src tensor";
     return RET_ERROR;
   }
-  if (dst_tensor->data_ == nullptr) {
-    if (data_size > kMaxMallocSize) {
-      MS_LOG(ERROR) << "Malloc size is too big while coping data, " << data_size << " bytes";
-      return RET_ERROR;
-    }
-    dst_tensor->data_ = malloc(data_size);
-    if (dst_tensor->data_ == nullptr) {
-      MS_LOG(ERROR) << "Malloc memory failed";
-      return RET_ERROR;
-    }
+  if (dst_tensor->MallocData() != RET_OK) {
+    MS_LOG(ERROR) << "Malloc memory failed";
+    return RET_ERROR;
   }
   memcpy(dst_tensor->data_, src_tensor.data_, data_size);
   return RET_OK;
@@ -79,12 +69,13 @@ Tensor *Tensor::CopyTensor(const Tensor &src_tensor, bool copy_data) {
       MS_LOG(ERROR) << "CopyTensorData error";
       return nullptr;
     }
+    result->own_data_ = src_tensor.own_data_;
   }
   return result;
 }
 
 Tensor::~Tensor() {
-  if (nullptr != this->data_) {
+  if (this->data_ != nullptr && this->own_data_) {
     if (this->allocator_ != nullptr) {
       this->allocator_->Free(this->data_);
     } else {
@@ -104,24 +95,24 @@ int32_t Tensor::Batch() const {
     return RET_ERROR;
   }
   switch (this->format_) {
-    case schema::Format::Format_NHWC:
-    case schema::Format::Format_NHWC4:
-    case schema::Format::Format_NCHW:
-    case schema::Format::Format_NC4HW4:
-    case schema::Format::Format_KCHW:
-    case schema::Format::Format_KHWC:
-    case schema::Format::Format_NC:
-    case schema::Format::Format_NC4:
+    case mindspore::NHWC:
+    case mindspore::NHWC4:
+    case mindspore::NCHW:
+    case mindspore::NC4HW4:
+    case mindspore::KCHW:
+    case mindspore::KHWC:
+    case mindspore::NC:
+    case mindspore::NC4:
       return this->shape_[0];
-    case schema::Format::Format_HWCK:
-    case schema::Format::Format_CHWK:
+    case mindspore::HWCK:
+    case mindspore::CHWK:
       return this->shape_[3];
-    case schema::Format::Format_HWKC:
+    case mindspore::HWKC:
       return this->shape_[2];
-    case schema::Format::Format_CKHW:
+    case mindspore::CKHW:
       return this->shape_[1];
     default:
-      MS_LOG(ERROR) << "Unsupported format: " << EnumNameFormat(this->format_);
+      MS_LOG(ERROR) << "Unsupported format: " << EnumNameFormat(static_cast<schema::Format>(this->format_));
       return RET_ERROR;
   }
 }
@@ -132,21 +123,21 @@ int32_t Tensor::Channel() const {
     return RET_ERROR;
   }
   switch (this->format_) {
-    case schema::Format::Format_NCHW:
-    case schema::Format::Format_KCHW:
-    case schema::Format::Format_NC:
-    case schema::Format::Format_NC4:
+    case mindspore::NCHW:
+    case mindspore::KCHW:
+    case mindspore::NC:
+    case mindspore::NC4:
       return this->shape_[1];
-    case schema::Format::Format_HWCK:
+    case mindspore::HWCK:
       return this->shape_[2];
-    case schema::Format::Format_HWKC:
-    case schema::Format::Format_NHWC:
-    case schema::Format::Format_NHWC4:
-    case schema::Format::Format_NC4HW4:
-    case schema::Format::Format_KHWC:
+    case mindspore::HWKC:
+    case mindspore::NHWC:
+    case mindspore::NHWC4:
+    case mindspore::NC4HW4:
+    case mindspore::KHWC:
       return this->shape_[3];
-    case schema::Format::Format_CKHW:
-    case schema::Format::Format_CHWK:
+    case mindspore::CKHW:
+    case mindspore::CHWK:
       return this->shape_[0];
     default:
       return RET_ERROR;
@@ -159,23 +150,23 @@ int32_t Tensor::Height() const {
     return RET_ERROR;
   }
   switch (this->format_) {
-    case schema::Format::Format_NCHW:
-    case schema::Format::Format_KCHW:
-    case schema::Format::Format_CKHW:
+    case mindspore::NCHW:
+    case mindspore::KCHW:
+    case mindspore::CKHW:
       return this->shape_[2];
-    case schema::Format::Format_NHWC:
-    case schema::Format::Format_NHWC4:
-    case schema::Format::Format_NC4HW4:
-    case schema::Format::Format_KHWC:
-    case schema::Format::Format_CHWK:
+    case mindspore::NHWC:
+    case mindspore::NHWC4:
+    case mindspore::NC4HW4:
+    case mindspore::KHWC:
+    case mindspore::CHWK:
       return this->shape_[1];
-    case schema::Format::Format_HWCK:
-    case schema::Format::Format_HWKC:
-    case schema::Format::Format_HW:
-    case schema::Format::Format_HW4:
+    case mindspore::HWCK:
+    case mindspore::HWKC:
+    case mindspore::HW:
+    case mindspore::HW4:
       return this->shape_[0];
     default:
-      MS_LOG(ERROR) << "Unsupported format: " << EnumNameFormat(this->format_);
+      MS_LOG(ERROR) << "Unsupported format: " << EnumNameFormat(static_cast<schema::Format>(this->format_));
       return RET_ERROR;
   }
 }
@@ -186,20 +177,20 @@ int32_t Tensor::Width() const {
     return -1;
   }
   switch (this->format_) {
-    case schema::Format::Format_NCHW:
-    case schema::Format::Format_KCHW:
-    case schema::Format::Format_CKHW:
+    case mindspore::NCHW:
+    case mindspore::KCHW:
+    case mindspore::CKHW:
       return this->shape_[3];
-    case schema::Format::Format_KHWC:
-    case schema::Format::Format_NHWC:
-    case schema::Format::Format_NHWC4:
-    case schema::Format::Format_NC4HW4:
-    case schema::Format::Format_CHWK:
+    case mindspore::KHWC:
+    case mindspore::NHWC:
+    case mindspore::NHWC4:
+    case mindspore::NC4HW4:
+    case mindspore::CHWK:
       return this->shape_[2];
-    case schema::Format::Format_HWCK:
-    case schema::Format::Format_HWKC:
-    case schema::Format::Format_HW:
-    case schema::Format::Format_HW4:
+    case mindspore::HWCK:
+    case mindspore::HWKC:
+    case mindspore::HW:
+    case mindspore::HW4:
       return this->shape_[1];
     default:
       return RET_ERROR;
@@ -208,9 +199,7 @@ int32_t Tensor::Width() const {
 
 size_t Tensor::Size() const {
   size_t element_size = DataTypeSize(this->data_type_);
-  auto element_num = (format_ == schema::Format::Format_NC4HW4 || format_ == schema::Format::Format_NHWC4)
-                       ? ElementsC4Num()
-                       : ElementsNum();
+  auto element_num = (format_ == mindspore::NC4HW4 || format_ == mindspore::NHWC4) ? ElementsC4Num() : ElementsNum();
   if (element_num < 0) {
     MS_LOG(ERROR) << "Element number of tensor should large than 0 : " << element_num;
     return 0;
@@ -222,14 +211,19 @@ int Tensor::ElementsNum() const {
   if (this->category_ == CONST_SCALAR) {
     return 1;
   }
-  return std::accumulate(shape_.begin(), shape_.end(), 1LL, std::multiplies<int>());
+  auto num = std::accumulate(shape_.begin(), shape_.end(), 1LL, std::multiplies<int64_t>());
+  if (num > (int64_t)INT32_MAX) {
+    MS_LOG(ERROR) << "Element number of tensor shouder be smaller than int32_max: " << num << " return INT32_MAX";
+    return INT32_MAX;
+  }
+  return (int32_t)num;
 }
 
 int32_t Tensor::ElementsC4Num() const {
   if (this->category_ == CONST_SCALAR) {
     return 1;
   }
-  int32_t result = 0;
+  int32_t result = 1;
   if (this->shape_.size() == 4) {
     result = Batch() * Height() * Width() * ((Channel() + 3) / 4 * 4);
   } else if (this->shape_.size() == 2) {
@@ -250,7 +244,7 @@ int Tensor::DimensionSize(const size_t index) const {
 
 std::string Tensor::ToString() const {
   std::ostringstream oss;
-  oss << "schema::Format: " << EnumNameFormat(this->format_);
+  oss << "schema::Format: " << EnumNameFormat(static_cast<schema::Format>(this->format_));
   oss << " DataType: " << this->data_type_;
   oss << " Category: " << this->category_;
   oss << " Shape:";
@@ -281,13 +275,13 @@ std::string Tensor::ToString() const {
   return oss.str();
 }
 
-int Tensor::set_root_tensor(Tensor *tensor) {
+void Tensor::set_root_tensor(Tensor *tensor) {
   this->root_tensor_ = tensor;
   if (this->root_tensor_ == this) {
-    return RET_OK;
+    return;
   }
   if (this->root_tensor_ == nullptr) {
-    return RET_OK;
+    return;
   }
   this->shape_ = this->root_tensor_->shape_;
   this->format_ = this->root_tensor_->format_;
@@ -295,40 +289,55 @@ int Tensor::set_root_tensor(Tensor *tensor) {
   this->category_ = this->root_tensor_->category_;
   this->quant_params_ = this->root_tensor_->quant_params_;
   this->quant_clusters_ = this->root_tensor_->quant_clusters_;
-  return RET_OK;
 }
 
-int Tensor::MallocData(const mindspore::lite::Allocator *allocator) {
-  if (nullptr != this->data_) {
+int Tensor::MallocData(const AllocatorPtr allocator) {
+  if (this->data_ != nullptr) {
     return RET_OK;
   }
   if (allocator != nullptr) {
-    allocator_ = const_cast<mindspore::lite::Allocator *>(allocator);
+    allocator_ = allocator;
   }
-  if (allocator_ == nullptr) {
-    this->data_ = malloc(this->Size());
-  } else {
-    this->data_ = allocator_->Malloc(this->Size());
-  }
-  if (nullptr == this->data_) {
-    MS_LOG(ERROR) << "Malloc tensor data failed, size=" << this->Size();
+  auto data_size = this->Size();
+
+  if (data_size > kMaxMallocSize) {
+    MS_LOG(ERROR) << "Malloc size is too big while coping data, " << data_size << " bytes";
     return RET_ERROR;
   }
-
+  if (allocator_ == nullptr) {
+    this->data_ = malloc(data_size);
+  } else {
+    this->data_ = allocator_->Malloc(data_size);
+  }
+  if (this->data_ == nullptr) {
+    MS_LOG(ERROR) << "Malloc tensor data failed, size=" << data_size;
+    return RET_ERROR;
+  }
+  this->own_data_ = true;
   return RET_OK;
 }
 
 void Tensor::FreeData() {
-  if (nullptr == this->data_) {
+  if (this->data_ == nullptr) {
     return;
   }
-  if (nullptr == allocator_) {
+  if (!this->own_data_) {
+    return;
+  }
+  if (allocator_ == nullptr) {
     free(this->data_);
     this->data_ = nullptr;
   } else {
     allocator_->Free(this->data_);
     this->data_ = nullptr;
   }
+}
+
+void *Tensor::ReallocData() {
+  if (this->data_ != nullptr) {
+    FreeData();
+  }
+  return this->MutableData();
 }
 
 void *Tensor::MutableData() {
@@ -352,14 +361,29 @@ void *Tensor::MutableData() {
   return this->data_;
 }
 
+void Tensor::IncRefCount() {
+  ref_count_++;
+  if (allocator_ != nullptr) {
+    allocator_->IncRefCount(this->data_, 1);
+  }
+}
+
 void Tensor::DecRefCount() {
   if (this->IsConst() || this->IsGraphInput()) {
     return;
   }
-  this->ref_count_--;
-  if (this->ref_count_ <= 0) {
-    FreeData();
-    this->ref_count_ = 0;
+  int tensor_ref_count = --ref_count_;
+  int data_ref_count = tensor_ref_count;
+
+  if (allocator_ != nullptr) {
+    data_ref_count = allocator_->DecRefCount(this->data_, 1);
+  }
+  if (tensor_ref_count <= 0) {
+    if (data_ref_count <= 0) {
+      FreeData();
+    } else {
+      data_ = nullptr;
+    }
   }
 }
 
@@ -371,14 +395,12 @@ std::vector<float> Tensor::quant_clusters() const { return this->quant_clusters_
 
 void Tensor::set_quant_clusters(const std::vector<float> &clusters) { this->quant_clusters_ = clusters; }
 
-bool Tensor::enable_huffman_code() const { return enable_huffman_code_; }
-
-void Tensor::set_enable_huffman_code(bool enable_huffman_code) { this->enable_huffman_code_ = enable_huffman_code; }
-
 std::vector<tensor::MSTensor *> TensorVectorCast(const std::vector<Tensor *> &src) {
   std::vector<tensor::MSTensor *> target(src.size());
   std::transform(src.begin(), src.end(), target.begin(), [](Tensor *t) { return dynamic_cast<tensor::MSTensor *>(t); });
   return target;
 }
+
 }  // namespace lite
+
 }  // namespace mindspore

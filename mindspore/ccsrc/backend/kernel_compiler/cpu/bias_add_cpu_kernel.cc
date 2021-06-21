@@ -18,27 +18,33 @@
 
 namespace mindspore {
 namespace kernel {
+constexpr size_t kBiasAddMinDim = 2;
+constexpr size_t kBiasAddMaxDim = 5;
+constexpr size_t kBiasAddInputNum = 2;
+
 void BiasAddCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
   bias_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
   data_shape_ = input_shape_.size();
-  if (input_shape_.size() < 2) {
-    MS_LOG(EXCEPTION) << "Input tensor's rank must be at least 2 for 'BiasAdd' Op, but input tensor's rank is "
+  if (input_shape_.size() < kBiasAddMinDim || input_shape_.size() > kBiasAddMaxDim) {
+    MS_LOG(EXCEPTION) << "Input tensor's rank must be in closed interval [2,5] for 'BiasAdd' Op,"
+                         "but input tensor's rank is "
                       << input_shape_.size();
   }
   if (bias_shape_.size() != 1) {
     MS_LOG(EXCEPTION) << "Bias's rank must be 1 for 'BiasAdd' Op, but bias' rank is" << bias_shape_.size();
   }
   if (input_shape_[1] != bias_shape_[0]) {
-    MS_LOG(EXCEPTION) << "Bias shape not match, bias shape must be equal to C channel's shape";
+    MS_LOG(EXCEPTION) << "Bias shape [" << bias_shape_[0] << "] not match, it must equal C channel's shape:["
+                      << input_shape_[1] << "]";
   }
 }
 
-bool BiasAddCPUKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> & /*workspace*/,
+bool BiasAddCPUKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                               const std::vector<AddressPtr> &outputs) {
-  if (inputs.size() != 2 || outputs.size() != 1) {
-    MS_LOG(EXCEPTION) << "inputs outputs size not supoort";
+  if (inputs.size() != kBiasAddInputNum || outputs.size() != 1) {
+    MS_LOG(EXCEPTION) << "Inputs outputs size not supoort";
   }
 
   auto src_addr = reinterpret_cast<float *>(inputs[0]->addr);

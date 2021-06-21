@@ -382,13 +382,13 @@ TEST_F(TestOps, Conv2dAttrTest) {
 }
 
 TEST_F(TestOps, CustomOpAttrTest) {
-  Primitive prim("CustomOp", true, kPrimTypePyInferShape);
+  Primitive prim("CustomOp", true, kPrimTypePyInfer);
   prim.SetAttrs({
     {"attr1", MakeValue(static_cast<int64_t>(3))},
     {"attr2", MakeValue(static_cast<int64_t>(1))},
   });
   ASSERT_EQ(prim.name(), std::string("CustomOp"));
-  ASSERT_EQ(prim.prim_type(), kPrimTypePyInferShape);
+  ASSERT_EQ(prim.prim_type(), kPrimTypePyInfer);
 
   auto attrs = prim.attrs();
   for (auto attr : attrs) {
@@ -412,25 +412,6 @@ TEST_F(TestOps, Conv2dBackpropFilterTest) {
 TEST_F(TestOps, ReluTest) {
   auto prim = std::make_shared<Primitive>("ReLU");
   ASSERT_EQ(prim->name(), kPrimRelu->name());
-}
-
-TEST_F(TestOps, FusedBatchNormTest) {
-  auto prim = std::make_shared<Primitive>("FusedBatchNorm");
-  ASSERT_EQ(prim->name(), kPrimFusedBatchNorm->name());
-}
-
-TEST_F(TestOps, FusedBatchNormAttrTest) {
-  Primitive prim("FusedBatchNorm");
-  prim.SetAttrs({
-    {"epsilon", MakeValue(0.001f)},
-    {"momentum", MakeValue(0.1f)},
-  });
-  ASSERT_EQ(prim.name(), kPrimFusedBatchNorm->name());
-
-  FP32Imm epsilon(0.001f);
-  FP32Imm momentum(0.1f);
-  ASSERT_EQ(*prim.GetAttr("epsilon"), epsilon);
-  ASSERT_EQ(*prim.GetAttr("momentum"), momentum);
 }
 
 TEST_F(TestOps, PoolingTest) {

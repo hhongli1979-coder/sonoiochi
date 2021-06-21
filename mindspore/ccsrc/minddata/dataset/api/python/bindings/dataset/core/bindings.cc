@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "pybind11/pybind11.h"
-#include "pybind11/stl.h"
 #include "pybind11/stl_bind.h"
 
 #include "minddata/dataset/api/python/pybind_register.h"
@@ -22,7 +21,7 @@
 #include "minddata/dataset/core/client.h"  // DE client
 #include "minddata/dataset/util/status.h"
 #include "pybind11/numpy.h"
-#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 
 namespace mindspore {
 namespace dataset {
@@ -42,7 +41,6 @@ PYBIND_REGISTER(ConfigManager, 0, ([](const py::module *m) {
                     .def("get_numa_enable", &ConfigManager::numa_enable)
                     .def("set_numa_enable", &ConfigManager::set_numa_enable)
                     .def("get_op_connector_size", &ConfigManager::op_connector_size)
-                    .def("get_rows_per_buffer", &ConfigManager::rows_per_buffer)
                     .def("get_seed", &ConfigManager::seed)
                     .def("set_rank_id", &ConfigManager::set_rank_id)
                     .def("get_worker_connector_size", &ConfigManager::worker_connector_size)
@@ -50,11 +48,16 @@ PYBIND_REGISTER(ConfigManager, 0, ([](const py::module *m) {
                     .def("set_auto_worker_config", &ConfigManager::set_auto_worker_config_)
                     .def("set_callback_timeout", &ConfigManager::set_callback_timeout)
                     .def("set_monitor_sampling_interval", &ConfigManager::set_monitor_sampling_interval)
-                    .def("set_num_parallel_workers", &ConfigManager::set_num_parallel_workers)
+                    .def("stop_dataset_profiler", &ConfigManager::stop_dataset_profiler)
+                    .def("get_profiler_file_status", &ConfigManager::get_profiler_file_status)
+                    .def("set_num_parallel_workers",
+                         [](ConfigManager &c, int32_t num) { THROW_IF_ERROR(c.set_num_parallel_workers(num)); })
                     .def("set_op_connector_size", &ConfigManager::set_op_connector_size)
-                    .def("set_rows_per_buffer", &ConfigManager::set_rows_per_buffer)
+                    .def("set_sending_batches", &ConfigManager::set_sending_batches)
                     .def("set_seed", &ConfigManager::set_seed)
                     .def("set_worker_connector_size", &ConfigManager::set_worker_connector_size)
+                    .def("set_enable_shared_mem", &ConfigManager::set_enable_shared_mem)
+                    .def("get_enable_shared_mem", &ConfigManager::enable_shared_mem)
                     .def("load", [](ConfigManager &c, std::string s) { THROW_IF_ERROR(c.LoadFile(s)); });
                 }));
 
@@ -117,6 +120,7 @@ PYBIND_REGISTER(InterpolationMode, 0, ([](const py::module *m) {
                     .value("DE_INTER_CUBIC", InterpolationMode::kCubic)
                     .value("DE_INTER_AREA", InterpolationMode::kArea)
                     .value("DE_INTER_NEAREST_NEIGHBOUR", InterpolationMode::kNearestNeighbour)
+                    .value("DE_INTER_PILCUBIC", InterpolationMode::kCubicPil)
                     .export_values();
                 }));
 

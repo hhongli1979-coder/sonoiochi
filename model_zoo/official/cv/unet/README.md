@@ -28,7 +28,7 @@
 
 ## [Unet Description](#contents)
 
-Unet Medical model for 2D image segmentation. This implementation is as described  in the original paper [UNet: Convolutional Networks for Biomedical Image Segmentation](https://arxiv.org/abs/1505.04597). Unet, in the 2015 ISBI cell tracking competition, many of the best are obtained. In this paper, a network model for medical image segmentation is proposed, and a data enhancement method is proposed to effectively use the annotation data to solve the problem of insufficient annotation data in the medical field. A U-shaped network structure is also used to extract the context and location information.
+Unet for 2D image segmentation. This implementation is as described  in the original paper [UNet: Convolutional Networks for Biomedical Image Segmentation](https://arxiv.org/abs/1505.04597). Unet, in the 2015 ISBI cell tracking competition, many of the best are obtained. In this paper, a network model for medical image segmentation is proposed, and a data enhancement method is proposed to effectively use the annotation data to solve the problem of insufficient annotation data in the medical field. A U-shaped network structure is also used to extract the context and location information.
 
 UNet++ is a neural architecture for semantic and instance segmentation with re-designed skip pathways and  deep supervision.
 
@@ -53,12 +53,63 @@ Dataset used: [ISBI Challenge](http://brainiac2.mit.edu/isbi_challenge/home)
 - Data format：binary files(TIF file)
     - Note：Data will be processed in src/data_loader.py
 
-We also support cell nuclei dataset which is used in [Unet++ original paper](https://arxiv.org/abs/1912.05074). If you want to use the dataset, please add `'dataset': 'Cell_nuclei'` in `src/config.py`.
+We also support Multi-Class dataset which get image path and mask path from a tree of directories.
+Images within one folder is an image, the image file named `"image.png"`, the mask file named `"mask.png"`.
+The directory structure is as follows:
+
+```path
+.
+└─dataset
+  └─0001
+    ├─image.png
+    └─mask.png
+  └─0002
+    ├─image.png
+    └─mask.png
+    ...
+  └─xxxx
+    ├─image.png
+    └─mask.png
+```
+
+When you set `split` in (0, 1) in config, all images will be split to train dataset and val dataset by split value, and the `split` default is 0.8.
+If set `split`=1.0, you should split train dataset and val dataset by directories, the directory structure is as follows:
+
+```path
+.
+└─dataset
+  └─train
+    └─0001
+      ├─image.png
+      └─mask.png
+      ...
+    └─xxxx
+      ├─image.png
+      └─mask.png
+  └─val
+    └─0001
+      ├─image.png
+      └─mask.png
+      ...
+    └─xxxx
+      ├─image.png
+      └─mask.png
+```
+
+We support script to convert COCO and a Cell_Nuclei dataset used in used in [Unet++ original paper](https://arxiv.org/abs/1912.05074) to mulyi-class dataset format.
+
+1. Select `*yaml` in `unet`.
+
+2. run script to convert to mulyi-class dataset format:
+
+```shell
+python preprocess_dataset.py -d /data/save_data_path
+```
 
 ## [Environment Requirements](#contents)
 
-- Hardware（Ascend）
-    - Prepare hardware environment with Ascend processor. If you want to try Ascend, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+- Hardware（Ascend/GPU）
+    - Prepare hardware environment with Ascend or GPU processor.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -71,23 +122,24 @@ After installing MindSpore via the official website, you can start training and 
 
 - Select the network and dataset to use
 
-Refer to `src/config.py`. We support some parameter configurations for quick start. You can set `'model'` to `'unet_medical'`,`'unet_nested'` or `'unet_simple'` to select which net to use. We support `ISBI` and `Cell_nuclei` two dataset, you can set `'dataset'` to `'Cell_nuclei'` to use `Cell_nuclei` dataset, default is `ISBI`.
+1. Select `yaml` in `unet/`. We support unet and unet++, and we provide some parameter configurations for quick start.
+2. If you want other parameters, please refer to `unet/ *.yaml`. You can set `'model'` to `'unet_nested'` or `'unet_simple'` to select which net to use. We support `ISBI` and `Cell_nuclei` two dataset, you can set `'dataset'` to `'Cell_nuclei'` to use `Cell_nuclei` dataset, default is `ISBI`.
 
 - Run on Ascend
 
 ```python
 # run training example
-python train.py --data_url=/path/to/data/ > train.log 2>&1 &
+python train.py --data_path=/path/to/data/ --config_path=/path/to/yaml > train.log 2>&1 &
 OR
-bash scripts/run_standalone_train.sh [DATASET]
+bash scripts/run_standalone_train.sh [DATASET] [CONFIG_PATH]
 
 # run distributed training example
-bash scripts/run_distribute_train.sh [RANK_TABLE_FILE] [DATASET]
+bash scripts/run_distribute_train.sh [RANK_TABLE_FILE] [DATASET] [CONFIG_PATH]
 
 # run evaluation example
-python eval.py --data_url=/path/to/data/ --ckpt_path=/path/to/checkpoint/ > eval.log 2>&1 &
+python eval.py --data_path=/path/to/data/ --checkpoint_file_path=/path/to/checkpoint/ --config_path=/path/to/yaml > eval.log 2>&1 &
 OR
-bash scripts/run_standalone_eval.sh [DATASET] [CHECKPOINT]
+bash scripts/run_standalone_eval.sh [DATASET] [CHECKPOINT] [CONFIG_PATH]
 ```
 
 - Run on docker
@@ -108,6 +160,54 @@ bash scripts/docker_start.sh unet:20.1.0 [DATA_DIR] [MODEL_DIR]
 
 Then you can run everything just like on ascend.
 
+If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start training and evaluation as follows:
+
+```python
+# run distributed training on modelarts example
+# (1) First, Perform a or b.
+#       a. Set "enable_modelarts=True" on yaml file.
+#          Set other parameters on yaml file you need.
+#       b. Add "enable_modelarts=True" on the website UI interface.
+#          Add other parameters on the website UI interface.
+# (2) Set the config directory to "config_path=/The path of config in S3/"
+# (3) Set the code directory to "/path/unet" on the website UI interface.
+# (4) Set the startup file to "train.py" on the website UI interface.
+# (5) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+# (6) Create your job.
+
+# run evaluation on modelarts example
+# (1) Copy or upload your trained model to S3 bucket.
+# (2) Perform a or b.
+#       a.  Set "enable_modelarts=True" on yaml file.
+#          Set "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" on yaml file.
+#          Set "checkpoint_url=/The path of checkpoint in S3/" on yaml file.
+#       b. Add "enable_modelarts=True" on the website UI interface.
+#          Add "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" on the website UI interface.
+#          Add "checkpoint_url=/The path of checkpoint in S3/" on the website UI interface.
+# (3) Set the config directory to "config_path=/The path of config in S3/"
+# (4) Set the code directory to "/path/unet" on the website UI interface.
+# (5) Set the startup file to "eval.py" on the website UI interface.
+# (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+# (7) Create your job.
+```
+
+- Run on GPU
+
+  ```python
+  # run training example
+  python train.py --data_path=/path/to/data/ --config_path=/path/to/config/ --output ./output > train.log  2>&1 &
+  OR
+  bash scripts/run_standalone_train_gpu.sh [DATASET] [CONFIG_PATH]
+
+  # run distributed training example
+  bash scripts/run_distribute_train_gpu.sh [RANKSIZE] [DATASET] [CONFIG_PATH]
+
+  # run evaluation example
+  python eval.py --data_path=/path/to/data/ --checkpoint_file_path=/path/to/checkpoint/ --config_path=/path/to/config/ > eval.log  2>&1 &
+  OR
+  bash scripts/run_standalone_eval_gpu.sh [DATASET] [CHECKPOINT] [CONFIG_PATH]
+  ```
+
 ## [Script Description](#contents)
 
 ### [Script and Sample Code](#contents)
@@ -124,10 +224,14 @@ Then you can run everything just like on ascend.
         │   ├──run_infer_310.sh             // shell script for infer on ascend 310
         │   ├──run_standalone_train.sh      // shell script for standalone on Ascend
         │   ├──run_standalone_eval.sh       // shell script for evaluation on Ascend
+        │   ├──run_standalone_train_gpu.sh      // shell script for training on GPU
+        │   ├──run_standalone_eval_gpu.sh       // shell script forevaluation on GPU
+        │   ├──run_distribute_train_gpu.sh      // shell script for distributed on GPU
         ├── src
         │   ├──config.py                    // parameter configuration
         │   ├──data_loader.py               // creating dataset
         │   ├──loss.py                      // loss
+        │   ├──eval_callback.py             // evaluation callback while training
         │   ├──utils.py                     // General components (callback function)
         │   ├──unet_medical                 // Unet medical architecture
                 ├──__init__.py              // init file
@@ -137,12 +241,24 @@ Then you can run everything just like on ascend.
                 ├──__init__.py              // init file
                 ├──unet_model.py            // unet model
                 ├──unet_parts.py            // unet part
+                ├── model_utils
+                │   ├── config.py          // parameter configuration
+                │   ├── device_adapter.py  // device adapter
+                │   ├── local_adapter.py   // local adapter
+                │   ├── moxing_adapter.py  // moxing adapter
+        ├── unet_medical_config.yaml        // parameter configuration
+        ├── unet_nested_cell_config.yaml    // parameter configuration
+        ├── unet_nested_config.yaml         // parameter configuration
+        ├── unet_simple_config.yaml         // parameter configuration
+        ├── unet_simple_coco_config.yaml    // parameter configuration
         ├── train.py                        // training script
         ├── eval.py                         // evaluation script
         ├── export.py                       // export script
         ├── mindspore_hub_conf.py           // hub config file
         ├── postprocess.py                  // unet 310 infer postprocess.
         ├── preprocess.py                   // unet 310 infer preprocess dataset
+        ├── preprocess_dataset.py           // the script to adapt MultiClass dataset
+        ├── requirements.txt                // Requirements of third party package.
 ```
 
 ### [Script Parameters](#contents)
@@ -155,6 +271,7 @@ Parameters for both training and evaluation can be set in config.py
   'name': 'Unet',                     # model name
   'lr': 0.0001,                       # learning rate
   'epochs': 400,                      # total training epochs when run 1p
+  'repeat': 400,                      # Repeat times pre one epoch
   'distribute_epochs': 1600,          # total training epochs when run 8p
   'batchsize': 16,                    # training batch size
   'cross_valid_ind': 1,               # cross valid ind
@@ -164,10 +281,17 @@ Parameters for both training and evaluation can be set in config.py
   'weight_decay': 0.0005,             # weight decay value
   'loss_scale': 1024.0,               # loss scale
   'FixedLossScaleManager': 1024.0,    # fix loss scale
+  'is_save_on_master': 1,             # save checkpoint on master or all rank
+  'rank': 0,                          # local rank of distributed(default: 0)
   'resume': False,                    # whether training with pretrain model
   'resume_ckpt': './',                # pretrain model path
   'transfer_training': False          # whether do transfer training
   'filter_weight': ["final.weight"]   # weight name to filter while doing transfer training
+  'run_eval': False                   # Run evaluation when training
+  'save_best_ckpt': True              # Save best checkpoint when run_eval is True
+  'eval_start_epoch': 0               # Evaluation start epoch when run_eval is True
+  'eval_interval': 1                  # valuation interval when run_eval is True
+
   ```
 
 - config for Unet++, cell nuclei dataset
@@ -178,6 +302,7 @@ Parameters for both training and evaluation can be set in config.py
   'img_size': [96, 96],               # image size
   'lr': 3e-4,                         # learning rate
   'epochs': 200,                      # total training epochs when run 1p
+  'repeat': 10,                       # Repeat times pre one epoch
   'distribute_epochs': 1600,          # total training epochs when run 8p
   'batchsize': 16,                    # batch size
   'num_classes': 2,                   # the number of classes in the dataset
@@ -193,7 +318,13 @@ Parameters for both training and evaluation can be set in config.py
   'resume_ckpt': './',                # pretrain model path
   'transfer_training': False          # whether do transfer training
   'filter_weight': ['final1.weight', 'final2.weight', 'final3.weight', 'final4.weight']  # weight name to filter while doing transfer training
+  'run_eval': False                   # Run evaluation when training
+  'save_best_ckpt': True              # Save best checkpoint when run_eval is True
+  'eval_start_epoch': 0               # Evaluation start epoch when run_eval is True
+  'eval_interval': 1                  # valuation interval when run_eval is True
   ```
+
+*Note: total steps pre epoch is floor(epochs / repeat), because unet dataset usually is small, we repeat the dataset to avoid drop too many images when add batch size.*
 
 ## [Training Process](#contents)
 
@@ -202,9 +333,9 @@ Parameters for both training and evaluation can be set in config.py
 #### running on Ascend
 
 ```shell
-python train.py --data_url=/path/to/data/ > train.log 2>&1 &
+python train.py --data_path=/path/to/data/ --config_path=/path/to/yaml > train.log 2>&1 &
 OR
-bash scripts/run_standalone_train.sh [DATASET]
+bash scripts/run_standalone_train.sh [DATASET] [CONFIG_PATH]
 ```
 
 The python command above will run in the background, you can view the results through the file `train.log`.
@@ -228,22 +359,46 @@ step: 600, loss is 0.22070312, fps is 56.99692546024671
 
 The model checkpoint will be saved in the current directory.
 
-#### Distributed Training
+#### running on GPU
+
+```shell
+python train.py --data_path=/path/to/data/ --config_path=/path/to/config/ --output ./output > train.log  2>&1 &
+OR
+bash scripts/run_standalone_train_gpu.sh [DATASET] [CONFIG_PATH]
+```
+
+The python command above will run in the background, you can view the results through the file train.log. The model checkpoint will be saved in the current directory.
+
+### Distributed Training
+
+#### running on Ascend
 
 ```shell
 bash scripts/run_distribute_train.sh [RANK_TABLE_FILE] [DATASET]
 ```
 
-The above shell script will run distribute training in the background. You can view the results through the file `logs/device[X]/log.log`. The loss value will be achieved as follows:
+  The above shell script will run distribute training in the background.   You can view the results through the file `logs/device[X]/log.log`.     The loss value will be achieved as follows:
 
-```shell
-# grep "loss is" logs/device0/log.log
-step: 1, loss is 0.70524895, fps is 0.15914689861221412
-step: 2, loss is 0.6925452, fps is 56.43668656967454
-...
-step: 299, loss is 0.20551169, fps is 58.4039329983891
-step: 300, loss is 0.18949677, fps is 57.63118508760329
-```
+  ```shell
+  # grep "loss is" logs/device0/log.log
+  step: 1, loss is 0.70524895, fps is 0.15914689861221412
+  step: 2, loss is 0.6925452, fps is 56.43668656967454
+  ...
+  step: 299, loss is 0.20551169, fps is 58.4039329983891
+  step: 300, loss is 0.18949677, fps is 57.63118508760329
+  ```
+
+#### running on GPU
+
+  ```shell
+bash scripts/run_distribute_train_gpu.sh [RANKSIZE] [DATASET] [CONFIG_PATH]
+  ```
+
+  The above shell script will run distribute training in the background.   You can view the results through the file `train.log`.
+
+#### Evaluation while training
+
+You can add `run_eval` to start shell and set it True, if you want evaluation while training. And you can set argument option: `save_best_ckpt`, `eval_start_epoch`, `eval_interval`, `eval_metrics` when `run_eval` is True.
 
 ## [Evaluation Process](#contents)
 
@@ -254,16 +409,33 @@ step: 300, loss is 0.18949677, fps is 57.63118508760329
 Before running the command below, please check the checkpoint path used for evaluation. Please set the checkpoint path to be the absolute full path, e.g., "username/unet/ckpt_unet_medical_adam-48_600.ckpt".
 
 ```shell
-python eval.py --data_url=/path/to/data/ --ckpt_path=/path/to/checkpoint/ > eval.log 2>&1 &
+python eval.py --data_path=/path/to/data/ --checkpoint_file_path=/path/to/checkpoint/ --config_path=/path/to/yaml > eval.log 2>&1 &
 OR
-bash scripts/run_standalone_eval.sh [DATASET] [CHECKPOINT]
+bash scripts/run_standalone_eval.sh [DATASET] [CHECKPOINT] [CONFIG_PATH]
 ```
 
 The above python command will run in the background. You can view the results through the file "eval.log". The accuracy of the test dataset will be as follows:
 
 ```shell
 # grep "Cross valid dice coeff is:" eval.log
-============== Cross valid dice coeff is: {'dice_coeff': 0.9085704886070473}
+============== Cross valid dice coeff is: {'dice_coeff': 0.9111}
+```
+
+- evaluation on ISBI dataset when running on GPU
+
+Before running the command below, please check the checkpoint path used for evaluation. Please set the checkpoint path to be the absolute full path, e.g., "username/unet/ckpt_unet_medical_adam-2_400.ckpt".
+
+```shell
+python eval.py --data_path=/path/to/data/ --checkpoint_file_path=/path/to/checkpoint/ --config_path=/path/to/config/ > eval.log  2>&1 &
+OR
+bash scripts/run_standalone_eval_gpu.sh [DATASET] [CHECKPOINT] [CONFIG_PATH]
+```
+
+The above python command will run in the background. You can view the results through the file "eval.log". The accuracy of the test dataset will be as follows:
+
+```shell
+# grep "Cross valid dice coeff is:" eval.log
+============== Cross valid dice coeff is: {'dice_coeff': 0.9089390969777261}
 ```
 
 ## [Model Description](#contents)
@@ -272,40 +444,41 @@ The above python command will run in the background. You can view the results th
 
 #### Evaluation Performance
 
-| Parameters                 | Ascend                                                       |
-| -------------------------- | ------------------------------------------------------------ |
-| Model Version              | Unet                                                         |
-| Resource                   | Ascend 910 ;CPU 2.60GHz,192cores; Memory,755G                 |
-| uploaded Date              | 09/15/2020 (month/day/year)                                  |
-| MindSpore Version          | 1.0.0                                                        |
-| Dataset                    | ISBI                                                         |
-| Training Parameters        | 1pc: epoch=400, total steps=600, batch_size = 16, lr=0.0001  |
-|                            | 8pc: epoch=1600, total steps=300, batch_size = 16, lr=0.0001 |
-| Optimizer                  | ADAM                                                         |
-| Loss Function              | Softmax Cross Entropy                                        |
-| outputs                    | probability                                                  |
-| Loss                       | 0.22070312                                                   |
-| Speed                      | 1pc: 267 ms/step; 8pc: 280 ms/step;                          |
-| Total time                 | 1pc: 2.67 mins;   8pc: 1.40 mins                             |
-| Parameters (M)             | 93M                                                       |
-| Checkpoint for Fine tuning | 355.11M (.ckpt file)                                         |
-| Scripts                    | [unet script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/unet) |
+| Parameters                 | Ascend                                                       | GPU                                                          |
+| -------------------------- | ------------------------------------------------------------ | :----------------------------------------------------------- |
+| Model Version              | Unet                                                         | Unet                                                         |
+| Resource                   | Ascend 910 ;CPU 2.60GHz,192cores; Memory,755G; OS Euler2.8   | NV SMX2 V100-32G                                             |
+| uploaded Date              | 09/15/2020 (month/day/year)                                  | 01/20/2021 (month/day/year)                                  |
+| MindSpore Version          | 1.2.0                                                        | 1.1.0                                                        |
+| Dataset                    | ISBI                                                         | ISBI                                                         |
+| Training Parameters        | 1pc: epoch=400, total steps=600, batch_size = 16, lr=0.0001  | 1pc: epoch=400, total steps=800, batch_size = 12, lr=0.0001  |
+| Optimizer                  | ADAM                                                         | ADAM                                                         |
+| Loss Function              | Softmax Cross Entropy                                        | Softmax Cross Entropy                                        |
+| outputs                    | probability                                                  | probability                                                  |
+| Loss                       | 0.22070312                                                   | 0.21425568                                                   |
+| Speed                      | 1pc: 267 ms/step;                                            | 1pc: 423 ms/step;                                            |
+| Total time                 | 1pc: 2.67 mins;                                              | 1pc: 5.64 mins;                                              |
+| Parameters (M)             | 93M                                                          | 93M                                                          |
+| Checkpoint for Fine tuning | 355.11M (.ckpt file)                                         | 355.11M (.ckpt file)                                         |
+| Scripts                    | [unet script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/unet) | [unet script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/unet) |
 
-### [How to use](#contents)
+## [How to use](#contents)
 
-#### Inference
+### Inference
 
-If you need to use the trained model to perform inference on multiple hardware platforms, such as Ascend 910 or Ascend 310, you can refer to this [Link](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/migrate_3rd_scripts.html). Following the steps below, this is a simple example:
+If you need to use the trained model to perform inference on multiple hardware platforms, such as Ascend 910 or Ascend 310, you
+can refer to this [Link](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/migrate_3rd_scripts.html). Following
+the steps below, this is a simple example:
 
-##### Running on Ascend 310
+#### Running on Ascend 310
 
 Export MindIR
 
 ```shell
-python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+python export.py --checkpoint_file_path [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
 ```
 
-The ckpt_file parameter is required,
+The checkpoint_file_path parameter is required,
 `EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
 
 Before performing inference, the MINDIR file must be exported by export script on the 910 environment.
@@ -326,11 +499,11 @@ Cross valid dice coeff is: 0.9054352151297033
 
 #### Continue Training on the Pretrained Model
 
-Set options `resume` to True in `config.py`, and set `resume_ckpt` to the path of your checkpoint. e.g.
+Set options `resume` to True in `*.yaml`, and set `resume_ckpt` to the path of your checkpoint. e.g.
 
 ```python
   'resume': True,
-  'resume_ckpt': 'ckpt_0/ckpt_unet_medical_adam_1-1_600.ckpt',
+  'resume_ckpt': 'ckpt_unet_sample_adam_1-1_600.ckpt',
   'transfer_training': False,
   'filter_weight': ["final.weight"]
 ```
@@ -341,7 +514,7 @@ Do the same thing as resuming traing above. In addition, set `transfer_training`
 
 ```python
   'resume': True,
-  'resume_ckpt': 'ckpt_0/ckpt_unet_medical_adam_1-1_600.ckpt',
+  'resume_ckpt': 'ckpt_unet_sample_adam_1-1_600.ckpt',
   'transfer_training': True,
   'filter_weight': ["final.weight"]
 ```

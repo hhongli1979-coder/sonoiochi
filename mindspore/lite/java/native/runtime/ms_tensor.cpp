@@ -65,9 +65,9 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_mindspore_lite_MSTensor_getByte
     return env->NewByteArray(0);
   }
 
-  auto local_element_num = ms_tensor_ptr->ElementsNum();
-  auto ret = env->NewByteArray(local_element_num);
-  env->SetByteArrayRegion(ret, 0, local_element_num, local_data);
+  auto local_size = ms_tensor_ptr->Size();
+  auto ret = env->NewByteArray(local_size);
+  env->SetByteArrayRegion(ret, 0, local_size, local_data);
   return ret;
 }
 
@@ -245,4 +245,21 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_mindspore_lite_MSTensor_tensorName
   auto *ms_tensor_ptr = static_cast<mindspore::tensor::MSTensor *>(pointer);
 
   return env->NewStringUTF(ms_tensor_ptr->tensor_name().c_str());
+}
+
+extern "C" JNIEXPORT jlong JNICALL Java_com_mindspore_lite_MSTensor_createTensor(JNIEnv *env, jobject thiz,
+                                                                                 jstring tensor_name, jobject buffer) {
+  auto *p_data = reinterpret_cast<jbyte *>(env->GetDirectBufferAddress(buffer));  // get buffer pointer
+  jlong data_len = env->GetDirectBufferCapacity(buffer);                          // get buffer capacity
+  if (p_data == nullptr) {
+    MS_LOGE("GetDirectBufferAddress return null");
+    return false;
+  }
+  char *tensor_data(new char[data_len]);
+  memcpy(tensor_data, p_data, data_len);
+  int tensor_size = static_cast<jint>(data_len / sizeof(float));
+  std::vector<int> shape = {tensor_size};
+  auto tensor = mindspore::tensor::MSTensor::CreateTensor(
+    env->GetStringUTFChars(tensor_name, JNI_FALSE), mindspore::kNumberTypeFloat32, shape, tensor_data, tensor_size);
+  return jlong(tensor);
 }

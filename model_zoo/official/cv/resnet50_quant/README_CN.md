@@ -64,7 +64,7 @@ ResNet-50总体网络架构如下：
 # 环境要求
 
 - 硬件：昇腾处理器（Ascend）
-    - 使用昇腾处理器来搭建硬件环境。如需试用昇腾处理器，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei.com，审核通过即可获得资源。
+    - 使用昇腾处理器来搭建硬件环境。
 
 - 框架
   - [MindSpore](https://www.mindspore.cn/install)
@@ -82,9 +82,11 @@ ResNet-50总体网络架构如下：
 ```python
 ├── resnet50_quant
   ├── Readme.md # ResNet-50-Quant相关描述
+  ├── ascend310_infer   # 实现310推理源代码
   ├── scripts
   │   ├──run_train.sh # 使用昇腾处理器进行训练的shell脚本
   │   ├──run_infer.sh # 使用昇腾处理器进行评估的shell脚本
+  │   ├──run_infer_310.sh # Ascend 310 推理shell脚本
   ├── model
   │   ├──resnet_quant.py # 定义ResNet50-Quant的网络模型
   ├──src
@@ -95,6 +97,9 @@ ResNet-50总体网络架构如下：
   │   ├──crossentropy.py # 定义ResNet-50-Quant的交叉熵
   ├── train.py # 训练脚本
   ├── eval.py # 评估脚本
+  ├── export.py # 导出脚本
+  ├── export_bin_file.py # 导出ImageNet数据集的bin文件用于310推理
+  ├── postprocess.py  # 310推理后处理脚本
 
 ```
 
@@ -176,6 +181,36 @@ epoch: 5 step: 5004, loss is 3.1978393
 result:{'acc'：0.76576314102564111}
 ```
 
+## 模型导出
+
+```shell
+python export.py --checkpoint_path [CKPT_PATH] --file_format [EXPORT_FORMAT] --device_target [PLATFORM]
+```
+
+`EXPORT_FORMAT` 可选 ["AIR", "MINDIR"].
+
+## Ascend 310 推理
+
+在推理之前需要在昇腾910环境上完成AIR模型的导出。
+并使用export_bin_file.py导出ImageNet数据集的bin文件和对应的label文件：
+
+```shell
+python export_bin_file.py --dataset_dir [EVAL_DATASET_PATH] --save_dir [SAVE_PATH]
+```
+
+执行推理并得到推理精度：
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [AIR_PATH] [DATA_PATH] [LABEL_PATH] [DEVICE_ID]
+```
+
+您可以通过acc.log文件查看结果。推理准确性如下：
+
+```bash
+'Accuracy':0.77052
+```
+
 # 模型描述
 
 ## 性能
@@ -185,7 +220,7 @@ result:{'acc'：0.76576314102564111}
 | 参数 | Resnet50  |
 | -------------------------- | ---------------------------------------------------------- |
 | 模型版本 | V1  |
-| 资源 | Ascend 910； CPU：2.60GHz，192核；内存：755G |
+| 资源 | Ascend 910； CPU 2.60GHz，192核；内存 755G；系统 Euler2.8 |
 | 上传日期 | 2020-06-06 |
 | MindSpore版本 | 0.3.0 |
 | 数据集 | ImageNet |
@@ -205,7 +240,7 @@ result:{'acc'：0.76576314102564111}
 | 参数列表 | Resnet50 |
 | -------------------------- | ----------------------------- |
 | 模型版本 | V1 |
-| 资源 | Ascend 910 |
+| 资源 |  Ascend 910；系统 Euler2.8  |
 | 上传日期 | 2020-06-06 |
 | MindSpore版本 | 0.3.0 |
 | 数据集 | ImageNet, 1.2W |

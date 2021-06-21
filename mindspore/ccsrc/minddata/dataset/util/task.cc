@@ -64,7 +64,7 @@ void Task::operator()() {
       if (rc_.StatusCode() == StatusCode::kMDNetWorkError) {
         MS_LOG(WARNING) << rc_;
       } else {
-        MS_LOG(ERROR) << rc_;
+        MS_LOG(INFO) << "Task: " << my_name_ << " is terminated with err msg: " << rc_;
       }
       ShutdownGroup();
     }
@@ -172,7 +172,7 @@ Status Task::Join(WaitFlag blocking) {
 
             // just wait 30 seconds
             // case1: cpu usage 100%, DeviceQueueOp thread may destroy without thrd_ future
-            if (wait_times > 30) {
+            if (wait_times > kWaitInterruptTaskTime) {
               MS_LOG(WARNING) << MyName() << " Thread ID " << ss.str()
                               << " is not responding. Maybe it's destroyed, task stop.";
               break;

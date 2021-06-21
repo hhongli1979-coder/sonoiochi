@@ -21,8 +21,8 @@ import numpy as np
 import mindspore.common.dtype as mstype
 import mindspore._c_dataengine as cde
 
-from .validators import check_num_classes, check_de_type, check_fill_value, check_slice_option, check_slice_op, \
-    check_mask_op, check_pad_end, check_concat_type, check_random_transform_ops
+from .validators import check_num_classes, check_ms_type, check_fill_value, check_slice_option, check_slice_op, \
+    check_mask_op, check_pad_end, check_concat_type, check_random_transform_ops, check_plugin
 from ..core.datatypes import mstype_to_detype
 
 
@@ -30,6 +30,7 @@ class TensorOperation:
     """
     Base class Tensor Ops
     """
+
     def __call__(self, *input_tensor_list):
         tensor_row = []
         for tensor in input_tensor_list:
@@ -37,7 +38,7 @@ class TensorOperation:
                 tensor_row.append(cde.Tensor(np.asarray(tensor)))
             except RuntimeError:
                 raise TypeError("Invalid user input. Got {}: {}, cannot be converted into tensor." \
-                      .format(type(tensor), tensor))
+                                .format(type(tensor), tensor))
         callable_op = cde.Execute(self.parse())
         output_tensor_list = callable_op(tensor_row)
         for i, element in enumerate(output_tensor_list):
@@ -49,10 +50,11 @@ class TensorOperation:
         return output_tensor_list[0] if len(output_tensor_list) == 1 else tuple(output_tensor_list)
 
     def parse(self):
+        """parse function - not yet implemented"""
         raise NotImplementedError("TensorOperation has to implement parse() method.")
 
 
-class OneHot(cde.OneHotOp):
+class OneHot(TensorOperation):
     """
     Tensor operation to apply one hot encoding.
 
@@ -72,10 +74,12 @@ class OneHot(cde.OneHotOp):
     @check_num_classes
     def __init__(self, num_classes):
         self.num_classes = num_classes
-        super().__init__(num_classes)
+
+    def parse(self):
+        return cde.OneHotOperation(self.num_classes)
 
 
-class Fill(cde.FillOp):
+class Fill(TensorOperation):
     """
     Tensor operation to fill all elements in the tensor with the specified value.
     The output tensor will have the same shape and type as the input tensor.
@@ -99,10 +103,13 @@ class Fill(cde.FillOp):
 
     @check_fill_value
     def __init__(self, fill_value):
-        super().__init__(cde.Tensor(np.array(fill_value)))
+        self.fill_value = cde.Tensor(np.array(fill_value))
+
+    def parse(self):
+        return cde.FillOperation(self.fill_value)
 
 
-class TypeCast(cde.TypeCastOp):
+class TypeCast(TensorOperation):
     """
     Tensor operation to cast to a given MindSpore data type.
 
@@ -123,11 +130,13 @@ class TypeCast(cde.TypeCastOp):
         >>> dataset = dataset.map(operations=type_cast_op)
     """
 
-    @check_de_type
+    @check_ms_type
     def __init__(self, data_type):
         data_type = mstype_to_detype(data_type)
         self.data_type = str(data_type)
-        super().__init__(data_type)
+
+    def parse(self):
+        return cde.TypeCastOperation(self.data_type)
 
 
 class _SliceOption(cde.SliceOption):
@@ -156,7 +165,7 @@ class _SliceOption(cde.SliceOption):
         super().__init__(slice_option)
 
 
-class Slice(cde.SliceOp):
+class Slice(TensorOperation):
     """
     Slice operation to extract a tensor out using the given n slices.
 
@@ -164,15 +173,15 @@ class Slice(cde.SliceOp):
     (Currently only rank-1 tensors are supported).
 
     Args:
-        *slices(Union[int, list(int), slice, None, Ellipsis]):
-            Maximum `n` number of arguments to slice a tensor of rank `n`.
+        slices (Union[int, list[int], slice, None, Ellipsis]):
+            Maximum `n` number of arguments to slice a tensor of rank `n` .
             One object in slices can be one of:
 
             1.  :py:obj:`int`: Slice this index only along the first dimension. Negative index is supported.
             2.  :py:obj:`list(int)`: Slice these indices along the first dimension. Negative indices are supported.
             3.  :py:obj:`slice`: Slice the generated indices from the slice object along the first dimension.
                 Similar to start:stop:step.
-            4.  :py:obj:`None`: Slice the whole dimension. Similar to :py:obj:`:` in Python indexing.
+            4.  :py:obj:`None`: Slice the whole dimension. Similar to :py:obj:`[:]` in Python indexing.
             5.  :py:obj:`Ellipsis`: Slice the whole dimension, same result with `None`.
 
     Examples:
@@ -196,7 +205,10 @@ class Slice(cde.SliceOp):
     def __init__(self, *slices):
         slice_input_ = list(slices)
         slice_input_ = [_SliceOption(slice_dim) for slice_dim in slice_input_]
-        super().__init__(slice_input_)
+        self.slice_input_ = slice_input_
+
+    def parse(self):
+        return cde.SliceOperation(self.slice_input_)
 
 
 class Relational(IntEnum):
@@ -216,7 +228,7 @@ DE_C_RELATIONAL = {Relational.EQ: cde.RelationalOp.EQ,
                    Relational.LE: cde.RelationalOp.LE}
 
 
-class Mask(cde.MaskOp):
+class Mask(TensorOperation):
     """
     Mask content of the input tensor with the given predicate.
     Any element of the tensor that matches the predicate will be evaluated to True, otherwise False.
@@ -246,12 +258,15 @@ class Mask(cde.MaskOp):
 
     @check_mask_op
     def __init__(self, operator, constant, dtype=mstype.bool_):
-        dtype = mstype_to_detype(dtype)
-        constant = cde.Tensor(np.array(constant))
-        super().__init__(DE_C_RELATIONAL[operator], constant, dtype)
+        self.operator = operator
+        self.dtype = mstype_to_detype(dtype)
+        self.constant = cde.Tensor(np.array(constant))
+
+    def parse(self):
+        return cde.MaskOperation(DE_C_RELATIONAL[self.operator], self.constant, self.dtype)
 
 
-class PadEnd(cde.PadEndOp):
+class PadEnd(TensorOperation):
     """
     Pad input tensor according to pad_shape, need to have same rank.
 
@@ -280,18 +295,21 @@ class PadEnd(cde.PadEndOp):
 
     @check_pad_end
     def __init__(self, pad_shape, pad_value=None):
-        if pad_value is not None:
-            pad_value = cde.Tensor(np.array(pad_value))
-        super().__init__(cde.TensorShape(pad_shape), pad_value)
+        self.pad_shape = cde.TensorShape(pad_shape)
+        self.pad_value = cde.Tensor(np.array(pad_value)) if pad_value is not None else pad_value
+
+    def parse(self):
+        return cde.PadEndOperation(self.pad_shape, self.pad_value)
 
 
-class Concatenate(cde.ConcatenateOp):
+class Concatenate(TensorOperation):
     """
     Tensor operation that concatenates all columns into a single tensor.
 
     Args:
         axis (int, optional): Concatenate the tensors along given axis (Default=0).
-        prepend (numpy.array, optional): NumPy array to be prepended to the already concatenated tensors (Default=None).
+        prepend (numpy.array, optional): NumPy array to be prepended to the already concatenated tensors
+            (Default=None).
         append (numpy.array, optional): NumPy array to be appended to the already concatenated tensors (Default=None).
 
     Examples:
@@ -307,14 +325,15 @@ class Concatenate(cde.ConcatenateOp):
 
     @check_concat_type
     def __init__(self, axis=0, prepend=None, append=None):
-        if prepend is not None:
-            prepend = cde.Tensor(np.array(prepend))
-        if append is not None:
-            append = cde.Tensor(np.array(append))
-        super().__init__(axis, prepend, append)
+        self.axis = axis
+        self.prepend = cde.Tensor(np.array(prepend)) if prepend is not None else prepend
+        self.append = cde.Tensor(np.array(append)) if append is not None else append
+
+    def parse(self):
+        return cde.ConcatenateOperation(self.axis, self.prepend, self.append)
 
 
-class Duplicate(cde.DuplicateOp):
+class Duplicate(TensorOperation):
     """
     Duplicate the input tensor to output, only support transform one column each time.
 
@@ -337,8 +356,11 @@ class Duplicate(cde.DuplicateOp):
         >>> # +---------+---------+
     """
 
+    def parse(self):
+        return cde.DuplicateOperation()
 
-class Unique(cde.UniqueOp):
+
+class Unique(TensorOperation):
     """
     Perform the unique operation on the input tensor, only support transform one column each time.
 
@@ -374,8 +396,11 @@ class Unique(cde.UniqueOp):
 
     """
 
+    def parse(self):
+        return cde.UniqueOperation()
 
-class Compose():
+
+class Compose(TensorOperation):
     """
     Compose a list of transforms into a single transform.
 
@@ -401,7 +426,7 @@ class Compose():
         return cde.ComposeOperation(operations)
 
 
-class RandomApply():
+class RandomApply(TensorOperation):
     """
     Randomly perform a series of transforms with a given probability.
 
@@ -429,7 +454,7 @@ class RandomApply():
         return cde.RandomApplyOperation(self.prob, operations)
 
 
-class RandomChoice():
+class RandomChoice(TensorOperation):
     """
     Randomly select one transform from a list of transforms to perform operation.
 
@@ -453,3 +478,27 @@ class RandomChoice():
             else:
                 operations.append(op)
         return cde.RandomChoiceOperation(operations)
+
+
+class Plugin(TensorOperation):
+    """
+    Plugin support for MindData. Use this class to dynamically load a .so file (shared library) and execute its symbols.
+
+    Args:
+        lib_path (str): Path to .so file which is compiled to support MindData plugin.
+        func_name (str): Name of the function to load from the .so file.
+        user_args (str, optional): Serialized args to pass to the plugin. Only needed if "func_name" requires one.
+
+    Examples:
+        >>> plugin = c_transforms.Plugin("pluginlib.so", "PluginDecode")
+        >>> image_folder_dataset = image_folder_dataset.map(operations=plugin)
+    """
+
+    @check_plugin
+    def __init__(self, lib_path, func_name, user_args=None):
+        self.lib_path = lib_path
+        self.func_name = func_name
+        self.user_args = str() if (user_args is None) else user_args
+
+    def parse(self):
+        return cde.PluginOperation(self.lib_path, self.func_name, self.user_args)

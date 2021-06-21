@@ -15,6 +15,10 @@
     - [脚本参数](#脚本参数)
     - [训练过程](#训练过程)
         - [训练](#训练)
+    - [推理过程](#推理过程)
+        - [导出MindIR](#导出mindir)
+        - [在Ascend310执行推理](#在ascend310执行推理)
+        - [结果](#结果)
 - [模型描述](#模型描述)
     - [性能](#性能)
 - [随机情况说明](#随机情况说明)
@@ -22,17 +26,17 @@
 
 <!-- /TOC -->
 
-# 图注意力网络描述
+## 图注意力网络描述
 
 图注意力网络（GAT）由Petar Veličković等人于2017年提出。GAT通过利用掩蔽自注意层来克服现有基于图的方法的缺点，在Cora等传感数据集和PPI等感应数据集上都达到了最先进的性能。以下是用MindSpore的Cora数据集训练GAT的例子。
 
 [论文](https://arxiv.org/abs/1710.10903): Veličković, P., Cucurull, G., Casanova, A., Romero, A., Lio, P., & Bengio, Y. (2017).Graph attention networks. arXiv preprint arXiv:1710.10903.
 
-# 模型架构
+## 模型架构
 
 请注意节点更新函数是级联还是平均，取决于注意力层是否为网络输出层。
 
-# 数据集
+## 数据集
 
 - 数据集大小：
 
@@ -82,13 +86,13 @@
   ./run_process_data_ascend.sh ./data citeseer
   ```
 
-# 特性
+## 特性
 
-## 混合精度
+### 混合精度
 
 为了充分利用Ascend芯片强大的运算能力，加快训练过程，此处采用混合训练方法。MindSpore能够处理FP32输入和FP16操作符。在GAT示例中，除损失计算部分外，模型设置为FP16模式。
 
-# 环境要求
+## 环境要求
 
 - 硬件（Ascend）
 - 框架
@@ -97,7 +101,7 @@
     - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
     - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
 
-# 快速入门
+## 快速入门
 
 通过官方网站安装MindSpore，并正确生成数据集后，您可以按照如下步骤进行训练和评估：
 
@@ -108,9 +112,30 @@
   sh run_train_ascend.sh [DATASET_NAME]
   ```
 
-# 脚本说明
+- 在 ModelArts 进行训练 (如果你想在modelarts上运行，可以参考以下文档 [modelarts](https://support.huaweicloud.com/modelarts/))
 
-## 脚本及样例代码
+    ```bash
+    # 在 ModelArts 上使用单卡训练验证
+    # (1) 执行a或者b
+    #       a. 在 default_config.yaml 文件中设置 "enable_modelarts=True"
+    #          在 default_config.yaml 文件中设置 "data_dir='/cache/data'"
+    #          (可选)在 default_config.yaml 文件中设置 "checkpoint_url='s3://dir_to_your_pretrained/'"
+    #          在 default_config.yaml 文件中设置 其他参数
+    #       b. 在网页上设置 "enable_modelarts=True"
+    #          在网页上设置 "data_dir='/cache/data'"
+    #          (可选)在网页上设置 "checkpoint_url='s3://dir_to_your_pretrained/'"
+    #          在网页上设置 其他参数
+    # (3) 如果选择微调您的模型，上传你的预训练模型到 S3 桶上
+    # (4) 上传原始 Cora/Citeseer 数据集到 S3 桶上。
+    # (5) 在网页上设置你的代码路径为 "/path/gat"
+    # (6) 在网页上设置启动文件为 "train.py"
+    # (7) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+    # (8) 创建训练作业
+    ```
+
+## 脚本说明
+
+### 脚本及样例代码
 
 ```shell
 .
@@ -121,15 +146,20 @@
   | └─run_train_ascend.sh         # 启动训练
   |
   ├─src
-  | ├─config.py            # 训练配置
   | ├─dataset.py           # 数据预处理
   | ├─gat.py               # GAT模型
-  | └─utils.py             # 训练gat的工具
+  | ├─utils.py             # 训练gat的工具
+  | └─model_utils
+  |   ├─config.py          # 训练配置
+  |   ├─device_adapter.py  # 获取云上id
+  |   ├─local_adapter.py   # 获取本地id
+  |   └─moxing_adapter.py  # 参数处理
   |
+  ├─default_config.yaml    # 训练参数配置文件
   └─train.py               # 训练网络
 ```
 
-## 脚本参数
+### 脚本参数
 
 在config.py中可以同时配置训练参数和评估参数。
 
@@ -146,9 +176,9 @@
   "feature_dropout":0.6              # 特征层dropout系数
   ```
 
-## 训练过程
+### 训练过程
 
-### 训练
+#### 训练
 
 - Ascend处理器环境运行
 
@@ -175,13 +205,45 @@
   ...
   ```
 
-# 模型描述
+## 推理过程
 
-## 性能
+### [导出MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+参数ckpt_file为必填项，
+`EXPORT_FORMAT` 必须在 ["AIR", "MINDIR"]中选择。
+
+### 在Ascend310执行推理
+
+在执行推理前，mindir文件必须通过`export.py`脚本导出。以下展示了使用minir模型执行推理的示例。
+
+```shell
+# Ascend310 推理
+bash run_infer_310.sh [MINDIR_PATH] [DATASET_NAME] [DATASET_PATH] [NEED_PREPROCESS] [DEVICE_ID]
+```
+
+- `DATASET_NAME` 表示数据集名称，取值范围： ['cora', 'citeseer']。
+- `NEED_PREPROCESS` 表示数据是否需要预处理，取值范围：'y' 或者 'n'。
+- `DEVICE_ID` 可选，默认值为0。
+
+### result
+
+推理结果保存在脚本执行的当前路径，你可以在acc.log中看到以下精度计算结果。
+
+```bash
+test acc=0.84199995
+```
+
+## 模型描述
+
+### 性能
 
 | 参数                            | GAT                                       |
 | ------------------------------------ | ----------------------------------------- |
-| 资源                             | Ascend 910                                |
+| 资源                             | Ascend 910；系统 Euler2.8                               |
 | 上传日期                        | 2020-06-16                |
 | MindSpore版本                    | 0.5.0-beta                                |
 | 数据集                              | Cora/Citeseer                             |
@@ -193,10 +255,10 @@
 | 总时长                           | 39s                                       |
 | 脚本                              | <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/gnn/gat>  |
 
-# 随机情况说明
+## 随机情况说明
 
 GAT模型中有很多的dropout操作，如果想关闭dropout，可以在src/config.py中将attn_dropout和feature_dropout设置为0。注：该操作会导致准确率降低到80%左右。
 
-# ModelZoo主页
+## ModelZoo主页
 
 请浏览官网[主页](https://gitee.com/mindspore/mindspore/tree/master/model_zoo)。

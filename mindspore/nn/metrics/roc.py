@@ -15,7 +15,7 @@
 """ROC"""
 import numpy as np
 from mindspore._checkparam import Validator as validator
-from .metric import Metric
+from .metric import Metric, rearrange_inputs
 
 
 class ROC(Metric):
@@ -30,29 +30,41 @@ class ROC(Metric):
             to 1. For multiclass problems, this argument should not be set, as it is iteratively changed in the
             range [0,num_classes-1]. Default: None.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
-        >>> 1) binary classification example
+        >>> import numpy as np
+        >>> from mindspore import nn, Tensor
+        >>>
+        >>> # 1) binary classification example
         >>> x = Tensor(np.array([3, 1, 4, 2]))
         >>> y = Tensor(np.array([0, 1, 2, 3]))
-        >>> metric = ROC(pos_label=2)
+        >>> metric = nn.ROC(pos_label=2)
         >>> metric.clear()
         >>> metric.update(x, y)
         >>> fpr, tpr, thresholds = metric.eval()
-        [0., 0., 0.33333333, 0.6666667, 1.]
-        [0., 1, 1., 1., 1.]
-        [5, 4, 3, 2, 1]
+        >>> print(fpr)
+        [0. 0. 0.33333333 0.6666667 1.]
+        >>> print(tpr)
+        [0. 1. 1. 1. 1.]
+        >>> print(thresholds)
+        [5 4 3 2 1]
         >>>
-        >>> 2) multiclass classification example
+        >>> # 2) multiclass classification example
         >>> x = Tensor(np.array([[0.28, 0.55, 0.15, 0.05], [0.10, 0.20, 0.05, 0.05], [0.20, 0.05, 0.15, 0.05],
         ...                     [0.05, 0.05, 0.05, 0.75]]))
         >>> y = Tensor(np.array([0, 1, 2, 3]))
-        >>> metric = ROC(class_num=4)
+        >>> metric = nn.ROC(class_num=4)
         >>> metric.clear()
         >>> metric.update(x, y)
         >>> fpr, tpr, thresholds = metric.eval()
+        >>> print(fpr)
         [array([0., 0., 0.33333333, 0.66666667, 1.]), array([0., 0.33333333, 0.33333333, 1.]),
         array([0., 0.33333333, 1.]), array([0., 0., 1.])]
+        >>> print(tpr)
         [array([0., 1., 1., 1., 1.]), array([0., 0., 1., 1.]), array([0., 1., 1.]), array([0., 1., 1.])]
+        >>> print(thresholds)
         [array([1.28, 0.28, 0.2, 0.1, 0.05]), array([1.55, 0.55, 0.2, 0.05]), array([1.15, 0.15, 0.05]),
         array([1.75, 0.75, 0.05])]
     """
@@ -98,9 +110,11 @@ class ROC(Metric):
 
         return y_pred, y, class_num, pos_label
 
+    @rearrange_inputs
     def update(self, *inputs):
         """
         Update state with predictions and targets.
+
         Args:
             inputs: Input `y_pred` and `y`. `y_pred` and `y` are Tensor, list or numpy.ndarray.
                 In most cases (not strictly), y_pred is a list of floating numbers in range :math:`[0, 1]`
@@ -163,10 +177,14 @@ class ROC(Metric):
             A tuple, composed of `fpr`, `tpr`, and `thresholds`.
 
             - **fpr** (np.array) - np.array with false positive rates. If multiclass, this is a list of such np.array,
-                one for each class.
+              one for each class.
             - **tps** (np.array) - np.array with true positive rates. If multiclass, this is a list of such np.array,
-                one for each class.
+              one for each class.
             - **thresholds** (np.array) - thresholds used for computing false- and true positive rates.
+
+        Raises:
+            RuntimeError: If the update method is not called first, an error will be reported.
+
         """
         if self._is_update is False:
             raise RuntimeError('Call the update method before calling eval.')

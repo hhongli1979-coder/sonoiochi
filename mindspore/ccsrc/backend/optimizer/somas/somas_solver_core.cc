@@ -33,7 +33,6 @@ using std::vector;
 
 namespace mindspore {
 namespace somas {
-
 Status SomasSolverCore::MemoryAllocationSolver() {
   auto start = std::chrono::system_clock::now();
   Status retval = SUCCESS;
@@ -207,7 +206,7 @@ void SomasSolverCore::BuildBlocks() {
       pTensor->blocked_ = true;
       pTensor = pTensor->right_;
       tensors_block_count++;
-    } while (NULL != pTensor);
+    } while (pTensor != nullptr);
 
     // add to the list
     this->block_tensors_.emplace_back(bTensor);
@@ -356,15 +355,13 @@ size_t SomasSolverCore::FindSolutions() {
 }
 
 void SomasSolverCore::Destroy(std::shared_ptr<FootPrint> &pFootprint) {
-  while (NULL != pFootprint) {
-    if (NULL != pFootprint->Next()) {
+  while (pFootprint != nullptr) {
+    if (pFootprint->Next() != nullptr) {
       std::shared_ptr<FootPrint> &p = pFootprint;
       pFootprint = pFootprint->Next();
-      // delete p;
-      p = NULL;
+      p = nullptr;
     } else {
-      // delete pFootprint;
-      pFootprint = NULL;
+      pFootprint = nullptr;
     }
   }
 }

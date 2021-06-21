@@ -23,7 +23,7 @@ from mindspore import context
 from mindspore.common.api import _executor
 from mindspore.common.initializer import TruncatedNormal
 from mindspore.communication.management import init
-from mindspore.nn.loss.loss import _Loss
+from mindspore.nn.loss.loss import Loss
 from mindspore.nn.optim.momentum import Momentum
 from mindspore.ops import operations as P
 from mindspore.parallel import _cost_model_context as cost_model_context
@@ -31,11 +31,13 @@ from mindspore.parallel import set_algo_parameters
 from mindspore.parallel._utils import _reset_op_id as resset_op_id
 from mindspore.train.model import Model
 from mindspore.context import ParallelMode
+from mindspore.communication._comm_helper import GlobalComm
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 context.set_context(device_id=0)
+GlobalComm.CHECK_ENVS = False
 init()
-
+GlobalComm.CHECK_ENVS = True
 
 def weight_variable():
     return TruncatedNormal(0.02)
@@ -79,12 +81,15 @@ class ResidualBlock(nn.Cell):
 
         out_chls = out_channels // self.expansion
         self.conv1 = _conv1x1(in_channels, out_chls, stride=1)
+        self.conv1.conv2d.shard(((8, 1, 1, 1), (1, 1, 1, 1)))
         self.bn1 = _fused_bn(out_chls, momentum=momentum)
 
         self.conv2 = _conv3x3(out_chls, out_chls, stride=stride)
+        self.conv2.conv2d.shard(((8, 1, 1, 1), (1, 1, 1, 1)))
         self.bn2 = _fused_bn(out_chls, momentum=momentum)
 
         self.conv3 = _conv1x1(out_chls, out_channels, stride=1)
+        self.conv3.conv2d.shard(((8, 1, 1, 1), (1, 1, 1, 1)))
         self.bn3 = _fused_bn(out_channels, momentum=momentum)
 
         self.relu = P.ReLU()
@@ -93,6 +98,7 @@ class ResidualBlock(nn.Cell):
         if self.downsample:
             self.conv_down_sample = _conv1x1(in_channels, out_channels,
                                              stride=stride)
+            self.conv_down_sample.conv2d.shard(((8, 1, 1, 1), (1, 1, 1, 1)))
             self.bn_down_sample = _fused_bn(out_channels, momentum=momentum)
         elif self.stride != 1:
             self.maxpool_down = nn.MaxPool2d(kernel_size=1, stride=2, pad_mode='same')
@@ -141,6 +147,7 @@ class ResNet(nn.Cell):
                              "layer_num, inchannel, outchannel list must be 4!")
 
         self.conv1 = _conv7x7(3, 64, stride=2)
+        self.conv1.conv2d.shard(((8, 1, 1, 1), (1, 1, 1, 1)))
         self.bn1 = _fused_bn(64)
         self.relu = P.ReLU()
         self.maxpool = nn.MaxPool2d(kernel_size=3, stride=2, pad_mode='same')
@@ -213,7 +220,7 @@ def resnet50(class_num=10):
                   class_num)
 
 
-class SoftmaxCrossEntropyExpand(_Loss):
+class SoftmaxCrossEntropyExpand(Loss):
     def __init__(self, sparse=False):
         super(SoftmaxCrossEntropyExpand, self).__init__()
         self.exp = P.Exp()

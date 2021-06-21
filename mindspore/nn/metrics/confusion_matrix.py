@@ -15,7 +15,7 @@
 """ConfusionMatrixMetric & ConfusionMatrix."""
 import numpy as np
 from mindspore._checkparam import Validator as validator
-from .metric import Metric
+from .metric import Metric, rearrange_inputs
 
 
 class ConfusionMatrix(Metric):
@@ -32,17 +32,23 @@ class ConfusionMatrix(Metric):
         num_classes (int): Number of classes in the dataset.
         normalize (str): The parameter of calculating ConfusionMatrix supports four Normalization modes, Choose from:
 
-            - **'no_norm'** (None) - No normalization is used. Default: None.
+            - **'no_norm'** (None) - No Normalization is used. Default: None.
             - **'target'** (str) - Normalization based on target value.
             - **'prediction'** (str) - Normalization based on predicted value.
             - **'all'** (str) - Normalization over the whole matrix.
 
         threshold (float): A threshold, which is used to compare with the input tensor. Default: 0.5.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import nn, Tensor
+        >>>
         >>> x = Tensor(np.array([1, 0, 1, 0]))
         >>> y = Tensor(np.array([1, 0, 0, 1]))
-        >>> metric = nn.ConfusionMatrix(num_classes=2, normalize=NO_NORM, threshold=0.5)
+        >>> metric = nn.ConfusionMatrix(num_classes=2, normalize='no_norm', threshold=0.5)
         >>> metric.clear()
         >>> metric.update(x, y)
         >>> output = metric.eval()
@@ -74,6 +80,7 @@ class ConfusionMatrix(Metric):
         self.confusion_matrix = np.zeros((self.num_classes, self.num_classes))
         self._is_update = False
 
+    @rearrange_inputs
     def update(self, *inputs):
         """
         Update state with y_pred and y.
@@ -165,18 +172,21 @@ class ConfusionMatrixMetric(Metric):
                         calculation_method is True. Default: "mean". Choose from:
                         ["none", "mean", "sum", "mean_batch", "sum_batch", "mean_channel", "sum_channel"].
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> metric = ConfusionMatrixMetric(skip_channel=True, metric_name="tpr",
-        >>>                                calculation_method=False, decrease="mean")
+        ...                                calculation_method=False, decrease="mean")
         >>> metric.clear()
         >>> x = Tensor(np.array([[[0], [1]], [[1], [0]]]))
         >>> y = Tensor(np.array([[[0], [1]], [[0], [1]]]))
         >>> metric.update(x, y)
         >>> x = Tensor(np.array([[[0], [1]], [[1], [0]]]))
-        >>> y = Tensor(np.array([[[0], [1]], [[1], [1]]]))
+        >>> y = Tensor(np.array([[[0], [1]], [[1], [0]]]))
         >>> avg_output = metric.eval()
         >>> print(avg_output)
-        [0.75]
+        [0.5]
     """
     def __init__(self,
                  skip_channel=True,
@@ -204,6 +214,7 @@ class ConfusionMatrixMetric(Metric):
         self._total_tn = 0.0
         self._total_fn = 0.0
 
+    @rearrange_inputs
     def update(self, *inputs):
         """
         Update state with predictions and targets.

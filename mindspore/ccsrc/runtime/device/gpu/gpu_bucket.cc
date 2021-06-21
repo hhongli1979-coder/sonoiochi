@@ -92,8 +92,8 @@ void GPUBucket::FreeAllDeviceMem() {
     ar_output_addr_ = nullptr;
   }
   // clear launch mul device memory
-  if (launch_kernel != nullptr) {
-    launch_kernel->FreeLaunchDeviceMem();
+  if (launch_mul_ != nullptr) {
+    launch_mul_->FreeLaunchDeviceMem();
   }
   MS_LOG(INFO) << "end";
 }
@@ -156,23 +156,27 @@ void GPUBucket::LaunchAllReduce() {
   MS_LOG(INFO) << "end";
 }
 
-std::shared_ptr<LaunchKernel> GPUBucket::CreateLaunchKernel() {
+std::shared_ptr<LaunchKernel> GPUBucket::CreateLaunchMul() {
   if (tensor_type_list_.empty()) {
     MS_LOG(ERROR) << "tensor_type_list_ is empty";
   }
-  auto launch_mul = std::make_shared<GPULaunchMul>(stream_, tensor_type_list_[0], total_size_, ar_output_addr_);
+  auto launch_mul = std::make_shared<GPULaunchMul>(stream_, tensor_type_list_[0], total_size_);
   MS_EXCEPTION_IF_NULL(launch_mul);
   return launch_mul;
 }
 
-void GPUBucket::Init() {
+void GPUBucket::Init(const std::vector<void *> &compute_streams, const std::vector<void *> &communication_streams) {
   pre_event_ = std::make_shared<GpuEvent>();
   post_event_ = std::make_shared<GpuEvent>();
 
-  auto kernel_runtime = KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
-  MS_EXCEPTION_IF_NULL(kernel_runtime);
-  stream_ = kernel_runtime->communication_stream();
-  compute_stream_ = kernel_runtime->compute_stream();
+  if (!compute_streams.empty()) {
+    compute_stream_ = compute_streams.front();
+  }
+  if (!communication_streams.empty()) {
+    stream_ = communication_streams.front();
+  }
+  MS_EXCEPTION_IF_NULL(compute_stream_);
+  MS_EXCEPTION_IF_NULL(stream_);
 
   MS_EXCEPTION_IF_NULL(pre_event_);
   MS_EXCEPTION_IF_NULL(post_event_);

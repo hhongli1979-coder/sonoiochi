@@ -22,11 +22,10 @@ import json
 import xml.etree.ElementTree as et
 import numpy as np
 import cv2
-
 import mindspore.dataset as de
 import mindspore.dataset.vision.c_transforms as C
 from mindspore.mindrecord import FileWriter
-from .config import config
+from src.model_utils.config import config
 from .box_utils import jaccard_numpy, retinanet_bboxes_encode
 
 
@@ -389,7 +388,7 @@ def data_to_mindrecord_byte_image(dataset="coco", is_training=True, prefix="reti
 
 
 def create_retinanet_dataset(mindrecord_file, batch_size, repeat_num, device_num=1, rank=0,
-                             is_training=True, num_parallel_workers=64):
+                             is_training=True, num_parallel_workers=24):
     """Creatr retinanet dataset with MindDataset."""
     ds = de.MindDataset(mindrecord_file, columns_list=["img_id", "image", "annotation"], num_shards=device_num,
                         shard_id=rank, num_parallel_workers=num_parallel_workers, shuffle=is_training)

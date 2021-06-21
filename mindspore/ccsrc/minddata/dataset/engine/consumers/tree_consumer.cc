@@ -58,7 +58,27 @@ Status IteratorConsumer::GetNextAsVector(std::vector<TensorPtr> *out) {
   // Return empty vector if there's no data
   RETURN_OK_IF_TRUE(res.empty());
 
-  std::copy(res.begin(), res.end(), std::back_inserter(*out));
+  // Filter meta column
+  std::vector<size_t> to_keep_indices;
+  for (const auto &colMap : tree_adapter_->GetColumnNameMap()) {
+    std::string column_name = colMap.first;
+    // Need to filter meta column start with kDftMetaColumnPrefix
+    size_t pos = column_name.find(kDftMetaColumnPrefix);
+    if (pos != std::string::npos && pos == 0) {
+      continue;
+    }
+    to_keep_indices.push_back(colMap.second);
+  }
+  if (to_keep_indices.size() == 0) {
+    std::string err_msg = "No effective column found, maybe all columns are meta column and will be filtered. ";
+    err_msg += "If you want to output meta column please rename column name to a new one which is not start with ";
+    err_msg += "\"" + std::string(kDftMetaColumnPrefix) + "\"";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+  std::sort(to_keep_indices.begin(), to_keep_indices.end());
+  (void)std::transform(to_keep_indices.begin(), to_keep_indices.end(), std::back_inserter(*out),
+                       [&res](const auto &it) { return std::move(res[it]); });
+
   return Status::OK();
 }
 
@@ -74,7 +94,19 @@ Status IteratorConsumer::GetNextAsMap(std::unordered_map<std::string, TensorPtr>
 
   // Populate the out map from the row and return it
   for (const auto &colMap : tree_adapter_->GetColumnNameMap()) {
+    std::string column_name = colMap.first;
+    // Need to filter meta column start with kDftMetaColumnPrefix
+    size_t pos = column_name.find(kDftMetaColumnPrefix);
+    if (pos != std::string::npos && pos == 0) {
+      continue;
+    }
     (*out_map)[colMap.first] = std::move(res[colMap.second]);
+  }
+  if (out_map->size() == 0) {
+    std::string err_msg = "No effective column found, maybe all columns are meta column and will be filtered. ";
+    err_msg += "If you want to output meta column please rename column name to a new one which is not start with ";
+    err_msg += "\"" + std::string(kDftMetaColumnPrefix) + "\"";
+    RETURN_STATUS_UNEXPECTED(err_msg);
   }
   return Status::OK();
 }
@@ -90,23 +122,28 @@ Status IteratorConsumer::GetNextAsOrderedPair(std::vector<std::pair<std::string,
   size_t num_cols = curr_row.size();  // num_cols is non-empty.
   // order the column names according to their ids
   if (column_order_.empty()) {
-    const int32_t invalid_col_id = -1;
-    column_order_.resize(num_cols, {std::string(), invalid_col_id});
     for (const auto &itr : tree_adapter_->GetColumnNameMap()) {
       int32_t ind = itr.second;
       CHECK_FAIL_RETURN_UNEXPECTED(ind < num_cols && ind >= 0, "column id out of bounds.");
-      column_order_[ind] = std::make_pair(itr.first, ind);
-    }
-    // error check, make sure the ids in col_name_id_map are continuous and starts from 0
-    for (const auto &col : column_order_) {
-      CHECK_FAIL_RETURN_UNEXPECTED(col.second != invalid_col_id, "column ids are not continuous.");
+      // Need to filter meta column start with kDftMetaColumnPrefix
+      size_t pos = itr.first.find(kDftMetaColumnPrefix);
+      if (pos != std::string::npos && pos == 0) {
+        continue;
+      }
+      column_order_[ind] = itr.first;
     }
   }
 
-  vec->reserve(num_cols);
+  if (column_order_.size() == 0) {
+    std::string err_msg = "No effective column found, maybe all columns are meta column and will be filtered. ";
+    err_msg += "If you want to output meta column please rename column name to a new one which is not start with ";
+    err_msg += "\"" + std::string(kDftMetaColumnPrefix) + "\"";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+  vec->reserve(column_order_.size());
 
   std::transform(column_order_.begin(), column_order_.end(), std::back_inserter(*vec),
-                 [curr_row](const auto &col) { return std::make_pair(col.first, curr_row[col.second]); });
+                 [curr_row](const auto &col) { return std::make_pair(col.second, curr_row[col.first]); });
 
   return Status::OK();
 }
@@ -115,7 +152,6 @@ Status IteratorConsumer::GetNextAsOrderedPair(std::vector<std::pair<std::string,
 Status ToDevice::Init(std::shared_ptr<DatasetNode> d) { return tree_adapter_->Compile(std::move(d), num_epochs_); }
 
 Status ToDevice::Send() {
-  std::unique_ptr<DataBuffer> db;
   RETURN_IF_NOT_OK(tree_adapter_->Launch());
   std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
   CHECK_FAIL_RETURN_UNEXPECTED(root != nullptr, "Root is a nullptr.");
@@ -182,7 +218,8 @@ Status SaveToDisk::ValidateParams() {
     MS_LOG(ERROR) << err;
     RETURN_STATUS_SYNTAX_ERROR(err);
   }
-  if (access(dir.ParentPath().c_str(), R_OK) == -1) {
+  auto parent_path = dir.ParentPath();
+  if (!parent_path.empty() && access(common::SafeCStr(parent_path), R_OK) == -1) {
     std::string err_msg = "CreateSaver failed, no access to specified dataset path: " + dataset_path_;
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_SYNTAX_ERROR(err_msg);
@@ -228,6 +265,8 @@ Status SaveToDisk::Save() {
   TensorRow row;
   uint64_t mr_schema_id = 0;
   bool first_loop = true;  // build schema in first loop
+  auto PreTensorRowShapes = std::map<std::string, std::vector<int>>();
+
   do {
     nlohmann::json row_raw_data;
     std::map<std::string, std::unique_ptr<std::vector<uint8_t>>> row_bin_data;
@@ -235,11 +274,12 @@ Status SaveToDisk::Save() {
     if (row.empty()) {
       break;
     }
+    RETURN_IF_NOT_OK(CheckTensorRowShapes(column_name_id_map, row, &PreTensorRowShapes));
     if (first_loop) {
       nlohmann::json mr_json;
       std::vector<std::string> index_fields;
       RETURN_IF_NOT_OK(FetchMetaFromTensorRow(column_name_id_map, row, &mr_json, &index_fields));
-      MS_LOG(DEBUG) << "Schema of saved mindrecord: " << mr_json.dump();
+      MS_LOG(INFO) << "Schema of saved mindrecord: " << mr_json.dump();
       if (mindrecord::SUCCESS !=
           mindrecord::ShardHeader::initialize(&mr_header, mr_json, index_fields, blob_fields, mr_schema_id)) {
         RETURN_STATUS_UNEXPECTED("Error: failed to initialize ShardHeader.");
@@ -267,6 +307,48 @@ Status SaveToDisk::Save() {
   if (mindrecord::SUCCESS != mindrecord::ShardIndexGenerator::finalize(file_names)) {
     RETURN_STATUS_UNEXPECTED("Error: failed to finalize ShardIndexGenerator.");
   }
+  return Status::OK();
+}
+
+template <typename T>
+bool SaveToDisk::map_compare(T const &lhs, T const &rhs) {
+  return lhs.size() == rhs.size() && std::equal(lhs.begin(), lhs.end(), rhs.begin());
+}
+
+Status SaveToDisk::CheckTensorRowShapes(const std::unordered_map<std::string, int32_t> &column_name_id_map,
+                                        const TensorRow &row,
+                                        std::map<std::string, std::vector<int>> *PreTensorRowShapes_ptr) {
+  std::map<std::string, std::vector<int>> CurrTensorRowShapes;
+  for (auto &col : column_name_id_map) {
+    auto idx = col.second;
+    auto column_name = col.first;
+    auto &tensor = row[idx];
+    auto column_type = tensor->type();
+    auto column_shape = tensor->shape();
+
+    auto shapes = column_shape.AsVector();
+    std::vector<int> mr_shape(shapes.begin(), shapes.end());
+
+    if (mr_shape.empty() || mr_shape.size() == 1) continue;  // ignore scalar and one dimension tensor
+    std::string mr_type;
+    std::string el = column_type.ToString();
+    if (mindrecord::kTypesMap.find(el) == mindrecord::kTypesMap.end()) {
+      std::string err_msg("Error: can not support data type: " + el);
+      RETURN_STATUS_UNEXPECTED(err_msg);
+    } else {
+      mr_type = mindrecord::kTypesMap.at(el);
+    }
+    if (mr_type == "bytes" || mr_type == "string") continue;
+    mr_shape.erase(mr_shape.begin());  // ignore the first dimension
+    CurrTensorRowShapes[column_name] = mr_shape;
+  }
+  if (PreTensorRowShapes_ptr->empty()) {
+    *PreTensorRowShapes_ptr = CurrTensorRowShapes;
+    return Status::OK();
+  }
+  auto res = map_compare(*PreTensorRowShapes_ptr, CurrTensorRowShapes);
+  CHECK_FAIL_RETURN_UNEXPECTED(res,
+                               "Error: besides dimension 0, other dimension shape is different from the previous's.");
   return Status::OK();
 }
 
@@ -314,6 +396,7 @@ Status SaveToDisk::FetchMetaFromTensorRow(const std::unordered_map<std::string, 
       if (mr_type == "bytes") {  // ignore shape of bytes in minrecord
         (*schema)[column_name] = {{"type", mr_type}};
       } else {
+        mr_shape[0] = -1;  // make first dimension -1
         (*schema)[column_name] = {{"type", mr_type}, {"shape", mr_shape}};
       }
     }
@@ -406,7 +489,7 @@ Status SaveToDisk::FetchItemData(std::shared_ptr<Tensor> tensor, std::string col
     RETURN_IF_NOT_OK(s);
   } else if (column_type == DataType::DE_STRING) {
     std::string_view sv;
-    RETURN_IF_NOT_OK(tensor->GetItemAt(&sv, {0}));  // assume scalar string tensor
+    RETURN_IF_NOT_OK(tensor->GetItemAt(&sv, {}));  // assume scalar string tensor
     std::string ss(sv);
     (*row_raw_data)[column_name] = std::move(ss);
     return Status::OK();

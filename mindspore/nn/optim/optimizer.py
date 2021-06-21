@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """optimizer"""
+import inspect
 from typing import Iterable
 
 import numpy as np
@@ -33,7 +34,18 @@ from mindspore.context import ParallelMode
 from mindspore import context
 from mindspore.nn.learning_rate_schedule import LearningRateSchedule
 
-__all__ = ['Optimizer']
+__all__ = ['Optimizer', 'opt_init_args_register']
+
+def opt_init_args_register(fn):
+    def deco(self, *args, **kwargs):
+        bound_args = inspect.signature(fn).bind(self, *args, **kwargs)
+        bound_args.apply_defaults()
+        arguments = bound_args.arguments
+        arguments.pop('self')
+        arguments.pop('params')
+        setattr(self, 'init_args', arguments)
+        fn(self, *args, **kwargs)
+    return deco
 
 
 class Optimizer(Cell):
@@ -88,7 +100,11 @@ class Optimizer(Cell):
             It must be equal to or greater than 0.
             If the type of `weight_decay` input is int, it will be converted to float. Default: 0.0.
         loss_scale (float): A floating point value for the loss scale. It must be greater than 0. If the
-            type of `loss_scale` input is int, it will be converted to float. Default: 1.0.
+            type of `loss_scale` input is int, it will be converted to float. In general, use the default value. Only
+            when `FixedLossScaleManager` is used for training and the `drop_overflow_update` in
+            `FixedLossScaleManager` is set to False, then this value needs to be the same as the `loss_scale` in
+            `FixedLossScaleManager`. Refer to class :class:`mindspore.FixedLossScaleManager` for more details.
+            Default: 1.0.
 
     Raises:
         TypeError: If `learning_rate` is not one of int, float, Tensor, Iterable, LearningRateSchedule.
@@ -105,14 +121,9 @@ class Optimizer(Cell):
 
     def __init__(self, learning_rate, parameters, weight_decay=0.0, loss_scale=1.0):
         super(Optimizer, self).__init__(auto_prefix=False)
-        if parameters is not None and not isinstance(parameters, list):
-            parameters = list(parameters)
-
-        if not parameters:
-            raise ValueError("Optimizer got an empty parameter list.")
-
-        if not isinstance(parameters[0], (dict, Parameter)):
-            raise TypeError("Only a list of Parameter or dict can be supported.")
+        parameters = self._parameters_base_check(parameters, "parameters")
+        if not all(isinstance(x, Parameter) for x in parameters) and not all(isinstance(x, dict) for x in parameters):
+            raise TypeError("All elements of the optimizer parameters must be of type `Parameter` or `dict`.")
 
         if isinstance(loss_scale, int):
             loss_scale = float(loss_scale)
@@ -225,15 +236,36 @@ class Optimizer(Cell):
 
     @property
     def target(self):
-        """The method is used to determine whether the parameter is updated on host or device. The input type is str
-           and can only be 'CPU', 'Ascend' or 'GPU'."""
+        """
+        The method is used to determine whether the parameter is updated on host or device. The input type is str
+        and can only be 'CPU', 'Ascend' or 'GPU'."""
         return self._target
 
     @target.setter
     def target(self, value):
-        """If the input value is set to "CPU", the parameters will be updated on the host using the Fused
-           optimizer operation."""
+        """
+        If the input value is set to "CPU", the parameters will be updated on the host using the Fused
+        optimizer operation."""
         raise NotImplementedError
+
+    def _set_base_target(self, value):
+        """
+        If the input value is set to "CPU", the parameters will be updated on the host using the Fused
+        optimizer operation."""
+        if not isinstance(value, str):
+            raise TypeError("The value must be str type, but got value type is {}".format(type(value)))
+
+        if value not in ('CPU', 'Ascend', 'GPU'):
+            raise ValueError("The value must be 'CPU', 'Ascend' or 'GPU', but got value {}".format(value))
+
+        if self._target == "CPU" and value in ('Ascend', 'GPU'):
+            raise ValueError("In the CPU environment, target cannot be set to 'GPU' and 'Ascend'.")
+
+        if self._target == "Ascend" and value == 'GPU':
+            raise ValueError("In the Ascend environment, target cannot be set to 'GPU'.")
+
+        self._is_device = (value != 'CPU')
+        self._target = value
 
     def decay_weight(self, gradients):
         """
@@ -357,6 +389,17 @@ class Optimizer(Cell):
             return _IteratorLearningRate(learning_rate, name)
         return learning_rate
 
+    def _parameters_base_check(self, parameters, param_info):
+        if parameters is None:
+            raise ValueError(f"Optimizer {param_info} can not be None.")
+        if not isinstance(parameters, Iterable):
+            raise TypeError(f"Optimizer {param_info} must be Iterable.")
+        parameters = list(parameters)
+
+        if not parameters:
+            raise ValueError(f"Optimizer got an empty {param_info} list.")
+        return parameters
+
     def _check_group_params(self, parameters):
         """Check group params."""
         parse_keys = ['params', 'lr', 'weight_decay', 'order_params', 'grad_centralization']
@@ -373,12 +416,9 @@ class Optimizer(Cell):
                     raise TypeError("The value of 'order_params' should be an Iterable type.")
                 continue
 
-            if not group_param['params']:
-                raise ValueError("Optimizer got an empty group parameter list.")
-
-            for param in group_param['params']:
-                if not isinstance(param, Parameter):
-                    raise TypeError("The group param should be an iterator of Parameter type.")
+            parameters = self._parameters_base_check(group_param['params'], "group `params`")
+            if not all(isinstance(x, Parameter) for x in parameters):
+                raise TypeError("The group `params` should be an iterator of Parameter type.")
 
     def _parse_group_params(self, parameters, learning_rate):
         """Parse group params."""
@@ -439,10 +479,6 @@ class Optimizer(Cell):
                 self.grad_centralization = self._preprocess_grad_centralization(group_param['grad_centralization'])
                 for param in group_param['params']:
                     validator.check_value_type("parameter", param, [Parameter], self.cls_name)
-                    if "conv" not in param.name and self.grad_centralization is True:
-                        raise ValueError("Grad centralization can be perform only on the conv layer. If the parameter"
-                                         "is not a convolution layer, this parameter cannot be set to True.")
-
                     grad_centralization_ = self.grad_centralization
             else:
                 grad_centralization_ = grad_centralization
@@ -585,6 +621,8 @@ class Optimizer(Cell):
             ops = P.Broadcast(root)
             if root > 0:
                 param_group[root] = F.depend(param_group[root], new_param_group[root-1])
+            else:
+                param_group[root] = F.depend(param_group[root], optim_result)
             next_params = ops(param_group[root])
             new_param_group.append(next_params)
             for i in range(F.tuple_len(next_params)):
@@ -628,9 +666,16 @@ def _tensor_apply_grad_centralization_with_sparse(if_apply, gradient):
     """Get grad with grad_centralization."""
     if if_apply:
         indices = gradient.indices
-        values = op_gc(gradient.values, -1)
         shape = gradient.dense_shape
-        return RowTensor(indices, values, shape)
+        grad_shape = F.shape(gradient)
+        axis = []
+        for i in range(1, len(grad_shape)):
+            axis.append(i)
+        if len(axis) >= 1:
+            if grad_shape[1] % 16 != 0:
+                return gradient
+            values = op_gc(gradient.values, axis)
+            return RowTensor(indices, values, shape)
     return gradient
 
 
@@ -638,7 +683,14 @@ def _tensor_apply_grad_centralization_with_sparse(if_apply, gradient):
 def _tensor_apply_grad_centralization(if_apply, gradient):
     """Get grad with grad_centralization."""
     if if_apply:
-        return op_gc(gradient, -1)
+        axis = []
+        grad_shape = F.shape(gradient)
+        for i in range(1, len(grad_shape)):
+            axis.append(i)
+        if len(axis) >= 1:
+            if grad_shape[1] % 16 != 0:
+                return gradient
+            return op_gc(gradient, axis)
     return gradient
 
 

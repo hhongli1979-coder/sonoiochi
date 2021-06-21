@@ -36,7 +36,7 @@ bool SigmoidCrossEntropyWithLogitsCPUKernel::Launch(const std::vector<kernel::Ad
   } else if (dtype_ == kNumberTypeFloat32 || dtype_ == kNumberTypeFloat64) {
     LaunchKernel<float>(inputs, outputs);
   } else {
-    MS_LOG(EXCEPTION) << "input dtype only support float16, float32, float64";
+    MS_LOG(EXCEPTION) << "Input dtype only support float16, float32, float64!";
   }
   return true;
 }
@@ -52,9 +52,10 @@ void SigmoidCrossEntropyWithLogitsCPUKernel::LaunchKernel(const std::vector<Addr
   T two = (T)2.0;
   for (uint64_t i = 0; i < tensor_size_; ++i) {
     if (logits_addr[i] >= zero) {
-      output_addr[i] = log1p(exp(logits_addr[i] - two * logits_addr[i])) - logits_addr[i] * (labels_addr[i] - one);
+      output_addr[i] = static_cast<T>(log1p(static_cast<float>(exp(logits_addr[i] - two * logits_addr[i])))) -
+                       logits_addr[i] * (labels_addr[i] - one);
     } else {
-      output_addr[i] = log1p(exp(logits_addr[i])) - logits_addr[i] * labels_addr[i];
+      output_addr[i] = static_cast<T>(log1p(static_cast<float>(exp(logits_addr[i])))) - logits_addr[i] * labels_addr[i];
     }
   }
 }

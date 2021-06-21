@@ -13,6 +13,7 @@
     - [Training Process](#training-process)
     - [Evaluation Process](#evaluation-process)
     - [Model Export](#model-export)
+    - [Inference Process](#inference-process)
 - [Model Description](#model-description)
     - [Performance](#performance)  
         - [Training Performance](#evaluation-performance)
@@ -53,7 +54,7 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend/GPU）
-- Prepare hardware environment with Ascend or GPU processor. If you want to try Ascend, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+- Prepare hardware environment with Ascend or GPU processor.
 - Framework
 - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -212,7 +213,29 @@ acc=93.88%(TOP5)
 python export.py --device_target [PLATFORM] --ckpt_file [CKPT_PATH] --file_format [EXPORT_FORMAT]
 ```
 
-`EXPORT_FORMAT` should be in ["AIR", "ONNX", "MINDIR"]
+The `ckpt_file` parameter is required.
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"].
+
+## [Inference Process](#contents)
+
+### Usage
+
+Before performing inference, the mindir file must be exported by export.py. Currently, only batchsize 1 is supported.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
+```
+
+`DEVICE_ID` is optional, default value is 0.
+
+### result
+
+Inference result is saved in current path, you can find result in acc.log file.
+
+```log
+Total data:50000, top1 accuracy:0.78462, top5 accuracy:0.94182
+```
 
 # [Model description](#contents)
 
@@ -222,7 +245,7 @@ python export.py --device_target [PLATFORM] --ckpt_file [CKPT_PATH] --file_forma
 
 | Parameters                 | ResNeXt50                                                |                           |
 | -------------------------- | ---------------------------------------------------------- | ------------------------- |
-| Resource                   | Ascend 910, cpu:2.60GHz 192cores, memory:755G               | NV SMX2 V100-32G          |
+| Resource                   | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8              | NV SMX2 V100-32G          |
 | uploaded Date              | 06/30/2020                                                 | 07/23/2020                |
 | MindSpore Version          | 0.5.0                                                      | 0.6.0                     |
 | Dataset                    | ImageNet                                                   | ImageNet                  |
@@ -238,7 +261,7 @@ python export.py --device_target [PLATFORM] --ckpt_file [CKPT_PATH] --file_forma
 
 | Parameters                 |                               |                           |                      |
 | -------------------------- | ----------------------------- | ------------------------- | -------------------- |
-| Resource                   | Ascend 910                    | NV SMX2 V100-32G          | Ascend 310           |
+| Resource                   | Ascend 910; OS Euler2.8                    | NV SMX2 V100-32G          | Ascend 310           |
 | uploaded Date              | 06/30/2020                    | 07/23/2020                | 07/23/2020           |
 | MindSpore Version          | 0.5.0                         | 0.6.0                     | 0.6.0                |
 | Dataset                    | ImageNet, 1.2W                | ImageNet, 1.2W            | ImageNet, 1.2W       |

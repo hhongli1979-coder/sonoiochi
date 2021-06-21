@@ -18,6 +18,7 @@
 #include "ps/ps_cache/ps_cache_factory.h"
 #include "backend/kernel_compiler/gpu/cuda_impl/hash_impl.cuh"
 #include "runtime/device/gpu/gpu_common.h"
+#include "runtime/device/gpu/cuda_driver.h"
 #include "runtime/device/gpu/gpu_memory_allocator.h"
 #include "utils/ms_context.h"
 
@@ -26,7 +27,11 @@ namespace ps {
 namespace gpu {
 MS_REG_PS_CACHE(kGPUDevice, GPUPsCache);
 bool GPUPsCache::InitDevice(uint32_t device_id, const void *) {
-  CHECK_CUDA_RET_WITH_RETURN_ERROR_NOTRACE(cudaSetDevice(device_id), "Cuda set device failed")
+  bool ret = device::gpu::CudaDriver::SetDevice(UintToInt(device_id));
+  if (!ret) {
+    MS_LOG(ERROR) << "Failed to set device id:" << device_id;
+    return false;
+  }
   CHECK_CUDA_RET_WITH_RETURN_ERROR_NOTRACE(cudaStreamCreate(reinterpret_cast<CUstream_st **>(&stream_)),
                                            "Cuda create stream failed");
   return true;
@@ -56,7 +61,7 @@ bool GPUPsCache::SynchronizeStream() {
   return true;
 }
 
-bool GPUPsCache::CopyHostMemToDevice(void *dst, void *src, size_t size) {
+bool GPUPsCache::CopyHostMemToDevice(void *dst, const void *src, size_t size) {
   MS_ERROR_IF_NULL(dst);
   MS_ERROR_IF_NULL(src);
   CHECK_CUDA_RET_WITH_RETURN_ERROR_NOTRACE(
@@ -65,7 +70,7 @@ bool GPUPsCache::CopyHostMemToDevice(void *dst, void *src, size_t size) {
   return true;
 }
 
-bool GPUPsCache::CopyDeviceMemToHost(void *dst, void *src, size_t size) {
+bool GPUPsCache::CopyDeviceMemToHost(void *dst, const void *src, size_t size) {
   MS_ERROR_IF_NULL(dst);
   MS_ERROR_IF_NULL(src);
   CHECK_CUDA_RET_WITH_RETURN_ERROR_NOTRACE(

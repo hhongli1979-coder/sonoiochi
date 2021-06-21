@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "common/common_test.h"
-#include "mindspore/lite/nnacl/infer/tensorlist_reserve_infer.h"
+#include "nnacl/infer/tensorlist_reserve_infer.h"
 
 namespace mindspore {
 
@@ -43,7 +43,6 @@ TEST_F(TensorlistReserveInferTest, TensorlistReserveInferTest0) {
   std::vector<TensorC *> outputs(1, NULL);
   outputs[0] = reinterpret_cast<TensorC *>(new TensorListC);
   OpParameter *parameter = new OpParameter;
-  parameter->infer_flag_ = true;
   int ret = TensorListReserveInferShape((const TensorC **)inputs.data(), inputs.size(), outputs.data(), outputs.size(),
                                         reinterpret_cast<OpParameter *>(parameter));
   TensorListC *out = reinterpret_cast<TensorListC *>(outputs[0]);

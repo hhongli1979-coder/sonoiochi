@@ -19,12 +19,13 @@ import inspect
 import math
 from enum import Enum
 from functools import reduce, wraps
-from itertools import repeat
+from itertools import repeat, zip_longest
+from collections import deque
 from collections.abc import Iterable
 import numpy as np
 from mindspore import log as logger
 from mindspore.common import dtype as mstype
-
+from mindspore._c_expression import Tensor as Tensor_
 
 class Rel(Enum):
     """Numerical relationship between variables, logical relationship enumeration definition of range."""
@@ -100,7 +101,7 @@ def _check_3d_int_or_tuple(arg_name, arg_value, prim_name, allow_five=False, ret
 
     def _raise_message(third_one_flag=False, three_input_flag=False):
         if third_one_flag:
-            raise ValueError(f"For '{prim_name}' the depth of attr '{arg_name}' should be 1, but got {arg_value[-3]}")
+            raise ValueError(f"For '{prim_name}' the depth of attr '{arg_name}' should be 1, but got {ret_value[-3]}")
         if three_input_flag:
             raise ValueError(f"For '{prim_name}' attr '{arg_name}' should be an positive int number or a tuple of "
                              f"three positive int numbers, but got {arg_value}")
@@ -110,8 +111,6 @@ def _check_3d_int_or_tuple(arg_name, arg_value, prim_name, allow_five=False, ret
     def _get_return_value():
         if isinstance(arg_value, int):
             ret = (1, 1, arg_value, arg_value, arg_value) if ret_five else (arg_value, arg_value, arg_value)
-            if third_one:
-                ret = (1, 1, 1, arg_value, arg_value) if ret_five else (1, arg_value, arg_value)
         elif len(arg_value) == 3:
             ret = (1, 1, arg_value[0], arg_value[1], arg_value[2]) if ret_five else arg_value
         elif len(arg_value) == 5:
@@ -133,7 +132,7 @@ def _check_3d_int_or_tuple(arg_name, arg_value, prim_name, allow_five=False, ret
                 continue
             if not greater_zero and item >= 0:
                 continue
-            _raise_message()
+        _raise_message()
 
     if third_one:
         if ret_value[-3] != 1:
@@ -150,13 +149,17 @@ def check_number(arg_value, value, rel, arg_type=int, arg_name=None, prim_name=N
     - number = check_int(number, 0, Rel.GE, "number", None) # number >= 0
     """
     rel_fn = Rel.get_fns(rel)
-    type_mismatch = not isinstance(arg_value, arg_type) or isinstance(arg_value, bool)
-    type_except = TypeError if type_mismatch else ValueError
-
     prim_name = f'in `{prim_name}`' if prim_name else ''
     arg_name = f'`{arg_name}`' if arg_name else ''
-    if math.isinf(arg_value) or math.isnan(arg_value) or np.isinf(arg_value) or np.isnan(arg_value):
-        raise ValueError(f'{arg_name} {prim_name} must be legal value, but got `{arg_value}`.')
+
+    if isinstance(arg_value, arg_type):
+        if math.isinf(arg_value) or math.isnan(arg_value) or np.isinf(arg_value) or np.isnan(arg_value):
+            raise ValueError(f'{arg_name} {prim_name} must be legal value, but got `{arg_value}`.')
+    else:
+        raise TypeError(f'{arg_name} {prim_name} must be {arg_type.__name__}, but got `{type(arg_value).__name__}`')
+
+    type_mismatch = not isinstance(arg_value, arg_type) or isinstance(arg_value, bool)
+    type_except = TypeError if type_mismatch else ValueError
     if type_mismatch or not rel_fn(arg_value, value):
         rel_str = Rel.get_strs(rel).format(value)
         raise type_except(f'{arg_name} {prim_name} should be an {arg_type.__name__} and must {rel_str}, '
@@ -445,12 +448,17 @@ class Validator:
     @staticmethod
     def check_file_name_by_regular(target, reg=None, flag=re.ASCII, prim_name=None):
         """Check whether file name is legitimate."""
+        if not isinstance(target, str):
+            raise ValueError("Args file_name {} must be string, please check it".format(target))
+        if target.endswith("\\") or target.endswith("/"):
+            raise ValueError("File name cannot be a directory path.")
         if reg is None:
             reg = r"^[0-9a-zA-Z\_\-\.\:\/\\]+$"
         if re.match(reg, target, flag) is None:
             prim_name = f'in `{prim_name}`' if prim_name else ""
             raise ValueError("'{}' {} is illegal, it should be match regular'{}' by flags'{}'".format(
                 target, prim_name, reg, flag))
+
         return True
 
     @staticmethod
@@ -680,13 +688,13 @@ class Validator:
     def check_swapaxes_axis(axes, ndim):
         """Check all the axes argument for tensor.swapaxes"""
         if isinstance(axes, int):
-            check_axis_in_range(axes, ndim)
+            Validator.check_axis_in_range(axes, ndim)
             return axes % ndim
         if isinstance(axes, (tuple, list)):
             for axis in axes:
                 if not isinstance(axis, int):
                     raise TypeError(f"axis argument should be integer, but got {type(axis)}.")
-                check_axis_in_range(axis, ndim)
+                Validator.check_axis_in_range(axis, ndim)
             axes = tuple(map(lambda x: x % ndim, axes))
             return axes
         raise TypeError(f"axes should be integer, list or tuple for check, but got {type(axes)}.")
@@ -730,6 +738,111 @@ class Validator:
                 raise ValueError(f"axis {axes} has shape entry {s} > 1, cannot be squeezed.")
         return tuple(new_shape)
 
+    @staticmethod
+    def check_axis_in_range(axis, ndim):
+        """Checks axes are with the bounds of ndim"""
+        if not isinstance(axis, int):
+            raise TypeError(f'axes should be integers, not {type(axis)}')
+        if not -ndim <= axis < ndim:
+            raise ValueError(f'axis {axis} is out of bounds for array of dimension {ndim}')
+        return axis % ndim
+
+    @staticmethod
+    def check_axis_valid(axes, ndim):
+        """
+        Checks axes are valid given ndim, and returns axes that can be passed
+        to the built-in operator (non-negative, int or tuple)
+        """
+        if axes is None:
+            axes = tuple(range(ndim))
+            return axes
+        if isinstance(axes, (tuple, list)):
+            for axis in axes:
+                Validator.check_axis_in_range(axis, ndim)
+            axes = tuple(map(lambda x: x % ndim, axes))
+            if any(axes.count(el) > 1 for el in axes):
+                raise ValueError('duplicate value in "axis"')
+            return axes
+        Validator.check_axis_in_range(axes, ndim)
+        return (axes % ndim,)
+
+    @staticmethod
+    def max_(*args):
+        return max(*args)
+
+    @staticmethod
+    def min_(*args):
+        return min(*args)
+
+    @staticmethod
+    def expanded_shape(ndim, axis_size, axis):
+        """
+        Returns a shape with size = 1 for all dimensions
+        except at axis.
+        """
+        return tuple(axis_size if i == axis else 1 for i in range(ndim))
+
+    @staticmethod
+    def tuple_slice(tup, start, end):
+        """get sliced tuple from start and end."""
+        return tup[start:end]
+
+    @staticmethod
+    def infer_out_shape(*shapes):
+        """
+        Returns shape of output after broadcasting. Raises ValueError if shapes cannot be broadcast.
+        """
+        shape_out = deque()
+        reversed_shapes = map(reversed, shapes)
+        for items in zip_longest(*reversed_shapes, fillvalue=1):
+            max_size = 0 if 0 in items else max(items)
+            if any(item not in (1, max_size) for item in items):
+                raise ValueError(f'operands could not be broadcast together with shapes {*shapes,}')
+            shape_out.appendleft(max_size)
+        return tuple(shape_out)
+
+    @staticmethod
+    def get_log2_size(size):
+        return math.ceil(math.log2(size))
+
+    @staticmethod
+    def check_axis_type(axis, type_int=True, type_tuple=True, type_list=True):
+        """Check axis argument type."""
+        if type_int and isinstance(axis, int):
+            return True
+        if (type_tuple and isinstance(axis, tuple)) or (type_list and isinstance(axis, list)):
+            for ax in axis:
+                if not isinstance(ax, int):
+                    raise TypeError(f"Each axis should be integer, but got {type(ax)} in {axis}.")
+            return True
+
+        type_str = ""
+        if type_int: type_str += "int, "
+        if type_tuple: type_str += "tuple, "
+        if type_list: type_str += "list, "
+        raise TypeError(f"Axis should be {type_str}but got {type(axis)}.")
+
+    @staticmethod
+    def check_and_canonicalize_axes(axes, ndim):
+        """Check whether the types and values of input axes are valid."""
+        axes = axes if isinstance(axes, tuple) else (axes,)
+        new_axes = ()
+        for ax in axes:
+            if not isinstance(ax, int):
+                raise TypeError((f"Each axis should be integer, but got {type(ax)} in {axes}."))
+            if not -ndim <= ax < ndim:
+                raise ValueError(f'axis {ax} is out of bounds for array of dimension {ndim}')
+            ax = ax if ax >= 0 else ax + ndim
+            new_axes += (ax,)
+        if any(new_axes.count(el) > 1 for el in new_axes):
+            raise ValueError('duplicate value in "axis"')
+        return new_axes
+
+    @staticmethod
+    def empty_compile(dtype, shape):
+        """Returns an empty Tensor."""
+        return Tensor_(dtype, shape)
+
 
 def check_input_format(input_param):
     """Judge input format."""
@@ -756,13 +869,6 @@ def _expand_tuple(n_dimensions):
         return m
 
     return convert
-
-
-def check_axis_in_range(axis, ndim):
-    """Checks axes are with the bounds of ndim"""
-    if -ndim <= axis < ndim:
-        return True
-    raise ValueError(f'axis {axis} is out of bounds for tensor of dimension {ndim}')
 
 
 def _check_data_type_valid(data, valid_type):

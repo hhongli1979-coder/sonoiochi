@@ -15,7 +15,7 @@
 """Dice"""
 import numpy as np
 from mindspore._checkparam import Validator as validator
-from .metric import Metric
+from .metric import Metric, rearrange_inputs
 
 
 class Dice(Metric):
@@ -32,10 +32,16 @@ class Dice(Metric):
         smooth (float): A term added to the denominator to improve numerical stability. Should be greater than 0.
                         Default: 1e-5.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import nn, Tensor
+        >>>
         >>> x = Tensor(np.array([[0.2, 0.5], [0.3, 0.1], [0.9, 0.6]]))
         >>> y = Tensor(np.array([[0, 1], [1, 0], [0, 1]]))
-        >>> metric = Dice(smooth=1e-5)
+        >>> metric = nn.Dice(smooth=1e-5)
         >>> metric.clear()
         >>> metric.update(x, y)
         >>> dice = metric.eval()
@@ -56,6 +62,7 @@ class Dice(Metric):
         self._dice_coeff_sum = 0
         self._samples_num = 0
 
+    @rearrange_inputs
     def update(self, *inputs):
         """
         Updates the internal evaluation result :math:`y_pred` and :math:`y`.
@@ -66,6 +73,7 @@ class Dice(Metric):
 
         Raises:
             ValueError: If the number of the inputs is not 2.
+            RuntimeError: If y_pred and y should have different the dimension.
         """
         if len(inputs) != 2:
             raise ValueError('Dice need 2 inputs (y_pred, y), but got {}'.format(len(inputs)))

@@ -15,7 +15,7 @@
  */
 
 #include "src/runtime/kernel/arm/base/convolution_base.h"
-#include <float.h>
+#include <cfloat>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -27,6 +27,25 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::ActivationType;
 
 namespace mindspore::kernel {
+void *ConvolutionBaseCPUKernel::MallocAlignedData(size_t alignment, size_t size) {
+  auto ptr = malloc(size + alignment);
+  if (ptr == nullptr) {
+    MS_LOG(ERROR) << "MallocAlignedData failed!";
+    return nullptr;
+  }
+  auto aligned_ptr = (reinterpret_cast<uintptr_t>(ptr) + alignment - 1) & (~(alignment - 1));
+  addr_map[aligned_ptr] = ptr;
+  return reinterpret_cast<void *>(aligned_ptr);
+}
+
+void ConvolutionBaseCPUKernel::FreeAlignedData(void **ptr) {
+  if (*ptr != nullptr && addr_map[reinterpret_cast<uintptr_t>(*ptr)] != nullptr) {
+    free(addr_map[reinterpret_cast<uintptr_t>(*ptr)]);
+    addr_map[reinterpret_cast<uintptr_t>(*ptr)] = nullptr;
+    *ptr = nullptr;
+  }
+}
+
 ConvolutionBaseCPUKernel::~ConvolutionBaseCPUKernel() {
   if (bias_data_ != nullptr) {
     free(bias_data_);
@@ -87,7 +106,7 @@ int ConvolutionBaseCPUKernel::Init() {
   conv_param_->output_h_ = output->Height();
   conv_param_->output_w_ = output->Width();
   conv_param_->output_channel_ = output->Channel();
-  conv_param_->thread_num_ = ctx_->thread_num_;
+  conv_param_->thread_num_ = op_parameter_->thread_num_;
   return RET_OK;
 }
 

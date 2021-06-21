@@ -74,7 +74,7 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend）
-- Prepare hardware environment with Ascend. If you want to try Ascend , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+- Prepare hardware environment with Ascend.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -83,7 +83,7 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 - Install python packages in requirements.txt
 - Generate config json file for 8pcs training
 
-     ```
+     ```bash
      # From the root of this project
      cd src/tools/
      python3 get_multicards_json.py 10.111.*.*
@@ -93,6 +93,16 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 # [Quick Start](#contents)
 
 After installing MindSpore via the official website, you can start training and evaluation as follows:
+
+- Prepare backbone
+
+Download resnet101 for here(https://download.pytorch.org/models/resnet101-5d3b4d8f.pth).
+
+Use convert_resnet101.py to convert as backbone.
+
+```shell
+python convert_resnet101.py
+```
 
 - Running on Ascend
 
@@ -104,51 +114,283 @@ For single device training, please config parameters, training script is:
 run_standalone_train.sh
 ```
 
-For 8 devices training, training steps are as follows:
+- For 8 devices training, training steps are as follows:
 
 1. Train s16 with vocaug dataset, finetuning from resnet101 pretrained model, script is:
 
-```shell
-run_distribute_train_s16_r1.sh
-```
+    ```shell
+    run_distribute_train_s16_r1.sh
+    ```
 
 2. Train s8 with vocaug dataset, finetuning from model in previous step, training script is:
 
-```shell
-run_distribute_train_s8_r1.sh
-```
+    ```shell
+    run_distribute_train_s8_r1.sh
+    ```
 
 3. Train s8 with voctrain dataset, finetuning from model in previous step, training script is:
 
-```shell
-run_distribute_train_s8_r2.sh
-```
+    ```shell
+    run_distribute_train_s8_r2.sh
+    ```
 
-For evaluation, evaluating steps are as follows:
+- For evaluation, evaluating steps are as follows:
 
 1. Eval s16 with voc val dataset, eval script is:
 
-```shell
-run_eval_s16.sh
-```
+    ```shell
+    run_eval_s16.sh
+    ```
 
 2. Eval s8 with voc val dataset, eval script is:
 
-```shell
-run_eval_s8.sh
-```
+    ```shell
+    run_eval_s8.sh
+    ```
 
 3. Eval s8 multiscale with voc val dataset, eval script is:
 
-```shell
-run_eval_s8_multiscale.sh
-```
+    ```shell
+    run_eval_s8_multiscale.sh
+    ```
 
 4. Eval s8 multiscale and flip with voc val dataset, eval script is:
 
-```shell
-run_eval_s8_multiscale_flip.sh
-```
+    ```shell
+    run_eval_s8_multiscale_flip.sh
+    ```
+
+- Train on ModelArts (If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start training as follows)
+
+1. Train s16 with vocaug dataset on modelarts, finetuning from resnet101 pretrained model, training steps are as follows:
+
+    ```python
+    # (1) Perform a or b.
+    #       a. Set "enable_modelarts=True" on base_config.yaml file.
+    #          Set "data_file='/cache/data/vocaug/vocaug_mindrecord/vocaug_mindrecord0'" on base_config.yaml file.
+    #          Set "checkpoint_url=/The path of checkpoint in S3/" on beta_config.yaml file.
+    #          Set "ckpt_pre_trained=/cache/checkpoint_path/path_to_pretrain/resnet101.ckpt" on base_config.yaml file.
+    #          Set "base_lr=0.08" on base_config.yaml file.
+    #          Set "is_distributed=True" on base_config.yaml file.
+    #          Set "save_steps=410" on base_config.yaml file.
+    #          Set other parameters on base_config.yaml file you need.
+    #       b. Add "enable_modelarts=True" on the website UI interface.
+    #          Add "data_file=/cache/data/vocaug/vocaug_mindrecord/vocaug_mindrecord0" on the website UI interface.
+    #          Add "checkpoint_url=/The path of checkpoint in S3/" on the website UI interface.
+    #          Add "ckpt_pre_trained=/cache/checkpoint_path/path_to_pretrain/resnet101.ckpt" on the website UI interface.
+    #          Add "base_lr=0.08" on the website UI interface.
+    #          Add "is_distributed=True" on the website UI interface.
+    #          Add "save_steps=410" on the website UI interface.
+    #          Add other parameters on the website UI interface.
+    # (2) Upload or copy your pretrained model to S3 bucket.
+    # (3) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
+    # (4) Set the code directory to "/path/deeplabv3" on the website UI interface.
+    # (5) Set the startup file to "train.py" on the website UI interface.
+    # (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+    # (7) Create your job.
+    ```
+
+2. Train s8 with vocaug dataset on modelarts, finetuning from model in previous step, training steps are as follows:
+
+    ```python
+    # (1) Perform a or b.
+    #       a. Set "enable_modelarts=True" on base_config.yaml file.
+    #          Set "model='deeplab_v3_s8'" on base_config.yaml file.
+    #          Set "train_epochs=800" on base_config.yaml file.
+    #          Set "batch_size=16" on base_config.yaml file.
+    #          Set "base_lr=0.02" on base_config.yaml file.
+    #          Set "loss_scale=2048" on base_config.yaml file.
+    #          Set "data_file='/cache/data/vocaug/vocaug_mindrecord/vocaug_mindrecord0'" on base_config.yaml file.
+    #          Set "checkpoint_url=/The path of checkpoint in S3/" on beta_config.yaml file.
+    #          Set "ckpt_pre_trained=/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s16-300_41.ckpt" on base_config.yaml file.
+    #          Set "is_distributed=True" on base_config.yaml file.
+    #          Set "save_steps=820" on base_config.yaml file.
+    #          Set other parameters on base_config.yaml file you need.
+    #       b. Add "enable_modelarts=True" on the website UI interface.
+    #          Add "model='deeplab_v3_s8'" on the website UI interface.
+    #          Add "train_epochs=800" on the website UI interface.
+    #          Add "batch_size=16" on the website UI interface.
+    #          Add "base_lr=0.02" on the website UI interface.
+    #          Add "loss_scale=2048" on the website UI interface.
+    #          Add "data_file='/cache/data/vocaug/vocaug_mindrecord/vocaug_mindrecord0'" on the website UI interface.
+    #          Add "checkpoint_url=/The path of checkpoint in S3/" on the website UI interface.
+    #          Add "ckpt_pre_trained=/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s16-300_41.ckpt" on the website UI interface.
+    #          Add "is_distributed=True" on the website UI interface.
+    #          Add "save_steps=820" on the website UI interface.
+    #          Add other parameters on the website UI interface.
+    # (2) Upload or copy your pretrained model to S3 bucket.
+    # (3) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
+    # (4) Set the code directory to "/path/deeplabv3" on the website UI interface.
+    # (5) Set the startup file to "train.py" on the website UI interface.
+    # (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+    # (7) Create your job.
+    ```
+
+3. Train s8 with voctrain dataset on modelarts, finetuning from model in previous step, training steps are as follows:
+
+    ```python
+    # (1) Perform a or b.
+    #       a. Set "enable_modelarts=True" on base_config.yaml file.
+    #          Set "model='deeplab_v3_s8'" on base_config.yaml file.
+    #          Set "batch_size=16" on base_config.yaml file.
+    #          Set "base_lr=0.008" on base_config.yaml file.
+    #          Set "loss_scale=2048" on base_config.yaml file.
+    #          Set "data_file='/cache/data/vocaug/voctrain_mindrecord/voctrain_mindrecord00'" on base_config.yaml file.
+    #          Set "checkpoint_url=/The path of checkpoint in S3/" on beta_config.yaml file.
+    #          Set "ckpt_pre_trained=/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s8-800_82.ckpt" on base_config.yaml file.
+    #          Set "is_distributed=True" on base_config.yaml file.
+    #          Set "save_steps=110" on base_config.yaml file.
+    #          Set other parameters on base_config.yaml file you need.
+    #       b. Add "enable_modelarts=True" on the website UI interface.
+    #          Add "model='deeplab_v3_s8'" on the website UI interface.
+    #          Add "batch_size=16" on the website UI interface.
+    #          Add "base_lr=0.008" on the website UI interface.
+    #          Add "loss_scale=2048" on the website UI interface.
+    #          Add "data_file='/cache/data/vocaug/voctrain_mindrecord/voctrain_mindrecord00'" on the website UI interface.
+    #          Add "checkpoint_url=/The path of checkpoint in S3/" on the website UI interface.
+    #          Add "ckpt_pre_trained=/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s8-800_82.ckpt" on the website UI interface.
+    #          Add "is_distributed=True" on the website UI interface.
+    #          Add "save_steps=110" on the website UI interface.
+    #          Add other parameters on the website UI interface.
+    # (2) Upload or copy your pretrained model to S3 bucket.
+    # (3) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
+    # (4) Set the code directory to "/path/deeplabv3" on the website UI interface.
+    # (5) Set the startup file to "train.py" on the website UI interface.
+    # (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+    # (7) Create your job.
+    ```
+
+- Eval on ModelArts (If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start evaluating as follows)
+
+1. Eval s16 with voc val dataset on modelarts, evaluating steps are as follows:
+
+    ```python
+    # (1) Perform a or b.
+    #       a. Set "enable_modelarts=True" on base_config.yaml file.
+    #          Set "model='deeplab_v3_s16'" on base_config.yaml file.
+    #          Set "batch_size=32" on base_config.yaml file.
+    #          Set "scales_type=0" on base_config.yaml file.
+    #          Set "freeze_bn=True" on base_config.yaml file.
+    #          Set "data_root='/cache/data/vocaug'" on base_config.yaml file.
+    #          Set "data_lst='/cache/data/vocaug/voc_val_lst.txt'" on base_config.yaml file.
+    #          Set "checkpoint_url=/The path of checkpoint in S3/" on beta_config.yaml file.
+    #          Set "ckpt_path='/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s16-300_41.ckpt'" on base_config.yaml file.
+    #          Set other parameters on base_config.yaml file you need.
+    #       b. Add "enable_modelarts=True" on the website UI interface.
+    #          Add "model=deeplab_v3_s16" on the website UI interface.
+    #          Add "batch_size=32" on the website UI interface.
+    #          Add "scales_type=0" on the website UI interface.
+    #          Add "freeze_bn=True" on the website UI interface.
+    #          Add "data_root=/cache/data/vocaug" on the website UI interface.
+    #          Add "data_lst=/cache/data/vocaug/voc_val_lst.txt" on the website UI interface.
+    #          Add "checkpoint_url=/The path of checkpoint in S3/" on the website UI interface.
+    #          Add "ckpt_path=/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s16-300_41.ckpt" on the website UI interface.
+    #          Add other parameters on the website UI interface.
+    # (2) Upload or copy your pretrained model to S3 bucket.
+    # (3) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
+    # (4) Set the code directory to "/path/deeplabv3" on the website UI interface.
+    # (5) Set the startup file to "eval.py" on the website UI interface.
+    # (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+    # (7) Create your job.
+    ```
+
+2. Eval s8 with voc val dataset on modelarts, evaluating steps are as follows:
+
+    ```python
+    # (1) Perform a or b.
+    #       a. Set "enable_modelarts=True" on base_config.yaml file.
+    #          Set "model='deeplab_v3_s8'" on base_config.yaml file.
+    #          Set "batch_size=16" on base_config.yaml file.
+    #          Set "scales_type=0" on base_config.yaml file.
+    #          Set "freeze_bn=True" on base_config.yaml file.
+    #          Set "data_root='/cache/data/vocaug'" on base_config.yaml file.
+    #          Set "data_lst='/cache/data/vocaug/voc_val_lst.txt'" on base_config.yaml file.
+    #          Set "checkpoint_url='/The path of checkpoint in S3/'" on beta_config.yaml file.
+    #          Set "ckpt_path='/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s8-300_11.ckpt'" on base_config.yaml file.
+    #          Set other parameters on base_config.yaml file you need.
+    #       b. Add "enable_modelarts=True" on the website UI interface.
+    #          Add "model=deeplab_v3_s8" on the website UI interface.
+    #          Add "batch_size=16" on the website UI interface.
+    #          Add "scales_type=0" on the website UI interface.
+    #          Add "freeze_bn=True" on the website UI interface.
+    #          Add "data_root=/cache/data/vocaug" on the website UI interface.
+    #          Add "data_lst=/cache/data/vocaug/voc_val_lst.txt" on the website UI interface.
+    #          Add "checkpoint_url=/The path of checkpoint in S3/" on the website UI interface.
+    #          Add "ckpt_path=/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s8-300_11.ckpt" on the website UI interface.
+    #          Add other parameters on the website UI interface.
+    # (2) Upload or copy your pretrained model to S3 bucket.
+    # (3) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
+    # (4) Set the code directory to "/path/deeplabv3" on the website UI interface.
+    # (5) Set the startup file to "eval.py" on the website UI interface.
+    # (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+    # (7) Create your job.
+    ```
+
+3. Eval s8 multiscale with voc val dataset on modelarts, evaluating steps are as follows:
+
+    ```python
+    # (1) Perform a or b.
+    #       a. Set "enable_modelarts=True" on base_config.yaml file.
+    #          Set "model='deeplab_v3_s8'" on base_config.yaml file.
+    #          Set "batch_size=16" on base_config.yaml file.
+    #          Set "scales_type=1" on base_config.yaml file.
+    #          Set "freeze_bn=True" on base_config.yaml file.
+    #          Set "data_root='/cache/data/vocaug'" on base_config.yaml file.
+    #          Set "data_lst='/cache/data/vocaug/voc_val_lst.txt'" on base_config.yaml file.
+    #          Set "checkpoint_url='/The path of checkpoint in S3/'" on beta_config.yaml file.
+    #          Set "ckpt_path='/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s8-300_11.ckpt'" on base_config.yaml file.
+    #          Set other parameters on base_config.yaml file you need.
+    #       b. Add "enable_modelarts=True" on the website UI interface.
+    #          Add "model=deeplab_v3_s8" on the website UI interface.
+    #          Add "batch_size=16" on the website UI interface.
+    #          Add "scales_type=1" on the website UI interface.
+    #          Add "freeze_bn=True" on the website UI interface.
+    #          Add "data_root=/cache/data/vocaug" on the website UI interface.
+    #          Add "data_lst=/cache/data/vocaug/voc_val_lst.txt" on the website UI interface.
+    #          Add "checkpoint_url=/The path of checkpoint in S3/" on the website UI interface.
+    #          Add "ckpt_path=/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s8-300_11.ckpt" on the website UI interface.
+    #          Add other parameters on the website UI interface.
+    # (2) Upload or copy your pretrained model to S3 bucket.
+    # (3) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
+    # (4) Set the code directory to "/path/deeplabv3" on the website UI interface.
+    # (5) Set the startup file to "eval.py" on the website UI interface.
+    # (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+    # (7) Create your job.
+    ```
+
+4. Eval s8 multiscale and flip with voc val dataset on modelarts, evaluating steps are as follows:
+
+    ```python
+    # (1) Perform a or b.
+    #       a. Set "enable_modelarts=True" on base_config.yaml file.
+    #          Set "model='deeplab_v3_s8'" on base_config.yaml file.
+    #          Set "batch_size=16" on base_config.yaml file.
+    #          Set "scales_type=1" on base_config.yaml file.
+    #          Set "freeze_bn=True" on base_config.yaml file.
+    #          Set "flip=True" on base_config.yaml file.
+    #          Set "data_root='/cache/data/vocaug'" on base_config.yaml file.
+    #          Set "data_lst='/cache/data/vocaug/voc_val_lst.txt'" on base_config.yaml file.
+    #          Set "checkpoint_url='/The path of checkpoint in S3/'" on beta_config.yaml file.
+    #          Set "ckpt_path='/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s8-300_11.ckpt'" on base_config.yaml file.
+    #          Set other parameters on base_config.yaml file you need.
+    #       b. Add "enable_modelarts=True" on the website UI interface.
+    #          Add "model=deeplab_v3_s8" on the website UI interface.
+    #          Add "batch_size=16" on the website UI interface.
+    #          Add "scales_type=1" on the website UI interface.
+    #          Add "freeze_bn=True" on the website UI interface.
+    #          Add "flip=True" on the website UI interface.
+    #          Add "data_root=/cache/data/vocaug" on the website UI interface.
+    #          Add "data_lst=/cache/data/vocaug/voc_val_lst.txt" on the website UI interface.
+    #          Add "checkpoint_url=/The path of checkpoint in S3/" on the website UI interface.
+    #          Add "ckpt_path=/cache/checkpoint_path/path_to_pretrain/deeplab_v3_s8-300_11.ckpt" on the website UI interface.
+    #          Add other parameters on the website UI interface.
+    # (2) Upload or copy your pretrained model to S3 bucket.
+    # (3) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
+    # (4) Set the code directory to "/path/deeplabv3" on the website UI interface.
+    # (5) Set the startup file to "eval.py" on the website UI interface.
+    # (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+    # (7) Create your job.
+    ```
 
 # [Script Description](#contents)
 
@@ -184,6 +426,7 @@ run_eval_s8_multiscale_flip.sh
        ├── get_multicards_json.py                 # get rank table file
     └── utils
        └── learning_rates.py                      # generate learning rate
+  ├── convert_resnet101.py                        # convert resnet101 as backbone
   ├── eval.py                                     # eval net
   ├── train.py                                    # train net
   └── requirements.txt                            # requirements file
@@ -245,64 +488,64 @@ For 8 devices training, training steps are as follows:
 
 1. Train s16 with vocaug dataset, finetuning from resnet101 pretrained model, script is as follows:
 
-```shell
-# run_distribute_train_s16_r1.sh
-for((i=0;i<=$RANK_SIZE-1;i++));
-do
-    export RANK_ID=${i}
-    export DEVICE_ID=$((i + RANK_START_ID))
-    echo 'start rank='${i}', device id='${DEVICE_ID}'...'
-    mkdir ${train_path}/device${DEVICE_ID}
-    cd ${train_path}/device${DEVICE_ID} || exit
-    python ${train_code_path}/train.py --train_dir=${train_path}/ckpt  \
-                                               --data_file=/PATH/TO/MINDRECORD_NAME  \
-                                               --train_epochs=300  \
-                                               --batch_size=32  \
-                                               --crop_size=513  \
-                                               --base_lr=0.08  \
-                                               --lr_type=cos  \
-                                               --min_scale=0.5  \
-                                               --max_scale=2.0  \
-                                               --ignore_label=255  \
-                                               --num_classes=21  \
-                                               --model=deeplab_v3_s16  \
-                                               --ckpt_pre_trained=/PATH/TO/PRETRAIN_MODEL  \
-                                               --is_distributed  \
-                                               --save_steps=410  \
-                                               --keep_checkpoint_max=200 >log 2>&1 &
-done
-```
+    ```shell
+    # run_distribute_train_s16_r1.sh
+    for((i=0;i<=$RANK_SIZE-1;i++));
+    do
+        export RANK_ID=${i}
+        export DEVICE_ID=$((i + RANK_START_ID))
+        echo 'start rank='${i}', device id='${DEVICE_ID}'...'
+        mkdir ${train_path}/device${DEVICE_ID}
+        cd ${train_path}/device${DEVICE_ID} || exit
+        python ${train_code_path}/train.py --train_dir=${train_path}/ckpt  \
+                                                --data_file=/PATH/TO/MINDRECORD_NAME  \
+                                                --train_epochs=300  \
+                                                --batch_size=32  \
+                                                --crop_size=513  \
+                                                --base_lr=0.08  \
+                                                --lr_type=cos  \
+                                                --min_scale=0.5  \
+                                                --max_scale=2.0  \
+                                                --ignore_label=255  \
+                                                --num_classes=21  \
+                                                --model=deeplab_v3_s16  \
+                                                --ckpt_pre_trained=/PATH/TO/PRETRAIN_MODEL  \
+                                                --is_distributed  \
+                                                --save_steps=410  \
+                                                --keep_checkpoint_max=200 >log 2>&1 &
+    done
+    ```
 
 2. Train s8 with vocaug dataset, finetuning from model in previous step, training script is as follows:
 
-```shell
-# run_distribute_train_s8_r1.sh
-for((i=0;i<=$RANK_SIZE-1;i++));
-do
-    export RANK_ID=${i}
-    export DEVICE_ID=$((i + RANK_START_ID))
-    echo 'start rank='${i}', device id='${DEVICE_ID}'...'
-    mkdir ${train_path}/device${DEVICE_ID}
-    cd ${train_path}/device${DEVICE_ID} || exit
-    python ${train_code_path}/train.py --train_dir=${train_path}/ckpt  \
-                                               --data_file=/PATH/TO/MINDRECORD_NAME  \
-                                               --train_epochs=800  \
-                                               --batch_size=16  \
-                                               --crop_size=513  \
-                                               --base_lr=0.02  \
-                                               --lr_type=cos  \
-                                               --min_scale=0.5  \
-                                               --max_scale=2.0  \
-                                               --ignore_label=255  \
-                                               --num_classes=21  \
-                                               --model=deeplab_v3_s8  \
-                                               --loss_scale=2048  \
-                                               --ckpt_pre_trained=/PATH/TO/PRETRAIN_MODEL  \
-                                               --is_distributed  \
-                                               --save_steps=820  \
-                                               --keep_checkpoint_max=200 >log 2>&1 &
-done
-```
+    ```shell
+    # run_distribute_train_s8_r1.sh
+    for((i=0;i<=$RANK_SIZE-1;i++));
+    do
+        export RANK_ID=${i}
+        export DEVICE_ID=$((i + RANK_START_ID))
+        echo 'start rank='${i}', device id='${DEVICE_ID}'...'
+        mkdir ${train_path}/device${DEVICE_ID}
+        cd ${train_path}/device${DEVICE_ID} || exit
+        python ${train_code_path}/train.py --train_dir=${train_path}/ckpt  \
+                                                --data_file=/PATH/TO/MINDRECORD_NAME  \
+                                                --train_epochs=800  \
+                                                --batch_size=16  \
+                                                --crop_size=513  \
+                                                --base_lr=0.02  \
+                                                --lr_type=cos  \
+                                                --min_scale=0.5  \
+                                                --max_scale=2.0  \
+                                                --ignore_label=255  \
+                                                --num_classes=21  \
+                                                --model=deeplab_v3_s8  \
+                                                --loss_scale=2048  \
+                                                --ckpt_pre_trained=/PATH/TO/PRETRAIN_MODEL  \
+                                                --is_distributed  \
+                                                --save_steps=820  \
+                                                --keep_checkpoint_max=200 >log 2>&1 &
+    done
+    ```
 
 3. Train s8 with voctrain dataset, finetuning from model in previous step, training script is as follows:
 
@@ -530,7 +773,7 @@ Inference result is saved in current path, you can find result in acc.log file.
 | Parameters                 | Ascend 910
 | -------------------------- | -------------------------------------- |
 | Model Version              | DeepLabV3
-| Resource                   | Ascend 910 |
+| Resource                   | Ascend 910; OS Euler2.8 |
 | Uploaded Date              | 09/04/2020 (month/day/year)          |
 | MindSpore Version          | 0.7.0-alpha                       |
 | Dataset                    | PASCAL VOC2012 + SBD              |
@@ -551,7 +794,7 @@ Inference result is saved in current path, you can find result in acc.log file.
 | Parameters          | Ascend                      |
 | ------------------- | --------------------------- |
 | Model Version       | DeepLabV3 V1                |
-| Resource            | Ascend 910                  |
+| Resource            | Ascend 910; OS Euler2.8                   |
 | Uploaded Date       | 09/04/2020 (month/day/year) |
 | MindSpore Version   | 0.7.0-alpha                 |
 | Dataset             | VOC datasets    |
@@ -566,4 +809,4 @@ In dataset.py, we set the seed inside "create_dataset" function. We also use ran
 
 # [ModelZoo Homepage](#contents)
 
- Please check the official [homepage](https://gitee.com/mindspore/mindspore/tree/master/model_zoo).
+Please check the official [homepage](https://gitee.com/mindspore/mindspore/tree/master/model_zoo).

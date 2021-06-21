@@ -50,8 +50,9 @@ std::shared_ptr<DatasetNode> ConcatNode::Copy() {
 void ConcatNode::Print(std::ostream &out) const { out << Name(); }
 
 Status ConcatNode::ValidateParams() {
+  constexpr size_t kMinChildrenSize = 2;
   RETURN_IF_NOT_OK(DatasetNode::ValidateParams());
-  if (children_.size() < 2) {
+  if (children_.size() < kMinChildrenSize) {
     std::string err_msg = "ConcatNode: concatenated datasets are not specified.";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_SYNTAX_ERROR(err_msg);
@@ -86,7 +87,7 @@ Status ConcatNode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &size
   int64_t child_dataset_size = 0;
   for (int idx = 0; idx < children_.size(); idx++) {
     if (children_flag_and_nums_.empty() || children_flag_and_nums_[idx].second == 0) {
-      children_[idx]->GetDatasetSize(size_getter, false, &child_dataset_size);
+      RETURN_IF_NOT_OK(children_[idx]->GetDatasetSize(size_getter, false, &child_dataset_size));
       total_dataset_size += child_dataset_size;
     } else {
       total_dataset_size += children_flag_and_nums_[idx].second;
@@ -100,8 +101,8 @@ Status ConcatNode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &size
   std::shared_ptr<DistributedSamplerRT> sampler_rt =
     sampler_ ? std::dynamic_pointer_cast<DistributedSamplerRT>(sampler_rt_base) : nullptr;
   if (sampler_rt != nullptr) {
-    sampler_rt->SetNumRowsInDataset(total_dataset_size);
-    sampler_rt->InitSampler();
+    RETURN_IF_NOT_OK(sampler_rt->SetNumRowsInDataset(total_dataset_size));
+    RETURN_IF_NOT_OK(sampler_rt->InitSampler());
 
     // (total_size % num_shards != 0) & shard_id >= (remainder) ? CalculateNumSamples()-1 : CalculateNumSamples()
     // example: 23 rows, 10 shards --> shard sizes = {3,3,3,2,2,2,2,2,2,2}
@@ -123,12 +124,11 @@ Status ConcatNode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &size
 Status ConcatNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops) {
   std::shared_ptr<ConcatOp> op;
   if (children_flag_and_nums_.empty() || children_start_end_index_.empty()) {
-    op = std::make_shared<ConcatOp>(connector_que_size_);
+    op = std::make_shared<ConcatOp>();
   } else {
     std::shared_ptr<SamplerRT> sampler_rt = nullptr;
     RETURN_IF_NOT_OK(sampler_->SamplerBuild(&sampler_rt));
-    op =
-      std::make_shared<ConcatOp>(connector_que_size_, sampler_rt, children_flag_and_nums_, children_start_end_index_);
+    op = std::make_shared<ConcatOp>(sampler_rt, children_flag_and_nums_, children_start_end_index_);
   }
   op->set_total_repeats(GetTotalRepeats());
   op->set_num_repeats_per_epoch(GetNumRepeatsPerEpoch());

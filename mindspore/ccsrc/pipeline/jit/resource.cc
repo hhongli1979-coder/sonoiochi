@@ -175,7 +175,8 @@ BuiltInTypeMap &GetMethodMap() {
                                          {"__setitem__", prim::kPrimArraySetItem},        // P.array_setitem,
                                          {"__ms_iter__", std::string("array_iter")},      // C.array_iter
                                          {"__ms_to_array__", prim::kPrimIdentity},        // P.identity,
-                                         {"item", prim::kPrimArrayToScalar},              // P.array_to_scalar,
+                                         {"item", std::string("item")},                   // P.item,
+                                         {"itemset", std::string("itemset")},             // P.itemset,
                                          {"transpose", std::string("transpose")},         // P.transpose
                                          {"flatten", std::string("flatten")},             // P.reshape(,-1)
                                          {"reshape", std::string("reshape")},             // P.reshape()
@@ -183,7 +184,26 @@ BuiltInTypeMap &GetMethodMap() {
                                          {"swapaxes", std::string("swapaxes")},           // P.transpose()
                                          {"squeeze", std::string("squeeze")},             // P.squeeze()
                                          {"astype", std::string("astype")},               // P.cast()
-                                         {"__bool__", std::string("tensor_bool")},        // C.tensor_bool
+                                         {"cumsum", std::string("cumsum")},               // P.cumsum()
+                                         {"copy", std::string("copy")},                   // copy()
+                                         {"max", std::string("max")},                     // P.reduce_max()
+                                         {"min", std::string("min")},                     // P.reduce_min()
+                                         {"fill", std::string("fill")},                   // P.fill()
+                                         {"ptp", std::string("ptp")},               // P.reduce_max() - P.reduce_min()
+                                         {"clip", std::string("clip")},             // P.maximum(P.minimum)
+                                         {"__bool__", std::string("tensor_bool")},  // C.tensor_bool
+                                         {"argmax", std::string("argmax")},         // P.Argmax()
+                                         {"argmin", std::string("argmin")},         // P.Argmax()
+                                         {"resize", std::string("resize")},         // P.Reshape()
+                                         {"choose", std::string("choose")},         // P.Select()
+                                         {"diagonal", std::string("diagonal")},     // P.Eye()
+                                         {"searchsorted", std::string("searchsorted")},  // P.Select()
+                                         {"take", std::string("take")},                  // P.GatherNd()
+                                         {"trace", std::string("trace")},                // P.Eye()
+                                         {"var", std::string("var")},                    // P.ReduceSum
+                                         {"std", std::string("std")},                    // P.ReduceSum
+                                         {"sum", std::string("sum")},                    // P.ReduceSum
+                                         {"repeat", std::string("repeat")},              // C.repeat_elements
                                        }},
                                       {kObjectTypeRowTensorType,
                                        {
@@ -308,91 +328,5 @@ void Resource::Clean() {
   is_cleaned_ = true;
 }
 
-void MemoryCleaner::Init() {
-  pynative_in_construct_process_ = false;
-  pynative_in_end_graph_process_ = false;
-  pynative_released_history_.clear();
-  pynative_new_primtives_squence_.clear();
-}
-
-MemoryCleaner Resource::mem_cleaner_ = MemoryCleaner();
-void MemoryCleaner::RecordPrimitivePy(PrimitivePy *prim) {
-  if (prim == nullptr) {
-    return;
-  }
-  all_primitives_[prim] = true;
-}
-
-void MemoryCleaner::ReleasePrimitivePyObj(PrimitivePy *prim) {
-  if (prim == nullptr) {
-    return;
-  }
-  auto it = all_primitives_.find(prim);
-  if (it == all_primitives_.end()) {
-    return;
-  }
-  // If flag is false,the pointer hased been released, so it can't be visited.
-  if (!it->second) {
-    return;
-  }
-  all_primitives_[prim] = false;
-  prim->SetPyObj(py::none());
-}
-
-void MemoryCleaner::ClearPrimitivePyPythonObj() {
-  for (auto &it : all_primitives_) {
-    if (it.second) {
-      it.first->SetPyObj(py::none());
-    }
-  }
-  all_primitives_.clear();
-}
-
-void MemoryCleaner::RecordPynativeShortLifePrimitivePy(PrimitivePy *prim) {
-  if (prim == nullptr) {
-    return;
-  }
-  if (pynative_short_life_primitives_.find(prim) != pynative_short_life_primitives_.end()) {
-    return;
-  }
-  MS_LOG(DEBUG) << "Record pynative tmp primitive:" << prim->ToString();
-  pynative_short_life_primitives_.insert(prim);
-  pynative_new_primtives_squence_.push_back(prim->ToString());
-}
-
-void MemoryCleaner::ErasePynativeShortLifePrimitivePy(PrimitivePy *prim) {
-  if (prim == nullptr) {
-    return;
-  }
-  if (pynative_short_life_primitives_.find(prim) == pynative_short_life_primitives_.end()) {
-    return;
-  }
-  pynative_short_life_primitives_.erase(prim);
-  MS_LOG(DEBUG) << "Erase pynative tmp primitive:" << prim->ToString();
-}
-
-void MemoryCleaner::ClearPynativeShortLifePrimitivePy() {
-  // If the primitives name sequence never been released before, keep the primtives alive
-  if (std::find(pynative_released_history_.begin(), pynative_released_history_.end(),
-                pynative_new_primtives_squence_) == pynative_released_history_.end()) {
-    pynative_released_history_.push_back(pynative_new_primtives_squence_);
-  } else {
-    for (auto &primitive : pynative_short_life_primitives_) {
-      ReleasePrimitivePyObj(primitive);
-    }
-  }
-  pynative_short_life_primitives_.clear();
-  pynative_new_primtives_squence_.clear();
-}
-
-void MemoryCleaner::EnterPynativeConstructProcess() { pynative_in_construct_process_ = true; }
-void MemoryCleaner::LeavePynativeConstructProcess() {
-  pynative_in_construct_process_ = false;
-  ClearPynativeShortLifePrimitivePy();
-}
-bool MemoryCleaner::IsInPynativeConstructProcess() const { return pynative_in_construct_process_; }
-void MemoryCleaner::EnterPynativeEndGraphProcess() { pynative_in_end_graph_process_ = true; }
-void MemoryCleaner::LeavePynativeEndGraphProcess() { pynative_in_end_graph_process_ = false; }
-bool MemoryCleaner::IsInPynativeEndGraphProcess() const { return pynative_in_end_graph_process_; }
 }  // namespace pipeline
 }  // namespace mindspore

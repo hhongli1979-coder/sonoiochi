@@ -34,7 +34,6 @@
 
 namespace mindspore {
 namespace dataset {
-class DataBuffer;
 
 using PadInfo = std::map<std::string, std::pair<TensorShape, std::shared_ptr<Tensor>>>;
 
@@ -116,10 +115,6 @@ class BatchOp : public ParallelOp {
     Status Build(std::shared_ptr<BatchOp> *);
 
    private:
-    // Sanity check for builder class args
-    // @return Status The status code returned
-    Status SanityCheck();
-
     bool builder_drop_;
     bool builder_pad_;
     int32_t builder_batch_size_;
@@ -203,8 +198,7 @@ class BatchOp : public ParallelOp {
   // @param int32_t size - batch_size
   // @param const std::unordered_map<std::string, int32_t>& column_name_id_map - column names to index mapping
   // @return Status The status code returned
-  static Status BatchRows(const std::unique_ptr<TensorQTable> *src, const std::unique_ptr<TensorQTable> *dest,
-                          dsize_t batch_size);
+  static Status BatchRows(const std::unique_ptr<TensorQTable> *src, TensorRow *dest, dsize_t batch_size);
 
   // @param table
   // @param const PadInfo &pad_info pad info
@@ -224,10 +218,9 @@ class BatchOp : public ParallelOp {
   // @return Status The status code returned
   Status WorkerEntry(int32_t worker_id) override;
 
-  // Generate buffer with batched tensors
+  // Generate row with batched tensors
   // @return Status The status code returned
-  Status MakeBatchedBuffer(std::pair<std::unique_ptr<TensorQTable>, CBatchInfo> table_pair,
-                           std::unique_ptr<DataBuffer> *db);
+  Status MakeBatchedRow(std::pair<std::unique_ptr<TensorQTable>, CBatchInfo> table_pair, TensorRow *new_row);
 
 #ifdef ENABLE_PYTHON
   // Function that calls pyfunc to perform map on batch
@@ -259,7 +252,10 @@ class BatchOp : public ParallelOp {
   // @return Status The status code returned
   Status LaunchThreadsAndInitOp();
 
-  Status GetNextRow(TensorRow *row) override;
+  /// \brief Gets the next row
+  /// \param row[out] - Fetched TensorRow
+  /// \return Status The status code returned
+  Status GetNextRowPullMode(TensorRow *const row) override;
 
 #ifdef ENABLE_PYTHON
   // Invoke batch size function with current BatchInfo to generate batch size.

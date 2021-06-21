@@ -21,6 +21,7 @@
 #include "securec/include/securec.h"
 #include "coder/opcoders/nnacl/int8/conv2d_1x1_int8_coder.h"
 #include "coder/opcoders/nnacl/int8/conv2d_3x3_int8_coder.h"
+#include "coder/opcoders/nnacl/int8/convolution_depthwise_int8_coder.h"
 #include "coder/opcoders/serializers/nnacl_serializer/nnacl_int8_serializer.h"
 #include "src/runtime/kernel/arm/base/convolution_base.h"
 #include "src/ops/populate/populate_register.h"
@@ -32,7 +33,6 @@
 using mindspore::schema::PrimitiveType_Conv2DFusion;
 
 namespace mindspore::lite::micro::nnacl {
-
 int Conv2DINT8Coder::InitTmpBuffer(CoderContext *const context) {
   int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
   int tmp_size;
@@ -181,18 +181,43 @@ int Conv2DINT8Coder::Resize() {
 }
 
 int Conv2DINT8Coder::DoCode(CoderContext *const context) {
-  std::vector<std::string> asm_files;
   if (target_ == kARM32A) {
-    asm_files = {"PreSum4x16Int8Peroc.S", "PreSum4x16Int8Pert.S", "MatmulInt8.S"};
+    Collect(context, {}, {},
+            {
+              "PreSum4x16Int8Peroc.S",
+              "PreSum4x16Int8Pert.S",
+              "MatmulInt8.S",
+            });
   } else if (target_ == kARM64) {
-    asm_files = {"PreSum4x16Int8Peroc.S", "PreSum4x16Int8Pert.S", "MatmulInt8.S", "MatmulDpInt8.S"};
+    Collect(context, {}, {},
+            {
+              "PreSum4x16Int8Peroc.S",
+              "PreSum4x16Int8Pert.S",
+              "MatmulInt8.S",
+              "MatmulDpInt8.S",
+            });
   }
   Collect(context,
-          {"nnacl/int8/conv_int8.h", "nnacl/common_func.h", "wrapper/int8/convolution_int8_wrapper.h",
-           "wrapper/base/common_wrapper.h", "wrapper/base/optimize_handler_wrapper.h"},
-          {"common_func.c", "pack_int8.c", "conv_int8.c", "winograd_transform.c", "matmul_int8.c", "fixed_point.c",
-           "convolution_int8_wrapper.c", "conv_init_int8_wrapper.c", "common_wrapper.c", "optimize_handler_wrapper.c"},
-          asm_files);
+          {
+            "nnacl/int8/conv_int8.h",
+            "nnacl/common_func.h",
+            "wrapper/int8/convolution_int8_wrapper.h",
+            "wrapper/base/common_wrapper.h",
+            "wrapper/base/optimize_handler_wrapper.h",
+            "wrapper/int8/conv_init_int8_wrapper.h",
+          },
+          {
+            "common_func.c",
+            "pack_int8.c",
+            "conv_int8.c",
+            "winograd_transform.c",
+            "matmul_int8.c",
+            "fixed_point.c",
+            "convolution_int8_wrapper.c",
+            "conv_init_int8_wrapper.c",
+            "common_wrapper.c",
+            "optimize_handler_wrapper.c",
+          });
   // call the op function
   nnacl::NNaclInt8Serializer code;
   code.precision(kPrecision);
@@ -201,13 +226,20 @@ int Conv2DINT8Coder::DoCode(CoderContext *const context) {
   code.CodeFunction("memset", matmul_packed_input_, 0, matmul_packed_input_size_);
   code.CodeStruct("conv_param", *conv_param_);
 
-  code.CodeBaseStruct("ConvolutionInt8Args", kRunArgs, input_tensor_, packed_input_, matmul_packed_input_,
-                      packed_weight_, bias_data_, output_tensor_, filter_zp_ptr_, input_sum_,
-                      "(ConvParameter *)&conv_param", matmul_func_, support_optimize_);
-  if (support_parallel_) {
-    code.CodeFunction(kParallelLaunch, gThreadPool, "ConvolutionInt8Run", kRunArgsAddr, gThreadNum);
+  if (target_ == kARM64) {
+    code.CodeBaseStruct("ConvolutionInt8Args", kRunArgs, input_tensor_, packed_input_, matmul_packed_input_,
+                        packed_weight_, bias_data_, output_tensor_, filter_zp_ptr_, input_sum_,
+                        "(ConvParameter *)&conv_param", matmul_func_, "GetSupportOptFlag()");
   } else {
-    code.CodeFunction("ConvolutionInt8Run", kRunArgsAddr, kDefaultTaskId);
+    code.CodeBaseStruct("ConvolutionInt8Args", kRunArgs, input_tensor_, packed_input_, matmul_packed_input_,
+                        packed_weight_, bias_data_, output_tensor_, filter_zp_ptr_, input_sum_,
+                        "(ConvParameter *)&conv_param", matmul_func_, support_optimize_);
+  }
+
+  if (support_parallel_) {
+    code.CodeFunction(kParallelLaunch, "ConvolutionInt8Run", kRunArgsAddr, gThreadNum);
+  } else {
+    code.CodeFunction("ConvolutionInt8Run", kRunArgsAddr, kDefaultTaskId, kLhsScale, kRhsScale);
   }
   context->AppendCode(code.str());
   return RET_OK;
@@ -250,7 +282,39 @@ std::unique_ptr<OperatorCoder> CPUConv2DINT8CoderCreator(const std::vector<Tenso
   return coder;
 }
 
-REG_OPERATOR_CODER(kX86, kNumberTypeInt8, PrimitiveType_Conv2DFusion, CPUConv2DINT8CoderCreator)
-REG_OPERATOR_CODER(kARM32A, kNumberTypeInt8, PrimitiveType_Conv2DFusion, CPUConv2DINT8CoderCreator)
-REG_OPERATOR_CODER(kARM64, kNumberTypeInt8, PrimitiveType_Conv2DFusion, CPUConv2DINT8CoderCreator)
+std::unique_ptr<OperatorCoder> CPUConv2DFusionINT8CoderCreator(const std::vector<Tensor *> &in_tensors,
+                                                               const std::vector<Tensor *> &out_tensors,
+                                                               const Model::Node *node, size_t node_index,
+                                                               Target target) {
+  const void *primitive = node->primitive_;
+  if (primitive == nullptr) {
+    return nullptr;
+  }
+  int schema_version = VersionManager::GetInstance()->GetSchemaVersion();
+  ParameterGen paramGen =
+    PopulateRegistry::GetInstance()->GetParameterCreator(GetPrimitiveType(node->primitive_), schema_version);
+  if (paramGen == nullptr) {
+    MS_LOG(ERROR) << "parameter generator is null";
+    return nullptr;
+  }
+  auto conv_param = reinterpret_cast<ConvParameter *>(paramGen(node->primitive_));
+  std::unique_ptr<OperatorCoder> coder;
+  if (conv_param->group_ == 1) {
+    coder = CPUConv2DINT8CoderCreator(in_tensors, out_tensors, node, node_index, target);
+  } else if (conv_param->group_ == conv_param->input_channel_ && conv_param->group_ == conv_param->output_channel_) {
+    coder = CPUOpCoderCreator<ConvolutionDepthwiseINT8Coder>(in_tensors, out_tensors, node, node_index, target);
+  } else {
+    // group conv
+  }
+  free(conv_param);
+  if (coder == nullptr) {
+    MS_LOG(ERROR) << "create conv2d int8 coder failed";
+    return nullptr;
+  }
+  return coder;
+}
+
+REG_OPERATOR_CODER(kX86, kNumberTypeInt8, PrimitiveType_Conv2DFusion, CPUConv2DFusionINT8CoderCreator)
+REG_OPERATOR_CODER(kARM32A, kNumberTypeInt8, PrimitiveType_Conv2DFusion, CPUConv2DFusionINT8CoderCreator)
+REG_OPERATOR_CODER(kARM64, kNumberTypeInt8, PrimitiveType_Conv2DFusion, CPUConv2DFusionINT8CoderCreator)
 }  // namespace mindspore::lite::micro::nnacl

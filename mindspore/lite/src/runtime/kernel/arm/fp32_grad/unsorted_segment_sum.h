@@ -18,24 +18,24 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GRAD_UNSORTED_SEGMENT_SUM_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 
 namespace mindspore::kernel {
-class UnsortedSegmentSumCPUKernel : public LiteKernel {
+class UnsortedSegmentSumCPUKernel : public InnerKernel {
  public:
   UnsortedSegmentSumCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                               const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx) {}
+      : InnerKernel(parameter, inputs, outputs, ctx) {}
   ~UnsortedSegmentSumCPUKernel() override = default;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
   int Execute(int task_id);
-  size_t unit_num_;
-  size_t input_dim1_;
-  size_t output_dim0_;
-  size_t output_dim1_;
+  size_t unit_num_ = 0;
+  size_t input_dim1_ = 0;
+  size_t output_dim0_ = 0;
+  size_t output_dim1_ = 0;
 
  private:
 };

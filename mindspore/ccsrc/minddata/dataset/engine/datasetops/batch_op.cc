@@ -21,7 +21,7 @@
 #ifdef ENABLE_PYTHON
 #include "minddata/dataset/core/pybind_support.h"
 #endif
-#include "minddata/dataset/engine/data_buffer.h"
+
 #include "minddata/dataset/engine/db_connector.h"
 #include "minddata/dataset/kernels/data/data_utils.h"
 #include "minddata/dataset/util/status.h"
@@ -36,7 +36,6 @@ BatchOp::Builder::Builder(int32_t batch_size) : builder_drop_(false), builder_pa
 }
 
 Status BatchOp::Builder::Build(std::shared_ptr<BatchOp> *ptr) {
-  RETURN_IF_NOT_OK(SanityCheck());
 #ifdef ENABLE_PYTHON
   *ptr = std::make_shared<BatchOp>(builder_batch_size_, builder_drop_, builder_pad_, builder_op_connector_size_,
                                    builder_num_workers_, builder_in_names_, builder_out_names_,
@@ -46,20 +45,6 @@ Status BatchOp::Builder::Build(std::shared_ptr<BatchOp> *ptr) {
                                    builder_num_workers_, builder_in_names_, builder_pad_map_);
 #endif
   return Status::OK();
-}
-
-Status BatchOp::Builder::SanityCheck() {
-  std::string err;
-  err += builder_op_connector_size_ <= 0 ? "Invalid parameter, connector_size must be greater than 0, but got " +
-                                             std::to_string(builder_op_connector_size_) + ".\n"
-                                         : "";
-  err += builder_batch_size_ <= 0 ? "Invalid parameter, batch_size must be greater than 0, but got " +
-                                      std::to_string(builder_batch_size_) + ".\n"
-                                  : "";
-  err += builder_num_workers_ <= 0 ? "Invalid parameter, num_parallel_workers must be greater than 0, but got " +
-                                       std::to_string(builder_num_workers_) + ".\n"
-                                   : "";
-  return err.empty() ? Status::OK() : Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, common::SafeCStr(err));
 }
 
 #ifdef ENABLE_PYTHON
@@ -124,7 +109,7 @@ Status BatchOp::operator()() {
   while (child_iterator_->eof_handled() == false) {
     while (new_row.empty() == false) {
       table->emplace_back(new_row);
-      // if # of rows is enough to make 1 batch (1 batch is buffer), send it to worker_queue
+      // if # of rows is enough to make 1 batch, send it to worker_queue
       if (table->size() == static_cast<size_t>(cur_batch_size)) {
         RETURN_IF_NOT_OK(worker_queues_[cnt % num_workers_]->EmplaceBack(
           std::make_pair(std::move(table), CBatchInfo(epoch_num, batch_num++, cnt + 1 - epoch_num))));
@@ -160,7 +145,7 @@ Status BatchOp::operator()() {
   }  // end of eof_handled() == false
   RETURN_IF_NOT_OK(
     worker_queues_[cnt++ % num_workers_]->EmplaceBack(std::make_pair(nullptr, CBatchInfo(batchCtrl::kEOF))));
-  // EOF received, send quit signal (an empty buffer) to all workers
+  // EOF received, send quit signal to all workers
   for (int32_t ind = 0; ind < num_workers_; ind++) {
     RETURN_IF_NOT_OK(
       worker_queues_[cnt++ % num_workers_]->EmplaceBack(std::make_pair(nullptr, CBatchInfo(batchCtrl::kQuit))));
@@ -182,24 +167,21 @@ void BatchOp::Print(std::ostream &out, bool show_all) const {
   }
 }
 
-Status BatchOp::BatchRows(const std::unique_ptr<TensorQTable> *src, const std::unique_ptr<TensorQTable> *dest,
-                          dsize_t batch_size) {
+Status BatchOp::BatchRows(const std::unique_ptr<TensorQTable> *src, TensorRow *dest, dsize_t batch_size) {
   if ((*src)->size() != batch_size) {
-    RETURN_STATUS_UNEXPECTED("[Internal Batch ERROR] Source table size does not match the batch_size");
+    RETURN_STATUS_UNEXPECTED("[Internal ERROR] Source table size does not match the batch_size.");
   }
 
   if (batch_size == 1) {
-    TensorRow row = std::move((*src)->front());
-    row.setPath({});
+    *dest = std::move((*src)->front());
     (*src)->pop_front();
-    (*dest)->push_back(row);
-    for (const auto &tensor : (*dest)->front()) {
+
+    for (const auto &tensor : (*dest)) {
       RETURN_IF_NOT_OK(tensor->ExpandDim(0));
     }
     return Status::OK();
   }
 
-  TensorRow batched_row;
   auto num_columns = (*src)->front().size();
   for (size_t i = 0; i < num_columns; i++) {
     std::shared_ptr<Tensor> first_tensor = (*src)->at(0).at(i);  // first row, column i
@@ -219,25 +201,26 @@ Status BatchOp::BatchRows(const std::unique_ptr<TensorQTable> *src, const std::u
           }
           // Don't do anything if the tensor has no data
         } else {
+          std::stringstream shape1, shape2;
+          first_shape.Print(shape1);
+          old_tensor->shape().Print(shape2);
           RETURN_STATUS_UNEXPECTED(
             "Invalid data, expect same shape for each data row, but got inconsistent data shapes in column " +
-            std::to_string(i));
+            std::to_string(i) + " expected shape for this column is:" + shape1.str() + ", got shape:" + shape2.str());
         }
       }
     } else {  // handle string column differently
       std::vector<std::string> strings;
       for (dsize_t j = 0; j < batch_size; j++) {
         std::shared_ptr<Tensor> old_tensor = (*src)->at(j).at(i);
-        for (auto itr = old_tensor->begin<std::string_view>(); itr != old_tensor->end<std::string_view>(); itr++) {
+        for (auto itr = old_tensor->begin<std::string_view>(); itr != old_tensor->end<std::string_view>(); ++itr) {
           strings.emplace_back(*itr);
         }
       }
       RETURN_IF_NOT_OK(Tensor::CreateFromVector(strings, new_shape, &new_tensor));
     }
-    batched_row.emplace_back(new_tensor);
+    dest->emplace_back(new_tensor);
   }
-
-  (*dest)->emplace_back(batched_row);
 
   return Status::OK();
 }
@@ -248,36 +231,33 @@ Status BatchOp::WorkerEntry(int32_t workerId) {
   RETURN_IF_NOT_OK(worker_queues_[workerId]->PopFront(&table_pair));
   while (table_pair.second.ctrl_ != batchCtrl::kQuit) {
     if (table_pair.second.ctrl_ == batchCtrl::kEOE) {
-      RETURN_IF_NOT_OK(out_connector_->Add(workerId, std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOE)));
+      RETURN_IF_NOT_OK(out_connector_->SendEOE(workerId));
     } else if (table_pair.second.ctrl_ == batchCtrl::kEOF) {
-      RETURN_IF_NOT_OK(out_connector_->Add(workerId, std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOF)));
+      RETURN_IF_NOT_OK(out_connector_->SendEOF(workerId));
     } else if (table_pair.second.ctrl_ == batchCtrl::kNoCtrl) {
-      std::unique_ptr<DataBuffer> db = nullptr;
-      RETURN_IF_NOT_OK(MakeBatchedBuffer(std::move(table_pair), &db));
-      RETURN_IF_NOT_OK(out_connector_->Add(workerId, std::move(db)));
+      TensorRow new_row;
+      RETURN_IF_NOT_OK(MakeBatchedRow(std::move(table_pair), &new_row));
+      RETURN_IF_NOT_OK(out_connector_->Add(std::move(new_row), workerId));
     }
     RETURN_IF_NOT_OK(worker_queues_[workerId]->PopFront(&table_pair));
   }
   return Status::OK();
 }
 
-Status BatchOp::MakeBatchedBuffer(std::pair<std::unique_ptr<TensorQTable>, CBatchInfo> table_pair,
-                                  std::unique_ptr<DataBuffer> *db) {
+Status BatchOp::MakeBatchedRow(std::pair<std::unique_ptr<TensorQTable>, CBatchInfo> table_pair, TensorRow *new_row) {
   RETURN_UNEXPECTED_IF_NULL(table_pair.first);
 #ifdef ENABLE_PYTHON
   if (!in_col_names_.empty()) RETURN_IF_NOT_OK(MapColumns(&table_pair));  // pass it through pyfunc
 #endif
   if (pad_) RETURN_IF_NOT_OK(PadColumns(&table_pair.first, pad_info_, column_name_id_map_));  // do padding if needed
-  (*db) = std::make_unique<DataBuffer>(table_pair.second.batch_num_, DataBuffer::kDeBFlagNone);
-  std::unique_ptr<TensorQTable> dest_table = std::make_unique<TensorQTable>();
-  RETURN_IF_NOT_OK(BatchRows(&table_pair.first, &dest_table, table_pair.first->size()));
-  (*db)->set_tensor_table(std::move(dest_table));
+  RETURN_IF_NOT_OK(BatchRows(&table_pair.first, new_row, table_pair.first->size()));
   return Status::OK();
 }
 
 Status BatchOp::LaunchThreadsAndInitOp() {
   if (tree_ == nullptr) {
-    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "Pipeline init failed, Execution tree not set.");
+    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__,
+                  "[Internal ERROR] Pipeline init failed, Execution tree not set.");
   }
   RETURN_IF_NOT_OK(worker_queues_.Register(tree_->AllTasks()));
   RETURN_IF_NOT_OK(
@@ -354,23 +334,24 @@ Status BatchOp::InvokeBatchSizeFunc(int32_t *batch_size, CBatchInfo info) {
     // Acquire Python GIL
     py::gil_scoped_acquire gil_acquire;
     if (Py_IsInitialized() == 0) {
-      return Status(StatusCode::kMDPythonInterpreterFailure, "Python Interpreter is finalized.");
+      return Status(StatusCode::kMDPythonInterpreterFailure, "[Internal ERROR] Python Interpreter is finalized.");
     }
     try {
       py::object size = batch_size_func_(info);
       *batch_size = size.cast<int32_t>();
       if (*batch_size <= 0) {
         return Status(StatusCode::kMDPyFuncException,
-                      "Invalid parameter, batch size function should return an integer greater than 0.");
+                      "Invalid parameter, batch_size function should return an integer greater than 0, but got: " +
+                        std::to_string(*batch_size));
       }
     } catch (const py::error_already_set &e) {
       return Status(StatusCode::kMDPyFuncException, e.what());
     } catch (const py::cast_error &e) {
       return Status(StatusCode::kMDPyFuncException,
-                    "Invalid parameter, batch size function should return an integer greater than 0.");
+                    "Invalid parameter, batch_size function should return an integer greater than 0.");
     }
   }
-  return Status(StatusCode::kSuccess, "Batch size func call succeed.");
+  return Status(StatusCode::kSuccess, "batch_size function call succeeded.");
 }
 
 Status BatchOp::InvokeBatchMapFunc(TensorTable *input, TensorTable *output, CBatchInfo info) {
@@ -378,7 +359,7 @@ Status BatchOp::InvokeBatchMapFunc(TensorTable *input, TensorTable *output, CBat
     // Acquire Python GIL
     py::gil_scoped_acquire gil_acquire;
     if (Py_IsInitialized() == 0) {
-      return Status(StatusCode::kMDPythonInterpreterFailure, "Python Interpreter is finalized.");
+      return Status(StatusCode::kMDPythonInterpreterFailure, "[Internal ERROR] Python Interpreter is finalized.");
     }
     try {
       // Prepare batch map call back parameters
@@ -397,11 +378,12 @@ Status BatchOp::InvokeBatchMapFunc(TensorTable *input, TensorTable *output, CBat
       py::object ret_py_obj = batch_map_func_(*input_args);
       // Parse batch map return value
       py::tuple ret_tuple = py::cast<py::tuple>(ret_py_obj);
-      CHECK_FAIL_RETURN_UNEXPECTED(py::isinstance<py::tuple>(ret_tuple), "Batch map function should return a tuple.");
-      CHECK_FAIL_RETURN_UNEXPECTED(
-        ret_tuple.size() == out_col_names_.size(),
-        "Incorrect number of columns returned. expects: " + std::to_string(out_col_names_.size()) +
-          " gets: " + std::to_string(ret_tuple.size()));
+      CHECK_FAIL_RETURN_UNEXPECTED(py::isinstance<py::tuple>(ret_tuple),
+                                   "per_batch_map function should return a tuple.");
+      CHECK_FAIL_RETURN_UNEXPECTED(ret_tuple.size() == out_col_names_.size(),
+                                   "Incorrect number of columns returned in per_batch_map function. Expects: " +
+                                     std::to_string(out_col_names_.size()) +
+                                     " got: " + std::to_string(ret_tuple.size()));
       for (size_t i = 0; i < ret_tuple.size(); i++) {
         TensorRow output_batch;
         // If user returns a type that is neither a list nor an array, issue a error msg.
@@ -423,7 +405,7 @@ Status BatchOp::InvokeBatchMapFunc(TensorTable *input, TensorTable *output, CBat
       return Status(StatusCode::kMDPyFuncException, e.what());
     } catch (const py::cast_error &e) {
       return Status(StatusCode::kMDPyFuncException,
-                    "Invalid parameter, batch map function should return a tuple of list of numpy array.");
+                    "Invalid parameter, per_batch_map function of batch should return a tuple of list of numpy array.");
     }
   }
   return Status::OK();
@@ -490,7 +472,7 @@ Status BatchOp::UnpackPadInfo(const PadInfo &pad_info,
                               std::set<int32_t> *pad_cols, std::vector<std::shared_ptr<Tensor>> *pad_vals,
                               std::vector<std::vector<dsize_t>> *pad_shapes) {
   if (pad_info.empty()) {  // if pad_info empty, pad every columns automatically
-    for (dsize_t col_id = 0; col_id < column_name_id_map.size(); col_id++) {
+    for (size_t col_id = 0; col_id < column_name_id_map.size(); col_id++) {
       pad_cols->insert(col_id);
     }
   } else {
@@ -512,9 +494,12 @@ Status BatchOp::UnpackPadInfo(const PadInfo &pad_info,
 }
 
 Status BatchOp::ComputeColMap() {
-  CHECK_FAIL_RETURN_UNEXPECTED(child_.size() == 1,
-                               "Batch has " + std::to_string(child_.size()) + " child/children, expects only 1 child.");
-  CHECK_FAIL_RETURN_UNEXPECTED(!(child_[0]->column_name_id_map().empty()), "BatchOp child map is empty.");
+  CHECK_FAIL_RETURN_UNEXPECTED(
+    child_.size() == 1,
+    "Batch operator expects only 1 child node, but number of children nodes is: " + std::to_string(child_.size()) +
+      ". Check your script how many node composed into Batch node.");
+  CHECK_FAIL_RETURN_UNEXPECTED(!(child_[0]->column_name_id_map().empty()),
+                               "Column of Batch operator's child is empty.");
 
   if (in_col_names_.empty()) {  // if per_batch_map is not set, do not need to deal with out_col_names
     column_name_id_map_ = child_[0]->column_name_id_map();
@@ -526,7 +511,7 @@ Status BatchOp::ComputeColMap() {
 
   // check all input columns exist
   for (const auto &col : in_col_names_) {
-    CHECK_FAIL_RETURN_UNEXPECTED(child_map_.find(col) != child_map_.end(), "col:" + col + " doesn't exist.");
+    CHECK_FAIL_RETURN_UNEXPECTED(child_map_.find(col) != child_map_.end(), "col:" + col + " doesn't exist in dataset.");
   }
 
   // following logic deals with per_batch_map
@@ -562,7 +547,7 @@ Status BatchOp::ComputeColMap() {
   }
 
   CHECK_FAIL_RETURN_UNEXPECTED(column_name_id_map_.size() == (child_map_no_in_col.size() + out_col_names_.size()),
-                               "Key error in column_name_id_map_. output_columns is NOT set correctly!");
+                               "Key error in column_name_id_map_. output_columns in batch is not set correctly!");
   return Status::OK();
 }
 
@@ -575,14 +560,14 @@ int64_t BatchOp::GetTreeBatchSize() {
   return start_batch_size_;
 }
 
-Status BatchOp::GetNextRow(TensorRow *row) {
+Status BatchOp::GetNextRowPullMode(TensorRow *const row) {
   std::unique_ptr<TensorQTable> table = std::make_unique<TensorQTable>();
   child_iterator_ = std::make_unique<ChildIterator>(this, 0, 0);
   int32_t cur_batch_size = 0;
   RETURN_IF_NOT_OK(GetBatchSize(&cur_batch_size, CBatchInfo(0, batch_num_, batch_cnt_)));
   for (int i = 0; i < cur_batch_size; i++) {
     TensorRow new_row;
-    RETURN_IF_NOT_OK(child_[0]->GetNextRow(&new_row));
+    RETURN_IF_NOT_OK(child_[0]->GetNextRowPullMode(&new_row));
     if (!new_row.empty()) {
       table->emplace_back(new_row);
       if (table->size() == static_cast<size_t>(cur_batch_size)) break;
@@ -592,13 +577,10 @@ Status BatchOp::GetNextRow(TensorRow *row) {
       }
     }
   }
-  std::unique_ptr<TensorQTable> out = std::make_unique<TensorQTable>();
   RETURN_UNEXPECTED_IF_NULL(table);
   if (pad_) RETURN_IF_NOT_OK(PadColumns(&table, pad_info_, column_name_id_map_));  // do padding if needed
   if (!table->empty()) {
-    RETURN_IF_NOT_OK(BatchRows(&table, &out, table->size()));
-    CHECK_FAIL_RETURN_UNEXPECTED(out->size() == 1, "Batch returned 2 rows while 1 row was expected.");
-    *row = out->back();
+    RETURN_IF_NOT_OK(BatchRows(&table, row, table->size()));
     batch_cnt_++;
     batch_num_++;
   }

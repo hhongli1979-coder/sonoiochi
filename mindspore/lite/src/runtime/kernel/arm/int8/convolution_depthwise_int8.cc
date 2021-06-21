@@ -17,7 +17,6 @@
 #include "src/runtime/kernel/arm/int8/convolution_depthwise_int8.h"
 #include "include/errorcode.h"
 #include "nnacl/int8/conv_depthwise_int8.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -56,8 +55,8 @@ int ConvolutionDepthwiseInt8CPUKernel::InitWeightBias() {
   if (filter_per_channel) {
     for (int i = 0; i < weight_tensor->Height() * weight_tensor->Width(); i++) {
       for (int c = 0; c < channel; c++) {
-        int weight_zp = conv_param_->conv_quant_arg_.filter_quant_args_[c].zp_;
-        packed_weight_[i * channel + c] = (int16_t)(tmp_weight[i * channel + c] - weight_zp);
+        int per_channel_weight_zp = conv_param_->conv_quant_arg_.filter_quant_args_[c].zp_;
+        packed_weight_[i * channel + c] = (int16_t)(tmp_weight[i * channel + c] - per_channel_weight_zp);
       }
     }
   } else {
@@ -113,7 +112,7 @@ int ConvolutionDepthwiseInt8CPUKernel::Execute(int task_id) {
   return RET_OK;
 }
 
-int ConvDwInt8Run(void *cdata, int task_id) {
+int ConvDwInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto conv_dw_int8 = reinterpret_cast<ConvolutionDepthwiseInt8CPUKernel *>(cdata);
   auto ret = conv_dw_int8->Execute(task_id);
   if (ret != RET_OK) {
@@ -148,7 +147,7 @@ int ConvolutionDepthwiseInt8CPUKernel::Run() {
   auto output_tensor = out_tensors_.at(kOutputIndex);
   output_ptr_ = reinterpret_cast<int8_t *>(output_tensor->MutableData());
 
-  ret = ParallelLaunch(this->context_->thread_pool_, ConvDwInt8Run, this, conv_param_->thread_num_);
+  ret = ParallelLaunch(this->context_, ConvDwInt8Run, this, conv_param_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvDwInt8Run error: error_code[" << ret << "]";
   }

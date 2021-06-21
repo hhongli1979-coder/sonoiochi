@@ -22,8 +22,11 @@
 #include <algorithm>
 #include <set>
 #include "coder/log.h"
+#include "coder/opcoders/op_coder_register.h"
+#include "coder/utils/type_cast.h"
 #include "schema/inner/model_generated.h"
 #include "securec/include/securec.h"
+#include "src/common/prim_util.h"
 
 namespace mindspore::lite::micro {
 CoderGraph::~CoderGraph() {
@@ -60,32 +63,37 @@ int CoderGraph::ConvertTensors() {
     // tensor dims
     std::vector<int> shape;
     if (origin_tensor->nodeType() == NodeType_ValueNode) {
-      MS_CHECK_PTR_WITH_EXE(origin_tensor->dims(), clear_tensors());
-      for (uint32_t j = 0; j < origin_tensor->dims()->size(); j++) {
-        MS_CHECK_PTR(origin_tensor->dims()->data());
-        int dim = static_cast<int>(origin_tensor->dims()->data()[j]);
-        MS_CHECK_RET_CODE_WITH_EXE(check_dim(dim), "parse shape failed!", clear_tensors());
-        shape.push_back(dim);
+      if (origin_tensor->dims() != nullptr) {
+        for (uint32_t j = 0; j < origin_tensor->dims()->size(); j++) {
+          MS_CHECK_PTR(origin_tensor->dims()->data());
+          int dim = static_cast<int>(origin_tensor->dims()->data()[j]);
+          MS_CHECK_RET_CODE_WITH_EXE(check_dim(dim), "parse shape failed!", clear_tensors());
+          shape.push_back(dim);
+        }
       }
     }
     // tensor Datatype
+    if (shape.empty()) {
+      shape.push_back(1);
+    }
     int origin_data_type = static_cast<int>(origin_tensor->dataType());
     Tensor *dstTensor = new (std::nothrow)
-      lite::Tensor(TypeId(origin_data_type), shape, origin_tensor->format(), TensorCategory(origin_tensor));
+      lite::Tensor(TypeId(origin_data_type), shape, static_cast<mindspore::Format>(origin_tensor->format()),
+                   TensorCategory(origin_tensor));
     MS_CHECK_PTR(dstTensor);
     if (origin_tensor->nodeType() == NodeType_ValueNode && origin_tensor->data() != nullptr &&
         origin_tensor->data()->size() > 0) {
-      if (shape.empty()) {
-        shape.push_back(1);
-      }
       // copy data, this is weight && bias
       MS_CHECK_TRUE_WITH_EXE(origin_tensor->data()->size() > 0, "invalid meta_tensor data size.", delete dstTensor);
       auto data_size = static_cast<size_t>(origin_tensor->data()->size());
       MS_CHECK_RET_CODE_WITH_EXE(dstTensor->MallocData(), "dst tensor malloc data failed!", delete dstTensor);
       void *dst_data = dstTensor->data_c();
-      MS_CHECK_RET_CODE_WITH_EXE(memcpy_s(dst_data, data_size, origin_tensor->data()->data(), data_size),
+      MS_CHECK_RET_CODE_WITH_EXE(memcpy_s(dst_data, dstTensor->Size(), origin_tensor->data()->data(), data_size),
                                  "memcpy_s copy data failed!", delete dstTensor);
       dstTensor->set_data(dst_data);
+    }
+    if (origin_tensor->name() != nullptr) {
+      dstTensor->set_tensor_name(origin_tensor->name()->str());
     }
     auto quant_params = origin_tensor->quantParams();
     if (quant_params != nullptr) {
@@ -117,10 +125,8 @@ int CoderGraph::InitGraphInOutTensors() {
   std::vector<uint32_t> input_indices;
   for (auto in_node_index : graph_input_node_indexes) {
     in_node_index = static_cast<uint32_t>(in_node_index);
-    auto *in_node = model_->all_nodes_.at(in_node_index);
-    if (in_node == nullptr) {
-      return RET_ERROR;
-    }
+    auto in_node = model_->all_nodes_.at(in_node_index);
+    MS_CHECK_PTR(in_node);
     for (uint32_t i = 0; i < in_node->input_indices_.size(); i++) {
       auto in_tensor_index = size_t(in_node->input_indices_.at(i));
       bool is_graph_input = false;
@@ -231,4 +237,26 @@ const std::map<std::string, std::vector<lite::Tensor *>> &CoderGraph::GetOutputs
 std::vector<uint32_t> CoderGraph::input_indices() const { return this->input_indices_; }
 
 std::vector<uint32_t> CoderGraph::output_indices() const { return this->output_indices_; }
+
+void CoderGraph::DumpUnSupportLayer(Target target) {
+  std::cerr << "==========dump all unsupported layer for codegen=====" << std::endl;
+  std::for_each(model_->all_nodes_.begin(), model_->all_nodes_.end(), [this, target](const Model::Node *node) {
+    if (node->primitive_ == nullptr) {
+      return;
+    }
+    // fake create opcoders
+    uint32_t input_idx = node->input_indices_.at(0);
+    Tensor *t = all_tensors_.at(input_idx);
+    TypeId dtype = t->data_type();
+    int pt = GetPrimitiveType(node->primitive_);
+    CoderKey key(target, dtype, pt);
+    // search from the opcoder registry
+    if (OpCoderFactory::GetInstance()->FindOpCoder(key) == nullptr) {
+      std::cerr << node->name_ << ", primitive type: "
+                << mindspore::schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(pt))
+                << ", data_type: " << EnumNameDataType(dtype) << std::endl;
+    }
+  });
+}
+
 }  // namespace mindspore::lite::micro

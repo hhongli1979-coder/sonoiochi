@@ -48,7 +48,7 @@ if __name__ == '__main__':
     if args_opt.platform != "GPU":
         raise ValueError("Only supported GPU training.")
 
-    context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.platform, save_graphs=False)
+    context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.platform, enable_graph_kernel=True)
     if os.getenv('DEVICE_ID', "not_set").isdigit():
         context.set_context(device_id=int(os.getenv('DEVICE_ID')))
 
@@ -103,10 +103,6 @@ if __name__ == '__main__':
                     {'order_params': net_with_loss.trainable_params()}]
     optimizer = RMSProp(group_params, lr, decay=cfg.rmsprop_decay, weight_decay=cfg.weight_decay,
                         momentum=cfg.momentum, epsilon=cfg.opt_eps, loss_scale=cfg.loss_scale)
-
-    # net_with_grads = NASNetAMobileTrainOneStepWithClipGradient(net_with_loss, optimizer)
-    # net_with_grads.set_train()
-    # model = Model(net_with_grads)
 
     # high performance
     net_with_loss.set_train()

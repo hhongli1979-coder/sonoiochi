@@ -16,13 +16,14 @@
 """Other operators."""
 import functools
 from mindspore.common import monad
+from mindspore.common._decorator import deprecated
 from .. import signature as sig
 from ..._checkparam import Validator as validator, Rel
 from ...common import dtype as mstype
 from ..primitive import Primitive, PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register
 
 
-class Assign(PrimitiveWithCheck):
+class Assign(Primitive):
     """
     Assigns `Parameter` with a value.
 
@@ -37,6 +38,10 @@ class Assign(PrimitiveWithCheck):
 
     Outputs:
         Tensor, has the same type as original `variable`.
+
+    Raises:
+        TypeError: If `variable` is not a Parameter.
+        TypeError: If `value` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -65,20 +70,17 @@ class Assign(PrimitiveWithCheck):
 
     @prim_attr_register
     def __init__(self):
+        """Initialize Assign."""
         self.init_prim_io_names(inputs=['ref', 'value'], outputs=['output'])
         self.add_prim_attr('side_effect_mem', True)
-
-    def check_dtype(self, variable, value):
-        types = mstype.number_type + (mstype.bool_,)
-        if variable != mstype.type_refkey:
-            validator.check_tensor_dtype_valid("variable", variable, types, self.name)
-        validator.check_scalar_or_tensor_types_same({"value": value}, types, self.name)
 
 
 class InplaceAssign(PrimitiveWithInfer):
     """
     Inplace assign `Parameter` with a value.
     This primitive can only use in graph kernel.
+
+    InplaceAssign is deprecated from version 1.3 and will be removed in a future version, use Assign instead.
 
     Inputs:
         - **variable** (Parameter) - The `Parameter`.
@@ -106,9 +108,11 @@ class InplaceAssign(PrimitiveWithInfer):
         >>> net = Net()
         >>> output = net(x)
         >>> print(output)
-   """
+    """
+    @deprecated("1.3", "Assign", False)
     @ prim_attr_register
     def __init__(self):
+        """Initialize InplaceAssign."""
         self.init_prim_io_names(inputs=['x', 'y', 'z'], outputs=['output'])
 
     def infer_shape(self, x, y, z):
@@ -116,6 +120,7 @@ class InplaceAssign(PrimitiveWithInfer):
 
     def infer_dtype(self, x, y, z):
         return z
+
 
 class Load(PrimitiveWithCheck):
     """
@@ -134,11 +139,13 @@ class Load(PrimitiveWithCheck):
 
     @prim_attr_register
     def __init__(self):
+        """Initialize Load."""
         self.init_prim_io_names(inputs=['ref', 'u'], outputs=['output'])
 
     def check_dtype(self, variable):
         if variable != mstype.type_refkey:
-            validator.check_tensor_type_same({"variable": variable}, mstype.number_type, self.name)
+            validator.check_tensors_dtypes_same_and_valid({"variable": variable}, mstype.number_type, self.name)
+
 
 class BoundingBoxEncode(PrimitiveWithInfer):
     """
@@ -174,8 +181,9 @@ class BoundingBoxEncode(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, means=(0.0, 0.0, 0.0, 0.0), stds=(1.0, 1.0, 1.0, 1.0)):
-        validator.check_value_type('means', means, (tuple), self.name)
-        validator.check_value_type('stds', stds, (tuple), self.name)
+        """Initialize BoundingBoxEncode."""
+        validator.check_value_type('means', means, tuple, self.name)
+        validator.check_value_type('stds', stds, tuple, self.name)
         for i, value in enumerate(means):
             validator.check_value_type("means[%d]" % i, value, [float], self.name)
         for i, value in enumerate(stds):
@@ -237,8 +245,9 @@ class BoundingBoxDecode(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, max_shape, means=(0.0, 0.0, 0.0, 0.0), stds=(1.0, 1.0, 1.0, 1.0), wh_ratio_clip=0.016):
-        validator.check_value_type('means', means, (tuple), self.name)
-        validator.check_value_type('stds', stds, (tuple), self.name)
+        """Initialize BoundingBoxDecode."""
+        validator.check_value_type('means', means, tuple, self.name)
+        validator.check_value_type('stds', stds, tuple, self.name)
         for i, value in enumerate(means):
             validator.check_value_type("means[%d]" % i, value, [float], self.name)
         for i, value in enumerate(stds):
@@ -309,6 +318,7 @@ class CheckValid(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
+        """Initialize CheckValid."""
         self.init_prim_io_names(inputs=['bboxes', 'img_metas'], outputs=['output'])
 
     def infer_shape(self, bboxes_shape, metas_shape):
@@ -355,7 +365,7 @@ class IOU(PrimitiveWithInfer):
         KeyError: When `mode` is not 'iou' or 'iof'.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> iou = ops.IOU()
@@ -368,6 +378,7 @@ class IOU(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, mode='iou'):
+        """Initialize IOU."""
         if mode not in {'iou', 'iof'}:
             raise KeyError("Mode only support 'iou' or 'iof'.")
         self.init_prim_io_names(inputs=['anchor_boxes', 'gt_boxes'], outputs=['overlap'])
@@ -403,6 +414,7 @@ class Partial(Primitive):
 
     @prim_attr_register
     def __init__(self):
+        """Initialize Partial."""
         self.add_prim_attr('side_effect_propagate', 1)
 
     def __call__(self, *args):
@@ -415,17 +427,15 @@ class Depend(Primitive):
     """
     Depend is used for processing dependency operations.
 
-    In some side-effect scenarios, we need to ensure the execution order of operators.
-    In order to ensure that operator A is executed before operator B, it is recommended
-    to insert the Depend operator between operators A and B.
-
-    Previously, the ControlDepend operator was used to control the execution order.
-    Since the ControlDepend operator is deprecated from version 1.1, it is recommended
-    to use the Depend operator instead. The replacement method is as follows::
+    In most scenarios, if operators have IO side effects or memory side effects,
+    they will be executed according to the user's semantics. In some scenarios,
+    if the two operators A and B have no order dependency, and A must be executed
+    before B, we recommend using Depend to specify their execution order. The
+    usage method is as follows::
 
         a = A(x)                --->        a = A(x)
         b = B(y)                --->        y = Depend(y, a)
-        ControlDepend(a, b)     --->        b = B(y)
+                                --->        b = B(y)
 
     Inputs:
         - **value** (Tensor) - the real value to return for depend operator.
@@ -471,10 +481,12 @@ class Depend(Primitive):
 
     @prim_attr_register
     def __init__(self):
+        """Initialize Depend."""
         self.add_prim_attr('side_effect_propagate', 1)
 
     def __call__(self, value, expr):
         return value
+
 
 class UpdateState(Primitive):
     """
@@ -494,6 +506,7 @@ class UpdateState(Primitive):
 
     def __call__(self, state, expr):
         return state
+
 
 class CheckBprop(PrimitiveWithInfer):
     """
@@ -599,6 +612,7 @@ class ConfusionMatrix(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, num_classes, dtype="int32"):
+        """Initialize ConfusionMatrix."""
         validator.check_value_type("num_classes", num_classes, [int], self.name)
         validator.check_value_type("dtype", dtype, [str], self.name)
 
@@ -629,6 +643,9 @@ class PopulationCount(PrimitiveWithInfer):
 
     Outputs:
         Tensor, with the same shape as the input.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
 
     Supported Platforms:
         ``Ascend``
@@ -708,6 +725,55 @@ class Pull(PrimitiveWithInfer):
     def infer_dtype(self, key_dtype, weight_dtype):
         return mstype.float32
 
+class PullWeight(PrimitiveWithInfer):
+    """
+    Pull weight by its names from server.
+
+    Inputs:
+        - **weight** (Tensor) - The weight to be pulled.
+        - **name** (String) - The full name of the weight.
+        - **index** (Int) - The index of the weight.
+
+    Outputs:
+        None.
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize PullWeight"""
+        self.add_prim_attr("primitive_target", "CPU")
+        self.init_prim_io_names(inputs=['weight', "name", "index"], outputs=['output'])
+
+    def infer_shape(self, weight, name, index):
+        return [1]
+
+    def infer_dtype(self, weight, name, index):
+        return mstype.float32
+
+class PushWeight(PrimitiveWithInfer):
+    """
+    Upload weight by its names to server.
+
+    Inputs:
+        - **weight** (Tensor) - The weight to be uploaded.
+        - **name** (String) - The full name of the weight.
+        - **index** (Int) - The index of the weight.
+
+    Outputs:
+        None.
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize PushWeight"""
+        self.add_prim_attr("primitive_target", "CPU")
+        self.init_prim_io_names(inputs=['weight', "name", "index"], outputs=['output'])
+
+    def infer_shape(self, weight, name, index):
+        return [1]
+
+    def infer_dtype(self, weight, ps_key, index):
+        return mstype.float32
 
 class identity(Primitive):
     """
@@ -725,6 +791,7 @@ class identity(Primitive):
 
     @prim_attr_register
     def __init__(self):
+        """Initialize identity."""
         self.add_prim_attr('side_effect_propagate', 1)
 
     def __call__(self, x):

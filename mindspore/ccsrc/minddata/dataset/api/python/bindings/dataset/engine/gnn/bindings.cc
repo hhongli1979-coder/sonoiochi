@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "pybind11/pybind11.h"
-#include "pybind11/stl.h"
 #include "pybind11/stl_bind.h"
 
 #include "minddata/dataset/api/python/pybind_register.h"
@@ -57,10 +56,17 @@ PYBIND_REGISTER(
              THROW_IF_ERROR(g.GetNodesFromEdges(edge_list, &out));
              return out;
            })
-      .def("get_all_neighbors",
-           [](gnn::GraphData &g, std::vector<gnn::NodeIdType> node_list, gnn::NodeType neighbor_type) {
+      .def("get_edges_from_nodes",
+           [](gnn::GraphData &g, std::vector<std::pair<gnn::NodeIdType, gnn::NodeIdType>> node_list) {
              std::shared_ptr<Tensor> out;
-             THROW_IF_ERROR(g.GetAllNeighbors(node_list, neighbor_type, &out));
+             THROW_IF_ERROR(g.GetEdgesFromNodes(node_list, &out));
+             return out;
+           })
+      .def("get_all_neighbors",
+           [](gnn::GraphData &g, std::vector<gnn::NodeIdType> node_list, gnn::NodeType neighbor_type,
+              OutputFormat format) {
+             std::shared_ptr<Tensor> out;
+             THROW_IF_ERROR(g.GetAllNeighbors(node_list, neighbor_type, format, &out));
              return out;
            })
       .def("get_sampled_neighbors",
@@ -121,6 +127,14 @@ PYBIND_REGISTER(SamplingStrategy, 0, ([](const py::module *m) {
                   (void)py::enum_<SamplingStrategy>(*m, "SamplingStrategy", py::arithmetic())
                     .value("DE_SAMPLING_RANDOM", SamplingStrategy::kRandom)
                     .value("DE_SAMPLING_EDGE_WEIGHT", SamplingStrategy::kEdgeWeight)
+                    .export_values();
+                }));
+
+PYBIND_REGISTER(OutputFormat, 0, ([](const py::module *m) {
+                  (void)py::enum_<OutputFormat>(*m, "OutputFormat", py::arithmetic())
+                    .value("DE_FORMAT_NORMAL", OutputFormat::kNormal)
+                    .value("DE_FORMAT_COO", OutputFormat::kCoo)
+                    .value("DE_FORMAT_CSR", OutputFormat::kCsr)
                     .export_values();
                 }));
 

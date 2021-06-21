@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,6 +14,8 @@
 # ============================================================================
 """Providing akg compile with json"""
 import sys
+
+
 def run_compiler(op_json):
     """
     Run AKG compiler to compile op with subprocess, if this process of
@@ -25,11 +27,14 @@ def run_compiler(op_json):
     Returns:
         None
     """
+    from get_file_path import get_akg_path
+    sys.path.insert(0, get_akg_path())
     p = __import__("akg", globals(), locals(), ['ms'], 0)
     func = getattr(p.ms, "compilewithjson")
     res = func(op_json)
     if not res:
         raise ValueError("Compile error")
+
 
 if __name__ == "__main__":
     run_compiler(sys.argv[1])

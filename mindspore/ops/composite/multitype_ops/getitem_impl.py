@@ -39,6 +39,7 @@ class _TupleSlice(base.TupleSlice_):
     """
 
     def __init__(self, name):
+        """Initialize _TupleSlice."""
         base.TupleSlice_.__init__(self, name)
 
     def __call__(self, *args):
@@ -61,6 +62,7 @@ class _TupleGetItemTensor(base.TupleGetItemTensor_):
     """
 
     def __init__(self, name):
+        """Initialize _TupleGetItemTensor."""
         base.TupleGetItemTensor_.__init__(self, name)
 
     def __call__(self, *args):
@@ -113,6 +115,7 @@ def _tuple_getitem_by_tensor(data, tensor_index):
     Outputs:
         Type, is the same as the element type of data.
     """
+    tensor_index = F.select(tensor_index >= 0, tensor_index, tensor_index + len(data))
     return _tuple_get_item_tensor(data, tensor_index)
 
 
@@ -162,7 +165,7 @@ def _tensor_getitem_by_number(data, number_index):
 
 
 @getitem.register("Tensor", "None")
-def _tensor_getitem_by_none(data, none_index):
+def _tensor_getitem_by_none(data, _):
     """
     For none indexing , expand data with one dim.
 
@@ -173,7 +176,7 @@ def _tensor_getitem_by_none(data, none_index):
     Outputs:
         Tensor, element type is as same as the element type of data.
     """
-    return compile_utils.tensor_index_by_tuple(data, (none_index,))
+    return F.expand_dims(data, 0)
 
 
 @getitem.register("Tensor", "Slice")
@@ -188,7 +191,7 @@ def _tensor_getitem_by_slice(data, slice_index):
     Outputs:
         Tensor, element type is the same as the element type of data.
     """
-    return compile_utils.tensor_index_by_tuple(data, (slice_index,))
+    return compile_utils.tensor_index_by_slice(data, slice_index)
 
 
 @getitem.register("Tensor", "Tensor")
@@ -203,11 +206,11 @@ def _tensor_getitem_by_tensor(data, tensor_index):
     Outputs:
         Tensor, element type is the same as the element type of data.
     """
-    return compile_utils.tensor_index_by_tuple(data, (tensor_index,))
+    return compile_utils.tensor_index_by_tensor(data, tensor_index)
 
 
 @getitem.register("Tensor", "Ellipsis")
-def _tensor_getitem_by_ellipsis(data, ellipsis_index):
+def _tensor_getitem_by_ellipsis(data, _):
     """
     Getting item of tensor by Ellipsis.
 
@@ -218,7 +221,7 @@ def _tensor_getitem_by_ellipsis(data, ellipsis_index):
     Outputs:
         Tensor, same as data.
     """
-    return compile_utils.tensor_index_by_tuple(data, (ellipsis_index,))
+    return data
 
 
 @getitem.register("Tensor", "List")

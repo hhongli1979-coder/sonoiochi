@@ -16,6 +16,7 @@
 package com.mindspore.himindspore.ui.college;
 
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.preference.PreferenceManager;
@@ -30,6 +31,7 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.alibaba.android.arouter.launcher.ARouter;
 import com.mindspore.common.config.MSLinkUtils;
 import com.mindspore.common.sp.Preferences;
 import com.mindspore.common.utils.Utils;
@@ -37,6 +39,7 @@ import com.mindspore.customview.dialog.NoticeDialog;
 import com.mindspore.himindspore.R;
 import com.mindspore.himindspore.ui.college.adapter.CollegeItemAdapter;
 import com.mindspore.himindspore.ui.college.bean.CollegeItemBean;
+import com.mindspore.himindspore.ui.webview.WebViewUtilsActivity;
 
 import java.util.Arrays;
 import java.util.List;
@@ -140,19 +143,19 @@ public class CollegeFragment extends Fragment implements CollegeItemAdapter.Coll
                 prefs.edit().putBoolean(Preferences.KEY_COLLEGE_CLOUD, true).apply();
                 collegeDataList.get(1).setHasChecked(prefs.getBoolean(Preferences.KEY_COLLEGE_CLOUD, false));
                 collegeItemAdapter.notifyData();
-                Utils.openBrowser(getActivity(), MSLinkUtils.COLLEGE_MAIN_CLOUD);
+                startActivity(new Intent(getActivity(), WebViewUtilsActivity.class).putExtra("WebView", MSLinkUtils.COLLEGE_MAIN_CLOUD));
                 break;
             case 3:
                 prefs.edit().putBoolean(Preferences.KEY_COLLEGE_FAQ, true).apply();
                 collegeDataList.get(3).setHasChecked(prefs.getBoolean(Preferences.KEY_COLLEGE_FAQ, false));
                 collegeItemAdapter.notifyData();
-                Utils.openBrowser(getActivity(), MSLinkUtils.COLLEGE_MAIN_FAQ);
+                startActivity(new Intent(getActivity(), WebViewUtilsActivity.class).putExtra("WebView", MSLinkUtils.COLLEGE_MAIN_FAQ));
                 break;
             case 4:
                 prefs.edit().putBoolean(Preferences.KEY_COLLEGE_ASK, true).apply();
                 collegeDataList.get(4).setHasChecked(prefs.getBoolean(Preferences.KEY_COLLEGE_ASK, false));
                 collegeItemAdapter.notifyData();
-                Utils.openBrowser(getActivity(), MSLinkUtils.COLLEGE_MAIN_ASK);
+                startActivity(new Intent(getActivity(), WebViewUtilsActivity.class).putExtra("WebView", MSLinkUtils.COLLEGE_MAIN_ASK));
                 break;
         }
     }
@@ -167,6 +170,14 @@ public class CollegeFragment extends Fragment implements CollegeItemAdapter.Coll
         prefs.edit().putBoolean(Preferences.KEY_COLLEGE_QUICK, isHasCheckedTrain && isHasCheckedExecute && isHasCheckedApp && isHasCheckedVideo).apply();
         collegeDataList.get(2).setHasChecked(prefs.getBoolean(Preferences.KEY_COLLEGE_QUICK, false));
         collegeItemAdapter.notifyData();
-        Utils.openBrowser(getActivity(), MSLinkUtils.COLLEGE_QUICK_WEB_ARRAY[position]);
+        if (position == 0) {
+            startActivity(new Intent(getActivity(), WebViewUtilsActivity.class).putExtra("WebView", MSLinkUtils.COLLEGE_QUICK_TRAIN));
+        } else if (position == 1) {
+            startActivity(new Intent(getActivity(), WebViewUtilsActivity.class).putExtra("WebView", MSLinkUtils.COLLEGE_QUICK_EXECUTE));
+        } else if (position == 2) {
+            startActivity(new Intent(getActivity(), WebViewUtilsActivity.class).putExtra("WebView", MSLinkUtils.COLLEGE_QUICK_APP));
+        } else if (position == 3) {
+            startActivity(new Intent(getActivity(), WebViewUtilsActivity.class).putExtra("WebView", MSLinkUtils.COLLEGE_QUICK_VIDEO));
+        }
     }
 }

@@ -5,21 +5,22 @@ include(GNUInstallDirs)
 # set package information
 set(CPACK_PACKAGE_NAME ${PROJECT_NAME})
 set(CPACK_GENERATOR "External")
+set(CPACK_CMAKE_GENERATOR "Ninja")
 set(CPACK_EXTERNAL_PACKAGE_SCRIPT ${CMAKE_SOURCE_DIR}/cmake/package_script.cmake)
 set(CPACK_EXTERNAL_ENABLE_STAGING true)
 set(CPACK_TEMPORARY_PACKAGE_FILE_NAME ${CMAKE_SOURCE_DIR}/build/package/mindspore)
 set(CPACK_TEMPORARY_INSTALL_DIRECTORY ${CMAKE_SOURCE_DIR}/build/package/mindspore)
 if(ENABLE_GE)
     set(CPACK_MS_BACKEND "ge")
-    set(CPACK_MS_TARGET "ascend-cpu")
+    set(CPACK_MS_TARGET "ascend or cpu")
     set(CPACK_MS_PACKAGE_NAME "mindspore")
 elseif(ENABLE_GPU)
     set(CPACK_MS_BACKEND "ms")
-    set(CPACK_MS_TARGET "gpu-cpu")
+    set(CPACK_MS_TARGET "gpu or cpu")
     set(CPACK_MS_PACKAGE_NAME "mindspore-gpu")
 elseif(ENABLE_D)
     set(CPACK_MS_BACKEND "ms")
-    set(CPACK_MS_TARGET "ascend-cpu")
+    set(CPACK_MS_TARGET "ascend or cpu")
     set(CPACK_MS_PACKAGE_NAME "mindspore-ascend")
 elseif(ENABLE_CPU)
     set(CPACK_MS_BACKEND "ms")
@@ -27,11 +28,11 @@ elseif(ENABLE_CPU)
     set(CPACK_MS_PACKAGE_NAME "mindspore")
 elseif(ENABLE_ACL)
     set(CPACK_MS_BACKEND "debug")
-    set(CPACK_MS_TARGET "ascend-gpu-cpu")
+    set(CPACK_MS_TARGET "ascend or gpu or cpu")
     set(CPACK_MS_PACKAGE_NAME "mindspore-ascend")
 else()
     set(CPACK_MS_BACKEND "debug")
-    set(CPACK_MS_TARGET "ascend-gpu-cpu")
+    set(CPACK_MS_TARGET "ascend or gpu or cpu")
     set(CPACK_MS_PACKAGE_NAME "mindspore")
 endif()
 include(CPack)
@@ -51,7 +52,6 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     set(jpeg_turbo_LIBPATH ${jpeg_turbo_LIBPATH}/../bin/)
     set(sqlite_LIBPATH ${sqlite_LIBPATH}/../bin/)
     set(tinyxml2_LIBPATH ${tinyxml2_LIBPATH}/../bin/)
-    set(sentencepiece_LIBPATH ${sentencepiece_LIBPATH}/../bin/)
 else()
     set(INSTALL_LIB_DIR "lib")
 endif()
@@ -62,6 +62,16 @@ install(
     DESTINATION ${INSTALL_BASE_DIR}
     COMPONENT mindspore
 )
+
+if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+    message("offline debugger does not support windows system temporarily")
+else()
+    install(
+        TARGETS _mindspore_offline_debug
+        DESTINATION ${INSTALL_BASE_DIR}
+        COMPONENT mindspore
+    )
+endif()
 
 install(
     TARGETS mindspore_shared_lib
@@ -76,7 +86,7 @@ install(
 )
 
 if(USE_GLOG)
-    file(GLOB_RECURSE GLOG_LIB_LIST ${glog_LIBPATH}/libglog*)
+    file(GLOB_RECURSE GLOG_LIB_LIST ${glog_LIBPATH}/libmindspore_glog*)
     install(
         FILES ${GLOG_LIB_LIST}
         DESTINATION ${INSTALL_LIB_DIR}
@@ -125,14 +135,6 @@ if(ENABLE_MINDDATA)
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
     )
-    file(GLOB_RECURSE SENTENCEPIECE_LIB_LIST
-        ${sentencepiece_LIBPATH}/libsentencepiece*
-    )
-    install(
-    FILES ${SENTENCEPIECE_LIB_LIST}
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore
-    )
     if(CMAKE_SYSTEM_NAME MATCHES "Windows")
         message("icu4c does not support windows system temporarily")
     else()
@@ -159,6 +161,11 @@ if(ENABLE_CPU)
     endif()
     install(
         FILES ${DNNL_LIB_LIST}
+        DESTINATION ${INSTALL_LIB_DIR}
+        COMPONENT mindspore
+    )
+    install(
+        TARGETS nnacl
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
     )
@@ -196,7 +203,7 @@ if(ENABLE_GPU)
     )
 endif()
 
-if(ENABLE_CPU AND (ENABLE_D OR ENABLE_GPU))
+if(ENABLE_CPU AND NOT WIN32)
     install(
         TARGETS ps_cache
         DESTINATION ${INSTALL_LIB_DIR}
@@ -220,25 +227,17 @@ if(NOT ENABLE_GE)
         endif()
         set(ASCEND_DRIVER_PATH ${ASCEND_PATH}/driver/lib64/common)
 
-        install(
-            FILES ${CMAKE_SOURCE_DIR}/build/graphengine/c_sec/lib/libc_sec.so
-            DESTINATION ${INSTALL_LIB_DIR}
-            COMPONENT mindspore
-        )
-
         if(ENABLE_D)
             install(
                 TARGETS ms_profile
                 DESTINATION ${INSTALL_LIB_DIR}
                 COMPONENT mindspore
             )
+
             install(
-                FILES
-                    ${CMAKE_BINARY_DIR}/graphengine/metadef/graph/libgraph.so
-                    ${CMAKE_BINARY_DIR}/graphengine/ge/common/libge_common.so
-                    ${CMAKE_BINARY_DIR}/graphengine/ge/ge_runtime/libge_runtime.so
-                DESTINATION ${INSTALL_LIB_DIR}
-                COMPONENT mindspore
+              TARGETS hccl_plugin
+              DESTINATION ${INSTALL_LIB_DIR}
+              COMPONENT mindspore
             )
         endif()
     elseif(ENABLE_TESTCASES)
@@ -251,6 +250,19 @@ if(NOT ENABLE_GE)
             COMPONENT mindspore
         )
     endif()
+endif()
+
+if(MS_BUILD_GRPC)
+    install(FILES ${grpc_LIBPATH}/libmindspore_grpc++.so.1.27.3
+      DESTINATION ${INSTALL_LIB_DIR} RENAME libmindspore_grpc++.so.1 COMPONENT mindspore)
+    install(FILES ${grpc_LIBPATH}/libmindspore_grpc.so.9.0.0
+      DESTINATION ${INSTALL_LIB_DIR} RENAME libmindspore_grpc.so.9 COMPONENT mindspore)
+    install(FILES ${grpc_LIBPATH}/libmindspore_gpr.so.9.0.0
+      DESTINATION ${INSTALL_LIB_DIR} RENAME libmindspore_gpr.so.9 COMPONENT mindspore)
+    install(FILES ${grpc_LIBPATH}/libmindspore_upb.so.9.0.0
+      DESTINATION ${INSTALL_LIB_DIR} RENAME libmindspore_upb.so.9 COMPONENT mindspore)
+    install(FILES ${grpc_LIBPATH}/libmindspore_address_sorting.so.9.0.0
+      DESTINATION ${INSTALL_LIB_DIR} RENAME libmindspore_address_sorting.so.9 COMPONENT mindspore)
 endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
@@ -291,16 +303,21 @@ install(
         ${CMAKE_SOURCE_DIR}/mindspore/profiler
         ${CMAKE_SOURCE_DIR}/mindspore/explainer
         ${CMAKE_SOURCE_DIR}/mindspore/compression
+        ${CMAKE_SOURCE_DIR}/mindspore/run_check
     DESTINATION ${INSTALL_PY_DIR}
     COMPONENT mindspore
 )
 
 if((ENABLE_D OR ENABLE_GPU) AND ENABLE_AKG)
     set (AKG_PATH ${CMAKE_SOURCE_DIR}/build/mindspore/akg)
+    file(REMOVE_RECURSE ${AKG_PATH}/_akg)
+    file(MAKE_DIRECTORY ${AKG_PATH}/_akg)
+    file(TOUCH ${AKG_PATH}/_akg/__init__.py)
+    install(DIRECTORY "${AKG_PATH}/akg" DESTINATION "${AKG_PATH}/_akg")
     install(
         DIRECTORY
-            ${AKG_PATH}/akg
-        DESTINATION ${INSTALL_PY_DIR}/..
+            ${AKG_PATH}/_akg
+        DESTINATION ${INSTALL_PY_DIR}/
         COMPONENT mindspore
     )
 endif()
@@ -313,6 +330,18 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/mindspore/dataset)
     )
 endif()
 
+if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+    message("offline debugger does not support windows system temporarily")
+else()
+    if(EXISTS ${CMAKE_SOURCE_DIR}/mindspore/offline_debug)
+        install(
+            DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/offline_debug
+            DESTINATION ${INSTALL_PY_DIR}
+            COMPONENT mindspore
+        )
+    endif()
+endif()
+
 ## Public header files
 install(
     DIRECTORY ${CMAKE_SOURCE_DIR}/include
@@ -322,13 +351,15 @@ install(
 
 ## Public header files for minddata
 install(
-    FILES ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/constants.h
-          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/transforms.h
-          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/vision.h
-          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/vision_lite.h
-          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/vision_ascend.h
-          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/execute.h
-    DESTINATION ${INSTALL_BASE_DIR}/include/minddata/dataset/include
+    FILES ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/config.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/constants.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/execute.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/text.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/transforms.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/vision.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/vision_lite.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/vision_ascend.h
+    DESTINATION ${INSTALL_BASE_DIR}/include/dataset
     COMPONENT mindspore
 )
 

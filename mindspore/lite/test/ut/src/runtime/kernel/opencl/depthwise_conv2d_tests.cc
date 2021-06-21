@@ -21,6 +21,7 @@ namespace mindspore::lite::opencl::test {
 class TestOpenCL_DepthwiseConv2d : public CommonTest {};
 
 namespace {
+// Check and optimize
 // PrimitiveType_DepthwiseConv2D: src/ops/populate/depthwise_conv2d_populate.cc
 OpParameter *CreateParameter(int kernel_h, int kernel_w, int stride_h, int stride_w, int pad_u, int pad_d, int pad_l,
                              int pad_r, int dilation_h, int dilation_w, ActType act_type, int input_channel) {
@@ -34,6 +35,8 @@ OpParameter *CreateParameter(int kernel_h, int kernel_w, int stride_h, int strid
   param->pad_l_ = pad_l;
   param->pad_r_ = pad_r;
   param->input_channel_ = input_channel;
+  param->output_channel_ = input_channel;
+  param->group_ = input_channel;
   param->dilation_h_ = dilation_h;
   param->dilation_w_ = dilation_w;
   param->act_type_ = act_type;

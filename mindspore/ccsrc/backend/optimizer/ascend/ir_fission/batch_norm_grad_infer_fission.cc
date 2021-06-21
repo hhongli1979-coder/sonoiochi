@@ -45,7 +45,8 @@ bool CheckOutputsIndex(const FuncGraphPtr &func_graph, const AnfNodePtr &node) {
     auto value_node = index_node->cast<ValueNodePtr>();
     MS_EXCEPTION_IF_NULL(value_node);
     auto index = GetValue<int64_t>(value_node->value());
-    if (index == kBatchNormGradInferOutputNum || index == kBatchNormGradInferOutputNum + 1) {
+    auto output_num = SizeToLong(kBatchNormGradInferOutputNum);
+    if (index == output_num || index == output_num + 1) {
       MS_LOG(DEBUG) << "The output " << index << " of node " << node->DebugString() << " is not null, no need change";
       return false;
     }
@@ -133,8 +134,8 @@ AnfNodePtr BatchNormGradInferFission::CreateBNTrainingUpdateGrad(const FuncGraph
     MS_LOG(EXCEPTION) << "The abstract tuple of node " << bn_grad->DebugString() << "should not be less than 3"
                       << trace::DumpSourceLines(bn_grad);
   }
-  std::vector<AbstractBasePtr> abstract_list{bn_grad_abstract_tuple->elements()[1],
-                                             bn_grad_abstract_tuple->elements()[2]};
+  std::vector<AbstractBasePtr> abstract_list{bn_grad_abstract_tuple->elements()[kIndex1],
+                                             bn_grad_abstract_tuple->elements()[kIndex2]};
   auto abstract_tuple = std::make_shared<abstract::AbstractTuple>(abstract_list);
   bn_training_update_grad->set_abstract(abstract_tuple);
   AnfAlgo::CopyNodeAttr(kAttrEpsilon, bn_grad, bn_training_update_grad);

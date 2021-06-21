@@ -44,7 +44,7 @@ std::vector<std::string> AkgKernelBuilder::GetNotCachedKernelJsons(const std::ve
     auto kernel_name = json_generator.kernel_name();
     MS_LOG(DEBUG) << "Akg start compile op: " << kernel_name;
 
-    auto cached_kernel_pack = AkgSearchCache(kernel_name, GetProcessorStr(anf_node));
+    auto cached_kernel_pack = AkgSearchCache(kernel_name);
     if (cached_kernel_pack != nullptr) {
       MS_LOG(DEBUG) << "Use cached kernel, kernel_name[" << kernel_name << "], fullname_with_scope["
                     << anf_node->fullname_with_scope() << "].";
@@ -67,7 +67,7 @@ std::vector<std::string> AkgKernelBuilder::GetNotCachedKernelJsons(const std::ve
 bool AkgKernelBuilder::InsertToCache(const std::vector<JsonNodePair> &build_args) {
   for (const auto &[json_generator, anf_node] : build_args) {
     auto kernel_name = json_generator.kernel_name();
-    auto new_kernel_pack = AkgInsertCache(kernel_name, GetProcessorStr(anf_node));
+    auto new_kernel_pack = AkgInsertCache(kernel_name);
     if (new_kernel_pack == nullptr) {
       MS_LOG(ERROR) << "Insert to cache failed, kernel_name[" << kernel_name << "], fullname_with_scope["
                     << anf_node->fullname_with_scope() << "].";
@@ -82,7 +82,7 @@ bool AkgKernelBuilder::InsertToCache(const std::vector<JsonNodePair> &build_args
 bool AkgKernelBuilder::HandleRepeatNodes() {
   for (const auto &[json_generator, anf_node] : repeat_nodes_) {
     auto kernel_name = json_generator.kernel_name();
-    auto cached_kernel_pack = AkgSearchCache(kernel_name, GetProcessorStr(anf_node));
+    auto cached_kernel_pack = AkgSearchCache(kernel_name);
     if (cached_kernel_pack == nullptr) {
       MS_LOG(ERROR) << "Use cached kernel failed, kernel_name[" << kernel_name << "], fullname_with_scope["
                     << anf_node->fullname_with_scope() << "].";
@@ -102,7 +102,8 @@ bool AkgKernelBuilder::AkgOpParallelBuild(const std::vector<JsonNodePair> &build
     return true;
   }
 
-  kernel::KernelBuildClient *client = GetClient();
+  auto client = GetClient();
+  MS_EXCEPTION_IF_NULL(client);
   if (!client->AkgStart(PROCESS_NUM, TIME_OUT)) {
     MS_LOG(ERROR) << "Akg start failed.";
     return false;
@@ -162,10 +163,20 @@ bool AkgKernelBuilder::AkgKernelParallelBuild(const std::vector<AnfNodePtr> &anf
     MS_LOG(DEBUG) << "There is no kernel needed to be compiled.";
     return true;
   }
+
+  struct timeval start_time, end_time;
+  (void)gettimeofday(&start_time, nullptr);
+
   bool res = AkgOpParallelBuild(json_and_node);
   if (!res) {
-    MS_LOG(ERROR) << "Akg-Op Parallel Building fail.";
+    MS_LOG(ERROR) << "Akg build kernel failed.";
   }
+
+  (void)gettimeofday(&end_time, nullptr);
+  const uint64_t kUSecondInSecond = 1000000;
+  uint64_t cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
+  cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
+  MS_LOG(INFO) << "Akg kernel build time: " << cost << " us.";
   return true;
 }
 }  // namespace kernel

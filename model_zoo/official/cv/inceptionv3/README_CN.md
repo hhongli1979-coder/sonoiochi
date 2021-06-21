@@ -70,12 +70,104 @@ InceptionV3的总体网络架构如下：
 # 环境要求
 
 - 硬件（Ascend）
-- 使用Ascend来搭建硬件环境。如需试用Ascend处理器，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei.com，审核通过即可获得资源。
+- 使用Ascend来搭建硬件环境。
 - 框架
 - [MindSpore](https://www.mindspore.cn/install/en)
 - 如需查看详情，请参见如下资源：
 - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
 - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+
+- 在 ModelArts 进行训练 (如果你想在modelarts上运行，可以参考以下文档 [modelarts](https://support.huaweicloud.com/modelarts/))
+
+    ```bash
+    # 在 ModelArts 上使用8卡训练
+    # (1) 执行a或者b
+    #       a. 在 default_config.yaml 文件中设置 "enable_modelarts=True"
+    #          在 default_config.yaml 文件中设置 "distribute=True"
+    #          在 default_config.yaml 文件中设置 "need_modelarts_dataset_unzip=True"
+    #          在 default_config.yaml 文件中设置 "modelarts_dataset_unzip_name='imagenet_original'"
+    #          在 default_config.yaml 文件中设置 "lr_init=0.00004"
+    #          在 default_config.yaml 文件中设置 "dataset_path='/cache/data'"
+    #          在 default_config.yaml 文件中设置 "epoch_size=250"
+    #          (可选)在 default_config.yaml 文件中设置 "checkpoint_url='s3://dir_to_your_pretrained/'"
+    #          在 default_config.yaml 文件中设置 其他参数
+    #       b. 在网页上设置 "enable_modelarts=True"
+    #          在网页上设置 "need_modelarts_dataset_unzip=True"
+    #          在网页上设置 "modelarts_dataset_unzip_name='imagenet_original'"
+    #          在网页上设置 "distribute=True"
+    #          在网页上设置 "lr_init=0.00004"
+    #          在网页上设置 "dataset_path=/cache/data"
+    #          在网页上设置 "epoch_size=250"
+    #          (可选)在网页上设置 "checkpoint_url='s3://dir_to_your_pretrained/'"
+    #          在网页上设置 其他参数
+    # (2) 准备模型代码
+    # (3) 如果选择微调您的模型，请上传你的预训练模型到 S3 桶上
+    # (4) 执行a或者b (推荐选择 a)
+    #       a. 第一, 将该数据集压缩为一个 ".zip" 文件。
+    #          第二, 上传你的压缩数据集到 S3 桶上 (你也可以上传未压缩的数据集，但那可能会很慢。)
+    #       b. 上传原始 coco 数据集到 S3 桶上。
+    #           (数据集转换发生在训练过程中，需要花费较多的时间。每次训练的时候都会重新进行转换。)
+    # (5) 在网页上设置你的代码路径为 "/path/inceptionv3"
+    # (6) 在网页上设置启动文件为 "train.py"
+    # (7) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+    # (8) 创建训练作业
+    #
+    # 在 ModelArts 上使用单卡训练
+    # (1) 执行a或者b
+    #       a. 在 default_config.yaml 文件中设置 "enable_modelarts=True"
+    #          在 default_config.yaml 文件中设置 "need_modelarts_dataset_unzip=True"
+    #          在 default_config.yaml 文件中设置 "modelarts_dataset_unzip_name='imagenet_original'"
+    #          在 default_config.yaml 文件中设置 "dataset_path='/cache/data'"
+    #          在 default_config.yaml 文件中设置 "epoch_size=250"
+    #          (可选)在 default_config.yaml 文件中设置 "checkpoint_url='s3://dir_to_your_pretrained/'"
+    #          在 default_config.yaml 文件中设置 其他参数
+    #       b. 在网页上设置 "enable_modelarts=True"
+    #          在网页上设置 "need_modelarts_dataset_unzip=True"
+    #          在网页上设置 "modelarts_dataset_unzip_name='imagenet_original'"
+    #          在网页上设置 "dataset_path='/cache/data'"
+    #          在网页上设置 "epoch_size=250"
+    #          (可选)在网页上设置 "checkpoint_url='s3://dir_to_your_pretrained/'"
+    #          在网页上设置 其他参数
+    # (2) 准备模型代码
+    # (3) 如果选择微调您的模型，上传你的预训练模型到 S3 桶上
+    # (4) 执行a或者b (推荐选择 a)
+    #       a. 第一, 将该数据集压缩为一个 ".zip" 文件。
+    #          第二, 上传你的压缩数据集到 S3 桶上 (你也可以上传未压缩的数据集，但那可能会很慢。)
+    #       b. 上传原始 coco 数据集到 S3 桶上。
+    #           (数据集转换发生在训练过程中，需要花费较多的时间。每次训练的时候都会重新进行转换。)
+    # (5) 在网页上设置你的代码路径为 "/path/inceptionv3"
+    # (6) 在网页上设置启动文件为 "train.py"
+    # (7) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+    # (8) 创建训练作业
+    #
+    # 在 ModelArts 上使用单卡验证
+    # (1) 执行a或者b
+    #       a. 在 default_config.yaml 文件中设置 "enable_modelarts=True"
+    #          在 default_config.yaml 文件中设置 "need_modelarts_dataset_unzip=True"
+    #          在 default_config.yaml 文件中设置 "modelarts_dataset_unzip_name='imagenet_original'"
+    #          在 default_config.yaml 文件中设置 "checkpoint_url='s3://dir_to_your_trained_model/'"
+    #          在 default_config.yaml 文件中设置 "checkpoint='./inceptionv3/inceptionv3-rank3_1-247_1251.ckpt'"
+    #          在 default_config.yaml 文件中设置 "dataset_path='/cache/data'"
+    #          在 default_config.yaml 文件中设置 其他参数
+    #       b. 在网页上设置 "enable_modelarts=True"
+    #          在网页上设置 "need_modelarts_dataset_unzip=True"
+    #          在网页上设置 "modelarts_dataset_unzip_name='imagenet_original'"
+    #          在网页上设置 "checkpoint_url='s3://dir_to_your_trained_model/'"
+    #          在网页上设置 "checkpoint='./inceptionv3/inceptionv3-rank3_1-247_1251.ckpt'"
+    #          在网页上设置 "dataset_path='/cache/data'"
+    #          在网页上设置 其他参数
+    # (2) 准备模型代码
+    # (3) 上传你训练好的模型到 S3 桶上
+    # (4) 执行a或者b (推荐选择 a)
+    #       a. 第一, 将该数据集压缩为一个 ".zip" 文件。
+    #          第二, 上传你的压缩数据集到 S3 桶上 (你也可以上传未压缩的数据集，但那可能会很慢。)
+    #       b. 上传原始 coco 数据集到 S3 桶上。
+    #           (数据集转换发生在训练过程中，需要花费较多的时间。每次训练的时候都会重新进行转换。)
+    # (5) 在网页上设置你的代码路径为 "/path/inceptionv3"
+    # (6) 在网页上设置启动文件为 "train.py"
+    # (7) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+    # (8) 创建训练作业
+    ```
 
 # 脚本说明
 
@@ -85,25 +177,34 @@ InceptionV3的总体网络架构如下：
 .
 └─Inception-v3
   ├─README.md
+  ├─ascend310_infer                           # 实现310推理源代码
   ├─scripts
     ├─run_standalone_train_cpu.sh             # 启动CPU训练
     ├─run_standalone_train_gpu.sh             # 启动GPU单机训练（单卡）
     ├─run_distribute_train_gpu.sh             # 启动GPU分布式训练（8卡）
     ├─run_standalone_train.sh                 # 启动Ascend单机训练（单卡）
     ├─run_distribute_train.sh                 # 启动Ascend分布式训练（8卡）
+    ├─run_infer_310.sh                        # Ascend推理shell脚本
     ├─run_eval_cpu.sh                         # 启动CPU评估
     ├─run_eval_gpu.sh                         # 启动GPU评估
     └─run_eval.sh                             # 启动Ascend评估
   ├─src
-    ├─config.py                       # 参数配置
     ├─dataset.py                      # 数据预处理
     ├─inception_v3.py                 # 网络定义
     ├─loss.py                         # 自定义交叉熵损失函数
     ├─lr_generator.py                 # 学习率生成器
+    └─model_utils
+      ├─config.py                     # 获取.yaml配置参数
+      ├─device_adapter.py             # 获取云上id
+      ├─local_adapter.py              # 获取本地id
+      └─moxing_adapter.py             # 云上数据准备
+  ├─default_config.yaml               # 训练配置参数(ascend)
+  ├─default_config_cpu.yaml           # 训练配置参数(cpu)
+  ├─default_config_gpu.yaml           # 训练配置参数(gpu)
   ├─eval.py                           # 评估网络
-  ├─export.py                         # 转换检查点
+  ├─export.py                         # 导出 AIR,MINDIR模型的脚本
+  ├─postprogress.py                   # 310推理后处理脚本
   └─train.py                          # 训练网络
-
 ```
 
 ## 脚本参数
@@ -163,8 +264,8 @@ train.py和config.py中主要参数如下：
 ``` launch
 # 训练示例
   python:
-      Ascend: python train.py --dataset_path /dataset/train --platform Ascend
-      CPU: python train.py --dataset_path DATA_PATH --platform CPU
+      Ascend: python train.py --config_path default_config.yaml --dataset_path /dataset/train --platform Ascend
+      CPU: python train.py --config_path CONFIG_FILE --dataset_path DATA_PATH --platform CPU
 
   shell:
       Ascend:
@@ -225,8 +326,8 @@ epoch time: 6358482.104 ms, per step time: 16303.800 ms
 ``` launch
 # 评估示例
   python:
-      Ascend: python eval.py --dataset_path DATA_DIR --checkpoint PATH_CHECKPOINT --platform Ascend
-      CPU: python eval.py --dataset_path DATA_PATH --checkpoint PATH_CHECKPOINT --platform CPU
+      Ascend: python eval.py --config_path CONFIG_FILE --dataset_path DATA_DIR --checkpoint PATH_CHECKPOINT --platform Ascend
+      CPU: python eval.py --config_path CONFIG_FILE --dataset_path DATA_PATH --checkpoint PATH_CHECKPOINT --platform CPU
 
   shell:
       Ascend: sh scripts/run_eval.sh DEVICE_ID DATA_DIR PATH_CHECKPOINT
@@ -243,45 +344,74 @@ epoch time: 6358482.104 ms, per step time: 16303.800 ms
 metric:{'Loss':1.778, 'Top1-Acc':0.788, 'Top5-Acc':0.942}
 ```
 
+## 模型导出
+
+```shell
+python export.py --config_path [CONFIG_FILE] --ckpt_file [CKPT_PATH] --device_target [DEVICE_TARGET] --file_format[EXPORT_FORMAT]
+```
+
+`EXPORT_FORMAT` 可选 ["AIR", "MINDIR"]
+
+## 推理过程
+
+### 使用方法
+
+在推理之前需要在昇腾910环境上完成模型的导出。
+
+```shell
+# Ascend310 inference
+sh run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANN_FILE] [DEVICE_ID]
+```
+
+-注意：310推理使用ImageNet数据集. 图片的标签是将所在文件夹排序后获得的从0开始的编号
+
+### 结果
+
+推理的结果保存在当前目录下，在acc.log日志文件中可以找到类似以下的结果。
+
+```python
+accuracy:78.742
+```
+
 # 模型描述
 
 ## 性能
 
 ### 训练性能
 
-| 参数                 | Ascend                                    |
-| -------------------------- | ---------------------------------------------- |
-| 模型版本              | InceptionV3                                    |
-| 资源                   | Ascend 910, CPU:2.60GHz，192核，内存：755G   |
-| 上传日期              | 2020-08-21                                     |
-| MindSpore版本          | 0.6.0-beta                                     |
-| 数据集                    | 120万张图像                                   |
-| Batch_size                 | 128                                            |
-| 训练参数        | src/config.py                                  |
-| 优化器                  | RMSProp                                        |
-| 损失函数              | Softmax交叉熵                            |
-| 输出                    | 概率                                    |
-| 损失                       | 1.98                                           |
-| 总时长（8卡）            | 11小时                                            |
-| 参数(M)                 | 103M                                           |
-| 微调检查点 | 313M                                           |
-| 训练速度 | 单卡：1050img/s;8卡：8000 img/s                                           |
-| 脚本                    | [inceptionv3脚本](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/inceptionv3) |
+| 参数                       | Ascend                                                  |
+| -------------------------- | ------------------------------------------------------- |
+| 模型版本                   | InceptionV3                                             |
+| 资源                       | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8|
+| 上传日期                   | 2020-08-21                                              |
+| MindSpore版本              | 0.6.0-beta                                              |
+| 数据集                     | 120万张图像                                             |
+| Batch_size                 | 128                                                     |
+| 训练参数                   | src/model_utils/default_config.yaml                     |
+| 优化器                     | RMSProp                                                 |
+| 损失函数                   | Softmax交叉熵                                           |
+| 输出                       | 概率                                                    |
+| 损失                       | 1.98                                                    |
+| 总时长（8卡）              | 11小时                                                  |
+| 参数(M)                    | 103M                                                    |
+| 微调检查点                 | 313M                                                    |
+| 训练速度                   | 单卡：1050img/s;8卡：8000 img/s                         |
+| 脚本                       | [inceptionv3脚本](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/inceptionv3) |
 
 #### 推理性能
 
-| 参数          | Ascend                 |
+| 参数             | Ascend                 |
 | ------------------- | --------------------------- |
-| 模型版本       | InceptionV3    |
-| 资源            | Ascend 910，CPU： 2.60GHz，192核；内存：755G                  |
-| 上传日期       | 2020-08-22                  |
+| 模型版本         | InceptionV3    |
+| 资源             |  Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8|
+| 上传日期         | 2020-08-22                  |
 | MindSpore 版本   | 0.6.0-beta                  |
-| 数据集             | 5万张图像                  |
-| Batch_size          | 128                         |
+| 数据集           | 5万张图像                  |
+| Batch_size       | 128                         |
 | 输出             | 概率                 |
-| 准确率            | ACC1[78.8%] ACC5[94.2%]     |
-| 总时长          | 2分钟                       |
-| 推理模型 | 92M (.onnx文件)            |
+| 准确率           | ACC1[78.8%] ACC5[94.2%]     |
+| 总时长           | 2分钟                       |
+| 推理模型         | 92M (.onnx文件)            |
 
 # 随机情况说明
 

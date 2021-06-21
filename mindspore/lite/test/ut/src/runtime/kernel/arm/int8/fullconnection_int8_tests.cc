@@ -17,8 +17,8 @@
 #include "src/common/log_adapter.h"
 #include "common/common_test.h"
 #include "mindspore/lite/src/runtime/kernel/arm/int8/fullconnection_int8.h"
-#include "mindspore/lite/nnacl/common_func.h"
-#include "mindspore/lite/nnacl/int8/quantize.h"
+#include "nnacl/common_func.h"
+#include "nnacl/int8/quantize.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
@@ -42,7 +42,7 @@ extern void QuantProcess(float *input, int len, float min, float max, float *sca
 extern lite::Tensor *MakeQuantTensor(int8_t *data, int len, std::vector<int> *shape, float scale, int zp);
 
 lite::Tensor *MakeIntTensor(int *data, int len, std::vector<int> *shape) {
-  auto tensor = new lite::Tensor(kNumberTypeInt32, *shape, schema::Format_NHWC, lite::Tensor::Category::CONST_TENSOR);
+  auto tensor = new lite::Tensor(kNumberTypeInt32, *shape, mindspore::NHWC, lite::Tensor::Category::CONST_TENSOR);
   tensor->MallocData();
   auto tensor_ptr = reinterpret_cast<int *>(tensor->MutableData());
   memcpy(tensor_ptr, data, len * sizeof(int));

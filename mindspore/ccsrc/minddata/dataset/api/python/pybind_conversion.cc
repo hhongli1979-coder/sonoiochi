@@ -160,7 +160,7 @@ std::vector<std::shared_ptr<DatasetNode>> toDatasetNode(std::shared_ptr<DatasetN
   return vector;
 }
 
-std::shared_ptr<SamplerObj> toSamplerObj(py::handle py_sampler, bool isMindDataset) {
+std::shared_ptr<SamplerObj> toSamplerObj(const py::handle py_sampler, bool isMindDataset) {
   if (py_sampler.is_none()) {
     return nullptr;
   }
@@ -248,10 +248,12 @@ Status ToJson(const py::handle &padded_sample, nlohmann::json *const padded_samp
 }
 
 Status toPadInfo(py::dict value, std::map<std::string, std::pair<TensorShape, std::shared_ptr<Tensor>>> *pad_info) {
+  constexpr size_t kExpectedTupleSize = 2;
   for (auto p : value) {
     if (!p.second.is_none()) {
       auto tp = py::reinterpret_borrow<py::tuple>(p.second);
-      CHECK_FAIL_RETURN_UNEXPECTED(tp.size() == 2, "tuple in pad_info must be (list,int) or (list,float)");
+      CHECK_FAIL_RETURN_UNEXPECTED(tp.size() == kExpectedTupleSize,
+                                   "tuple in pad_info must be (list,int) or (list,float)");
       TensorShape shape = tp[0].is_none() ? TensorShape::CreateUnknownRankShape() : TensorShape(tp[0]);
       std::shared_ptr<Tensor> pad_val = nullptr;
       if (py::isinstance<py::str>(tp[1])) {
@@ -264,7 +266,7 @@ Status toPadInfo(py::dict value, std::map<std::string, std::pair<TensorShape, st
         CHECK_FAIL_RETURN_UNEXPECTED(
           Tensor::CreateEmpty(TensorShape::CreateScalar(), DataType(DataType::DE_FLOAT32), &pad_val),
           "Cannot create pad_value Tensor");
-        pad_val->SetItemAt<float>({}, pad_val_float);
+        RETURN_IF_NOT_OK(pad_val->SetItemAt<float>({}, pad_val_float));
       }
       (void)pad_info->insert({toString(p.first), {shape, pad_val}});
     } else {  // tuple is None

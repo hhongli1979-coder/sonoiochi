@@ -23,11 +23,10 @@
 #include <vector>
 #include <memory>
 #include <string>
-#include "include/train_session.h"
 #include "include/train/train_loop.h"
 #include "include/train/accuracy_metrics.h"
 #include "include/ms_tensor.h"
-#include "include/datasets.h"
+#include "include/dataset/datasets.h"
 
 using mindspore::dataset::Dataset;
 using mindspore::lite::AccuracyMetrics;
@@ -47,7 +46,7 @@ class NetRunner {
   float GetLoss() const;
   mindspore::tensor::MSTensor *SearchOutputsForSize(size_t size) const;
 
-  mindspore::session::TrainSession *session_ = nullptr;
+  mindspore::session::LiteSession *session_ = nullptr;
   mindspore::session::TrainLoop *loop_ = nullptr;
 
   std::shared_ptr<Dataset> train_ds_;
@@ -58,7 +57,12 @@ class NetRunner {
   std::string data_dir_ = "";
   unsigned int epochs_ = 10;
   bool verbose_ = false;
+  bool enable_fp16_ = false;
+  int virtual_batch_ = -1;
   int save_checkpoint_ = 0;
+  int batch_size_ = 32;
+  int h_ = 32;
+  int w_ = 32;
 };
 
 #endif  // MINDSPORE_LITE_EXAMPLES_TRAIN_LENET_SRC_NET_RUNNER_H_

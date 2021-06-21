@@ -13,7 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "MDToDApi.h"  //NOLINT
+
+#include "MDToDApi.h"  // NOLINT
 
 #include <string>
 #include <fstream>
@@ -24,12 +25,12 @@
 #include <vector>
 #include <set>
 
-#include "album_op_android.h"  //NOLINT
-#include "minddata/dataset/include/execute.h"
-#include "minddata/dataset/include/type_id.h"
+#include "album_op_android.h"  // NOLINT
+#include "minddata/dataset/include/dataset/execute.h"
+#include "minddata/dataset/include/dataset/type_id.h"
 #include "minddata/dataset/util/path.h"
-#include "minddata/dataset/include/vision.h"
-#include "minddata/dataset/include/data_helper.h"
+#include "minddata/dataset/include/dataset/vision.h"
+#include "minddata/dataset/include/dataset/data_helper.h"
 #include "minddata/dataset/core/de_tensor.h"
 #include "include/api/types.h"
 #if defined(__ANDROID__) || defined(ANDROID)
@@ -75,11 +76,11 @@ class MDToDApi {
 std::vector<std::string> MDToDBuffToVector(MDToDBuff_t StrBuff) {
   std::vector<std::string> strVector;
   if (StrBuff.DataSize > 0) {
-    const char *p = reinterpret_cast<char *>(StrBuff.Buff);
+    const char *p = static_cast<char *>(StrBuff.Buff);
     do {
       strVector.push_back(std::string(p));
       p += strVector.back().size() + 1;
-    } while (p < reinterpret_cast<char *>(StrBuff.Buff) + StrBuff.DataSize);
+    } while (p < static_cast<char *>(StrBuff.Buff) + StrBuff.DataSize);
   }
   return strVector;
 }
@@ -93,11 +94,12 @@ int MDToDApi_pathTest(const char* path) {
   auto dir_it = Path::DirIterator::OpenDirectory(&f);
   MS_LOG(INFO) << dir_it.get();
   int i = 0;
+  const int path_len_limit = 5;
   while (dir_it->hasNext()) {
     Path v = dir_it->next();
     MS_LOG(INFO) << v.toString() << "\n";
     i++;
-    if (i > 5) break;
+    if (i > path_len_limit) break;
   }
   return 0;
 }
@@ -125,7 +127,7 @@ extern "C" MDToDApi *MDToDApi_createPipeLine(MDToDConf_t MDConf) {
       MS_LOG(INFO) << "Push back resize";
       mapOperations.push_back(resize_op);
     }
-    if (1 == MDConf.fixOrientation) {
+    if (MDConf.fixOrientation == 1) {
       std::shared_ptr<TensorOperation> rotate_op = mindspore::dataset::vision::Rotate();
       MS_LOG(INFO) << "Push back rotate";
       mapOperations.push_back(rotate_op);
@@ -181,7 +183,7 @@ void MDBuffToVector(const MDToDBuff_t &MDBuff, std::vector<T> *vec) {
 template <typename T>
 void GetValue(std::unordered_map<std::string, std::shared_ptr<Tensor>> row, std::string columnName, T *o) {
   auto column = row[columnName];
-  if (NULL != column) {
+  if (column != NULL) {
     MS_LOG(INFO) << "Tensor " << columnName << " shape: " << column->shape() << " type: " << column->type()
                  << " bytes: " << column->SizeInBytes();
     column->GetItemAt<T>(o, {});
@@ -199,7 +201,7 @@ void GetTensorToBuff(std::unordered_map<std::string, std::shared_ptr<Tensor>> ro
   resBuff->TensorSize[0] = resBuff->TensorSize[1] = resBuff->TensorSize[2] = resBuff->TensorSize[3] =
     0;  // Mark all dims do not exist in tensor
   int firstDim = (hasBatch) ? 1 : 0;
-  if (NULL != column) {
+  if (column != NULL) {
     MS_LOG(INFO) << "Tensor " << columnName << " shape: " << column->shape() << " type: " << column->type()
                  << " bytes: " << column->SizeInBytes() << "nof elements: " << column->shape()[firstDim];
     auto tesoreShape = column->shape().AsVector();
@@ -241,7 +243,7 @@ void GetTensorToBuff(std::unordered_map<std::string, std::shared_ptr<Tensor>> ro
       }
       MS_LOG(INFO) << columnName << " " << resBuff->DataSize
                    << " bytesCopyed to buff (MaxBuffSize: " << resBuff->MaxBuffSize << ") ";
-      if (0 == resBuff->DataSize) {
+      if (resBuff->DataSize == 0) {
         MS_LOG(ERROR) << "COPY FAIL!!!! " << columnName << " Too large"
                       << ".";  // memcpy failed
       }
@@ -372,7 +374,7 @@ extern "C" int MDToDApi_UpdateEmbeding(MDToDApi *pMDToDApi, const char *column, 
   MS_LOG(INFO) << "Saved file " << embedding_file_path;
 
   std::string file_path;
-  if (0 != GetJsonFullFileName(pMDToDApi, &file_path)) {
+  if (GetJsonFullFileName(pMDToDApi, &file_path) != 0) {
     MS_LOG(ERROR) << "Failed to update " << columnName;
     return -1;
   }
@@ -389,7 +391,7 @@ extern "C" int MDToDApi_UpdateEmbeding(MDToDApi *pMDToDApi, const char *column, 
 extern "C" int MDToDApi_UpdateStringArray(MDToDApi *pMDToDApi, const char *column, MDToDBuff_t MDbuff) {
   auto columnName = std::string(column);
   std::string file_path;
-  if (0 != GetJsonFullFileName(pMDToDApi, &file_path)) {
+  if (GetJsonFullFileName(pMDToDApi, &file_path) != 0) {
     MS_LOG(ERROR) << "Failed to update " << columnName;
     return -1;
   }
@@ -414,7 +416,7 @@ extern "C" int MDToDApi_UpdateStringArray(MDToDApi *pMDToDApi, const char *colum
 extern "C" int MDToDApi_UpdateFloatArray(MDToDApi *pMDToDApi, const char *column, MDToDBuff_t MDBuff) {
   auto columnName = std::string(column);
   std::string file_path;
-  if (0 != GetJsonFullFileName(pMDToDApi, &file_path)) {
+  if (GetJsonFullFileName(pMDToDApi, &file_path) != 0) {
     MS_LOG(ERROR) << "Failed to updaet " << columnName;
     return -1;
   }

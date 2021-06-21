@@ -12,6 +12,10 @@
     - [Script Parameters](#script-parameters)
     - [Training Process](#training-process)
     - [Evaluation Process](#evaluation-process)
+- [Inference Process](#inference-process)
+    - [Export MindIR](#export-mindir)
+    - [Infer on Ascend310](#infer-on-ascend310)
+    - [result](#result)
 - [Model Description](#model-description)
     - [Performance](#performance)
         - [Evaluation Performance](#evaluation-performance)
@@ -82,7 +86,7 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend/GPU/CPU）
-    - Prepare hardware environment with Ascend, GPU or CPU processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+    - Prepare hardware environment with Ascend, GPU or CPU processor.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -97,14 +101,14 @@ After installing MindSpore via the official website, you can start training and 
 
 ```bash
 # distributed training
-Usage: bash run_distribute_train.sh [resnet18|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_CKPT_PATH](optional)
+Usage: bash run_distribute_train.sh [resnet18|resnet34|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_CKPT_PATH](optional)
 
 # standalone training
-Usage: bash run_standalone_train.sh [resnet18|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [DATASET_PATH]
+Usage: bash run_standalone_train.sh [resnet18|resnet34|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [DATASET_PATH]
 [PRETRAINED_CKPT_PATH](optional)
 
 # run evaluation example
-Usage: bash run_eval.sh [resnet18|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [DATASET_PATH] [CHECKPOINT_PATH]
+Usage: bash run_eval.sh [resnet18|resnet34|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [DATASET_PATH] [CHECKPOINT_PATH]
 ```
 
 - Running on GPU
@@ -151,10 +155,12 @@ python eval.py --net=[resnet50|resnet101] --dataset=[cifar10|imagenet2012] --dat
     ├── run_eval_gpu.sh                    # launch gpu evaluation
     ├── run_standalone_train_gpu.sh        # launch gpu standalone training(1 pcs)
     ├── run_gpu_resnet_benchmark.sh        # launch gpu benchmark train for resnet50 with imagenet2012
-    └── run_eval_gpu_resnet_benckmark.sh   # launch gpu benchmark eval for resnet50 with imagenet2012
+    |── run_eval_gpu_resnet_benckmark.sh   # launch gpu benchmark eval for resnet50 with imagenet2012
+    └── cache_util.sh                      # a collection of helper functions to manage cache
   ├── src
     ├── config.py                          # parameter configuration
     ├── dataset.py                         # data preprocessing
+    ├─  eval_callback.py                   # evaluation callback while training
     ├── CrossEntropySmooth.py              # loss definition for ImageNet2012 dataset
     ├── lr_generator.py                    # generate learning rate for each step
     ├── resnet.py                          # resnet backbone, including resnet50 and resnet101 and se-resnet50
@@ -214,6 +220,29 @@ Parameters for both training and evaluation can be set in config.py.
 "lr_end": 0.0,                    # minimum learning rate
 ```
 
+- Config for ResNet34, ImageNet2012 dataset
+
+```bash
+"class_num": 1001,                # dataset class number
+"batch_size": 256,                 # batch size of input tensor
+"loss_scale": 1024,               # loss scale
+"momentum": 0.9,                  # momentum optimizer
+"weight_decay": 1e-4,             # weight decay
+"epoch_size": 90,                 # only valid for taining, which is always 1 for inference
+"pretrain_epoch_size": 0,         # epoch size that model has been trained before loading pretrained checkpoint, actual training epoch size is equal to epoch_size minus pretrain_epoch_size
+"save_checkpoint": True,          # whether save checkpoint or not
+"save_checkpoint_epochs": 5,      # the epoch interval between two checkpoints. By default, the last checkpoint will be saved after the last epoch
+"keep_checkpoint_max": 1,        # only keep the last keep_checkpoint_max checkpoint
+"save_checkpoint_path": "./",     # path to save checkpoint relative to the executed path
+"warmup_epochs": 0,               # number of warmup epoch
+"optimizer": 'Momentum',          # optimizer
+"use_label_smooth": True,         # label smooth
+"label_smooth_factor": 0.1,       # label smooth factor
+"lr_init": 0,                     # initial learning rate
+"lr_max": 1.0,                    # maximum learning rate
+"lr_end": 0.0,                    # minimum learning rate
+```
+
 - Config for ResNet101, ImageNet2012 dataset
 
 ```bash
@@ -267,14 +296,14 @@ Parameters for both training and evaluation can be set in config.py.
 
 ```bash
 # distributed training
-Usage: bash run_distribute_train.sh [resnet18|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_CKPT_PATH](optional)
+Usage: bash run_distribute_train.sh [resnet18|resnet34|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_CKPT_PATH](optional)
 
 # standalone training
-Usage: bash run_standalone_train.sh [resnet18|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [DATASET_PATH]
+Usage: bash run_standalone_train.sh [resnet18|resnet34|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [DATASET_PATH]
 [PRETRAINED_CKPT_PATH](optional)
 
 # run evaluation example
-Usage: bash run_eval.sh [resnet18|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [DATASET_PATH] [CHECKPOINT_PATH]
+Usage: bash run_eval.sh [resnet18|resnet34|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [DATASET_PATH] [CHECKPOINT_PATH]
 
 ```
 
@@ -283,6 +312,8 @@ For distributed training, a hccl configuration file with JSON format needs to be
 Please follow the instructions in the link [hccn_tools](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools).
 
 Training result will be stored in the example path, whose folder name begins with "train" or "train_parallel". Under this, you can find checkpoint file together with result like the following in log.
+
+If you want to change device_id for standalone training, you can set environment variable `export DEVICE_ID=x` or set `device_id=x` in context.
 
 #### Running on GPU
 
@@ -321,6 +352,29 @@ bash run_parameter_server_train.sh [resnet18|resnet50|resnet101] [cifar10|imagen
 bash run_parameter_server_train_gpu.sh [resnet50|resnet101] [cifar10|imagenet2012] [DATASET_PATH] [PRETRAINED_CKPT_PATH](optional)
 ```
 
+#### Evaluation while training
+
+```bash
+# evaluation with distributed training Ascend example:
+bash run_distribute_train.sh [resnet18|resnet34|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [RANK_TABLE_FILE] [DATASET_PATH] [RUN_EVAL](optional) [EVAL_DATASET_PATH](optional)
+
+# evaluation with standalone training Ascend example:
+bash run_standalone_train.sh [resnet18|resnet34|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [RANK_TABLE_FILE] [DATASET_PATH] [RUN_EVAL](optional) [EVAL_DATASET_PATH](optional)
+
+# evaluation with distributed training GPU example:
+bash run_distribute_train_gpu.sh [resnet50|resnet101] [cifar10|imagenet2012]  [DATASET_PATH] [RUN_EVAL](optional) [EVAL_DATASET_PATH](optional)
+
+# evaluation with standalone training GPU example:
+bash run_standalone_train_gpu.sh [resnet50|resnet101] [cifar10|imagenet2012]  [DATASET_PATH] [RUN_EVAL](optional) [EVAL_DATASET_PATH](optional)
+```
+
+`RUN_EVAL` and `EVAL_DATASET_PATH` are optional arguments, setting `RUN_EVAL`=True allows you to do evaluation while training. When `RUN_EVAL` is set, `EVAL_DATASET_PATH` must also be set.
+And you can also set these optional arguments: `save_best_ckpt`, `eval_start_epoch`, `eval_interval` for python script when `RUN_EVAL` is True.
+
+By default, a standalone cache server would be started to cache all eval images in tensor format in memory to improve the evaluation performance. Please make sure the dataset fits in memory (Around 30GB of memory required for ImageNet2012 eval dataset, 6GB of memory required for CIFAR-10 eval dataset).
+
+Users can choose to shutdown the cache server after training or leave it alone for future usage.
+
 ### Result
 
 - Training ResNet18 with CIFAR-10 dataset
@@ -344,6 +398,17 @@ epoch: 2 step: 625, loss is 4.0891967
 epoch: 3 step: 625, loss is 3.9131956
 epoch: 4 step: 625, loss is 3.5302577
 epoch: 5 step: 625, loss is 3.597817
+...
+```
+
+- Training ResNet34 with ImageNet2012 dataset
+
+```text
+# 分布式训练结果（8P）
+epoch: 2 step: 625, loss is 4.181185
+epoch: 3 step: 625, loss is 3.8856044
+epoch: 4 step: 625, loss is 3.423355
+epoch: 5 step: 625, loss is 3.506971
 ...
 ```
 
@@ -415,7 +480,7 @@ epoch: [0/1] step: [100/5004], loss is 6.814013Epoch time: 3437.154 ms, fps: 148
 
 ```bash
 # evaluation
-Usage: bash run_eval.sh [resnet18|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [DATASET_PATH] [CHECKPOINT_PATH]
+Usage: bash run_eval.sh [resnet18|resnet34|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [DATASET_PATH] [CHECKPOINT_PATH]
 ```
 
 ```bash
@@ -438,7 +503,7 @@ Evaluation result will be stored in the example path, whose folder name is "eval
 - Evaluating ResNet18 with CIFAR-10 dataset
 
 ```bash
-result: {'acc': 0.9402043269230769} ckpt=~/resnet50_cifar10/train_parallel0/resnet-90_195.ckpt
+result: {'acc': 0.9363061543521088} ckpt=~/resnet50_cifar10/train_parallel0/resnet-90_195.ckpt
 ```
 
 - Evaluating ResNet18 with ImageNet2012 dataset
@@ -459,6 +524,12 @@ result: {'acc': 0.91446314102564111} ckpt=~/resnet50_cifar10/train_parallel0/res
 result: {'acc': 0.7671054737516005} ckpt=train_parallel0/resnet-90_5004.ckpt
 ```
 
+- Evaluating ResNet34 with ImageNet2012 dataset
+
+```bash
+result: {'top_1_accuracy': 0.736758814102564} ckpt=train_parallel0/resnet-90_625.ckpt
+```
+
 - Evaluating ResNet101 with ImageNet2012 dataset
 
 ```bash
@@ -472,6 +543,77 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 
 ```
 
+## Inference Process
+
+### [Export MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+The ckpt_file parameter is required,
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+### Infer on Ascend310
+
+Before performing inference, the mindir file must bu exported by `export.py` script. We only provide an example of inference using MINDIR model.
+Current batch_Size can only be set to 1. The precision calculation process needs about 70G+ memory space, otherwise the process will be killed for execeeding memory limits.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [NET_TYPE] [DATASET]  [DATA_PATH] [DEVICE_ID]
+```
+
+- `NET_TYPE` can choose from [resnet18, se-resnet50, resnet34, resnet50, resnet101].
+- `DATASET` can choose from [cifar10, imagenet].
+- `DEVICE_ID` is optional, default value is 0.
+
+### result
+
+Inference result is saved in current path, you can find result like this in acc.log file.
+
+- Evaluating ResNet18 with CIFAR-10 dataset
+
+```bash
+Total data: 10000, top1 accuracy: 0.94.26, top5 accuracy: 0.9987.
+```
+
+- Evaluating ResNet18 with ImageNet2012 dataset
+
+```bash
+Total data: 50000, top1 accuracy: 0.70668, top5 accuracy: 0.89698.
+```
+
+- Evaluating ResNet34 with ImageNet2012 dataset
+
+```bash
+Total data: 50000, top1 accuracy: 0.7342.
+```
+
+- Evaluating ResNet50 with CIFAR-10 dataset
+
+```bash
+Total data: 10000, top1 accuracy: 0.9310, top5 accuracy: 0.9980.
+```
+
+- Evaluating ResNet50 with ImageNet2012 dataset
+
+```bash
+Total data: 50000, top1 accuracy: 0.0.7696, top5 accuracy: 0.93432.
+```
+
+- Evaluating ResNet101 with ImageNet2012 dataset
+
+```bash
+Total data: 50000, top1 accuracy: 0.7871, top5 accuracy: 0.94354.
+```
+
+- Evaluating SE-ResNet50 with ImageNet2012 dataset
+
+```bash
+Total data: 50000, top1 accuracy: 0.76844, top5 accuracy: 0.93522.
+```
+
 # [Model Description](#contents)
 
 ## [Performance](#contents)
@@ -483,7 +625,7 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Parameters                 | Ascend 910                                                   |
 | -------------------------- | -------------------------------------- |
 | Model Version              | ResNet18                                                |
-| Resource                   | Ascend 910，CPU 2.60GHz 192cores，Memory 755G  |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8  |
 | uploaded Date              | 02/25/2021 (month/day/year)                          |
 | MindSpore Version          | 1.1.1-alpha                                                       |
 | Dataset                    | CIFAR-10                                                    |
@@ -503,7 +645,7 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Parameters                 | Ascend 910                                                   |
 | -------------------------- | -------------------------------------- |
 | Model Version              | ResNet18                                                |
-| Resource                   | Ascend 910，CPU 2.60GHz 192cores，Memory 755G  |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8  |
 | uploaded Date              | 02/25/2021 (month/day/year)  ；                        |
 | MindSpore Version          | 1.1.1-alpha                                                       |
 | Dataset                    | ImageNet2012                                                    |
@@ -523,7 +665,7 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Parameters                 | Ascend 910                                                   |   GPU |
 | -------------------------- | -------------------------------------- |---------------------------------- |
 | Model Version              | ResNet50-v1.5                                                |ResNet50-v1.5|
-| Resource                   | Ascend 910，CPU 2.60GHz 192cores，Memory 755G  | GPU(Tesla V100 SXM2)，CPU 2.1GHz 24cores，Memory 128G
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8  | GPU(Tesla V100 SXM2)，CPU 2.1GHz 24cores，Memory 128G
 | uploaded Date              | 04/01/2020 (month/day/year)                          | 08/01/2020 (month/day/year)
 | MindSpore Version          | 0.1.0-alpha                                                       |0.6.0-alpha   |
 | Dataset                    | CIFAR-10                                                    | CIFAR-10
@@ -543,7 +685,7 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Parameters                 | Ascend 910                                                   |   GPU |
 | -------------------------- | -------------------------------------- |---------------------------------- |
 | Model Version              | ResNet50-v1.5                                                |ResNet50-v1.5|
-| Resource                   | Ascend 910，CPU 2.60GHz 192cores，Memory 755G  |  GPU(Tesla V100 SXM2)，CPU 2.1GHz 24cores，Memory 128G
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8  |  GPU(Tesla V100 SXM2)，CPU 2.1GHz 24cores，Memory 128G
 | uploaded Date              | 04/01/2020 (month/day/year)  ；                        | 08/01/2020 (month/day/year)
 | MindSpore Version          | 0.1.0-alpha                                                       |0.6.0-alpha   |
 | Dataset                    | ImageNet2012                                                    | ImageNet2012|
@@ -558,12 +700,32 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Checkpoint for Fine tuning | 197M (.ckpt file)                                         |197M (.ckpt file)     |
 | Scripts                    | [Link](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/resnet) | [Link](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/resnet) |
 
+#### ResNet34 on ImageNet2012
+
+| Parameters                 | Ascend 910                                                   |
+| -------------------------- | -------------------------------------- |---------------------------------- |
+| Model Version              | ResNet50-v1.5                                                |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8  |
+| uploaded Date              | 04/01/2020 (month/day/year)  ；                        |
+| MindSpore Version          | 0.1.0-alpha                                                       |
+| Dataset                    | ImageNet2012                                                    |
+| Training Parameters        | epoch=90, steps per epoch=626, batch_size = 256             |
+| Optimizer                  | Momentum                                                         |
+| Loss Function              | Softmax Cross Entropy                                       |
+| outputs                    | probability                                                 |
+| Loss                       | 1.9575993                                                    |
+| Speed                      | 111ms/step（8pcs）                     |
+| Total time                 | 112 mins                          |
+| Parameters (M)             | 20.79                                                         |
+| Checkpoint for Fine tuning | 166M (.ckpt file)                                         |
+| Scripts                    | [Link](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/resnet) |
+
 #### ResNet101 on ImageNet2012
 
 | Parameters                 | Ascend 910                                                   |   GPU |
 | -------------------------- | -------------------------------------- |---------------------------------- |
 | Model Version              | ResNet101                                                |ResNet101|
-| Resource                   | Ascend 910，CPU 2.60GHz 192cores，Memory 755G  |  GPU(Tesla V100 SXM2)，CPU 2.1GHz 24cores，Memory 128G
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8  |  GPU(Tesla V100 SXM2)，CPU 2.1GHz 24cores，Memory 128G
 | uploaded Date              | 04/01/2020 (month/day/year)                          | 08/01/2020 (month/day/year)
 | MindSpore Version          | 0.1.0-alpha                                                       |0.6.0-alpha   |
 | Dataset                    | ImageNet2012                                                    | ImageNet2012|
@@ -583,7 +745,7 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Parameters                 | Ascend 910
 | -------------------------- | ------------------------------------------------------------------------ |
 | Model Version              | SE-ResNet50                                               |
-| Resource                   | Ascend 910，CPU 2.60GHz 192cores，Memory 755G  |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8  |
 | uploaded Date              | 08/16/2020 (month/day/year)                         |
 | MindSpore Version          | 0.7.0-alpha                                                 |
 | Dataset                    | ImageNet2012                                                |
@@ -605,7 +767,7 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Parameters          | Ascend                      |
 | ------------------- | --------------------------- |
 | Model Version       | ResNet18               |
-| Resource            | Ascend 910                  |
+| Resource            | Ascend 910; OS Euler2.8                   |
 | Uploaded Date       | 02/25/2021 (month/day/year) |
 | MindSpore Version   | 1.1.1-alpha                 |
 | Dataset             | CIFAR-10                    |
@@ -619,7 +781,7 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Parameters          | Ascend                      |
 | ------------------- | --------------------------- |
 | Model Version       | ResNet18               |
-| Resource            | Ascend 910                  |
+| Resource            | Ascend 910; OS Euler2.8                   |
 | Uploaded Date       | 02/25/2021 (month/day/year) |
 | MindSpore Version   | 1.1.1-alpha                |
 | Dataset             | ImageNet2012                |
@@ -628,12 +790,26 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Accuracy            | 70.53%                      |
 | Model for inference | 45M (.air file)             |
 
+#### ResNet34 on ImageNet2012
+
+| Parameters          | Ascend                      |
+| ------------------- | --------------------------- |
+| Model Version       | ResNet18               |
+| Resource            | Ascend 910; OS Euler2.8                   |
+| Uploaded Date       | 02/25/2021 (month/day/year) |
+| MindSpore Version   | 1.1.1-alpha                |
+| Dataset             | ImageNet2012                |
+| batch_size          | 256                         |
+| outputs             | probability                 |
+| Accuracy            | 73.67%                      |
+| Model for inference | 70M (.air file)             |
+
 #### ResNet50 on CIFAR-10
 
 | Parameters          | Ascend                      | GPU                         |
 | ------------------- | --------------------------- | --------------------------- |
 | Model Version       | ResNet50-v1.5               | ResNet50-v1.5               |
-| Resource            | Ascend 910                  | GPU                         |
+| Resource            | Ascend 910; OS Euler2.8                   | GPU                         |
 | Uploaded Date       | 04/01/2020 (month/day/year) | 08/01/2020 (month/day/year) |
 | MindSpore Version   | 0.1.0-alpha                 | 0.6.0-alpha                 |
 | Dataset             | CIFAR-10                    | CIFAR-10                    |
@@ -647,7 +823,7 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Parameters          | Ascend                      | GPU                         |
 | ------------------- | --------------------------- | --------------------------- |
 | Model Version       | ResNet50-v1.5               | ResNet50-v1.5               |
-| Resource            | Ascend 910                  | GPU                         |
+| Resource            | Ascend 910; OS Euler2.8                | GPU                         |
 | Uploaded Date       | 04/01/2020 (month/day/year) | 08/01/2020 (month/day/year) |
 | MindSpore Version   | 0.1.0-alpha                 | 0.6.0-alpha                 |
 | Dataset             | ImageNet2012                | ImageNet2012                |
@@ -661,7 +837,7 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Parameters          | Ascend                      | GPU                         |
 | ------------------- | --------------------------- | --------------------------- |
 | Model Version       | ResNet101                   | ResNet101                    |
-| Resource            | Ascend 910                  | GPU                         |
+| Resource            | Ascend 910; OS Euler2.8                | GPU                         |
 | Uploaded Date       | 04/01/2020 (month/day/year) | 08/01/2020 (month/day/year) |
 | MindSpore Version   | 0.1.0-alpha                 | 0.6.0-alpha                 |
 | Dataset             | ImageNet2012                | ImageNet2012                |
@@ -675,7 +851,7 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Parameters          | Ascend                      |
 | ------------------- | --------------------------- |
 | Model Version       | SE-ResNet50                 |
-| Resource            | Ascend 910                  |
+| Resource            | Ascend 910; OS Euler2.8             |
 | Uploaded Date       | 08/16/2020 (month/day/year) |
 | MindSpore Version   | 0.7.0-alpha                 |
 | Dataset             | ImageNet2012                |

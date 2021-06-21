@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,36 +19,23 @@
 
 #include <utility>
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "nnacl/op_base.h"
-#include "src/runtime/kernel/arm/base/convolution_base.h"
+#include "src/runtime/kernel/arm/base/group_convolution_base.h"
 #include "nnacl/fp16/conv_fp16.h"
 
 namespace mindspore::kernel {
-class GroupConvolutionFP16CPUKernel : public ConvolutionBaseCPUKernel {
+class GroupConvolutionFP16CPUKernel : public GroupConvolutionBaseCPUKernel {
  public:
   GroupConvolutionFP16CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                                 const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
-                                std::vector<kernel::LiteKernel *> group_convs, const int group_num)
-      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx),
-        group_convs_(std::move(group_convs)),
-        group_num_(group_num) {}  // opParameter(in channel, out channel) in this kernel has been split to groups, if
+                                std::vector<kernel::InnerKernel *> group_convs, const int group_num)
+      : GroupConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx, std::move(group_convs), group_num) {
+  }  // opParameter(in channel, out channel) in this kernel has been split to groups, if
   // you want to get real params, multiply in channel / out channel with group num
-  ~GroupConvolutionFP16CPUKernel() override { FreeSubKernel(); }
-
-  int Init() override;
-  int ReSize() override;
-  int Run() override;
-  int PreProcess() override;
-  int SeparateInput(int group_id);
-  void PostConcat(int group_id);
-  void FreeSubKernel();
-
- private:
-  std::vector<kernel::LiteKernel *> group_convs_;
-  void *ori_in_data_ = nullptr;        // do not free
-  float16_t *ori_out_data_ = nullptr;  // do not free
-  const int group_num_;
+  ~GroupConvolutionFP16CPUKernel() = default;
+  int SeparateInput(int group_id) override;
+  int PostConcat(int group_id) override;
 };
 }  // namespace mindspore::kernel
 

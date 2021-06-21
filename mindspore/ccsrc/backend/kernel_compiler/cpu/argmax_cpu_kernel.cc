@@ -39,7 +39,7 @@ bool check_validation(const std::vector<size_t> &shape, const size_t num_before_
   size_t output_num = num_before_axis * num_after_axis;
   size_t output_size = output_num * sizeof(int);
   if (inputs[0]->size != input_size || outputs[0]->size != output_size) {
-    MS_LOG(EXCEPTION) << "invalid input or output data size!";
+    MS_LOG(EXCEPTION) << "Invalid input or output data size!";
     return false;
   }
   return true;
@@ -52,9 +52,9 @@ void ArgmaxCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
   size_t shape_len = shape_.size();
   int64_t axis = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, AXIS);
-  axis += shape_len;
+  axis += SizeToLong(shape_len);
   if (axis < 0) {
-    MS_LOG(EXCEPTION) << "Invalid axis:" << axis << ", should in range [-1, " << shape_len - 1 << "]";
+    MS_LOG(EXCEPTION) << "Invalid axis:" << axis << ", should in range [-1, " << (shape_len - 1) << "]";
   }
   axis = axis % static_cast<int64_t>(shape_len);
   num_before_axis_ = 1;
@@ -70,8 +70,7 @@ void ArgmaxCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
 }
 
 template <typename T>
-bool ArgmaxCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                const std::vector<kernel::AddressPtr> & /*workspaces*/,
+bool ArgmaxCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                                 const std::vector<kernel::AddressPtr> &outputs) {
   if (!check_validation<T>(shape_, num_before_axis_, num_after_axis_, inputs, outputs)) {
     return false;

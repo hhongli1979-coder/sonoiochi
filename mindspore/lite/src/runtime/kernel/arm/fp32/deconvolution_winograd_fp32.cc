@@ -15,7 +15,6 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/deconvolution_winograd_fp32.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_MEMORY_FAILED;
@@ -160,7 +159,6 @@ int DeConvolutionWinogradCPUKernel::InitParameter() {
         MS_LOG(ERROR) << "tmp_buffer_ error!";
         return RET_NULL_PTR;
       }
-
     } else {
       unit.tmp_buffer_ = malloc(deconv_param_->thread_num_ * deconv_param_->oc_div4_ * unit.w_size_ * unit.h_size_ *
                                 DECONV_WINOGRAD_DEFAULT_TILE * C4NUM * sizeof(float));
@@ -170,17 +168,16 @@ int DeConvolutionWinogradCPUKernel::InitParameter() {
       }
     }
   }
-
   return RET_OK;
 }
 
-int DeConvWgFp32Run(void *cdata, int task_id) {
+int DeConvWgFp32Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto deconvWg = reinterpret_cast<DeConvolutionWinogradCPUKernel *>(cdata);
   deconvWg->DoDeconv(task_id);
   return RET_OK;
 }
 
-int DeConvWgPostFp32Run(void *cdata, int task_id) {
+int DeConvWgPostFp32Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto deconvWg = reinterpret_cast<DeConvolutionWinogradCPUKernel *>(cdata);
   deconvWg->DeDeconvPost(task_id);
   return RET_OK;
@@ -268,9 +265,10 @@ int DeConvolutionWinogradCPUKernel::InitComputeParam() {
 
 int DeConvolutionWinogradCPUKernel::InitDataParam() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
-  float *nhwc_weight = reinterpret_cast<float *>(weight_tensor->data_c());
+  auto nhwc_weight = reinterpret_cast<float *>(weight_tensor->data_c());
+  MS_ASSERT(nhwc_weight != nullptr);
 
-  /* unit data : weight & winograd data*/
+  /* unit data : weight & winograd data */
   for (int i = 0; i < deconv_param_->compute_size_; i++) {
     DeConvComputeUnit *unit = &deconv_param_->compute_units_[i];
     int ret = PackDeConvWgDataFp32(nhwc_weight, unit, conv_param_, deconv_param_);
@@ -289,6 +287,7 @@ int DeConvolutionWinogradCPUKernel::InitDataParam() {
   if (in_tensors_.size() == 3 && in_tensors_.at(kBiasIndex)->shape().size() == 1 &&
       in_tensors_.at(kBiasIndex)->DimensionSize(0) == conv_param_->output_channel_) {
     auto bias_tensor = in_tensors_.at(kBiasIndex);
+    MS_ASSERT(bias_tensor->data_c() != nullptr);
     memcpy(bias_data_, bias_tensor->data_c(), conv_param_->output_channel_ * sizeof(float));
   }
   return RET_OK;
@@ -405,16 +404,27 @@ int DeConvolutionWinogradCPUKernel::Run() {
 
   float *src_in = reinterpret_cast<float *>(in_tensors_[0]->data_c());
   float *src_out = reinterpret_cast<float *>(out_tensors_[0]->data_c());
-
+  MS_ASSERT(src_in != nullptr);
+  MS_ASSERT(src_out != nullptr);
   for (int batch_index = 0; batch_index < conv_param_->input_batch_; batch_index++) {
     nhwc_input_ = src_in + batch_index * deconv_param_->input_plane_ * conv_param_->input_channel_;
     nhwc_output_ = src_out + batch_index * deconv_param_->output_plane_ * conv_param_->output_channel_;
 
     ::memset(nc4hw4_output_, 0, deconv_param_->output_plane_ * deconv_param_->oc_div4_ * C4NUM * sizeof(float));
-    ParallelLaunch(this->context_->thread_pool_, DeConvWgFp32Run, this, deconv_param_->thread_num_);
+    ret = ParallelLaunch(this->context_, DeConvWgFp32Run, this, deconv_param_->thread_num_);
+    if (ret != RET_OK) {
+      FreeRunBuf();
+      MS_LOG(ERROR) << "DeConvWgFp32Run failed!";
+      return ret;
+    }
 
-    /*post bias activate and nhwc */
-    ParallelLaunch(this->context_->thread_pool_, DeConvWgPostFp32Run, this, thread_num_hw_);
+    /* post bias activate and nhwc */
+    ret = ParallelLaunch(this->context_, DeConvWgPostFp32Run, this, thread_num_hw_);
+    if (ret != RET_OK) {
+      FreeRunBuf();
+      MS_LOG(ERROR) << "DeConvWgPostFp32Run failed!";
+      return ret;
+    }
   }
 
   FreeRunBuf();

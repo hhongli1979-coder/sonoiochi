@@ -26,7 +26,6 @@
 #include "schema/ops_generated.h"
 
 namespace mindspore::kernel {
-
 using lite::opencl::MemType;
 
 constexpr size_t CI_TILE = C4NUM;
@@ -58,6 +57,8 @@ class Conv2DOpenCLKernel : public OpenCLKernel {
   void SetGlobalLocal() override;
   int Run() override;
 
+  int StoreConstData() override;
+
   std::string Key() override {
     auto key = OpenCLKernel::Key();
     key += "_" + std::to_string(KH_) + "_" + std::to_string(KW_) + "_" + std::to_string(param_->stride_h_) + "_" +
@@ -76,7 +77,7 @@ class Conv2DOpenCLKernel : public OpenCLKernel {
 
  protected:
   void InitAttrs();
-  virtual void BuildKernel();
+  virtual int BuildKernel();
   virtual void InitFilter();
   void InitBias();
   bool use_fp16_{false};
@@ -94,13 +95,17 @@ class Conv2DOpenCLKernel : public OpenCLKernel {
   int KH_{};
   int KW_{};
   void *packed_filter_{nullptr};
+  void *stored_filter_{nullptr};
   void *packed_bias_{nullptr};
+  void *stored_bias_{nullptr};
   MemType filter_type_{MemType::BUF};
   bool has_bias_{false};
   int TILE_HW_{};
 
  private:
   void SetBlockSize();
+  void SetMaliFp16BlockSize(int task_size_per_cu, bool w_kernel_is_1, bool h_kernel_is_1);
+  void SetMaliFp32BlockSize(int task_size_per_cu, bool w_kernel_is_1, bool h_kernel_is_1);
   struct {
     int H{1};
     int W{1};

@@ -16,7 +16,6 @@
 
 #include "src/runtime/kernel/arm/int8/add_int8.h"
 #include "nnacl/int8/quantize.h"
-#include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "src/common/file_utils.h"
@@ -27,40 +26,56 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_AddFusion;
 
 namespace mindspore::kernel {
+namespace {
+constexpr int kBaseShift = 20;
+}  // namespace
+
+QuantizedAddCPUKernel::~QuantizedAddCPUKernel() {
+  if (para_ != nullptr) {
+    free(para_);
+    para_ = nullptr;
+  }
+}
+
 int QuantizedAddCPUKernel::Init() {
+  para_ = reinterpret_cast<AddQuantParameter *>(malloc(sizeof(AddQuantParameter)));
+  if (para_ == nullptr) {
+    MS_LOG(ERROR) << "Malloc AddQuantParameter for add int8 op failed!";
+    return RET_ERROR;
+  }
   auto *input0 = in_tensors_.at(0);
   auto *input1 = in_tensors_.at(1);
   auto *output = out_tensors_.at(0);
 
-  para_.in0_args_.zp_ = input0->quant_params().front().zeroPoint * -1;
-  para_.in1_args_.zp_ = input1->quant_params().front().zeroPoint * -1;
-  para_.out_zp_ = output->quant_params().front().zeroPoint;
+  para_->in0_args_.zp_ = input0->quant_params().front().zeroPoint * -1;
+  para_->in1_args_.zp_ = input1->quant_params().front().zeroPoint * -1;
+  para_->out_zp_ = output->quant_params().front().zeroPoint;
 
   const double in0_scale = input0->quant_params().front().scale;
   const double in1_scale = input1->quant_params().front().scale;
   const double out_scale = output->quant_params().front().scale;
 
-  para_.left_shift_ = 20;
+  para_->left_shift_ = kBaseShift;
   const double twice_max_input_scale = 2 * std::max(in0_scale, in1_scale);
   const double in0_multiplier = in0_scale / twice_max_input_scale;
   const double in1_multiplier = in1_scale / twice_max_input_scale;
-  const double out_multiplier = twice_max_input_scale / ((1 << para_.left_shift_) * out_scale);
+  const double out_multiplier = twice_max_input_scale / ((1 << para_->left_shift_) * out_scale);
 
-  QuantizeMultiplierSmallerThanOne(in0_multiplier, &para_.in0_args_.multiplier_, &para_.in0_args_.left_shift_);
-  QuantizeMultiplierSmallerThanOne(in1_multiplier, &para_.in1_args_.multiplier_, &para_.in1_args_.left_shift_);
-  QuantizeMultiplierSmallerThanOne(out_multiplier, &para_.out_multiplier_, &para_.out_left_shift_);
+  QuantizeMultiplierSmallerThanOne(in0_multiplier, &(para_->in0_args_.multiplier_), &(para_->in0_args_.left_shift_));
+  QuantizeMultiplierSmallerThanOne(in1_multiplier, &(para_->in1_args_.multiplier_), &(para_->in1_args_.left_shift_));
+  QuantizeMultiplierSmallerThanOne(out_multiplier, &(para_->out_multiplier_), &(para_->out_left_shift_));
 
-  para_.in0_args_.right_shift_ = -para_.in0_args_.left_shift_ > 0 ? 0 : para_.in0_args_.left_shift_;
-  para_.in1_args_.right_shift_ = -para_.in1_args_.left_shift_ > 0 ? 0 : para_.in1_args_.left_shift_;
-  para_.out_right_shift_ = -para_.out_left_shift_ > 0 ? 0 : para_.out_left_shift_;
+  para_->in0_args_.right_shift_ = -para_->in0_args_.left_shift_ > 0 ? 0 : para_->in0_args_.left_shift_;
+  para_->in1_args_.right_shift_ = -para_->in1_args_.left_shift_ > 0 ? 0 : para_->in1_args_.left_shift_;
+  para_->out_right_shift_ = -para_->out_left_shift_ > 0 ? 0 : para_->out_left_shift_;
 
-  para_.in0_args_.left_shift_ = -para_.in0_args_.left_shift_ > 0 ? -para_.in0_args_.left_shift_ : 0;
-  para_.in1_args_.left_shift_ = -para_.in1_args_.left_shift_ > 0 ? -para_.in1_args_.left_shift_ : 0;
-  para_.out_left_shift_ = -para_.out_left_shift_ > 0 ? -para_.out_left_shift_ : 0;
+  para_->in0_args_.left_shift_ = -para_->in0_args_.left_shift_ > 0 ? -para_->in0_args_.left_shift_ : 0;
+  para_->in1_args_.left_shift_ = -para_->in1_args_.left_shift_ > 0 ? -para_->in1_args_.left_shift_ : 0;
+  para_->out_left_shift_ = -para_->out_left_shift_ > 0 ? -para_->out_left_shift_ : 0;
 
   auto act = arith_para_->activation_type_;
-  CalculateActivationRangeQuantized(act == ActType_Relu, act == ActType_Relu6, para_.out_zp_,
-                                    static_cast<float>(out_scale), &para_.min_, &para_.max_);
+  CalculateActivationRangeQuantized(act == ActType_Relu, act == ActType_Relu6, para_->out_zp_,
+                                    static_cast<float>(out_scale), &(para_->min_), &(para_->max_));
 
   if (!InferShapeDone()) {
     return RET_OK;
@@ -128,17 +143,21 @@ int QuantizedAddCPUKernel::ReSize() {
   return RET_OK;
 }
 
-int AddInt8Run(void *cdata, int task_id) {
+int AddInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto add = reinterpret_cast<QuantizedAddCPUKernel *>(cdata);
   add->DoExecute(task_id);
   return RET_OK;
 }
 
-void QuantizedAddCPUKernel::BroadcastRun(int task_id) {
+int QuantizedAddCPUKernel::BroadcastRun(int task_id) {
+  if (thread_count_ == 0) {
+    MS_LOG(ERROR) << "div zero";
+    return RET_ERROR;
+  }
   int stride = UP_DIV(out_size_, thread_count_);
   int real_out_count = MSMIN(stride, out_size_ - stride * task_id);
   if (real_out_count <= 0) {
-    return;
+    return RET_OK;
   }
   int8_t *cur_in0 = nullptr;
   int8_t *cur_in1 = nullptr;
@@ -154,22 +173,25 @@ void QuantizedAddCPUKernel::BroadcastRun(int task_id) {
       cur_out = output_data_ + task_id * stride * in_size_ + i * in_size_;
     }
 #ifdef ENABLE_AVX
-    AddInt8_AVX2(cur_in0, cur_in1, cur_out, in_size_, &para_);
+    AddInt8_AVX2(cur_in0, cur_in1, cur_out, in_size_, para_);
 #else
-    AddInt8(cur_in0, cur_in1, cur_out, in_size_, &para_);
+    AddInt8(cur_in0, cur_in1, cur_out, in_size_, para_);
 #endif
   }
-  return;
+  return RET_OK;
 }
 
 int QuantizedAddCPUKernel::DoExecute(int task_id) {
   /* need broadcast */
   if (arith_para_->broadcasting_) {
-    BroadcastRun(task_id);
-    return RET_OK;
+    return BroadcastRun(task_id);
   }
 
   /* no need broadcast */
+  if (thread_count_ == 0) {
+    MS_LOG(ERROR) << "div zero";
+    return RET_ERROR;
+  }
   int stride = UP_DIV(elements_num_, thread_count_);
   int rest_count = elements_num_ - task_id * stride;
   int real_count = MSMIN(stride, rest_count);
@@ -182,18 +204,18 @@ int QuantizedAddCPUKernel::DoExecute(int task_id) {
   if (support_opt_add_) {
     int8_t *ptr_in = arith_para_->in_elements_num0_ == 1 ? cur_in1 : cur_in0;
     int8_t element_in = arith_para_->in_elements_num0_ == 1 ? input0_data_[0] : input1_data_[0];
-    AddQuantQrgs *ptr_args = arith_para_->in_elements_num0_ == 1 ? &para_.in1_args_ : &para_.in0_args_;
-    AddQuantQrgs *ele_args = arith_para_->in_elements_num0_ == 1 ? &para_.in0_args_ : &para_.in1_args_;
+    AddQuantQrgs *ptr_args = arith_para_->in_elements_num0_ == 1 ? &(para_->in1_args_) : &(para_->in0_args_);
+    AddQuantQrgs *ele_args = arith_para_->in_elements_num0_ == 1 ? &(para_->in0_args_) : &(para_->in1_args_);
 #ifdef ENABLE_AVX
-    AddOptInt8_AVX2(ptr_in, element_in, cur_out, rest_count, &para_, ptr_args, ele_args);
+    AddOptInt8_AVX2(ptr_in, element_in, cur_out, rest_count, para_, ptr_args, ele_args);
 #else
-    AddOptInt8(ptr_in, element_in, cur_out, rest_count, &para_, ptr_args, ele_args);
+    AddOptInt8(ptr_in, element_in, cur_out, rest_count, para_, ptr_args, ele_args);
 #endif
   } else {
 #ifdef ENABLE_AVX
-    AddInt8_AVX2(cur_in0, cur_in1, cur_out, rest_count, &para_);
+    AddInt8_AVX2(cur_in0, cur_in1, cur_out, rest_count, para_);
 #else
-    AddInt8(cur_in0, cur_in1, cur_out, rest_count, &para_);
+    AddInt8(cur_in0, cur_in1, cur_out, rest_count, para_);
 #endif
   }
 
@@ -205,7 +227,7 @@ int QuantizedAddCPUKernel::Run() {
   input1_data_ = static_cast<int8_t *>(in_tensors_.at(1)->data_c());
   output_data_ = static_cast<int8_t *>(out_tensors_.at(0)->data_c());
 
-  ParallelLaunch(this->context_->thread_pool_, AddInt8Run, this, thread_count_);
+  ParallelLaunch(this->context_, AddInt8Run, this, thread_count_);
 
   return RET_OK;
 }

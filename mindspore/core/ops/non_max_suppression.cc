@@ -20,7 +20,6 @@
 
 namespace mindspore {
 namespace ops {
-
 void NonMaxSuppression::set_center_point_box(const int64_t center_point_box) {
   AddAttr(kCenterPointBox, MakeValue(center_point_box));
 }
@@ -30,13 +29,10 @@ int64_t NonMaxSuppression::get_center_point_box() const {
 }
 void NonMaxSuppression::Init(const int64_t center_point_box) { this->set_center_point_box(center_point_box); }
 
-AbstractBasePtr NonMaxSuppressionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+AbstractBasePtr NonMaxSuppressionInfer(const abstract::AnalysisEnginePtr &,
                                        const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto non_max_suppression_prim = primitive->cast<PrimNonMaxSuppressionPtr>();
-  MS_EXCEPTION_IF_NULL(non_max_suppression_prim);
   MS_LOG(INFO) << "NonMaxSuppression infer shape in runtime.";
-  return std::make_shared<abstract::AbstractTensor>(TypeIdToType(kNumberTypeInt32), std::vector<int64_t>{});
+  return std::make_shared<abstract::AbstractTensor>(kInt32, std::vector<int64_t>{});
 }
 REGISTER_PRIMITIVE_C(kNameNonMaxSuppression, NonMaxSuppression);
 }  // namespace ops

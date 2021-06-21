@@ -18,7 +18,7 @@ from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched
 from ._comm_helper import Backend, _get_rank_helper, _get_size_helper, \
     _get_world_rank_from_group_rank_helper, _get_group_rank_from_world_rank_helper, \
     _create_group_helper, _destroy_group_helper, HCCL_WORLD_COMM_GROUP, NCCL_WORLD_COMM_GROUP, \
-    _get_local_rank_helper, _get_local_size_helper
+    _get_local_rank_helper, _get_local_size_helper, GlobalComm
 from .._c_expression import init_hccl, finalize_hccl, init_gpu_collective
 
 
@@ -28,7 +28,6 @@ __all__ = ["init", "release", "get_rank", "get_local_rank", "get_group_size",
            "HCCL_WORLD_COMM_GROUP", "NCCL_WORLD_COMM_GROUP"]
 
 DEFAULT_WORLD_COMM_GROUP = HCCL_WORLD_COMM_GROUP
-DEFAULT_BACKEND = Backend("hccl")
 
 
 def _get_group(group):
@@ -38,11 +37,28 @@ def _get_group(group):
     return group
 
 
-class GlobalComm:
-    """World communication information."""
-    BACKEND = DEFAULT_BACKEND
-    WORLD_COMM_GROUP = DEFAULT_WORLD_COMM_GROUP
+def _check_parallel_envs():
+    """
+    Check whether parallel environment variables have been exported or not.
 
+    Raises:
+        RuntimeError: If parallel environment variables have not been exported or have been exported to wrong values.
+    """
+    if not GlobalComm.CHECK_ENVS:
+        return
+    import os
+    rank_id_str = os.getenv("RANK_ID")
+    if not rank_id_str:
+        raise RuntimeError("Environment variables RANK_ID has not been exported")
+    try:
+        int(rank_id_str)
+    except ValueError:
+        print("RANK_ID should be number")
+    rank_table_file_str = os.getenv("MINDSPORE_HCCL_CONFIG_PATH")
+    rank_table_file_str_old = os.getenv("RANK_TABLE_FILE")
+    if not rank_table_file_str and not rank_table_file_str_old:
+        raise RuntimeError("Get hccl rank_table_file failed, "
+                           "please export MINDSPORE_HCCL_CONFIG_PATH or RANK_TABLE_FILE.")
 
 def init(backend_name=None):
     """
@@ -51,13 +67,22 @@ def init(backend_name=None):
     Note:
         The full name of HCCL is Huawei Collective Communication Library.
         The full name of NCCL is NVIDIA Collective Communication Library.
+        This method should be used after set_context.
 
     Args:
-        backend_name (str): Backend.
+        backend_name (str): Backend, using HCCL/NCCL. if not been set, infer it by device_target. Default: None.
 
     Raises:
         TypeError: If `backend_name` is not a string.
-        RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
+        RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails,
+                      or the environment variables RANK_ID/MINDSPORE_HCCL_CONFIG_PATH
+                      have not been exported when backend is HCCL.
+        ValueError: If the environment variable RANK_ID has not been exported as a number.
+
+    Examples:
+        >>> from mindspore.context import set_context
+        >>> set_context(device_target="Ascend")
+        >>> init()
     """
     if _is_role_pserver() or _is_role_sched():
         return
@@ -68,26 +93,34 @@ def init(backend_name=None):
         elif device_target == "GPU":
             backend_name = "nccl"
         else:
-            raise RuntimeError("Device target {} is not supported.".format(device_target))
+            raise RuntimeError("Device target {} is not supported in parallel initialization, "
+                               "please use Ascend or GPU.".format(device_target))
     if not isinstance(backend_name, str):
         raise TypeError("Backend name must be a string, but got {}".format(type(backend_name)))
 
     if backend_name == "hccl":
         if device_target != "Ascend":
             raise RuntimeError("Device target should be 'Ascend' to init hccl, but got {}".format(device_target))
+        _check_parallel_envs()
         init_hccl()
         GlobalComm.BACKEND = Backend("hccl")
         GlobalComm.WORLD_COMM_GROUP = HCCL_WORLD_COMM_GROUP
+        GlobalComm.INITED = True
     elif backend_name == "nccl":
         init_gpu_collective()
         GlobalComm.BACKEND = Backend("nccl")
         GlobalComm.WORLD_COMM_GROUP = NCCL_WORLD_COMM_GROUP
+        GlobalComm.INITED = True
     else:
         raise RuntimeError("Backend name {} is not supported.".format(backend_name))
+
 
 def release():
     """
     Release distributed resource. e.g. HCCL/NCCL.
+
+    Note:
+        This method should be used after init().
 
     Raises:
         RuntimeError: If failed to release distributed resource.
@@ -99,8 +132,13 @@ def get_rank(group=GlobalComm.WORLD_COMM_GROUP):
     """
     Get the rank ID for the current device in the specified collective communication group.
 
+    Note:
+        This method should be used after init().
+
     Args:
-        group (str): ProcessGroup, the process group to work on. Default: WORLD_COMM_GROUP.
+        group (str): The communication group to work on. Normally, the group should be created by create_group,
+                     otherwise, using the default group.
+        Default: WORLD_COMM_GROUP.
 
     Returns:
         int, the rank ID of the calling process within the group.
@@ -119,9 +157,12 @@ def get_local_rank(group=GlobalComm.WORLD_COMM_GROUP):
 
     Note:
         Nccl is not supported.
+        This method should be used after init().
 
     Args:
-        group (str): ProcessGroup, the process group to work on. Default: WORLD_COMM_GROUP.
+        group (str): The communication group to work on. Normally, the group should be created by create_group,
+                     otherwise, using the default group.
+        Default: WORLD_COMM_GROUP.
 
     Returns:
         int, the local rank ID of the calling process within the group.
@@ -138,8 +179,13 @@ def get_group_size(group=GlobalComm.WORLD_COMM_GROUP):
     """
     Get the rank size of the specified collective communication group.
 
+    Note:
+        This method should be used after init().
+
     Args:
-        group (str): ProcessGroup, the process group to work on.
+        group (str): The communication group to work on. Normally, the group should be created by create_group,
+                     otherwise, using the default group.
+        Default: WORLD_COMM_GROUP.
 
     Returns:
         int, the rank size of the group.
@@ -158,9 +204,11 @@ def get_local_rank_size(group=GlobalComm.WORLD_COMM_GROUP):
 
     Note:
         Nccl is not supported.
+        This method should be used after init().
 
     Args:
-        group (str): ProcessGroup, the process group to work on.
+        group (str): The communication group to work on. The group is created by create_group
+                     or the default world communication group.
 
     Returns:
         int, the local rank size where the calling process is within the group.
@@ -181,10 +229,12 @@ def get_world_rank_from_group_rank(group, group_rank_id):
     Note:
         NCCL is not supported.
         The parameter group should not be "hccl_world_group".
+        This method should be used after init().
 
     Args:
-        group (str): The user communication group.
-        group_rank_id (int): A rank ID in user communication group.
+        group (str): The communication group to work on. The group is created by create_group
+                     or the default world communication group.
+        group_rank_id (int): A rank ID in the communication group.
 
     Returns:
         int, the rank ID in world communication group.
@@ -193,6 +243,16 @@ def get_world_rank_from_group_rank(group, group_rank_id):
         TypeError: If `group_rank_id` is not an integer or the group is not a string.
         ValueError: If group is 'hccl_world_group' or backend is invalid.
         RuntimeError: If HCCL/NCCL is not available or NCCL is not supported.
+
+    Examples:
+        >>> from mindspore.context import set_context
+        >>> set_context(device_target="Ascend")
+        >>> init()
+        >>> group = "0-4"
+        >>> rank_ids = [0,4]
+        >>> create_group(group, rank_ids)
+        >>> world_rank_id = get_world_rank_from_group_rank(group, 1)
+        >>> print("world_rank_id is: ", world_rank_id) # world_rank_id is: 4
     """
     return _get_world_rank_from_group_rank_helper(group=group, group_rank_id=group_rank_id, backend=GlobalComm.BACKEND)
 
@@ -205,10 +265,12 @@ def get_group_rank_from_world_rank(world_rank_id, group):
     Note:
         NCCL is not supported.
         The parameter group should not be "hccl_world_group".
+        This method should be used after init().
 
     Args:
         world_rank_id (int): A rank ID in the world communication group.
-        group (str): The user communication group.
+        group (str): The communication group to work on. The group is created by create_group
+                     or the default world communication group.
 
     Returns:
         int, the rank ID in the user communication group.
@@ -217,6 +279,16 @@ def get_group_rank_from_world_rank(world_rank_id, group):
         TypeError: If world_rank_id is not an integer or the group is not a string.
         ValueError: If group is 'hccl_world_group' or backend is invalid.
         RuntimeError: If HCCL/NCCL is not available or NCCL is not supported.
+
+    Examples:
+        >>> from mindspore.context import set_context
+        >>> set_context(device_target="Ascend")
+        >>> init()
+        >>> group = "0-4"
+        >>> rank_ids = [0,4]
+        >>> create_group(group, rank_ids)
+        >>> group_rank_id = get_group_rank_from_world_rank(4, group)
+        >>> print("group_rank_id is: ", group_rank_id) # group_rank_id is: 1
     """
     return _get_group_rank_from_world_rank_helper(world_rank_id=world_rank_id, group=group, backend=GlobalComm.BACKEND)
 
@@ -229,19 +301,23 @@ def create_group(group, rank_ids):
         NCCL is not supported.
         The size of rank_ids should be larger than 1.
         Rank_ids should not have duplicate data.
+        This method should be used after init().
 
     Args:
-        group (str): ProcessGroup, the process group to create.
+        group (str): The name of the communication group to be created.
         rank_ids (list): A list of device IDs.
 
     Raises:
         TypeError: If group is not a string or `rank_ids` is not a list.
         ValueError: If `rank_ids` size is not larger than 1, or `rank_ids` has duplicate data, or backend is invalid.
         RuntimeError: If hccl/nccl is not available or nccl not supports.
+
     Examples:
+        >>> from mindspore.context import set_context
+        >>> set_context(device_target="Ascend")
         >>> init()
-        >>> group = "0-1"
-        >>> rank_ids = [0,1]
+        >>> group = "0-8"
+        >>> rank_ids = [0,8]
         >>> create_group(group, rank_ids)
     """
     _create_group_helper(group, rank_ids, backend=GlobalComm.BACKEND)
@@ -254,9 +330,10 @@ def destroy_group(group):
     Note:
         Nccl is not supported.
         The parameter group should not be "hccl_world_group".
+        This method should be used after init().
 
     Args:
-        group (str): ProcessGroup, the process group to destroy.
+        group (str): The communication group to destroy, the group should be created by create_group.
 
     Raises:
         TypeError: If group is not a string.

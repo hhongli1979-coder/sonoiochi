@@ -14,21 +14,24 @@
  * limitations under the License.
  */
 #include "src/ops/populate/populate_register.h"
+using mindspore::schema::PrimitiveType_Merge;
 
 namespace mindspore {
 namespace lite {
-
 OpParameter *PopulateMergeParameter(const void *prim) {
-  OpParameter *merge_parameter = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
-  if (merge_parameter == nullptr) {
-    MS_LOG(ERROR) << "malloc Merge parameter failed.";
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
+
+  auto *param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
+  if (param == nullptr) {
+    MS_LOG(ERROR) << "malloc OpParameter failed.";
     return nullptr;
   }
-  memset(merge_parameter, 0, sizeof(OpParameter));
-  auto primitive = static_cast<const schema::Primitive *>(prim);
-  merge_parameter->type_ = primitive->value_type();
-  return reinterpret_cast<OpParameter *>(merge_parameter);
+  memset(param, 0, sizeof(OpParameter));
+
+  param->type_ = primitive->value_type();
+  return reinterpret_cast<OpParameter *>(param);
 }
-Registry MergeParameterRegistry(schema::PrimitiveType_Merge, PopulateMergeParameter, SCHEMA_CUR);
+REG_POPULATE(PrimitiveType_Merge, PopulateMergeParameter, SCHEMA_CUR)
 }  // namespace lite
 }  // namespace mindspore

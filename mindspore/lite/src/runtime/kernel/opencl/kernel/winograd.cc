@@ -23,7 +23,6 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
-
 namespace {
 void Align(const std::vector<int> &global, const std::vector<int> &local, cl::NDRange *global_range,
            cl::NDRange *local_range) {
@@ -76,25 +75,36 @@ std::vector<float> GenerateWinogradFilter(void *src, TypeId dtype, size_t CO, si
   return dst;
 }
 #endif
-
 }  // namespace
 
-void WinogradOpenCLKernel::BuildKernel() {
+int WinogradOpenCLKernel::BuildKernel() {
   std::string program_name = "winograd";
-  ocl_runtime_->LoadSource(program_name, GetActDefines() + winograd_source);
-  ocl_runtime_->BuildKernel(kernel_4x4to36_, program_name, "Winograd4x4To36");
-  ocl_runtime_->BuildKernel(kernel_, program_name,
-                            filter_type_ == MemType::IMG ? "WinogradConv2D_Img" : "WinogradConv2D");
-  ocl_runtime_->BuildKernel(kernel_36to4x4_, program_name, "Winograd36To4x4");
+  if (!ocl_runtime_->LoadSource(program_name, GetActDefines() + winograd_source)) {
+    MS_LOG(ERROR) << "Load source failed.";
+    return RET_ERROR;
+  }
+  auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
+  auto ret = ocl_runtime_->BuildKernel(kernel_4x4to36_, program_name, "Winograd4x4To36", build_options_ext);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Build kernel failed.";
+    return ret;
+  }
+  ret = ocl_runtime_->BuildKernel(
+    kernel_, program_name, filter_type_ == MemType::IMG ? "WinogradConv2D_Img" : "WinogradConv2D", build_options_ext);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Build kernel failed.";
+    return ret;
+  }
+  ret = ocl_runtime_->BuildKernel(kernel_36to4x4_, program_name, "Winograd36To4x4", build_options_ext);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Build kernel failed.";
+    return ret;
+  }
+  return RET_OK;
 }
 
 void WinogradOpenCLKernel::InitFilter() {
   auto allocator = ocl_runtime_->GetAllocator();
-
-  auto ret = DequantWeight();
-  if (ret != RET_OK) {
-    return;
-  }
 
   // allocate opencl memory: buffer or image2d
   size_t size = 0;
@@ -107,17 +117,18 @@ void WinogradOpenCLKernel::InitFilter() {
     packed_filter_ = allocator->Malloc({width, height, dtype});
   } else {
     size = UP_DIV(CO_SLICES_, Ogroup) * 6 * 6 * CI_SLICES_ * Ogroup * CI_TILE * CO_TILE * sizeof_FLT_;
-    packed_filter_ = allocator->Malloc(size);
+    packed_filter_ = allocator->Malloc(size, MemType::BUF);
   }
 
   // rearrange filter
   auto filter_tensor = in_tensors_.at(1);
+  void *src_filter_data = stored_filter_ == nullptr ? filter_tensor->data_c() : stored_filter_;
 #ifndef ENABLE_ARM64
-  auto winograd_filter = GenerateWinogradFilter(filter_tensor->data_c(), filter_tensor->data_type(), CO_, CI_);
+  auto winograd_filter = GenerateWinogradFilter(src_filter_data, filter_tensor->data_type(), CO_, CI_);
   void *src_data = winograd_filter.data();
 #else
-  std::unique_ptr<float[]> winograd_filter(new float[CO_ * 6 * 6 * CI_]);
-  WinogradWeightTransform(reinterpret_cast<const float *>(filter_tensor->data_c()),
+  auto winograd_filter = std::make_unique<float[]>(CO_ * 6 * 6 * CI_);
+  WinogradWeightTransform(reinterpret_cast<const float *>(src_filter_data),
                           reinterpret_cast<float *>(winograd_filter.get()), nullptr, Gt, 1, 6, 3, CI_, CO_, false);
 
   void *src_data = winograd_filter.get();
@@ -140,8 +151,7 @@ void WinogradOpenCLKernel::InitFilter() {
     memcpy(packed_filter_, tmp.data(), size);
     allocator->UnmapBuffer(packed_filter_);
   }
-
-  FreeDequantedWeight();
+  FreeStoredData(stored_filter_);
 }
 
 void WinogradOpenCLKernel::AllocateMemory() {
@@ -165,7 +175,8 @@ void WinogradOpenCLKernel::SetConstArgs() {
   ocl_runtime_->SetKernelArg(kernel_4x4to36_, arg_cn++, winograd_mem0_);
   ocl_runtime_->SetKernelArg(kernel_4x4to36_, arg_cn++, input_shape);
   ocl_runtime_->SetKernelArg(kernel_4x4to36_, arg_cn++, TILE_HW_);
-  ocl_runtime_->SetKernelArg(kernel_4x4to36_, arg_cn, param_->pad_u_);
+  ocl_runtime_->SetKernelArg(kernel_4x4to36_, arg_cn++, param_->pad_u_);
+  ocl_runtime_->SetKernelArg(kernel_4x4to36_, arg_cn, param_->pad_l_);
 
   arg_cn = 0;
   ocl_runtime_->SetKernelArg(kernel_, arg_cn++, winograd_mem0_);
@@ -198,12 +209,29 @@ int WinogradOpenCLKernel::Run() {
   ocl_runtime_->RunKernel(kernel_4x4to36_, global_4x4to36_, local_4x4to36_, nullptr, &event_);
 
   MS_LOG(DEBUG) << "winograd kernel1 Running!";
-  ocl_runtime_->RunKernel(kernel_, global_range_, local_range_, nullptr, &event_);
+  ocl_runtime_->RunKernel(kernel_, global_range_, local_range_, nullptr, &kernel2_event_);
 
   MS_LOG(DEBUG) << "winograd kernel2 Running!";
   ocl_runtime_->SetKernelArg(kernel_36to4x4_, 1, out_tensors_.front()->data_c());
-  ocl_runtime_->RunKernel(kernel_36to4x4_, global_36to4x4_, local_36to4x4_, nullptr, &event_);
+  ocl_runtime_->RunKernel(kernel_36to4x4_, global_36to4x4_, local_36to4x4_, nullptr, &kernel3_event_);
   return RET_OK;
 }
 
+double WinogradOpenCLKernel::GetProfilingTimeMs() {
+  if (!ocl_runtime_->isProfiling()) {
+    return MAX_PROFILING_TIME_MILLI_SECOND;
+  }
+  cl_ulong time_start;
+  cl_ulong time_end;
+  event_.getProfilingInfo(CL_PROFILING_COMMAND_START, &time_start);
+  event_.getProfilingInfo(CL_PROFILING_COMMAND_END, &time_end);
+  cl_ulong time_ns = time_end - time_start;
+  kernel2_event_.getProfilingInfo(CL_PROFILING_COMMAND_START, &time_start);
+  kernel2_event_.getProfilingInfo(CL_PROFILING_COMMAND_END, &time_end);
+  time_ns += time_end - time_start;
+  kernel3_event_.getProfilingInfo(CL_PROFILING_COMMAND_START, &time_start);
+  kernel3_event_.getProfilingInfo(CL_PROFILING_COMMAND_END, &time_end);
+  time_ns += time_end - time_start;
+  return static_cast<double>(time_ns) * 1e-6;
+}
 }  // namespace mindspore::kernel

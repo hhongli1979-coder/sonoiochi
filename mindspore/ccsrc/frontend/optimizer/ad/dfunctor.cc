@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,7 +25,6 @@
 #include "ir/func_graph_cloner.h"
 #include "ir/manager.h"
 #include "pipeline/jit/resource.h"
-#include "pipeline/pynative/pynative_execute.h"
 #include "frontend/optimizer/ad/adjoint.h"
 #include "frontend/operator/ops.h"
 #include "utils/symbolic.h"
@@ -37,7 +36,6 @@ namespace mindspore {
 namespace ad {
 std::unordered_map<FuncGraphPtr, DFunctorPtr> DFunctor::func_graph_to_functor_;
 std::unordered_map<AnfNodePtr, AdjointPtr> DFunctor::anfnode_to_adjoin_definition_;
-FuncGraphSet DFunctor::scope_;
 
 DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBasePtr &resources)
     : primal_graph_(primal_graph), resources_(resources), need_cut_(false), is_top_(false) {
@@ -45,11 +43,8 @@ DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBas
     TraceGuard guard(std::make_shared<TraceGradFprop>(primal_graph->debug_info()));
     k_graph_ = std::make_shared<FuncGraph>();
   }
-  if (primal_graph->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)) {
-    std::string grad_op_name = GetValue<std::string>(primal_graph->get_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL));
-    k_graph_->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, MakeValue(grad_op_name));
-  }
-  // To keep switch_layer's inputs from being inlined
+  // To keep switch or switch_layer's inputs from being inlined
+  k_graph_->set_switch_input(primal_graph->switch_input());
   k_graph_->set_switch_layer_input(primal_graph->switch_layer_input());
   k_graph_->set_stage(primal_graph->stage());
 
@@ -58,11 +53,6 @@ DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBas
     tape_ = std::make_shared<FuncGraph>();
   }
   tape_->set_stage(primal_graph->stage());
-  // Add "_Grad" postfix
-  if (primal_graph->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)) {
-    std::string grad_op_name = GetValue<std::string>(primal_graph->get_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)) + "_Grad";
-    tape_->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, MakeValue(grad_op_name));
-  }
 
   dout_ = tape_->add_parameter();
 }
@@ -70,9 +60,6 @@ DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBas
 void DFunctor::Init(bool is_top) {
   func_graph_to_functor_[primal_graph_] = shared_from_this();
   is_top_ = is_top;
-  if (is_top) {
-    scope_ = primal_graph_->scope();
-  }
 }
 
 void DFunctor::Finish() {
@@ -83,7 +70,6 @@ void DFunctor::Finish() {
 void DFunctor::Clear() {
   func_graph_to_functor_.clear();
   anfnode_to_adjoin_definition_.clear();
-  scope_.clear();
 }
 
 void DFunctor::BackPropagateFv(const AnfNodePtr &fv, const AnfNodePtr &din) {
@@ -91,21 +77,32 @@ void DFunctor::BackPropagateFv(const AnfNodePtr &fv, const AnfNodePtr &din) {
   if (fv_adjoint == anfnode_to_adjoin_.end()) {
     MS_LOG(DEBUG) << "BackPropagateFv can not find adjoint in anfnode_to_adjoin_ fv " << fv->func_graph()->ToString()
                   << " " << fv->ToString() << ".";
-    fv_adjoint = anfnode_to_adjoin_indirect_fv_.find(fv);
-    if (fv_adjoint == anfnode_to_adjoin_indirect_fv_.end()) {
-      MS_LOG(DEBUG) << "BackPropagateFv can not find adjoint in anfnode_to_adjoin_indirect_fv_ fv "
-                    << fv->func_graph()->ToString() << " " << fv->ToString() << ".";
-      auto parent_adjoint = FindAdjoint(fv);
-      AdjointPtr adjoint = nullptr;
-      if (parent_adjoint != nullptr) {
-        adjoint = std::make_shared<Adjoint>(fv, parent_adjoint->k(), tape_);
-      } else {
-        MS_LOG(DEBUG) << "BackPropagateFv failed can not find adjoint definition fv, add a k hole "
-                      << fv->func_graph()->ToString() << " " << fv->ToString() << ".";
-        adjoint = std::make_shared<Adjoint>(fv, nullptr, tape_);
+
+    if (fv->func_graph() == primal_graph_) {
+      // If this fv is not mapped by MapMorphism because of cnode order, then map it now.
+      (void)MapMorphism(fv);
+      fv_adjoint = anfnode_to_adjoin_.find(fv);
+      if (fv_adjoint == anfnode_to_adjoin_.end()) {
+        MS_LOG(EXCEPTION) << "Can not find adjoint in anfnode_to_adjoin_ fv " << fv->func_graph()->ToString() << " "
+                          << fv->ToString() << ".";
       }
-      anfnode_to_adjoin_indirect_fv_[fv] = adjoint;
+    } else {
       fv_adjoint = anfnode_to_adjoin_indirect_fv_.find(fv);
+      if (fv_adjoint == anfnode_to_adjoin_indirect_fv_.end()) {
+        MS_LOG(DEBUG) << "BackPropagateFv can not find adjoint in anfnode_to_adjoin_indirect_fv_ fv "
+                      << fv->func_graph()->ToString() << " " << fv->ToString() << ".";
+        auto parent_adjoint = FindAdjoint(fv);
+        AdjointPtr adjoint = nullptr;
+        if (parent_adjoint != nullptr) {
+          adjoint = std::make_shared<Adjoint>(fv, parent_adjoint->k(), tape_);
+        } else {
+          MS_LOG(DEBUG) << "BackPropagateFv failed can not find adjoint definition fv, add a k hole "
+                        << fv->func_graph()->ToString() << " " << fv->ToString() << ".";
+          adjoint = std::make_shared<Adjoint>(fv, nullptr, tape_);
+        }
+        anfnode_to_adjoin_indirect_fv_[fv] = adjoint;
+        fv_adjoint = anfnode_to_adjoin_indirect_fv_.find(fv);
+      }
     }
   }
   auto fv_node = fv_adjoint->second->k();
@@ -130,7 +127,8 @@ void DFunctor::BackPropagateFv(const AnfNodePtr &fv, const AnfNodePtr &din) {
 
 void DFunctor::BackPropagateSwitchLayer(const CNodePtr &cnode_morph, const CNodePtr &env) {
   // Take switch_layer as a set of candidate functions.
-  auto input = cnode_morph->input(2);
+  constexpr size_t input_tuple_index = 2;
+  auto input = cnode_morph->input(input_tuple_index);
   if (!IsPrimitiveCNode(input, prim::kPrimMakeTuple)) {
     MS_LOG(EXCEPTION) << "The 2th input of switch_layer expect a tuple of graphs, but got " << input->ToString() << ".";
   }
@@ -344,11 +342,13 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
     return;
   }
   auto cnode_output = output->cast<CNodePtr>();
-  auto &cnode_input = cnode_output->input(1);
+  const size_t forward_output_index = 1;
+  auto &cnode_input = cnode_output->input(forward_output_index);
   if (!cnode_input->isa<CNode>()) {
     return;
   }
-  auto &input_fg = cnode_output->input(2);
+  const size_t bprop_graph_index = 2;
+  auto &input_fg = cnode_output->input(bprop_graph_index);
   if (!IsValueNode<FuncGraph>(input_fg)) {
     return;
   }
@@ -358,13 +358,7 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
   auto func_graph = GetValueNode<FuncGraphPtr>(input_fg);
   MS_EXCEPTION_IF_NULL(func_graph);
   auto manager = Manage({fg, func_graph}, false);
-  auto need_replace_forward = pynative::PynativeExecutor::GetInstance()->need_replace_forward();
-  auto forward_value = GenNewTensor(manager, equivdout, forward, need_replace_forward);
-  if (!need_replace_forward) {
-    cnode_morph->clear_inputs_value();
-    MS_LOG(DEBUG) << "No need replace forward result";
-    return;
-  }
+  auto forward_value = GenNewTensor(manager, equivdout, forward, true);
   MS_LOG(DEBUG) << "Replace: " << equivdout->ToString() << " with " << forward;
   auto value_node = NewValueNode(forward_value);
   value_node->set_has_new_value(true);
@@ -403,10 +397,7 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
   }
   auto out_node = c_input->cast<ValueNodePtr>();
   MS_EXCEPTION_IF_NULL(out_node);
-  out_node->set_value(GenNewTensor(manager, out_node, out_node->value(), need_replace_forward));
-  // clear resource
-  fg->ClearAllManagerInfo();
-  func_graph->ClearAllManagerInfo();
+  out_node->set_value(GenNewTensor(manager, out_node, out_node->value(), true));
 }
 
 bool DFunctor::IsFreeMorphism(const AnfNodePtr &node) {
@@ -460,7 +451,8 @@ AnfNodePtr DFunctor::AttachFvDoutToTape(const AnfNodePtr &grad_fv) {
       node,
       sens,
     });
-    fv_adjoint->second->RegisterDoutUser(new_grad_fv->cast<CNodePtr>(), 3);
+    constexpr size_t sens_index = 3;
+    fv_adjoint->second->RegisterDoutUser(new_grad_fv->cast<CNodePtr>(), sens_index);
     MS_LOG(DEBUG) << "AttachFvDoutToTape add fv sens " << sens->ToString() << " to " << new_grad_fv->ToString() << " "
                   << fv->ToString() << " " << primal_graph_->ToString() << ".";
   }
@@ -482,7 +474,8 @@ AnfNodePtr DFunctor::AttachIndirectFvDoutToTape(const AnfNodePtr &grad_fv) {
       node,
       sens,
     });
-    fv_adjoint.second->RegisterDoutUser(new_grad_fv->cast<CNodePtr>(), 3);
+    constexpr size_t sens_index = 3;
+    fv_adjoint.second->RegisterDoutUser(new_grad_fv->cast<CNodePtr>(), sens_index);
     MS_LOG(DEBUG) << "AttachIndirectFvDoutToTape add indirect fv sens " << sens->ToString() << " to "
                   << new_grad_fv->ToString() << ".";
   }
@@ -515,8 +508,9 @@ void DFunctor::MapMorphism() {
     param_adjoints.push_back(param_adjoint->second);
   }
   auto tape_output = tape_->NewCNode(inputs);
+  constexpr size_t offset_num = 2;
   for (size_t i = 0; i < param_adjoints.size(); ++i) {
-    param_adjoints[i]->RegisterDoutUser(tape_output, i + 2);
+    param_adjoints[i]->RegisterDoutUser(tape_output, i + offset_num);
   }
   tape_->set_output(tape_output);
   // Set output for k_graph_, K:: cnode->forward_app.
@@ -627,11 +621,6 @@ AnfNodePtr DFunctor::MapParameterToK(const AnfNodePtr &primal) {
   TraceGuard trace_guard(std::make_shared<TraceGradFprop>(primal->debug_info()));
   auto ret = k_graph_->add_parameter();
   return ret;
-}
-
-bool DFunctor::IsInScope(const AnfNodePtr &node) {
-  return std::any_of(scope_.begin(), scope_.end(),
-                     [&](const FuncGraphPtr &graph) { return node->func_graph() == graph; });
 }
 
 void DFunctor::MapFvObject() {
@@ -811,36 +800,88 @@ bool DFunctor::AllReferencesStopped(const CNodePtr &node) {
   return true;
 }
 
-static std::pair<CNodePtr, CNodePtr> FindPrimalJPair(const FuncGraphManagerPtr &manager,
-                                                     const FuncGraphPtr &primal_graph) {
-  CNodePtr primal_user = nullptr;
-  CNodePtr j_user = nullptr;
-  auto &node_user_map = manager->node_users();
+CNodePtr GetJUser(const NodeUsersMap &node_user_map, const CNodePtr &cnode, int index) {
+  auto it = node_user_map.find(cnode);
+  if (it == node_user_map.end()) {
+    MS_LOG(EXCEPTION) << "J CNode not used {" << cnode->DebugString(2) << "/" << index << "}";
+  }
+  auto &j_users = it->second;
+  auto size = j_users.size();
+  if (size != 1) {
+    MS_LOG(EXCEPTION) << "Wrong J CNode use size " << size << " {" << cnode->DebugString(2) << "/" << index << "}";
+  }
+  return j_users.begin()->first->cast<CNodePtr>();
+}
+
+CNodePtr GetPrimalUser(const CNodePtr &j_user, const std::map<FuncGraphPtr, std::vector<CNodePtr>> &primal_map) {
+  // Check if J operation has relevant primal call in the same graph.
+  auto graph = j_user->func_graph();
+  auto iter = primal_map.find(graph);
+  if (iter == primal_map.end()) {
+    MS_LOG(WARNING) << "J operation has no relevant primal call in the same graph. Func graph: " << graph->ToString()
+                    << ", J user: " << j_user->DebugString();
+    return nullptr;
+  }
+
+  // Check if there is only one primal call corresponding to the specified j user.
+  auto primal_users = iter->second;
+  if (primal_users.size() != 1) {
+    MS_LOG(WARNING) << "It is recommended to call the forward network only once.";
+    MS_LOG(INFO) << "There is " << primal_users.size()
+                 << " primal calls for same J operation in the same graph. Func graph: " << graph->ToString()
+                 << ", J operation: " << j_user->DebugString() << ", Primal call: ";
+    size_t count = 0;
+    for (const auto &user : primal_users) {
+      MS_LOG(INFO) << "[ " << ++count << " ] : " << user->DebugString(2) << ", trace: " << trace::DumpSourceLines(user);
+    }
+    return nullptr;
+  }
+
+  // Check input size.
+  auto primal_user = primal_users[0];
+  if (primal_user->size() != j_user->size()) {
+    MS_LOG(WARNING) << "Input size incorrect, the input size of primal " << primal_user->DebugString() << " is "
+                    << primal_user->size() << ", and J user " << j_user->DebugString() << " is " << j_user->size();
+    return nullptr;
+  }
+  return primal_user;
+}
+
+static std::vector<std::pair<CNodePtr, CNodePtr>> FindPrimalJPair(const FuncGraphManagerPtr &manager,
+                                                                  const FuncGraphPtr &primal_graph) {
+  std::vector<std::pair<CNodePtr, CNodePtr>> primal_j_pair;
+  std::map<FuncGraphPtr, std::vector<CNodePtr>> primal_map;
+  const auto &node_user_map = manager->node_users();
   // Search primal graph user cnodes.
   for (auto &entry : primal_graph->func_graph_cnodes_index()) {
     auto cnode = entry.first->first->cast<CNodePtr>();
     auto index = entry.first->second;
     if (index == 0) {
       // To find real calling.
-      primal_user = cnode;
+      auto fg = cnode->func_graph();
+      MS_EXCEPTION_IF_NULL(fg);
+      auto iter = primal_map.find(fg);
+      if (iter != primal_map.end()) {
+        iter->second.push_back(cnode);
+        continue;
+      }
+      primal_map[fg] = {cnode};
     } else if (IsPrimitive(cnode->inputs().at(0), prim::kPrimJ)) {
       // To find J user.
-      auto it = node_user_map.find(cnode);
-      if (it == node_user_map.end()) {
-        MS_LOG(EXCEPTION) << "J CNode not used {" << cnode->DebugString(2) << "/" << index << "}";
-      }
-      auto &j_users = it->second;
-      auto size = j_users.size();
-      if (size != 1) {
-        MS_LOG(EXCEPTION) << "Wrong J CNode use size " << size << " {" << cnode->DebugString(2) << "/" << index << "}";
-      }
-      j_user = j_users.begin()->first->cast<CNodePtr>();
-    }
-    if (j_user != nullptr && primal_user != nullptr) {
-      break;
+      auto j_user = GetJUser(node_user_map, cnode, index);
+      (void)primal_j_pair.emplace_back(std::pair<CNodePtr, CNodePtr>(nullptr, j_user));
     }
   }
-  return {primal_user, j_user};
+
+  for (auto &[primal_user, j_user] : primal_j_pair) {
+    auto primal = GetPrimalUser(j_user, primal_map);
+    if (primal != nullptr) {
+      MS_LOG(DEBUG) << "Primal_J pair is found, where primal is: " << primal->DebugString()
+                    << " and J user is: " << j_user->DebugString();
+      primal_user = primal;
+    }
+  }
+  return primal_j_pair;
 }
 
 static void RemovePrimalUpdateStates(const FuncGraphManagerPtr &manager, const CNodePtr &primal_call) {
@@ -904,40 +945,36 @@ void DFunctor::EliminatePrimalGraph() {
   // Find primal user and paired J user cnodes.
   auto manager = primal_graph_->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  auto [primal_user, j_user] = FindPrimalJPair(manager, primal_graph_);
-  if (primal_user == nullptr || j_user == nullptr) {
-    // Skip if one of them not found.
-    return;
-  }
-  // Check input size.
-  if (primal_user->size() != j_user->size()) {
-    MS_LOG(WARNING) << "Input size incorrect, primal:" << primal_user->DebugString()
-                    << " juser:" << j_user->DebugString();
-    return;
-  }
-  // Replace primal graph with k graph.
-  auto k_vnode = NewValueNode(k_graph_);
-  auto primal_abs = primal_user->abstract();
-  primal_user->set_input(0, k_vnode);
-  primal_user->set_abstract(j_user->abstract());
+  auto prim_j_pair = FindPrimalJPair(manager, primal_graph_);
+  for (auto &[primal_user, j_user] : prim_j_pair) {
+    if (primal_user == nullptr || j_user == nullptr) {
+      // Skip if one of them not found.
+      return;
+    }
 
-  // If both inputs are same except monads, we copy primal monad args to k graph
-  // so that they can be combined in CSE (common subexpression elimination) pass.
-  const bool has_monad = CopyMonadArguments(primal_user, j_user);
-  // Remove the UpdateState nodes after primal_user if need.
-  if (has_monad) {
-    RemovePrimalUpdateStates(manager, primal_user);
-  }
+    // Replace primal graph with k graph.
+    auto k_vnode = NewValueNode(k_graph_);
+    primal_user->set_input(0, k_vnode);
+    primal_user->set_abstract(j_user->abstract());
 
-  // Insert tuple_getitem after primal user cnode.
-  auto construct_wrapper = primal_user->func_graph();
-  auto tuple_getitem = NewValueNode(prim::kPrimTupleGetItem);
-  auto imm0 = std::make_shared<Int64Imm>(0);
-  auto idx0 = NewValueNode(SizeToLong(0));
-  idx0->set_abstract(std::make_shared<abstract::AbstractScalar>(imm0));
-  auto getitem0 = construct_wrapper->NewCNode({tuple_getitem, primal_user, idx0});
-  getitem0->set_abstract(primal_abs);
-  manager->Replace(primal_user, getitem0);
+    // If both inputs are same except monads, we copy primal monad args to k graph
+    // so that they can be combined in CSE (common subexpression elimination) pass.
+    const bool has_monad = CopyMonadArguments(primal_user, j_user);
+    // Remove the UpdateState nodes after primal_user if need.
+    if (has_monad) {
+      RemovePrimalUpdateStates(manager, primal_user);
+    }
+
+    // Insert tuple_getitem after primal user cnode.
+    auto construct_wrapper = primal_user->func_graph();
+    auto tuple_getitem = NewValueNode(prim::kPrimTupleGetItem);
+    auto imm0 = std::make_shared<Int64Imm>(0);
+    auto idx0 = NewValueNode(SizeToLong(0));
+    idx0->set_abstract(std::make_shared<abstract::AbstractScalar>(imm0));
+    auto getitem0 = construct_wrapper->NewCNode({tuple_getitem, primal_user, idx0});
+    getitem0->CloneCNodeInfo(primal_user);
+    (void)manager->Replace(primal_user, getitem0);
+  }
 }
 }  // namespace ad
 }  // namespace mindspore

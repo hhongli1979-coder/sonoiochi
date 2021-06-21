@@ -35,14 +35,27 @@
 #include "mindspore/ccsrc/utils/utils.h"
 
 namespace mindspore {
+// Dump the circle from the strike node `next`.
+static size_t DumpSortingCircleList(const std::deque<AnfNodePtr> &todo, const AnfNodePtr &next, size_t seen) {
+  size_t pos = 0;
+  auto circle_node_it = std::find(todo.begin(), todo.end(), next);
+  for (; circle_node_it != todo.end(); circle_node_it++) {
+    auto circle_node = *circle_node_it;
+    if (circle_node->seen_ == seen) {
+      MS_LOG(ERROR) << "#" << pos << ": " << circle_node->DebugString();
+      pos++;
+    }
+  }
+  return pos;
+}
+
 std::vector<AnfNodePtr> TopoSort(const AnfNodePtr &root, const SuccFunc &succ, const IncludeFunc &include) {
   std::vector<AnfNodePtr> res;
   if (root == nullptr) {
     return res;
   }
   size_t seen = NewSeenGeneration();
-  std::deque<AnfNodePtr> todo(1024);
-  todo.clear();
+  std::deque<AnfNodePtr> todo;
   todo.push_back(root);
 
   while (!todo.empty()) {
@@ -70,21 +83,13 @@ std::vector<AnfNodePtr> TopoSort(const AnfNodePtr &root, const SuccFunc &succ, c
         if (next->seen_ != seen) {
           return true;
         }
-        if (next->func_graph()->get_return() == next) {
+        if (next->func_graph() != nullptr && next->func_graph()->get_return() == next) {
           return false;
         }
         // To dump all nodes in a circle.
         MS_LOG(ERROR) << "Graph cycle exists. Circle is: ";
-        size_t pos = 0;
-        auto circle_node_it = std::find(todo.begin(), todo.end(), next);
-        for (; circle_node_it != todo.end(); circle_node_it++) {
-          auto circle_node = *circle_node_it;
-          if (circle_node->seen_ == seen) {
-            MS_LOG(ERROR) << "#" << pos << ": " << circle_node->DebugString();
-            pos++;
-          }
-        }
-        MS_LOG(EXCEPTION) << "Graph cycle exists, strike node: " << next->DebugString(2);
+        auto circle_len = DumpSortingCircleList(todo, next, seen);
+        MS_LOG(EXCEPTION) << "Graph cycle exists, size: " << circle_len << ", strike node: " << next->DebugString(2);
       });
     } else if (incl > EXCLUDE) {  // Not NOFOLLOW or EXCLUDE
       MS_LOG(EXCEPTION) << "The result of include(node) must be one of: \"follow\", \"nofollow\", \"exclude\"";
@@ -95,15 +100,14 @@ std::vector<AnfNodePtr> TopoSort(const AnfNodePtr &root, const SuccFunc &succ, c
 
 // search the cnodes inside this graph only
 std::vector<CNodePtr> BroadFirstSearchGraphCNodes(const std::vector<CNodePtr> &starts) {
-  std::deque<CNodePtr> todo(1024);
-  todo.clear();
+  std::vector<CNodePtr> todo;
+  todo.reserve(1024);
   todo.insert(todo.end(), starts.begin(), starts.end());
-  std::vector<CNodePtr> sorted_nodes;
   auto seen = NewSeenGeneration();
-  while (!todo.empty()) {
-    CNodePtr top = todo.front();
-    todo.pop_front();
-    sorted_nodes.push_back(top);
+  size_t top_idx = 0;
+  while (top_idx < todo.size()) {
+    CNodePtr top = todo[top_idx];
+    top_idx++;
     auto inputs = top->inputs();
     for (auto &item : inputs) {
       if (item->seen_ == seen) {
@@ -116,13 +120,12 @@ std::vector<CNodePtr> BroadFirstSearchGraphCNodes(const std::vector<CNodePtr> &s
       item->seen_ = seen;
     }
   }
-  return sorted_nodes;
+  return todo;
 }
 
 // search the cnode match the predicate inside this graph only
 CNodePtr BroadFirstSearchFirstOf(const std::vector<CNodePtr> &starts, const MatchFunc &match_predicate) {
-  std::deque<CNodePtr> todo(1024);
-  todo.clear();
+  std::deque<CNodePtr> todo;
   todo.insert(todo.end(), starts.begin(), starts.end());
   auto seen = NewSeenGeneration();
   while (!todo.empty()) {
@@ -146,15 +149,15 @@ CNodePtr BroadFirstSearchFirstOf(const std::vector<CNodePtr> &starts, const Matc
   return nullptr;
 }
 
-std::vector<FuncGraphPtr> BroadFirstSearchGraphUsed(FuncGraphPtr root) {
-  std::deque<FuncGraphPtr> todo;
+std::vector<FuncGraphPtr> BroadFirstSearchGraphUsed(const FuncGraphPtr &root) {
+  std::vector<FuncGraphPtr> todo;
+  todo.reserve(128);
   todo.push_back(root);
-  std::vector<FuncGraphPtr> sorted;
   auto seen = NewSeenGeneration();
-  while (!todo.empty()) {
-    FuncGraphPtr top = todo.front();
-    todo.pop_front();
-    sorted.push_back(top);
+  size_t top_idx = 0;
+  while (top_idx < todo.size()) {
+    FuncGraphPtr top = todo[top_idx];
+    top_idx++;
     auto used = top->func_graphs_used();
     for (auto &item : used) {
       if (item.first->seen_ == seen) {
@@ -164,7 +167,7 @@ std::vector<FuncGraphPtr> BroadFirstSearchGraphUsed(FuncGraphPtr root) {
       item.first->seen_ = seen;
     }
   }
-  return sorted;
+  return todo;
 }
 
 // PushSuccessors push cnode inputs to a vector as successors for topo sort.
@@ -238,6 +241,7 @@ std::vector<AnfNodePtr> SuccIncoming(const AnfNodePtr &node) {
 
 std::vector<AnfNodePtr> SuccIncludeFV(const FuncGraphPtr &fg, const AnfNodePtr &node) {
   std::vector<AnfNodePtr> vecs;
+  vecs.reserve(128);
   if (node == nullptr) {
     return vecs;
   }

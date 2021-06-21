@@ -16,7 +16,6 @@
 
 #include "tools/converter/quantizer/post_training_quantizer.h"
 #include <dirent.h>
-#include <sys/stat.h>
 #include <future>
 #include <map>
 #include <memory>
@@ -34,16 +33,15 @@
 #include "ops/fusion/full_connection.h"
 #include "ops/fusion/layer_norm_fusion.h"
 #include "ops/gather.h"
-#include "ops/tuple_get_item.h"
+#include "tools/converter/ops/ops_def.h"
 #include "src/tensor.h"
-#include "tools/anf_exporter/anf_exporter.h"
 #include "tools/converter/quantizer/quant_cast.h"
 #include "tools/converter/quantizer/quantize_util.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "src/common/log_adapter.h"
 #include "securec/include/securec.h"
 #include "tools/common/tensor_util.h"
-#include "src/common/file_utils.h"
+#include "src/common/quant_utils.h"
 #include "src/common/utils.h"
 #include "tools/converter/quantizer/weight_quantizer.h"
 
@@ -59,7 +57,7 @@ STATUS ComputeBiasDataAndQuantParam(const std::vector<double> &bias_scales, cons
   MS_ASSERT(quant_params != nullptr && quant_datas != nullptr);
   double bias_scale_tmp;
   const constexpr int32_t quanted_bias_abs_limit = 0.5 * INT32_MAX;
-  auto active_weight_quant_params = quant_param_holder->input_quant_params();
+  auto weight_quant_params = quant_param_holder->get_input_quant_params().at(1);
   auto shape_size = quant_datas->size();
   if (bias_scales.size() == shape_size) {
     for (size_t i = 0; i < shape_size; i++) {
@@ -69,14 +67,14 @@ STATUS ComputeBiasDataAndQuantParam(const std::vector<double> &bias_scales, cons
         return RET_ERROR;
       }
       if (std::abs(raw_datas[i] / bias_scale_tmp) >= quanted_bias_abs_limit) {
-        MS_LOG(DEBUG) << "quanted bias over flow, maybe the scale of weight: " << active_weight_quant_params[1][i].scale
+        MS_LOG(DEBUG) << "quanted bias over flow, maybe the scale of weight: " << weight_quant_params[i].scale
                       << " is too small, need to update";
         // update filter scale and zp
         double activate_scale = input_scales[0];
         double filter_scale = std::abs(raw_datas[i]) / (activate_scale * quanted_bias_abs_limit);
-        active_weight_quant_params[1][i].scale = filter_scale;
-        active_weight_quant_params[1][i].zeroPoint = 0;
-        quant_param_holder->set_input_quant_params(active_weight_quant_params);
+        weight_quant_params[i].scale = filter_scale;
+        weight_quant_params[i].zeroPoint = 0;
+        quant_param_holder->set_input_quant_param(1, weight_quant_params);
         bias_scale_tmp = std::abs(raw_datas[i]) / quanted_bias_abs_limit;
         quant_params->at(i).scale = bias_scale_tmp;
         MS_LOG(DEBUG) << "new filter scale: " << filter_scale;
@@ -99,13 +97,13 @@ STATUS ComputeBiasDataAndQuantParam(const std::vector<double> &bias_scales, cons
       return RET_ERROR;
     }
     if (std::abs(max_raw_data / bias_scale_tmp) >= quanted_bias_abs_limit) {
-      MS_LOG(DEBUG) << "quanted bias over flow, maybe the scale of weight: " << active_weight_quant_params[1][0].scale
+      MS_LOG(DEBUG) << "quanted bias over flow, maybe the scale of weight: " << weight_quant_params[0].scale
                     << " is too small, need to update";
       double activate_scale = input_scales[0];
       double filter_scale = std::abs(max_raw_data) / (activate_scale * quanted_bias_abs_limit);
-      active_weight_quant_params[1][0].scale = filter_scale;
-      active_weight_quant_params[1][0].zeroPoint = 0;
-      quant_param_holder->set_input_quant_params(active_weight_quant_params);
+      weight_quant_params[0].scale = filter_scale;
+      weight_quant_params[0].zeroPoint = 0;
+      quant_param_holder->set_input_quant_param(1, weight_quant_params);
       bias_scale_tmp = max_raw_data / quanted_bias_abs_limit;
       quant_params->front().scale = bias_scale_tmp;
       MS_LOG(DEBUG) << "new filter scale: " << filter_scale;
@@ -117,7 +115,7 @@ STATUS ComputeBiasDataAndQuantParam(const std::vector<double> &bias_scales, cons
     return RET_OK;
   }
   MS_LOG(ERROR) << "unexpected input_scales size: " << input_scales.size()
-                << " weight_scales size: " << active_weight_quant_params[1].size();
+                << " weight_scales size: " << weight_quant_params.size();
   return RET_ERROR;
 }
 }  // namespace
@@ -246,25 +244,24 @@ STATUS DivergInfo::ComputeThreshold() {
     return RET_OK;
   }
 
-  if (method_x == kMethodOutlier && this->min_datas.size() > 0) {
+  if (method_x == kMethodOutlier && !this->min_datas.empty()) {
     this->percent_result = OutlierMethod(min_datas, max_datas);
     this->best_T = std::max(std::fabs(percent_result.first), std::fabs(percent_result.second));
     return RET_OK;
   }
 
-  const constexpr int quant_bint_nums = 128;
-  int threshold = quant_bint_nums;
+  int threshold = INT8_MAX + 1;
   float min_kl = FLT_MAX;
-  float after_threshold_sum = std::accumulate(this->histogram.begin() + quant_bint_nums, this->histogram.end(), 0.0f);
+  float after_threshold_sum = std::accumulate(this->histogram.begin() + INT8_MAX + 1, this->histogram.end(), 0.0f);
 
-  for (int i = quant_bint_nums; i < this->bin_num; ++i) {
-    std::vector<float> quantized_histogram(quant_bint_nums, 0);
+  for (int i = INT8_MAX + 1; i < this->bin_num; ++i) {
+    std::vector<float> quantized_histogram(INT8_MAX + 1, 0);
     std::vector<float> reference_histogram(this->histogram.begin(), this->histogram.begin() + i);
     std::vector<float> expanded_histogram(i, 0);
     reference_histogram[i - 1] += after_threshold_sum;
     after_threshold_sum -= this->histogram[i];
     // handle bins for computing KL.
-    HandleBinForKL(quant_bint_nums, i, &quantized_histogram, &expanded_histogram);
+    HandleBinForKL(INT8_MAX + 1, i, &quantized_histogram, &expanded_histogram);
     auto KLDivergence = [](std::vector<float> p, std::vector<float> q) {
       auto sum = 0.0f;
       std::for_each(p.begin(), p.end(), [&sum](float item) { sum += item; });
@@ -316,9 +313,9 @@ std::pair<CNodePtr, float> DivergInfo::GetScale() {
 
 std::pair<CNodePtr, int32_t> DivergInfo::GetZeropoint() {
   int zero_point = 0;
-  if (quant_min == 0 && quant_max == 255) {
-    zero_point = 128;
-  } else if (quant_min == -127 && quant_max == 127) {
+  if (quant_min == 0 && quant_max == UINT8_MAX) {
+    zero_point = INT8_MAX + 1;
+  } else if (quant_min == INT_LEAST8_MIN + 1 && quant_max == INT8_MAX) {
     zero_point = 0;
   } else {
     MS_LOG(WARNING) << "unexpected quant range, quant_min: " << quant_min << " quant_max: " << quant_max;
@@ -414,7 +411,7 @@ STATUS Calibrator::ComputeThreshold() {
           for (const auto &output_diverg_info : outputs_diverg_info.second) {
             auto output_diverg_cnode = output_diverg_info->cnode;
             if (output_diverg_cnode == input_cnode) {
-              if (NodePrimitiveType(input_cnode) != ops::kNameTupleGetItem) {
+              if (NodePrimitiveType(input_cnode) != lite::kNameTupleGetItem) {
                 *(input_infos[i]) = *output_diverg_info;
                 input_infos[i]->cnode = cnode;
                 already_computed = true;
@@ -565,8 +562,8 @@ STATUS PostTrainingQuantizer::DoWeightQuant(const std::string &op_name, const An
     MS_LOG(ERROR) << weight->fullname_with_scope() << " can not cast to Parameter";
     return RET_NULL_PTR;
   }
-  ParamValueLitePtr paramValue = std::dynamic_pointer_cast<ParamValueLite>(parameter->default_param());
-  if (paramValue == nullptr) {
+  tensor::TensorPtr tensor_info = std::dynamic_pointer_cast<tensor::Tensor>(parameter->default_param());
+  if (tensor_info == nullptr) {
     MS_LOG(ERROR) << weight->fullname_with_scope() << " can not get value";
     return RET_NULL_PTR;
   }
@@ -583,8 +580,8 @@ STATUS PostTrainingQuantizer::DoWeightQuant(const std::string &op_name, const An
       quant_min_t = -(1 << (unsigned int)(bit_num_t - 1));
     }
   }
-  auto status =
-    QuantFilter<int8_t>(paramValue, primitive, QuantType_PostTraining, quant_max_t, quant_min_t, bit_num_t, perchanel);
+  auto status = QuantFilter<int8_t>(tensor_info, primitive, QuantType_PostTraining, quant_max_t, quant_min_t, bit_num_t,
+                                    perchanel, kNumberTypeInt8);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "QuantFilter failed: " << status;
     return status;
@@ -616,11 +613,11 @@ STATUS PostTrainingQuantizer::DoBiasQuant(const AnfNodePtr &bias, const Primitiv
   auto bias_parameter_ptr = std::dynamic_pointer_cast<Parameter>(bias);
   MS_ASSERT(bias_parameter_ptr != nullptr);
   auto bias_default_param = bias_parameter_ptr->default_param();
-  auto bias_param = std::dynamic_pointer_cast<ParamValueLite>(bias_default_param);
-  MS_ASSERT(bias_parameter_ptr != nullptr);
+  auto bias_param = std::dynamic_pointer_cast<tensor::Tensor>(bias_default_param);
+  MS_ASSERT(bias_parameter != nullptr);
   auto quant_param_holder = GetCNodeQuantHolder(primitive);
   MS_ASSERT(quant_param_holder != nullptr);
-  auto active_weight_quant_params = quant_param_holder->input_quant_params();
+  auto active_weight_quant_params = quant_param_holder->get_input_quant_params();
   if (active_weight_quant_params.size() != 2) {
     MS_LOG(ERROR) << "unexpected active_weight_quant_params size: " << active_weight_quant_params.size();
     return RET_ERROR;
@@ -653,7 +650,7 @@ STATUS PostTrainingQuantizer::DoBiasQuant(const AnfNodePtr &bias, const Primitiv
     bias_scales.push_back(scaleX * scaleY);
   }
   MS_ASSERT(!bias_scales.empty());
-  size_t shape_size = bias_param->tensor_shape_size();
+  size_t shape_size = bias_param->DataSize();
 
   // set bias quant param
   std::vector<schema::QuantParamT> quant_params;
@@ -667,17 +664,16 @@ STATUS PostTrainingQuantizer::DoBiasQuant(const AnfNodePtr &bias, const Primitiv
   // quant bias data
   std::vector<int32_t> quant_datas(shape_size);
 
-  auto *raw_datas = static_cast<float *>(bias_param->tensor_addr());
+  auto *raw_datas = static_cast<float *>(bias_param->data_c());
   if (ComputeBiasDataAndQuantParam(bias_scales, input_scales, raw_datas, quant_param_holder, &quant_params,
                                    &quant_datas) != RET_OK) {
     MS_LOG(ERROR) << "compute bias data failed.";
     return RET_ERROR;
   }
   quant_param_holder->AddInputQuantParam(quant_params);
-  auto ret =
-    memcpy_s(bias_param->tensor_addr(), bias_param->tensor_size(), quant_datas.data(), shape_size * sizeof(int32_t));
-  if (ret != EOK) {
-    MS_LOG(ERROR) << "memcpy_s failed.";
+  auto ret = SetTensorData(bias_param, quant_datas.data(), shape_size * sizeof(int32_t));
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "set tensor data failed.";
     return RET_ERROR;
   }
   // set dtype
@@ -732,7 +728,7 @@ STATUS PostTrainingQuantizer::QuantNodeSimpleOp(const CNodePtr &cnode) {
       auto input_primitive_quant_holder = GetCNodeQuantHolder(input_cnode_primitive);
       MS_ASSERT(input_primitive_quant_holder != nullptr);
       if (input_primitive_quant_holder->IsOutputQuantParamsInited()) {
-        auto quant_param = input_primitive_quant_holder->output_quant_params().front();
+        auto quant_param = input_primitive_quant_holder->get_output_quant_params().front();
         primitive_quant_holder->AddInputQuantParam(quant_param);
       } else {
         // do input quant
@@ -802,7 +798,7 @@ STATUS PostTrainingQuantizer::QuantNode() {
 
     auto op_type = primitive->name();
     MS_LOG(DEBUG) << "OpName: " << op_name;
-    if (op_type == ops::kNameTupleGetItem) {
+    if (op_type == lite::kNameTupleGetItem) {
       auto index_node = cnode->input(2);
       auto index_value_node = std::dynamic_pointer_cast<mindspore::ValueNode>(index_node);
       if (index_value_node == nullptr) {
@@ -821,16 +817,16 @@ STATUS PostTrainingQuantizer::QuantNode() {
       }
       auto input_primitive_quant_holder = GetCNodeQuantHolder(input_cnode_primitive);
       MS_ASSERT(input_primitive_quant_holder != nullptr);
-      if (input_primitive_quant_holder->output_quant_params().size() > index) {
-        auto quant_param = input_primitive_quant_holder->output_quant_params()[index];
+      if (input_primitive_quant_holder->get_output_quant_params().size() > index) {
+        auto quant_param = input_primitive_quant_holder->get_output_quant_params()[index];
         primitive_quant_holder->AddInputQuantParam(quant_param);
         primitive_quant_holder->AddOutputQuantParam(quant_param);
       } else {
         MS_LOG(WARNING) << "this TupleGetItem node's input node: " << input_cnode->fullname_with_scope()
-                        << "'s output quant_params size: " << input_primitive_quant_holder->output_quant_params().size()
-                        << ", but index: " << index;
+                        << "'s output quant_params size: "
+                        << input_primitive_quant_holder->get_output_quant_params().size() << ", but index: " << index;
       }
-      primitive_quant_holder->set_quant_type(schema::QuantType_PostTraining);
+      primitive_quant_holder->set_quant_type(schema::QuantType_QUANT_ALL);
       continue;
     } else if (op_type == ops::kNameConv2DFusion || op_type == ops::kNameConv2dTransposeFusion ||
                op_type == ops::kNameFullConnection || op_type == ops::kNameLayerNormFusion) {
@@ -871,7 +867,7 @@ STATUS PostTrainingQuantizer::QuantNode() {
       output_min_max.min = info->min;
 
       DoQuantOutput(output_scale, output_zp, &output_min_max, primitive);
-      primitive_quant_holder->set_quant_type(schema::QuantType_PostTraining);
+      primitive_quant_holder->set_quant_type(schema::QuantType_QUANT_ALL);
     }
   }
   return RET_OK;
@@ -901,7 +897,7 @@ STATUS PostTrainingQuantizer::PreProcess() {
   }
   // 3. collect to be quantized operators
   // from user input
-  QuantStrategy strategy(10);
+  QuantStrategy strategy(kMillisecondsBase);
   auto cnodes = funcGraph->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
     AnfNodePtr anf = std::dynamic_pointer_cast<AnfNode>(cnode);
@@ -925,7 +921,7 @@ STATUS PostTrainingQuantizer::PreProcess() {
 }
 
 STATUS PostTrainingQuantizer::CheckFp32TensorVec(const std::string &node_name,
-                                                 const std::vector<mindspore::tensor::MSTensor *> &tensor_vec) const {
+                                                 const std::vector<mindspore::tensor::MSTensor *> &tensor_vec) {
   MS_ASSERT(tensor_vec != nullptr);
   if (tensor_vec.empty()) {
     MS_LOG(ERROR) << "node: " << node_name << " input tensors is 0";
@@ -1126,18 +1122,18 @@ STATUS PostTrainingQuantizer::BiasCorrection(const FuncGraphPtr &func_graph, con
   }
   auto quant_param_holder = GetCNodeQuantHolder(primitive);
   MS_ASSERT(quant_param_holder != nullptr);
-  auto input_quant_params = quant_param_holder->input_quant_params();
+  auto input_quant_params = quant_param_holder->get_input_quant_params();
   if (input_quant_params.size() == 3) {
     // compensate the existed
     auto bias_quant_params = input_quant_params[2];
     auto bias = cnode->input(3);
     auto bias_parameter_ptr = std::dynamic_pointer_cast<Parameter>(bias);
     auto bias_default_param = bias_parameter_ptr->default_param();
-    auto bias_param = std::dynamic_pointer_cast<ParamValueLite>(bias_default_param);
-    int *bias_datas = static_cast<int *>(bias_param->tensor_addr());
+    auto bias_param = std::dynamic_pointer_cast<tensor::Tensor>(bias_default_param);
+    int *bias_datas = static_cast<int *>(bias_param->data_c());
 
-    if (static_cast<size_t>(bias_param->tensor_shape_size()) != bias_diff.size()) {
-      MS_LOG(DEBUG) << "unexpected bias data count: " << bias_param->tensor_shape_size()
+    if (static_cast<size_t>(bias_param->DataSize()) != bias_diff.size()) {
+      MS_LOG(DEBUG) << "unexpected bias data count: " << bias_param->DataSize()
                     << " not the same as bias_diff: " << bias_diff.size();
       return RET_ERROR;
     }
@@ -1146,7 +1142,7 @@ STATUS PostTrainingQuantizer::BiasCorrection(const FuncGraphPtr &func_graph, con
                     << " not the same as bias_diff: " << bias_diff.size();
       return RET_ERROR;
     }
-    for (int i = 0; i < bias_param->tensor_shape_size(); i++) {
+    for (int i = 0; i < bias_param->DataSize(); i++) {
       auto scale = bias_quant_params[i].scale;
       if (fabs(scale) <= 0.0f) {
         MS_LOG(ERROR) << "divisor 'scale' cannot be 0.";
@@ -1177,38 +1173,22 @@ STATUS PostTrainingQuantizer::BiasCorrection(const FuncGraphPtr &func_graph, con
     }
     ShapeVector shape;
     shape.push_back(bias_diff.size());
-    auto type_ptr = TypeIdToType(kNumberTypeFloat32);
-    auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, shape);
-    parameter->set_abstract(abstract_tensor);
-    parameter->set_name("added_" + op_name + "_bias");
 
-    ParamValueLitePtr param_value = std::make_shared<ParamValueLite>();
-    MS_ASSERT(param_value != nullptr);
-    std::vector<int32_t> shape_vector;
-    (void)std::transform(shape.begin(), shape.end(), std::back_inserter(shape_vector),
-                         [](const int64_t &value) { return static_cast<int32_t>(value); });
-    param_value->set_tensor_shape(shape_vector);
-    param_value->set_tensor_type(kNumberTypeFloat32);
-
-    auto size = sizeof(float) * bias_diff.size();
-    char *tensor_data = new (std::nothrow) char[size];
-    if (tensor_data == nullptr) {
-      MS_LOG(ERROR) << "new char[] failed";
-      return RET_MEMORY_FAILED;
-    }
-    STATUS status = memcpy_s(tensor_data, size * sizeof(char), bias_diff.data(), size * sizeof(char));
-    if (status != EOK) {
-      MS_LOG(ERROR) << "memcpy_s error: " << status;
-      delete[] tensor_data;
+    auto tensor_info = CreateTensorInfo(bias_diff.data(), sizeof(float) * bias_diff.size(), shape, kNumberTypeFloat32);
+    if (tensor_info == nullptr) {
+      MS_LOG(ERROR) << "create tensor info failed.";
       return RET_ERROR;
     }
-    param_value->SetTensorData(tensor_data, size);
-    parameter->set_default_param(param_value);
+    auto status = InitParameterFromTensorInfo(parameter, tensor_info);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "init parameter from tensor info failed";
+      return RET_ERROR;
+    }
+    parameter->set_name("added_" + op_name + "_bias");
     cnode->add_input(parameter);
     DoBiasQuant(parameter, primitive);
-    delete[] tensor_data;
   } else {
-    MS_LOG(ERROR) << "unexpected input_quant_params size: " << input_quant_params.size();
+    MS_LOG(ERROR) << "unexpected get_input_quant_params size: " << input_quant_params.size();
   }
   return RET_OK;
 }
@@ -1299,8 +1279,7 @@ STATUS PostTrainingQuantizer::DoQuantize(FuncGraphPtr func_graph) {
     return status;
   }
 
-  if (calibrator_->config_param_.mixed) {
-    // get opname_bit map
+  if (calibrator_->config_param_.mixed) {  // get opname_bit map
     auto weight_quant_func_graph = CopyFuncGraph(func_graph);
     if (weight_quant_func_graph == nullptr) {
       MS_LOG(ERROR) << "CopyFuncGraph error";
@@ -1332,7 +1311,6 @@ STATUS PostTrainingQuantizer::DoQuantize(FuncGraphPtr func_graph) {
     MS_LOG(ERROR) << "create session failed!";
     return RET_ERROR;
   }
-
   MS_LOG(INFO) << "start to update divergence's max value";
   status = DoInference();
   if (status != RET_OK) {
@@ -1380,14 +1358,12 @@ STATUS PostTrainingQuantizer::DoQuantize(FuncGraphPtr func_graph) {
       MS_LOG(ERROR) << "create session failed!";
       return RET_ERROR;
     }
-
     MS_LOG(INFO) << "do bias correction";
     status = BiasCorrection(func_graph);
     if (status != RET_OK) {
       MS_LOG(WARNING) << "BiasCorrection failed.";
     }
   }
-
   return RET_OK;
 }
 
@@ -1461,7 +1437,7 @@ KernelCallBack PostTrainingQuantizer::GetBeforeCallBack(bool int8_op) {
           return false;
         }
         while (!OpInputDataHandle(STORE, callParam.node_name, &fp32_op_input)) {
-          std::this_thread::sleep_for(std::chrono::milliseconds(10));
+          std::this_thread::sleep_for(std::chrono::milliseconds(kMillisecondsBase));
         }
       }
       return true;
@@ -1473,7 +1449,7 @@ KernelCallBack PostTrainingQuantizer::GetBeforeCallBack(bool int8_op) {
       if (callParam.node_type == kTypeConv2D || callParam.node_type == kTypeDepthwiseConv2D) {
         vector<float> fp32_op_input;
         while (!OpInputDataHandle(FETCH, callParam.node_name, &fp32_op_input)) {
-          std::this_thread::sleep_for(std::chrono::milliseconds(10));
+          std::this_thread::sleep_for(std::chrono::milliseconds(kMillisecondsBase));
         }
         auto tensor = beforeInputs[0];
         MS_ASSERT(tensor != nullptr);
@@ -1494,7 +1470,7 @@ KernelCallBack PostTrainingQuantizer::GetBeforeCallBack(bool int8_op) {
         quant_param_t.scale = quant_params[0].scale;
         quant_param_t.zeroPoint = quant_params[0].zeroPoint;
         for (auto float_data : fp32_op_input) {
-          auto quant_data = QuantizeData<int8_t>(float_data, quant_param_t, quant_max, quant_min);
+          auto quant_data = QuantizeData<int8_t>(float_data, &quant_param_t, quant_max, quant_min);
           quant_datas.push_back(quant_data);
         }
 
@@ -1532,7 +1508,7 @@ KernelCallBack PostTrainingQuantizer::GetInt8AfterCallBack() {
     if (callParam.node_type == kTypeConv2D || callParam.node_type == kTypeDepthwiseConv2D) {
       vector<float> fp32_op_output_ch_mean;
       while (!OpOutputChMeanDataHandle(FETCH, callParam.node_name, &fp32_op_output_ch_mean)) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        std::this_thread::sleep_for(std::chrono::milliseconds(kMillisecondsBase));
       }
       auto tensor = afterOutputs[0];
       MS_ASSERT(tensor != nullptr);
@@ -1642,7 +1618,7 @@ KernelCallBack PostTrainingQuantizer::GetFloatAfterCallBack() {
         fp32_op_output_ch_mean[i] = sum;
       }
       while (!OpOutputChMeanDataHandle(STORE, callParam.node_name, &fp32_op_output_ch_mean)) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        std::this_thread::sleep_for(std::chrono::milliseconds(kMillisecondsBase));
       }
     }
     return true;

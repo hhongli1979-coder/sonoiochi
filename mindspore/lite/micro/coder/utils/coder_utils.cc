@@ -24,6 +24,10 @@
 #include "coder/allocator/allocator.h"
 
 namespace mindspore::lite::micro {
+bool CheckConstantTensor(const Tensor *const tensor) {
+  return tensor->category() == Tensor::Category::CONST_TENSOR || tensor->category() == Tensor::Category::CONST_SCALAR;
+}
+
 template <typename T>
 void TensorDataToFile(const lite::Tensor *tensor, std::ofstream &ofs) {
   const int NUM = 45;
@@ -75,18 +79,11 @@ void PrintTensorData(const lite::Tensor *tensor, std::ofstream &ofs) {
   }
 }
 
-template <typename T>
-std::string ArrayToString(const std::vector<T> &array) {
-  std::string result = "{";
-  std::for_each(array.begin(), array.end(), [&result](const T &t) { result += std::to_string(t) + ", "; });
-  return result + "}";
-}
-
 std::string TensorsToString(const std::vector<Tensor *> &tensors, const std::string &is_input) {
   MemoryAllocator *allocator = MemoryAllocator::GetInstance();
   std::string info;
   for (const auto &tensor : tensors) {
-    if (tensor->category() == Tensor::Category::CONST_TENSOR) {
+    if (CheckConstantTensor(tensor)) {
       continue;
     }
     info += "      {\n";

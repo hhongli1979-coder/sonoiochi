@@ -27,12 +27,10 @@
 namespace mindspore {
 namespace device {
 namespace gpu {
-void GpuBuild(const KernelGraphPtr &kernel_graph) {
+void CreateGPUKernel(const std::vector<CNodePtr> &kernels) {
   kernel::KernelMeta *bin_map = kernel::KernelMeta::GetInstance();
   MS_EXCEPTION_IF_NULL(bin_map);
-  MS_EXCEPTION_IF_NULL(kernel_graph);
   bool already_check_nvcc = false;
-  auto kernels = kernel_graph->execution_order();
   std::vector<AnfNodePtr> akg_nodes;
   for (const auto &kernel : kernels) {
     std::string kernel_name = session::AnfRuntimeAlgorithm::GetCNodeName(kernel);
@@ -56,7 +54,7 @@ void GpuBuild(const KernelGraphPtr &kernel_graph) {
         }
       }
       akg_nodes.push_back(kernel);
-    } else {
+    } else if (!AnfAlgo::IsControlOpExecInBackend(kernel)) {
       auto gpu_kernel_ptr = kernel::GpuKernelFactory::GetInstance().Create(kernel_name, kernel);
       if (!gpu_kernel_ptr) {
         MS_LOG(EXCEPTION) << "Build gpu kernel op[" << kernel->fullname_with_scope() << "] failed";
@@ -70,20 +68,8 @@ void GpuBuild(const KernelGraphPtr &kernel_graph) {
     }
   }
 
-  struct timeval start_time, end_time;
-  (void)gettimeofday(&start_time, nullptr);
-
   kernel::AkgGpuKernelBuilder akg_gpu_kernel_builder;
-  bool akg_ret = akg_gpu_kernel_builder.AkgKernelParallelBuild(akg_nodes);
-  if (!akg_ret) {
-    MS_LOG(ERROR) << "Akg-Kernel Parallel Building in GPU fail.";
-  }
-
-  (void)gettimeofday(&end_time, nullptr);
-  const uint64_t kUSecondInSecond = 1000000;
-  uint64_t cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
-  cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
-  MS_LOG(INFO) << "Akg GPU KernelBuild run in  " << PRIu64 << " us " << cost;
+  (void)akg_gpu_kernel_builder.AkgKernelParallelBuild(akg_nodes);
 }
 }  // namespace gpu
 }  // namespace device

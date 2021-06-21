@@ -17,10 +17,9 @@
 #include "src/runtime/kernel/arm/fp32/crop_and_resize_fp32.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 #include "nnacl/fp32/resize_fp32.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_INVALID_OP_ATTR;
@@ -78,8 +77,8 @@ int CropAndResizeCPUKernel::MallocTmpBuffer() {
     MS_LOG(ERROR) << "malloc data failed";
     return RET_NULL_PTR;
   }
-  line_buffer_ =
-    reinterpret_cast<float *>(context_->allocator->Malloc(sizeof(float) * new_width_ * c * 2 * context_->thread_num_));
+  line_buffer_ = reinterpret_cast<float *>(
+    context_->allocator->Malloc(sizeof(float) * new_width_ * c * 2 * op_parameter_->thread_num_));
   if (line_buffer_ == nullptr) {
     MS_LOG(ERROR) << "malloc data failed";
     return RET_NULL_PTR;
@@ -97,7 +96,7 @@ void CropAndResizeCPUKernel::FreeTmpBuffer() {
   context_->allocator->Free(line_buffer_);
 }
 
-int CropAndResizeImpl(void *cdata, int task_id) {
+int CropAndResizeImpl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto resize = reinterpret_cast<CropAndResizeCPUKernel *>(cdata);
   auto error_code = resize->RunImpl(task_id);
   if (error_code != RET_OK) {
@@ -113,12 +112,20 @@ int CropAndResizeCPUKernel::RunImpl(int task_id) {
   if (input_data == nullptr) {
     return RET_NULL_PTR;
   }
+  auto boxes = reinterpret_cast<float *>(in_tensors_.at(1)->data_c());
+  if (boxes == nullptr) {
+    return RET_NULL_PTR;
+  }
+  auto box_idx = reinterpret_cast<int32_t *>(in_tensors_.at(2)->data_c());
+  if (box_idx == nullptr) {
+    return RET_NULL_PTR;
+  }
   auto output_data = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
   if (output_data == nullptr) {
     return RET_NULL_PTR;
   }
   auto input_shape = input->shape();
-  int unit = UP_DIV(new_height_, context_->thread_num_);
+  int unit = UP_DIV(new_height_, op_parameter_->thread_num_);
   int h_begin = unit * task_id;
   int h_end = MSMIN(h_begin + unit, new_height_);
   if (h_end <= h_begin) {
@@ -127,9 +134,9 @@ int CropAndResizeCPUKernel::RunImpl(int task_id) {
   int c = in_tensors_.at(0)->shape().at(3);
   float *line0 = line_buffer_ + new_width_ * c * 2 * task_id;
   float *line1 = line0 + new_width_ * c;
-  auto ret = CropAndResizeBilinear(input_data, output_data, input_shape.data(), out_tensors_.at(0)->shape().data(),
-                                   y_bottoms_, y_tops_, x_lefts_, x_rights_, y_bottom_weights_, x_left_weights_, line0,
-                                   line1, h_begin, h_end);
+  auto ret = CropAndResizeBilinear(input_data, output_data, box_idx, boxes, param_, input_shape.data(),
+                                   out_tensors_.at(0)->shape().data(), y_bottoms_, y_tops_, x_lefts_, x_rights_,
+                                   y_bottom_weights_, x_left_weights_, line0, line1, h_begin, h_end);
   return ret;
 }
 
@@ -151,7 +158,7 @@ int CropAndResizeCPUKernel::Run() {
     return ret;
   }
 
-  int error_code = ParallelLaunch(this->context_->thread_pool_, CropAndResizeImpl, this, context_->thread_num_);
+  int error_code = ParallelLaunch(this->context_, CropAndResizeImpl, this, op_parameter_->thread_num_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "CropAndResize run error, error_code[" << error_code << "]";
     FreeTmpBuffer();

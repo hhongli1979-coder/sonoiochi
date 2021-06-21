@@ -13,6 +13,10 @@
     - [Dataset Preparation](#dataset-preparation)
     - [Training Process](#training-process)
     - [Evaluation Process](#evaluation-process)
+    - [Inference Process](#inference-process)
+        - [Export MindIR](#export-mindir)
+        - [Infer on Ascend310](#infer-on-ascend310)
+        - [result](#result)
 - [Model Description](#model-description)
     - [Performance](#performance)
         - [Training Performance](#training-performance)
@@ -34,13 +38,13 @@ Specifically, Transformer contains six encoder modules and six decoder modules. 
 
 Note that you can run the scripts based on the dataset mentioned in original paper or widely used in relevant domain/network architecture. In the following sections, we will introduce how to run the scripts using the related dataset below.
 
-- *WMT Englis-German* for training.
+- *WMT English-German* for training.
 - *WMT newstest2014* for evaluation.
 
 ## [Environment Requirements](#contents)
 
 - Hardware（Ascend/GPU）
-    - Prepare hardware environment with Ascend or GPU processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+    - Prepare hardware environment with Ascend or GPU processor.
 - Framework
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - For more information, please check the resources below：
@@ -74,7 +78,10 @@ python eval.py > eval.log 2>&1 &
     ├─process_output.sh
     ├─replace-quote.perl
     ├─run_distribute_train_ascend.sh
-    └─run_standalone_train_ascend.sh
+    ├─run_distribute_train_ascend_multi_machines.sh
+    ├─run_eval.sh
+    ├─run_infer_310.sh
+    └─run_standalone_train.sh
   ├─src
     ├─__init__.py
     ├─beam_search.py
@@ -89,6 +96,10 @@ python eval.py > eval.log 2>&1 &
     └─weight_init.py
   ├─create_data.py
   ├─eval.py
+  ├─export.py
+  ├─mindspore_hub_conf.py
+  ├─postprocess.py
+  ├─preprocess.py
   └─train.py
 ```
 
@@ -197,7 +208,7 @@ Parameters for learning rate:
 - Run `run_standalone_train.sh` for non-distributed training of Transformer model.
 
     ``` bash
-    sh scripts/run_standalone_train.sh DEVICE_TARGET DEVICE_ID EPOCH_SIZE DATA_PATH
+    sh scripts/run_standalone_train.sh DEVICE_TARGET DEVICE_ID EPOCH_SIZE GRADIENT_ACCUMULATE_STEP DATA_PATH
     ```
 
 - Run `run_distribute_train_ascend.sh` for distributed training of Transformer model.
@@ -232,6 +243,33 @@ Parameters for learning rate:
     perl multi-bleu.perl REF_DATA.forbleu < EVAL_OUTPUT.forbleu
     ```
 
+## Inference Process
+
+### [Export MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+The ckpt_file parameter is required,
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+### Infer on Ascend310
+
+Before performing inference, the mindir file must be exported by `export.py` script. We only provide an example of inference using MINDIR model.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [NEED_PREPROCESS] [DEVICE_ID]
+```
+
+- `NEED_PREPROCESS` means weather need preprocess or not, it's value is 'y' or 'n'.
+- `DEVICE_ID` is optional, default value is 0.
+
+### result
+
+Inference result is saved in current path, 'output_file' will generate in path specified, For details about how to get BLEU score, see [Evaluation Process](#evaluation-process).
+
 ## [Model Description](#contents)
 
 ### [Performance](#contents)
@@ -240,7 +278,7 @@ Parameters for learning rate:
 
 | Parameters                 | Ascend                                                         |
 | -------------------------- | -------------------------------------------------------------- |
-| Resource                   | Ascend 910                                                     |
+| Resource                   | Ascend 910; OS Euler2.8                                                 |
 | uploaded Date              | 09/15/2020 (month/day/year)                                    |
 | MindSpore Version          | 1.0.0                                                          |
 | Dataset                    | WMT Englis-German                                              |
@@ -258,7 +296,7 @@ Parameters for learning rate:
 
 | Parameters          | Ascend                      |
 | ------------------- | --------------------------- |
-| Resource            | Ascend 910                  |
+| Resource            | Ascend 910; OS Euler2.8                |
 | Uploaded Date       | 09/15/2020 (month/day/year) |
 | MindSpore Version   | 1.0.0                       |
 | Dataset             | WMT newstest2014            |

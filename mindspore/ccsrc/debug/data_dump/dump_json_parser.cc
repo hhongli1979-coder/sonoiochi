@@ -20,6 +20,7 @@
 #include "utils/ms_context.h"
 #include "utils/convert_utils_base.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "debug/data_dump/npy_header.h"
 
 namespace {
 constexpr auto kCommonDumpSettings = "common_dump_settings";
@@ -66,7 +67,7 @@ bool DumpJsonParser::IsDumpEnabled() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   if (context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    MS_LOG(INFO) << "Dump is disabled in PyNative mode";
+    MS_LOG(WARNING) << "Dump is disabled in PyNative mode";
     return false;
   }
   return true;
@@ -106,13 +107,12 @@ void DumpJsonParser::Parse() {
   std::string cfg = ss.str();
   MS_LOG(INFO) << "Dump json:" << cfg;
 
-  ParseCommonDumpSetting(j);
-  ParseAsyncDumpSetting(j);
   ParseE2eDumpSetting(j);
+  ParseCommonDumpSetting(j);
   JudgeDumpEnabled();
 }
 
-void DumpJsonParser::CopyJsonToDir() {
+void DumpJsonParser::CopyJsonToDir(uint32_t rank_id) {
   this->Parse();
   if (!IsDumpEnabled()) {
     return;
@@ -123,40 +123,111 @@ void DumpJsonParser::CopyJsonToDir() {
   }
   std::ifstream json_file(dump_config_file.value());
   if (async_dump_enabled_ || e2e_dump_enabled_) {
-    auto realpath = Common::GetRealPath(path_ + "/.metadata/data_dump.json");
+    auto realpath = Common::GetRealPath(path_ + "/rank_" + std::to_string(rank_id) + "/.dump_metadata/data_dump.json");
     if (!realpath.has_value()) {
       MS_LOG(ERROR) << "Get real path failed in CopyJsonDir.";
     }
-    std::ofstream json_copy(realpath.value());
+    const std::string file_path = realpath.value();
+    ChangeFileMode(file_path, S_IWUSR);
+    std::ofstream json_copy(file_path);
     json_copy << json_file.rdbuf();
     json_copy.close();
-    ChangeFileMode(realpath.value(), S_IRUSR);
+    ChangeFileMode(file_path, S_IRUSR);
   }
 }
 
-bool DumpJsonParser::DumpToFile(const std::string &filename, const void *data, size_t len) {
+void DumpJsonParser::CopyHcclJsonToDir(uint32_t rank_id) {
+  if (!IsDumpEnabled()) {
+    return;
+  }
+  std::string config_path = common::GetEnv("MINDSPORE_HCCL_CONFIG_PATH");
+  if (config_path.empty()) {
+    config_path = common::GetEnv("RANK_TABLE_FILE");
+    if (config_path.empty()) {
+      MS_LOG(INFO) << "Get hccl json config failed.";
+      return;
+    }
+  }
+  std::ifstream json_file(config_path);
+  auto realpath = Common::GetRealPath(path_ + "/rank_" + std::to_string(rank_id) + "/.dump_metadata/hccl.json");
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed in CopyHcclJsonToDir.";
+  } else {
+    const std::string file_path = realpath.value();
+    ChangeFileMode(file_path, S_IWUSR);
+    std::ofstream json_copy(file_path);
+    json_copy << json_file.rdbuf();
+    json_copy.close();
+    ChangeFileMode(file_path, S_IRUSR);
+  }
+}
+
+void DumpJsonParser::CopyMSCfgJsonToDir(uint32_t rank_id) {
+  if (!IsDumpEnabled()) {
+    return;
+  }
+  auto realpath = Common::GetRealPath(path_ + "/rank_" + std::to_string(rank_id) + "/.dump_metadata/config.json");
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed in CopyMSConfigJsonToDir.";
+  } else {
+    nlohmann::json ms_info;
+    auto context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context);
+    ms_info["device_target"] = context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+    ms_info["ms_version"] = "1.2.0";
+    const std::string file_path = realpath.value();
+    ChangeFileMode(file_path, S_IWUSR);
+    std::ofstream json_create(file_path);
+    json_create << ms_info;
+    json_create.close();
+    ChangeFileMode(file_path, S_IRUSR);
+  }
+}
+
+bool DumpJsonParser::GetIterDumpFlag() const { return e2e_dump_enabled_ && IsDumpIter(cur_dump_iter_); }
+
+bool DumpJsonParser::DumpToFile(const std::string &filename, const void *data, size_t len, const ShapeVector &shape,
+                                TypeId type) {
   if (filename.empty() || data == nullptr || len == 0) {
     MS_LOG(ERROR) << "Incorrect parameter.";
     return false;
   }
 
-  auto realpath = Common::GetRealPath(filename);
+  auto realpath = Common::GetRealPath(filename + ".npy");
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path failed.";
     return false;
   }
-  std::ofstream fd;
-  fd.open(realpath.value(), std::ios::binary | std::ios::out);
+  const std::string file_path = realpath.value();
+  ChangeFileMode(file_path, S_IWUSR);
+  std::ofstream fd(file_path, std::ios::out | std::ios::trunc | std::ios::binary);
   if (!fd.is_open()) {
-    MS_LOG(ERROR) << "Open file " << realpath.value() << " fail.";
+    MS_LOG(ERROR) << "Open file " << file_path << " failed.";
     return false;
   }
-  (void)fd.write(reinterpret_cast<const char *>(data), SizeToLong(len));
-  fd.close();
+  std::string npy_header = GenerateNpyHeader(shape, type);
+  if (!npy_header.empty()) {
+    fd << npy_header;
+    (void)fd.write(reinterpret_cast<const char *>(data), SizeToLong(len));
+    fd.close();
+    ChangeFileMode(file_path, S_IRUSR);
+  }
   return true;
 }
 
 void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
+  // async_dump is enabled by default, if e2e dump is enabled it will override this
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+    async_dump_enabled_ = true;
+  } else if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice) {
+    if (!e2e_dump_enabled_) {
+      e2e_dump_enabled_ = true;
+      trans_flag_ = true;
+    }
+  }
+
   auto common_dump_settings = CheckJsonKeyExist(content, kCommonDumpSettings);
   auto dump_mode = CheckJsonKeyExist(*common_dump_settings, kDumpMode);
   auto path = CheckJsonKeyExist(*common_dump_settings, kPath);
@@ -166,6 +237,11 @@ void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
   auto kernels = CheckJsonKeyExist(*common_dump_settings, kKernels);
   auto support_device = CheckJsonKeyExist(*common_dump_settings, kSupportDevice);
 
+  nlohmann::detail::iter_impl<const nlohmann::json> op_debug_mode;
+  if (!e2e_dump_enabled_) {
+    op_debug_mode = CheckJsonKeyExist(*common_dump_settings, kOpDebugMode);
+  }
+
   ParseDumpMode(*dump_mode);
   ParseDumpPath(*path);
   ParseNetName(*net_name);
@@ -173,25 +249,15 @@ void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
   ParseInputOutput(*input_output);
   ParseKernels(*kernels);
   ParseSupportDevice(*support_device);
-}
-
-void DumpJsonParser::ParseAsyncDumpSetting(const nlohmann::json &content) {
-  // async dump setting is optional
-  auto async_dump_setting = content.find(kAsyncDumpSettings);
-  if (async_dump_setting == content.end()) {
-    MS_LOG(INFO) << "No async_dump_settings";
-    return;
+  if (!e2e_dump_enabled_) {
+    ParseOpDebugMode(*op_debug_mode);
   }
-
-  auto async_dump_enable = CheckJsonKeyExist(*async_dump_setting, kEnable);
-  auto op_debug_mode = CheckJsonKeyExist(*async_dump_setting, kOpDebugMode);
-
-  async_dump_enabled_ = ParseEnable(*async_dump_enable);
-  ParseOpDebugMode(*op_debug_mode);
 }
 
 void DumpJsonParser::ParseE2eDumpSetting(const nlohmann::json &content) {
   auto e2e_dump_setting = content.find(kE2eDumpSettings);
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
   if (e2e_dump_setting == content.end()) {
     MS_LOG(INFO) << "No e2e_dump_settings";
     return;
@@ -201,24 +267,27 @@ void DumpJsonParser::ParseE2eDumpSetting(const nlohmann::json &content) {
   auto trans_flag = CheckJsonKeyExist(*e2e_dump_setting, kTransFlag);
 
   e2e_dump_enabled_ = ParseEnable(*e2e_dump_enable);
+  if (e2e_dump_enabled_ && context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+    MS_LOG(WARNING) << "Deprecated: Synchronous dump mode is deprecated and will be removed in a future release";
+  }
   trans_flag_ = ParseEnable(*trans_flag);
 }
 
 void CheckJsonUnsignedType(const nlohmann::json &content, const std::string &key) {
   if (!content.is_number_unsigned()) {
-    MS_LOG(EXCEPTION) << "Dump Json Parse Failed." << key << " should be unsigned int type";
+    MS_LOG(EXCEPTION) << "Dump config parse failed, " << key << " should be unsigned int type";
   }
 }
 
 void CheckJsonStringType(const nlohmann::json &content, const std::string &key) {
   if (!content.is_string()) {
-    MS_LOG(EXCEPTION) << "Dump Json Parse Failed." << key << " should be string type";
+    MS_LOG(EXCEPTION) << "Dump config parse failed, " << key << " should be string type";
   }
 }
 
 void CheckJsonArrayType(const nlohmann::json &content, const std::string &key) {
   if (!content.is_array()) {
-    MS_LOG(EXCEPTION) << "Dump Json Parse Failed." << key << " should be array type";
+    MS_LOG(EXCEPTION) << "Dump config parse failed, " << key << " should be array type";
   }
 }
 
@@ -226,7 +295,7 @@ void DumpJsonParser::ParseDumpMode(const nlohmann::json &content) {
   CheckJsonUnsignedType(content, kDumpMode);
   dump_mode_ = content;
   if (dump_mode_ != 0 && dump_mode_ != 1) {
-    MS_LOG(EXCEPTION) << "Dump Json Parse Failed. dump_mode should be 0 or 1";
+    MS_LOG(EXCEPTION) << "Dump config parse failed, dump_mode should be 0 or 1, but got " << dump_mode_;
   }
 }
 
@@ -255,14 +324,66 @@ void DumpJsonParser::ParseNetName(const nlohmann::json &content) {
 }
 
 void DumpJsonParser::ParseIteration(const nlohmann::json &content) {
-  CheckJsonUnsignedType(content, kIteration);
-  iteration_ = content;
+  CheckJsonStringType(content, kIteration);
+  if (e2e_dump_enabled_ || async_dump_enabled_) {
+    iteration_ = content;
+    if (iteration_.empty()) {
+      MS_LOG(EXCEPTION) << "In async dump settings json file, iteration is empty";
+    }
+  } else {
+    MS_LOG(EXCEPTION) << "Dump Json Parse Failed. Async or E2E should be enabled. ";
+  }
+}
+
+bool DumpJsonParser::IsDumpIter(uint32_t iteration) const {
+  // bool DumpJsonParser::IsDumpIter(uint32_t iteration) --> checks if iteration should be dumped or not.
+  if (iteration_ == "all") {
+    return true;
+  }
+  int start = 0;
+  int end = iteration_.find("|");
+  while (end != -1) {
+    std::string temp = iteration_.substr(start, end - start);
+    int range_idx = temp.find("-");
+    if (range_idx != -1) {
+      uint32_t low_range = std::stoul(temp.substr(0, range_idx));
+      uint32_t high_range = std::stoul(temp.substr((range_idx + 1), -1));
+      if ((low_range <= iteration) && (iteration <= high_range)) {
+        return true;
+      }
+    } else if (iteration == std::stoul(temp)) {
+      return true;
+    }
+    start = end + 1;
+    end = iteration_.find("|", start);
+  }
+  std::string temp = iteration_.substr(start, end - start);
+  int range_idx = temp.find("-");
+  if (range_idx != -1) {
+    uint32_t low_range = std::stoul(temp.substr(0, range_idx));
+    uint32_t high_range = std::stoul(temp.substr((range_idx + 1), -1));
+    if ((low_range <= iteration) && (iteration <= high_range)) {
+      return true;
+    }
+  } else if (iteration == std::stoul(temp)) {
+    return true;
+  }
+  return false;
+}
+
+bool DumpJsonParser::IsSingleIter() {
+  // bool DumpJsonParser::IsSingleIter() --> checks if iteration in json dump file is single or not.
+  if (iteration_ != "all" && iteration_.find("-") == std::string::npos && iteration_.find("|") == std::string::npos) {
+    return true;
+  }
+  return false;
 }
 
 void DumpJsonParser::ParseInputOutput(const nlohmann::json &content) {
   CheckJsonUnsignedType(content, kInputOutput);
   input_output_ = content;
-  if (input_output_ < 0 || input_output_ > 2) {
+  const uint32_t max_inout_num = 2;
+  if (input_output_ < 0 || input_output_ > max_inout_num) {
     MS_LOG(EXCEPTION) << "Dump Json Parse Failed. input_output should be 0, 1, 2";
   }
 }
@@ -303,7 +424,8 @@ bool DumpJsonParser::ParseEnable(const nlohmann::json &content) {
 void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
   CheckJsonUnsignedType(content, kOpDebugMode);
   op_debug_mode_ = content;
-  if (op_debug_mode_ < 0 || op_debug_mode_ > 3) {
+  const size_t max_mode = 3;
+  if (op_debug_mode_ < 0 || op_debug_mode_ > max_mode) {
     MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 1, 2, 3";
   }
 }
@@ -317,7 +439,7 @@ void DumpJsonParser::JsonConfigToString() {
   cur_config.append(" net_name:");
   cur_config.append(net_name_);
   cur_config.append(" iteration:");
-  cur_config.append(std::to_string(iteration_));
+  cur_config.append(iteration_);
   cur_config.append(" input_output:");
   cur_config.append(std::to_string(input_output_));
   cur_config.append("e2e_enable:");
@@ -387,16 +509,14 @@ std::string DumpJsonParser::GetOpOverflowBinPath(uint32_t graph_id, uint32_t dev
   std::string bin_path;
   bin_path.append(path_);
   bin_path.append("/");
-  bin_path.append("device_");
+  bin_path.append("rank_");
   bin_path.append(std::to_string(device_id));
   bin_path.append("/");
   bin_path.append(net_name_);
-  bin_path.append("_graph_");
+  bin_path.append("/");
   bin_path.append(std::to_string(graph_id));
   bin_path.append("/");
-  bin_path.append(std::to_string(dump_mode_));
-  bin_path.append("/");
-  bin_path.append(std::to_string(iteration_));
+  bin_path.append(iteration_);
   bin_path.append("/");
 
   return bin_path;

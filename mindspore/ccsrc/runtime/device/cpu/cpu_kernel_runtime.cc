@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,14 +34,18 @@
 #include "utils/shape_utils.h"
 #include "utils/profile.h"
 #include "utils/trace_base.h"
+#include "debug/data_dump/cpu_e2e_dump.h"
+#include "debug/env_config_parser.h"
 #ifdef MEM_REUSE_DEBUG
 #include "backend/optimizer/mem_reuse/mem_reuse_checker.h"
+#endif
+#ifdef ENABLE_DUMP_IR
+#include "debug/rdr/running_data_recorder.h"
 #endif
 
 namespace mindspore {
 namespace device {
 namespace cpu {
-
 bool CPUKernelRuntime::Init() {
   if (initialized_) {
     return true;
@@ -58,7 +62,7 @@ void CPUKernelRuntime::AssignKernelAddress(session::KernelGraph *kernel_graph) {
   AssignInputNodeAddress(kernel_graph);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  bool is_enable_mem_reuse = context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_REUSE);
+  bool is_enable_mem_reuse = EnvConfigParser::GetInstance().GetSysMemreuse();
   if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
     // disable mem reuse for kPynativeMode
     is_enable_mem_reuse = false;
@@ -184,32 +188,40 @@ tensor::TensorPtr CPUKernelRuntime::CreatTensorForOutput(
   MS_EXCEPTION_IF_NULL(address);
   TypeId infer_type_id = AnfAlgo::GetOutputInferDataType(node, index);
   TypeId device_type_id = AnfAlgo::GetOutputDeviceDataType(node, index);
-  tensor::TensorPtr tensor = kernel_graph->GetInternalOutputTensor(node, index);
-  if (tensor == nullptr) {
-    auto shape = AnfAlgo::GetOutputInferShape(node, index);
-    ShapeVector temp_shape;
-    (void)temp_shape.insert(temp_shape.end(), shape.begin(), shape.end());
-    tensor = std::make_shared<tensor::Tensor>(infer_type_id, temp_shape);
-    bool is_internal_output = kernel_graph->IsInternalOutput(node, index);
-    if (is_internal_output) {
-      kernel_graph->AddInternalOutputTensor(node, index, tensor);
+  auto shape = AnfAlgo::GetOutputInferShape(node, index);
+  ShapeVector temp_shape;
+  tensor::TensorPtr tensor;
+  bool is_internal_output = kernel_graph->IsInternalOutput(node, index);
+  (void)temp_shape.insert(temp_shape.end(), shape.begin(), shape.end());
+  if (is_internal_output) {
+    tensor = kernel_graph->GetInternalOutputTensor(node, index);
+    if (tensor == nullptr) {
+      size_t type_size = GetTypeByte(TypeIdToType(device_type_id));
+      size_t tensor_size = std::accumulate(temp_shape.begin(), temp_shape.end(), type_size, std::multiplies<size_t>());
+      if (tensor_size < address->size_) {
+        temp_shape.clear();
+        temp_shape.emplace_back(address->size_ / type_size);
+      }
+      tensor = std::make_shared<tensor::Tensor>(infer_type_id, temp_shape);
     }
+    kernel_graph->AddInternalOutputTensor(node, index, tensor);
+  } else {
+    tensor = std::make_shared<tensor::Tensor>(infer_type_id, temp_shape);
   }
   tensor->set_device_address(address);
-  if (bound_addresses_.find(address) != bound_addresses_.end()) {
-    tensor->set_sync_status(kNeedSyncDeviceToHostImmediately);
-  } else {
+  if (bound_addresses_.find(address) == bound_addresses_.end()) {
     if (infer_type_id != device_type_id) {
       size_t type_size = GetTypeByte(TypeIdToType(device_type_id));
       ShapeVector data_shape = tensor->shape();
       size_t tensor_size = std::accumulate(data_shape.begin(), data_shape.end(), type_size, std::multiplies<size_t>());
       address->ptr_ = static_cast<CPUMemoryManager *>(mem_manager_.get())->StaticMemMalloc(tensor_size);
-      tensor->set_sync_status(kNeedSyncDeviceToHostImmediately);
+      address->size_ = tensor_size;
     } else {
-      tensor->set_sync_status(kNoNeedSync);
+      address->ptr_ = nullptr;
     }
     (void)bound_addresses_.insert(address);
   }
+  tensor->set_sync_status(kNeedSyncDeviceToHostImmediately);
   session::KernelWithIndex node_index(node, index);
   tensor->SetNeedWait(true);
   tensor->SetIsGraphOutput();
@@ -283,19 +295,22 @@ void CPUKernelRuntime::BindInputTensorAddressPtr(const session::KernelGraph &ker
   if (input_nodes.size() != inputs.size()) {
     MS_LOG(EXCEPTION) << "Input size not equal to input node size!";
   }
-  size_t input_idx = 0;
-  for (auto &item : input_nodes) {
+  for (size_t input_idx = 0; input_idx < input_nodes.size(); ++input_idx) {
+    auto &item = input_nodes[input_idx];
     MS_EXCEPTION_IF_NULL(item);
     if (item->isa<Parameter>() && !HasAbstractMonad(item)) {
       auto address = AnfAlgo::GetMutableOutputAddr(item, 0);
       auto tensor = inputs[input_idx];
-      auto tensor_address = tensor->device_address();
       MS_EXCEPTION_IF_NULL(address);
       MS_EXCEPTION_IF_NULL(tensor);
-      if (tensor_address != nullptr && tensor_address != address &&
-          (std::dynamic_pointer_cast<device::DeviceAddress>(tensor_address)->DeviceType() != DeviceAddressType::kCPU ||
-           AnfAlgo::IsParameterWeight(item->cast<ParameterPtr>()))) {
-        tensor->data_sync(false);
+      auto context_ptr = MsContext::GetInstance();
+      MS_EXCEPTION_IF_NULL(context_ptr);
+      if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+        auto tensor_address = tensor->device_address();
+        if (AnfAlgo::IsParameterWeight(item->cast<ParameterPtr>()) && tensor_address != nullptr &&
+            tensor_address != address) {
+          tensor->data_sync();
+        }
       }
       if (GetTypeByte(TypeIdToType(tensor->data_type())) == GetTypeByte(TypeIdToType(address->type_id_))) {
         address->ptr_ = tensor->data_c();
@@ -318,7 +333,6 @@ void CPUKernelRuntime::BindInputTensorAddressPtr(const session::KernelGraph &ker
       address->ref_count_ = INIT_NODE_REF;
       tensor->set_device_address(address);
     }
-    input_idx++;
   }
 }
 
@@ -336,7 +350,7 @@ void CPUKernelRuntime::BindOutputTensorAddressPtr(const VectorRef *outputs) {
         continue;
       }
       auto address_ptr = std::dynamic_pointer_cast<device::DeviceAddress>(address);
-      if (tensor->sync_status() == kNoNeedSync) {
+      if (address_ptr->ptr_ == nullptr || tensor->sync_status() == kNoNeedSync) {
         address_ptr->ptr_ = tensor->data_c();
       }
       address_ptr->ref_count_ = INIT_NODE_REF;
@@ -373,13 +387,18 @@ void CPUKernelRuntime::DecreaseSummaryRefCount(const session::NamedSummaryOutput
   static_cast<CPUMemoryManager *>(mem_manager_.get())->DecreaseSummaryRefCount(summary_outputs);
 }
 
-bool CPUKernelRuntime::Run(session::KernelGraph *kernel_graph, bool is_task_sink) {
+bool CPUKernelRuntime::Run(session::KernelGraph *kernel_graph, bool) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   static_cast<CPUMemoryManager *>(mem_manager_.get())->IncreaseAddressRefCount(kernel_graph);
 
   auto kernels = kernel_graph->execution_order();
   auto profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
+
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  bool iter_dump_flag = dump_json_parser.GetIterDumpFlag();
+  uint32_t graph_id = kernel_graph->graph_id();
+
   for (const auto &kernel : kernels) {
 #ifdef ENABLE_PROFILE
     double start_time = GetTime();
@@ -419,10 +438,16 @@ bool CPUKernelRuntime::Run(session::KernelGraph *kernel_graph, bool is_task_sink
     } catch (std::exception &e) {
       MS_LOG(EXCEPTION) << e.what() << "\nTrace:" << trace::DumpSourceLines(kernel);
     }
+    if (iter_dump_flag) {
+      CPUE2eDump::DumpCNodeData(kernel, graph_id);
+    }
     if (profiler_inst->GetEnableFlag()) {
       profiler_inst->OpDataProducerEnd();
     }
     if (!ret) {
+#ifdef ENABLE_DUMP_IR
+      mindspore::RDR::TriggerAll();
+#endif
       MS_LOG(EXCEPTION) << "Launch kernel failed. Trace:" << trace::DumpSourceLines(kernel);
     }
     static_cast<CPUMemoryManager *>(mem_manager_.get())->DecreaseAddressRefCount(kernel);
@@ -431,6 +456,10 @@ bool CPUKernelRuntime::Run(session::KernelGraph *kernel_graph, bool is_task_sink
     MS_LOG(INFO) << "cpu kernel: " << kernel->fullname_with_scope() << "  costs " << cost_time * 1e6 << " us";
 #endif
   }
+  if (iter_dump_flag) {
+    CPUE2eDump::DumpParametersAndConst(kernel_graph, graph_id);
+  }
+  dump_json_parser.UpdateDumpIter();
   return true;
 }
 }  // namespace cpu

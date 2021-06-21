@@ -14,7 +14,7 @@
 # ============================================================================
 """Error."""
 import numpy as np
-from .metric import Metric
+from .metric import Metric, rearrange_inputs
 
 
 class MAE(Metric):
@@ -33,6 +33,9 @@ class MAE(Metric):
         The method `update` must be called with the form `update(y_pred, y)`.
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import nn, Tensor
+        >>>
         >>> x = Tensor(np.array([0.1, 0.2, 0.6, 0.9]), mindspore.float32)
         >>> y = Tensor(np.array([0.1, 0.25, 0.7, 0.9]), mindspore.float32)
         >>> error = nn.MAE()
@@ -51,6 +54,7 @@ class MAE(Metric):
         self._abs_error_sum = 0
         self._samples_num = 0
 
+    @rearrange_inputs
     def update(self, *inputs):
         """
         Updates the internal evaluation result :math:`y_{pred}` and :math:`y`.
@@ -98,6 +102,9 @@ class MSE(Metric):
     where :math:`n` is batch size.
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import nn, Tensor
+        >>>
         >>> x = Tensor(np.array([0.1, 0.2, 0.6, 0.9]), mindspore.float32)
         >>> y = Tensor(np.array([0.1, 0.25, 0.5, 0.9]), mindspore.float32)
         >>> error = nn.MSE()
@@ -114,6 +121,7 @@ class MSE(Metric):
         self._squared_error_sum = 0
         self._samples_num = 0
 
+    @rearrange_inputs
     def update(self, *inputs):
         """
         Updates the internal evaluation result :math:`y_{pred}` and :math:`y`.

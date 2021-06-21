@@ -15,26 +15,31 @@
  */
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/predict_parameter.h"
+using mindspore::schema::PrimitiveType_CustomPredict;
 
 namespace mindspore {
 namespace lite {
-
 OpParameter *PopulateCustomPredictParameter(const void *prim) {
-  PredictParameter *param = reinterpret_cast<PredictParameter *>(malloc(sizeof(PredictParameter)));
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
+  auto value = primitive->value_as_CustomPredict();
+  if (value == nullptr) {
+    MS_LOG(ERROR) << "value is nullptr";
+    return nullptr;
+  }
+
+  auto *param = reinterpret_cast<PredictParameter *>(malloc(sizeof(PredictParameter)));
   if (param == nullptr) {
     MS_LOG(ERROR) << "malloc param failed.";
     return nullptr;
   }
   memset(param, 0, sizeof(PredictParameter));
-  auto primitive = static_cast<const schema::Primitive *>(prim);
-  auto value = primitive->value_as_CustomPredict();
+
   param->op_parameter_.type_ = primitive->value_type();
   param->output_num = value->output_num();
   param->weight_threshold = value->weight_threshold();
   return reinterpret_cast<OpParameter *>(param);
 }
-Registry CustomPredictParameterRegistry(schema::PrimitiveType_CustomPredict, PopulateCustomPredictParameter,
-                                        SCHEMA_CUR);
-
+REG_POPULATE(PrimitiveType_CustomPredict, PopulateCustomPredictParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

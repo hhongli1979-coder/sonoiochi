@@ -37,7 +37,7 @@
 #include "pybind11/stl.h"
 #endif
 
-#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/core/data_type.h"
 #include "minddata/dataset/core/tensor_helpers.h"
 #include "minddata/dataset/core/tensor_shape.h"
@@ -216,6 +216,8 @@ class Tensor {
   bool operator==(const Tensor &rhs) const;
 
   bool operator!=(const Tensor &rhs) const { return !((*this) == rhs); }
+
+  Status to_json(nlohmann::json *out_json);
 
   /// Get item located at `index`, caller needs to provide the type.
   /// \tparam T
@@ -661,6 +663,10 @@ class Tensor {
   /// \param[out] out output stream
   void Print(std::ostream &out) const;
 
+  /// A function that prints info about the tensor
+  /// \param[out] out output stream
+  void PrintData(std::ostream &out) const;
+
   /// A function that print the value as specified by its index
   /// \param[in] index vector representing the index
   /// \param[out] out
@@ -777,7 +783,7 @@ inline Status Tensor::CreateFromVector<std::string>(const std::vector<std::strin
   // strings will be null-terminated --> need 1 extra byte per element
   dsize_t num_bytes = (kOffsetSize + 1) * (*out)->shape_.NumOfElements() + kOffsetSize + total_length;
 
-  (*out)->AllocateBuffer(num_bytes);
+  RETURN_IF_NOT_OK((*out)->AllocateBuffer(num_bytes));
   auto offset_arr = reinterpret_cast<offset_t *>((*out)->data_);
   uchar *buf = (*out)->GetStringsBuffer();
 

@@ -24,13 +24,21 @@
 #include <map>
 #include <unordered_map>
 #include <unordered_set>
-#include "src/runtime/allocator.h"
+#include "src/runtime/inner_allocator.h"
 #include "CL/cl2.hpp"
 
 namespace mindspore::lite::opencl {
+#define UNLOCK_AND_RETURN_NULL(condition, ptr) \
+  do {                                         \
+    if (condition) {                           \
+      UnLock();                                \
+      return (ptr);                            \
+    }                                          \
+  } while (0)
 
 class OpenCLRuntime;
-enum class MemType : char { BUF, IMG };
+enum class MemType : char { BUF, IMG, SHARED };
+
 struct ImageSize {
   size_t width = 0;
   size_t height = 0;
@@ -40,18 +48,25 @@ struct ImageSize {
   }
 };
 
-class OpenCLAllocator : public Allocator {
+class OpenCLAllocator : public mindspore::Allocator {
  public:
   explicit OpenCLAllocator(OpenCLRuntime *ocl_runtime);
   ~OpenCLAllocator() override;
-  void SetContext(const AllocatorContext &ctx) override;
+  void SetContext(const AllocatorContext &ctx);
+  void *Malloc(size_t size, MemType type) { return _Malloc(type, nullptr, size); }
+
+  // malloc shared
+  void *Malloc(size_t size) override { return _Malloc(MemType::SHARED, nullptr, size); }
   // malloc buffer
-  void *Malloc(size_t size) override { return _Malloc(MemType::BUF, nullptr, size); }
   void *Malloc(size_t size, void *data) { return _Malloc(MemType::BUF, data, size); }
   // malloc image
   void *Malloc(const ImageSize &img_size, void *data = nullptr) { return _Malloc(MemType::IMG, data, 0, img_size); }
   void Free(void *ptr) override;
-  size_t total_size() override;
+  int RefCount(void *ptr) override;
+  int SetRefCount(void *ptr, int ref_count) override;
+  int DecRefCount(void *ptr, int ref_count) override;
+  int IncRefCount(void *ptr, int ref_count) override;
+  size_t total_size();
 
   void Clear();
   void *GetImage(void *host_ptr);
@@ -83,6 +98,7 @@ class OpenCLAllocator : public Allocator {
   OpenCLRuntime *ocl_runtime_{nullptr};
   std::mutex lock;
   struct MemBuf {
+    std::atomic_int ref_count_ = 0;
     size_t size_{0};
     void *device_ptr_{nullptr};
     void *host_ptr_{nullptr};
@@ -98,9 +114,8 @@ class OpenCLAllocator : public Allocator {
   uint64_t total_size_{0};
   // 6 is empirical value
   int shift_factor_ = 6;
-  bool lock_flag_ = false;
+  bool lock_flag_ = true;
 };
-
 }  // namespace mindspore::lite::opencl
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_OPENCL_ALLOCATOR_H_

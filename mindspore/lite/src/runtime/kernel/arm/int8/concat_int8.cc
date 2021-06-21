@@ -18,7 +18,7 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -40,9 +40,9 @@ int ConcatInt8CPUKernel::Init() {
   }
   for (size_t i = 0; i < input_num; i++) {
     auto *input_tensor = in_tensors_.at(i);
-    auto quant_args = input_tensor->quant_params();
-    concat_param_->quant_arg_.in_args_[i].scale_ = quant_args.front().scale;
-    concat_param_->quant_arg_.in_args_[i].zp_ = quant_args.front().zeroPoint;
+    auto in_quant_args = input_tensor->quant_params();
+    concat_param_->quant_arg_.in_args_[i].scale_ = in_quant_args.front().scale;
+    concat_param_->quant_arg_.in_args_[i].zp_ = in_quant_args.front().zeroPoint;
   }
 
   auto output_tensor = out_tensors_.at(kOutputIndex);
@@ -115,12 +115,12 @@ int ConcatInt8CPUKernel::Run() {
   }
   output_data_ = reinterpret_cast<int8_t *>(out_tensors_.at(0)->MutableData());
 
-  auto ret = ParallelLaunch(this->context_->thread_pool_, ConcatInt8Run, this, op_parameter_->thread_num_);
+  auto ret = ParallelLaunch(this->context_, ConcatInt8Run, this, op_parameter_->thread_num_);
 
   return ret;
 }
 
-int ConcatInt8Run(void *cdata, int task_id) {
+int ConcatInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto concat = reinterpret_cast<ConcatInt8CPUKernel *>(cdata);
   concat->DoExecute(task_id);
   return lite::RET_OK;

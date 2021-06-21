@@ -12,6 +12,8 @@
     - [Dataset Preparation](#dataset-preparation)
     - [Training Process](#training-process)
     - [Evaluation Process](#evaluation-process)
+    - [Export MindIR](#export-mindir)
+    - [Inference Process](#inference-process)
 - [Model Description](#model-description)
     - [Performance](#performance)
         - [Training Performance](#training-performance)
@@ -39,7 +41,7 @@ Note that you can run the scripts based on the dataset mentioned in original pap
 # [Environment Requirements](#contents)
 
 - Hardware（GPU/CPU/Ascend）
-    - If you want to try Ascend, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you could get the resources for trial.
+    - Prepare hardware environment with Ascend, GPU or CPU processor.
 - Framework
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - For more information, please check the resources below：
@@ -48,7 +50,7 @@ Note that you can run the scripts based on the dataset mentioned in original pap
 
 # [Quick Start](#contents)
 
-- runing on Ascend
+- running on Ascend
 
   ```bash
   # run training example
@@ -58,7 +60,7 @@ Note that you can run the scripts based on the dataset mentioned in original pap
   bash run_eval_ascend.sh 0 ./preprocess lstm-20_390.ckpt
   ```
 
-- runing on GPU
+- running on GPU
 
   ```bash
   # run training example
@@ -68,7 +70,7 @@ Note that you can run the scripts based on the dataset mentioned in original pap
   bash run_eval_gpu.sh 0 ./aclimdb ./glove_dir lstm-20_390.ckpt
   ```
 
-- runing on CPU
+- running on CPU
 
   ```bash
   # run training example
@@ -92,13 +94,21 @@ Note that you can run the scripts based on the dataset mentioned in original pap
     │   ├── run_eval_cpu.sh     # shell script for evaluation on CPU
     │   ├── run_train_gpu.sh    # shell script for training on GPU
     │   ├── run_train_ascend.sh # shell script for training on Ascend
-    │   └── run_train_cpu.sh    # shell script for training on CPU
+    │   ├── run_train_cpu.sh    # shell script for training on CPU
+    │   └── run_infer_310.sh    # shell script for infer310
     ├── src
-    │   ├── config.py           # parameter configuration
+    │   ├── lstm.py             # Sentiment model
     │   ├── dataset.py          # dataset preprocess
     │   ├── imdb.py             # imdb dataset read script
     │   ├── lr_schedule.py      # dynamic_lr script
-    │   └── lstm.py             # Sentiment model
+    │   └─model_utils
+    │     ├── config.py               # Processing configuration parameters
+    │     ├── device_adapter.py       # Get cloud ID
+    │     ├── local_adapter.py        # Get local ID
+    │     └── moxing_adapter.py       # Parameter processing
+    ├── default_config.yaml           # Training parameter profile(cpu/gpu)
+    ├── config_ascend.yaml            # Training parameter profile(ascend)
+    ├── config_ascend_8p.yaml         # Training parameter profile(ascend_8p)
     ├── eval.py                 # evaluation script on GPU, CPU and Ascend
     └── train.py                # training script on GPU, CPU and Ascend
 ```
@@ -200,7 +210,7 @@ Ascend:
 
 - Set options in `config.py`, including learning rate and network hyperparameters.
 
-- runing on Ascend
+- running on Ascend
 
   Run `sh run_train_ascend.sh` for training.
 
@@ -217,7 +227,7 @@ Ascend:
   ...
   ```
 
-- runing on GPU
+- running on GPU
 
   Run `sh run_train_gpu.sh` for training.
 
@@ -234,7 +244,7 @@ Ascend:
   ...
   ```
 
-- runing on CPU
+- running on CPU
 
   Run `sh run_train_cpu.sh` for training.
 
@@ -277,6 +287,34 @@ Ascend:
   bash run_eval_cpu.sh ./aclimdb ./glove_dir lstm-20_390.ckpt
   ```
 
+## [Export MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+The ckpt_file parameter is required,
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+## [Inference Process](#contents)
+
+### Usage
+
+Before performing inference, the mindir file must be exported by export.py. Input files must be in bin format.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATASET_PATH] [NEED_PREPROCESS] [DEVICE_TARGET] [DEVICE_ID]
+```
+
+`DEVICE_TARGET` must choose from ['GPU', 'CPU', 'Ascend']
+`NEED_PREPROCESS` means weather need preprocess or not, it's value is 'y' or 'n'
+`DEVICE_ID` is optional, default value is 0.
+
+#### result
+
+Inference result is saved in current path, you can find result in acc.log file.
+
 # [Model Description](#contents)
 
 ## [Performance](#contents)
@@ -285,7 +323,7 @@ Ascend:
 
 | Parameters                 | LSTM (Ascend)                 | LSTM (GPU)                                                     | LSTM (CPU)                 |
 | -------------------------- | -------------------------- | -------------------------------------------------------------- | -------------------------- |
-| Resource                   | Ascend 910                 | Tesla V100-SMX2-16GB                                           | Ubuntu X86-i7-8565U-16GB   |
+| Resource                   | Ascend 910; OS Euler2.8                  | Tesla V100-SMX2-16GB                                           | Ubuntu X86-i7-8565U-16GB   |
 | uploaded Date              | 12/21/2020 (month/day/year)| 10/28/2020 (month/day/year)                                    | 10/28/2020 (month/day/year)|
 | MindSpore Version          | 1.1.0                      | 1.0.0                                                          | 1.0.0                      |
 | Dataset                    | aclimdb_v1                 | aclimdb_v1                                                     | aclimdb_v1                 |
@@ -302,7 +340,7 @@ Ascend:
 
 | Parameters          | LSTM (Ascend)                | LSTM (GPU)                  | LSTM (CPU)                   |
 | ------------------- | ---------------------------- | --------------------------- | ---------------------------- |
-| Resource            | Ascend 910                   | Tesla V100-SMX2-16GB        | Ubuntu X86-i7-8565U-16GB     |
+| Resource            | Ascend 910; OS Euler2.8                    | Tesla V100-SMX2-16GB        | Ubuntu X86-i7-8565U-16GB     |
 | uploaded Date       | 12/21/2020 (month/day/year)  | 10/28/2020 (month/day/year) | 10/28/2020 (month/day/year)  |
 | MindSpore Version   | 1.1.0                        | 1.0.0                       | 1.0.0                        |
 | Dataset             | aclimdb_v1                   | aclimdb_v1                  | aclimdb_v1                   |

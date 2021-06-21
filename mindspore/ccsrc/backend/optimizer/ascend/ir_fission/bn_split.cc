@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,18 +32,20 @@ namespace opt {
 namespace {
 constexpr auto kReduceOpSum = "sum";
 constexpr auto kDeviceNum = "device_num";
+constexpr size_t kPositionOffset = 3;
+constexpr int64_t kFusionNumThreshold = 2;
 
 bool CreateOutputsOfBNTrainingReduce(const FuncGraphPtr &graph, const CNodePtr &bn_cnode,
                                      std::vector<AnfNodePtr> *bn_training_reduce_outputs) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(bn_cnode);
   if (AnfAlgo::GetInputTensorNum(bn_cnode) != kBnInputTensorNum) {
-    MS_LOG(INFO) << "FusedbatchNorm's input size less than " << kBnInputTensorNum << ". " << bn_cnode->DebugString();
+    MS_LOG(INFO) << "BatchNorm's input size less than " << kBnInputTensorNum << ". " << bn_cnode->DebugString();
     return false;
   }
   std::vector<AnfNodePtr> bn_training_reduce_inputs = {
     NewValueNode(std::make_shared<Primitive>(kBNTrainingReduceOpName))};
-  bn_training_reduce_inputs.push_back(bn_cnode->input(1));
+  bn_training_reduce_inputs.push_back(bn_cnode->input(kIndex1));
   auto bn_training_reduce = graph->NewCNode(bn_training_reduce_inputs);
   MS_EXCEPTION_IF_NULL(bn_training_reduce);
   auto kernel_info = std::make_shared<device::KernelInfo>();
@@ -51,10 +53,10 @@ bool CreateOutputsOfBNTrainingReduce(const FuncGraphPtr &graph, const CNodePtr &
   bn_training_reduce->set_kernel_info(kernel_info);
   std::vector<size_t> bn_shape_i0 = AnfAlgo::GetPrevNodeOutputInferShape(bn_cnode, 0);
   if (bn_shape_i0.size() < kShape2dDims) {
-    MS_LOG(INFO) << "The FusedBatchNorm's first input's shape dims less than " << kShape2dDims;
+    MS_LOG(INFO) << "The BatchNorm's first input's shape dims less than " << kShape2dDims;
     return false;
   }
-  std::vector<size_t> bn_training_reduce_shape = {bn_shape_i0[1]};
+  std::vector<size_t> bn_training_reduce_shape = {bn_shape_i0[kDim1]};
   auto types = {kNumberTypeFloat32, kNumberTypeFloat32};
   auto shapes = {bn_training_reduce_shape, bn_training_reduce_shape};
   AnfAlgo::SetOutputInferTypeAndShape(types, shapes, bn_training_reduce.get());
@@ -77,13 +79,13 @@ AnfNodePtr CreateOutputsOfBNTrainingUpdate(const FuncGraphPtr &graph, const CNod
   // the inputs of BNTrainingUpdate are from the outputs of BNTrainingReduce and the inputs of BN
   std::vector<AnfNodePtr> bn_training_update_inputs = {
     NewValueNode(std::make_shared<Primitive>(kBNTrainingUpdateOpName))};
-  bn_training_update_inputs.push_back(bn_cnode->input(1));
-  bn_training_update_inputs.push_back(bn_training_reduce_outputs[0]);
-  bn_training_update_inputs.push_back(bn_training_reduce_outputs[1]);
-  bn_training_update_inputs.push_back(bn_cnode->input(2));
-  bn_training_update_inputs.push_back(bn_cnode->input(3));
-  bn_training_update_inputs.push_back(bn_cnode->input(4));
-  bn_training_update_inputs.push_back(bn_cnode->input(5));
+  bn_training_update_inputs.push_back(bn_cnode->input(kIndex1));
+  bn_training_update_inputs.push_back(bn_training_reduce_outputs[kIndex0]);
+  bn_training_update_inputs.push_back(bn_training_reduce_outputs[kIndex1]);
+  bn_training_update_inputs.push_back(bn_cnode->input(kIndex2));
+  bn_training_update_inputs.push_back(bn_cnode->input(kIndex3));
+  bn_training_update_inputs.push_back(bn_cnode->input(kIndex4));
+  bn_training_update_inputs.push_back(bn_cnode->input(kIndex5));
   auto bn_training_update = graph->NewCNode(bn_training_update_inputs);
   MS_EXCEPTION_IF_NULL(bn_training_update);
   auto kernel_info = std::make_shared<device::KernelInfo>();
@@ -162,6 +164,9 @@ AnfNodePtr CreateValueNodeOfDeviceNumReciprocal(const FuncGraphPtr &graph, const
     MS_LOG(EXCEPTION) << "op[" << sync_bn_cnode->DebugString() << "] does not have attr device_num.";
   }
   auto device_num = AnfAlgo::GetNodeAttr<int64_t>(sync_bn_cnode, kDeviceNum);
+  if (device_num == 0) {
+    MS_LOG(EXCEPTION) << "device num should not be 0";
+  }
   MS_LOG(INFO) << "device_num value: " << device_num;
   const float device_num_reciprocal = 1.0 / device_num;
 
@@ -182,31 +187,50 @@ AnfNodePtr CreateValueNodeOfDeviceNumReciprocal(const FuncGraphPtr &graph, const
   return device_num_reciprocal_value;
 }
 
+AnfNodePtr InsertCast(const FuncGraphPtr &graph, const AnfNodePtr &input, const TypeId dst_type) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(input);
+  if (AnfAlgo::GetOutputInferDataType(input, 0) != dst_type) {
+    AnfNodePtr cast = graph->NewCNode({NewValueNode(std::make_shared<Primitive>(kCastOpName)), input});
+    AnfAlgo::SetOutputInferTypeAndShape({dst_type}, {AnfAlgo::GetOutputInferShape(input, 0)}, cast.get());
+    AnfAlgo::SetNodeAttr(kIsBackendCast, MakeValue(true), cast);
+    cast->set_scope(input->scope());
+    return cast;
+  }
+  return input;
+}
+
 AnfNodePtr CreateAllReduceAndMul(const FuncGraphPtr &graph, const AnfNodePtr &allreduce_input,
                                  const CNodePtr &sync_bn_cnode) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(allreduce_input);
   MS_EXCEPTION_IF_NULL(sync_bn_cnode);
 
+  // Cast input to fp32, this can reduce the number of cast node. Since the input of AllReduce,
+  // BNTrainingReduce/BNTrainingUpdateGrad op only support fp32 output, when inferred output is fp16, it will
+  // insert cast: output_fp32->cast_fp16->allreduce&mul->cast_fp32. Add this cast can eliminate above cast.
+  // Should be removed if BNTrainingReduce/BNTrainingUpdateGrad op support fp16 output.
+  AnfNodePtr input_node = InsertCast(graph, allreduce_input, kNumberTypeFloat32);
+
   // create AllReduce
-  std::vector<AnfNodePtr> allreduce_inputs = {NewValueNode(std::make_shared<Primitive>(kAllReduceOpName)),
-                                              allreduce_input};
+  std::vector<AnfNodePtr> allreduce_inputs = {NewValueNode(std::make_shared<Primitive>(kAllReduceOpName)), input_node};
   auto allreduce = graph->NewCNode(allreduce_inputs);
   MS_EXCEPTION_IF_NULL(allreduce);
-  allreduce->set_abstract(allreduce_input->abstract());
+  allreduce->set_abstract(input_node->abstract());
   allreduce->set_scope(allreduce_input->scope());
   AnfAlgo::SetNodeAttr(kAttrOp, MakeValue(kReduceOpSum), allreduce);
   AnfAlgo::CopyNodeAttr(kAttrGroup, sync_bn_cnode, allreduce);
   // use SyncBatchNorm's opid as AllReduce's fusion attr
   auto sync_bn_opname = sync_bn_cnode->fullname_with_scope();
   auto opid_pos = sync_bn_opname.rfind("-op");
-  if (opid_pos == std::string::npos) {
+  if (opid_pos == std::string::npos || opid_pos + kPositionOffset >= sync_bn_opname.size()) {
     MS_LOG(EXCEPTION) << "op[" << sync_bn_cnode->DebugString() << "] has no opid.";
+    return nullptr;
   }
-  int64_t opid = std::stol(sync_bn_opname.substr(opid_pos + 3));
+  int64_t opid = std::stol(sync_bn_opname.substr(opid_pos + kPositionOffset));
   // user defined fusion should be greater than 1
-  if (opid < 2) {
-    opid = opid - 2 + std::numeric_limits<int64_t>::max();
+  if (opid < kFusionNumThreshold) {
+    opid = opid - kFusionNumThreshold + std::numeric_limits<int64_t>::max();
   }
   AnfAlgo::SetNodeAttr(kAttrFusion, MakeValue(opid), allreduce);
 
@@ -216,9 +240,12 @@ AnfNodePtr CreateAllReduceAndMul(const FuncGraphPtr &graph, const AnfNodePtr &al
                                         device_num_reciprocal_vnode};
   auto mul = graph->NewCNode(mul_inputs);
   MS_EXCEPTION_IF_NULL(mul);
-  mul->set_abstract(allreduce_input->abstract());
+  mul->set_abstract(input_node->abstract());
   mul->set_scope(allreduce_input->scope());
-  return mul;
+
+  // Cast output to origin datatype to reduce the number of cast node.
+  // Should be removed if BNTrainingReduce/BNTrainingUpdateGrad op support fp16 output.
+  return InsertCast(graph, mul, AnfAlgo::GetOutputInferDataType(allreduce_input, 0));
 }
 
 const BaseRef BnSplit::DefinePattern() const {

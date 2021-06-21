@@ -36,11 +36,11 @@ std::shared_ptr<DatasetNode> TakeNode::Copy() {
   return node;
 }
 
-void TakeNode::Print(std::ostream &out) const { out << Name() + "(num_rows:" + std::to_string(take_count_) + ")"; }
+void TakeNode::Print(std::ostream &out) const { out << (Name() + "(num_rows:" + std::to_string(take_count_) + ")"); }
 
 // Function to build the TakeOp
 Status TakeNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops) {
-  auto op = std::make_shared<TakeOp>(take_count_, connector_que_size_);
+  auto op = std::make_shared<TakeOp>(take_count_);
   op->set_total_repeats(GetTotalRepeats());
   op->set_num_repeats_per_epoch(GetNumRepeatsPerEpoch());
   node_ops->push_back(op);
@@ -68,7 +68,7 @@ Status TakeNode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &size_g
   }
   int64_t num_rows;
   RETURN_IF_NOT_OK(children_[0]->GetDatasetSize(size_getter, estimate, &num_rows));
-  *dataset_size = std::min(static_cast<int64_t>(take_count_), num_rows);
+  *dataset_size = take_count_ == -1 ? num_rows : std::min(static_cast<int64_t>(take_count_), num_rows);
   dataset_size_ = *dataset_size;
   return Status::OK();
 }

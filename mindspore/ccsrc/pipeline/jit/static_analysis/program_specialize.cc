@@ -129,28 +129,7 @@ AnfNodePtr FuncGraphSpecializer::ReplicateDisconnectedNode(const AnfNodePtr &nod
     if (!new_node->isa<CNode>()) {
       MS_LOG(EXCEPTION) << "new_node must be a CNode, but is " << new_node->DebugString() << ".";
     }
-    auto c_node = node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(c_node);
-    auto inputs = c_node->inputs();
-    std::vector<AnfNodePtr> new_inputs;
-    (void)std::transform(
-      inputs.begin(), inputs.end(), std::back_inserter(new_inputs), [this](const AnfNodePtr &inp) -> AnfNodePtr {
-        auto new_inp = ReplicateDisconnectedNode(inp);
-        // Refer the comments in BuildReplacedNode.
-        if (inp->isa<CNode>()) {
-          auto c_inp = inp->cast<CNodePtr>();
-          MS_EXCEPTION_IF_NULL(c_inp);
-          auto c_new_inp = new_inp->cast<CNodePtr>();
-          MS_EXCEPTION_IF_NULL(c_new_inp);
-          MS_LOG(DEBUG) << "Replace in order, inp node: " << inp->DebugString() << " -> " << new_inp->DebugString();
-          c_new_inp->func_graph()->ReplaceInOrder(c_inp, c_new_inp);
-        }
-        return new_inp;
-      });
-
-    auto c_new_node = new_node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(c_new_node);
-    c_new_node->set_inputs(new_inputs);
+    UpdateNewCNodeInputs(node, new_node);
   }
 
   iter = specializer->repl_node_->find(node);
@@ -162,6 +141,31 @@ AnfNodePtr FuncGraphSpecializer::ReplicateDisconnectedNode(const AnfNodePtr &nod
     MS_LOG(EXCEPTION) << "Replicate node failed, node: " << node->ToString();
   }
   return new_node;
+}
+
+void FuncGraphSpecializer::UpdateNewCNodeInputs(const AnfNodePtr &node, const AnfNodePtr &new_node) {
+  auto c_node = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(c_node);
+  auto inputs = c_node->inputs();
+  std::vector<AnfNodePtr> new_inputs;
+  (void)std::transform(
+    inputs.begin(), inputs.end(), std::back_inserter(new_inputs), [this](const AnfNodePtr &inp) -> AnfNodePtr {
+      auto new_inp = ReplicateDisconnectedNode(inp);
+      // Refer the comments in BuildReplacedNode.
+      if (inp->isa<CNode>()) {
+        auto c_inp = inp->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(c_inp);
+        auto c_new_inp = new_inp->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(c_new_inp);
+        MS_LOG(DEBUG) << "Replace in order, inp node: " << inp->DebugString() << " -> " << new_inp->DebugString();
+        c_new_inp->func_graph()->ReplaceInOrder(c_inp, c_new_inp);
+      }
+      return new_inp;
+    });
+
+  auto c_new_node = new_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(c_new_node);
+  c_new_node->set_inputs(new_inputs);
 }
 
 AnfNodePtr FuncGraphSpecializer::GetReplicatedNode(const AnfNodePtr &node) {
@@ -398,8 +402,7 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const AnfNodePtr &nod
     return BuildValueNode(real_func->prim(), abs);
   }
 
-  EvaluatorPtr eval;
-  eval = engine_->GetEvaluatorFor(func);
+  EvaluatorPtr eval = engine_->GetEvaluatorFor(func);
   MS_EXCEPTION_IF_NULL(eval);
   AbstractBasePtrList argvals = eval->NormalizeArgs(args);
 
@@ -516,7 +519,7 @@ std::pair<AbstractBasePtrList, AbstractBasePtr> FuncGraphSpecializer::BuildFromB
     MS_LOG(DEBUG) << "Broaded_argvals: " << broaded_argvals.size() << ", " << ::mindspore::ToString(broaded_argvals);
   }
 
-  if (1 == choices.size()) {
+  if (choices.size() == 1) {
     ConfigPtrList args_conf_list;
     (void)std::transform(broaded_argvals.begin(), broaded_argvals.end(), std::back_inserter(args_conf_list),
                          [](AbstractBasePtr v) -> ConfigPtr { return std::make_shared<VirtualConfig>(v); });
@@ -550,10 +553,11 @@ void FuncGraphSpecializer::ProcessCNode(const CNodePtr &new_node) {
   // First element is func so arg start from 1
   std::vector<AnfNodePtr> args(new_inputs.begin() + 1, new_inputs.end());
   // CNode(CNode(Partial, f, arg1), arg2, ...) --> CNode(f, arg1, arg2, ...)
+  const size_t arg_start_index = 2;
   while (IsPrimitiveCNode(func, prim::kPrimPartial)) {
     std::vector<AnfNodePtr> inputs = func->cast<CNodePtr>()->inputs();
     // First element is partial, second is func so arg is start from 2
-    (void)args.insert(args.begin(), inputs.begin() + 2, inputs.end());
+    (void)args.insert(args.begin(), inputs.begin() + arg_start_index, inputs.end());
     func = inputs[1];
   }
   new_inputs = args;
@@ -646,7 +650,7 @@ SpecializeStatusCode FuncGraphSpecializer::FindUniqueArgvals(const AbstractFunct
   MS_EXCEPTION_IF_NULL(eval);
   MS_EXCEPTION_IF_NULL(result);
 
-  EvaluatorCacheMap evaluator_cache_map = *eval->evaluator_cache_map();
+  EvaluatorCacheMap &evaluator_cache_map = *eval->evaluator_cache_map();
   if (evaluator_cache_map.find(argvals) != evaluator_cache_map.end()) {
     *result = std::make_pair(argvals, evaluator_cache_map[argvals]->abstract());
     return kSpecializeSuccess;
@@ -735,6 +739,7 @@ AnfNodePtr FuncGraphSpecializer::BuildPossibleValueNode(const AnfNodePtr &origin
     } else {
       return nullptr;
     }
+    MS_EXCEPTION_IF_NULL(value);
     if (!value->isa<FuncGraph>() || value->cast<FuncGraphPtr>()->parent() == nullptr ||
         (IsValueNode<FuncGraph>(origin_node) && IsVisible(func_graph_, value->cast<FuncGraphPtr>()->parent()))) {
       return BuildValueNode(value, ival);

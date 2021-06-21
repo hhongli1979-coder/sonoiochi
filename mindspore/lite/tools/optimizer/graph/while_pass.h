@@ -21,7 +21,6 @@
 #include "schema/inner/model_generated.h"
 #include "tools/converter/converter_flags.h"
 #include "backend/optimizer/common/pass.h"
-#include "src/param_value_lite.h"
 
 using mindspore::lite::converter::FmkType;
 namespace mindspore::opt {
@@ -32,7 +31,7 @@ class WhilePass : public Pass {
   bool Run(const FuncGraphPtr &graph) override;
 
  private:
-  ValueNodePtr GetSwitchAnfPrim();
+  static ValueNodePtr GetSwitchAnfPrim();
 
   const size_t kWhileMinInputSize = 3;
   const size_t kWhileCondIndex = 1;

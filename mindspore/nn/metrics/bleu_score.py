@@ -16,7 +16,7 @@
 from collections import Counter
 import numpy as np
 from mindspore._checkparam import Validator as validator
-from .metric import Metric
+from .metric import Metric, rearrange_inputs
 
 
 class BleuScore(Metric):
@@ -24,17 +24,24 @@ class BleuScore(Metric):
     Calculates BLEU score of machine translated text with one or more references.
 
     Args:
-        n_gram (int): The n_gram value ranged from 1 to 4. Default: 4
-        smooth (bool): Whether or not to apply smoothing. Default: False
+        n_gram (int): The n_gram value ranged from 1 to 4. Default: 4.
+        smooth (bool): Whether or not to apply smoothing. Default: False.
+
+    Raises:
+        ValueError: If the value range of n_gram is not 1 to 4.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Example:
         >>> candidate_corpus = [['i', 'have', 'a', 'pen', 'on', 'my', 'desk']]
         >>> reference_corpus = [[['i', 'have', 'a', 'pen', 'in', 'my', 'desk'],
-        >>>                      ['there', 'is', 'a', 'pen', 'on', 'the', 'desk']]]
+        ...                      ['there', 'is', 'a', 'pen', 'on', 'the', 'desk']]]
         >>> metric = BleuScore()
         >>> metric.clear()
         >>> metric.update(candidate_corpus, reference_corpus)
         >>> bleu_score = metric.eval()
+        >>> print(bleu_score)
         0.5946035575013605
     """
     def __init__(self, n_gram=4, smooth=False):
@@ -78,6 +85,7 @@ class BleuScore(Metric):
 
         return ngram_counter
 
+    @rearrange_inputs
     def update(self, *inputs):
         """
         Updates the internal evaluation result with `candidate_corpus` and `reference_corpus`.
@@ -128,6 +136,9 @@ class BleuScore(Metric):
 
          Returns:
              A numpy with bleu score.
+
+         Raises:
+            RuntimeError: If the update method is not called first, an error will be reported.
 
         """
         if self._is_update is False:

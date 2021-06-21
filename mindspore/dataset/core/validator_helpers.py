@@ -63,12 +63,26 @@ def is_iterable(obj):
 
 
 def pad_arg_name(arg_name):
+    """
+    Appends a space to the arg_name (if not empty)
+
+    :param arg_name: the input string
+    :return: the padded string
+    """
     if arg_name != "":
         arg_name = arg_name + " "
     return arg_name
 
 
 def check_value(value, valid_range, arg_name=""):
+    """
+    Validates a value is within a desired range [inclusive, inclusive].
+
+    :param value: the value to be validated
+    :param valid_range: the desired range
+    :param arg_name: arg_name: arg_name: name of the variable to be validated
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
     arg_name = pad_arg_name(arg_name)
     if value < valid_range[0] or value > valid_range[1]:
         raise ValueError(
@@ -77,6 +91,14 @@ def check_value(value, valid_range, arg_name=""):
 
 
 def check_value_cutoff(value, valid_range, arg_name=""):
+    """
+    Validates a value is within a desired range [inclusive, exclusive).
+
+    :param value: the value to be validated
+    :param valid_range: the desired range
+    :param arg_name: arg_name: arg_name: name of the variable to be validated
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
     arg_name = pad_arg_name(arg_name)
     if value < valid_range[0] or value >= valid_range[1]:
         raise ValueError(
@@ -84,7 +106,31 @@ def check_value_cutoff(value, valid_range, arg_name=""):
                                                                                  valid_range[1]))
 
 
+def check_value_ratio(value, valid_range, arg_name=""):
+    """
+    Validates a value is within a desired range (exclusive, inclusive].
+
+    :param value: the value to be validated
+    :param valid_range: the desired range
+    :param arg_name: arg_name: name of the variable to be validated
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
+    arg_name = pad_arg_name(arg_name)
+    if value <= valid_range[0] or value > valid_range[1]:
+        raise ValueError(
+            "Input {0}is not within the required interval of ({1}, {2}].".format(arg_name, valid_range[0],
+                                                                                 valid_range[1]))
+
+
 def check_value_normalize_std(value, valid_range, arg_name=""):
+    """
+    Validates a value is within a desired range (exclusive, inclusive].
+
+    :param value: the value to be validated
+    :param valid_range: the desired range
+    :param arg_name: arg_name: name of the variable to be validated
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
     arg_name = pad_arg_name(arg_name)
     if value <= valid_range[0] or value > valid_range[1]:
         raise ValueError(
@@ -93,6 +139,14 @@ def check_value_normalize_std(value, valid_range, arg_name=""):
 
 
 def check_range(values, valid_range, arg_name=""):
+    """
+    Validates the boundaries a range are within a desired range [inclusive, inclusive].
+
+    :param values: the two values to be validated
+    :param valid_range: the desired range
+    :param arg_name: arg_name: name of the variable to be validated
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
     arg_name = pad_arg_name(arg_name)
     if not valid_range[0] <= values[0] <= values[1] <= valid_range[1]:
         raise ValueError(
@@ -101,64 +155,167 @@ def check_range(values, valid_range, arg_name=""):
 
 
 def check_positive(value, arg_name=""):
+    """
+    Validates the value of a variable is positive.
+
+    :param value: the value of the variable
+    :param arg_name: name of the variable to be validated
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
     arg_name = pad_arg_name(arg_name)
     if value <= 0:
         raise ValueError("Input {0}must be greater than 0.".format(arg_name))
 
 
+def check_odd(value, arg_name=""):
+    arg_name = pad_arg_name(arg_name)
+    if value % 2 != 1:
+        raise ValueError(
+            "Input {0}is not an odd value.".format(arg_name))
+
+
 def check_2tuple(value, arg_name=""):
+    """
+    Validates a variable is a tuple with two entries.
+
+    :param value: the value of the variable
+    :param arg_name: name of the variable to be validated
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
     if not (isinstance(value, tuple) and len(value) == 2):
-        raise ValueError("Value {0}needs to be a 2-tuple.".format(arg_name))
+        raise ValueError("Value {0} needs to be a 2-tuple.".format(arg_name))
 
 
 def check_uint8(value, arg_name=""):
+    """
+    Validates the value of a variable is within the range of uint8.
+
+    :param value: the value of the variable
+    :param arg_name: name of the variable to be validated
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
     type_check(value, (int,), arg_name)
     check_value(value, [UINT8_MIN, UINT8_MAX])
 
 
 def check_uint32(value, arg_name=""):
+    """
+    Validates the value of a variable is within the range of uint32.
+
+    :param value: the value of the variable
+    :param arg_name: name of the variable to be validated
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
     type_check(value, (int,), arg_name)
     check_value(value, [UINT32_MIN, UINT32_MAX])
 
 
+def check_pos_uint32(value, arg_name=""):
+    type_check(value, (int,), arg_name)
+    check_value(value, [POS_INT_MIN, UINT32_MAX])
+
+
 def check_pos_int32(value, arg_name=""):
+    """
+    Validates the value of a variable is within the range of int32.
+
+    :param value: the value of the variable
+    :param arg_name: name of the variable to be validated
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
     type_check(value, (int,), arg_name)
     check_value(value, [POS_INT_MIN, INT32_MAX], arg_name)
 
 
 def check_uint64(value, arg_name=""):
+    """
+    Validates the value of a variable is within the range of uint64.
+
+    :param value: the value of the variable
+    :param arg_name: name of the variable to be validated
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
     type_check(value, (int,), arg_name)
     check_value(value, [UINT64_MIN, UINT64_MAX])
 
 
 def check_pos_int64(value, arg_name=""):
+    """
+    Validates the value of a variable is within the range of int64.
+
+    :param value: the value of the variable
+    :param arg_name: name of the variable to be validated
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
     type_check(value, (int,), arg_name)
     check_value(value, [UINT64_MIN, INT64_MAX])
 
 
 def check_float32(value, arg_name=""):
+    """
+    Validates the value of a variable is within the range of float32.
+
+    :param value: the value of the variable
+    :param arg_name: name of the variable to be validated
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
     check_value(value, [FLOAT_MIN_INTEGER, FLOAT_MAX_INTEGER], arg_name)
 
 
 def check_float64(value, arg_name=""):
+    """
+    Validates the value of a variable is within the range of float64.
+
+    :param value: the value of the variable
+    :param arg_name: name of the variable to be validated
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
     check_value(value, [DOUBLE_MIN_INTEGER, DOUBLE_MAX_INTEGER], arg_name)
 
 
 def check_pos_float32(value, arg_name=""):
+    """
+    Validates the value of a variable is within the range of positive float32.
+
+    :param value: the value of the variable
+    :param arg_name: name of the variable to be validated
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
     check_value(value, [UINT32_MIN, FLOAT_MAX_INTEGER], arg_name)
 
 
 def check_pos_float64(value, arg_name=""):
+    """
+    Validates the value of a variable is within the range of positive float64.
+
+    :param value: the value of the variable
+    :param arg_name: name of the variable to be validated
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
     check_value(value, [UINT64_MIN, DOUBLE_MAX_INTEGER], arg_name)
 
 
 def check_valid_detype(type_):
+    """
+    Validates if a type is a DE Type.
+
+    :param type_: the type_ to be validated
+    :return: Exception: when the type is not a DE type, True otherwise.
+    """
     if type_ not in valid_detype:
         raise TypeError("Unknown column type.")
     return True
 
 
 def check_valid_str(value, valid_strings, arg_name=""):
+    """
+    Validates the content stored in a string.
+
+    :param value: the value to be validated
+    :param valid_strings: a list/set of valid strings
+    :param arg_name: name of the variable to be validated
+    :return: Exception: when the type is not a DE type, nothing otherwise.
+    """
     type_check(value, (str,), arg_name)
     if value not in valid_strings:
         raise ValueError("Input {0} is not within the valid set of {1}.".format(arg_name, str(valid_strings)))
@@ -250,16 +407,18 @@ def type_check(arg, types, arg_name):
         arg_name (str): the name of arg.
 
     Returns:
-        Exception: when the type is not correct, otherwise nothing.
+        Exception: when the validation fails, otherwise nothing.
     """
     # handle special case of booleans being a subclass of ints
     print_value = '\"\"' if repr(arg) == repr('') else arg
 
     if int in types and bool not in types:
         if isinstance(arg, bool):
-            raise TypeError("Argument {0} with value {1} is not of type {2}.".format(arg_name, print_value, types))
+            raise TypeError("Argument {0} with value {1} is not of type {2}, but got {3}.".format(arg_name, print_value,
+                                                                                                  types, type(arg)))
     if not isinstance(arg, types):
-        raise TypeError("Argument {0} with value {1} is not of type {2}.".format(arg_name, print_value, types))
+        raise TypeError("Argument {0} with value {1} is not of type {2}, but got {3}.".format(arg_name, print_value,
+                                                                                              list(types), type(arg)))
 
 
 def check_filename(path):
@@ -291,11 +450,24 @@ def check_filename(path):
 
 
 def check_dir(dataset_dir):
+    """
+    Validates if the argument is a directory.
+.
+    :param dataset_dir: string containing directory path
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
+    type_check(dataset_dir, (str,), "dataset_dir")
     if not os.path.isdir(dataset_dir) or not os.access(dataset_dir, os.R_OK):
-        raise ValueError("The folder {} does not exist or permission denied!".format(dataset_dir))
+        raise ValueError("The folder {} does not exist or is not a directory or permission denied!".format(dataset_dir))
 
 
 def check_file(dataset_file):
+    """
+    Validates if the argument is a valid file name.
+.
+    :param dataset_file: string containing file path
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
     check_filename(dataset_file)
     if not os.path.isfile(dataset_file) or not os.access(dataset_file, os.R_OK):
         raise ValueError("The file {} does not exist or permission denied!".format(dataset_file))
@@ -323,7 +495,7 @@ def check_sampler_shuffle_shard_options(param_dict):
             raise RuntimeError("sampler and num_samples cannot be specified at the same time.")
 
     if num_shards is not None:
-        check_pos_int32(num_shards)
+        check_pos_int32(num_shards, "num_shards")
         if shard_id is None:
             raise RuntimeError("num_shards is specified and currently requires shard_id as well.")
         check_value(shard_id, [0, num_shards - 1], "shard_id")
@@ -360,12 +532,24 @@ def check_padding_options(param_dict):
 
 
 def check_num_parallel_workers(value):
+    """
+    Validates the value for num_parallel_workers.
+.
+    :param value: an integer corresponding to the number of parallel workers
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
     type_check(value, (int,), "num_parallel_workers")
     if value < 1 or value > cpu_count():
         raise ValueError("num_parallel_workers exceeds the boundary between 1 and {}!".format(cpu_count()))
 
 
 def check_num_samples(value):
+    """
+    Validates number of samples are valid.
+.
+    :param value: an integer corresponding to the number of samples.
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
     type_check(value, (int,), "num_samples")
     if value < 0 or value > INT64_MAX:
         raise ValueError(
@@ -373,6 +557,13 @@ def check_num_samples(value):
 
 
 def validate_dataset_param_value(param_list, param_dict, param_type):
+    """
+
+    :param param_list: a list of parameter names.
+    :param param_dict: a dcitionary containing parameter names and their values.
+    :param param_type: a tuple containing type of parameters.
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
     for param_name in param_list:
         if param_dict.get(param_name) is not None:
             if param_name == 'num_parallel_workers':
@@ -381,6 +572,38 @@ def validate_dataset_param_value(param_list, param_dict, param_type):
                 check_num_samples(param_dict.get(param_name))
             else:
                 type_check(param_dict.get(param_name), (param_type,), param_name)
+
+
+def check_gnn_list_of_pair_or_ndarray(param, param_name):
+    """
+    Check if the input parameter is a list of tuple or numpy.ndarray.
+
+    Args:
+        param (Union[list[tuple], nd.ndarray]): param.
+        param_name (str): param_name.
+
+    Returns:
+        Exception: TypeError if error.
+    """
+    type_check(param, (list, np.ndarray), param_name)
+    if isinstance(param, list):
+        param_names = ["node_list[{0}]".format(i) for i in range(len(param))]
+        type_check_list(param, (tuple,), param_names)
+        for idx, pair in enumerate(param):
+            if not len(pair) == 2:
+                raise ValueError("Each member in {0} must be a pair which means length == 2. Got length {1}".format(
+                    param_names[idx], len(pair)))
+            column_names = ["node_list[{0}], number #{1} element".format(idx, i+1) for i in range(len(pair))]
+            type_check_list(pair, (int,), column_names)
+    elif isinstance(param, np.ndarray):
+        if param.ndim != 2:
+            raise ValueError("Input ndarray must be in dimension 2. Got {0}".format(param.ndim))
+        if param.shape[1] != 2:
+            raise ValueError("Each member in {0} must be a pair which means length == 2. Got length {1}".format(
+                param_name, param.shape[1]))
+        if not param.dtype == np.int32:
+            raise TypeError("Each member in {0} should be of type int32. Got {1}.".format(
+                param_name, param.dtype))
 
 
 def check_gnn_list_or_ndarray(param, param_name):
@@ -421,4 +644,5 @@ def check_c_tensor_op(param, param_name):
 
 
 def replace_none(value, default):
+    """ replaces None with a default value."""
     return value if value is not None else default

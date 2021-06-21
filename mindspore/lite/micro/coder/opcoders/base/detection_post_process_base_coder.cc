@@ -15,11 +15,10 @@
  */
 
 #include "coder/opcoders/base/detection_post_process_base_coder.h"
-
 #include "nnacl/int8/quant_dtype_cast_int8.h"
-
 #include "coder/opcoders/file_collector.h"
 #include "coder/log.h"
+#include "coder/opcoders/parallel.h"
 #include "include/errorcode.h"
 
 namespace mindspore::lite::micro {
@@ -60,10 +59,10 @@ int DetectionPostProcessBaseCoder::Prepare(CoderContext *const context) {
                             anchor_tensor->ElementsNum());
     params_->anchors_ = anchor_fp32;
   } else if (anchor_tensor->data_type() == kNumberTypeFloat32 || anchor_tensor->data_type() == kNumberTypeFloat) {
-    params_->anchors_ = static_cast<float *>(
-      allocator_->Malloc(kNumberTypeFloat, anchor_tensor->ElementsNum() * sizeof(float), kOfflinePackWeight));
+    params_->anchors_ =
+      static_cast<float *>(allocator_->Malloc(kNumberTypeFloat, anchor_tensor->Size(), kOfflinePackWeight));
     MS_CHECK_PTR(params_->anchors_);
-    memcpy(params_->anchors_, anchor_tensor->data_c(), anchor_tensor->Size());
+    memcpy_s(params_->anchors_, anchor_tensor->Size(), anchor_tensor->data_c(), anchor_tensor->Size());
   } else {
     MS_LOG(ERROR) << "unsupported anchor data type " << anchor_tensor->data_type();
     return RET_ERROR;
@@ -111,8 +110,16 @@ int DetectionPostProcessBaseCoder::AllocateBuffer() {
 }
 
 int DetectionPostProcessBaseCoder::DoCode(CoderContext *const context) {
-  Collect(context, {"nnacl/detection_post_process_parameter.h", "wrapper/base/detection_post_process_base_wrapper.h"},
-          {"detection_post_process_fp32.c", "detection_post_process_base_wrapper.c"});
+  Collect(context,
+          {
+            "nnacl/detection_post_process_parameter.h",
+            "nnacl/fp32/detection_post_process_fp32.h",
+            "wrapper/base/detection_post_process_base_wrapper.h",
+          },
+          {
+            "detection_post_process_fp32.c",
+            "detection_post_process_base_wrapper.c",
+          });
 
   Serializer code;
   MS_CHECK_RET_CODE(GetInputData(context, &code), "GetInputData failed");
@@ -135,10 +142,9 @@ int DetectionPostProcessBaseCoder::DoCode(CoderContext *const context) {
     code.CodeFunction("DetectionPostProcessRegular", num_boxes_, num_classes_with_bg_, input_scores_, output_boxes,
                       output_classes, output_scores, output_num, "PartialArgSort", "&params");
   } else {
-    int task_id = 0;
     int thread_num = 1;
     code.CodeFunction("NmsMultiClassesFastCore", num_boxes_, num_classes_with_bg_, input_scores_, "PartialArgSort",
-                      "&params", task_id, thread_num);
+                      "&params", kDefaultTaskId, thread_num);
 
     code.CodeFunction("DetectionPostProcessFast", num_boxes_, num_classes_with_bg_, input_scores_,
                       "(float *)(params.decoded_boxes_)", output_boxes, output_classes, output_scores, output_num,

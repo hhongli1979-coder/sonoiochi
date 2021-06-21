@@ -17,8 +17,9 @@
 rm -rf evaluation
 mkdir evaluation
 cp ./*.py ./evaluation
+cp ./*.yaml ./evaluation
 cp -r ./src ./evaluation
-cd ./evaluation
+cd ./evaluation || exit
 
 export DEVICE_ID=0
 export RANK_SIZE=1
@@ -26,6 +27,9 @@ export RANK_SIZE=1
 DATA_DIR=$1
 CKPT_DIR=$2
 
+BASE_PATH=$(cd ./"`dirname $0`" || exit; pwd)
+CONFIG_FILE="${BASE_PATH}/../default_config_gpu.yaml"
+
 echo "start evaluation"
 
-python eval.py --dataset_path=$DATA_DIR --checkpoint_path=$CKPT_DIR --platform='GPU'  > eval.log 2>&1 &
+python eval.py --config_path=$CONFIG_FILE --dataset_path=$DATA_DIR --checkpoint_path=$CKPT_DIR --platform='GPU'  > eval.log 2>&1 &

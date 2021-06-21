@@ -17,11 +17,13 @@
 #include "src/sub_graph_kernel.h"
 #include "src/tensor.h"
 #include "src/tensorlist.h"
-#if defined(ENABLE_ARM64) && defined(ENABLE_FP16)
+#ifdef ENABLE_FP16
 #include "src/runtime/kernel/arm/fp16/fp16_op_handler.h"
 #endif
 #include "src/common/version_manager.h"
 #include "src/runtime/infer_manager.h"
+#include "src/common/tensor_util.h"
+#include "src/common/utils.h"
 
 namespace mindspore::kernel {
 using mindspore::lite::RET_ERROR;
@@ -47,12 +49,12 @@ int SubGraphKernel::Prepare() {
 std::string SubGraphKernel::ToString() const {
   std::ostringstream oss;
   oss << "===============================================" << std::endl << "Subgraph type : " << this->subgraph_type_;
-  oss << std::endl << this->in_tensors_.size() << "Subgraph inputTensors:";
-  for (auto tensor : in_tensors_) {
+  oss << std::endl << this->in_tensors().size() << "Subgraph inputTensors:";
+  for (auto tensor : in_tensors()) {
     oss << " " << tensor;
   }
-  oss << std::endl << this->out_tensors_.size() << "Subgraph outputTensors:";
-  for (auto tensor : out_tensors_) {
+  oss << std::endl << this->out_tensors().size() << "Subgraph outputTensors:";
+  for (auto tensor : out_tensors()) {
     oss << " " << tensor;
   }
   oss << std::endl << "Subgraph input nodes :" << std::endl;
@@ -70,36 +72,22 @@ std::string SubGraphKernel::ToString() const {
   return oss.str();
 }
 
-int SubGraphKernel::Run() {
+int SubGraphKernel::Execute(const KernelCallBack &before, const KernelCallBack &after) {
   if (this->executor_ == nullptr) {
     MS_LOG(ERROR) << "executor is nullptr";
     return RET_ERROR;
   }
-  auto ret = executor_->Run(this->in_tensors_, this->out_tensors_, this->nodes_, this->context_->allocator.get());
+  auto ret = executor_->Run(this->in_tensors(), this->out_tensors(), this->nodes_, this->Context()->allocator.get(),
+                            before, after);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Run sub graph failed: " << ret;
     return ret;
   }
-  return RET_OK;
+
+  return lite::RET_OK;
 }
 
-int SubGraphKernel::Run(const KernelCallBack &before, const KernelCallBack &after) {
-  if (this->executor_ == nullptr) {
-    MS_LOG(ERROR) << "executor is nullptr";
-    return RET_ERROR;
-  }
-  auto ret =
-    executor_->Run(this->in_tensors_, this->out_tensors_, this->nodes_, this->context_->allocator.get(), before, after);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Run sub graph failed: " << ret;
-    return ret;
-  }
-  return RET_OK;
-}
-
-int SubGraphKernel::ReSize() { return ReSize(false); }
-
-int SubGraphKernel::ReSize(bool is_interrupt) {
+int SubGraphKernel::ReSize() {
   for (auto kernel : nodes_) {
     if (kernel == nullptr) {
       MS_LOG(ERROR) << "input kernel is nullptr!";
@@ -109,41 +97,39 @@ int SubGraphKernel::ReSize(bool is_interrupt) {
       MS_LOG(ERROR) << "all nodes in should be kernel";
       return RET_ERROR;
     }
-    auto parameter = kernel->op_parameter();
-    if (parameter == nullptr) {
-      MS_LOG(ERROR) << "kernel(" << kernel->name() << ")'s op_parameter is nullptr!";
-      return RET_ERROR;
-    }
     std::vector<lite::Tensor *> inputs = kernel->in_tensors();
     std::vector<lite::Tensor *> outputs = kernel->out_tensors();
     for (auto &output : outputs) {
       output->FreeData();
     }
-    parameter->infer_flag_ = !is_interrupt;
+    auto ret =
+      lite::KernelInferShape(inputs, outputs, kernel->kernel()->primitive(),
+                             static_cast<const lite::InnerContext *>(kernel->kernel()->context())->GetProviders());
+    if (ret == lite::RET_NOT_SUPPORT) {
+      auto parameter = kernel->op_parameter();
+      if (parameter == nullptr) {
+        MS_LOG(ERROR) << "kernel(" << kernel->name() << ")'s op_parameter is nullptr!";
+        return RET_ERROR;
+      }
+      ret = lite::KernelInferShape(inputs, outputs, parameter);
+    }
 
-    auto ret = lite::KernelInferShape(inputs, &outputs, parameter);
     if (ret == RET_INFER_INVALID) {
       MS_LOG(INFO) << "InferShape shouldn't be done before runtime, type:"
-                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(kernel->Type()))
+                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(kernel->type()))
                    << "flag set to false.";
-      parameter->infer_flag_ = false;
-      is_interrupt = true;
     } else if (ret != RET_OK) {
       MS_LOG(ERROR) << "InferShape failed, type: "
-                    << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(kernel->Type()));
+                    << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(kernel->type()));
       return RET_INFER_ERR;
     }
-    if (!is_interrupt) {
+    if (ret == RET_OK) {
       ret = kernel->ReSize();
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "kernel " << kernel->name() << " resize fail!ret = " << ret;
         return ret;
       }
     }
-  }
-  if (is_interrupt) {
-    MS_LOG(INFO) << "Infer shape failed.";
-    return RET_INFER_INVALID;
   }
   return RET_OK;
 }
@@ -152,6 +138,57 @@ void SubGraphKernel::InitOutTensorInitRefCount() {
   for (auto *node : nodes_) {
     node->InitOutTensorInitRefCount();
   }
+}
+void SubGraphKernel::DropNode(LiteKernel *node) {
+  lite::VectorErase(&nodes_, node);
+  lite::VectorErase(&in_nodes_, node);
+  lite::VectorErase(&out_nodes_, node);
+}
+
+int CustomSubGraph::Prepare() {
+  auto ret = SubGraphKernel::Prepare();
+  if (ret != RET_OK) {
+    return ret;
+  }
+  if (nodes_.size() < 1) {
+    return RET_OK;
+  }
+  auto provider = nodes_[0]->desc().provider;
+  auto context = this->Context();
+  AllocatorPtr allocator = nullptr;
+  auto iter = std::find_if(context->device_list_.begin(), context->device_list_.end(),
+                           [&provider](const auto &dev) { return dev.provider_ == provider; });
+  if (iter != context->device_list_.end()) {
+    allocator = iter->allocator_;
+  }
+
+  for (size_t i = 0; i < nodes_.size() - 1; ++i) {
+    auto node = nodes_[i];
+    for (auto tensor : node->out_tensors()) {
+      MS_ASSERT(tensor != nullptr);
+      tensor->set_allocator(allocator);
+    }
+  }
+
+  auto node = nodes_[nodes_.size() - 1];
+  for (auto tensor : node->out_tensors()) {
+    MS_ASSERT(tensor != nullptr);
+    tensor->set_allocator(this->Context()->allocator);
+  }
+  return RET_OK;
+}
+
+int CustomSubGraph::Execute(const KernelCallBack &before, const KernelCallBack &after) {
+  for (auto kernel : nodes_) {
+    MS_ASSERT(kernel != nullptr);
+    auto ret = kernel->Execute(before, after);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "run kernel failed, name: " << kernel->name();
+      return ret;
+    }
+  }
+
+  return RET_OK;
 }
 
 int CpuSubGraph::Prepare() {
@@ -162,22 +199,33 @@ int CpuSubGraph::Prepare() {
   for (auto node : nodes_) {
     for (auto tensor : node->out_tensors()) {
       MS_ASSERT(tensor != nullptr);
-      tensor->set_allocator(this->context_->allocator.get());
+      tensor->set_allocator(this->Context()->allocator);
     }
-  }
-  this->executor_ = new (std::nothrow) mindspore::lite::CpuExecutor;
-  if (this->executor_ == nullptr) {
-    MS_LOG(ERROR) << "new CpuExecutor failed";
-    return RET_ERROR;
-  }
-  ret = this->executor_->Prepare(this->nodes_);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare CpuExecutor failed";
-    return ret;
   }
   return RET_OK;
 }
 
+int CpuSubGraph::Execute(const KernelCallBack &before, const KernelCallBack &after) {
+  MS_ASSERT(this->Context()->allocator.get() != nullptr);
+#ifdef SUPPORT_GPU
+  // In heterogeneous scenarios of CPU and GPU, call MutableData to MapBuffer(synchronize data).
+  if (this->Context()->IsGpuEnabled()) {
+    for (auto tensor : this->in_tensors()) {
+      tensor->MutableData();
+    }
+  }
+#endif
+
+  for (auto *kernel : nodes_) {
+    MS_ASSERT(kernel != nullptr);
+    auto ret = kernel->Execute(before, after);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "run kernel failed, name: " << kernel->name();
+      return ret;
+    }
+  }
+  return RET_OK;
+}
 #ifdef ENABLE_FP16
 void CpuFp16SubGraph::FreeOriginInputData() {
   for (auto &iter : this->origin_input_data_) {
@@ -194,8 +242,8 @@ void CpuFp16SubGraph::FreeOriginInputData() {
       }
     }
     // free data_store
-    if (this->context_->allocator != nullptr) {
-      this->context_->allocator->Free(data_store);
+    if (this->Context()->allocator != nullptr) {
+      this->Context()->allocator->Free(data_store);
     } else {
       free(data_store);
     }
@@ -205,25 +253,30 @@ void CpuFp16SubGraph::FreeOriginInputData() {
 }
 
 int CpuFp16SubGraph::Float32TensorToFloat16Tensor(lite::Tensor *tensor) {
+  MS_ASSERT(tensor != nullptr);
   auto float32_data = tensor->data_c();
+  auto own_data = tensor->own_data();
+  tensor->set_data_type(TypeId::kNumberTypeFloat16);
   if (float32_data == nullptr) {
-    MS_LOG(ERROR) << "tensor data is null.";
-    return lite::RET_NULL_PTR;
+    // the input data may be nullptr of merge.
+    MS_LOG(INFO) << "tensor data is null.";
+    return lite::RET_OK;
   }
   tensor->set_data(nullptr);
-  tensor->set_data_type(TypeId::kNumberTypeFloat16);
   auto ret = tensor->MallocData();
-  if (RET_OK != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "malloc data failed";
-    this->FreeOriginInputData();
     return RET_ERROR;
   }
   MS_ASSERT(tensor->data_c() != nullptr);
   Float32ToFloat16_fp16_handler(float32_data, tensor->data_c(), tensor->ElementsNum());
-  auto *data_store = DataStore::CreateDataStore(float32_data, tensor->allocator(), this->context_->allocator.get());
+  if (tensor->allocator() != nullptr) {
+    tensor->allocator()->SetRefCount(tensor->data_c(), tensor->allocator()->RefCount(float32_data));
+  }
+  auto *data_store =
+    DataStore::CreateDataStore(float32_data, own_data, tensor->allocator().get(), this->Context()->allocator.get());
   if (data_store == nullptr) {
     MS_LOG(ERROR) << "Create DataStore failed";
-    this->FreeOriginInputData();
     return RET_ERROR;
   }
   origin_input_data_[tensor] = data_store;
@@ -241,8 +294,8 @@ int CpuFp16SubGraph::Float16TensorToFloat32Tensor(lite::Tensor *tensor) {
   auto ret = tensor->MallocData();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "malloc data failed";
-    if (this->context_ != nullptr && this->context_->allocator != nullptr) {
-      this->context_->allocator->Free(float16_data);
+    if (this->Context() != nullptr && this->Context()->allocator != nullptr) {
+      this->Context()->allocator->Free(float16_data);
     } else {
       free(float16_data);
     }
@@ -251,6 +304,7 @@ int CpuFp16SubGraph::Float16TensorToFloat32Tensor(lite::Tensor *tensor) {
   MS_ASSERT(tensor->data_c() != nullptr);
   Float16ToFloat32_fp16_handler(float16_data, tensor->data_c(), tensor->ElementsNum());
   if (tensor->allocator() != nullptr) {
+    tensor->allocator()->SetRefCount(tensor->data_c(), tensor->allocator()->RefCount(float16_data));
     tensor->allocator()->Free(float16_data);
   } else {
     free(float16_data);
@@ -259,13 +313,9 @@ int CpuFp16SubGraph::Float16TensorToFloat32Tensor(lite::Tensor *tensor) {
 }
 
 int CpuFp16SubGraph::PreProcess() {
-#ifdef ENABLE_ARM64
-  if (!mindspore::lite::IsSupportFloat16()) {
-    MS_LOG(ERROR) << "Unsupported fp16 in this devices";
-    return RET_ERROR;
-  }
+#ifdef ENABLE_FP16
   int ret;
-  for (auto tensor : this->in_tensors_) {
+  for (auto tensor : this->in_tensors()) {
     MS_ASSERT(tensor != nullptr);
     auto real_tensor = tensor;
     if (tensor->root_tensor() != nullptr) {
@@ -281,8 +331,9 @@ int CpuFp16SubGraph::PreProcess() {
     }
     if (real_tensor->data_type() == kNumberTypeFloat32) {
       ret = Float32TensorToFloat16Tensor(real_tensor);
-      if (RET_OK != ret) {
+      if (ret != RET_OK) {
         MS_LOG(ERROR) << "Float32TensorToFloat16Tensor failed.";
+        this->FreeOriginInputData();
         return ret;
       }
     } else if (real_tensor->data_type() == kObjectTypeTensorType) {
@@ -291,8 +342,9 @@ int CpuFp16SubGraph::PreProcess() {
         tensorlist->set_tensors_data_type(kNumberTypeFloat16);
         for (auto inner_tensor : tensorlist->tensors()) {
           ret = Float32TensorToFloat16Tensor(inner_tensor);
-          if (RET_OK != ret) {
+          if (ret != RET_OK) {
             MS_LOG(ERROR) << "Float32TensorToFloat16Tensor failed.";
+            this->FreeOriginInputData();
             return ret;
           }
         }
@@ -301,7 +353,7 @@ int CpuFp16SubGraph::PreProcess() {
   }
   for (auto kernel : this->nodes_) {
     for (auto tensor : kernel->out_tensors()) {
-      if (kernel->Type() == schema::PrimitiveType_Cast) {
+      if (kernel->type() == schema::PrimitiveType_Cast) {
         continue;
       }
       if (tensor->data_type() == kNumberTypeFloat32) {
@@ -321,17 +373,13 @@ int CpuFp16SubGraph::PreProcess() {
 }
 
 int CpuFp16SubGraph::PostProcess() {
-#ifdef ENABLE_ARM64
-  if (!mindspore::lite::IsSupportFloat16()) {
-    MS_LOG(ERROR) << "Unsupported fp16 in this devices";
-    return RET_ERROR;
-  }
+#ifdef ENABLE_FP16
   int ret;
-  for (auto tensor : this->out_tensors_) {
+  for (auto tensor : this->out_tensors()) {
     MS_ASSERT(tensor != nullptr);
     if (tensor->data_type() == kNumberTypeFloat16) {
       ret = Float16TensorToFloat32Tensor(tensor);
-      if (RET_OK != ret) {
+      if (ret != RET_OK) {
         MS_LOG(ERROR) << "Float16TensorToFloat32Tensor failed.";
         return ret;
       }
@@ -341,7 +389,7 @@ int CpuFp16SubGraph::PostProcess() {
         tensorlist->set_tensors_data_type(kNumberTypeFloat32);
         for (auto inner_tensor : tensorlist->tensors()) {
           ret = Float16TensorToFloat32Tensor(inner_tensor);
-          if (RET_OK != ret) {
+          if (ret != RET_OK) {
             MS_LOG(ERROR) << "Float32TensorToFloat16Tensor failed.";
             return ret;
           }
@@ -351,8 +399,9 @@ int CpuFp16SubGraph::PostProcess() {
   }
 
   int tensor_count = 0;
-  for (size_t i = 0; i < this->in_tensors_.size(); i++) {
-    auto tensor = in_tensors_.at(i);
+  auto in_tensors = this->in_tensors();
+  for (size_t i = 0; i < in_tensors.size(); i++) {
+    auto tensor = in_tensors.at(i);
     MS_ASSERT(tensor != nullptr);
     auto real_tensor = tensor;
     if (tensor->root_tensor() != nullptr) {
@@ -366,11 +415,13 @@ int CpuFp16SubGraph::PostProcess() {
         }
       }
     }
-    if (real_tensor->data_type() == kNumberTypeFloat16 && origin_input_data_.at(real_tensor) != nullptr) {
+    if (real_tensor->data_type() == kNumberTypeFloat16 &&
+        origin_input_data_.find(real_tensor) != origin_input_data_.end()) {
       auto origin_tensor_data = origin_input_data_.at(real_tensor);
       real_tensor->FreeData();
       MS_ASSERT(origin_tensor_data->data_ != nullptr);
       real_tensor->set_data(origin_tensor_data->data_);
+      real_tensor->set_own_data(origin_tensor_data->own_data_);
       real_tensor->set_data_type(kNumberTypeFloat32);
       origin_tensor_data->data_ = nullptr;
       tensor_count++;
@@ -384,6 +435,7 @@ int CpuFp16SubGraph::PostProcess() {
           inner_tensor->FreeData();
           MS_ASSERT(origin_tensor_data->data_ != nullptr);
           inner_tensor->set_data(origin_tensor_data->data_);
+          inner_tensor->set_own_data(origin_tensor_data->own_data_);
           inner_tensor->set_data_type(kNumberTypeFloat32);
           origin_tensor_data->data_ = nullptr;
           tensor_count++;

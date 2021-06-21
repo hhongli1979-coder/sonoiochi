@@ -14,23 +14,25 @@
  * limitations under the License.
  */
 #include "src/ops/populate/populate_register.h"
+using mindspore::schema::PrimitiveType_ExpandDims;
 
 namespace mindspore {
 namespace lite {
-namespace {
 OpParameter *PopulateExpandDimsParameter(const void *prim) {
-  OpParameter *expand_param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
-  if (expand_param == nullptr) {
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
+
+  auto *param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
+  if (param == nullptr) {
     MS_LOG(ERROR) << "malloc ExpandDimsParameter failed.";
     return nullptr;
   }
-  memset(expand_param, 0, sizeof(OpParameter));
-  auto primitive = static_cast<const schema::Primitive *>(prim);
-  expand_param->type_ = primitive->value_type();
-  return reinterpret_cast<OpParameter *>(expand_param);
-}
-}  // namespace
+  memset(param, 0, sizeof(OpParameter));
 
-Registry g_expandDimsParameterRegistry(schema::PrimitiveType_ExpandDims, PopulateExpandDimsParameter, SCHEMA_CUR);
+  param->type_ = primitive->value_type();
+  return reinterpret_cast<OpParameter *>(param);
+}
+
+REG_POPULATE(PrimitiveType_ExpandDims, PopulateExpandDimsParameter, SCHEMA_CUR)
 }  // namespace lite
 }  // namespace mindspore

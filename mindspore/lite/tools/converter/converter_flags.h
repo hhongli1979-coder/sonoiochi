@@ -18,6 +18,7 @@
 #define MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_FLAGS_H
 
 #include <string>
+#include <vector>
 #include "tools/common/flag_parser.h"
 #include "ir/dtype/type_id.h"
 #include "schema/inner/model_generated.h"
@@ -39,6 +40,17 @@ enum FmkType {
   FmkType_ONNX_LOW_VERSION = 5
 };
 
+enum ParallelSplitType { SplitNo = 0, SplitByUserRatio = 1, SplitByUserAttr = 2 };
+constexpr auto kMaxSplitRatio = 10;
+constexpr auto kComputeRate = "computeRate";
+constexpr auto kSplitDevice0 = "device0";
+constexpr auto kSplitDevice1 = "device1";
+struct ParallelSplitConfig {
+  ParallelSplitType parallel_split_type_ = SplitNo;
+  std::vector<int64_t> parallel_compute_rates_;
+  std::vector<std::string> parallel_devices_;
+};
+
 class Flags : public virtual mindspore::lite::FlagParser {
  public:
   Flags();
@@ -57,6 +69,8 @@ class Flags : public virtual mindspore::lite::FlagParser {
 
   int InitTrainModel();
 
+  int InitConfigFile();
+
   int Init(int argc, const char **argv);
 
  public:
@@ -65,29 +79,37 @@ class Flags : public virtual mindspore::lite::FlagParser {
   std::string fmkIn;
   FmkType fmk;
   std::string weightFile;
-  std::string inputArrays;
-  std::string outputArrays;
-  std::string inputShapes;
-  // used for quantization
-  std::string quantTypeIn;
-  QuantType quantType;
-  std::string inferenceTypeIn;
-  std::string inputDataTypeIn;
-  std::string outputDataTypeIn;
-  // used for parse aware trainning
   TypeId inputDataType;
   TypeId outputDataType;
+  std::string save_fp16_str_ = "off";
+  bool save_fp16_ = false;
+  // used for quantization
+  std::string quantTypeStr;
+  schema::QuantType quantType;
+  std::string inputDataTypeStr;
+  std::string outputDataTypeStr;
   // used for post-trainning-weight
-  std::string quantWeightSizeIn;
+  std::string quantWeightSizeStr;
   int quantWeightSize;
   std::string bitNumIn;
   int bitNum;
+  ParallelSplitConfig parallel_split_config_{};
   std::string configFile;
-  std::string quantWeightChannelIn;
+  std::string quantWeightChannelStr;
   int quantWeightChannel;
   std::string trainModelIn;
   bool trainModel = false;
+  std::vector<std::string> pluginsPath;
+  bool disableFusion = false;
+  std::string dec_key = "";
+  std::string dec_mode = "AES-GCM";
 };
+
+bool CheckOfflineParallelConfig(const std::string &file, ParallelSplitConfig *parallel_split_config);
+
+std::string GetStrFromConfigFile(const std::string &file, const std::string &target_key);
+
+std::vector<std::string> SplitStringToVector(const std::string &raw_str, const char &delimiter);
 }  // namespace converter
 }  // namespace lite
 }  // namespace mindspore

@@ -23,22 +23,16 @@
 #include "coder/opcoders/parallel.h"
 
 namespace mindspore::lite::micro {
-
 std::unique_ptr<OperatorCoder> OpCoderBuilder::build() {
   MS_CHECK_PTR_RET_NULL(node_->primitive_);
   int primitive_type = GetPrimitiveType(node_->primitive_);
   CoderKey coder_key(target_, data_type_, primitive_type);
   CoderCreatorFunc creator_func = OpCoderFactory::GetInstance()->FindOpCoder(coder_key);
   if (creator_func == nullptr) {
-    MS_LOG(ERROR) << "coderFactor create a null op_coder: " << node_->name_ << " primitive type: "
-                  << mindspore::schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(primitive_type))
-                  << " code_target: " << target_ << " data_type: " << EnumNameDataType(data_type_);
+    MS_LOG(ERROR) << "caught unsupported layer: " << node_->name_;
     return nullptr;
   }
   if (inputs_.empty() || outputs_.empty()) {
-    MS_LOG(ERROR) << "coderFactor create a null op_coder: " << node_->name_ << " primitive type: "
-                  << mindspore::schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(primitive_type))
-                  << " code_target: " << target_ << " data_type: " << EnumNameDataType(data_type_);
     MS_LOG(ERROR) << "input tensors or output tensors are empty";
     return nullptr;
   } else {
@@ -46,31 +40,18 @@ std::unique_ptr<OperatorCoder> OpCoderBuilder::build() {
     MS_CHECK_PTR_RET_NULL(outputs_.at(kOutputIndex));
   }
   std::unique_ptr<OperatorCoder> op_coder = creator_func(inputs_, outputs_, node_, node_index_++, target_);
-  if (!op_coder) {
-    MS_LOG(ERROR) << "coderFactor create a null op_coder: " << node_->name_ << " primitive type: "
+  if (op_coder == nullptr) {
+    MS_LOG(ERROR) << "create op_coder failed: " << node_->name_ << " primitive type: "
                   << mindspore::schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(primitive_type))
                   << " code_target: " << target_ << " data_type: " << EnumNameDataType(data_type_);
-    return op_coder;
-  }
-  int schema_version = VersionManager::GetInstance()->GetSchemaVersion();
-  ParameterGen paramGen =
-    PopulateRegistry::GetInstance()->GetParameterCreator(GetPrimitiveType(node_->primitive_), schema_version);
-  if (paramGen == nullptr) {
-    MS_LOG(ERROR) << "parameter generator is null";
-    return nullptr;
-  }
-  OpParameter *parameter = paramGen(node_->primitive_);
-  if (parameter == nullptr) {
-    MS_LOG(ERROR) << "PopulateParameter return nullptr, type: "
-                  << PrimitiveTypeName(GetPrimitiveType(node_->primitive_));
     return nullptr;
   }
   op_coder->set_input_tensor_indices(input_indices_);
   op_coder->set_output_tensor_indices(output_indices_);
   int thread_num = support_parallel_ ? kMaxThreadNumSupported : 1;
   op_coder->set_thread_num(thread_num);
-  parameter->thread_num_ = thread_num;
-  op_coder->set_parameter(parameter);
+  parameter_->thread_num_ = thread_num;
+  op_coder->set_parameter(parameter_);
   op_coder->set_type(primitive_type);
   return op_coder;
 }
@@ -87,6 +68,11 @@ OpCoderBuilder &OpCoderBuilder::outputs(const std::vector<Tensor *> &outputs) {
 
 OpCoderBuilder &OpCoderBuilder::node(const Model::Node *node) {
   this->node_ = node;
+  return *this;
+}
+
+OpCoderBuilder &OpCoderBuilder::parameter(OpParameter *parameter) {
+  this->parameter_ = parameter;
   return *this;
 }
 
@@ -121,5 +107,4 @@ OpCoderBuilder &OpCoderBuilder::support_parallel(bool parallel) {
 }
 
 void OpCoderBuilder::Reset() {}
-
 }  // namespace mindspore::lite::micro

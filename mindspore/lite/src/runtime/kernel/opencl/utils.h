@@ -23,17 +23,11 @@
 #include "CL/cl2.hpp"
 #include "src/common/log_adapter.h"
 #include "nnacl/op_base.h"
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "src/common/utils.h"
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
 
-namespace mindspore::lite {
-kernel::LiteKernel *GetOpenCLKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                                    OpParameter *parameter, const InnerContext *ctx, const kernel::KernelKey &key);
-}
-
 namespace mindspore::kernel {
-
 struct GpuTensorInfo;
 
 // for fusion
@@ -54,14 +48,19 @@ int GetMaxDivisorStrategy1(int x, int divisor);
 
 std::string CLErrorCode(cl_int error_code);
 
-int WriteToBin(const std::string &file_path, void *data, size_t size);
-
 int GetBroadcastGpuAxis(int ndim, int ori_axis);
 
-void PackNHWCToNHWC4(void *src, void *dst, bool src_is_fp16, bool dst_is_fp16, const GpuTensorInfo &tensor);
+void PackNHWCToNHWC4(void *src, void *dst, bool src_is_fp16, bool dst_is_fp16, const GpuTensorInfo &tensor,
+                     int data_type = kNumberTypeFloat32);
 
 int CheckParamLikeTensor(const std::string &kernel_name, const std::string &tensor_name, lite::Tensor *tensor,
                          TypeId expect_data_type, const std::vector<int> &expect_shape);
+
+void *StoreTensorData(lite::Tensor *tensor);
+
+void FreeStoredData(void *data);
+
+std::vector<std::string> CreateBuildOptionsExtByDType(TypeId type_id);
 
 template <class T1, class T2>
 void PackNCHWToNC4HW4(void *src, void *dst, int batch, int plane_in, int plane_out, int channel,

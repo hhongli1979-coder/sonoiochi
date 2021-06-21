@@ -27,15 +27,14 @@
 
 namespace mindspore {
 namespace somas {
-
 constexpr auto kSolNumThresholdMultiThread = 8;
-Status SomasSolverPre::checkTensors(TensorsDescMap *pTensors, uint32_t index1, uint32_t index2) {
-  auto &tensors = *pTensors;
-  if (nullptr == tensors[index1]) {
+Status SomasSolverPre::CheckTensors(const TensorsDescMap *pTensors, uint32_t index1, uint32_t index2) {
+  auto tensors = *pTensors;
+  if (tensors[index1] == nullptr) {
     MS_LOG(WARNING) << "NULL tensor received in continuous constraint (tensor index " << index1 << ")";
     return FAILED;
   }
-  if (nullptr == tensors[index2]) {
+  if (tensors[index2] == nullptr) {
     MS_LOG(WARNING) << "NULL tensor received in continuous constraint (tensor index " << index2 << ")";
     return FAILED;
   }
@@ -48,14 +47,14 @@ Status SomasSolverPre::checkTensors(TensorsDescMap *pTensors, uint32_t index1, u
                     << " already has a left tensor (id: " << tensors[index2]->left_->index_;
   return SUCCESS;
 }
-Status SomasSolverPre::addContiguousInfoInMap(const vector<vector<size_t>> &continuous_v, TensorsDescMap *pTensors) {
+Status SomasSolverPre::AddContiguousInfoInMap(const vector<vector<size_t>> &continuous_v, TensorsDescMap *pTensors) {
   auto &tensors = *pTensors;
   // creating S Lists
   for (auto &aux : continuous_v) {
     for (uint32_t i = 0; i < aux.size() - 1; i++) {
       uint32_t index1 = aux[i];
       uint32_t index2 = aux[i + 1];
-      if (checkTensors(pTensors, index1, index2) == FAILED) {
+      if (CheckTensors(pTensors, index1, index2) == FAILED) {
         return FAILED;
       }
       tensors[index1]->right_ = tensors[index2];
@@ -64,14 +63,15 @@ Status SomasSolverPre::addContiguousInfoInMap(const vector<vector<size_t>> &cont
   }
   return SUCCESS;
 }
-Status SomasSolverPre::addContiguousInfoInMultiMaps(const vector<vector<size_t>> &continuous_v,
-                                                    vector<TensorsDescMap> *vecTensorsMap, TensorsDescMap *pTensors) {
+Status SomasSolverPre::AddContiguousInfoInMultiMaps(const vector<vector<size_t>> &continuous_v,
+                                                    vector<TensorsDescMap> *vecTensorsMap,
+                                                    const TensorsDescMap *pTensors) {
   // creating S Lists
   for (auto &aux : continuous_v) {
     for (uint32_t i = 0; i < aux.size() - 1; i++) {
       uint32_t index1 = aux[i];
       uint32_t index2 = aux[i + 1];
-      if (checkTensors(pTensors, index1, index2) == FAILED) {
+      if (CheckTensors(pTensors, index1, index2) == FAILED) {
         return FAILED;
       }
       for (size_t sol = 0; sol < vecTensorsMap->size(); sol++) {
@@ -83,7 +83,7 @@ Status SomasSolverPre::addContiguousInfoInMultiMaps(const vector<vector<size_t>>
   }
   return SUCCESS;
 }
-vector<TensorsDescMap> SomasSolverPre::createTensorsMaps(const TensorsDescMap &tensors, size_t total_sol) {
+vector<TensorsDescMap> SomasSolverPre::CreateTensorsMaps(const TensorsDescMap &tensors, size_t total_sol) {
   vector<TensorsDescMap> vecTensorsMap(total_sol);
   vecTensorsMap[0] = tensors;
   for (auto &pairT : tensors) {
@@ -93,13 +93,13 @@ vector<TensorsDescMap> SomasSolverPre::createTensorsMaps(const TensorsDescMap &t
       vecTensorsMap[sol].insert(std::make_pair(pairT.first, newDescPtr));
     }
   }
-  return std::move(vecTensorsMap);
+  return vecTensorsMap;
 }
 Status SomasSolverPre::Solving(const session::KernelGraph *graph, TensorsDescMap *ptensors,
                                const std::vector<DynamicBitSet> *pConstraints,
                                const vector<vector<size_t>> &continuous_v, bool bVerifySolution, bool ball,
                                SortingType sorting, FittingType fitting, AlgorithmType algorithm) {
-  Status retval = SUCCESS;
+  Status ret = SUCCESS;
   try {
     TensorsDescMap &tensors = *ptensors;
     size_t total_sol = kNumSortingTypes * kNumFittingTypes * kNumAlgorithmTypes;
@@ -111,8 +111,8 @@ Status SomasSolverPre::Solving(const session::KernelGraph *graph, TensorsDescMap
     if (isMultiThreadValid) {
       vector<std::shared_ptr<SomasSolverCore>> solvers;
       std::vector<common::Task> tasks;
-      vector<TensorsDescMap> vecTensorsMap = createTensorsMaps(tensors, total_sol);
-      if (addContiguousInfoInMultiMaps(continuous_v, &vecTensorsMap, ptensors) == FAILED) {
+      vector<TensorsDescMap> vecTensorsMap = CreateTensorsMaps(tensors, total_sol);
+      if (AddContiguousInfoInMultiMaps(continuous_v, &vecTensorsMap, ptensors) == FAILED) {
         return FAILED;
       }
       auto start = std::chrono::system_clock::now();
@@ -156,6 +156,7 @@ Status SomasSolverPre::Solving(const session::KernelGraph *graph, TensorsDescMap
         *(tensor.second.get()) = *(vecTensorsMap[best_sol][tensor.first]);
       }
       max_offset_ = best_solver->GetUpperbound();
+      constexpr float kFloatPresent = 100.0;
       MS_LOG(INFO) << "SOMAS SOLVER RESUME:";
       MS_LOG(INFO) << "Best Solution:[" << 1 + best_sol << "/" << total_sol << "] ";
       MS_LOG(INFO) << "Best result:" << best << " Bytes " << (best) / (giga) << " GB ("
@@ -166,9 +167,10 @@ Status SomasSolverPre::Solving(const session::KernelGraph *graph, TensorsDescMap
       MS_LOG(INFO) << "Best sorting strategy: " << sortingNames[best_solver->sort_strategy_];
       MS_LOG(INFO) << "Best offset strategy: " << branchingNames[best_solver->branching_strategy_];
       MS_LOG(INFO) << "Time elapsed: " << total_time << " ms";
-      MS_LOG(INFO) << "Spread:" << static_cast<double>((worst - best) / static_cast<double>(best * 100.0)) << " %%";
+      MS_LOG(INFO) << "Spread:" << static_cast<double>((worst - best) / static_cast<double>(best * kFloatPresent))
+                   << " %%";
     } else {
-      if (addContiguousInfoInMap(continuous_v, ptensors) == FAILED) {
+      if (AddContiguousInfoInMap(continuous_v, ptensors) == FAILED) {
         return FAILED;
       }
       std::shared_ptr<SomasSolverCore> pSolver = std::make_shared<SomasSolverCore>(tensors, pConstraints, 0, false);
@@ -183,34 +185,35 @@ Status SomasSolverPre::Solving(const session::KernelGraph *graph, TensorsDescMap
         MS_LOG(INFO) << "SomasSolver::Solving RESULT: " << max_offset_ << " (" << max_offset_ / (giga) << " GB)";
       }
     }
-    auto context_ptr = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context_ptr);
-    bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
-    if (save_graphs) {
-      Log(graph, tensors, pConstraints, continuous_v);
-    }
+    Log(graph, tensors, pConstraints, continuous_v);
   } catch (const std::exception &e) {
     MS_LOG(EXCEPTION) << "SomasSolver::Solving FAILED: " << e.what();
-    retval = FAILED;
+    ret = FAILED;
   }
-  return retval;
+  return ret;
 }
 
 void SomasSolverPre::Log(const session::KernelGraph *graph, const TensorsDescMap &tensors,
                          const std::vector<DynamicBitSet> *pConstraints, const vector<vector<size_t>> &continuous_v) {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+  if (!save_graphs) {
+    return;
+  }
   SolverInputLog(graph, tensors, pConstraints, continuous_v);
   SolverOutputLog(graph, tensors);
+  TensorRelationLog(pConstraints, graph);
 }
 
-void SomasSolverPre::SolverInputLog(const session::KernelGraph *graph, const TensorsDescMap &tensors,
-                                    const std::vector<DynamicBitSet> *pConstraints,
-                                    const vector<vector<size_t>> &continuous_v) {
-  MS_LOG(INFO) << "SomasSolver::Log Writing somas_solver_input..";
+void SomasSolverPre::TensorRelationLog(const std::vector<DynamicBitSet> *pConstraints,
+                                       const session::KernelGraph *graph) {
+  MS_LOG(INFO) << "SomasSolver::Log Writing somas_tensor_relation.ir..";
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   auto save_graphs_path = context_ptr->get_param<std::string>(MS_CTX_SAVE_GRAPHS_PATH);
-  std::string filename = save_graphs_path + "/" + "somas_solver_input_" + std::to_string(graph->graph_id()) + ".ir";
-  if (filename.size() > PATH_MAX) {
+  std::string filename = save_graphs_path + "/" + "somas_tensor_relation_" + std::to_string(graph->graph_id()) + ".ir";
+  if (filename.size() >= PATH_MAX) {
     MS_LOG(ERROR) << "File path " << filename << " is too long.";
     return;
   }
@@ -227,9 +230,29 @@ void SomasSolverPre::SolverInputLog(const session::KernelGraph *graph, const Ten
     MS_LOG(ERROR) << "Open log file '" << real_path.value() << "' failed!";
     return;
   }
+  for (size_t tid1 = 0; tid1 < pConstraints->size(); tid1++) {
+    ofs << 't' << tid1 << ' ';
+    for (size_t tid2 = 0; tid2 < (*pConstraints)[tid1].bit_size_; tid2++) {
+      ofs << 'H' << std::hex << (*pConstraints)[tid1].bit_[tid2];
+    }
+    ofs << std::endl << std::dec;
+  }
+  ofs.close();
 
+  MS_LOG(INFO) << "SomasSolver somas_tensor_relation Log done";
+}
+
+void SomasSolverPre::SolverInputLog(const session::KernelGraph *graph, const TensorsDescMap &tensors,
+                                    const std::vector<DynamicBitSet> *pConstraints,
+                                    const vector<vector<size_t>> &continuous_v) {
+  MS_LOG(INFO) << "SomasSolver::Log Writing somas_solver_input..";
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto save_graphs_path = context_ptr->get_param<std::string>(MS_CTX_SAVE_GRAPHS_PATH);
+  std::string filename = save_graphs_path + "/" + "somas_solver_input_" + std::to_string(graph->graph_id()) + ".ir";
+  std::ostringstream oss;
   for (auto &t : tensors) {
-    ofs << "T " << t.second->index_ << " " << t.second->size_ << " " << t.second->lifelong_ << std::endl;
+    oss << "T " << t.second->index_ << " " << t.second->size_ << " " << t.second->lifelong_ << std::endl;
   }
 
   for (auto &t1 : tensors) {
@@ -237,19 +260,18 @@ void SomasSolverPre::SolverInputLog(const session::KernelGraph *graph, const Ten
       size_t idx1 = t1.first;
       size_t idx2 = t2.first;
       if ((idx1 != idx2) && (*pConstraints)[idx1].IsBitTrue(idx2) == false) {
-        ofs << "C " << idx1 << " " << idx2 << std::endl;
+        oss << "C " << idx1 << " " << idx2 << std::endl;
       }
     }
   }
   for (auto &s : continuous_v) {
-    ofs << "S";
+    oss << "S";
     for (auto idx : s) {
-      ofs << " " << idx;
+      oss << " " << idx;
     }
-    ofs << std::endl;
+    oss << std::endl;
   }
-  ofs.close();
-
+  (void)Common::SaveStringToFile(filename, oss.str());
   MS_LOG(INFO) << "SomasSolver input Log done";
 }
 
@@ -260,44 +282,28 @@ void SomasSolverPre::SolverOutputLog(const session::KernelGraph *graph, const Te
   auto save_graphs_path = context_ptr->get_param<std::string>(MS_CTX_SAVE_GRAPHS_PATH);
   std::string out_filename =
     save_graphs_path + "/" + "somas_solver_output_" + std::to_string(graph->graph_id()) + ".ir";
-  if (out_filename.size() > PATH_MAX) {
-    MS_LOG(ERROR) << "File path " << out_filename << " is too long.";
-    return;
-  }
-  auto out_real_path = Common::GetRealPath(out_filename);
-  if (!out_real_path.has_value()) {
-    MS_LOG(ERROR) << "Get real path failed. path=" << out_filename;
-    return;
-  }
-
-  ChangeFileMode(out_real_path.value(), S_IRWXU);
-  std::ofstream ofs_out(out_real_path.value());
-
-  if (!ofs_out.is_open()) {
-    MS_LOG(ERROR) << "Open log file '" << out_real_path.value() << "' failed!";
-    return;
-  }
-
+  std::ostringstream oss;
+  constexpr size_t contiguous_left = 1;
+  constexpr size_t contiguous_mid = 2;
+  constexpr size_t contiguous_right = 3;
   for (auto &t : tensors) {
     SomasSolverTensorDescPtr tensor = t.second;
     int continuous = 0;
     if (tensor->left_ == nullptr && tensor->right_ != nullptr)
-      continuous = 1;
+      continuous = contiguous_left;
     else if (tensor->left_ != nullptr && tensor->right_ != nullptr)
-      continuous = 2;
+      continuous = contiguous_mid;
     else if (tensor->left_ != nullptr && tensor->right_ == nullptr)
-      continuous = 3;
+      continuous = contiguous_right;
     const size_t alignment = 512;
     bool size_aligned = tensor->size_ % alignment == 0;
     bool offset_aligned = tensor->offset_ % alignment == 0;
 
-    ofs_out << std::endl
-            << "tensor_id=" << tensor->index_ << "\tsize=" << tensor->size_ << "\toffset=" << tensor->offset_
-            << "\tcontinuous=" << continuous << "\tsize_aligned=" << size_aligned
-            << "\toffset_aligned=" << offset_aligned;
+    oss << std::endl
+        << "tensor_id=" << tensor->index_ << "\tsize=" << tensor->size_ << "\toffset=" << tensor->offset_
+        << "\tcontinuous=" << continuous << "\tsize_aligned=" << size_aligned << "\toffset_aligned=" << offset_aligned;
   }
-  ofs_out.close();
-
+  (void)Common::SaveStringToFile(out_filename, oss.str());
   MS_LOG(INFO) << "SomasSolver output Log done";
 }
 }  // namespace somas

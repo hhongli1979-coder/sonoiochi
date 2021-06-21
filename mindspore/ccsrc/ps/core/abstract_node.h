@@ -25,24 +25,61 @@
 #include <unordered_map>
 
 #include "ps/core/node.h"
-#include "ps/core/message.h"
+#include "ps/core/communicator/message.h"
+#include "ps/core/follower_scaler.h"
+#include "utils/ms_exception.h"
+#include "ps/constants.h"
+#include "ps/core/recovery_base.h"
 
 namespace mindspore {
 namespace ps {
 namespace core {
+class FollowerScaler;
 class AbstractNode : public Node {
  public:
-  AbstractNode() : heart_beat_thread_(nullptr), client_to_scheduler_thread_(nullptr), client_to_scheduler_(nullptr) {}
+  AbstractNode()
+      : heart_beat_thread_(nullptr),
+        client_to_scheduler_thread_(nullptr),
+        client_to_scheduler_(nullptr),
+        server_(nullptr),
+        server_thread_(nullptr),
+        worker_num_(-1),
+        server_num_(-1),
+        is_current_node_scale_in_(false),
+        follower_scaler_(nullptr),
+        node_recovery_(nullptr),
+        scheduler_ip_(""),
+        scheduler_port_(0) {}
   ~AbstractNode() override = default;
 
   typedef void (AbstractNode::*ResponseHandler)(std::shared_ptr<MessageMeta> meta, const void *data, size_t size);
+  typedef void (AbstractNode::*ServerHandler)(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta,
+                                              const Protos &protos, const void *data, size_t size);
 
   using DataPtr = std::shared_ptr<unsigned char[]>;
   using VectorPtr = std::shared_ptr<std::vector<unsigned char>>;
 
   bool Broadcast(const enum NodeRole &node_role, const DataPtr &message, size_t size, int command,
                  const uint32_t &timeout = kCommTimeoutInSeconds);
-  void set_event_callback(const OnNodeEventMessage &on_node_event_message);
+
+  // When the business layer finish scale out, it should call this function
+  void set_ready_for_scale_out();
+  // When the business layer finish scale in, it should call this function
+  void set_ready_for_scale_in();
+
+  // Send scale_out_done instructions to the scheduler.
+  void set_scale_out_done();
+
+  // Send scale_in_done instructions to the scheduler.
+  void set_scale_in_done();
+
+  // The worker/server sends the event to the scheduler, and then the scheduler broadcasts this event to all nodes.
+  void BroadcastEvent(const uint32_t &event);
+
+  // Set the callback corresponding to the event.
+  void RegisterEventCallback(const ClusterEvent &event, const EventCallback &event_cb);
+  // Set the callback corresponding to the custom event.
+  void RegisterCustomEventCallback(const uint32_t &event, const EventCallback &event_cb);
 
   bool Send(const enum NodeRole &node_role, const uint32_t &rank_id, const DataPtr &data, size_t len, int command,
             const uint32_t &timeout = kCommTimeoutInSeconds);
@@ -53,21 +90,67 @@ class AbstractNode : public Node {
   bool Send(const NodeRole &node_role, const std::vector<uint32_t> &rank_ids, const std::vector<DataPtr> &data,
             const std::vector<size_t> &data_lens, int command, std::vector<VectorPtr> *output,
             const uint32_t &timeout = kCommTimeoutInSeconds);
-  bool Wait(uint64_t request_id, const uint32_t &timeout = kCommTimeoutInSeconds);
 
   uint64_t CollectiveSendAsync(const enum NodeRole &node_role, const uint32_t &rank_id, const void *data, size_t size);
   std::pair<uint32_t, uint64_t> CollectiveReceiveAsync(const enum NodeRole &node_role, const uint32_t &rank_id,
                                                        VectorPtr *output);
   bool CollectiveWait(std::pair<uint32_t, uint64_t> request_id, const uint32_t &timeout = kCommTimeoutInSeconds);
 
+  // Initialize the scaler for server to process before/after scaling operations.
+  bool InitFollowerScaler();
+
+  // Register barriers before scaling operations for server.
+  void RegisterFollowerScalerBarrierBeforeScaleOut(const std::string &module, const BarrierBeforeScaleOut &barrier);
+  void RegisterFollowerScalerBarrierBeforeScaleIn(const std::string &module, const BarrierBeforeScaleIn &barrier);
+
+  // Register handlers after scaling operations for server.
+  void RegisterFollowerScalerHandlerAfterScaleOut(const std::string &module, const HandlerAfterScaleOut &handler);
+  void RegisterFollowerScalerHandlerAfterScaleIn(const std::string &module, const HandlerAfterScaleIn &handler);
+
+  int32_t worker_num() const;
+  int32_t server_num() const;
+
+  void set_worker_num(const int32_t &worker_num);
+  void set_server_num(const int32_t &server_num);
+
+  std::string scheduler_ip() const;
+  void set_scheduler_ip(const std::string &scheduler_ip);
+
+  uint16_t scheduler_port() const;
+  void set_scheduler_port(const uint16_t &scheduler_port);
+
+  ClusterState cluster_state() const;
+
  protected:
   void Register(const std::shared_ptr<TcpClient> &client);
-  bool Heartbeat(const std::shared_ptr<TcpClient> &client, bool is_node_finish = false);
+  bool Heartbeat(const std::shared_ptr<TcpClient> &client);
   void FetchServers(const std::shared_ptr<TcpClient> &client);
 
   void ProcessRegisterResp(std::shared_ptr<MessageMeta> meta, const void *data, size_t size);
   void ProcessHeartbeatResp(std::shared_ptr<MessageMeta> meta, const void *data, size_t size);
   void ProcessFetchServersResp(std::shared_ptr<MessageMeta> meta, const void *data, size_t size);
+
+  void ProcessSendMetadata(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta, const Protos &protos,
+                           const void *data, size_t size);
+  void ProcessFinish(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta, const Protos &protos,
+                     const void *data, size_t size);
+
+  void ProcessScaleOut(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta, const Protos &protos,
+                       const void *data, size_t size);
+
+  void ProcessScaleIn(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta, const Protos &protos,
+                      const void *data, size_t size);
+
+  // The worker/server processes the scale_out_done message from scheduelr
+  void ProcessScaleOutDone(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta, const Protos &protos,
+                           const void *data, size_t size);
+  // The worker/server processes the scale_in_done message from scheduelr
+  void ProcessScaleInDone(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta, const Protos &protos,
+                          const void *data, size_t size);
+
+  // The worker/server processes the SEND_EVENT message from scheduelr
+  void ProcessEvent(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta, const Protos &protos,
+                    const void *data, size_t size);
 
   void StartHeartbeatTimer(const std::shared_ptr<TcpClient> &client);
   void UpdateSchedulerTime();
@@ -75,39 +158,38 @@ class AbstractNode : public Node {
   bool Disconnect(const std::shared_ptr<TcpClient> &client, const uint32_t &timeout);
   bool WaitForDisconnect(const uint32_t &timeout);
   bool InitClientToScheduler();
-  const std::shared_ptr<TcpClient> &GetOrCreateTcpClient(const int &rank_id);
-  bool SendMessageSync(const std::shared_ptr<TcpClient> &client, const CommMessage &message,
-                       const uint32_t &timeout = kCommTimeoutInSeconds);
-  bool SendMessageSync(const std::shared_ptr<TcpClient> &client, std::shared_ptr<MessageMeta>, const Protos &,
-                       const void *, size_t size, const uint32_t &timeout = kCommTimeoutInSeconds);
-  uint64_t SendMessageAsync(const std::shared_ptr<TcpClient> &client, std::shared_ptr<MessageMeta> meta,
-                            const Protos &protos, const void *data, size_t size);
+  const std::shared_ptr<TcpClient> &GetOrCreateTcpClient(const uint32_t &rank_id);
+
   void ProcessSendDataResp(std::shared_ptr<MessageMeta> meta, const Protos &protos, const void *data, size_t size);
   void RunMessageCallback(const uint64_t &request_id);
   void set_message_callback(const uint64_t &request_id, const MessageCallback &callback);
-  void NotifyMessageArrival(std::shared_ptr<MessageMeta> meta);
   void RunReceiveCallback(std::shared_ptr<MessageMeta> meta, const Protos &protos, const void *data, size_t size);
   uint64_t NextExpectedRankRequestId(const uint32_t &rank_id);
   uint64_t NextActualRankRequestId(const uint32_t &rank_id);
   void InitCommandHandler();
-  uint64_t AddMessageTrack(const uint32_t &expected_response);
-  bool CheckMessageTrack(const uint64_t &request_id);
+  void InitServerHandler();
+
+  // when initializing the node, should initializing the node info.
+  void InitNodeInfo(const NodeRole &role);
+  // Initialize worker num and server num by cluster config.
+  void InitNodeNum();
+  // Node recover by cluster config.
+  bool Recover();
+
+  // Trigger the callback corresponding to the event.
+  void OnEventCallback(const ClusterEvent &event);
+  // Trigger the callback corresponding to the custom event.
+  void OnCustomEventCallback(const uint32_t &event);
 
   std::unique_ptr<std::thread> heart_beat_thread_;
   std::unique_ptr<std::thread> client_to_scheduler_thread_;
   std::shared_ptr<TcpClient> client_to_scheduler_;
 
-  OnNodeEventMessage on_node_event_message_;
   // the key is: <node_role,rank_id>, the value is: <ip, port>
   std::map<std::pair<NodeRole, uint32_t>, std::pair<std::string, uint16_t>> nodes_address_;
   std::mutex client_mutex_;
   // the map's key is: rank_id
-  std::unordered_map<int, std::shared_ptr<TcpClient>> connected_nodes_;
-
-  // the key is: request_id, the value is: <expected responses, actual responses>
-  std::unordered_map<uint64_t, std::pair<uint32_t, uint32_t>> message_tracker_;
-  std::mutex message_tracker_mutex_;
-  std::condition_variable message_tracker_cond_;
+  std::unordered_map<uint32_t, std::shared_ptr<TcpClient>> connected_nodes_;
 
   // the key is: request_id, the value is: <rank_id, RecvMessage>
   std::unordered_map<uint64_t, std::unordered_map<uint32_t, VectorPtr>> receive_messages_;
@@ -129,8 +211,40 @@ class AbstractNode : public Node {
   // the key is rank_id, the value is rank_id's actual request_id
   std::unordered_map<uint32_t, uint64_t> actual_rank_request_ids_;
   std::mutex rank_request_ids_mutex;
-  timeval scheduler_time_;
+  timeval scheduler_time_{0, 0};
   std::unordered_map<NodeCommand, ResponseHandler> handlers_;
+  std::unordered_map<NodeCommand, ServerHandler> server_handler_;
+
+  // Workers and servers launch the server to process command: FINISH,SCALE_OUT,SCALE_IN,SEND_METADATA
+  std::shared_ptr<TcpServer> server_;
+  std::unique_ptr<std::thread> server_thread_;
+
+  int32_t worker_num_;
+  int32_t server_num_;
+
+  // Identify whether the current node is a scale in node.
+  std::atomic<bool> is_current_node_scale_in_;
+
+  // Each ClusterEvent corresponds to a EventCallback to process the event.
+  std::map<ClusterEvent, EventCallback> event_to_callback_;
+
+  // Each custom event corresponds to a EventCallback to process the event.
+  // This event is sent to the scheduler, and then the scheduler broadcasts this event to all nodes.
+  // for example:
+  // In order to ensure the consistency of the cluster, the server broadcasts an iteration_end event to notify all other
+  // nodes to modify the iteration status
+  std::map<uint32_t, EventCallback> custom_event_to_callback_;
+
+  // Scaler for worker/server node.
+  std::unique_ptr<FollowerScaler> follower_scaler_;
+
+  // Recovery for worker/server node.
+  std::unique_ptr<RecoveryBase> node_recovery_;
+
+  // The ip of scheduler.
+  std::string scheduler_ip_;
+  // The port of scheduler.
+  uint16_t scheduler_port_;
 };
 }  // namespace core
 }  // namespace ps

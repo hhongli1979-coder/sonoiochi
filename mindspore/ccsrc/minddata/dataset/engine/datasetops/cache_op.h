@@ -34,6 +34,7 @@ class CacheOp : public CacheBase, public RandomAccessOp {
   // assigns row id). No read access in the first phase. Once the cache is fully built,
   // we switch to second phase and fetch requests from the sampler.
   enum class Phase : uint8_t { kBuildPhase = 0, kFetchPhase = 1 };
+  constexpr static int32_t kPhaseCheckIntervalInMilliSec = 100;
 
   /// \brief The nested builder class inside of the CacheOp is used to help manage all of
   /// the arguments for constructing it.  Use the builder by setting each argument
@@ -71,14 +72,6 @@ class CacheOp : public CacheBase, public RandomAccessOp {
     }
 
     /// \brief Setter method
-    /// \param rows_per_buffer
-    /// \return Builder setter method returns reference to the builder.
-    Builder &SetRowsPerBuffer(int32_t rows_per_buffer) {
-      rows_per_buffer_ = rows_per_buffer;
-      return *this;
-    }
-
-    /// \brief Setter method
     /// \param sampler
     /// \return Builder setter method returns reference to the builder.
     Builder &SetSampler(std::shared_ptr<SamplerRT> sampler) {
@@ -93,7 +86,6 @@ class CacheOp : public CacheBase, public RandomAccessOp {
 
    private:
     int32_t build_num_workers_;
-    int32_t rows_per_buffer_;
     int32_t build_op_connector_size_;
     std::shared_ptr<CacheClient> build_cache_client_;
     std::shared_ptr<SamplerRT> build_sampler_;
@@ -107,8 +99,8 @@ class CacheOp : public CacheBase, public RandomAccessOp {
   /// \note The builder class should be used to call it.
   /// \param num_workers The number of worker threads.
   /// \param op_connector_size The size of each queue in the connector.
-  CacheOp(int32_t num_workers, int32_t op_connector_size, int32_t rows_per_buf,
-          std::shared_ptr<CacheClient> cache_client, std::shared_ptr<SamplerRT> sampler);
+  CacheOp(int32_t num_workers, int32_t op_connector_size, std::shared_ptr<CacheClient> cache_client,
+          std::shared_ptr<SamplerRT> sampler);
 
   // Destructor
   ~CacheOp();

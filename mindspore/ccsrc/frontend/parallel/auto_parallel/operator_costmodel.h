@@ -185,6 +185,7 @@ using ZerosLikeCost = CastCost;
 using OnesLikeCost = CastCost;
 using RangeCost = CastCost;
 using SplitCost = CastCost;
+using ScatterUpdateCost = CastCost;
 
 class SqrtCost : public CastCost {
  public:
@@ -204,6 +205,7 @@ using RsqrtCost = SqrtCost;
 using AsinhCost = SqrtCost;
 using AcoshCost = SqrtCost;
 using ReLUV2Cost = SqrtCost;
+using TopKCost = SqrtCost;
 
 class ReLU6Cost : public CastCost {
  public:
@@ -232,6 +234,7 @@ using AsinCost = ReLU6Cost;
 using ErfCost = ReLU6Cost;
 using ErfcCost = ReLU6Cost;
 using ActivationInfoCost = ReLU6Cost;
+using SelectCost = ReLU6Cost;
 
 class TransposeCost : public CastCost {
  public:
@@ -251,6 +254,7 @@ class GeLUCost : public SqrtCost {
 using BesselI0eCost = GeLUCost;
 using BesselI1eCost = GeLUCost;
 using L2NormalizeCost = GeLUCost;
+using MaxPoolCost = GeLUCost;
 
 class SoftmaxCost : public OperatorCost {
  public:
@@ -608,6 +612,7 @@ using GreaterCost = SubCost;
 using GreaterEqualCost = SubCost;
 using LessCost = SubCost;
 using LessEqualCost = SubCost;
+using GatherNdCost = SubCost;
 
 class MulCost : public SubCost {
  public:

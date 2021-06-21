@@ -15,6 +15,7 @@
  */
 
 #include "src/runtime/agent/npu/npu_executor.h"
+#include <unordered_map>
 #include "include/errorcode.h"
 #include "src/runtime/agent/npu/npu_manager.h"
 #include "nnacl/pack.h"
@@ -31,7 +32,8 @@ NPUExecutor::~NPUExecutor() {
   npu_output_tensors_.clear();
 }
 
-int NPUExecutor::Prepare(const std::vector<kernel::LiteKernel *> &kernels) {
+int NPUExecutor::Prepare(const std::vector<kernel::LiteKernel *> &kernels, const std::vector<Tensor *> &inputs,
+                         const std::vector<Tensor *> &outputs, const lite::InnerContext *ctx) {
   MS_ASSERT(npu_manager_ != nullptr);
   this->client_ = npu_manager_->GetClient(model_name_);
   if (this->client_ == nullptr) {
@@ -62,6 +64,17 @@ std::vector<int> GetNpuTensorShape(int dim, std::shared_ptr<hiai::AiTensor> npu_
   return npu_shape;
 }
 
+std::vector<int> ExpandShapeTo4d(const std::vector<int> &shape) {
+  if (shape.size() == 0 || shape.size() >= 4) {
+    return shape;
+  }
+  std::vector<int> ret{shape};
+  for (auto i = shape.size(); i < 4; ++i) {
+    ret.push_back(1);
+  }
+  return ret;
+}
+
 bool IsSameShapeInTensor(Tensor *tensor, std::shared_ptr<hiai::AiTensor> npu_tensor) {
   if (tensor->shape().size() > 4) {
     MS_LOG(ERROR) << "Npu does not support input tensor dims greater than 4";
@@ -73,7 +86,11 @@ bool IsSameShapeInTensor(Tensor *tensor, std::shared_ptr<hiai::AiTensor> npu_ten
            tensor->Height() == npu_tensor->GetTensorDimension().GetHeight() &&
            tensor->Width() == npu_tensor->GetTensorDimension().GetWidth();
   }
-  return GetNpuTensorShape(tensor->shape().size(), npu_tensor) == tensor->shape();
+  std::vector<int> npu_shape{static_cast<int>(npu_tensor->GetTensorDimension().GetNumber()),
+                             static_cast<int>(npu_tensor->GetTensorDimension().GetChannel()),
+                             static_cast<int>(npu_tensor->GetTensorDimension().GetHeight()),
+                             static_cast<int>(npu_tensor->GetTensorDimension().GetWidth())};
+  return ExpandShapeTo4d(tensor->shape()) == npu_shape;
 }
 
 bool IsSameShapeOutTensor(Tensor *tensor, std::shared_ptr<hiai::AiTensor> npu_tensor) {
@@ -85,15 +102,24 @@ bool IsSameShapeOutTensor(Tensor *tensor, std::shared_ptr<hiai::AiTensor> npu_te
 }
 
 int NPUExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                     const std::vector<kernel::LiteKernel *> &out_kernels,
+                     const std::vector<kernel::LiteKernel *> &in_kernels,
                      const std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator,
                      const KernelCallBack &before, const KernelCallBack &after) {
   hiai::AiContext context;
-  std::vector<bool> inputs_visited(in_tensors.size(), false);
+  std::unordered_map<lite::Tensor *, int> tensor_uses;
+  for (const auto ker : in_kernels) {
+    for (const auto ker_input : ker->in_tensors()) {
+      if (tensor_uses.find(ker_input) == tensor_uses.end()) {
+        tensor_uses.insert({ker_input, 1});
+      } else {
+        tensor_uses[ker_input]++;
+      }
+    }
+  }
   for (int i = 0; i < npu_input_tensors_.size(); ++i) {
     int index = 0;
     for (; index < in_tensors.size(); index++) {
-      if (!inputs_visited[index] && IsSameShapeInTensor(in_tensors[index], npu_input_tensors_[i])) {
+      if (tensor_uses[in_tensors[index]] > 0 && IsSameShapeInTensor(in_tensors[index], npu_input_tensors_[i])) {
         void *data = in_tensors[index]->data_c();
         if (data == nullptr) {
           MS_LOG(ERROR) << "For " << model_name_ << ", the " << i << "th input data is nullptr";
@@ -101,18 +127,15 @@ int NPUExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<
         }
 
         memcpy(npu_input_tensors_[i]->GetBuffer(), data, in_tensors[index]->Size());
-        inputs_visited[index] = true;
-        in_tensors[index]->set_ref_count(in_tensors[index]->ref_count() - 1);
-        if (in_tensors[index]->ref_count() <= 0) {
-          in_tensors[index]->FreeData();
-        }
+        tensor_uses[in_tensors[index]]--;
+        in_tensors[index]->DecRefCount();
         break;
       }
-      if (index == in_tensors.size()) {
-        MS_LOG(ERROR) << "Can't find corresponding ms lite tensor of " << i << " input tensor for npu executor "
-                      << model_name_;
-        return RET_ERROR;
-      }
+    }
+    if (index == in_tensors.size()) {
+      MS_LOG(ERROR) << "Can't find corresponding ms lite tensor of " << i << " input tensor for npu executor "
+                    << model_name_;
+      return RET_ERROR;
     }
   }
   context.AddPara("model_name", model_name_);

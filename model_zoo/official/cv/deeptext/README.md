@@ -49,7 +49,7 @@ Here we used 4 datasets for training, and 1 datasets for Evaluation.
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend）
-    - Prepare hardware environment with Ascend processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+    - Prepare hardware environment with Ascend processor.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -64,9 +64,17 @@ Here we used 4 datasets for training, and 1 datasets for Evaluation.
 .
 └─deeptext
   ├─README.md
+  ├─ascend310_infer                     #application for 310 inference
+  ├─model_utils
+    ├─__init__.py                       # package init file
+    ├─config.py                         # Parse arguments
+    ├─device_adapter.py                 # Device adapter for ModelArts
+    ├─local_adapter.py                  # Local adapter
+    └─moxing_adapter.py                 # Moxing adapter for ModelArts
   ├─scripts
     ├─run_standalone_train_ascend.sh    # launch standalone training with ascend platform(1p)
     ├─run_distribute_train_ascend.sh    # launch distributed training with ascend platform(8p)
+    ├─run_infer_310.sh                  # shell script for 310 inference
     └─run_eval_ascend.sh                # launch evaluating with ascend platform
   ├─src
     ├─DeepText
@@ -80,13 +88,15 @@ Here we used 4 datasets for training, and 1 datasets for Evaluation.
       ├─roi_align.py                    # roi_align cell wrapper
       ├─rpn.py                          # region-proposal network
       └─vgg16.py                        # backbone
-    ├─config.py                       # training configuration
+    ├─aipp.cfg                        # aipp config file
     ├─dataset.py                      # data proprocessing
     ├─lr_schedule.py                  # learning rate scheduler
     ├─network_define.py               # network definition
     └─utils.py                        # some functions which is commonly used
+  ├─default_config.yaml               # configurations
   ├─eval.py                           # eval net
   ├─export.py                         # export checkpoint, surpport .onnx, .air, .mindir convert
+  ├─postprogress.py                   # post process for 310 inference
   └─train.py                          # train net
 ```
 
@@ -113,6 +123,96 @@ sh run_eval_ascend.sh [IMGS_PATH] [ANNOS_PATH] [CHECKPOINT_PATH] [COCO_TEXT_PARS
 > The `pretrained_path` should be a checkpoint of vgg16 trained on Imagenet2012. The name of weight in dict should be totally the same, also the batch_norm should be enabled in the trainig of vgg16, otherwise fails in further steps.
 > COCO_TEXT_PARSER_PATH coco_text.py can refer to [Link](https://github.com/andreasveit/coco-text).
 >
+
+- ModelArts (If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start training as follows)
+
+```bash
+# Train 8p on ModelArts
+# (1) copy [COCO_TEXT_PARSER_PATH] file to /CODE_PATH/deeptext/src/
+# (2) Perform a or b.
+#       a. Set "enable_modelarts=True" on default_config.yaml file.
+#          Set "imgs_path='/YOUR IMGS_PATH/'" on default_config.yaml file.
+#          Set "annos_path='/YOUR ANNOS_PATH/'" on default_config.yaml file.
+#          Set "run_distribute=True" on default_config.yaml file.
+#          Set "checkpoint_url='s3://dir_to_your_pretrain/'" on default_config.yaml file.
+#          Set "pre_trained='/cache/checkpoint_path/YOUR PRETRAINED_PATH/'" on default_config.yaml file.
+#          Set "mindrecord_dir='/cache/data/deeptext_dataset/mindrecord'" on default_config.yaml file.
+#          Set "coco_root='/cache/data/deeptext_dataset/coco2017'" on default_config.yaml file.
+#          Set "cocotext_json='/cache/data/deeptext_dataset/cocotext.v2.json'" on default_config.yaml file.
+#          Set other parameters on default_config.yaml file you need.
+#       b. Add "enable_modelarts=True" on the website UI interface.
+#          Add "imgs_path=/YOUR IMGS_PATH/" on the website UI interface.
+#          Add "annos_path=/YOUR ANNOS_PATH/" on the website UI interface.
+#          Add "run_distribute=True" on the website UI interface.
+#          Add "checkpoint_url='s3://dir_to_your_pretrain/'" on the website UI interface.
+#          Add "pre_trained=/cache/checkpoint_path/YOUR PRETRAINED_PATH/" on the website UI interface.
+#          Add "mindrecord_dir=/cache/data/deeptext_dataset/mindrecord" on the website UI interface.
+#          Add "coco_root=/cache/data/deeptext_dataset/coco2017" on the website UI interface.
+#          Add "cocotext_json=/cache/data/deeptext_dataset/cocotext.v2.json" on the website UI interface.
+#          Add other parameters on the website UI interface.
+# (3) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
+# (4) Set the code directory to "/path/deeptext" on the website UI interface.
+# (5) Set the startup file to "train.py" on the website UI interface.
+# (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+# (7) Create your job.
+#
+# Train 1p on ModelArts
+# (1) copy [COCO_TEXT_PARSER_PATH] file to /CODE_PATH/deeptext/src/
+# (2) Perform a or b.
+#       a. Set "enable_modelarts=True" on default_config.yaml file.
+#          Set "imgs_path='/YOUR IMGS_PATH/'" on default_config.yaml file.
+#          Set "annos_path='/YOUR ANNOS_PATH/'" on default_config.yaml file.
+#          Set "run_distribute=False" on default_config.yaml file.
+#          Set "checkpoint_url='s3://dir_to_your_pretrain/'" on default_config.yaml file.
+#          Set "pre_trained='/cache/checkpoint_path/YOUR PRETRAINED_PATH/'" on default_config.yaml file.
+#          Set "mindrecord_dir='/cache/data/deeptext_dataset/mindrecord'" on default_config.yaml file.
+#          Set "coco_root='/cache/data/deeptext_dataset/coco2017'" on default_config.yaml file.
+#          Set "cocotext_json='/cache/data/deeptext_dataset/cocotext.v2.json'" on default_config.yaml file.
+#          Set other parameters on default_config.yaml file you need.
+#       b. Add "enable_modelarts=True" on the website UI interface.
+#          Add "imgs_path=/YOUR IMGS_PATH/" on the website UI interface.
+#          Add "annos_path=/YOUR ANNOS_PATH/" on the website UI interface.
+#          Add "run_distribute=False" on the website UI interface.
+#          Add "checkpoint_url='s3://dir_to_your_pretrain/'" on the website UI interface.
+#          Add "pre_trained=/cache/data/YOUR PRETRAINED_PATH/" on the website UI interface.
+#          Add "mindrecord_dir=/cache/data/deeptext_dataset/mindrecord" on the website UI interface.
+#          Add "coco_root=/cache/data/deeptext_dataset/coco2017" on the website UI interface.
+#          Add "cocotext_json=/cache/data/deeptext_dataset/cocotext.v2.json" on the website UI interface.
+#          Add other parameters on the website UI interface.
+# (3) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
+# (4) Set the code directory to "/path/deeptext" on the website UI interface.
+# (5) Set the startup file to "train.py" on the website UI interface.
+# (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+# (7) Create your job.
+#
+# Eval 1p on ModelArts
+# (1) copy [COCO_TEXT_PARSER_PATH] file to /CODE_PATH/deeptext/src/
+# (2) Perform a or b.
+#       a. Set "enable_modelarts=True" on default_config.yaml file.
+#          Set "imgs_path='/YOUR IMGS_PATH/'" on default_config.yaml file.
+#          Set "annos_path='/YOUR ANNOS_PATH/'" on default_config.yaml file.
+#          Set "checkpoint_url='s3://dir_to_trained_model/'" on default_config.yaml file.
+#          Set "checkpoint_path='/cache/checkpoint_path/YOUR CHECKPOINT_PATH/'" on default_config.yaml file.
+#          Set "mindrecord_dir='/cache/data/deeptext_dataset/mindrecord'" on default_config.yaml file.
+#          Set "coco_root='/cache/data/deeptext_dataset/coco2017'" on default_config.yaml file.
+#          Set "cocotext_json='/cache/data/deeptext_dataset/cocotext.v2.json'" on default_config.yaml file.
+#          Set other parameters on default_config.yaml file you need.
+#       b. Add "enable_modelarts=True" on the website UI interface.
+#          Add "imgs_path=/YOUR IMGS_PATH/" on the website UI interface.
+#          Add "annos_path=/YOUR ANNOS_PATH/" on the website UI interface.
+#          Add "checkpoint_url='s3://dir_to_trained_model/'" on the website UI interface.
+#          Add "checkpoint_path=/cache/checkpoint_path/YOUR CHECKPOINT_PATH/" on the website UI interface.
+#          Add "mindrecord_dir=/cache/data/deeptext_dataset/mindrecord" on the website UI interface.
+#          Add "coco_root=/cache/data/deeptext_dataset/coco2017" on the website UI interface.
+#          Add "cocotext_json=/cache/data/deeptext_dataset/cocotext.v2.json" on the website UI interface.
+#          Add other parameters on the website UI interface.
+# (3) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
+# (4) Set the code directory to "/path/deeptext" on the website UI interface.
+# (5) Set the startup file to "eval.py" on the website UI interface.
+# (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+# (7) Create your job.
+```
+
 ### Launch
 
 ```bash
@@ -168,6 +268,35 @@ Evaluation result will be stored in the example path, you can find result like t
 class 1 precision is 88.01%, recall is 82.77%
 ```
 
+## Model Export
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --device_target [DEVICE_TARGET] --file_format[EXPORT_FORMAT]
+```
+
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+## Inference Process
+
+### Usage
+
+Before performing inference, the air file must bu exported by export script on the Ascend910 environment.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [LABEL_PATH] [DEVICE_ID]
+```
+
+### result
+
+Inference result is saved in current path, you can find result like this in acc.log file.
+
+```python
+========================================
+
+class 1 precision is 84.24%, recall is 87.40%, F1 is 85.79%
+```
+
 # [Model description](#contents)
 
 ## [Performance](#contents)
@@ -177,7 +306,7 @@ class 1 precision is 88.01%, recall is 82.77%
 | Parameters                 | Ascend                                                       |
 | -------------------------- | ------------------------------------------------------------ |
 | Model Version              | Deeptext                                                     |
-| Resource                   | Ascend 910, cpu:2.60GHz 192cores, memory:755G                |
+| Resource                   | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8   |
 | uploaded Date              | 12/26/2020                                                   |
 | MindSpore Version          | 1.1.0                                                        |
 | Dataset                    | 66040 images                                                 |
@@ -194,12 +323,12 @@ class 1 precision is 88.01%, recall is 82.77%
 | Parameters          | Ascend                 |
 | ------------------- | --------------------------- |
 | Model Version       | Deeptext                 |
-| Resource            | Ascend 910, cpu:2.60GHz 192cores, memory:755G         |
+| Resource            | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8         |
 | Uploaded Date       | 12/26/2020                 |
 | MindSpore Version   | 1.1.0              |
 | Dataset             | 229 images                  |
 | Batch_size          | 2                         |
-| Accuracy            | precision=0.8801, recall=0.8277 |
+| Accuracy            | F1 score is 84.50% |
 | Total time          | 1 min                      |
 | Model for inference | 3492M (.ckpt file)   |
 

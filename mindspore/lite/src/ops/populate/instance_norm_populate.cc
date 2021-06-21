@@ -15,25 +15,31 @@
  */
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/instance_norm_parameter.h"
+using mindspore::schema::PrimitiveType_InstanceNorm;
 
 namespace mindspore {
 namespace lite {
 OpParameter *PopulateInstanceNormParameter(const void *prim) {
-  InstanceNormParameter *instance_norm_param =
-    reinterpret_cast<InstanceNormParameter *>(malloc(sizeof(InstanceNormParameter)));
-  if (instance_norm_param == nullptr) {
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
+  auto value = primitive->value_as_InstanceNorm();
+  if (value == nullptr) {
+    MS_LOG(ERROR) << "value is nullptr";
+    return nullptr;
+  }
+
+  auto *param = reinterpret_cast<InstanceNormParameter *>(malloc(sizeof(InstanceNormParameter)));
+  if (param == nullptr) {
     MS_LOG(ERROR) << "malloc InstanceNormParameter failed.";
     return nullptr;
   }
-  memset(instance_norm_param, 0, sizeof(InstanceNormParameter));
+  memset(param, 0, sizeof(InstanceNormParameter));
 
-  auto primitive = static_cast<const schema::Primitive *>(prim);
-  auto value = primitive->value_as_InstanceNorm();
-  instance_norm_param->op_parameter_.type_ = primitive->value_type();
-  instance_norm_param->epsilon_ = value->epsilon();
-  return reinterpret_cast<OpParameter *>(instance_norm_param);
+  param->op_parameter_.type_ = primitive->value_type();
+  param->epsilon_ = value->epsilon();
+  return reinterpret_cast<OpParameter *>(param);
 }
 
-Registry InstanceNormParameterRegistry(schema::PrimitiveType_InstanceNorm, PopulateInstanceNormParameter, SCHEMA_CUR);
+REG_POPULATE(PrimitiveType_InstanceNorm, PopulateInstanceNormParameter, SCHEMA_CUR)
 }  // namespace lite
 }  // namespace mindspore

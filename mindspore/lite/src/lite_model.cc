@@ -15,10 +15,15 @@
  */
 
 #include "src/lite_model.h"
+#include <sys/stat.h>
+#include <iostream>
+#include <fstream>
 #include <vector>
 #include <set>
 #include <unordered_map>
+#include <memory>
 #include "src/common/prim_util.h"
+#include "src/common/graph_util.h"
 #ifdef ENABLE_V0
 #include "src/ops/compat/compat_register.h"
 #endif
@@ -104,6 +109,18 @@ void LiteModel::Free() {
     tensor_buf = nullptr;
   }
   attr_tensor_bufs_.resize(0);
+
+  for (auto &node_buf : node_bufs_) {
+    free(node_buf);
+    node_buf = nullptr;
+  }
+  node_bufs_.resize(0);
+#ifdef ENABLE_MODEL_OBF
+  for (auto &prim : deobf_prims_) {
+    free(prim);
+  }
+  deobf_prims_.resize(0);
+#endif
 }
 
 void LiteModel::Destroy() {
@@ -209,6 +226,12 @@ int LiteModel::SubGraphVerify() const {
   auto tensor_size = this->all_tensors_.size();
   auto node_size = this->all_nodes_.size();
 
+  if (sub_graphs_[0]->input_indices_.size() == 0 || GetGraphInputNodes(this).size() == 0 ||
+      sub_graphs_[0]->output_indices_.size() == 0 || GetGraphOutputNodes(this).size() == 0) {
+    MS_LOG(ERROR) << "The model has invalid input and output, please check";
+    return RET_ERROR;
+  }
+
   for (auto &graph : this->sub_graphs_) {
     if (graph == nullptr) {
       MS_LOG(ERROR) << "graph is null.";
@@ -238,7 +261,29 @@ int LiteModel::SubGraphVerify() const {
   return RET_OK;
 }
 
-bool LiteModel::ModelVerify() const { return NodeVerify() == RET_OK && SubGraphVerify() == RET_OK; }
+bool LiteModel::ModelVerify() const {
+  if (this->sub_graphs_.empty()) {
+    MS_LOG(ERROR) << "Model does not have a main graph.";
+    return false;
+  }
+  auto main_graph = this->sub_graphs_.front();
+  for (auto input_index : main_graph->input_indices_) {
+    if (input_index >= this->all_tensors_.size()) {
+      MS_LOG(ERROR) << "Graph indices is beyond tensor_size.";
+      return false;
+    }
+    auto *tensor = this->all_tensors_.at(input_index);
+    if (tensor == nullptr) {
+      MS_LOG(ERROR) << "Tensor in all tensors is nullptr.";
+      return false;
+    }
+    if (tensor->format() != schema::Format_NHWC) {
+      MS_LOG(ERROR) << "Graph input tensor should be NHWC";
+      return false;
+    }
+  }
+  return NodeVerify() == RET_OK && SubGraphVerify() == RET_OK;
+}
 
 const void *LiteModel::GetMetaGraphByVerison() {
   MS_ASSERT(this->buf != nullptr);
@@ -258,13 +303,37 @@ int LiteModel::GenerateModelByVersion(const void *meta_graph) {
   MS_ASSERT(meta_graph != nullptr);
   auto schema_version = VersionManager::GetInstance()->GetSchemaVersion();
   int status = RET_ERROR;
+#ifdef ENABLE_MODEL_OBF
+  DeObfuscator *model_deobf = nullptr;
+#endif
   if (schema_version == SCHEMA_VERSION::SCHEMA_CUR) {
+#ifdef ENABLE_MODEL_OBF
+    if (IsMetaGraphObfuscated<schema::MetaGraph>(*reinterpret_cast<const schema::MetaGraph *>(meta_graph))) {
+      model_deobf =
+        GetModelDeObfuscator<schema::MetaGraph>(*reinterpret_cast<const schema::MetaGraph *>(meta_graph), this);
+      this->model_obfuscated_ = true;
+      if (model_deobf == nullptr) {
+        return RET_ERROR;
+      }
+    }
+#endif
     status = GenerateModel<schema::MetaGraph, schema::CNode>(*reinterpret_cast<const schema::MetaGraph *>(meta_graph));
   }
 #ifdef ENABLE_V0
   if (schema_version == SCHEMA_VERSION::SCHEMA_V0) {
     status = GenerateModel<schema::v0::MetaGraph, schema::v0::CNode>(
       *reinterpret_cast<const schema::v0::MetaGraph *>(meta_graph));
+  }
+#endif
+#ifdef ENABLE_MODEL_OBF
+  if (this->model_obfuscated_) {
+    MS_ASSERT(model_deobf != nullptr);
+    status = DeObfuscateModel(this, model_deobf);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "deobfuscate model wrong.";
+      std::cerr << "deobfuscate model wrong." << std::endl;
+    }
+    delete (model_deobf);
   }
 #endif
   return status;
@@ -304,6 +373,10 @@ int LiteModel::ConstructModel() {
   return ModelVerify() ? RET_OK : RET_ERROR;
 }
 
+namespace {
+constexpr size_t kMaxModelBufferSize = static_cast<size_t>(1024) * 1024 * 1024 * 2;
+}
+
 Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf) {
   if (model_buf == nullptr) {
     MS_LOG(ERROR) << "The model buf is nullptr";
@@ -317,8 +390,8 @@ Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf) {
   if (take_buf) {
     model->buf = const_cast<char *>(model_buf);
   } else {
-    if (size == 0) {
-      MS_LOG(ERROR) << "malloc size is equal to 0";
+    if (size == 0 || size > kMaxModelBufferSize) {
+      MS_LOG(ERROR) << "Input model buffer size invalid, require (0, 2GB].";
       delete (model);
       return nullptr;
     }
@@ -333,6 +406,9 @@ Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf) {
   model->buf_size_ = size;
   auto status = model->ConstructModel();
   if (status != RET_OK) {
+    if (take_buf) {
+      model->buf = nullptr;
+    }
     MS_LOG(ERROR) << "construct model failed.";
     delete model;
     return nullptr;
@@ -340,5 +416,102 @@ Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf) {
   return model;
 }
 
+std::unique_ptr<char[]> ReadFileToBuf(const std::string &filename, size_t *size) {
+  std::ifstream ifs(filename, std::ifstream::in | std::ifstream::binary);
+  if (!ifs.good()) {
+    MS_LOG(ERROR) << "File: " << filename << " does not exist";
+    return std::unique_ptr<char[]>(nullptr);
+  }
+
+  if (!ifs.is_open()) {
+    MS_LOG(ERROR) << "File: " << filename << " open failed";
+    return std::unique_ptr<char[]>(nullptr);
+  }
+
+  ifs.seekg(0, std::ios::end);
+  auto tellg_ret = ifs.tellg();
+  if (tellg_ret <= 0) {
+    MS_LOG(ERROR) << "Could not read file " << filename;
+    return std::unique_ptr<char[]>(nullptr);
+  }
+  size_t fsize = static_cast<size_t>(tellg_ret);
+
+  std::unique_ptr<char[]> buf(new (std::nothrow) char[fsize]);
+  if (buf == nullptr) {
+    MS_LOG(ERROR) << "malloc buf failed, file: " << filename;
+    ifs.close();
+    return std::unique_ptr<char[]>(nullptr);
+  }
+
+  ifs.seekg(0, std::ios::beg);
+  ifs.read(buf.get(), fsize);
+  if (!ifs) {
+    MS_LOG(ERROR) << "only read " << ifs.gcount() << "bytes in " << filename;
+    ifs.close();
+    return std::unique_ptr<char[]>(nullptr);
+  }
+  ifs.close();
+  if (size != nullptr) {
+    *size = fsize;
+  }
+  return buf;
+}
+
 Model *Model::Import(const char *model_buf, size_t size) { return ImportFromBuffer(model_buf, size, false); }
+
+Model *Model::Import(const char *filename) {
+  size_t size = -1;
+  auto buf = ReadFileToBuf(filename, &size);
+  if (buf == nullptr) {
+    return nullptr;
+  }
+  return ImportFromBuffer(buf.get(), size, false);
+}
+
+int Model::Export(Model *model, char *buffer, size_t *len) {
+  if (len == nullptr) {
+    MS_LOG(ERROR) << "len is nullptr";
+    return RET_ERROR;
+  }
+  auto *liteModel = reinterpret_cast<LiteModel *>(model);
+
+  if (liteModel->buf_size_ == 0 || liteModel->buf == nullptr) {
+    MS_LOG(ERROR) << "model buffer is invalid";
+    return RET_ERROR;
+  }
+  if (*len < liteModel->buf_size_ && buffer != nullptr) {
+    MS_LOG(ERROR) << "Buffer is too small, Export Failed";
+    return RET_ERROR;
+  }
+  if (buffer == nullptr) {
+    buffer = reinterpret_cast<char *>(malloc(liteModel->buf_size_));
+    if (buffer == nullptr) {
+      MS_LOG(ERROR) << "allocated model buf fail!";
+      return RET_ERROR;
+    }
+  }
+  memcpy(buffer, liteModel->buf, liteModel->buf_size_);
+  *len = liteModel->buf_size_;
+  return RET_OK;
+}
+
+int Model::Export(Model *model, const char *filename) {
+  auto *liteModel = reinterpret_cast<LiteModel *>(model);
+  if (liteModel->buf_size_ == 0 || liteModel->buf == nullptr) {
+    MS_LOG(ERROR) << "model buf is invalid";
+    return RET_ERROR;
+  }
+
+  std::ofstream ofs(filename);
+  if (!ofs.good() || !ofs.is_open()) {
+    MS_LOG(ERROR) << "Could not open file \"" << filename << "\" for writing";
+    return RET_ERROR;
+  }
+
+  ofs.seekp(0, std::ios::beg);
+  ofs.write(liteModel->buf, liteModel->buf_size_);
+  ofs.close();
+  return chmod(filename, S_IRUSR);
+}
+
 }  // namespace mindspore::lite

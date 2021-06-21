@@ -22,7 +22,6 @@
 #include "nnacl/stack_parameter.h"
 
 namespace mindspore::kernel {
-
 class StackOpenCLKernel : public OpenCLKernel {
  public:
   using OpenCLKernel::OpenCLKernel;
@@ -32,8 +31,6 @@ class StackOpenCLKernel : public OpenCLKernel {
   int CheckSpecs() override;
   void SetConstArgs() override;
   void SetGlobalLocal() override;
-
-  int ReSize() override;
 
   int Run() override;
 

@@ -18,9 +18,8 @@
 #include "include/errorcode.h"
 #include "src/common/string_util.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -36,7 +35,7 @@ int LshProjectionCPUKernel::Init() {
 
 int LshProjectionCPUKernel::ReSize() { return RET_OK; }
 
-int LshProjectionRun(void *cdata, int task_id) {
+int LshProjectionRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<LshProjectionCPUKernel *>(cdata);
   return kernel->DoExecute(task_id);
 }
@@ -61,7 +60,7 @@ int LshProjectionCPUKernel::Run() {
   if (ret != RET_OK) {
     return ret;
   }
-  ret = ParallelLaunch(this->context_->thread_pool_, LshProjectionRun, this, op_parameter_->thread_num_);
+  ret = ParallelLaunch(this->context_, LshProjectionRun, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "LshProjection kernel parallel launch failed";
   }

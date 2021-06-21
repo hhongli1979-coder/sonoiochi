@@ -19,40 +19,28 @@
 #include <utility>
 
 #include "minddata/dataset/core/config_manager.h"
-#include "minddata/dataset/engine/data_buffer.h"
+
 #include "minddata/dataset/engine/db_connector.h"
 #include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace dataset {
-// Builder constructor. Creates the builder object.
-ConcatOp::Builder::Builder() {
-  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
-  builder_op_connector_size_ = cfg->op_connector_size();
-  builder_sampler_ = nullptr;
-}
-
-// The builder "build" method creates the final object.
-Status ConcatOp::Builder::Build(std::shared_ptr<ConcatOp> *ptr) {
-  if (builder_sampler_ == nullptr) {
-    builder_sampler_ = std::make_shared<DistributedSamplerRT>(0, 1, 0, false);
-  }
-  *ptr = std::make_shared<ConcatOp>(builder_op_connector_size_, builder_sampler_, children_flag_and_nums_,
-                                    children_start_end_index_);
-  return Status::OK();
-}
-
 // Constructor of the ConcatOp.
-ConcatOp::ConcatOp(int32_t op_connector_size, const std::shared_ptr<SamplerRT> &sampler,
+ConcatOp::ConcatOp(const std::shared_ptr<SamplerRT> &sampler,
                    const std::vector<std::pair<int, int>> &children_flag_and_nums,
                    const std::vector<std::pair<int, int>> &children_start_end_index)
-    : PipelineOp(op_connector_size),
-      children_num_(0),
-      sampler_(sampler),
-      children_flag_and_nums_(children_flag_and_nums),
-      children_start_end_index_(children_start_end_index) {}
+    : ConcatOp() {
+  children_flag_and_nums_ = children_flag_and_nums;
+  children_start_end_index_ = children_start_end_index;
+  std::shared_ptr<DistributedSamplerRT> distribute_sampler = std::dynamic_pointer_cast<DistributedSamplerRT>(sampler);
+  if (distribute_sampler != nullptr) {
+    num_shard_ = distribute_sampler->GetDeviceNum();
+    shard_index_ = distribute_sampler->GetDeviceID();
+  }
+}
 
-ConcatOp::ConcatOp(int32_t op_connector_size) : PipelineOp(op_connector_size), children_num_(0) {}
+ConcatOp::ConcatOp()
+    : PipelineOp(0), cur_child_(0), verified_(false), num_shard_(1), shard_index_(0), sample_number_(0) {}
 
 // A function that prints info about the Operator
 void ConcatOp::Print(std::ostream &out, bool show_all) const {
@@ -65,102 +53,18 @@ void ConcatOp::Print(std::ostream &out, bool show_all) const {
     // Call the super class for displaying any common detailed info
     PipelineOp::Print(out, show_all);
     // Then show any custom derived-internal stuff
-    out << "\nDatasets: " << children_num_ << "\n\n";
+    out << "\nDatasets: " << child_.size() << "\n\n";
   }
 }
 
 // This definition is added to pass the cyclomatic complexity rule of <= 20 units
 // The NOLINT directive is to disable cpplint check.
 // Clang format and cpplint give conflicting recommendations on this line below.
-#define f(fv, sv, shard_index)                                                                     \
-  (((fv) == -1 && (sv) == -1) || ((fv) < (sv) && (shard_index) >= (fv) && (shard_index) < (sv)) || \
-   ((fv) > (sv) && ((shard_index) >= (fv) || (shard_index) < (sv))))  // NOLINT
+#define f(fv, sv, shard_index)                                                     \
+  ((fv == -1 && sv == -1) || (fv < sv && shard_index >= fv && shard_index < sv) || \
+   (fv > sv && (shard_index >= fv || shard_index < sv)))  // NOLINT
 
-// Main entry point for Concat
-Status ConcatOp::operator()() {
-  children_num_ = static_cast<int32_t>(child_.size());
-  TaskManager::FindMe()->Post();
-  std::unique_ptr<DataBuffer> buf;
-  int eof_count = 0;
-  int sample_number = 0;
-  bool is_not_mappable = true;
-  bool is_not_mappable_or_second_ne_zero = true;
-  int num_shard = 1;
-  int shard_index = 0;
-  std::shared_ptr<DistributedSamplerRT> distribute_sampler = std::dynamic_pointer_cast<DistributedSamplerRT>(sampler_);
-  if (distribute_sampler != nullptr) {
-    num_shard = distribute_sampler->GetDeviceNum();
-    shard_index = distribute_sampler->GetDeviceID();
-  }
-
-  while (eof_count == 0) {
-    for (int i = 0; i < children_num_; i++) {
-      // 1. Read the first buffer
-      RETURN_IF_NOT_OK(child_[i]->GetNextBuffer(&buf));
-      if (buf->eof()) {
-        eof_count++;
-        continue;
-      }
-      // 2. Do verification as for column name, column data type and rank of column data
-      if (!buf->eoe()) {
-        RETURN_IF_NOT_OK(Verify(i, buf));
-      }
-      // 3. Put the data into output_connector
-      if (!children_flag_and_nums_.empty()) {
-        is_not_mappable = children_flag_and_nums_[i].first;
-        is_not_mappable_or_second_ne_zero = is_not_mappable || (!children_flag_and_nums_[i].second);
-      }
-      while (!buf->eoe() && !buf->eof()) {
-        // if dataset is not mappable or generator dataset which source is yield, cannot get the number of samples in
-        // python layer), we use filtering to get data
-        if (sample_number % num_shard == shard_index && is_not_mappable_or_second_ne_zero) {
-          RETURN_IF_NOT_OK(out_connector_->Add(0, std::move(buf)));
-        } else if (!is_not_mappable_or_second_ne_zero) {
-          // if dataset is mappable or generator dataset which source is not yield,
-          // get the start and end subscripts of valid values
-          int fv = children_start_end_index_[i].first, sv = children_start_end_index_[i].second;
-
-          // determine whether the data allocated to the current shard id is false data
-          if (f(fv, sv, shard_index)) {
-            RETURN_IF_NOT_OK(out_connector_->Add(0, std::move(buf)));
-          }
-        }
-
-        // if dataset is not mappable or generator dataset which source is yield, sample_number+=1
-        if (is_not_mappable_or_second_ne_zero) {
-          sample_number++;
-        }
-
-        RETURN_IF_NOT_OK(child_[i]->GetNextBuffer(&buf));
-      }
-
-      // if dataset is mappable,We don't use filtering to pick data.
-      // so sample_number plus the length of the entire dataset
-      if (!is_not_mappable_or_second_ne_zero) {
-        sample_number += children_flag_and_nums_[i].second;
-      }
-    }
-
-    // 4. Add eoe buffer after get buffer from all child
-    if (eof_count == 0) {
-      auto eoe_buffer = std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOE);
-      RETURN_IF_NOT_OK(out_connector_->Add(0, std::move(eoe_buffer)));
-    }
-    UpdateRepeatAndEpochCounter();
-  }
-  CHECK_FAIL_RETURN_UNEXPECTED(eof_count == children_num_,
-                               "Something went wrong, eof count does not match the number of children.");
-  // 5. Add eof buffer in the end manually
-  MS_LOG(DEBUG) << "Add the eof buffer manually in the end.";
-  auto eof_buffer = std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOF);
-  RETURN_IF_NOT_OK(out_connector_->Add(0, std::move(eof_buffer)));
-  return Status::OK();
-}
-
-Status ConcatOp::Verify(int32_t id, const std::unique_ptr<DataBuffer> &buf) {
-  TensorRow new_row;
-  RETURN_IF_NOT_OK(buf->GetRow(0, &new_row));
-
+Status ConcatOp::Verify(int32_t id, const TensorRow &new_row) {
   if (id == 0) {
     // Obtain the data type and data rank in child[0]
     for (auto item : new_row) {
@@ -176,6 +80,7 @@ Status ConcatOp::Verify(int32_t id, const std::unique_ptr<DataBuffer> &buf) {
       }
     }
   }
+  verified_ = true;
   return Status::OK();
 }
 
@@ -188,7 +93,7 @@ Status ConcatOp::ComputeColMap() {
       RETURN_STATUS_UNEXPECTED("Child column name map cannot be empty!");
     }
     // Verify all children have the same column name map
-    for (int32_t i = 0; i < child_.size(); ++i) {
+    for (size_t i = 0; i < child_.size(); ++i) {
       if (child_[i]->column_name_id_map() != column_name_id_map_) {
         RETURN_STATUS_UNEXPECTED("Invalid data, column name or column order is not the same with previous dataset.");
       }
@@ -205,7 +110,7 @@ Status ConcatOp::GetNumClasses(int64_t *num_classes) {
   for (const auto &child : child_) {
     // Choose a dataset which can get valid num_classes
     int64_t tmp_num_classes = -1;
-    child->GetNumClasses(&tmp_num_classes);
+    RETURN_IF_NOT_OK(child->GetNumClasses(&tmp_num_classes));
     if (tmp_num_classes > max_num_classes) {
       max_num_classes = tmp_num_classes;
     }
@@ -213,6 +118,101 @@ Status ConcatOp::GetNumClasses(int64_t *num_classes) {
   *num_classes = max_num_classes;
   return Status::OK();
 }
+Status ConcatOp::operator()() { RETURN_STATUS_UNEXPECTED("Logic error. SkipOp is an inlined operator."); }
 
+bool ConcatOp::IgnoreSample() {
+  bool is_not_mappable_or_second_ne_zero = true;
+
+  if (!children_flag_and_nums_.empty()) {
+    bool is_not_mappable = children_flag_and_nums_[cur_child_].first;
+    is_not_mappable_or_second_ne_zero = is_not_mappable || (!children_flag_and_nums_[cur_child_].second);
+  }
+  bool ret = true;
+  if (sample_number_ % num_shard_ == shard_index_ && is_not_mappable_or_second_ne_zero) {
+    ret = false;
+  } else if (!is_not_mappable_or_second_ne_zero) {
+    // if dataset is mappable or generator dataset which source is not yield,
+    // get the start and end subscripts of valid values
+    int fv = children_start_end_index_[cur_child_].first, sv = children_start_end_index_[cur_child_].second;
+
+    // determine whether the data allocated to the current shard id is false data
+    if (f(fv, sv, shard_index_)) {
+      ret = false;
+    }
+  }
+
+  if (is_not_mappable_or_second_ne_zero) {
+    sample_number_++;
+  }
+  return ret;
+}
+
+Status ConcatOp::GetNextRow(TensorRow *row, int32_t worker_id, bool retry_if_eoe) {
+  bool is_not_mappable_or_second_ne_zero = true;
+
+  if (!children_flag_and_nums_.empty()) {
+    bool is_not_mappable = children_flag_and_nums_[cur_child_].first;
+    is_not_mappable_or_second_ne_zero = is_not_mappable || (!children_flag_and_nums_[cur_child_].second);
+  }
+  RETURN_IF_NOT_OK(child_[cur_child_]->GetNextRow(row, worker_id, retry_if_eoe));
+
+  if (!row->eoe() && !row->eof()) {
+    if (!verified_) RETURN_IF_NOT_OK(Verify(cur_child_, *row));
+
+    if (IgnoreSample()) {
+      RETURN_IF_NOT_OK(GetNextRow(row, worker_id, retry_if_eoe));
+    }
+
+    return Status::OK();
+  }
+  if (row->eoe()) {
+    // if last child, send out eoe and reset epoch
+    if (cur_child_ == child_.size() - 1) {
+      // reset
+      cur_child_ = 0;
+      verified_ = false;
+      UpdateRepeatAndEpochCounter();
+      return Status::OK();
+    }
+    if (!is_not_mappable_or_second_ne_zero) {
+      sample_number_ += children_flag_and_nums_[cur_child_].second;
+    }
+    cur_child_++;
+    verified_ = false;
+    RETURN_IF_NOT_OK(GetNextRow(row, worker_id, retry_if_eoe));
+    return Status::OK();
+  }
+  if (row->eof()) {
+    CHECK_FAIL_RETURN_UNEXPECTED(cur_child_ == 0, "Received an unexpected EOF.");
+    for (int32_t i = cur_child_ + 1; i < child_.size(); i++) {
+      RETURN_IF_NOT_OK(child_[i]->GetNextRow(row, worker_id, retry_if_eoe));
+      CHECK_FAIL_RETURN_UNEXPECTED(row->eof(), "Row must be an EOF.");
+    }
+    return Status::OK();
+  }
+
+  return Status::OK();
+}
+
+int32_t ConcatOp::num_consumers() const {
+  if (parent_.empty()) {
+    MS_LOG(DEBUG) << "Return operator, no parent node, assuming it's the root and returning 1.";
+    return 1;
+  } else if (parent_[0] == nullptr) {
+    MS_LOG(DEBUG) << "Return operator, pointer to the first parent is null. Returning 0.";
+    return 0;
+  } else {
+    return parent_[0]->num_consumers();
+  }
+}
+
+int32_t ConcatOp::num_producers() const {
+  if (child_.empty() || child_[0] == nullptr) {
+    MS_LOG(DEBUG) << "Return operator, pointer to child node is null. Returning 0.";
+    return 0;
+  } else {
+    return child_[0]->num_producers();
+  }
+}
 }  // namespace dataset
 }  // namespace mindspore

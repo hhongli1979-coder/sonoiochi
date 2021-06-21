@@ -14,6 +14,16 @@
 # limitations under the License.
 # ============================================================================
 
+abs_path=$(readlink -f "$0")
+cur_path=$(dirname $abs_path)
+cd $cur_path
+
 rm -rf ./eval
 mkdir ./eval
-python ./eval.py > ./eval/eval.log 2>&1 &
+cp -r ../src ./eval
+cp ../eval.py ./eval
+cp ../*.yaml ./eval
+cd ./eval || exit
+env >env.log
+python ./eval.py > ./eval.log 2>&1 &
+cd ..

@@ -24,9 +24,13 @@
 #include "include/version.h"
 #include "schema/model_generated.h"
 #include "src/common/common.h"
+#include "src/common/log_adapter.h"
 #include "src/common/version_manager.h"
 #ifdef ENABLE_V0
 #include "schema/model_v0_generated.h"
+#endif
+#ifdef ENABLE_MODEL_OBF
+#include "tools/obfuscator/include/deobfuscator.h"
 #endif
 
 namespace mindspore {
@@ -63,15 +67,58 @@ class LiteModel : public Model {
         return false;
       }
       auto c_node = meta_graph.nodes()->template GetAs<U>(i);
+#ifdef ENABLE_MODEL_OBF
+      auto src_prim = reinterpret_cast<const schema::Primitive *>(c_node->primitive());
+      auto src_prim_type = src_prim->value_type();
+      unsigned char *dst_prim = nullptr;
+      if (src_prim_type == schema::PrimitiveType_GenOP) {
+        auto src_node_stat = this->all_nodes_stat_[i];
+        auto dst_prim_type = this->all_prims_type_[i];
+        auto ret = DeObfuscatePrimitive(src_prim, src_node_stat, &dst_prim, schema::PrimitiveType(dst_prim_type));
+        if (!ret) {
+          MS_LOG(ERROR) << "Deobfuscate primitive failed!";
+          delete node;
+          return false;
+        }
+        if (dst_prim == nullptr) {
+          this->all_nodes_.push_back(node);
+          continue;
+        }
+        this->deobf_prims_.push_back(dst_prim);
+        src_prim = reinterpret_cast<const schema::Primitive *>(flatbuffers::GetRoot<schema::Primitive>(dst_prim));
+      }
+      node->primitive_ = const_cast<schema::Primitive *>(src_prim);
+#else
       node->primitive_ = c_node->primitive();
+#endif
       node->quant_type_ = c_node->quantType();
-      node->name_ = c_node->name()->c_str();
-      auto count = c_node->inputIndex()->size();
-      for (uint32_t j = 0; j < count; ++j) {
-        node->input_indices_.push_back(size_t(c_node->inputIndex()->template GetAs<uint32_t>(j)));
+      auto schema_version = VersionManager::GetInstance()->GetSchemaVersion();
+      if (schema_version == SCHEMA_VERSION::SCHEMA_CUR) {
+        SetNodeDeviceType(node, *c_node);
+      }
+#ifdef ENABLE_V0
+      if (schema_version == SCHEMA_VERSION::SCHEMA_V0) {
+        SetNodeDeviceType(node, *c_node);
+      }
+#endif
+      if (node->quant_type_ == schema::QuantType_PostTraining || node->quant_type_ == schema::QuantType_AwareTraining) {
+        node->quant_type_ = schema::QuantType_QUANT_ALL;
+      } else if (node->quant_type_ == schema::QuantType_WeightQuant) {
+        node->quant_type_ = schema::QuantType_QUANT_WEIGHT;
+      }
+      if (c_node->name() == nullptr) {
+        node->name_ = "";
+      } else {
+        node->name_ = c_node->name()->c_str();
+      }
+      if (c_node->inputIndex() != nullptr) {
+        auto count = c_node->inputIndex()->size();
+        for (uint32_t j = 0; j < count; ++j) {
+          node->input_indices_.push_back(size_t(c_node->inputIndex()->template GetAs<uint32_t>(j)));
+        }
       }
       if (c_node->outputIndex() != nullptr) {
-        count = c_node->outputIndex()->size();
+        auto count = c_node->outputIndex()->size();
         for (uint32_t j = 0; j < count; ++j) {
           node->output_indices_.push_back(size_t(c_node->outputIndex()->template GetAs<uint32_t>(j)));
         }
@@ -178,6 +225,12 @@ class LiteModel : public Model {
     return RET_OK;
   }
 
+  void SetNodeDeviceType(Node *node, const schema::CNode &c_node) { node->device_type_ = c_node.deviceType(); }
+
+#ifdef ENABLE_V0
+  void SetNodeDeviceType(Node *node, const schema::v0::CNode &c_node) { node->device_type_ = -1; }
+#endif
+
   int VersionVerify(flatbuffers::Verifier *verify) const;
 
   const void *GetMetaGraphByVerison();
@@ -192,6 +245,7 @@ class LiteModel : public Model {
 
  public:
   size_t buf_size_ = 0;
+  std::vector<char *> node_bufs_;
 
  protected:
   std::vector<char *> attr_tensor_bufs_;

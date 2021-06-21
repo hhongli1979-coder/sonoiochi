@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -53,9 +53,7 @@ enum MatchCountPriority : int {
   MATCH_COUNT_PRIORITY_END
 };
 const std::map<std::string, std::vector<std::string>> kNextOpFormatList = {
-  {prim::kPrimConv2D->name(), {kOpFormat_NC1HWC0, kOpFormat_FRAC_Z}},
-  {prim::kPrimFusedBatchNorm->name(),
-   {kOpFormat_NC1HWC0, kOpFormat_NC1HWC0, kOpFormat_NC1HWC0, kOpFormat_NC1HWC0, kOpFormat_NC1HWC0}}};
+  {prim::kPrimConv2D->name(), {kOpFormat_NC1HWC0, kOpFormat_FRAC_Z}}};
 
 bool MatchInferOutputDataType(const CNodePtr &cnode, const kernel::KernelBuildInfo &kernel_build_info) {
   MS_EXCEPTION_IF_NULL(cnode);
@@ -76,6 +74,8 @@ bool MatchInferOutputDataType(const CNodePtr &cnode, const kernel::KernelBuildIn
 }
 
 string GetPriorityMatchFormat(const CNodePtr &cnode) {
+  constexpr size_t k5dSize = 5;
+  constexpr size_t k4dSize = 4;
   string priority_matched_format = kOpFormat_NC1HWC0;
   bool is_init = false;
   bool need_change_nd = false;
@@ -93,10 +93,10 @@ string GetPriorityMatchFormat(const CNodePtr &cnode) {
       priority_matched_format = kOpFormat_DEFAULT;
     }
     auto input_shape_size = AnfAlgo::GetPrevNodeOutputInferShape(cnode, index).size();
-    if (input_shape_size == 5) {
+    if (input_shape_size == k5dSize) {
       is_5d_input = true;
     }
-    need_change_nd = (need_change_nd || (input_shape_size != 4 && input_shape_size > 1));
+    need_change_nd = (need_change_nd || (input_shape_size != k4dSize && input_shape_size > 1));
   }
   if (need_change_nd && priority_matched_format != kOpFormat_FRAC_NZ) {
     priority_matched_format = kOpFormat_DEFAULT;
@@ -233,6 +233,24 @@ std::vector<std::shared_ptr<kernel::KernelBuildInfo>> FilteredKernelInfoByDtype(
   return result;
 }
 
+bool CheckHitTargetDtype(const std::map<TypeId, TypeId> &type_map, const TypeId &in_dtype, const TypeId &device_dtype,
+                         bool *flag) {
+  auto iter = type_map.find(in_dtype);
+  // if infer dtype node in type_map and the infer dtype not equal kernel info dtype, return false
+  if (iter == type_map.end() && in_dtype != device_dtype) {
+    return false;
+  }
+  // infer dtype in type_map, but can not find dst dtype that supported raise or reduce,
+  // or infer dtype not equal kernel info dtype, return false
+  if (iter != type_map.end() && iter->second != device_dtype && in_dtype != device_dtype) {
+    return false;
+  }
+  if (in_dtype == kNumberTypeInt64 && device_dtype == kNumberTypeInt32) {
+    *flag = true;
+  }
+  return true;
+}
+
 bool TagRaiseReduce(const std::shared_ptr<kernel::KernelBuildInfo> &kernel_build_info, const CNodePtr &cnode,
                     const std::map<TypeId, TypeId> &type_map) {
   // filte kernel info that unsupported raise or reduce datatype
@@ -245,18 +263,8 @@ bool TagRaiseReduce(const std::shared_ptr<kernel::KernelBuildInfo> &kernel_build
     if (device_dtype == kNumberTypeFloat || device_dtype == kNumberTypeFloat32) {
       device_dtype = kNumberTypeFloat32;
     }
-    auto iter = type_map.find(in_dtype);
-    // if infer dtype node in type_map and the infer dtype not equal kernel info dtype, return false
-    if (iter == type_map.end() && in_dtype != device_dtype) {
+    if (!CheckHitTargetDtype(type_map, in_dtype, device_dtype, &flag)) {
       return false;
-    }
-    // infer dtype in type_map, but can not find dst dtype that supported raise or reduce,
-    // or infer dtype not equal kernel info dtype, return false
-    if (iter != type_map.end() && iter->second != device_dtype && in_dtype != device_dtype) {
-      return false;
-    }
-    if (in_dtype == kNumberTypeInt64 && device_dtype == kNumberTypeInt32) {
-      flag = true;
     }
   }
 
@@ -266,18 +274,9 @@ bool TagRaiseReduce(const std::shared_ptr<kernel::KernelBuildInfo> &kernel_build
     if (device_dtype == kNumberTypeFloat || device_dtype == kNumberTypeFloat32) {
       device_dtype = kNumberTypeFloat32;
     }
-    auto iter = type_map.find(in_dtype);
-    // if infer dtype node in type_map and the infer dtype not equal kernel info dtype, return false
-    if (iter == type_map.end() && in_dtype != device_dtype) {
+
+    if (!CheckHitTargetDtype(type_map, in_dtype, device_dtype, &flag)) {
       return false;
-    }
-    // infer dtype in type_map, but can not find dst dtype that supported raise or reduce,
-    // or infer dtype not equal kernel info dtype, return false
-    if (iter != type_map.end() && iter->second != device_dtype && in_dtype != device_dtype) {
-      return false;
-    }
-    if (in_dtype == kNumberTypeInt64 && device_dtype == kNumberTypeInt32) {
-      flag = true;
     }
   }
   if (flag) {
@@ -356,14 +355,21 @@ void SetCastAndWeightFormat(const CNodePtr &kernel_node) {
   AnfAlgo::SetSelectKernelBuildInfo(info_builder->Build(), kernel_node.get());
 }
 
-void SetWeightFormat(const AnfNodePtr &real_input_node, const std::vector<string> &output_format,
-                     const CNodePtr &kernel_node, size_t input_index) {
+void SetWeightFormat(const AnfNodePtr &real_input_node, std::vector<string> output_format, const CNodePtr &kernel_node,
+                     size_t input_index, bool force_fresh = false) {
+  if (real_input_node->isa<CNode>() || AnfAlgo::OutputAddrExist(real_input_node, 0)) {
+    return;
+  }
+  // if not find in host convert format map means the host has not registered the convert function of this format
+  if (real_input_node->isa<Parameter>() && output_format[0] != kOpFormat_DEFAULT &&
+      trans::kTransFormatMapOfHostToDevice.find(output_format[0]) == trans::kTransFormatMapOfHostToDevice.end()) {
+    output_format = {AnfAlgo::GetOutputFormat(real_input_node, 0)};
+  }
   auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
   // we set special device info of a input tensor.
-  bool is_ref = false;
   auto op_info = kernel::tbe::TbeDynamicShapeUtil::FindOp(AnfAlgo::GetCNodeName(kernel_node), kernel_node);
   if (op_info != nullptr) {
-    is_ref = op_info->is_ref();
+    force_fresh = op_info->is_ref() || force_fresh;
   }
   auto selected_kernel_info = AnfAlgo::GetSelectKernelBuildInfo(kernel_node);
   if (IsValueNode<tensor::Tensor>(real_input_node) &&
@@ -374,7 +380,7 @@ void SetWeightFormat(const AnfNodePtr &real_input_node, const std::vector<string
     AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), real_input_node.get());
     return;
   }
-  if (AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) == kTypeUnknown || is_ref) {
+  if (AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) == kTypeUnknown || force_fresh) {
     builder->SetOutputsFormat(output_format);
     std::vector<TypeId> output_type = {AnfAlgo::GetOutputInferDataType(real_input_node, 0)};
     builder->SetOutputsDeviceType(output_type);
@@ -384,6 +390,9 @@ void SetWeightFormat(const AnfNodePtr &real_input_node, const std::vector<string
 
 bool RefreshCastAndParamWeightFormat(const AnfNodePtr &input_node, const string &format) {
   MS_EXCEPTION_IF_NULL(input_node);
+  if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    return false;
+  }
   if (!input_node->isa<CNode>()) {
     return false;
   }
@@ -400,7 +409,7 @@ bool RefreshCastAndParamWeightFormat(const AnfNodePtr &input_node, const string 
   info_builder->SetOutputsFormat({format});
   AnfAlgo::SetSelectKernelBuildInfo(info_builder->Build(), cast_node.get());
   auto cast_input_node = AnfAlgo::VisitKernel(AnfAlgo::GetInputNode(cast_node, 0), 0);
-  SetWeightFormat(cast_input_node.first, {format}, cast_node, 0);
+  SetWeightFormat(cast_input_node.first, {format}, cast_node, 0, true);
   return true;
 }
 }  // namespace
@@ -419,9 +428,6 @@ void SetTensorDeviceInfo(const CNodePtr &kernel_node) {
       continue;
     }
     if (real_input_node->isa<Parameter>() && !AnfAlgo::IsParameterWeight(real_input_node->cast<ParameterPtr>())) {
-      continue;
-    }
-    if (AnfAlgo::OutputAddrExist(real_input_node, 0)) {
       continue;
     }
     auto refresh_format = selected_kernel_info->GetInputFormat(input_index);
@@ -515,6 +521,57 @@ KernelSelectStatus SelectKernelInfo(const CNodePtr &kernel_node, KernelType kern
     }
   }
   return select_status;
+}
+
+void SetKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
+  auto kernel_info = static_cast<device::KernelInfo *>(kernel_node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  auto kernel_build_info = kernel_info->select_kernel_build_info();
+  MS_EXCEPTION_IF_NULL(kernel_build_info);
+
+  if (AnfAlgo::IsGraphKernel(kernel_node)) {
+    return;
+  }
+
+  auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+  builder->SetOriginDataFormat(kernel_build_info->GetOriginDataFormat());
+  builder->SetInputsFormat(kernel_build_info->GetAllInputFormats());
+  builder->SetInputsDeviceType(kernel_build_info->GetAllInputDeviceTypes());
+  builder->SetOutputsFormat(kernel_build_info->GetAllOutputFormats());
+  builder->SetOutputsDeviceType(kernel_build_info->GetAllOutputDeviceTypes());
+  builder->SetOpPattern(kernel_build_info->op_pattern());
+  builder->SetFusionType(kernel_build_info->fusion_type());
+
+  auto new_kernel_type = kernel_type;
+  auto new_processor = kernel_build_info->processor();
+  if (kernel_type == UNKNOWN_KERNEL_TYPE) {
+    std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
+    std::vector<std::shared_ptr<kernel::KernelBuildInfo>> aicpu_kernel_info_list;
+    kernel::KernelQuery(kernel_node, &kernel_info_list, kernel_type);
+    auto select_status = SetMatchedKernelInfo(kernel_node, kernel_info_list);
+    if (select_status != kNoMatched) {
+      new_kernel_type = TBE_KERNEL;
+      new_processor = kernel::Processor::AICORE;
+      MS_LOG(INFO) << kernel_node->fullname_with_scope() << " uses TBE_KERNEL";
+    } else {
+      kernel::AICPUQuery(kernel_node, &aicpu_kernel_info_list);
+      select_status = SetMatchedKernelInfo(kernel_node, aicpu_kernel_info_list);
+      if (select_status != kNoMatched) {
+        new_kernel_type = AICPU_KERNEL;
+        new_processor = kernel::Processor::AICPU;
+        MS_LOG(INFO) << kernel_node->fullname_with_scope() << " uses AICPU_KERNEL";
+      }
+    }
+  }
+  if (new_kernel_type == UNKNOWN_KERNEL_TYPE) {
+    new_kernel_type = AKG_KERNEL;
+    new_processor = kernel::Processor::AICORE;
+    MS_LOG(INFO) << kernel_node->fullname_with_scope() << " uses AKG_KERNEL";
+  }
+  builder->SetKernelType(new_kernel_type);
+  builder->SetProcessor(new_processor);
+  kernel_node->set_kernel_info(std::make_shared<device::KernelInfo>());
+  AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), kernel_node.get());
 }
 }  // namespace ascend
 }  // namespace device

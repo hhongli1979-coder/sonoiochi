@@ -17,12 +17,11 @@
 #include <vector>
 #include "nnacl/fp16/pooling_fp16.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
 #include "nnacl/op_base.h"
 #include "src/runtime/kernel/arm/fp16/common_fp16.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -53,8 +52,8 @@ int PoolingFp16CPUKernel::ReSize() {
 }
 
 int PoolingFp16CPUKernel::RunImpl(int task_id) {
-  float16_t minf = -FLT_MAX;
-  float16_t maxf = FLT_MAX;
+  float16_t minf = -FLT16_MAX;
+  float16_t maxf = FLT16_MAX;
   if (pooling_param_->act_type_ == ActType_Relu) {
     minf = 0.f;
   } else if (pooling_param_->act_type_ == ActType_Relu6) {
@@ -73,7 +72,7 @@ int PoolingFp16CPUKernel::RunImpl(int task_id) {
   return RET_OK;
 }
 
-static int PoolingFp16Impl(void *cdata, int task_id) {
+static int PoolingFp16Impl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto pooling = reinterpret_cast<PoolingFp16CPUKernel *>(cdata);
   auto error_code = pooling->RunImpl(task_id);
   if (error_code != RET_OK) {
@@ -90,7 +89,7 @@ int PoolingFp16CPUKernel::Run() {
   fp16_input_ = reinterpret_cast<float16_t *>(input_tensor->data_c());
   fp16_output_ = reinterpret_cast<float16_t *>(output_tensor->data_c());
 
-  int error_code = ParallelLaunch(this->context_->thread_pool_, PoolingFp16Impl, this, thread_count_);
+  int error_code = ParallelLaunch(this->context_, PoolingFp16Impl, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "pooling error error_code[" << error_code << "]";
     return RET_ERROR;

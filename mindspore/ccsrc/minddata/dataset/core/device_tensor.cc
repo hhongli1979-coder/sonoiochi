@@ -43,11 +43,10 @@ Status DeviceTensor::CreateEmpty(const TensorShape &shape, const DataType &type,
 
   CHECK_FAIL_RETURN_UNEXPECTED(type.IsNumeric(), "Number of elements is not 0. The type should be numeric.");
 
-  int64_t byte_size = (*out)->SizeInBytes();
-
+  int64_t bytes = (*out)->SizeInBytes();
   // Don't allocate if we have a tensor with no elements.
-  if (byte_size != 0) {
-    RETURN_IF_NOT_OK((*out)->AllocateBuffer(byte_size));
+  if (bytes != 0) {
+    RETURN_IF_NOT_OK((*out)->AllocateBuffer(bytes));
   }
   return Status::OK();
 }
@@ -118,8 +117,8 @@ Status DeviceTensor::SetAttributes(uint8_t *data_ptr, const uint32_t &dataSize, 
                                    const uint32_t &widthStride, const uint32_t &height, const uint32_t &heightStride) {
   device_data_ = data_ptr;
   CHECK_FAIL_RETURN_UNEXPECTED(device_data_ != nullptr, "Fail to get the device data.");
-  SetSize_(dataSize);
-  SetYuvStrideShape_(width, widthStride, height, heightStride);
+  RETURN_IF_NOT_OK(SetSize_(dataSize));
+  RETURN_IF_NOT_OK(SetYuvStrideShape_(width, widthStride, height, heightStride));
   return Status::OK();
 }
 

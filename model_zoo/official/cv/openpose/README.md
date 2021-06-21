@@ -75,7 +75,7 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 # [Environment Requirements](#contents)
 
 - Hardware (Ascend)
-    - Prepare hardware environment with Ascend. If you want to try, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+    - Prepare hardware environment with Ascend.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - Download the VGG19 model of the MindSpore version:
@@ -208,7 +208,7 @@ For more configuration details, please refer the script `config.py`.
 | Parameters                 | Ascend
 | -------------------------- | -----------------------------------------------------------
 | Model Version              | openpose
-| Resource                   | Ascend 910 ；CPU 2.60GHz，192cores；Memory，755G
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8
 | uploaded Date              | 12/14/2020 (month/day/year)
 | MindSpore Version          | 1.0.1-alpha
 | Training Parameters        | epoch=60(1pcs)/80(8pcs), steps=30k(1pcs)/5k(8pcs), batch_size=10, init_lr=0.0001

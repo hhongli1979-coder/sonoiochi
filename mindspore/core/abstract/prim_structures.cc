@@ -57,7 +57,7 @@ AbstractBasePtr InferImplMakeDict(const AnalysisEnginePtr &, const PrimitivePtr 
       MS_LOG(EXCEPTION) << op_name << " evaluator keys should be string, but got " << keyPtr->ToString();
     }
     auto key_string = GetValue<std::string>(keyPtr);
-    key_value.emplace_back(key_string, value_list[index]);
+    (void)key_value.emplace_back(key_string, value_list[index]);
   }
   return std::make_shared<AbstractDictionary>(key_value);
 }
@@ -165,8 +165,7 @@ AbstractBasePtr InferTupleOrListGetItem(const std::string &op_name, const Abstra
     if (dyn_cast<AbstractScalar>(queue->elements()[0]) != nullptr) {
       return std::make_shared<AbstractScalar>(queue->elements()[0]->BuildType());
     }
-    MS_EXCEPTION(IndexError) << op_name << " evaluator index should be an int64 number, but got "
-                             << index_value->ToString();
+    MS_EXCEPTION(IndexError) << op_name << " evaluator index should be an int64 number, but got " << index->ToString();
   }
   auto idx_v = GetValue<int64_t>(index_value);
   std::size_t nelems = queue->elements().size();
@@ -202,7 +201,7 @@ AbstractBasePtr InferTupleOrListSetItem(const std::string &op_name, const Abstra
   int64_t idx_t = idx_v >= 0 ? idx_v : idx_v + SizeToLong(nelems);
   if (idx_t < 0 || idx_t >= SizeToLong(nelems)) {
     MS_EXCEPTION(IndexError) << op_name << " evaluator the index: " << idx_v << " to set out of range: [-" << nelems
-                             << "," << nelems - 1 << "].";
+                             << "," << (nelems - 1) << "].";
   }
   size_t uidx_v = LongToSize(idx_t);
   elements[uidx_v] = args_spec_list[2];

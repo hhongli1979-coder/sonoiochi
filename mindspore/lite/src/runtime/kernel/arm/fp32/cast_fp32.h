@@ -18,17 +18,17 @@
 
 #include <vector>
 #include "include/errorcode.h"
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "src/tensor.h"
 #include "nnacl/op_base.h"
 #include "nnacl/base/cast_base.h"
 
 namespace mindspore::kernel {
-class CastCPUKernel : public LiteKernel {
+class CastCPUKernel : public InnerKernel {
  public:
   CastCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                 const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx) {}
+      : InnerKernel(parameter, inputs, outputs, ctx) {}
 
   ~CastCPUKernel() = default;
 
@@ -38,8 +38,9 @@ class CastCPUKernel : public LiteKernel {
   int DoCast(int thread_id);
 
  private:
-  int stride_;
-  int data_num_;
+  int CastToFp32(lite::Tensor *input, lite::Tensor *output, int offset, int data_num);
+  int stride_ = 0;
+  int data_num_ = 0;
 };
 }  // namespace mindspore::kernel
 

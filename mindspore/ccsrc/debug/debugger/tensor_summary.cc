@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include <math.h>
+#include <cmath>
 #include <algorithm>
 #include <limits>
 #include <memory>
@@ -22,7 +22,16 @@
 #include <tuple>
 #include "debug/debugger/tensor_summary.h"
 
+#ifdef OFFLINE_DBG_MODE
+#include "Eigen/Core"
+#include "Eigen/src/Core/arch/CUDA/Half.h"
+using float16 = Eigen::half;
+#include "offline_debug/offline_logger.h"
+#endif
+
+#ifdef ONLINE_DBG_MODE
 namespace mindspore {
+#endif
 using CONDITION_TYPE = DebugServices::CONDITION_TYPE;
 
 RangeCountCalculator::RangeCountCalculator()
@@ -40,7 +49,8 @@ double RangeCountCalculator::GetPercentInRange() const {
   if (total == 0) {
     return 0.0;
   }
-  return 100.0 * count / total;
+  const double factor = 100.0;
+  return factor * count / total;
 }
 
 AllCloseCalculator::AllCloseCalculator() : atol(1.0e-8), rtol(1.0e-5), result(true) {}
@@ -49,7 +59,7 @@ void AllCloseCalculator::ProcessElement(double current, double previous) {
   result = result && (std::abs(current - previous) <= (atol + rtol * std::abs(previous)));
 }
 
-bool AllCloseCalculator::IsAllClose() { return result; }
+bool AllCloseCalculator::IsAllClose() const { return result; }
 
 MeanCalculator::MeanCalculator() : mean(0.0), count(0) {}
 
@@ -59,7 +69,7 @@ void MeanCalculator::ProcessElement(double value) {
   mean += delta / count;
 }
 
-double MeanCalculator::GetMean() { return mean; }
+double MeanCalculator::GetMean() const { return mean; }
 
 VarianceAndMeanCalculator::VarianceAndMeanCalculator() : mean(0.0), count(0), m2(0.0) {}
 
@@ -70,9 +80,9 @@ void VarianceAndMeanCalculator::ProcessElement(double value) {
   m2 += delta * (value - mean);
 }
 
-double VarianceAndMeanCalculator::GetMean() { return mean; }
+double VarianceAndMeanCalculator::GetMean() const { return mean; }
 
-double VarianceAndMeanCalculator::GetVariance() {
+double VarianceAndMeanCalculator::GetVariance() const {
   if (count > 1) {
     return m2 / (count - 1);
   } else {
@@ -83,7 +93,7 @@ double VarianceAndMeanCalculator::GetVariance() {
 double VarianceAndMeanCalculator::GetStandardDeviation() { return sqrt(GetVariance()); }
 
 template <typename T>
-TensorSummary<T>::TensorSummary(void *current_tensor_ptr, void *previous_tensor_ptr, uint32_t num_elements)
+TensorSummary<T>::TensorSummary(void *current_tensor_ptr, void *const previous_tensor_ptr, uint32_t num_elements)
     : current_tensor_ptr(reinterpret_cast<T *>(current_tensor_ptr)),
       prev_tensor_ptr(reinterpret_cast<T *>(previous_tensor_ptr)),
       num_elements(num_elements),
@@ -133,7 +143,8 @@ std::tuple<bool, int, std::vector<DebugServices::parameter_t>> TensorSummary<T>:
   DebugServices::watchpoint_t wp) {
   auto parameter_list = wp.parameter_list;
   bool hit = false;
-  std::bitset<32> error_code;
+  const uint8_t bit_size = 32;
+  std::bitset<bit_size> error_code;
   CONDITION_TYPE type = wp.condition.type;
   // bit 0 denotes presence of nan
   error_code.set(0, nan_count > 0);
@@ -281,4 +292,6 @@ template class TensorSummary<float16>;
 template class TensorSummary<float>;
 template class TensorSummary<double>;
 template class TensorSummary<bool>;
+#ifdef ONLINE_DBG_MODE
 }  // namespace mindspore
+#endif

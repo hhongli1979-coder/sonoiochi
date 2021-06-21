@@ -33,7 +33,11 @@ std::uniform_int_distribution<> CommUtil::dis = std::uniform_int_distribution<>{
 std::uniform_int_distribution<> CommUtil::dis2 = std::uniform_int_distribution<>{8, 11};
 
 bool CommUtil::CheckIpWithRegex(const std::string &ip) {
-  std::regex pattern("((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?).){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)");
+  std::regex pattern(
+    "(25[0-4]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[1-9])"
+    "[.](25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])"
+    "[.](25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])"
+    "[.](25[0-4]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[1-9])");
   std::smatch res;
   if (regex_match(ip, res, pattern)) {
     return true;
@@ -121,10 +125,11 @@ std::string CommUtil::NodeRoleToString(const NodeRole &role) {
       MS_LOG(EXCEPTION) << "The node role:" << role << " is illegal!";
   }
 }
-bool CommUtil::ValidateRankId(const enum NodeRole &node_role, const uint32_t &rank_id) {
-  if (node_role == NodeRole::SERVER && (rank_id > ClusterMetadata::instance()->total_server_num() - 1)) {
+bool CommUtil::ValidateRankId(const enum NodeRole &node_role, const uint32_t &rank_id, const int32_t &total_worker_num,
+                              const int32_t &total_server_num) {
+  if (node_role == NodeRole::SERVER && (rank_id > IntToUint(total_server_num) - 1)) {
     return false;
-  } else if (node_role == NodeRole::WORKER && (rank_id > ClusterMetadata::instance()->total_worker_num() - 1)) {
+  } else if (node_role == NodeRole::WORKER && (rank_id > IntToUint(total_worker_num) - 1)) {
     return false;
   }
   return true;
@@ -142,9 +147,6 @@ bool CommUtil::Retry(const std::function<bool()> &func, size_t max_attempts, siz
 
 void CommUtil::LogCallback(int severity, const char *msg) {
   switch (severity) {
-    case EVENT_LOG_DEBUG:
-      MS_LOG(DEBUG) << kLibeventLogPrefix << msg;
-      break;
     case EVENT_LOG_MSG:
       MS_LOG(INFO) << kLibeventLogPrefix << msg;
       break;
@@ -155,9 +157,23 @@ void CommUtil::LogCallback(int severity, const char *msg) {
       MS_LOG(ERROR) << kLibeventLogPrefix << msg;
       break;
     default:
-      MS_LOG(WARNING) << kLibeventLogPrefix << msg;
       break;
   }
+}
+
+bool CommUtil::IsFileExists(const std::string &file) {
+  std::ifstream f(file.c_str());
+  if (!f.good()) {
+    return false;
+  } else {
+    f.close();
+    return true;
+  }
+}
+
+std::string CommUtil::ClusterStateToString(const ClusterState &state) {
+  MS_LOG(INFO) << "The cluster state:" << state;
+  return kClusterState.at(state);
 }
 }  // namespace core
 }  // namespace ps

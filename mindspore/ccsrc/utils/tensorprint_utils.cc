@@ -21,6 +21,7 @@
 #include <vector>
 #include "ir/tensor.h"
 #include "pybind11/pybind11.h"
+#include "utils/utils.h"
 #include "utils/ms_utils.h"
 #include "utils/shape_utils.h"
 
@@ -169,7 +170,7 @@ bool ConvertDataset2Tensor(acltdtDataset *acl_dataset) {
     tensorShape.resize(dim_num);
 
     if (acltdtGetDimsFromItem(item, tensorShape.data(), dim_num) != ACL_SUCCESS) {
-      MS_LOG(ERROR) << "ACL failed get dim-size from acl channel data";
+      MS_LOG(ERROR) << "ACL failed to get dim-size from acl channel data";
     }
 
     if ((tensorShape.size() == 1 && tensorShape[0] == 0) || tensorShape.size() == 0) {
@@ -227,13 +228,14 @@ bool SaveDataset2File(acltdtDataset *acl_dataset, const std::string &print_file_
     size_t acl_data_size = acltdtGetDataSizeFromItem(item);
     aclDataType acl_data_type = acltdtGetDataTypeFromItem(item);
     char *acl_data = reinterpret_cast<char *>(acl_addr);
+    acl_data = const_cast<char *>(reinterpret_cast<std::string *>(acl_data)->c_str());
     MS_EXCEPTION_IF_NULL(acl_data);
 
     ShapeVector tensorShape;
     tensorShape.resize(dim_num);
 
     if (acltdtGetDimsFromItem(item, tensorShape.data(), dim_num) != ACL_SUCCESS) {
-      MS_LOG(ERROR) << "ACL failed get dim-size from acl channel data";
+      MS_LOG(ERROR) << "ACL failed to get dim-size from acl channel data";
     }
 
     if ((tensorShape.size() == 1 && tensorShape[0] == 0) || tensorShape.size() == 0) {
@@ -272,17 +274,14 @@ bool SaveDataset2File(acltdtDataset *acl_dataset, const std::string &print_file_
 
 void TensorPrint::operator()() {
   prntpb::Print print;
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  std::string print_file_path = ms_context->get_param<std::string>(MS_CTX_PRINT_FILE_PATH);
-  if (print_file_path == "") {
+  if (print_file_path_ == "") {
     while (true) {
       acltdtDataset *acl_dataset = acltdtCreateDataset();
       if (acl_dataset == nullptr) {
-        MS_LOG(ERROR) << "Failed create acl dateaset.";
+        MS_LOG(ERROR) << "Failed to create acl dateaset.";
       }
       if (acltdtReceiveTensor(acl_handle_, acl_dataset, -1 /* no timeout */) != ACL_SUCCESS) {
-        MS_LOG(ERROR) << "Acltdt receive tensor failed";
+        MS_LOG(ERROR) << "AclHandle failed to receive tensor.";
         break;
       }
       if (ConvertDataset2Tensor(acl_dataset)) {
@@ -290,26 +289,23 @@ void TensorPrint::operator()() {
       }
     }
   } else {
-    std::fstream output(print_file_path, std::ios::out | std::ios::trunc | std::ios::binary);
+    ChangeFileMode(print_file_path_, S_IWUSR);
+    std::fstream output(print_file_path_, std::ios::out | std::ios::trunc | std::ios::binary);
     while (true) {
       acltdtDataset *acl_dataset = acltdtCreateDataset();
       if (acl_dataset == nullptr) {
-        MS_LOG(ERROR) << "Failed create acl dateaset.";
+        MS_LOG(ERROR) << "Failed to create acl dateaset.";
       }
       if (acltdtReceiveTensor(acl_handle_, acl_dataset, -1 /* no timeout */) != ACL_SUCCESS) {
-        MS_LOG(ERROR) << "Acltdt receive tensor failed";
+        MS_LOG(ERROR) << "Acltdt failed to receive tensor.";
         break;
       }
-      if (SaveDataset2File(acl_dataset, print_file_path, print, &output)) {
+      if (SaveDataset2File(acl_dataset, print_file_path_, print, &output)) {
         break;
       }
     }
     output.close();
-    std::string path_string = print_file_path;
-    if (chmod(common::SafeCStr(path_string), S_IRUSR) == -1) {
-      MS_LOG(ERROR) << "Modify file:" << print_file_path << " to fail.";
-      return;
-    }
+    ChangeFileMode(print_file_path_, S_IRUSR);
   }
 }
 #endif

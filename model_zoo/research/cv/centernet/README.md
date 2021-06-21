@@ -77,7 +77,7 @@ Dataset used: [COCO2017](https://cocodataset.org/)
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend）
-    - Prepare hardware environment with Ascend processor. If you want to try Ascend, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+    - Prepare hardware environment with Ascend processor.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -476,7 +476,7 @@ CenterNet on 11.8K images(The annotation and data format must be the same as coc
 
 | Parameters                 | CenterNet                                                      |
 | -------------------------- | ---------------------------------------------------------------|
-| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory, 755G                |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8               |
 | uploaded Date              | 12/15/2020 (month/day/year)                                    |
 | MindSpore Version          | 1.0.0                                                          |
 | Dataset                    | 11.8K images                                                   |
@@ -497,7 +497,7 @@ CenterNet on validation(5K images) and test-dev(40K images)
 
 | Parameters                 | CenterNet                                                       |
 | -------------------------- | ----------------------------------------------------------------|
-| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory, 755G                 |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8                 |
 | uploaded Date              | 12/15/2020 (month/day/year)                                     |
 | MindSpore Version          | 1.0.0                                                           |
 | Dataset                    | 5K images(val), 40K images(test-dev)                            |

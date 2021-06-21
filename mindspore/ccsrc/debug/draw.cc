@@ -148,7 +148,7 @@ void DrawEdges(const std::vector<AnfNodePtr> &nodes, const std::shared_ptr<BaseD
   }
 }
 
-void DrawByOpt(std::string filename, const FuncGraphPtr &func_graph, bool is_user) {
+void DrawByOpt(const std::string &filename, const FuncGraphPtr &func_graph, bool is_user) {
   if (func_graph == nullptr) {
     return;
   }
@@ -157,7 +157,7 @@ void DrawByOpt(std::string filename, const FuncGraphPtr &func_graph, bool is_use
 
   std::shared_ptr<BaseDigraph> digraph;
   OrderedMap<FuncGraphPtr, std::shared_ptr<BaseDigraph>> sub_graphs;
-  ChangeFileMode(filename, S_IRWXU);
+  ChangeFileMode(filename, S_IWUSR);
   if (is_user) {
     digraph = std::make_shared<ModelDigraph>("mindspore", filename);
   } else {
@@ -189,13 +189,24 @@ void DrawByOpt(std::string filename, const FuncGraphPtr &func_graph, bool is_use
 #ifdef ENABLE_DUMP_IR
 void Draw(const std::string &filename, const FuncGraphPtr &func_graph) {
   const std::string dot_suffix = ".dot";
-  std::string filename_with_suffix =
+  const std::string filename_with_suffix =
     (filename.rfind(dot_suffix) != (filename.size() - dot_suffix.size())) ? (filename + dot_suffix) : filename;
-  DrawByOpt(pipeline::GetSaveGraphsPathName(Common::AddId(filename_with_suffix, dot_suffix)), func_graph, false);
+  const std::string filepath = pipeline::GetSaveGraphsPathName(Common::AddId(filename_with_suffix, dot_suffix));
+  auto real_filepath = Common::GetRealPath(filepath);
+  if (!real_filepath.has_value()) {
+    MS_LOG(EXCEPTION) << "The export ir path: " << filepath << " is not illegal.";
+  }
+  DrawByOpt(real_filepath.value(), func_graph, false);
 }
 
 void DrawUserFuncGraph(const std::string &filename, const FuncGraphPtr &func_graph) {
-  DrawByOpt(pipeline::GetSaveGraphsPathName(Common::AddId(filename, ".dot")), func_graph, true);
+  const std::string dot_suffix = ".dot";
+  const std::string filepath = pipeline::GetSaveGraphsPathName(Common::AddId(filename, dot_suffix));
+  auto real_filepath = Common::GetRealPath(filepath);
+  if (!real_filepath.has_value()) {
+    MS_LOG(EXCEPTION) << "The export ir path: " << filepath << " is not illegal.";
+  }
+  DrawByOpt(real_filepath.value(), func_graph, true);
 }
 #else
 void Draw(const std::string &, const FuncGraphPtr &) {
@@ -315,10 +326,11 @@ void BaseDigraph::FuncGraphParameters(const FuncGraphPtr &key) {
   buffer_ << "<tr><td>parameters</td></tr>";
   int count = 0;
   for (auto &parameter : key->parameters()) {
+    MS_EXCEPTION_IF_NULL(parameter);
     buffer_ << "<tr><td>";
     buffer_ << parameter->ToString();
     auto param = parameter->cast<ParameterPtr>();
-    if (param->has_default()) {
+    if (param && param->has_default()) {
       auto tensor_v = param->default_param();
       if (tensor_v && tensor_v->isa<tensor::Tensor>()) {
         auto tensor = tensor_v->cast<tensor::TensorPtr>();
@@ -386,10 +398,8 @@ static void DrawValueNode(Graphviz *const graph_obj, const ValueNodePtr &node) {
   MS_EXCEPTION_IF_NULL(graph_obj);
   graph_obj->buffer() << "label=<<table port='core' cellborder='0' cellspacing='2' bgcolor='" << graph_obj->Color(node)
                       << "'>";
-  graph_obj->buffer() << "<tr><td bgcolor='white'>";
-  graph_obj->buffer() << ValueType(node);
-  graph_obj->buffer() << "</td></tr>";
-  graph_obj->buffer() << "<tr><td>";
+  graph_obj->buffer() << "<tr><td bgcolor='white'>" << ValueType(node) << "</td></tr>"
+                      << "<tr><td>";
   if (IsValueNode<MetaFuncGraph>(node)) {
     graph_obj->buffer() << node->value()->cast<MetaFuncGraphPtr>()->name();
   } else if (IsValueNode<parse::NameSpace>(node)) {
@@ -404,18 +414,16 @@ static void DrawValueNode(Graphviz *const graph_obj, const ValueNodePtr &node) {
     ValuePtr value = node->value();
     if (value->isa<Primitive>()) {
       PrimitivePtr primitive = value->cast<PrimitivePtr>();
-      graph_obj->buffer() << "</td></tr>";
-      graph_obj->buffer() << "<tr><td align='left'>";
+      graph_obj->buffer() << "</td></tr>"
+                          << "<tr><td align='left'>";
       if (!primitive->instance_name().empty()) {
         graph_obj->buffer() << "instance name:"
-                            << " ";
-        graph_obj->buffer() << primitive->instance_name();
-        graph_obj->buffer() << "<br/>";
+                            << " " << primitive->instance_name() << "<br/>";
       }
       auto attrs = primitive->attrs();
       if (attrs.size() > 0) {
-        graph_obj->buffer() << "</td></tr>";
-        graph_obj->buffer() << "<tr><td align='left'>";
+        graph_obj->buffer() << "</td></tr>"
+                            << "<tr><td align='left'>";
         int i = 0;
         for (const auto &attr : attrs) {
           if (i != 0) {
@@ -432,8 +440,8 @@ static void DrawValueNode(Graphviz *const graph_obj, const ValueNodePtr &node) {
       }
     }
   }
-  graph_obj->buffer() << "</td></tr>";
-  graph_obj->buffer() << "</table>>,";
+  graph_obj->buffer() << "</td></tr>"
+                      << "</table>>,";
 }
 
 static void DrawParallelInfo(Graphviz *const graph_obj, const CNodePtr &node) {

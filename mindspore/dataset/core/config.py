@@ -18,12 +18,15 @@ configuration parameters, and read a configuration file.
 """
 import os
 import random
+import time
 import numpy
 import mindspore._c_dataengine as cde
+from mindspore import log as logger
 
 __all__ = ['set_seed', 'get_seed', 'set_prefetch_size', 'get_prefetch_size', 'set_num_parallel_workers',
-           'get_num_parallel_workers', 'set_monitor_sampling_interval', 'get_monitor_sampling_interval', 'load',
-           'get_callback_timeout', 'set_auto_num_workers', 'get_auto_num_workers', '_init_device_info']
+           'get_num_parallel_workers', 'set_numa_enable', 'get_numa_enable', 'set_monitor_sampling_interval',
+           'get_monitor_sampling_interval', 'load', 'get_callback_timeout', 'set_auto_num_workers',
+           'get_auto_num_workers', '_init_device_info', 'set_enable_shared_mem', 'get_enable_shared_mem']
 
 INT32_MAX = 2147483647
 UINT32_MAX = 4294967295
@@ -58,14 +61,16 @@ def _init_device_info():
         # Ascend is a special scenario, we'd better get rank info from env
         env_rank_size = os.getenv("RANK_SIZE", None)
         env_rank_id = os.getenv("RANK_ID", None)
+        rank_size = 0
+        rank_id = 0
         if env_rank_size and env_rank_id:
             # Ascend only support multi-process scenario
             rank_size = int(env_rank_size.strip())
             rank_id = int(env_rank_id.strip())
-            if rank_size > 1:
-                if numa_enable:
-                    _config.set_numa_enable(True)
-                _config.set_rank_id(rank_id)
+        if rank_size > 1:
+            if numa_enable:
+                _config.set_numa_enable(True)
+            _config.set_rank_id(rank_id)
 
 
 def set_seed(seed):
@@ -174,7 +179,7 @@ def get_num_parallel_workers():
 
 def set_numa_enable(numa_enable):
     """
-    Set the default state of numa enabled.
+    Set the default state of numa enabled. If numa_enable is True, need to ensure numa library is installed.
 
     Args:
         numa_enable (bool): Whether to use numa bind feature.
@@ -357,3 +362,64 @@ def load(file):
         >>> ds.config.load(config_file)
     """
     _config.load(file)
+
+
+def _stop_dataset_profiler():
+    """
+    Mainly for stop dataset profiler.
+
+    Returns:
+        bool, whether the profiler file has generated.
+    """
+
+    while not _config.get_profiler_file_status():
+        _config.stop_dataset_profiler(True)
+        logger.warning("Profiling: waiting for dataset part profiling stop.")
+        time.sleep(1)
+
+
+def get_enable_shared_mem():
+    """
+    Get the default state of shared mem enabled variable.
+
+
+    Returns:
+        bool, the state of shared mem enabled variable (default=True).
+    """
+    return _config.get_enable_shared_mem()
+
+
+def set_enable_shared_mem(enable):
+    """
+    Set the default state of shared memory flag. If shared_mem_enable is True, will use shared memory queues
+    to pass data to processes that are created for operators that set multiprocessing=True.
+
+    Args:
+        enable (bool): Whether to use shared memory in operators with "multiprocessing=True"
+
+    Raises:
+        TypeError: If enable is not a boolean data type.
+
+    Examples:
+        >>> ds.config.set_enable_shared_mem(True)
+    """
+    _config.set_enable_shared_mem(enable)
+
+def set_sending_batches(batch_num):
+    """
+    Set the default sending batches when training with sink_mode=True in Ascend device.
+
+    Args:
+        batch_num (int): the total sending batches, when meet sending batch num, it will wait unless sending batches
+         increase, default is 0 which means will send all batches in dataset.
+
+    Raises:
+        TypeError: If batch_num is not a int data type.
+
+    Examples:
+        >>> # Set a new global configuration value for the sending batches
+        >>> ds.config.set_sending_batches(10)
+    """
+    if not isinstance(batch_num, int):
+        raise TypeError("batch_num must be a int dtype.")
+    _config.set_sending_batches(batch_num)

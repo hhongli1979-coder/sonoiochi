@@ -25,29 +25,23 @@
 
 namespace mindspore {
 namespace ops {
-
 AbstractBasePtr MergeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto Merge_prim = primitive->cast<PrimMergePtr>();
-  MS_EXCEPTION_IF_NULL(Merge_prim);
-  auto op_name = Merge_prim->name();
+  auto op_name = primitive->name();
   auto inputs_type = input_args[0]->BuildType()->cast<TuplePtr>()->elements();
   auto inputs_shape = input_args[0]->BuildShape()->cast<abstract::TupleShapePtr>()->shape();
   std::map<std::string, TypePtr> args;
-  for (int64_t i = 0; i != (int64_t)inputs_type.size(); i++) {
+  for (size_t i = 0; i != inputs_type.size(); i++) {
     args.insert({"input[" + std::to_string(i) + "]", inputs_type[i]});
   }
-  std::set<TypeId> template_type = {kNumberTypeBool};
-  for (auto item : common_valid_types) {
-    template_type.insert(item);
-  }
-  CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args, template_type, op_name);
+  std::set<TypePtr> template_type = common_valid_types;
+  (void)template_type.emplace(kBool);
+  auto infered_type = CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args, template_type, op_name);
   std::vector<int64_t> in_shape0 = inputs_shape[0]->cast<abstract::ShapePtr>()->shape();
 
-  auto output1 =
-    std::make_shared<abstract::AbstractTensor>(inputs_type[0]->cast<TensorTypePtr>()->element(), in_shape0);
-  auto output2 = std::make_shared<abstract::AbstractTensor>(TypeIdToType(kNumberTypeInt32), std::vector<int64_t>{1});
+  auto output1 = std::make_shared<abstract::AbstractTensor>(infered_type, in_shape0);
+  auto output2 = std::make_shared<abstract::AbstractTensor>(kInt32, std::vector<int64_t>{1});
 
   AbstractBasePtrList output = {output1, output2};
   return std::make_shared<abstract::AbstractTuple>(output);

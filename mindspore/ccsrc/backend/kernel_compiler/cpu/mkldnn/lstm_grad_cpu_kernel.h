@@ -32,6 +32,9 @@ class LSTMGradCPUKernel : public MKLCPUKernel {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
+ protected:
+  void InitInputOutputSize(const CNodePtr &kernel_node) override;
+
  private:
   void AddArgumentOp(const dnnl::memory::desc &src_desc, const dnnl::memory::desc &src_h_desc,
                      const dnnl::memory::desc &src_c_desc, const dnnl::memory::desc &bias_desc,
@@ -42,7 +45,7 @@ class LSTMGradCPUKernel : public MKLCPUKernel {
                            const dnnl::memory &weights_h_memory, const dnnl::memory &bias_memory,
                            const dnnl::memory &diff_weights_memory, const dnnl::memory &diff_weights_h_memory,
                            const dnnl::memory &diff_bias_memory);
-  void ResetMemory(const dnnl::memory &mem, string name);
+  void ResetMemory(const dnnl::memory &mem, const string name) const;
   void CheckParam(const CNodePtr &kernel_node);
   int64_t weight_size_ = 0;
   int64_t weight_h_size_ = 0;
@@ -54,6 +57,7 @@ class LSTMGradCPUKernel : public MKLCPUKernel {
   int num_directions_;
   bool bidirectional_;
   bool has_bias_;
+  size_t reserve_size_;
   dnnl::memory::dims weights_dims_;
   dnnl::memory::dims weights_h_dims_;
   dnnl::memory::dims bias_dims_;

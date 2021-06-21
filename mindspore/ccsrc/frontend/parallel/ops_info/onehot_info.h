@@ -38,7 +38,7 @@ class OneHotInfo : public OperatorInfo {
   Status Init(const StrategyPtr &strategy) override;
   Status InitForCostModel(const StrategyPtr &strategy) override;
 
-  Status GenerateStrategies(int64_t stage_id) override;
+  std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
   ReplaceGraphPtr replace_graph(const CNodePtr &cnode) override;
   std::shared_ptr<Strategys> GenerateBatchStrategies() override;
@@ -48,7 +48,6 @@ class OneHotInfo : public OperatorInfo {
   Status GetAttrs() override;
   Status InferMirrorOps() override { return SUCCESS; }
   Status InferForwardCommunication() override { return SUCCESS; }
-  Status InferTensorInfo() override;
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
   Status ExtractInputInfo();
@@ -56,7 +55,7 @@ class OneHotInfo : public OperatorInfo {
  private:
   Status ComputeReplaceGraph(const CNodePtr &cnode);
 
-  int axis_ = -1;
+  int64_t axis_ = -1;
   int64_t rank_ = 0;
   int64_t total_class_number_ = 1;
   int64_t classes_each_device_ = 1;

@@ -38,14 +38,14 @@ class GetNextInfo : public OperatorInfo {
   Status Init(const StrategyPtr &strategy) override;
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
   Status InitForCostModel(const StrategyPtr &strategy) override;
-  Status GenerateStrategies(int64_t stage_id) override;
+  std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
 
  protected:
   Status CheckStrategy(const StrategyPtr &strategy) override;
   Status GetAttrs() override;
   Status InferTensorMap() override;
   Status InferTensorLayout(TensorLayouts *outputs_layout);
-  Status InferTensorInfo() override;
+  Status InferTensorInfo() override;  // The GetNext() has not input, so need override the InferTensorInfo().
   Status InferDevMatrixShape() override;
   Status InferMirrorOps() override { return SUCCESS; }
   Status InferForwardCommunication() override { return SUCCESS; }

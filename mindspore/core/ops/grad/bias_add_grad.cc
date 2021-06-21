@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,6 +18,7 @@
 #include <string>
 #include <algorithm>
 #include <memory>
+#include <map>
 #include <set>
 #include <vector>
 #include "ops/op_utils.h"
@@ -26,38 +27,54 @@
 
 namespace mindspore {
 namespace ops {
-void BiasAddGrad::Init(const Format format) { this->set_format(format); }
-
-void BiasAddGrad::set_format(const Format format) {
-  int64_t f = format;
-  AddAttr(kFormat, MakeValue(f));
+namespace {
+std::vector<int64_t> GetFormatShape(const int64_t &format, const std::vector<int64_t> &input_shape) {
+  std::vector<int64_t> output_shape;
+  if (format == NHWC) {
+    output_shape.push_back(input_shape.back());
+  } else {
+    output_shape.push_back(input_shape[1]);
+  }
+  return output_shape;
 }
-
-Format BiasAddGrad::get_format() const {
-  auto value_ptr = GetAttr(kFormat);
-  return Format(GetValue<int64_t>(value_ptr));
+abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  CheckAndConvertUtils::CheckInteger("input numbers", input_args.size(), kEqual, 1, prim_name);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  int64_t format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
+  auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
+  auto input_shape = shape_map[kShape];
+  auto min_shape = shape_map[kMinShape];
+  auto max_shape = shape_map[kMaxShape];
+  auto input_shape_ = GetFormatShape(format, input_shape);
+  if (min_shape.size() != 0 && max_shape.size() != 0) {
+    auto min_shape_ = GetFormatShape(format, min_shape);
+    auto max_shape_ = GetFormatShape(format, max_shape);
+    return std::make_shared<abstract::Shape>(input_shape_, min_shape_, max_shape_);
+  }
+  return std::make_shared<abstract::Shape>(input_shape_);
 }
-
+TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(prim);
+  auto prim_name = prim->name();
+  CheckAndConvertUtils::CheckInteger("BiasAddGrad infer", input_args.size(), kEqual, 1, prim_name);
+  MS_EXCEPTION_IF_NULL(input_args[0]);
+  auto x_type_map = input_args[0]->BuildType();
+  MS_EXCEPTION_IF_NULL(x_type_map);
+  auto x_type = x_type_map->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(x_type);
+  std::set<TypePtr> valid_x_type = {kTensorType};
+  return CheckAndConvertUtils::CheckTensorTypeValid("input_x", x_type, valid_x_type, prim_name);
+}
+}  // namespace
 AbstractBasePtr BiasAddGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto bias_prim = primitive->cast<PrimBiasAddGradPtr>();
-  MS_EXCEPTION_IF_NULL(bias_prim);
-  auto prim_name = bias_prim->name();
-  CheckAndConvertUtils::CheckInteger("bias_grad_infer", input_args.size(), kEqual, 1, prim_name);
-  MS_EXCEPTION_IF_NULL(input_args[0]);
-
-  // Infer shape
-  auto inshape = CheckAndConvertUtils::ConvertShapePtrToShape("inshape", input_args[0]->BuildShape(), prim_name);
-  for (size_t i = 0; i < inshape.size() - 1; i++) {
-    inshape[i] = 1;
-  }
-
-  // Infer type
-  auto intype = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
-
-  return std::make_shared<abstract::AbstractTensor>(intype, inshape);
+  return abstract::MakeAbstract(InferShape(primitive, input_args), InferType(primitive, input_args));
 }
-REGISTER_PRIMITIVE_C(kNameBiasAddGrad, BiasAddGrad);
+REGISTER_PRIMITIVE_EVAL_IMPL(BiasAddGrad, prim::kPrimBiasAddGrad, BiasAddGradInfer, nullptr, true);
+
 }  // namespace ops
 }  // namespace mindspore

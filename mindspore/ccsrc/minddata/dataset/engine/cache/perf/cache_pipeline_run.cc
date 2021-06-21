@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
 
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,14 +15,14 @@
 */
 
 #include "minddata/dataset/engine/cache/perf/cache_pipeline_run.h"
-#include <string.h>
 #include <sys/types.h>
 #include <algorithm>
 #include <chrono>
+#include <cstring>
 #include <iomanip>
 #include <sstream>
 #include "minddata/dataset/core/tensor.h"
-#include "minddata/dataset/engine/data_buffer.h"
+
 #include "minddata/dataset/engine/data_schema.h"
 #include "minddata/dataset/util/random.h"
 #include "minddata/dataset/util/services.h"
@@ -182,7 +182,7 @@ Status CachePipelineRun::Run() {
   }
 
   // Log a warning level message so we can see it in the log file when it starts.
-  MS_LOG(WARNING) << "Pipeline number " << my_pipeline_ + 1 << " successfully creating cache service." << std::endl;
+  MS_LOG(WARNING) << "Pipeline number " << (my_pipeline_ + 1) << " successfully creating cache service." << std::endl;
 
   // Spawn a thread to listen to the parent process
   RETURN_IF_NOT_OK(vg_.CreateAsyncTask("Queue listener", std::bind(&CachePipelineRun::ListenToParent, this)));
@@ -213,7 +213,7 @@ Status CachePipelineRun::RunFirstEpoch() {
   if (my_pipeline_ + 1 == num_pipelines_) {
     end_row_ = num_rows_ - 1;
   }
-  std::cout << "Pipeline number " << my_pipeline_ + 1 << " row id range: [" << start_row_ << "," << end_row_ << "]"
+  std::cout << "Pipeline number " << (my_pipeline_ + 1) << " row id range: [" << start_row_ << "," << end_row_ << "]"
             << std::endl;
 
   // Spawn the worker threads.
@@ -228,16 +228,13 @@ Status CachePipelineRun::RunFirstEpoch() {
   }
 
   std::vector<row_id_type> keys;
-  auto rows_per_buffer = cfg_.rows_per_buffer();
-  keys.reserve(rows_per_buffer);
+  keys.reserve(1);
   int32_t worker_id = 0;
   for (auto i = start_row_; i <= end_row_; ++i) {
     keys.push_back(i);
-    if (keys.size() == rows_per_buffer) {
-      auto blk = std::make_unique<IOBlock>(IOBlock(keys, IOBlock::kDeIoBlockNone));
-      RETURN_IF_NOT_OK(io_block_queues_[worker_id++ % num_workers]->Add(std::move(blk)));
-      keys.clear();
-    }
+    auto blk = std::make_unique<IOBlock>(IOBlock(keys, IOBlock::kDeIoBlockNone));
+    RETURN_IF_NOT_OK(io_block_queues_[worker_id++ % num_workers]->Add(std::move(blk)));
+    keys.clear();
   }
   if (!keys.empty()) {
     auto blk = std::make_unique<IOBlock>(IOBlock(keys, IOBlock::kDeIoBlockNone));
@@ -272,7 +269,6 @@ Status CachePipelineRun::WriterWorkerEntry(int32_t worker_id) {
   int64_t min_val = std::numeric_limits<int64_t>::max();
   int64_t max_val = 0;
   int64_t total_val = 0;
-  int64_t cnt = 0;
   std::vector<int64_t> duration;
   duration.reserve(num_rows_ / num_pipelines_ / cfg_.num_parallel_workers());
   bool resource_err = false;
@@ -291,8 +287,6 @@ Status CachePipelineRun::WriterWorkerEntry(int32_t worker_id) {
     }
     // Once we hit resource error, we drain the io block. No point to send anything to the server.
     if (!resource_err) {
-      auto buffer = std::make_unique<DataBuffer>(cnt++, DataBuffer::kDeBFlagNone);
-      auto tensor_table = std::make_unique<TensorQTable>();
       for (auto id : keys) {
         TensorRow row;
         std::shared_ptr<Tensor> element;
@@ -305,29 +299,27 @@ Status CachePipelineRun::WriterWorkerEntry(int32_t worker_id) {
           *it = i;
         }
         row.push_back(std::move(element));
-        tensor_table->push_back(std::move(row));
-      }
-      buffer->set_tensor_table(std::move(tensor_table));
-      // Measure the time to call WriteBuffer
-      auto start_tick = std::chrono::steady_clock::now();
-      rc = cc_->AsyncWriteBuffer(std::move(buffer));
-      auto end_tick = std::chrono::steady_clock::now();
-      if (rc.IsError()) {
-        if (rc == StatusCode::kMDOutOfMemory || rc == StatusCode::kMDNoSpace) {
-          MS_LOG(WARNING) << "Pipeline number " << my_pipeline_ + 1 << " worker id " << worker_id << ": "
-                          << rc.ToString();
-          resource_err = true;
-          cc_->ServerRunningOutOfResources();
-          continue;
+        // Measure the time to call WriteBuffer
+        auto start_tick = std::chrono::steady_clock::now();
+        rc = cc_->AsyncWriteRow(std::move(row));
+        auto end_tick = std::chrono::steady_clock::now();
+        if (rc.IsError()) {
+          if (rc == StatusCode::kMDOutOfMemory || rc == StatusCode::kMDNoSpace) {
+            MS_LOG(WARNING) << "Pipeline number " << (my_pipeline_ + 1) << " worker id " << worker_id << ": "
+                            << rc.ToString();
+            resource_err = true;
+            cc_->ServerRunningOutOfResources();
+            continue;
+          } else {
+            return rc;
+          }
         } else {
-          return rc;
+          int64_t ms = std::chrono::duration_cast<std::chrono::microseconds>(end_tick - start_tick).count();
+          min_val = std::min(min_val, ms);
+          max_val = std::max(max_val, ms);
+          duration.push_back(ms);
+          total_val += ms;
         }
-      } else {
-        int64_t ms = std::chrono::duration_cast<std::chrono::microseconds>(end_tick - start_tick).count();
-        min_val = std::min(min_val, ms);
-        max_val = std::max(max_val, ms);
-        duration.push_back(ms);
-        total_val += ms;
       }
     }
   } while (true);
@@ -360,9 +352,8 @@ Status CachePipelineRun::WriterWorkerEntry(int32_t worker_id) {
 
 Status CachePipelineRun::RunReadEpoch() {
   std::vector<row_id_type> keys;
-  auto rows_per_buffer = cc_->GetPrefetchSize();  // We will use prefetch size to read.
   auto num_workers = cfg_.num_parallel_workers();
-  keys.reserve(rows_per_buffer);
+  keys.reserve(1);
   // Spawn workers
   auto f = std::bind(&CachePipelineRun::ReaderWorkerEntry, this, std::placeholders::_1);
   std::vector<Task *> worker_threads;
@@ -386,11 +377,9 @@ Status CachePipelineRun::RunReadEpoch() {
   int32_t worker_id = 0;
   for (auto id : all_keys) {
     keys.push_back(id);
-    if (keys.size() == rows_per_buffer) {
-      auto blk = std::make_unique<IOBlock>(IOBlock(keys, IOBlock::kDeIoBlockNone));
-      RETURN_IF_NOT_OK(io_block_queues_[worker_id++ % num_workers]->Add(std::move(blk)));
-      keys.clear();
-    }
+    auto blk = std::make_unique<IOBlock>(IOBlock(keys, IOBlock::kDeIoBlockNone));
+    RETURN_IF_NOT_OK(io_block_queues_[worker_id++ % num_workers]->Add(std::move(blk)));
+    keys.clear();
   }
   if (!keys.empty()) {
     auto blk = std::make_unique<IOBlock>(IOBlock(keys, IOBlock::kDeIoBlockNone));

@@ -17,14 +17,16 @@
 #include "backend/optimizer/graph_kernel/graph_kernel_expander.h"
 
 #include <string>
-#include <unordered_set>
+#include <set>
 #include <utility>
 #include <vector>
 
+#include "utils/context/graph_kernel_flags.h"
 #include "backend/kernel_compiler/akg/akg_kernel_json_generator.h"
 #include "backend/kernel_compiler/common_utils.h"
 #include "backend/kernel_compiler/kernel_build_info.h"
 #include "backend/optimizer/graph_kernel/graph_kernel_helper.h"
+#include "backend/optimizer/graph_kernel/split_umonad.h"
 #include "backend/optimizer/graph_kernel/substitute_dropout.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "mindspore/core/ir/graph_utils.h"
@@ -36,42 +38,67 @@
 namespace mindspore {
 namespace opt {
 namespace {
-std::unordered_set<PrimitivePtr> GetExpandOps() {
-  std::unordered_set<PrimitivePtr> expand_ops = {
+constexpr size_t kAssignInputIdx = 1;
+constexpr size_t kLambOptimizerInputIdx = 12;
+constexpr size_t kLambWeightInputIdx = 4;
+
+std::vector<PrimitivePtr> GetExpandOps() {
+  std::vector<PrimitivePtr> expand_ops = {
     prim::kPrimSquare,
     prim::kPrimGeLUGrad,
-#if ENABLE_D
-    prim::kPrimTile,
-    prim::kPrimSqrtGrad,
-    prim::kPrimClipByNormNoDivSum,
-#elif ENABLE_GPU
-    prim::kPrimBiasAdd,
+    prim::kPrimAssignAdd,
+    prim::kPrimLayerNorm,
+    prim::kPrimLayerNormGrad,
+    prim::kPrimExpandDims,
     prim::kPrimBiasAddGrad,
     prim::kPrimGeLU,
+    prim::kPrimSoftmax,
+    prim::kPrimLogSoftmax,
+    prim::kPrimLogSoftmaxGrad,
+    prim::kPrimTile,
+    prim::kPrimMatMul,
+    prim::kPrimBatchMatMul,
+#if ENABLE_D
+    prim::kPrimSqrtGrad,
+    prim::kPrimClipByNormNoDivSum,
+    prim::kLambApplyOptimizerAssign,
+    prim::kLambApplyWeightAssign,
+    prim::kSoftmaxGradExt,
+    prim::kSquareSumV1,
+    prim::kFusedMulAdd,
+#elif ENABLE_GPU
+    prim::kPrimBiasAdd,
     prim::kPrimFusedAdam,
     prim::kPrimFusedAdamWeightDecay,
     prim::kPrimReduceMean,
     prim::kPrimMaximumGrad,
     prim::kPrimMinimumGrad,
-    prim::kPrimGkDropout,
+    prim::kPrimDropout,
     prim::kPrimDropoutGrad,
-    prim::kPrimSoftmax,
-    prim::kPrimLayerNorm,
-    prim::kPrimLayerNormGrad,
+    prim::kPrimRelu,
+    prim::kPrimReluGrad,
+    prim::kPrimSigmoid,
+    prim::kPrimSigmoidGrad,
+    prim::kPrimSigmoidCrossEntropyWithLogits,
+    prim::kPrimSigmoidCrossEntropyWithLogitsGrad,
+    prim::kPrimSoftmaxCrossEntropyWithLogits,
+    prim::kPrimSqueeze,
 #endif
   };
+  const auto &flags = context::GraphKernelFlags::GetInstance();
+  OpListFilter(&expand_ops, flags.enable_expand_ops_only, flags.enable_expand_ops, flags.disable_expand_ops);
   return expand_ops;
 }
 }  // namespace
 
-bool GraphKernelExpander::ExpandJsonInfo(const AnfNodePtr &node, nlohmann::json *kernel_json) {
+bool DefaultExpander::ExpandJsonInfo(const AnfNodePtr &node, nlohmann::json *kernel_json) {
   DumpOption dump_option;
   dump_option.extract_opinfo_from_anfnode = true;
   kernel::AkgKernelJsonGenerator json_generator(dump_option);
   return json_generator.CollectJson(node, kernel_json);
 }
 
-FuncGraphPtr GraphKernelExpander::CreateExpandFuncGraph(const CNodePtr &node) {
+FuncGraphPtr DefaultExpander::CreateExpandFuncGraph(const CNodePtr &node) {
   nlohmann::json kernel_json;
   if (!ExpandJsonInfo(node, &kernel_json)) {
     MS_LOG(ERROR) << "Expand json info to: " << node->DebugString(2) << " failed, ori_json:\n" << kernel_json.dump();
@@ -90,18 +117,16 @@ FuncGraphPtr GraphKernelExpander::CreateExpandFuncGraph(const CNodePtr &node) {
   }
   std::string kernel_desc_str = py::cast<std::string>(ret);
   if (kernel_desc_str.empty()) {
-    MS_LOG(INFO) << "Jump expand node: " << node->fullname_with_scope();
     return nullptr;
   }
   // decode json to func_graph.
-  std::vector<AnfNodePtr> ori_inputs(node->inputs().begin() + 1, node->inputs().end());
-  return JsonDescToAnf(kernel_desc_str, ori_inputs);
+  return JsonDescToAnf(kernel_desc_str);
 }
 
-void GraphKernelExpander::EliminateRedundantParameters(const FuncGraphPtr &func_graph, AnfNodePtrList *inputs) {
+void DefaultExpander::EliminateRedundantParameters(const FuncGraphPtr &func_graph, AnfNodePtrList *inputs) {
   const auto &ori_parameter = func_graph->parameters();
   auto todos = TopoSort(func_graph->get_return());
-  std::unordered_set<AnfNodePtr> used_param;
+  std::set<AnfNodePtr> used_param;
   for (auto node : todos) {
     if (node->isa<Parameter>()) {
       used_param.insert(node);
@@ -121,19 +146,54 @@ void GraphKernelExpander::EliminateRedundantParameters(const FuncGraphPtr &func_
   *inputs = std::move(new_inputs);
 }
 
-AnfNodePtr GraphKernelExpander::CreateExpandGraphKernel(const FuncGraphPtr &func_graph,
-                                                        const FuncGraphPtr &new_func_graph, const CNodePtr &node) {
-  std::vector<AnfNodePtr> inputs(node->inputs().begin() + 1, node->inputs().end());
+AnfNodePtr DefaultExpander::CreateExpandGraphKernel(const FuncGraphPtr &new_func_graph, const CNodePtr &old_node) {
+  auto func_graph = old_node->func_graph();
+  std::vector<AnfNodePtr> inputs(old_node->inputs().begin() + 1, old_node->inputs().end());
   AnfNodePtrList kernel_nodes;
   AnfNodePtrList outputs;
   EliminateRedundantParameters(new_func_graph, &inputs);
   kernel::GetValidKernelNodes(new_func_graph, &kernel_nodes);
   kernel::GetFuncGraphOutputNodes(new_func_graph, &outputs);
   auto graph_kernel_node = CreateNewFuseCNode(func_graph, new_func_graph, inputs, outputs);
-  SetNewKernelInfo(graph_kernel_node, new_func_graph, inputs, outputs, AnfAlgo::GetProcessor(node));
-  MS_LOG(DEBUG) << "Expand node: " << node->fullname_with_scope()
+  SetNewKernelInfo(graph_kernel_node, new_func_graph, inputs, outputs);
+  MS_LOG(DEBUG) << "Expand node: " << old_node->fullname_with_scope()
                 << " with: " << graph_kernel_node->fullname_with_scope();
   return graph_kernel_node;
+}
+
+AnfNodePtr DefaultExpander::Run(const AnfNodePtr &node) {
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto new_func_graph = CreateExpandFuncGraph(cnode);
+  if (new_func_graph == nullptr) {
+    return nullptr;
+  }
+  new_func_graph->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, MakeValue(AnfAlgo::GetCNodeName(cnode)));
+  auto graph_kernel_node = CreateExpandGraphKernel(new_func_graph, cnode);
+  if (AnfAlgo::GetOutputTensorNum(node) != AnfAlgo::GetOutputTensorNum(graph_kernel_node)) {
+    MS_LOG(ERROR) << "The output num of composite node (" << AnfAlgo::GetOutputTensorNum(graph_kernel_node)
+                  << ") does not match the original basic node (" << AnfAlgo::GetOutputTensorNum(node) << ")."
+                  << node->fullname_with_scope();
+    return nullptr;
+  }
+  return graph_kernel_node;
+}
+
+ExpanderPtr GraphKernelExpander::GetExpander(const AnfNodePtr &node) {
+  std::vector<std::pair<PrimitivePtr, ExpanderPtr>> expanders = {
+    {prim::kPrimDropout, std::make_shared<DropoutExpander>()},
+    {prim::kPrimAssignAdd, std::make_shared<OpUMonadExpander>(kAssignInputIdx)},
+    {prim::kPrimAssignSub, std::make_shared<OpUMonadExpander>(kAssignInputIdx)},
+    {prim::kLambApplyOptimizerAssign, std::make_shared<OpUMonadExpander>(kLambOptimizerInputIdx)},
+    {prim::kLambApplyWeightAssign, std::make_shared<OpUMonadExpander>(kLambWeightInputIdx)},
+  };
+
+  for (auto &e : expanders) {
+    if (IsPrimitiveCNode(node, e.first)) {
+      return e.second;
+    }
+  }
+  return std::make_shared<DefaultExpander>();
 }
 
 bool GraphKernelExpander::DoExpand(const FuncGraphPtr &func_graph) {
@@ -150,17 +210,12 @@ bool GraphKernelExpander::DoExpand(const FuncGraphPtr &func_graph) {
     }
 
     MS_LOG(INFO) << "Expanding node: " << node->fullname_with_scope();
-    auto new_func_graph = CreateExpandFuncGraph(node);
-    if (new_func_graph == nullptr) {
+    auto new_node = GetExpander(node)->Run(node);
+    if (new_node == nullptr) {
+      MS_LOG(INFO) << "Skipped node: " << node->fullname_with_scope();
       continue;
     }
-    mng->AddFuncGraph(new_func_graph);
-
-    auto graph_kernel_node = CreateExpandGraphKernel(func_graph, new_func_graph, node);
-    new_func_graph->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, MakeValue(AnfAlgo::GetCNodeName(node)));
-
-    // replace origin node.
-    (void)mng->Replace(node, graph_kernel_node);
+    (void)mng->Replace(node, new_node);
     changed = true;
   }
   return changed;
@@ -168,17 +223,6 @@ bool GraphKernelExpander::DoExpand(const FuncGraphPtr &func_graph) {
 
 bool GraphKernelExpander::Run(const FuncGraphPtr &func_graph) {
   expand_ops_ = GetExpandOps();
-  MS_EXCEPTION_IF_NULL(func_graph);
-  if (expand_ops_.count(prim::kPrimGkDropout) > 0) {
-    std::shared_ptr<Pass> pass = std::make_shared<opt::SubstituteDropout>();
-    pass->Run(func_graph);
-  }
-
-  auto mng = func_graph->manager();
-  if (mng == nullptr) {
-    mng = Manage(func_graph, true);
-    func_graph->set_manager(mng);
-  }
   return DoExpand(func_graph);
 }
 }  // namespace opt

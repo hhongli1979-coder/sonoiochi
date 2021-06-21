@@ -14,7 +14,10 @@
 # ============================================================================
 """constexpr util"""
 
-from functools import reduce
+from itertools import compress, zip_longest
+from functools import partial
+from collections import deque
+import operator
 
 import numpy as np
 
@@ -22,15 +25,14 @@ from ...primitive import constexpr
 from .... import log as logger
 from ....common import dtype as mstype
 from ....common.tensor import Tensor
+from ....common._register_for_tensor import tensor_operator_registry
 from ....ops import _utils as op_utils
+from ...._checkparam import Validator as validator
 
 ALL_TENSOR = 0
 NO_TENSOR = 1
 CONTAIN_TENSOR = 2
 ALL_SCALAR = 3
-ALL_INT = 4
-NO_INT = 5
-CONTAIN_INT = 6
 ALL_BASIC = 7
 MIXED = 8
 
@@ -43,21 +45,30 @@ TENSOR_GETITEM = "tensor getitem"
 
 SET_ITEM_BY_ONE_TENSOR = 0
 SET_ITEM_BY_TUPLE_OF_TENSOR = 1
+SET_ITEM_BY_NON_TENSOR = 2
 
 
 @constexpr
 def raise_value_error(msg):
+    """Constexpr for raise_value_error."""
     raise ValueError(msg)
 
 
 @constexpr
 def raise_index_error(msg):
+    """Constexpr for raise_index_error."""
     raise IndexError(msg)
 
 
 @constexpr
 def raise_type_error(msg):
+    """Constexpr for raise_type_error."""
     raise TypeError(msg)
+
+
+@constexpr
+def raise_unimplemented_error(msg):
+    raise NotImplementedError(msg)
 
 
 @constexpr
@@ -70,30 +81,130 @@ def check_equal(param1, param2, msg="{},{}"):
 
 @constexpr
 def make_empty_slice():
+    """Creates a empty slice."""
     return slice(None, None, None)
 
 
 @constexpr
-def make_tensor(data, data_type=mstype.int64, data_shape=None):
+def _deep_list(array_like, dim_size=-1):
+    """convert nested tuple/list mixtures to pure nested list"""
+    if dim_size != -1:
+        array_like = check_range(array_like, dim_size)
+    if isinstance(array_like, (list, tuple)):
+        return list(map(lambda x: _deep_list(x, dim_size), array_like))
+    return array_like
+
+
+@constexpr
+def deep_tuple(array_like):
+    """convert nested tuple/list mixtures to pure nested tuple"""
+    if isinstance(array_like, (list, tuple)):
+        return tuple(map(deep_tuple, array_like))
+    return array_like
+
+
+def _deep_tensor_to_nparray(array_like):
+    """
+    convert a nested list of tensor to nested list of np_array.
+
+    Args:
+        array_like(list(tensor)): In any format of nested lists that may contain
+        tensors.
+
+    Returns:
+        array_like(list(np_array)): Formatted array that can be directly processed
+            by numpy.array(), with all tensor elements converted to numpy_array.
+    """
+    # Recursively check whether each element is a tensor or not, if is tensor,
+    # convert it to a numpy array in place
+    if isinstance(array_like, Tensor):
+        return array_like.asnumpy()
+
+    if isinstance(array_like, list):
+        for idx, value in enumerate(array_like):
+            array_like[idx] = _deep_tensor_to_nparray(value)
+
+    return array_like
+
+
+@constexpr
+def check_range(x, dim_size):
+    if isinstance(x, int) and not isinstance(x, bool):
+        if x >= dim_size or x < -dim_size:
+            raise IndexError(f'index {x} is out of bounds for dimension with size {dim_size}')
+        x = x%dim_size
+    return x
+
+
+@constexpr
+def make_tensor(a, dtype=mstype.int64, data_shape=None, dim_size=-1):
+    """
+    Converts the input to tensor.
+
+    This function converts tensors from an array-like object.
+
+    Args:
+        a (Union[int, float, bool, list, tuple]): Input data, in any form that can
+            be converted to a `Tensor`.
+        dtype (:class:`mindspore.dtype`): Designated tensor dtype.
+
+    Returns:
+        Tensor, generated tensor with the specified dtype.
+
+    Raises:
+        TypeError: If input arguments have types not specified above.
+        ValueError: If input `a` has different sizes at different dimensions.
+    """
     if data_shape:
-        return Tensor(np.zeros(data_shape), data_type)
-    return Tensor(data, data_type)
+        return Tensor(np.zeros(data_shape), dtype)
+
+    if not isinstance(a, (list, tuple, int, float, bool)):
+        raise TypeError("input data must be `int`, `float`, `bool`, `list` or `tuple`")
+
+    if dim_size != -1:
+        a = check_range(a, dim_size)
+
+    if isinstance(a, (list, tuple)):
+        # Convert all tuple/nested tuples to lists
+        a = _deep_list(a, dim_size)
+        # Convert all tensor sub-elements to numpy arrays
+        a = _deep_tensor_to_nparray(a)
+        a = np.asarray(a)
+        if a.dtype is np.dtype('object'):
+            raise ValueError('Input array must have the same size across all dimensions.')
+
+    if isinstance(a, np.ndarray):
+        if a.dtype is np.dtype('object'):
+            raise TypeError(f"For Tensor conversion, the input_data is {a} that contains unsupported element.")
+
+    return Tensor(a, dtype)
+
+tensor_operator_registry.register('make_tensor', make_tensor)
 
 
 @constexpr
-def judge_data_rank(data_rank, min_data_rank=0, max_data_rank=8):
-    if data_rank < min_data_rank or data_rank > max_data_rank:
-        raise ValueError(f"The input data's rank should in the range of[{min_data_rank}, "
-                         f"{max_data_rank}], bug actually is '{data_rank}'")
+def judge_data_dim(data_dim, min_data_dim=0, max_data_dim=8):
+    """Judges whether the data dim is valid."""
+    if data_dim < min_data_dim or data_dim > max_data_dim:
+        raise ValueError(f"The input data's dim should in the range of[{min_data_dim}, "
+                         f"{max_data_dim}], bug actually is '{data_dim}'")
 
 
 @constexpr
-def check_ellipsis_shape_size(data_shape, value_shape, data_size, value_size):
-    """Checks the shape and size of the sensor and value."""
-    if data_shape == value_shape or data_size == value_size or value_size == 1:
-        return True
-    raise ValueError("The value(shape={}), can not assign to tensor(shape={}).".format(
-        value_shape, data_shape))
+def get_source_shape(data_shape, value_shape):
+    """Returns the shape of value that will be used to broadcast against data."""
+    cannot_broadcast = False
+    source_shape = value_shape
+    for i, j in zip(reversed(data_shape), reversed(value_shape)):
+        if j not in (1, i):
+            cannot_broadcast = True
+    for i in range(len(value_shape) - len(data_shape)):
+        source_shape = data_shape
+        if value_shape[i] != 1:
+            cannot_broadcast = True
+    if cannot_broadcast:
+        raise ValueError(f'could not broadcast input array from shape {value_shape} to {data_shape}')
+    return source_shape
 
 
 @constexpr
@@ -139,13 +250,14 @@ def is_same_type(inst, type_):
 
 @constexpr
 def check_valid_dim(dim, name):
+    """Checks whether the dim is valid."""
     if dim not in (1, 2):
-        raise ValueError(
-            f"For {name}, inputs dim must be 1d or 2d")
+        raise ValueError(f"For {name}, inputs dim must be 1d or 2d")
 
 
 @constexpr
 def judge_index_type(index_type, target_type):
+    """Judges whether the index type is valid."""
     if index_type == target_type or (isinstance(target_type, (list, tuple)) and index_type in target_type):
         return True
     return False
@@ -155,13 +267,18 @@ def judge_index_type(index_type, target_type):
 def judge_indexes_types(dtypes, target_type):
     """Check a tuple of tensor data type."""
     for dtype in dtypes:
-        if dtype != target_type and (isinstance(target_type, (list, tuple)) and dtype not in target_type):
-            return False
+        if isinstance(target_type, (list, tuple)):
+            if dtype not in target_type:
+                return False
+        else:
+            if dtype != target_type:
+                return False
     return True
 
 
 @constexpr
 def check_type_valid(dtype, target_type, op_name):
+    """Checks whether the dtype is valid."""
     if dtype != target_type and (isinstance(target_type, (list, tuple)) and dtype not in target_type):
         if op_name in (TENSOR_GETITEM, TENSOR_SETITEM):
             raise IndexError(
@@ -208,51 +325,6 @@ def get_pos_of_indexes_types(indexes_types, op_name):
         tensor_positions, sequence_positions
 
 
-def slice_expand(input_slices, shape):
-    """
-    Converts slice to indices.
-
-    Inputs:
-        slices (Union[Slice, tuple[Slice]]): Slice tuple or slice.
-        shape (tuple): The shape of a sensor is an integer element tuple.
-
-    Outputs:
-        tuple[list], This is expressed as (begins, ends, strides).
-    """
-    begin, end, strides = [], [], []
-    index = 0
-    slices = None
-    # Slice or tuple(Slice...)
-    if isinstance(input_slices, slice):
-        slices = (input_slices,)
-    elif isinstance(input_slices, (tuple, list)) and input_slices and isinstance(input_slices[0], (slice, type(...))):
-        is_have_ellipsis = False
-        for _, element in enumerate(input_slices):
-            if isinstance(element, type(...)):
-                is_have_ellipsis = True
-                break
-        if is_have_ellipsis:
-            slices = ellipsis2slice(input_slices, shape)
-        else:
-            slices = input_slices
-    else:
-        raise IndexError("Tensor's index type is not supported yet.")
-    for s in slices:
-        start = 0 if (s.start is None) else s.start
-        stop = shape[index] if (s.stop is None) else s.stop
-        step = 1 if (s.step is None) else s.step
-        begin.append(start)
-        end.append(stop)
-        strides.append(step)
-        index += 1
-    while index < len(shape):
-        begin.append(0)
-        end.append(shape[index])
-        strides.append(1)
-        index += 1
-    return begin, end, strides
-
-
 def ellipsis2slice(input_, shape):
     """Converts ellipsis to slice."""
     input_slice = input_
@@ -274,28 +346,24 @@ def ellipsis2slice(input_, shape):
 
 
 @constexpr
-def slice2indices(input_slices, shape):
+def slice2indices(input_slice, shape):
     """
     Converts slice to indices.
 
     Inputs:
-        slices (Union[Slice, tuple[Slice]]): Slice tuple or slice.
+        input_slice (Union[Slice, tuple[Slice]]): Slice tuple or slice.
         shape (tuple): The shape of a tensor is an integer element tuple.
 
     Outputs:
         Tensor, the shape is (n, 1).
     """
-    begin, end, strides = slice_expand(input_slices, shape)
-    np_r = []
-    for i, element in enumerate(shape):
-        s = begin[i] if (begin[i] >= 0) else (element + begin[i])
-        e = end[i] if (end[i] >= 0) else (element + end[i])
-        np_r.append(np.r_[s:e:strides[i]])
-    # Reference: np.ravel_multi_index((np.ix_(np.r_[1:3:1], np.r_[0:4:1], np.r_[4:0:-1])), a.shape)
-    np_ix = np.ix_(*np_r)
-    ravel = np.ravel_multi_index(np_ix, shape)
-    ravel = Tensor(ravel.reshape(-1, 1), dtype=mstype.int32)
-    return ravel
+    start, stop, step = normalize_slice(input_slice, shape[0])
+    if check_slice_empty(start, stop, step):
+        return False
+    grids = ([np.array(list(range(start, stop, step)), dtype=np.int64)] +
+             [np.array(list(range(dim_size)), dtype=np.int64) for dim_size in shape[1:]])
+    mesh = np.ix_(*grids)
+    return Tensor(np.stack(np.broadcast_arrays(*mesh), axis=-1))
 
 
 @constexpr
@@ -321,72 +389,27 @@ def check_indices_value_size(indices_size, value_size):
 
 
 @constexpr
-def integer_to_indices(index, shape):
-    """Converts int or tuple[int] to indices."""
-    size = reduce(lambda x, y: x * y, shape)
-    range_ = np.arange(size).reshape(shape)
-    value = range_[index]
-    value = value.reshape(-1, 1)
-    return Tensor(value, dtype=mstype.int32)
-
-
-@constexpr
-def tuple_element_is_int(indexes):
-    """Judges tuple element type."""
-    if not indexes:
-        raise IndexError("Tensor's index cannot be empty.")
-    if isinstance(indexes, tuple):
-        for _, ele in enumerate(indexes):
-            if not isinstance(ele, int):
-                return False
-        return True
-    return False
-
-
-@constexpr
-def tuple_index_int_cnt(types, op_name):
-    """count the int type of types which contains the tuple elements' type."""
-    int_cnt = sum(isinstance(ele, mstype.Int) for ele in types)
-    return ALL_INT if int_cnt == len(types) else NO_INT if int_cnt == 0 else CONTAIN_INT
-
-
-@constexpr
 def tuple_index_type_cnt(types, op_name):
     """count the tensor type of types which contains the tuple elements' type."""
-    tensor_cnt = sum(isinstance(ele, mstype.tensor_type) for ele in types)
-    basic_cnt = sum(isinstance(
-        ele, (mstype.Int, mstype.Ellipsis_, mstype.Slice)) for ele in types)
-    if tensor_cnt == len(types):
+    if all(isinstance(ele, mstype.tensor_type) for ele in types):
         return ALL_TENSOR
-    if basic_cnt == len(types):
+    if all(isinstance(ele, (mstype.Int, mstype.Ellipsis_, mstype.Slice)) for ele in types):
         return ALL_BASIC
     return MIXED
 
 
 @constexpr
-def check_value_elements(data_dtype, types):
+def check_value_elements(types):
     """Judges the type of all elements of the tuple."""
-    tensors_number = 0
-    scalars_number = 0
-    for i, ele in enumerate(types):
+    tensor_number = 0
+    for ele in types:
         if isinstance(ele, mstype.tensor_type):
-            ele_dtype = ele.element_type()
-            if data_dtype == ele_dtype:
-                tensors_number += 1
-            else:
-                raise TypeError(f"For '{TENSOR_SETITEM}', the data type of {i}th tensor '{ele_dtype}' "
-                                f"in value tuple is not consistent with assigned tensor data type '{data_dtype}'.")
-        elif mstype.dtype_to_pytype(ele) == mstype.dtype_to_pytype(data_dtype):
-            scalars_number += 1
-        else:
-            raise TypeError(f"For '{TENSOR_SETITEM}', the {i}th element type '{ele}' in "
-                            f"value tuple is not consistent with assigned tensor data type '{data_dtype}'.")
-    if tensors_number == len(types):
+            tensor_number += 1
+    if tensor_number == 0:
+        return NO_TENSOR
+    if tensor_number == len(types):
         return ALL_TENSOR
-    if scalars_number == len(types):
-        return ALL_SCALAR
-    raise TypeError(
-        f"For '{TENSOR_SETITEM}', the value does not support scalar and tensor mixing, but got {types}.")
+    return CONTAIN_TENSOR
 
 
 @constexpr
@@ -427,19 +450,10 @@ def generate_broadcast_shape(shapes, op_name):
 
 @constexpr
 def check_two_shapes_need_broadcast(shape_x, shape_y):
-    """Check two shapes need broadcast."""
-    error = ValueError(f"For 'tensor setitem with tensor', the value tensor shape "
-                       f"{shape_y} could not broadcast the required updates shape {shape_x}.")
-    if len(shape_y) > len(shape_x):
-        raise error
-    for i in range(-len(shape_y), 0):
-        if shape_y[i] > shape_x[i]:
-            raise error
-        if shape_y[i] < shape_x[i] and shape_y[i] != 1:
-            raise error
-    if shape_y == shape_x:
-        return False
-    return True
+    """Check shape_y needs to be broadcast to shape_x."""
+    if any(j not in (i, 1) for i, j in zip(reversed(shape_x), reversed(shape_y))):
+        raise ValueError(f"{shape_y} could not broadcast with {shape_x}.")
+    return shape_y != shape_x
 
 
 @constexpr
@@ -450,100 +464,13 @@ def compute_multiples(origin_shape, broadcast_shape):
 
 
 @constexpr
-def compute_new_shape(origin_shape, indexes_shapes_info):
-    """Compute new shape between origin shape with final shape."""
-    new_shape = []
-    for i in indexes_shapes_info:
-        if i == origin_shape:
-            new_shape.extend(origin_shape)
-        else:
-            new_shape.append(1)
-    return tuple(new_shape)
-
-
-@constexpr
-def convert_int_to_slice(tuple_index):
-    tuple_index_new = tuple(slice(i, i+1, 1) for i in tuple_index)
-    return tuple_index_new
-
-
-@constexpr
-def check_and_transform_int_index(index, shape, op_name):
-    if index < -shape or index >= shape:
-        raise IndexError(f"In the \"{op_name}\", the index should in the range [-{shape}, {shape-1}] to fit "
-                         f"the corresponding dim length, but get {index}.")
-    if index < 0:
-        index += shape
-    return index
-
-
-@constexpr
-def transform_sequence_index(sequence_index, shape, op_name):
-    """transform list or tuple with integer and boolean to tuple with integer index"""
-    bool_count = len(list(filter(lambda index: isinstance(index, bool), sequence_index)))
-    int_count = len(list(filter(lambda index: isinstance(index, int), sequence_index)))-bool_count
-    if int_count == 0 and bool_count != 0:
-        if bool_count == shape:
-            list_index = list(filter(lambda i: sequence_index[i], range(bool_count)))
-        else:
-            raise IndexError("The boolean array should have the same length with the corresponding dimension")
-    else:
-        list_index = [int(index) for index in sequence_index]
-
-    for i, index in enumerate(list_index):
-        list_index[i] = check_and_transform_int_index(index, shape, op_name)
-    sub_tuple_index = tuple(list_index)
-    return sub_tuple_index
-
-
-@constexpr
-def convert_slice_to_tensor(index, final_shape, slice_cnt, broadcast_shape, slice_shapes, fancy_position):
-    """Convert a slice to a tensor."""
-
-    shape = [1] * len(slice_shapes)
-    shape[slice_cnt] = slice_shapes[slice_cnt]
-    shape = shape[:fancy_position] + [1] * len(broadcast_shape) + shape[fancy_position:]
-
-    array = np.array(index, np.int64)
-    array = np.reshape(array, shape)
-    reps = compute_multiples(shape, final_shape)
-    slice_index_tensor = Tensor(np.tile(array, reps), mstype.int64)
-    return slice_index_tensor
-
-
-@constexpr
-def check_shapes_same(value_shapes, op_name):
-    """Check if the shapes in the tuple are consistent."""
-    for i, shape in enumerate(value_shapes):
-        if shape != value_shapes[0]:
-            raise ValueError(f"For '{op_name}', the {i}th tensor shape in "
-                             f"value tuple is not same as the first tensor shape.")
-    return True
-
-
-@constexpr
 def convert_scalar_to_tensor(data_shape, data_dtype, indices_shape, value, op_type):
     """Convert a scalar to a tensor."""
     if op_type == SET_ITEM_BY_ONE_TENSOR:
         updates_shape = indices_shape + data_shape[1:]
     else:
         updates_shape = indices_shape[:-1] + data_shape[indices_shape[-1]:]
-    if isinstance(value, mstype.dtype_to_pytype(data_dtype)):
-        return Tensor(np.full(updates_shape, value), dtype=data_dtype)
-    raise TypeError(f"For '{TENSOR_SETITEM}', the value type '{value.__class__.__name__}'"
-                    f" is not consistent with the assigned tensor data type {data_dtype}.")
-
-
-@constexpr
-def convert_tuple_of_scalar_to_tensor(data_shape, data_dtype, index_shape, value, op_type):
-    """Convert a tuple of scalar to a tensor."""
-    updates_shape = generate_updates_shape(data_shape, index_shape, op_type)
-    if len(value) != updates_shape[-1]:
-        raise ValueError(f"For '{TENSOR_SETITEM}', the number of elements : {len(value)} "
-                         f"in the updates tuple does not meet the requirements: {updates_shape[-1]}.")
-    array = np.array(value, dtype=mstype.dtype_to_nptype(data_dtype))
-    reps = compute_multiples(updates_shape[-1:], updates_shape)
-    return Tensor(np.tile(array, reps))
+    return Tensor(np.full(updates_shape, value), dtype=data_dtype)
 
 
 @constexpr
@@ -558,45 +485,34 @@ def generate_updates_shape(data_shape, index_shape, op_type):
 
 @constexpr
 def transform_slice_to_ele_list(slice_index, dim_len):
+    """Transforms slice to element list."""
     slice_obj = slice(slice_index.start, slice_index.stop, slice_index.step)
-    slice_ele_list = list(range(dim_len))[slice_obj]
+    start, stop, end = normalize_slice(slice_obj, dim_len)
+    slice_ele_list = list(range(start, stop, end))
     if not slice_ele_list:
         raise IndexError(f"An empty slice is not supported, got {slice_obj}")
     return slice_ele_list
 
 
 @constexpr
-def check_tuple_index_len(data_rank, tuple_index_len, op_name):
-    """Check if the number of index tensor exceeds the dimension of the operated tensor."""
-    if tuple_index_len <= data_rank:
-        return True
-    raise IndexError(f"For '{op_name}', the number {tuple_index_len} of tuple_index size"
-                     f"is greater than the dimension  {data_rank} of the operated tensor.")
-
-
-@constexpr
 def generate_index_info_from_tuple_of_mixed_tensors(tensor_positions, tensor_indexes_shapes,
-                                                    slice_shapes, op_name):
+                                                    slice_shapes, op_name, fancy_position=None):
     """
     Generate index info which contain broadcast shape, final shape,
     indexes shapes info, ellipsis size from a tuple of mixed tensors.
     """
     tensor_positions = tuple(sorted(tensor_positions))
-    tensor_index_continue_tag = _judge_order_continuous(tensor_positions)
-    fancy_position = tensor_positions[0] if tensor_index_continue_tag else 0
+    if fancy_position is None:
+        tensor_index_continue_tag = _judge_order_continuous(tensor_positions)
+        fancy_position = tensor_positions[0] if tensor_index_continue_tag else 0
     broadcast_shape = generate_broadcast_shape(tensor_indexes_shapes, op_name)
-    index_tensor_new_shape, final_shape = [], []
 
-    if tensor_index_continue_tag:
-        final_shape = slice_shapes[:fancy_position] + broadcast_shape + slice_shapes[fancy_position:]
-        index_tensor_new_shape = (1,) * len(slice_shapes[:fancy_position]) + \
-            broadcast_shape + (1,) * len(slice_shapes[fancy_position:])
-
-    else:
-        final_shape = broadcast_shape + slice_shapes
-        index_tensor_new_shape = broadcast_shape + (1,) * len(slice_shapes)
+    final_shape = slice_shapes[:fancy_position] + broadcast_shape + slice_shapes[fancy_position:]
+    index_tensor_new_shape = (1,) * len(slice_shapes[:fancy_position]) + \
+        broadcast_shape + (1,) * len(slice_shapes[fancy_position:])
 
     return broadcast_shape, index_tensor_new_shape, final_shape, fancy_position
+
 
 def _judge_order_continuous(order_sequence):
     if not order_sequence:
@@ -616,13 +532,12 @@ def scalar_in_sequence(x, y):
     if y is None:
         raise ValueError("Judge scalar in tuple or list require scalar and sequence should be constant, "
                          "but the sequence is not.")
-    if x in y:
-        return True
-    return False
+    return x in y
 
 
 @constexpr
 def get_np_eps(input_dtype):
+    """Get numpy eps."""
     nptype = mstype.dtype_to_nptype(input_dtype)
     eps = np.finfo(nptype).eps
     return float(eps)
@@ -640,6 +555,20 @@ def check_number_index_type(number):
 
 
 @constexpr
+def get_stride_info_from_slice(data_shape, slice_index):
+    """Get stride info from a python slice"""
+    begin, end, step = get_slice_stride(slice_index, data_shape[0])
+    begin_strides = [begin]
+    end_strides = [end]
+    step_strides = [step]
+    for end in data_shape[1:]:
+        begin_strides.append(0)
+        end_strides.append(end)
+        step_strides.append(1)
+    return tuple(begin_strides), tuple(end_strides), tuple(step_strides)
+
+
+@constexpr
 def get_stride_info_from_integer(data_shape, number):
     """Get stride info from a integer"""
     begin_strides = [number]
@@ -652,7 +581,7 @@ def get_stride_info_from_integer(data_shape, number):
     return tuple(begin_strides), tuple(end_strides), tuple(step_strides)
 
 
-def get_slice_stride(dim_size, index_slice):
+def get_slice_stride(index_slice, dim_size):
     """Get slice stride info"""
     step = 1 if index_slice.step is None else index_slice.step
     start_default = 0
@@ -670,49 +599,229 @@ def get_stride_info_from_tuple(data_shape, tuple_index):
     """Get stride info from a tuple"""
     begin_strides, end_strides, step_strides = [], [], []
     tuple_index_len = len(tuple_index)
-    data_rank = len(data_shape)
+    data_dim = len(data_shape)
     shrink_axis, index_count, ellipsis_count = 0, 0, 0
-    for idx, item in enumerate(tuple_index):
-        if isinstance(item, slice):
-            start, stop, step = get_slice_stride(data_shape[idx], item)
+    for index, dim_size in zip(tuple_index, data_shape):
+        if isinstance(index, slice):
+            start, stop, step = get_slice_stride(index, dim_size)
             begin_strides.append(start)
             end_strides.append(stop)
             step_strides.append(step)
             index_count = index_count + 1
-        elif isinstance(item, int):
-            begin_strides.append(item)
-            end_strides.append(item + 1)
+        elif isinstance(index, int):
+            begin_strides.append(index)
+            end_strides.append(index + 1)
             step_strides.append(1)
             shrink_axis = shrink_axis + (1 << index_count)
             index_count = index_count + 1
-        elif item is ...:
+        elif index is ...:
             ellipsis_count = ellipsis_count + 1
             if ellipsis_count > 1:
                 raise IndexError("An index can have only one ellipsis (...)")
-            ellipsis_range_size = data_rank - tuple_index_len + 1
-            begin_strides.extend([0] * (ellipsis_range_size))
+            ellipsis_range_size = data_dim - tuple_index_len + 1
+            begin_strides.extend([0] * ellipsis_range_size)
             end_strides.extend(
                 [shape for shape in data_shape[index_count: index_count + ellipsis_range_size]])
-            step_strides.extend([1] * (ellipsis_range_size))
+            step_strides.extend([1] * ellipsis_range_size)
             index_count = index_count + ellipsis_range_size
         else:
             raise IndexError("Not supported index data type, got ",
-                             item, " type is ", type(item))
-    for item in range(index_count, data_rank):
+                             index, " type is ", type(index))
+    for index in range(index_count, data_dim):
         begin_strides.append(0)
-        end_strides.append(data_shape[item])
+        end_strides.append(data_shape[index])
         step_strides.append(1)
     return tuple(begin_strides), tuple(end_strides), tuple(step_strides), shrink_axis
-
-
-@constexpr
-def mstype_eq(x, y):
-    if x == y:
-        return True
-    return False
 
 
 @constexpr
 def scalar_to_tensor(x):
     """Convert a scalar to a tensor"""
     return Tensor(x)
+
+
+@constexpr
+def unpack(x):
+    if isinstance(x, (tuple, list)) and len(x) == 1:
+        return unpack(x[0])
+    return x
+
+
+@constexpr
+def normalize_start(start, dim_size):
+    """
+    Normalize `start` according to the number of dimensions (`dim_size`).
+    If the number of dimensions is not given, return the original input directly.
+    """
+    if start is None:
+        return 0
+    if start < 0:
+        return 0 if start < -dim_size else start % dim_size
+    return start if start < dim_size else dim_size
+
+
+@constexpr
+def normalize_stop(stop, dim_size):
+    """
+    Normalize `stop` according to the number of dimensions (`dim_size`).
+    If the number of dimensions is not given, return the original input directly.
+    """
+    if stop is None:
+        return dim_size
+    if stop < 0:
+        return 0 if stop < -dim_size else stop % dim_size
+    return stop if stop < dim_size else dim_size
+
+
+@constexpr
+def normalize_slice(input_slice, dim_size):
+    """Normalizes start, stop, step in a slice."""
+    start = normalize_start(input_slice.start, dim_size)
+    stop = normalize_stop(input_slice.stop, dim_size)
+    step = input_slice.step
+    if step is None:
+        step = 1
+    if step >= 0:
+        start = normalize_start(input_slice.start, dim_size)
+        stop = normalize_stop(input_slice.stop, dim_size)
+    else:
+        start = normalize_stop(input_slice.start, dim_size)
+        stop = normalize_start(input_slice.stop, dim_size)
+    return start, stop, step
+
+
+@constexpr
+def tuple_slice(tup, start, end):
+    """get sliced tuple from start and end."""
+    return tup[start:end]
+
+
+@constexpr
+def expanded_shape(shape, expand_size):
+    return (1,)*expand_size + shape
+
+
+@constexpr
+def sequence_mul_int(seq, number):
+    """
+    Make a new list with native python syntax.
+
+    Args:
+        seq (Union[list, tuple]): Input sequence.
+        y (int): Input number.
+
+    Returns:
+        New sequence, has the same type as `seq`.
+    """
+    if not isinstance(number, int):
+        raise TypeError(f"can't multiply sequence by non-int of type {type(number)}")
+    return seq * number
+
+
+@constexpr
+def check_in_sequence(x, y):
+    """Determine whether the input `x` is in the sequence `y`."""
+    return x in y
+
+
+@constexpr
+def is_slice(x):
+    return isinstance(x, slice)
+
+
+@constexpr
+def filter_expanded_dims(shape, not_expanded_dim):
+    diff = len(not_expanded_dim) - len(shape)
+    if diff < 0:
+        raise ValueError(f'unable to broadcast {shape}')
+    return tuple(compress(shape, not_expanded_dim[diff:]))
+
+
+@constexpr
+def sequence_to_index(sequence, dim_size):
+    """Transforms sequence to tensor index."""
+    if not sequence:
+        return False
+    if all(isinstance(i, bool) for i in sequence):
+        seq_size = len(sequence)
+        if seq_size != dim_size:
+            raise IndexError(f'dimension is {dim_size} but corresponding boolean dimension is {seq_size}')
+        sequence = tuple(compress(range(dim_size), sequence))
+        if not sequence:
+            return False
+    return make_tensor(sequence, mstype.int64, None, dim_size)
+
+
+@constexpr
+def int_to_index(i, shape):
+    """Converts integer to tensor indices."""
+    dim_size = shape[0]
+    if i < -dim_size or i >= dim_size:
+        raise IndexError(f'index {i} is out of bounds for axis 0 with size {dim_size}')
+    i = i%dim_size
+    if len(shape) == 1:
+        return Tensor([[i]])
+    grids = [np.array(list(range(size)), dtype=np.int64) for size in shape[1:]]
+    mesh = np.ix_(*grids)
+    index = np.stack(np.broadcast_arrays(*mesh), -1)
+    return Tensor(np.insert(index, 0, i, -1))
+
+
+@constexpr
+def rem_not_expanded_dims(idx_advanced, expand_true, tensor_index_ndim, rem_ndim, not_expanded_dim):
+    """Adds remaining dimensions not indexed to not_expanded_dim"""
+    if idx_advanced != -1:
+        if expand_true:
+            # tensor indices generate only one dimension with size 1
+            tensor_dims = (False,)
+        else:
+            tensor_dims = (True,)*tensor_index_ndim
+        not_expanded_dim = not_expanded_dim[:idx_advanced] + tensor_dims + not_expanded_dim[idx_advanced:]
+    not_expanded_dim = not_expanded_dim + (True,)*rem_ndim
+
+    count_leading_false = 0
+    while count_leading_false < len(not_expanded_dim) and not not_expanded_dim[count_leading_false]:
+        count_leading_false += 1
+    idx_advanced = max(0, idx_advanced - count_leading_false)
+    return not_expanded_dim, idx_advanced
+
+
+@constexpr
+def check_slice_empty(start, stop, step):
+    return (start - stop)*step >= 0
+
+
+@constexpr
+def real_axes(ndim_orig, ndim_out, axes_orig):
+    """Returns the real axes to be reduced after performing broadcast"""
+    _diff = ndim_out - ndim_orig
+    axes = tuple(range(_diff))
+    axes_orig = map(partial(operator.add, _diff), axes_orig)
+    return axes + tuple(axes_orig)
+
+
+check_axis_valid_const = constexpr(validator.check_axis_valid)
+
+
+@constexpr
+def compute_slice_shape(slice_shape, broadcast_shape_len, slice_cnt, fancy_position):
+    """Computes slice tensor shapes"""
+    shape = [1] * len(slice_shape)
+    shape[slice_cnt] = slice_shape[slice_cnt]
+    shape = shape[:fancy_position] + [1] * broadcast_shape_len + shape[fancy_position:]
+    return shape
+
+
+@constexpr
+def infer_out_shape(*shapes):
+    """
+    Returns shape of output after broadcasting. Raises ValueError if shapes cannot be broadcast.
+    """
+    shape_out = deque()
+    reversed_shapes = map(reversed, shapes)
+    for items in zip_longest(*reversed_shapes, fillvalue=1):
+        max_size = 0 if 0 in items else max(items)
+        if any(item not in (1, max_size) for item in items):
+            raise ValueError(f'operands could not be broadcast together with shapes {*shapes,}')
+        shape_out.appendleft(max_size)
+    return tuple(shape_out)

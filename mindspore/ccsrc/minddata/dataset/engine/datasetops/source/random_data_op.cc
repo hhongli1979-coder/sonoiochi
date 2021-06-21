@@ -27,47 +27,12 @@
 
 namespace mindspore {
 namespace dataset {
-// Builder constructor.  Creates the builder object.
-RandomDataOp::Builder::Builder()
-    : builder_data_schema_(nullptr),
-      builder_num_workers_(0),
-      builder_op_connector_size_(0),
-      builder_rows_per_buffer_(0),
-      builder_total_rows_(0) {
-  // Some arguments to the RandomDataOp have a default argument that is taken from the config.
-  // The user may override these defaults by using the builder set methods.
-  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
-  builder_rows_per_buffer_ = cfg->rows_per_buffer();
-  builder_num_workers_ = cfg->num_parallel_workers();
-  builder_op_connector_size_ = cfg->op_connector_size();
-}
-
-// The build method that produces the instantiated RandomDataOp as a shared pointer
-Status RandomDataOp::Builder::Build(std::shared_ptr<RandomDataOp> *out_op) {
-  RETURN_IF_NOT_OK(SanityCheck());
-
-  *out_op = std::make_shared<RandomDataOp>(builder_num_workers_, builder_op_connector_size_, builder_rows_per_buffer_,
-                                           builder_total_rows_, std::move(builder_data_schema_));
-
-  return Status::OK();
-}
-
-// Check if the required parameters are set by the builder.
-Status RandomDataOp::Builder::SanityCheck() const {
-  // There actually is no required arguments for the random data op at all.
-  // Some arguments are preset with global values from config, and if they are not given by the user
-  // then we create them randomly.  Leaving this function here for consistency with other operators.
-  return Status::OK();
-}
-
 // Constructor for RandomDataOp
-RandomDataOp::RandomDataOp(int32_t num_workers, int32_t op_connector_size, int64_t rows_per_buffer, int64_t total_rows,
+RandomDataOp::RandomDataOp(int32_t num_workers, int32_t op_connector_size, int64_t total_rows,
                            std::unique_ptr<DataSchema> data_schema)
     : ParallelOp(num_workers, op_connector_size),
-      buffer_id_(0),
-      rows_per_buffer_(rows_per_buffer),
       total_rows_(total_rows),
-      epoch_buffers_sent_(0),
+      epoch_rows_sent_(0),
       guys_in_(0),
       guys_out_(num_workers_),
       eoe_worker_id_(0),
@@ -97,13 +62,13 @@ void RandomDataOp::Print(std::ostream &out, bool show_all) const {
     // Call the super class for displaying any common detailed info
     ParallelOp::Print(out, show_all);
     // Then show any custom derived-internal stuff
-    out << "\nTotal_rows: " << total_rows_ << "\nRows per buffer: " << rows_per_buffer_ << "\nSchema:\n"
-        << *data_schema_ << "\n\n";
+    out << "\nTotal_rows: " << total_rows_ << " \nSchema:\n" << *data_schema_ << "\n\n";
   }
 }
 
 // Helper function to produce a default/random schema if one didn't exist
 void RandomDataOp::GenerateSchema() {
+  const int32_t kTypeOffset = 2;
   // To randomly create a schema, we need to choose:
   // a) how many columns
   // b) the type of each column
@@ -119,7 +84,7 @@ void RandomDataOp::GenerateSchema() {
     // For each column:
     // - choose a datatype
     // - generate a shape that randomly chooses the number of dimensions and the dimension values.
-    DataType::Type newType = static_cast<DataType::Type>(GenRandomInt(1, DataType::NUM_OF_TYPES - 2));
+    DataType::Type newType = static_cast<DataType::Type>(GenRandomInt(1, DataType::NUM_OF_TYPES - kTypeOffset));
     int32_t rank = GenRandomInt(1, kMaxRank);
     std::vector<dsize_t> dims;
     for (int32_t d = 0; d < rank; d++) {
@@ -135,7 +100,8 @@ void RandomDataOp::GenerateSchema() {
     std::string colName = "c" + std::to_string(i);
     newCol = std::make_unique<ColDescriptor>(colName, DataType(newType), TensorImpl::kFlexible, rank, newShape.get());
 
-    data_schema_->AddColumn(*newCol);
+    Status rc = data_schema_->AddColumn(*newCol);
+    if (rc.IsError()) MS_LOG(ERROR) << "Failed to generate a schema. Message:" << rc;
   }
 }
 
@@ -144,21 +110,14 @@ void RandomDataOp::GenerateSchema() {
 // provide the master loop that drives the logic for performing the work.
 Status RandomDataOp::operator()() {
   CHECK_FAIL_RETURN_UNEXPECTED(total_rows_ >= num_workers_,
-                               "RandomDataOp expects total_rows < num_workers. total_row=" +
+                               "RandomDataOp expects total_rows < num_workers. Try adjust num_workers, total_row=" +
                                  std::to_string(total_rows_) + ", num_workers=" + std::to_string(num_workers_) + " .");
 
-  // First, compute how many buffers we'll need to satisfy the total row count.
-  // The only reason we do this is for the purpose of throttling worker count if needed.
-  int64_t buffers_needed = total_rows_ / rows_per_buffer_;
-  if (total_rows_ % rows_per_buffer_ != 0) {
-    buffers_needed++;
-  }
-
-  // If the amount of workers we have exceeds the number of buffers to produce, then we'll have
+  // If the amount of workers we have exceeds the number of rows to produce, then we'll have
   // idle workers doing nothing.  In that case, let's throttle the worker count.
-  if (num_workers_ > buffers_needed) {
-    MS_LOG(INFO) << "RandomDataOp throttling worker count from " << num_workers_ << "to " << buffers_needed;
-    num_workers_ = buffers_needed;
+  if (num_workers_ > total_rows_) {
+    MS_LOG(INFO) << "RandomDataOp throttling worker count from " << num_workers_ << "to " << total_rows_;
+    num_workers_ = total_rows_;
     num_producers_ = num_workers_;
     guys_out_ = num_workers_;
     // The output connector was already created with a different worker count.  We have to drop and recreate
@@ -181,18 +140,15 @@ Status RandomDataOp::operator()() {
     currentWorker = (currentWorker + 1) % num_workers_;
   }
 
-  // Next, compute the total buffer count.  This stat is needed during reset logic
+  // Next, compute the total rows count.  This stat is needed during reset logic
   for (int32_t w = 0; w < num_workers_; w++) {
-    int64_t worker_buffers = 0;
-    worker_buffers = worker_max_rows_[w] / rows_per_buffer_;
-    if (worker_max_rows_[w] % rows_per_buffer_ != 0) worker_buffers++;
-    epoch_buffers_sent_ += worker_buffers;
+    epoch_rows_sent_ += worker_max_rows_[w];
   }
 
   // For the connector to work, we need to target the correct worker channel for the eoe.
   // This will initialize it for the first one.  reset() handles for the rest of the epochs.
-  eoe_worker_id_ = epoch_buffers_sent_ % num_workers_;
-  epoch_buffers_sent_++;  // Add the eoe buffer to the count for subsequent epochs
+  eoe_worker_id_ = epoch_rows_sent_ % num_workers_;
+  epoch_rows_sent_++;  // Add the eoe row to the count for subsequent epochs
 
   // RandomDataOp doesn't need the master thread to stay around.  Kick off the workers and then master exits.
   RETURN_IF_NOT_OK(
@@ -211,7 +167,7 @@ Status RandomDataOp::EpochSync(int32_t worker_id, bool *quitting) {
 
   // Sync on the guys_in counter
   // We have to wait the last guy is out.
-  all_out_.Wait();
+  RETURN_IF_NOT_OK(all_out_.Wait());
   // If we are not in a repeat loop, or that was the last repeat already, then setup our exit
   // condition from the master loop.
   if (IsLastIteration()) {
@@ -228,16 +184,14 @@ Status RandomDataOp::EpochSync(int32_t worker_id, bool *quitting) {
     // Prepare for sync
     all_out_.Clear();
     // Always flow eoe at the end
-    std::unique_ptr<DataBuffer> eoe_buffer = std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOE);
-    RETURN_IF_NOT_OK(out_connector_->Add(eoe_worker_id_, std::move(eoe_buffer)));
+    RETURN_IF_NOT_OK(out_connector_->SendEOE(eoe_worker_id_));
     // If we're done then also flow the eof
     if (*quitting) {
       // The eof needs to be sent from the next sender in the round robin, so +1
       int32_t eof_worker_id = (eoe_worker_id_ + 1) % num_workers_;
       MS_LOG(INFO) << "RandomDataOp worker " << worker_id << " has no more epochs.  sending eof as worker "
                    << eof_worker_id;
-      std::unique_ptr<DataBuffer> eof_buffer = std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOF);
-      RETURN_IF_NOT_OK(out_connector_->Add(eof_worker_id, std::move(eof_buffer)));
+      RETURN_IF_NOT_OK(out_connector_->SendEOF(eof_worker_id));
     }
   }
 
@@ -290,21 +244,12 @@ Status RandomDataOp::WorkerEntry(int32_t worker_id) {
       RETURN_IF_NOT_OK(CreateRandomRow(worker_id, &new_row));
 
       // Add the row to our table
-      new_tensor_table->push_back(std::move(new_row));
       worker_rows_packed_[worker_id]++;
 
-      // If the tensor table is at capacity then it's time to send it to output
-      if (new_tensor_table->size() == rows_per_buffer_) {
-        RETURN_IF_NOT_OK(PackAndSend(worker_id, std::move(new_tensor_table)));
-      }
-    } else {
-      // We've reached the total row count for this worker, so it's time for epoch sync.
-      // There is likely some records built but not sent yet, so take care of those first
-      // (this buffer will be smaller than rows_per_buffer)
-      if (new_tensor_table != nullptr && new_tensor_table->size() > 0) {
-        RETURN_IF_NOT_OK(PackAndSend(worker_id, std::move(new_tensor_table)));
-      }
+      // Send new_row out
+      RETURN_IF_NOT_OK(out_connector_->Add(std::move(new_row), worker_id));
 
+    } else {
       // Now, let's enter the epoch sync
       RETURN_IF_NOT_OK(EpochSync(worker_id, &quitting));
     }
@@ -315,18 +260,10 @@ Status RandomDataOp::WorkerEntry(int32_t worker_id) {
   return Status::OK();
 }
 
-// A helper function to stuff the tensor table into a buffer and send it to output connector
-Status RandomDataOp::PackAndSend(int32_t worker_id, std::unique_ptr<TensorQTable> in_table) {
-  auto new_buffer = std::make_unique<DataBuffer>(GetNextBufferId(), DataBuffer::kDeBFlagNone);
-  new_buffer->set_tensor_table(std::move(in_table));
-  RETURN_IF_NOT_OK(out_connector_->Add(worker_id, std::move(new_buffer)));
-  return Status::OK();
-}
-
 // A helper function to create random data for the row
 Status RandomDataOp::CreateRandomRow(int32_t worker_id, TensorRow *new_row) {
   if (new_row == nullptr) {
-    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "Missing tensor row output");
+    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "[Internal ERROR] Missing tensor row output.");
   }
 
   // Create a tensor for each column, then add the tensor to the row
@@ -350,7 +287,7 @@ Status RandomDataOp::CreateRandomRow(int32_t worker_id, TensorRow *new_row) {
 
     // Generate a random byte of data.  This may cause some funny data for things like doubles,floats, bools
     // however the random data op is not too concerned about the physical data itself.
-    std::uniform_int_distribution<uint8_t> uniDist(0, 255);
+    std::uniform_int_distribution<uint8_t> uniDist(0, UINT8_MAX);
     uint8_t random_byte = uniDist(rand_gen_);
 
     // Now, create a chunk of memory for the entire tensor and copy this byte in repeatedly.
@@ -385,7 +322,6 @@ Status RandomDataOp::Reset() {
     worker_rows_packed_[w] = 0;
     worker_max_rows_[w] = 0;
   }
-  buffer_id_ = 0;
 
   // Re-assign round robin row counts, starting from the worker after the one that gave
   // the eoe last time
@@ -396,7 +332,7 @@ Status RandomDataOp::Reset() {
   }
 
   // Compute which worker should get the eoe for the next epoch
-  eoe_worker_id_ = ((epoch_buffers_sent_ % num_workers_) + eoe_worker_id_) % num_workers_;
+  eoe_worker_id_ = ((epoch_rows_sent_ % num_workers_) + eoe_worker_id_) % num_workers_;
 
   // Wake up the workers to get them going again in a new epoch
   guys_out_ = 0;

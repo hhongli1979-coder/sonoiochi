@@ -16,7 +16,6 @@
 import numpy as np
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
-from mindspore.ops import _selected_ops
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
 from mindspore.common.tensor import Tensor
@@ -86,8 +85,9 @@ class Softmax(Cell):
     """
 
     def __init__(self, axis=-1):
+        """Initialize Softmax."""
         super(Softmax, self).__init__()
-        self.softmax = _selected_ops.Softmax(axis)
+        self.softmax = P.Softmax(axis)
 
     def construct(self, x):
         return self.softmax(x)
@@ -136,8 +136,9 @@ class LogSoftmax(Cell):
     """
 
     def __init__(self, axis=-1):
+        """Initialize LogSoftmax."""
         super(LogSoftmax, self).__init__()
-        self.log_softmax = _selected_ops.LogSoftmax(axis)
+        self.log_softmax = P.LogSoftmax(axis)
 
     def construct(self, x):
         return self.log_softmax(x)
@@ -186,6 +187,7 @@ class ELU(Cell):
     """
 
     def __init__(self, alpha=1.0):
+        """Initialize ELU."""
         super(ELU, self).__init__()
         self.elu = P.Elu(alpha)
 
@@ -230,6 +232,7 @@ class ReLU(Cell):
     """
 
     def __init__(self):
+        """Initialize ReLU."""
         super(ReLU, self).__init__()
         self.relu = P.ReLU()
 
@@ -272,6 +275,7 @@ class ReLU6(Cell):
     """
 
     def __init__(self):
+        """Initialize ReLU6."""
         super(ReLU6, self).__init__()
         self.relu6 = P.ReLU6()
 
@@ -305,7 +309,7 @@ class LeakyReLU(Cell):
         TypeError: If `alpha` is not a float or an int.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
@@ -317,6 +321,7 @@ class LeakyReLU(Cell):
     """
 
     def __init__(self, alpha=0.2):
+        """Initialize LeakyReLU."""
         super(LeakyReLU, self).__init__()
         validator.check_value_type('alpha', alpha, [float, int], self.cls_name)
         self.greater_equal = P.GreaterEqual()
@@ -367,8 +372,9 @@ class Tanh(Cell):
     """
 
     def __init__(self):
+        """Initialize Tanh."""
         super(Tanh, self).__init__()
-        self.tanh = _selected_ops.Tanh()
+        self.tanh = P.Tanh()
 
     def construct(self, x):
         return self.tanh(x)
@@ -402,7 +408,7 @@ class GELU(Cell):
         TypeError: If dtype of `input_data` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
@@ -414,8 +420,9 @@ class GELU(Cell):
     """
 
     def __init__(self):
+        """Initialize GELU."""
         super(GELU, self).__init__()
-        self.gelu = _selected_ops.Gelu()
+        self.gelu = P.GeLU()
 
     def construct(self, x):
         return self.gelu(x)
@@ -452,13 +459,14 @@ class FastGelu(Cell):
         >>> fast_gelu = nn.FastGelu()
         >>> output = fast_gelu(input_x)
         >>> print(output)
-        [[-1.5420423e-01  3.9955850e+00 -9.7664279e-06]
-         [ 1.9356586e+00 -1.0070159e-03  8.9999981e+00]]
+        [[-1.5418735e-01  3.9921875e+00 -9.7473649e-06]
+         [ 1.9375000e+00 -1.0052517e-03  8.9824219e+00]]
     """
 
     def __init__(self):
+        """Initialize FastGelu."""
         super(FastGelu, self).__init__()
-        self.fast_gelu = _selected_ops.FastGelu()
+        self.fast_gelu = P.FastGeLU()
 
     def construct(self, x):
         return self.fast_gelu(x)
@@ -502,6 +510,7 @@ class Sigmoid(Cell):
     """
 
     def __init__(self):
+        """Initialize Sigmoid."""
         super(Sigmoid, self).__init__()
         self.sigmoid = P.Sigmoid()
 
@@ -548,7 +557,7 @@ class PReLU(Cell):
         ValueError: If length of shape of `input_data` is equal to 1.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[[[0.1, 0.6], [0.9, 0.9]]]]), mindspore.float32)
@@ -561,6 +570,7 @@ class PReLU(Cell):
     """
     @cell_attr_register(attrs="")
     def __init__(self, channel=1, w=0.25):
+        """Initialize PReLU."""
         super(PReLU, self).__init__()
         validator.check_positive_int(channel, 'channel', self.cls_name)
         if isinstance(w, (np.float32, float)):
@@ -609,7 +619,7 @@ class HSwish(Cell):
         TypeError: If dtype of `input_data` is neither float16 nor float32.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float16)
@@ -620,6 +630,7 @@ class HSwish(Cell):
     """
 
     def __init__(self):
+        """Initialize HSwish."""
         super(HSwish, self).__init__()
         self.hswish = P.HSwish()
 
@@ -650,7 +661,7 @@ class HSigmoid(Cell):
         TypeError: If dtype of `input_data` is neither float16 nor float32.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float16)
@@ -661,6 +672,7 @@ class HSigmoid(Cell):
     """
 
     def __init__(self):
+        """Initialize HSigmoid."""
         super(HSigmoid, self).__init__()
         self.hsigmoid = P.HSigmoid()
 
@@ -702,6 +714,7 @@ class LogSigmoid(Cell):
     """
 
     def __init__(self):
+        """Initialize LogSigmoid."""
         super(LogSigmoid, self).__init__()
         self.mul = P.Mul()
         self.exp = P.Exp()
@@ -746,8 +759,13 @@ def get_activation(name):
     Returns:
         Function, the activation function.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> sigmoid = nn.get_activation('sigmoid')
+        >>> print(sigmoid)
+        Sigmoid<>
     """
     if name is None:
         return None

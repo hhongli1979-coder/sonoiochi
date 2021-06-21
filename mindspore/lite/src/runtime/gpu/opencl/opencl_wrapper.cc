@@ -25,7 +25,6 @@
 #include "src/common/log_adapter.h"
 
 namespace mindspore::lite::opencl {
-
 // default opencl library path
 static const std::vector<std::string> g_opencl_library_paths = {
 #if defined(__APPLE__) || defined(__MACOSX)
@@ -156,9 +155,6 @@ bool LoadLibraryFromPath(const std::string &library_path, void **handle_ptr) {
   LOAD_OPENCL_FUNCTION_PTR(clEnqueueSVMMap);
   LOAD_OPENCL_FUNCTION_PTR(clEnqueueSVMUnmap);
   LOAD_OPENCL_FUNCTION_PTR(clSetKernelArgSVMPointer);
-#ifdef PROGRAM_WITH_IL
-  LOAD_OPENCL_FUNCTION_PTR(clCreateProgramWithIL);
-#endif
 #endif
 
   return true;
@@ -192,6 +188,7 @@ CL_DEFINE_FUNC_PTR(clReleaseKernel);
 CL_DEFINE_FUNC_PTR(clCreateProgramWithSource);
 CL_DEFINE_FUNC_PTR(clCreateBuffer);
 CL_DEFINE_FUNC_PTR(clCreateImage2D);
+CL_DEFINE_FUNC_PTR(clImportMemoryARM);
 CL_DEFINE_FUNC_PTR(clCreateImage3D);
 CL_DEFINE_FUNC_PTR(clRetainKernel);
 CL_DEFINE_FUNC_PTR(clCreateKernel);

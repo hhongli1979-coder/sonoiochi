@@ -20,16 +20,14 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_ResizeGrad;
 
 namespace mindspore::kernel {
-
 float Scaling(size_t in_size, size_t out_size, bool align_corners) {
   return (align_corners && out_size > 1) ? (in_size - 1) / static_cast<float>(out_size - 1)
                                          : in_size / static_cast<float>(out_size);
@@ -71,14 +69,14 @@ int ResizeGradCPUKernel::Execute(int task_id) {
   auto channel = in_tensors_.at(0)->Channel();
 
   if (param->method == static_cast<int>(schema::ResizeMethod_NEAREST)) {
-    ResizeNearestNeighborGrad(in_addr, out_addr, batch_size, channel, param);
+    ResizeNearestNeighborGrad(in_addr, out_addr, batch_size, channel, in_tensors_.at(0)->format(), param);
   } else {
-    ResizeBiLinearGrad(in_addr, out_addr, batch_size, channel, param);
+    ResizeBiLinearGrad(in_addr, out_addr, batch_size, channel, in_tensors_.at(0)->format(), param);
   }
   return RET_OK;
 }
 
-int ResizeGradRun(void *cdata, int task_id) {
+int ResizeGradRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto resize_grad_kernel = reinterpret_cast<ResizeGradCPUKernel *>(cdata);
   auto error_code = resize_grad_kernel->Execute(task_id);
   if (error_code != RET_OK) {
@@ -92,7 +90,7 @@ int ResizeGradCPUKernel::Run() {
   auto out_addr = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
   size_t elem_number = out_tensors_.at(0)->ElementsNum();
   std::fill(out_addr, out_addr + elem_number, 0.f);
-  int error_code = ParallelLaunch(this->context_->thread_pool_, ResizeGradRun, this, 1);
+  int error_code = ParallelLaunch(this->context_, ResizeGradRun, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "ResizeGradCPUKernel function error error_code[" << error_code << "]";
     return RET_ERROR;

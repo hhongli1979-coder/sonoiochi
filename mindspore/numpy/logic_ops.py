@@ -16,15 +16,14 @@
 
 
 from ..ops import functional as F
-from ..ops.primitive import constexpr
 from ..common import dtype as mstype
 from ..common import Tensor
-from .._c_expression import typing
 
 from .math_ops import _apply_tensor_op, absolute
-from .array_creations import zeros, ones, empty
+from .array_creations import zeros, ones, empty, asarray
 from .utils import _check_input_tensor, _to_tensor, _isnan
-from .utils_const import _raise_type_error, _is_shape_empty, _infer_out_shape
+from .utils_const import _raise_type_error, _is_shape_empty, _infer_out_shape, _check_same_type, \
+    _check_axis_type, _canonicalize_axis, _can_broadcast, _isscalar
 
 
 def not_equal(x1, x2, dtype=None):
@@ -57,8 +56,8 @@ def not_equal(x1, x2, dtype=None):
         >>> a = np.asarray([1, 2])
         >>> b = np.asarray([[1, 3],[1, 4]])
         >>> print(np.not_equal(a, b))
-        >>> [[False  True]
-             [False  True]]
+        [[False  True]
+        [False  True]]
     """
     _check_input_tensor(x1, x2)
     return _apply_tensor_op(F.not_equal, x1, x2, dtype=dtype)
@@ -83,9 +82,6 @@ def less_equal(x1, x2, dtype=None):
        Tensor or scalar, element-wise comparison of `x1` and `x2`. Typically of type
        bool, unless `dtype` is passed. This is a scalar if both `x1` and `x2` are
        scalars.
-
-    Raises:
-        TypeError: if the input is not a tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -120,9 +116,6 @@ def less(x1, x2, dtype=None):
        bool, unless `dtype` is passed. This is a scalar if both `x1` and `x2` are
        scalars.
 
-    Raises:
-        TypeError: if the input is not a tensor.
-
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -154,9 +147,6 @@ def greater_equal(x1, x2, dtype=None):
        Tensor or scalar, element-wise comparison of `x1` and `x2`. Typically of type
        bool, unless `dtype` is passed. This is a scalar if both `x1` and `x2` are
        scalars.
-
-    Raises:
-        TypeError: if the input is not a tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -190,9 +180,6 @@ def greater(x1, x2, dtype=None):
        bool, unless `dtype` is passed. This is a scalar if both `x1` and `x2` are
        scalars.
 
-    Raises:
-        TypeError: if the input is not a tensor.
-
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -224,9 +211,6 @@ def equal(x1, x2, dtype=None):
        Tensor or scalar, element-wise comparison of `x1` and `x2`. Typically of type
        bool, unless `dtype` is passed. This is a scalar if both `x1` and `x2` are
        scalars.
-
-    Raises:
-        TypeError: if the input is not a tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -260,9 +244,6 @@ def isfinite(x, dtype=None):
        Tensor or scalar, true where `x` is not positive infinity, negative infinity,
        or NaN; false otherwise. This is a scalar if `x` is a scalar.
 
-    Raises:
-        TypeError: if the input is not a tensor.
-
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -271,9 +252,6 @@ def isfinite(x, dtype=None):
         >>> output = np.isfinite(np.array([np.inf, 1., np.nan]).astype('float32'))
         >>> print(output)
         [False  True False]
-        >>> output = np.isfinite(np.log(np.array(-1.).astype('float32')))
-        >>> print(output)
-        False
     """
     return _apply_tensor_op(F.isfinite, x, dtype=dtype)
 
@@ -295,9 +273,6 @@ def isnan(x, dtype=None):
     Returns:
        Tensor or scalar, true where `x` is NaN, false otherwise. This is a scalar if
        `x` is a scalar.
-
-    Raises:
-        TypeError: if the input is not a tensor.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -345,9 +320,6 @@ def isinf(x, dtype=None):
     Returns:
        Tensor or scalar, true where `x` is positive or negative infinity, false
        otherwise. This is a scalar if `x` is a scalar.
-
-    Raises:
-        TypeError: if the input is not a tensor.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -399,9 +371,9 @@ def isposinf(x):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> output = np.isposinf(np.array([-np.inf, 0., np.inf], np.float32))
+        >>> output = np.isposinf(np.array([-np.inf, 0., np.inf, np.nan], np.float32))
         >>> print(output)
-        [False False  True]
+        [False False  True False]
     """
     _check_input_tensor(x)
     return _is_sign_inf(x, F.tensor_gt)
@@ -430,18 +402,11 @@ def isneginf(x):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> output = np.isneginf(np.array([-np.inf, 0., np.inf], np.float32))
+        >>> output = np.isneginf(np.array([-np.inf, 0., np.inf, np.nan], np.float32))
         >>> print(output)
-        [ True False False]
+        [ True False False False]
     """
     return _is_sign_inf(x, F.tensor_lt)
-
-
-@constexpr
-def _isscalar(x):
-    """Returns True if x is a scalar type"""
-    return isinstance(x, (typing.Number, typing.Int, typing.UInt, typing.Float,
-                          typing.Bool, typing.String))
 
 
 def isscalar(element):
@@ -496,6 +461,7 @@ def isclose(a, b, rtol=1e-05, atol=1e-08, equal_nan=False):
         For finite values, isclose uses the following equation to test whether two
         floating point values are equivalent.
         :math:`absolute(a - b) <= (atol + rtol * absolute(b))`
+        On Ascend, input arrays containing inf or NaN are not supported.
 
     Args:
         a (Union[Tensor, list, tuple]): Input first tensor to compare.
@@ -512,7 +478,7 @@ def isclose(a, b, rtol=1e-05, atol=1e-08, equal_nan=False):
         TypeError: If inputs have types not specified above.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> a = np.array([0,1,2,float('inf'),float('inf'),float('nan')])
@@ -561,8 +527,9 @@ def in1d(ar1, ar2, invert=False):
         not rely on the uniqueness of the input arrays.
 
     Args:
-        ar1 (array_like): Input array with shape `(M,)`.
-        ar2 (array_like): The values against which to test each value of `ar1`.
+        ar1 (Union[int, float, bool, list, tuple, Tensor]): Input array with shape `(M,)`.
+        ar2 (Union[int, float, bool, list, tuple, Tensor]): The values against which
+            to test each value of `ar1`.
         invert (boolean, optional): If True, the values in the returned array are
             inverted (that is, False where an element of `ar1` is in `ar2` and True
             otherwise). Default is False.
@@ -605,9 +572,9 @@ def isin(element, test_elements, invert=False):
         not rely on the uniqueness of the input arrays.
 
     Args:
-        element (array_like): Input array.
-        test_elements (array_like): The values against which to test each value of
-            `element`.
+        element (Union[int, float, bool, list, tuple, Tensor]): Input array.
+        test_elements (Union[int, float, bool, list, tuple, Tensor]): The values against
+            which to test each value of `element`.
         invert (boolean, optional): If True, the values in the returned array are
             inverted, as if calculating `element` not in `test_elements`. Default is False.
 
@@ -630,6 +597,7 @@ def isin(element, test_elements, invert=False):
         [[ True False]
         [False  True]]
     """
+    element = _to_tensor(element)
     res = in1d(element, test_elements, invert=invert)
     return F.reshape(res, F.shape(element))
 
@@ -688,9 +656,6 @@ def logical_or(x1, x2, dtype=None):
        bool, unless ``dtype=object`` is passed. This is a scalar if both `x1` and `x2` are
        scalars.
 
-    Raises:
-        TypeError: if the input is not a tensor.
-
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -724,9 +689,6 @@ def logical_and(x1, x2, dtype=None):
         Tensor or scalar.
         Boolean result of the logical AND operation applied to the elements of `x1` and `x2`;
         the shape is determined by broadcasting. This is a scalar if both `x1` and `x2` are scalars.
-
-    Raises:
-        TypeError: if the input is not a tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -762,9 +724,6 @@ def logical_xor(x1, x2, dtype=None):
         Boolean result of the logical AND operation applied to the elements of `x1` and `x2`;
         the shape is determined by broadcasting. This is a scalar if both `x1` and `x2` are scalars.
 
-    Raises:
-        TypeError: if the input is not a tensor.
-
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -781,3 +740,170 @@ def logical_xor(x1, x2, dtype=None):
     y1 = F.logical_or(x1, x2)
     y2 = F.logical_or(F.logical_not(x1), F.logical_not(x2))
     return _apply_tensor_op(F.logical_and, y1, y2, dtype=dtype)
+
+
+def array_equal(a1, a2, equal_nan=False):
+    """
+    Returns `True` if input arrays have same shapes and all elements equal.
+
+    Note:
+        In mindpsore, a bool tensor is returned instead, since in Graph mode, the
+        value cannot be traced and computed at compile time.
+
+        Since on Ascend, :class:`nan` is treated differently, currently the argument
+        `equal_nan` is not supported on Ascend.
+
+    Args:
+        a1/a2 (Union[int, float, bool, list, tuple, Tensor]): Input arrays.
+        equal_nan (bool): Whether to compare NaN’s as equal.
+
+    Returns:
+        Scalar bool tensor, value is `True` if inputs are equal, `False` otherwise.
+
+    Raises:
+        TypeError: If inputs have types not specified above.
+
+    Supported Platforms:
+        ``GPU`` ``CPU`` ``Ascend``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> a = [0,1,2]
+        >>> b = [[0,1,2], [0,1,2]]
+        >>> print(np.array_equal(a,b))
+        False
+    """
+    a1 = asarray(a1)
+    a2 = asarray(a2)
+    if not isinstance(equal_nan, bool):
+        _raise_type_error("equal_nan must be bool.")
+    if a1.shape == a2.shape:
+        res = equal(a1, a2)
+        if equal_nan:
+            res = logical_or(res, logical_and(isnan(a1), isnan(a2)))
+        return res.all()
+    return _to_tensor(False)
+
+
+def array_equiv(a1, a2):
+    """
+    Returns `True` if input arrays are shape consistent and all elements equal.
+
+    Shape consistent means they are either the same shape, or one input array can
+    be broadcasted to create the same shape as the other one.
+
+    Note:
+        In mindpsore, a bool tensor is returned instead, since in Graph mode, the
+        value cannot be traced and computed at compile time.
+
+    Args:
+        a1/a2 (Union[int, float, bool, list, tuple, Tensor]): Input arrays.
+
+    Returns:
+        Scalar bool tensor, value is `True` if inputs are equivalent, `False` otherwise.
+
+    Raises:
+        TypeError: If inputs have types not specified above.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> a = [0,1,2]
+        >>> b = [[0,1,2], [0,1,2]]
+        >>> print(np.array_equiv(a,b))
+        True
+    """
+    a1 = asarray(a1)
+    a2 = asarray(a2)
+    if _can_broadcast(a1.shape, a2.shape):
+        return equal(a1, a2).all()
+    return _to_tensor(False)
+
+
+def signbit(x, dtype=None):
+    """
+    Returns element-wise True where signbit is set (less than zero).
+
+    Note:
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
+
+    Args:
+        x (Union[int, float, bool, list, tuple, Tensor]): The input value(s).
+        dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor.
+
+    Raises:
+        TypeError: If input is not array_like or `dtype` is not `None` or `bool`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.array([1, -2.3, 2.1]).astype('float32')
+        >>> output = np.signbit(x)
+        >>> print(output)
+        [False  True False]
+    """
+    if dtype is not None and not _check_same_type(dtype, mstype.bool_):
+        _raise_type_error("Casting was not allowed for signbit.")
+    x = _to_tensor(x)
+    res = F.less(x, 0)
+    if dtype is not None and not _check_same_type(F.dtype(res), dtype):
+        res = F.cast(res, dtype)
+    return res
+
+
+def sometrue(a, axis=None, keepdims=False):
+    """
+    Tests whether any array element along a given axis evaluates to True.
+
+    Returns single boolean unless axis is not None
+
+    Args:
+        a (Union[int, float, bool, list, tuple, Tensor]): Input tensor or object that can be converted to an array.
+        axis (Union[None, int, tuple(int)]): Axis or axes along which a logical OR reduction is
+            performed. Default: None.
+            If None, perform a logical OR over all the dimensions of the input array.
+            If negative, it counts from the last to the first axis.
+            If tuple of ints, a reduction is performed on multiple axes, instead of a single axis or
+            all the axes as before.
+        keepdims (bool): Default: False.
+            If True, the axes which are reduced are left in the result as dimensions with size one.
+            With this option, the result will broadcast correctly against the input array.
+            If the default value is passed, then keepdims will not be passed through to the any method of
+            sub-classes of ndarray, however any non-default value will be. If the sub-class’ method does not
+            implement keepdims any exceptions will be raised.
+
+    Returns:
+        Returns single boolean unless axis is not None
+
+    Raises:
+        TypeError: If input is not array_like or `axis` is not int or tuple of ints or
+            `keepdims` is not integer or `initial` is not scalar.
+        ValueError: If any axis is out of range or duplicate axes exist.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.array([1, -2.3, 2.1]).astype('float32')
+        >>> output = np.sometrue(x)
+        >>> print(output)
+        True
+    """
+    if not isinstance(keepdims, int):
+        _raise_type_error("integer argument expected, but got ", keepdims)
+    if axis is not None:
+        _check_axis_type(axis, True, True, False)
+        axis = _canonicalize_axis(axis, a.ndim)
+    a = _to_tensor(a)
+    keepdims = keepdims not in (0, False)
+    return F.not_equal(a, 0).any(axis, keepdims)

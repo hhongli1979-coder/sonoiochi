@@ -30,10 +30,19 @@ namespace mindspore::lite::micro {
 
 constexpr int kWeightPrecision = 9;
 
+bool CheckConstantTensor(const Tensor *const tensor);
+
 std::vector<std::string> AddDumpDataInfo(const std::vector<std::string> &blocks,
                                          const std::vector<std::unique_ptr<OperatorCoder>> &opcoders);
 
 void PrintTensorData(const lite::Tensor *tensor, std::ofstream &ofs);
+
+template <typename T>
+std::string ArrayToString(std::vector<T> array) {
+  std::string result;
+  std::for_each(array.begin(), array.end(), [&result](const T &t) { result += std::to_string(t) + ", "; });
+  return "{" + result + "}";
+}
 
 }  // namespace mindspore::lite::micro
 

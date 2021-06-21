@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,6 +26,7 @@ void StandardNormal(float *output, std::normal_distribution<float> distribution,
     output[i] = distribution(random_generator);
   }
 }
+
 void LaunchStandardNormal(int seed, int seed2, const std::vector<AddressPtr> &outputs) {
   unsigned int RNG_seed;
   std::random_device rd;
@@ -91,17 +92,12 @@ void RandomCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   seed2_ = LongToInt(GetValue<int64_t>(AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("seed2")));
 }
 
-bool RandomCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                             const std::vector<kernel::AddressPtr> & /*workspace*/,
+bool RandomCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                              const std::vector<kernel::AddressPtr> &outputs) {
-  switch (random_op_type_) {
-    case RANDOM_OP_NORMAL: {
-      LaunchStandardNormal(seed_, seed2_, outputs);
-      break;
-    }
-    default: {
-      MS_LOG(EXCEPTION) << "Random operation " << random_op_type_ << " is not supported.";
-    }
+  if (random_op_type_ == RANDOM_OP_NORMAL) {
+    LaunchStandardNormal(seed_, seed2_, outputs);
+  } else {
+    MS_LOG(EXCEPTION) << "Random operation " << random_op_type_ << " is not supported.";
   }
   return true;
 }

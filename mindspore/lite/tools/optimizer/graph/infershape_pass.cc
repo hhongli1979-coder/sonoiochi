@@ -19,7 +19,9 @@
 #include <algorithm>
 #include "include/errorcode.h"
 #include "tools/common/node_util.h"
+#include "tools/common/tensor_util.h"
 #include "src/common/common.h"
+#include "src/common/tensor_util.h"
 #include "src/ops/populate/populate_register.h"
 #include "src/ops/ops_utils.h"
 #include "src/runtime/infer_manager.h"
@@ -27,43 +29,48 @@
 namespace mindspore::opt {
 namespace {
 constexpr size_t INITIAL_SIZE = 1024;
-ParamValueLitePtr NewParamValueLitePtr(lite::Tensor *tensor) {
-  auto para_value_lite = std::make_shared<ParamValueLite>();
-  if (para_value_lite == nullptr) {
-    MS_LOG(ERROR) << "new ParamValueLite failed";
-    return nullptr;
-  }
-  para_value_lite->set_tensor_shape(tensor->shape());
-  para_value_lite->set_tensor_type(tensor->data_type());
-  para_value_lite->set_format(tensor->format());
-  return para_value_lite;
-}
-
 bool IsSpecialType(const CNodePtr &cnode) {
   if (CheckPrimitiveType(cnode, prim::kPrimTupleGetItem) || CheckPrimitiveType(cnode, prim::kPrimDepend) ||
-      CheckPrimitiveType(cnode, prim::kPrimControlDepend) || CheckPrimitiveType(cnode, kPrimMakeTuple) ||
-      CheckPrimitiveType(cnode, kPrimReturn)) {
+      CheckPrimitiveType(cnode, prim::kPrimMakeTuple) || CheckPrimitiveType(cnode, prim::kPrimReturn) ||
+      CheckPrimitiveType(cnode, std::make_shared<Primitive>("While")) ||
+      CheckPrimitiveType(cnode, std::make_shared<Primitive>("If"))) {
     return true;
   }
   return false;
 }
+
+STATUS GetTensorInfoFromAbstract(tensor::TensorPtr *tensor_info, const CNodePtr &cnode, size_t index) {
+  AbstractBasePtr abstract = GetCNodeInputAbstract(cnode, index);
+  if (abstract == nullptr) {
+    MS_LOG(WARNING) << "Abstract of CNode: " << cnode->fullname_with_scope() << " is nullptr, infershape is delayed.";
+    return RET_ERROR;
+  }
+  if (!utils::isa<abstract::AbstractTensorPtr>(abstract)) {
+    MS_LOG(DEBUG) << "Abstract of parameter should be abstract tensor";
+    return RET_ERROR;
+  }
+  auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract);
+  if (!utils::isa<tensor::TensorPtr>(abstract_tensor->GetValueTrack())) {  // input node not complete infershape
+    MS_LOG(DEBUG) << "Value of abstract is not tensor::Tensor, indicate that infershape has failed";
+    return RET_ERROR;
+  }
+  *tensor_info = utils::cast<tensor::TensorPtr>(abstract_tensor->GetValueTrack());
+  if (*tensor_info == nullptr) {
+    MS_LOG(ERROR) << "tensor::Tensor of abstract is nullptr";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
 }  // namespace
 
-abstract::AbstractTensorPtr InferShapePass::ConvertLiteTensorToAbstractTensor(lite::Tensor *tensor) {
-  MS_ASSERT(nullptr != tensor);
-  std::vector<int> shape(tensor->shape());
+abstract::AbstractBasePtr InferShapePass::ConvertLiteTensorToAbstract(lite::Tensor *tensor) {
+  MS_ASSERT(tensor != nullptr);
+  auto shape = tensor->shape();
   auto type_id = static_cast<TypeId>(tensor->data_type());
-  auto type_ptr = TypeIdToType(type_id);
   std::vector<int64_t> shape_vector(shape.begin(), shape.end());
-  auto new_abstract = std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector);
-  if (new_abstract == nullptr) {
-    MS_LOG(ERROR) << "new AbstractTensor failed";
-    return nullptr;
-  }
-
-  auto para_value_lite = NewParamValueLitePtr(tensor);
-  if (para_value_lite == nullptr) {
-    MS_LOG(ERROR) << "new ParamValueLite failed";
+  auto tensor_info = lite::CreateTensorInfo(nullptr, 0, shape_vector, type_id);
+  if (tensor_info == nullptr) {
+    MS_LOG(DEBUG) << "Create tensor info failed";
     return nullptr;
   }
 
@@ -73,18 +80,25 @@ abstract::AbstractTensorPtr InferShapePass::ConvertLiteTensorToAbstractTensor(li
       MS_LOG(ERROR) << "cast tensor_list failed";
       return nullptr;
     }
-    auto tensor_info = new int[tensor_list->element_shape().size() + 2];
-    tensor_info[0] = tensor_list->tensors_data_type();
-    tensor_info[1] = tensor_list->element_shape().size();
+    auto tensor_data = new int[tensor_list->element_shape().size() + 2];
+    tensor_data[0] = tensor_list->tensors_data_type();
+    tensor_data[1] = tensor_list->element_shape().size();
     for (size_t i = 0; i < tensor_list->element_shape().size(); ++i) {
-      tensor_info[i + 2] = tensor_list->element_shape()[i];
+      tensor_data[i + 2] = tensor_list->element_shape()[i];
     }
-    para_value_lite->set_tensor_addr(tensor_info);
-    para_value_lite->set_tensor_size(tensor_list->element_shape().size() + 2);
+    auto status = lite::SetTensorData(tensor_info, tensor_data, tensor_list->element_shape().size() + 2);
+    delete[] tensor_data;
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "set tensor data failed";
+      return nullptr;
+    }
   }
-
-  new_abstract->set_value(para_value_lite);
-  return new_abstract;
+  auto abstract = tensor_info->ToAbstract();
+  if (abstract == nullptr) {
+    MS_LOG(DEBUG) << "Create tensor abstarct failed";
+    return nullptr;
+  }
+  return abstract;
 }
 
 STATUS InferShapePass::SetParameterAbstract(const ParameterPtr &parameter) {
@@ -100,9 +114,9 @@ STATUS InferShapePass::SetParameterAbstract(const ParameterPtr &parameter) {
   }
   auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(old_abstract);
 
-  auto typePtr = abstract_tensor->element()->GetTypeTrack();
-  if (typePtr == nullptr) {
-    MS_LOG(ERROR) << "typePtr is nullptr";
+  auto type_ptr = abstract_tensor->element()->GetTypeTrack();
+  if (type_ptr == nullptr) {
+    MS_LOG(ERROR) << "type_ptr is nullptr";
     return RET_ERROR;
   }
 
@@ -114,31 +128,21 @@ STATUS InferShapePass::SetParameterAbstract(const ParameterPtr &parameter) {
   std::vector<int32_t> shape;
   (void)std::transform(shape_vector.begin(), shape_vector.end(), std::back_inserter(shape),
                        [](const int64_t &value) { return static_cast<int32_t>(value); });
-
-  auto new_abstract = std::make_shared<abstract::AbstractTensor>(typePtr, shape_vector);
-  auto new_value = std::make_shared<ParamValueLite>();
-  new_value->set_tensor_shape(shape);  // scalar's shape is {}
-  new_value->set_tensor_type(typePtr->type_id());
-  new_value->set_format(schema::Format_NHWC);  // default format is NHWC
+  auto new_tensor_info = std::make_shared<tensor::Tensor>(type_ptr->type_id(), shape_vector);
   if (parameter->has_default()) {
-    auto param_value = std::dynamic_pointer_cast<ParamValueLite>(parameter->default_param());
-    new_value->set_format(param_value->format());
-    new_value->set_tensor_size(param_value->tensor_size());
-
-    char *tensor_data = new (std::nothrow) char[new_value->tensor_size()];
-    if (tensor_data == nullptr) {
-      MS_LOG(ERROR) << "new char[] failed";
+    auto old_tensor_info = std::dynamic_pointer_cast<tensor::Tensor>(parameter->default_param());
+    new_tensor_info = lite::CreateTensorInfo(old_tensor_info->data_c(), old_tensor_info->Size(),
+                                             old_tensor_info->shape(), old_tensor_info->data_type());
+    if (new_tensor_info == nullptr) {
+      MS_LOG(ERROR) << "create tensor info failed.";
       return RET_ERROR;
     }
-    auto ret = memcpy_s(tensor_data, new_value->tensor_size(), param_value->tensor_addr(), param_value->tensor_size());
-    if (new_value->tensor_size() != 0 && ret != EOK) {
-      MS_LOG(ERROR) << "memcpy error: " << ret;
-      delete[] tensor_data;
-      return RET_ERROR;
-    }
-    new_value->SetTensorData(tensor_data, new_value->tensor_size());
   }
-  new_abstract->set_value(new_value);
+  auto new_abstract = new_tensor_info->ToAbstract();
+  if (new_abstract == nullptr) {
+    MS_LOG(ERROR) << "Create tensor abstarct failed";
+    return RET_ERROR;
+  }
   parameter->set_abstract(new_abstract);
   return RET_OK;
 }
@@ -154,6 +158,12 @@ void InferShapePass::FreeTensors(std::vector<lite::Tensor *> *tensors) {
 STATUS InferShapePass::GetCNodeInputTensors(const CNodePtr &cnode, std::vector<lite::Tensor *> *input_tensors) {
   MS_ASSERT(cnode != nullptr);
   MS_ASSERT(input_tensors != nullptr);
+  auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
+  if (primitive == nullptr) {
+    MS_LOG(ERROR) << "primitive is nullptr: " << cnode->fullname_with_scope();
+    return RET_ERROR;
+  }
+  const int WEIGHT_INDEX = 2;
   auto inputs = cnode->inputs();
   for (size_t i = 1; i < inputs.size(); ++i) {
     auto input = inputs[i];
@@ -167,28 +177,14 @@ STATUS InferShapePass::GetCNodeInputTensors(const CNodePtr &cnode, std::vector<l
       continue;
     }
 
-    AbstractBasePtr abstract = GetCNodeInputAbstract(cnode, i);
-    if (abstract == nullptr) {
-      MS_LOG(ERROR) << "Abstract of CNode: " << cnode->fullname_with_scope() << " is nullptr";
+    tensor::TensorPtr tensor_info;
+    auto status = GetTensorInfoFromAbstract(&tensor_info, cnode, i);
+    if (status != RET_OK) {
+      MS_LOG(DEBUG) << "get tensor info failed.";
       return RET_ERROR;
     }
-    if (!utils::isa<abstract::AbstractTensorPtr>(abstract)) {
-      MS_LOG(DEBUG) << "Abstract of parameter should be abstract tensor";
-      return RET_ERROR;
-    }
-    auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract);
-    if (!utils::isa<ParamValueLitePtr>(abstract_tensor->GetValueTrack())) {  // input node not complete infershape
-      MS_LOG(DEBUG) << "Value of abstract is not ParamValueLite, indicate that infershape has failed";
-      return RET_ERROR;
-    }
-    auto param_value_lite = utils::cast<ParamValueLitePtr>(abstract_tensor->GetValueTrack());
-    if (param_value_lite == nullptr) {
-      MS_LOG(ERROR) << "ParamValueLite of abstract is nullptr";
-      return RET_ERROR;
-    }
-
     std::unique_ptr<lite::Tensor> tensor = nullptr;
-    if (param_value_lite->tensor_type() != kObjectTypeTensorType) {
+    if (tensor_info->data_type() != kObjectTypeTensorType) {
       tensor = std::make_unique<lite::Tensor>();
     } else {
       tensor = std::make_unique<lite::TensorList>();
@@ -197,29 +193,38 @@ STATUS InferShapePass::GetCNodeInputTensors(const CNodePtr &cnode, std::vector<l
       MS_LOG(ERROR) << "new input tensor failed";
       return RET_ERROR;
     }
-    if (param_value_lite->tensor_type() != kObjectTypeTensorType) {
-      tensor->set_shape(param_value_lite->tensor_shape());
-      tensor->set_data_type(param_value_lite->tensor_type());
-      tensor->set_format(schema::Format(param_value_lite->format()));
+
+    std::vector<int> shape;
+    std::transform(tensor_info->shape().begin(), tensor_info->shape().end(), std::back_inserter(shape),
+                   [](const int64_t &value) { return static_cast<int32_t>(value); });
+    if (tensor_info->data_type() != kObjectTypeTensorType) {
+      tensor->set_shape(shape);
+      tensor->set_data_type(tensor_info->data_type());
+      if (primitive->GetAttr(ops::kFormat) != nullptr && i == WEIGHT_INDEX) {
+        tensor->set_format(static_cast<mindspore::Format>(GetValue<int64_t>(primitive->GetAttr(ops::kFormat))));
+      } else {
+        tensor->set_format(mindspore::NHWC);
+      }
     }
 
     if (utils::isa<ParameterPtr>(input)) {
       auto parameter = input->cast<ParameterPtr>();
       if (parameter->has_default()) {
-        auto param_value = std::dynamic_pointer_cast<ParamValueLite>(parameter->default_param());
-        if (param_value_lite->tensor_type() != kObjectTypeTensorType) {
+        auto default_tensor_info = std::dynamic_pointer_cast<tensor::Tensor>(parameter->default_param());
+        if (tensor_info->data_type() != kObjectTypeTensorType) {
           auto ret = tensor->MallocData();
           if (ret != 0) {
             MS_LOG(ERROR) << "Malloc tensor data failed";
             return RET_ERROR;
           }
-          ret = memcpy_s(tensor->MutableData(), tensor->Size(), param_value->tensor_addr(), param_value->tensor_size());
+          ret =
+            memcpy_s(tensor->MutableData(), tensor->Size(), default_tensor_info->data_c(), default_tensor_info->Size());
           if (tensor->Size() != 0 && ret != EOK) {
             MS_LOG(ERROR) << "memcpy error: " << ret;
             return RET_ERROR;
           }
         } else {
-          int *data = reinterpret_cast<int *>(param_value->tensor_addr());
+          int *data = reinterpret_cast<int *>(default_tensor_info->data_c());
           auto tensor_list = reinterpret_cast<lite::TensorList *>(tensor.get());
           if (tensor_list->Decode(data) != RET_OK) {
             return RET_ERROR;
@@ -236,7 +241,7 @@ STATUS InferShapePass::GetCNodeOutputTensors(const CNodePtr &cnode, std::vector<
   MS_ASSERT(output_tensors != nullptr);
   auto abstract = cnode->abstract();
   if (abstract == nullptr) {
-    MS_LOG(ERROR) << "node " << cnode->fullname_with_scope() << " abstract is nullptr";
+    MS_LOG(WARNING) << "node " << cnode->fullname_with_scope() << " abstract is nullptr, infershape is delayed.";
     return RET_ERROR;
   }
   std::vector<TypeId> types;
@@ -280,13 +285,13 @@ STATUS InferShapePass::GetCNodeOutputTensors(const CNodePtr &cnode, std::vector<
 STATUS InferShapePass::SetCNodeAbstract(const std::vector<lite::Tensor *> &output_tensors,
                                         const std::shared_ptr<CNode> &cnode) {
   MS_ASSERT(cnode != nullptr);
-  if (output_tensors.size() == 0) {
+  if (output_tensors.empty()) {
     MS_LOG(ERROR) << "empty output_tensors";
     return RET_ERROR;
   }
   if (output_tensors.size() == 1) {
     auto tensor = output_tensors.front();
-    auto new_abstract = ConvertLiteTensorToAbstractTensor(tensor);
+    auto new_abstract = ConvertLiteTensorToAbstract(tensor);
     if (new_abstract == nullptr) {
       return RET_ERROR;
     }
@@ -295,7 +300,7 @@ STATUS InferShapePass::SetCNodeAbstract(const std::vector<lite::Tensor *> &outpu
     AbstractBasePtrList abstract_list;
     for (size_t i = 0; i < output_tensors.size(); i++) {
       auto tensor = output_tensors.front();
-      auto new_abstract = ConvertLiteTensorToAbstractTensor(tensor);
+      auto new_abstract = ConvertLiteTensorToAbstract(tensor);
       if (new_abstract == nullptr) {
         return RET_ERROR;
       }
@@ -395,7 +400,7 @@ bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
     }
 
     flatbuffers::FlatBufferBuilder fbb(INITIAL_SIZE);
-    auto prim = lite::ConvertToPrimitive(prim_t, &fbb);
+    auto prim = lite::ConvertToPrimitive(prim_t.get(), &fbb);
     if (prim == nullptr) {
       MS_LOG(ERROR) << "get primitive failed.";
       FreeTensors(&input_tensors);
@@ -403,25 +408,30 @@ bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
       fbb.Clear();
       return false;
     }
-    auto parameter_gen =
-      lite::PopulateRegistry::GetInstance()->GetParameterCreator(prim->value_type(), lite::SCHEMA_CUR);
-    if (parameter_gen == nullptr) {
-      MS_LOG(ERROR) << "PopulateParameter return nullptr, type: " << schema::EnumNamePrimitiveType(prim->value_type());
-      FreeTensors(&input_tensors);
-      FreeTensors(&output_tensors);
-      fbb.Clear();
-      return false;
+    status = KernelInferShape(input_tensors, output_tensors, prim, {});
+    if (status == lite::RET_NOT_SUPPORT) {
+      auto parameter_gen =
+        lite::PopulateRegistry::GetInstance()->GetParameterCreator(prim->value_type(), lite::SCHEMA_CUR);
+      if (parameter_gen == nullptr) {
+        MS_LOG(ERROR) << "PopulateParameter return nullptr, type: "
+                      << schema::EnumNamePrimitiveType(prim->value_type());
+        FreeTensors(&input_tensors);
+        FreeTensors(&output_tensors);
+        fbb.Clear();
+        return false;
+      }
+      auto parameter = parameter_gen(prim);
+      if (parameter == nullptr) {
+        MS_LOG(ERROR) << "parameter is nullptr.";
+        FreeTensors(&input_tensors);
+        FreeTensors(&output_tensors);
+        fbb.Clear();
+        return false;
+      }
+      status = KernelInferShape(input_tensors, output_tensors, parameter);
+      free(parameter);
     }
-    auto parameter = parameter_gen(prim);
-    if (parameter == nullptr) {
-      MS_LOG(ERROR) << "parameter is nullptr.";
-      FreeTensors(&input_tensors);
-      FreeTensors(&output_tensors);
-      fbb.Clear();
-      return false;
-    }
-    parameter->infer_flag_ = true;
-    status = KernelInferShape(input_tensors, &output_tensors, parameter);
+
     if (status == RET_OK) {
       status = SetCNodeAbstract(output_tensors, cnode);
       if (status != RET_OK) {
@@ -430,7 +440,6 @@ bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
     }
     FreeTensors(&input_tensors);
     FreeTensors(&output_tensors);
-    free(parameter);
     fbb.Clear();
   }
   return true;

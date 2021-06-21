@@ -15,24 +15,30 @@
  */
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/tensorlist_parameter.h"
+using mindspore::schema::PrimitiveType_TensorListReserve;
 
 namespace mindspore {
 namespace lite {
 OpParameter *PopulateTensorListReserveParameter(const void *prim) {
-  TensorListParameter *reserve_param = reinterpret_cast<TensorListParameter *>(malloc(sizeof(TensorListParameter)));
-  if (reserve_param == nullptr) {
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
+  auto value = primitive->value_as_TensorListReserve();
+  if (value == nullptr) {
+    MS_LOG(ERROR) << "value is nullptr";
+    return nullptr;
+  }
+
+  auto *param = reinterpret_cast<TensorListParameter *>(malloc(sizeof(TensorListParameter)));
+  if (param == nullptr) {
     MS_LOG(ERROR) << "malloc TensorListParameter failed.";
     return nullptr;
   }
-  memset(reserve_param, 0, sizeof(TensorListParameter));
-  auto primitive = static_cast<const schema::Primitive *>(prim);
-  auto value = primitive->value_as_TensorListReserve();
-  reserve_param->op_parameter_.type_ = primitive->value_type();
-  reserve_param->element_dtype_ = value->element_dtype();
-  return reinterpret_cast<OpParameter *>(reserve_param);
-}
-Registry TensorListReserveParameterRegistry(schema::PrimitiveType_TensorListReserve, PopulateTensorListReserveParameter,
-                                            SCHEMA_CUR);
+  memset(param, 0, sizeof(TensorListParameter));
 
+  param->op_parameter_.type_ = primitive->value_type();
+  param->element_dtype_ = value->element_dtype();
+  return reinterpret_cast<OpParameter *>(param);
+}
+REG_POPULATE(PrimitiveType_TensorListReserve, PopulateTensorListReserveParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

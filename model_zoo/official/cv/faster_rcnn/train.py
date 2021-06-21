@@ -53,6 +53,8 @@ args_opt = parser.parse_args()
 context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.device_target, device_id=args_opt.device_id)
 
 if __name__ == '__main__':
+    if args_opt.device_target == "GPU":
+        context.set_context(enable_graph_kernel=True)
     if args_opt.run_distribute:
         if args_opt.device_target == "Ascend":
             rank = args_opt.rank_id
@@ -113,7 +115,9 @@ if __name__ == '__main__':
 
     # When create MindDataset, using the fitst mindrecord file, such as FasterRcnn.mindrecord0.
     dataset = create_fasterrcnn_dataset(mindrecord_file, batch_size=config.batch_size,
-                                        device_num=device_num, rank_id=rank)
+                                        device_num=device_num, rank_id=rank,
+                                        num_parallel_workers=config.num_parallel_workers,
+                                        python_multiprocessing=config.python_multiprocessing)
 
     dataset_size = dataset.get_dataset_size()
     print("Create dataset done!")
@@ -152,6 +156,10 @@ if __name__ == '__main__':
             param_dict[key] = Parameter(tensor, key)
         load_param_into_net(net, param_dict)
 
+    device_type = "Ascend" if context.get_context("device_target") == "Ascend" else "Others"
+    if device_type == "Ascend":
+        net.to_float(mstype.float16)
+
     loss = LossNet()
     lr = Tensor(dynamic_lr(config, dataset_size), mstype.float32)
 
@@ -159,10 +167,10 @@ if __name__ == '__main__':
               weight_decay=config.weight_decay, loss_scale=config.loss_scale)
     net_with_loss = WithLossCell(net, loss)
     if args_opt.run_distribute:
-        net = TrainOneStepCell(net_with_loss, net, opt, sens=config.loss_scale, reduce_flag=True,
+        net = TrainOneStepCell(net_with_loss, opt, sens=config.loss_scale, reduce_flag=True,
                                mean=True, degree=device_num)
     else:
-        net = TrainOneStepCell(net_with_loss, net, opt, sens=config.loss_scale)
+        net = TrainOneStepCell(net_with_loss, opt, sens=config.loss_scale)
 
     time_cb = TimeMonitor(data_size=dataset_size)
     loss_cb = LossCallBack(rank_id=rank)

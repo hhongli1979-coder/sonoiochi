@@ -50,6 +50,10 @@ def normal(shape, mean, stddev, seed=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> import mindspore.ops.composite as C
+        >>> from mindspore.common import dtype as mstype
         >>> shape = (3, 1, 2)
         >>> mean = Tensor(np.array([[3, 4], [5, 6]]), mstype.float32)
         >>> stddev = Tensor(1.0, mstype.float32)
@@ -91,7 +95,7 @@ def laplace(shape, mean, lambda_param, seed=None):
         The dtype is float32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend``
 
     Examples:
         >>> from mindspore import Tensor
@@ -141,10 +145,20 @@ def uniform(shape, minval, maxval, seed=None, dtype=mstype.float32):
         of `minval` and `maxval`.
         The dtype is designated as the input `dtype`.
 
+    Raises:
+        TypeError: If `shape` is not tuple.
+        TypeError: If 'minval' or 'maxval' is neither int32 nor float32
+            and dtype of 'minval' is not the same as 'maxval'
+        TypeError: If `seed` is not an int.
+        TypeError: If 'dtype' is neither int32 nor float32.
+
     Supported Platforms:
         ``Ascend`` ``GPU``
 
     Examples:
+        >>> import mindspore.ops.composite as C
+        >>> from mindspore.common import dtype as mstype
+        >>> from mindspore import Tensor
         >>> # For discrete uniform distribution, only one number is allowed for both minval and maxval:
         >>> shape = (4, 2)
         >>> minval = Tensor(1, mstype.int32)
@@ -192,10 +206,19 @@ def gamma(shape, alpha, beta, seed=None):
         of `alpha` and `beta`.
         The dtype is float32.
 
+    Raises:
+        TypeError: If `shape` is not a tuple.
+        TypeError: If neither `alpha` nor `beta` is a Tensor.
+        TypeError: If `seed` is not an int.
+        TypeError: If dtype of `alpha` and `beta` is not float32.
+
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend``
 
     Examples:
+        >>> from mindspore import Tensor
+        >>> import mindspore.ops.composite as C
+        >>> from mindspore.common import dtype as mstype
         >>> shape = (3, 1, 2)
         >>> alpha = Tensor(np.array([[3, 4], [5, 6]]), mstype.float32)
         >>> beta = Tensor(np.array([1.0]), mstype.float32)
@@ -228,10 +251,19 @@ def poisson(shape, mean, seed=None):
         Tensor. The shape should be equal to the broadcasted shape between the input "shape" and shapes of `mean`.
         The dtype is float32.
 
+    Raises:
+        TypeError: If `shape` is not a tuple.
+        TypeError: If `mean` is not a Tensor whose dtype is not float32.
+        TypeError: If `seed` is not an int.
+
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> import mindspore.ops.composite as C
+        >>> from mindspore.common import dtype as mstype
         >>> shape = (4, 1)
         >>> mean = Tensor(np.array([5.0, 10.0]), mstype.float32)
         >>> output = C.poisson(shape, mean, seed=5)
@@ -266,10 +298,18 @@ def multinomial(inputs, num_sample, replacement=True, seed=None):
         Tensor, has the same rows with input. The number of sampled indices of each row is `num_samples`.
         The dtype is float32.
 
+    Raises:
+        TypeError: If `inputs` is not a Tensor whose dtype is not float32.
+        TypeError: If `num_sample` is not an int.
+        TypeError: If `seed` is neither an int nor a optional.
+
     Supported Platforms:
         ``GPU``
 
     Examples:
+        >>> from mindspore import Tensor
+        >>> import mindspore.ops.composite as C
+        >>> from mindspore.common import dtype as mstype
         >>> input = Tensor([0, 9, 4, 0], mstype.float32)
         >>> output = C.multinomial(input, 2, True)
         >>> print(output)

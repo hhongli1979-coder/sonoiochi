@@ -14,9 +14,8 @@
 # ============================================================================
 """hub config."""
 from src.ssd_ghostnet import SSD300, ssd_ghostnet
-from src.config_ghostnet_13x import config
 
 def create_network(name, *args, **kwargs):
     if name == 'ghostnet_ssd':
-        return SSD300(ssd_ghostnet(), config, **kwargs)
+        return SSD300(ssd_ghostnet(), **kwargs)
     raise NotImplementedError(f"{name} is not implemented in the repo")

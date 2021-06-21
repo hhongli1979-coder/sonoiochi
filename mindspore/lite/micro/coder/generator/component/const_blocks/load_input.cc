@@ -17,8 +17,7 @@
 #include "coder/generator/component/const_blocks/load_input.h"
 
 namespace mindspore::lite::micro {
-
-const char *load_input_h = R"RAW(
+const char load_input_h[] = R"RAW(
 /**
  * Copyright 2021 Huawei Technologies Co., Ltd
  *
@@ -37,17 +36,26 @@ const char *load_input_h = R"RAW(
 
 #ifndef MICRO_EXAMPLE_LOAD_INPUT_LOAD_INPUT_H_
 #define MICRO_EXAMPLE_LOAD_INPUT_LOAD_INPUT_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 void *ReadInputData(const char *real_input_path, int *size);
 
 void SaveOutputData(char *final_name, unsigned char *output_data, unsigned int out_size);
 
 int ReadInputsFile(char *path, void **buffers, const int *inputs_size, int inputs_num);
 
+#ifdef __cplusplus
+}
+#endif
+
 #endif  // MICRO_EXAMPLE_LOAD_INPUT_LOAD_INPUT_H_
 
 )RAW";
 
-const char *load_input_c = R"RAW(
+const char load_input_c[] = R"RAW(
 /**
  * Copyright 2021 Huawei Technologies Co., Ltd
  *
@@ -75,7 +83,7 @@ void *ReadInputData(const char *real_input_path, int *size) {
   }
   if (strstr(real_input_path, ".bin") || strstr(real_input_path, ".net")) {
     FILE *file;
-    file = fopen(real_input_path, "rb+");
+    file = fopen(real_input_path, "rb");
     if (!file) {
       printf("Can't find %s\n", real_input_path);
       return NULL;
@@ -143,5 +151,4 @@ int ReadInputsFile(char *path, void **buffers, const int *inputs_size, int input
 }
 
 )RAW";
-
 }  // namespace mindspore::lite::micro

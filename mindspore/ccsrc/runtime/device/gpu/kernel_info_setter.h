@@ -25,7 +25,6 @@
 #include "ir/anf.h"
 #include "ir/dtype.h"
 #include "utils/utils.h"
-#include "frontend/operator/ops.h"
 #include "backend/kernel_compiler/kernel.h"
 #include "backend/session/kernel_graph.h"
 
@@ -33,6 +32,7 @@ namespace mindspore {
 namespace device {
 namespace gpu {
 const size_t kAllPositions = SIZE_MAX;
+const size_t kFormatTransformDimension = 4;
 
 // Map<opName, (inputFormatPosition, outputFormatPosition)>, used for getting the inserted position of format transform.
 // If the inserted position is kAllPositions, then insert all the positions, because the input or output numbers of
@@ -46,12 +46,12 @@ static std::map<std::string, std::pair<std::vector<size_t>, std::vector<size_t>>
   {prim::kPrimMaxPoolGrad->name(), {{0, 1, 2}, {0}}},
   {kAvgPoolOpName, {{0}, {0}}},
   {kAvgPoolGradOpName, {{0, 1, 2}, {0}}},
-  {kFusedBatchNormEx, {{0}, {0}}},
-  {kFusedBatchNormExWithActivation, {{0}, {0}}},
-  {kFusedBatchNormExWithAddAndActivation, {{0, 5}, {0}}},
-  {kFusedBatchNormGradEx, {{0, 1}, {0}}},
-  {kFusedBatchNormGradExWithActivation, {{0, 1, 7}, {0}}},
-  {kFusedBatchNormGradExWithAddAndActivation, {{0, 1, 7}, {0, 3}}},
+  {kBatchNorm, {{0}, {0}}},
+  {kBatchNormWithActivation, {{0}, {0}}},
+  {kBatchNormWithAddAndActivation, {{0, 5}, {0}}},
+  {kBatchNormGradOpName, {{0, 1}, {0}}},
+  {kBatchNormGradWithActivation, {{0, 1, 7}, {0}}},
+  {kBatchNormGradWithAddAndActivation, {{0, 1, 7}, {0, 3}}},
   {kBiasAddOpName, {{0}, {0}}},
   {prim::kPrimBiasAddGrad->name(), {{0}, {}}},
   // Format insensitive.
@@ -60,9 +60,11 @@ static std::map<std::string, std::pair<std::vector<size_t>, std::vector<size_t>>
   {prim::kPrimRelu6->name(), {{0}, {0}}},
   {prim::kPrimRelu6Grad->name(), {{0, 1}, {0}}},
   {kSliceOpName, {{0}, {0}}},
+  {kSliceGradOpName, {{0, 1}, {0}}},
   {kTensorAddOpName, {{0, 1}, {0}}},
   {prim::kPrimConcat->name(), {{kAllPositions}, {0}}},
   {prim::kPrimAddN->name(), {{kAllPositions}, {0}}},
+  {prim::kPrimSplit->name(), {{0}, {kAllPositions}}},
 };
 
 void SetKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type = KernelType::UNKNOWN_KERNEL_TYPE);

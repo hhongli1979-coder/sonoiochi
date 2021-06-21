@@ -18,16 +18,16 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_REDUCE_BASE_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 
 #include "nnacl/reduce_parameter.h"
 
 namespace mindspore::kernel {
-class ReduceBaseCPUKernel : public LiteKernel {
+class ReduceBaseCPUKernel : public InnerKernel {
  public:
   ReduceBaseCPUKernel(OpParameter *param, const std::vector<lite::Tensor *> &inputs,
                       const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : LiteKernel(param, inputs, outputs, ctx) {}
+      : InnerKernel(param, inputs, outputs, ctx) {}
   virtual ~ReduceBaseCPUKernel() = default;
 
   int Init() override;
@@ -38,10 +38,10 @@ class ReduceBaseCPUKernel : public LiteKernel {
   int CheckParameters();
 
  protected:
-  int axes_[MAX_SHAPE_SIZE];
-  int num_axes_;
-  int mode_;
-  bool reduce_to_end_;
+  int axes_[MAX_SHAPE_SIZE] = {0};
+  int num_axes_{0};
+  int mode_{0};
+  bool reduce_to_end_{false};
 
  protected:
   void CalculateTmpBufferSize();
@@ -50,9 +50,9 @@ class ReduceBaseCPUKernel : public LiteKernel {
   std::vector<int> outer_sizes_;
   std::vector<int> inner_sizes_;
   std::vector<int> axis_sizes_;
-  int outer_size_;
-  int inner_size_;
-  int axis_size_;
+  int outer_size_{0};
+  int inner_size_{0};
+  int axis_size_{0};
 };
 }  // namespace mindspore::kernel
 

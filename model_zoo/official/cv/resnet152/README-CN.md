@@ -35,7 +35,7 @@ ResNet152的总体网络架构如下：[链接](https://arxiv.org/pdf/1512.03385
 # 环境要求
 
 - 硬件
-    - 准备Ascend处理器搭建硬件环境。如需试用昇腾处理器，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei.com，审核通过即可获得资源。
+    - 准备Ascend处理器搭建硬件环境。
 - 框架
     - [MindSpore](https://www.mindspore.cn/install/en)
 - 如需查看详情，请参见如下资源：
@@ -168,6 +168,39 @@ sh  run_eval.sh  /data/dataset/ImageNet/imagenet_original  Resnet152-140_5004.ck
 result: {'top_5_accuracy': 0.9438420294494239, 'top_1_accuracy': 0.78817221518} ckpt= resnet152-140_5004.ckpt
 ```
 
+# 推理过程
+
+## [导出MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+参数ckpt_file为必填项，
+`EXPORT_FORMAT` 必须在 ["AIR", "MINDIR"]中选择。
+
+## 在Ascend310执行推理
+
+在执行推理前，mindir文件必须通过`export.py`脚本导出。以下展示了使用minir模型执行推理的示例。
+目前imagenet2012数据集仅支持batch_Size为1的推理。
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATASET_PATH] [DEVICE_ID]
+```
+
+- `MINDIR_PATH` mindir文件路径
+- `DATASET_PATH` 推理数据集路径
+- `DEVICE_ID` 可选，默认值为0。
+
+## 结果
+
+推理结果保存在脚本执行的当前路径，你可以在acc.log中看到以下精度计算结果。
+
+```bash
+'acc': 0.7871
+```
+
 # 模型描述
 
 ## 性能
@@ -179,7 +212,7 @@ result: {'top_5_accuracy': 0.9438420294494239, 'top_1_accuracy': 0.78817221518} 
 | 参数 | Ascend 910  |
 |---|---|
 | 模型版本  | ResNet152  |
-| 资源  |  Ascend 910；CPU：2.60GHz，192核；内存：755G |
+| 资源  |   Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8 |
 | 上传日期  |2021-02-10 ;  |
 | MindSpore版本  | 1.0.1 |
 | 数据集  |  ImageNet2012 |

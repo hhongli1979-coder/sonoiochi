@@ -27,6 +27,9 @@ namespace mindspore {
 namespace opt {
 namespace {
 constexpr size_t kMaxPoolGradWithArgmaxInputNum = 4;
+constexpr size_t kMaxPoolWithArgmaxShape = 4;
+constexpr size_t kAlignBytes = 16;
+
 bool IsC(const BaseRef &n) {
   if (utils::isa<AnfNodePtr>(n)) {
     AnfNodePtr in = utils::cast<AnfNodePtr>(n);
@@ -41,7 +44,7 @@ CNodePtr GetMaxPoolWithArgmax(const CNodePtr &maxpool_grad_with_argmax) {
   if (maxpool_grad_with_argmax->inputs().size() != kMaxPoolGradWithArgmaxInputNum) {
     MS_LOG(EXCEPTION) << "MaxPoolGradWithArgmax has wrong input size.";
   }
-  auto tuple_getitem0_anf = maxpool_grad_with_argmax->input(3);
+  auto tuple_getitem0_anf = maxpool_grad_with_argmax->input(kIndex3);
   MS_EXCEPTION_IF_NULL(tuple_getitem0_anf);
   return tuple_getitem0_anf->cast<CNodePtr>();
 }
@@ -54,7 +57,7 @@ const BaseRef MaxPoolWithArgmaxUnifyMindIR::DefinePattern() const {
 }
 
 const AnfNodePtr MaxPoolWithArgmaxUnifyMindIR::Process(const FuncGraphPtr &graph, const AnfNodePtr &node,
-                                                       const EquivPtr &equiv) const {
+                                                       const EquivPtr &) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
   auto maxpool_with_argmax = node->cast<CNodePtr>();
@@ -64,11 +67,11 @@ const AnfNodePtr MaxPoolWithArgmaxUnifyMindIR::Process(const FuncGraphPtr &graph
   auto ksize = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(maxpool_with_argmax, kAttrKernelSize);
   auto output_shape = AnfAlgo::GetOutputInferShape(maxpool_with_argmax, 0);
   auto argmax_shape = output_shape;
-  if (argmax_shape.size() != 4) {
-    MS_LOG(DEBUG) << "argmax's infer shape size not equal 4";
+  if (argmax_shape.size() != kMaxPoolWithArgmaxShape || ksize.size() != kMaxPoolWithArgmaxShape) {
+    MS_LOG(EXCEPTION) << "argmax or kernel_size's shape size not equal to 4";
   }
-  argmax_shape[2] = ksize[1] * ksize[2];
-  argmax_shape[3] = (output_shape[2] * output_shape[3] + 15) / 16 + 1;
+  argmax_shape[kDim2] = LongToSize(ksize[kDim1] * ksize[kDim2]);
+  argmax_shape[kDim3] = (output_shape[kDim2] * output_shape[kDim3] + kAlignBytes - 1) / kAlignBytes + 1;
   auto types = {AnfAlgo::GetOutputInferDataType(maxpool_with_argmax, 0), argmax_dtype};
   auto shapes = {output_shape, argmax_shape};
   AnfAlgo::SetOutputInferTypeAndShape(types, shapes, maxpool_with_argmax.get());
@@ -87,7 +90,7 @@ const BaseRef MaxPoolGradWithArgmaxUnifyMindIR::DefinePattern() const {
 }
 
 const AnfNodePtr MaxPoolGradWithArgmaxUnifyMindIR::Process(const FuncGraphPtr &graph, const AnfNodePtr &node,
-                                                           const EquivPtr &equiv) const {
+                                                           const EquivPtr &) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
   auto maxpool_grad_with_argmax = node->cast<CNodePtr>();
@@ -98,11 +101,11 @@ const AnfNodePtr MaxPoolGradWithArgmaxUnifyMindIR::Process(const FuncGraphPtr &g
   TypeId argmax_dtype = kNumberTypeUInt16;
   auto ksize = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(maxpool_grad_with_argmax, kAttrKernelSize);
   auto argmax_shape = AnfAlgo::GetOutputInferShape(tuple_getitem0_anf, 0);
-  if (argmax_shape.size() != 4) {
-    MS_LOG(DEBUG) << "argmax's infer shape size not equal 4";
+  if (argmax_shape.size() != kMaxPoolWithArgmaxShape || ksize.size() != kMaxPoolWithArgmaxShape) {
+    MS_LOG(EXCEPTION) << "argmax or kernel_size's shape size not equal to 4";
   }
-  argmax_shape[3] = (argmax_shape[2] * argmax_shape[3] + 15) / 16 + 1;
-  argmax_shape[2] = ksize[1] * ksize[2];
+  argmax_shape[kDim3] = (argmax_shape[kDim2] * argmax_shape[kDim3] + kAlignBytes - 1) / kAlignBytes + 1;
+  argmax_shape[kDim2] = LongToSize(ksize[kDim1] * ksize[kDim2]);
   AnfAlgo::SetOutputInferTypeAndShape({argmax_dtype}, {argmax_shape}, tuple_getitem0_anf.get());
 
   return maxpool_grad_with_argmax;

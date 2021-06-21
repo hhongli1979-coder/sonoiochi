@@ -15,30 +15,42 @@
  */
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/unsqueeze_parameter.h"
+using mindspore::schema::PrimitiveType_Unsqueeze;
 
 namespace mindspore {
 namespace lite {
-namespace {
 OpParameter *PopulateUnsqueezeParameter(const void *prim) {
-  UnSqueezeParameter *unsqueeze_param = reinterpret_cast<UnSqueezeParameter *>(malloc(sizeof(UnSqueezeParameter)));
-  if (unsqueeze_param == nullptr) {
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
+  auto value = primitive->value_as_Unsqueeze();
+  if (value == nullptr) {
+    MS_LOG(ERROR) << "value is nullptr";
+    return nullptr;
+  }
+
+  auto *param = reinterpret_cast<UnSqueezeParameter *>(malloc(sizeof(UnSqueezeParameter)));
+  if (param == nullptr) {
     MS_LOG(ERROR) << "malloc UnSqueezeParameter failed.";
     return nullptr;
   }
-  memset(unsqueeze_param, 0, sizeof(UnSqueezeParameter));
-  auto primitive = static_cast<const schema::Primitive *>(prim);
-  unsqueeze_param->op_parameter_.type_ = primitive->value_type();
-  auto unsqueeze_prim = primitive->value_as_Unsqueeze();
-  auto flat_axis = std::vector<int>(unsqueeze_prim->axis()->begin(), unsqueeze_prim->axis()->end());
-  unsqueeze_param->num_dim_ = flat_axis.size();
-  int i = 0;
-  for (auto iter = flat_axis.begin(); iter != flat_axis.end(); ++iter) {
-    unsqueeze_param->dims_[i++] = *iter;
-  }
-  return reinterpret_cast<OpParameter *>(unsqueeze_param);
-}
-}  // namespace
+  memset(param, 0, sizeof(UnSqueezeParameter));
 
-Registry g_unsqueezeParameterRegistry(schema::PrimitiveType_Unsqueeze, PopulateUnsqueezeParameter, SCHEMA_CUR);
+  param->op_parameter_.type_ = primitive->value_type();
+  auto axis = value->axis();
+  if (axis == nullptr) {
+    MS_LOG(ERROR) << "axis is nullptr";
+    free(param);
+    return nullptr;
+  }
+  auto flat_axis = std::vector<int>(axis->begin(), axis->end());
+  param->num_dim_ = flat_axis.size();
+  int i = 0;
+  for (int &flat_axi : flat_axis) {
+    param->dims_[i++] = flat_axi;
+  }
+  return reinterpret_cast<OpParameter *>(param);
+}
+
+REG_POPULATE(PrimitiveType_Unsqueeze, PopulateUnsqueezeParameter, SCHEMA_CUR)
 }  // namespace lite
 }  // namespace mindspore

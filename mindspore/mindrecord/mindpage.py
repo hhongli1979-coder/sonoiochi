@@ -1,4 +1,4 @@
-# Copyright 2019 Huawei Technologies Co., Ltd
+# Copyright 2019-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,12 +13,12 @@
 # limitations under the License.
 # ==============================================================================
 """
-This module is to support reading page from mindrecord.
+This module is to support reading page from MindRecord.
 """
 
 from mindspore import log as logger
 from .shardsegment import ShardSegment
-from .shardutils import MIN_CONSUMER_COUNT, MAX_CONSUMER_COUNT, check_filename
+from .shardutils import check_parameter
 from .common.exceptions import ParamValueError, ParamTypeError, MRMDefineCategoryError
 
 __all__ = ['MindPage']
@@ -26,35 +26,19 @@ __all__ = ['MindPage']
 
 class MindPage:
     """
-    Class to read MindRecord File series in pagination.
+    Class to read MindRecord files in pagination.
 
     Args:
-        file_name (str): One of MindRecord File or a file list.
-        num_consumer(int, optional): The number of consumer threads which load data to memory (default=4).
-            It should not be smaller than 1 or larger than the number of CPUs.
+        file_name (str): One of MindRecord files or a file list.
+        num_consumer(int, optional): The number of reader workers which load data. Default: 4.
+            It should not be smaller than 1 or larger than the number of processor cores.
 
     Raises:
         ParamValueError: If `file_name`, `num_consumer` or columns is invalid.
         MRMInitSegmentError: If failed to initialize ShardSegment.
     """
-
+    @check_parameter
     def __init__(self, file_name, num_consumer=4):
-        if isinstance(file_name, list):
-            for f in file_name:
-                check_filename(f)
-        else:
-            check_filename(file_name)
-
-        if num_consumer is not None:
-            if isinstance(num_consumer, int):
-                if num_consumer < MIN_CONSUMER_COUNT or num_consumer > MAX_CONSUMER_COUNT():
-                    raise ParamValueError("Consumer number should between {} and {}."
-                                          .format(MIN_CONSUMER_COUNT, MAX_CONSUMER_COUNT()))
-            else:
-                raise ParamValueError("Consumer number is illegal.")
-        else:
-            raise ParamValueError("Consumer number is illegal.")
-
         self._segment = ShardSegment()
         self._segment.open(file_name, num_consumer)
         self._category_field = None

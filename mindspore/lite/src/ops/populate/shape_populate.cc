@@ -16,23 +16,25 @@
 #include "src/ops/populate/populate_register.h"
 #include "src/common/log_adapter.h"
 #include "src/tensor.h"
+using mindspore::schema::PrimitiveType_Shape;
 
 namespace mindspore {
 namespace lite {
-namespace {
 OpParameter *PopulateShapeParameter(const void *prim) {
-  OpParameter *shape_param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
-  if (shape_param == nullptr) {
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
+
+  auto *param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
+  if (param == nullptr) {
     MS_LOG(ERROR) << "malloc ShapeParameter failed.";
     return nullptr;
   }
-  memset(shape_param, 0, sizeof(OpParameter));
-  auto primitive = static_cast<const schema::Primitive *>(prim);
-  shape_param->type_ = primitive->value_type();
-  return reinterpret_cast<OpParameter *>(shape_param);
-}
-}  // namespace
+  memset(param, 0, sizeof(OpParameter));
 
-Registry g_shapeParameterRegistry(schema::PrimitiveType_Shape, PopulateShapeParameter, SCHEMA_CUR);
+  param->type_ = primitive->value_type();
+  return reinterpret_cast<OpParameter *>(param);
+}
+
+REG_POPULATE(PrimitiveType_Shape, PopulateShapeParameter, SCHEMA_CUR)
 }  // namespace lite
 }  // namespace mindspore

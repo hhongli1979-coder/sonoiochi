@@ -44,6 +44,15 @@ namespace gpu {
     }                                                                             \
   }
 
+#define CHECK_RET_WITH_RETURN_ERROR(expression, message) \
+  {                                                      \
+    bool success = (expression);                         \
+    if (!success) {                                      \
+      MS_LOG(ERROR) << message;                          \
+      return false;                                      \
+    }                                                    \
+  }
+
 #define CHECK_CUDA_RET_WITH_ERROR(node, expression, message)                                                           \
   {                                                                                                                    \
     cudaError_t status = (expression);                                                                                 \
@@ -189,7 +198,7 @@ namespace gpu {
 #define VARIABLE_NOT_USED(var) \
   { (void)(var); }
 
-inline bool CheckNullInput(std::vector<size_t> input_shape) {
+inline bool CheckNullInput(const std::vector<size_t> &input_shape) {
   // If input_shape.size() == 0, it means a scalar input; If input_shape.size() != 0 and input_shape contains 0,
   // it means a null input. Just return a null output.
   if (input_shape.size() != 0) {
@@ -205,7 +214,7 @@ inline bool CheckNullInput(std::vector<size_t> input_shape) {
   {                                                                                           \
     curandStatus_t status = (expression);                                                     \
     if (status != CURAND_STATUS_SUCCESS) {                                                    \
-      MS_LOG(EXCEPTION) << "CUAD curand Error: " << message << " | curandStatus: " << status; \
+      MS_LOG(EXCEPTION) << "CUDA curand Error: " << message << " | curandStatus: " << status; \
     }                                                                                         \
   }
 }  // namespace gpu

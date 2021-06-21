@@ -46,7 +46,7 @@ std::shared_ptr<DatasetNode> ManifestNode::Copy() {
 }
 
 void ManifestNode::Print(std::ostream &out) const {
-  out << Name() + "(file:" + dataset_file_;
+  out << (Name() + "(file:" + dataset_file_);
   if (sampler_ != nullptr) {
     out << ",sampler";
   }
@@ -94,8 +94,8 @@ Status ManifestNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_o
   std::shared_ptr<SamplerRT> sampler_rt = nullptr;
   RETURN_IF_NOT_OK(sampler_->SamplerBuild(&sampler_rt));
 
-  manifest_op = std::make_shared<ManifestOp>(num_workers_, rows_per_buffer_, dataset_file_, connector_que_size_,
-                                             decode_, class_index_, std::move(schema), std::move(sampler_rt), usage_);
+  manifest_op = std::make_shared<ManifestOp>(num_workers_, dataset_file_, connector_que_size_, decode_, class_index_,
+                                             std::move(schema), std::move(sampler_rt), usage_);
   manifest_op->set_total_repeats(GetTotalRepeats());
   manifest_op->set_num_repeats_per_epoch(GetNumRepeatsPerEpoch());
   node_ops->push_back(manifest_op);

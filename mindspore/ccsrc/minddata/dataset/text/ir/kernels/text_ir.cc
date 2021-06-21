@@ -36,11 +36,13 @@
 #include "minddata/dataset/text/kernels/to_number_op.h"
 #include "minddata/dataset/text/kernels/truncate_sequence_pair_op.h"
 #include "minddata/dataset/text/kernels/unicode_char_tokenizer_op.h"
+#include "minddata/dataset/text/kernels/wordpiece_tokenizer_op.h"
 #ifndef _WIN32
 #include "minddata/dataset/text/kernels/unicode_script_tokenizer_op.h"
 #include "minddata/dataset/text/kernels/whitespace_tokenizer_op.h"
 #endif
 #include "minddata/dataset/core/data_type.h"
+#include "minddata/dataset/core/type_id.h"
 #include "minddata/dataset/util/path.h"
 
 #include "minddata/dataset/text/ir/validators.h"
@@ -165,9 +167,19 @@ Status JiebaTokenizerOperation::AddWord(const std::string &word, int64_t freq) {
 }
 
 // LookupOperation
+// DataType data_type - required for C++ API
+LookupOperation::LookupOperation(const std::shared_ptr<Vocab> &vocab, const std::optional<std::string> &unknown_token,
+                                 DataType data_type)
+    : vocab_(vocab), unknown_token_(unknown_token), default_id_(Vocab::kNoTokenExists), data_type_(data_type) {}
+
+// std::string data_type - required for Pybind
 LookupOperation::LookupOperation(const std::shared_ptr<Vocab> &vocab, const std::optional<std::string> &unknown_token,
                                  const std::string &data_type)
-    : vocab_(vocab), unknown_token_(unknown_token), default_id_(Vocab::kNoTokenExists), data_type_(data_type) {}
+    : vocab_(vocab), unknown_token_(unknown_token), default_id_(Vocab::kNoTokenExists) {
+  // Convert from string to DEType
+  DataType temp_data_type(data_type);
+  data_type_ = temp_data_type;
+}
 
 LookupOperation::~LookupOperation() = default;
 
@@ -186,8 +198,9 @@ Status LookupOperation::ValidateParams() {
     }
   }
 
-  if (!IsTypeNumeric(data_type_)) {
-    std::string err_msg = "Lookup does not support a string to string mapping, data_type can only be numeric.";
+  if (!data_type_.IsNumeric()) {
+    // Note: For DEType, Bool is counted as numeric, and is a valid type for Lookup
+    std::string err_msg = "Lookup : The parameter data_type must be numeric including bool.";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
@@ -244,7 +257,7 @@ std::shared_ptr<TensorOp> NgramOperation::Build() {
   int32_t r_len = right_pad_.second;
   std::string l_pad = left_pad_.first;
   std::string r_pad = right_pad_.first;
-  std::shared_ptr<NgramOp> tensor_op = std::make_shared<NgramOp>(ngrams_, l_len, r_len, l_pad, r_pad, separator_);
+  std::shared_ptr<NgramOp> tensor_op = std::make_shared<NgramOp>(ngrams_, l_len, l_pad, r_len, r_pad, separator_);
   return tensor_op;
 }
 
@@ -350,11 +363,20 @@ std::shared_ptr<TensorOp> SlidingWindowOperation::Build() {
 }
 
 // ToNumberOperation
-ToNumberOperation::ToNumberOperation(std::string data_type) : data_type_(data_type) {}
+// DataType data_type - required for C++ API
+ToNumberOperation::ToNumberOperation(DataType data_type) : data_type_(data_type) {}
+
+// std::string data_type - required for Pybind
+ToNumberOperation::ToNumberOperation(std::string data_type) {
+  // Convert from string to DEType
+  DataType temp_data_type(data_type);
+  data_type_ = temp_data_type;
+}
 
 Status ToNumberOperation::ValidateParams() {
-  if (!IsTypeNumeric(data_type_) || IsTypeBoolean(data_type_)) {
-    std::string err_msg = "ToNumber : The parameter data_type must be a numeric type, got: " + data_type_;
+  if (!data_type_.IsNumeric() || data_type_.IsBool()) {
+    // Note: For DEType, Bool is counted as numeric, but is not a valid type for ToNumber.
+    std::string err_msg = "ToNumber : The parameter data_type must be numeric and excludes bool.";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
@@ -365,6 +387,13 @@ Status ToNumberOperation::ValidateParams() {
 std::shared_ptr<TensorOp> ToNumberOperation::Build() {
   std::shared_ptr<ToNumberOp> tensor_op = std::make_shared<ToNumberOp>(data_type_);
   return tensor_op;
+}
+
+Status ToNumberOperation::to_json(nlohmann::json *out_json) {
+  nlohmann::json args;
+  args["data_type"] = data_type_.ToString();
+  *out_json = args;
+  return Status::OK();
 }
 
 // TruncateSequencePairOperation
@@ -393,6 +422,39 @@ Status UnicodeCharTokenizerOperation::ValidateParams() { return Status::OK(); }
 
 std::shared_ptr<TensorOp> UnicodeCharTokenizerOperation::Build() {
   std::shared_ptr<UnicodeCharTokenizerOp> tensor_op = std::make_shared<UnicodeCharTokenizerOp>(with_offsets_);
+  return tensor_op;
+}
+
+// WordpieceTokenizerOperation
+WordpieceTokenizerOperation::WordpieceTokenizerOperation(const std::shared_ptr<Vocab> &vocab,
+                                                         const std::string &suffix_indicator,
+                                                         int32_t max_bytes_per_token, const std::string &unknown_token,
+                                                         bool with_offsets)
+    : vocab_(vocab),
+      suffix_indicator_(suffix_indicator),
+      max_bytes_per_token_(max_bytes_per_token),
+      unknown_token_(unknown_token),
+      with_offsets_(with_offsets) {}
+
+Status WordpieceTokenizerOperation::ValidateParams() {
+  if (vocab_ == nullptr) {
+    std::string err_msg = "WordpieceTokenizer: vocab object type is incorrect or null.";
+    MS_LOG(ERROR) << err_msg;
+    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
+  if (max_bytes_per_token_ < 0) {
+    std::string err_msg =
+      "WordpieceTokenizer : The parameter max_bytes_per_token must be greater than or equal to 0: " +
+      std::to_string(max_bytes_per_token_);
+    MS_LOG(ERROR) << err_msg;
+    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
+  return Status::OK();
+}
+
+std::shared_ptr<TensorOp> WordpieceTokenizerOperation::Build() {
+  std::shared_ptr<WordpieceTokenizerOp> tensor_op = std::make_shared<WordpieceTokenizerOp>(
+    vocab_, suffix_indicator_, max_bytes_per_token_, unknown_token_, with_offsets_);
   return tensor_op;
 }
 

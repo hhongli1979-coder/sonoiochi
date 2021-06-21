@@ -16,31 +16,43 @@
 
 #ifndef MINDSPORE_LITE_SRC_MINDRT_EXECUTOR_H_
 #define MINDSPORE_LITE_SRC_MINDRT_EXECUTOR_H_
+
 #include <memory>
 #include <vector>
-#include "src/runtime/allocator.h"
+#include <unordered_map>
+#include "src/runtime/inner_allocator.h"
 #include "src/lite_kernel.h"
 #include "src/lite_mindrt.h"
 #include "src/executor.h"
 #include "include/lite_session.h"
 
 namespace mindspore::lite {
-// class Executor {
 class MindrtExecutor : public Executor {
  public:
-  MindrtExecutor() = default;
-  virtual ~MindrtExecutor() { MindrtTerminate(opActors_); }
+  explicit MindrtExecutor(std::unordered_map<Tensor *, Tensor *> *output_map) : output_tensor_map_(output_map) {}
+  virtual ~MindrtExecutor() { MindrtTerminate(op_actors_); }
 
-  virtual int Prepare(const std::vector<kernel::LiteKernel *> &kernels);
+  int Prepare(const std::vector<kernel::LiteKernel *> &kernels, const std::vector<Tensor *> &inputs,
+              const std::vector<Tensor *> &outputs, const lite::InnerContext *ctx) override;
 
-  virtual int Run(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                  const std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator = nullptr,
-                  const KernelCallBack &before = nullptr, const KernelCallBack &after = nullptr);
+  int Run(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
+          const std::vector<kernel::LiteKernel *> &kernels, mindspore::Allocator *allocator = nullptr,
+          const KernelCallBack &before = nullptr, const KernelCallBack &after = nullptr) override;
+
+  int Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs,
+             const std::vector<std::vector<int>> &dims) override;
+
+ private:
+  void TransferGraphOutput();
+  void FreeOutputTensor();
 
  protected:
-  std::vector<std::shared_ptr<LiteOpActor>> opActors_;
-  std::vector<OpDataPtr<Tensor>> inputData_;
-  std::vector<OpDataPtr<Tensor>> outputData_;
+  void PrepareInputData(const std::vector<kernel::LiteKernel *> &kernels, const std::vector<Tensor *> &inputs);
+  void PrepareOutputData(const std::vector<kernel::LiteKernel *> &kernels, const std::vector<Tensor *> &outputs);
+  std::vector<std::shared_ptr<LiteOpActor>> op_actors_;
+  std::vector<OpDataPtr<Tensor>> input_data_;
+  std::vector<OpDataPtr<Tensor>> output_data_;
+  std::unordered_map<Tensor *, Tensor *> *output_tensor_map_;
 };
 
 }  // namespace mindspore::lite

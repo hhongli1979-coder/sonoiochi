@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "common/common_test.h"
-#include "mindspore/lite/nnacl/infer/conv2d_grad_input_infer.h"
+#include "nnacl/infer/conv2d_grad_input_infer.h"
 
 namespace mindspore {
 
@@ -24,22 +24,29 @@ class Conv2dGradInputInferTest : public mindspore::CommonTest {
 };
 
 TEST_F(Conv2dGradInputInferTest, Conv2dGradInputInferTest0) {
-  size_t inputs_size = 2;
+  size_t inputs_size = 3;
   std::vector<TensorC *> inputs(inputs_size, NULL);
-  inputs[0] = new TensorC;
-  inputs[1] = new TensorC;
+  for (size_t i = 0; i < inputs_size; i++) {
+    inputs[i] = new TensorC;
+  }
   inputs[0]->data_type_ = kNumberTypeInt32;
   inputs[0]->format_ = Format_NHWC;
+  inputs[0]->shape_size_ = 4;
+  std::vector<int> nchw_shape = {32, 3, 15, 15};
+  inputs[2]->shape_size_ = 1;
+  inputs[2]->shape_[0] = 4;
+  inputs[2]->data_ = static_cast<void *>(nchw_shape.data());
   std::vector<TensorC *> outputs(1, NULL);
   outputs[0] = new TensorC;
   ConvParameter *parameter = new ConvParameter;
-  parameter->op_parameter_.infer_flag_ = true;
   int ret = Conv2dGradInputInferShape((const TensorC **)inputs.data(), inputs.size(), outputs.data(), outputs.size(),
                                       reinterpret_cast<OpParameter *>(parameter));
   ASSERT_EQ(ret, NNACL_OK);
-  ASSERT_EQ(outputs[0]->shape_size_, 2);
-  ASSERT_EQ(outputs[0]->shape_[0], 4);
-  ASSERT_EQ(outputs[0]->shape_[1], 3);
+  ASSERT_EQ(outputs[0]->shape_size_, 4);
+  ASSERT_EQ(outputs[0]->shape_[0], 32);
+  ASSERT_EQ(outputs[0]->shape_[1], 15);
+  ASSERT_EQ(outputs[0]->shape_[2], 15);
+  ASSERT_EQ(outputs[0]->shape_[3], 3);
   ASSERT_EQ(outputs[0]->data_type_, kNumberTypeInt32);
   ASSERT_EQ(outputs[0]->format_, Format_NHWC);
   delete parameter;

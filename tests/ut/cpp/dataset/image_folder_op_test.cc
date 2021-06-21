@@ -40,29 +40,27 @@ using mindspore::LogStream;
 using mindspore::ExceptionType::NoExceptionType;
 using mindspore::MsLogLevel::ERROR;
 
-std::shared_ptr<BatchOp> Batch(int batch_size = 1, bool drop = false, int rows_per_buf = 2);
+// std::shared_ptr<BatchOp> Batch(int batch_size = 1, bool drop = false);
 
-std::shared_ptr<RepeatOp> Repeat(int repeat_cnt);
+// std::shared_ptr<RepeatOp> Repeat(int repeat_cnt);
 
-std::shared_ptr<ExecutionTree> Build(std::vector<std::shared_ptr<DatasetOp>> ops);
+// std::shared_ptr<ExecutionTree> Build(std::vector<std::shared_ptr<DatasetOp>> ops);
 
 std::shared_ptr<ImageFolderOp> ImageFolder(int64_t num_works, int64_t rows, int64_t conns, std::string path,
                                            bool shuf = false, std::shared_ptr<SamplerRT> sampler = nullptr,
                                            std::map<std::string, int32_t> map = {}, bool decode = false) {
-  std::shared_ptr<ImageFolderOp> so;
-  ImageFolderOp::Builder builder;
-  Status rc = builder.SetNumWorkers(num_works)
-                .SetImageFolderDir(path)
-                .SetRowsPerBuffer(rows)
-                .SetOpConnectorSize(conns)
-                .SetExtensions({".jpg", ".JPEG"})
-                .SetSampler(std::move(sampler))
-                .SetClassIndex(map)
-                .SetDecode(decode)
-                .Build(&so);
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "Fail to build ImageFolderOp: " << rc.ToString() << "\n";
+  std::unique_ptr<DataSchema> schema = std::make_unique<DataSchema>();
+  TensorShape scalar = TensorShape::CreateScalar();
+  (void)schema->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kFlexible, 1));
+  (void)schema->AddColumn(ColDescriptor("label", DataType(DataType::DE_INT32), TensorImpl::kFlexible, 0, &scalar));
+  std::set<std::string> ext = {".jpg", ".JPEG"};
+  if (sampler == nullptr) {
+    int64_t num_samples = 0;  // default num samples of 0 means to sample entire set of data
+    int64_t start_index = 0;
+    sampler = std::make_shared<SequentialSamplerRT>(start_index, num_samples);
   }
+  std::shared_ptr<ImageFolderOp> so =
+    std::make_shared<ImageFolderOp>(num_works, path, conns, false, decode, ext, map, std::move(schema), sampler);
   return so;
 }
 
@@ -94,7 +92,7 @@ TEST_F(MindDataTestImageFolderSampler, TestSequentialImageFolderWithRepeat) {
   } else {
     DatasetIterator di(tree);
     TensorMap tensor_map;
-    di.GetNextAsMap(&tensor_map);
+    ASSERT_OK(di.GetNextAsMap(&tensor_map));
     EXPECT_TRUE(rc.IsOk());
     uint64_t i = 0;
     int32_t label = 0;
@@ -103,7 +101,7 @@ TEST_F(MindDataTestImageFolderSampler, TestSequentialImageFolderWithRepeat) {
       EXPECT_TRUE(res[(i % 44) / 11] == label);
       MS_LOG(DEBUG) << "row: " << i << "\t" << tensor_map["image"]->shape() << "label:" << label << "\n";
       i++;
-      di.GetNextAsMap(&tensor_map);
+      ASSERT_OK(di.GetNextAsMap(&tensor_map));
     }
     EXPECT_TRUE(i == 88);
   }
@@ -120,7 +118,7 @@ TEST_F(MindDataTestImageFolderSampler, TestRandomImageFolder) {
   } else {
     DatasetIterator di(tree);
     TensorMap tensor_map;
-    di.GetNextAsMap(&tensor_map);
+    ASSERT_OK(di.GetNextAsMap(&tensor_map));
     EXPECT_TRUE(rc.IsOk());
     uint64_t i = 0;
     int32_t label = 0;
@@ -128,7 +126,7 @@ TEST_F(MindDataTestImageFolderSampler, TestRandomImageFolder) {
       tensor_map["label"]->GetItemAt<int32_t>(&label, {});
       MS_LOG(DEBUG) << "row: " << i << "\t" << tensor_map["image"]->shape() << "label:" << label << "\n";
       i++;
-      di.GetNextAsMap(&tensor_map);
+      ASSERT_OK(di.GetNextAsMap(&tensor_map));
     }
     EXPECT_TRUE(i == 44);
   }
@@ -138,7 +136,7 @@ TEST_F(MindDataTestImageFolderSampler, TestRandomSamplerImageFolder) {
   int32_t original_seed = GlobalContext::config_manager()->seed();
   GlobalContext::config_manager()->set_seed(0);
   int64_t num_samples = 12;
-  std::shared_ptr<SamplerRT> sampler = std::make_unique<RandomSamplerRT>(num_samples, true, true);
+  std::shared_ptr<SamplerRT> sampler = std::make_unique<RandomSamplerRT>(true, num_samples, true);
   int32_t res[] = {2, 2, 2, 3, 2, 3, 2, 3, 1, 2, 2, 1};  // ground truth label
   std::string folder_path = datasets_root_path_ + "/testPK/data";
   auto tree = Build({ImageFolder(16, 2, 32, folder_path, false, std::move(sampler))});
@@ -150,7 +148,7 @@ TEST_F(MindDataTestImageFolderSampler, TestRandomSamplerImageFolder) {
   } else {
     DatasetIterator di(tree);
     TensorMap tensor_map;
-    di.GetNextAsMap(&tensor_map);
+    ASSERT_OK(di.GetNextAsMap(&tensor_map));
     EXPECT_TRUE(rc.IsOk());
     uint64_t i = 0;
     int32_t label = 0;
@@ -159,7 +157,7 @@ TEST_F(MindDataTestImageFolderSampler, TestRandomSamplerImageFolder) {
       EXPECT_TRUE(res[i] == label);
       MS_LOG(DEBUG) << "row: " << i << "\t" << tensor_map["image"]->shape() << "label:" << label << "\n";
       i++;
-      di.GetNextAsMap(&tensor_map);
+      ASSERT_OK(di.GetNextAsMap(&tensor_map));
     }
     EXPECT_TRUE(i == 12);
   }
@@ -186,7 +184,7 @@ TEST_F(MindDataTestImageFolderSampler, TestSequentialImageFolderWithRepeatBatch)
   } else {
     DatasetIterator di(tree);
     TensorMap tensor_map;
-    di.GetNextAsMap(&tensor_map);
+    ASSERT_OK(di.GetNextAsMap(&tensor_map));
     EXPECT_TRUE(rc.IsOk());
     uint64_t i = 0;
     while (tensor_map.size() != 0) {
@@ -196,7 +194,7 @@ TEST_F(MindDataTestImageFolderSampler, TestSequentialImageFolderWithRepeatBatch)
       MS_LOG(DEBUG) << "row: " << i << " " << tensor_map["image"]->shape() << " (*label):" << (*label)
                     << " *tensor_map[label]: " << *tensor_map["label"] << std::endl;
       i++;
-      di.GetNextAsMap(&tensor_map);
+      ASSERT_OK(di.GetNextAsMap(&tensor_map));
     }
     EXPECT_TRUE(i == 8);
   }
@@ -206,7 +204,7 @@ TEST_F(MindDataTestImageFolderSampler, TestSubsetRandomSamplerImageFolder) {
   // id range 0 - 10 is label 0, and id range 11 - 21 is label 1
   std::vector<int64_t> indices({0, 1, 2, 3, 4, 5, 12, 13, 14, 15, 16, 11});
   int64_t num_samples = 0;
-  std::shared_ptr<SamplerRT> sampler = std::make_shared<SubsetRandomSamplerRT>(num_samples, indices);
+  std::shared_ptr<SamplerRT> sampler = std::make_shared<SubsetRandomSamplerRT>(indices, num_samples);
   std::string folder_path = datasets_root_path_ + "/testPK/data";
   // Expect 6 samples for label 0 and 1
   int res[2] = {6, 6};
@@ -227,7 +225,7 @@ TEST_F(MindDataTestImageFolderSampler, TestSubsetRandomSamplerImageFolder) {
       tensor_map["label"]->GetItemAt<int32_t>(&label, {});
       res[label]--;
       i++;
-      di.GetNextAsMap(&tensor_map);
+      ASSERT_OK(di.GetNextAsMap(&tensor_map));
     }
     EXPECT_EQ(res[0], 0);
     EXPECT_EQ(res[1], 0);
@@ -239,12 +237,12 @@ TEST_F(MindDataTestImageFolderSampler, TestWeightedRandomSamplerImageFolder) {
   // num samples to draw.
   int64_t num_samples = 12;
   int64_t total_samples = 44;
-  int64_t samples_per_buffer = 10;
+  int64_t samples_per_tensor = 10;
   std::vector<double> weights(total_samples, std::rand() % 100);
 
   // create sampler with replacement = replacement
   std::shared_ptr<SamplerRT> sampler =
-    std::make_shared<WeightedRandomSamplerRT>(num_samples, weights, true, samples_per_buffer);
+    std::make_shared<WeightedRandomSamplerRT>(weights, num_samples, true, samples_per_tensor);
 
   std::string folder_path = datasets_root_path_ + "/testPK/data";
   auto tree = Build({ImageFolder(16, 2, 32, folder_path, false, std::move(sampler))});
@@ -263,7 +261,7 @@ TEST_F(MindDataTestImageFolderSampler, TestWeightedRandomSamplerImageFolder) {
     while (tensor_map.size() != 0) {
       tensor_map["label"]->GetItemAt<int32_t>(&label, {});
       i++;
-      di.GetNextAsMap(&tensor_map);
+      ASSERT_OK(di.GetNextAsMap(&tensor_map));
     }
     EXPECT_TRUE(i == 12);
   }
@@ -285,7 +283,7 @@ TEST_F(MindDataTestImageFolderSampler, TestImageFolderClassIndex) {
   } else {
     DatasetIterator di(tree);
     TensorMap tensor_map;
-    di.GetNextAsMap(&tensor_map);
+    ASSERT_OK(di.GetNextAsMap(&tensor_map));
     EXPECT_TRUE(rc.IsOk());
     uint64_t i = 0;
     int32_t label = 0;
@@ -294,7 +292,7 @@ TEST_F(MindDataTestImageFolderSampler, TestImageFolderClassIndex) {
       EXPECT_TRUE(label == res[i / 11]);
       MS_LOG(DEBUG) << "row: " << i << "\t" << tensor_map["image"]->shape() << "label:" << label << "\n";
       i++;
-      di.GetNextAsMap(&tensor_map);
+      ASSERT_OK(di.GetNextAsMap(&tensor_map));
     }
     EXPECT_TRUE(i == 22);
   }
@@ -302,7 +300,7 @@ TEST_F(MindDataTestImageFolderSampler, TestImageFolderClassIndex) {
 
 TEST_F(MindDataTestImageFolderSampler, TestDistributedSampler) {
   int64_t num_samples = 0;
-  std::shared_ptr<SamplerRT> sampler = std::make_shared<DistributedSamplerRT>(num_samples, 11, 10, false);
+  std::shared_ptr<SamplerRT> sampler = std::make_shared<DistributedSamplerRT>(11, 10, false, num_samples);
   std::string folder_path = datasets_root_path_ + "/testPK/data";
   auto op1 = ImageFolder(16, 2, 32, folder_path, false, std::move(sampler));
   auto op2 = Repeat(4);
@@ -326,7 +324,7 @@ TEST_F(MindDataTestImageFolderSampler, TestDistributedSampler) {
       EXPECT_EQ(i % 4, label);
       MS_LOG(DEBUG) << "row:" << i << "\tlabel:" << label << "\n";
       i++;
-      di.GetNextAsMap(&tensor_map);
+      ASSERT_OK(di.GetNextAsMap(&tensor_map));
     }
     EXPECT_TRUE(i == 16);
   }
@@ -334,7 +332,7 @@ TEST_F(MindDataTestImageFolderSampler, TestDistributedSampler) {
 
 TEST_F(MindDataTestImageFolderSampler, TestPKSamplerImageFolder) {
   int64_t num_samples = 0;
-  std::shared_ptr<SamplerRT> sampler = std::make_shared<PKSamplerRT>(num_samples, 3, false, 4);
+  std::shared_ptr<SamplerRT> sampler = std::make_shared<PKSamplerRT>(3, false, num_samples, 4);
   int32_t res[] = {0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3};  // ground truth label
   std::string folder_path = datasets_root_path_ + "/testPK/data";
   auto tree = Build({ImageFolder(16, 2, 32, folder_path, false, std::move(sampler))});
@@ -346,7 +344,7 @@ TEST_F(MindDataTestImageFolderSampler, TestPKSamplerImageFolder) {
   } else {
     DatasetIterator di(tree);
     TensorMap tensor_map;
-    di.GetNextAsMap(&tensor_map);
+    ASSERT_OK(di.GetNextAsMap(&tensor_map));
     EXPECT_TRUE(rc.IsOk());
     uint64_t i = 0;
     int32_t label = 0;
@@ -355,7 +353,7 @@ TEST_F(MindDataTestImageFolderSampler, TestPKSamplerImageFolder) {
       EXPECT_TRUE(res[i] == label);
       MS_LOG(DEBUG) << "row: " << i << "\t" << tensor_map["image"]->shape() << "label:" << label << "\n";
       i++;
-      di.GetNextAsMap(&tensor_map);
+      ASSERT_OK(di.GetNextAsMap(&tensor_map));
     }
     EXPECT_TRUE(i == 12);
   }
@@ -369,7 +367,7 @@ TEST_F(MindDataTestImageFolderSampler, TestImageFolderDecode) {
   map["wrong folder name"] = 1234;  // this is skipped
   int64_t num_samples = 20;
   int64_t start_index = 0;
-  auto seq_sampler = std::make_shared<SequentialSamplerRT>(num_samples, start_index);
+  auto seq_sampler = std::make_shared<SequentialSamplerRT>(start_index, num_samples);
   auto tree = Build({ImageFolder(16, 2, 32, folder_path, false, std::move(seq_sampler), map, true)});
   int64_t res[2] = {111, 333};
   tree->Prepare();
@@ -380,7 +378,7 @@ TEST_F(MindDataTestImageFolderSampler, TestImageFolderDecode) {
   } else {
     DatasetIterator di(tree);
     TensorMap tensor_map;
-    di.GetNextAsMap(&tensor_map);
+    ASSERT_OK(di.GetNextAsMap(&tensor_map));
     EXPECT_TRUE(rc.IsOk());
     uint64_t i = 0;
     int32_t label = 0;
@@ -391,7 +389,7 @@ TEST_F(MindDataTestImageFolderSampler, TestImageFolderDecode) {
                   TensorShape({2268, 4032, 3}));  // verify shapes are correct after decode
       MS_LOG(DEBUG) << "row: " << i << "\t" << tensor_map["image"]->shape() << "label:" << label << "\n";
       i++;
-      di.GetNextAsMap(&tensor_map);
+      ASSERT_OK(di.GetNextAsMap(&tensor_map));
     }
     EXPECT_TRUE(i == 20);
   }
@@ -399,7 +397,7 @@ TEST_F(MindDataTestImageFolderSampler, TestImageFolderDecode) {
 
 TEST_F(MindDataTestImageFolderSampler, TestImageFolderSharding1) {
   int64_t num_samples = 5;
-  std::shared_ptr<SamplerRT> sampler = std::make_shared<DistributedSamplerRT>(num_samples, 4, 0, false);
+  std::shared_ptr<SamplerRT> sampler = std::make_shared<DistributedSamplerRT>(4, 0, false, num_samples);
   std::string folder_path = datasets_root_path_ + "/testPK/data";
   // numWrks, rows, conns, path, shuffle, sampler, map, numSamples, decode
   auto tree = Build({ImageFolder(16, 2, 32, folder_path, false, std::move(sampler), {})});
@@ -421,7 +419,7 @@ TEST_F(MindDataTestImageFolderSampler, TestImageFolderSharding1) {
       EXPECT_EQ(labels[i], label);
       MS_LOG(DEBUG) << "row:" << i << "\tlabel:" << label << "\n";
       i++;
-      di.GetNextAsMap(&tensor_map);
+      ASSERT_OK(di.GetNextAsMap(&tensor_map));
     }
     EXPECT_TRUE(i == 5);
   }
@@ -429,7 +427,7 @@ TEST_F(MindDataTestImageFolderSampler, TestImageFolderSharding1) {
 
 TEST_F(MindDataTestImageFolderSampler, TestImageFolderSharding2) {
   int64_t num_samples = 12;
-  std::shared_ptr<SamplerRT> sampler = std::make_shared<DistributedSamplerRT>(num_samples, 4, 3, false);
+  std::shared_ptr<SamplerRT> sampler = std::make_shared<DistributedSamplerRT>(4, 3, false, num_samples);
   std::string folder_path = datasets_root_path_ + "/testPK/data";
   // numWrks, rows, conns, path, shuffle, sampler, map, numSamples, decode
   auto tree = Build({ImageFolder(16, 16, 32, folder_path, false, std::move(sampler), {})});
@@ -451,7 +449,7 @@ TEST_F(MindDataTestImageFolderSampler, TestImageFolderSharding2) {
       EXPECT_EQ(labels[i], label);
       MS_LOG(DEBUG) << "row:" << i << "\tlabel:" << label << "\n";
       i++;
-      di.GetNextAsMap(&tensor_map);
+      ASSERT_OK(di.GetNextAsMap(&tensor_map));
     }
     EXPECT_TRUE(i == 11);
   }

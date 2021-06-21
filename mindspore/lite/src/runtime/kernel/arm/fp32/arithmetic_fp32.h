@@ -17,7 +17,7 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_FP32_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "nnacl/fp32/arithmetic_fp32.h"
 
 using mindspore::schema::PrimitiveType_AddFusion;
@@ -57,7 +57,7 @@ using mindspore::schema::PrimitiveType_SubFusion;
   } while (0);
 
 namespace mindspore::kernel {
-class ArithmeticCPUKernel : public LiteKernel {
+class ArithmeticCPUKernel : public InnerKernel {
   typedef int (*ArithmeticRun)(const float *input0, const float *input1, float *output, const int element_size);
   typedef int (*ArithmeticOptRun)(const float *input0, const float *input1, float *output, const int element_size,
                                   const ArithmeticParameter *param);
@@ -79,7 +79,7 @@ class ArithmeticCPUKernel : public LiteKernel {
  public:
   ArithmeticCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                       const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx) {
+      : InnerKernel(parameter, inputs, outputs, ctx) {
     param_ = reinterpret_cast<ArithmeticParameter *>(parameter);
   }
   ~ArithmeticCPUKernel() { FreeConstTileBuff(); }
@@ -97,6 +97,8 @@ class ArithmeticCPUKernel : public LiteKernel {
   virtual void TileConstTensor(const void *in_data, void *out_data, size_t ndim, const int *in_shape,
                                const int *in_strides, const int *out_strides, const int *multiple);
   virtual int Execute(const void *input0, const void *input1, void *output, int size, bool is_opt);
+  virtual bool IsBatchScalarCalc();
+  virtual bool IsScalarClac();
   bool input0_broadcast_ = false;
   bool input1_broadcast_ = false;
   void *input0_ptr_ = nullptr;
@@ -111,15 +113,13 @@ class ArithmeticCPUKernel : public LiteKernel {
   int BatchScalarCalc(int task_id);
   int BiasCalc(int task_id);
   void FreeConstTileBuff();
-  bool isScalarClac();
-  bool isBatchScalarCalc();
-  bool isBiasCalc();
+  bool IsBiasCalc();
   ArithmeticRun arithmetic_run_ = nullptr;
   ArithmeticOptRun arithmetic_opt_run_ = nullptr;
   ArithmeticIntRun arithmetic_run_int_ = nullptr;
   ArithmeticOptIntRun arithmetic_opt_run_int_ = nullptr;
   ArithmeticBoolRun arithmetic_run_bool_ = nullptr;
 };
-int ArithmeticsRun(void *cdata, int task_id);
+int ArithmeticsRun(void *cdata, int task_id, float lhs_scale, float rhs_scale);
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_FP32_H_

@@ -21,14 +21,21 @@
 
 using mindspore::schema::PrimitiveType_AddN;
 namespace mindspore::lite::micro::nnacl {
-
 int AddNFP32Coder::DoCode(CoderContext *const context) {
   Tensor *input0 = input_tensors_.at(kInputIndex);
   Tensor *input1 = input_tensors_.at(1);
   int elements_num = input0->ElementsNum();
 
   // Get Tensor Pointer
-  Collect(context, {"nnacl/kernel/fp32/add_fp32.h"}, {"add_fp32.c", "arithmetic_fp32.c", "arithmetic_base.c"});
+  Collect(context,
+          {
+            "nnacl/kernel/fp32/add_fp32.h",
+          },
+          {
+            "add_fp32.c",
+            "arithmetic_fp32.c",
+            "arithmetic_base.c",
+          });
   NNaclFp32Serializer code;
   code.CodeFunction("ElementAdd", input0, input1, output_tensor_, elements_num);
   if (input_tensors_.size() > 2) {
@@ -41,5 +48,4 @@ int AddNFP32Coder::DoCode(CoderContext *const context) {
 }
 
 REG_OPERATOR_CODER(kAllTargets, kNumberTypeFloat32, PrimitiveType_AddN, CPUOpCoderCreator<AddNFP32Coder>)
-
 }  // namespace mindspore::lite::micro::nnacl

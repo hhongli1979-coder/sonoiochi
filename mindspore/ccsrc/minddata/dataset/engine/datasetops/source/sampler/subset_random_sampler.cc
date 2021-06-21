@@ -16,7 +16,6 @@
 #include "minddata/dataset/engine/datasetops/source/sampler/subset_random_sampler.h"
 
 #include <algorithm>
-#include <memory>
 #include <random>
 #include <string>
 
@@ -26,9 +25,9 @@
 namespace mindspore {
 namespace dataset {
 // Constructor.
-SubsetRandomSamplerRT::SubsetRandomSamplerRT(int64_t num_samples, const std::vector<int64_t> &indices,
-                                             int64_t samples_per_buffer)
-    : SubsetSamplerRT(num_samples, indices, samples_per_buffer) {}
+SubsetRandomSamplerRT::SubsetRandomSamplerRT(const std::vector<int64_t> &indices, int64_t num_samples,
+                                             int64_t samples_per_tensor)
+    : SubsetSamplerRT(indices, num_samples, samples_per_tensor) {}
 
 // Initialized this Sampler.
 Status SubsetRandomSamplerRT::InitSampler() {

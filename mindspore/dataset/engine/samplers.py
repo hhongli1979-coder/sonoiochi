@@ -25,6 +25,7 @@ import mindspore._c_dataengine as cde
 import mindspore.dataset as ds
 from ..core import validator_helpers as validator
 
+
 def select_sampler(num_samples, input_sampler, shuffle, num_shards, shard_id):
     """
     Create sampler based on user input.
@@ -100,7 +101,7 @@ class BuiltinSampler:
         self.num_samples = num_samples
 
     def parse(self):
-        pass
+        """ Parse the sampler."""
 
     def add_child(self, sampler):
         """
@@ -120,24 +121,29 @@ class BuiltinSampler:
         self.child_sampler = sampler
 
     def get_child(self):
+        """ add a child sampler """
         return self.child_sampler
 
     def parse_child(self):
+        """Parse the child sampler."""
         c_child_sampler = None
         if self.child_sampler is not None:
             c_child_sampler = self.child_sampler.parse()
         return c_child_sampler
 
     def parse_child_for_minddataset(self):
+        """Parse the child sampler for MindRecord."""
         c_child_sampler = None
         if self.child_sampler is not None:
             c_child_sampler = self.child_sampler.parse_for_minddataset()
         return c_child_sampler
 
     def is_shuffled(self):
+        """ not implemented """
         raise NotImplementedError("Sampler must implement is_shuffled.")
 
     def is_sharded(self):
+        """ not implemented """
         raise NotImplementedError("Sampler must implement is_sharded.")
 
     def get_num_samples(self):
@@ -260,6 +266,7 @@ class Sampler(BuiltinSampler):
     # Instance fetcher
     # Do not override this method!
     def parse(self):
+        """ Parse the sampler."""
         num_samples = self.num_samples if self.num_samples is not None else 0
         c_sampler = cde.PreBuiltSamplerObj(num_samples, self)
         c_child_sampler = self.parse_child()
@@ -356,6 +363,7 @@ class DistributedSampler(BuiltinSampler):
         super().__init__(num_samples)
 
     def parse(self):
+        """ Parse the sampler."""
         num_samples = self.num_samples if self.num_samples is not None else 0
         shuffle = self.shuffle if self.shuffle is not None else True
         offset = self.offset if self.offset is not None else -1
@@ -368,8 +376,10 @@ class DistributedSampler(BuiltinSampler):
         return c_sampler
 
     def parse_for_minddataset(self):
+        """ Parse the sampler for MindRecord."""
         num_samples = self.num_samples if self.num_samples is not None else 0
-        c_sampler = cde.MindrecordDistributedSampler(self.num_shards, self.shard_id, self.shuffle,
+        shuffle = self.shuffle if self.shuffle is not None else True
+        c_sampler = cde.MindrecordDistributedSampler(self.num_shards, self.shard_id, shuffle,
                                                      self.seed, num_samples, self.offset)
         c_child_sampler = self.parse_child_for_minddataset()
         c_sampler.add_child(c_child_sampler)
@@ -447,6 +457,7 @@ class PKSampler(BuiltinSampler):
         super().__init__(num_samples)
 
     def parse(self):
+        """ Parse the sampler."""
         num_samples = self.num_samples if self.num_samples is not None else 0
         shuffle = self.shuffle if self.shuffle is not None else False
         c_sampler = cde.PKSamplerObj(self.num_val, shuffle, num_samples)
@@ -467,9 +478,10 @@ class PKSampler(BuiltinSampler):
         return self.child_sampler.is_sharded()
 
     def parse_for_minddataset(self):
+        """Parse the sampler for MindRecord."""
         if not self.class_column or not isinstance(self.class_column, str):
             raise ValueError("class_column should be a not empty string value, \
-                    but got class_column: {}.".format(class_column))
+                    but got class_column: {}.".format(self.class_column))
         num_samples = self.num_samples if self.num_samples is not None else 0
         c_sampler = cde.MindrecordPkSampler(self.num_val, self.class_column, self.shuffle, num_samples)
         c_child_sampler = self.parse_child_for_minddataset()
@@ -515,6 +527,7 @@ class RandomSampler(BuiltinSampler):
         super().__init__(num_samples)
 
     def parse(self):
+        """ Parse the sampler."""
         num_samples = self.num_samples if self.num_samples is not None else 0
         replacement = self.replacement if self.replacement is not None else False
         c_sampler = cde.RandomSamplerObj(replacement, num_samples, self.reshuffle_each_epoch)
@@ -523,6 +536,7 @@ class RandomSampler(BuiltinSampler):
         return c_sampler
 
     def parse_for_minddataset(self):
+        """Parse the sampler for MindRecord."""
         num_samples = self.num_samples if self.num_samples is not None else 0
         c_sampler = cde.MindrecordRandomSampler(num_samples, self.replacement, self.reshuffle_each_epoch)
         c_child_sampler = self.parse_child_for_minddataset()
@@ -576,6 +590,7 @@ class SequentialSampler(BuiltinSampler):
         super().__init__(num_samples)
 
     def parse(self):
+        """ Parse the sampler."""
         start_index = self.start_index if self.start_index is not None else 0
         num_samples = self.num_samples if self.num_samples is not None else 0
         c_sampler = cde.SequentialSamplerObj(start_index, num_samples)
@@ -584,6 +599,7 @@ class SequentialSampler(BuiltinSampler):
         return c_sampler
 
     def parse_for_minddataset(self):
+        """Parse the sampler for MindRecord."""
         start_index = self.start_index if self.start_index is not None else 0
         num_samples = self.num_samples if self.num_samples is not None else 0
         c_sampler = cde.MindrecordSequentialSampler(num_samples, start_index)
@@ -609,14 +625,14 @@ class SubsetSampler(BuiltinSampler):
     Samples the elements from a sequence of indices.
 
     Args:
-        indices (Any iterable python object but string): A sequence of indices.
+        indices (Any iterable Python object but string): A sequence of indices.
         num_samples (int, optional): Number of elements to sample (default=None, all elements).
 
     Examples:
         >>> indices = [0, 1, 2, 3, 4, 5]
         >>>
-        >>> # creates a SubsetRandomSampler, will sample from the provided indices
-        >>> sampler = ds.SubsetRandomSampler(indices)
+        >>> # creates a SubsetSampler, will sample from the provided indices
+        >>> sampler = ds.SubsetSampler(indices)
         >>> dataset = ds.ImageFolderDataset(image_folder_dataset_dir,
         ...                                 num_parallel_workers=8,
         ...                                 sampler=sampler)
@@ -660,6 +676,7 @@ class SubsetSampler(BuiltinSampler):
         super().__init__(num_samples)
 
     def parse(self):
+        """ Parse the sampler."""
         num_samples = self.num_samples if self.num_samples is not None else 0
         c_sampler = cde.SubsetSamplerObj(self.indices, num_samples)
         c_child_sampler = self.parse_child()
@@ -676,6 +693,7 @@ class SubsetSampler(BuiltinSampler):
         return self.child_sampler.is_sharded()
 
     def parse_for_minddataset(self):
+        """Parse the sampler for MindRecord."""
         c_sampler = cde.MindrecordSubsetSampler(self.indices)
         c_child_sampler = self.parse_child_for_minddataset()
         c_sampler.add_child(c_child_sampler)
@@ -694,7 +712,7 @@ class SubsetRandomSampler(SubsetSampler):
     Samples the elements randomly from a sequence of indices.
 
     Args:
-        indices (list[int]): A sequence of indices.
+        indices (Any iterable python object but string): A sequence of indices.
         num_samples (int, optional): Number of elements to sample (default=None, all elements).
 
     Examples:
@@ -711,6 +729,7 @@ class SubsetRandomSampler(SubsetSampler):
     """
 
     def parse(self):
+        """ Parse the sampler."""
         num_samples = self.num_samples if self.num_samples is not None else 0
         c_sampler = cde.SubsetRandomSamplerObj(self.indices, num_samples)
         c_child_sampler = self.parse_child()
@@ -721,6 +740,7 @@ class SubsetRandomSampler(SubsetSampler):
         return True
 
     def parse_for_minddataset(self):
+        """Parse the sampler for MindRecord."""
         c_sampler = cde.MindrecordSubsetSampler(self.indices, ds.config.get_seed())
         c_child_sampler = self.parse_child_for_minddataset()
         c_sampler.add_child(c_child_sampler)
@@ -740,17 +760,16 @@ class IterSampler(Sampler):
         num_samples (int, optional): Number of elements to sample (default=None, all elements).
 
     Examples:
-        >>> class MySampler():
-        >>>     def __iter__(self):
-        >>>         for i in range(99, -1, -1):
-        >>>             yield i
+        >>> class MySampler:
+        ...     def __iter__(self):
+        ...         for i in range(99, -1, -1):
+        ...             yield i
 
         >>> # creates an IterSampler
         >>> sampler = ds.IterSampler(sampler=MySampler())
         >>> dataset = ds.ImageFolderDataset(image_folder_dataset_dir,
         ...                                 num_parallel_workers=8,
         ...                                 sampler=sampler)
-
      """
 
     def __init__(self, sampler, num_samples=None):
@@ -813,6 +832,7 @@ class WeightedRandomSampler(BuiltinSampler):
         super().__init__(num_samples)
 
     def parse(self):
+        """ Parse the sampler."""
         num_samples = self.num_samples if self.num_samples is not None else 0
         replacement = self.replacement if self.replacement is not None else True
         c_sampler = cde.WeightedRandomSamplerObj(self.weights, num_samples, replacement)

@@ -15,18 +15,34 @@
  */
 
 #include <algorithm>
+#include <typeinfo>
 
 #include "minddata/dataset/kernels/ir/data/transforms_ir.h"
 
 // Kernel data headers (in alphabetical order)
 #include "minddata/dataset/kernels/data/compose_op.h"
+#ifndef ENABLE_ANDROID
+#include "minddata/dataset/kernels/data/concatenate_op.h"
+#endif
 #include "minddata/dataset/kernels/data/duplicate_op.h"
+#ifndef ENABLE_ANDROID
+#include "minddata/dataset/kernels/data/fill_op.h"
+#include "minddata/dataset/kernels/data/mask_op.h"
+#endif
 #include "minddata/dataset/kernels/data/one_hot_op.h"
+#ifndef ENABLE_ANDROID
+#include "minddata/dataset/kernels/data/pad_end_op.h"
+#endif
 #include "minddata/dataset/kernels/data/random_apply_op.h"
 #include "minddata/dataset/kernels/data/random_choice_op.h"
+#ifndef ENABLE_ANDROID
+#include "minddata/dataset/kernels/data/slice_op.h"
+#endif
 #include "minddata/dataset/kernels/data/type_cast_op.h"
+
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/kernels/data/unique_op.h"
+#include "minddata/dataset/kernels/plugin_op.h"
 #endif
 
 #include "minddata/dataset/kernels/ir/validators.h"
@@ -58,10 +74,82 @@ std::shared_ptr<TensorOp> ComposeOperation::Build() {
   return std::make_shared<ComposeOp>(tensor_ops);
 }
 
+#ifndef ENABLE_ANDROID
+// ConcatenateOperation
+ConcatenateOperation::ConcatenateOperation(int8_t axis, const std::shared_ptr<Tensor> &prepend,
+                                           const std::shared_ptr<Tensor> &append)
+    : axis_(axis), prepend_(prepend), append_(append) {}
+
+Status ConcatenateOperation::ValidateParams() {
+  if (axis_ != 0 && axis_ != -1) {
+    std::string err_msg = "Concatenate: Only 1D concatenation supported.";
+    MS_LOG(ERROR) << err_msg;
+    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
+  if (prepend_) {
+    if (prepend_->shape().Size() != 1) {
+      std::string err_msg = "Concatenate: Can only prepend 1D arrays.";
+      MS_LOG(ERROR) << err_msg;
+      RETURN_STATUS_SYNTAX_ERROR(err_msg);
+    }
+  }
+  if (append_) {
+    if (append_->shape().Size() != 1) {
+      std::string err_msg = "Concatenate: Can only append 1D arrays.";
+      MS_LOG(ERROR) << err_msg;
+      RETURN_STATUS_SYNTAX_ERROR(err_msg);
+    }
+  }
+  return Status::OK();
+}
+
+std::shared_ptr<TensorOp> ConcatenateOperation::Build() {
+  return std::make_shared<ConcatenateOp>(axis_, prepend_, append_);
+}
+#endif
+
 // DuplicateOperation
 Status DuplicateOperation::ValidateParams() { return Status::OK(); }
 
 std::shared_ptr<TensorOp> DuplicateOperation::Build() { return std::make_shared<DuplicateOp>(); }
+
+#ifndef ENABLE_ANDROID
+
+// FillOperation
+FillOperation::FillOperation(std::shared_ptr<Tensor> fill_value) : fill_value_(fill_value) {}
+
+Status FillOperation::ValidateParams() {
+  if (fill_value_->shape() != TensorShape::CreateScalar()) {
+    std::string err_msg = "Fill: fill_value is not a scalar tensor.";
+    MS_LOG(ERROR) << err_msg;
+    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
+
+  return Status::OK();
+}
+
+std::shared_ptr<TensorOp> FillOperation::Build() { return std::make_shared<FillOp>(fill_value_); }
+
+Status FillOperation::to_json(nlohmann::json *out_json) {
+  RETURN_IF_NOT_OK(fill_value_->to_json(out_json));
+  return Status::OK();
+}
+
+// MaskOperation
+MaskOperation::MaskOperation(RelationalOp op, const std::shared_ptr<Tensor> &constant, DataType dtype)
+    : op_(op), constant_(constant), dtype_(dtype) {}
+
+Status MaskOperation::ValidateParams() {
+  if (!dtype_.IsBool() && !dtype_.IsFloat() && !dtype_.IsInt()) {
+    std::string err_msg = "Mask: Only supports bool or numeric datatype for generated mask type.";
+    MS_LOG(ERROR) << err_msg;
+    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
+  return Status::OK();
+}
+
+std::shared_ptr<TensorOp> MaskOperation::Build() { return std::make_shared<MaskOp>(op_, constant_, dtype_); }
+#endif
 
 // OneHotOperation
 OneHotOperation::OneHotOperation(int32_t num_classes) : num_classes_(num_classes) {}
@@ -77,6 +165,23 @@ Status OneHotOperation::ValidateParams() {
 }
 
 std::shared_ptr<TensorOp> OneHotOperation::Build() { return std::make_shared<OneHotOp>(num_classes_); }
+
+Status OneHotOperation::to_json(nlohmann::json *out_json) {
+  nlohmann::json args;
+  args["num_classes"] = num_classes_;
+  *out_json = args;
+  return Status::OK();
+}
+
+#ifndef ENABLE_ANDROID
+// PadEndOperation
+PadEndOperation::PadEndOperation(const TensorShape &pad_shape, const std::shared_ptr<Tensor> &pad_value)
+    : pad_shape_(pad_shape), pad_value_(pad_value) {}
+
+Status PadEndOperation::ValidateParams() { return Status::OK(); }
+
+std::shared_ptr<TensorOp> PadEndOperation::Build() { return std::make_shared<PadEndOp>(pad_shape_, pad_value_); }
+#endif
 
 // PreBuiltOperation
 PreBuiltOperation::PreBuiltOperation(std::shared_ptr<TensorOp> tensor_op) : op_(tensor_op) {
@@ -111,7 +216,7 @@ std::shared_ptr<TensorOp> RandomApplyOperation::Build() {
   std::vector<std::shared_ptr<TensorOp>> tensor_ops;
   (void)std::transform(transforms_.begin(), transforms_.end(), std::back_inserter(tensor_ops),
                        [](std::shared_ptr<TensorOperation> op) -> std::shared_ptr<TensorOp> { return op->Build(); });
-  return std::make_shared<RandomApplyOp>(prob_, tensor_ops);
+  return std::make_shared<RandomApplyOp>(tensor_ops, prob_);
 }
 
 // RandomChoiceOperation
@@ -130,30 +235,61 @@ std::shared_ptr<TensorOp> RandomChoiceOperation::Build() {
   return std::make_shared<RandomChoiceOp>(tensor_ops);
 }
 
+#ifndef ENABLE_ANDROID
+// SliceOperation
+SliceOperation::SliceOperation(const std::vector<SliceOption> &slice_input) : slice_input_(slice_input) {}
+
+Status SliceOperation::ValidateParams() { return Status::OK(); }
+
+std::shared_ptr<TensorOp> SliceOperation::Build() { return std::make_shared<SliceOp>(slice_input_); }
+#endif
+
 // TypeCastOperation
-TypeCastOperation::TypeCastOperation(std::string data_type) : data_type_(data_type) {}
+// DataType data_type - required for C++ API
+TypeCastOperation::TypeCastOperation(DataType data_type) : data_type_(data_type) {}
+
+// std::string data_type - required for Pybind
+TypeCastOperation::TypeCastOperation(std::string data_type) {
+  // Convert from string to DEType
+  DataType temp_data_type(data_type);
+  data_type_ = temp_data_type;
+}
 
 Status TypeCastOperation::ValidateParams() {
-  std::vector<std::string> predefine_type = {"bool",  "int8",   "uint8",   "int16",   "uint16",  "int32", "uint32",
-                                             "int64", "uint64", "float16", "float32", "float64", "string"};
-  auto itr = std::find(predefine_type.begin(), predefine_type.end(), data_type_);
-  if (itr == predefine_type.end()) {
-    std::string err_msg = "TypeCast: Invalid data type: " + data_type_;
-    MS_LOG(ERROR) << "TypeCast: Only supports data type bool, int8, uint8, int16, uint16, int32, uint32, "
-                  << "int64, uint64, float16, float32, float64, string, but got: " << data_type_;
+  if (data_type_ == DataType::DE_UNKNOWN) {
+    std::string err_msg = "TypeCast: Invalid data type";
+    MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
-
   return Status::OK();
 }
 
 std::shared_ptr<TensorOp> TypeCastOperation::Build() { return std::make_shared<TypeCastOp>(data_type_); }
+
+Status TypeCastOperation::to_json(nlohmann::json *out_json) {
+  nlohmann::json args;
+  args["data_type"] = data_type_.ToString();
+  *out_json = args;
+  return Status::OK();
+}
 
 #ifndef ENABLE_ANDROID
 // UniqueOperation
 Status UniqueOperation::ValidateParams() { return Status::OK(); }
 
 std::shared_ptr<TensorOp> UniqueOperation::Build() { return std::make_shared<UniqueOp>(); }
+Status PluginOperation::ValidateParams() {
+  std::string err_msg;
+  err_msg += lib_path_.empty() ? "lib_path is empty, please specify a path to .so file. " : "";
+  err_msg += func_name_.empty() ? "func_name_ is empty, please specify function name to load." : "";
+  if (!err_msg.empty()) {
+    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
+  return Status::OK();
+}
+std::shared_ptr<TensorOp> PluginOperation::Build() {
+  return std::make_shared<PluginOp>(lib_path_, func_name_, user_args_);
+}
 #endif
 }  // namespace transforms
 }  // namespace dataset

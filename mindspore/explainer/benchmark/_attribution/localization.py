@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -56,13 +56,13 @@ class Localization(LabelSensitiveMetric):
     Args:
         num_labels (int): Number of classes in the dataset.
         metric (str, optional): Specific metric to calculate localization capability.
-            Options: "PointingGame", "IoSR".
-            Default: "PointingGame".
+            Options: "PointingGame", "IoSR". Default: "PointingGame".
 
-    Examples:
-        >>> from mindspore.explainer.benchmark import Localization
-        >>> num_labels = 100
-        >>> localization = Localization(num_labels, "PointingGame")
+    Raises:
+        TypeError: Be raised for any argument type problem.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
     """
 
     def __init__(self,
@@ -109,22 +109,35 @@ class Localization(LabelSensitiveMetric):
         Returns:
             numpy.ndarray, 1D array of shape :math:`(N,)`, result of localization evaluated on `explainer`.
 
+        Raises:
+            ValueError: Be raised for any argument value problem.
+
         Examples:
             >>> import numpy as np
             >>> import mindspore as ms
             >>> from mindspore.explainer.explanation import Gradient
-            >>> # init an explainer with a trained network, e.g., resnet50
-            >>> gradient = Gradient(network)
-            >>> inputs = ms.Tensor(np.random.rand(1, 3, 224, 224), ms.float32)
-            >>> masks = np.zeros([1, 1, 224, 224])
-            >>> masks[:, :, 65: 100, 65: 100] = 1
+            >>> from mindspore.explainer.benchmark import Localization
+            >>>
+            >>> num_labels = 10
+            >>> localization = Localization(num_labels, "PointingGame")
+            >>>
+            >>> # The detail of LeNet5 is shown in model_zoo.official.cv.lenet.src.lenet.py
+            >>> net = LeNet5(10, num_channel=3)
+            >>> gradient = Gradient(net)
+            >>> inputs = ms.Tensor(np.random.rand(1, 3, 32, 32), ms.float32)
+            >>> masks = np.zeros([1, 1, 32, 32])
+            >>> masks[:, :, 10: 20, 10: 20] = 1
             >>> targets = 5
             >>> # usage 1: input the explainer and the data to be explained,
-            >>> # calculate the faithfulness with the specified metric
+            >>> # localization is a Localization instance
             >>> res = localization.evaluate(gradient, inputs, targets, mask=masks)
+            >>> print(res.shape)
+            (1,)
             >>> # usage 2: input the generated saliency map
             >>> saliency = gradient(inputs, targets)
             >>> res = localization.evaluate(gradient, inputs, targets, saliency, mask=masks)
+            >>> print(res.shape)
+            (1,)
         """
         self._check_evaluate_param_with_mask(explainer, inputs, targets, saliency, mask)
 
@@ -145,8 +158,7 @@ class Localization(LabelSensitiveMetric):
             result = 1 if (mask_np.astype(bool) & max_region).any() else 0
 
         elif self._metric == "IoSR":
-            mask_out = _mask_out_saliency(saliency, self._metric_arg)
-            mask_out_np = format_tensor_to_ndarray(mask_out)
+            mask_out_np = format_tensor_to_ndarray(_mask_out_saliency(saliency, self._metric_arg))
             overlap = np.sum(mask_np.astype(bool) & mask_out_np.astype(bool))
             saliency_area = np.sum(mask_out_np)
             result = overlap / saliency_area.clip(min=1e-10)

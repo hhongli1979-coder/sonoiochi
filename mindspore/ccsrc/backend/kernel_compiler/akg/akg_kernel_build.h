@@ -33,11 +33,11 @@ using JsonNodePair = std::pair<AkgKernelJsonGenerator, AnfNodePtr>;
 class AkgKernelBuilder {
  public:
   AkgKernelBuilder() = default;
-  ~AkgKernelBuilder() = default;
+  virtual ~AkgKernelBuilder() = default;
 
   virtual KernelBuildClient *GetClient() = 0;
-  virtual KernelPackPtr AkgSearchCache(const std::string &kernel_name, const std::string &processor) = 0;
-  virtual KernelPackPtr AkgInsertCache(const std::string &kernel_name, const std::string &processor) = 0;
+  virtual KernelPackPtr AkgSearchCache(const std::string &kernel_name) = 0;
+  virtual KernelPackPtr AkgInsertCache(const std::string &kernel_name) = 0;
   virtual void AkgSetKernelMod(const KernelPackPtr &kernel_pack, const AkgKernelJsonGenerator &json_generator,
                                const AnfNodePtr &anf_node) = 0;
   virtual void AkgSaveJsonInfo(const string &kernel_name, const string &kernel_json) = 0;
@@ -50,7 +50,6 @@ class AkgKernelBuilder {
   bool AkgOpParallelBuild(const std::vector<JsonNodePair> &build_args);
   std::vector<JsonNodePair> repeat_nodes_;
 };
-
 }  // namespace kernel
 }  // namespace mindspore
 

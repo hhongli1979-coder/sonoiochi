@@ -23,13 +23,12 @@ namespace {
 abstract::ShapePtr BroadcastToInferShape(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto broad_cast_to = primitive->cast<PrimBroadcastToPtr>();
-  MS_EXCEPTION_IF_NULL(broad_cast_to);
-  auto prim_name = broad_cast_to->name();
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
-  auto input_x = broad_cast_to->get_shape();
-  int64_t outer_dim_offset = input_x.size() - x_shape.size();
-  CheckAndConvertUtils::Check("x shape", x_shape, kLessEqual, "input_x", input_x, prim_name);
+  auto prim_name = primitive->name();
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  auto value_ptr = primitive->GetAttr(kShape);
+  auto input_x = GetValue<std::vector<int64_t>>(value_ptr);
+  CheckAndConvertUtils::Check("x shape", x_shape.size(), kLessEqual, "input_x", input_x.size(), prim_name);
+  auto outer_dim_offset = input_x.size() - x_shape.size();
   bool flag = true;
   if (input_x.end() == find(input_x.begin(), input_x.end(), -1)) {
     flag = false;
@@ -37,7 +36,7 @@ abstract::ShapePtr BroadcastToInferShape(const PrimitivePtr &primitive,
     flag = true;
   }
   if (flag == true) {
-    for (int64_t i = 0; i < (int64_t)input_x.size(); i++) {
+    for (size_t i = 0; i < input_x.size(); i++) {
       if (input_x[i] == -1) {
         if (i < outer_dim_offset) {
           MS_EXCEPTION(ValueError) << " -1 in init shape is in an incompatible "
@@ -49,26 +48,33 @@ abstract::ShapePtr BroadcastToInferShape(const PrimitivePtr &primitive,
       }
     }
   }
-  std::reverse(input_x.begin(), input_x.end());
-  return std::make_shared<abstract::Shape>(input_x);
+  auto x_shape_ptr = std::make_shared<abstract::Shape>(input_x);
+  primitive->AddAttr("shape", MakeValue(input_x));
+  for (size_t i = 0; i < x_shape.size(); i++) {
+    if (input_x[i + outer_dim_offset] != x_shape[i] && x_shape[i] != 1) {
+      MS_EXCEPTION(ValueError) << "Not support shapes for broadcast, x_shape: "
+                               << input_args[0]->BuildShape()->ToString()
+                               << ", target shape: " << x_shape_ptr->ToString();
+    }
+  }
+  return x_shape_ptr;
 }
 
 TypePtr BroadcastToInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto x_dtype = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
-  std::set<TypePtr> template_types = {TypeIdToType(kObjectTypeTensorType)};
+  auto x_dtype = input_args[0]->BuildType()->cast<TensorTypePtr>();
+  std::set<TypePtr> template_types = {kTensorType};
   CheckAndConvertUtils::CheckSubClass("x_dtype", x_dtype, template_types, prim->name());
-  auto infer_dtype = input_args[0]->BuildType()->type_id();
-  return TypeIdToType(infer_dtype);
+  return x_dtype->element();
 }
 }  // namespace
 
 void BroadcastTo::Init(const std::vector<int64_t> &shape) { set_shape(shape); }
 
 void BroadcastTo::set_shape(const std::vector<int64_t> &shape) {
-  CheckAndConvertUtils::CheckInteger(kShapeSize, shape.size(), kGreaterThan, 0, name());
+  CheckAndConvertUtils::CheckInteger(kShapeSize, SizeToLong(shape.size()), kGreaterThan, 0, name());
   AddAttr(kShape, MakeValue(shape));
 }
 
@@ -78,9 +84,9 @@ std::vector<int64_t> BroadcastTo::get_shape() const {
 }
 AbstractBasePtr BroadcastToInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(BroadcastToInferType(primitive, input_args),
-                                                    BroadcastToInferShape(primitive, input_args)->shape());
+  return abstract::MakeAbstract(BroadcastToInferShape(primitive, input_args),
+                                BroadcastToInferType(primitive, input_args));
 }
-REGISTER_PRIMITIVE_C(kNameBroadcastTo, BroadcastTo);
+REGISTER_PRIMITIVE_EVAL_IMPL(BroadcastTo, prim::kPrimBroadcastTo, BroadcastToInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

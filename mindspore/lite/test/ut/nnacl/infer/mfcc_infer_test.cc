@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "common/common_test.h"
-#include "mindspore/lite/nnacl/infer/mfcc_infer.h"
+#include "nnacl/infer/mfcc_infer.h"
 
 namespace mindspore {
 
@@ -39,7 +39,6 @@ TEST_F(MfccInferTest, MfccInferTest0) {
   std::vector<TensorC *> outputs(1, NULL);
   outputs[0] = new TensorC;
   MfccParameter *parameter = new MfccParameter;
-  parameter->op_parameter_.infer_flag_ = true;
   parameter->dct_coeff_num_ = 5;
   int ret = MfccInferShape((const TensorC **)inputs.data(), inputs.size(), outputs.data(), outputs.size(),
                            reinterpret_cast<OpParameter *>(parameter));

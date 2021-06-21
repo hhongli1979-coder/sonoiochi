@@ -47,8 +47,8 @@ AbstractBasePtr InferImplScalarAddStub(const AnalysisEnginePtr &engine, const Pr
 }
 
 EvaluatorPtr InitPrimitiveScalarAddEvaluatorStub() {
-  EvaluatorPtr PrimitiveScalarAddEvaluator =
-    std::make_shared<StandardPrimEvaluator>(prim::kPrimScalarAdd, InferImplScalarAddStub);
+  EvaluatorPtr PrimitiveScalarAddEvaluator = std::make_shared<StandardPrimEvaluator>(
+    prim::kPrimScalarAdd, StandardPrimitiveImplReg{InferImplScalarAddStub, nullptr, true});
   return PrimitiveScalarAddEvaluator;
 }
 
@@ -63,8 +63,8 @@ AbstractBasePtr InferImplReturnStub(const AnalysisEnginePtr &engine, const Primi
 }
 
 EvaluatorPtr InitPrimitiveReturnEvaluatorStub() {
-  EvaluatorPtr PrimitiveReturnEvaluator =
-    std::make_shared<StandardPrimEvaluator>(prim::kPrimReturn, InferImplReturnStub);
+  EvaluatorPtr PrimitiveReturnEvaluator = std::make_shared<StandardPrimEvaluator>(
+    prim::kPrimReturn, StandardPrimitiveImplReg{InferImplReturnStub, nullptr, true});
   return PrimitiveReturnEvaluator;
 }
 
@@ -295,22 +295,22 @@ TEST_F(TestInferGraph, test_context) {
   AnalysisContextPtr dummy_context = AnalysisContext::DummyContext();
 
   AnalysisContextPtr f_context = dummy_context->NewFuncGraphContext(graph_f_, AbstractBasePtrList());
-  ASSERT_TRUE(f_context->Filter(graph_f_) = f_context);
-  ASSERT_TRUE(f_context->Filter(nullptr) = dummy_context);
+  ASSERT_TRUE(f_context->FindParentContext(graph_f_) = f_context);
+  ASSERT_TRUE(f_context->FindParentContext(nullptr) = dummy_context);
 
   AnalysisContextPtr g_context = f_context->NewFuncGraphContext(graph_g_, AbstractBasePtrList());
-  ASSERT_TRUE(g_context->Filter(graph_g_) = g_context);
-  ASSERT_TRUE(g_context->Filter(graph_f_) = dummy_context);
-  ASSERT_TRUE(g_context->Filter(nullptr) = dummy_context);
+  ASSERT_TRUE(g_context->FindParentContext(graph_g_) = g_context);
+  ASSERT_TRUE(g_context->FindParentContext(graph_f_) = dummy_context);
+  ASSERT_TRUE(g_context->FindParentContext(nullptr) = dummy_context);
 
   AnalysisContextPtr alpha_context = dummy_context->NewFuncGraphContext(graph_alpha_, AbstractBasePtrList());
-  ASSERT_TRUE(alpha_context->Filter(graph_alpha_) = alpha_context);
-  ASSERT_TRUE(alpha_context->Filter(nullptr) = dummy_context);
+  ASSERT_TRUE(alpha_context->FindParentContext(graph_alpha_) = alpha_context);
+  ASSERT_TRUE(alpha_context->FindParentContext(nullptr) = dummy_context);
 
   AnalysisContextPtr beta_context = alpha_context->NewFuncGraphContext(graph_beta_, AbstractBasePtrList());
-  ASSERT_TRUE(beta_context->Filter(graph_beta_) = beta_context);
-  ASSERT_TRUE(beta_context->Filter(graph_alpha_) = alpha_context);
-  ASSERT_TRUE(beta_context->Filter(nullptr) = dummy_context);
+  ASSERT_TRUE(beta_context->FindParentContext(graph_beta_) = beta_context);
+  ASSERT_TRUE(beta_context->FindParentContext(graph_alpha_) = alpha_context);
+  ASSERT_TRUE(beta_context->FindParentContext(nullptr) = dummy_context);
 }
 
 class TestInferMetaGraph : public UT::Common {
@@ -396,7 +396,6 @@ TEST_F(TestInferUniform, test_inferred_scalar_add) {
   ASSERT_TRUE(abs_base_got->GetTypeTrack()->type_id() == kNumberTypeInt64);
 }
 
-
 class TestEvalOnePrim : public UT::Common {
  public:
   TestEvalOnePrim() : getPyFun("gtest_input.pipeline.infer.infer_test", true), engine_(nullptr) {}
@@ -435,7 +434,7 @@ class TestGraphEval : public UT::Common {
   UT::PyFuncGraphFetcher getPyFun;
 };
 
-void TestGraphEval::SetUp() { engine_ = SetupAnalysisEngine(); }  
+void TestGraphEval::SetUp() { engine_ = SetupAnalysisEngine(); }
 
 void TestGraphEval::TearDown() {
   // destroy resource

@@ -17,6 +17,11 @@
 #ifndef MINDSPORE_CORE_MINDRT_INCLUDE_ACTOR_ACTORAPP_H
 #define MINDSPORE_CORE_MINDRT_INCLUDE_ACTOR_ACTORAPP_H
 
+#include <memory>
+#include <utility>
+#include <map>
+#include <string>
+
 #include "actor/actor.h"
 
 namespace mindspore {
@@ -33,7 +38,7 @@ class AppActor : public ActorBase {
  public:
   typedef std::function<void(std::unique_ptr<MessageBase>)> APPBehavior;
 
-  AppActor(const std::string &name) : ActorBase(name) {}
+  explicit AppActor(const std::string &name) : ActorBase(name) {}
   ~AppActor() {}
 
   inline int Send(const AID &to, std::unique_ptr<MessageBase> msg) { return ActorBase::Send(to, std::move(msg)); }
@@ -41,7 +46,7 @@ class AppActor : public ActorBase {
   template <typename M>
   int Send(const std::string &to, const std::string &msgName, std::unique_ptr<M> msg) {
     std::unique_ptr<MessageLocal> localMsg(new (std::nothrow) MessageLocal(GetAID(), to, msgName, msg.release()));
-    BUS_OOM_EXIT(localMsg);
+    MINDRT_OOM_EXIT(localMsg);
     return Send(to, std::move(localMsg));
   }
 
@@ -51,9 +56,9 @@ class AppActor : public ActorBase {
     APPBehavior behavior = std::bind(&BehaviorBase<T, M>, static_cast<T *>(this), method, std::placeholders::_1);
 
     if (appBehaviors.find(msgName) != appBehaviors.end()) {
-      ICTSBASE_LOG_STRING(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_ERROR, PID_LITEBUS_LOG, "ACTOR msgName conflict:%s",
+      ICTSBASE_LOG_STRING(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_ERROR, PID_MINDRT_LOG, "ACTOR msgName conflict:%s",
                           "a=%s,msg=%s", GetAID().Name().c_str(), msgName.c_str());
-      BUS_EXIT("msgName conflicts.");
+      MINDRT_EXIT("msgName conflicts.");
       return;
     }
 
@@ -63,7 +68,8 @@ class AppActor : public ActorBase {
 
   template <typename T, typename M>
   static void BehaviorBase(T *t, void (T::*method)(const AID &, std::unique_ptr<M>), std::unique_ptr<MessageBase> msg) {
-    (t->*method)(msg->From(), std::move(std::unique_ptr<M>((M *)static_cast<MessageLocal *>(msg.get())->ptr)));
+    (t->*method)(msg->From(),
+                 std::move(std::unique_ptr<M>(reinterpret_cast<M *>(static_cast<MessageLocal *>(msg.get())->ptr))));
     return;
   }
 
@@ -74,7 +80,7 @@ class AppActor : public ActorBase {
     if (it != appBehaviors.end()) {
       it->second(std::move(msg));
     } else {
-      ICTSBASE_LOG_STRING(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_ERROR, PID_LITEBUS_LOG, "ACTOR can not finds handler:%s",
+      ICTSBASE_LOG_STRING(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_ERROR, PID_MINDRT_LOG, "ACTOR can not finds handler:%s",
                           "a=%s,msg=%s,hdlno=%zd", GetAID().Name().c_str(), msg->Name().c_str(), appBehaviors.size());
     }
   }

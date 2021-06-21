@@ -17,11 +17,13 @@
 #include <algorithm>
 #include "include/api/context.h"
 #include "cxx_api/factory.h"
+#include "cxx_api/akg_kernel_register.h"
 #include "utils/log_adapter.h"
 #include "mindspore/core/base/base_ref_utils.h"
 #include "backend/session/session_factory.h"
 #include "backend/session/executor_manager.h"
 #include "runtime/device/kernel_runtime_manager.h"
+#include "runtime/device/gpu/cuda_driver.h"
 
 namespace mindspore {
 API_FACTORY_REG(GraphCell::GraphImpl, GPU, GPUGraphImpl);
@@ -29,13 +31,14 @@ API_FACTORY_REG(GraphCell::GraphImpl, GPU, GPUGraphImpl);
 GPUGraphImpl::GPUGraphImpl()
     : session_impl_(nullptr),
       graph_id_(0),
-      device_id_(GlobalContext::GetGlobalDeviceID()),
+      device_id_(0),
       inputs_info_(),
       outputs_info_(),
       input_names_(),
       output_names_(),
       init_flag_(false),
-      load_flag_(false) {}
+      load_flag_(false),
+      set_device_id_flag_(false) {}
 
 Status GPUGraphImpl::InitEnv() {
   if (init_flag_) {
@@ -43,6 +46,8 @@ Status GPUGraphImpl::InitEnv() {
     return kSuccess;
   }
 
+  // Register op implemented with AKG.
+  RegAllOp();
   auto ms_context = MsContext::GetInstance();
   if (ms_context == nullptr) {
     MS_LOG(ERROR) << "Get Context failed!";
@@ -51,7 +56,24 @@ Status GPUGraphImpl::InitEnv() {
   ms_context->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
   ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id_);
   ms_context->set_param<std::string>(MS_CTX_DEVICE_TARGET, kGPUDevice);
-  ms_context->set_param<bool>(MS_CTX_ENABLE_INFER_OPT, false);
+
+  // Set device id for sync data to host as cudaSetDevice is thread level config.
+  bool ret = device::gpu::CudaDriver::SetDevice(UintToInt(device_id_));
+  if (!ret) {
+    MS_LOG(ERROR) << "Failed to set device id:" << device_id_;
+    return kMCDeviceError;
+  }
+
+  auto &device_infos = graph_context_->MutableDeviceInfo();
+  if (device_infos.size() != 1) {
+    return kMCDeviceError;
+  }
+  auto gpu_info = device_infos[0]->Cast<NvidiaGPUDeviceInfo>();
+  if (gpu_info == nullptr) {
+    return kMCDeviceError;
+  }
+  ms_context->set_param<bool>(MS_CTX_ENABLE_INFER_OPT, true);
+  ms_context->set_param<std::string>(MS_CTX_INFER_PRECISION_MODE, gpu_info->GetPrecisionMode());
 
   session_impl_ = session::SessionFactory::Get().Create(kGpuInferenceDevice);
   if (session_impl_ == nullptr) {
@@ -80,7 +102,7 @@ Status GPUGraphImpl::FinalizeEnv() {
   return kSuccess;
 }
 
-Status GPUGraphImpl::Load() {
+Status GPUGraphImpl::Load(uint32_t device_id) {
   // check graph type
   if (graph_->ModelType() != ModelType::kMindIR) {
     MS_LOG(ERROR) << "Unsupported model type " << graph_->ModelType();
@@ -92,6 +114,7 @@ Status GPUGraphImpl::Load() {
   auto func_graph = graph_data->GetFuncGraph();
 
   // init
+  device_id_ = device_id;
   Status ret = InitEnv();
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "InitEnv failed.";
@@ -173,11 +196,22 @@ Status GPUGraphImpl::ExecuteModel(const std::vector<MSTensor> &request, std::vec
 Status GPUGraphImpl::Run(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) {
   MS_EXCEPTION_IF_NULL(outputs);
   if (!load_flag_) {
-    Status ret = Load();
+    Status ret = Load(device_id_);
     if (ret != kSuccess) {
       MS_LOG(ERROR) << "PrepareModel failed.";
       return ret;
     }
+  }
+
+  // The `Load()` and `Run()` running in two threads. `Run()` always running in same thread.
+  // It should set device id once.
+  if (!set_device_id_flag_) {
+    bool ret = device::gpu::CudaDriver::SetDevice(UintToInt(device_id_));
+    if (!ret) {
+      MS_LOG(ERROR) << "Failed to set device id:" << device_id_;
+      return kMCDeviceError;
+    }
+    set_device_id_flag_ = true;
   }
 
   if (inputs.size() != inputs_info_.size()) {
@@ -208,7 +242,7 @@ Status GPUGraphImpl::Run(const std::vector<MSTensor> &inputs, std::vector<MSTens
 
 std::vector<MSTensor> GPUGraphImpl::GetInputs() {
   if (!load_flag_) {
-    Status ret = Load();
+    Status ret = Load(device_id_);
     if (ret != kSuccess) {
       MS_LOG(ERROR) << "PrepareModel failed.";
       return {};
@@ -232,7 +266,7 @@ std::vector<MSTensor> GPUGraphImpl::GetInputs() {
 
 std::vector<MSTensor> GPUGraphImpl::GetOutputs() {
   if (!load_flag_) {
-    Status ret = Load();
+    Status ret = Load(device_id_);
     if (ret != kSuccess) {
       MS_LOG(ERROR) << "PrepareModel failed.";
       return {};

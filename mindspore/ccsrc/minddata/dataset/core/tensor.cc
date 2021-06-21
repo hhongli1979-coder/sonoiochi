@@ -19,15 +19,15 @@
 #include <iomanip>
 #include <iostream>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <vector>
 #include <utility>
-#include <functional>
 
-#include "minddata/dataset/include/type_id.h"
+#include "minddata/dataset/core/type_id.h"
 
 #include "utils/ms_utils.h"
-#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/core/cv_tensor.h"
@@ -39,6 +39,7 @@
 #include "minddata/dataset/core/pybind_support.h"
 namespace py = pybind11;
 #endif
+
 #include "minddata/dataset/core/tensor_shape.h"
 
 namespace mindspore {
@@ -59,7 +60,28 @@ namespace dataset {
     out << std::hex << std::setw(2) << std::setfill('0') << o << std::dec << std::setfill(' '); \
     break;                                                                                      \
   }
-
+/// Copy memory with no max limit since memcpy_s  will fail when byte_size > 2^31 - 1 (SECUREC_MEM_MAX_LEN).
+/// \param dest Destination buffer.
+/// \param destMax Size of the destination buffer.
+/// \param src Buffer to copy from.
+/// \param count Number of characters to copy
+/// \return Error number. Returns 0 for succuss copying.
+errno_t memcpy_ss(uchar *dest, size_t destMax, const uchar *src, size_t count) {
+  uint32_t step = 0;
+  while (count >= SECUREC_MEM_MAX_LEN) {
+    int ret_code = memcpy_s(dest + step * SECUREC_MEM_MAX_LEN, SECUREC_MEM_MAX_LEN, src + step * SECUREC_MEM_MAX_LEN,
+                            SECUREC_MEM_MAX_LEN);
+    if (ret_code != 0) {
+      return ret_code;
+    }
+    count -= SECUREC_MEM_MAX_LEN;
+    step++;
+  }
+  if (count > 0) {
+    return memcpy_s(dest + step * SECUREC_MEM_MAX_LEN, count, src + step * SECUREC_MEM_MAX_LEN, count);
+  }
+  return 0;
+}
 Tensor::Tensor(const TensorShape &shape, const DataType &type) : shape_(shape), type_(type), data_(nullptr) {
   // grab the mem pool from global context and create the allocator for char data area
   std::shared_ptr<MemoryPool> global_pool = GlobalContext::Instance()->mem_pool();
@@ -111,7 +133,7 @@ Status Tensor::CreateFromMemory(const TensorShape &shape, const DataType &type, 
   if (src != nullptr) {
     // Given the shape/type of this tensor, compute the data size and copy in the input bytes.
     int64_t byte_size = (*out)->SizeInBytes();
-    int ret_code = memcpy_s((*out)->data_, byte_size, src, byte_size);
+    int ret_code = memcpy_ss((*out)->data_, byte_size, src, byte_size);
     CHECK_FAIL_RETURN_UNEXPECTED(ret_code == 0, "Failed to copy data into tensor.");
   }
   return Status::OK();
@@ -133,7 +155,7 @@ Status Tensor::CreateFromMemory(const TensorShape &shape, const DataType &type, 
   }
 
   RETURN_IF_NOT_OK((*out)->AllocateBuffer(length));
-  int ret_code = memcpy_s((*out)->data_, length, src, length);
+  int ret_code = memcpy_ss((*out)->data_, length, src, length);
   CHECK_FAIL_RETURN_UNEXPECTED(ret_code == 0, "Failed to copy data into tensor.");
 
   return Status::OK();
@@ -163,59 +185,32 @@ Status Tensor::CreateFromNpArray(const py::array &arr, std::shared_ptr<Tensor> *
   if (DataType::FromNpArray(arr) == DataType::DE_STRING) {
     return CreateFromNpString(arr, out);
   }
-  const TensorAlloc *alloc = GlobalContext::Instance()->tensor_allocator();
-  *out = std::allocate_shared<Tensor>(*alloc, TensorShape::CreateScalar(), DataType(DataType::DE_UNKNOWN));
 
   std::vector<dsize_t> shape;
-  for (dsize_t i = 0; i < arr.ndim(); i++) {
-    shape.push_back(static_cast<dsize_t>(arr.shape()[i]));
-  }
-
-  (*out)->shape_ = TensorShape(shape);
-  (*out)->type_ = DataType::FromNpArray(arr);
-  if (!(*out)->shape_.known()) RETURN_STATUS_UNEXPECTED("Invalid shape.");
-
-  if ((*out)->type_ == DataType::DE_UNKNOWN) RETURN_STATUS_UNEXPECTED("Invalid data type.");
-
-  std::shared_ptr<MemoryPool> global_pool = GlobalContext::Instance()->mem_pool();
-  (*out)->data_allocator_ = std::make_unique<Allocator<unsigned char>>(global_pool);
-  int64_t byte_size = (*out)->SizeInBytes();
-  if (byte_size == 0) {
-    return Status::OK();
-  }
-
-  RETURN_IF_NOT_OK((*out)->AllocateBuffer(byte_size));
-
-  unsigned char *data = static_cast<unsigned char *>(arr.request().ptr);
-  if ((*out)->data_ == nullptr) {
-    RETURN_STATUS_UNEXPECTED("Failed to create memory for Tensor.");
-  }
-
   std::vector<dsize_t> strides;
-  for (dsize_t i = 0; i < arr.ndim(); i++) {
-    strides.push_back(static_cast<dsize_t>(arr.strides()[i]));
-  }
-
   // check if strides are contiguous
   bool is_strided = false;
-  dsize_t count = (*out)->shape_.NumOfElements();
-  for (size_t i = 0; i < shape.size(); i++) {
-    count /= shape[i];
-    if (strides[i] != (*out)->type_.SizeInBytes() * count) {
-      is_strided = true;
-      break;
+  dsize_t count = arr.size();
+  for (dsize_t i = 0; i < arr.ndim(); i++) {
+    shape.push_back(static_cast<dsize_t>(arr.shape()[i]));
+    strides.push_back(static_cast<dsize_t>(arr.strides()[i]));
+    // in case of empty array num_items=0
+    if (count != 0) {
+      count /= shape[i];
+      if (strides[i] != arr.itemsize() * count) {
+        is_strided = true;
+      }
     }
   }
+
+  unsigned char *data = static_cast<unsigned char *>(arr.request().ptr);
 
   if (is_strided) {
+    RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape(shape), DataType::FromNpArray(arr), out));
     RETURN_IF_NOT_OK(CopyStridedArray((*out)->data_, data, shape, strides, (*out)->type_.SizeInBytes()));
   } else {
-    int ret_code = memcpy_s((*out)->data_, byte_size, data, byte_size);
-    if (ret_code != 0) {
-      RETURN_STATUS_UNEXPECTED("Failed to copy data into Tensor.");
-    }
+    RETURN_IF_NOT_OK(Tensor::CreateFromMemory(TensorShape(shape), DataType::FromNpArray(arr), data, out));
   }
-
   return Status::OK();
 }
 #endif
@@ -236,7 +231,7 @@ Status Tensor::CreateFromByteList(const dataengine::BytesList &bytes_list, const
   uchar *buf = (*out)->GetStringsBuffer();
 
   offset_t offset = buf - (*out)->data_;  // the first string will start here
-  uint32_t i = 0;
+  int32_t i = 0;
   for (; i < bytes_list.value_size(); i++) {
     const std::string &str = bytes_list.value(i);
     //  insert the start index of the string.
@@ -260,12 +255,16 @@ Status Tensor::CreateFromByteList(const dataengine::BytesList &bytes_list, const
   (*out)->data_end_ = (*out)->data_ + offset_arr[i];
 
   MS_ASSERT(num_bytes == 0);
-  (*out)->Reshape(shape);
+  RETURN_IF_NOT_OK((*out)->Reshape(shape));
   return Status::OK();
 }
 #endif
 
 Status Tensor::CreateFromFile(const std::string &path, std::shared_ptr<Tensor> *out) {
+  Path file(path);
+  if (file.IsDirectory()) {
+    RETURN_STATUS_UNEXPECTED("Invalid file found: " + path + ", should be file, but got directory.");
+  }
   std::ifstream fs;
   fs.open(path, std::ios::binary | std::ios::in);
   CHECK_FAIL_RETURN_UNEXPECTED(!fs.fail(), "Fail to open file: " + path);
@@ -396,16 +395,16 @@ void Tensor::PrintItemAt(const std::vector<dsize_t> &index, std::ostream &out) c
     CASE_PRINT(DataType::DE_INT64, int64_t)
 
     CASE_PRINT(DataType::DE_UINT64, uint64_t)
-
+#ifndef ENABLE_MD_LITE_X86_64
     CASE_PRINT(DataType::DE_FLOAT16, float16)
-
+#endif
     CASE_PRINT(DataType::DE_FLOAT32, float)
 
     CASE_PRINT(DataType::DE_FLOAT64, double)
 
     case DataType::DE_STRING: {
       std::string_view o{""};
-      GetItemAt(&o, index);
+      rc = GetItemAt(&o, index);
       out << "\"" << o << "\"";
       break;
     }
@@ -450,6 +449,13 @@ void Tensor::Print(std::ostream &out) const {
     out << "[Data area is null]";
   }
 }
+
+void Tensor::PrintData(std::ostream &out) const {
+  if (data_) {
+    PrintRecursive(out, 0, std::vector<dsize_t>{});
+  }
+}
+
 Status Tensor::AllocateBuffer(const dsize_t &length) {
   RETURN_UNEXPECTED_IF_NULL(data_allocator_);
   if (data_ == nullptr) {
@@ -622,6 +628,17 @@ Status Tensor::GetBufferInfo(Tensor *t, py::buffer_info *out) {
 }
 #endif
 
+Status Tensor::to_json(nlohmann::json *out_json) {
+  nlohmann::json args;
+  args["shape"] = shape_.ToString();
+  args["type"] = type_.ToString();
+  std::stringstream ss;
+  this->PrintData(ss);
+  args["data"] = ss.str();
+  *out_json = args;
+  return Status::OK();
+}
+
 template <typename T>
 Status Tensor::GetItemAt(T *o, const std::vector<dsize_t> &index) const {
   if (data_ == nullptr) {
@@ -690,7 +707,7 @@ Status Tensor::GetDataAsNumpy(py::array *data) {
   } else if (type_ == DataType::DE_FLOAT64) {
     *data = py::array_t<double>(shape_.AsVector(), reinterpret_cast<double *>(data_));
   } else if (type_ == DataType::DE_STRING) {
-    GetDataAsNumpyStrings(data);
+    RETURN_IF_NOT_OK(GetDataAsNumpyStrings(data));
   } else {
     RETURN_STATUS_UNEXPECTED("Got unexpected type when returning numpy");
   }
@@ -699,7 +716,7 @@ Status Tensor::GetDataAsNumpy(py::array *data) {
 Status Tensor::GetDataAsNumpyStrings(py::array *data) {
   auto itr = begin<std::string_view>();
   uint64_t max_value = 0;
-  for (; itr != end<std::string_view>(); itr++) {
+  for (; itr != end<std::string_view>(); ++itr) {
 #if defined(__APPLE__)
     max_value = fmax((*itr).length(), max_value);
 #else
@@ -825,12 +842,14 @@ Status Tensor::GetFloatAt(T *o, const std::vector<dsize_t> &index) const {
     RETURN_STATUS_UNEXPECTED(err);
   }
   switch (type_.value()) {
+#ifndef ENABLE_MD_LITE_X86_64
     case DataType::DE_FLOAT16: {
       float16 *ptr = nullptr;
       RETURN_IF_NOT_OK(GetItemPtr<float16>(&ptr, index));
       *o = static_cast<T>(*ptr);
       break;
     }
+#endif
     case DataType::DE_FLOAT32: {
       float *ptr = nullptr;
       RETURN_IF_NOT_OK(GetItemPtr<float>(&ptr, index));
@@ -915,24 +934,29 @@ Status Tensor::GetSliceOption(const SliceOption &slice_option, const int32_t &sl
 Status Tensor::Slice(std::shared_ptr<Tensor> *out, const std::vector<SliceOption> slice_options_) {
   std::vector<SliceOption> converted_slice_objects;
 
-  for (int i = 0; i < slice_options_.size(); i++) {
-    SliceOption slice_option = slice_options_[i];
+  CHECK_FAIL_RETURN_UNEXPECTED(slice_options_.size() <= static_cast<size_t>(std::numeric_limits<dsize_t>::max()),
+                               "The size of slice_options_ must not be more than \"INT64_MAX\".");
+  for (size_t k = 0; k < slice_options_.size(); k++) {
+    SliceOption slice_option = slice_options_[k];
 
     if (slice_option.all_) {
-      mindspore::dataset::Slice slice = mindspore::dataset::Slice(shape_[i]);
+      mindspore::dataset::Slice slice = mindspore::dataset::Slice(shape_[static_cast<dsize_t>(k)]);
       converted_slice_objects.push_back(SliceOption(slice));
       continue;
     }
 
+    CHECK_FAIL_RETURN_UNEXPECTED(k <= static_cast<size_t>(std::numeric_limits<int32_t>::max()),
+                                 "GetSliceOption() can't function properly if there are "
+                                 "more than \"INT32_MAX\" slice options");
     SliceOption slice_option_item(false);
-    RETURN_IF_NOT_OK(GetSliceOption(slice_option, i, &slice_option_item));
+    RETURN_IF_NOT_OK(GetSliceOption(slice_option, static_cast<int32_t>(k), &slice_option_item));
     converted_slice_objects.emplace_back(slice_option_item);
   }
 
-  // if a string with partial slices, pass in the rest
-  if (slice_options_.size() != Rank() && type() == DataType::DE_STRING) {
-    for (int i = slice_options_.size(); i < Rank(); i++) {
-      mindspore::dataset::Slice slice = mindspore::dataset::Slice(0, shape_[i]);
+  // partial slices, pass in the rest
+  if (slice_options_.size() != Rank()) {
+    for (dsize_t j = static_cast<dsize_t>(slice_options_.size()); j < Rank(); j++) {
+      mindspore::dataset::Slice slice = mindspore::dataset::Slice(0, shape_[j]);
       converted_slice_objects.emplace_back(SliceOption(slice));
     }
   }
@@ -998,10 +1022,10 @@ Status Tensor::SliceNumeric(std::shared_ptr<Tensor> *out, const std::vector<std:
 
   // to handle partial slices
   dsize_t current_stride = shape_.Strides()[indices[0].size() - 1];
-
-  for (dsize_t i = 0; i < indices.size(); i++) {
+  dsize_t indices_size = static_cast<dsize_t>(indices.size());
+  for (dsize_t i = 0; i < indices_size; i++) {
     std::vector<dsize_t> cur_index = HandleNegIndices(indices[i], dim_length);
-    if (i < indices.size() - 1) {
+    if (i < indices_size - 1) {
       std::vector<dsize_t> next_index = HandleNegIndices(indices[i + 1], dim_length);
       dsize_t flat_idx_curr;
       dsize_t flat_idx_next;
@@ -1019,7 +1043,7 @@ Status Tensor::SliceNumeric(std::shared_ptr<Tensor> *out, const std::vector<std:
                                data_ + src_start_index * type_size, count * type_size * current_stride);
     CHECK_FAIL_RETURN_UNEXPECTED(return_code == 0, "memcpy_s failed in SliceNumeric");
     out_index += count * current_stride;
-    if (i < indices.size() - 1) {
+    if (i < indices_size - 1) {
       src_start = HandleNegIndices(indices[i + 1], dim_length);  // next index
       RETURN_IF_NOT_OK(shape_.ToFlatIndex(src_start, &src_start_index));
     }
@@ -1035,7 +1059,7 @@ Status Tensor::SliceString(std::shared_ptr<Tensor> *out, const std::vector<std::
   for (std::vector<dsize_t> index : indices) {
     std::vector<dsize_t> cur_index = HandleNegIndices(index, dim_length);
     dsize_t cur_flat_index;
-    shape_.ToFlatIndex(cur_index, &cur_flat_index);
+    RETURN_IF_NOT_OK(shape_.ToFlatIndex(cur_index, &cur_flat_index));
     std::string_view sv;
     RETURN_IF_NOT_OK(GetItemAt(&sv, {cur_index}));
     strings.emplace_back(sv);
@@ -1043,6 +1067,10 @@ Status Tensor::SliceString(std::shared_ptr<Tensor> *out, const std::vector<std::
   return CreateFromVector(strings, shape, out);
 }
 Status Tensor::CreateFromMSTensor(const MSTensor &in, TensorPtr *out) {
+  if (in.Data().get() == nullptr) {
+    *out = nullptr;
+    return Status::OK();
+  }
   return Tensor::CreateFromMemory(TensorShape(in.Shape()), MSTypeToDEType(static_cast<TypeId>(in.DataType())),
                                   (const uchar *)(in.Data().get()), in.DataSize(), out);
 }

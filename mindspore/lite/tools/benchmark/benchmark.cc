@@ -24,8 +24,9 @@
 #include "include/context.h"
 #include "include/ms_tensor.h"
 #include "include/version.h"
+#include "schema/model_generated.h"
 #include "src/common/common.h"
-#include "src/runtime/runtime_api.h"
+#include "src/tensor.h"
 #ifdef ENABLE_ARM64
 #include <linux/perf_event.h>
 #include <sys/ioctl.h>
@@ -35,9 +36,34 @@
 
 namespace mindspore {
 namespace lite {
+namespace {
+constexpr int kNumPrintMin = 5;
+}
 static const char *DELIM_COLON = ":";
 static const char *DELIM_COMMA = ",";
 static const char *DELIM_SLASH = "/";
+static const std::unordered_map<TypeId, std::string> TYPE_ID_MAP{
+  {kNumberTypeFloat16, "Float16"}, {kNumberTypeFloat, "Float32"},    {kNumberTypeFloat32, "Float32"},
+  {kNumberTypeInt8, "Int8"},       {kNumberTypeInt16, "Int16"},      {kNumberTypeInt, "Int32"},
+  {kNumberTypeInt32, "Int32"},     {kNumberTypeUInt8, "UInt8"},      {kNumberTypeUInt16, "UInt16"},
+  {kNumberTypeUInt, "UInt32"},     {kNumberTypeUInt32, "UInt32"},    {kObjectTypeString, "String"},
+  {kNumberTypeBool, "Bool"},       {kObjectTypeTensorType, "Tensor"}};
+static const std::unordered_map<schema::Format, std::string> TENSOR_FORMAT_MAP{
+  {schema::Format_NCHW, "NCHW"}, {schema::Format_NHWC, "NHWC"},     {schema::Format_NHWC4, "NHWC4"},
+  {schema::Format_HWKC, "HWKC"}, {schema::Format_HWCK, "HWCK"},     {schema::Format_KCHW, "KCHW"},
+  {schema::Format_CKHW, "CKHW"}, {schema::Format_KHWC, "KHWC"},     {schema::Format_CHWK, "CHWK"},
+  {schema::Format_HW, "HW"},     {schema::Format_HW4, "HW4"},       {schema::Format_NC, "NC"},
+  {schema::Format_NC4, "NC4"},   {schema::Format_NC4HW4, "NC4HW4"}, {schema::Format_NCDHW, "NCDHW"}};
+
+namespace dump {
+constexpr auto kConfigPath = "MINDSPORE_DUMP_CONFIG";
+constexpr auto kSettings = "common_dump_settings";
+constexpr auto kMode = "dump_mode";
+constexpr auto kPath = "path";
+constexpr auto kNetName = "net_name";
+constexpr auto kInputOutput = "input_output";
+constexpr auto kKernels = "kernels";
+}  // namespace dump
 
 int Benchmark::GenerateRandomData(size_t size, void *data, TypeId data_type) {
   MS_ASSERT(data != nullptr);
@@ -245,6 +271,31 @@ int Benchmark::ReadTensorData(std::ifstream &in_file_stream, const std::string &
   return RET_OK;
 }
 
+void Benchmark::InitContext(const std::shared_ptr<Context> &context) {
+  auto &cpu_device_ctx = context->device_list_[0];
+  if (flags_->cpu_bind_mode_ == MID_CPU || flags_->cpu_bind_mode_ == HIGHER_CPU) {
+    cpu_device_ctx.device_info_.cpu_device_info_.cpu_bind_mode_ = CpuBindMode(flags_->cpu_bind_mode_);
+  } else {
+    cpu_device_ctx.device_info_.cpu_device_info_.cpu_bind_mode_ = NO_BIND;
+  }
+  cpu_device_ctx.device_info_.cpu_device_info_.enable_float16_ = flags_->enable_fp16_;
+
+  if (flags_->device_ == "GPU") {
+    DeviceContext gpu_device_ctx{DT_GPU, {false}};
+    gpu_device_ctx.device_info_.gpu_device_info_.enable_float16_ = flags_->enable_fp16_;
+    context->device_list_.push_back(gpu_device_ctx);
+  }
+
+  if (flags_->device_ == "NPU") {
+    DeviceContext npu_device_ctx{DT_NPU};
+    npu_device_ctx.device_info_.npu_device_info_.frequency_ = 3;
+    context->device_list_.push_back(npu_device_ctx);
+  }
+
+  context->thread_num_ = flags_->num_threads_;
+  context->enable_parallel_ = flags_->enable_parallel_;
+}
+
 int Benchmark::CompareOutput() {
   std::cout << "================ Comparing Output data ================" << std::endl;
   float total_bias = 0;
@@ -328,7 +379,7 @@ int Benchmark::CompareStringData(const std::string &name, tensor::MSTensor *tens
     std::vector<std::string> calib_strings = iter->second->strings_data;
     std::vector<std::string> output_strings = MSTensorToStrings(tensor);
     size_t compare_num = std::min(calib_strings.size(), output_strings.size());
-    size_t print_num = std::min(compare_num, static_cast<size_t>(5));
+    size_t print_num = std::min(compare_num, static_cast<size_t>(kNumPrintMin));
 
     std::cout << "Data of node " << name << " : " << std::endl;
     for (size_t i = 0; i < compare_num; i++) {
@@ -374,8 +425,12 @@ int Benchmark::CompareDataGetTotalBiasAndSize(const std::string &name, tensor::M
       bias = CompareData<int16_t>(name, tensor->shape(), mutableData);
       break;
     }
+    case TypeId::kNumberTypeBool: {
+      bias = CompareData<bool>(name, tensor->shape(), mutableData);
+      break;
+    }
     default:
-      MS_LOG(ERROR) << "Datatype " << msCalibDataType << " is not supported.";
+      MS_LOG(ERROR) << "Datatype " << tensor->data_type() << " is not supported.";
       return RET_ERROR;
   }
   if (bias < 0) {
@@ -406,11 +461,13 @@ int Benchmark::MarkPerformance() {
   uint64_t time_avg = 0;
 
   for (int i = 0; i < flags_->loop_count_; i++) {
+    auto inputs = session_->GetInputs();
+    for (auto tensor : inputs) {
+      tensor->MutableData();  // prepare data
+    }
     session_->BindThread(true);
     auto start = GetTimeUs();
-    auto status = (flags_->time_profiling_ || flags_->perf_profiling_)
-                    ? session_->RunGraph(before_call_back_, after_call_back_)
-                    : session_->RunGraph();
+    auto status = session_->RunGraph(before_call_back_, after_call_back_);
     if (status != 0) {
       MS_LOG(ERROR) << "Inference error " << status;
       std::cerr << "Inference error " << status;
@@ -475,7 +532,7 @@ int Benchmark::MarkAccuracy() {
     std::cerr << "PrintInputData error " << status << std::endl;
     return status;
   }
-  status = session_->RunGraph();
+  status = session_->RunGraph(before_call_back_, after_call_back_);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Inference error " << status;
     std::cerr << "Inference error " << status << std::endl;
@@ -529,6 +586,8 @@ int Benchmark::PrintInputData() {
         std::cout << static_cast<const int32_t *>(in_data)[j] << " ";
       } else if (tensor_data_type == TypeId::kNumberTypeInt64) {
         std::cout << static_cast<const int64_t *>(in_data)[j] << " ";
+      } else if (tensor_data_type == TypeId::kNumberTypeBool) {
+        std::cout << static_cast<const bool *>(in_data)[j] << " ";
       } else {
         MS_LOG(ERROR) << "Datatype: " << tensor_data_type << " is not supported.";
         return RET_ERROR;
@@ -567,29 +626,7 @@ int Benchmark::RunBenchmark() {
     return RET_ERROR;
   }
 
-  auto &cpu_device_ctx = context->device_list_[0];
-  if (flags_->cpu_bind_mode_ == MID_CPU) {
-    cpu_device_ctx.device_info_.cpu_device_info_.cpu_bind_mode_ = MID_CPU;
-  } else if (flags_->cpu_bind_mode_ == HIGHER_CPU) {
-    cpu_device_ctx.device_info_.cpu_device_info_.cpu_bind_mode_ = HIGHER_CPU;
-  } else {
-    cpu_device_ctx.device_info_.cpu_device_info_.cpu_bind_mode_ = NO_BIND;
-  }
-  cpu_device_ctx.device_info_.cpu_device_info_.enable_float16_ = flags_->enable_fp16_;
-
-  if (flags_->device_ == "GPU") {
-    DeviceContext gpu_device_ctx{DT_GPU, {false}};
-    gpu_device_ctx.device_info_.gpu_device_info_.enable_float16_ = flags_->enable_fp16_;
-    context->device_list_.push_back(gpu_device_ctx);
-  }
-
-  if (flags_->device_ == "NPU") {
-    DeviceContext npu_device_ctx{DT_NPU};
-    npu_device_ctx.device_info_.npu_device_info_.frequency_ = 3;
-    context->device_list_.push_back(npu_device_ctx);
-  }
-
-  context->thread_num_ = flags_->num_threads_;
+  (void)InitContext(context);
 
   session_ = session::LiteSession::CreateSession(context.get());
   if (session_ == nullptr) {
@@ -611,9 +648,10 @@ int Benchmark::RunBenchmark() {
       return ret;
     }
   }
-  if (model != nullptr) {
+  if (model != nullptr && !flags_->dump_tensor_data_) {
     model->Free();
   }
+
   ms_inputs_ = session_->GetInputs();
   auto end_prepare_time = GetTimeUs();
   MS_LOG(INFO) << "PrepareTime = " << (end_prepare_time - start_prepare_time) / 1000 << " ms";
@@ -648,6 +686,9 @@ int Benchmark::RunBenchmark() {
       return status;
     }
   }
+  if (flags_->dump_tensor_data_) {
+    std::cout << "Dumped file is saved to : " + dump_file_output_dir_ << std::endl;
+  }
   return RET_OK;
 }
 
@@ -665,8 +706,7 @@ void BenchmarkFlags::InitInputDataList() {
 }
 
 void BenchmarkFlags::InitResizeDimsList() {
-  std::string content;
-  content = this->resize_dims_in_;
+  std::string content = this->resize_dims_in_;
   std::vector<int> shape;
   auto shape_strs = StringSplit(content, std::string(DELIM_COLON));
   for (const auto &shape_str : shape_strs) {
@@ -682,146 +722,394 @@ void BenchmarkFlags::InitResizeDimsList() {
   }
 }
 
-int Benchmark::InitCallbackParameter() {
-  if (flags_->time_profiling_) {
-    // before callback
-    before_call_back_ = [&](const std::vector<mindspore::tensor::MSTensor *> &before_inputs,
-                            const std::vector<mindspore::tensor::MSTensor *> &before_outputs,
-                            const CallBackParam &callParam) {
-      if (before_inputs.empty()) {
-        MS_LOG(INFO) << "The num of beforeInputs is empty";
-      }
-      if (before_outputs.empty()) {
-        MS_LOG(INFO) << "The num of beforeOutputs is empty";
-      }
-      if (op_times_by_type_.find(callParam.node_type) == op_times_by_type_.end()) {
-        op_times_by_type_.insert(std::make_pair(callParam.node_type, std::make_pair(0, 0.0f)));
-      }
-      if (op_times_by_name_.find(callParam.node_name) == op_times_by_name_.end()) {
-        op_times_by_name_.insert(std::make_pair(callParam.node_name, std::make_pair(0, 0.0f)));
-      }
+int Benchmark::InitTimeProfilingCallbackParameter() {
+  // before callback
+  before_call_back_ = [&](const std::vector<mindspore::tensor::MSTensor *> &before_inputs,
+                          const std::vector<mindspore::tensor::MSTensor *> &before_outputs,
+                          const CallBackParam &call_param) {
+    if (before_inputs.empty()) {
+      MS_LOG(INFO) << "The num of beforeInputs is empty";
+    }
+    if (before_outputs.empty()) {
+      MS_LOG(INFO) << "The num of beforeOutputs is empty";
+    }
+    if (op_times_by_type_.find(call_param.node_type) == op_times_by_type_.end()) {
+      op_times_by_type_.insert(std::make_pair(call_param.node_type, std::make_pair(0, 0.0f)));
+    }
+    if (op_times_by_name_.find(call_param.node_name) == op_times_by_name_.end()) {
+      op_times_by_name_.insert(std::make_pair(call_param.node_name, std::make_pair(0, 0.0f)));
+    }
 
-      op_call_times_total_++;
-      op_begin_ = GetTimeUs();
-      return true;
-    };
+    op_call_times_total_++;
+    op_begin_ = GetTimeUs();
+    return true;
+  };
 
-    // after callback
-    after_call_back_ = [&](const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
-                           const std::vector<mindspore::tensor::MSTensor *> &after_outputs,
-                           const CallBackParam &call_param) {
-      uint64_t opEnd = GetTimeUs();
+  // after callback
+  after_call_back_ = [&](const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
+                         const std::vector<mindspore::tensor::MSTensor *> &after_outputs,
+                         const CallBackParam &call_param) {
+    uint64_t opEnd = GetTimeUs();
 
-      if (after_inputs.empty()) {
-        MS_LOG(INFO) << "The num of after inputs is empty";
-      }
-      if (after_outputs.empty()) {
-        MS_LOG(INFO) << "The num of after outputs is empty";
-      }
+    if (after_inputs.empty()) {
+      MS_LOG(INFO) << "The num of after inputs is empty";
+    }
+    if (after_outputs.empty()) {
+      MS_LOG(INFO) << "The num of after outputs is empty";
+    }
 
-      float cost = static_cast<float>(opEnd - op_begin_) / 1000.0f;
-      op_cost_total_ += cost;
-      op_times_by_type_[call_param.node_type].first++;
-      op_times_by_type_[call_param.node_type].second += cost;
-      op_times_by_name_[call_param.node_name].first++;
-      op_times_by_name_[call_param.node_name].second += cost;
-      return true;
-    };
-  } else if (flags_->perf_profiling_) {
+    float cost = static_cast<float>(opEnd - op_begin_) / 1000.0f;
+    if (flags_->device_ == "GPU") {
+      auto gpu_param = reinterpret_cast<const GPUCallBackParam &>(call_param);
+      cost = static_cast<float>(gpu_param.execute_time);
+    }
+    op_cost_total_ += cost;
+    op_times_by_type_[call_param.node_type].first++;
+    op_times_by_type_[call_param.node_type].second += cost;
+    op_times_by_name_[call_param.node_name].first++;
+    op_times_by_name_[call_param.node_name].second += cost;
+    return true;
+  };
+  return RET_OK;
+}
+
+int Benchmark::InitPerfProfilingCallbackParameter() {
 #ifndef ENABLE_ARM64
-    MS_LOG(ERROR) << "Only support perf_profiling on arm64.";
-    return RET_ERROR;
+  MS_LOG(ERROR) << "Only support perf_profiling on arm64.";
+  return RET_ERROR;
 #else
-    struct perf_event_attr pe, pe2;
-    memset(&pe, 0, sizeof(struct perf_event_attr));
-    memset(&pe2, 0, sizeof(struct perf_event_attr));
-    pe.type = PERF_TYPE_HARDWARE;
-    pe2.type = PERF_TYPE_HARDWARE;
-    pe.size = sizeof(struct perf_event_attr);
-    pe2.size = sizeof(struct perf_event_attr);
-    pe.disabled = 1;
-    pe2.disabled = 1;
-    pe.exclude_kernel = 1;   // don't count kernel
-    pe2.exclude_kernel = 1;  // don't count kernel
-    pe.exclude_hv = 1;       // don't count hypervisor
-    pe2.exclude_hv = 1;      // don't count hypervisor
-    pe.read_format = PERF_FORMAT_GROUP | PERF_FORMAT_ID;
-    pe2.read_format = PERF_FORMAT_GROUP | PERF_FORMAT_ID;
-    if (flags_->perf_event_ == "CACHE") {
-      pe.config = PERF_COUNT_HW_CACHE_REFERENCES;
-      pe2.config = PERF_COUNT_HW_CACHE_MISSES;
-    } else if (flags_->perf_event_ == "STALL") {
-      pe.config = PERF_COUNT_HW_STALLED_CYCLES_FRONTEND;
-      pe2.config = PERF_COUNT_HW_STALLED_CYCLES_BACKEND;
-    } else {
-      pe.config = PERF_COUNT_HW_CPU_CYCLES;
-      pe2.config = PERF_COUNT_HW_INSTRUCTIONS;
+  struct perf_event_attr pe, pe2;
+  memset(&pe, 0, sizeof(struct perf_event_attr));
+  memset(&pe2, 0, sizeof(struct perf_event_attr));
+  pe.type = PERF_TYPE_HARDWARE;
+  pe2.type = PERF_TYPE_HARDWARE;
+  pe.size = sizeof(struct perf_event_attr);
+  pe2.size = sizeof(struct perf_event_attr);
+  pe.disabled = 1;
+  pe2.disabled = 1;
+  pe.exclude_kernel = 1;   // don't count kernel
+  pe2.exclude_kernel = 1;  // don't count kernel
+  pe.exclude_hv = 1;       // don't count hypervisor
+  pe2.exclude_hv = 1;      // don't count hypervisor
+  pe.read_format = PERF_FORMAT_GROUP | PERF_FORMAT_ID;
+  pe2.read_format = PERF_FORMAT_GROUP | PERF_FORMAT_ID;
+  if (flags_->perf_event_ == "CACHE") {
+    pe.config = PERF_COUNT_HW_CACHE_REFERENCES;
+    pe2.config = PERF_COUNT_HW_CACHE_MISSES;
+  } else if (flags_->perf_event_ == "STALL") {
+    pe.config = PERF_COUNT_HW_STALLED_CYCLES_FRONTEND;
+    pe2.config = PERF_COUNT_HW_STALLED_CYCLES_BACKEND;
+  } else {
+    pe.config = PERF_COUNT_HW_CPU_CYCLES;
+    pe2.config = PERF_COUNT_HW_INSTRUCTIONS;
+  }
+  perf_fd = syscall(__NR_perf_event_open, pe, 0, -1, -1, 0);
+  if (perf_fd == -1) {
+    MS_LOG(ERROR) << "Failed to open perf event " << pe.config;
+    return RET_ERROR;
+  }
+  perf_fd2 = syscall(__NR_perf_event_open, pe2, 0, -1, perf_fd, 0);
+  if (perf_fd2 == -1) {
+    MS_LOG(ERROR) << "Failed to open perf event " << pe2.config;
+    return RET_ERROR;
+  }
+  struct PerfCount zero;
+  zero.value[0] = 0;
+  zero.value[1] = 0;
+  // before callback
+  before_call_back_ = [&](const std::vector<mindspore::tensor::MSTensor *> &before_inputs,
+                          const std::vector<mindspore::tensor::MSTensor *> &before_outputs,
+                          const CallBackParam &call_param) {
+    if (before_inputs.empty()) {
+      MS_LOG(INFO) << "The num of beforeInputs is empty";
     }
-    perf_fd = syscall(__NR_perf_event_open, pe, 0, -1, -1, 0);
-    if (perf_fd == -1) {
-      MS_LOG(ERROR) << "Failed to open perf event " << pe.config;
-      return RET_ERROR;
+    if (before_outputs.empty()) {
+      MS_LOG(INFO) << "The num of beforeOutputs is empty";
     }
-    perf_fd2 = syscall(__NR_perf_event_open, pe2, 0, -1, perf_fd, 0);
-    if (perf_fd2 == -1) {
-      MS_LOG(ERROR) << "Failed to open perf event " << pe2.config;
-      return RET_ERROR;
+    if (op_perf_by_type_.find(call_param.node_type) == op_perf_by_type_.end()) {
+      op_perf_by_type_.insert(std::make_pair(call_param.node_type, std::make_pair(0, zero)));
     }
-    struct PerfCount zero;
-    zero.value[0] = 0;
-    zero.value[1] = 0;
-    // before callback
-    before_call_back_ = [&](const std::vector<mindspore::tensor::MSTensor *> &before_inputs,
-                            const std::vector<mindspore::tensor::MSTensor *> &before_outputs,
-                            const CallBackParam &callParam) {
-      if (before_inputs.empty()) {
-        MS_LOG(INFO) << "The num of beforeInputs is empty";
-      }
-      if (before_outputs.empty()) {
-        MS_LOG(INFO) << "The num of beforeOutputs is empty";
-      }
-      if (op_perf_by_type_.find(callParam.node_type) == op_perf_by_type_.end()) {
-        op_perf_by_type_.insert(std::make_pair(callParam.node_type, std::make_pair(0, zero)));
-      }
-      if (op_perf_by_name_.find(callParam.node_name) == op_perf_by_name_.end()) {
-        op_perf_by_name_.insert(std::make_pair(callParam.node_name, std::make_pair(0, zero)));
-      }
+    if (op_perf_by_name_.find(call_param.node_name) == op_perf_by_name_.end()) {
+      op_perf_by_name_.insert(std::make_pair(call_param.node_name, std::make_pair(0, zero)));
+    }
 
-      op_call_times_total_++;
-      ioctl(perf_fd, PERF_EVENT_IOC_RESET, PERF_IOC_FLAG_GROUP);
-      ioctl(perf_fd, PERF_EVENT_IOC_ENABLE, PERF_IOC_FLAG_GROUP);
-      return true;
-    };
+    op_call_times_total_++;
+    ioctl(perf_fd, PERF_EVENT_IOC_RESET, PERF_IOC_FLAG_GROUP);
+    ioctl(perf_fd, PERF_EVENT_IOC_ENABLE, PERF_IOC_FLAG_GROUP);
+    return true;
+  };
 
-    // after callback
-    after_call_back_ = [&](const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
-                           const std::vector<mindspore::tensor::MSTensor *> &after_outputs,
-                           const CallBackParam &call_param) {
-      struct PerfResult res;
-      ioctl(perf_fd, PERF_EVENT_IOC_DISABLE, PERF_IOC_FLAG_GROUP);
-      read(perf_fd, &res, sizeof(struct PerfResult));
+  // after callback
+  after_call_back_ = [&](const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
+                         const std::vector<mindspore::tensor::MSTensor *> &after_outputs,
+                         const CallBackParam &call_param) {
+    struct PerfResult res;
+    ioctl(perf_fd, PERF_EVENT_IOC_DISABLE, PERF_IOC_FLAG_GROUP);
+    read(perf_fd, &res, sizeof(struct PerfResult));
 
-      if (after_inputs.empty()) {
-        MS_LOG(INFO) << "The num of after inputs is empty";
-      }
-      if (after_outputs.empty()) {
-        MS_LOG(INFO) << "The num of after outputs is empty";
-      }
-      float cost1 = static_cast<float>(res.values[0].value);
-      float cost2 = static_cast<float>(res.values[1].value);
-      op_cost_total_ += cost1;
-      op_cost2_total_ += cost2;
-      op_perf_by_type_[call_param.node_type].first++;
-      op_perf_by_type_[call_param.node_type].second.value[0] += cost1;
-      op_perf_by_type_[call_param.node_type].second.value[1] += cost2;
-      op_perf_by_name_[call_param.node_name].first++;
-      op_perf_by_name_[call_param.node_name].second.value[0] += cost1;
-      op_perf_by_name_[call_param.node_name].second.value[1] += cost2;
-      return true;
-    };
+    if (after_inputs.empty()) {
+      MS_LOG(INFO) << "The num of after inputs is empty";
+    }
+    if (after_outputs.empty()) {
+      MS_LOG(INFO) << "The num of after outputs is empty";
+    }
+    float cost1 = static_cast<float>(res.values[0].value);
+    float cost2 = static_cast<float>(res.values[1].value);
+    op_cost_total_ += cost1;
+    op_cost2_total_ += cost2;
+    op_perf_by_type_[call_param.node_type].first++;
+    op_perf_by_type_[call_param.node_type].second.value[0] += cost1;
+    op_perf_by_type_[call_param.node_type].second.value[1] += cost2;
+    op_perf_by_name_[call_param.node_name].first++;
+    op_perf_by_name_[call_param.node_name].second.value[0] += cost1;
+    op_perf_by_name_[call_param.node_name].second.value[1] += cost2;
+    return true;
+  };
 #endif
+  return RET_OK;
+}
+
+namespace {
+template <typename T>
+std::string DataToString(void *data, size_t data_number) {
+  if (data == nullptr) {
+    return "Data of tensor is nullptr";
+  }
+  std::ostringstream oss;
+  auto casted_data = static_cast<T *>(data);
+  for (size_t i = 0; i < 40 && i < data_number; i++) {
+    oss << " " << casted_data[i];
+  }
+  return oss.str();
+}
+
+std::string DumpMSTensor(tensor::MSTensor *tensor) {
+  if (tensor == nullptr) {
+    return "Tensor is nullptr";
+  }
+  std::ostringstream oss;
+  oss << " DataType: " << tensor->data_type();
+  oss << " Shape:";
+  for (auto &dim : tensor->shape()) {
+    oss << " " << dim;
+  }
+  oss << std::endl << " Data:";
+  switch (tensor->data_type()) {
+    case kNumberTypeFloat32: {
+      oss << DataToString<float>(tensor->data(), tensor->ElementsNum());
+    } break;
+    case kNumberTypeFloat16: {
+      oss << DataToString<int16_t>(tensor->data(), tensor->ElementsNum());
+    } break;
+    case kNumberTypeInt32: {
+      oss << DataToString<int32_t>(tensor->data(), tensor->ElementsNum());
+    } break;
+    case kNumberTypeInt16: {
+      oss << DataToString<int16_t>(tensor->data(), tensor->ElementsNum());
+    } break;
+    case kNumberTypeInt8: {
+      oss << DataToString<int8_t>(tensor->data(), tensor->ElementsNum());
+    } break;
+    default:
+      oss << "Unsupported data type to print";
+      break;
+  }
+  return oss.str();
+}
+
+std::string GenerateOutputFileName(tensor::MSTensor *tensor, const std::string &op_name, const std::string &file_type,
+                                   const size_t &idx) {
+  std::string file_name = op_name;
+  auto pos = file_name.find_first_of('/');
+  while (pos != std::string::npos) {
+    file_name.replace(pos, 1, ".");
+    pos = file_name.find_first_of('/');
+  }
+  file_name += "_" + file_type + "_" + std::to_string(idx) + "_shape_";
+  for (const auto &dim : tensor->shape()) {
+    file_name += std::to_string(dim) + "_";
+  }
+  if (TYPE_ID_MAP.find(tensor->data_type()) != TYPE_ID_MAP.end()) {
+    file_name += TYPE_ID_MAP.at(tensor->data_type());
+  }
+  auto tensor_format = static_cast<schema::Format>(static_cast<lite::Tensor *>(tensor)->format());
+  if (TENSOR_FORMAT_MAP.find(tensor_format) != TENSOR_FORMAT_MAP.end()) {
+    file_name += "_" + TENSOR_FORMAT_MAP.at(tensor_format) + ".bin";
+  }
+  return file_name;
+}
+}  // namespace
+
+int Benchmark::InitPrintTensorDataCallbackParameter() {
+  // before callback
+  before_call_back_ = [&](const std::vector<mindspore::tensor::MSTensor *> &before_inputs,
+                          const std::vector<mindspore::tensor::MSTensor *> &before_outputs,
+                          const CallBackParam &call_param) { return true; };
+
+  // after callback
+  after_call_back_ = [&](const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
+                         const std::vector<mindspore::tensor::MSTensor *> &after_outputs,
+                         const CallBackParam &call_param) {
+    std::cout << "================================================================" << std::endl;
+    std::cout << call_param.node_name << " inputs : " << std::endl;
+    for (auto ms_tensor : after_inputs) {
+      std::cout << DumpMSTensor(ms_tensor) << std::endl;
+    }
+    std::cout << "----------------------------------------------------------------" << std::endl;
+    std::cout << call_param.node_name << " outputs : " << std::endl;
+    for (const auto ms_tensor : after_outputs) {
+      std::cout << DumpMSTensor(ms_tensor) << std::endl;
+    }
+    std::cout << "================================================================" << std::endl;
+    return true;
+  };
+  return RET_OK;
+}
+int Benchmark::InitDumpTensorDataCallbackParameter() {
+  // before callback
+  before_call_back_ = [&](const std::vector<mindspore::tensor::MSTensor *> &before_inputs,
+                          const std::vector<mindspore::tensor::MSTensor *> &before_outputs,
+                          const CallBackParam &call_param) {
+    auto dump_mode = dump_cfg_json_[dump::kSettings][dump::kMode].get<int>();
+    auto input_output_mode = dump_cfg_json_[dump::kSettings][dump::kInputOutput].get<int>();
+    auto kernels = dump_cfg_json_[dump::kSettings][dump::kKernels].get<std::vector<std::string>>();
+
+    if (dump_mode == 0 || std::find(kernels.begin(), kernels.end(), call_param.node_name) != kernels.end()) {
+      if (input_output_mode == 0 || input_output_mode == 1) {
+        for (size_t i = 0; i < before_inputs.size(); i++) {
+          auto ms_tensor = before_inputs.at(i);
+          auto file_name = GenerateOutputFileName(ms_tensor, call_param.node_name, "input", i);
+          auto abs_file_path = dump_file_output_dir_ + "/" + file_name;
+          if (WriteToBin(abs_file_path, ms_tensor->data(), ms_tensor->Size()) != RET_OK) {  // save to file
+            MS_LOG(ERROR) << "write tensor data to file failed.";
+            return false;
+          }
+        }
+      }
+    }
+    return true;
+  };
+
+  // after callback
+  after_call_back_ = [&](const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
+                         const std::vector<mindspore::tensor::MSTensor *> &after_outputs,
+                         const CallBackParam &call_param) {
+    auto dump_mode = dump_cfg_json_[dump::kSettings][dump::kMode].get<int>();
+    auto input_output_mode = dump_cfg_json_[dump::kSettings][dump::kInputOutput].get<int>();
+    auto kernels = dump_cfg_json_[dump::kSettings][dump::kKernels].get<std::vector<std::string>>();
+
+    if (dump_mode == 0 || std::find(kernels.begin(), kernels.end(), call_param.node_name) != kernels.end()) {
+      if (input_output_mode == 0 || input_output_mode == 2) {
+        for (size_t i = 0; i < after_outputs.size(); i++) {
+          auto ms_tensor = after_outputs.at(i);
+          auto file_name = GenerateOutputFileName(ms_tensor, call_param.node_name, "output", i);
+          auto abs_file_path = dump_file_output_dir_ + "/" + file_name;
+          if (WriteToBin(abs_file_path, ms_tensor->data(), ms_tensor->Size()) != RET_OK) {  // save to file
+            MS_LOG(ERROR) << "write tensor data to file failed.";
+            return false;
+          }
+        }
+      }
+    }
+    return true;
+  };
+  return RET_OK;
+}
+
+int Benchmark::CheckThreadNumValid() {
+  if (this->flags_->num_threads_ < 1) {
+    MS_LOG(ERROR) << "numThreads:" << this->flags_->num_threads_ << " must be greater than 0";
+    std::cerr << "numThreads:" << this->flags_->num_threads_ << " must be greater than 0" << std::endl;
+    return RET_ERROR;
+  }
+
+  if (flags_->enable_parallel_) {
+    if (flags_->num_threads_ < 2) {
+      MS_LOG(ERROR) << "enable parallel need more than 1 thread.";
+      std::cerr << "enable parallel need more than 1 thread." << std::endl;
+      return RET_ERROR;
+    }
   }
   return RET_OK;
+}
+
+int Benchmark::InitDumpConfigFromJson(char *path) {
+  auto real_path = RealPath(path);
+  std::ifstream ifs(real_path);
+  if (!ifs.good()) {
+    MS_LOG(ERROR) << "file: " << real_path << " is not exist";
+    return RET_ERROR;
+  }
+  if (!ifs.is_open()) {
+    MS_LOG(ERROR) << "file: " << real_path << " open failed";
+    return RET_ERROR;
+  }
+
+  try {
+    dump_cfg_json_ = nlohmann::json::parse(ifs);
+  } catch (const nlohmann::json::parse_error &error) {
+    MS_LOG(ERROR) << "parse json file failed, please check your file.";
+    return RET_ERROR;
+  }
+  if (dump_cfg_json_[dump::kSettings] == nullptr) {
+    MS_LOG(ERROR) << "\"common_dump_settings\" is required.";
+    return RET_ERROR;
+  }
+  if (dump_cfg_json_[dump::kSettings][dump::kMode] == nullptr) {
+    MS_LOG(ERROR) << "\"dump_mode\" is required.";
+    return RET_ERROR;
+  }
+  if (dump_cfg_json_[dump::kSettings][dump::kPath] == nullptr) {
+    MS_LOG(ERROR) << "\"path\" is required.";
+    return RET_ERROR;
+  }
+  if (dump_cfg_json_[dump::kSettings][dump::kNetName] == nullptr) {
+    dump_cfg_json_[dump::kSettings][dump::kNetName] = "Default";
+  }
+  if (dump_cfg_json_[dump::kSettings][dump::kInputOutput] == nullptr) {
+    dump_cfg_json_[dump::kSettings][dump::kInputOutput] = 0;
+  }
+  if (dump_cfg_json_[dump::kSettings][dump::kKernels] != nullptr &&
+      !dump_cfg_json_[dump::kSettings][dump::kKernels].empty()) {
+    if (dump_cfg_json_[dump::kSettings][dump::kMode] == 0) {
+      MS_LOG(ERROR) << R"("dump_mode" should be 1 when "kernels" isn't empty.)";
+      return RET_ERROR;
+    }
+  }
+
+  auto abs_path = dump_cfg_json_[dump::kSettings][dump::kPath].get<std::string>();
+  auto net_name = dump_cfg_json_[dump::kSettings][dump::kNetName].get<std::string>();
+  if (abs_path.back() == '\\' || abs_path.back() == '/') {
+    dump_file_output_dir_ = abs_path + net_name;
+  } else {
+#ifdef _WIN32
+    dump_file_output_dir_ = abs_path + "\\" + net_name;
+#else
+    dump_file_output_dir_ = abs_path + "/" + net_name;
+#endif
+  }
+
+  auto status = CreateOutputDir(&dump_file_output_dir_);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "create data output directory failed.";
+    return RET_ERROR;
+  }
+
+  return RET_OK;
+}
+
+int Benchmark::InitCallbackParameter() {
+  int ret = RET_OK;
+  if (flags_->time_profiling_) {
+    ret = InitTimeProfilingCallbackParameter();
+  } else if (flags_->perf_profiling_) {
+    ret = InitPerfProfilingCallbackParameter();
+  } else if (flags_->print_tensor_data_) {
+    ret = InitPrintTensorDataCallbackParameter();
+  } else if (flags_->dump_tensor_data_) {
+    ret = InitDumpTensorDataCallbackParameter();
+  }
+  return ret;
 }
 
 int Benchmark::Init() {
@@ -837,6 +1125,7 @@ int Benchmark::Init() {
   MS_LOG(INFO) << "WarmUpLoopCount = " << this->flags_->warm_up_loop_count_;
   MS_LOG(INFO) << "NumThreads = " << this->flags_->num_threads_;
   MS_LOG(INFO) << "Fp16Priority = " << this->flags_->enable_fp16_;
+  MS_LOG(INFO) << "EnableParallel = " << this->flags_->enable_parallel_;
   MS_LOG(INFO) << "calibDataPath = " << this->flags_->benchmark_data_file_;
   std::cout << "ModelPath = " << this->flags_->model_file_ << std::endl;
   std::cout << "InDataPath = " << this->flags_->in_data_file_ << std::endl;
@@ -847,6 +1136,7 @@ int Benchmark::Init() {
   std::cout << "WarmUpLoopCount = " << this->flags_->warm_up_loop_count_ << std::endl;
   std::cout << "NumThreads = " << this->flags_->num_threads_ << std::endl;
   std::cout << "Fp16Priority = " << this->flags_->enable_fp16_ << std::endl;
+  std::cout << "EnableParallel = " << this->flags_->enable_parallel_ << std::endl;
   std::cout << "calibDataPath = " << this->flags_->benchmark_data_file_ << std::endl;
   if (this->flags_->loop_count_ < 1) {
     MS_LOG(ERROR) << "LoopCount:" << this->flags_->loop_count_ << " must be greater than 0";
@@ -854,18 +1144,16 @@ int Benchmark::Init() {
     return RET_ERROR;
   }
 
-  if (this->flags_->num_threads_ < 1) {
-    MS_LOG(ERROR) << "numThreads:" << this->flags_->num_threads_ << " must be greater than 0";
-    std::cerr << "numThreads:" << this->flags_->num_threads_ << " must be greater than 0" << std::endl;
+  auto thread_ret = CheckThreadNumValid();
+  if (thread_ret != RET_OK) {
+    MS_LOG(ERROR) << "Invalid numThreads.";
+    std::cerr << "Invalid numThreads." << std::endl;
     return RET_ERROR;
   }
-
-  if (this->flags_->cpu_bind_mode_ == 2) {
-    MS_LOG(INFO) << "cpuBindMode = MID_CPU";
-    std::cout << "cpuBindMode = MID_CPU" << std::endl;
-  } else if (this->flags_->cpu_bind_mode_ == 1) {
-    MS_LOG(INFO) << "cpuBindMode = HIGHER_CPU";
-    std::cout << "cpuBindMode = HIGHER_CPU" << std::endl;
+  static std::vector<std::string> CPU_BIND_MODE_MAP = {"NO_BIND", "HIGHER_CPU", "MID_CPU"};
+  if (this->flags_->cpu_bind_mode_ >= 1) {
+    MS_LOG(INFO) << "cpuBindMode = " << CPU_BIND_MODE_MAP[this->flags_->cpu_bind_mode_];
+    std::cout << "cpuBindMode = " << CPU_BIND_MODE_MAP[this->flags_->cpu_bind_mode_] << std::endl;
   } else {
     MS_LOG(INFO) << "cpuBindMode = NO_BIND";
     std::cout << "cpuBindMode = NO_BIND" << std::endl;
@@ -903,16 +1191,27 @@ int Benchmark::Init() {
     return RET_ERROR;
   }
 
-  if (flags_->time_profiling_ || flags_->perf_profiling_) {
-    if (flags_->time_profiling_ && flags_->perf_profiling_) {
-      MS_LOG(INFO) << "time_profiling is enabled, will not run perf_profiling.";
-    }
-    auto status = InitCallbackParameter();
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "Init callback Parameter failed.";
-      std::cerr << "Init callback Parameter failed." << std::endl;
+  if (flags_->time_profiling_ && flags_->perf_profiling_) {
+    MS_LOG(INFO) << "time_profiling is enabled, will not run perf_profiling.";
+  }
+
+  // get dump data output path
+  auto dump_cfg_path = std::getenv(dump::kConfigPath);
+  if (dump_cfg_path != nullptr) {
+    flags_->dump_tensor_data_ = true;
+    if (InitDumpConfigFromJson(dump_cfg_path) != RET_OK) {
+      MS_LOG(ERROR) << "parse dump config file failed.";
       return RET_ERROR;
     }
+  } else {
+    MS_LOG(INFO) << "No MINDSPORE_DUMP_CONFIG in env, don't need to dump data";
+  }
+
+  auto status = InitCallbackParameter();
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Init callback Parameter failed.";
+    std::cerr << "Init callback Parameter failed." << std::endl;
+    return RET_ERROR;
   }
 
   return RET_OK;
@@ -934,7 +1233,8 @@ int Benchmark::PrintResult(const std::vector<std::string> &title,
     }
     columns.push_back(iter.first);
 
-    len = snprintf(stringBuf[1], sizeof(stringBuf[1]), "%f", iter.second.second / float_t(flags_->loop_count_));
+    len =
+      snprintf(stringBuf[1], sizeof(stringBuf[1]), "%f", iter.second.second / static_cast<float>(flags_->loop_count_));
     if (len > columnLenMax.at(1)) {
       columnLenMax.at(1) = len + 4;
     }

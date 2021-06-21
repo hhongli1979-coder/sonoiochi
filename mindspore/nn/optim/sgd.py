@@ -44,15 +44,15 @@ class SGD(Optimizer):
 
     If nesterov is True:
 
-        .. math::
-                p_{t+1} = p_{t} - lr \ast (gradient + u \ast v_{t+1})
+    .. math::
+            p_{t+1} = p_{t} - lr \ast (gradient + u \ast v_{t+1})
 
-    If nesterov is Flase:
+    If nesterov is False:
 
-        .. math::
-                p_{t+1} = p_{t} - lr \ast v_{t+1}
+    .. math::
+            p_{t+1} = p_{t} - lr \ast v_{t+1}
 
-    To be noticed, for the first step, v_{t+1} = gradient
+    To be noticed, for the first step, :math:`v_{t+1} = gradient`
 
     Here : where p, v and u denote the parameters, accum, and momentum respectively.
 
@@ -94,8 +94,11 @@ class SGD(Optimizer):
         weight_decay (float): Weight decay (L2 penalty). It must be equal to or greater than 0. Default: 0.0.
         nesterov (bool): Enables the Nesterov momentum. If use nesterov, momentum must be positive,
                          and dampening must equal to 0.0. Default: False.
-        loss_scale (float): A floating point value for the loss scale, which must be larger
-                            than 0.0. Default: 1.0.
+        loss_scale (float): A floating point value for the loss scale, which must be larger than 0.0. In general, use
+            the default value. Only when `FixedLossScaleManager` is used for training and the `drop_overflow_update` in
+            `FixedLossScaleManager` is set to False, then this value needs to be the same as the `loss_scale` in
+            `FixedLossScaleManager`. Refer to class :class:`mindspore.FixedLossScaleManager` for more details.
+            Default: 1.0.
 
     Inputs:
         - **gradients** (tuple[Tensor]) - The gradients of `params`, the shape is the same as `params`.
@@ -173,8 +176,8 @@ class SGD(Optimizer):
         params = self.parameters
         accum = self.accum
         stat = self.stat
-        gradients = self.scale_grad(gradients)
         gradients = self.gradients_centralization(gradients)
+        gradients = self.scale_grad(gradients)
         lr = self.get_lr()
         if self.is_group_lr:
             success = self.hyper_map(F.partial(_sgd_opt, self.opt, self.momentum), lr, gradients, params, accum, stat)

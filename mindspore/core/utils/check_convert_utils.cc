@@ -27,6 +27,7 @@
 #include "ir/dtype/type.h"
 #include "ir/dtype/tensor_type.h"
 #include "ir/dtype.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 static std::map<std::string, int64_t> DataFormatToEnumMap = {
@@ -35,7 +36,7 @@ static std::map<std::string, int64_t> DataFormatToEnumMap = {
   {"CKHW", Format::CKHW},   {"KHWC", Format::KHWC},     {"CHWK", Format::CHWK},
   {"HW", Format::HW},       {"HW4", Format::HW4},       {"NC", Format::NC},
   {"NC4", Format::NC4},     {"NC4HW4", Format::NC4HW4}, {"NUM_OF_FORMAT", Format::NUM_OF_FORMAT},
-  {"NCDHW", Format::NCDHW},
+  {"NCDHW", Format::NCDHW}, {"NWC", Format::NWC},       {"NCW", Format::NCW},
 };
 
 static std::map<int64_t, std::string> DataFormatToStrMap = {
@@ -44,7 +45,7 @@ static std::map<int64_t, std::string> DataFormatToStrMap = {
   {Format::CKHW, "CKHW"},   {Format::KHWC, "KHWC"},     {Format::CHWK, "CHWK"},
   {Format::HW, "HW"},       {Format::HW4, "HW4"},       {Format::NC, "NC"},
   {Format::NC4, "NC4"},     {Format::NC4HW4, "NC4HW4"}, {Format::NUM_OF_FORMAT, "NUM_OF_FORMAT"},
-  {Format::NCDHW, "NCDHW"},
+  {Format::NCDHW, "NCDHW"}, {Format::NWC, "NWC"},       {Format::NCW, "NCW"},
 };
 
 static std::map<std::string, int64_t> ReductionToEnumMap = {
@@ -108,6 +109,7 @@ static std::map<std::string, AttrConverterPair> ReductionMap = {
 
 static std::map<std::string, std::map<std::string, AttrConverterPair>> PrimAttrConvertMap = {
   {"Conv2D", FormatAndPadAttrMap},
+  {"Conv2DTranspose", FormatAndPadUpperAttrMap},
   {"Conv2DBackpropInput", FormatAndPadUpperAttrMap},
   {"Conv2DBackpropFilter", FormatAndPadUpperAttrMap},
   {"Conv3D", FormatAndPadAttrMap},
@@ -130,8 +132,6 @@ static std::map<std::string, std::map<std::string, AttrConverterPair>> PrimAttrC
   {"MaxPoolGradGradWithArgmax", FormatAndPadUpperAttrMap},
   {"BatchNorm", DataFormatMap},
   {"BatchNormGrad", DataFormatMap},
-  {"FusedBatchNormEx", DataFormatMap},
-  {"FusedBatchNormGradEx", DataFormatMap},
   {"BiasAdd", DataFormatMap},
   {"BiasAddGrad", DataFormatMap},
   {"BinaryCrossEntropy", ReductionMap},
@@ -184,9 +184,8 @@ AttrConverterPair CheckAndConvertUtils::GetAttrConvertPair(const std::string &op
   if (op_attr_map_it == PrimAttrConvertMap.end()) {
     return attr_pair;
   }
-  auto op_attr_map = op_attr_map_it->second;
-  auto attr_pair_it = op_attr_map.find(attr_name);
-  if (attr_pair_it == op_attr_map.end()) {
+  auto attr_pair_it = op_attr_map_it->second.find(attr_name);
+  if (attr_pair_it == op_attr_map_it->second.end()) {
     return attr_pair;
   }
 
@@ -233,7 +232,7 @@ bool CheckAndConvertUtils::ConvertAttrValueToInt(const std::string &op_type, con
 bool CheckAndConvertUtils::ConvertAttrValueToString(const std::string &op_type, const std::string &attr_name,
                                                     ValuePtr *const value) {
   if (value == nullptr || *value == nullptr) {
-    MS_LOG(INFO) << "value is nullptr! op_type = " << op_type << ", attr_name = " << attr_name;
+    MS_LOG(DEBUG) << "value is nullptr! op_type = " << op_type << ", attr_name = " << attr_name;
     return false;
   }
   if (!(*value)->isa<Int64Imm>()) {
@@ -252,6 +251,56 @@ bool CheckAndConvertUtils::ConvertAttrValueToString(const std::string &op_type, 
   *value = MakeValue<std::string>(attr_map_pair.second[real_value]);
   MS_LOG(DEBUG) << "convert int to str, name: " << op_type << ", attr: " << attr_name;
   return true;
+}
+
+void ConvertTargetAttr(const std::string &attr_name, ValuePtr *const value) {
+  if (attr_name == "primitive_target") {
+    auto target_value = GetValue<std::string>(*value);
+    if (target_value == "CPU") {
+      *value = MakeValue<std::string>("host");
+    } else {
+      MS_LOG(EXCEPTION) << "The primitive_target only support CPU when export, but got " << target_value;
+    }
+  }
+}
+
+void RestoreTargetAttr(const std::string &attr_name, ValuePtr *const value) {
+  if (attr_name == "primitive_target") {
+    auto target_value = GetValue<std::string>(*value);
+    // compatible with exported model
+    if (target_value == "CPU") {
+      return;
+    }
+    if (target_value == "host") {
+      *value = MakeValue<std::string>("CPU");
+    } else {
+      MS_LOG(EXCEPTION) << "Invalid primitive_target value: " << target_value;
+    }
+  }
+}
+
+void CheckAndConvertUtils::ConvertAttrValueInExport(const std::string &op_type, const std::string &attr_name,
+                                                    ValuePtr *const value) {
+  if (value == nullptr || *value == nullptr) {
+    MS_LOG(DEBUG) << "value is nullptr! op_type = " << op_type << ", attr_name = " << attr_name;
+    return;
+  }
+  // convert enum to string
+  ConvertAttrValueToString(op_type, attr_name, value);
+  // set cpu target as host
+  ConvertTargetAttr(attr_name, value);
+}
+
+void CheckAndConvertUtils::ConvertAttrValueInLoad(const std::string &op_type, const std::string &attr_name,
+                                                  ValuePtr *const value) {
+  if (value == nullptr || *value == nullptr) {
+    MS_LOG(DEBUG) << "value is nullptr! op_type = " << op_type << ", attr_name = " << attr_name;
+    return;
+  }
+  // convert string to enum
+  ConvertAttrValueToInt(op_type, attr_name, value);
+  // restore target as CPU
+  RestoreTargetAttr(attr_name, value);
 }
 
 namespace {
@@ -283,24 +332,10 @@ bool CheckAndConvertUtils::IsEqualVector(const std::vector<int64_t> &vec_1, cons
 
 std::vector<int64_t> CheckAndConvertUtils::CheckPositiveVector(const std::string &arg_name,
                                                                const std::vector<int64_t> &arg_value,
-                                                               const std::string &prim_name, bool allow_four,
-                                                               bool ret_four) {
-  auto raise_message = [allow_four, prim_name, arg_value, arg_name]() -> void {
-    std::ostringstream buffer;
-    buffer << "For " << prim_name << " attr " << arg_name << " should be a positive vector of size two ";
-    if (allow_four) {
-      buffer << "or four ";
-    }
-    buffer << " positive int64_t numbers , but got [";
-    for (auto item : arg_value) {
-      buffer << item << ",";
-    }
-    buffer << "]";
-    MS_EXCEPTION(ValueError) << buffer.str();
-  };
+                                                               const std::string &prim_name) {
   for (auto item : arg_value) {
     if (item < 0) {
-      raise_message();
+      MS_EXCEPTION(ValueError) << "For " << prim_name << " attr " << arg_name << " should be a positive vector";
     }
   }
   return arg_value;
@@ -350,22 +385,37 @@ int64_t CheckAndConvertUtils::CheckInteger(const std::string &arg_name, int64_t 
   MS_EXCEPTION(ValueError) << buffer.str();
 }
 
-std::vector<int64_t> CheckAndConvertUtils::ConvertShapePtrToShape(const std::string &arg_name,
-                                                                  const BaseShapePtr &shape,
-                                                                  const std::string &prim_name) {
+ShapeMap CheckAndConvertUtils::ConvertShapePtrToShapeMap(const BaseShapePtr &shape) {
   MS_EXCEPTION_IF_NULL(shape);
   if (!shape->isa<abstract::Shape>()) {
-    MS_EXCEPTION(ValueError) << "The " << arg_name << "'s shape is " << shape->ToString()
-                             << "should be a common shape!";
+    return std::map<std::string, std::vector<int64_t>>();
   }
   auto shape_element = shape->cast<abstract::ShapePtr>();
   MS_EXCEPTION_IF_NULL(shape_element);
-  return shape_element->shape();
+  ShapeMap shape_map;
+  shape_map[kShape] = shape_element->shape();
+  shape_map[kMinShape] = shape_element->min_shape();
+  shape_map[kMaxShape] = shape_element->max_shape();
+  return shape_map;
 }
 
-void CheckAndConvertUtils::Check(const string &arg_name, int64_t arg_value, CompareEnum compare_type,
-                                 const string &value_name, int64_t value, const string &prim_name,
-                                 ExceptionType exception_type) {
+abstract::ShapePtr CheckAndConvertUtils::GetTensorInputShape(const std::string &prim_name,
+                                                             const std::vector<AbstractBasePtr> &input_args,
+                                                             int64_t index) {
+  auto abstract = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, index);
+  MS_EXCEPTION_IF_NULL(abstract);
+  auto base_shape = abstract->BuildShape();
+  MS_EXCEPTION_IF_NULL(base_shape);
+  if (!base_shape->isa<abstract::Shape>()) {
+    MS_LOG(EXCEPTION) << prim_name << " can not get shape for input " << index;
+  }
+  auto shape = base_shape->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(shape);
+  return shape;
+}
+
+void CheckAndConvertUtils::Check(const string &arg_name, int64_t arg_value, CompareEnum compare_type, const string &,
+                                 int64_t value, const string &prim_name, ExceptionType exception_type) {
   auto iter = kCompareMap<float>.find(compare_type);
   if (iter == kCompareMap<float>.end()) {
     MS_EXCEPTION(NotExistsError) << "the compare type :" << compare_type << " is not in the compare map";
@@ -387,49 +437,23 @@ void CheckAndConvertUtils::Check(const string &arg_name, int64_t arg_value, Comp
                                << " but got " << arg_value;
 }
 
-TypeId CheckAndConvertUtils::CheckTensorTypeSame(const std::map<std::string, TypePtr> &types,
-                                                 const std::set<TypeId> &check_list, const std::string &prim_name) {
+TypePtr CheckAndConvertUtils::CheckTensorTypeSame(const std::map<std::string, TypePtr> &types,
+                                                  const std::set<TypePtr> &check_list, const std::string &prim_name) {
   if (types.empty()) {
     MS_EXCEPTION(ArgumentError) << "Trying to use the function to check a empty types map!";
   }
-  std::set<TypeId> types_id;
-  std::ostringstream buffer;
-  buffer << "For " << prim_name;
-  for (const auto &type : types) {
-    MS_EXCEPTION_IF_NULL(type.second);
-    if (!type.second->isa<TensorType>()) {
-      MS_EXCEPTION(TypeError) << "The " << prim_name << "'s" << type.first << " input must be tensor type but got "
-                              << type.second->ToString();
-    }
-    auto tensor_type = type.second->cast<TensorTypePtr>();
-    MS_EXCEPTION_IF_NULL(tensor_type);
-    auto element = tensor_type->element();
-    MS_EXCEPTION_IF_NULL(element);
-    types_id.emplace(element->type_id());
+  auto type = types.begin()->second;
+  MS_EXCEPTION_IF_NULL(type);
+  if (!type->isa<TensorType>()) {
+    MS_EXCEPTION(TypeError) << "The " << prim_name << "'s " << types.begin()->first
+                            << " input must be a tensor but got " << type->ToString();
   }
-  if (types_id.size() > 1) {
-    buffer << "'s input type is not same : ";
-    for (const auto &item : types) {
-      buffer << "[ name : " << item.first << " ,type : " << item.second->ToString() << "]";
-    }
-    MS_EXCEPTION(TypeError) << buffer.str();
-  }
-  if (check_list.find(*types_id.begin()) == check_list.end()) {
-    buffer << " type of ";
-    for (const auto &elem : types) {
-      buffer << elem.first << " should be in [";
-      for (auto type_elem : check_list) {
-        buffer << TypeIdToType(type_elem)->ToString() << " ,";
-      }
-      buffer << "] , but got " << types.begin()->second->ToString();
-    }
-    MS_EXCEPTION(TypeError) << buffer.str();
-  }
-  return *types_id.begin();
+  auto check_type = _CheckTypeSame(types, prim_name, false);
+  return CheckTypeValid(types.begin()->first, check_type, check_list, prim_name);
 }
 
-void CheckAndConvertUtils::CheckTensorTypeValid(const std::string &type_name, const TypePtr type,
-                                                const std::set<TypeId> &check_list, const std::string &prim_name) {
+TypePtr CheckAndConvertUtils::CheckTensorTypeValid(const std::string &type_name, const TypePtr &type,
+                                                   const std::set<TypePtr> &check_list, const std::string &prim_name) {
   MS_EXCEPTION_IF_NULL(type);
   if (!type->isa<TensorType>()) {
     MS_EXCEPTION(TypeError) << "The " << prim_name << "'s " << type_name << " input must be tensor type but got "
@@ -439,37 +463,28 @@ void CheckAndConvertUtils::CheckTensorTypeValid(const std::string &type_name, co
   MS_EXCEPTION_IF_NULL(tensor_type);
   auto element = tensor_type->element();
   MS_EXCEPTION_IF_NULL(element);
-  std::ostringstream buffer;
-  if (check_list.find(element->type_id()) == check_list.end()) {
-    buffer << "type of " << type_name << " should be in [";
-    for (auto type_elem : check_list) {
-      buffer << TypeIdToType(type_elem)->ToString() << " ,";
+  for (const TypePtr &item : check_list) {
+    if (item->isa<TensorType>()) {
+      auto item_tensor_type = item->cast<TensorTypePtr>();
+      if (item_tensor_type->element() == nullptr) {
+        return element;
+      }
     }
-    buffer << "], but got " << type->ToString();
-    MS_EXCEPTION(TypeError) << buffer.str();
   }
+  return CheckSubClass(type_name, element, check_list, prim_name);
 }
 
-void CheckAndConvertUtils::CheckSubClass(const std::string &type_name, const TypePtr type_,
-                                         const std::set<TypePtr> &template_types, const std::string &prim_name) {
-  MS_EXCEPTION_IF_NULL(type_);
-  bool hit = false;
-  for (auto template_type : template_types) {
-    if (type_->isa<Type>()) {
-      if (IsIdentidityOrSubclass(type_, template_type)) {
-        hit = true;
-        break;
-      }
-    } else if (type_->type_id() == template_type->type_id()) {
-      hit = true;
-      break;
-    }
-  }
-  if (!hit) {
+TypePtr CheckAndConvertUtils::CheckSubClass(const std::string &type_name, const TypePtr &type_,
+                                            const std::set<TypePtr> &template_types, const std::string &prim_name) {
+  bool ok = std::any_of(template_types.begin(), template_types.end(),
+                        [type_](const TypePtr &accept) -> bool { return IsIdentidityOrSubclass(type_, accept); });
+  if (ok) {
+    return type_;
+  } else {
     std::string type_str = type_->ToString();
     std::ostringstream buffer;
     buffer << "For '" << prim_name << "', the type of `" << type_name << "` should be subclass of ";
-    for (auto template_type : template_types) {
+    for (const auto &template_type : template_types) {
       buffer << template_type->ToString() << ",";
     }
     buffer << " but got " << type_str << ".";
@@ -477,109 +492,77 @@ void CheckAndConvertUtils::CheckSubClass(const std::string &type_name, const Typ
   }
 }
 
-void CheckAndConvertUtils::CheckScalarOrTensorTypesSame(const std::map<std::string, TypePtr> &args,
-                                                        const std::set<TypeId> &valid_values,
-                                                        const std::string &prim_name, const bool allow_mix) {
-  std::vector<std::map<std::string, TypePtr>> check_results;
-  for (auto &iter : args) {
-    std::map<std::string, TypePtr> arg = {{iter.first, iter.second}};
-    check_results.push_back(_CheckArgumentType(arg, valid_values, prim_name));
-  }
-
-  std::map<std::string, TypePtr> &arg_ = check_results[0];
-  int64_t size = check_results.size();
-  for (int64_t it = 1; it != size; it++) {
-    arg_ = _CheckTypeSame(arg_, check_results[it], prim_name, allow_mix);
-  }
+TypePtr CheckAndConvertUtils::CheckScalarOrTensorTypesSame(const std::map<std::string, TypePtr> &args,
+                                                           const std::set<TypePtr> &valid_values,
+                                                           const std::string &prim_name, const bool allow_mix) {
+  auto arg_ = _CheckTypeSame(args, prim_name, allow_mix);
+  return CheckTypeValid(args.begin()->first, arg_, valid_values, prim_name);
 }
 
-std::map<std::string, TypePtr> CheckAndConvertUtils::_CheckArgumentType(const std::map<std::string, TypePtr> &arg,
-                                                                        const std::set<TypeId> &valid_values,
-                                                                        const std::string &prim_name) {
-  std::string arg_key = arg.begin()->first;
-  TypePtr arg_val = arg.begin()->second;
-
-  if (arg_val->isa<TensorType>()) {
-    auto arg_val_ = std::static_pointer_cast<TensorType>(arg_val);
-    arg_val = arg_val_->element();
+TypePtr CheckAndConvertUtils::_CheckTypeSame(const std::map<std::string, TypePtr> &args, const std::string &prim_name,
+                                             const bool allow_mix) {
+  if (args.empty()) {
+    MS_EXCEPTION(ArgumentError) << "Trying to use the function to check a empty types map!";
   }
-
-  auto it = valid_values.find(arg_val->type_id());
-  if (it == valid_values.end()) {
-    std::ostringstream buffer;
-    buffer << "For '" << prim_name << "' , the `" << arg_key << "` should be in { ";
-    for (auto valid_value : valid_values) {
-      buffer << TypeIdToType(valid_value)->ToString() << ",";
+  std::ostringstream buffer;
+  TypePtr return_type = nullptr;
+  buffer << "For " << prim_name;
+  auto first_type = args.begin()->second;
+  MS_EXCEPTION_IF_NULL(first_type);
+  bool tensor_flag = first_type->isa<TensorType>();
+  std::set<TypeId> types_id;
+  for (const auto &elem : args) {
+    auto type = elem.second;
+    MS_EXCEPTION_IF_NULL(type);
+    if (!allow_mix) {
+      // input must be all tensor or all other type
+      if (tensor_flag ^ type->isa<TensorType>()) {
+        buffer << "For " << prim_name << "'s "
+               << "type is not same";
+        for (const auto &error_elem : args) {
+          buffer << " [ name :" << error_elem.first << ", type : " << error_elem.second->ToString() << "]";
+        }
+        MS_EXCEPTION(TypeError) << buffer.str();
+      }
     }
-    buffer << " },";
-    buffer << "but `" << arg_key << "`"
-           << "is" << arg_val->ToString() << ".";
-    MS_EXCEPTION(TypeError) << buffer.str();
+    if (type->isa<TensorType>()) {
+      auto tensor_type = type->cast<TensorTypePtr>();
+      MS_EXCEPTION_IF_NULL(tensor_type);
+      auto element = tensor_type->element();
+      MS_EXCEPTION_IF_NULL(element);
+      return_type = element->DeepCopy();
+      types_id.emplace(element->type_id());
+    } else {
+      types_id.emplace(type->type_id());
+      return_type = type->DeepCopy();
+    }
+    if (types_id.size() > 1) {
+      buffer << "'s input type is not same : ";
+      for (const auto &item : args) {
+        buffer << "[ name : " << item.first << " ,type : " << item.second->ToString() << "]";
+      }
+      MS_EXCEPTION(TypeError) << buffer.str();
+    }
   }
-  return arg;
+  return return_type;
 }
 
-std::map<std::string, TypePtr> CheckAndConvertUtils::_CheckTypeSame(const std::map<std::string, TypePtr> &arg1,
-                                                                    const std::map<std::string, TypePtr> &arg2,
-                                                                    const std::string &prim_name,
-                                                                    const bool allow_mix) {
-  std::string arg1_name = arg1.begin()->first;
-  TypePtr arg1_type = arg1.begin()->second;
-  std::string arg2_name = arg2.begin()->first;
-  TypePtr arg2_type = arg2.begin()->second;
-  bool except_flag = false;
-
-  if (arg1_type->isa<TensorType>() && arg2_type->isa<TensorType>()) {
-    arg1_type = std::static_pointer_cast<TensorType>(arg1_type)->element();
-    arg2_type = std::static_pointer_cast<TensorType>(arg2_type)->element();
-  } else if (allow_mix) {
-    arg1_type = arg1_type->isa<TensorType>() ? std::static_pointer_cast<TensorType>(arg1_type)->element() : arg1_type;
-    arg2_type = arg2_type->isa<TensorType>() ? std::static_pointer_cast<TensorType>(arg2_type)->element() : arg2_type;
-  } else {
-    except_flag = true;
-  }
-
-  if (except_flag || arg1_type->type_id() != arg2_type->type_id()) {
-    std::ostringstream buffer;
-    buffer << "For '" << prim_name << "'"
-           << "type of "
-           << "`" << arg2_name << "` should be same as "
-           << "`" << arg1_name << "`,";
-    buffer << "but `" << arg1_name << "` is " << arg1_type->ToString() << "and `" << arg2_name << "` is "
-           << arg2_type->ToString() << ".";
-    MS_EXCEPTION(TypeError) << buffer.str();
-  }
-  return arg1;
-}
-
-TypeId CheckAndConvertUtils::CheckTypeSame(const std::string &arg_name, const TypePtr arg_type,
-                                           const std::set<TypeId> &valid_type, const std::string &prim_name) {
+TypePtr CheckAndConvertUtils::CheckTypeValid(const std::string &arg_name, const TypePtr &arg_type,
+                                             const std::set<TypePtr> &valid_type, const std::string &prim_name) {
   if (valid_type.empty()) {
     MS_EXCEPTION(ArgumentError) << "Trying to use the function to check a empty valid_type!";
   }
-  // std::set<TypeId> types_id;
-  std::ostringstream buffer;
-  TypeId arg_type_;
-  arg_type_ = arg_type->isa<TensorType>() ? std::static_pointer_cast<TensorType>(arg_type)->generic_type_id()
-                                          : arg_type->type_id();
-
-  auto it = valid_type.find(arg_type_);
-  if (it == valid_type.end()) {
-    buffer << "For" << prim_name << ", the '" << arg_name << "' should be {' one of '" << valid_type.size() << "'}";
-    for (auto type : valid_type) {
-      buffer << "{" << TypeIdLabel(type);
-    }
-    buffer << "},";
-    buffer << "but got " << arg_type->ToString() << ".";
-    MS_EXCEPTION(TypeError) << buffer.str();
+  MS_EXCEPTION_IF_NULL(arg_type);
+  if (arg_type->isa<TensorType>()) {
+    return CheckTensorTypeValid(arg_name, arg_type, valid_type, prim_name);
   }
-  return arg_type_;
+  return CheckSubClass(arg_name, arg_type, valid_type, prim_name);
 }
 
 bool CheckAndConvertUtils::CheckIrAttrtoOpAttr(const std::string &op_type, const std::string &attr_name,
                                                ValuePtr *const value) {
   if (*value == nullptr) {
-    MS_LOG(INFO) << "value is nullptr! op_type = " << op_type << ", attr_name = " << attr_name;
+    MS_LOG(DEBUG) << "value is nullptr! op_type = " << op_type << ", attr_name = " << attr_name;
     return false;
   }
   if (op_type.empty() || attr_name.empty()) {
@@ -596,5 +579,99 @@ bool CheckAndConvertUtils::CheckIrAttrtoOpAttr(const std::string &op_type, const
   *value = attr_func->second(*value);
   MS_LOG(DEBUG) << "convert ir attr to op attr, name: " << op_type << ", attr: " << attr_name;
   return true;
+}
+
+void CheckAndConvertUtils::CheckSummaryParam(const AbstractBasePtr &name, const AbstractBasePtr &value,
+                                             const std::string &class_name) {
+  MS_EXCEPTION_IF_NULL(name);
+  MS_EXCEPTION_IF_NULL(value);
+  CheckMode(class_name);
+  CheckTypeValid("name", name->BuildType(), {kString}, class_name);
+  auto s = GetValue<std::string>(name->BuildValue());
+  if (s.empty()) {
+    MS_EXCEPTION(ValueError) << "For 'name' the value should by valid string in " << class_name
+                             << ", but got an empty string.";
+  }
+  CheckTypeValid("value", value->BuildType(), {kTensorType}, class_name);
+}
+
+void CheckAndConvertUtils::CheckMode(const std::string &class_name) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    MS_EXCEPTION(NotSupportError) << class_name << " operator does not support PyNative mode.";
+  }
+}
+
+std::vector<int64_t> CheckAndConvertUtils::CheckAttrIntOrTupleInt(const std::string &arg_name, const ValuePtr &attr,
+                                                                  const std::string &prim_name) {
+  std::vector<int64_t> result;
+  MS_EXCEPTION_IF_NULL(attr);
+  if (attr->isa<ValueTuple>()) {
+    std::vector<ValuePtr> attr_vec = attr->cast<ValueTuplePtr>()->value();
+    (void)std::transform(
+      attr_vec.begin(), attr_vec.end(), std::back_inserter(result), [=](const ValuePtr &e) -> int64_t {
+        MS_EXCEPTION_IF_NULL(e);
+        if (!e->isa<Int64Imm>()) {
+          MS_EXCEPTION(TypeError) << "For " << prim_name << ", the type of" << arg_name << " must be Int64";
+        }
+        return GetValue<int64_t>(e);
+      });
+  } else {
+    if (!attr->isa<Int64Imm>()) {
+      MS_EXCEPTION(TypeError) << "For " << prim_name << ", the type of" << arg_name << " must be Int64";
+    }
+    int64_t attr_val = attr->cast<Int64ImmPtr>()->value();
+    result.push_back(attr_val);
+  }
+  return result;
+}
+
+std::vector<int64_t> CheckAndConvertUtils::CheckAttrTupleInt(const std::string &arg_name, const ValuePtr &attr,
+                                                             const std::string &prim_name) {
+  std::vector<int64_t> result;
+  MS_EXCEPTION_IF_NULL(attr);
+  if (attr->isa<ValueTuple>()) {
+    std::vector<ValuePtr> attr_vec = attr->cast<ValueTuplePtr>()->value();
+    (void)std::transform(
+      attr_vec.begin(), attr_vec.end(), std::back_inserter(result), [=](const ValuePtr &e) -> int64_t {
+        if (!e->isa<Int64Imm>()) {
+          MS_EXCEPTION(TypeError) << "For " << prim_name << ", the element type of" << arg_name << " must be Int64";
+        }
+        return GetValue<int64_t>(e);
+      });
+  } else {
+    MS_EXCEPTION(TypeError) << "For " << prim_name << ", the type of" << arg_name << " must be Tuple";
+  }
+  return result;
+}
+
+void CheckAndConvertUtils::CheckMinMaxShape(const ShapeVector &shape, ShapeVector *min_shape, ShapeVector *max_shape) {
+  *min_shape = (*min_shape).empty() ? shape : *min_shape;
+  *max_shape = (*max_shape).empty() ? shape : *max_shape;
+}
+
+int64_t CheckAndConvertUtils::GetAndCheckFormat(const ValuePtr &value) {
+  int64_t data_format;
+  bool result = CheckAndConvertUtils::GetDataFormatEnumValue(value, &data_format);
+  if (!result || (data_format != Format::NHWC && data_format != Format::NCHW && data_format != Format::NCDHW)) {
+    MS_LOG(EXCEPTION) << "data format is invalid, only support NCHW, NHWC and NCDHW";
+  }
+  return data_format;
+}
+int64_t CheckAndConvertUtils::GetRemoveMonadAbsNum(const AbstractBasePtrList &abs_list) {
+  int64_t remove_monad_count = abs_list.size();
+  for (const auto &item : abs_list) {
+    if (item->isa<abstract::AbstractMonad>()) {
+      --remove_monad_count;
+    }
+  }
+
+  for (int64_t i = 0; i < remove_monad_count; ++i) {
+    if (abs_list[i]->isa<abstract::AbstractMonad>()) {
+      MS_EXCEPTION(UnknownError) << "The monad inputs of the node must at last of the node inputs.";
+    }
+  }
+  return remove_monad_count;
 }
 }  // namespace mindspore

@@ -17,27 +17,30 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_STACK_BASE_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "nnacl/stack_parameter.h"
 
 using mindspore::lite::InnerContext;
 namespace mindspore::kernel {
-class StackBaseCPUKernel : public LiteKernel {
+class StackBaseCPUKernel : public InnerKernel {
  public:
   StackBaseCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                      const std::vector<lite::Tensor *> &outputs, const InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx) {}
+      : InnerKernel(parameter, inputs, outputs, ctx) {}
   ~StackBaseCPUKernel() override = default;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
+  void Execute(int task_id);
 
  protected:
   int axis_ = 0;
   size_t data_type_size_ = 0;
   size_t copy_size_ = 0;
-  size_t outer_size_ = 1;
+  int outer_size_ = 1;
+  int num_threads_ = 1;
+  char **all_inputs_ = nullptr;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_STACK_BASE_H_

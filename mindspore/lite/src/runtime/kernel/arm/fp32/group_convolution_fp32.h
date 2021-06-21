@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,44 +14,28 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GROUP_CONVOLUTION_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GROUP_CONVOLUTION_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GROUP_CONVOLUTION_FP32_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GROUP_CONVOLUTION_FP32_H_
 
 #include <utility>
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "nnacl/op_base.h"
-#include "src/runtime/kernel/arm/base/convolution_base.h"
-#include "nnacl/fp32/conv_common_fp32.h"
+#include "src/runtime/kernel/arm/base/group_convolution_base.h"
 
 namespace mindspore::kernel {
-class GroupConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
+class GroupConvolutionFp32CPUKernel : public GroupConvolutionBaseCPUKernel {
  public:
-  GroupConvolutionCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-                            const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
-                            std::vector<kernel::LiteKernel *> group_convs, const int group_num)
-      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx),
-        group_convs_(std::move(group_convs)),
-        group_num_(group_num) {}  // opParameter(in channel, out channel) in this kernel has been split to groups, if
-                                  // you want to get real params, multiply in channel / out channel with group num
-  ~GroupConvolutionCPUKernel() override { FreeSubKernel(); }
-
-  int Init() override;
-  int ReSize() override;
-  int Run() override;
-  int PreProcess() override;
-  virtual void SeparateInput(int group_id);
-  virtual void PostConcat(int group_id);
-  void FreeSubKernel();
-
- protected:
-  std::vector<kernel::LiteKernel *> group_convs_;
-  const int group_num_;
-
- private:
-  float *ori_in_data_ = nullptr;   // do not free
-  float *ori_out_data_ = nullptr;  // do not free
+  GroupConvolutionFp32CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                                const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+                                std::vector<kernel::InnerKernel *> group_convs, const int group_num)
+      : GroupConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx, std::move(group_convs), group_num) {
+  }  // opParameter(in channel, out channel) in this kernel has been split to groups, if
+  // you want to get real params, multiply in channel / out channel with group num
+  ~GroupConvolutionFp32CPUKernel() = default;
+  int SeparateInput(int group_id) override;
+  int PostConcat(int group_id) override;
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GROUP_CONVOLUTION_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GROUP_CONVOLUTION_FP32_H_

@@ -16,10 +16,10 @@
 
 #include "profiler/device/gpu/gpu_profiling.h"
 
-#include <time.h>
 #include <cxxabi.h>
 #include <chrono>
 #include <cmath>
+#include <ctime>
 #include "profiler/device/gpu/cupti_interface.h"
 #include "profiler/device/gpu/gpu_data_saver.h"
 #include "pybind_api/api_register.h"
@@ -29,29 +29,29 @@
 namespace mindspore {
 namespace profiler {
 namespace gpu {
-#define BUF_SIZE (32 * 1024)
-#define ALIGN_SIZE (8)
-#define CHECK_CUPTI_RET_WITH_ERROR(expression, message)                   \
-  if (expression != CUPTI_SUCCESS) {                                      \
-    const char *errstr;                                                   \
-    CuptiGetResultString(expression, &errstr);                            \
-    MS_LOG(ERROR) << "CUPTI Error:" << errstr << " function:" << message; \
+const size_t BUF_SIZE = 32 * 1024;
+const size_t ALIGN_SIZE = 8;
+#define CHECK_CUPTI_RET_WITH_ERROR(expression, message)                     \
+  if ((expression) != CUPTI_SUCCESS) {                                      \
+    const char *errstr;                                                     \
+    CuptiGetResultString(expression, &errstr);                              \
+    MS_LOG(ERROR) << "CUPTI Error:" << errstr << " function:" << (message); \
   }
 
-#define CHECK_CUPTI_RET_WITH_EXCEPT(expression, message)                      \
-  if (expression != CUPTI_SUCCESS) {                                          \
-    const char *errstr;                                                       \
-    CuptiGetResultString(expression, &errstr);                                \
-    MS_LOG(EXCEPTION) << "CUPTI Error:" << errstr << " function:" << message; \
+#define CHECK_CUPTI_RET_WITH_EXCEPT(expression, message)                        \
+  if ((expression) != CUPTI_SUCCESS) {                                          \
+    const char *errstr;                                                         \
+    CuptiGetResultString(expression, &errstr);                                  \
+    MS_LOG(EXCEPTION) << "CUPTI Error:" << errstr << " function:" << (message); \
   }
-#define CHECK_CUDA_RET_WITH_ERROR(expression, message)                                   \
-  {                                                                                      \
-    cudaError_t status = (expression);                                                   \
-    if (status != cudaSuccess) {                                                         \
-      MS_LOG(ERROR) << "CUDA Error: " << message << " | Error Number: " << status << " " \
-                    << cudaGetErrorString(status);                                       \
-    }                                                                                    \
-  }
+#define CHECK_CUDA_RET_WITH_ERROR(expression, message)                                     \
+  do {                                                                                     \
+    cudaError_t status = (expression);                                                     \
+    if (status != cudaSuccess) {                                                           \
+      MS_LOG(ERROR) << "CUDA Error: " << (message) << " | Error Number: " << status << " " \
+                    << cudaGetErrorString(status);                                         \
+    }                                                                                      \
+  } while (0)
 #define PROFILER_ERROR_IF_NULLPTR(ptr)                           \
   do {                                                           \
     if ((ptr) == nullptr) {                                      \
@@ -60,7 +60,7 @@ namespace gpu {
     }                                                            \
   } while (0)
 
-std::shared_ptr<GPUProfiler> GPUProfiler::profiler_inst_ = nullptr;
+std::shared_ptr<GPUProfiler> GPUProfiler::profiler_inst_ = std::make_shared<GPUProfiler>();
 
 int32_t GetThreadID() {
   uint32_t thread_id = static_cast<uint32_t>(pthread_self());
@@ -113,6 +113,8 @@ bool IsMemcpyAsyncEvent(CUpti_CallbackId cb_id) {
     case CUPTI_DRIVER_TRACE_CBID_cuMemcpyHtoAAsync_v2:
     case CUPTI_DRIVER_TRACE_CBID_cuMemcpyPeerAsync:
       return true;
+    default:
+      return false;
   }
   return false;
 }
@@ -133,6 +135,8 @@ bool IsMemcpySyncEvent(CUpti_CallbackId cb_id) {
     case CUPTI_DRIVER_TRACE_CBID_cuMemcpyHtoA_v2:
     case CUPTI_DRIVER_TRACE_CBID_cuMemcpyPeer:
       return true;
+    default:
+      return false;
   }
   return false;
 }
@@ -206,12 +210,7 @@ std::string GetKernelFuncName(std::string kernel_name) {
   return kernel_name.substr(func_name_begin_iter);
 }
 
-std::shared_ptr<GPUProfiler> GPUProfiler::GetInstance() {
-  if (profiler_inst_ == nullptr) {
-    profiler_inst_ = std::shared_ptr<GPUProfiler>(new (std::nothrow) GPUProfiler());
-  }
-  return profiler_inst_;
-}
+std::shared_ptr<GPUProfiler> &GPUProfiler::GetInstance() { return profiler_inst_; }
 
 void GPUProfiler::SyncEnable(const bool enable_flag) {
   MS_LOG(INFO) << "GPU Profiler synchronous enable flag:" << enable_flag;
@@ -521,7 +520,12 @@ void CUPTIAPI ActivityAllocBuffer(uint8_t **buffer, size_t *size, size_t *maxNum
 
 void CUPTIAPI ActivityProcessBuffer(CUcontext ctx, uint32_t streamId, uint8_t *buffer, size_t size, size_t validSize) {
   PROFILER_ERROR_IF_NULLPTR(buffer);
-  GPUProfiler::GetInstance()->ProcessBuffer(ctx, streamId, buffer, size, validSize);
+  auto gpu_profiler_inst = GPUProfiler::GetInstance();
+  if (gpu_profiler_inst == nullptr) {
+    MS_LOG(ERROR) << "GPU profiler instance is nullptr";
+    return;
+  }
+  gpu_profiler_inst->ProcessBuffer(ctx, streamId, buffer, size, validSize);
 }
 
 void ProcessActivityMemcpyRecord(Event *profilingData, CUpti_Activity *record, CUpti_ActivityMemcpy *memcpy) {
@@ -674,6 +678,7 @@ void GPUProfiler::HandleActivityRecord(CUpti_Activity *record) {
 void GPUProfiler::SetStepTraceOpName(ProfilingTraceInfo trace_op_name) { step_trace_op_name = trace_op_name; }
 
 void GPUProfiler::RegisterProfilingOp(std::shared_ptr<ProfilingOp> node) {
+  PROFILER_ERROR_IF_NULLPTR(node);
   if (profiling_op_.find(node->Name()) != profiling_op_.end()) {
     return;
   }
@@ -682,6 +687,8 @@ void GPUProfiler::RegisterProfilingOp(std::shared_ptr<ProfilingOp> node) {
 }
 
 void CUPTIAPI GPUProfiler::AllocBuffer(uint8_t **buffer, size_t *size, size_t *maxNumRecords) {
+  PROFILER_ERROR_IF_NULLPTR(size);
+  PROFILER_ERROR_IF_NULLPTR(maxNumRecords);
   int stat = posix_memalign(reinterpret_cast<void **>(buffer), ALIGN_SIZE, BUF_SIZE);
   if (stat) {
     MS_LOG(ERROR) << "Out of memory, activity buffer alloc failed.";

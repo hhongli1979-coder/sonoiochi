@@ -56,7 +56,7 @@ def test_cache_map_basic1():
     if "SESSION_ID" in os.environ:
         session_id = int(os.environ['SESSION_ID'])
     else:
-        session_id = 1
+        raise RuntimeError("Testcase requires SESSION_ID environment variable")
 
     some_cache = ds.DatasetCache(session_id=session_id, size=0)
 
@@ -414,47 +414,6 @@ def test_cache_map_failure5():
 
 
 @pytest.mark.skipif(os.environ.get('RUN_CACHE_TEST') != 'TRUE', reason="Require to bring up cache server")
-def test_cache_map_failure6():
-    """
-    Test no-cache-supporting MindRecord leaf with Map under cache (failure)
-
-               repeat
-                  |
-                Cache
-                  |
-             Map(resize)
-                  |
-             MindRecord
-
-    """
-    logger.info("Test cache failure 6")
-    if "SESSION_ID" in os.environ:
-        session_id = int(os.environ['SESSION_ID'])
-    else:
-        raise RuntimeError("Testcase requires SESSION_ID environment variable")
-
-    some_cache = ds.DatasetCache(session_id=session_id, size=0)
-
-    columns_list = ["id", "file_name", "label_name", "img_data", "label_data"]
-    num_readers = 1
-    # The dataset has 5 records
-    data = ds.MindDataset(MIND_RECORD_DATA_DIR, columns_list, num_readers)
-    resize_op = c_vision.Resize((224, 224))
-
-    data = data.map(input_columns=["img_data"], operations=resize_op, cache=some_cache)
-    data = data.repeat(4)
-
-    with pytest.raises(RuntimeError) as e:
-        num_iter = 0
-        for _ in data.create_dict_iterator():
-            num_iter += 1
-    assert "There is currently no support for MindRecordOp under cache" in str(e.value)
-
-    assert num_iter == 0
-    logger.info('test_cache_failure6 Ended.\n')
-
-
-@pytest.mark.skipif(os.environ.get('RUN_CACHE_TEST') != 'TRUE', reason="Require to bring up cache server")
 def test_cache_map_failure7():
     """
     Test no-cache-supporting Generator leaf with Map under cache (failure)
@@ -760,11 +719,11 @@ def test_cache_map_parameter_check():
 
     with pytest.raises(TypeError) as info:
         ds.DatasetCache(session_id="1", size=0)
-    assert "Argument session_id with value 1 is not of type (<class 'int'>,)" in str(info.value)
+    assert "Argument session_id with value 1 is not of type" in str(info.value)
 
     with pytest.raises(TypeError) as info:
         ds.DatasetCache(session_id=None, size=0)
-    assert "Argument session_id with value None is not of type (<class 'int'>,)" in str(info.value)
+    assert "Argument session_id with value None is not of type" in str(info.value)
 
     with pytest.raises(ValueError) as info:
         ds.DatasetCache(session_id=1, size=-1)
@@ -772,19 +731,19 @@ def test_cache_map_parameter_check():
 
     with pytest.raises(TypeError) as info:
         ds.DatasetCache(session_id=1, size="1")
-    assert "Argument size with value 1 is not of type (<class 'int'>,)" in str(info.value)
+    assert "Argument size with value 1 is not of type" in str(info.value)
 
     with pytest.raises(TypeError) as info:
         ds.DatasetCache(session_id=1, size=None)
-    assert "Argument size with value None is not of type (<class 'int'>,)" in str(info.value)
+    assert "Argument size with value None is not of type" in str(info.value)
 
     with pytest.raises(TypeError) as info:
         ds.DatasetCache(session_id=1, size=0, spilling="illegal")
-    assert "Argument spilling with value illegal is not of type (<class 'bool'>,)" in str(info.value)
+    assert "Argument spilling with value illegal is not of type" in str(info.value)
 
     with pytest.raises(TypeError) as err:
         ds.DatasetCache(session_id=1, size=0, hostname=50052)
-    assert "Argument hostname with value 50052 is not of type (<class 'str'>,)" in str(err.value)
+    assert "Argument hostname with value 50052 is not of type" in str(err.value)
 
     with pytest.raises(RuntimeError) as err:
         ds.DatasetCache(session_id=1, size=0, hostname="illegal")
@@ -796,11 +755,11 @@ def test_cache_map_parameter_check():
 
     with pytest.raises(TypeError) as info:
         ds.DatasetCache(session_id=1, size=0, port="illegal")
-    assert "Argument port with value illegal is not of type (<class 'int'>,)" in str(info.value)
+    assert "Argument port with value illegal is not of type" in str(info.value)
 
     with pytest.raises(TypeError) as info:
         ds.DatasetCache(session_id=1, size=0, port="50052")
-    assert "Argument port with value 50052 is not of type (<class 'int'>,)" in str(info.value)
+    assert "Argument port with value 50052 is not of type" in str(info.value)
 
     with pytest.raises(ValueError) as err:
         ds.DatasetCache(session_id=1, size=0, port=0)
@@ -1998,6 +1957,118 @@ class ReverseSampler(ds.Sampler):
 
 
 @pytest.mark.skipif(os.environ.get('RUN_CACHE_TEST') != 'TRUE', reason="Require to bring up cache server")
+def test_cache_map_mindrecord1():
+    """
+    Test mappable mindrecord leaf with cache op right over the leaf
+
+       cache
+         |
+    MindRecord
+    """
+
+    logger.info("Test cache map mindrecord1")
+    if "SESSION_ID" in os.environ:
+        session_id = int(os.environ['SESSION_ID'])
+    else:
+        raise RuntimeError("Testcase requires SESSION_ID environment variable")
+
+    some_cache = ds.DatasetCache(session_id=session_id, size=0)
+
+    # This dataset has 5 records
+    columns_list = ["id", "file_name", "label_name", "img_data", "label_data"]
+    ds1 = ds.MindDataset(MIND_RECORD_DATA_DIR, columns_list, cache=some_cache)
+
+    num_epoch = 4
+    iter1 = ds1.create_dict_iterator(num_epochs=num_epoch, output_numpy=True)
+
+    epoch_count = 0
+    for _ in range(num_epoch):
+        assert sum([1 for _ in iter1]) == 5
+        epoch_count += 1
+    assert epoch_count == num_epoch
+
+    logger.info("test_cache_map_mindrecord1 Ended.\n")
+
+
+@pytest.mark.skipif(os.environ.get('RUN_CACHE_TEST') != 'TRUE', reason="Require to bring up cache server")
+def test_cache_map_mindrecord2():
+    """
+    Test mappable mindrecord leaf with the cache op later in the tree above the map(decode)
+
+       cache
+         |
+     Map(decode)
+         |
+     MindRecord
+    """
+
+    logger.info("Test cache map mindrecord2")
+    if "SESSION_ID" in os.environ:
+        session_id = int(os.environ['SESSION_ID'])
+    else:
+        raise RuntimeError("Testcase requires SESSION_ID environment variable")
+
+    some_cache = ds.DatasetCache(session_id=session_id, size=0)
+
+    # This dataset has 5 records
+    columns_list = ["id", "file_name", "label_name", "img_data", "label_data"]
+    ds1 = ds.MindDataset(MIND_RECORD_DATA_DIR, columns_list)
+
+    decode_op = c_vision.Decode()
+    ds1 = ds1.map(input_columns=["img_data"], operations=decode_op, cache=some_cache)
+
+    num_epoch = 4
+    iter1 = ds1.create_dict_iterator(num_epochs=num_epoch, output_numpy=True)
+
+    epoch_count = 0
+    for _ in range(num_epoch):
+        assert sum([1 for _ in iter1]) == 5
+        epoch_count += 1
+    assert epoch_count == num_epoch
+
+    logger.info("test_cache_map_mindrecord2 Ended.\n")
+
+
+@pytest.mark.skipif(os.environ.get('RUN_CACHE_TEST') != 'TRUE', reason="Require to bring up cache server")
+def test_cache_map_mindrecord3():
+    """
+    Test cache sharing between the following two pipelines with mindrecord leaf:
+
+       Cache                                    Cache
+         |                                      |
+     Map(decode)                            Map(decode)
+         |                                      |
+      MindRecord(num_parallel_workers=5)    MindRecord(num_parallel_workers=6)
+    """
+
+    logger.info("Test cache map mindrecord3")
+    if "SESSION_ID" in os.environ:
+        session_id = int(os.environ['SESSION_ID'])
+    else:
+        raise RuntimeError("Testcase requires SESSION_ID environment variable")
+
+    some_cache = ds.DatasetCache(session_id=session_id, size=0)
+
+    # This dataset has 5 records
+    columns_list = ["id", "file_name", "label_name", "img_data", "label_data"]
+    decode_op = c_vision.Decode()
+
+    ds1 = ds.MindDataset(MIND_RECORD_DATA_DIR, columns_list=columns_list, num_parallel_workers=5, shuffle=True)
+    ds1 = ds1.map(input_columns=["img_data"], operations=decode_op, cache=some_cache)
+
+    ds2 = ds.MindDataset(MIND_RECORD_DATA_DIR, columns_list=columns_list, num_parallel_workers=6, shuffle=True)
+    ds2 = ds2.map(input_columns=["img_data"], operations=decode_op, cache=some_cache)
+
+    iter1 = ds1.create_dict_iterator(num_epochs=1, output_numpy=True)
+    iter2 = ds2.create_dict_iterator(num_epochs=1, output_numpy=True)
+
+    assert sum([1 for _ in iter1]) == 5
+    assert sum([1 for _ in iter2]) == 5
+
+    logger.info("test_cache_map_mindrecord3 Ended.\n")
+
+
+@pytest.mark.skipif(os.environ.get('RUN_CACHE_TEST') != 'TRUE', reason="Require to bring up cache server")
 def test_cache_map_python_sampler1():
     """
     Test using a python sampler, and cache after leaf
@@ -2110,6 +2181,52 @@ def test_cache_map_nested_repeat():
     logger.info('test_cache_map_nested_repeat Ended.\n')
 
 
+@pytest.mark.skipif(os.environ.get('RUN_CACHE_TEST') != 'TRUE', reason="Require to bring up cache server")
+def test_cache_map_interrupt_and_rerun():
+    """
+    Test interrupt a running pipeline and then re-use the same cache to run another pipeline
+
+       cache
+         |
+      Cifar10
+    """
+
+    logger.info("Test cache map interrupt and rerun")
+    if "SESSION_ID" in os.environ:
+        session_id = int(os.environ['SESSION_ID'])
+    else:
+        raise RuntimeError("Testcase requires SESSION_ID environment variable")
+
+    some_cache = ds.DatasetCache(session_id=session_id, size=0)
+
+    ds1 = ds.Cifar10Dataset(CIFAR10_DATA_DIR, cache=some_cache)
+    iter1 = ds1.create_dict_iterator()
+
+    num_iter = 0
+    with pytest.raises(AttributeError) as e:
+        for _ in iter1:
+            num_iter += 1
+            if num_iter == 10:
+                iter1.stop()
+    assert "'DictIterator' object has no attribute '_runtime_context'" in str(e.value)
+
+    num_epoch = 2
+    iter2 = ds1.create_dict_iterator(num_epochs=num_epoch)
+    epoch_count = 0
+    for _ in range(num_epoch):
+        num_iter = 0
+        for _ in iter2:
+            num_iter += 1
+        logger.info("Number of data in ds1: {} ".format(num_iter))
+        assert num_iter == 10000
+        epoch_count += 1
+
+    cache_stat = some_cache.get_stat()
+    assert cache_stat.num_mem_cached == 10000
+
+    logger.info("test_cache_map_interrupt_and_rerun Ended.\n")
+
+
 if __name__ == '__main__':
     # This is just a list of tests, don't try to run these tests with 'python test_cache_map.py'
     # since cache server is required to be brought up first
@@ -2123,7 +2240,6 @@ if __name__ == '__main__':
     test_cache_map_failure3()
     test_cache_map_failure4()
     test_cache_map_failure5()
-    test_cache_map_failure6()
     test_cache_map_failure7()
     test_cache_map_failure8()
     test_cache_map_failure9()
@@ -2164,6 +2280,8 @@ if __name__ == '__main__':
     test_cache_map_cifar4()
     test_cache_map_voc1()
     test_cache_map_voc2()
+    test_cache_map_mindrecord1()
+    test_cache_map_mindrecord2()
     test_cache_map_python_sampler1()
     test_cache_map_python_sampler2()
     test_cache_map_nested_repeat()

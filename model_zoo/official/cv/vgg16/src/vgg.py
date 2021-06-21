@@ -127,9 +127,9 @@ cfg = {
 }
 
 
-def vgg16(num_classes=1000, args=None, phase="train"):
+def vgg16(num_classes=1000, args=None, phase="train", **kwargs):
     """
-    Get Vgg16 neural network with batch normalization.
+    Get Vgg16 neural network with Batch Normalization.
 
     Args:
         num_classes (int): Class numbers. Default: 1000.
@@ -137,14 +137,10 @@ def vgg16(num_classes=1000, args=None, phase="train"):
         phase(str): train or test mode.
 
     Returns:
-        Cell, cell instance of Vgg16 neural network with batch normalization.
+        Cell, cell instance of Vgg16 neural network with Batch Normalization.
 
     Examples:
-        >>> vgg16(num_classes=1000, args=args)
+        >>> vgg16(num_classes=1000, args=args, **kwargs)
     """
-
-    if args is None:
-        from .config import cifar_cfg
-        args = cifar_cfg
-    net = Vgg(cfg['16'], num_classes=num_classes, args=args, batch_norm=args.batch_norm, phase=phase)
+    net = Vgg(cfg['16'], num_classes=num_classes, args=args, batch_norm=args.batch_norm, phase=phase, **kwargs)
     return net

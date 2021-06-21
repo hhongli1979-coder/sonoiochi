@@ -14,16 +14,16 @@
  * limitations under the License.
  */
 
-#include <mindspore/lite/src/runtime/infer_manager.h>
+#include "src/runtime/infer_manager.h"
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
-#include "mindspore/lite/src/dequant.h"
+#include "src/weight_decoder.h"
+#include "src/common/file_utils.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::lite::opencl::ImageSize;
 
 namespace mindspore::kernel {
-
 int OpenCLKernel::AlignGlobalLocal(const std::vector<size_t> &global, const std::vector<size_t> &local) {
   std::vector<size_t> internal_global_ws = global;
   for (size_t i = 0; i < local.size(); ++i) {
@@ -70,21 +70,20 @@ int OpenCLKernel::GetImageSize(size_t idx, lite::opencl::ImageSize *img_size) {
   auto img_info = GpuTensorInfo(out_tensors_[idx]);
   size_t img_dtype = CL_FLOAT;
   switch (out_tensors_[idx]->data_type()) {
-    case kNumberTypeFloat32:
-    case kNumberTypeInt32:
-    case kNumberTypeUInt32: {
+    case kNumberTypeFloat32: {
       img_dtype = CL_FLOAT;
       break;
     }
-    case kNumberTypeFloat16:
-    case kNumberTypeInt16:
-    case kNumberTypeUInt16: {
+    case kNumberTypeInt32: {
+      img_dtype = CL_SIGNED_INT32;
+      break;
+    }
+    case kNumberTypeFloat16: {
       img_dtype = CL_HALF_FLOAT;
       break;
     }
-    case kNumberTypeInt8:
-    case kNumberTypeUInt8: {
-      img_dtype = CL_UNSIGNED_INT8;
+    case kNumberTypeInt8: {
+      img_dtype = CL_SIGNED_INT8;
       break;
     }
     default: {
@@ -97,7 +96,7 @@ int OpenCLKernel::GetImageSize(size_t idx, lite::opencl::ImageSize *img_size) {
 }
 
 void OpenCLKernel::PrintOutput(int print_num, const std::string &out_file) {
-  printf("%-30s", name().c_str());
+  printf("%-30s ", name().c_str());
   if (out_tensors().empty()) {
     return;
   }
@@ -134,21 +133,25 @@ void OpenCLKernel::PrintOutput(int print_num, const std::string &out_file) {
 
   auto total_num = mem_type == lite::opencl::MemType::BUF ? img_info.ElementsNum : img_info.ElementsC4Num;
   for (int i = 0; i < print_num && i < total_num; ++i) {
-    if (tensor->data_type() == kNumberTypeFloat16) {
+    if (tensor->data_type() == kNumberTypeInt32) {
+      printf("%d %7d | ", i, reinterpret_cast<int32_t *>(data.data())[i]);
+    } else if (tensor->data_type() == kNumberTypeFloat16) {
       printf("%d %7.3f | ", i, reinterpret_cast<float16_t *>(data.data())[i]);
-    } else {
+    } else if (tensor->data_type() == kNumberTypeFloat32) {
       printf("%d %7.3f | ", i, reinterpret_cast<float *>(data.data())[i]);
+    } else if (tensor->data_type() == kNumberTypeInt8) {
+      printf("%d %7d | ", i, static_cast<int>(reinterpret_cast<int8_t *>(data.data())[i]));
     }
   }
   printf("\n");
 
   if (!out_file.empty()) {
-    (void)WriteToBin(out_file, data.data(), data.size());
+    (void)lite::WriteToBin(out_file, data.data(), data.size());
   }
 }
 
 int OpenCLKernel::PreProcess() {
-  auto ret = RET_OK;
+  int ret = RET_OK;
   ret = ReSize();
   if (ret != RET_OK) {
     return ret;
@@ -182,32 +185,21 @@ int OpenCLKernel::PreProcess() {
   return RET_OK;
 }
 
-int OpenCLKernel::PostProcess() {
-  for (auto *output : this->out_tensors()) {
-    MS_ASSERT(output != nullptr);
-    output->ResetRefCount();
-  }
-  return FreeInWorkTensor();
-}
-
 int OpenCLKernel::InferShape() {
-  if (infer_shape_flag_) {
+  if (InferShapeDone()) {
     return RET_OK;
   }
-  op_parameter_->infer_flag_ = true;
-  auto ret = lite::KernelInferShape(in_tensors_, &out_tensors_, op_parameter_);
+  auto ret = lite::KernelInferShape(in_tensors_, out_tensors_, op_parameter_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "InferShape failed, type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(Type()));
-    op_parameter_->infer_flag_ = false;
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(type()));
     return ret;
   }
-  infer_shape_flag_ = true;
   return RET_OK;
 }
 
 int OpenCLKernel::ReSize() {
-  if (infer_shape_flag_) {
+  if (InferShapeDone()) {
     return RET_OK;
   }
   auto ret = InferShape();
@@ -349,57 +341,6 @@ std::set<size_t> OpenCLKernel::GenerateLocalByGlobal(size_t global_i) {
   return local_;
 }
 
-int OpenCLKernel::DequantWeight() {
-  bool is_fp16 = ocl_runtime_->GetFp16Enable();
-  auto *weight_tensor = in_tensors_.at(kWeightIndex);
-  restore_quant_data_ = weight_tensor->data_c();
-  dequant_flag_ = !weight_tensor->quant_params().empty() && weight_tensor->quant_params().front().inited &&
-                  restore_quant_data_ != nullptr;
-  if (dequant_flag_) {
-    void *dequant_weight{nullptr};
-    bool set_flag{true};
-    if (is_fp16) {
-#ifdef ENABLE_ARM64
-      if (in_tensors_.at(kWeightIndex)->data_type() == kNumberTypeInt8) {
-        dequant_weight = lite::DequantUtil::DequantData<int8_t, float16_t>(weight_tensor);
-        weight_tensor->set_data_type(kNumberTypeFloat16);
-      } else if (in_tensors_.at(kWeightIndex)->data_type() == kNumberTypeInt16) {
-        dequant_weight = lite::DequantUtil::DequantData<int16_t, float16_t>(weight_tensor);
-        weight_tensor->set_data_type(kNumberTypeFloat16);
-      } else {
-        set_flag = false;
-      }
-#else
-      set_flag = false;
-#endif
-    } else {
-      if (in_tensors_.at(kWeightIndex)->data_type() == kNumberTypeInt8) {
-        dequant_weight = lite::DequantUtil::DequantData<int8_t, float>(weight_tensor);
-        weight_tensor->set_data_type(kNumberTypeFloat32);
-      } else if (in_tensors_.at(kWeightIndex)->data_type() == kNumberTypeInt16) {
-        dequant_weight = lite::DequantUtil::DequantData<int16_t, float>(weight_tensor);
-        weight_tensor->set_data_type(kNumberTypeFloat32);
-      } else {
-        set_flag = false;
-      }
-    }
-    if (set_flag && dequant_weight == nullptr) {
-      MS_LOG(ERROR) << "dequant data failed.";
-      return RET_ERROR;
-    }
-    weight_tensor->set_data(dequant_weight);
-  }
-  return RET_OK;
-}
-
-void OpenCLKernel::FreeDequantedWeight() {
-  auto *weight_tensor = in_tensors_.at(kWeightIndex);
-  if (dequant_flag_) {
-    free(weight_tensor->data_c());
-    weight_tensor->set_data(restore_quant_data_);
-  }
-}
-
 int OpenCLKernel::CheckSpecs() {
   if (out_mem_type_ == lite::opencl::MemType::IMG) {
     if (!GpuTensorInfo(out_tensors_[0]).IsImageSizeValid()) {
@@ -408,7 +349,7 @@ int OpenCLKernel::CheckSpecs() {
   }
   if (in_tensors_.size() > 0) {
     if (in_tensors_[0]->data_type() != kNumberTypeFloat32 && in_tensors_[0]->data_type() != kNumberTypeFloat16 &&
-        in_tensors_[0]->data_type() != kNumberTypeInt32) {
+        in_tensors_[0]->data_type() != kNumberTypeInt32 && in_tensors_[0]->data_type() != kNumberTypeInt8) {
       MS_LOG(WARNING) << "Unsupported data type: " << in_tensors_[0]->data_type();
       return RET_ERROR;
     }

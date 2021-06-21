@@ -21,13 +21,17 @@ namespace mindspore {
 namespace lite {
 namespace {
 OpParameter *PopulateCommonParameter(const void *prim) {
+  auto *primitive = reinterpret_cast<const schema::v0::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
+
   auto *common_parameter = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
   if (common_parameter == nullptr) {
     MS_LOG(ERROR) << "malloc OpParameter failed.";
     return nullptr;
   }
   memset(common_parameter, 0, sizeof(OpParameter));
-  auto type = reinterpret_cast<const schema::v0::Primitive *>(prim)->value_type();
+
+  auto type = primitive->value_type();
   if (type == schema::v0::PrimitiveType_ZerosLike) {
     common_parameter->type_ = schema::PrimitiveType_ZerosLike;
   } else {
@@ -36,8 +40,6 @@ OpParameter *PopulateCommonParameter(const void *prim) {
   return common_parameter;
 }
 }  // namespace
-
 Registry g_zerosLikeV0ParameterRegistry(schema::v0::PrimitiveType_ZerosLike, PopulateCommonParameter, SCHEMA_V0);
-
 }  // namespace lite
 }  // namespace mindspore

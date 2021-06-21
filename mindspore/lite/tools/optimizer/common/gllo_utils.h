@@ -25,8 +25,8 @@
 #include "ir/func_graph.h"
 #include "src/common/utils.h"
 #include "backend/optimizer/common/pattern_engine.h"
+#include "ops/fusion/conv2d_backprop_input_fusion.h"
 #include "schema/inner/model_generated.h"
-#include "src/param_value_lite.h"
 #include "tools/converter/converter_context.h"
 
 using PrimitiveCPtr = std::shared_ptr<mindspore::ops::PrimitiveC>;
@@ -35,10 +35,11 @@ using mindspore::lite::RET_OK;
 using mindspore::lite::STATUS;
 namespace mindspore {
 namespace opt {
-inline const PrimitivePtr kPrimReturn = std::make_shared<Primitive>("Return");
-inline const PrimitivePtr kPrimMakeTuple = std::make_shared<Primitive>("MakeTuple");
 inline const PrimitivePtr kPrimMakeTupleV2 = std::make_shared<Primitive>("make_tuple");
 inline const PrimitivePtr kPrimIdentity = std::make_shared<Primitive>("Identity");
+inline const PrimitivePtr kPrimConv2DBackpropInputFusion =
+  std::make_shared<Primitive>(ops::kNameConv2DBackpropInputFusion);
+
 std::vector<int> CastToInt(const ValuePtr &value);
 
 std::vector<std::vector<int>> CastToVec2DInt(const ValuePtr &value);
@@ -57,20 +58,32 @@ int CheckIfAnfNodeIsNull(const AnfNodePtr &node);
 
 int CheckIfCNodeIsNull(const CNodePtr &node);
 
+int CheckIfParameterIsNull(const ParameterPtr &node);
+
+int CheckIfValueNodeIsNull(const ValueNodePtr &node);
+
 int CheckIfVarIsNull(const VarPtr &var);
 
 int CheckInputSize(const CNodePtr &node, int size);
 
 int CheckIfNodeIsParam(const AnfNodePtr &node);
 
+int CheckIfNodeIsParamOrValue(const AnfNodePtr &node);
+
 int CheckLeastInputSize(const CNodePtr &node, int size);
 
 ParameterPtr AddNewBiasNode(float *bias_data, const FuncGraphPtr &func_graph, int kernel_num,
-                            const ParamValueLitePtr &weight_tensor);
+                            const tensor::TensorPtr &weight_tensor);
 
 bool IsParamNode(const BaseRef &n);
 
+bool IsParamOrValueNodeWithData(const BaseRef &n);
+
+bool IsParallelSplitConvNode(const BaseRef &n);
+
 bool IsConvNode(const BaseRef &n);
+
+bool IsDwConvNode(const BaseRef &n);
 
 bool IsPoolingNode(const BaseRef &n);
 
@@ -78,15 +91,21 @@ bool IsQuantNode(const BaseRef &n);
 
 bool IsActivationNode(const BaseRef &n);
 
+bool IsOpType(const BaseRef &n, const PrimitivePtr &prim);
+
 bool CheckIsAllInputsParam(const AnfNodePtr &node);
 
 size_t GetOutputTensorNum(const AnfNodePtr &node);
 
 bool IsMultiOutputTensors(const FuncGraphPtr &graph, const AnfNodePtr &node);
 
+bool IsConcatNode(const BaseRef &n);
+
 size_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item);
 
-ParamValueLitePtr GetLiteParamValue(const AnfNodePtr &node);
+std::vector<int> GetIntParameterData(const ParameterPtr &param_ptr);
+
+tensor::TensorPtr GetTensorInfo(const AnfNodePtr &node);
 
 AbstractBasePtr GetCNodeInputAbstract(const CNodePtr &cnode, size_t index);
 
@@ -116,23 +135,23 @@ enum kTransFilterType {
   kHWKC2KHWC
 };
 
-STATUS GetFilterDim(const std::vector<int32_t> &oriDims, kTransFilterType type, int32_t *filterK, int32_t *filterC,
-                    int32_t *filterH, int32_t *filterW);
+STATUS GetFilterDim(const std::vector<int64_t> &oriDims, kTransFilterType type, int64_t *filterK, int64_t *filterC,
+                    int64_t *filterH, int64_t *filterW);
 
-STATUS SetFilterDim(const ParamValueLitePtr &tensor, kTransFilterType type, int32_t filterK, int32_t filterC,
+STATUS SetFilterDim(const tensor::TensorPtr &tensor, kTransFilterType type, int32_t filterK, int32_t filterC,
                     int32_t filterH, int32_t filterW);
 
 template <typename T>
-static STATUS TransFilterData(const ParamValueLitePtr &tensor, kTransFilterType type, int32_t filterK, int32_t filterC,
+static STATUS TransFilterData(const tensor::TensorPtr &tensor, kTransFilterType type, int32_t filterK, int32_t filterC,
                               int32_t filterH, int32_t filterW);
 
 template <typename T>
-static lite::STATUS TransFilterFormat(const ParamValueLitePtr &tensor, kTransFilterType type);
+static lite::STATUS TransFilterFormat(const tensor::TensorPtr &tensor, kTransFilterType type);
 
-STATUS TransFilterFormat(const ParamValueLitePtr &tensor, schema::Format dst_format);
+STATUS TransFilterFormat(const tensor::TensorPtr &tensor, schema::Format src_format, schema::Format dst_format);
 
 ParameterPtr BuildParameterNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                const ParamValueLitePtr &param_value);
+                                const tensor::TensorPtr &tensor_info);
 
 ParameterPtr BuildIntValueParameterNode(const FuncGraphPtr &func_graph, const int32_t &data,
                                         const std::string &node_name);
@@ -145,6 +164,20 @@ ParameterPtr BuildIntVec2DParameterNode(const FuncGraphPtr &func_graph, const st
 
 ParameterPtr BuildFloatValueParameterNode(const FuncGraphPtr &func_graph, const float &data,
                                           const std::string &node_name);
+
+CNodePtr GenTransposeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, const std::vector<int> &perm,
+                          const std::string &cnode_name);
+
+CNodePtr GenTupleGetItemNode(const FuncGraphPtr &func_graph, const CNodePtr &input, size_t index);
+
+template <const PrimitivePtr *prim = nullptr>
+inline bool IsSpecifiedNode(const BaseRef &n) {
+  if (utils::isa<AnfNodePtr>(n)) {
+    auto anf_node = utils::cast<AnfNodePtr>(n);
+    return CheckPrimitiveType(anf_node, *prim);
+  }
+  return false;
+}
 }  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_TOOLS_OPTIMIZER_COMMON_GLLO_UTILS_H_

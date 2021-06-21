@@ -26,15 +26,16 @@
 #endif
 #endif
 
-#define ANGLE_22_5 0.39269908169872414
-#define ANGLE_67_5 1.1780972450961724
+constexpr float kAngle22_5 = 0.39269908169872414;
+constexpr float kAngle67_5 = 1.1780972450961724;
+constexpr int kCertainBorder = 2;
+constexpr int kUncertainBorder = 1;
+constexpr int kNotBorder = 0;
 
 namespace mindspore {
 namespace dataset {
-
-static void GetSobelKernel(float *kernel, int flag, int ksize) {
+static void GetSobelKernel(float *kernel, int flag, int ksize, double scale) {
   std::vector<float> buffer(ksize + 1);
-  float *ptr = kernel;
 
   if (ksize == 1) {
     buffer[0] = 1;
@@ -70,12 +71,14 @@ static void GetSobelKernel(float *kernel, int flag, int ksize) {
     }
   }
 
+  scale = flag == 0 ? scale : 1.0;
   for (int i = 0; i < ksize; i++) {
-    ptr[i] = buffer[i];
+    kernel[i] = buffer[i] * scale;
   }
 }
 
-bool Sobel(const LiteMat &src, LiteMat &dst, int flag_x, int flag_y, int ksize, PaddBorderType pad_type) {  // NOLINT
+bool Sobel(const LiteMat &src, LiteMat &dst, int flag_x, int flag_y, int ksize, double scale,  // NOLINT
+           PaddBorderType pad_type) {
   if (src.IsEmpty() || src.data_type_ != LDataType::UINT8) {
     return false;
   }
@@ -92,8 +95,8 @@ bool Sobel(const LiteMat &src, LiteMat &dst, int flag_x, int flag_y, int ksize, 
   kx.Init(ksize, 1, 1, LDataType::FLOAT32);
   ky.Init(1, ksize, 1, LDataType::FLOAT32);
 
-  GetSobelKernel(kx, flag_x, ksize);
-  GetSobelKernel(ky, flag_y, ksize);
+  GetSobelKernel(kx, flag_x, ksize, scale);
+  GetSobelKernel(ky, flag_y, ksize, scale);
 
   return ConvRowCol(src, kx, ky, dst, LDataType::FLOAT32, pad_type);
 }
@@ -106,6 +109,24 @@ static float GetEdge(const std::vector<float> &temp, int width, int height, int 
   }
 }
 
+static float Round(float value) {
+  // rounding if the result is even
+  // eg. 1.5 -> 2, 2.5 -> 2
+  float rnd = round(value);
+  float rnd_l = floor(value);
+  float rnd_h = ceil(value);
+  if (value - rnd_l == 0.5) {
+    if (fmod(rnd, 2) == 0) {
+      return rnd;
+    } else if (value > 0) {
+      return rnd_l;
+    } else {
+      return rnd_h;
+    }
+  }
+  return rnd;
+}
+
 static void NonMaximumSuppression(const LiteMat &gx, const LiteMat &gy, LiteMat &edges, bool L2gradient) {  // NOLINT
   edges.Init(gx.width_, gx.height_, gx.channel_, gx.data_type_);
 
@@ -116,8 +137,8 @@ static void NonMaximumSuppression(const LiteMat &gx, const LiteMat &gy, LiteMat 
   int size = gx.height_ * gx.width_;
   std::vector<float> temp(size);
   for (int i = 0; i < size; i++) {
-    float gx_value = gx_ptr[i];
-    float gy_value = gy_ptr[i];
+    float gx_value = Round(gx_ptr[i]);
+    float gy_value = Round(gy_ptr[i]);
     if (L2gradient) {
       temp[i] = sqrt(gx_value * gx_value + gy_value * gy_value);
     } else {
@@ -127,41 +148,35 @@ static void NonMaximumSuppression(const LiteMat &gx, const LiteMat &gy, LiteMat 
 
   for (int y = 0; y < gx.height_; y++) {
     for (int x = 0; x < gx.width_; x++) {
-      float gx_value = gx_ptr[y * gx.width_ + x];
-      float gy_value = gy_ptr[y * gx.width_ + x];
+      float gx_value = Round(gx_ptr[y * gx.width_ + x]);
+      float gy_value = Round(gy_ptr[y * gx.width_ + x]);
 
       float gx_value_abs = std::abs(gx_value);
       float gy_value_abs = std::abs(gy_value);
       float angle_value = atan2(gy_value_abs, gx_value_abs);
       float edge_value = temp[y * gx.width_ + x];
       float edge_pre, edge_nex;
-      if (angle_value < ANGLE_22_5) {
-        edge_pre = GetEdge(temp, gx.width_, gx.height_, x - 1, y);
-        edge_nex = GetEdge(temp, gx.width_, gx.height_, x + 1, y);
-        if (edge_value > edge_pre && edge_value >= edge_nex) {
-          edges_ptr[y * gx.width_ + x] = temp[y * gx.width_ + x];
+      if (angle_value < kAngle22_5 || angle_value > kAngle67_5) {
+        if (angle_value < kAngle22_5) {
+          edge_pre = GetEdge(temp, gx.width_, gx.height_, x - 1, y);
+          edge_nex = GetEdge(temp, gx.width_, gx.height_, x + 1, y);
         } else {
-          edges_ptr[y * gx.width_ + x] = 0.f;
+          edge_pre = GetEdge(temp, gx.width_, gx.height_, x, y - 1);
+          edge_nex = GetEdge(temp, gx.width_, gx.height_, x, y + 1);
         }
-      } else if (angle_value > ANGLE_67_5) {
-        edge_pre = GetEdge(temp, gx.width_, gx.height_, x, y - 1);
-        edge_nex = GetEdge(temp, gx.width_, gx.height_, x, y + 1);
         if (edge_value > edge_pre && edge_value >= edge_nex) {
-          edges_ptr[y * gx.width_ + x] = temp[y * gx.width_ + x];
-        } else {
-          edges_ptr[y * gx.width_ + x] = 0.f;
-        }
-      } else if (gx_value * gy_value < 0) {
-        edge_pre = GetEdge(temp, gx.width_, gx.height_, x + 1, y - 1);
-        edge_nex = GetEdge(temp, gx.width_, gx.height_, x - 1, y + 1);
-        if (edge_value > edge_pre && edge_value > edge_nex) {
           edges_ptr[y * gx.width_ + x] = temp[y * gx.width_ + x];
         } else {
           edges_ptr[y * gx.width_ + x] = 0.f;
         }
       } else {
-        edge_pre = GetEdge(temp, gx.width_, gx.height_, x - 1, y - 1);
-        edge_nex = GetEdge(temp, gx.width_, gx.height_, x + 1, y + 1);
+        if (gx_value * gy_value < 0) {
+          edge_pre = GetEdge(temp, gx.width_, gx.height_, x + 1, y - 1);
+          edge_nex = GetEdge(temp, gx.width_, gx.height_, x - 1, y + 1);
+        } else {
+          edge_pre = GetEdge(temp, gx.width_, gx.height_, x - 1, y - 1);
+          edge_nex = GetEdge(temp, gx.width_, gx.height_, x + 1, y + 1);
+        }
         if (edge_value > edge_pre && edge_value > edge_nex) {
           edges_ptr[y * gx.width_ + x] = temp[y * gx.width_ + x];
         } else {
@@ -174,7 +189,6 @@ static void NonMaximumSuppression(const LiteMat &gx, const LiteMat &gy, LiteMat 
 
 static void Hysteresis(const LiteMat &edges, uint8_t *dst, double low_thresh, double high_thresh) {
   const float *edges_ptr = edges;
-  uint8_t *dst_ptr = dst;
 
   int size = edges.height_ * edges.width_;
   std::vector<int> stack;
@@ -185,12 +199,12 @@ static void Hysteresis(const LiteMat &edges, uint8_t *dst, double low_thresh, do
       int pos = y * edges.width_ + x;
       float edge_value = edges_ptr[pos];
       if (edge_value > high_thresh) {
-        buffer[pos] = 2;
+        buffer[pos] = kCertainBorder;
         stack.push_back(pos);
       } else if (edge_value <= low_thresh) {
-        buffer[pos] = 0;
+        buffer[pos] = kNotBorder;
       } else {
-        buffer[pos] = 1;
+        buffer[pos] = kUncertainBorder;
       }
     }
   }
@@ -209,8 +223,8 @@ static void Hysteresis(const LiteMat &edges, uint8_t *dst, double low_thresh, do
           continue;
         }
         int next = next_y * buffer_step + next_x;
-        if (buffer[next] == 1) {
-          buffer[next] = 2;
+        if (buffer[next] == kUncertainBorder) {
+          buffer[next] = kCertainBorder;
           stack.push_back(next);
         }
       }
@@ -218,10 +232,10 @@ static void Hysteresis(const LiteMat &edges, uint8_t *dst, double low_thresh, do
   }
 
   for (int i = 0; i < size; i++) {
-    if (buffer[i] == 2) {
-      dst_ptr[i] = 255;
+    if (buffer[i] == kCertainBorder) {
+      dst[i] = 255;
     } else {
-      dst_ptr[i] = 0;
+      dst[i] = 0;
     }
   }
 }
@@ -234,7 +248,7 @@ bool Canny(const LiteMat &src, LiteMat &dst, double low_thresh, double high_thre
   if (low_thresh < 0 || high_thresh < 0 || low_thresh > high_thresh) {
     return false;
   }
-  if ((ksize & 1) == 0 || ksize < 3 || ksize > 7) {
+  if (ksize % 2 == 0 || ksize < 3 || ksize > 7) {
     return false;
   }
   if (dst.IsEmpty() || dst.width_ != src.width_ || dst.height_ != src.height_ || dst.channel_ != src.channel_ ||
@@ -242,9 +256,13 @@ bool Canny(const LiteMat &src, LiteMat &dst, double low_thresh, double high_thre
     dst.Init(src.width_, src.height_, src.channel_, src.data_type_);
   }
 
+  double scale = ksize == 7 ? 1 / 16.0 : 1.0;
+  low_thresh *= scale;
+  high_thresh *= scale;
+
   LiteMat gx, gy;
-  Sobel(src, gx, 1, 0, ksize, PaddBorderType::PADD_BORDER_REPLICATE);
-  Sobel(src, gy, 0, 1, ksize, PaddBorderType::PADD_BORDER_REPLICATE);
+  Sobel(src, gx, 1, 0, ksize, scale, PaddBorderType::PADD_BORDER_REPLICATE);
+  Sobel(src, gy, 0, 1, ksize, scale, PaddBorderType::PADD_BORDER_REPLICATE);
 
   LiteMat edges;
   NonMaximumSuppression(gx, gy, edges, L2gradient);
@@ -252,6 +270,5 @@ bool Canny(const LiteMat &src, LiteMat &dst, double low_thresh, double high_thre
   Hysteresis(edges, dst, low_thresh, high_thresh);
   return true;
 }
-
 }  // namespace dataset
 }  // namespace mindspore

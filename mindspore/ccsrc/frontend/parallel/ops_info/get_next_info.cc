@@ -141,12 +141,12 @@ Status GetNextInfo::GetAttrTypes() {
         types_.push_back(type->ToString());
       }
     } else if (iter->second->isa<ValueTuple>()) {
-      auto iter_cast = iter->second->cast<ValueTuplePtr>();
-      MS_EXCEPTION_IF_NULL(iter_cast);
-      auto types = iter_cast->value();
-      for (auto &type : types) {
-        MS_EXCEPTION_IF_NULL(type);
-        types_.push_back(type->ToString());
+      auto iter_tuple = iter->second->cast<ValueTuplePtr>();
+      MS_EXCEPTION_IF_NULL(iter_tuple);
+      auto tuple_types = iter_tuple->value();
+      for (auto &ele : tuple_types) {
+        MS_EXCEPTION_IF_NULL(ele);
+        types_.push_back(ele->ToString());
       }
     } else {
       MS_LOG(ERROR) << name_ << " : The value of types is not list.";
@@ -231,17 +231,12 @@ Status GetNextInfo::InitForCostModel(const StrategyPtr &strategy) {
 
 Status GetNextInfo::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
 
-Status GetNextInfo::GenerateStrategies(int64_t stage_id) {
+std::vector<StrategyPtr> GetNextInfo::GenerateOpStrategies(int64_t stage_id) {
   Strategys stra;
   StrategyPtr sp = std::make_shared<Strategy>(stage_id, stra);
-  if (SetCostUnderStrategy(sp) == SUCCESS) {
-    MS_LOG(INFO) << name_ << " : Successfully generated strategy.";
-    PrintStrategy(sp);
-  } else {
-    MS_LOG(ERROR) << name_ << " : Generating strategy failed.";
-    return FAILED;
-  }
-  return SUCCESS;
+  std::vector<StrategyPtr> sp_vector;
+  sp_vector.push_back(sp);
+  return sp_vector;
 }
 }  // namespace parallel
 }  // namespace mindspore

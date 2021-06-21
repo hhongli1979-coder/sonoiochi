@@ -288,7 +288,7 @@ void ReshapeInfo::InferTensorInfoByLayout() {
  */
 Status ReshapeInfo::GetAttrs() { return GetParameterInput(); }
 
-void ReshapeInfo::device_number(const StrategyPtr &strategy) {
+void ReshapeInfo::device_number() {
   dev_num_ = stage_device_size_;
   MS_ASSERT(dev_num_ > 0);
 }
@@ -318,7 +318,7 @@ Status ReshapeInfo::Init(const StrategyPtr &strategy) {
   }
 
   ResetQueueMember();
-  device_number(strategy);
+  device_number();
   if (strategy) {
     if (InitWithAutoRepeatCalc(strategy) != SUCCESS) {
       MS_LOG(ERROR) << name_ << ": Init failed.";
@@ -396,12 +396,12 @@ void ReshapeInfo::SetCostForReshape(const mindspore::parallel::StrategyPtr &stra
   double computation_cost =
     operator_cost()->GetForwardComputationCost(inputs_tensor_info_, outputs_tensor_info_, stage_id);
   double communication_cost = operator_cost()->GetCommCost(inputs_tensor_info_, outputs_tensor_info_, stage_id);
+  const auto gamma = CostModelContext::GetInstance()->costmodel_gamma();
   std::shared_ptr<Cost> result = std::make_shared<Cost>(computation_cost, communication_cost);
   result->communication_without_parameter_ =
     operator_cost()->GetForwardCommCost(inputs_tensor_info_, outputs_tensor_info_, stage_id);
   result->communication_with_partial_para_ =
-    result->communication_without_parameter_ +
-    COST_MODEL_GAMMA * (communication_cost - result->communication_without_parameter_);
+    result->communication_without_parameter_ + gamma * (communication_cost - result->communication_without_parameter_);
 
   // Breaking ties for preferring data parallelization
   BreakingTiesForPerferringDataParallel(strategy, result);
@@ -436,6 +436,11 @@ Status ReshapeInfo::GenerateStrategies(int64_t stage_id) {
   return SUCCESS;
 }
 
+std::vector<StrategyPtr> ReshapeInfo::GenerateOpStrategies(int64_t) {
+  std::vector<StrategyPtr> sp_vector;
+  return sp_vector;
+}
+
 Status ReshapeInfo::GenetateStrategyCosts(const std::vector<std::shared_ptr<StrategyWithCost>> &pre_stra_costs,
                                           const std::vector<std::shared_ptr<StrategyWithCost>> &next_stra_costs,
                                           int64_t out_index, int64_t in_index, bool is_prev_param) {
@@ -451,7 +456,7 @@ Status ReshapeInfo::GenetateStrategyCosts(const std::vector<std::shared_ptr<Stra
       MS_LOG(ERROR) << "out_index is out of range of the tensor_infos in setting reshape's input_layout";
       return FAILED;
     }
-    TensorInfo pre_out_tensor_info = pre_out_tensor_infos[out_index];
+    TensorInfo pre_out_tensor_info = pre_out_tensor_infos[LongToSize(out_index)];
     SetInputLayout(pre_out_tensor_info.tensor_layout());
     // infer pre_node output strategy from output_layout.
     Dimensions stra = pre_out_tensor_info.InferStrategy();
@@ -475,7 +480,7 @@ Status ReshapeInfo::GenetateStrategyCosts(const std::vector<std::shared_ptr<Stra
         MS_LOG(ERROR) << "in_index is out of range of the tensor_infos in setting reshape's output_layout";
         return FAILED;
       }
-      TensorInfo next_in_tensor_info = next_in_tensor_infos[in_index];
+      TensorInfo next_in_tensor_info = next_in_tensor_infos[LongToSize(in_index)];
       SetOutputLayout(next_in_tensor_info.tensor_layout());
       ResetQueueMember();
       InferTensorInfoByLayout();

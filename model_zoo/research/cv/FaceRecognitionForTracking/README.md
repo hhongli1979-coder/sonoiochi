@@ -13,7 +13,7 @@
 
 # [Face Recognition For Tracking Description](#contents)
 
-This is a face recognition for tracking network based on Resnet, with support for training and evaluation on Ascend910.
+This is a face recognition for tracking network based on Resnet, with support for training and evaluation on Ascend910, GPU and CPU.
 
 ResNet (residual neural network) was proposed by Kaiming He and other four Chinese of Microsoft Research Institute. Through the use of ResNet unit, it successfully trained 152 layers of neural network, and won the championship in ilsvrc2015. The error rate on top 5 was 3.57%, and the parameter quantity was lower than vggnet, so the effect was very outstanding. Traditional convolution network or full connection network will have more or less information loss. At the same time, it will lead to the disappearance or explosion of gradient, which leads to the failure of deep network training. ResNet solves this problem to a certain extent. By passing the input information to the output, the integrity of the information is protected. The whole network only needs to learn the part of the difference between input and output, which simplifies the learning objectives and difficulties.The structure of ResNet can accelerate the training of neural network very quickly, and the accuracy of the model is also greatly improved. At the same time, ResNet is very popular, even can be directly used in the concept net network.
 
@@ -55,8 +55,8 @@ The directory structure is as follows:
 
 # [Environment Requirements](#contents)
 
-- Hardware(Ascend)
-    - Prepare hardware environment with Ascend processor. If you want to try Ascend, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+- Hardware(Ascend/GPU/CPU)
+    - Prepare hardware environment with Ascend processor.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below:
@@ -73,23 +73,33 @@ The entire code structure is as following:
 .
 └─ Face Recognition For Tracking
   ├─ README.md
+  ├─ ascend310_infer                        # application for 310 inference
   ├─ scripts
     ├─ run_standalone_train.sh              # launch standalone training(1p) in ascend
     ├─ run_distribute_train.sh              # launch distributed training(8p) in ascend
     ├─ run_eval.sh                          # launch evaluating in ascend
-    └─ run_export.sh                        # launch exporting air model
+    ├─ run_export.sh                        # launch exporting air/mindir model
+    ├─ run_standalone_train_gpu.sh          # launch standalone training(1p) in gpu
+    ├─ run_distribute_train_gpu.sh          # launch distributed training(8p) in gpu
+    ├─ run_eval_gpu.sh                      # launch evaluating in gpu
+    ├─ run_export_gpu.sh                    # launch exporting mindir model in gpu
+    ├─ run_train_cpu.sh                     # launch standalone training in cpu
+    ├─ run_eval_cpu.sh                      # launch evaluating in cpu
+    ├─ run_infer_310.sh                     # launch inference on Ascend310
+    └─ run_export_cpu.sh                    # launch exporting mindir model in cpu
   ├─ src
     ├─ config.py                            # parameter configuration
     ├─ dataset.py                           # dataset loading and preprocessing for training
     ├─ reid.py                              # network backbone
-    ├─ reid_for_export.py                   # network backbone for export
     ├─ log.py                               # log function
     ├─ loss.py                              # loss function
     ├─ lr_generator.py                      # generate learning rate
     └─ me_init.py                           # network initialization
   ├─ train.py                               # training scripts
   ├─ eval.py                                # evaluation scripts
-  └─ export.py                              # export air model
+  ├─ postprocess.py                         # postprocess script
+  ├─ preprocess.py                          # preprocess script
+  └─ export.py                              # export air/mindir model
 ```
 
 ## [Running Example](#contents)
@@ -99,18 +109,50 @@ The entire code structure is as following:
 - Stand alone mode
 
     ```bash
+    Ascend:
+
     cd ./scripts
     sh run_standalone_train.sh [DATA_DIR] [USE_DEVICE_ID]
+    ```
+
+    ```bash
+    GPU:
+
+    cd ./scripts
+    sh run_standalone_train_gpu.sh [DATA_DIR]
+    ```
+
+    ```bash
+    CPU:
+
+    cd ./scripts
+    sh run_train_cpu.sh [DATA_DIR]
     ```
 
     or (fine-tune)
 
     ```bash
+    Ascend:
+
     cd ./scripts
     sh run_standalone_train.sh [DATA_DIR] [USE_DEVICE_ID] [PRETRAINED_BACKBONE]
     ```
 
-    for example:
+    ```bash
+    GPU:
+
+    cd ./scripts
+    sh run_standalone_train.sh [DATA_DIR] [PRETRAINED_BACKBONE]
+    ```
+
+    ```bash
+    CPU:
+
+    cd ./scripts
+    sh run_train.sh [DATA_DIR] [PRETRAINED_BACKBONE]
+    ```
+
+    for example, on Ascend:
 
     ```bash
     cd ./scripts
@@ -120,15 +162,33 @@ The entire code structure is as following:
 - Distribute mode (recommended)
 
     ```bash
+    Ascend:
+
     cd ./scripts
     sh run_distribute_train.sh [DATA_DIR] [RANK_TABLE]
+    ```
+
+    ```bash
+    GPU:
+
+    cd ./scripts
+    sh run_distribute_train_gpu.sh [DEVICE_NUM] [VISIBLE_DEVICES(0, 1, 2, 3, 4, 5, 6, 7)] [DATASET_PATH]
     ```
 
     or (fine-tune)
 
     ```bash
+    Ascend:
+
     cd ./scripts
     sh run_distribute_train.sh [DATA_DIR] [RANK_TABLE] [PRETRAINED_BACKBONE]
+    ```
+
+    ```bash
+    GPU:
+
+    cd ./scripts
+    sh run_distribute_train_gpu.sh [DEVICE_NUM] [VISIBLE_DEVICES(0, 1, 2, 3, 4, 5, 6, 7)] [DATASET_PATH] [PRE_TRAINED]
     ```
 
     for example:
@@ -156,11 +216,27 @@ epoch[179], iter[14930], loss:1.694281, 13417.38 imgs/sec, lr=0.0250000003725290
 ### Evaluation
 
 ```bash
+Ascend:
+
 cd ./scripts
 sh run_eval.sh [EVAL_DIR] [USE_DEVICE_ID] [PRETRAINED_BACKBONE]
 ```
 
-for example:
+```bash
+GPU:
+
+cd ./scripts
+sh run_eval_gpu.sh [EVAL_DIR] [PRETRAINED_BACKBONE]
+```
+
+```bash
+CPU:
+
+cd ./scripts
+sh run_eval_cpu.sh [EVAL_DIR] [PRETRAINED_BACKBONE]
+```
+
+for example, on Ascend:
 
 ```bash
 cd ./scripts
@@ -179,13 +255,69 @@ You will get the result as following in "./scripts/device0/eval.log" or txt file
 1e-05: 0.035770748447963394@0.5053771466191392
 ```
 
-### Convert model
+### Inference process
 
-If you want to infer the network on Ascend 310, you should convert the model to AIR:
+#### Convert model
+
+If you want to infer the network on Ascend 310, you should convert the model to MINDIR or AIR:
 
 ```bash
+Ascend:
+
 cd ./scripts
 sh run_export.sh [BATCH_SIZE] [USE_DEVICE_ID] [PRETRAINED_BACKBONE]
+```
+
+Or if you would like to convert your model to MINDIR file on GPU or CPU:
+
+```bash
+GPU:
+
+cd ./scripts
+sh run_export_gpu.sh [PRETRAINED_BACKBONE] [BATCH_SIZE] [FILE_NAME](optional)
+```
+
+```bash
+CPU:
+
+cd ./scripts
+sh run_export_cpu.sh [PRETRAINED_BACKBONE] [BATCH_SIZE] [FILE_NAME](optional)
+```
+
+Export MINDIR:
+
+```shell
+# Ascend310 inference
+python export.py --pretrained [PRETRAIN] --batch_size [BATCH_SIZE] --file_format [EXPORT_FORMAT]
+```
+
+The pretrained parameter is required.
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+Current batch_size can only be set to 1.
+
+#### Infer on Ascend310
+
+Before performing inference, the mindir file must be exported by `export.py` script. We only provide an example of inference using MINDIR model.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
+```
+
+- `DEVICE_ID` is optional, default value is 0.
+
+#### result
+
+Inference result is saved in current path, you can find result like this in recall.log file.
+
+```bash
+0.5: 0.9096926774720119@0.012683006512816064
+0.3: 0.8121103841852932@0.06735802651382983
+0.1: 0.5893883112042262@0.147308789767686
+0.01: 0.25512525545944137@0.2586851498649049754
+0.001: 0.10664387347206335@0.341498649049754
+0.0001: 0.054125268312746624@0.41116268460973515
+1e-05: 0.03846994254572563@0.47234829963417724
 ```
 
 # [Model Description](#contents)
@@ -194,34 +326,48 @@ sh run_export.sh [BATCH_SIZE] [USE_DEVICE_ID] [PRETRAINED_BACKBONE]
 
 ### Training Performance
 
-| Parameters                 | Face Recognition For Tracking                               |
-| -------------------------- | ----------------------------------------------------------- |
-| Model Version              | V1                                                          |
-| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory, 755G             |
-| uploaded Date              | 09/30/2020 (month/day/year)                                 |
-| MindSpore Version          | 1.0.0                                                       |
-| Dataset                    | 10K images                                                  |
-| Training Parameters        | epoch=180, batch_size=16, momentum=0.9                      |
-| Optimizer                  | Momentum                                                    |
-| Loss Function              | Softmax Cross Entropy                                       |
-| outputs                    | probability                                                 |
-| Speed                      | 1pc: 8~10 ms/step; 8pcs: 9~11 ms/step                       |
-| Total time                 | 1pc: 1 hours; 8pcs: 0.1 hours                               |
-| Checkpoint for Fine tuning | 17M (.ckpt file)                                            |
+| Parameters                 | Ascend                 |GPU    |CPU    |
+| -------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------- |
+| Model Version              | V1         | V1      | V1    |
+| Resource            | Ascend 910; CPU 2.60GHz, 192cores; Memory, 755G; OS Euler2.8       |Tesla V100-PCIE       |Intel(R) Xeon(R) CPU E5-2690 v4       |
+| uploaded Date              | 09/30/2020 (month/day/year)  |04/17/2021 (month/day/year)      |04/17/2021 (month/day/year)                                 |
+| MindSpore Version          | 1.0.0          | 1.2.0     |1.2.0               |
+| Dataset                    | 10K images           | 10K images         | 10K images       |
+| Training Parameters        | epoch=180, batch_size=16, momentum=0.9                      | epoch=40, batch_size=128(1p); 16(8p), momentum=0.9                      | epoch=40, batch_size=128, momentum=0.9                      |
+| Optimizer                  | SGD         | SGD   | SGD   |
+| Loss Function              | Softmax Cross Entropy        | Softmax Cross Entropy   | Softmax Cross Entropy            |
+| outputs     | probability              | probability        |probability     |
+| Speed                      | 1pc: 8-10 ms/step; 8pcs: 9-11 ms/step                       | 1pc: 30 ms/step; 8pcs: 20 ms/step                | 1pc: 2.5 s/step    |
+| Total time                 | 1pc: 1 hour; 8pcs: 0.1 hours           | 1pc: 2 minutes; 8pcs: 1.5 minutes                    |1pc: 2 hours    |
+| Checkpoint for Fine tuning | 17M (.ckpt file)                 | 17M (.ckpt file)                 | 17M (.ckpt file)                 |
 
 ### Evaluation Performance
 
-| Parameters          |Face Recognition For Tracking|
+| Parameters          |Ascend     |GPU           |CPU           |
+| ------------------- | --------------------------- | --------------------------- | --------------------------- |
+| Model Version       |V1            |V1   |V1 |
+| Resource            | Ascend 910; OS Euler2.8                  |Tesla V100-PCIE                 |Intel(R) Xeon(R) CPU E5-2690 v4        |
+| Uploaded Date       | 09/30/2020 (month/day/year) | 04/17/2021 (month/day/year) | 04/17/2021 (month/day/year) |
+| MindSpore Version   | 1.0.0                       | 1.2.0                       |1.2.0                       |
+| Dataset             | 2K images                   | 2K images                   | 2K images                   |
+| batch_size          | 128                         | 128                         |128                         |
+| outputs             | recall                      | recall                      |recall                      |
+| Recall       | 0.62(FAR=0.1)               | 0.62(FAR=0.1)               | 0.62(FAR=0.1)               |
+| Model for inference | 17M (.ckpt file)            | 17M (.ckpt file)            | 17M (.ckpt file)            |
+
+### Inference Performance
+
+| Parameters          | Ascend                      |
 | ------------------- | --------------------------- |
-| Model Version       | V1                          |
-| Resource            | Ascend 910                  |
-| Uploaded Date       | 09/30/2020 (month/day/year) |
-| MindSpore Version   | 1.0.0                       |
+| Model Version       | FaceRecognitionForTracking  |
+| Resource            | Ascend 310; Euler2.8        |
+| Uploaded Date       | 11/06/2021 (month/day/year) |
+| MindSpore Version   | 1.2.0                       |
 | Dataset             | 2K images                   |
-| batch_size          | 128                         |
+| batch_size          | 1                           |
 | outputs             | recall                      |
-| Recall(8pcs)        | 0.62(FAR=0.1)               |
-| Model for inference | 17M (.ckpt file)            |
+| Recall              | 0.589(FAR=0.1)               |
+| Model for inference | 17M(.ckpt file)             |
 
 # [ModelZoo Homepage](#contents)
 

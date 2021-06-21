@@ -22,6 +22,23 @@
 namespace mindspore {
 namespace kernel {
 const int kMaxLSTMLayer = 100;
+const int kOutputWorkSpaceIndex = 3;
+void LstmCPUKernel::InitInputOutputSize(const CNodePtr &kernel_node) {
+  CPUKernel::InitInputOutputSize(kernel_node);
+  output_size_list_[kOutputWorkSpaceIndex] = reserve_size_;
+  auto output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+  auto output_type = AnfAlgo::GetOutputInferDataType(kernel_node, 0);
+  auto output_types = std::vector<TypeId>(output_num, output_type);
+  std::vector<std::vector<size_t>> output_shapes;
+  for (size_t output_index = 0; output_index < output_num; ++output_index) {
+    std::vector<size_t> shape = AnfAlgo::GetOutputInferShape(kernel_node, output_index);
+    output_shapes.emplace_back(shape);
+  }
+  size_t len = reserve_size_ / 4;
+  output_shapes[kOutputWorkSpaceIndex] = {len, 1};
+  AnfAlgo::SetOutputInferTypeAndShape(output_types, output_shapes, kernel_node.get());
+}
+
 void LstmCPUKernel::InitKernel(const CNodePtr &kernel_node) {
 #ifdef PLATFORM_86
   _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
@@ -32,7 +49,6 @@ void LstmCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   using dim = dnnl::memory::dims;
   CheckParam(kernel_node);
   auto eng = MKLKernelEngine::Get().engine();
-  dnnl::stream s(eng);
   dnnl::rnn_direction direction = dnnl::rnn_direction::unidirectional;
   if (bidirectional_) {
     direction = dnnl::rnn_direction::bidirectional_concat;
@@ -53,12 +69,26 @@ void LstmCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   dnnl::memory::desc dst_desc = formatted_md(dst_dims, tag::tnc);
   dnnl::memory::desc dst_h_desc = formatted_md(dst_h_dims, tag::ldnc);
   dnnl::memory::desc dst_c_desc = formatted_md(dst_c_dims, tag::ldnc);
-  auto desc = std::make_shared<dnnl::lstm_forward::desc>(dnnl::prop_kind::forward_training, direction, src_desc,
-                                                         src_h_desc, src_c_desc, formatted_md(weights_dims_, tag::any),
-                                                         formatted_md(weights_h_dims_, tag::any), bias_desc, dst_desc,
-                                                         dst_h_desc, dst_c_desc);
+  if (!kernel_node->HasAttr(kAttrIsTraining)) {
+    is_training = true;
+  } else {
+    is_training = GetValue<bool>(kernel_node->GetAttr(kAttrIsTraining));
+  }
+  auto prop_kind = dnnl::prop_kind::forward_training;
+  if (!is_training) {
+    prop_kind = dnnl::prop_kind::forward_inference;
+  }
+  auto desc = std::make_shared<dnnl::lstm_forward::desc>(
+    prop_kind, direction, src_desc, src_h_desc, src_c_desc, formatted_md(weights_dims_, tag::any),
+    formatted_md(weights_h_dims_, tag::any), bias_desc, dst_desc, dst_h_desc, dst_c_desc);
   prim_desc_ = dnnl::lstm_forward::primitive_desc(*desc, eng);
   primitive_ = std::make_shared<dnnl::lstm_forward>(prim_desc_);
+  if (is_training) {
+    reserve_size_ = static_cast<size_t>(prim_desc_.workspace_desc().get_size());
+    AddArgument(DNNL_ARG_WORKSPACE, prim_desc_.workspace_desc());
+  } else {
+    reserve_size_ = 1;
+  }
   AddArgument(DNNL_ARG_SRC_LAYER, src_desc);
   AddArgument(DNNL_ARG_SRC_ITER, src_h_desc);
   AddArgument(DNNL_ARG_SRC_ITER_C, src_c_desc);
@@ -68,7 +98,6 @@ void LstmCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   AddArgument(DNNL_ARG_DST_LAYER, dst_desc);
   AddArgument(DNNL_ARG_DST_ITER, dst_h_desc);
   AddArgument(DNNL_ARG_DST_ITER_C, dst_c_desc);
-  AddArgument(DNNL_ARG_WORKSPACE, prim_desc_.workspace_desc());
 }
 
 void LstmCPUKernel::CheckParam(const CNodePtr &kernel_node) {
@@ -88,10 +117,10 @@ void LstmCPUKernel::CheckParam(const CNodePtr &kernel_node) {
   }
   const int gate_size = 4 * hidden_size_;
   if (num_layers_ <= 0) {
-    MS_LOG(EXCEPTION) << "layers must be greater than zero!";
+    MS_LOG(EXCEPTION) << "Layers must be greater than zero!";
   }
   if (num_layers_ > kMaxLSTMLayer) {
-    MS_LOG(EXCEPTION) << "layers must be lower than 100!";
+    MS_LOG(EXCEPTION) << "Layers must be lower than 100!";
   }
   for (int i = 0; i < num_layers_; ++i) {
     weight_size_ += gate_size * (i == 0 ? input_size_ : hidden_size_ * num_directions_);
@@ -100,15 +129,14 @@ void LstmCPUKernel::CheckParam(const CNodePtr &kernel_node) {
   weight_size_ = weight_size_ * num_directions_;
   weight_h_size_ = weight_h_size_ * num_directions_;
   if (num_directions_ * num_layers_ != SizeToInt(src_h_shape[0])) {
-    MS_LOG(EXCEPTION) << "error iteration shape!";
+    MS_LOG(EXCEPTION) << "Error iteration shape!";
   }
   if (src_shape.size() != 3 || src_h_shape.size() != 3 || src_c_shape.size() != 3) {
-    MS_LOG(EXCEPTION) << "lstm only support 3-D input!";
+    MS_LOG(EXCEPTION) << "Lstm only support 3-D input!";
   }
 }
 
-bool LstmCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                           const std::vector<kernel::AddressPtr> & /*workspace*/,
+bool LstmCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                            const std::vector<kernel::AddressPtr> &outputs) {
   using dt = dnnl::memory::data_type;
   using tag = dnnl::memory::format_tag;
@@ -127,7 +155,7 @@ bool LstmCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   } else {
     if (memset_s(bias_memory.get_data_handle(), prim_desc_.bias_desc().get_size(), 0,
                  prim_desc_.bias_desc().get_size())) {
-      MS_LOG(EXCEPTION) << "bias memset error";
+      MS_LOG(EXCEPTION) << "Bias memset error";
     }
   }
   // set handle
@@ -140,7 +168,9 @@ bool LstmCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   SetArgumentHandle(DNNL_ARG_DST_LAYER, outputs[0]->addr);
   SetArgumentHandle(DNNL_ARG_DST_ITER, outputs[1]->addr);
   SetArgumentHandle(DNNL_ARG_DST_ITER_C, outputs[2]->addr);
-  SetArgumentHandle(DNNL_ARG_WORKSPACE, outputs[3]->addr);
+  if (is_training) {
+    SetArgumentHandle(DNNL_ARG_WORKSPACE, outputs[3]->addr);
+  }
   ExecutePrimitive();
   return true;
 }

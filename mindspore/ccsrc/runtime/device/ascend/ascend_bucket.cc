@@ -22,20 +22,13 @@
 #include "external/hccl/hccl.h"
 #include "runtime/device/ascend/ascend_memory_pool.h"
 #include "backend/kernel_compiler/hccl/hcom_util.h"
-#include "backend/kernel_compiler/hccl/hccl_context.h"
 #include "runtime/device/memory_manager.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/device/ascend/ascend_event.h"
 #include "runtime/device/ascend/ascend_launch_mul.h"
+#include "runtime/device/ascend/ascend_launch_atomic_clean.h"
+#include "runtime/hccl_adapter/hccl_adapter.h"
 #include "utils/profile.h"
-
-#define CHECK_ASCEND_RT_WITH_EXCEPTION(expression, message)    \
-  {                                                            \
-    rtError_t ret = (expression);                              \
-    if (ret != RT_ERROR_NONE) {                                \
-      MS_LOG(EXCEPTION) << message << ", error code: " << ret; \
-    }                                                          \
-  }
 
 namespace mindspore::device::ascend {
 void AscendBucket::AllocateAllReduceAddr() {
@@ -45,7 +38,7 @@ void AscendBucket::AllocateAllReduceAddr() {
                       << " is not equal to bucket size:" << bucket_size_;
   }
 
-  auto total_size = 0;
+  size_t total_size = 0;
   std::vector<size_t> origin_size_list;
   for (auto &tensor : grad_tensor_list_) {
     MS_EXCEPTION_IF_NULL(tensor);
@@ -54,7 +47,7 @@ void AscendBucket::AllocateAllReduceAddr() {
     auto origin_size = device_address->GetSize();
     auto align_size = MemoryManager::GetCommonAlignSize(origin_size);
     origin_size_list.emplace_back(origin_size);
-    align_size_list_.emplace_back(align_size);
+    (void)align_size_list_.emplace_back(align_size);
     total_size += align_size;
     memcpy_input_addrs_.emplace_back(std::make_shared<kernel::Address>(
       static_cast<uint8_t *>(device_address->GetMutablePtr()), device_address->GetSize()));
@@ -90,16 +83,18 @@ void AscendBucket::FreeAllDeviceMem() {
     ar_output_addr_ = nullptr;
   }
   // clear launch mul device Memory
-  if (launch_kernel != nullptr) {
-    launch_kernel->FreeLaunchDeviceMem();
+  if (launch_mul_ != nullptr) {
+    launch_mul_->FreeLaunchDeviceMem();
+  }
+  // clear launch atomic clean device Memory
+  if (launch_atomic_clean_ != nullptr) {
+    launch_atomic_clean_->FreeLaunchDeviceMem();
   }
 }
 
 void AscendBucket::CopyTensorToContiguousMemory() {
-  // Clean input addr
-  CHECK_ASCEND_RT_WITH_EXCEPTION(rtMemsetAsync(ar_input_addr_, total_size_, 0, total_size_, compute_stream_),
-                                 "Call rtMemsetAsync failed");
-
+  // clear allreduce input addr
+  CleanAllReduceInputAddr();
   for (size_t i = 0; i < bucket_size_; ++i) {
     MS_EXCEPTION_IF_NULL(memcpy_input_addrs_[i]);
     MS_EXCEPTION_IF_NULL(memcpy_output_addrs_[i]);
@@ -109,10 +104,11 @@ void AscendBucket::CopyTensorToContiguousMemory() {
       MS_LOG(EXCEPTION) << "rtMemcpyAsync dst size < src size";
     }
 
-    CHECK_ASCEND_RT_WITH_EXCEPTION(
-      rtMemcpyAsync(memcpy_output_addrs_[i]->addr, memcpy_output_addrs_[i]->size, memcpy_input_addrs_[i]->addr,
-                    memcpy_input_addrs_[i]->size, RT_MEMCPY_DEVICE_TO_DEVICE, compute_stream_),
-      "Call rtMemcpyAsync failed");
+    auto ret = rtMemcpyAsync(memcpy_output_addrs_[i]->addr, memcpy_output_addrs_[i]->size, memcpy_input_addrs_[i]->addr,
+                             memcpy_input_addrs_[i]->size, RT_MEMCPY_DEVICE_TO_DEVICE, compute_stream_);
+    if (ret != RT_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "Call rtMemcpyAsync failed, error code:" << ret;
+    }
   }
 }
 
@@ -144,30 +140,55 @@ void AscendBucket::LaunchAllReduce() {
   auto hccl_count = total_size_ / type_size;
 
   HcclReduceOp op_type = HcclReduceOp::HCCL_REDUCE_SUM;
-  auto hccl_result = HcclAllReduce(ar_input_addr_, ar_output_addr_, hccl_count, iter->second, op_type,
-                                   kernel::HcclContext::GetInstance().hccl_comm(), stream_);
+  auto hccl_result = hccl::HcclAdapter::GetInstance().HcclAllReduce(ar_input_addr_, ar_output_addr_, hccl_count,
+                                                                    iter->second, op_type, stream_);
   if (hccl_result != HCCL_SUCCESS) {
     MS_LOG(EXCEPTION) << "HcclAllReduce faled, ret:" << hccl_result;
   }
 }
 
-std::shared_ptr<LaunchKernel> AscendBucket::CreateLaunchKernel() {
+void AscendBucket::CleanAllReduceInputAddr() {
+  if (launch_atomic_clean_ == nullptr) {
+    launch_atomic_clean_ = CreateLaunchAtomicClean();
+    MS_EXCEPTION_IF_NULL(launch_atomic_clean_);
+  }
+  // set atomic clean input addr
+  launch_atomic_clean_->SetInputAddr(ar_input_addr_);
+  // launch atomic clean
+  launch_atomic_clean_->LaunchOpKernel();
+}
+
+std::shared_ptr<LaunchKernel> AscendBucket::CreateLaunchMul() {
   if (tensor_type_list_.empty()) {
     MS_LOG(ERROR) << "tensor_type_list_ is empty";
   }
-  auto launch_mul = std::make_shared<AscendLaunchMul>(stream_, tensor_type_list_[0], total_size_, ar_output_addr_);
+  auto launch_mul = std::make_shared<AscendLaunchMul>(stream_, tensor_type_list_[0], total_size_);
   MS_EXCEPTION_IF_NULL(launch_mul);
   return launch_mul;
 }
 
-void AscendBucket::Init() {
+std::shared_ptr<LaunchKernel> AscendBucket::CreateLaunchAtomicClean() {
+  if (tensor_type_list_.empty()) {
+    MS_LOG(ERROR) << "tensor_type_list_ is empty";
+  }
+  auto launch_atomic_clean =
+    std::make_shared<AscendLaunchAtomicClean>(compute_stream_, tensor_type_list_[0], total_size_);
+  MS_EXCEPTION_IF_NULL(launch_atomic_clean);
+  return launch_atomic_clean;
+}
+
+void AscendBucket::Init(const std::vector<void *> &compute_streams, const std::vector<void *> &communication_streams) {
   pre_event_ = std::make_shared<AscendEvent>();
   post_event_ = std::make_shared<AscendEvent>();
 
-  auto kernel_runtime = KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
-  MS_EXCEPTION_IF_NULL(kernel_runtime);
-  compute_stream_ = kernel_runtime->compute_stream();
-  stream_ = kernel_runtime->communication_stream();
+  if (!compute_streams.empty()) {
+    compute_stream_ = compute_streams.front();
+  }
+  if (!communication_streams.empty()) {
+    stream_ = communication_streams.front();
+  }
+  MS_EXCEPTION_IF_NULL(compute_stream_);
+  MS_EXCEPTION_IF_NULL(stream_);
 
   MS_EXCEPTION_IF_NULL(pre_event_);
   MS_EXCEPTION_IF_NULL(post_event_);

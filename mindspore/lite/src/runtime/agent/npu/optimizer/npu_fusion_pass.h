@@ -32,13 +32,16 @@ class NPUFusionPass : public NPUBasePass {
   int Run() override;
 
  protected:
-  void UpdatePreKernels(kernel::LiteKernel *kernel);
-  void UpdatePostKernels(kernel::LiteKernel *kernel);
+  int UpdatePreKernels(kernel::LiteKernel *kernel);
+  int UpdatePostKernels(kernel::LiteKernel *kernel);
   void RemoveAndFreeKernel(kernel::LiteKernel *cur_kernel);
-  void UpdateKernel(kernel::LiteKernel *kernel);
+  int UpdateKernel(kernel::LiteKernel *kernel);
   int CommonFusion(kernel::LiteKernel *kernel);
   int ConcatFusion(kernel::LiteKernel *kernel);
   int FormatFusion(kernel::LiteKernel *kernel);
+  int SplitFusion(kernel::LiteKernel *kernel);
+  int PadFusion(kernel::LiteKernel *kernel);
+  int StridedSliceFusion(kernel::LiteKernel *kernel);
 
  private:
   std::vector<kernel::LiteKernel *> *kernels;

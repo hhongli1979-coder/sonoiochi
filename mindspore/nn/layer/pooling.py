@@ -22,15 +22,18 @@ from ..cell import Cell
 
 __all__ = ['AvgPool2d', 'MaxPool2d', 'AvgPool1d', 'MaxPool1d']
 
+
 class _PoolNd(Cell):
     """N-D  AvgPool"""
 
     def __init__(self, kernel_size, stride, pad_mode, data_format="NCHW"):
+        """Initialize _PoolNd."""
         super(_PoolNd, self).__init__()
         self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.cls_name)
         self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.cls_name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError("NHWC format only support in GPU target.")
+
         def _check_int_or_tuple(arg_name, arg_value):
             validator.check_value_type(arg_name, arg_value, [int, tuple], self.cls_name)
             error_msg = f'For \'{self.cls_name}\' the {arg_name} should be an positive int number or ' \
@@ -55,10 +58,13 @@ class _PoolNd(Cell):
 
     def extend_repr(self):
         return 'kernel_size={kernel_size}, stride={stride}, pad_mode={pad_mode}'.format(**self.__dict__)
+
+
 @constexpr
 def _shape_check(in_shape):
     if len(in_shape) != 3:
         raise ValueError("The input must has 3 dim")
+
 
 class MaxPool2d(_PoolNd):
     r"""
@@ -123,6 +129,7 @@ class MaxPool2d(_PoolNd):
     """
 
     def __init__(self, kernel_size=1, stride=1, pad_mode="valid", data_format="NCHW"):
+        """Initialize MaxPool2d."""
         super(MaxPool2d, self).__init__(kernel_size, stride, pad_mode, data_format)
         self.max_pool = P.MaxPool(kernel_size=self.kernel_size,
                                   strides=self.stride,
@@ -191,6 +198,7 @@ class MaxPool1d(_PoolNd):
     """
 
     def __init__(self, kernel_size=1, stride=1, pad_mode="valid"):
+        """Initialize MaxPool1d."""
         super(MaxPool1d, self).__init__(kernel_size, stride, pad_mode)
         validator.check_value_type('kernel_size', kernel_size, [int], self.cls_name)
         validator.check_value_type('stride', stride, [int], self.cls_name)
@@ -268,7 +276,7 @@ class AvgPool2d(_PoolNd):
         ValueError: If length of shape of `input` is not equal to 4.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> pool = nn.AvgPool2d(kernel_size=3, stride=1)
@@ -283,6 +291,7 @@ class AvgPool2d(_PoolNd):
                  stride=1,
                  pad_mode="valid",
                  data_format="NCHW"):
+        """Initialize AvgPool2d."""
         super(AvgPool2d, self).__init__(kernel_size, stride, pad_mode, data_format)
         self.avg_pool = P.AvgPool(kernel_size=self.kernel_size,
                                   strides=self.stride,
@@ -339,7 +348,7 @@ class AvgPool1d(_PoolNd):
         ValueError: If length of shape of `input` is not equal to 3.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> pool = nn.AvgPool1d(kernel_size=6, stride=1)
@@ -354,6 +363,7 @@ class AvgPool1d(_PoolNd):
                  kernel_size=1,
                  stride=1,
                  pad_mode="valid"):
+        """Initialize AvgPool1d."""
         validator.check_value_type('kernel_size', kernel_size, [int], self.cls_name)
         validator.check_value_type('stride', stride, [int], self.cls_name)
         self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.cls_name)

@@ -24,13 +24,8 @@ namespace {
 abstract::ShapePtr TensorListFromTensorInferShape(const PrimitivePtr &primitive,
                                                   const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto tensor_list_from_tensor_prim = primitive->cast<PrimTensorListFromTensorPtr>();
-  MS_EXCEPTION_IF_NULL(tensor_list_from_tensor_prim);
-  auto prim_name = tensor_list_from_tensor_prim->name();
-  auto input0_shape =
-    CheckAndConvertUtils::ConvertShapePtrToShape("input0 shape", input_args[0]->BuildShape(), prim_name);
-  auto input1_shape =
-    CheckAndConvertUtils::ConvertShapePtrToShape("input1 shape", input_args[1]->BuildShape(), prim_name);
+  auto input0_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  auto input1_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   if (input0_shape.size() < 1) {
     MS_LOG(ERROR) << "input0_shape.size():" << input0_shape.size() << " must be greater than 0!";
   }
@@ -48,11 +43,7 @@ abstract::ShapePtr TensorListFromTensorInferShape(const PrimitivePtr &primitive,
 }
 
 TypePtr TensorListFromTensorInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  TypeId infer_type = kObjectTypeTensorType;
-  return TypeIdToType(infer_type);
+  return kTensorType;
 }
 }  // namespace
 

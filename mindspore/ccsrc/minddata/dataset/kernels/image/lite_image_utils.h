@@ -33,6 +33,8 @@
 #include "minddata/dataset/kernels/image/lite_cv/image_process.h"
 #include "minddata/dataset/util/status.h"
 
+#define MAX_PIXEL_VALUE 255
+
 namespace mindspore {
 namespace dataset {
 void JpegErrorExitCustom(j_common_ptr cinfo);
@@ -79,8 +81,8 @@ Status GetJpegImageInfo(const std::shared_ptr<Tensor> &input, int *img_width, in
 /// \param[in] mean Tensor of shape <3> and type DE_FLOAT32 which are mean of each channel in RGB order
 /// \param[in] std  Tensor of shape <3> and type DE_FLOAT32 which are std of each channel in RGB order
 /// \param[out] output Normalized image Tensor of same input shape and type DE_FLOAT32
-Status Normalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output,
-                 const std::shared_ptr<Tensor> &mean, const std::shared_ptr<Tensor> &std);
+Status Normalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, std::vector<float> vec_mean,
+                 std::vector<float> vec_std);
 
 /// \brief  Returns Resized image.
 /// \param[in] input
@@ -94,6 +96,15 @@ Status Normalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *
 Status Resize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t output_height,
               int32_t output_width, double fx = 0.0, double fy = 0.0,
               InterpolationMode mode = InterpolationMode::kLinear);
+
+/// \brief  Returns Resized image.
+/// \param[in] inputs input TensorRow
+/// \param[in] height Height of output
+/// \param[in] width Width of output
+/// \param[in] img_orientation Angle method of image rotation
+/// \param[out] outputs Resized image of shape <height,width,C> and same type as input
+Status ResizePreserve(const TensorRow &inputs, int32_t height, int32_t width, int32_t img_orientation,
+                      TensorRow *outputs);
 
 /// \brief Take in a 3 channel image in RBG to GRAY
 /// \param[in] input The input image
@@ -132,6 +143,16 @@ Status Rotate(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
 /// \param[in] fill_b Blue fill value for pad
 Status Affine(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, const std::vector<float_t> &mat,
               InterpolationMode interpolation, uint8_t fill_r = 0, uint8_t fill_g = 0, uint8_t fill_b = 0);
+
+/// \brief Filter the input image with a Gaussian kernel
+/// \param[in] input Input Tensor
+/// \param[out] output Transformed Tensor
+/// \param[in] kernel_size_x Gaussian kernel size of width
+/// \param[in] kernel_size_y Gaussian kernel size of height
+/// \param[in] sigma_x Gaussian kernel standard deviation of width
+/// \param[in] sigma_y Gaussian kernel standard deviation of height
+Status GaussianBlur(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t kernel_size_x,
+                    int32_t kernel_size_y, float sigma_x, float sigma_y);
 
 }  // namespace dataset
 }  // namespace mindspore

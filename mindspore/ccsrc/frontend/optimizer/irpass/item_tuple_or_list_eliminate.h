@@ -32,13 +32,13 @@ namespace opt {
 namespace irpass {
 // (a, b, c, ...)[-1] => (a, b, c, ...)[length-1]
 // [a, b, c, ...][-1] => [a, b, c, ...][length-1]
+// (a, b, c, ...)[-1] = z => (a, b, c, ...)[length - 1] = z
+// [a, b, c, ...][-1] = z => [a, b, c, ...][length - 1] = z
 // {prim::kPrimTupleGetItem, T, N}
 // {prim::kPrimListGetItem, L, N}
-// setitem((a, b, c, ...), -1, z) => setitem((a, b, c, ...), length - 1, z)
-// setitem([a, b, c, ...], -1, z) => setitem([a, b, c, ...], length - 1, z)
 // {prim::kPrimTupleSetItem, T, N, Z}
 // {prim::kPrimListSetItem, L, N, Z}
-class ConvertItemIndexToPositive : public AnfVisitor {
+class TupleListConvertItemIndexToPositive : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     Reset();
@@ -96,7 +96,7 @@ class ConvertItemIndexToPositive : public AnfVisitor {
 // (a, b, c, ...)[1] => b
 // {prim::kPrimTupleGetItem, {prim::kPrimMakeTuple, Xs}, C}
 // {prim::kPrimListGetItem, {prim::kPrimMakeList, Xs}, C}
-class GetitemEliminator : public AnfVisitor {
+class TupleListGetitemEliminator : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     Reset();
@@ -144,7 +144,7 @@ class GetitemEliminator : public AnfVisitor {
 // (a, b, c, ...)[1] => b
 // {prim::kPrimTupleGetItem, C1, C}
 // {prim::kPrimListGetItem, C1, C}
-class GetitemConstEliminator : public AnfVisitor {
+class TupleListGetitemConstEliminator : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     Reset();
@@ -154,6 +154,7 @@ class GetitemConstEliminator : public AnfVisitor {
     if (is_match_) {
       auto out = NewValueNode((*tuple_)[id_]);
       out->set_has_new_value(has_new_value_);
+      out->set_abstract((*tuple_)[id_]->ToAbstract());
       return out;
     }
     return nullptr;
@@ -189,13 +190,13 @@ class GetitemConstEliminator : public AnfVisitor {
   bool has_new_value_{false};
 };
 
-// setitem((a, b, c, ...), 0, z) => (z, b, c, ...)
-// setitem((a, b, c, ...), 1, z) => (a, z, c, ...)
+// (a, b, c, ...)[0] = z => (z, b, c, ...)
+// [a, b, c, ...][0] = z => [z, b, c, ...]
 // {prim::kPrimTupleSetItem, {prim::kPrimMakeTuple, a, b, c, ...}, 0, z} => {prim::kPrimMakeTuple, z, b, c, ...}
 // {prim::kPrimListSetItem, {prim::kPrimMakeList, a, b, c, ...}, 0, z} => {prim::kPrimMakeList, z, b, c, ...}
 // {prim::kPrimTupleSetItem, (a, b, c, ...), 0, z} => {prim::kPrimMakeTuple, z, b, c, ...}
 // {prim::kPrimListSetItem, [a, b, c, ...], 0, z} => {prim::kPrimMakeList, z, b, c, ...}
-class SetitemEliminator : public AnfVisitor {
+class TupleListSetitemEliminator : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     Reset();
@@ -207,7 +208,21 @@ class SetitemEliminator : public AnfVisitor {
     auto fg = node->func_graph();
     if (fg != nullptr && z_ != nullptr) {
       args_[id_] = z_;
-      return fg->NewCNode(args_);
+      auto make_tuple = fg->NewCNode(args_);
+      // This pass runs after renormalize has finished in pynative mode, so output abstract should be set.
+      auto ms_context = MsContext::GetInstance();
+      MS_EXCEPTION_IF_NULL(ms_context);
+      auto execution_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
+      if (execution_mode == kPynativeMode) {
+        AbstractBasePtrList abs_list;
+        for (size_t i = 1; i < args_.size(); ++i) {
+          auto abs = args_[i]->abstract();
+          MS_EXCEPTION_IF_NULL(abs);
+          abs_list.emplace_back(abs->Broaden());
+        }
+        make_tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(abs_list));
+      }
+      return make_tuple;
     }
     return nullptr;
   }
@@ -277,7 +292,7 @@ class SetitemEliminator : public AnfVisitor {
 
 // {prim::kPrimTupleGetItem, {prim::kPrimTupleSetItem, Y, C1, X}, C2}
 // {prim::kPrimListGetItem, {prim::kPrimListSetItem, Y, C1, X}, C2}
-class GetSetitemEliminator : public AnfVisitor {
+class TupleListGetSetitemEliminator : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     Reset();
@@ -314,6 +329,7 @@ class GetSetitemEliminator : public AnfVisitor {
     if (tuple_ != nullptr && IsValueNode<Int64Imm>(vnode)) {
       auto key = GetValue<int64_t>(vnode->value());
       if (key < 0) {
+        MS_EXCEPTION_IF_NULL(tuple_->abstract());
         auto sequeue_abstract = tuple_->abstract()->cast<abstract::AbstractSequeuePtr>();
         if (sequeue_abstract == nullptr) {
           return;
@@ -344,11 +360,9 @@ class GetSetitemEliminator : public AnfVisitor {
   AnfNodePtr tuple_{nullptr}, last_{nullptr}, c2_{nullptr};
 };
 
-// {prim::kPrimTupleGetItem, {prim::kPrimDepend, X, Y}, C} ->
-// {prim::kPrimDepend, {prim::kPrimTupleGetItem, X, C}, Y}
-// {prim::kPrimListGetItem, {prim::kPrimDepend, X, Y}, C} ->
-// {prim::kPrimDepend, {prim::kPrimListGetItem, X, C}, Y}
-class GetitemDependReorder : public AnfVisitor {
+// {prim::kPrimTupleGetItem, {prim::kPrimDepend, X, Y}, C} => {prim::kPrimDepend, {prim::kPrimTupleGetItem, X, C}, Y}
+// {prim::kPrimListGetItem, {prim::kPrimDepend, X, Y}, C} => {prim::kPrimDepend, {prim::kPrimListGetItem, X, C}, Y}
+class TupleListGetitemDependReorder : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     Reset();
@@ -360,7 +374,29 @@ class GetitemDependReorder : public AnfVisitor {
 
     auto fg = node->func_graph();
     auto item_node = NewCNode({NewValueNode(prim::kPrimTupleGetItem), x_, c_}, fg);
-    return NewCNode({NewValueNode(prim::kPrimDepend), item_node, y_}, fg);
+    auto depend_node = NewCNode({NewValueNode(prim::kPrimDepend), item_node, y_}, fg);
+    auto abs = x_->abstract();
+    if (abs == nullptr) {
+      return depend_node;
+    }
+    auto idx_value = GetValueNode<Int64ImmPtr>(c_);
+    MS_EXCEPTION_IF_NULL(idx_value);
+    int64_t idx = idx_value->value();
+    if (abs->isa<abstract::AbstractTuple>()) {
+      auto abs_tuple = abs->cast<abstract::AbstractTuplePtr>();
+      if (idx < 0) {
+        idx += abs_tuple->elements().size();
+      }
+      if (idx < 0 || LongToSize(idx) >= abs_tuple->elements().size()) {
+        MS_LOG(EXCEPTION) << "The idx value " << idx << " of tuple_getitem node " << c_->DebugString()
+                          << " is out of range.";
+      }
+      item_node->set_abstract(abs_tuple->elements()[idx]);
+    } else {
+      item_node->set_abstract(abs);
+    }
+    depend_node->set_abstract(item_node->abstract());
+    return depend_node;
   }
 
   void Visit(const CNodePtr &cnode) override {
@@ -381,41 +417,6 @@ class GetitemDependReorder : public AnfVisitor {
 
  private:
   AnfNodePtr x_{nullptr}, y_{nullptr}, c_{nullptr};
-};
-
-class ItemTupleOrListEliminator : public OptimizerCaller {
- public:
-  ItemTupleOrListEliminator()
-      : get_item_eliminator_(std::make_shared<GetitemEliminator>()),
-        get_item_const_eliminator_(std::make_shared<GetitemConstEliminator>()),
-        set_item_eliminator_(std::make_shared<SetitemEliminator>()),
-        get_set_item_eliminator_(std::make_shared<GetSetitemEliminator>()),
-        get_item_depend_reorder_(std::make_shared<GetitemDependReorder>()),
-        convert_item_index_to_positive_(std::make_shared<ConvertItemIndexToPositive>()) {
-    eliminators_.emplace_back(get_item_eliminator_);
-    eliminators_.emplace_back(get_item_const_eliminator_);
-    eliminators_.emplace_back(set_item_eliminator_);
-    eliminators_.emplace_back(get_set_item_eliminator_);
-    eliminators_.emplace_back(get_item_depend_reorder_);
-    eliminators_.emplace_back(convert_item_index_to_positive_);
-  }
-  ~ItemTupleOrListEliminator() = default;
-
-  AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override {
-    AnfNodePtr new_node;
-    for (auto &eliminator : eliminators_) {
-      new_node = (*eliminator)(optimizer, node);
-      if (new_node != nullptr) {
-        return new_node;
-      }
-    }
-    return nullptr;
-  }
-
- private:
-  OptimizerCallerPtr get_item_eliminator_, get_item_const_eliminator_, set_item_eliminator_, get_set_item_eliminator_,
-    get_item_depend_reorder_, convert_item_index_to_positive_;
-  std::vector<OptimizerCallerPtr> eliminators_{};
 };
 
 }  // namespace irpass

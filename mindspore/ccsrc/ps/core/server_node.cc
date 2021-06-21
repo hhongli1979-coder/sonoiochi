@@ -14,39 +14,35 @@
  * limitations under the License.
  */
 #include "ps/core/server_node.h"
+#include "ps/core/communicator/tcp_communicator.h"
+#include "ps/core/communicator/http_communicator.h"
 
 namespace mindspore {
 namespace ps {
 namespace core {
-ServerNode::~ServerNode() {
-  MS_LOG(INFO) << "Stop server node!";
-  Stop();
-}
-
 bool ServerNode::Start(const uint32_t &timeout) {
-  MS_LOG(INFO) << "Start server node!";
+  MS_LOG(INFO) << "[Server start]: 1. Begin to start server node!";
   Initialize();
   Register(client_to_scheduler_);
+  MS_LOG(INFO) << "[Server start]: 4. The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
+               << " the node id:" << node_info_.node_id_ << " successfully registered to the scheduler!";
+
   StartHeartbeatTimer(client_to_scheduler_);
+  MS_LOG(INFO) << "[Server start]: 5. Server start heartbeat timer!";
 
   if (!WaitForStart(timeout)) {
     MS_LOG(ERROR) << "Start server node timeout!";
     return false;
   }
-  MS_LOG(INFO) << "The cluster is ready to use!";
 
-  // If the cluster is ready to use, then Get the address of all the servers
-  if (!is_timeout_.load()) {
-    FetchServers(client_to_scheduler_);
-    MS_LOG(INFO) << "Server node get all the servers address successful!";
-  }
-  MS_LOG(INFO) << "Start the node is successful!";
+  MsException::Instance().CheckException();
+  MS_LOG(INFO) << "[Server start]: 6. Successfully start server node!";
   return true;
 }
 
 void ServerNode::set_handler(const RequestHandler &handler) { request_handler_ = handler; }
 
-void ServerNode::Response(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta, void *data,
+void ServerNode::Response(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta, const void *data,
                           size_t size) {
   MS_EXCEPTION_IF_NULL(conn);
   MS_EXCEPTION_IF_NULL(meta);
@@ -65,39 +61,50 @@ void ServerNode::CreateTcpServer() {
   server_ = std::make_shared<TcpServer>(server_ip, 0);
   server_->SetMessageCallback([&](std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta,
                                   const Protos &protos, const void *data, size_t size) {
-    switch (meta->cmd()) {
-      case NodeCommand::SEND_DATA:
-        ProcessSendData(conn, meta, protos, data, size);
-        break;
-      case NodeCommand::COLLECTIVE_SEND_DATA:
-        ProcessCollectiveSendData(conn, meta, data, size);
-        RunReceiveCallback(meta, protos, data, size);
-        break;
-      default:
-        MS_LOG(EXCEPTION) << "The cmd:" << meta->cmd() << " is not supported!";
+    if (server_handler_.count(meta->cmd()) == 0) {
+      MS_LOG(EXCEPTION) << "The cmd:" << meta->cmd() << " is not supported!";
+    }
+
+    if (meta->cmd() == NodeCommand::COLLECTIVE_SEND_DATA) {
+      ProcessCollectiveSendData(conn, meta, data, size);
+      RunReceiveCallback(meta, protos, data, size);
+    } else if (meta->cmd() == NodeCommand::SEND_DATA) {
+      ProcessSendData(conn, meta, protos, data, size);
+    } else {
+      const auto &handler_ptr = server_handler_[meta->cmd()];
+      (this->*handler_ptr)(conn, meta, protos, data, size);
     }
   });
   server_->Init();
-  server_thread_ = std::make_unique<std::thread>([&]() {
+  server_thread_ = std::make_unique<std::thread>([this]() {
     MS_LOG(INFO) << "The server node start a tcp server!";
-    server_->Start();
+    this->server_->Start();
   });
+  server_thread_->detach();
 }
 
 void ServerNode::Initialize() {
+  config_ = std::make_unique<FileConfiguration>(PSContext::instance()->config_file_path());
+  if (!config_->Initialize()) {
+    MS_LOG(INFO) << "The config file is empty, then init node by context.";
+    InitNodeNum();
+  } else {
+    if (!Recover()) {
+      MS_LOG(WARNING) << "Recover the server node is failed.";
+    }
+  }
+  InitServerHandler();
   CreateTcpServer();
   is_already_stopped_ = false;
-  node_info_.node_id_ = CommUtil::GenerateUUID();
-  node_info_.node_role_ = NodeRole::SERVER;
-  node_info_.ip_ = server_->BoundIp();
-  node_info_.port_ = server_->BoundPort();
-  MS_LOG(INFO) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
-               << " is generate uuid is:" << node_info_.node_id_;
+  InitNodeInfo(NodeRole::SERVER);
+
+  MS_LOG(INFO) << "[Server start]: 2. Server node create tcp server successful!";
+
   InitCommandHandler();
   if (!InitClientToScheduler()) {
-    MS_LOG(EXCEPTION) << "Server node init client timeout!";
+    MS_LOG(EXCEPTION) << "Server node connect to scheduler timedout!";
   }
-  MS_LOG(INFO) << "Server node init client successful!";
+  MS_LOG(INFO) << "[Server start]: 3. Server node crete tcp client to scheduler successful!";
 }
 
 void ServerNode::ProcessSendData(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta,
@@ -106,8 +113,10 @@ void ServerNode::ProcessSendData(std::shared_ptr<TcpConnection> conn, std::share
   MS_EXCEPTION_IF_NULL(meta);
   MS_EXCEPTION_IF_NULL(data);
   std::shared_ptr<unsigned char[]> res(new unsigned char[size]);
-  int ret = memcpy_s(res.get(), size, data, size);
-  if (ret != 0) {
+  size_t dest_size = size;
+  size_t src_size = size;
+  auto ret = memcpy_s(res.get(), dest_size, data, src_size);
+  if (ret != EOK) {
     MS_LOG(EXCEPTION) << "The memcpy_s error, errorno(" << ret << ")";
   }
   MS_LOG(DEBUG) << "The node role is:" << CommUtil::NodeRoleToString(node_info_.node_role_)
@@ -126,25 +135,51 @@ void ServerNode::ProcessCollectiveSendData(std::shared_ptr<TcpConnection> conn, 
   server_->SendMessage(conn, meta, Protos::RAW, data, size);
 }
 
+std::shared_ptr<CommunicatorBase> ServerNode::GetOrCreateHttpComm(const std::string &ip, std::int16_t port,
+                                                                  const std::shared_ptr<TaskExecutor> &task_executor) {
+  std::lock_guard<std::mutex> lock(communicator_mutex_);
+  if (!communicators_.count(kHttpCommunicator)) {
+    MS_LOG(INFO) << "Create Http communicator.";
+    auto http_comm = std::make_shared<HttpCommunicator>(ip, port, task_executor);
+    MS_EXCEPTION_IF_NULL(http_comm);
+    communicators_[kHttpCommunicator] = http_comm;
+  }
+  return communicators_[kHttpCommunicator];
+}
+
+std::shared_ptr<CommunicatorBase> ServerNode::GetOrCreateTcpComm(const std::string &scheduler_ip,
+                                                                 std::int16_t scheduler_port, uint32_t worker_num,
+                                                                 uint32_t server_num,
+                                                                 const std::shared_ptr<TaskExecutor> &task_executor) {
+  std::lock_guard<std::mutex> lock(communicator_mutex_);
+  if (!communicators_.count(kTcpCommunicator)) {
+    MS_LOG(INFO) << "Create Tcp communicator.";
+    auto tcp_comm = std::make_shared<TcpCommunicator>(task_executor, this);
+    MS_EXCEPTION_IF_NULL(tcp_comm);
+    PSContext::instance()->cluster_config().scheduler_host = scheduler_ip;
+    PSContext::instance()->cluster_config().scheduler_port = scheduler_port;
+    PSContext::instance()->cluster_config().initial_worker_num = worker_num;
+    PSContext::instance()->cluster_config().initial_server_num = server_num;
+    MS_LOG(INFO) << "Initialize cluster metadata for server. Worker number:" << worker_num
+                 << ", Server number:" << server_num << ", Scheduler ip:" << scheduler_ip
+                 << ", Scheduler port:" << scheduler_port;
+    communicators_[kTcpCommunicator] = tcp_comm;
+  }
+  return communicators_[kTcpCommunicator];
+}
+
 bool ServerNode::Stop() {
   MS_LOG(INFO) << "Stop server node!";
   if (!is_already_stopped_.load()) {
     is_already_stopped_ = true;
     is_finish_ = true;
-    if (heart_beat_thread_->joinable()) {
-      heart_beat_thread_->join();
-    }
     client_to_scheduler_->Stop();
     if (!connected_nodes_.empty()) {
       for (auto &connected_node : connected_nodes_) {
         connected_node.second->Stop();
       }
     }
-    if (client_to_scheduler_thread_->joinable()) {
-      client_to_scheduler_thread_->join();
-    }
     server_->Stop();
-    server_thread_->join();
   }
   return true;
 }
@@ -155,7 +190,15 @@ bool ServerNode::Finish(const uint32_t &timeout) {
     return true;
   }
   is_already_finished_ = true;
-  return Disconnect(client_to_scheduler_, timeout);
+
+  MS_LOG(INFO) << "[Server finish]: 1. Begin to finish server node!";
+  bool res = Disconnect(client_to_scheduler_, timeout);
+  if (res) {
+    MS_LOG(INFO) << "[Server finish]: 2. Successfully finish server node!";
+  } else {
+    MS_LOG(WARNING) << "[Server finish]: 2. finish server node timeout!";
+  }
+  return res;
 }
 }  // namespace core
 }  // namespace ps

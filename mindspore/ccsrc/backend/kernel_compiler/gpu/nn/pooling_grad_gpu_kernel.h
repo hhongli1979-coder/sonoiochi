@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +27,8 @@
 
 namespace mindspore {
 namespace kernel {
+constexpr size_t INPUT_NUM = 3;
+#define NBDIMS 4
 template <typename T>
 class PoolingGradGpuKernel : public GpuKernel {
  public:
@@ -79,7 +81,7 @@ class PoolingGradGpuKernel : public GpuKernel {
   }
 
   bool InitShape(const CNodePtr &kernel_node, int *dimA, int *strideAin, int *dimAy, int *strideAiny, int *dimAdy,
-                 int *strideAdy, int *dimAout, int *strideAout) {
+                 int *strideAdy, int *dimAout, int *strideAout, int nbDims) {
     auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
     auto input_mask = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
     auto dout_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 2);
@@ -96,15 +98,16 @@ class PoolingGradGpuKernel : public GpuKernel {
       InitSizeLists();
       return false;
     }
+    CheckTensorSize({input_shape, input_mask, dout_shape, output_shape});
     SetNCHW(input_shape, &n_, &c_, &old_height_, &old_width_, data_format);
-    SetDimA(input_shape, dimA, 4, data_format);
-    SetStrideA(input_shape, strideAin, 4, data_format);
-    SetDimA(input_mask, dimAy, 4, data_format);
-    SetStrideA(input_mask, strideAiny, 4, data_format);
-    SetDimA(dout_shape, dimAdy, 4, data_format);
-    SetStrideA(dout_shape, strideAdy, 4, data_format);
-    SetDimA(output_shape, dimAout, 4, data_format);
-    SetStrideA(output_shape, strideAout, 4, data_format);
+    SetDimA(input_shape, dimA, nbDims, data_format);
+    SetStrideA(input_shape, strideAin, nbDims, data_format);
+    SetDimA(input_mask, dimAy, nbDims, data_format);
+    SetStrideA(input_mask, strideAiny, nbDims, data_format);
+    SetDimA(dout_shape, dimAdy, nbDims, data_format);
+    SetStrideA(dout_shape, strideAdy, nbDims, data_format);
+    SetDimA(output_shape, dimAout, nbDims, data_format);
+    SetStrideA(output_shape, strideAout, nbDims, data_format);
     return true;
   }
 
@@ -115,15 +118,15 @@ class PoolingGradGpuKernel : public GpuKernel {
       return false;
     }
     const int nbDims = 4;
-    int dimA[4];
-    int strideAin[4];
-    int dimAy[4];
-    int strideAiny[4];
-    int dimAdy[4];
-    int strideAdy[4];
-    int dimAout[4];
-    int strideAout[4];
-    if (!InitShape(kernel_node, dimA, strideAin, dimAy, strideAiny, dimAdy, strideAdy, dimAout, strideAout)) {
+    int dimA[NBDIMS];
+    int strideAin[NBDIMS];
+    int dimAy[NBDIMS];
+    int strideAiny[NBDIMS];
+    int dimAdy[NBDIMS];
+    int strideAdy[NBDIMS];
+    int dimAout[NBDIMS];
+    int strideAout[NBDIMS];
+    if (!InitShape(kernel_node, dimA, strideAin, dimAy, strideAiny, dimAdy, strideAdy, dimAout, strideAout, nbDims)) {
       return true;
     }
     CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_,
@@ -197,8 +200,9 @@ class PoolingGradGpuKernel : public GpuKernel {
  private:
   bool CheckParam(const CNodePtr &kernel_node) {
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
-    if (input_num != 3) {
-      MS_LOG(ERROR) << "Input number is " << input_num << ", but PoolingGradGpuKernel needs 3 inputs.";
+    if (input_num != INPUT_NUM) {
+      MS_LOG(ERROR) << "Input number is " << input_num << ", but PoolingGradGpuKernel needs " << INPUT_NUM
+                    << " inputs.";
       return false;
     }
     return true;

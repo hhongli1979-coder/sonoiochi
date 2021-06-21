@@ -17,7 +17,7 @@
 #include <memory>
 #include "ops/lstm.h"
 #include "src/common/utils.h"
-#include "src/param_value_lite.h"
+#include "tools/common/tensor_util.h"
 #include "utils/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "securec/include/securec.h"
@@ -35,14 +35,6 @@ constexpr size_t kBodyCNodesNum = 30;
 const auto &p1 = std::placeholders::_1;
 
 bool IsParameterNode(const BaseRef &n) { return utils::isa<ParameterPtr>(n); }
-
-bool IsOpType(const BaseRef &n, const PrimitivePtr &prim) {
-  if (utils::isa<AnfNodePtr>(n)) {
-    auto anf_node = utils::cast<AnfNodePtr>(n);
-    return CheckPrimitiveType(anf_node, prim);
-  }
-  return false;
-}
 }  // namespace
 
 TfLstmCellFusion::TfLstmCellFusion(const std::string &name, bool multigraph)
@@ -98,11 +90,11 @@ AnfNodePtr TfLstmCellFusion::GetBodyGraphPattern(const PrimitiveVarMapPtr &primi
 
   VectorRef set_item = VectorRef({std::make_shared<Var>(""), placeholders[3], placeholders[2], new_hidden});
 
-  auto is_make_tuple = std::make_shared<CondVar>(std::bind(IsOpType, p1, kPrimMakeTuple));
+  auto is_make_tuple = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimMakeTuple));
   std::vector<BaseRef> outputs = {is_make_tuple, add3, placeholders[1], add2, set_item, output_cell, output_hidden};
   outputs.insert(outputs.end(), placeholders.begin() + 6, placeholders.end());
   VectorRef make_tuple_node = VectorRef(outputs);
-  auto is_return = std::make_shared<CondVar>(std::bind(IsOpType, p1, kPrimReturn));
+  auto is_return = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimReturn));
   VectorRef return_node = VectorRef({is_return, make_tuple_node});
 
   VarPtr fg = std::make_shared<Var>("RootG");
@@ -110,19 +102,10 @@ AnfNodePtr TfLstmCellFusion::GetBodyGraphPattern(const PrimitiveVarMapPtr &primi
   return pattern;
 }
 
-STATUS TfLstmCellFusion::SetWeightAbstractAndDefault(const ParameterPtr &weight, const std::vector<int> &shape,
-                                                     const float *const data_ptr, const int hidden_size) const {
+STATUS TfLstmCellFusion::SetWeightAbstractAndDefault(const ParameterPtr &weight, const std::vector<int64_t> &shape,
+                                                     const float *const data_ptr, const int hidden_size) {
   MS_ASSERT(weight != nullptr);
   MS_ASSERT(data_ptr != nullptr);
-  auto default_param = std::make_shared<ParamValueLite>();
-  if (default_param == nullptr) {
-    MS_LOG(ERROR) << "new_default is nullptr";
-    return RET_ERROR;
-  }
-  default_param->set_tensor_shape(shape);
-  default_param->set_tensor_type(kNumberTypeFloat32);
-  default_param->set_format(schema::Format_NHWC);
-
   if (shape.size() != 3) {
     MS_LOG(ERROR) << "lstm weight shape must have 3 dims";
     return RET_ERROR;
@@ -141,21 +124,22 @@ STATUS TfLstmCellFusion::SetWeightAbstractAndDefault(const ParameterPtr &weight,
       }
     }
   }
-  default_param->SetTensorData(tensor_data, param_num * 4);
-  weight->set_default_param(default_param);
-  std::vector<int64_t> shape_vector_i(shape.begin(), shape.end());
-  auto abstract_tensor_i = std::make_shared<abstract::AbstractTensor>(kFloat32, shape_vector_i);
-  if (abstract_tensor_i == nullptr) {
-    MS_LOG(ERROR) << "abstract_tensor is nullptr";
-    delete[] tensor_data;
+  auto tensor_info = lite::CreateTensorInfo(tensor_data, param_num * 4, shape, kNumberTypeFloat32);
+  delete[] tensor_data;
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "create tensor info failed.";
     return RET_ERROR;
   }
-  weight->set_abstract(abstract_tensor_i);
+  auto status = lite::InitParameterFromTensorInfo(weight, tensor_info);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "init parameter from tensor info failed";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
 STATUS TfLstmCellFusion::SplitWeights(const AnfNodePtr &weight, const ParameterPtr &weight_i,
-                                      const ParameterPtr &weight_c, int hidden_size) const {
+                                      const ParameterPtr &weight_c, int hidden_size) {
   // split input_size and hidden_size at dim 0
   // transform i,c,f,o to i,o,f,c at dim 1
   MS_ASSERT(weight != nullptr);
@@ -169,17 +153,17 @@ STATUS TfLstmCellFusion::SplitWeights(const AnfNodePtr &weight, const ParameterP
     MS_LOG(DEBUG) << "weight not have default value";
     return RET_ERROR;
   }
-  if (!utils::isa<ParamValueLitePtr>(weight_param->default_param())) {
-    MS_LOG(DEBUG) << "default value is not ParamValueLite";
+  if (!utils::isa<tensor::TensorPtr>(weight_param->default_param())) {
+    MS_LOG(DEBUG) << "default value is not tensor::Tensor";
     return RET_FAILED;
   }
-  auto origin_tensor = std::dynamic_pointer_cast<ParamValueLite>(weight_param->default_param());
-  if (origin_tensor->tensor_type() != kNumberTypeFloat32 && origin_tensor->tensor_type() != kNumberTypeFloat) {
+  auto origin_tensor = std::dynamic_pointer_cast<tensor::Tensor>(weight_param->default_param());
+  if (origin_tensor->data_type() != kNumberTypeFloat32 && origin_tensor->data_type() != kNumberTypeFloat) {
     MS_LOG(DEBUG) << "origin_tensor is not float32 type";
     return RET_ERROR;
   }
-  auto data_ptr = reinterpret_cast<float *>(origin_tensor->tensor_addr());
-  auto data_shape = origin_tensor->tensor_shape();
+  auto data_ptr = reinterpret_cast<float *>(origin_tensor->data_c());
+  auto data_shape = origin_tensor->shape();
   if (data_shape.size() != 2) {
     MS_LOG(ERROR) << "weight data shape invalid";
     return RET_ERROR;
@@ -194,13 +178,13 @@ STATUS TfLstmCellFusion::SplitWeights(const AnfNodePtr &weight, const ParameterP
   }
   const auto input_size = data_shape[0] - hidden_size;
 
-  std::vector<int> shape_i{1, 4 * hidden_size, input_size};
+  std::vector<int64_t> shape_i{1, 4 * hidden_size, input_size};
   if (SetWeightAbstractAndDefault(weight_i, shape_i, data_ptr, hidden_size) != RET_OK) {
     MS_LOG(ERROR) << "get weight_i failed";
     return RET_ERROR;
   }
 
-  std::vector<int> shape_c{1, 4 * hidden_size, hidden_size};
+  std::vector<int64_t> shape_c{1, 4 * hidden_size, hidden_size};
   if (SetWeightAbstractAndDefault(weight_c, shape_c, data_ptr + input_size * data_shape[1], hidden_size) != RET_OK) {
     MS_LOG(ERROR) << "get weight_i failed";
     return RET_ERROR;
@@ -222,32 +206,23 @@ STATUS TfLstmCellFusion::PopulateBiasNode(const EquivPtr &body_equiv, const Para
     MS_LOG(DEBUG) << "bias not have default value";
     return RET_ERROR;
   }
-  if (!utils::isa<ParamValueLitePtr>(old_bias_param->default_param())) {
-    MS_LOG(DEBUG) << "default value is not ParamValueLite";
+  if (!utils::isa<tensor::TensorPtr>(old_bias_param->default_param())) {
+    MS_LOG(DEBUG) << "default value is not tensor::Tensor";
     return RET_FAILED;
   }
-  auto origin_tensor = std::dynamic_pointer_cast<ParamValueLite>(old_bias_param->default_param());
-  if (origin_tensor->tensor_type() != kNumberTypeFloat32 && origin_tensor->tensor_type() != kNumberTypeFloat) {
+  auto origin_tensor = std::dynamic_pointer_cast<tensor::Tensor>(old_bias_param->default_param());
+  if (origin_tensor->data_type() != kNumberTypeFloat32 && origin_tensor->data_type() != kNumberTypeFloat) {
     MS_LOG(DEBUG) << "origin_tensor is not float32 type";
     return RET_ERROR;
   }
-  auto data_ptr = reinterpret_cast<float *>(origin_tensor->tensor_addr());
-  auto data_shape = origin_tensor->tensor_shape();
+  auto data_ptr = reinterpret_cast<float *>(origin_tensor->data_c());
+  auto data_shape = origin_tensor->shape();
   if (data_shape.size() != 1 || data_shape[0] != 4 * hidden_size) {
     MS_LOG(DEBUG) << "bias data shape illegal";
     return RET_ERROR;
   }
-  std::vector<int> shape{1, 8 * hidden_size};
 
-  auto default_param = std::make_shared<ParamValueLite>();
-  if (default_param == nullptr) {
-    MS_LOG(ERROR) << "new_default is nullptr";
-    return RET_ERROR;
-  }
-  default_param->set_tensor_shape(shape);
-  default_param->set_tensor_type(kNumberTypeFloat32);
-  default_param->set_format(schema::Format_NHWC);
-
+  std::vector<int64_t> shape{1, 8 * hidden_size};
   std::unique_ptr<float[]> tensor_data(new (std::nothrow) float[hidden_size * 8]);
 
   auto forget_bias_node = utils::cast<AnfNodePtr>((*body_equiv)[forget_bias_]);
@@ -256,7 +231,7 @@ STATUS TfLstmCellFusion::PopulateBiasNode(const EquivPtr &body_equiv, const Para
     return RET_ERROR;
   }
   float forget_bias_value = 0.0f;
-  if (GetFloatScalarFromParamValueLite(forget_bias_node, &forget_bias_value) != RET_OK) {
+  if (GetFloatScalarFromTensorInfo(forget_bias_node, &forget_bias_value) != RET_OK) {
     return RET_ERROR;
   }
 
@@ -273,15 +248,19 @@ STATUS TfLstmCellFusion::PopulateBiasNode(const EquivPtr &body_equiv, const Para
       }
     }
   }
-  default_param->SetTensorData(tensor_data.release(), hidden_size * 8 * 4);
-  new_bias->set_default_param(default_param);
-  std::vector<int64_t> shape_vector_i(shape.begin(), shape.end());
-  auto abstract_tensor_i = std::make_shared<abstract::AbstractTensor>(kFloat32, shape_vector_i);
-  if (abstract_tensor_i == nullptr) {
-    MS_LOG(ERROR) << "abstract_tensor is nullptr";
+
+  auto tensor_info = lite::CreateTensorInfo(tensor_data.get(), hidden_size * 8 * 4, shape, kNumberTypeFloat32);
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "create tensor info failed.";
     return RET_ERROR;
   }
-  new_bias->set_abstract(abstract_tensor_i);
+
+  auto status = lite::InitParameterFromTensorInfo(new_bias, tensor_info);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "init parameter from tensor info failed";
+    return RET_ERROR;
+  }
+
   return RET_OK;
 }
 
@@ -324,7 +303,7 @@ CNodePtr TfLstmCellFusion::CreateLSTMNode(const FuncGraphPtr &func_graph, const 
   }
   auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(hidden_param->abstract());
   auto hidden_shape = utils::cast<abstract::ShapePtr>(abstract_tensor->BuildShape())->shape();
-  if (hidden_shape.size() == 0) {
+  if (hidden_shape.empty()) {
     MS_LOG(DEBUG) << "can't get hidden shape";
     return nullptr;
   }

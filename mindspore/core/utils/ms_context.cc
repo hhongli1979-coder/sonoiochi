@@ -39,6 +39,7 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   set_param<std::string>(MS_CTX_SAVE_DUMP_PATH, ".");
   set_param<std::string>(MS_CTX_ENV_CONFIG_PATH, "");
   set_param<std::string>(MS_CTX_TUNE_MODE, "NO_TUNE");
+  set_param<std::string>(MS_CTX_GRAPH_KERNEL_FLAGS, "");
   set_param<uint32_t>(MS_CTX_TSD_REF, 0);
   set_param<uint32_t>(MS_CTX_GE_REF, 0);
 
@@ -60,11 +61,10 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
 
   set_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH, MAX_CALL_DEPTH_DEFAULT);
   set_param<std::string>(MS_CTX_DEVICE_TARGET, target);
-  set_param<int>(MS_CTX_EXECUTION_MODE, kPynativeMode);
+  set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
   set_param<bool>(MS_CTX_ENABLE_TASK_SINK, true);
   set_param<bool>(MS_CTX_IR_FUSION_FLAG, true);
   set_param<bool>(MS_CTX_ENABLE_HCCL, false);
-  set_param<bool>(MS_CTX_ENABLE_MEM_REUSE, true);
   set_param<bool>(MS_CTX_ENABLE_GPU_SUMMARY, true);
   set_param<bool>(MS_CTX_PRECOMPILE_ONLY, false);
   set_param<bool>(MS_CTX_ENABLE_AUTO_MIXED_PRECISION, false);
@@ -82,7 +82,10 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   set_param<bool>(MS_CTX_ENABLE_GRAPH_KERNEL, false);
   set_param<bool>(MS_CTX_ENABLE_SPARSE, false);
   set_param<bool>(MS_CTX_ENABLE_PARALLEL_SPLIT, false);
+  set_param<bool>(MS_CTX_ENABLE_INFER_OPT, false);
   set_param<bool>(MS_CTX_GRAD_FOR_SCALAR, false);
+  set_param<bool>(MS_CTX_SAVE_COMPILE_CACHE, false);
+  set_param<bool>(MS_CTX_LOAD_COMPILE_CACHE, false);
 
   backend_policy_ = policy_map_[policy];
 }
@@ -107,6 +110,59 @@ bool MsContext::set_backend_policy(const std::string &policy) {
   return true;
 }
 
+#ifdef ENABLE_TDTQUE
+void MsContext::CreateTensorPrintThread(PrintThreadCrt ctr) {
+  uint32_t device_id = get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  std::string kReceivePrefix = "TF_RECEIVE_";
+  std::string channel_name = "_npu_log";
+  acl_handle_ = acltdtCreateChannel(device_id, (kReceivePrefix + channel_name).c_str());
+  if (acl_handle_ != nullptr) {
+    MS_LOG(INFO) << "Success to create acltdt handle, tsd reference = " << get_param<uint32_t>(MS_CTX_TSD_REF) << ".";
+    TdtHandle::AddHandle(&acl_handle_);
+  } else {
+    MS_LOG(EXCEPTION) << "Get acltdt handle failed";
+  }
+  std::string print_file_path = get_param<std::string>(MS_CTX_PRINT_FILE_PATH);
+  acl_tdt_print_ = ctr(print_file_path, acl_handle_);
+}
+
+static void JoinAclPrintThread(std::thread *thread) {
+  try {
+    if (thread->joinable()) {
+      MS_LOG(INFO) << "join acl tdt host receive process";
+      thread->join();
+    }
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "tdt thread join failed: " << e.what();
+  }
+}
+
+void MsContext::DestroyTensorPrintThread() {
+  // if TdtHandle::DestroyHandle called at taskmanger, all acl_handle_ will be set to nullptr;
+  // but not joined the print thread, so add a protect to join the thread.
+  if (acl_handle_ == nullptr) {
+    MS_LOG(INFO) << "The acl handle has been destroyed and the point is nullptr";
+    JoinAclPrintThread(&acl_tdt_print_);
+    return;
+  }
+  aclError stopStatus = acltdtStopChannel(acl_handle_);
+  if (stopStatus != ACL_SUCCESS) {
+    MS_LOG(ERROR) << "Failed stop acl data channel and the stopStatus is " << stopStatus << std::endl;
+    return;
+  }
+  MS_LOG(INFO) << "Succeed stop acl data channel for host queue ";
+  JoinAclPrintThread(&acl_tdt_print_);
+  aclError destroydStatus = acltdtDestroyChannel(acl_handle_);
+  if (destroydStatus != ACL_SUCCESS) {
+    MS_LOG(ERROR) << "Failed destroy acl channel and the destroyStatus is " << destroydStatus << std::endl;
+    return;
+  }
+  TdtHandle::DelHandle(&acl_handle_);
+  MS_LOG(INFO) << "Succeed destroy acl channel";
+}
+
+#endif
+
 std::string MsContext::backend_policy() const {
   auto res = std::find_if(
     policy_map_.begin(), policy_map_.end(),
@@ -125,21 +181,4 @@ bool MsContext::enable_dump_ir() const {
 #endif
 }
 
-#ifdef ENABLE_TDTQUE
-acltdtChannelHandle *MsContext::get_acl_tdt_channel_handle() {
-  if (acl_handle == nullptr) {
-    std::string kReceivePrefix = "TF_RECEIVE_";
-    std::string channel_name = "_npu_log";
-    uint32_t device_id = get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    acl_handle = acltdtCreateChannel(device_id, (kReceivePrefix + channel_name).c_str());
-    if (acl_handle == nullptr) {
-      MS_LOG(ERROR) << "Failed to create acltdt handle : " << channel_name;
-      return nullptr;
-    }
-    MS_LOG(INFO) << "Success to create acltdt handle: " << channel_name;
-    return acl_handle;
-  }
-  return acl_handle;
-}
-#endif
 }  // namespace mindspore

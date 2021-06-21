@@ -18,6 +18,9 @@
             - [样例](#样例-1)
             - [结果](#结果)
     - [模型导出](#模型导出)
+    - [推理过程](#推理过程)
+        - [用法](#用法-2)
+        - [结果](#结果-2)
 - [模型描述](#模型描述)
     - [性能](#性能)
         - [训练性能](#训练性能)
@@ -58,7 +61,7 @@ ResNeXt整体网络架构如下：
 # 环境要求
 
 - 硬件（Ascend或GPU）
-    - 准备Ascend或GPU处理器搭建硬件环境。如需试用昇腾处理器，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei.com，审核通过即可获得资源。
+    - 准备Ascend或GPU处理器搭建硬件环境。
 - 框架
     - [MindSpore](https://www.mindspore.cn/install)
 - 如需查看详情，请参见如下资源：
@@ -216,7 +219,30 @@ acc=93.88%(TOP5)
 python export.py --device_target [PLATFORM] --ckpt_file [CKPT_PATH] --file_format [EXPORT_FORMAT]
 ```
 
-`EXPORT_FORMAT` 可选 ["AIR", "ONNX", "MINDIR"].
+`ckpt_file` 参数为必填项。
+`EXPORT_FORMAT` 可选 ["AIR", "MINDIR"]。
+
+## [推理过程](#contents)
+
+### 用法
+
+在执行推理之前，需要通过export.py导出mindir文件。
+目前仅可处理batch_Size为1。
+
+```shell
+#Ascend310 推理
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
+```
+
+`DEVICE_ID` 可选，默认值为 0。
+
+### 结果
+
+推理结果保存在当前路径，可在acc.log中看到最终精度结果。
+
+```log
+Total data:50000, top1 accuracy:0.78462, top5 accuracy:0.94182
+```
 
 # 模型描述
 
@@ -226,7 +252,7 @@ python export.py --device_target [PLATFORM] --ckpt_file [CKPT_PATH] --file_forma
 
 | 参数 | ResNeXt50 | |
 | -------------------------- | ---------------------------------------------------------- | ------------------------- |
-| 资源                   | Ascend 910；CPU：2.60GHz，192核；内存：755GB              | NV SMX2 V100-32G          |
+| 资源                   |  Ascend 910；CPU 2.60GHz，192核；内存 755GB；系统 Euler2.8              | NV SMX2 V100-32G          |
 | 上传日期              | 2020-6-30                                           | 2020-7-23      |
 | MindSpore版本          | 0.5.0                                                      | 0.6.0                     |
 | 数据集 | ImageNet | ImageNet |
@@ -242,7 +268,7 @@ python export.py --device_target [PLATFORM] --ckpt_file [CKPT_PATH] --file_forma
 
 | 参数                 |                               |                           |                      |
 | -------------------------- | ----------------------------- | ------------------------- | -------------------- |
-| 资源                   | Ascend 910                    | NV SMX2 V100-32G          | Ascend 310           |
+| 资源                   | Ascend 910；系统 Euler2.8                    | NV SMX2 V100-32G          | Ascend 310           |
 | 上传日期              | 2020-6-30                                           | 2020-7-23   | 2020-7-23      |
 | MindSpore版本         | 0.5.0                         | 0.6.0                     | 0.6.0                |
 | 数据集 | ImageNet， 1.2万 | ImageNet， 1.2万 | ImageNet， 1.2万 |

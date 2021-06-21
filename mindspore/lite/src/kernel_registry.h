@@ -18,8 +18,10 @@
 #define MINDSPORE_LITE_SRC_KERNEL_REGISTRY_H_
 
 #include <string>
+#include <map>
 #include <unordered_map>
 #include <vector>
+#include <set>
 #include "src/lite_kernel.h"
 #include "schema/model_generated.h"
 
@@ -37,14 +39,14 @@ class KernelRegistry {
   static KernelRegistry *GetInstance();
   static int Init();
   virtual kernel::KernelCreator GetCreator(const kernel::KernelKey &desc);
-  const kernel::KernelCreator *GetCreatorArrays();
   int GetCreatorFuncIndex(kernel::KernelKey desc);
   void RegKernel(kernel::KernelKey desc, kernel::KernelCreator creator);
   void RegKernel(kernel::KERNEL_ARCH arch, TypeId data_type, int type, kernel::KernelCreator creator);
   bool Merge(const std::unordered_map<kernel::KernelKey, kernel::KernelCreator> &newCreators);
+  bool SupportKernel(const kernel::KernelKey &key);
   int GetKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                 const InnerContext *ctx, const kernel::KernelKey &key, OpParameter *op_parameter,
-                kernel::LiteKernel **kernel);
+                kernel::LiteKernel **kernel, const void *primitive = nullptr);
 
  protected:
   static const int device_type_length_{kKernelArch_MAX - kKernelArch_MIN + 1};

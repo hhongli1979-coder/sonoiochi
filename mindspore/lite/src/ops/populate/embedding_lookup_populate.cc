@@ -15,21 +15,26 @@
  */
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/embedding_lookup_fp32.h"
+using mindspore::schema::PrimitiveType_EmbeddingLookupFusion;
 
 namespace mindspore {
 namespace lite {
-
 OpParameter *PopulateEmbeddingLookupParameter(const void *prim) {
-  EmbeddingLookupParameter *param =
-    reinterpret_cast<EmbeddingLookupParameter *>(malloc(sizeof(EmbeddingLookupParameter)));
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
+  auto value = primitive->value_as_EmbeddingLookupFusion();
+  if (value == nullptr) {
+    MS_LOG(ERROR) << "value is nullptr";
+    return nullptr;
+  }
+
+  auto *param = reinterpret_cast<EmbeddingLookupParameter *>(malloc(sizeof(EmbeddingLookupParameter)));
   if (param == nullptr) {
     MS_LOG(ERROR) << "malloc EmbeddingLookupParameter failed.";
     return nullptr;
   }
   memset(param, 0, sizeof(EmbeddingLookupParameter));
 
-  auto primitive = static_cast<const schema::Primitive *>(prim);
-  auto value = primitive->value_as_EmbeddingLookupFusion();
   param->op_parameter_.type_ = primitive->value_type();
   param->max_norm_ = value->max_norm();
   if (param->max_norm_ < 0) {
@@ -39,9 +44,6 @@ OpParameter *PopulateEmbeddingLookupParameter(const void *prim) {
   }
   return reinterpret_cast<OpParameter *>(param);
 }
-
-Registry EmbeddingLookupParameterRegistry(schema::PrimitiveType_EmbeddingLookupFusion, PopulateEmbeddingLookupParameter,
-                                          SCHEMA_CUR);
-
+REG_POPULATE(PrimitiveType_EmbeddingLookupFusion, PopulateEmbeddingLookupParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "common/common.h"
-#include "minddata/dataset/include/datasets.h"
+#include "minddata/dataset/include/dataset/datasets.h"
 
 using namespace mindspore::dataset;
 using mindspore::dataset::Tensor;
@@ -40,14 +40,14 @@ TEST_F(MindDataTestPipeline, TestAlbumBasic) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
     auto image = row["image"];
     MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 7);
@@ -95,14 +95,14 @@ TEST_F(MindDataTestPipeline, TestAlbumBasicWithPipeline) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
     auto image = row["image"];
     MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 35);
@@ -123,11 +123,20 @@ TEST_F(MindDataTestPipeline, TestAlbumGetters) {
 
   int64_t num_classes = ds->GetNumClasses();
   EXPECT_EQ(num_classes, -1);
+  int64_t num_samples = ds->GetDatasetSize();
+  EXPECT_EQ(num_samples, 7);
+
   int64_t batch_size = ds->GetBatchSize();
   EXPECT_EQ(batch_size, 1);
   int64_t repeat_count = ds->GetRepeatCount();
   EXPECT_EQ(repeat_count, 1);
   EXPECT_EQ(ds->GetColumnNames(), column_names);
+
+  // Test get dataset size with num_samples > files in dataset 
+  auto sampler = std::make_shared<SequentialSampler>(0, 12);
+  std::shared_ptr<Dataset> ds2 = Album(folder_path, schema_file, column_names, false, sampler);
+  num_samples = ds->GetDatasetSize();
+  EXPECT_EQ(num_samples, 7);
 }
 
 TEST_F(MindDataTestPipeline, TestAlbumDecode) {
@@ -146,7 +155,7 @@ TEST_F(MindDataTestPipeline, TestAlbumDecode) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
@@ -156,7 +165,7 @@ TEST_F(MindDataTestPipeline, TestAlbumDecode) {
     MS_LOG(INFO) << "Tensor image shape size: " << shape.size();
     MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
     EXPECT_GT(shape.size(), 1);  // Verify decode=true took effect
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 7);
@@ -182,14 +191,14 @@ TEST_F(MindDataTestPipeline, TestAlbumNumSamplers) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
     auto image = row["image"];
     MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 1);

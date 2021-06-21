@@ -16,8 +16,8 @@
 
 #include "frontend/parallel/step_auto_parallel.h"
 
-#include <inttypes.h>
-#include <sys/time.h>
+#include <cinttypes>
+#include <ctime>
 #include <algorithm>
 #include <map>
 #include <memory>
@@ -47,14 +47,14 @@
 #include "ir/anf.h"
 #include "ir/param_info.h"
 #include "ir/tensor.h"
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+#if (ENABLE_CPU && !_WIN32)
 #include "ps/util.h"
 #endif
 
 namespace mindspore {
 namespace parallel {
 bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+#if (ENABLE_CPU && !_WIN32)
   if (ps::Util::IsRoleOfPServer() || ps::Util::IsRoleOfScheduler()) {
     return false;
   }
@@ -69,6 +69,7 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
       root->has_flag(AUTO_PARALLEL_RUN_ONCE_ONLY)) {
     return changes;
   }
+
   // check whether strategy_search_mode is valid
   std::string strategy_search_mode = ParallelContext::GetInstance()->strategy_search_mode();
   if ((strategy_search_mode != DYNAMIC_PROGRAMMING) && (strategy_search_mode != RECURSIVE_PROGRAMMING)) {
@@ -77,7 +78,9 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
     MS_LOG(INFO) << "Non-idicated strategy searching mode, using DP searching mode as default";
   }
 
-  struct timeval start_time, end_time;
+  struct timeval start_time {
+    0
+  }, end_time{0};
   (void)gettimeofday(&start_time, nullptr);
 
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
@@ -87,14 +90,17 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
   TOTAL_OPS = 0;
   AnfNodePtr ret = root->get_return();
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
-
   if (ParallelInit() != SUCCESS) {
     MS_LOG(EXCEPTION) << "Parallel init failed";
   }
-
   // mark the forward cnodes, parallel only care these nodes
   MarkForwardCNode(root);
-
+  if (!root->has_flag(TRAINING)) {
+    InsertVirtualOutput(root, all_nodes);
+    AnfNodePtr ret_after = root->get_return();
+    MS_EXCEPTION_IF_NULL(ret_after);
+    all_nodes = DeepScopedGraphSearch(ret_after);
+  }
   if (FindCommunicationOp(all_nodes)) {
     MS_LOG(EXCEPTION) << "The graph contain communication op";
   }
@@ -152,7 +158,7 @@ bool IsSplittableOperator(const std::string &op_name) {
   // clang-format off
   static const std::set<std::string> splittable_op =
     {MATMUL, TRANSPOSE, GELU, TANH, SOFTMAX, SUB, MUL, DIV, RESHAPE, GREATER, LOG_SOFTMAX, ACTIVATION, PRELU,
-     FLOORDIV, L2_NORMALIZE, ADD, MAXPOOL, MAXPOOLV2, VIRTUAL_DATA_SET, RELU, ONEHOT, DROPOUT_DO_MASK,
+     FLOORDIV, L2_NORMALIZE, ADD, MAXPOOL, AVGPOOL, MAXPOOLV2, VIRTUAL_DATA_SET, RELU, ONEHOT, DROPOUT_DO_MASK,
      REDUCE_MAX, REDUCE_MIN, ARGMAXWITHVALUE, ARGMINWITHVALUE, REDUCE_SUM, CONV2D, FUSE_BATCH_NORM, POOLING,
      MAX_POOL_WITH_ARGMAX, SIMPLE_MEAN, FLATTEN, BATCH_NORM, LAYER_NORM, BIAS_ADD, ASSIGN_SUB, COS, ACOS, EXP, STACK,
      LOG, REDUCE_MEAN, REAL_DIV, SIGMOID, POW, MAXIMUM, MINIMUM, EQUAL, NOT_EQUAL, LOGICALNOT, GATHERV2, SQRT, CONCAT,
@@ -162,8 +168,8 @@ bool IsSplittableOperator(const std::string &op_name) {
      EXPM1, LOG1P, SIN, SINH, TAN, RSQRT, INV, RECIPROCAL, ROUND, FLOOR, SIGN, ERF, ERFC, ZEROSLIKE, ONESLIKE,
      BESSELI0E, BESSELI1E, FLOORMOD, ASSIGN, ASSIGN_ADD, ATAN2, DIVNONAN, LOGICALAND, LOGICALOR, ELU, RELU6, RELUV2,
      SOFTPLUS, SOFTSIGN, GREATEREQUAL, LESSEQUAL, LESS, APPROXIMATEEQUAL, MOD, UNIQUE, UNSORTED_SEGMENT_SUM,
-     UNSORTED_SEGMENT_MIN, REPEAT_ELEMENTS, TENSOR_DOT, RANGE, UNIFORM_CANDIDATE_SAMPLER, SLICE,
-     UNSORTED_SEGMENT_MAX};
+     UNSORTED_SEGMENT_MIN, REPEAT_ELEMENTS, TENSOR_DOT, RANGE, UNIFORM_CANDIDATE_SAMPLER, SLICE, SELECT,
+     UNSORTED_SEGMENT_MAX, GATHER_ND, TOPK, SCATTER_UPDATE, VIRTUAL_OUTPUT};
   // clang-format on
 
   auto iter = splittable_op.find(op_name);
@@ -230,8 +236,46 @@ void InitCostGraph() {
   if (entire_costgraph == nullptr) {
     entire_costgraph = std::make_shared<CostGraph>();
   }
-  entire_costgraph->SetDeviceMemoryAndCostParameter();
+  MS_EXCEPTION_IF_NULL(CostModelContext::GetInstance());
+  CostModelContext::GetInstance()->PrintCostModel();
   entire_costgraph->Init();
+}
+
+void SetStrategyToOperator(const OperatorInfoPtr &operator_info, const PrimitivePtr &prim,
+                           const std::unordered_map<std::string, ValuePtr> &attrs, bool is_last_nodes,
+                           StrategyMap *stra_map, const std::string &strategy_key_name) {
+  // In this case, the configured strategy should be extracted to help setting cost
+  StrategyPtr strategyPtr;
+  if (StrategyFound(attrs)) {
+    strategyPtr = parallel::ExtractStrategy(attrs);
+  } else {
+    strategyPtr = (*stra_map)[strategy_key_name];
+  }
+  if (strategyPtr != nullptr) {
+    if (prim->name() == RESHAPE) {
+      MS_LOG(EXCEPTION) << "Setting strategy for Reshape goes for nothing!";
+    }
+    const auto fully_use_devices = CostModelContext::GetInstance()->fully_use_device();
+    // Set cost for this configured strategy
+    if (operator_info->SetCostUnderStrategy(strategyPtr) != SUCCESS) {
+      MS_LOG(EXCEPTION) << "Failure: operator " << prim->name() << " SetCostUnderStrategy failed";
+    } else if (fully_use_devices) {
+      // If configured to fully use devices, then checking for the user-specified strategy
+      int64_t used_devices = operator_info->used_devices();
+      MS_EXCEPTION_IF_NULL(g_device_manager);
+      auto total_device_num = g_device_manager->GetDeviceListByStageId(0).size();
+      // 'used_devices == 1' means that ALL-1 strategy, which is valid in auto-parallel
+      if (used_devices == 1) {
+        return;
+      }
+      // 'used_devices == -1' means that 'used_devices_' is not set
+      if ((used_devices == -1) || LongToSize(used_devices) != total_device_num) {
+        MS_LOG(EXCEPTION) << "In configuration 'FULLY_USE_DEVICES' = True, "
+                          << "but the specified strategy uses device: " << used_devices
+                          << ", total devices: " << total_device_num;
+      }
+    }
+  }
 }
 
 OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &cnode, bool is_last_nodes,
@@ -283,7 +327,7 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
   operator_info->set_cnode(cnode);
   // key of strategy map
   std::string strategy_key_name = "";
-  auto param_names = NodeParameterName(cnode);
+  auto param_names = NodeParameterName(cnode, -1, 0);
   if (!param_names.empty()) {
     strategy_key_name = prim->name() + "_" + param_names[0].first;
   }
@@ -292,7 +336,7 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
   // If no strategy has been configured for this operator, then candidate strategies are generated for
   // auto-strategy searching; if this primitive is CAST, we ignore the user-specified strategy.
   // if strategy is set to load from checkpoint, it is prefer to load strategy from checkpoint .
-  if ((!StrategyFound(attrs) || prim->name() == CAST) && !load_strategy_from_ckpt && !is_last_nodes) {
+  if ((!StrategyFound(attrs) || prim->name() == CAST) && !load_strategy_from_ckpt) {
     // Compute split_flag_list_, indicating which input has batch dimension. This is ONLY used for preparation for
     // BatchParallelInfo operator
     operator_info->ComputeBatchSplitFlagList();
@@ -307,45 +351,19 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
       MS_LOG(INFO) << "Approximated StrategyCost for: " << operator_info->name();
     }
   } else {
-    // In this case, the configured strategy should be extracted to help setting cost
-    StrategyPtr strategyPtr;
-    if (is_last_nodes) {
-      bool full_batch = ParallelContext::GetInstance()->full_batch();
-      strategyPtr = GenerateBatchParallelStrategy(operator_info, prim);
-      if (full_batch) {
-        SetLastNodeStrategy(strategyPtr);
-      }
-    } else if (StrategyFound(attrs)) {
-      strategyPtr = parallel::ExtractStrategy(attrs);
-    } else {
-      strategyPtr = (*stra_map)[strategy_key_name];
-    }
-    if (strategyPtr != nullptr) {
-      if (prim->name() == RESHAPE) {
-        MS_LOG(EXCEPTION) << "Setting strategy for Reshape goes for nothing!";
-      }
-      // Set cost for this configured strategy
-      if (operator_info->SetCostUnderStrategy(strategyPtr) != SUCCESS) {
-        MS_LOG(EXCEPTION) << "Failure: operator " << prim->name() << " SetCostUnderStrategy failed";
-      } else if (FULLY_USE_DEVICES) {
-        // If configured to fully use devices, then checking for the user-specified strategy
-        int64_t used_devices = operator_info->used_devices();
-        MS_EXCEPTION_IF_NULL(g_device_manager);
-        auto total_device_num = g_device_manager->GetDeviceListByStageId(0).size();
-        // 'used_devices == 1' means that ALL-1 strategy, which is valid in auto-parallel
-        if (used_devices == 1) {
-          return operator_info;
-        }
-        // 'used_devices == -1' means that 'used_devices_' is not set
-        if ((used_devices == -1) || LongToSize(used_devices) != total_device_num) {
-          MS_LOG(EXCEPTION) << "In configuration 'FULLY_USE_DEVICES' = True, "
-                            << "but the specified strategy uses device: " << used_devices
-                            << ", total devices: " << total_device_num;
-        }
-      }
-    }
+    SetStrategyToOperator(operator_info, prim, attrs, is_last_nodes, stra_map, strategy_key_name);
   }
   return operator_info;
+}
+
+bool IsFindWrong(const OperatorInfoPtr current_op_ptr, const std::string &prim_name) {
+  bool is_find_wrong = (current_op_ptr->name().find(VIRTUAL_DATA_SET_INFO) == std::string::npos) &&
+                       (current_op_ptr->name().find(BATCH_PARALLEL) == std::string::npos) &&
+                       (current_op_ptr->name().find(prim_name + "Info") == std::string::npos);
+  if (prim_name == GATHERV2) {
+    is_find_wrong = is_find_wrong && (current_op_ptr->name().find(prim_name + "PInfo") == std::string::npos);
+  }
+  return is_find_wrong;
 }
 
 // Using CNode's UniqueIds to construct nodes
@@ -363,11 +381,6 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
     if (StrategyCheckpoint::GetInstance().Load(&stra_map) != SUCCESS) {
       MS_LOG(EXCEPTION) << "Load strategy checkpoint failed";
     }
-  }
-  std::vector<std::string> last_forward_node_ids;
-  if (!root->has_flag(TRAINING)) {
-    FindLastNodesUniqueId(all_nodes, &last_forward_node_ids);
-    MS_LOG(INFO) << "there are " << last_forward_node_ids.size() << " output nodes in eval/predict";
   }
 
   for (auto &node : all_nodes) {
@@ -395,12 +408,10 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
     if (search_cnode == from_cnode_to_info.end()) {
       size_t loop_index = 0;
       bool is_in_loop = GetLoopIndexFromCNode(cnode, &loop_index);
-      if (DP_ALGO_SINGLE_LOOP && is_in_loop && (loop_to_ops[loop_index] < operators_in_forloop.size())) {
+      const auto single_loop = CostModelContext::GetInstance()->dp_algo_single_loop();
+      if (single_loop && is_in_loop && (loop_to_ops[loop_index] < operators_in_forloop.size())) {
         const auto &current_op_ptr = operators_in_forloop[loop_to_ops[loop_index]];
-        bool is_find_wrong = (current_op_ptr->name().find(VIRTUAL_DATA_SET_INFO) == std::string::npos) &&
-                             (current_op_ptr->name().find(BATCH_PARALLEL) == std::string::npos) &&
-                             (current_op_ptr->name().find(prim->name()) == std::string::npos);
-        if (is_find_wrong) {
+        if (IsFindWrong(current_op_ptr, prim->name())) {
           MS_LOG(EXCEPTION) << "The OperatorInfo: " << current_op_ptr->name()
                             << " does not match the Prim: " << prim->name()
                             << ". The fullname_with_scope: " << cnode->fullname_with_scope();
@@ -414,8 +425,7 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
         (void)from_cnode_to_info.emplace(std::make_pair(cnode->UniqueId(), current_op_ptr));
         continue;
       }
-      bool is_last_nodes = std::find(last_forward_node_ids.begin(), last_forward_node_ids.end(), cnode->UniqueId()) !=
-                           last_forward_node_ids.end();
+      bool is_last_nodes = IsPrimitiveCNode(cnode, prim::kPrimVirtualOutput);
       auto operator_info = CreateTheOperatorInfo(prim, cnode, is_last_nodes, &stra_map);
       if (operator_info == nullptr) {
         return FAILED;
@@ -432,7 +442,7 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
                    << ", CNode fullname_with_scope: " << cnode->fullname_with_scope()
                    << " is set OperatorInfo: " << operator_info->name() << ", Primitive: " << prim->name();
       (void)from_cnode_to_info.emplace(std::make_pair(cnode->UniqueId(), operator_info));
-      if (DP_ALGO_SINGLE_LOOP && is_in_loop) {
+      if (single_loop && is_in_loop) {
         operators_in_forloop.push_back(operator_info);
         ops_in_a_loop_.insert(operator_info->name());
         loop_to_ops[loop_index]++;
@@ -451,6 +461,26 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
   return SUCCESS;
 }
 
+void SetOperatorToCNode(const OperatorInfoPtr &current_op_ptr, const PrimitivePtr &prim, const CNodePtr &cnode) {
+  if (current_op_ptr == nullptr) {
+    MS_LOG(EXCEPTION) << "Find " << prim->name() << " from CostGraph failed.";
+  } else {
+    if (IsFindWrong(current_op_ptr, prim->name())) {
+      MS_LOG(EXCEPTION) << "The OperatorInfo: " << current_op_ptr->name()
+                        << " does not match the Prim: " << prim->name();
+    }
+
+    // Needed by rec_parser
+    ModifyInputsTensorNameListIfOperatorInfoCreated(current_op_ptr->name(), cnode->UniqueId());
+
+    cnode->set_user_data<OperatorInfo>(current_op_ptr);
+    MS_LOG(INFO) << "The CNode with UniqueId: " << cnode->UniqueId()
+                 << " and UniqueIdThroughCopy: " << cnode->UniqueIdThroughCopy()
+                 << ", CNode fullname_with_scope: " << cnode->fullname_with_scope()
+                 << " is set OperatorInfo: " << current_op_ptr->name() << ", Primitive: " << prim->name();
+  }
+}
+
 // Using CNode's UniqueIdThroughCopys to construct nodes
 Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root) {
   MS_LOG(INFO) << "Constructing nodes for cost graph begins.";
@@ -462,21 +492,15 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
   std::map<size_t, size_t> loop_to_ops;
   // extract strategy from checkpoint for multi-train
   StrategyMap stra_map;
-  if (StrategyCheckpoint::GetInstance().LoadCheckPointOn()) {
-    if (StrategyCheckpoint::GetInstance().Load(&stra_map) != SUCCESS) {
-      MS_LOG(EXCEPTION) << "Load strategy checkpoint failed";
-    }
-  }
-  std::vector<std::string> last_forward_node_ids;
-  if (!root->has_flag(TRAINING)) {
-    FindLastNodesUniqueId(all_nodes, &last_forward_node_ids);
-    MS_LOG(INFO) << "there are " << last_forward_node_ids.size() << " output nodes in eval/predict";
+  if (StrategyCheckpoint::GetInstance().LoadCheckPointOn() &&
+      StrategyCheckpoint::GetInstance().Load(&stra_map) != SUCCESS) {
+    MS_LOG(WARNING) << "Load strategy checkpoint failed";
+    return FAILED;
   }
   for (auto &node : all_nodes) {
     // NOTE: we only care about splittable Primitive operators
     auto cnode = node->cast<CNodePtr>();
-    bool bool_result = (cnode == nullptr) || (!IsValueNode<Primitive>(cnode->input(0)));
-    if (bool_result) {
+    if ((cnode == nullptr) || (!IsValueNode<Primitive>(cnode->input(0)))) {
       continue;
     }
     ValueNodePtr prim_anf_node = cnode->input(0)->cast<ValueNodePtr>();
@@ -497,12 +521,11 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
     if (search_cnode == from_cnode_to_info.end()) {
       size_t loop_index = 0;
       bool is_in_loop = GetLoopIndexFromCNode(cnode, &loop_index);
-      if (DP_ALGO_SINGLE_LOOP && is_in_loop && (loop_to_ops[loop_index] < operators_in_forloop.size())) {
+      const auto single_loop = CostModelContext::GetInstance()->dp_algo_single_loop();
+      bool is_op_created = single_loop && is_in_loop && (loop_to_ops[loop_index] < operators_in_forloop.size());
+      if (is_op_created) {
         const auto &current_op_ptr = operators_in_forloop[loop_to_ops[loop_index]];
-        bool is_find_wrong = (current_op_ptr->name().find(VIRTUAL_DATA_SET_INFO) == std::string::npos) &&
-                             (current_op_ptr->name().find(BATCH_PARALLEL) == std::string::npos) &&
-                             (current_op_ptr->name().find(prim->name()) == std::string::npos);
-        if (is_find_wrong) {
+        if (IsFindWrong(current_op_ptr, prim->name())) {
           MS_LOG(EXCEPTION) << "The OperatorInfo: " << current_op_ptr->name()
                             << " does not match the Prim: " << prim->name()
                             << ". The fullname_with_scope: " << cnode->fullname_with_scope();
@@ -517,12 +540,10 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
         continue;
       }
       // In this case, the corresponding OperatorInfo is not created, create the new one.
-      bool is_last_nodes = std::find(last_forward_node_ids.begin(), last_forward_node_ids.end(), cnode->UniqueId()) !=
-                           last_forward_node_ids.end();
+      bool is_last_nodes = IsPrimitiveCNode(cnode, prim::kPrimVirtualOutput);
       auto operator_info = CreateTheOperatorInfo(prim, cnode, is_last_nodes, &stra_map);
-      if (operator_info == nullptr) {
-        return FAILED;
-      }
+      MS_EXCEPTION_IF_NULL(operator_info);
+
       // Needed by rec_parser
       operator_info->set_type(prim->name());
       operator_info->set_last_node_flag(is_last_nodes);
@@ -535,7 +556,7 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
                    << ", CNode fullname_with_scope: " << cnode->fullname_with_scope()
                    << " is set OperatorInfo: " << operator_info->name() << ", Primitive: " << prim->name();
       (void)from_cnode_to_info.emplace(std::make_pair(cnode->UniqueIdThroughCopy(), operator_info));
-      if (DP_ALGO_SINGLE_LOOP && is_in_loop) {
+      if (single_loop && is_in_loop) {
         operators_in_forloop.push_back(operator_info);
         ops_in_a_loop_.insert(operator_info->name());
         loop_to_ops[loop_index]++;
@@ -543,27 +564,7 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
       // Needed by rec_parser
       entire_costgraph->add_inputs_tensor_name(inputs_tensor_name);
     } else {
-      auto current_op_ptr = search_cnode->second;
-      if (current_op_ptr == nullptr) {
-        MS_LOG(EXCEPTION) << "Find " << prim->name() << " from CostGraph failed.";
-      } else {
-        bool is_find_wrong = (current_op_ptr->name().find(VIRTUAL_DATA_SET_INFO) == std::string::npos) &&
-                             (current_op_ptr->name().find(BATCH_PARALLEL) == std::string::npos) &&
-                             (current_op_ptr->name().find(prim->name()) == std::string::npos);
-        if (is_find_wrong) {
-          MS_LOG(EXCEPTION) << "The OperatorInfo: " << current_op_ptr->name()
-                            << " does not match the Prim: " << prim->name();
-        }
-
-        // Needed by rec_parser
-        ModifyInputsTensorNameListIfOperatorInfoCreated(current_op_ptr->name(), cnode->UniqueId());
-
-        cnode->set_user_data<OperatorInfo>(current_op_ptr);
-        MS_LOG(INFO) << "The CNode with UniqueId: " << cnode->UniqueId()
-                     << " and UniqueIdThroughCopy: " << cnode->UniqueIdThroughCopy()
-                     << ", CNode fullname_with_scope: " << cnode->fullname_with_scope()
-                     << " is set OperatorInfo: " << current_op_ptr->name() << ", Primitive: " << prim->name();
-      }
+      SetOperatorToCNode(search_cnode->second, prim, cnode);
     }
   }
 
@@ -571,13 +572,53 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
   return SUCCESS;
 }
 
+void CreateEdgeBetweenTwoOps(const OperatorInfoPtr &prev_op_info, const OperatorInfoPtr &node_op_info,
+                             const CNodePtr &cnode, const CNodePtr &prev_cnode, const PrimitivePtr &prim,
+                             const PrimitivePtr &prev_prim, size_t output_index, size_t input_index,
+                             size_t *edge_count) {
+  std::string edge_name = prev_op_info->name() + OPERATOR_TO_OPERATOR_CONNECTOR + node_op_info->name();
+  // If the edge between these two operators already has been added, then the edge will not be added again.
+  if (entire_costgraph->IsEdgeInCostGraph(edge_name, output_index, input_index - 1)) {
+    return;
+  }
+  EdgePtr edge_ptr;
+  MS_LOG(INFO) << "Creating edge: " << edge_name;
+  if (IsOperatorsInTwoSeparateLoops(prev_cnode, cnode)) {
+    MS_LOG(INFO) << "prev_cnode_fullname: " << prev_cnode->fullname_with_scope()
+                 << ", cnode_fullname: " << cnode->fullname_with_scope();
+    MS_LOG(INFO) << "The two operators in two separate for-loops, thus skip the edge.";
+    return;
+  }
+  const auto stra_follow = CostModelContext::GetInstance()->elementwise_stra_follow();
+  bool follow_strategy = (prim->name() == RESHAPE) || (prev_prim->name() == RESHAPE) ||
+                         (stra_follow && IsElementWiseOperator(prev_prim->name()));
+  if (follow_strategy) {
+    // Redistribution in not allowed on the edge.
+    // Elementwise operators have the same strategy as their previous operators.
+    edge_ptr =
+      std::make_shared<Edge>(edge_name, prev_op_info, node_op_info, output_index, input_index - 1, false, true);
+  } else {
+    edge_ptr = std::make_shared<Edge>(edge_name, prev_op_info, node_op_info, output_index, input_index - 1, false);
+  }
+
+  // Init costs for this edge
+  if (edge_ptr->InitEdgeCost() != SUCCESS) {
+    MS_LOG(EXCEPTION) << "Edge cost initialization failed";
+  }
+  node_op_info->AddPrevEdge(edge_ptr);
+  prev_op_info->AddSuccEdge(edge_ptr);
+  entire_costgraph->AddEdge(prev_op_info, node_op_info, edge_ptr);
+  MS_LOG(INFO) << "Successfully adding the edge between " << prev_op_info->name() << " and " << node_op_info->name();
+  (*edge_count)++;
+  return;
+}
+
 void ConstructCostGraphEdges(const std::vector<AnfNodePtr> &all_nodes) {
   // Step 2
   MS_LOG(INFO) << "Constructing edges for cost graph begins.";
   for (auto &node : all_nodes) {
     auto cnode = node->cast<CNodePtr>();
-    bool bool_result_cnode = (cnode == nullptr) || !IsValueNode<Primitive>(cnode->input(0));
-    if (bool_result_cnode) {
+    if ((cnode == nullptr) || !IsValueNode<Primitive>(cnode->input(0))) {
       continue;
     }
     auto &inputs = cnode->inputs();
@@ -587,7 +628,6 @@ void ConstructCostGraphEdges(const std::vector<AnfNodePtr> &all_nodes) {
     }
     PrimitivePtr prim = GetValueNode<PrimitivePtr>(prim_anf_node);
     size_t edge_count = 0;
-
     auto node_op_info = cnode->user_data<OperatorInfo>();
 
     for (size_t i = 1; i < inputs.size(); ++i) {
@@ -600,45 +640,12 @@ void ConstructCostGraphEdges(const std::vector<AnfNodePtr> &all_nodes) {
       PrimitivePtr prev_prim = prev_prim_anf_node->value()->cast<PrimitivePtr>();
       size_t output_index = 0;
 
-      bool bool_result = (IsAutoParallelCareNode(prev_cnode)) || (prev_prim->name() == prim::kTupleGetItem) ||
-                         (prev_prim->name() == DEPEND);
-      while (bool_result) {
+      while ((IsAutoParallelCareNode(prev_cnode)) || (prev_prim->name() == prim::kTupleGetItem) ||
+             (prev_prim->name() == DEPEND)) {
         if (IsAutoParallelCareNode(prev_cnode)) {
           auto prev_op_info = prev_cnode->user_data<OperatorInfo>();
-          std::string edge_name = prev_op_info->name() + OPERATOR_TO_OPERATOR_CONNECTOR + node_op_info->name();
-          // If the edge between these two operators already has been added, then the edge will not be added again.
-          if (entire_costgraph->IsEdgeInCostGraph(edge_name, output_index, i - 1)) {
-            break;
-          }
-          EdgePtr edge_ptr;
-          MS_LOG(INFO) << "Creating edge: " << edge_name;
-          if (IsOperatorsInTwoSeparateLoops(prev_cnode, cnode)) {
-            MS_LOG(INFO) << "prev_cnode_fullname: " << prev_cnode->fullname_with_scope()
-                         << ", cnode_fullname: " << cnode->fullname_with_scope();
-            MS_LOG(INFO) << "The two operators in two separate for-loops, thus skip the edge.";
-            break;
-          }
-          bool follow_strategy = (prim->name() == RESHAPE) || (prev_prim->name() == RESHAPE) ||
-                                 (ELEMENTWISE_OP_STRA_FOLLOW && IsElementWiseOperator(prev_prim->name()));
-          if (follow_strategy) {
-            // Redistribution in not allowed on the edge.
-            // Elementwise operators have the same strategy as their previous operators.
-            edge_ptr = std::make_shared<Edge>(edge_name, prev_op_info, node_op_info, output_index, i - 1, false, true);
-          } else {
-            edge_ptr = std::make_shared<Edge>(edge_name, prev_op_info, node_op_info, output_index, i - 1, false);
-          }
-
-          // Init costs for this edge
-          if (edge_ptr->InitEdgeCost() != SUCCESS) {
-            MS_LOG(EXCEPTION) << "Edge cost initialization failed";
-          }
-          node_op_info->AddPrevEdge(edge_ptr);
-          prev_op_info->AddSuccEdge(edge_ptr);
-          entire_costgraph->AddEdge(prev_op_info, node_op_info, edge_ptr);
-          MS_LOG(INFO) << "Successfully adding the edge between " << prev_op_info->name() << " and "
-                       << node_op_info->name();
-          edge_count++;
-
+          CreateEdgeBetweenTwoOps(prev_op_info, node_op_info, cnode, prev_cnode, prim, prev_prim, output_index, i,
+                                  &edge_count);
           break;
         } else if (prev_prim->name() == prim::kTupleGetItem) {
           // In this case, 'prev_anf_node' is 'tuple_getitem', the actual precursor node is node before
@@ -673,8 +680,6 @@ void ConstructCostGraphEdges(const std::vector<AnfNodePtr> &all_nodes) {
                        << "and creating an edge between the Operator before "
                        << "'depend' and the Operator after 'depend'.";
         }
-        bool_result = (IsAutoParallelCareNode(prev_cnode)) || (prev_prim->name() == prim::kTupleGetItem) ||
-                      (prev_prim->name() == DEPEND);
       }
     }
     MS_LOG(INFO) << "Successfully created " << edge_count << " edges for: " << node_op_info->name();
@@ -775,7 +780,6 @@ void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
     // Create edges between this TmpIdentityInfo instance and subsequent Operator instances
     for (auto &target : target_set) {
       auto target_cnode = target.first->cast<CNodePtr>();
-      auto prim = GetValueNode<PrimitivePtr>(target_cnode->input(0));
       auto input_index = target.second;
       auto target_op_info = target_cnode->user_data<OperatorInfo>();
 
@@ -827,12 +831,12 @@ void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
     std::vector<std::shared_ptr<StrategyWithCost>> pre_stra_costs;
     auto operator_info = cnode->user_data<OperatorInfo>();
     if (pre_node->isa<Parameter>()) {
-      auto reshape_info = std::dynamic_pointer_cast<ReshapeInfo>(operator_info);
-      reshape_info->SetCostForReshapeWithParameter();
-      pre_operator_info = reshape_info;
-      pre_stra_costs = reshape_info->strategy_cost();
+      auto reshape_info1 = std::dynamic_pointer_cast<ReshapeInfo>(operator_info);
+      reshape_info1->SetCostForReshapeWithParameter();
+      pre_operator_info = reshape_info1;
+      pre_stra_costs = reshape_info1->strategy_cost();
     } else {
-      if (!FindReshapePreNodeStraCosts(pre_node, &pre_operator_info, &out_index)) {
+      if (!FindReshapePreNodeStraCosts(pre_node, &pre_operator_info, &out_index, 0)) {
         MS_LOG(EXCEPTION) << "FindReshapePreNodeStraCosts for reshape failed";
       }
       pre_stra_costs = pre_operator_info->strategy_cost();
@@ -841,7 +845,7 @@ void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
     int64_t in_index = 0;
     OperatorInfoPtr next_operator_info;
     std::vector<std::shared_ptr<StrategyWithCost>> next_stra_costs;
-    bool find_next_node = FindReshapeNextNodeStraCosts(cnode, &next_operator_info, &in_index);
+    bool find_next_node = FindReshapeNextNodeStraCosts(cnode, &next_operator_info, &in_index, 0);
     if (!find_next_node) {
       MS_LOG(INFO) << "FindReshapeNextNodeStraCosts for reshape failed";
     }
@@ -858,7 +862,7 @@ void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
     bool is_prev_param = pre_node->isa<Parameter>();
     if (reshape_info->GenetateStrategyCosts(pre_stra_costs, next_stra_costs, out_index, in_index, is_prev_param) !=
         SUCCESS) {
-      MS_LOG(EXCEPTION) << "reshape genetate strategy_costs failed!";
+      MS_LOG(EXCEPTION) << "reshape generate strategy_costs failed!";
     }
   }
 }
@@ -1035,7 +1039,7 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
   graph = EliminateGraph(graph, eli_list, index_list);
 
   size_t num_device = g_device_manager->DeviceNum();
-  double device_memory = entire_costgraph->GetDeviceMemory();
+  const auto device_memory = CostModelContext::GetInstance()->device_memory_capacity();
   if (PartitionForAllDevices(num_device, device_memory, graph) == SUCCESS) {
     MS_LOG(INFO) << "Partition Success With " << num_device << " devices.";
   } else {

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -41,16 +41,17 @@ class KernelGraph : public FuncGraph {
   KernelGraph() : graph_id_(0), start_label_(nullptr), end_goto_(nullptr), current_epoch_(0), is_dynamic_shape_(false) {
     inputs_ = std::make_shared<std::vector<AnfNodePtr>>();
     execution_order_ = {};
+    mem_reuse_exec_order_ = {};
     executable_ = true;
     summary_node_exist_ = false;
     stream_distinction_label_ = kInvalidDistincLabel;
-    extra_param_tensor_ = {};
   }
 
   KernelGraph(const KernelGraph &graph) : FuncGraph(graph) {
     inputs_ = graph.inputs_;
     child_graph_result_ = graph.child_graph_result_;
     execution_order_ = graph.execution_order_;
+    mem_reuse_exec_order_ = graph.mem_reuse_exec_order_;
     graph_id_ = graph.graph_id_;
     stream_distinction_label_ = graph.stream_distinction_label_;
     front_backend_anf_map_ = graph.front_backend_anf_map_;
@@ -70,6 +71,8 @@ class KernelGraph : public FuncGraph {
     parent_graph_ = graph.parent_graph_;
     start_label_ = graph.start_label_;
     end_goto_ = graph.end_goto_;
+    internal_parameter_to_front_node_map_ = graph.internal_parameter_to_front_node_map_;
+    graph_output_to_front_node_map_ = graph.graph_output_to_front_node_map_;
     front_to_internal_outputs_map_ = graph.front_to_internal_outputs_map_;
     internal_outputs_to_front_map_ = graph.internal_outputs_to_front_map_;
     internal_outputs_tensor_map_ = graph.internal_outputs_tensor_map_;
@@ -81,6 +84,8 @@ class KernelGraph : public FuncGraph {
     input_nodes_ = graph.input_nodes_;
     pre_graphs_ = graph.pre_graphs_;
     post_graphs_ = graph.post_graphs_;
+    allreduce_from_send_recv_pairs_ = graph.allreduce_from_send_recv_pairs_;
+    allreduce_to_send_recv_pairs_ = graph.allreduce_to_send_recv_pairs_;
     size_t pre_graph_finished_count = graph.pre_graph_finished_count_;
     pre_graph_finished_count_ = pre_graph_finished_count;
     size_t post_graph_finished_count = graph.post_graph_finished_count_;
@@ -88,7 +93,6 @@ class KernelGraph : public FuncGraph {
     first_step_ = graph.first_step_;
     has_optimizer_ = graph.has_optimizer_;
     is_dynamic_shape_ = graph.is_dynamic_shape_;
-    extra_param_tensor_ = graph.extra_param_tensor_;
   }
 
   ~KernelGraph() override;
@@ -97,6 +101,9 @@ class KernelGraph : public FuncGraph {
 
   const std::vector<AnfNodePtr> &inputs() const;
   std::vector<AnfNodePtr> *MutableInputs() const { return inputs_.get(); }
+  void SetGraphInputs(const std::vector<AnfNodePtr> &inputs) {
+    inputs_ = std::make_shared<std::vector<AnfNodePtr>>(inputs);
+  }
   void ReplaceGraphInput(const AnfNodePtr &old_parameter, const AnfNodePtr &new_parameter);
   std::vector<AnfNodePtr> outputs() const;
   CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs) override;
@@ -107,14 +114,20 @@ class KernelGraph : public FuncGraph {
   ParameterPtr NewParameter(const abstract::AbstractBasePtr &abstract);
   ValueNodePtr NewValueNode(const AbstractBasePtr &abstract, const ValuePtr &value);
   ValueNodePtr NewValueNode(const ValueNodePtr &value_node = nullptr);
+  ValueNodePtr NewValueNode(const tensor::TensorPtr &input_tensor);
   // trans tuple output to maketuple + no_tuple out
   AnfNodePtr TransTupleToMakeTuple(const AnfNodePtr &node);
   void set_execution_order(const std::vector<CNodePtr> &order) { execution_order_ = order; }
   void set_execution_order(std::vector<CNodePtr> &&order) { execution_order_ = std::move(order); }
   const std::vector<CNodePtr> &execution_order() const { return execution_order_; }
+  // Set new exec_order for mem_reuse
+  void set_mem_reuse_exec_order(const std::vector<CNodePtr> &order) { mem_reuse_exec_order_ = order; }
+  const std::vector<CNodePtr> &mem_reuse_exec_order() const { return mem_reuse_exec_order_; }
   void SetExecOrderByDefault();
   uint32_t graph_id() const { return graph_id_; }
   void set_graph_id(uint32_t graph_id) { graph_id_ = graph_id; }
+  uint32_t root_graph_id() const { return root_graph_id_; }
+  void set_root_graph_id(uint32_t root_graph_id) { root_graph_id_ = root_graph_id; }
 
   // and a new front to backend anf relation to maop
   void FrontBackendlMapAdd(const AnfNodePtr &front_anf, const AnfNodePtr &backend_anf);
@@ -122,6 +135,8 @@ class KernelGraph : public FuncGraph {
   void FrontBackendlMapUpdate(const AnfNodePtr &old_backend_anf, const AnfNodePtr &new_backend_anf);
   // get backend anf by front anf
   AnfNodePtr GetBackendAnfByFrontAnf(const AnfNodePtr &front_anf);
+  // get front anf by backend anf
+  AnfNodePtr GetFrontAnfByBackendAnf(const AnfNodePtr &backend_anf);
   // check backend node whether exist in map
   bool BackendNodeExistInFrontBackendMap(const AnfNodePtr &backend_anf);
   // get value node by tensor
@@ -152,7 +167,7 @@ class KernelGraph : public FuncGraph {
   std::vector<bool> *MutableValidInputs() { return &valid_inputs_; }
   std::vector<bool> valid_inputs() const { return valid_inputs_; }
   // replace node in graph
-  void ReplaceNode(NotNull<AnfNodePtr> old_anf_node, NotNull<AnfNodePtr> new_anf_node);
+  void ReplaceNode(const AnfNodePtr &old_anf_node, const AnfNodePtr &new_anf_node);
   // set stream label of graph
   void set_stream_distinction_label(uint32_t stream_label) { stream_distinction_label_ = stream_label; }
   // get stream label of graph
@@ -190,15 +205,30 @@ class KernelGraph : public FuncGraph {
   void PrintGraphExecuteOrder() const;
   const std::map<std::string, std::pair<AnfNodePtr, int>> &summary_nodes() const { return summary_nodes_; }
   void set_summary_nodes(const std::map<std::string, std::pair<AnfNodePtr, int>> &nodes) { summary_nodes_ = nodes; }
-  void AddInternalOutput(const AnfNodePtr &front_node, const AnfNodePtr &node, int output_idx = 0,
-                         bool unique_target = false);
-  void ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr &new_node, int src_output_idx = -1,
-                             int dst_output_idx = -1);
+  void AddInternalOutput(const AnfNodePtr &front_node, const AnfNodePtr &node, size_t output_idx, bool unique_target);
+  void ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr &new_node, size_t src_output_idx,
+                             size_t dst_output_idx);
+  void ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr &new_node);
   AnfNodePtr GetInternalOutputByFrontNode(const AnfNodePtr &front_node) const;
-  bool IsInternalOutput(const AnfNodePtr &node, int output_idx = -1) const;
-  bool IsUniqueTargetInternalOutput(const AnfNodePtr &node, int output_idx) const;
-  void AddInternalOutputTensor(const AnfNodePtr &node, int output_idx, const tensor::TensorPtr &tensor);
-  tensor::TensorPtr GetInternalOutputTensor(const AnfNodePtr &node, int output_idx);
+  bool IsInternalOutput(const AnfNodePtr &node, size_t output_idx) const;
+  bool IsInternalOutput(const AnfNodePtr &node) const;
+  bool IsUniqueTargetInternalOutput(const AnfNodePtr &node, size_t output_idx) const;
+  void AddInternalOutputTensor(const AnfNodePtr &node, size_t output_idx, const tensor::TensorPtr &tensor);
+  tensor::TensorPtr GetInternalOutputTensor(const AnfNodePtr &node, size_t output_idx);
+
+  // Cache the internal parameter and corresponding to front node into internal_parameter_to_front_node_map_.
+  void CacheInternalParameterToFrontNode(const AnfNodePtr &parameter, const AnfWithOutIndex &front_node_with_index);
+  AnfWithOutIndex GetFrontNodeByInternalParameter(const AnfNodePtr &parameter) const;
+
+  // Get the funcgraph to which the kernel graph belongs.
+  FuncGraphPtr GetFuncGraph();
+  // Cache the backend graph output nodes and corresponding to front nodes with output index into
+  // graph_output_to_front_node_map_.
+  void CacheGraphOutputToFrontNodeWithIndex(const AnfNodePtr &backend_graph_output, const AnfNodePtr &front_node);
+  AnfWithOutIndex GetFrontNodeWithIndexByGraphOutput(const AnfWithOutIndex &backend_graph_output_with_index) const;
+  // Update the related map of backend graph output nodes by modified backend output nodes.
+  void UpdateGraphOutputMap(const std::vector<AnfWithOutIndex> &old_outputs,
+                            const std::vector<AnfWithOutIndex> &new_outputs);
 
   uint32_t current_epoch() const { return current_epoch_; }
   void set_current_epoch(uint32_t epoch) { current_epoch_ = epoch; }
@@ -223,9 +253,6 @@ class KernelGraph : public FuncGraph {
     }
   }
   void RemoveNodeFromGraph(const AnfNodePtr &node);
-  // Add Param which pass callback point
-  ParameterPtr AddExtraParamAndTensor(std::string param_name, int32_t value);
-  const std::vector<std::pair<ParameterPtr, tensor::TensorPtr>> GetExtraParamAndTensor() { return extra_param_tensor_; }
   void UpdateGraphDynamicAttr();
   bool is_dynamic_shape() const { return is_dynamic_shape_; }
   void SetOptimizerFlag();
@@ -274,28 +301,46 @@ class KernelGraph : public FuncGraph {
   }
   // end of handle graph dependency
 
+  // The interface of allreduce send/recv pairs map.
+  void InsertFromSendRecvPair(const CNodePtr &allreduce, const std::pair<CNodePtr, CNodePtr> &send_recv_pair) {
+    allreduce_from_send_recv_pairs_[allreduce] = send_recv_pair;
+  }
+  void InsertToSendRecvPair(const CNodePtr &allreduce, const std::pair<CNodePtr, CNodePtr> &send_recv_pair) {
+    allreduce_to_send_recv_pairs_[allreduce] = send_recv_pair;
+  }
+  std::unordered_map<CNodePtr, std::pair<CNodePtr, CNodePtr>> &allreduce_from_send_recv_pairs() {
+    return allreduce_from_send_recv_pairs_;
+  }
+  std::unordered_map<CNodePtr, std::pair<CNodePtr, CNodePtr>> &allreduce_to_send_recv_pairs() {
+    return allreduce_to_send_recv_pairs_;
+  }
+
   uint32_t label_num() const { return label_num_; }
   void set_label_num(uint32_t num) { label_num_ = num; }
+  // The graphs has recursion.
+  bool recursive_call() const { return has_recursive_call_; }
+  // The graphs has subgraph multi-call.
+  bool subgraph_multi_call() const { return has_subgraph_multicall_; }
+  // set flag to indicate whether has recursion.
+  void set_recursive_call(bool flag) { has_recursive_call_ = flag; }
+  // set flag to indicate whether has multi-call.
+  void set_subgraph_multi_call(bool flag) { has_subgraph_multicall_ = flag; }
+
+  bool is_all_nop_node() const { return is_all_nop_node_; }
+  void set_is_all_nop_node(bool is_all_nop_node) { is_all_nop_node_ = is_all_nop_node; }
 
  private:
   // remove value node form graph
   bool RemoveValueNodeFromGraph(const ValueNodePtr &value_node);
   void SetKernelInfoForNode(const AnfNodePtr &node) const;
-  void ResetInFormat(const AnfNodePtr &node, const std::string &format) const;
-  AnfNodePtr MakeValueNode(const AnfNodePtr &node);
-  void VisitNodeDescendants(const AnfNodePtr &node, std::queue<AnfNodePtr> *visit_queue,
-                            std::unordered_set<AnfNodePtr> *visited_nodes);
+  AnfNodePtr MakeValueNode(const AnfNodePtr &node) const;
+  void EnqueueActiveNodes(const AnfNodePtr &node, std::queue<AnfNodePtr> *visit_queue,
+                          std::unordered_set<AnfNodePtr> *visited_nodes, bool comm_first = true);
   // update node edge list
   void UpdateNodeEdgeList(std::queue<AnfNodePtr> *seed_nodes);
-  // add node depend edge by data edge or control depend
+  // add node depend edge by data edge
   void AddDependEdge(const AnfNodePtr &node, const AnfNodePtr &input, size_t depend_edge_num);
-  void UpdateNodeInputOutputEdges(const std::vector<AnfNodePtr> &real_prior_nodes,
-                                  const std::vector<AnfNodePtr> &real_depend_nodes);
-  // handle control depend
   std::vector<AnfNodePtr> GetOutputNodes(const AnfNodePtr &node);
-  bool HandleControlDependNode(const AnfNodePtr &node, std::queue<AnfNodePtr> *que,
-                               std::unordered_set<AnfNodePtr> *visited_nodes);
-  void UpdateControlDependRelations(const std::vector<AnfNodePtr> &depends);
   AnfNodePtr TransValueNodeTuple(const AbstractBasePtr abstract, const ValuePtr &value);
   AnfNodePtr TransParameterTuple(const AbstractBasePtr &abstract);
   AnfNodePtr TransCNodeTuple(const CNodePtr &node);
@@ -304,16 +349,16 @@ class KernelGraph : public FuncGraph {
   // checkout whether loop exist in graph
   void CheckLoop();
   uint32_t GetLoopNum(std::map<AnfNodePtr, size_t> none_zero_nodes);
-  void GetLoopNodesByDFS(AnfNodePtr node, uint32_t *loop_num);
+  void GetLoopNodesByDFS(const AnfNodePtr &node, uint32_t *loop_num);
 
   // members
   std::shared_ptr<std::vector<AnfNodePtr>> inputs_;
   std::vector<AnfNodePtr> child_graph_result_;
   std::vector<CNodePtr> execution_order_;
-  // extra params and tensors for control flow
-  std::vector<std::pair<ParameterPtr, tensor::TensorPtr>> extra_param_tensor_;
+  std::vector<CNodePtr> mem_reuse_exec_order_;
   uint32_t graph_id_;
   uint32_t stream_distinction_label_;
+  uint32_t root_graph_id_{0};
 
   // record map bettween front anf and backend anf,use two map implement bidirectional map
   std::unordered_map<AnfNodePtr, AnfNodePtr> front_backend_anf_map_;
@@ -346,9 +391,19 @@ class KernelGraph : public FuncGraph {
 
   CNodePtr start_label_;
   CNodePtr end_goto_;
+
+  // Internal parameter is not the origin parameter of func graph, it is the output of previous kernel graph which is
+  // related to the input of this kernel graph. The first of unordered map is the input of this kernel graph, the second
+  // of unordered map is front node corresponding to the output of previous kernel graph.
+  std::unordered_map<AnfNodePtr, AnfWithOutIndex> internal_parameter_to_front_node_map_;
+  // The first of map is the backend graph output of this kernel graph, the second of map is front node corresponding to
+  // the backend node with index.
+  std::map<AnfWithOutIndex, AnfWithOutIndex> graph_output_to_front_node_map_;
+
   std::unordered_map<AnfNodePtr, AnfNodePtr> front_to_internal_outputs_map_;
-  std::unordered_map<AnfNodePtr, std::unordered_map<int, std::pair<AnfNodePtr, bool>>> internal_outputs_to_front_map_;
-  std::unordered_map<AnfNodePtr, std::unordered_map<int, tensor::TensorPtr>> internal_outputs_tensor_map_;
+  std::unordered_map<AnfNodePtr, std::unordered_map<size_t, std::pair<AnfNodePtr, bool>>>
+    internal_outputs_to_front_map_;
+  std::unordered_map<AnfNodePtr, std::unordered_map<size_t, tensor::TensorPtr>> internal_outputs_tensor_map_;
   uint32_t current_epoch_;
   std::unordered_map<AnfNodePtr, AnfNodePtr> tuple_parameter_to_make_tuple_map_;
   std::set<AnfNodePtr> visited_nodes_;
@@ -357,15 +412,26 @@ class KernelGraph : public FuncGraph {
   std::vector<AnfNodePtr> input_nodes_;
   std::unordered_map<uint32_t, std::weak_ptr<session::KernelGraph>> pre_graphs_;
   std::unordered_map<uint32_t, std::weak_ptr<session::KernelGraph>> post_graphs_;
+  // The send/recv pairs inserted for allreduce, the key is allreduce kernel, the first of pair is send node, the second
+  // of pair is recv node.
+  std::unordered_map<CNodePtr, std::pair<CNodePtr, CNodePtr>> allreduce_from_send_recv_pairs_;
+  std::unordered_map<CNodePtr, std::pair<CNodePtr, CNodePtr>> allreduce_to_send_recv_pairs_;
   std::atomic<size_t> pre_graph_finished_count_{0};
   std::atomic<size_t> post_graph_finished_count_{0};
   bool first_step_{true};
   bool has_optimizer_{false};
   bool is_dynamic_shape_{false};
 
+  // Indicate the graphs has recursion or multi-call or not as the root graph.
+  bool has_recursive_call_{false};
+  bool has_subgraph_multicall_{false};
+
   // Number of labels. This is also the 'batch_num' for DavinciModel,
   // It should be 1 if no labels used for control flow.
   uint32_t label_num_ = 1;
+
+  // If all the nodes of graph is the nop node.
+  bool is_all_nop_node_{false};
 };
 }  // namespace session
 using KernelGraphPtr = std::shared_ptr<session::KernelGraph>;

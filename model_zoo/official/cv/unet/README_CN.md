@@ -31,7 +31,7 @@
 
 ## U-Net说明
 
-U-Net医学模型基于二维图像分割。实现方式见论文[UNet：Convolutional Networks for Biomedical Image Segmentation](https://arxiv.org/abs/1505.04597)。在2015年ISBI细胞跟踪竞赛中，U-Net获得了许多最佳奖项。论文中提出了一种用于医学图像分割的网络模型和数据增强方法，有效利用标注数据来解决医学领域标注数据不足的问题。U型网络结构也用于提取上下文和位置信息。
+U-Net模型基于二维图像分割。实现方式见论文[UNet：Convolutional Networks for Biomedical Image Segmentation](https://arxiv.org/abs/1505.04597)。在2015年ISBI细胞跟踪竞赛中，U-Net获得了许多最佳奖项。论文中提出了一种用于医学图像分割的网络模型和数据增强方法，有效利用标注数据来解决医学领域标注数据不足的问题。U型网络结构也用于提取上下文和位置信息。
 
 UNet++是U-Net的增强版本，使用了新的跨层链接方式和深层监督，可以用于语义分割和实例分割。
 
@@ -57,12 +57,63 @@ UNet++是U-Net的增强版本，使用了新的跨层链接方式和深层监督
 - 数据格式：二进制文件（TIF）
     - 注意：数据在src/data_loader.py中处理
 
-我们也支持一个在 [Unet++](https://arxiv.org/abs/1912.05074) 原论文中使用的数据集 `Cell_nuclei`。可以通过修改`src/config.py`中`'dataset': 'Cell_nuclei'`配置使用.
+我们也支持一种 Multi-Class 数据集格式，通过固定的目录结构获取图片和对应标签数据。
+在同一个目录中保存原图片及对应标签，其中图片名为 `"image.png"`，标签名为 `"mask.png"`。
+目录结构如下：
+
+```path
+.
+└─dataset
+  └─0001
+    ├─image.png
+    └─mask.png
+  └─0002
+    ├─image.png
+    └─mask.png
+    ...
+  └─xxxx
+    ├─image.png
+    └─mask.png
+```
+
+通过在`config`中的`split`参数将所有的图片分为训练集和验证集，`split` 默认为 0.8。
+当设置 `split`为 1.0时，通过目录来分训练集和验证集，目录结构如下：
+
+```path
+.
+└─dataset
+  └─train
+    └─0001
+      ├─image.png
+      └─mask.png
+      ...
+    └─xxxx
+      ├─image.png
+      └─mask.png
+  └─val
+    └─0001
+      ├─image.png
+      └─mask.png
+      ...
+    └─xxxx
+      ├─image.png
+      └─mask.png
+```
+
+我们提供了一个脚本来将 COCO 和 Cell_Nuclei 数据集（[Unet++ 原论文](https://arxiv.org/abs/1912.05074) 中使用）转换为multi-class格式。
+
+1. 在`src/model_utils/`下选择对应的yaml文件。
+
+2. 运行转换脚本:
+
+```shell
+python preprocess_dataset.py -d /data/save_data_path
+```
 
 ## 环境要求
 
-- 硬件（Ascend）
-    - 准备Ascend处理器搭建硬件环境。如需试用昇腾处理器，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei.com，审核通过即可获得资源。
+- 硬件（Ascend/GPU）
+    - 准备Ascend处理器或GPU处理器搭建硬件环境。
 - 框架
     - [MindSpore](https://www.mindspore.cn/install)
 - 如需查看详情，请参见如下资源：
@@ -75,23 +126,24 @@ UNet++是U-Net的增强版本，使用了新的跨层链接方式和深层监督
 
 - 选择模型及数据集
 
-我们在`src/config.py`预备了一些网络及数据集的参数配置用于快速体验。也可以通过设置`'model'` 为 `'unet_medical'`,`'unet_nested'` 或者 `'unet_simple'` 来选择使用什么网络结构。我们支持`ISBI` 和 `Cell_nuclei`两种数据集处理，默认使用`ISBI`，可以设置`'dataset'` 为 `'Cell_nuclei'`使用`Cell_nuclei`数据集。
+1. 在`unet/`中选择相应的配置项，现在支持unet和unet++，我们在`unet/`预备了一些网络及数据集的参数配置用于快速体验。
+2. 如果使用其他的参数，也可以参考`unet/`下的yaml文件，通过设置`'model'` 为 `'unet_nested'` 或者 `'unet_simple'` 来选择使用什么网络结构。我们支持`ISBI` 和 `Cell_nuclei`两种数据集处理，默认使用`ISBI`，可以设置`'dataset'` 为 `'Cell_nuclei'`使用`Cell_nuclei`数据集。
 
 - Ascend处理器环境运行
 
   ```python
   # 训练示例
-  python train.py --data_url=/path/to/data/ > train.log 2>&1 &
+python train.py --data_path=/path/to/data/ --config_path=/path/to/yaml > train.log 2>&1 &
   OR
-  bash scripts/run_standalone_train.sh [DATASET]
+  bash scripts/run_standalone_train.sh [DATASET] [CONFIG_PATH]
 
   # 分布式训练示例
-  bash scripts/run_distribute_train.sh [RANK_TABLE_FILE] [DATASET]
+  bash scripts/run_distribute_train.sh [RANK_TABLE_FILE] [DATASET] [CONFIG_PATH]
 
   # 评估示例
-  python eval.py --data_url=/path/to/data/ --ckpt_path=/path/to/checkpoint/ > eval.log 2>&1 &
+python eval.py --data_path=/path/to/data/ --checkpoint_file_path=/path/to/checkpoint/ --config_path=/path/to/yaml > eval.log 2>&1 &
   OR
-  bash scripts/run_standalone_eval.sh [DATASET] [CHECKPOINT]
+  bash scripts/run_standalone_eval.sh [DATASET] [CHECKPOINT] [CONFIG_PATH]
   ```
 
 - Docker中运行
@@ -112,6 +164,59 @@ bash scripts/docker_start.sh unet:20.1.0 [DATA_DIR] [MODEL_DIR]
 
 然后在容器里的操作就和Ascend平台上是一样的。
 
+如果要在modelarts上进行模型的训练，可以参考modelarts的官方指导文档(https://support.huaweicloud.com/modelarts/)
+开始进行模型的训练和推理，具体操作如下：
+
+```python
+# 在modelarts上使用分布式训练的示例：
+# (1) 选址a或者b其中一种方式。
+#       a. 设置 "enable_modelarts=True" 。
+#          在yaml文件上设置网络所需的参数。
+#       b. 增加 "enable_modelarts=True" 参数在modearts的界面上。
+#          在modelarts的界面上设置网络所需的参数。
+# (2)设置网络配置文件的路径 "config_path=/The path of config in S3/"
+# (3) 在modelarts的界面上设置代码的路径 "/path/unet"。
+# (4) 在modelarts的界面上设置模型的启动文件 "train.py" 。
+# (5) 在modelarts的界面上设置模型的数据路径 "Dataset path" ,
+# 模型的输出路径"Output file path" 和模型的日志路径 "Job log path" 。
+# (6) 开始模型的训练。
+
+# 在modelarts上使用模型推理的示例
+# (1) 把训练好的模型地方到桶的对应位置。
+# (2) 选址a或者b其中一种方式。
+#       a.  设置 "enable_modelarts=True"
+#          设置 "checkpoint_file_path='/cache/checkpoint_path/model.ckpt" 在 yaml 文件.
+#          设置 "checkpoint_url=/The path of checkpoint in S3/" 在 yaml 文件.
+#       b. 增加 "enable_modelarts=True" 参数在modearts的界面上。
+#          增加 "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" 参数在modearts的界面上。
+#          增加 "checkpoint_url=/The path of checkpoint in S3/" 参数在modearts的界面上。
+# (3) 设置网络配置文件的路径 "config_path=/The path of config in S3/"
+# (4) 在modelarts的界面上设置代码的路径 "/path/unet"。
+# (5) 在modelarts的界面上设置模型的启动文件 "eval.py" 。
+# (6) 在modelarts的界面上设置模型的数据路径 "Dataset path" ,
+# 模型的输出路径"Output file path" 和模型的日志路径 "Job log path" 。
+# (7) 开始模型的推理。
+```
+
+- GPU处理器环境运行
+
+  ```python
+  # 训练示例
+  python train.py --data_path=/path/to/data/ --config_path=/path/to/config/ --output ./output > train.log  2>&1 &
+  OR
+  bash scripts/run_standalone_train_gpu.sh [DATASET] [CONFIG_PATH]
+
+  # 分布式训练示例
+  bash scripts/run_distribute_train_gpu.sh [RANKSIZE] [DATASET] [CONFIG_PATH]
+
+  # 评估示例
+  python eval.py --data_path=/path/to/data/ --checkpoint_file_path=/path/to/checkpoint/ --config_path=/path/to/config/ > eval.log  2>&1 &
+  OR
+  bash scripts/run_standalone_eval_gpu.sh [DATASET] [CHECKPOINT] [CONFIG_PATH]
+  ```
+
+# 脚本说明
+
 ## 脚本说明
 
 ### 脚本及样例代码
@@ -128,10 +233,14 @@ bash scripts/docker_start.sh unet:20.1.0 [DATA_DIR] [MODEL_DIR]
         │   ├──run_infer_310.sh             // Ascend 310 推理脚本
         │   ├──run_standalone_train.sh      // Ascend 上单卡训练脚本
         │   ├──run_standalone_eval.sh       // Ascend 上推理脚本
+        │   ├──run_standalone_train_gpu.sh  // GPU 上训练脚本
+        │   ├──run_standalone_eval_gpu.sh   // GPU 上评估脚本
+        │   ├──run_distribute_train_gpu.sh  // GPU 上分布式训练脚本
         ├── src
         │   ├──config.py                    // 参数配置
         │   ├──data_loader.py               // 数据处理
         │   ├──loss.py                      // 损失函数
+        │   ├─  eval_callback.py            // 训练时推理回调函数
         │   ├──utils.py                     // 通用组件（回调函数）
         │   ├──unet_medical                 // 医学图像处理Unet结构
                 ├──__init__.py
@@ -141,12 +250,24 @@ bash scripts/docker_start.sh unet:20.1.0 [DATA_DIR] [MODEL_DIR]
                 ├──__init__.py
                 ├──unet_model.py            // Unet++ 网络结构
                 ├──unet_parts.py            // Unet++ 子网
+                        ├── model_utils
+                │   ├── config.py          // 参数配置
+                │   ├── device_adapter.py  // 设备配置
+                │   ├── local_adapter.py   // 本地设备配置
+                │   ├── moxing_adapter.py  // modelarts设备配置
+        ├── unet_medical_config.yaml        // 配置文件
+        ├── unet_nested_cell_config.yaml    // 配置文件
+        ├── unet_nested_config.yaml         // 配置文件
+        ├── unet_simple_config.yaml         // 配置文件
+        ├── unet_simple_coco_config.yaml    // 配置文件
         ├── train.py                        // 训练脚本
         ├── eval.py                         // 推理脚本
         ├── export.py                       // 导出脚本
         ├── mindspore_hub_conf.py           // hub 配置脚本
         ├── postprocess.py                  // 310 推理后处理脚本
         ├── preprocess.py                   // 310 推理前处理脚本
+        ├── preprocess_dataset.py           // 适配MultiClass数据集脚本
+        ├── requirements.txt                // 需要的三方库.
 ```
 
 ### 脚本参数
@@ -159,6 +280,7 @@ bash scripts/docker_start.sh unet:20.1.0 [DATA_DIR] [MODEL_DIR]
   'name': 'Unet',                     # 模型名称
   'lr': 0.0001,                       # 学习率
   'epochs': 400,                      # 运行1p时的总训练轮次
+  'repeat': 400,                      # 每一遍epoch重复数据集的次数
   'distribute_epochs': 1600,          # 运行8p时的总训练轮次
   'batchsize': 16,                    # 训练批次大小
   'cross_valid_ind': 1,               # 交叉验证指标
@@ -168,6 +290,8 @@ bash scripts/docker_start.sh unet:20.1.0 [DATA_DIR] [MODEL_DIR]
   'weight_decay': 0.0005,             # 权重衰减值
   'loss_scale': 1024.0,               # 损失放大
   'FixedLossScaleManager': 1024.0,    # 固定损失放大
+  'is_save_on_master': 1,             # 在master或all rank上保存检查点
+  'rank': 0,                          # 分布式local rank（默认为0）
   'resume': False,                    # 是否使用预训练模型训练
   'resume_ckpt': './',                # 预训练模型路径
   ```
@@ -180,6 +304,7 @@ bash scripts/docker_start.sh unet:20.1.0 [DATA_DIR] [MODEL_DIR]
   'img_size': [96, 96],               # 输入图像大小
   'lr': 3e-4,                         # 学习率
   'epochs': 200,                      # 运行1p时的总训练轮次
+  'repeat': 10,                       # 每一遍epoch重复数据集的次数
   'distribute_epochs': 1600,          # 运行8p时的总训练轮次
   'batchsize': 16,                    # 训练批次大小
   'num_classes': 2,                   # 数据集类数
@@ -197,6 +322,8 @@ bash scripts/docker_start.sh unet:20.1.0 [DATA_DIR] [MODEL_DIR]
   'filter_weight': ['final1.weight', 'final2.weight', 'final3.weight', 'final4.weight']  # 迁移学习过滤参数名
   ```
 
+注意: 实际运行时的每epoch的step数为 floor(epochs / repeat)。这是因为unet的数据集一般都比较小，每一遍epoch重复数据集用来避免在加batch时丢掉过多的图片。
+
 ## 训练过程
 
 ### 用法
@@ -204,9 +331,9 @@ bash scripts/docker_start.sh unet:20.1.0 [DATA_DIR] [MODEL_DIR]
 - Ascend处理器环境运行
 
   ```shell
-  python train.py --data_url=/path/to/data/ > train.log 2>&1 &
+python train.py --data_path=/path/to/data/ --config_path=/path/to/yaml > train.log 2>&1 &
   OR
-  bash scripts/run_standalone_train.sh [DATASET]
+  bash scripts/run_standalone_train.sh [DATASET] [CONFIG_PATH]
   ```
 
   上述python命令在后台运行，可通过`train.log`文件查看结果。
@@ -229,8 +356,21 @@ bash scripts/docker_start.sh unet:20.1.0 [DATA_DIR] [MODEL_DIR]
   ```
 
   模型检查点储存在当前路径中。
+- GPU处理器环境运行
+
+  ```shell
+  python train.py --data_path=/path/to/data/ --config_path=/path/to/config/ --output ./output > train.log  2>&1 &
+  OR
+  bash scripts/run_standalone_train_gpu.sh [DATASET] [CONFIG_PATH]
+  ```
+
+  上述python命令在后台运行，可通过`train.log`文件查看结果。
+
+  训练结束后，您可以在默认脚本文件夹中找到检查点文件。
 
 ### 分布式训练
+
+- Ascend处理器环境运行
 
 ```shell
 bash scripts/run_distribute_train.sh [RANK_TABLE_FILE] [DATASET]
@@ -247,6 +387,18 @@ step: 299, loss is 0.20551169, fps is 58.4039329983891
 step: 300, loss is 0.18949677, fps is 57.63118508760329
 ```
 
+- GPU处理器环境运行
+
+```shell
+bash scripts/run_distribute_train_gpu.sh [RANKSIZE] [DATASET] [CONFIG_PATH]
+```
+
+上述shell脚本在后台运行分布式训练。可通过`train.log`文件查看结果。
+
+#### 训练时推理
+
+训练时推理需要在启动文件中添加`run_eval` 并设置为True。与此同时需要设置: `save_best_ckpt`, `eval_start_epoch`, `eval_interval`, `eval_metrics` 。
+
 ## 评估过程
 
 ### 评估
@@ -256,42 +408,58 @@ step: 300, loss is 0.18949677, fps is 57.63118508760329
   在运行以下命令之前，请检查用于评估的检查点路径。将检查点路径设置为绝对全路径，如"username/unet/ckpt_unet_medical_adam-48_600.ckpt"。
 
   ```shell
-  python eval.py --data_url=/path/to/data/ --ckpt_path=/path/to/checkpoint/ > eval.log 2>&1 &
+python eval.py --data_path=/path/to/data/ --checkpoint_file_path=/path/to/checkpoint/ --config_path=/path/to/yaml > eval.log 2>&1 &
   OR
-  bash scripts/run_standalone_eval.sh [DATASET] [CHECKPOINT]
+  bash scripts/run_standalone_eval.sh [DATASET] [CHECKPOINT] [CONFIG_PATH]
   ```
 
   上述python命令在后台运行。可通过"eval.log"文件查看结果。测试数据集的准确率如下：
 
   ```shell
   # grep "Cross valid dice coeff is:" eval.log
-  ============== Cross valid dice coeff is: {'dice_coeff': 0.9085704886070473}
+  ============== Cross valid dice coeff is: {'dice_coeff': 0.9111}
   ```
 
-## 模型描述
+- GPU处理器环境运行评估ISBI数据集
 
-### 性能
+  在运行以下命令之前，请检查用于评估的检查点路径。将检查点路径设置为绝对全路径，如"username/unet/ckpt_unet_medical_adam-2_400.ckpt"。
 
-#### 评估性能
+  ```shell
+  python eval.py --data_path=/path/to/data/ --checkpoint_file_path=/path/to/checkpoint/ --config_path=/path/to/config/ > eval.log  2>&1 &
+  OR
+  bash scripts/run_standalone_eval_gpu.sh [DATASET] [CHECKPOINT] [CONFIG_PATH]
+  ```
 
-| 参数                 | Ascend     |
-| -------------------------- | ------------------------------------------------------------ |
-| 模型版本 | U-Net |
-| 资源 | Ascend 910；CPU：2.60GHz，192核；内存：755 GB |
-| 上传日期 | 2020-9-15 |
-| MindSpore版本 | 1.0.0 |
-| 数据集             | ISBI                                                         |
-| 训练参数   | 1pc: epoch=400, total steps=600, batch_size = 16, lr=0.0001  |
-|                            | 8pc: epoch=1600, total steps=300, batch_size = 16, lr=0.0001 |
-| 优化器 | ADAM |
-| 损失函数              | Softmax交叉熵                                         |
-| 输出 | 概率 |
-| 损失 | 0.22070312                                                   |
-| 速度 | 1卡：267毫秒/步；8卡：280毫秒/步 |
-| 总时长 | 1卡：2.67分钟；8卡：1.40分钟 |
-| 参数(M)  | 93M                                                       |
-| 微调检查点 | 355.11M (.ckpt文件)                                         |
-| 脚本                    | [U-Net脚本](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/unet) |
+  上述python命令在后台运行。可通过"eval.log"文件查看结果。测试数据集的准确率如下：
+
+  ```shell
+  # grep "Cross valid dice coeff is:" eval.log
+  ============== Cross valid dice coeff is: {'dice_coeff': 0.9089390969777261}
+  ```
+
+# 模型描述
+
+## 性能
+
+### 评估性能
+
+| 参数                 | Ascend     | GPU |
+| -------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
+| 模型版本 | U-Net | U-Net |
+| 资源 | Ascend 910；CPU：2.60GHz，192核；内存：755 GB；系统 Euler2.8  | NV SMX2 V100，内存：32G |
+| 上传日期 | 2020-9-15 | 2020-12-29 |
+| MindSpore版本 | 1.2.0 | 1.1.0 |
+| 数据集             | ISBI                                                         | ISBI                                                     |
+| 训练参数   | 1pc: epoch=400, total steps=600, batch_size = 16, lr=0.0001  | 1pc: epoch=400, total steps=800,batch_size = 12, lr=0.0001 |
+| 优化器 | ADAM | ADAM |
+| 损失函数              | Softmax交叉熵                                         | Softmax交叉熵                               |
+| 输出 | 概率 | 概率 |
+| 损失 | 0.22070312                                                   | 0.21425568                                         |
+| 速度 | 1卡：267毫秒/步；8卡：280毫秒/步 | 1卡：423毫秒/步；8卡：128毫秒/步 |
+| 总时长 | 1卡：2.67分钟；8卡：1.40分钟 | 1卡：5.64分钟；8卡：3.41分钟 |
+| 参数(M)  | 93M                                                       | 93M                                                    |
+| 微调检查点 | 355.11M (.ckpt文件)                                         | 355.11M (.ckpt文件)                        |
+| 脚本                    | [U-Net脚本](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/unet) | [U-Net脚本](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/unet) |
 
 ### 用法
 
@@ -304,10 +472,10 @@ step: 300, loss is 0.18949677, fps is 57.63118508760329
 导出mindir模型
 
 ```shell
-python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+python export.py --checkpoint_file_path [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
 ```
 
-参数`ckpt_file` 是必需的，`EXPORT_FORMAT` 必须在 ["AIR", "MINDIR"]中进行选择。
+参数`checkpoint_file_path` 是必需的，`EXPORT_FORMAT` 必须在 ["AIR", "MINDIR"]中进行选择。
 
 在执行推理前，MINDIR文件必须在910上通过export.py文件导出。
 目前仅可处理batch_Size为1。
@@ -331,7 +499,7 @@ Cross valid dice coeff is: 0.9054352151297033
 
 ```python
     'resume': True,
-    'resume_ckpt': 'ckpt_0/ckpt_unet_medical_adam_1-1_600.ckpt',
+    'resume_ckpt': 'ckpt_unet_medical_adam_1-1_600.ckpt',
     'transfer_training': False,
     'filter_weight': ["final.weight"]
 ```
@@ -342,7 +510,7 @@ Cross valid dice coeff is: 0.9054352151297033
 
 ```python
     'resume': True,
-    'resume_ckpt': 'ckpt_0/ckpt_unet_medical_adam_1-1_600.ckpt',
+    'resume_ckpt': 'ckpt_unet_medical_adam_1-1_600.ckpt',
     'transfer_training': True,
     'filter_weight': ["final.weight"]
 ```

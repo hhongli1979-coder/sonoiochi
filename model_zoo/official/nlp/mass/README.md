@@ -26,6 +26,10 @@
     - [Pre-training](#pre-training)
     - [Fine-tuning](#fine-tuning)
     - [Inference](#inference)
+    - [Mindir Inference Process](#mindir-inference-process)
+        - [Export MindIR](#export-mindir)
+        - [Infer on Ascend310](#infer-on-ascend310)
+        - [result](#result)
 - [Performance](#performance)
     - [Results](#results)
         - [Fine-Tuning on Text Summarization](#fine-tuning-on-text-summarization)
@@ -349,7 +353,7 @@ GPU:
 sh run_gpu.sh [--options]
 ```
 
-The usage of `run_ascend.sh` is shown as bellow:
+The usage of `run_ascend.sh` is shown as below:
 
 ```text
 Usage: run_ascend.sh [-h, --help] [-t, --task <CHAR>] [-n, --device_num <N>]
@@ -371,7 +375,7 @@ options:
 
 Notes: Be sure to assign the hccl_json file while running a distributed-training.
 
-The usage of `run_gpu.sh` is shown as bellow:
+The usage of `run_gpu.sh` is shown as below:
 
 ```text
 Usage: run_gpu.sh [-h, --help] [-t, --task <CHAR>] [-n, --device_num <N>]
@@ -488,7 +492,7 @@ More detail about LR scheduler could be found in `src/utils/lr_scheduler.py`.
 ## Platform
 
 - Hardware（Ascend/GPU）
-    - Prepare hardware environment with Ascend or GPU processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+    - Prepare hardware environment with Ascend or GPU processor.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -587,6 +591,33 @@ You can also run the shell script `run_gpu.sh` on gpu as followed:
 sh run_gpu.sh -t i -n 1 -i 1 -c config/config.json -o {outputfile}
 ```
 
+## Mindir Inference Process
+
+### [Export MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+The ckpt_file parameter is required,
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+### Infer on Ascend310
+
+Before performing inference, the mindir file must be exported by `export.py` script. We only provide an example of inference using MINDIR model.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [CONFIG] [VOCAB] [OUTPUT] [NEED_PREPROCESS] [DEVICE_ID]
+```
+
+- `NEED_PREPROCESS` means weather need preprocess or not, it's value is 'y' or 'n'.
+- `DEVICE_ID` is optional, default value is 0.
+
+### result
+
+Inference result is saved in current path, you can find result in acc.log file.
+
 # Performance
 
 ## Results
@@ -613,7 +644,7 @@ The comparisons between MASS and other baseline methods in terms of PPL on Corne
 | Parameters                 | Masked Sequence to Sequence Pre-training for Language Generation          |
 |:---------------------------|:--------------------------------------------------------------------------|
 | Model Version              | v1                                                                        |
-| Resource                   | Ascend 910, cpu 2.60GHz, 192cores；memory, 755G                            |
+| Resource                   | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8                            |
 | uploaded Date              | 05/24/2020                                                                |
 | MindSpore Version          | 1.0.0                                                                     |
 | Dataset                    | News Crawl 2007-2017 English monolingual corpus, Gigaword corpus, Cornell Movie Dialog corpus |
@@ -632,7 +663,7 @@ The comparisons between MASS and other baseline methods in terms of PPL on Corne
 | Parameters                 | Masked Sequence to Sequence Pre-training for Language Generation |
 |:---------------------------|:-----------------------------------------------------------|
 | Model Version              | V1                                                         |
-| Resource                   | Huawei 910                                                 |
+| Resource                   | Ascend 910; OS Euler2.8                                                 |
 | uploaded Date              | 05/24/2020                                                 |
 | MindSpore Version          | 1.0.0                                                      |
 | Dataset                    | Gigaword corpus, Cornell Movie Dialog corpus               |

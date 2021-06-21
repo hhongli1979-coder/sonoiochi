@@ -23,7 +23,7 @@ namespace kernel {
 void SliceGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   CheckParam(kernel_node);
   output_shape_ = AnfAlgo::GetOutputInferShape(kernel_node, 0);
-  dtype_ = AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, 0);
+  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   std::vector<int64_t> begin_me = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, BEGIN);
   (void)std::transform(begin_me.begin(), begin_me.end(), std::back_inserter(begin_),
                        [](const int64_t &value) { return static_cast<int>(value); });
@@ -76,8 +76,7 @@ void SliceGradCPUKernel::ExpandAllMemberDims() {
   }
 }
 
-bool SliceGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                const std::vector<kernel::AddressPtr> & /*workspace*/,
+bool SliceGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                                 const std::vector<kernel::AddressPtr> &outputs) {
   bool ret{true};
   if (dtype_ == kNumberTypeInt32) {
@@ -86,8 +85,10 @@ bool SliceGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     ret = LaunchKernel<float>(inputs, outputs);
   } else if (dtype_ == kNumberTypeBool) {
     ret = LaunchKernel<bool>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeFloat64) {
+    ret = LaunchKernel<double>(inputs, outputs);
   } else {
-    MS_LOG(ERROR) << "Slice op only support input_x int32 and float32";
+    MS_LOG(ERROR) << "Slice op only support input_x bool,int32,float32 and float64";
     return false;
   }
   return ret;
@@ -101,15 +102,17 @@ bool SliceGradCPUKernel::LaunchKernel(const std::vector<kernel::AddressPtr> &inp
 
   auto ret = memset_s(output_addr, outputs[0]->size, 0, outputs[0]->size);
   if (ret != EOK) {
-    MS_LOG(ERROR) << "output buff memset fail. ret:" << ret;
+    MS_LOG(ERROR) << "Output buff memset fail. ret:" << ret;
     return false;
   }
   bool can_copy_memory[3] = {CanCopyMemoryOnAxis(0), CanCopyMemoryOnAxis(1), CanCopyMemoryOnAxis(2)};
   int stride_signs[4] = {SignOfStride(0), SignOfStride(1), SignOfStride(2), SignOfStride(3)};
-  size_t out_start_offset[3] = {begin_[0] * output_element_num_[0], begin_[1] * output_element_num_[1],
-                                begin_[2] * output_element_num_[2]};
-  size_t out_step_size[3] = {strides_[0] * output_element_num_[0], strides_[1] * output_element_num_[1],
-                             strides_[2] * output_element_num_[2]};
+  size_t out_start_offset[3] = {IntToSize(begin_[0]) * output_element_num_[0],
+                                IntToSize(begin_[1]) * output_element_num_[1],
+                                IntToSize(begin_[2]) * output_element_num_[2]};
+  size_t out_step_size[3] = {IntToSize(strides_[0]) * output_element_num_[0],
+                             IntToSize(strides_[1]) * output_element_num_[1],
+                             IntToSize(strides_[2]) * output_element_num_[2]};
   auto in_n_offset = 0;
   auto out_n_offset = out_start_offset[0];
   for (int i = begin_[0]; stride_signs[0] * i < stride_signs[0] * end_[0];
@@ -137,7 +140,7 @@ bool SliceGradCPUKernel::LaunchKernel(const std::vector<kernel::AddressPtr> &inp
           continue;
         }
         for (int m = begin_[3]; stride_signs[3] * m < stride_signs[3] * end_[3]; m += strides_[3]) {
-          output_addr[out_n_offset + out_c_offset + out_h_offset + m] = *input_addr++;
+          output_addr[out_n_offset + out_c_offset + out_h_offset + IntToSize(m)] = *input_addr++;
         }
       }
     }
@@ -180,7 +183,7 @@ void SliceGradCPUKernel::CopyDataToOutput(const std::vector<kernel::AddressPtr> 
   auto ret = memcpy_s(output_addr + out_offset, out_buff_size - out_offset * sizeof(T), input_addr + in_offset,
                       copy_num * sizeof(T));
   if (ret != EOK) {
-    MS_LOG(EXCEPTION) << "memcpy failed. ret:" << ret;
+    MS_LOG(EXCEPTION) << "Memcpy failed. ret:" << ret;
   }
 }
 
@@ -188,7 +191,7 @@ void SliceGradCPUKernel::FormatArgs(bool stride) {
   if (stride) {
     for (size_t i = 0; i < strides_.size(); ++i) {
       if (strides_[i] == 0) {
-        MS_LOG(EXCEPTION) << "slice stride cannot be zero";
+        MS_LOG(EXCEPTION) << "Slice stride cannot be zero";
       }
       if (end_[i] == 0 && begin_[i] < 0) {
         end_[i] = end_[i] + SizeToInt(output_shape_[i]);

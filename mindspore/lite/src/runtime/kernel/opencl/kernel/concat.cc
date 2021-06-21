@@ -30,7 +30,6 @@ using mindspore::lite::opencl::ImageSize;
 using mindspore::schema::PrimitiveType_Concat;
 
 namespace mindspore::kernel {
-
 int ConcatOpenCLKernel::RunAxis0() {
   auto allocator_ = ocl_runtime_->GetAllocator();
   ImageSize img_size;
@@ -64,20 +63,21 @@ void ConcatGetWorkGroup(const std::vector<size_t> &global, std::vector<size_t> *
 }
 
 int ConcatOpenCLKernel::CheckSpecs() {
-  if ((in_tensors_.size() < 2 || in_tensors_.size() > 6) || out_tensors_.size() != 1) {
+  if ((in_tensors_.size() < INPUT_TENSOR_SIZE_2 || in_tensors_.size() > INPUT_TENSOR_SIZE_6) ||
+      out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
     MS_LOG(ERROR) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
     return RET_ERROR;
   }
   auto param = reinterpret_cast<ConcatParameter *>(this->op_parameter_);
   auto out_tensors_shape_size = out_tensors_[0]->shape().size();
   MS_LOG(DEBUG) << " concat at axis=:  " << param->axis_;
-  if (out_tensors_shape_size > 4) {
+  if (out_tensors_shape_size > DIMENSION_4D) {
     MS_LOG(ERROR) << " GPU Unsupported shape.size > 4 ";
     return RET_ERROR;
   }
   for (auto &in_tensor : in_tensors_) {
     auto in_tensors_shape_size = in_tensor->shape().size();
-    if (in_tensors_shape_size > 4) {
+    if (in_tensors_shape_size > DIMENSION_4D) {
       MS_LOG(ERROR) << " GPU Unsupported in_tensor shape.size > 4 ";
       return RET_ERROR;
     }
@@ -90,17 +90,17 @@ int ConcatOpenCLKernel::CheckSpecs() {
     MS_LOG(ERROR) << " only support axis >= 0 and axis <= 3 ";
     return RET_ERROR;
   }
-  if (out_tensors_shape_size < 4 && Type() == PrimitiveType_Concat && axis_ != 0) {
-    if (out_tensors_shape_size == 2) {
+  if (out_tensors_shape_size < 4 && type() == PrimitiveType_Concat && axis_ != 0) {
+    if (out_tensors_shape_size == DIMENSION_2D) {
       axis_ = axis_ + 2;
-    } else if (out_tensors_shape_size == 3) {
+    } else if (out_tensors_shape_size == DIMENSION_3D) {
       axis_ = axis_ + 1;
     } else {
       MS_LOG(ERROR) << " Unsupported axis =:  " << axis_ << "  shape().size()=:  " << out_tensors_shape_size;
       return RET_ERROR;
     }
   }
-  if (in_tensors_.size() < 2 || in_tensors_.size() > 6) {
+  if (in_tensors_.size() < INPUT_TENSOR_SIZE_2 || in_tensors_.size() > INPUT_TENSOR_SIZE_6) {
     MS_LOG(ERROR) << "unsupported input size :" << in_tensors_.size();
     return RET_ERROR;
   }
@@ -170,7 +170,24 @@ int ConcatOpenCLKernel::ConvertWeightToTensor() {
       bool src_is_fp16 = in_tensor->data_type() == kNumberTypeFloat16;
       PackNHWCToNHWC4(in_tensor->data_c(), weight.data(), src_is_fp16,
                       fp16_enable && in_tensor->data_type() != kNumberTypeInt32, in_shape);
-      size_t dtype = fp16_enable && in_tensor->data_type() != kNumberTypeInt32 ? CL_HALF_FLOAT : CL_FLOAT;
+      size_t dtype;
+      switch (in_tensor->data_type()) {
+        case kNumberTypeInt32: {
+          dtype = CL_SIGNED_INT32;
+          break;
+        }
+        case kNumberTypeFloat32: {
+          dtype = CL_FLOAT;
+          break;
+        }
+        case kNumberTypeFloat16: {
+          dtype = CL_HALF_FLOAT;
+          break;
+        }
+        default:
+          MS_LOG(ERROR) << "Unsupported data type is" << in_tensor->data_type();
+          return RET_ERROR;
+      }
       ImageSize img_size{in_shape.width, in_shape.height, dtype};
       auto weight_ptr_ = allocator->Malloc(img_size, weight.data());
       weight_ptrs_.push_back(weight_ptr_);
@@ -206,8 +223,16 @@ int ConcatOpenCLKernel::Prepare() {
   MS_LOG(DEBUG) << "kernel_name=: " << kernel_name;
   std::string source = concat_source;
   std::string program_name = "Concat";
-  ocl_runtime_->LoadSource(program_name, source);
-  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, {}, out_tensors_[0]->data_type());
+  if (!ocl_runtime_->LoadSource(program_name, source)) {
+    MS_LOG(ERROR) << "Load source failed.";
+    return RET_ERROR;
+  }
+  auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
+  auto ret = ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Build kernel failed.";
+    return ret;
+  }
   MS_LOG(DEBUG) << kernel_name << " Init Done!";
   SetConstArgs();
   SetGlobalLocal();
@@ -235,4 +260,5 @@ int ConcatOpenCLKernel::Run() {
 
 REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Concat, OpenCLKernelCreator<ConcatOpenCLKernel>)
 REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Concat, OpenCLKernelCreator<ConcatOpenCLKernel>)
+REG_KERNEL(kGPU, kNumberTypeInt32, PrimitiveType_Concat, OpenCLKernelCreator<ConcatOpenCLKernel>)
 }  // namespace mindspore::kernel

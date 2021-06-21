@@ -114,6 +114,9 @@ class _MindSporeFunction:
         input_signature (Function): User defines signature to verify input.
         obj (Object): If function is a method, obj is the owner of function,
              else, obj is none.
+
+    Returns:
+        The result of pipeline running in graph mode.
     """
 
     def __init__(self, fn, input_signature=None, obj=None):
@@ -214,7 +217,10 @@ class _MindSporeFunction:
                 new_inputs.append(i)
             elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
                 new_inputs.append(i)
-        return self._executor(tuple(new_inputs), phase)
+        output = self._executor(tuple(new_inputs), phase)
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            _pynative_exec.set_graph_phase(phase)
+        return output
 
 
 def ms_function(fn=None, obj=None, input_signature=None):
@@ -237,8 +243,13 @@ def ms_function(fn=None, obj=None, input_signature=None):
         None, returns a decorator and when this decorator invokes with a single `fn` argument, the callable function is
         equal to the case when `fn` is not None.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
-        >>> from mindspore.ops import functional as F
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore import ms_function
         ...
         >>> x = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
         >>> y = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
@@ -272,10 +283,15 @@ def ms_function(fn=None, obj=None, input_signature=None):
     def wrap_mindspore(func):
         @wraps(func)
         def staging_specialize(*args):
+            input_args = args
             process_obj = obj
             if args and not isinstance(args[0], MsTensor) and hasattr(args[0], func.__name__):
+                input_args = args[1:]
                 process_obj = args[0]
-            return _MindSporeFunction(func, input_signature, process_obj)(*args)
+            out = _MindSporeFunction(func, input_signature, process_obj)(*args)
+            if context.get_context("mode") == context.PYNATIVE_MODE:
+                _pynative_exec.grad_ms_function(out, *input_args)
+            return out
 
         return staging_specialize
 
@@ -343,10 +359,19 @@ def _parameter_broadcast(obj, auto_parallel_mode):
 
 class _PynativeExecutor:
     """
-    An pynative executor used to compile/manage/run graph.
+    A pynative executor used to compile/manage/run single op.
+
+    The main functions include: construct op graph, compile op graph, auto grad and run op graph.
+
+    Args:
+        obj (Object): The python network that will be run in pynative mode.
+        args (Tuple(Tensor...)): The inputs of network in tuple form.
 
     Returns:
-        Graph, return the result of pipeline running.
+        gradients (Tuple(Tensor...)): The gradients of network parameters and inputs.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
     """
 
     def __init__(self):
@@ -376,6 +401,12 @@ class _PynativeExecutor:
     def sync(self):
         self._executor.sync()
 
+    def grad_ms_function(self, output, *args):
+        self._executor.grad_ms_function(output, *args)
+
+    def set_graph_phase(self, phase):
+        self._executor.set_graph_phase(phase)
+
     def set_grad_flag(self, flag):
         self._executor.set_grad_flag(flag)
 
@@ -391,7 +422,7 @@ class _PynativeExecutor:
 
     def __call__(self, obj, *args, **kwargs):
         args = args + tuple(kwargs.values())
-        return self._executor(obj, args, "")
+        return self._executor(obj, args)
 
 
 class _Executor:
@@ -399,6 +430,10 @@ class _Executor:
     An executor used to compile/manage/run graph.
 
     Including data_graph, train_graph, eval_graph and predict graph.
+
+    Args:
+        obj (Function/Cell): The function or cell instance need compile.
+        args (tuple): Function or cell input arguments.
 
     Returns:
         Graph, return the result of pipeline running.
@@ -512,7 +547,7 @@ class _Executor:
             if "export" not in phase:
                 init_phase = "init_subgraph" + "." + str(obj.create_time)
                 _exec_init_graph(obj, init_phase)
-        elif not enable_ge and "export" in phase:
+        elif "export" in phase:
             self._build_data_graph(obj, phase)
         elif BROADCAST_PHASE not in phase and _get_parameter_broadcast():
             _parameter_broadcast(obj, auto_parallel_mode)

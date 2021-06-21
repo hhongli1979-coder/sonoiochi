@@ -50,7 +50,7 @@ The classical first-order optimization algorithm, such as SGD, has a small amoun
 ## Environment Requirements
 
 - Hardware（Ascend）
-    - Prepare hardware environment with Ascend. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+    - Prepare hardware environment with Ascend.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -204,7 +204,7 @@ step:  3000 Accuracy:  [0.71377236]
 | Parameters                 | Ascend 910                                                   |
 | -------------------------- | -------------------------------------- |
 | Model Version              | BERT-LARGE                                              |
-| Resource                   | Ascend 910，CPU 2.60GHz 192cores，Memory 755G  |
+| Resource                   | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8 |
 | uploaded Date              | 08/20/2020 (month/day/year)                         |
 | MindSpore Version          | 0.6.0-alpha                                                       |
 | Dataset                    | MLPerf v0.7 dataset                                                   |

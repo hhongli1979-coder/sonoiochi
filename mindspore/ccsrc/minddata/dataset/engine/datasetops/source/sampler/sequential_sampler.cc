@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,26 +21,27 @@
 
 namespace mindspore {
 namespace dataset {
-SequentialSamplerRT::SequentialSamplerRT(int64_t num_samples, int64_t start_index, int64_t samples_per_buffer)
-    : SamplerRT(num_samples, samples_per_buffer), current_id_(start_index), start_index_(start_index), id_count_(0) {}
+SequentialSamplerRT::SequentialSamplerRT(int64_t start_index, int64_t num_samples, int64_t samples_per_tensor)
+    : SamplerRT(num_samples, samples_per_tensor), current_id_(start_index), start_index_(start_index), id_count_(0) {}
 
-Status SequentialSamplerRT::GetNextSample(std::unique_ptr<DataBuffer> *out_buffer) {
+Status SequentialSamplerRT::GetNextSample(TensorRow *out) {
   if (id_count_ > num_samples_) {
-    RETURN_STATUS_UNEXPECTED("SequentialSampler Internal Error");
+    RETURN_STATUS_UNEXPECTED(
+      "Sampler index must be less than or equal to num_samples(total rows in dataset), but got:" +
+      std::to_string(id_count_) + ", num_samples_: " + std::to_string(num_samples_));
   } else if (id_count_ == num_samples_) {
-    (*out_buffer) = std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOE);
+    (*out) = TensorRow(TensorRow::kFlagEOE);
   } else {
     if (HasChildSampler()) {
       RETURN_IF_NOT_OK(child_[0]->GetNextSample(&child_ids_));
     }
 
-    (*out_buffer) = std::make_unique<DataBuffer>(current_id_, DataBuffer::kDeBFlagNone);
     std::shared_ptr<Tensor> sampleIds;
 
-    // Compute how many ids are left to pack, and pack this amount into a new buffer.  Respect the setting for
-    // samples per buffer though.
+    // Compute how many ids are left to pack, and pack this amount into a new Tensor.  Respect the setting for
+    // samples per Tensor though.
     int64_t remaining_ids = num_samples_ - id_count_;
-    int64_t num_elements = std::min(remaining_ids, samples_per_buffer_);
+    int64_t num_elements = std::min(remaining_ids, samples_per_tensor_);
 
     RETURN_IF_NOT_OK(CreateSamplerTensor(&sampleIds, num_elements));
     auto idPtr = sampleIds->begin<int64_t>();
@@ -52,13 +53,12 @@ Status SequentialSamplerRT::GetNextSample(std::unique_ptr<DataBuffer> *out_buffe
 
       *idPtr = sampled_id;
       current_id_++;  // Move the current id to the next one in the sequence
-      idPtr++;
+      ++idPtr;
     }
 
     id_count_ += num_elements;  // Count the packed ids towards our overall sample count
 
-    TensorRow row(1, sampleIds);
-    (*out_buffer)->set_tensor_table(std::make_unique<TensorQTable>(1, row));
+    (*out) = {sampleIds};
   }
   return Status::OK();
 }
@@ -70,7 +70,7 @@ Status SequentialSamplerRT::InitSampler() {
   CHECK_FAIL_RETURN_UNEXPECTED(start_index_ >= 0,
                                "Invalid parameter, start_index must be greater than or equal to 0, but got " +
                                  std::to_string(start_index_) + ".\n");
-  CHECK_FAIL_RETURN_UNEXPECTED(start_index_ < num_rows_,
+  CHECK_FAIL_RETURN_UNEXPECTED(start_index_ < num_rows_ || (num_rows_ == 0 && start_index_ == 0),
                                "Invalid parameter, start_index must be less than num_rows, but got start_index: " +
                                  std::to_string(start_index_) + ", num_rows: " + std::to_string(num_rows_) + ".\n");
   CHECK_FAIL_RETURN_UNEXPECTED(num_samples_ >= 0,
@@ -82,17 +82,17 @@ Status SequentialSamplerRT::InitSampler() {
   if (num_samples_ == 0 || num_samples_ > available_row_count) {
     num_samples_ = available_row_count;
   }
-  CHECK_FAIL_RETURN_UNEXPECTED(
-    num_samples_ > 0 && samples_per_buffer_ > 0,
-    "Invalid parameter, samples_per_buffer must be greater than 0, but got " + std::to_string(samples_per_buffer_));
-  samples_per_buffer_ = samples_per_buffer_ > num_samples_ ? num_samples_ : samples_per_buffer_;
+  CHECK_FAIL_RETURN_UNEXPECTED((num_samples_ > 0 && samples_per_tensor_ > 0) || num_samples_ == 0,
+                               "Invalid parameter, samples_per_tensor(num_samplers) must be greater than 0, but got " +
+                                 std::to_string(samples_per_tensor_));
+  samples_per_tensor_ = samples_per_tensor_ > num_samples_ ? num_samples_ : samples_per_tensor_;
 
   is_initialized = true;
   return Status::OK();
 }
 
 Status SequentialSamplerRT::ResetSampler() {
-  CHECK_FAIL_RETURN_UNEXPECTED(id_count_ == num_samples_, "ERROR Reset() called early/late");
+  CHECK_FAIL_RETURN_UNEXPECTED(id_count_ == num_samples_, "[Internal ERROR] Reset() Sampler called early or late.");
   current_id_ = start_index_;
   id_count_ = 0;
 
@@ -135,18 +135,9 @@ void SequentialSamplerRT::SamplerPrint(std::ostream &out, bool show_all) const {
 
 Status SequentialSamplerRT::to_json(nlohmann::json *out_json) {
   nlohmann::json args;
+  RETURN_IF_NOT_OK(SamplerRT::to_json(&args));
   args["sampler_name"] = "SequentialSampler";
   args["start_index"] = start_index_;
-  args["num_samples"] = num_samples_;
-  if (this->HasChildSampler()) {
-    std::vector<nlohmann::json> children_args;
-    for (auto child : child_) {
-      nlohmann::json child_arg;
-      RETURN_IF_NOT_OK(child->to_json(&child_arg));
-      children_args.push_back(child_arg);
-    }
-    args["child_sampler"] = children_args;
-  }
   *out_json = args;
   return Status::OK();
 }

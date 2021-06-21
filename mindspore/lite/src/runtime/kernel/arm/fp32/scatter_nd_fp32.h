@@ -18,16 +18,16 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_SCATTER_ND_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
-#include "mindspore/lite/nnacl/fp32/scatter_nd_fp32.h"
+#include "src/inner_kernel.h"
+#include "nnacl/fp32/scatter_nd_fp32.h"
 
 namespace mindspore::kernel {
 
-class ScatterNDCPUKernel : public LiteKernel {
+class ScatterNDCPUKernel : public InnerKernel {
  public:
   explicit ScatterNDCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                               const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx) {}
+      : InnerKernel(parameter, inputs, outputs, ctx) {}
   ~ScatterNDCPUKernel() override = default;
 
   int Init() override;
@@ -36,12 +36,12 @@ class ScatterNDCPUKernel : public LiteKernel {
   int ScatterND(int task_id);
 
  private:
-  int thread_n_num_;
-  int thread_n_stride_;
-  int num_unit_;
-  int unit_size_;
-  float *output_ptr_;
-  float *update_ptr_;
+  int thread_n_num_ = 1;
+  int thread_n_stride_ = 1;
+  int num_unit_ = 1;
+  int unit_size_ = 1;
+  float *output_ptr_ = nullptr;
+  float *update_ptr_ = nullptr;
   std::vector<int> out_strides_;
   std::vector<int> output_unit_offsets_;
 };

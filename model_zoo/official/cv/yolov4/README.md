@@ -2,6 +2,7 @@
 
 - [YOLOv4 Description](#YOLOv4-description)
 - [Model Architecture](#model-architecture)
+- [Pretrain Model](#pretrain-model)
 - [Dataset](#dataset)
 - [Environment Requirements](#environment-requirements)
 - [Quick Start](#quick-start)
@@ -33,10 +34,20 @@ Bochkovskiy A, Wang C Y, Liao H Y M. YOLOv4: Optimal Speed and Accuracy of Objec
 
 YOLOv4 choose CSPDarknet53 backbone, SPP additional module, PANet path-aggregation neck, and YOLOv4 (anchor based) head as the architecture of YOLOv4.
 
+# [Pretrain Model](#contents)
+
+YOLOv4 needs a CSPDarknet53 backbone to extract image features for detection. You could get CSPDarknet53 train script from our modelzoo and modify the backbone structure according to CSPDarknet53 in ```./src.cspdarknet53```, Final train it on imagenet2012 to get CSPDarknet53 pretrain model.
+Steps:
+
+1. Get resnet50 train script from our modelzoo.
+2. Modify the network architecture according to CSPDarknet53 in ```./src.cspdarknet53```
+3. Train CSPDarknet53 on imagenet2012.
+
 # [Dataset](#contents)
 
-Dataset support: [MS COCO] or datasetd with the same format as MS COCO
-Annotation support: [MS COCO] or annotation as the same format as MS COCO
+Dataset used: [COCO2017](https://cocodataset.org/#download)
+Dataset support: [COCO2017] or datasetd with the same format as MS COCO
+Annotation support: [COCO2017] or annotation as the same format as MS COCO
 
 - The directory structure is as follows, the name of directory and file is user define:
 
@@ -62,7 +73,7 @@ other datasets need to use the same format as MS COCO.
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend）
-    - Prepare hardware environment with Ascend processor. If you want to try Ascend, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+    - Prepare hardware environment with Ascend processor.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -71,61 +82,159 @@ other datasets need to use the same format as MS COCO.
 
 # [Quick Start](#contents)
 
-After installing MindSpore via the official website, you can start training and evaluation as follows:
+- After installing MindSpore via the official website, you can start training and evaluation as follows:
+- Prepare the CSPDarknet53.ckpt and hccl_8p.json files, before run network.
+    - Please refer to [Pretrain Model]
 
-```text
-# The cspdarknet53_backbone.ckpt in the follow script is got from cspdarknet53 training like paper.
-# The parameter of training_shape define image shape for network, default is
-                   [416, 416],
-                   [448, 448],
-                   [480, 480],
-                   [512, 512],
-                   [544, 544],
-                   [576, 576],
-                   [608, 608],
-                   [640, 640],
-                   [672, 672],
-                   [704, 704],
-                   [736, 736].
-# It means use 11 kinds of shape as input shape, or it can be set some kind of shape.
-```
+    - Genatating hccl_8p.json, Run the script of model_zoo/utils/hccl_tools/hccl_tools.py.
+      The following parameter "[0-8)" indicates that the hccl_8p.json file of cards 0 to 7 is generated.
 
-```bash
-#run training example(1p) by python command
-python train.py \
-    --data_dir=./dataset/xxx \
-    --pretrained_backbone=cspdarknet53_backbone.ckpt \
-    --is_distributed=0 \
-    --lr=0.1 \
-    --t_max=320 \
-    --max_epoch=320 \
-    --warmup_epochs=4 \
-    --training_shape=416 \
-    --lr_scheduler=cosine_annealing > log.txt 2>&1 &
-```
+      ```
+      python hccl_tools.py --device_num "[0,8)"
+      ```
 
-```bash
-# standalone training example(1p) by shell script
-sh run_standalone_train.sh dataset/xxx cspdarknet53_backbone.ckpt
-```
+- Run on local
 
-```bash
-# For Ascend device, distributed training example(8p) by shell script
-sh run_distribute_train.sh dataset/xxx cspdarknet53_backbone.ckpt rank_table_8p.json
-```
+  ```text
+  # The parameter of training_shape define image shape for network, default is
+                     [416, 416],
+                     [448, 448],
+                     [480, 480],
+                     [512, 512],
+                     [544, 544],
+                     [576, 576],
+                     [608, 608],
+                     [640, 640],
+                     [672, 672],
+                     [704, 704],
+                     [736, 736].
+  # It means use 11 kinds of shape as input shape, or it can be set some kind of shape.
 
-```bash
-# run evaluation by python command
-python eval.py \
-    --data_dir=./dataset/xxx \
-    --pretrained=yolov4.ckpt \
-    --testing_shape=416 > log.txt 2>&1 &
-```
+  #run training example(1p) by python command (Training with a single scale)
+  python train.py \
+      --data_dir=./dataset/xxx \
+      --pretrained_backbone=cspdarknet53_backbone.ckpt \
+      --is_distributed=0 \
+      --lr=0.1 \
+      --t_max=320 \
+      --max_epoch=320 \
+      --warmup_epochs=4 \
+      --training_shape=416 \
+      --lr_scheduler=cosine_annealing > log.txt 2>&1 &
 
-```bash
-# run evaluation by shell script
-sh run_eval.sh dataset/xxx checkpoint/xxx.ckpt
-```
+  # standalone training example(1p) by shell script (Training with a single scale)
+  sh run_standalone_train.sh dataset/xxx cspdarknet53_backbone.ckpt
+
+  # For Ascend device, distributed training example(8p) by shell script (Training with multi scale)
+  sh run_distribute_train.sh dataset/xxx cspdarknet53_backbone.ckpt rank_table_8p.json
+
+  # run evaluation by python command
+  python eval.py \
+      --data_dir=./dataset/xxx \
+      --pretrained=yolov4.ckpt \
+      --testing_shape=608 > log.txt 2>&1 &
+
+  # run evaluation by shell script
+  sh run_eval.sh dataset/xxx checkpoint/xxx.ckpt
+  ```
+
+- Train on [ModelArts](https://support.huaweicloud.com/modelarts/)
+
+  ```python
+  # Train 8p with Ascend
+  # (1) Perform a or b.
+  #       a. Set "enable_modelarts=True" on base_config.yaml file.
+  #          Set "data_dir='/cache/data/coco/'" on base_config.yaml file.
+  #          Set "checkpoint_url='s3://dir_to_your_pretrain/'" on base_config.yaml file.
+  #          Set "pretrained_backbone='/cache/checkpoint_path/cspdarknet53_backbone.ckpt'" on base_config.yaml file.
+  #          Set other parameters on base_config.yaml file you need.
+  #       b. Add "enable_modelarts=True" on the website UI interface.
+  #          Add "data_dir=/cache/data/coco/" on the website UI interface.
+  #          Add "checkpoint_url=s3://dir_to_your_pretrain/" on the website UI interface.
+  #          Add "pretrained_backbone=/cache/checkpoint_path/cspdarknet53_backbone.ckpt" on the website UI interface.
+  #          Add other parameters on the website UI interface.
+  # (3) Upload or copy your pretrained model to S3 bucket.
+  # (4) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
+  # (5) Set the code directory to "/path/yolov4" on the website UI interface.
+  # (6) Set the startup file to "train.py" on the website UI interface.
+  # (7) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+  # (8) Create your job.
+  #
+  # Train 1p with Ascend
+  # (1) Perform a or b.
+  #       a. Set "enable_modelarts=True" on base_config.yaml file.
+  #          Set "data_dir='/cache/data/coco/'" on base_config.yaml file.
+  #          Set "checkpoint_url='s3://dir_to_your_pretrain/'" on base_config.yaml file.
+  #          Set "pretrained_backbone='/cache/checkpoint_path/cspdarknet53_backbone.ckpt'" on base_config.yaml file.
+  #          Set "is_distributed=0" on base_config.yaml file.
+  #          Set "warmup_epochs=4" on base_config.yaml file.
+  #          Set "training_shape=416" on base_config.yaml file.
+  #          Set other parameters on base_config.yaml file you need.
+  #       b. Add "enable_modelarts=True" on the website UI interface.
+  #          Add "data_dir=/cache/data/coco/" on the website UI interface.
+  #          Add "checkpoint_url=s3://dir_to_your_pretrain/" on the website UI interface.
+  #          Add "pretrained_backbone=/cache/checkpoint_path/cspdarknet53_backbone.ckpt" on the website UI interface.
+  #          Add "is_distributed=0" on the website UI interface.
+  #          Add "warmup_epochs=4" on the website UI interface.
+  #          Add "training_shape=416" on the website UI interface.
+  #          Add other parameters on the website UI interface.
+  # (3) Upload or copy your pretrained model to S3 bucket.
+  # (4) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
+  # (5) Set the code directory to "/path/yolov4" on the website UI interface.
+  # (6) Set the startup file to "train.py" on the website UI interface.
+  # (7) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+  # (8) Create your job.
+  #
+  # Eval 1p with Ascend
+  # (1) Perform a or b.
+  #       a. Set "enable_modelarts=True" on base_config.yaml file.
+  #          Set "data_dir='/cache/data/coco/'" on base_config.yaml file.
+  #          Set "checkpoint_url='s3://dir_to_your_trained_ckpt/'" on base_config.yaml file.
+  #          Set "pretrained='/cache/checkpoint_path/model.ckpt'" on base_config.yaml file.
+  #          Set "is_distributed=0" on base_config.yaml file.
+  #          Set "per_batch_size=1" on base_config.yaml file.
+  #          Set other parameters on base_config.yaml file you need.
+  #       b. Add "enable_modelarts=True" on the website UI interface.
+  #          Add "data_dir=/cache/data/coco/" on the website UI interface.
+  #          Add "checkpoint_url=s3://dir_to_your_trained_ckpt/" on the website UI interface.
+  #          Add "pretrained=/cache/checkpoint_path/model.ckpt" on the website UI interface.
+  #          Add "is_distributed=0" on the website UI interface.
+  #          Add "per_batch_size=1" on the website UI interface.
+  #          Add other parameters on the website UI interface.
+  # (3) Upload or copy your trained model to S3 bucket.
+  # (4) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
+  # (5) Set the code directory to "/path/yolov4" on the website UI interface.
+  # (6) Set the startup file to "eval.py" on the website UI interface.
+  # (7) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+  # (8) Create your job.
+  #
+  # Test 1p with Ascend
+  # (1) Perform a or b.
+  #       a. Set "enable_modelarts=True" on base_config.yaml file.
+  #          Set "data_dir='/cache/data/coco/'" on base_config.yaml file.
+  #          Set "checkpoint_url='s3://dir_to_your_trained_ckpt/'" on base_config.yaml file.
+  #          Set "pretrained='/cache/checkpoint_path/model.ckpt'" on base_config.yaml file.
+  #          Set "is_distributed=0" on base_config.yaml file.
+  #          Set "per_batch_size=1" on base_config.yaml file.
+  #          Set "test_nms_thresh=0.45" on base_config.yaml file.
+  #          Set "test_ignore_threshold=0.001" on base_config.yaml file.
+  #          Set other parameters on base_config.yaml file you need.
+  #       b. Add "enable_modelarts=True" on the website UI interface.
+  #          Add "data_dir=/cache/data/coco/" on the website UI interface.
+  #          Add "checkpoint_url=s3://dir_to_your_trained_ckpt/" on the website UI interface.
+  #          Add "pretrained=/cache/checkpoint_path/model.ckpt" on the website UI interface.
+  #          Add "is_distributed=0" on the website UI interface.
+  #          Add "per_batch_size=1" on the website UI interface.
+  #          Add "test_nms_thresh=0.45" on the website UI interface.
+  #          Add "test_ignore_threshold=0.001" on the website UI interface.
+  #          Add other parameters on the website UI interface.
+  # (3) Upload or copy your trained model to S3 bucket.
+  # (4) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
+  # (5) Set the code directory to "/path/yolov4" on the website UI interface.
+  # (6) Set the startup file to "test.py" on the website UI interface.
+  # (7) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+  # (8) Create your job.
+  ```
 
 # [Script Description](#contents)
 
@@ -281,27 +390,6 @@ sh run_distribute_train.sh dataset/coco2017 cspdarknet53_backbone.ckpt rank_tabl
 The above shell script will run distribute training in the background. You can view the results through the file train_parallel[X]/log.txt. The loss value will be achieved as follows:
 
 ```text
-# distribute training result(8p, shape=416)
-...
-2020-10-16 14:58:25,142:INFO:epoch[0], iter[1000], loss:242.509259, 388.73 imgs/sec, lr:0.00032783843926154077
-2020-10-16 14:58:41,320:INFO:epoch[0], iter[1100], loss:228.137516, 395.61 imgs/sec, lr:0.0003605895326472819
-2020-10-16 14:58:57,607:INFO:epoch[0], iter[1200], loss:219.689884, 392.94 imgs/sec, lr:0.00039334059692919254
-2020-10-16 14:59:13,787:INFO:epoch[0], iter[1300], loss:216.173309, 395.56 imgs/sec, lr:0.00042609169031493366
-2020-10-16 14:59:29,969:INFO:epoch[0], iter[1400], loss:234.500610, 395.54 imgs/sec, lr:0.00045884278370067477
-2020-10-16 14:59:46,132:INFO:epoch[0], iter[1500], loss:209.420913, 396.00 imgs/sec, lr:0.0004915939061902463
-2020-10-16 15:00:02,416:INFO:epoch[0], iter[1600], loss:210.953930, 393.04 imgs/sec, lr:0.000524344970472157
-2020-10-16 15:00:18,651:INFO:epoch[0], iter[1700], loss:197.171296, 394.20 imgs/sec, lr:0.0005570960929617286
-2020-10-16 15:00:34,056:INFO:epoch[0], iter[1800], loss:203.928903, 415.47 imgs/sec, lr:0.0005898471572436392
-2020-10-16 15:00:53,680:INFO:epoch[1], iter[1900], loss:191.693561, 326.14 imgs/sec, lr:0.0006225982797332108
-2020-10-16 15:01:10,442:INFO:epoch[1], iter[2000], loss:196.632004, 381.82 imgs/sec, lr:0.0006553493440151215
-2020-10-16 15:01:27,180:INFO:epoch[1], iter[2100], loss:193.813570, 382.43 imgs/sec, lr:0.0006881004082970321
-2020-10-16 15:01:43,736:INFO:epoch[1], iter[2200], loss:176.996778, 386.59 imgs/sec, lr:0.0007208515307866037
-2020-10-16 15:02:00,294:INFO:epoch[1], iter[2300], loss:185.858901, 386.55 imgs/sec, lr:0.0007536025950685143
-...
-
-```
-
-```text
 # distribute training result(8p, dynamic shape)
 ...
 2020-10-16 20:40:17,148:INFO:epoch[0], iter[800], loss:283.765033, 248.93 imgs/sec, lr:0.00026233625249005854
@@ -400,11 +488,12 @@ overall performance
 If you want to infer the network on Ascend 310, you should convert the model to MINDIR:
 
 ```python
-python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT] --keep_detect [Bool]
 ```
 
 The ckpt_file parameter is required,
 `EXPORT_FORMAT` should be in ["AIR", "ONNX", "MINDIR"]
+`keep_detect` keep the detect module or not, default: True
 
 ## [Inference Process](#contents)
 
@@ -450,7 +539,7 @@ YOLOv4 on 118K images(The annotation and data format must be the same as coco201
 
 | Parameters                 | YOLOv4                                                      |
 | -------------------------- | ----------------------------------------------------------- |
-| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory, 755G             |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory, 755G; System, Euleros 2.8;|
 | uploaded Date              | 10/16/2020 (month/day/year)                                 |
 | MindSpore Version          | 1.0.0-alpha                                                 |
 | Dataset                    | 118K images                                                 |

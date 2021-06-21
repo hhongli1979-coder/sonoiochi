@@ -22,9 +22,24 @@
 #include <chrono>
 #include "minddata/dataset/engine/cache/cache_common.h"
 #include "minddata/dataset/engine/cache/cache_ipc.h"
+#include "minddata/dataset/include/dataset/constants.h"
 #include "mindspore/core/utils/log_adapter.h"
 namespace ms = mindspore;
 namespace ds = mindspore::dataset;
+
+namespace {
+const int32_t kTotalArgs = 8;
+enum ArgIndex : uint8_t {
+  kProcessName = 0,
+  kRootDir = 1,
+  kNumWorkers = 2,
+  kPort = 3,
+  kSharedMemorySize = 4,
+  kLogLevel = 5,
+  kDemonize = 6,
+  kMemoryCapRatio = 7
+};
+}  // namespace
 
 /// Start the server
 /// \param argv
@@ -32,19 +47,19 @@ namespace ds = mindspore::dataset;
 ms::Status StartServer(int argc, char **argv) {
   ms::Status rc;
   ds::CacheServer::Builder builder;
-  if (argc != 8) {
+  if (argc != kTotalArgs) {
     return ms::Status(ms::StatusCode::kMDSyntaxError);
   }
 
-  int32_t port = strtol(argv[3], nullptr, 10);
-  builder.SetRootDirectory(argv[1])
-    .SetNumWorkers(strtol(argv[2], nullptr, 10))
+  int32_t port = static_cast<int32_t>(strtol(argv[ArgIndex::kPort], nullptr, ds::kDecimal));
+  builder.SetRootDirectory(argv[ArgIndex::kRootDir])
+    .SetNumWorkers(static_cast<int32_t>(strtol(argv[ArgIndex::kNumWorkers], nullptr, ds::kDecimal)))
     .SetPort(port)
-    .SetSharedMemorySizeInGB(strtol(argv[4], nullptr, 10))
-    .SetLogLevel(strtol(argv[5], nullptr, 10))
-    .SetMemoryCapRatio(strtof(argv[7], nullptr));
+    .SetSharedMemorySizeInGB(static_cast<int32_t>(strtol(argv[ArgIndex::kSharedMemorySize], nullptr, ds::kDecimal)))
+    .SetLogLevel(static_cast<int8_t>((strtol(argv[ArgIndex::kLogLevel], nullptr, ds::kDecimal))))
+    .SetMemoryCapRatio(strtof(argv[ArgIndex::kMemoryCapRatio], nullptr));
 
-  auto daemonize_string = argv[6];
+  auto daemonize_string = argv[ArgIndex::kDemonize];
   bool daemonize = strcmp(daemonize_string, "true") == 0 || strcmp(daemonize_string, "TRUE") == 0 ||
                    strcmp(daemonize_string, "t") == 0 || strcmp(daemonize_string, "T") == 0;
 
@@ -59,6 +74,7 @@ ms::Status StartServer(int argc, char **argv) {
   ds::SharedMessage msg;
   if (daemonize) {
 #ifdef USE_GLOG
+#define google mindspore_private
     FLAGS_logtostderr = false;
     FLAGS_log_dir = ds::DefaultLogDir();
     // Create cache server default log dir
@@ -67,8 +83,10 @@ ms::Status StartServer(int argc, char **argv) {
     if (rc.IsError()) {
       return rc;
     }
-    ms::g_ms_submodule_log_levels[SUBMODULE_ID] = strtol(argv[5], nullptr, 10);
-    google::InitGoogleLogging(argv[0]);
+    ms::g_ms_submodule_log_levels[SUBMODULE_ID] =
+      static_cast<int>(strtol(argv[ArgIndex::kLogLevel], nullptr, ds::kDecimal));
+    google::InitGoogleLogging(argv[ArgIndex::kProcessName]);
+#undef google
 #endif
     rc = msg.Create();
     if (rc.IsError()) {
@@ -92,9 +110,8 @@ ms::Status StartServer(int argc, char **argv) {
       }
       if (child_rc.IsError()) {
         return child_rc;
-      } else {
-        warning_string = child_rc.ToString();
       }
+      warning_string = child_rc.ToString();
       std::cout << "Cache server startup completed successfully!\n";
       std::cout << "The cache server daemon has been created as process id " << pid << " and listening on port " << port
                 << ".\n";
@@ -114,9 +131,9 @@ ms::Status StartServer(int argc, char **argv) {
         std::string errMsg = "Failed to setsid(). Errno = " + std::to_string(errno);
         return ms::Status(ms::StatusCode::kMDUnexpectedError, __LINE__, __FILE__, errMsg);
       }
-      close(0);
-      close(1);
-      close(2);
+      (void)close(STDIN_FILENO);
+      (void)close(STDOUT_FILENO);
+      (void)close(STDERR_FILENO);
     }
   }
 
@@ -129,7 +146,7 @@ ms::Status StartServer(int argc, char **argv) {
     if (daemonize && !rc.ToString().empty()) {
       // If we have adjusted the number of workers provided by users, use the message queue to send the warning
       // message if this is the child daemon.
-      msg.SendStatus(rc);
+      (void)msg.SendStatus(rc);
     }
     // If all goes well, kick off the threads. Loop forever and never return unless error.
     ds::CacheServer &cs = ds::CacheServer::GetInstance();
@@ -143,8 +160,15 @@ ms::Status StartServer(int argc, char **argv) {
 }
 
 int main(int argc, char **argv) {
+  // Create the common path for all users
+  ds::Path common_dir = ds::Path(ds::kDefaultCommonPath);
+  ms::Status rc = common_dir.CreateCommonDirectories();
+  if (rc.IsError()) {
+    std::cerr << rc.ToString() << std::endl;
+    return 1;
+  }
   // This executable is not to be called directly, and should be invoked by cache_admin executable.
-  ms::Status rc = StartServer(argc, argv);
+  rc = StartServer(argc, argv);
   // Check result
   if (rc.IsError()) {
     auto errCode = rc.StatusCode();

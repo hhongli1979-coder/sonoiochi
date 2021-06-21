@@ -14,6 +14,10 @@
     - [脚本参数](#脚本参数)
     - [训练过程](#训练过程)
     - [评估过程](#评估过程)
+    - [推理过程](#推理过程)
+        - [导出MindIR](#导出mindir)
+        - [在Ascend310执行推理](#在ascend310执行推理)
+        - [结果](#结果)
 - [模型描述](#模型描述)
     - [性能](#性能)
         - [评估性能](#评估性能)
@@ -63,7 +67,7 @@ ResNet的总体网络架构如下：
 使用的数据集：[ImageNet2012](http://www.image-net.org/)
 
 - 数据集大小：共1000个类、224*224彩色图像
-    - 训练集：共1,281,167张图像  
+    - 训练集：共1,281,167张图像
     - 测试集：共50,000张图像
 - 数据格式：JPEG
     - 注：数据在dataset.py中处理。
@@ -85,7 +89,7 @@ ResNet的总体网络架构如下：
 # 环境要求
 
 - 硬件(Ascend/GPU)
-    - 准备Ascend或GPU处理器搭建硬件环境。如需试用昇腾处理器，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei.com，审核通过即可获得资源。
+    - 准备Ascend或GPU处理器搭建硬件环境。
 - 框架
     - [MindSpore](https://www.mindspore.cn/install/en)
 - 如需查看详情，请参见如下资源：
@@ -100,14 +104,14 @@ ResNet的总体网络架构如下：
 
 ```text
 # 分布式训练
-用法：bash run_distribute_train.sh [resnet18|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_CKPT_PATH]（可选）
+用法：bash run_distribute_train.sh [resnet18|resnet34|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_CKPT_PATH]（可选）
 
 # 单机训练
-用法：bash run_standalone_train.sh [resnet18|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [DATASET_PATH]
+用法：bash run_standalone_train.sh [resnet18|resnet34|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [DATASET_PATH]
 [PRETRAINED_CKPT_PATH]（可选）
 
 # 运行评估示例
-用法：bash run_eval.sh [resnet18|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [DATASET_PATH] [CHECKPOINT_PATH]
+用法：bash run_eval.sh [resnet18|resnet34|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [DATASET_PATH] [CHECKPOINT_PATH]
 ```
 
 - GPU处理器环境运行
@@ -139,11 +143,13 @@ bash run_eval_gpu.sh [resnet50|resnet101] [cifar10|imagenet2012] [DATASET_PATH] 
     ├── run_distribute_train_gpu.sh        # 启动GPU分布式训练（8卡）
     ├── run_parameter_server_train_gpu.sh  # 启动GPU参数服务器训练（8卡）
     ├── run_eval_gpu.sh                    # 启动GPU评估
-    └── run_standalone_train_gpu.sh        # 启动GPU单机训练（单卡）
+    ├── run_standalone_train_gpu.sh        # 启动GPU单机训练（单卡）
+    └── cache_util.sh                      # 使用单节点緩存的帮助函数
   ├── src
     ├── config.py                          # 参数配置
     ├── dataset.py                         # 数据预处理
-    ├── CrossEntropySmooth.py             # ImageNet2012数据集的损失定义
+    ├─  eval_callback.py                   # 训练时推理回调函数
+    ├── CrossEntropySmooth.py              # ImageNet2012数据集的损失定义
     ├── lr_generator.py                    # 生成每个步骤的学习率
     └── resnet.py                          # ResNet骨干网络，包括ResNet50、ResNet101和SE-ResNet50
   ├── eval.py                              # 评估网络
@@ -195,6 +201,29 @@ bash run_eval_gpu.sh [resnet50|resnet101] [cifar10|imagenet2012] [DATASET_PATH] 
 "label_smooth_factor":0.1,       # 标签平滑因子
 "lr_init":0,                     # 初始学习率
 "lr_max":0.8,                    # 最大学习率
+"lr_end":0.0,                    # 最小学习率
+```
+
+- 配置ResNet34和ImageNet2012数据集。
+
+```text
+"class_num":1001,                # 数据集类数
+"batch_size":256,                # 输入张量的批次大小
+"loss_scale":1024,               # 损失等级
+"momentum":0.9,                  # 动量优化器
+"weight_decay":1e-4,             # 权重衰减
+"epoch_size":90,                 # 此值仅适用于训练；应用于推理时固定为1
+"pretrain_epoch_size":0,         # 加载预训练检查点之前已经训练好的模型的周期大小；实际训练周期大小等于epoch_size减去pretrain_epoch_size
+"save_checkpoint":True,          # 是否保存检查点
+"save_checkpoint_epochs":5,      # 两个检查点之间的周期间隔；默认情况下，最后一个检查点将在最后一个周期完成后保存
+"keep_checkpoint_max":1,         # 只保存最后一个keep_checkpoint_max检查点
+"save_checkpoint_path":"./",     # 检查点相对于执行路径的保存路径
+"warmup_epochs":0,               # 热身周期数
+"optimizer":"Momentum",          # 优化器
+"use_label_smooth":True,         # 标签平滑
+"label_smooth_factor":0.1,       # 标签平滑因子
+"lr_init":0,                     # 初始学习率
+"lr_max":1.0,                    # 最大学习率
 "lr_end":0.0,                    # 最小学习率
 ```
 
@@ -251,14 +280,14 @@ bash run_eval_gpu.sh [resnet50|resnet101] [cifar10|imagenet2012] [DATASET_PATH] 
 
 ```text
 # 分布式训练
-用法：bash run_distribute_train.sh [resnet18|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_CKPT_PATH]（可选）
+用法：bash run_distribute_train.sh [resnet18|resnet34|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_CKPT_PATH]（可选）
 
 # 单机训练
-用法：bash run_standalone_train.sh [resnet18|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [DATASET_PATH]
+用法：bash run_standalone_train.sh [resnet18|resnet34|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [DATASET_PATH]
 [PRETRAINED_CKPT_PATH]（可选）
 
 # 运行评估示例
-用法：bash run_eval.sh [resnet18|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [DATASET_PATH] [CHECKPOINT_PATH]
+用法：bash run_eval.sh [resnet18|resnet34|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [DATASET_PATH] [CHECKPOINT_PATH]
 
 ```
 
@@ -267,6 +296,8 @@ bash run_eval_gpu.sh [resnet50|resnet101] [cifar10|imagenet2012] [DATASET_PATH] 
 具体操作，参见[hccn_tools](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools)中的说明。
 
 训练结果保存在示例路径中，文件夹名称以“train”或“train_parallel”开头。您可在此路径下的日志中找到检查点文件以及结果，如下所示。
+
+运行单卡用例时如果想更换运行卡号，可以通过设置环境变量 `export DEVICE_ID=x` 或者在context中设置 `device_id=x`指定相应的卡号。
 
 #### GPU处理器环境运行
 
@@ -295,6 +326,28 @@ bash run_parameter_server_train.sh [resnet18|resnet50|resnet101] [cifar10|imagen
 bash run_parameter_server_train_gpu.sh [resnet50|resnet101] [cifar10|imagenet2012] [DATASET_PATH] [PRETRAINED_CKPT_PATH]（可选）
 ```
 
+#### 训练时推理
+
+```bash
+# Ascend 分布式训练时推理示例:
+bash run_distribute_train.sh [resnet18|resnet34|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [RANK_TABLE_FILE] [DATASET_PATH] [RUN_EVAL](optional) [EVAL_DATASET_PATH](optional)
+
+# Ascend 单机训练时推理示例:
+bash run_standalone_train.sh [resnet18|resnet34|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [RANK_TABLE_FILE] [DATASET_PATH] [RUN_EVAL](optional) [EVAL_DATASET_PATH](optional)
+
+# GPU 分布式训练时推理示例:
+bash run_distribute_train_gpu.sh [resnet50|resnet101] [cifar10|imagenet2012]  [DATASET_PATH] [RUN_EVAL](optional) [EVAL_DATASET_PATH](optional)
+
+# GPU 单机训练时推理示例:
+bash run_standalone_train_gpu.sh [resnet50|resnet101] [cifar10|imagenet2012]  [DATASET_PATH] [RUN_EVAL](optional) [EVAL_DATASET_PATH](optional)
+```
+
+训练时推理需要在设置`RUN_EVAL`为True，与此同时还需要设置`EVAL_DATASET_PATH`。此外，当设置`RUN_EVAL`为True时还可为python脚本设置`save_best_ckpt`, `eval_start_epoch`, `eval_interval`等参数。
+
+默认情况下我们将启动一个独立的缓存服务器将推理数据集的图片以tensor的形式保存在内存中以带来推理性能的提升。用户在使用缓存前需确保内存大小足够缓存推理集中的图片（缓存ImageNet2012的推理集大约需要30GB的内存，缓存CIFAR-10的推理集约需要使用6GB的内存）。
+
+在训练结束后，可以选择关闭缓存服务器或不关闭它以继续为未来的推理提供缓存服务。
+
 ### 结果
 
 - 使用CIFAR-10数据集训练ResNet18
@@ -318,6 +371,17 @@ epoch: 2 step: 625, loss is 4.0891967
 epoch: 3 step: 625, loss is 3.9131956
 epoch: 4 step: 625, loss is 3.5302577
 epoch: 5 step: 625, loss is 3.597817
+...
+```
+
+- 使用ImageNet2012数据集训练ResNet34
+
+```text
+# 分布式训练结果（8P）
+epoch: 2 step: 625, loss is 4.181185
+epoch: 3 step: 625, loss is 3.8856044
+epoch: 4 step: 625, loss is 3.423355
+epoch: 5 step: 625, loss is 3.506971
 ...
 ```
 
@@ -382,7 +446,7 @@ epoch:5 step:5004, loss is 3.3501816
 
 ```bash
 # 评估
-Usage: bash run_eval.sh [resnet18|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [DATASET_PATH] [CHECKPOINT_PATH]
+Usage: bash run_eval.sh [resnet18|resnet34|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [DATASET_PATH] [CHECKPOINT_PATH]
 ```
 
 ```bash
@@ -405,7 +469,7 @@ bash run_eval_gpu.sh [resnet50|resnet101] [cifar10|imagenet2012] [DATASET_PATH] 
 - 使用CIFAR-10数据集评估ResNet18
 
 ```bash
-result: {'acc': 0.9402043269230769} ckpt=~/resnet50_cifar10/train_parallel0/resnet-90_195.ckpt
+result: {'acc': 0.9363061543521088} ckpt=~/resnet50_cifar10/train_parallel0/resnet-90_195.ckpt
 ```
 
 - 使用ImageNet2012数据集评估ResNet18
@@ -426,6 +490,12 @@ result:{'acc':0.91446314102564111} ckpt=~/resnet50_cifar10/train_parallel0/resne
 result:{'acc':0.7671054737516005} ckpt=train_parallel0/resnet-90_5004.ckpt
 ```
 
+- 使用ImageNet2012数据集评估ResNet34
+
+```text
+result: {'top_1_accuracy': 0.736758814102564} ckpt=train_parallel0/resnet-90_625 .ckpt
+```
+
 - 使用ImageNet2012数据集评估ResNet101
 
 ```text
@@ -439,6 +509,77 @@ result:{'top_5_accuracy':0.9342589628681178, 'top_1_accuracy':0.768065781049936}
 
 ```
 
+## 推理过程
+
+### [导出MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+参数ckpt_file为必填项，
+`EXPORT_FORMAT` 必须在 ["AIR", "MINDIR"]中选择。
+
+### 在Ascend310执行推理
+
+在执行推理前，mindir文件必须通过`export.py`脚本导出。以下展示了使用minir模型执行推理的示例。
+目前仅支持batch_Size为1的推理。精度计算过程需要70G+的内存，否则进程将会因为超出内存被系统终止。
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [NET_TYPE] [DATASET] [DATA_PATH] [DEVICE_ID]
+```
+
+- `NET_TYPE` 选择范围：[resnet18, resnet34, se-resnet50, resnet50, resnet101]。
+- `DATASET` 选择范围：[cifar10, imagenet]。
+- `DEVICE_ID` 可选，默认值为0。
+
+### 结果
+
+推理结果保存在脚本执行的当前路径，你可以在acc.log中看到以下精度计算结果。
+
+- 使用CIFAR-10数据集评估ResNet18
+
+```bash
+Total data: 10000, top1 accuracy: 0.94.26, top5 accuracy: 0.9987.
+```
+
+- 使用ImageNet2012数据集评估ResNet18
+
+```bash
+Total data: 50000, top1 accuracy: 0.70668, top5 accuracy: 0.89698.
+```
+
+- 使用CIFAR-10数据集评估ResNet50
+
+```text
+Total data: 10000, top1 accuracy: 0.9310, top5 accuracy: 0.9980.
+```
+
+- 使用ImageNet2012数据集评估ResNet50
+
+```text
+Total data: 50000, top1 accuracy: 0.7696, top5 accuracy: 0.93432.
+```
+
+- 使用ImageNet2012数据集评估ResNet34
+
+```text
+Total data: 50000, top1 accuracy: 0.7367.
+```
+
+- 使用ImageNet2012数据集评估ResNet101
+
+```text
+Total data: 50000, top1 accuracy: 0.7871, top5 accuracy: 0.94354.
+```
+
+- 使用ImageNet2012数据集评估SE-ResNet50
+
+```text
+Total data: 50000, top1 accuracy: 0.76844, top5 accuracy: 0.93522.
+```
+
 # 模型描述
 
 ## 性能
@@ -450,7 +591,7 @@ result:{'top_5_accuracy':0.9342589628681178, 'top_1_accuracy':0.768065781049936}
 | 参数                 | Ascend 910                                                   |
 | -------------------------- | -------------------------------------- |
 | 模型版本              | ResNet18                                                |
-| 资源                   | Ascend 910；CPU：2.60GHz，192核；内存：755G  |
+| 资源                   | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8  |
 | 上传日期              | 2021-02-25                          |
 | MindSpore版本          | 1.1.1-alpha                                                       |
 | 数据集                    | CIFAR-10                                                    |
@@ -470,7 +611,7 @@ result:{'top_5_accuracy':0.9342589628681178, 'top_1_accuracy':0.768065781049936}
 | 参数                 | Ascend 910                                                   |
 | -------------------------- | -------------------------------------- |
 | 模型版本              | ResNet18                                               |
-| 资源                   | Ascend 910；CPU：2.60GHz，192核；内存：755G |
+| 资源                   |  Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8 |
 | 上传日期              | 2020-04-01  ;                        |
 | MindSpore版本          | 1.1.1-alpha                                                       |
 | 数据集                    | ImageNet2012                                                    |
@@ -490,7 +631,7 @@ result:{'top_5_accuracy':0.9342589628681178, 'top_1_accuracy':0.768065781049936}
 | 参数                 | Ascend 910                                                   |   GPU |
 | -------------------------- | -------------------------------------- |---------------------------------- |
 | 模型版本              | ResNet50-v1.5                                                |ResNet50-v1.5|
-| 资源                   | Ascend 910；CPU：2.60GHz，192核；内存：755G  | GPU(Tesla V100 SXM2)；CPU：2.1GHz，24核；内存：128G
+| 资源                   |Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8  | GPU(Tesla V100 SXM2)；CPU：2.1GHz，24核；内存：128G
 | 上传日期              | 2020-04-01                          | 2020-08-01
 | MindSpore版本          | 0.1.0-alpha                                                       |0.6.0-alpha   |
 | 数据集                    | CIFAR-10                                                    | CIFAR-10
@@ -510,7 +651,7 @@ result:{'top_5_accuracy':0.9342589628681178, 'top_1_accuracy':0.768065781049936}
 | 参数                 | Ascend 910                                                   |   GPU |
 | -------------------------- | -------------------------------------- |---------------------------------- |
 | 模型版本              | ResNet50-v1.5                                                |ResNet50-v1.5|
-| 资源                   | Ascend 910；CPU：2.60GHz，192核；内存：755G |  GPU(Tesla V100 SXM2)；CPU：2.1GHz，24核；内存：128G
+| 资源                   | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8 |  GPU(Tesla V100 SXM2)；CPU：2.1GHz，24核；内存：128G
 | 上传日期              | 2020-04-01  ;                        | 2020-08-01
 | MindSpore版本          | 0.1.0-alpha                                                       |0.6.0-alpha   |
 | 数据集                    | ImageNet2012                                                    | ImageNet2012|
@@ -525,12 +666,32 @@ result:{'top_5_accuracy':0.9342589628681178, 'top_1_accuracy':0.768065781049936}
 | 微调检查点| 197M（.ckpt文件）                                         | 197M（.ckpt文件）     |
 | 脚本                    | [链接](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/resnet) | [链接](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/resnet) |
 
+#### ImageNet2012上的ResNet34
+
+| 参数                 | Ascend 910                                                   |
+| -------------------------- | -------------------------------------- |
+| 模型版本              | ResNet34                                               |
+| 资源                   |  Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8 |
+| 上传日期              | 2021-05-08  ;                        |
+| MindSpore版本          | 1.1.1-alpha                                                       |
+| 数据集                    | ImageNet2012                                                    |
+| 训练参数        | epoch=90, steps per epoch=625, batch_size = 256             |
+| 优化器                  | Momentum                                                         |
+| 损失函数              | Softmax交叉熵                                       |
+| 输出                    | 概率                                                 |
+| 损失                       | 1.9575993                                                       |
+| 速度                      | 111毫秒/步（8卡）                     |
+| 总时长                 | 112分钟                          |
+| 参数(M)             | 20.79                                                         |
+| 微调检查点| 166M（.ckpt文件）                                         |
+| 脚本                    | [链接](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/resnet) |
+
 #### ImageNet2012上的ResNet101
 
 | 参数                 | Ascend 910                                                   |   GPU |
 | -------------------------- | -------------------------------------- |---------------------------------- |
 | 模型版本              | ResNet101                                                |ResNet101|
-| 资源                   | Ascend 910；CPU：2.60GHz，192核；内存：755G    GPU(Tesla V100 SXM2)；CPU：2.1GHz，24核；内存：128G
+| 资源                   | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8  |  GPU(Tesla V100 SXM2)；CPU：2.1GHz，24核；内存：128G
 | 上传日期              | 2020-04-01  ;                        | 2020-08-01
 | MindSpore版本          | 0.1.0-alpha                                                       |0.6.0-alpha   |
 | 数据集                    | ImageNet2012                                                    | ImageNet2012|
@@ -550,7 +711,7 @@ result:{'top_5_accuracy':0.9342589628681178, 'top_1_accuracy':0.768065781049936}
 | 参数                 | Ascend 910
 | -------------------------- | ------------------------------------------------------------------------ |
 | 模型版本              | SE-ResNet50                                               |
-| 资源                   | Ascend 910；CPU：2.60GHz，192核；内存：755G |
+| 资源                   | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8  |
 | 上传日期              | 2020-08-16  ；                        |
 | MindSpore版本          | 0.7.0-alpha                                                 |
 | 数据集                    | ImageNet2012                                                |

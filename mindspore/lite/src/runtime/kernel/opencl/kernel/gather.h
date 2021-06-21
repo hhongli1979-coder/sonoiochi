@@ -22,7 +22,6 @@
 #include "nnacl/gather_parameter.h"
 
 namespace mindspore::kernel {
-
 class GatherOpenCLKernel : public OpenCLKernel {
  public:
   using OpenCLKernel::OpenCLKernel;
@@ -32,6 +31,7 @@ class GatherOpenCLKernel : public OpenCLKernel {
   int Run() override;
   int InitWeights() override;
   int Prepare() override;
+  int PreProcess() override;
 
   int CheckSpecs() override;
   void SetConstArgs() override;

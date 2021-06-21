@@ -1,8 +1,8 @@
-![](https://www.mindspore.cn/static/img/logo_black.6a5c850d.png)
-
-<!-- TOC -->
+![logo](https://www.mindspore.cn/static/img/logo_black.6a5c850d.png)
 
 # CTPN for Ascend
+
+<!-- TOC -->
 
 - [CTPN Description](#CTPN-description)
 - [Model Architecture](#model-architecture)
@@ -57,7 +57,7 @@ Here we used 6 datasets for training, and 1 datasets for Evaluation.
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend）
-    - Prepare hardware environment with Ascend processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+    - Prepare hardware environment with Ascend processor.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -96,6 +96,8 @@ Here we used 6 datasets for training, and 1 datasets for Evaluation.
   │   ├── create_dataset.py                 # create mindrecord dataset
   │   ├── ctpn.py                           # ctpn network definition
   │   ├── dataset.py                        # data proprocessing
+  │   ├── eval_callback.py                  # evaluation callback while training
+  │   ├── eval_utils.py                     # evaluation function
   │   ├── lr_schedule.py                    # learning rate scheduler
   │   ├── network_define.py                 # network definition
   │   └── text_connector
@@ -169,8 +171,20 @@ The `pretrained_path` should be a checkpoint of vgg16 trained on Imagenet2012. T
 ...
 from src.vgg16 import VGG16
 ...
-network = VGG16()
+network = VGG16(num_classes=cfg.num_classes)
 ...
+
+```
+
+To train a better model, you can modify some parameter in modelzoo/official/cv/vgg16/src/config.py, here we suggested you modify the "warmup_epochs" just like below, you can also try to adjust other parameter.
+
+```python
+
+imagenet_cfg = edict({
+    ...
+    "warmup_epochs": 5
+    ...
+})
 
 ```
 
@@ -235,6 +249,10 @@ Then you can run the scripts/eval_res.sh to calculate the evalulation result.
 bash eval_res.sh
 ```
 
+### Evaluation while training
+
+You can add `run_eval` to start shell and set it True, if you want evaluation while training. And you can set argument option: `eval_dataset_path`, `save_best_ckpt`, `eval_start_epoch`, `eval_interval` when `run_eval` is True.
+
 ### Result
 
 Evaluation result will be stored in the example path, you can find result like the followings in `log`.
@@ -295,7 +313,7 @@ Evaluation result will be stored in the example path, you can find result like t
 | Parameters                 | Ascend                                                       |
 | -------------------------- | ------------------------------------------------------------ |
 | Model Version              | CTPN                                                     |
-| Resource                   | Ascend 910, cpu:2.60GHz 192cores, memory:755G                |
+| Resource                   | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8                |
 | uploaded Date              | 02/06/2021                                                   |
 | MindSpore Version          | 1.1.1                                                        |
 | Dataset                    | 16930 images                                                 |
@@ -312,7 +330,7 @@ Evaluation result will be stored in the example path, you can find result like t
 | Parameters          | Ascend                 |
 | ------------------- | --------------------------- |
 | Model Version       | CTPN                 |
-| Resource            | Ascend 910, cpu:2.60GHz 192cores, memory:755G         |
+| Resource            | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8         |
 | Uploaded Date       | 02/06/2020                 |
 | MindSpore Version   | 1.1.1              |
 | Dataset             | 229 images                  |

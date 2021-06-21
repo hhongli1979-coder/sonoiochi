@@ -38,7 +38,8 @@ class Bucket {
         compute_stream_(nullptr),
         pre_event_(nullptr),
         post_event_(nullptr),
-        launch_kernel(nullptr),
+        launch_mul_(nullptr),
+        launch_atomic_clean_(nullptr),
         total_size_(0),
         ar_input_addr_(nullptr),
         ar_output_addr_(nullptr) {}
@@ -49,7 +50,7 @@ class Bucket {
   void Launch();
   void Release();
   void AddGradTensor(const tensor::TensorPtr &tensor);
-  virtual void Init() = 0;
+  virtual void Init(const std::vector<void *> &compute_streams, const std::vector<void *> &communication_streams) = 0;
 
  protected:
   uint32_t id_;
@@ -60,7 +61,8 @@ class Bucket {
 
   std::shared_ptr<DeviceEvent> pre_event_;
   std::shared_ptr<DeviceEvent> post_event_;
-  std::shared_ptr<LaunchKernel> launch_kernel;
+  std::shared_ptr<LaunchKernel> launch_mul_;
+  std::shared_ptr<LaunchKernel> launch_atomic_clean_;
 
   size_t total_size_;
   uint8_t *ar_input_addr_;
@@ -77,11 +79,12 @@ class Bucket {
   virtual void AllocateAllReduceAddr() = 0;
   void UpdateTensorAddr();
   void CalculateMean();
-  virtual std::shared_ptr<LaunchKernel> CreateLaunchKernel() = 0;
+  virtual std::shared_ptr<LaunchKernel> CreateLaunchMul() = 0;
   virtual void LaunchAllReduce() = 0;
   virtual void FreeAllDeviceMem() = 0;
   virtual void FreeDeviceMem(void *dev_ptr) = 0;
   virtual void CopyTensorToContiguousMemory() = 0;
+  void UpdateTensorOutputAddr(uint8_t *addr);
   void LazyDeleteOldAddr();
 };
 }  // namespace mindspore::device

@@ -55,6 +55,7 @@ class KernelInfo : public KernelInfoDevice {
   bool SetOutputAddr(const DeviceAddressPtr &output_address, size_t index);
   DeviceAddress *GetWorkspaceAddr(size_t index) const;
   DeviceAddressPtr GetMutableWorkspaceAddr(size_t index) const;
+  bool WorkspaceAddrExist(size_t index) const;
   bool SetWorkspaceAddr(const DeviceAddressPtr &output_address, size_t index);
   void set_kernel_mod(const kernel::KernelModPtr &kernel_mod);
   kernel::KernelMod *MutableKernelMod() const;
@@ -69,6 +70,8 @@ class KernelInfo : public KernelInfoDevice {
   uint32_t graph_id() const { return graph_id_; }
   bool operator==(const KernelInfo &other) const;
   bool is_feature_map() const { return is_feature_map_; }
+  std::vector<std::shared_ptr<DeviceAddress>> &output_address_list() { return output_address_list_; }
+  std::vector<std::shared_ptr<DeviceAddress>> &workspace_address_list() { return workspace_address_list_; }
 
  private:
   bool is_feature_map_;

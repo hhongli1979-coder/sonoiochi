@@ -15,13 +15,11 @@
  */
 
 #include <sys/stat.h>
-#include <fstream>
 #include <iterator>
 #include <algorithm>
 #include <memory>
 #include <string>
 #include <nlohmann/json.hpp>
-#include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/engine/perf/connector_throughput.h"
 #include "minddata/dataset/engine/execution_tree.h"
 #include "minddata/dataset/util/path.h"
@@ -36,13 +34,13 @@ int ConnectorThroughput::InitNodes() {
 }
 // Sample action
 Status ConnectorThroughput::Sample() {
-  std::vector<int64_t> out_buffer_count_row(n_nodes_);
+  std::vector<int64_t> out_row_count_row(n_nodes_);
   std::vector<double> throughput_row(n_nodes_);
   TimePoint cur_time;  // initialised inside the loop, used outside the loop to update prev sample time.
   auto col = 0;
   for (const auto &node : *tree_) {
-    auto cur_out_buffer_count = node.ConnectorOutBufferCount();
-    out_buffer_count_row[col] = cur_out_buffer_count;
+    auto cur_out_rows_count = node.ConnectorOutRowsCount();
+    out_row_count_row[col] = cur_out_rows_count;
     auto sz = timestamps_.size();
     cur_time = std::chrono::steady_clock::now();
     double dt = 0;
@@ -50,9 +48,9 @@ Status ConnectorThroughput::Sample() {
       auto _dt = std::chrono::duration_cast<std::chrono::microseconds>(timestamps_[0][sz - 1] - timestamps_[0][sz - 2]);
       dt = std::chrono::duration<double>(_dt).count();
     }
-    auto prev_out_buffer_count = out_buffer_count_table_[col][out_buffer_count_table_.size() - 1];
+    auto prev_out_rows_count = out_row_count_table_[col][out_row_count_table_.size() - 1];
     if (dt != 0) {
-      auto thr = (cur_out_buffer_count - prev_out_buffer_count) / (1000 * dt);
+      auto thr = (cur_out_rows_count - prev_out_rows_count) / (1000 * dt);
       throughput_row[col] = thr;
     } else {
       throughput_row[col] = 0;
@@ -62,7 +60,7 @@ Status ConnectorThroughput::Sample() {
   std::vector<TimePoint> v = {cur_time};  // temporary fix
   timestamps_.AddSample(v);
   // Push new row of sample
-  out_buffer_count_table_.AddSample(out_buffer_count_row);
+  out_row_count_table_.AddSample(out_row_count_row);
   throughput_.AddSample(throughput_row);
   return Status::OK();
 }
@@ -93,21 +91,10 @@ json ConnectorThroughput::ParseOpInfo(const DatasetOp &node, const std::vector<d
 // Save profiling data to file
 // If the file is already exist (created by other sampling node), simply add the data to metrics field.
 Status ConnectorThroughput::SaveToFile() {
-  Path path = Path(file_path_);
   json output;
-  if (path.Exists()) {
-    MS_LOG(DEBUG) << file_path_ << " exists";
-    try {
-      std::ifstream file(file_path_);
-      file >> output;
-    } catch (const std::exception &err) {
-      RETURN_STATUS_UNEXPECTED("Invalid file, failed to open json file: " + file_path_ +
-                               ", please delete it and try again!");
-    }
-  } else {
-    output["sampling_interval"] = GlobalContext::config_manager()->monitor_sampling_interval();
-  }
+  RETURN_IF_NOT_OK(ReadJson(&output));
 
+  Path path = Path(file_path_);
   // Traverse the ExecutionTree for JSON node generation
   int col = 0;
   for (auto &node : *tree_) {

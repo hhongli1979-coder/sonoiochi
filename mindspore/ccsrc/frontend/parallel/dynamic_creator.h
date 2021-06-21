@@ -191,6 +191,15 @@ REGISTER(StackInfo);
 REGISTER(ConcatInfo);
 REGISTER(SplitInfo);
 REGISTER(UniqueInfo);
+REGISTER(SelectInfo);
+REGISTER(GatherNdInfo);
+REGISTER(TopKInfo);
+REGISTER(ScatterUpdateInfo);
+REGISTER(VirtualOutputInfo);
+REGISTER(Conv2DInfo);
+REGISTER(BatchNormInfo);
+REGISTER(MaxPoolInfo);
+REGISTER(AvgPoolInfo);
 }  // namespace parallel
 }  // namespace mindspore
 

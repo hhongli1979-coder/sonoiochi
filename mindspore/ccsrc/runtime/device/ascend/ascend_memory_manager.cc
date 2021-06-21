@@ -41,11 +41,15 @@ void AscendMemoryManager::MallocDeviceMemory() {
       auto context_ptr = MsContext::GetInstance();
       MS_EXCEPTION_IF_NULL(context_ptr);
       unsigned int device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-      MS_LOG(EXCEPTION) << "Device " << device_id << " is occupied, malloc device memory failed, size["
-                        << device_mem_size_ << "], ret[" << ret << "]";
+      MS_LOG(EXCEPTION) << "Malloc device memory failed, size[" << device_mem_size_ << "], ret[" << ret << "]"
+                        << "Device " << device_id
+                        << " may be other processes occupying this card, check as: ps -ef|grep python";
     } else {
       MS_EXCEPTION(DeviceProcessError) << "rtMalloc mem size[" << device_mem_size_ << "] fail, ret[" << ret << "]";
     }
+  } else {
+    MS_LOG(INFO) << "Call rtMalloc to allocate device memory Success, size : " << device_mem_size_
+                 << " bytes , address : " << reinterpret_cast<void *>(device_mem_base_);
   }
   AscendMemoryPool::GetInstance().Init(device_mem_base_, device_mem_size_, dynamic_mem_offset_);
 }
@@ -106,15 +110,21 @@ uint8_t *AscendMemoryManager::MallocStaticMem(size_t size, bool communication_me
   } else {
     align_size = GetCommonAlignSize(size);
   }
+  auto device_mem_pool_offset = AscendMemoryPool::GetInstance().device_mem_pool_offset();
+  MS_LOG(INFO) << "Malloc Memory for Static: size[" << align_size << "], Memory statistics: total[" << device_mem_size_
+               << "] dynamic [" << total_dynamic_size_ << "] static [" << device_mem_size_ - device_mem_pool_offset
+               << "], Pool statistics: pool total size [" << AscendMemoryPool::GetInstance().total_mem_statistics()
+               << "] used [" << AscendMemoryPool::GetInstance().used_mem_statistics()
+               << "] communication_mem:" << communication_mem;
 
-  if (ProfilingManager::GetInstance().IsProfiling() && graph_id != kInvalidGraphId) {
+  if (MemoryProfiling::GetInstance().IsMemoryProfilingEnable() && graph_id != kInvalidGraphId) {
     auto node = MemoryProfiling::GetInstance().GetGraphMemoryNode(graph_id);
     if (node == nullptr) {
       node = MemoryProfiling::GetInstance().AddGraphMemoryNode(graph_id);
       MS_LOG(INFO) << "Add graph memory node for static memory profiling, graph id is " << graph_id;
     }
 
-    node->AddStaticMemorySize(align_size);
+    node->AddStaticMemorySize(SizeToUint(align_size));
   }
 
   if (communication_mem) {
@@ -135,9 +145,9 @@ uint8_t *AscendMemoryManager::MallocDynamicMem(size_t size, bool communication_m
   }
 
   auto device_mem_pool_offset = AscendMemoryPool::GetInstance().device_mem_pool_offset();
-  MS_LOG(INFO) << "Malloc Memory: Dynamic, total[" << device_mem_size_ << "] (dynamic[" << total_dynamic_size_
-               << "] memory pool[" << device_mem_size_ - device_mem_pool_offset << "])"
-               << " malloc [" << align_size << "] communication_mem: " << communication_mem;
+  MS_LOG(INFO) << "Malloc Memory for Dynamic: size[" << align_size << "], Memory statistics: total[" << device_mem_size_
+               << "] dynamic[" << total_dynamic_size_ << "] static[" << device_mem_size_ - device_mem_pool_offset
+               << "] communication_mem: " << communication_mem;
   auto offset = dynamic_mem_offset_;
   auto new_offset = dynamic_mem_offset_ + align_size;
   if (new_offset >= device_mem_pool_offset) {
@@ -158,7 +168,7 @@ uint8_t *AscendMemoryManager::MallocDynamicMem(size_t size, bool communication_m
 
 void AscendMemoryManager::MallocSomasDynamicMem(const session::KernelGraph *graph) {
   MemoryManager::MallocSomasDynamicMem(graph);
-  if (ProfilingManager::GetInstance().IsProfiling()) {
+  if (MemoryProfiling::GetInstance().IsMemoryProfilingEnable()) {
     somas_reuse_util_ptr_->ConvertToProfilingNode(graph->graph_id());
   }
 }

@@ -19,6 +19,10 @@
     - [准备数据集](#准备数据集)
     - [训练过程](#训练过程)
     - [评估过程](#评估过程)
+    - [推理过程](#推理过程)
+        - [导出MindIR](#导出mindir)
+        - [在Ascend310执行推理](#在ascend310执行推理)
+        - [结果](#结果)
 - [模型描述](#模型描述)
     - [性能](#性能)
         - [训练性能](#训练性能)
@@ -40,13 +44,13 @@ Transformer具体包括六个编码模块和六个解码模块。每个编码模
 
 ## 数据集
 
-- 训练数据集*WMT Englis-German*
+- 训练数据集*WMT English-German*
 - 评估数据集*WMT newstest2014*
 
 ## 环境要求
 
 - 硬件（Ascend处理器）
-    - 使用Ascend处理器准备硬件环境。- 如需试用昇腾处理器，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei，申请通过后，即可获得资源。
+    - 使用Ascend处理器准备硬件环境。
 - 框架
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - 如需查看详情，请参见如下资源：
@@ -80,7 +84,10 @@ python eval.py > eval.log 2>&1 &
     ├─process_output.sh
     ├─replace-quote.perl
     ├─run_distribute_train_ascend.sh
-    └─run_standalone_train_ascend.sh
+    ├─run_distribute_train_ascend_multi_machines.sh
+    ├─run_eval.sh
+    ├─run_infer_310.sh
+    └─run_standalone_train.sh
   ├─src
     ├─__init__.py
     ├─beam_search.py
@@ -95,6 +102,10 @@ python eval.py > eval.log 2>&1 &
     └─weight_init.py
   ├─create_data.py
   ├─eval.py
+  ├─export.py
+  ├─mindspore_hub_conf.py
+  ├─postprocess.py
+  ├─preprocess.py
   └─train.py
 ```
 
@@ -204,7 +215,7 @@ Parameters for learning rate:
 - 运行`run_standalone_train.sh`，进行Transformer模型的非分布式训练。
 
     ``` bash
-    sh scripts/run_standalone_train.sh DEVICE_TARGET DEVICE_ID EPOCH_SIZE DATA_PATH
+    sh scripts/run_standalone_train.sh DEVICE_TARGET DEVICE_ID EPOCH_SIZE GRADIENT_ACCUMULATE_STEP DATA_PATH
     ```
 
 - 运行`run_distribute_train_ascend.sh`，进行Transformer模型的非分布式训练。
@@ -239,15 +250,42 @@ Parameters for learning rate:
     perl multi-bleu.perl REF_DATA.forbleu < EVAL_OUTPUT.forbleu
     ```
 
+## 推理过程
+
+### [导出MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+参数ckpt_file为必填项，
+`EXPORT_FORMAT` 必须在 ["AIR", "MINDIR"]中选择。
+
+### 在Ascend310执行推理
+
+在执行推理前，mindir文件必须通过`export.py`脚本导出。以下展示了使用minir模型执行推理的示例。
+
+```shell
+# Ascend310 推理
+bash run_infer_310.sh [MINDIR_PATH] [NEED_PREPROCESS] [DEVICE_ID]
+```
+
+- `NEED_PREPROCESS` 表示是否需要对数据集进行预处理, 取值为'y' 或者 'n'。
+- `DEVICE_ID` 可选，默认值为0。
+
+### 结果
+
+推理结果保存在脚本执行的当前路径，'output_file' 将会生成在指定路径，生成BLEU分数的过程请参照[评估过程](#评估过程).
+
 ## 模型描述
 
 ### 性能
 
 #### 训练性能
 
-| 参数                | Transformer                                                    |
+| 参数                | Ascend                                                    |
 | -------------------------- | -------------------------------------------------------------- |
-| 资源                  | Ascend 910                                                     |
+| 资源                  | Ascend 910；系统 Euler2.8                                                   |
 | 上传日期              | 2020-06-09                                    |
 | MindSpore版本          | 0.5.0-beta                                                     |
 | 数据集                    | WMT英-德翻译数据集                                              |
@@ -263,9 +301,9 @@ Parameters for learning rate:
 
 #### 评估性能
 
-| 参数          | GoogleNet                   |
+| 参数          | Ascend                   |
 | ------------------- | --------------------------- |
-|资源| Ascend 910 |
+|资源| Ascend 910；系统 Euler2.8  |
 | 上传日期       | 2020-06-09 |
 | MindSpore版本   | 0.5.0-beta                  |
 | 数据集             | WMT newstest2014            |

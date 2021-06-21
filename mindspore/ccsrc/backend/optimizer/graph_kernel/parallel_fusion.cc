@@ -17,6 +17,7 @@
 #include "backend/optimizer/graph_kernel/parallel_fusion.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <list>
 #include <map>
 #include <memory>
@@ -35,6 +36,7 @@
 #include "frontend/operator/ops.h"
 #include "ir/func_graph_cloner.h"
 #include "vm/segment_runner.h"
+#include "backend/optimizer/graph_kernel/update_state_formatter.h"
 
 namespace mindspore {
 namespace opt {
@@ -44,7 +46,7 @@ bool IsOneOf(const AnfNodePtr &node, const std::vector<PrimitivePtr> &ops_prim) 
                      [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
 }
 
-void ProcessThroughPassCNode(std::function<bool(const AnfNodePtr &)> pass_fn,
+void ProcessThroughPassCNode(const std::function<bool(const AnfNodePtr &)> &pass_fn,
                              OrderedMap<AnfNodePtr, NodeRelation> *node_rels) {
   std::set<AnfNodePtr> latter_to_be_erased;
   for (const auto &[node, node_rel] : (*node_rels)) {
@@ -93,33 +95,6 @@ void ProcessThroughPassCNode(std::function<bool(const AnfNodePtr &)> pass_fn,
   for (const auto &node : latter_to_be_erased) {
     node_rels->erase(node);
   }
-}
-
-void ProcessDependCNode(OrderedMap<AnfNodePtr, NodeRelation> *node_rels) {
-  OrderedSet<AnfNodePtr> to_be_through_pass;
-  for (auto &[node, node_rel] : (*node_rels)) {
-    if (!IsPrimitiveCNode(node, prim::kPrimDepend) ||
-        HasAbstractMonad(node->cast<CNodePtr>()->input(kDependAttachNodeIndex))) {
-      continue;
-    }
-
-    // Make attached nodes deattach with node.
-    auto cnode = node->cast<CNodePtr>();
-    for (size_t id = kDependAttachNodeIndex; id < cnode->inputs().size(); ++id) {
-      auto attach_node = cnode->input(id);
-      if (auto iter = node_rels->find(attach_node); iter != node_rels->end()) {
-        iter->second.nexts.erase(node);
-      }
-      if (auto &cnode_pres = node_rel.pres; cnode_pres.count(attach_node) != 0) {
-        cnode_pres.erase(attach_node);
-      }
-    }
-    to_be_through_pass.insert(node);
-  }
-
-  // Eliminate depend node of node relations.
-  ProcessThroughPassCNode([&to_be_through_pass](const AnfNodePtr &node) { return to_be_through_pass.count(node) > 0; },
-                          node_rels);
 }
 
 void ProcessTailMakeTupleCNode(OrderedMap<AnfNodePtr, NodeRelation> *node_rels) {
@@ -441,8 +416,7 @@ OrderedMap<AnfNodePtr, NodeRelation> ParallelOpFusion::GenAnalysisGraph(const An
 
     auto prior_node = get_info(node);
     for (const auto &input : (node->cast<CNodePtr>())->inputs()) {
-      // Parameter for ControlDepend when depend mode is 1.
-      if (!input->isa<CNode>() && !input->isa<Parameter>()) {
+      if (!input->isa<CNode>()) {
         continue;
       }
       auto behind_node = get_info(input);
@@ -451,13 +425,11 @@ OrderedMap<AnfNodePtr, NodeRelation> ParallelOpFusion::GenAnalysisGraph(const An
     }
   }
 
-  ProcessDependCNode(&node_rels);
   ProcessThroughPassCNode(
     [](const AnfNodePtr &node) {
       return IsOneOf(node, {prim::kPrimReshape, prim::kPrimExpandDims, prim::kPrimSqueeze, prim::kPrimTupleGetItem});
     },
     &node_rels);
-  ProcessThroughPassCNode([](const AnfNodePtr &node) { return node->isa<Parameter>(); }, &node_rels);
   ProcessTailMakeTupleCNode(&node_rels);
   ProcessLocalStructure(&node_rels, &virtual_noout_nodes_, &ignore_noin_nodes_);
 
@@ -484,27 +456,27 @@ std::vector<std::vector<AnfNodePtrList>> ParallelOpFusion::SearchParallelGroups(
 }
 
 std::tuple<AnfNodePtrList, std::vector<int>> ParallelOpFusion::GetAvaliableNodesByOffset(
-  int start, const std::vector<int> &offsets, const std::vector<bool> &used, const AnfNodePtrList &nodes,
+  int start, const std::vector<size_t> &offsets, const std::vector<bool> &used, const AnfNodePtrList &nodes,
   const std::set<int> &excludes) {
   // Get unused nodes by offset index, the result will contain the node with start index.
-  int node_limit = nodes.size();
+  int node_limit = static_cast<int>(nodes.size());
   if (start >= node_limit) {
     MS_LOG(EXCEPTION) << "Index offset is exceed the limit of given nodes.";
   }
   AnfNodePtrList target_nodes = {nodes[start]};
   std::vector<int> valid_indices;
-  std::vector<int> unused;
+  std::vector<size_t> unused;
   for (size_t i = start; i < used.size(); ++i) {
     if (!used[i] && excludes.count(i) == 0) {
       unused.push_back(i);
     }
   }
-  int limit = unused.size();
+  size_t limit = unused.size();
   for (auto offset : offsets) {
     if (offset >= limit) {
       MS_LOG(EXCEPTION) << "Index offset is exceed the limit of unused nodes.";
     }
-    if (unused[offset] >= node_limit) {
+    if (SizeToInt(unused[offset]) >= node_limit) {
       MS_LOG(EXCEPTION) << "Index offset is exceed the limit of nodes.";
     }
     valid_indices.push_back(unused[offset]);
@@ -536,7 +508,6 @@ std::tuple<std::vector<bool>, std::vector<ParallelInfo>> ParallelOpFusion::DoSea
 
     int max_benefit = 0;
     ParallelInfo best_parallel_info;
-    std::set<int> bad_set;
     size_t unused_num = 0;
     for (size_t j = i + 1; j < sorted_candidates_used.size(); ++j) {
       unused_num += sorted_candidates_used[j] ? 0 : 1;
@@ -550,11 +521,11 @@ std::tuple<std::vector<bool>, std::vector<ParallelInfo>> ParallelOpFusion::DoSea
     size_t begin = 1, end = unused_num;
     while (begin <= end) {
       size_t mid = (begin + end) / 2;
-      std::vector<int> tc(mid);
+      std::vector<size_t> tc(mid);
       std::iota(tc.begin(), tc.end(), 1);
       AnfNodePtrList other_candidates;
       std::tie(other_candidates, std::ignore) =
-        GetAvaliableNodesByOffset(i, tc, sorted_candidates_used, candidates, std::set<int>());
+        GetAvaliableNodesByOffset(SizeToInt(i), tc, sorted_candidates_used, candidates, std::set<int>());
       int benefit;
       std::tie(std::ignore, benefit, std::ignore) = cost_model_ptr_->CalFuseInfo(other_candidates);
       if (benefit > 0) {
@@ -565,11 +536,11 @@ std::tuple<std::vector<bool>, std::vector<ParallelInfo>> ParallelOpFusion::DoSea
     }
 
     if (begin > 1) {
-      std::vector<int> tc(begin - 1);
+      std::vector<size_t> tc(begin - 1);
       std::iota(tc.begin(), tc.end(), 1);
       AnfNodePtrList other_candidates;
       std::tie(other_candidates, std::ignore) =
-        GetAvaliableNodesByOffset(i, tc, sorted_candidates_used, candidates, std::set<int>());
+        GetAvaliableNodesByOffset(SizeToInt(i), tc, sorted_candidates_used, candidates, std::set<int>());
       auto [dim_infos, benefit, fusion_info] = cost_model_ptr_->CalFuseInfo(other_candidates);
       if (benefit <= 0) {
         MS_LOG(EXCEPTION) << "Internal error in candidate search!";
@@ -582,15 +553,15 @@ std::tuple<std::vector<bool>, std::vector<ParallelInfo>> ParallelOpFusion::DoSea
     if (max_benefit > 0) {
       parallel_infos.push_back(best_parallel_info);
       for (const auto &node : best_parallel_info.nodes()) {
-        sorted_candidates_used[get_index(sorted_indices, node)] = true;
-        origin_candidates_used[get_index(origin_indices, node)] = true;
+        sorted_candidates_used[IntToSize(get_index(sorted_indices, node))] = true;
+        origin_candidates_used[IntToSize(get_index(origin_indices, node))] = true;
       }
     }
   }
 
   // Current nodes is not suitable to fuse, so pop first node to try other fusion possibility.
   if (parallel_infos.size() == 0) {
-    origin_candidates_used[get_index(origin_indices, candidates[0])] = true;
+    origin_candidates_used[IntToSize(get_index(origin_indices, candidates[parallel_infos.size()]))] = true;
   }
 
   return std::make_tuple(origin_candidates_used, parallel_infos);
@@ -622,7 +593,7 @@ std::tuple<std::vector<bool>, std::vector<ParallelInfo>> ParallelOpFusion::Searc
 
   std::map<AnfNodePtr, int> sorted_indices;
   for (size_t i = 0; i < candidates.size(); ++i) {
-    sorted_indices.insert({candidates[i], i});
+    sorted_indices.emplace(candidates[i], i);
   }
 
   return DoSearchInSortedCandidates(cs.size(), candidates, &origin_indices, &sorted_indices);
@@ -649,7 +620,7 @@ void ParallelOpFusion::SearchFuseNodesInParallelGroup(const std::vector<AnfNodeP
     }
     for (size_t id = 0; id < used.size(); ++id) {
       if (used[id]) {
-        tails[id]++;
+        ++tails[id];
       }
     }
   };
@@ -707,51 +678,6 @@ void ParallelOpFusion::SetFusedParallelOpAttrToReturnNode(const ParallelInfo &pa
   SetFusionInfoAttrToNode(attach_node, parallel_info);
 }
 
-void PostProcessForNewSubGraphCNode(const AnfNodePtr &node, const std::shared_ptr<session::KernelGraph> &kernel_graph) {
-  auto mng = kernel_graph->manager();
-  if (mng == nullptr) {
-    mng = Manage(kernel_graph, true);
-    kernel_graph->set_manager(mng);
-  }
-
-  const auto &users = mng->node_users()[node];
-  std::vector<std::pair<AnfNodePtr, int>> sons;
-  for (const auto &[user, index] : users) {
-    if (!IsPrimitiveCNode(user, prim::kPrimTupleGetItem)) {
-      sons.emplace_back(user, index);
-      continue;
-    }
-    auto &[fake_first_grad_son, grad_index] = *((mng->node_users()[user]).begin());
-    sons.emplace_back(fake_first_grad_son, grad_index);
-  }
-
-  AnfNodePtrList latter_to_delete;
-  for (const auto &[son, index] : sons) {
-    if (!IsPrimitiveCNode(son, prim::kPrimDepend) || index != kDependAttachNodeIndex) {
-      continue;
-    }
-
-    latter_to_delete.push_back(son);
-  }
-
-  if (latter_to_delete.empty()) {
-    return;
-  }
-
-  std::vector<AnfNodePtr>::iterator delete_begin = latter_to_delete.begin();
-  if (latter_to_delete.size() == sons.size()) {
-    // Left one Depend node relation and delete others!
-    ++delete_begin;
-  }
-  for (; delete_begin != latter_to_delete.end(); ++delete_begin) {
-    auto depend_anfnode = *delete_begin;
-    auto depend_cnode = depend_anfnode->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(depend_cnode);
-    auto depend_prior_node = depend_cnode->input(kRealInputIndexInDepend);
-    mng->Replace(depend_anfnode, depend_prior_node);
-  }
-}
-
 void ParallelOpFusion::SetFusionInfoAttrToNode(const AnfNodePtr &node, const ParallelInfo &parallel_info) {
   auto fusion_type = parallel_info.fusion_info()->FusionType();
   AnfAlgo::SetNodeAttr(kAttrParallelFusionType, MakeValue<std::string>(fusion_type), node);
@@ -776,7 +702,6 @@ bool ParallelOpFusion::CreateParallelOpSubGraphs(const std::vector<ParallelInfo>
     SetFusedParallelOpAttrToReturnNode(parallel_infos[i]);
     AnfNodePtr sg_node;
     std::tie(sg_node, std::ignore) = FuseNodesToSubGraph(fuse_nodes, kernel_graph, "parallel");
-    PostProcessForNewSubGraphCNode(sg_node, kernel_graph);
     AnfAlgo::SetNodeAttr(kAttrCompositeType, MakeValue("parallel_fusion"), sg_node);
     DumpParallelFusionDetail(fuse_nodes, sg_node);
   }
@@ -786,6 +711,7 @@ bool ParallelOpFusion::CreateParallelOpSubGraphs(const std::vector<ParallelInfo>
 
 bool ParallelOpFusion::Run(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
+  (void)std::make_shared<ShrinkUpdateState>()->Run(graph);
   auto kernel_graph = graph->cast<std::shared_ptr<session::KernelGraph>>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
 
@@ -800,7 +726,9 @@ bool ParallelOpFusion::Run(const FuncGraphPtr &graph) {
   auto parallel_infos = SearchFusableParallelCNodes(groups);
 
   // Create core-fuse subgraph and change origin graph.
-  return CreateParallelOpSubGraphs(parallel_infos, kernel_graph);
+  bool changed = CreateParallelOpSubGraphs(parallel_infos, kernel_graph);
+  (void)std::make_shared<SpreadUpdateState>()->Run(graph);
+  return changed;
 }
 }  // namespace opt
 }  // namespace mindspore

@@ -14,14 +14,12 @@
  * limitations under the License.
  */
 
-#include <random>
 #include <algorithm>
 #include <utility>
 
 #include "minddata/dataset/kernels/image/random_crop_with_bbox_op.h"
 #include "minddata/dataset/kernels/image/bounding_box.h"
 #include "minddata/dataset/kernels/image/image_utils.h"
-#include "minddata/dataset/util/random.h"
 #include "minddata/dataset/util/status.h"
 
 namespace mindspore {
@@ -36,8 +34,8 @@ Status RandomCropWithBBoxOp::Compute(const TensorRow &input, TensorRow *output) 
 
   int32_t padded_image_h;
   int32_t padded_image_w;
-
-  output->resize(2);
+  const int output_count = 2;
+  output->resize(output_count);
   (*output)[1] = std::move(input[1]);  // since some boxes may be removed
 
   bool crop_further = true;  // Whether further cropping will be required or not, true unless required size matches

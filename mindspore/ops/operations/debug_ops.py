@@ -20,7 +20,7 @@ from mindspore import context
 from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
-from ..primitive import prim_attr_register, PrimitiveWithInfer
+from ..primitive import prim_attr_register, Primitive, PrimitiveWithInfer
 
 
 def _check_mode(class_name):
@@ -50,7 +50,7 @@ def _check_summary_param(name, value, class_name):
 SUMMARY_RETURN_VALUE = {'dtype': mstype.int32, 'shape': [1], 'value': None}
 
 
-class ScalarSummary(PrimitiveWithInfer):
+class ScalarSummary(Primitive):
     """
     Outputs a scalar to a protocol buffer through a scalar summary operator.
 
@@ -66,6 +66,10 @@ class ScalarSummary(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.nn as nn
+        >>> import mindspore.ops as ops
+        >>>
+        >>>
         >>> class SummaryDemo(nn.Cell):
         ...     def __init__(self,):
         ...         super(SummaryDemo, self).__init__()
@@ -82,19 +86,8 @@ class ScalarSummary(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        """init"""
+        """Initialize ScalarSummary."""
         self.add_prim_attr("side_effect_io", True)
-
-    def __infer__(self, name, value):
-        _check_summary_param(name, value, self.__class__.__name__)
-
-        v_shape = value['shape']
-        # In the summary, the value whose shape is [1] is also considered as a scalar.
-        if v_shape and v_shape != [1]:
-            raise ValueError(f"For 'value' the type should be scalar, "
-                             f"shape should be [] or [1] in {self.__class__.__name__}, but got {v_shape}.")
-
-        return SUMMARY_RETURN_VALUE
 
 
 class ImageSummary(PrimitiveWithInfer):
@@ -113,6 +106,11 @@ class ImageSummary(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+
+        >>> import mindspore.nn as nn
+        >>> import mindspore.ops as ops
+        >>>
+        >>>
         >>> class Net(nn.Cell):
         ...     def __init__(self):
         ...         super(Net, self).__init__()
@@ -127,7 +125,7 @@ class ImageSummary(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        """init"""
+        """Initialize ImageSummary."""
         self.add_prim_attr("side_effect_io", True)
 
     def __infer__(self, name, value):
@@ -143,7 +141,7 @@ class ImageSummary(PrimitiveWithInfer):
         return SUMMARY_RETURN_VALUE
 
 
-class TensorSummary(PrimitiveWithInfer):
+class TensorSummary(Primitive):
     """
     Outputs a tensor to a protocol buffer through a tensor summary operator.
 
@@ -159,6 +157,10 @@ class TensorSummary(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.nn as nn
+        >>> import mindspore.ops as ops
+        >>>
+        >>>
         >>> class SummaryDemo(nn.Cell):
         ...     def __init__(self,):
         ...         super(SummaryDemo, self).__init__()
@@ -175,19 +177,8 @@ class TensorSummary(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        """init"""
+        """Initialize TensorSummary."""
         self.add_prim_attr("side_effect_io", True)
-
-    def __infer__(self, name, value):
-        _check_summary_param(name, value, self.__class__.__name__)
-
-        v_shape = value['shape']
-        # In the summary, the value whose shape is [] is not considered as a tensor.
-        if not v_shape:
-            raise ValueError(f"For 'value' the type should be tensor in {self.__class__.__name__}, "
-                             f"shape should not be [].")
-
-        return SUMMARY_RETURN_VALUE
 
 
 class HistogramSummary(PrimitiveWithInfer):
@@ -206,6 +197,10 @@ class HistogramSummary(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.nn as nn
+        >>> import mindspore.ops as ops
+        >>>
+        >>>
         >>> class SummaryDemo(nn.Cell):
         ...     def __init__(self,):
         ...         super(SummaryDemo, self).__init__()
@@ -222,7 +217,7 @@ class HistogramSummary(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        """init"""
+        """Initialize HistogramSummary."""
         self.add_prim_attr("side_effect_io", True)
 
     def __infer__(self, name, value):
@@ -290,6 +285,7 @@ class InsertGradientOf(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, f):
+        """Initialize InsertGradientOf."""
         self.add_prim_attr('side_effect_backprop', True)
         self.f = f
 
@@ -342,6 +338,7 @@ class HookBackward(PrimitiveWithInfer):
     """
 
     def __init__(self, hook_fn, cell_id=""):
+        """Initialize HookBackward."""
         super(HookBackward, self).__init__(self.__class__.__name__)
         self.add_prim_attr("cell_id", cell_id)
         self.init_attrs["cell_id"] = cell_id
@@ -403,6 +400,7 @@ class Print(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
+        """Initialize Print."""
         self.add_prim_attr("side_effect_io", True)
 
     def __call__(self, *args):

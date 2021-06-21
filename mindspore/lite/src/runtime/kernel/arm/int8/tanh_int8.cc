@@ -15,7 +15,6 @@
  */
 
 #include "src/runtime/kernel/arm/int8/tanh_int8.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -57,7 +56,7 @@ int TanhInt8CPUKernel::DoActivation(int task_id) {
   return RET_OK;
 }
 
-int TanhInt8Run(void *cdata, int task_id) {
+int TanhInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto activation_kernel = reinterpret_cast<TanhInt8CPUKernel *>(cdata);
   auto error_code = activation_kernel->DoActivation(task_id);
   if (error_code != RET_OK) {
@@ -71,7 +70,11 @@ int TanhInt8CPUKernel::Run() {
   in_ptr_ = reinterpret_cast<int8_t *>(in_tensors_.at(0)->data_c());
   out_ptr_ = reinterpret_cast<int8_t *>(out_tensors_.at(0)->data_c());
 
-  ParallelLaunch(this->context_->thread_pool_, TanhInt8Run, this, thread_count_);
+  auto ret = ParallelLaunch(this->context_, TanhInt8Run, this, thread_count_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "TanhInt8 Run failed";
+    return ret;
+  }
   return RET_OK;
 }
 }  // namespace mindspore::kernel

@@ -65,12 +65,12 @@ class TimeDistributed(Cell):
     There are two cases in the implementation.
     When reshape_with_axis provided, the reshape method will be chosen, which is more efficient;
     otherwise, the method of dividing the inputs along time axis will be used, which is more general.
-    For example, reshape_with_axis could not be provided when deal with batch normal.
+    For example, reshape_with_axis could not be provided when deal with Batch Normalization.
 
     Args:
         layer(Union[Cell, Primitive]): The Cell or Primitive which will be wrapped.
         time_axis(int): The axis of time_step.
-        reshape_with_axis(int): The axis which time_axis will be reshaped with. Default: None.
+        reshape_with_axis(int): The axis which will be reshaped with time_axis. Default: None.
 
     Inputs:
         - **input** (Tensor) - Tensor of shape :math:`(N, T, *)`.
@@ -85,15 +85,16 @@ class TimeDistributed(Cell):
         TypeError: If layer is not a Cell or Primitive.
 
     Examples:
-        >>> input = Tensor(np.random.random([32, 10, 3]), mindspore.float32)
+        >>> x = Tensor(np.random.random([32, 10, 3]), mindspore.float32)
         >>> dense = nn.Dense(3, 6)
         >>> net = nn.TimeDistributed(dense, time_axis=1, reshape_with_axis=0)
-        >>> output = net(input)
+        >>> output = net(x)
         >>> print(output.shape)
         (32, 10, 6)
     """
 
     def __init__(self, layer, time_axis, reshape_with_axis=None):
+        """Initialize TimeDistributed."""
         if not isinstance(layer, (Cell, Primitive)):
             raise TypeError("Please initialize TimeDistributed with mindspore.nn.Cell or "
                             "mindspore.ops.Primitive instance. You passed: {input}".format(input=layer))

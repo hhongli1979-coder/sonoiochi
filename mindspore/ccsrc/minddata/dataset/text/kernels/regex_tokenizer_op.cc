@@ -15,15 +15,12 @@
  */
 #include "minddata/dataset/text/kernels/regex_tokenizer_op.h"
 #include <memory>
-#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 namespace mindspore {
 namespace dataset {
-
-const bool RegexTokenizerOp::kDefWithOffsets = false;
 
 Status RegexTokenizerOp::GetUnicodeSubstr(const icu::UnicodeString &input, const int &start, const int &len,
                                           std::string *out_utf8, icu::UnicodeString *out_unicode) const {
@@ -74,7 +71,7 @@ Status RegexTokenizerOp::GetRegexTokens(const std::string &text, std::vector<std
       uint32_t token_offset = 0;
       RETURN_IF_NOT_OK(GetUnicodeSubstr(utext, token_start_index, token_len, &token));
       token_offset = token.length();
-      out_tokens->emplace_back(std::move(token));
+      (void)out_tokens->emplace_back(std::move(token));
       offsets_start->push_back(static_cast<uint32_t>(text_start_index));
       offsets_limit->push_back(static_cast<uint32_t>(text_start_index + token_offset));
       text_start_index += token_offset;
@@ -89,7 +86,7 @@ Status RegexTokenizerOp::GetRegexTokens(const std::string &text, std::vector<std
       delim_matcher.reset(delim_str);
       delim_str_offset = delim_utf8_str.length();
       if (keep_delim_ && delim_matcher.matches(status) && U_SUCCESS(status)) {
-        out_tokens->emplace_back(std::move(delim_utf8_str));
+        (void)out_tokens->emplace_back(std::move(delim_utf8_str));
         offsets_start->push_back(static_cast<uint32_t>(text_start_index));
         offsets_limit->push_back(static_cast<uint32_t>(text_start_index + delim_str_offset));
       }
@@ -103,36 +100,17 @@ Status RegexTokenizerOp::GetRegexTokens(const std::string &text, std::vector<std
     uint32_t temp_offset = 0;
     RETURN_IF_NOT_OK(GetUnicodeSubstr(utext, token_start_index, utext.length() - token_start_index, &temp));
     temp_offset = temp.length();
-    out_tokens->emplace_back(std::move(temp));
+    (void)out_tokens->emplace_back(std::move(temp));
     offsets_start->push_back(static_cast<uint32_t>(text_start_index));
     offsets_limit->push_back(static_cast<uint32_t>(text_start_index + temp_offset));
   }
   return Status::OK();
 }
 
-Status RegexTokenizerOp::Compute(const TensorRow &input, TensorRow *output) {
-  IO_CHECK_VECTOR(input, output);
-  CHECK_FAIL_RETURN_UNEXPECTED(input.size() == 1, "RegexTokenizer: input should be one column data");
-  if (input[0]->Rank() != 0 || input[0]->type() != DataType::DE_STRING) {
-    RETURN_STATUS_UNEXPECTED(
-      "RegexTokenizer: the input shape should be scalar and "
-      "the input datatype should be string.");
-  }
-  std::string_view text;
-  std::vector<std::string> tokens;
-  std::vector<uint32_t> offsets_start;
-  std::vector<uint32_t> offsets_limit;
-  std::shared_ptr<Tensor> token_tensor, offsets_start_tensor, offsets_limit_tensor;
-  RETURN_IF_NOT_OK(input[0]->GetItemAt(&text, {}));
-  RETURN_IF_NOT_OK(GetRegexTokens(std::string(text.data(), text.size()), &tokens, &offsets_start, &offsets_limit));
-  RETURN_IF_NOT_OK(Tensor::CreateFromVector(std::move(tokens), &token_tensor));
-  output->push_back(token_tensor);
-  if (with_offsets_) {
-    RETURN_IF_NOT_OK(Tensor::CreateFromVector(offsets_start, &offsets_start_tensor));
-    RETURN_IF_NOT_OK(Tensor::CreateFromVector(offsets_limit, &offsets_limit_tensor));
-    output->push_back(offsets_start_tensor);
-    output->push_back(offsets_limit_tensor);
-  }
+Status RegexTokenizerOp::Tokenize(std::string_view str, std::vector<std::string> *splits,
+                                  std::vector<uint32_t> *offsets_start, std::vector<uint32_t> *offsets_limit) {
+  RETURN_IF_NOT_OK(GetRegexTokens(std::string(str.data(), str.size()), splits, offsets_start, offsets_limit));
+
   return Status::OK();
 }
 }  // namespace dataset

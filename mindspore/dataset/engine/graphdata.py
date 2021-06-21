@@ -1,17 +1,17 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+#Copyright 2020 Huawei Technologies Co., Ltd
 #
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
+#Licensed under the Apache License, Version 2.0(the "License");
+#you may not use this file except in compliance with the License.
+#You may obtain a copy of the License at
 #
-# http://www.apache.org/licenses/LICENSE-2.0
+#http:  // www.apache.org/licenses/LICENSE-2.0
 #
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-# ==============================================================================
+#Unless required by applicable law or agreed to in writing, software
+#distributed under the License is distributed on an "AS IS" BASIS,
+#WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#See the License for the specific language governing permissions and
+#limitations under the License.
+#== == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == ==
 """
 graphdata.py supports loading graph dataset for GNN network training,
 and provides operations related to graph data.
@@ -24,11 +24,12 @@ from mindspore._c_dataengine import GraphDataClient
 from mindspore._c_dataengine import GraphDataServer
 from mindspore._c_dataengine import Tensor
 from mindspore._c_dataengine import SamplingStrategy as Sampling
+from mindspore._c_dataengine import OutputFormat as Format
 
 from .validators import check_gnn_graphdata, check_gnn_get_all_nodes, check_gnn_get_all_edges, \
-    check_gnn_get_nodes_from_edges, check_gnn_get_all_neighbors, check_gnn_get_sampled_neighbors, \
-    check_gnn_get_neg_sampled_neighbors, check_gnn_get_node_feature, check_gnn_get_edge_feature, \
-    check_gnn_random_walk
+    check_gnn_get_nodes_from_edges, check_gnn_get_edges_from_nodes, check_gnn_get_all_neighbors, \
+    check_gnn_get_sampled_neighbors, check_gnn_get_neg_sampled_neighbors, check_gnn_get_node_feature, \
+    check_gnn_get_edge_feature, check_gnn_random_walk
 
 
 class SamplingStrategy(IntEnum):
@@ -39,6 +40,19 @@ class SamplingStrategy(IntEnum):
 DE_C_INTER_SAMPLING_STRATEGY = {
     SamplingStrategy.RANDOM: Sampling.DE_SAMPLING_RANDOM,
     SamplingStrategy.EDGE_WEIGHT: Sampling.DE_SAMPLING_EDGE_WEIGHT,
+}
+
+
+class OutputFormat(IntEnum):
+    NORMAL = 0
+    COO = 1
+    CSR = 2
+
+
+DE_C_INTER_OUTPUT_FORMAT = {
+    OutputFormat.NORMAL: Format.DE_FORMAT_NORMAL,
+    OutputFormat.COO: Format.DE_FORMAT_COO,
+    OutputFormat.CSR: Format.DE_FORMAT_CSR,
 }
 
 
@@ -163,21 +177,137 @@ class GraphData:
             raise Exception("This method is not supported when working mode is server.")
         return self._graph_data.get_nodes_from_edges(edge_list).as_array()
 
+    @check_gnn_get_edges_from_nodes
+    def get_edges_from_nodes(self, node_list):
+        """
+        Get edges from the nodes.
+
+        Args:
+            node_list (Union[list[tuple], numpy.ndarray]): The given list of pair nodes ID.
+
+        Returns:
+            numpy.ndarray, array of edgs ID.
+
+        Examples:
+            >>> edges = graph_dataset.get_edges_from_nodes(node_list=[(101, 201), (103, 207)])
+
+        Raises:
+            TypeError: If `edge_list` is not list or ndarray.
+        """
+        if self._working_mode == 'server':
+            raise Exception("This method is not supported when working mode is server.")
+        return self._graph_data.get_edges_from_nodes(node_list).as_array()
+
     @check_gnn_get_all_neighbors
-    def get_all_neighbors(self, node_list, neighbor_type):
+    def get_all_neighbors(self, node_list, neighbor_type, output_format=OutputFormat.NORMAL):
         """
         Get `neighbor_type` neighbors of the nodes in `node_list`.
+        We try to use the following example to illustrate the definition of these formats. 1 represents connected
+            between two nodes, and 0 represents not connected.
+
+        .. list-table:: Adjacent Matrix
+           :widths: 20 20 20 20 20
+           :header-rows: 1
+
+           * -
+             - 0
+             - 1
+             - 2
+             - 3
+           * - 0
+             - 0
+             - 1
+             - 0
+             - 0
+           * - 1
+             - 0
+             - 0
+             - 1
+             - 0
+           * - 2
+             - 1
+             - 0
+             - 0
+             - 1
+           * - 3
+             - 1
+             - 0
+             - 0
+             - 0
+
+        .. list-table:: Normal Format
+           :widths: 20 20 20 20 20
+           :header-rows: 1
+
+           * - src
+             - 0
+             - 1
+             - 2
+             - 3
+           * - dst_0
+             - 1
+             - 2
+             - 0
+             - 1
+           * - dst_1
+             - -1
+             - -1
+             - 3
+             - -1
+
+        .. list-table:: COO Format
+           :widths: 20 20 20 20 20 20
+           :header-rows: 1
+
+           * - src
+             - 0
+             - 1
+             - 2
+             - 2
+             - 3
+           * - dst
+             - 1
+             - 2
+             - 0
+             - 3
+             - 1
+
+        .. list-table:: CSR Format
+           :widths: 40 20 20 20 20 20
+           :header-rows: 1
+
+           * - offsetTable
+             - 0
+             - 1
+             - 2
+             - 4
+             -
+           * - dstTable
+             - 1
+             - 2
+             - 0
+             - 3
+             - 1
 
         Args:
             node_list (Union[list, numpy.ndarray]): The given list of nodes.
             neighbor_type (int): Specify the type of neighbor.
+            output_format (OutputFormat, optional): Output storage format (default=OutputFormat.NORMAL)
+            It can be any of [OutputFormat.NORMAL, OutputFormat.COO, OutputFormat.CSR].
 
         Returns:
-            numpy.ndarray, array of neighbors.
+            For NORMAL format or COO format
+            numpy.ndarray which represents the array of neighbors will return.
+            As if CSR format is specified, two numpy.ndarrays will return.
+            The first one is offset table, the second one is neighbors
 
         Examples:
             >>> nodes = graph_dataset.get_all_nodes(node_type=1)
             >>> neighbors = graph_dataset.get_all_neighbors(node_list=nodes, neighbor_type=2)
+            >>> neighbors_coo = graph_dataset.get_all_neighbors(node_list=nodes, neighbor_type=2,
+            >>>                                                 output_format=OutputFormat.COO)
+            >>> offset_table, neighbors_csr = graph_dataset.get_all_neighbors(node_list=nodes, neighbor_type=2,
+            >>>                                                               output_format=OutputFormat.CSR)
 
         Raises:
             TypeError: If `node_list` is not list or ndarray.
@@ -185,7 +315,13 @@ class GraphData:
         """
         if self._working_mode == 'server':
             raise Exception("This method is not supported when working mode is server.")
-        return self._graph_data.get_all_neighbors(node_list, neighbor_type).as_array()
+        result_list = self._graph_data.get_all_neighbors(node_list, neighbor_type,
+                                                         DE_C_INTER_OUTPUT_FORMAT[output_format]).as_array()
+        if output_format == OutputFormat.CSR:
+            offset_table = result_list[:len(node_list)]
+            neighbor_table = result_list[len(node_list):]
+            return offset_table, neighbor_table
+        return result_list
 
     @check_gnn_get_sampled_neighbors
     def get_sampled_neighbors(self, node_list, neighbor_nums, neighbor_types, strategy=SamplingStrategy.RANDOM):

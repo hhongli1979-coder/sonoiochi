@@ -15,9 +15,13 @@
  */
 
 #include "tools/converter/converter_flags.h"
-#include <regex>
+#include <climits>
+#include <cstdlib>
 #include <string>
 #include <algorithm>
+#include <fstream>
+#include <vector>
+#include <memory>
 #include "ir/dtype/type_id.h"
 
 namespace mindspore {
@@ -30,51 +34,61 @@ Flags::Flags() {
   AddFlag(&Flags::outputFile, "outputFile", "Output model file path. Will add .ms automatically", "");
   AddFlag(&Flags::weightFile, "weightFile", "Input model weight file. Needed when fmk is CAFFE. CAFFE: *.caffemodel",
           "");
-  AddFlag(&Flags::inputDataTypeIn, "inputDataType",
+  AddFlag(&Flags::inputDataTypeStr, "inputDataType",
           "Data type of input tensors, default is same with the type defined in model. FLOAT | INT8 | UINT8 | DEFAULT",
           "DEFAULT");
-  AddFlag(&Flags::outputDataTypeIn, "outputDataType",
+  AddFlag(&Flags::outputDataTypeStr, "outputDataType",
           "Data type of output and output tensors, default is same with the type defined in model. FLOAT | INT8 | "
           "UINT8 | DEFAULT",
           "DEFAULT");
-  AddFlag(&Flags::quantTypeIn, "quantType", "Quantization Type. PostTraining | WeightQuant", "");
+  AddFlag(&Flags::quantTypeStr, "quantType", "Quantization Type. PostTraining | WeightQuant", "");
   AddFlag(&Flags::bitNumIn, "bitNum", "Weight quantization bitNum", "8");
-  AddFlag(&Flags::quantWeightSizeIn, "quantWeightSize", "Weight quantization size threshold", "0");
-  AddFlag(&Flags::quantWeightChannelIn, "quantWeightChannel", "Channel threshold for weight quantization", "16");
-  AddFlag(&Flags::configFile, "configFile", "Configuration for post-training.", "");
+  AddFlag(&Flags::quantWeightSizeStr, "quantWeightSize", "Weight quantization size threshold", "0");
+  AddFlag(&Flags::quantWeightChannelStr, "quantWeightChannel", "Channel threshold for weight quantization", "16");
+  AddFlag(&Flags::configFile, "configFile",
+          "Configuration for post-training, offline split op to parallel,"
+          "and converter for nnie",
+          "");
   AddFlag(&Flags::trainModelIn, "trainModel",
           "whether the model is going to be trained on device. "
           "true | false",
           "false");
+  AddFlag(&Flags::dec_key, "decryptKey",
+          "The key used to decrypt the file, expressed in hexadecimal characters. Only valid when fmkIn is 'MINDIR'",
+          "");
+  AddFlag(&Flags::dec_mode, "decryptMode",
+          "Decryption method for the MindIR file. Only valid when dec_key is set."
+          "AES-GCM | AES-CBC",
+          "AES-GCM");
 }
 
 int Flags::InitInputOutputDataType() {
-  if (this->inputDataTypeIn == "FLOAT") {
+  if (this->inputDataTypeStr == "FLOAT") {
     this->inputDataType = TypeId::kNumberTypeFloat32;
-  } else if (this->inputDataTypeIn == "INT8") {
+  } else if (this->inputDataTypeStr == "INT8") {
     this->inputDataType = TypeId::kNumberTypeInt8;
-  } else if (this->inputDataTypeIn == "UINT8") {
+  } else if (this->inputDataTypeStr == "UINT8") {
     this->inputDataType = TypeId::kNumberTypeUInt8;
-  } else if (this->inputDataTypeIn == "DEFAULT") {
+  } else if (this->inputDataTypeStr == "DEFAULT") {
     this->inputDataType = TypeId::kTypeUnknown;
   } else {
     std::cerr << "INPUT INVALID: inputDataType is invalid: %s, supported inputDataType: FLOAT | INT8 | UINT8 | DEFAULT",
-      this->inputDataTypeIn.c_str();
+      this->inputDataTypeStr.c_str();
     return RET_INPUT_PARAM_INVALID;
   }
 
-  if (this->outputDataTypeIn == "FLOAT") {
+  if (this->outputDataTypeStr == "FLOAT") {
     this->outputDataType = TypeId::kNumberTypeFloat32;
-  } else if (this->outputDataTypeIn == "INT8") {
+  } else if (this->outputDataTypeStr == "INT8") {
     this->outputDataType = TypeId::kNumberTypeInt8;
-  } else if (this->outputDataTypeIn == "UINT8") {
+  } else if (this->outputDataTypeStr == "UINT8") {
     this->outputDataType = TypeId::kNumberTypeUInt8;
-  } else if (this->outputDataTypeIn == "DEFAULT") {
+  } else if (this->outputDataTypeStr == "DEFAULT") {
     this->outputDataType = TypeId::kTypeUnknown;
   } else {
     std::cerr
       << "INPUT INVALID: outputDataType is invalid: %s, supported outputDataType: FLOAT | INT8 | UINT8 | DEFAULT",
-      this->outputDataTypeIn.c_str();
+      this->outputDataTypeStr.c_str();
     return RET_INPUT_PARAM_INVALID;
   }
   return RET_OK;
@@ -104,13 +118,13 @@ int Flags::InitFmk() {
 }
 
 bool Flags::IsValidNum(const std::string &str, int *num) {
-  char *ptr;
+  char *ptr = nullptr;
   *num = strtol(str.c_str(), &ptr, 10);
   return ptr == (str.c_str() + str.size());
 }
 
 int Flags::QuantParamInputCheck() {
-  if (!Flags::IsValidNum(this->quantWeightChannelIn, &this->quantWeightChannel)) {
+  if (!Flags::IsValidNum(this->quantWeightChannelStr, &this->quantWeightChannel)) {
     std::cerr << "quantWeightChannel should be a valid number.";
     return RET_INPUT_PARAM_INVALID;
   }
@@ -118,7 +132,7 @@ int Flags::QuantParamInputCheck() {
     std::cerr << "quantWeightChannel should be greater than or equal to zero.";
     return RET_INPUT_PARAM_INVALID;
   }
-  if (!Flags::IsValidNum(this->quantWeightSizeIn, &this->quantWeightSize)) {
+  if (!Flags::IsValidNum(this->quantWeightSizeStr, &this->quantWeightSize)) {
     std::cerr << "quantWeightSize should be a valid number.";
     return RET_INPUT_PARAM_INVALID;
   }
@@ -138,11 +152,11 @@ int Flags::QuantParamInputCheck() {
 }
 
 int Flags::InitQuantParam() {
-  if (this->quantTypeIn == "WeightQuant") {
+  if (this->quantTypeStr == "WeightQuant") {
     this->quantType = QuantType_WeightQuant;
-  } else if (this->quantTypeIn == "PostTraining") {
+  } else if (this->quantTypeStr == "PostTraining") {
     this->quantType = QuantType_PostTraining;
-  } else if (this->quantTypeIn.empty()) {
+  } else if (this->quantTypeStr.empty()) {
     this->quantType = QuantType_QUANT_NONE;
   } else {
     std::cerr << "INPUT ILLEGAL: quantType must be WeightQuant|PostTraining";
@@ -176,10 +190,32 @@ int Flags::InitTrainModel() {
       std::cerr << "INPUT ILLEGAL: train model converter supporting only FP32 output tensors";
       return RET_INPUT_PARAM_INVALID;
     }
-    if (this->quantType != QuantType_QUANT_NONE) {
-      std::cerr << "INPUT ILLEGAL: train model converter is not supporting quantization";
+  }
+  return RET_OK;
+}
+
+int Flags::InitConfigFile() {
+  auto plugins_path_str = GetStrFromConfigFile(this->configFile, "plugin_path");
+  if (!plugins_path_str.empty()) {
+    const char *delimiter = ";";
+    this->pluginsPath = SplitStringToVector(plugins_path_str, *delimiter);
+  }
+
+  auto disable_fusion_flag = GetStrFromConfigFile(this->configFile, "disable_fusion");
+  if (!disable_fusion_flag.empty()) {
+    if (disable_fusion_flag == "on") {
+      this->disableFusion = true;
+    } else if (disable_fusion_flag == "off") {
+      this->disableFusion = false;
+    } else {
+      std::cerr << "CONFIG SETTING ILLEGAL: disable_fusion should be on/off";
       return RET_INPUT_PARAM_INVALID;
     }
+  }
+  if (!CheckOfflineParallelConfig(this->configFile, &parallel_split_config_) &&
+      parallel_split_config_.parallel_split_type_ != SplitNo) {
+    std::cerr << "offline kernel parallel split config set error.";
+    return RET_INPUT_PARAM_INVALID;
   }
   return RET_OK;
 }
@@ -226,6 +262,23 @@ int Flags::Init(int argc, const char **argv) {
     return RET_INPUT_PARAM_INVALID;
   }
 
+  if (!this->configFile.empty()) {
+    ret = InitConfigFile();
+    if (ret != RET_OK) {
+      std::cerr << "Init config file failed.";
+      return RET_INPUT_PARAM_INVALID;
+    }
+  }
+
+  if (save_fp16_str_ == "on") {
+    save_fp16_ = true;
+  } else if (save_fp16_str_ == "off") {
+    save_fp16_ = false;
+  } else {
+    std::cerr << "Init save_fp16 failed.";
+    return RET_INPUT_PARAM_INVALID;
+  }
+
   ret = InitInputOutputDataType();
   if (ret != RET_OK) {
     std::cerr << "Init input output datatype failed.";
@@ -252,6 +305,138 @@ int Flags::Init(int argc, const char **argv) {
 
   return RET_OK;
 }
+
+bool CheckOfflineParallelConfig(const std::string &file, ParallelSplitConfig *parallel_split_config) {
+  // device: [device0 device1] ---> {cpu, gpu}
+  // computeRate: [x: y] x >=0 && y >=0 && x/y < 10
+  std::vector<std::string> config_devices = {"cpu", "gpu", "npu"};
+  auto compute_rate_result = GetStrFromConfigFile(file, kComputeRate);
+  if (compute_rate_result.empty()) {
+    std::cerr << "config setting error: compute rate should be set.";
+    return false;
+  }
+  std::string device0_result = GetStrFromConfigFile(file, kSplitDevice0);
+  if (device0_result.empty()) {
+    std::cerr << "config setting error: device0 should be set.";
+    return false;
+  }
+  std::string device1_result = GetStrFromConfigFile(file, kSplitDevice1);
+  if (device1_result.empty()) {
+    std::cerr << "config setting error: device1 should be set.";
+    return false;
+  }
+  bool device0_flag = false;
+  bool device1_flag = false;
+  for (const auto &device : config_devices) {
+    if (device == device0_result) {
+      device0_flag = true;
+    }
+    if (device == device1_result) {
+      device1_flag = true;
+    }
+  }
+  if (!device0_flag || !device1_flag) {
+    return false;
+  }
+  const char *delimiter = ";";
+  std::vector<std::string> device_rates = SplitStringToVector(compute_rate_result, *delimiter);
+  const char *colon = ":";
+  for (const auto &device : device_rates) {
+    std::vector<std::string> rate = SplitStringToVector(device, *colon);
+    parallel_split_config->parallel_compute_rates_.push_back(std::stoi(rate.back()));
+  }
+  if (parallel_split_config->parallel_compute_rates_.size() != 2) {
+    return false;
+  }
+  int64_t bigger_rate = INT32_MIN;
+  int64_t smaller_rate = INT32_MAX;
+  for (const auto &rate : parallel_split_config->parallel_compute_rates_) {
+    bigger_rate = std::max(rate, bigger_rate);
+    smaller_rate = std::min(rate, smaller_rate);
+    if (rate <= 0 || rate > INT32_MAX) {
+      return false;
+    }
+  }
+  parallel_split_config->parallel_devices_.push_back(device0_result);
+  parallel_split_config->parallel_devices_.push_back(device1_result);
+  // parall_split_type will extend by other user's attr
+  parallel_split_config->parallel_split_type_ = SplitByUserRatio;
+  // unsuitable rate
+  return bigger_rate / smaller_rate <= kMaxSplitRatio;
+}
+
+std::string GetStrFromConfigFile(const std::string &file, const std::string &target_key) {
+  std::string res;
+  if (file.empty()) {
+    MS_LOG(ERROR) << "file is nullptr";
+    return res;
+  }
+  auto resolved_path = std::make_unique<char[]>(PATH_MAX);
+  if (resolved_path == nullptr) {
+    MS_LOG(ERROR) << "new resolved_path failed";
+    return "";
+  }
+
+#ifdef _WIN32
+  char *real_path = _fullpath(resolved_path.get(), file.c_str(), 1024);
+#else
+  char *real_path = realpath(file.c_str(), resolved_path.get());
+#endif
+  if (real_path == nullptr || strlen(real_path) == 0) {
+    MS_LOG(ERROR) << "file path is not valid : " << file;
+    return "";
+  }
+  std::ifstream ifs(resolved_path.get());
+  if (!ifs.good()) {
+    MS_LOG(ERROR) << "file: " << real_path << " is not exist";
+    return res;
+  }
+  if (!ifs.is_open()) {
+    MS_LOG(ERROR) << "file: " << real_path << "open failed";
+    return res;
+  }
+  std::string line;
+  while (std::getline(ifs, line)) {
+    lite::Trim(&line);
+    if (line.empty()) {
+      continue;
+    }
+    auto index = line.find('=');
+    if (index == std::string::npos) {
+      MS_LOG(ERROR) << "the config file is invalid, can not find '=', please check";
+      return "";
+    }
+    auto key = line.substr(0, index);
+    auto value = line.substr(index + 1);
+    lite::Trim(&key);
+    lite::Trim(&value);
+    if (key == target_key) {
+      return value;
+    }
+  }
+  return res;
+}
+
+std::vector<std::string> SplitStringToVector(const std::string &raw_str, const char &delimiter) {
+  if (raw_str.empty()) {
+    MS_LOG(ERROR) << "input string is empty.";
+    return {};
+  }
+  std::vector<std::string> res;
+  std::string::size_type last_pos = 0;
+  auto cur_pos = raw_str.find(delimiter);
+  while (cur_pos != std::string::npos) {
+    res.push_back(raw_str.substr(last_pos, cur_pos - last_pos));
+    cur_pos++;
+    last_pos = cur_pos;
+    cur_pos = raw_str.find(delimiter, cur_pos);
+  }
+  if (last_pos < raw_str.size()) {
+    res.push_back(raw_str.substr(last_pos, raw_str.size() - last_pos + 1));
+  }
+  return res;
+}
+
 }  // namespace converter
 }  // namespace lite
 }  // namespace mindspore

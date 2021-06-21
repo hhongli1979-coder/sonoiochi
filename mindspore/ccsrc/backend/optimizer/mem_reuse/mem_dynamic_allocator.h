@@ -22,6 +22,8 @@
 #include <vector>
 #include <algorithm>
 #include <utility>
+#include <thread>
+#include <mutex>
 
 namespace mindspore {
 namespace device {
@@ -88,7 +90,15 @@ class DynamicMemPoolBestFit {
   // Display the information of memory block and memory buf.
   void DumpDynamicMemPoolInfo();
   // Get the map of global idle mem buf and size.
-  SizeMapMemBuf global_idle_mem_buf_map() const { return global_idle_mem_buf_map_; }
+  SizeMapMemBuf global_idle_mem_buf_map() {
+    std::lock_guard<std::mutex> locker(mutex_);
+    return global_idle_mem_buf_map_;
+  }
+
+  // Get the minimum memory unit size using for dynamic extend.
+  size_t mem_alloc_unit_size() const { return mem_alloc_unit_size_; }
+  // Set the minimum memory unit size using for dynamic extend.
+  void set_mem_alloc_unit_size(const size_t &size) { mem_alloc_unit_size_ = size; }
 
   // Get the related memory statistics information.
   size_t total_mem_statistics() const { return total_mem_statistics_; }
@@ -104,21 +114,19 @@ class DynamicMemPoolBestFit {
  protected:
   // The real size by memory alloc aligned.
   virtual size_t AlignMemorySize(size_t size) const;
-  // Get the minimum memory unit size using for dynamic extend.
-  virtual size_t mem_alloc_unit_size() const { return DYNAMIC_MEM_ALLOC_UNIT_SIZE; }
+  // Calculate memory block required alloc size when adding the memory block.
+  virtual size_t CalMemBlockAllocSize(size_t size);
 
  private:
   // Find the idle memory buf by aligned size when memory alloc.
   DeviceMemPtr FindIdleMemBuf(size_t size);
   // Add the memory block and memory buf when memory alloc not find the idle memory buf.
   DeviceMemPtr AddMemBlockAndMemBuf(size_t size);
-  // Calculate memory block required alloc size when adding the memory block.
-  size_t CalMemBlockAllocSize(size_t size);
   // Judge whether need divide the memory buf by alloc size and memory buf size.
   bool IsDivide(size_t tensor_size, size_t mem_buf_size) const;
   // Divide the memory buf by alloc size.
   void DivideMemBuf(size_t size, const DynamicMemBufPtr &mem_buf);
-  // Find the memory block by deivce address.
+  // Find the memory block by device address.
   DynamicMemBlockPtr FindMemBlock(const DeviceMemPtr &device_addr);
   // The Comparator of memory block by device address, because memory blocks are arranged in order by device address.
   static bool CmpMemBlock(const DeviceMemPtr &device_addr, const DynamicMemBlockPtr &mem_block);
@@ -137,6 +145,12 @@ class DynamicMemPoolBestFit {
   size_t total_mem_statistics_{0};
   size_t total_used_mem_statistics_{0};
   size_t used_mem_peak_statistics_{0};
+
+  // The minimum memory unit size.
+  size_t mem_alloc_unit_size_{DYNAMIC_MEM_ALLOC_UNIT_SIZE};
+
+  // Support multi-thread.
+  std::mutex mutex_;
 };
 }  // namespace device
 }  // namespace mindspore

@@ -101,6 +101,10 @@ Status ModelProcess::ConstructTensors(const std::vector<AclTensorInfo> &acl_tens
   aclrtMemcpyKind kind = is_run_on_device_ ? ACL_MEMCPY_HOST_TO_HOST : ACL_MEMCPY_DEVICE_TO_HOST;
   for (size_t i = 0; i < acl_tensor_list.size(); ++i) {
     tensor_list->emplace_back(names[i], data_types[i], shapes[i], nullptr, mem_sizes[i]);
+    if (acl_tensor_list[i].cur_device_data == nullptr) {
+      // when run on device, cur_device_data is nullptr before first execute
+      continue;
+    }
     auto ret = aclrtMemcpy((*tensor_list)[i].MutableData(), (*tensor_list)[i].DataSize(),
                            acl_tensor_list[i].cur_device_data, acl_tensor_list[i].buffer_size, kind);
     if (ret != ACL_ERROR_NONE) {
@@ -357,6 +361,8 @@ Status ModelProcess::SetBatchSize(const std::vector<MSTensor> &inputs) {
 Status ModelProcess::CheckAndInitInput(const std::vector<MSTensor> &inputs) {
   aclError ret;
   inputs_ = aclmdlCreateDataset();
+  constexpr size_t dynamic_batch_size = 1;
+  constexpr size_t dynamic_image_size = 2;
   size_t dynamic_nums = GetDynamicDims(input_infos_);
   // check inputs
   if (inputs.size() != input_infos_.size()) {
@@ -401,7 +407,7 @@ Status ModelProcess::CheckAndInitInput(const std::vector<MSTensor> &inputs) {
         input_buffer = info.cur_device_data;
       }
     } else {
-      input_buffer = const_cast<void *>(data);
+      input_buffer = data;
     }
     auto data_buffer = aclCreateDataBuffer(input_buffer, info.buffer_size);
     if (data_buffer == nullptr) {
@@ -415,7 +421,7 @@ Status ModelProcess::CheckAndInitInput(const std::vector<MSTensor> &inputs) {
       return kMCDeviceError;
     }
   }
-  if (dynamic_nums == 1) {
+  if (dynamic_nums == dynamic_batch_size) {
     if (SetBatchSize(inputs) != kSuccess) {
       MS_LOG(ERROR) << "failed to convert dynamic batch size";
       return kMCDeviceError;
@@ -424,7 +430,7 @@ Status ModelProcess::CheckAndInitInput(const std::vector<MSTensor> &inputs) {
       MS_LOG(ERROR) << "reset output size failed";
       return kMCDeviceError;
     }
-  } else if (dynamic_nums == 2) {
+  } else if (dynamic_nums == dynamic_image_size) {
     MS_LOG(ERROR) << "only dynamic batch size is supported";
     return kMCInvalidInput;
   }

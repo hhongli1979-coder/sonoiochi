@@ -18,7 +18,6 @@
 
 #include <memory>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "minddata/dataset/engine/datasetops/build_sentence_piece_vocab_op.h"
@@ -49,8 +48,8 @@ std::shared_ptr<DatasetNode> BuildSentenceVocabNode::Copy() {
 }
 
 void BuildSentenceVocabNode::Print(std::ostream &out) const {
-  out << Name() + "<vocab>," + "columns:" + PrintColumns(col_names_) + ",vocab_size:" + std::to_string(vocab_size_) +
-           ",...)";
+  out << (Name() + "<vocab>," + "columns:" + PrintColumns(col_names_) + ",vocab_size:" + std::to_string(vocab_size_) +
+          ",...)");
 }
 
 // Function to build BuildSentenceVocabNode

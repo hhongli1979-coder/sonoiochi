@@ -29,6 +29,10 @@
             - [基于SST-2数据集进行评估](#基于sst-2数据集进行评估)
             - [基于MNLI数据集进行评估](#基于mnli数据集进行评估)
             - [基于QNLI数据集进行评估](#基于qnli数据集进行评估)
+    - [推理过程](#推理过程)
+        - [导出MindIR](#导出mindir)
+        - [在Ascend310执行推理](#在ascend310执行推理)
+        - [结果](#结果)
     - [模型描述](#模型描述)
     - [性能](#性能)
         - [评估性能](#评估性能)
@@ -50,13 +54,20 @@ TinyBERT模型的主干结构是转换器，转换器包含四个编码器模块
 
 # 数据集
 
-- 下载zhwiki或enwiki数据集进行一般蒸馏。使用[WikiExtractor](https://github.com/attardi/wikiextractor)提取和整理数据集中的文本。如需将数据集转化为TFRecord格式。详见[BERT](https://github.com/google-research/bert)代码库中的create_pretraining_data.py文件。
-- 下载GLUE数据集进行任务蒸馏。将数据集由JSON格式转化为TFRecord格式。详见[BERT](https://github.com/google-research/bert)代码库中的run_classifier.py文件。
+- 生成通用蒸馏阶段数据集
+    - 下载[zhwiki](https://dumps.wikimedia.org/zhwiki/)或[enwiki](https://dumps.wikimedia.org/enwiki/)数据集进行预训练，
+    - 使用[WikiExtractor](https://github.com/attardi/wikiextractor)提取和整理数据集中的文本，使用步骤如下：
+        - pip install wikiextractor
+        - python -m wikiextractor.WikiExtractor -o <output file path> -b <output file size> <Wikipedia dump file>
+    - 将数据集转换为TFRecord格式。详见[BERT](https://github.com/google-research/bert)代码仓中的create_pretraining_data.py文件，同时下载对应的vocab.txt文件, 如果出现AttributeError: module 'tokenization' has no attribute 'FullTokenizer’，请安装bert-tensorflow。
+- 生成下游任务蒸馏阶段数据集
+    - 下载数据集进行微调和评估，如[GLUE](https://github.com/nyu-mll/GLUE-baselines)
+    - 将数据集文件从JSON格式转换为TFRecord格式。详见[BERT](https://github.com/google-research/bert)代码仓中的run_classifier.py文件。
 
 # 环境要求
 
 - 硬件（Ascend或GPU）
-    - 使用Ascend或GPU处理器准备硬件环境。如需试用昇腾处理器，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)到ascend@huawei.com。申请通过后，即可获得资源。
+    - 使用Ascend或GPU处理器准备硬件环境。
 - 框架
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - 更多关于Mindspore的信息，请查看以下资源：
@@ -403,6 +414,39 @@ The best acc is 0.891176
 ...
 ```
 
+## 推理过程
+
+### [导出MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+参数ckpt_file为必填项，
+`EXPORT_FORMAT` 必须在 ["AIR", "MINDIR"]中选择。
+
+### 在Ascend310执行推理
+
+在执行推理前，mindir文件必须通过`export.py`脚本导出。以下展示了使用minir模型执行推理的示例。
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATASET_PATH] [SCHEMA_DIR] [DATASET_TYPE] [TASK_NAME] [ASSESSMENT_METHOD] [NEED_PREPROCESS] [DEVICE_ID]
+```
+
+- `NEED_PREPROCESS` 表示数据是否需要预处理，取值范围为 'y' 或者 'n'。
+- `DEVICE_ID` 可选，默认值为0。
+
+### 结果
+
+推理结果保存在脚本执行的当前路径，你可以在acc.log中看到以下精度计算结果。
+
+```bash
+=================================================================
+============== acc is 0.8862132352941177
+=================================================================
+```
+
 ## 模型描述
 
 ## 性能
@@ -412,7 +456,7 @@ The best acc is 0.891176
 | 参数                  | Ascend                                                     | GPU                       |
 | -------------------------- | ---------------------------------------------------------- | ------------------------- |
 | 模型版本              | TinyBERT                                                   | TinyBERT                           |
-| 资源                   | Ascend 910, cpu:2.60GHz 192核, 内存:755G               | NV SMX2 V100-32G, cpu:2.10GHz 64核,  内存:251G         |
+| 资源                   | Ascend 910；cpu 2.60GHz，192核；内存 755G；系统 Euler2.8               | NV SMX2 V100-32G, cpu:2.10GHz 64核,  内存:251G         |
 | 上传日期              | 2020-08-20                                           | 2020-08-24      |
 | MindSpore版本          | 0.6.0                                                      | 0.7.0                     |
 | 数据集                    | en-wiki-128                                                | en-wiki-128               |
@@ -431,7 +475,7 @@ The best acc is 0.891176
 | 参数                 | Ascend                        | GPU                       |
 | -------------------------- | ----------------------------- | ------------------------- |
 | 模型版本              |                               |                           |
-| 资源                   | Ascend 910                    | NV SMX2 V100-32G          |
+| 资源                   | Ascend 910；系统 Euler2.8                    | NV SMX2 V100-32G          |
 | 上传日期              | 2020-08-20                    | 2020-08-24                |
 | MindSpore版本         | 0.6.0                         | 0.7.0                     |
 | 数据集                    | SST-2,                        | SST-2                     |

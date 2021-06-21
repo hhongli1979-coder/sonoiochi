@@ -19,12 +19,12 @@
 #include "nnacl/fp32/batchnorm_fp32.h"
 #include "nnacl/op_base.h"
 #include "coder/opcoders/file_collector.h"
+#include "coder/opcoders/parallel.h"
 #include "coder/opcoders/serializers/nnacl_serializer/nnacl_fp32_serializer.h"
 
 using mindspore::schema::PrimitiveType_BatchNorm;
 
 namespace mindspore::lite::micro::nnacl {
-
 int BatchnormFP32Coder::Init() {
   auto bn_parameter = reinterpret_cast<BatchNormParameter *>(OperatorCoder::parameter_);
   std::vector<int> input_shapes = input_tensor_->shape();
@@ -45,19 +45,25 @@ int BatchnormFP32Coder::Init() {
 
 int BatchnormFP32Coder::DoCode(CoderContext *const context) {
   // attribute
-  int task_id = 0;
   auto bn_parameter = reinterpret_cast<BatchNormParameter *>(parameter_);
   if (Init() != RET_OK) {
     MS_LOG(ERROR) << "BatchnormFP32Coder Init error";
     return RET_ERROR;
   }
-  MS_CHECK_TRUE(input_tensors_.size() == 3, "inputs size is not equal to three");
+  MS_CHECK_TRUE(input_tensors_.size() == DIMENSION_3D, "inputs size is not equal to three");
   Tensor *mean_tensor = input_tensors_.at(1);
-  Tensor *var_tensor = input_tensors_.at(2);
-  Collect(context, {"nnacl/fp32/batchnorm.h"}, {"nnacl/fp32/batchnorm.c"});
+  Tensor *var_tensor = input_tensors_.at(kInputSize1);
+  Collect(context,
+          {
+            "nnacl/fp32/batchnorm.h",
+          },
+          {
+            "nnacl/fp32/batchnorm.c",
+          });
   NNaclFp32Serializer code;
   code.CodeStruct("bn_parameter", *bn_parameter);
-  code.CodeFunction("BatchNormFp32", input_tensor_, mean_tensor, var_tensor, "&bn_parameter", task_id, output_tensor_);
+  code.CodeFunction("BatchNormFp32", input_tensor_, mean_tensor, var_tensor, "&bn_parameter", kDefaultTaskId,
+                    output_tensor_);
   MS_LOG(INFO) << "BatchnormFP32Code has been called";
   context->AppendCode(code.str());
   return lite::RET_OK;

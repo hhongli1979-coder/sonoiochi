@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,7 +36,10 @@ CNode::CNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_gra
       inputs_(inputs),
       stop_gradient_(false),
       output_value_(std::make_pair(nullptr, "")),
-      input_tensor_num_(-1) {}
+      input_tensor_num_(-1) {
+  primal_attrs_ = PrimalAttrManager::GetInstance().GetCurrentPrimalAttr();
+  primal_debug_infos_ = PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo();
+}
 
 // Check if CNode is an apply with the specific Primitive.
 bool CNode::IsApply(const PrimitivePtr &value) const {
@@ -67,6 +70,13 @@ void CNode::set_input(size_t i, const AnfNodePtr &new_input) {
 void CNode::set_inputs(const std::vector<AnfNodePtr> &inputs) {
   inputs_ = inputs;
   input_tensor_num_ = -1;
+}
+
+const AnfNodePtr &CNode::input(size_t i) const {
+  if (i >= inputs_.size()) {
+    MS_LOG(EXCEPTION) << "i:" << i << "out of range:" << inputs_.size() << ",cnode:" << DebugString();
+  }
+  return inputs_.at(i);
 }
 
 std::string CNode::DebugString(int recursive_level) const {
@@ -399,11 +409,11 @@ std::string GetAttrTarget(const PrimitivePtr &primitive, const ValuePtr &att_tar
   if (IsPrimitive(attr_input, prim::kPrimImageSummary) || IsPrimitive(attr_input, prim::kPrimScalarSummary) ||
       IsPrimitive(attr_input, prim::kPrimTensorSummary) || IsPrimitive(attr_input, prim::kPrimHistogramSummary) ||
       IsPrimitive(attr_input, prim::kPrimStateSetItem) || IsPrimitive(attr_input, prim::kPrimDepend) ||
-      IsPrimitive(attr_input, prim::kPrimControlDepend) || IsPrimitive(attr_input, prim::kPrimReturn) ||
-      IsPrimitive(attr_input, prim::kPrimPartial)) {
+      IsPrimitive(attr_input, prim::kPrimReturn) || IsPrimitive(attr_input, prim::kPrimPartial)) {
     primitive->EraseAttr(primitive_target);
     return default_target;
   }
+  MS_EXCEPTION_IF_NULL(att_target);
   if (!att_target->isa<StringImm>()) {
     MS_LOG(EXCEPTION) << "Only support string CPU|GPU|Ascend for primitive_target";
   }
@@ -412,6 +422,21 @@ std::string GetAttrTarget(const PrimitivePtr &primitive, const ValuePtr &att_tar
     MS_LOG(EXCEPTION) << "Only support string CPU|GPU|Ascend for primitive_target, but get " << target;
   }
   return target;
+}
+
+PrimitivePtr GetPrimitiveFromValueNode(const AnfNodePtr &node) {
+  if (node == nullptr) {
+    return nullptr;
+  }
+  auto value_node = node->cast<ValueNodePtr>();
+  if (value_node == nullptr) {
+    return nullptr;
+  }
+  auto value = value_node->value();
+  if (value == nullptr || !value->isa<Primitive>()) {
+    return nullptr;
+  }
+  return value->cast<PrimitivePtr>();
 }
 }  // namespace
 
@@ -430,29 +455,31 @@ std::string GetCNodeTarget(const AnfNodePtr &node) {
     return *ud_target.get();
   }
   auto attr_input = cnode->input(0);
-  if (attr_input == nullptr) {
+  auto primitive = GetPrimitiveFromValueNode(attr_input);
+  if (primitive == nullptr) {
     return default_target;
   }
-  auto value_node = attr_input->cast<ValueNodePtr>();
-  if (value_node == nullptr) {
-    return default_target;
-  }
-  auto value = value_node->value();
-  if (value == nullptr) {
-    return default_target;
-  }
-  if (!value->isa<Primitive>()) {
-    return default_target;
-  }
-  auto primitive = value->cast<PrimitivePtr>();
   auto att_target = primitive->GetAttr(primitive_target);
   if (att_target != nullptr) {
     return GetAttrTarget(primitive, att_target, attr_input, primitive_target, default_target);
   }
   if (IsPrimitiveCNode(node, prim::kPrimDepend)) {
+    const size_t depend_node_inputs_num = 3;
     auto &inputs = cnode->inputs();
-    if (inputs.size() == 3 && !IsPrimitiveCNode(inputs[1], prim::kPrimMakeTuple)) {
-      return GetCNodeTarget(inputs[1]);
+    if (inputs.size() >= depend_node_inputs_num) {
+      size_t use_index = 1;
+      if (!inputs[use_index]->isa<CNode>()) {
+        use_index = 2;
+      }
+      if (!IsPrimitiveCNode(inputs[use_index], prim::kPrimMakeTuple)) {
+        return GetCNodeTarget(inputs[use_index]);
+      }
+    }
+  } else if (IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
+    const size_t update_state_node_inputs_num = 3;
+    auto &inputs = cnode->inputs();
+    if (inputs.size() >= update_state_node_inputs_num && !IsPrimitiveCNode(inputs[2], prim::kPrimMakeTuple)) {
+      return GetCNodeTarget(inputs[2]);
     }
   } else if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
     return GetMaketupleNodeTarget(cnode);

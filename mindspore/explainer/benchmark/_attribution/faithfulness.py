@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -112,6 +112,8 @@ class NaiveFaithfulness(_FaithfulnessHelper):
             'Constant': base_value (int)
             'GaussianBlur': sigma (float): 0.7
 
+    Raises:
+        ValueError: Be raised for any argument value problem.
     """
 
     def __init__(self,
@@ -203,6 +205,8 @@ class DeletionAUC(_FaithfulnessHelper):
             'Constant': base_value (int)
             'GaussianBlur': sigma (float): 0.7
 
+    Raises:
+        ValueError: Be raised for any argument value problem.
     """
 
     def __init__(self,
@@ -282,6 +286,8 @@ class InsertionAUC(_FaithfulnessHelper):
             'Constant': base_value (int)
             'GaussianBlur': sigma (float): 0.7
 
+    Raises:
+        ValueError: Be raised for any argument value problem.
     """
 
     def __init__(self,
@@ -315,7 +321,6 @@ class InsertionAUC(_FaithfulnessHelper):
 
         Return:
             - faithfulness (float): faithfulness score
-
         """
         reference = self._get_reference(inputs)
         masks = self._ablation.generate_mask(saliency, inputs.shape[1])
@@ -350,30 +355,27 @@ class Faithfulness(LabelSensitiveMetric):
     drop curve can be obtained. "DeletionAUC" is then obtained as the area under this probability drop curve.
 
     For metric "InsertionAUC", a series of perturbed images are created by accumulatively inserting pixels of the
-    original image to a reference image (e.g. a black image). The insertion starts from pixels with high saliency values
-    to pixels with low saliency values. Feeding the perturbed images into the model in order, an output probability
-    increase curve can be obtained. "InsertionAUC" is then obtained as the area under this curve.
+    original image to a reference image (e.g. a black image). The insertion starts from pixels with high saliency
+    values to pixels with low saliency values. Feeding the perturbed images into the model in order, an output
+    probability increase curve can be obtained. "InsertionAUC" is then obtained as the area under this curve.
 
     For all the three metrics, higher value indicates better faithfulness.
 
     Args:
         num_labels (int): Number of labels.
         activation_fn (Cell): The activation layer that transforms logits to prediction probabilities. For
-            single label classification tasks, `nn.Softmax` is usually applied. As for multi-label classification tasks,
-            `nn.Sigmoid` is usually be applied. Users can also pass their own customized `activation_fn` as long as
-            when combining this function with network, the final output is the probability of the input.
+            single label classification tasks, `nn.Softmax` is usually applied. As for multi-label classification
+            tasks, `nn.Sigmoid` is usually be applied. Users can also pass their own customized `activation_fn` as long
+            as when combining this function with network, the final output is the probability of the input.
         metric (str, optional): The specifi metric to quantify faithfulness.
             Options: "DeletionAUC", "InsertionAUC", "NaiveFaithfulness".
             Default: 'NaiveFaithfulness'.
 
-    Examples:
-        >>> from mindspore import nn
-        >>> from mindspore.explainer.benchmark import Faithfulness
-        >>> # init a `Faithfulness` object
-        >>> num_labels = 10
-        >>> metric = "InsertionAUC"
-        >>> activation_fn = nn.Softmax()
-        >>> faithfulness = Faithfulness(num_labels, activation_fn, metric)
+    Raises:
+        TypeError: Be raised for any argument type problem.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
     """
     _methods = [NaiveFaithfulness, DeletionAUC, InsertionAUC]
 
@@ -418,17 +420,30 @@ class Faithfulness(LabelSensitiveMetric):
         Examples:
             >>> import numpy as np
             >>> import mindspore as ms
+            >>> from mindspore import nn
+            >>> from mindspore.explainer.benchmark import Faithfulness
             >>> from mindspore.explainer.explanation import Gradient
-            >>> # init an explainer with a trained network, e.g., resnet50
-            >>> gradient = Gradient(network)
-            >>> inputs = ms.Tensor(np.random.rand(1, 3, 224, 224), ms.float32)
+            >>>
+            >>> # init a `Faithfulness` object
+            >>> num_labels = 10
+            >>> metric = "InsertionAUC"
+            >>> activation_fn = nn.Softmax()
+            >>> faithfulness = Faithfulness(num_labels, activation_fn, metric)
+            >>> # The detail of LeNet5 is shown in model_zoo.official.cv.lenet.src.lenet.py
+            >>> net = LeNet5(10, num_channel=3)
+            >>> gradient = Gradient(net)
+            >>> inputs = ms.Tensor(np.random.rand(1, 3, 32, 32), ms.float32)
             >>> targets = 5
             >>> # usage 1: input the explainer and the data to be explained,
-            >>> # calculate the faithfulness with the specified metric
+            >>> # faithfulness is a Faithfulness instance
             >>> res = faithfulness.evaluate(gradient, inputs, targets)
+            >>> print(res.shape)
+            (1,)
             >>> # usage 2: input the generated saliency map
             >>> saliency = gradient(inputs, targets)
             >>> res = faithfulness.evaluate(gradient, inputs, targets, saliency)
+            >>> print(res.shape)
+            (1,)
         """
 
         self._check_evaluate_param(explainer, inputs, targets, saliency)

@@ -15,6 +15,10 @@
         - [Distributed Training](#distributed-training)  
     - [Evaluation Process](#evaluation-process)
         - [Evaluation](#evaluation)
+    - [Inference Process](#inference-process)
+        - [Export MindIR](#export-mindir)
+        - [Infer on Ascend310](#infer-on-ascend310)
+        - [result](#result)
 - [Model Description](#model-description)
     - [Performance](#performance)  
         - [Evaluation Performance](#evaluation-performance)
@@ -75,7 +79,7 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend/GPU）
-    - Prepare hardware environment with Ascend or GPU processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+    - Prepare hardware environment with Ascend or GPU processor.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -100,6 +104,33 @@ sh scripts/run_train.sh rank_table.json
 sh run_eval.sh
 ```
 
+If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start training and evaluation as follows:
+
+```python
+# run distributed training on modelarts example
+# (1) First, Perform a or b.
+#       a. Set "enable_modelarts=True" on default_config.yaml file.
+#          Set other parameters on default_config.yaml file you need.
+#       b. Add "enable_modelarts=True" on the website UI interface.
+#          Add other parameters on the website UI interface.
+# (2) Set the code directory to "/path/ncf" on the website UI interface.
+# (3) Set the startup file to "train.py" on the website UI interface.
+# (4) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+# (5) Create your job.
+
+# run evaluation on modelarts example
+# (1) Copy or upload your trained model to S3 bucket.
+# (2) Perform a or b.
+#       a. Set "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" on default_config.yaml file.
+#          Set "checkpoint_url=/The path of checkpoint in S3/" on default_config.yaml file.
+#       b. Add "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" on the website UI interface.
+#          Add "checkpoint_url=/The path of checkpoint in S3/" on the website UI interface.
+# (3) Set the code directory to "/path/ncf" on the website UI interface.
+# (4) Set the startup file to "eval.py" on the website UI interface.
+# (5) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+# (6) Create your job.
+```
+
 # [Script Description](#contents)
 
 ## [Script and Sample Code](#contents)
@@ -108,6 +139,9 @@ sh run_eval.sh
 ├── ModelZoo_NCF_ME
     ├── README.md                          // descriptions about NCF
     ├── scripts
+    │   ├──ascend_distributed_launcher
+    │       ├──__init__.py                      // init file
+    │       ├──get_distribute_pretrain_cmd.py   // create distribute shell script
     │   ├──run_train.sh                    // shell script for train
     │   ├──run_distribute_train.sh         // shell script for distribute train
     │   ├──run_eval.sh                     // shell script for evaluation
@@ -116,15 +150,19 @@ sh run_eval.sh
     ├── src
     │   ├──dataset.py                      // creating dataset
     │   ├──ncf.py                          // ncf architecture
-    │   ├──config.py                       // parameter configuration
+    │   ├──config.py                       // parameter analysis
+    │   ├──device_adapter.py               // device adapter
+    │   ├──local_adapter.py                // local adapter
+    │   ├──moxing_adapter.py               // moxing adapter
     │   ├──movielens.py                    // data download file
     │   ├──callbacks.py                    // model loss and eval callback file
     │   ├──constants.py                    // the constants of model
     │   ├──export.py                       // export checkpoint files into geir/onnx
     │   ├──metrics.py                      // the file for auc compute
     │   ├──stat_utils.py                   // the file for data process functions
+    ├── default_config.yaml    // parameter configuration
     ├── train.py               // training script
-    ├── eval.py               //  evaluation script
+    ├── eval.py                //  evaluation script
 ```
 
 ## [Script Parameters](#contents)
@@ -144,7 +182,6 @@ Parameters for both training and evaluation can be set in config.py.
   * `--num_factors`：The Embedding size of MF model.
   * `--output_path`：The location of the output file.
   * `--eval_file_name` : Eval output file.
-  * `--loss_file_name` :  Loss output file.
   ```
 
 ## [Training Process](#contents)
@@ -187,6 +224,37 @@ Parameters for both training and evaluation can be set in config.py.
   HR:0.6846,NDCG:0.410
   ```
 
+## Inference Process
+
+### [Export MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+The ckpt_file parameter is required,
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+### Infer on Ascend310
+
+Before performing inference, the mindir file must be exported by `export.py` script. We only provide an example of inference using MINDIR model.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [NEED_PREPROCESS] [DEVICE_ID]
+```
+
+- `NEED_PREPROCESS` means weather need preprocess or not, it's value is 'y' or 'n'.
+- `DEVICE_ID` is optional, default value is 0.
+
+### result
+
+Inference result is saved in current path, you can find result like this in acc.log file.
+
+```grep "accuracy: " acc.log
+  HR:0.6846,NDCG:0.410
+```
+
 # [Model Description](#contents)
 
 ## [Performance](#contents)
@@ -196,7 +264,7 @@ Parameters for both training and evaluation can be set in config.py.
 | Parameters                 | Ascend                                                       |
 | -------------------------- | ------------------------------------------------------------ |
 | Model Version              | NCF                                                 |
-| Resource                   | Ascend 910 ；CPU 2.60GHz，56cores；Memory，314G               |
+| Resource                   | Ascend 910; CPU 2.60GHz, 56cores; Memory 314G; OS Euler2.8             |
 | uploaded Date              | 10/23/2020 (month/day/year)                                  |
 | MindSpore Version          | 1.0.0                                                |
 | Dataset                    | ml-1m                                                        |
@@ -212,7 +280,7 @@ Parameters for both training and evaluation can be set in config.py.
 | Parameters          | Ascend              |
 | ------------------- | --------------------------- |
 | Model Version       | NCF               |
-| Resource            | Ascend 910                  |
+| Resource            | Ascend 910; OS Euler2.8                  |
 | Uploaded Date       | 10/23/2020 (month/day/year)  |
 | MindSpore Version   | 1.0.0                |  
 | Dataset             | ml-1m                       |

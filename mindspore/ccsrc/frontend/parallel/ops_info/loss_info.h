@@ -41,7 +41,7 @@ class SoftmaxCrossEntropyWithLogitsInfo : public OperatorInfo {
   Status Init(const StrategyPtr &strategy) override;
   Status InitForCostModel(const StrategyPtr &strategy) override;
 
-  Status GenerateStrategies(int64_t stage_id) override;
+  std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
   void ReComputeBatchSplitFlagList() override;
 
@@ -50,7 +50,6 @@ class SoftmaxCrossEntropyWithLogitsInfo : public OperatorInfo {
   Status GetAttrs() override;
   Status InferForwardCommunication() override { return SUCCESS; }
   Status InferTensorMap() override;
-  Status InferTensorInfo() override;
   Status InferDevMatrixShape() override;
   // There are two outputs for SoftmaxCrossEntropyWithLogits, and outputs[1] is used for grad and overload
   // the InferAsLossDivisor.

@@ -18,7 +18,6 @@
 #include <cstring>
 #include <string>
 #include <algorithm>
-#include <set>
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/opencl/utils.h"
 #include "src/runtime/kernel/opencl/cl/stack.cl.inc"
@@ -29,7 +28,6 @@ using mindspore::lite::opencl::ImageSize;
 using mindspore::schema::PrimitiveType_Stack;
 
 namespace mindspore::kernel {
-
 int StackOpenCLKernel::RunAxis0() {
   auto allocator_ = ocl_runtime_->GetAllocator();
   ImageSize img_size;
@@ -48,8 +46,6 @@ int StackOpenCLKernel::RunAxis0() {
   return RET_OK;
 }
 
-int StackOpenCLKernel::ReSize() { return RET_OK; }
-
 void StackGetWorkGroup(const std::vector<size_t> &global, std::vector<size_t> *local, int max_size) {
   const int max_divider = 8;
   const int max_x = 4, max_y = 8;
@@ -67,12 +63,24 @@ void StackGetWorkGroup(const std::vector<size_t> &global, std::vector<size_t> *l
 int StackOpenCLKernel::CheckSpecs() {
   auto param = reinterpret_cast<StackParameter *>(this->op_parameter_);
   axis_ = param->axis_;
-  if (in_tensors_.size() != 2 && out_tensors_.size() != 1) {
+  if (in_tensors_.size() != INPUT_TENSOR_SIZE_2 && out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
     MS_LOG(ERROR) << " only support input size = 2 and output size = 1";
     return RET_ERROR;
   }
-  if (in_tensors_[0]->shape().size() > 4 || in_tensors_[0]->shape().size() <= 0) {
-    MS_LOG(ERROR) << " only support dim <= 4 ";
+  for (auto &tensor : in_tensors_) {
+    if (tensor->data_type() != kNumberTypeFloat32 && tensor->data_type() != kNumberTypeFloat16) {
+      MS_LOG(ERROR) << " only support fp32/fp16 input";
+      return RET_ERROR;
+    }
+  }
+  for (auto &tensor : out_tensors_) {
+    if (tensor->data_type() != kNumberTypeFloat32 && tensor->data_type() != kNumberTypeFloat16) {
+      MS_LOG(ERROR) << " only support fp32/fp16 output";
+      return RET_ERROR;
+    }
+  }
+  if (in_tensors_[0]->shape().size() > DIMENSION_4D || in_tensors_[0]->shape().size() <= 0) {
+    MS_LOG(ERROR) << " only support 0<dim<=4";
     return RET_ERROR;
   }
   axis_ = axis_ < 0 ? axis_ + in_tensors_[0]->shape().size() : axis_;
@@ -114,12 +122,13 @@ void StackOpenCLKernel::SetConstArgs() {
 }
 
 void StackOpenCLKernel::SetGlobalLocal() {
-  if (((in_tensors_[0]->shape().size() == 2 || in_tensors_[0]->shape().size() == 3) && axis_ == 1) ||
-      (in_tensors_[0]->shape().size() == 3 && axis_ == 2)) {
+  if (((in_tensors_[0]->shape().size() == DIMENSION_2D || in_tensors_[0]->shape().size() == DIMENSION_3D) &&
+       axis_ == 1) ||
+      (in_tensors_[0]->shape().size() == DIMENSION_3D && axis_ == 2)) {
     OH_ = out_shape_.s[0] * out_shape_.s[1];
     OW_ = out_shape_.s[2];
     OC_ = out_shape_.s[3];
-  } else if (in_tensors_[0]->shape().size() == 1) {
+  } else if (in_tensors_[0]->shape().size() == DIMENSION_1D) {
     OH_ = UP_DIV(out_shape_.s[0], C4NUM);
     OW_ = out_shape_.s[3];
   } else {
@@ -138,7 +147,7 @@ int StackOpenCLKernel::Prepare() {
   if (axis_ == 0) {
     return RET_OK;
   }
-  if (in_tensors_[0]->shape().size() == 1 && axis_ == 1) {
+  if (in_tensors_[0]->shape().size() == DIMENSION_1D && axis_ == 1) {
     axis_ += 2;
   } else if (in_tensors_[0]->shape().size() == axis_) {
     buffer_button_ = true;  // boundary stack judge
@@ -154,8 +163,17 @@ int StackOpenCLKernel::Prepare() {
   MS_LOG(DEBUG) << "kernel_name=: " << kernel_name;
   std::string source = stack_source;
   std::string program_name = "stack";
-  ocl_runtime_->LoadSource(program_name, source);
-  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name);
+  if (!ocl_runtime_->LoadSource(program_name, source)) {
+    MS_LOG(ERROR) << "Load source failed.";
+    return RET_ERROR;
+  }
+  auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
+
+  auto ret = ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Build kernel failed.";
+    return ret;
+  }
   SetConstArgs();
   SetGlobalLocal();
 
@@ -184,5 +202,4 @@ int StackOpenCLKernel::Run() {
 }
 REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Stack, OpenCLKernelCreator<StackOpenCLKernel>);
 REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Stack, OpenCLKernelCreator<StackOpenCLKernel>);
-
 }  // namespace mindspore::kernel

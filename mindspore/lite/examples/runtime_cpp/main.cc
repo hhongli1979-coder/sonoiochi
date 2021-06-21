@@ -27,7 +27,7 @@
 #include "include/version.h"
 
 std::string RealPath(const char *path) {
-  size_t max = 4096;
+  const size_t max = 4096;
   if (path == nullptr) {
     std::cerr << "path is nullptr" << std::endl;
     return "";
@@ -53,6 +53,7 @@ std::string RealPath(const char *path) {
   std::string res = resolved_path.get();
   return res;
 }
+
 char *ReadFile(const char *file, size_t *size) {
   if (file == nullptr) {
     std::cerr << "file is nullptr." << std::endl;
@@ -166,7 +167,7 @@ int GetInputsAndSetData(mindspore::session::LiteSession *session) {
 }
 
 int GetInputsByTensorNameAndSetData(mindspore::session::LiteSession *session) {
-  auto in_tensor = session->GetInputsByTensorName("2031_2030_1_construct_wrapper:x");
+  auto in_tensor = session->GetInputsByTensorName("graph_input-173");
   if (in_tensor == nullptr) {
     std::cerr << "Input tensor is nullptr" << std::endl;
     return -1;
@@ -182,7 +183,7 @@ int GetInputsByTensorNameAndSetData(mindspore::session::LiteSession *session) {
 
 void GetOutputsByNodeName(mindspore::session::LiteSession *session) {
   // model has a output node named output_node_name_0.
-  auto output_vec = session->GetOutputsByNodeName("Default/head-MobileNetV2Head/Softmax-op204");
+  auto output_vec = session->GetOutputsByNodeName("Softmax-65");
   // output node named output_node_name_0 has only one output tensor.
   auto out_tensor = output_vec.front();
   if (out_tensor == nullptr) {
@@ -552,7 +553,6 @@ int RunWithSharedMemoryPool(const char *model_path) {
     return -1;
   }
   auto session1 = mindspore::session::LiteSession::CreateSession(context1.get());
-
   if (session1 == nullptr) {
     delete model;
     std::cerr << "CreateSession failed while running." << std::endl;
@@ -659,16 +659,16 @@ int RunCallback(const char *model_path) {
   GetInputsByTensorNameAndSetData(session);
 
   // Definition of callback function before forwarding operator.
-  auto before_call_back = [&](const std::vector<mindspore::tensor::MSTensor *> &before_inputs,
-                              const std::vector<mindspore::tensor::MSTensor *> &before_outputs,
-                              const mindspore::CallBackParam &call_param) {
+  auto before_call_back = [](const std::vector<mindspore::tensor::MSTensor *> &before_inputs,
+                             const std::vector<mindspore::tensor::MSTensor *> &before_outputs,
+                             const mindspore::CallBackParam &call_param) {
     std::cout << "Before forwarding " << call_param.node_name << " " << call_param.node_type << std::endl;
     return true;
   };
   // Definition of callback function after forwarding operator.
-  auto after_call_back = [&](const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
-                             const std::vector<mindspore::tensor::MSTensor *> &after_outputs,
-                             const mindspore::CallBackParam &call_param) {
+  auto after_call_back = [](const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
+                            const std::vector<mindspore::tensor::MSTensor *> &after_outputs,
+                            const mindspore::CallBackParam &call_param) {
     std::cout << "After forwarding " << call_param.node_name << " " << call_param.node_type << std::endl;
     return true;
   };

@@ -16,19 +16,20 @@
 
 #ifndef MINDSPORE_LITE_SRC_INNER_CONTEXT_H
 #define MINDSPORE_LITE_SRC_INNER_CONTEXT_H
-
+#include <set>
+#include <string>
 #include "include/context.h"
-#include "src/runtime/runtime_api.h"
-#include "src/runtime/allocator.h"
+#include "src/runtime/inner_allocator.h"
+#include "thread/actor_threadpool.h"
+#ifdef ENABLE_ARM
+#include "src/cpu_info.h"
+#endif
 #ifdef SUPPORT_NPU
 #include "src/runtime/agent/npu/npu_manager.h"
 #endif
 
 namespace mindspore::lite {
 struct InnerContext : public Context {
- public:
-  struct ThreadPool *thread_pool_ = nullptr;
-
  public:
   InnerContext() = default;
 
@@ -48,6 +49,10 @@ struct InnerContext : public Context {
 
   bool IsNpuEnabled() const;
 
+  bool IsProviderEnabled() const;
+
+  std::set<std::string> GetProviders() const;
+
   CpuDeviceInfo GetCpuInfo() const;
 
   GpuDeviceInfo GetGpuInfo() const;
@@ -56,14 +61,44 @@ struct InnerContext : public Context {
 
   int IsValid() const;
 
+  ActorThreadPool *thread_pool() const;
+
   virtual ~InnerContext();
 
-#if SUPPORT_NPU
-
  private:
+  bool IsAllDeviceTypeValid() const;
+
+  bool IsCpuBindModeInvalid() const;
+
+  bool IsUserSetCpu() const;
+
+  bool IsUserSetGpu() const;
+
+  bool IsUserSetNpu() const;
+
+  bool IsSupportFloat16() const;
+
+  void SetContextDevice(const Context *context);
+
+  bool fp16_flag_ = false;
+
+  ActorThreadPool *thread_pool_{nullptr};
+
+#ifdef ENABLE_ARM
+#ifndef MS_COMPILE_IOS
+  CpuInfo *cpu_info_ = nullptr;
+#endif
+#endif
+
+#if SUPPORT_NPU
+#ifndef MS_COMPILE_IOS
   NPUManager *npu_manager_ = nullptr;
 #endif
+#endif
 };
+
+int ParallelLaunch(const Context *context, const Func &func, Content content, int task_num);
+
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_SRC_INNER_CONTEXT_H

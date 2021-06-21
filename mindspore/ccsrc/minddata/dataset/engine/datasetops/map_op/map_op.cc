@@ -21,43 +21,16 @@
 
 #include "minddata/dataset/callback/callback_param.h"
 #include "minddata/dataset/core/config_manager.h"
-#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/core/global_context.h"
-#include "minddata/dataset/engine/data_buffer.h"
+
 #include "minddata/dataset/engine/datasetops/map_op/cpu_map_job.h"
-#include "minddata/dataset/engine/datasetops/map_op/gpu_map_job.h"
-#include "minddata/dataset/engine/execution_tree.h"
 #include "minddata/dataset/kernels/tensor_op.h"
 #include "minddata/dataset/util/log_adapter.h"
 #include "minddata/dataset/util/task_manager.h"
 
 namespace mindspore {
 namespace dataset {
-// Builder constructor. Creates the builder object.
-MapOp::Builder::Builder() {
-  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
-  build_num_workers_ = cfg->num_parallel_workers();
-  build_op_connector_size_ = cfg->op_connector_size();
-}
-
-// Check if the required parameters are set by the builder.
-Status MapOp::Builder::sanityCheck() const {
-  if (build_tensor_funcs_.empty()) {
-    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__,
-                  "Building a MapOp without providing any function/operation to apply");
-  }
-  return Status::OK();
-}
-
-// The builder "build" method creates the final object.
-Status MapOp::Builder::Build(std::shared_ptr<MapOp> *ptr) {
-  RETURN_IF_NOT_OK(sanityCheck());
-  *ptr = std::make_shared<MapOp>(std::move(build_in_col_names_), std::move(build_out_col_names_),
-                                 std::move(build_tensor_funcs_), build_num_workers_, build_op_connector_size_);
-  (*ptr)->AddCallbacks(std::move(builder_callbacks_));
-  return Status::OK();
-}
-
 // Constructor of MapOp
 MapOp::MapOp(const std::vector<std::string> &in_col_names, const std::vector<std::string> &out_col_names,
              std::vector<std::shared_ptr<TensorOp>> tensor_funcs, int32_t num_workers, int32_t op_connector_size)
@@ -65,6 +38,7 @@ MapOp::MapOp(const std::vector<std::string> &in_col_names, const std::vector<std
       tfuncs_(std::move(tensor_funcs)),
       in_columns_(in_col_names),
       out_columns_(out_col_names) {
+  // Set connector size via config.
   // If caller didn't specify the out_col_names, assume they are same as the in_columns.
   if (out_columns_.empty() || out_columns_[0].empty()) {
     out_columns_ = in_columns_;
@@ -101,13 +75,12 @@ void MapOp::Print(std::ostream &out, bool show_all) const {
 }
 
 // A helper function that fetch worker map job from local queues and extract the data and map job list
-Status MapOp::FetchNextWork(uint32_t worker_id, std::unique_ptr<DataBuffer> *db,
-                            std::vector<std::shared_ptr<MapJob>> *job_list) {
+Status MapOp::FetchNextWork(uint32_t worker_id, TensorRow *row, std::vector<std::shared_ptr<MapJob>> *job_list) {
   std::unique_ptr<MapWorkerJob> worker_job;
-  // Fetch the next worker job and data buffer
+  // Fetch the next worker job and TensorRow
   RETURN_IF_NOT_OK(local_queues_[worker_id]->PopFront(&worker_job));
-  // Extract the databuffer and job list from the map worker job.
-  *db = std::move(worker_job->databuffer);
+  // Extract the TensorRow and job list from the map worker job.
+  *row = std::move(worker_job->tensor_row);
   *job_list = std::move(worker_job->jobs);
 
   return Status::OK();
@@ -115,7 +88,7 @@ Status MapOp::FetchNextWork(uint32_t worker_id, std::unique_ptr<DataBuffer> *db,
 
 Status MapOp::GenerateWorkerJob(const std::unique_ptr<MapWorkerJob> *worker_job) {
   std::shared_ptr<MapJob> map_job = nullptr;
-  MapTargetDevice prev_target;
+  MapTargetDevice prev_target = MapTargetDevice::kCpu;
   for (size_t i = 0; i < tfuncs_.size(); i++) {
     // Currently we only have CPU as the device target
     // In the future, we will have heuristic or control from user to select target device
@@ -127,7 +100,7 @@ Status MapOp::GenerateWorkerJob(const std::unique_ptr<MapWorkerJob> *worker_job)
     if (map_job == nullptr) {
       map_job = std::make_shared<CpuMapJob>();
     }
-    map_job->AddOperation(tfuncs_[i]);
+    RETURN_IF_NOT_OK(map_job->AddOperation(tfuncs_[i]));
 
     // Push map_job into worker_job if one of the two conditions is true:
     // 1) It is the last tensor operation in tfuncs_
@@ -161,36 +134,37 @@ Status MapOp::operator()() {
   // Synchronize with TaskManager
   TaskManager::FindMe()->Post();
   RETURN_IF_NOT_OK(rc);
-  // num_buffers received, including eoe, num_epoch, num_step of current epoch
-  int64_t num_buf = 0, ep_step = 0, total_step = 0;
+  // num_rows received, including eoe, num_epoch, num_step of current epoch
+  int64_t num_rows = 0, ep_step = 0, total_step = 0;
 
   RETURN_IF_NOT_OK(callback_manager_.Begin(CallbackParam(0, ep_step, total_step)));
 
-  std::unique_ptr<DataBuffer> buff;
+  child_iterator_ = std::make_unique<ChildIterator>(this, 0, 0);
+  TensorRow new_row;
+  RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&new_row));
 
-  RETURN_IF_NOT_OK(child_[0]->GetNextBuffer(&buff, 0));
-  while (!buff->eof()) {
+  while (!new_row.eof()) {
     if (op_current_repeats_ % op_num_repeats_per_epoch() == 0) {
       RETURN_IF_NOT_OK(callback_manager_.EpochBegin(CallbackParam(op_current_epochs_ + 1, ep_step, total_step)));
     }
-    while (!buff->eoe()) {
+    while (!new_row.eoe()) {
       ep_step++;
       total_step++;
-      // Create an empty map worker job to be populated by a databuffer and map jobs
+      // Create an empty map worker job to be populated by a TensorRow and map jobs
 
       RETURN_IF_NOT_OK(callback_manager_.StepBegin(CallbackParam(op_current_epochs_ + 1, ep_step, total_step)));
 
-      std::unique_ptr<MapWorkerJob> worker_job = std::make_unique<MapWorkerJob>(std::move(buff));
+      std::unique_ptr<MapWorkerJob> worker_job = std::make_unique<MapWorkerJob>(std::move(new_row));
 
       // Populate map worker job for a worker to execute
       RETURN_IF_NOT_OK(GenerateWorkerJob(&worker_job));
 
       // Push map worker job to the corresponding worker's queue
-      RETURN_IF_NOT_OK(local_queues_[num_buf++ % num_workers_]->Add(std::move(worker_job)));
+      RETURN_IF_NOT_OK(local_queues_[num_rows++ % num_workers_]->Add(std::move(worker_job)));
 
       RETURN_IF_NOT_OK(callback_manager_.StepEnd(CallbackParam(op_current_epochs_ + 1, ep_step, total_step)));
 
-      RETURN_IF_NOT_OK(child_[0]->GetNextBuffer(&buff, 0));
+      RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&new_row));
     }
 
     // check whether this is the end of a real epoch (not all eoe signals end of epoch)
@@ -199,21 +173,22 @@ Status MapOp::operator()() {
 
       ep_step = 0;
     }
-    // Propagate the eoe buffer to worker
-    std::unique_ptr<MapWorkerJob> worker_job = std::make_unique<MapWorkerJob>(std::move(buff));
-    RETURN_IF_NOT_OK(local_queues_[num_buf++ % num_workers_]->Add(std::move(worker_job)));
+    // Propagate the eoe row to worker
+    std::unique_ptr<MapWorkerJob> worker_job = std::make_unique<MapWorkerJob>(std::move(new_row));
+    RETURN_IF_NOT_OK(local_queues_[num_rows++ % num_workers_]->Add(std::move(worker_job)));
     UpdateRepeatAndEpochCounter();
-    RETURN_IF_NOT_OK(child_[0]->GetNextBuffer(&buff, 0));
+    RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&new_row));
   }
   // End() is commented out because it might never be called due to the lack of EOF when EpochCtrl is -1
   // Handle eof logic, this code might never be reached if epoch_ctrl = -1.
-  std::unique_ptr<MapWorkerJob> worker_job = std::make_unique<MapWorkerJob>(std::move(buff));
-  RETURN_IF_NOT_OK(local_queues_[num_buf++ % num_workers_]->Add(std::move(worker_job)));
+  std::unique_ptr<MapWorkerJob> worker_job = std::make_unique<MapWorkerJob>(std::move(new_row));
+  RETURN_IF_NOT_OK(local_queues_[num_rows++ % num_workers_]->Add(std::move(worker_job)));
 
   // Quit all workers, this code might never be reached if EpochCtrl is -1.
   for (int32_t wkr_id = 0; wkr_id < num_workers_; wkr_id++) {
-    auto quit = std::make_unique<MapWorkerJob>(std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagQuit));
-    RETURN_IF_NOT_OK(local_queues_[num_buf++ % num_workers_]->Add(std::move(quit)));
+    TensorRow quit_flag(TensorRow::kFlagQuit);
+    auto quit = std::make_unique<MapWorkerJob>(quit_flag);
+    RETURN_IF_NOT_OK(local_queues_[num_rows++ % num_workers_]->Add(std::move(quit)));
   }
 
   return Status::OK();
@@ -227,78 +202,71 @@ Status MapOp::WorkerEntry(int32_t worker_id) {
   // Handshake with TaskManager that thread creation is successful.
   TaskManager::FindMe()->Post();
 
-  std::unique_ptr<DataBuffer> in_buffer;
+  TensorRow in_row;
   std::vector<std::shared_ptr<MapJob>> job_list;
-  // Fetch next data buffer and map job list
-  RETURN_IF_NOT_OK(FetchNextWork(worker_id, &in_buffer, &job_list));
+  // Fetch next data row and map job list
+  RETURN_IF_NOT_OK(FetchNextWork(worker_id, &in_row, &job_list));
 
   // Now that init work is done, drop into the main fetching loop.
   // Map op does not use child iterator, and it needs to manually handle eoe and eof's itself
   // rather than use the base-class defaults.
   while (true) {
-    // Handle special logic where buffer carries a ctrl flag.
-    if (in_buffer->buffer_flags() != DataBuffer::kDeBFlagNone) {
-      if (in_buffer->wait()) {
+    // Handle special logic where row carries a ctrl flag.
+    if (in_row.Flags() != TensorRow::kFlagNone) {
+      if (in_row.wait()) {
         // When worker receives the signal from master thread, it increments a atomic int
         // The last guy who increments the counter, wakes up master thread
         if (++num_workers_paused_ == num_workers_) {
           wait_for_workers_post_.Set();
         }
         // This will block the worker until master thread gives it a new work
-      } else if (in_buffer->eoe()) {
-        // Calling base class EoeReceived to forward eoe buffer.
-        RETURN_IF_NOT_OK(EoeReceived(worker_id));
-      } else if (in_buffer->eof()) {
-        // Calling base class EofReceived to forward eof buffer.
-        RETURN_IF_NOT_OK(EofReceived(worker_id));
-      } else if (in_buffer->quit()) {
+      } else if (in_row.eoe()) {
+        // Calling base class EoeReceived to forward eoe row.
+        RETURN_IF_NOT_OK(out_connector_->SendEOE(worker_id));
+      } else if (in_row.eof()) {
+        // Calling base class EofReceived to forward eof row.
+        RETURN_IF_NOT_OK(out_connector_->SendEOF(worker_id));
+      } else if (in_row.quit()) {
         break;
       }
-      RETURN_IF_NOT_OK(FetchNextWork(worker_id, &in_buffer, &job_list));
+      RETURN_IF_NOT_OK(FetchNextWork(worker_id, &in_row, &job_list));
       continue;
     }
-    CHECK_FAIL_RETURN_UNEXPECTED(in_buffer->NumRows() * in_buffer->NumCols() != 0, "MapOp got an empty DataBuffer.");
-    std::unique_ptr<TensorQTable> new_tensor_table(std::make_unique<TensorQTable>());
+    CHECK_FAIL_RETURN_UNEXPECTED(in_row.size() != 0, "MapOp got an empty TensorRow.");
+    TensorRow out_row;
     // Perform the compute function of TensorOp(s) and store the result in new_tensor_table.
-    RETURN_IF_NOT_OK(WorkerCompute(in_buffer.get(), new_tensor_table.get(), job_list));
-    // Replace the TensorTable in DataBuffer with the new one.
-    in_buffer->set_tensor_table(std::move(new_tensor_table));
-    // Push the buffer onto the connector for next operator to consume.
-    RETURN_IF_NOT_OK(out_connector_->Add(static_cast<int>(worker_id), std::move(in_buffer)));
-    // Fetch next data buffer and map job list
-    RETURN_IF_NOT_OK(FetchNextWork(worker_id, &in_buffer, &job_list));
+    RETURN_IF_NOT_OK(WorkerCompute(in_row, &out_row, job_list));
+    // Push the row onto the connector for next operator to consume.
+    RETURN_IF_NOT_OK(out_connector_->Add(std::move(out_row), static_cast<int>(worker_id)));
+    // Fetch next data row and map job list
+    RETURN_IF_NOT_OK(FetchNextWork(worker_id, &in_row, &job_list));
   }
   return Status::OK();
 }
 
-Status MapOp::WorkerCompute(DataBuffer *in_buffer, TensorQTable *new_tensor_table,
+Status MapOp::WorkerCompute(const TensorRow &in_row, TensorRow *out_row,
                             const std::vector<std::shared_ptr<MapJob>> &job_list) {
-  int32_t num_rows = in_buffer->NumRows();
-  int32_t num_cols = in_buffer->NumCols();
+  int32_t num_cols = in_row.size();
 
   std::vector<TensorRow> job_input_table;
   std::vector<TensorRow> original_table;
+  TensorRow to_process;
+  // Prepare the data that we need from in_row
+  // to_process   : A vector of Tensors only holding cols in input_columns.
 
-  // Prepare the data that we need from in_buffer
-  for (int32_t r = 0; r < num_rows; r++) {
-    // to_process   : A vector of Tensors only holding cols in input_columns.
-    // cur_row      : A vector of Tensors holding all the cols from DataBuffer.
-    TensorRow to_process, cur_row;
-    RETURN_IF_NOT_OK(in_buffer->PopRow(&cur_row));
-    // From the current row, select the Tensor that need to be passed to TensorOp
-    (void)std::transform(to_process_indices_.begin(), to_process_indices_.end(), std::back_inserter(to_process),
-                         [&cur_row](const auto &it) { return std::move(cur_row[it]); });
-    to_process.setId(cur_row.getId());
-    std::vector<std::string> cur_row_path = cur_row.getPath();
-    if (cur_row_path.size() > 0) {
-      std::vector<std::string> to_process_path;
-      (void)std::transform(to_process_indices_.begin(), to_process_indices_.end(), std::back_inserter(to_process_path),
-                           [&cur_row_path](const auto &it) { return cur_row_path[it]; });
-      to_process.setPath(to_process_path);
-    }
-    job_input_table.push_back(std::move(to_process));
-    original_table.push_back(std::move(cur_row));
+  // From the current row, select the Tensor that need to be passed to TensorOp
+  (void)std::transform(to_process_indices_.begin(), to_process_indices_.end(), std::back_inserter(to_process),
+                       [&in_row](const auto &it) { return std::move(in_row[it]); });
+  to_process.setId(in_row.getId());
+  std::vector<std::string> cur_row_path = in_row.getPath();
+  if (cur_row_path.size() > 0) {
+    std::vector<std::string> to_process_path;
+    (void)std::transform(to_process_indices_.begin(), to_process_indices_.end(), std::back_inserter(to_process_path),
+                         [&cur_row_path](const auto &it) { return cur_row_path[it]; });
+    to_process.setPath(to_process_path);
   }
+  job_input_table.push_back(std::move(to_process));
+  original_table.push_back(std::move(in_row));
 
   // Variable to keep the result after executing the job.
   std::vector<TensorRow> result_table;
@@ -319,26 +287,22 @@ Status MapOp::WorkerCompute(DataBuffer *in_buffer, TensorQTable *new_tensor_tabl
   }
 
   // Merging the data processed by job (result_table) with the data that are not used.
-  for (int32_t r = 0; r < num_rows; r++) {
-    TensorRow out_row;
-    if (in_columns_.size() == out_columns_.size()) {
-      // Place the processed tensor back into the original index of the input tensor
-      for (size_t i = 0; i < result_table[r].size(); i++) {
-        original_table[r][to_process_indices_[i]] = std::move(result_table[r][i]);
-      }
-      out_row = std::move(original_table[r]);
-    } else {
-      // Append the data in the original table that we did not use to the end of each row in result_table.
-      for (int32_t i = 0; i < num_cols; i++) {
-        if (keep_input_columns_[i]) {
-          result_table[r].push_back(std::move(original_table[r][i]));
-        }
-      }
-      out_row = std::move(result_table[r]);
+  if (in_columns_.size() == out_columns_.size()) {
+    // Place the processed tensor back into the original index of the input tensor
+    for (size_t i = 0; i < result_table[0].size(); i++) {
+      original_table[0][to_process_indices_[i]] = std::move(result_table[0][i]);
     }
-    // Add this final out_row to our new TensorTable.
-    new_tensor_table->push_back(std::move(out_row));
+    *out_row = std::move(original_table[0]);
+  } else {
+    // Append the data in the original table that we did not use to the end of each row in result_table.
+    for (int32_t i = 0; i < num_cols; i++) {
+      if (keep_input_columns_[i]) {
+        result_table[0].push_back(std::move(original_table[0][i]));
+      }
+    }
+    *out_row = std::move(result_table[0]);
   }
+
   return Status::OK();
 }
 
@@ -357,7 +321,7 @@ Status MapOp::ComputeColMap() {
   return Status::OK();
 }
 
-// Validating if each of the input_columns exists in the DataBuffer.
+// Validating if each of the input_columns exists in the col_name_id_map.
 Status MapOp::ValidateInColumns(const std::unordered_map<std::string, int32_t> &col_name_id_map) {
   for (const auto &inCol : in_columns_) {
     bool found = col_name_id_map.find(inCol) != col_name_id_map.end();
@@ -450,9 +414,9 @@ Status MapOp::WaitForWorkers() {
   // reset num_paused workers to 0
   num_workers_paused_ = 0;
   for (int32_t wkr_id = 0; wkr_id < num_workers_; wkr_id++) {
-    // a special buffer (id=-1, empty, none flag) is used to signal that worker needs to pause.
-    RETURN_IF_NOT_OK(local_queues_[wkr_id]->Add(
-      std::make_unique<MapWorkerJob>(std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagWait))));
+    // a special row (id=-1, empty, none flag) is used to signal that worker needs to pause.
+    TensorRow waitRow(TensorRow::kFlagWait);
+    RETURN_IF_NOT_OK(local_queues_[wkr_id]->Add(std::make_unique<MapWorkerJob>(waitRow)));
   }
   // wait until all workers are done processing their work in local_queue_
   RETURN_IF_NOT_OK(wait_for_workers_post_.Wait());

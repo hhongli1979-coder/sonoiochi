@@ -20,7 +20,6 @@
 #include <iostream>
 #include <map>
 #include <memory>
-#include <sstream>
 #include <nlohmann/json.hpp>
 
 #include "utils/ms_utils.h"
@@ -359,7 +358,7 @@ Status DataSchema::LoadSchemaFile(const std::string &schema_file_path,
     }
   } catch (const std::exception &err) {
     // Catch any exception and convert to Status return code
-    RETURN_STATUS_UNEXPECTED("Schema file failed to load");
+    RETURN_STATUS_UNEXPECTED("Schema file failed to load with JSON tools. File is: " + schema_file_path);
   }
   return Status::OK();
 }
@@ -437,7 +436,7 @@ Status DataSchema::GetColumnNameMap(std::unordered_map<std::string, int32_t> *ou
     return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "unexpected null output column name map.");
   }
 
-  for (int32_t i = 0; i < col_descs_.size(); ++i) {
+  for (size_t i = 0; i < col_descs_.size(); ++i) {
     if (col_descs_[i].name().empty()) {
       return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__,
                     "Constructing column name map from schema, but found empty column name.");

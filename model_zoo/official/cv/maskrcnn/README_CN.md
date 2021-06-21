@@ -55,7 +55,7 @@ MaskRCNN是一个两级目标检测网络，作为FasterRCNN的扩展模型，�
 # 环境要求
 
 - 硬件（昇腾处理器）
-    - 采用昇腾处理器搭建硬件环境。如需试用昇腾处理器，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei.com，审核通过即可获得资源。
+    - 采用昇腾处理器搭建硬件环境。
 - 框架
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - 获取基础镜像
@@ -129,7 +129,7 @@ pip install mmcv=0.2.14
 
    ```bash
    # 评估
-   sh run_infer_310.sh [AIR_PATH] [DATA_PATH] [ANN_FILE_PATH]
+   sh run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANN_FILE] [DEVICE_ID]
    ```
 
    注：
@@ -169,6 +169,119 @@ bash run_distribute_train.sh [RANK_TABLE_FILE] [PRETRAINED_CKPT]
 bash run_eval.sh [VALIDATION_JSON_FILE] [CHECKPOINT_PATH]
 ```
 
+- 在 ModelArts 进行训练 (如果你想在modelarts上运行，可以参考以下文档 [modelarts](https://support.huaweicloud.com/modelarts/))
+
+    ```bash
+
+    # 在 ModelArts 上使用8卡训练
+    # (1) 执行a或者b
+    #       a. 在 default_config.yaml 文件中设置 "enable_modelarts=True"
+    #          在 default_config.yaml 文件中设置 "distribute=True"
+    #          在 default_config.yaml 文件中设置 "need_modelarts_dataset_unzip=True"
+    #          在 default_config.yaml 文件中设置 "modelarts_dataset_unzip_name='cocodataset'"
+    #          在 default_config.yaml 文件中设置 "base_lr=0.02"
+    #          在 default_config.yaml 文件中设置 "mindrecord_dir='./MindRecord_COCO'"
+    #          在 default_config.yaml 文件中设置 "data_path='/cache/data'"
+    #          在 default_config.yaml 文件中设置 "ann_file='./annotations/instances_val2017.json'"
+    #          在 default_config.yaml 文件中设置 "epoch_size=12"
+    #          在 default_config.yaml 文件中设置 "ckpt_path='./ckpt_maskrcnn/mask_rcnn-12_7393.ckpt'"
+    #          (可选)在 default_config.yaml 文件中设置 "checkpoint_url='s3://dir_to_your_pretrained/'"
+    #          在 default_config.yaml 文件中设置 其他参数
+    #       b. 在网页上设置 "enable_modelarts=True"
+    #          在网页上设置 "need_modelarts_dataset_unzip=True"
+    #          在网页上设置 "modelarts_dataset_unzip_name='cocodataset'"
+    #          在网页上设置 "distribute=True"
+    #          在网页上设置 "base_lr=0.02"
+    #          在网页上设置 "mindrecord_dir='./MindRecord_COCO'"
+    #          在网页上设置 "data_path='/cache/data'"
+    #          在网页上设置 "ann_file='./annotations/instances_val2017.json'"
+    #          在网页上设置 "epoch_size=12"
+    #          在网页上设置 "ckpt_path='./ckpt_maskrcnn/mask_rcnn-12_7393.ckpt'"
+    #          (可选)在网页上设置 "checkpoint_url='s3://dir_to_your_pretrained/'"
+    #          在网页上设置 其他参数
+    # (2) 如果选择微调您的模型，请上传你的预训练模型到 S3 桶上
+    # (3) 执行a或者b (推荐选择 a)
+    #       a. 第一, 根据以下方式在本地运行 "train.py" 脚本来生成 MindRecord 格式的数据集。
+    #             "python train.py --only_create_dataset=True --mindrecord_dir=$MINDRECORD_DIR --data_path=$DATA_PATH --ann_file=$ANNO_PATH"
+    #          第二, 将该数据集压缩为一个 ".zip" 文件。
+    #          最后, 上传你的压缩数据集到 S3 桶上 (你也可以上传未压缩的数据集，但那可能会很慢。)
+    #       b. 上传原始 coco 数据集到 S3 桶上。
+    #           (数据集转换发生在训练过程中，需要花费较多的时间。每次训练的时候都会重新进行转换。)
+    # (4) 在网页上设置你的代码路径为 "/path/maskrcnn"
+    # (5) 在网页上设置启动文件为 "train.py"
+    # (6) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+    # (7) 创建训练作业
+    #
+    # 在 ModelArts 上使用单卡训练
+    # (1) 执行a或者b
+    #       a. 在 default_config.yaml 文件中设置 "enable_modelarts=True"
+    #          在 default_config.yaml 文件中设置 "need_modelarts_dataset_unzip=True"
+    #          在 default_config.yaml 文件中设置 "modelarts_dataset_unzip_name='cocodataset'"
+    #          在 default_config.yaml 文件中设置 "mindrecord_dir='./MindRecord_COCO'"
+    #          在 default_config.yaml 文件中设置 "data_path='/cache/data'"
+    #          在 default_config.yaml 文件中设置 "ann_file='./annotations/instances_val2017.json'"
+    #          在 default_config.yaml 文件中设置 "epoch_size=12"
+    #          在 default_config.yaml 文件中设置 "ckpt_path='./ckpt_maskrcnn/mask_rcnn-12_7393.ckpt'"
+    #          (可选)在 default_config.yaml 文件中设置 "checkpoint_url='s3://dir_to_your_pretrained/'"
+    #          在 default_config.yaml 文件中设置 其他参数
+    #       b. 在网页上设置 "enable_modelarts=True"
+    #          在网页上设置 "need_modelarts_dataset_unzip=True"
+    #          在网页上设置 "modelarts_dataset_unzip_name='cocodataset'"
+    #          在网页上设置 "mindrecord_dir='./MindRecord_COCO'"
+    #          在网页上设置 "data_path='/cache/data'"
+    #          在网页上设置 "ann_file='./annotations/instances_val2017.json'"
+    #          在网页上设置 "epoch_size=12"
+    #          在网页上设置 "ckpt_path='./ckpt_maskrcnn/mask_rcnn-12_7393.ckpt'"
+    #          (可选)在网页上设置 "checkpoint_url='s3://dir_to_your_pretrained/'"
+    #          在网页上设置 其他参数
+    # (2) 如果选择微调您的模型，上传你的预训练模型到 S3 桶上
+    # (3) 执行a或者b (推荐选择 a)
+    #       a. 第一, 根据以下方式在本地运行 "train.py" 脚本来生成 MindRecord 格式的数据集。
+    #             "python train.py --only_create_dataset=True --mindrecord_dir=$MINDRECORD_DIR --data_path=$DATA_PATH --ann_file=$ANNO_PATH"
+    #          第二, 将该数据集压缩为一个 ".zip" 文件。
+    #          最后, 上传你的压缩数据集到 S3 桶上 (你也可以上传未压缩的数据集，但那可能会很慢。)
+    #       b. 上传原始 coco 数据集到 S3 桶上。
+    #           (数据集转换发生在训练过程中，需要花费较多的时间。每次训练的时候都会重新进行转换。)
+    # (4) 在网页上设置你的代码路径为 "/path/maskrcnn"
+    # (5) 在网页上设置启动文件为 "train.py"
+    # (6) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+    # (7) 创建训练作业
+    #
+    # 在 ModelArts 上使用单卡验证
+    # (1) 执行a或者b
+    #       a. 在 default_config.yaml 文件中设置 "enable_modelarts=True"
+    #          在 default_config.yaml 文件中设置 "need_modelarts_dataset_unzip=True"
+    #          在 default_config.yaml 文件中设置 "modelarts_dataset_unzip_name='cocodataset'"
+    #          在 default_config.yaml 文件中设置 "checkpoint_url='s3://dir_to_your_trained_model/'"
+    #          在 default_config.yaml 文件中设置 "checkpoint_path='./ckpt_maskrcnn/mask_rcnn-12_7393.ckpt'"
+    #          在 default_config.yaml 文件中设置 "mindrecord_file='/cache/data/cocodataset/MindRecord_COCO'"
+    #          在 default_config.yaml 文件中设置 "data_path='/cache/data'"
+    #          在 default_config.yaml 文件中设置 "ann_file='./annotations/instances_val2017.json'"
+    #          在 default_config.yaml 文件中设置 其他参数
+    #       b. 在网页上设置 "enable_modelarts=True"
+    #          在网页上设置 "need_modelarts_dataset_unzip=True"
+    #          在网页上设置 "modelarts_dataset_unzip_name='cocodataset'"
+    #          在网页上设置 "checkpoint_url='s3://dir_to_your_trained_model/'"
+    #          在网页上设置 "checkpoint_path='./ckpt_maskrcnn/mask_rcnn-12_7393.ckpt'"
+    #          在网页上设置 "mindrecord_file='/cache/data/cocodataset/MindRecord_COCO'"
+    #          在网页上设置 "data_path='/cache/data'"
+    #          在网页上设置 "ann_file='./annotations/instances_val2017.json'"
+    #          在网页上设置 其他参数
+    # (2) 上传你训练好的模型到 S3 桶上
+    # (3) 执行a或者b (推荐选择 a)
+    #       a. 第一, 根据以下方式在本地运行 "eval.py" 脚本来生成 MindRecord 格式的数据集。
+    #             "python eval.py --only_create_dataset=True --mindrecord_dir=$MINDRECORD_DIR --data_path=$DATA_PATH --ann_file=$ANNO_PATH \
+    #             --checkpoint_path=$CHECKPOINT_PATH"
+    #          第二, 将该数据集压缩为一个 ".zip" 文件。
+    #          最后, 上传你的压缩数据集到 S3 桶上 (你也可以上传未压缩的数据集，但那可能会很慢。)
+    #       b. 上传原始 coco 数据集到 S3 桶上。
+    #           (数据集转换发生在训练过程中，需要花费较多的时间。每次训练的时候都会重新进行转换。)
+    # (4) 在网页上设置你的代码路径为 "/path/maskrcnn"
+    # (5) 在网页上设置启动文件为 "eval.py"
+    # (6) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+    # (7) 创建训练作业
+    ```
+
 # 脚本说明
 
 ## 脚本和样例代码
@@ -197,13 +310,17 @@ bash run_eval.sh [VALIDATION_JSON_FILE] [CHECKPOINT_PATH]
       ├─resnet50.py                       # 骨干网
       ├─roi_align.py                      # 兴趣点对齐网络
       └─rpn.py                            # 区域候选网络
-    ├─aipp.cfg                            #aipp 配置文件
-    ├─config.py                           # 网络配置
     ├─convert_checkpoint.py               # 转换预训练checkpoint文件
     ├─dataset.py                          # 数据集工具
     ├─lr_schedule.py                      # 学习率生成器
     ├─network_define.py                   # MaskRCNN的网络定义
-    └─util.py                             # 例行操作
+    ├─util.py                             # 例行操作
+    └─model_utils
+      ├─config.py                         # 训练配置
+      ├─device_adapter.py                 # 获取云上id
+      ├─local_adapter.py                  # 获取本地id
+      └─moxing_adapter.py                 # 参数处理
+  ├─default_config.yaml                   # 训练参数配置文件
   ├─mindspore_hub_conf.py                 # MindSpore hub接口
   ├─export.py                             #导出 AIR,MINDIR,ONNX模型的脚本
   ├─eval.py                               # 评估脚本
@@ -497,10 +614,10 @@ sh run_eval.sh [VALIDATION_ANN_FILE_JSON] [CHECKPOINT_PATH]
 ## 模型导出
 
 ```shell
-python export.py --ckpt_file [CKPT_PATH] --device_target [DEVICE_TARGET] --file_format[EXPORT_FORMAT]
+python export.py --config_path [CONFIG_PATH] --ckpt_file [CKPT_PATH] --device_target [DEVICE_TARGET] --file_format[EXPORT_FORMAT]
 ```
 
-`EXPORT_FORMAT` 选项 ["AIR", "ONNX", "MINDIR"]
+`EXPORT_FORMAT` 选项 ["AIR", "MINDIR"]
 
 ## 推理过程
 
@@ -510,7 +627,7 @@ python export.py --ckpt_file [CKPT_PATH] --device_target [DEVICE_TARGET] --file_
 
 ```shell
 # Ascend310 推理
-sh run_infer_310.sh [AIR_PATH] [DATA_PATH] [ANN_FILE_PATH]
+sh run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANN_FILE] [DEVICE_ID]
 ```
 
 ### 结果
@@ -558,7 +675,7 @@ Accumulating evaluation results...
 | 参数                  | MaskRCNN                                                  |
 | -------------------   | --------------------------------------------------------- |
 | 模型版本              | V1                                                        |
-| 资源                  | Ascend 910；CPU： 2.60GHz，192核；内存：755G              |
+| 资源                  | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8              |
 | 上传日期              | 2020-08-01                                                |
 | MindSpore版本         | 0.6.0-alpha                                               |
 | 数据集                | COCO2017                                                  |
@@ -575,7 +692,7 @@ Accumulating evaluation results...
 | 参数                  | MaskRCNN                      |
 | --------------------- | ----------------------------- |
 | 模型版本              | V1                            |
-| 资源                  | Ascend 910                    |
+| 资源                  | Ascend 910；系统 Euler2.8                    |
 | 上传日期              | 2020-08-01                    |
 | MindSpore版本         | 0.6.0-alpha                   |
 | 数据集                | COCO2017                      |

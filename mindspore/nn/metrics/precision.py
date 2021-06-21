@@ -18,7 +18,7 @@ import sys
 import numpy as np
 
 from mindspore._checkparam import Validator as validator
-from .metric import EvaluationBase
+from .metric import EvaluationBase, rearrange_inputs
 
 
 class Precision(EvaluationBase):
@@ -41,6 +41,9 @@ class Precision(EvaluationBase):
                          multilabel. Default: 'classification'.
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import nn, Tensor
+        >>>
         >>> x = Tensor(np.array([[0.2, 0.5], [0.3, 0.1], [0.9, 0.6]]))
         >>> y = Tensor(np.array([1, 0, 1]))
         >>> metric = nn.Precision('classification')
@@ -68,6 +71,7 @@ class Precision(EvaluationBase):
             self._true_positives = 0
             self._positives = 0
 
+    @rearrange_inputs
     def update(self, *inputs):
         """
         Updates the internal evaluation result with `y_pred` and `y`.

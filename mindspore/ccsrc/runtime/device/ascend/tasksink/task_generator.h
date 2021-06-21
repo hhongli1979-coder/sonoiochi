@@ -22,10 +22,11 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <fstream>
 #include "runtime/device/kernel_runtime.h"
 #include "ir/anf.h"
 #include "backend/kernel_compiler/ascend_kernel_mod.h"
-#include "framework/ge_runtime/task_info.h"
+#include "runtime/device/ascend/ge_runtime/task_info.h"
 
 namespace mindspore {
 namespace device {
@@ -69,6 +70,8 @@ class TaskGenerator {
   bool LaunchAllKernel(const std::vector<CNodePtr> &anf_node_list, std::vector<TaskInfoPtr> *task_info_list,
                        uint32_t graph_id);
   void DumpTaskInfo(const string &real_filename);
+  static void SaveTaskDebugInfoToFile(const std::string &real_filename,
+                                      const std::vector<TaskDebugInfoPtr> &task_debug_info_list);
 };
 }  // namespace tasksink
 }  // namespace ascend

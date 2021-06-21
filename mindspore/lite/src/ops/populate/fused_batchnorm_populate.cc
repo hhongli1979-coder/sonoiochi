@@ -15,27 +15,32 @@
  */
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/batchnorm_parameter.h"
+using mindspore::schema::PrimitiveType_FusedBatchNorm;
 
 namespace mindspore {
 namespace lite {
-
 OpParameter *PopulateFusedBatchNorm(const void *prim) {
-  BatchNormParameter *batch_norm_param = reinterpret_cast<BatchNormParameter *>(malloc(sizeof(BatchNormParameter)));
-  if (batch_norm_param == nullptr) {
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
+  auto value = primitive->value_as_FusedBatchNorm();
+  if (value == nullptr) {
+    MS_LOG(ERROR) << "value is nullptr";
+    return nullptr;
+  }
+
+  auto *param = reinterpret_cast<BatchNormParameter *>(malloc(sizeof(BatchNormParameter)));
+  if (param == nullptr) {
     MS_LOG(ERROR) << "malloc BatchNormParameter failed.";
     return nullptr;
   }
-  memset(batch_norm_param, 0, sizeof(BatchNormParameter));
-  auto primitive = static_cast<const schema::Primitive *>(prim);
-  auto value = primitive->value_as_FusedBatchNorm();
-  batch_norm_param->op_parameter_.type_ = primitive->value_type();
-  batch_norm_param->epsilon_ = value->epsilon();
-  batch_norm_param->momentum_ = value->momentum();
-  batch_norm_param->fused_ = true;
-  return reinterpret_cast<OpParameter *>(batch_norm_param);
+  memset(param, 0, sizeof(BatchNormParameter));
+
+  param->op_parameter_.type_ = primitive->value_type();
+  param->epsilon_ = value->epsilon();
+  param->momentum_ = value->momentum();
+  param->fused_ = true;
+  return reinterpret_cast<OpParameter *>(param);
 }
-
-Registry FusedBatchNormParameterRegistry(schema::PrimitiveType_FusedBatchNorm, PopulateFusedBatchNorm, SCHEMA_CUR);
-
+REG_POPULATE(PrimitiveType_FusedBatchNorm, PopulateFusedBatchNorm, SCHEMA_CUR)
 }  // namespace lite
 }  // namespace mindspore

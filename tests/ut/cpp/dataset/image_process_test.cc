@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,14 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <opencv2/opencv.hpp>
+#include <opencv2/imgproc/types_c.h>
+#include <fstream>
 
 #include "common/common.h"
 #include "lite_cv/lite_mat.h"
 #include "lite_cv/image_process.h"
-#include <opencv2/opencv.hpp>
-#include <opencv2/imgproc/types_c.h>
-
-#include <fstream>
+#include "minddata/dataset/kernels/image/resize_cubic_op.h"
 
 using namespace mindspore::dataset;
 class MindDataImageProcess : public UT::Common {
@@ -184,6 +184,24 @@ TEST_F(MindDataImageProcess, test3C) {
   CompareMat(cv_image, lite_norm_mat_cut);
 }
 
+TEST_F(MindDataImageProcess, testCubic3C) {
+  std::string filename = "data/dataset/apple.jpg";
+  cv::Mat image = cv::imread(filename, cv::ImreadModes::IMREAD_COLOR);
+  cv::Mat rgb_mat;
+  cv::cvtColor(image, rgb_mat, CV_BGR2RGB);
+
+  LiteMat imIn, imOut;
+  int32_t output_width = 24;
+  int32_t output_height = 24;
+  imIn.Init(rgb_mat.cols, rgb_mat.rows, rgb_mat.channels(), rgb_mat.data, LDataType::UINT8);
+  imOut.Init(output_width, output_height, 3, LDataType::UINT8);
+
+  bool ret = ResizeCubic(imIn, imOut, output_width, output_height);
+
+  ASSERT_TRUE(ret == true);
+  return;
+}
+
 bool ReadYUV(const char *filename, int w, int h, uint8_t **data) {
   FILE *f = fopen(filename, "rb");
   if (f == nullptr) {
@@ -239,8 +257,7 @@ TEST_F(MindDataImageProcess, testNV21ToBGR) {
   bool ret = ReadYUV(filename, w, h, &yuv_data);
   ASSERT_TRUE(ret == true);
 
-  cv::Mat yuvimg(h * 3 / 2, w, CV_8UC1);
-  memcpy(yuvimg.data, yuv_data, w * h * 3 / 2);
+  cv::Mat yuvimg(h * 3 / 2, w, CV_8UC1, yuv_data);
   cv::Mat rgbimage;
 
   cv::cvtColor(yuvimg, rgbimage, cv::COLOR_YUV2BGR_NV21);
@@ -250,6 +267,7 @@ TEST_F(MindDataImageProcess, testNV21ToBGR) {
   ret = InitFromPixel(yuv_data, LPixelType::NV212BGR, LDataType::UINT8, w, h, lite_mat_bgr);
   ASSERT_TRUE(ret == true);
   cv::Mat dst_image(lite_mat_bgr.height_, lite_mat_bgr.width_, CV_8UC3, lite_mat_bgr.data_ptr_);
+  free(yuv_data);
 }
 
 TEST_F(MindDataImageProcess, testNV12ToBGR) {
@@ -270,6 +288,7 @@ TEST_F(MindDataImageProcess, testNV12ToBGR) {
   ret = InitFromPixel(yuv_data, LPixelType::NV122BGR, LDataType::UINT8, w, h, lite_mat_bgr);
   ASSERT_TRUE(ret == true);
   cv::Mat dst_image(lite_mat_bgr.height_, lite_mat_bgr.width_, CV_8UC3, lite_mat_bgr.data_ptr_);
+  free(yuv_data);
 }
 
 TEST_F(MindDataImageProcess, testExtractChannel) {
@@ -1350,6 +1369,22 @@ TEST_F(MindDataImageProcess, testGetPerspectiveTransform) {
   AccuracyComparison(expect_matrix, M);
 }
 
+TEST_F(MindDataImageProcess, testGetPerspectiveTransformFail) {
+  std::vector<Point> src = {Point(165, 270), Point(835, 270), Point(360, 125), Point(615, 125)};
+  std::vector<Point> dst = {Point(100, 100), Point(500, 30)};
+
+  LiteMat M;
+  bool ret = GetPerspectiveTransform(src, dst, M);
+  EXPECT_FALSE(ret);
+
+  std::vector<Point> src1 = {Point(360, 125), Point(615, 125)};
+  std::vector<Point> dst2 = {Point(165, 270), Point(835, 270), Point(100, 100), Point(500, 30)};
+
+  LiteMat M1;
+  bool ret1 = GetPerspectiveTransform(src, dst, M1);
+  EXPECT_FALSE(ret1);
+}
+
 TEST_F(MindDataImageProcess, testGetAffineTransform) {
   std::vector<std::vector<double>> expect_matrix = {{0.400000, 0.066667, 16.666667}, {0.000000, 0.333333, 23.333333}};
 
@@ -1361,6 +1396,22 @@ TEST_F(MindDataImageProcess, testGetAffineTransform) {
   ret = GetAffineTransform(src, dst, M);
   EXPECT_TRUE(ret);
   AccuracyComparison(expect_matrix, M);
+}
+
+TEST_F(MindDataImageProcess, testGetAffineTransformFail) {
+  std::vector<Point> src = {Point(50, 50), Point(200, 50)};
+  std::vector<Point> dst = {Point(40, 40), Point(100, 40), Point(50, 90)};
+
+  LiteMat M;
+  bool ret = GetAffineTransform(src, dst, M);
+  EXPECT_FALSE(ret);
+
+  std::vector<Point> src1 = {Point(50, 50), Point(200, 50), Point(50, 200)};
+  std::vector<Point> dst1 = {Point(40, 40), Point(100, 40)};
+
+  LiteMat M1;
+  bool ret1 = GetAffineTransform(src1, dst1, M1);
+  EXPECT_FALSE(ret1);
 }
 
 TEST_F(MindDataImageProcess, TestConv2D8U) {
@@ -1563,6 +1614,35 @@ TEST_F(MindDataImageProcess, TestCannySize5) {
   EXPECT_EQ(distance, 0.0f);
 }
 
+TEST_F(MindDataImageProcess, TestCannySize7) {
+  std::string filename = "data/dataset/apple.jpg";
+  cv::Mat src_image = cv::imread(filename, cv::ImreadModes::IMREAD_COLOR);
+  cv::Mat gray_image;
+  cv::cvtColor(src_image, gray_image, CV_BGR2GRAY);
+  cv::Mat dst_image;
+  cv::Canny(gray_image, dst_image, 110, 220, 7);
+
+  cv::Mat rgba_mat;
+  cv::cvtColor(src_image, rgba_mat, CV_BGR2RGBA);
+  bool ret = false;
+  LiteMat lite_mat_gray;
+  ret =
+    InitFromPixel(rgba_mat.data, LPixelType::RGBA2GRAY, LDataType::UINT8, rgba_mat.cols, rgba_mat.rows, lite_mat_gray);
+  ASSERT_TRUE(ret == true);
+
+  LiteMat lite_mat_dst;
+  ret = Canny(lite_mat_gray, lite_mat_dst, 110, 220, 7);
+  ASSERT_TRUE(ret == true);
+
+  int total_size = lite_mat_dst.height_ * lite_mat_dst.width_ * lite_mat_dst.channel_;
+  double distance = 0.0f;
+  for (int i = 0; i < total_size; i++) {
+    distance += pow((uint8_t)dst_image.data[i] - ((uint8_t *)lite_mat_dst)[i], 2);
+  }
+  distance = sqrt(distance / total_size);
+  EXPECT_EQ(distance, 0.0f);
+}
+
 TEST_F(MindDataImageProcess, TestCannyL2) {
   std::string filename = "data/dataset/apple.jpg";
   cv::Mat src_image = cv::imread(filename, cv::ImreadModes::IMREAD_COLOR);
@@ -1657,8 +1737,8 @@ TEST_F(MindDataImageProcess, TestSobel) {
   ASSERT_TRUE(ret == true);
   LiteMat lite_mat_x;
   LiteMat lite_mat_y;
-  Sobel(lite_mat_gray, lite_mat_x, 1, 0, 3, PaddBorderType::PADD_BORDER_REPLICATE);
-  Sobel(lite_mat_gray, lite_mat_y, 0, 1, 3, PaddBorderType::PADD_BORDER_REPLICATE);
+  Sobel(lite_mat_gray, lite_mat_x, 1, 0, 3, 1, PaddBorderType::PADD_BORDER_REPLICATE);
+  Sobel(lite_mat_gray, lite_mat_y, 0, 1, 3, 1, PaddBorderType::PADD_BORDER_REPLICATE);
   ASSERT_TRUE(ret == true);
 
   cv::Mat dst_imageX(lite_mat_x.height_, lite_mat_x.width_, CV_32FC1, lite_mat_x.data_ptr_);
@@ -1699,7 +1779,7 @@ TEST_F(MindDataImageProcess, TestSobelFlag) {
     InitFromPixel(rgba_mat.data, LPixelType::RGBA2GRAY, LDataType::UINT8, rgba_mat.cols, rgba_mat.rows, lite_mat_gray);
   ASSERT_TRUE(ret == true);
   LiteMat lite_mat_x;
-  Sobel(lite_mat_gray, lite_mat_x, 3, 1, 5, PaddBorderType::PADD_BORDER_REPLICATE);
+  Sobel(lite_mat_gray, lite_mat_x, 3, 1, 5, 1, PaddBorderType::PADD_BORDER_REPLICATE);
   ASSERT_TRUE(ret == true);
 
   cv::Mat dst_imageX(lite_mat_x.height_, lite_mat_x.width_, CV_32FC1, lite_mat_x.data_ptr_);
@@ -1735,4 +1815,100 @@ TEST_F(MindDataImageProcess, testConvertRgbToGray) {
   cv::Mat dst_image(lite_mat_gray.height_, lite_mat_gray.width_, CV_8UC1, lite_mat_gray.data_ptr_);
   cv::imwrite("./mindspore_image.jpg", dst_image);
   CompareMat(rgb_mat, lite_mat_gray);
+}
+
+TEST_F(MindDataImageProcess, testConvertRgbToGrayFail) {
+  std::string filename = "data/dataset/apple.jpg";
+  cv::Mat image = cv::imread(filename, cv::ImreadModes::IMREAD_COLOR);
+  cv::Mat rgb_mat;
+  cv::Mat rgb_mat1;
+
+  cv::cvtColor(image, rgb_mat, CV_BGR2GRAY);
+  cv::imwrite("./opencv_image.jpg", rgb_mat);
+
+  cv::cvtColor(image, rgb_mat1, CV_BGR2RGB);
+
+  // The width and height of the output image is different from the original image.
+  LiteMat lite_mat_rgb;
+  lite_mat_rgb.Init(rgb_mat1.cols, rgb_mat1.rows, rgb_mat1.channels(), rgb_mat1.data, LDataType::UINT8);
+  LiteMat lite_mat_gray;
+  bool ret = ConvertRgbToGray(lite_mat_rgb, LDataType::UINT8, 1000, 1000, lite_mat_gray);
+  ASSERT_TRUE(ret == false);
+
+  // The input lite_mat_rgb object is null.
+  LiteMat lite_mat_rgb1;
+  LiteMat lite_mat_gray1;
+  bool ret1 = ConvertRgbToGray(lite_mat_rgb1, LDataType::UINT8, image.cols, image.rows, lite_mat_gray1);
+  ASSERT_TRUE(ret1 == false);
+
+  // The channel of output image object is not 1.
+  LiteMat lite_mat_rgb2;
+  lite_mat_rgb2.Init(rgb_mat1.cols, rgb_mat1.rows, rgb_mat1.channels(), rgb_mat1.data, LDataType::UINT8);
+  LiteMat lite_mat_gray2;
+  lite_mat_gray2.Init(rgb_mat1.cols, rgb_mat1.rows, rgb_mat1.channels(), rgb_mat1.data, LDataType::UINT8);
+  bool ret2 = ConvertRgbToGray(lite_mat_rgb2, LDataType::UINT8, image.cols, image.rows, lite_mat_gray2);
+  ASSERT_TRUE(ret2 == false);
+}
+
+TEST_F(MindDataImageProcess, testResizePreserveARWithFillerv) {
+  std::string filename = "data/dataset/apple.jpg";
+  cv::Mat image = cv::imread(filename, cv::ImreadModes::IMREAD_COLOR);
+
+  LiteMat lite_mat_rgb;
+  lite_mat_rgb.Init(image.cols, image.rows, image.channels(), image.data, LDataType::UINT8);
+  LiteMat lite_mat_resize;
+  float ratioShiftWShiftH[3] = {0};
+  float invM[2][3] = {{0, 0, 0}, {0, 0, 0}};
+  int h = 1000;
+  int w = 1000;
+  bool ret = ResizePreserveARWithFiller(lite_mat_rgb, lite_mat_resize, h, w, &ratioShiftWShiftH, &invM, 0);
+  ASSERT_TRUE(ret == true);
+  cv::Mat dst_image(lite_mat_resize.height_, lite_mat_resize.width_, CV_32FC3, lite_mat_resize.data_ptr_);
+  cv::imwrite("./mindspore_image.jpg", dst_image);
+}
+
+TEST_F(MindDataImageProcess, testResizePreserveARWithFillervFail) {
+  std::string filename = "data/dataset/apple.jpg";
+  cv::Mat image = cv::imread(filename, cv::ImreadModes::IMREAD_COLOR);
+
+  // The input lite_mat_rgb object is null.
+  LiteMat lite_mat_rgb;
+  LiteMat lite_mat_resize;
+  float ratioShiftWShiftH[3] = {0};
+  float invM[2][3] = {{0, 0, 0}, {0, 0, 0}};
+  int h = 1000;
+  int w = 1000;
+  bool ret = ResizePreserveARWithFiller(lite_mat_rgb, lite_mat_resize, h, w, &ratioShiftWShiftH, &invM, 0);
+  ASSERT_TRUE(ret == false);
+
+  // The channel of input lite_mat_rgb object is not 3.
+  LiteMat lite_mat_rgb1;
+  lite_mat_rgb1.Init(image.cols, image.rows, 1, image.data, LDataType::UINT8);
+  LiteMat lite_mat_resize1;
+  float ratioShiftWShiftH1[3] = {0};
+  float invM1[2][3] = {{0, 0, 0}, {0, 0, 0}};
+  int h1 = 1000;
+  int w1 = 1000;
+  bool ret1 = ResizePreserveARWithFiller(lite_mat_rgb1, lite_mat_resize1, h1, w1, &ratioShiftWShiftH1, &invM1, 0);
+  ASSERT_TRUE(ret1 == false);
+
+  // The ratioShiftWShiftH2 and invM2 is null.
+  LiteMat lite_mat_rgb2;
+  lite_mat_rgb2.Init(image.cols, image.rows, image.channels(), image.data, LDataType::UINT8);
+  LiteMat lite_mat_resize2;
+  int h2 = 1000;
+  int w2 = 1000;
+  bool ret2 = ResizePreserveARWithFiller(lite_mat_rgb2, lite_mat_resize2, h2, w2, nullptr, nullptr, 0);
+  ASSERT_TRUE(ret2 == false);
+
+  // The width and height of the output image is less than or equal to 0.
+  LiteMat lite_mat_rgb3;
+  lite_mat_rgb3.Init(image.cols, image.rows, image.channels(), image.data, LDataType::UINT8);
+  LiteMat lite_mat_resize3;
+  float ratioShiftWShiftH3[3] = {0};
+  float invM3[2][3] = {{0, 0, 0}, {0, 0, 0}};
+  int h3 = -1000;
+  int w3 = 1000;
+  bool ret3 = ResizePreserveARWithFiller(lite_mat_rgb3, lite_mat_resize3, h3, w3, &ratioShiftWShiftH3, &invM3, 0);
+  ASSERT_TRUE(ret3 == false);
 }

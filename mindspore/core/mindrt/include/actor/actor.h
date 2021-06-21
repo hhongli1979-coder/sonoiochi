@@ -31,6 +31,8 @@ namespace mindspore {
 class ActorBase;
 class ActorMgr;
 class ActorPolicy;
+class ActorWorker;
+class ActorThreadPool;
 
 using ActorReference = std::shared_ptr<ActorBase>;
 
@@ -50,8 +52,8 @@ class ActorBase {
   inline void PrintMsgRecord() {
     uint32_t startPoint = recordNextPoint % MAX_ACTOR_RECORD_SIZE;
     for (uint32_t i = 0; i < MAX_ACTOR_RECORD_SIZE; i++) {
-      ICTSBASE_LOG_STRING(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_INFO, PID_LITEBUS_LOG, "Actor message dumps:%s",
-                          "actor:%s,msg:%s", id.Name().c_str(), msgRecords[startPoint].c_str());
+      MS_LOG(DEBUG) << "Actor message dumps:"
+                    << "actor:" << id.Name().c_str() << " msg:" << msgRecords[startPoint].c_str();
       startPoint = (startPoint + MAX_ACTOR_RECORD_SIZE - 1) % MAX_ACTOR_RECORD_SIZE;
     }
   }
@@ -78,8 +80,10 @@ class ActorBase {
   // delete the send/receive message package size
   void DelRuleUdp(const std::string &peer, bool outputLog);
 
+  void set_thread_pool(ActorThreadPool *pool) { pool_ = pool; }
+
  protected:
-  using ActorFunction = std::function<void(std::unique_ptr<MessageBase> &msg)>;
+  using ActorFunction = std::function<void(const std::unique_ptr<MessageBase> &msg)>;
 
   // install KMSG handler . This method will be called before the actor start to run.
   virtual void Init() {}
@@ -89,20 +93,17 @@ class ActorBase {
 
   // KHTTPMsg handler
   virtual void HandleHttp(std::unique_ptr<MessageBase> msg) {
-    ICTSBASE_LOG_STRING(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_ERROR, PID_LITEBUS_LOG,
-                        "ACTOR (%s) HandleHttp() is not implemented", "a=%s", id.Name().c_str());
+    MS_LOG(ERROR) << "ACTOR (" << id.Name().c_str() << ") HandleHttp() is not implemented";
   }
 
   // KLOCALMsg handler
   virtual void HandleLocalMsg(std::unique_ptr<MessageBase> msg) {
-    ICTSBASE_LOG_STRING(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_ERROR, PID_LITEBUS_LOG,
-                        "ACTOR (%s) HandleLocalMsg() is not implemented.", "a=%s", id.Name().c_str());
+    MS_LOG(ERROR) << "ACTOR (" << id.Name().c_str() << ") HandleLocalMsg() is not implemented.";
   }
 
   // The link is closed.
   virtual void Exited(const AID &actor) {
-    ICTSBASE_LOG_STRING(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_ERROR, PID_LITEBUS_LOG,
-                        "ACTOR (%s) Exited() is not implemented. ", "a=%s", id.Name().c_str());
+    MS_LOG(ERROR) << "ACTOR (" << id.Name().c_str() << ") Exited() is not implemented. ";
   }
 
   // Filter the KMSG
@@ -149,18 +150,17 @@ class ActorBase {
 
  private:
   friend class ActorMgr;
-  friend class ActorThread;
+  friend class ActorWorker;
 
   // KMSG Msg Handler
-  virtual void HandlekMsg(std::unique_ptr<MessageBase> &msg);
+  virtual void HandlekMsg(const std::unique_ptr<MessageBase> &msg);
 
   template <typename T>
   static void BehaviorBase(T *t, void (T::*method)(const mindspore::AID &, std::string &&, std::string &&),
-                           std::unique_ptr<MessageBase> &msg) {
+                           const std::unique_ptr<MessageBase> &msg) {
     if (msg->type != MessageBase::Type::KMSG) {
-      ICTSBASE_LOG_STRING(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_ERROR, PID_LITEBUS_LOG, "Drop non-tcp message: %s",
-                          "from:%s,to:%s,name:%s", std::string(msg->from).c_str(), std::string(msg->to).c_str(),
-                          msg->name.c_str());
+      MS_LOG(ERROR) << "Drop non-tcp message: from:" << std::string(msg->from).c_str()
+                    << ",to:" << std::string(msg->to).c_str() << ",name:" << msg->name.c_str();
       return;
     }
     (t->*method)(msg->from, std::move(msg->name), std::move(msg->body));
@@ -169,11 +169,10 @@ class ActorBase {
   // register the message handle. It will be discarded.
   template <typename T>
   static void BehaviorBase1(T *t, void (T::*method)(mindspore::AID, std::string &&, std::string &&),
-                            std::unique_ptr<MessageBase> &msg) {
+                            const std::unique_ptr<MessageBase> &msg) {
     if (msg->type != MessageBase::Type::KMSG) {
-      ICTSBASE_LOG_STRING(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_ERROR, PID_LITEBUS_LOG, "Drop non-tcp message: %s",
-                          "from:%s,to:%s,name:%s", std::string(msg->from).c_str(), std::string(msg->to).c_str(),
-                          msg->name.c_str());
+      MS_LOG(ERROR) << "Drop non-tcp message:  from:" << std::string(msg->from).c_str()
+                    << ",to:" << std::string(msg->to).c_str() << ",name:" << msg->name.c_str();
       return;
     }
     (t->*method)(msg->from, std::move(msg->name), std::move(msg->body));
@@ -182,11 +181,10 @@ class ActorBase {
   // register the udp message handle. Use this closure function to drop non-udp messages
   template <typename T>
   static void BehaviorBaseForUdp(T *t, void (T::*method)(const mindspore::AID &, std::string &&, std::string &&),
-                                 std::unique_ptr<MessageBase> &msg) {
+                                 const std::unique_ptr<MessageBase> &msg) {
     if (msg->type != MessageBase::Type::KUDP) {
-      ICTSBASE_LOG_STRING(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_ERROR, PID_LITEBUS_LOG, "Drop non-udp message: %s",
-                          "from:%s,to:%s,name:%s", std::string(msg->from).c_str(), std::string(msg->to).c_str(),
-                          msg->name.c_str());
+      MS_LOG(ERROR) << "Drop non-udp message:  from:" << std::string(msg->from).c_str()
+                    << ",to:" << std::string(msg->to).c_str() << ",name:" << msg->name.c_str();
       return;
     }
     (t->*method)(msg->from, std::move(msg->name), std::move(msg->body));
@@ -194,12 +192,13 @@ class ActorBase {
 
   void Run();
   void Quit();
-  int EnqueMessage(std::unique_ptr<MessageBase> msg);
+  int EnqueMessage(std::unique_ptr<MessageBase> &&msg);
 
-  void Spawn(std::shared_ptr<ActorBase> &actor, std::unique_ptr<ActorPolicy> actorThread);
+  void Spawn(const std::shared_ptr<ActorBase> &actor, std::unique_ptr<ActorPolicy> actorThread);
   void SetRunningStatus(bool start);
 
-  std::unique_ptr<ActorPolicy> actorThread;
+  std::unique_ptr<ActorPolicy> actorPolicy;
+  ActorThreadPool *pool_{nullptr};
 
   AID id;
   std::map<std::string, ActorFunction> actionFunctions;

@@ -60,7 +60,7 @@ def check_one_hot_op(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [num_classes, smoothing_rate], _ = parse_user_args(method, *args, **kwargs)
-
+        type_check(smoothing_rate, (int, float), "smoothing_rate")
         type_check(num_classes, (int,), "num_classes")
         check_positive(num_classes)
 
@@ -87,7 +87,7 @@ def check_num_classes(method):
     return new_method
 
 
-def check_de_type(method):
+def check_ms_type(method):
     """Wrapper method to check the parameters of data type."""
 
     @wraps(method)
@@ -166,7 +166,7 @@ def check_pad_end(method):
 
         if pad_value is not None:
             type_check(pad_value, (str, float, bool, int, bytes), "pad_value")
-        type_check(pad_shape, (list,), "pad_end")
+        type_check(pad_shape, (list,), "pad_shape")
 
         for dim in pad_shape:
             if dim is not None:
@@ -271,8 +271,9 @@ def check_random_apply(method):
 
         for i, transform in enumerate(transforms):
             if str(transform).find("c_transform") >= 0:
-                raise ValueError("transforms[{}] is not a py transforms. Should not use a c transform in py transform" \
-                    .format(i))
+                raise ValueError(
+                    "transforms[{}] is not a py transforms. Should not use a c transform in py transform" \
+                        .format(i))
 
         if prob is not None:
             type_check(prob, (float, int,), "prob")
@@ -293,8 +294,26 @@ def check_transforms_list(method):
         type_check(transforms, (list,), "transforms")
         for i, transform in enumerate(transforms):
             if str(transform).find("c_transform") >= 0:
-                raise ValueError("transforms[{}] is not a py transforms. Should not use a c transform in py transform" \
-                    .format(i))
+                raise ValueError(
+                    "transforms[{}] is not a py transforms. Should not use a c transform in py transform" \
+                        .format(i))
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_plugin(method):
+    """Wrapper method to check the parameters of plugin."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [lib_path, func_name, user_args], _ = parse_user_args(method, *args, **kwargs)
+
+        type_check(lib_path, (str,), "lib_path")
+        type_check(func_name, (str,), "func_name")
+        if user_args is not None:
+            type_check(user_args, (str,), "user_args")
+
         return method(self, *args, **kwargs)
 
     return new_method

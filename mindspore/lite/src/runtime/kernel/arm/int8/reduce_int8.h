@@ -18,10 +18,10 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_REDUCE_INT8_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "nnacl/reduce_parameter.h"
 #include "nnacl/int8/reduce_int8.h"
-#include "mindspore/lite/nnacl/int8/quantize.h"
+#include "nnacl/int8/quantize.h"
 
 #include "src/runtime/kernel/arm/base/reduce_base.h"
 
@@ -83,7 +83,7 @@ class ReduceInt8CPUKernel : public ReduceBaseCPUKernel {
   ReduceParameter *param_ = nullptr;
   ReduceQuantArg quant_arg_;
   int8_t *nchw_in_data_ = nullptr;
-  int32_t bias_;
+  int32_t bias_ = 0;
 
  private:
   const lite::InnerContext *ctx_;

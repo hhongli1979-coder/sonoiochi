@@ -25,15 +25,16 @@ namespace mindspore {
 namespace lite {
 class TfliteNodeParserRegistry {
  public:
-  TfliteNodeParserRegistry();
-
-  virtual ~TfliteNodeParserRegistry();
-
   static TfliteNodeParserRegistry *GetInstance();
 
   TfliteNodeParser *GetNodeParser(const tflite::BuiltinOperator &type);
 
   std::unordered_map<tflite::BuiltinOperator, TfliteNodeParser *> parsers;
+
+ private:
+  TfliteNodeParserRegistry();
+
+  virtual ~TfliteNodeParserRegistry();
 };
 
 class TfliteNodeRegister {
@@ -41,6 +42,8 @@ class TfliteNodeRegister {
   TfliteNodeRegister(const tflite::BuiltinOperator &type, TfliteNodeParser *parser) {
     TfliteNodeParserRegistry::GetInstance()->parsers[type] = parser;
   }
+
+  ~TfliteNodeRegister() = default;
 };
 }  // namespace lite
 }  // namespace mindspore

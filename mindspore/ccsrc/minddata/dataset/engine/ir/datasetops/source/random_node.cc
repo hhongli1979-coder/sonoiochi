@@ -39,7 +39,9 @@ std::shared_ptr<DatasetNode> RandomNode::Copy() {
   return node;
 }
 
-void RandomNode::Print(std::ostream &out) const { out << Name() + "(num_row:" + std::to_string(total_rows_) + ",...)"; }
+void RandomNode::Print(std::ostream &out) const {
+  out << (Name() + "(num_row:" + std::to_string(total_rows_) + ",...)");
+}
 
 // ValidateParams for RandomNode
 Status RandomNode::ValidateParams() {
@@ -100,15 +102,14 @@ Status RandomNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops
   if (!schema_file_path.empty() || !schema_json_string.empty()) {
     data_schema_ = std::make_unique<DataSchema>();
     if (!schema_file_path.empty()) {
-      data_schema_->LoadSchemaFile(schema_file_path, columns_to_load);
+      RETURN_IF_NOT_OK(data_schema_->LoadSchemaFile(schema_file_path, columns_to_load));
     } else if (!schema_json_string.empty()) {
-      data_schema_->LoadSchemaString(schema_json_string, columns_to_load);
+      RETURN_IF_NOT_OK(data_schema_->LoadSchemaString(schema_json_string, columns_to_load));
     }
   }
 
   std::shared_ptr<RandomDataOp> op;
-  op = std::make_shared<RandomDataOp>(num_workers_, connector_que_size_, rows_per_buffer_, total_rows_,
-                                      std::move(data_schema_));
+  op = std::make_shared<RandomDataOp>(num_workers_, connector_que_size_, total_rows_, std::move(data_schema_));
   op->set_total_repeats(GetTotalRepeats());
   op->set_num_repeats_per_epoch(GetNumRepeatsPerEpoch());
   node_ops->push_back(op);
@@ -130,8 +131,7 @@ Status RandomNode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &size
     *dataset_size = dataset_size_;
     return Status::OK();
   }
-  int64_t num_rows;
-  num_rows = total_rows_ != 0 ? total_rows_ : data_schema_->num_rows();
+  int64_t num_rows = total_rows_ != 0 ? total_rows_ : data_schema_->num_rows();
   *dataset_size = num_rows;
   dataset_size_ = *dataset_size;
   return Status::OK();

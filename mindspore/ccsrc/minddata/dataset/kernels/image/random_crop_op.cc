@@ -33,7 +33,7 @@ const uint8_t RandomCropOp::kDefFillG = 0;
 const uint8_t RandomCropOp::kDefFillB = 0;
 
 RandomCropOp::RandomCropOp(int32_t crop_height, int32_t crop_width, int32_t pad_top, int32_t pad_bottom,
-                           int32_t pad_left, int32_t pad_right, BorderType border_types, bool pad_if_needed,
+                           int32_t pad_left, int32_t pad_right, bool pad_if_needed, BorderType padding_mode,
                            uint8_t fill_r, uint8_t fill_g, uint8_t fill_b)
     : crop_height_(crop_height),
       crop_width_(crop_width),
@@ -42,7 +42,7 @@ RandomCropOp::RandomCropOp(int32_t crop_height, int32_t crop_width, int32_t pad_
       pad_left_(pad_left),
       pad_right_(pad_right),
       pad_if_needed_(pad_if_needed),
-      border_type_(border_types),
+      border_type_(padding_mode),
       fill_r_(fill_r),
       fill_g_(fill_g),
       fill_b_(fill_b) {
@@ -58,9 +58,11 @@ Status RandomCropOp::ImagePadding(const std::shared_ptr<Tensor> &input, std::sha
   *t_pad_left = pad_left_;
   *t_pad_right = pad_right_;
 
-  CHECK_FAIL_RETURN_UNEXPECTED(pad_top_ < input->shape()[0] * 3 && pad_bottom_ < input->shape()[0] * 3 &&
-                                 pad_left_ < input->shape()[1] * 3 && pad_right_ < input->shape()[1] * 3,
-                               "Pad: padding size is three times bigger than the image size.");
+  constexpr int64_t max_ratio = 3;
+  CHECK_FAIL_RETURN_UNEXPECTED(
+    pad_top_ < input->shape()[0] * max_ratio && pad_bottom_ < input->shape()[0] * max_ratio &&
+      pad_left_ < input->shape()[1] * max_ratio && pad_right_ < input->shape()[1] * max_ratio,
+    "Pad: padding size is three times bigger than the image size.");
 
   RETURN_IF_NOT_OK(
     Pad(input, pad_image, pad_top_, pad_bottom_, pad_left_, pad_right_, border_type_, fill_r_, fill_g_, fill_b_));
@@ -144,7 +146,9 @@ Status RandomCropOp::OutputShape(const std::vector<TensorShape> &inputs, std::ve
   if (inputs[0].Rank() == 2) outputs.emplace_back(out);
   if (inputs[0].Rank() == 3) outputs.emplace_back(out.AppendDim(inputs[0][2]));
   if (!outputs.empty()) return Status::OK();
-  return Status(StatusCode::kMDUnexpectedError, "RandomCrop: invalid input shape.");
+  return Status(StatusCode::kMDUnexpectedError,
+                "RandomCrop: invalid input shape, expected 2D or 3D input, but got input dimension is:" +
+                  std::to_string(inputs[0].Rank()));
 }
 }  // namespace dataset
 }  // namespace mindspore

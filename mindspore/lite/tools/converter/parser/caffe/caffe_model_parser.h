@@ -22,9 +22,11 @@
 #include <set>
 #include <unordered_map>
 #include "tools/converter/model_parser.h"
+#include "include/registry/model_parser_registry.h"
 #include "proto/caffe.pb.h"
 #include "ops/primitive_c.h"
 
+using STATUS = int;
 namespace mindspore::lite {
 class CaffeModelParser : public ModelParser {
  public:
@@ -32,8 +34,7 @@ class CaffeModelParser : public ModelParser {
 
   ~CaffeModelParser() override;
 
-  FuncGraphPtr Parse(const std::string &model_file, const std::string &weight_file,
-                     const QuantType &quant_type) override;
+  FuncGraphPtr Parse(const converter::Flags &flag) override;
 
  private:
   STATUS InitOriginModel(const std::string &model_file, const std::string &weight_file);
@@ -55,11 +56,15 @@ class CaffeModelParser : public ModelParser {
 
   std::string GetOriginLayerName(const std::string &layer_name);
 
+  STATUS WeightFormatTransform(const FuncGraphPtr &graph);
+
+  STATUS HardCodeCaffe(const CNodePtr &conv_node, const tensor::TensorPtr &tensor_info, const FuncGraphPtr &graph);
+
   caffe::NetParameter caffe_model_;
   caffe::NetParameter caffe_weight_;
   std::unordered_map<std::string, caffe::LayerParameter> caffe_layers_;
   std::unordered_map<std::string, AnfNodePtr> nodes_;
-  FuncGraphPtr func_graph_ptr_;
+  QuantType quant_type_ = schema::QuantType_QUANT_NONE;
 };
 }  // namespace mindspore::lite
 

@@ -35,6 +35,16 @@ __all__ = ['ReduceLogSumExp',
            'MatDet',
            ]
 
+_BASE_LANCZOS_COEFF = 0.99999999999980993227684700473478
+_LANCZOS_COEFFICIENTS = [676.520368121885098567009190444019,
+                         -1259.13921672240287047156078755283,
+                         771.3234287776530788486528258894,
+                         -176.61502916214059906584551354,
+                         12.507343278686904814458936853,
+                         -0.13857109526572011689554707,
+                         9.984369578019570859563e-6,
+                         1.50563273514931155834e-7]
+
 
 @constexpr
 def _check_input_dtype(param_name, input_dtype, allow_dtypes, cls_name):
@@ -78,7 +88,7 @@ class ReduceLogSumExp(Cell):
         TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
@@ -89,6 +99,7 @@ class ReduceLogSumExp(Cell):
     """
 
     def __init__(self, axis, keep_dims=False):
+        """Initialize ReduceLogSumExp."""
         super(ReduceLogSumExp, self).__init__()
         validator.check_value_type('axis', axis, [int, list, tuple], self.cls_name)
         validator.check_value_type('keep_dims', keep_dims, [bool], self.cls_name)
@@ -119,7 +130,7 @@ class Range(Cell):
         start (Union[int, float]): If `limit` is `None`, the value acts as limit in the range and first entry
             defaults to `0`. Otherwise, it acts as first entry in the range.
         limit (Union[int, float]): Acts as upper limit of sequence. If `None`, defaults to the value of `start`
-            while set the first entry of the range to `0`. It can not be equal to `start`.
+            while set the first entry of the range to `0`. It can not be equal to `start`. Default: None.
         delta (Union[int, float]): Increment of the range. It can not be equal to zero. Default: 1.
 
     Outputs:
@@ -136,7 +147,10 @@ class Range(Cell):
     """
 
     def __init__(self, start, limit=None, delta=1):
+        """Initialize Range."""
         super(Range, self).__init__()
+        if delta == 0:
+            raise ValueError("The input of `delta` can not be equal to zero.")
         data = np.arange(start, limit, delta)
         if data.dtype == np.float:
             self.ms_dtype = mstype.float32
@@ -199,18 +213,12 @@ class LGamma(Cell):
     """
 
     def __init__(self):
+        """Initialize LGamma."""
         super(LGamma, self).__init__()
         # const numbers
         self.k_lanczos_gamma = 7
-        self.k_base_lanczos_coeff = 0.99999999999980993227684700473478
-        self.k_lanczos_coefficients = [676.520368121885098567009190444019,
-                                       -1259.13921672240287047156078755283,
-                                       771.3234287776530788486528258894,
-                                       -176.61502916214059906584551354,
-                                       12.507343278686904814458936853,
-                                       -0.13857109526572011689554707,
-                                       9.984369578019570859563e-6,
-                                       1.50563273514931155834e-7]
+        self.k_base_lanczos_coeff = _BASE_LANCZOS_COEFF
+        self.k_lanczos_coefficients = _LANCZOS_COEFFICIENTS
         self.one_half = 0.5
         self.one = 1
         self.two = 2
@@ -253,7 +261,7 @@ class LGamma(Cell):
             for i in range(8):
                 product_ = k_lanczos_coefficients[i] / (z + i + 1)
                 reflex_x = product_ + reflex_x
-            return  reflex_x
+            return reflex_x
         reflex_x = _calculate_reflected_x(z, self.k_base_lanczos_coeff, self.k_lanczos_coefficients)
 
         t = z + self.lanczos_gamma_plus_one_half
@@ -317,18 +325,12 @@ class DiGamma(Cell):
     """
 
     def __init__(self):
+        """Initialize DiGamma."""
         super(DiGamma, self).__init__()
         # const numbers
         self.k_lanczos_gamma = 7
-        self.k_base_lanczos_coeff = 0.99999999999980993227684700473478
-        self.k_lanczos_coefficients = [676.520368121885098567009190444019,
-                                       -1259.13921672240287047156078755283,
-                                       771.3234287776530788486528258894,
-                                       -176.61502916214059906584551354,
-                                       12.507343278686904814458936853,
-                                       -0.13857109526572011689554707,
-                                       9.984369578019570859563e-6,
-                                       1.50563273514931155834e-7]
+        self.k_base_lanczos_coeff = _BASE_LANCZOS_COEFF
+        self.k_lanczos_coefficients = _LANCZOS_COEFFICIENTS
         self.nan = np.nan
         self.pi = np.pi
         self.lanczos_gamma_plus_one_half = self.k_lanczos_gamma + 0.5
@@ -362,7 +364,7 @@ class DiGamma(Cell):
             for i in range(8):
                 num = num - k_lanczos_coefficients[i] / ((z + i + 1) * (z + i + 1))
                 denom = denom + k_lanczos_coefficients[i] / (z + i + 1)
-            return  num, denom
+            return num, denom
         num, denom = _calculate_num_denom(z, self.k_base_lanczos_coeff, self.k_lanczos_coefficients)
 
         t = z + self.lanczos_gamma_plus_one_half
@@ -381,13 +383,14 @@ class DiGamma(Cell):
 
 eps_fp32 = Tensor(np.finfo(np.float32).eps, mstype.float32)
 
+
 def _while_helper_func(cond, body, vals):
     while cond(vals).any():
         vals = body(vals)
     return vals
 
 
-def _IgammaSeries(ax, x, a, enabled):
+def _igamma_series(ax, x, a, enabled):
     """Helper function for computing Igamma using a power series."""
 
     logicaland = P.LogicalAnd()
@@ -434,7 +437,7 @@ def _IgammaSeries(ax, x, a, enabled):
     return (ans * ax) / a
 
 
-def _IgammacContinuedFraction(ax, x, a, enabled):
+def _igammac_continued_fraction(ax, x, a, enabled):
     """Helper function for computing Igammac using a continued fraction."""
 
     abs_x = P.Abs()
@@ -587,6 +590,7 @@ class IGamma(Cell):
     """
 
     def __init__(self):
+        """Initialize IGamma."""
         super(IGamma, self).__init__()
         # const numbers
         # If more data types are supported, this float max value need to be selected.
@@ -630,8 +634,8 @@ class IGamma(Cell):
         ax = self.exp(ax)
         enabled = self.logicalnot(self.logicalor(self.logicalor(x_is_zero, domain_error), underflow))
         output = self.select(use_igammac,
-                             1 - _IgammacContinuedFraction(ax, x, a, self.logicaland(enabled, use_igammac)),
-                             _IgammaSeries(ax, x, a, self.logicaland(enabled, self.logicalnot(use_igammac))))
+                             1 - _igammac_continued_fraction(ax, x, a, self.logicaland(enabled, use_igammac)),
+                             _igamma_series(ax, x, a, self.logicaland(enabled, self.logicalnot(use_igammac))))
         output = self.select(x_is_zero, self.zeroslike(output), output)
         output = self.select(domain_error, self.fill(self.dtype(a), self.shape(a), np.nan), output)
         return output
@@ -675,6 +679,7 @@ class LBeta(Cell):
     """
 
     def __init__(self):
+        """Initialize LBeta."""
         super(LBeta, self).__init__()
         # const numbers
         self.log_2pi = np.log(2 * np.pi)
@@ -856,6 +861,7 @@ class MatMul(Cell):
 
     @deprecated('1.2', 'ops.matmul', False)
     def __init__(self, transpose_x1=False, transpose_x2=False):
+        """Initialize MatMul."""
         super(MatMul, self).__init__()
 
         validator.check_value_type('transpose_x1', transpose_x1, [bool], self.cls_name)
@@ -907,9 +913,9 @@ class Moments(Cell):
     Calculates the mean and variance of `x`.
 
     Args:
-        axis (Union[int, tuple(int)]): Calculates the mean and variance along the specified axis. Default: ().
+        axis (Union[int, tuple(int)]): Calculates the mean and variance along the specified axis. Default: None.
         keep_dims (bool): If true, The dimension of mean and variance are identical with input's.
-                          If false, don't keep these dimensions. Default: False.
+                          If false, don't keep these dimensions. Default: None.
 
     Inputs:
         - **input_x** (Tensor) - The tensor to be calculated. Only float16 and float32 are supported.
@@ -924,7 +930,7 @@ class Moments(Cell):
         TypeError: If dtype of `input_x` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> net = nn.Moments(axis=3, keep_dims=True)
@@ -939,6 +945,7 @@ class Moments(Cell):
     """
 
     def __init__(self, axis=None, keep_dims=None):
+        """Initialize Moments."""
         super(Moments, self).__init__()
         if axis is None:
             axis = ()
@@ -998,6 +1005,7 @@ class MatInverse(Cell):
          [2.1111116  -0.5555557  0.11111111]]
     """
     def __init__(self):
+        """Initialize MatInverse."""
         super(MatInverse, self).__init__()
         self.dtype = P.DType()
         self.choleskytrsm = P.CholeskyTrsm()
@@ -1036,6 +1044,7 @@ class MatDet(Cell):
         35.999996
     """
     def __init__(self):
+        """Initialize MatDet."""
         super(MatDet, self).__init__()
         self.dtype = P.DType()
         self.cholesky = P.Cholesky()

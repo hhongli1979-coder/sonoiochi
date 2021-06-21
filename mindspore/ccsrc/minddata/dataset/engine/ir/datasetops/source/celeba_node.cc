@@ -23,6 +23,7 @@
 #include <vector>
 #include <algorithm>
 
+#include "debug/common.h"
 #include "minddata/dataset/engine/datasetops/source/celeba_op.h"
 #include "minddata/dataset/util/status.h"
 namespace mindspore {
@@ -46,7 +47,7 @@ std::shared_ptr<DatasetNode> CelebANode::Copy() {
 }
 
 void CelebANode::Print(std::ostream &out) const {
-  out << Name() + "(cache:" + ((cache_ != nullptr) ? "true" : "false") + ")";
+  out << (Name() + "(cache:" + ((cache_ != nullptr) ? "true" : "false") + ")");
 }
 
 Status CelebANode::ValidateParams() {
@@ -69,8 +70,8 @@ Status CelebANode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops
   std::shared_ptr<SamplerRT> sampler_rt = nullptr;
   RETURN_IF_NOT_OK(sampler_->SamplerBuild(&sampler_rt));
 
-  auto celeba_op = std::make_shared<CelebAOp>(num_workers_, rows_per_buffer_, dataset_dir_, connector_que_size_,
-                                              decode_, usage_, extensions_, std::move(schema), std::move(sampler_rt));
+  auto celeba_op = std::make_shared<CelebAOp>(num_workers_, dataset_dir_, connector_que_size_, decode_, usage_,
+                                              extensions_, std::move(schema), std::move(sampler_rt));
   celeba_op->set_total_repeats(GetTotalRepeats());
   celeba_op->set_num_repeats_per_epoch(GetNumRepeatsPerEpoch());
   node_ops->push_back(celeba_op);
@@ -92,7 +93,14 @@ Status CelebANode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &size
   std::ifstream partition_file;
   std::string line;
   Path folder_path(dataset_dir_);
-  std::ifstream attr_file((folder_path / "list_attr_celeba.txt").toString());
+
+  auto realpath = Common::GetRealPath((folder_path / "list_attr_celeba.txt").toString());
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed, path=" << (folder_path / "list_attr_celeba.txt").toString();
+    RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + (folder_path / "list_attr_celeba.txt").toString());
+  }
+
+  std::ifstream attr_file(realpath.value());
   if (!attr_file.is_open()) {
     std::string attr_file_name = (folder_path / "list_attr_celeba.txt").toString();
     RETURN_STATUS_UNEXPECTED("Invalid file, failed to open Celeba attr file: " + attr_file_name);
@@ -125,7 +133,13 @@ Status CelebANode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &size
       }
     }
     if (!partition_file.is_open()) {
-      partition_file.open((folder_path / "list_eval_partition.txt").toString());
+      auto realpath_eval = Common::GetRealPath((folder_path / "list_eval_partition.txt").toString());
+      if (!realpath_eval.has_value()) {
+        MS_LOG(ERROR) << "Get real path failed, path=" << (folder_path / "list_eval_partition.txt").toString();
+        RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + (folder_path / "list_eval_partition.txt").toString());
+      }
+
+      partition_file.open(realpath_eval.value());
     }
     if (partition_file.is_open()) {
       while (getline(partition_file, line)) {
