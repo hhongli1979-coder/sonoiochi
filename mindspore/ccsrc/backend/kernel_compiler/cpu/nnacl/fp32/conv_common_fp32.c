@@ -150,10 +150,10 @@ void ConvSWFp32(const float *input_data, const float *packed_weight, const float
   int in_kw_step = sw_param->in_kw_step_;
   int in_kh_step = sw_param->in_kh_step_;
   const int ow_block_num[4] = {12, 6, 4, 3};
-  const SWConvKernel kernel[4][2] = {{SWConv1x8Kernel, SWConv12x8Kernel},
-                                     {SWConv1x16Kernel, SWConv6x16Kernel},
-                                     {SWConv1x24Kernel, SWConv4x24Kernel},
-                                     {SWConv1x32Kernel, SWConv3x32Kernel}};
+  const SWConvKernel kernel[4][2] = {{SWConvWxKKernel, SWConvWxKKernel},
+                                     {SWConvWxKKernel, SWConvWxKKernel},
+                                     {SWConvWxKKernel, SWConvWxKKernel},
+                                     {SWConvWxKKernel, SWConvWxKKernel}};
   for (int b = 0; b < conv_param->output_batch_; b++) {
     for (int oh = task_id; oh < conv_param->output_h_; oh += conv_param->thread_num_) {
       float *dst_oh = output_data + oh * sw_param->out_h_step_;
@@ -1202,7 +1202,6 @@ void SWConv1x8Kernel(float *dst, const float *src, const float *weight, const fl
     : "%ecx", "%ymm0", "%ymm12", "%ymm14");
 }
 
-#ifdef ENABLE_DEBUG
 void SWConvWxKKernel(float *dst, const float *src, const float *weight, const float *bias, size_t kernel_h,
                      size_t kernel_w, size_t act_flag, size_t ow_block, size_t oc_block, size_t oc_algin,
                      size_t ic_algin, size_t in_kw_step, size_t in_kh_step, size_t in_sw_step, size_t kw_remainder) {
@@ -1262,5 +1261,4 @@ void SWConvWxKKernel(float *dst, const float *src, const float *weight, const fl
     }
   }
 }
-#endif
 #endif
