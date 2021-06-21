@@ -114,6 +114,7 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   std::vector<std::vector<AnfNodePtr>> branch_total_inputs_;
   std::vector<FuncGraphPtr> branch_func_graph_;
 
+  std::unordered_map<int, size_t> branch_id_to_index_;
   // Pair<index, anfNode> points to the dependent device tensor store, anfNode is the key of the device tensor store.
   std::vector<std::pair<size_t, AnfNode *>> device_tensor_store_keys_;
 

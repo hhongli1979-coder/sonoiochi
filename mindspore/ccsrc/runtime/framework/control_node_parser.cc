@@ -236,6 +236,18 @@ AnfNodePtr GetFrontNodeByBackendNode(const AnfNodePtr &backend_node) {
   return kernel_graph->GetFrontAnfByBackendAnf(backend_node);
 }
 
+AnfNodePtr GetFrontNodeByKernelGraph(const AnfNodePtr &backend_node, const KernelGraphPtr &graph) {
+  auto front_node = graph->GetFrontAnfByBackendAnf(backend_node);
+  if (front_node != nullptr) {
+    return front_node;
+  }
+  front_node = graph->GetFrontNodeByInternalParameter(backend_node);
+  if (front_node == nullptr) {
+    MS_LOG(EXCEPTION) << "Invalid parameter of kernel graph, parameter:" << AnfAlgo::GetNodeDebugString(backend_node);
+  }
+  return front_node;
+}
+
 FuncGraphPtr GetFuncgraphByBackendNode(const AnfNodePtr &backend_node) {
   auto front_node = GetFrontNodeByBackendNode(backend_node);
   if (front_node == nullptr) {
@@ -363,6 +375,8 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr>& control_nodes, cons
   front_output_nodes_ = FetchAllBranchOutputs(root_graph);
 
   FetchMultiCalledFuncGraph(control_nodes);
+
+  FetchCallInputKernelGraph(graphs, device_contexts);
 }
 
 void ControlNodeParser::FetchValueNodeInSwitchNode(const AnfNodePtr& switch_node,
@@ -404,7 +418,9 @@ void ControlNodeParser::FetchValueNodeInSwitchNode(const AnfNodePtr& switch_node
     }
   }
 }
-
+bool ControlNodeParser::IsMultiCalledFuncGraph(const FuncGraphPtr &func_graph) {
+  return multi_called_func_graphs_.find(func_graph) != multi_called_func_graphs_.end();
+}
 
 DeviceContext* ControlNodeParser::GetFrontValueNodeDeviceContext(const AnfNodePtr& value_node) { 
   for (const auto front_node_with_context : front_value_nodes_) {
@@ -739,6 +755,32 @@ size_t ControlNodeParser::GetFuncGraphCallNum(const FuncGraphPtr& func_graph) {
 std::vector<AnfNodePtr> ControlNodeParser::FetchAllBranchOutputs(const FuncGraphPtr &func_graph) {
   std::vector<AnfNodePtr> call_nodes;
   return FetchFuncGraphOutput(func_graph, &call_nodes);
+}
+
+void ControlNodeParser::IsCallInputKernelGraph(const KernelGraphPtr &graph) {
+  if (call_input_kernel_graphs_.find(graph) == call_input_kernel_graphs_.end()) {
+    return false;
+  }
+  return true;
+}
+
+void ControlNodeParser::FetchCallInputKernelGraph(const std::vector<KernelGraphPtr> &graphs,
+                                                  const std::vector<DeviceContext *> &device_contexts) {
+  for (size_t i = 0; i < graphs.size(); ++i) {
+    const auto &graph = graphs[i];
+    const auto &device_context = device_contexts[i];
+
+    const auto inputs = graph->parameters();
+    for (const auto &input : inputs) {
+      const auto &internal_parameter = graph->GetFrontNodeByInternalParameter(input);
+      if (internal_parameter != nullptr && IsCallNode(internal_parameter)) {
+        call_input_kernel_graphs_[graph] = device_context;
+        MS_LOG(WARNING) << "hello boy **************************************** a call input kernel graph:"
+                        << graph->ToString();
+        break;
+      }
+    }
+  }
 }
 
 void ControlNodeParser::SetBranchIDForFuncGraph(const std::vector<AnfNodePtr> &control_nodes) {

@@ -230,8 +230,10 @@ class GraphScheduler {
                                   OpActor<DeviceTensor> *to_actor, const size_t to_index);
   // When the input of the actor is a call node, the output of the funcgraph called by the call node needs to be
   // connected.
-  void LinkDataArrowByCallInput(const AnfNodePtr &call_node, OpActor<DeviceTensor> *to_actor, const size_t to_index);
-  void LinkDataArrowForSwitchActor(SwitchActor *from_actor, OpActor<DeviceTensor> *to_actor, const size_t to_index);
+  void LinkDataArrowByCallInput(const AnfNodePtr &call_node, const ControlNodeParser &parser,
+                                OpActor<DeviceTensor> *to_actor, const size_t to_index);
+  void LinkDataArrowForSwitchActor(SwitchActor *from_actor, OpActor<DeviceTensor> *to_actor, const size_t to_index,
+                                   const size_t branch_index = kInvalidBranchID);
   void LinkControlArrowForGatherActor(std::vector<GatherActorPtr> *from_actors, LoopCountActor *to_actor,
                                       const std::vector<KernelGraphPtr> &graphs);
   void LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> *switch_actors);

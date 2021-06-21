@@ -51,6 +51,8 @@ FuncGraphPtr FetchFuncGraphByNode(const AnfNodePtr &node);
 // Get front node by backend node.
 AnfNodePtr GetFrontNodeByBackendNode(const AnfNodePtr &backend_node);
 
+AnfNodePtr GetFrontNodeByKernelGraph(const AnfNodePtr &backend_node, const KernelGraphPtr &graph);
+
 // Get the funcgraph to which the node belongs.
 FuncGraphPtr GetFuncgraphByBackendNode(const AnfNodePtr &backend_node);
 
@@ -87,6 +89,8 @@ class ControlNodeParser {
   int GetBranchIDByFuncGraph(const FuncGraphPtr &func_graph);
 
   size_t GetFuncGraphCallNum(const FuncGraphPtr &func_graph);
+
+  bool IsMultiCalledFuncGraph(const FuncGraphPtr &func_graph);
  private:
   friend class GraphScheduler;
 
@@ -153,6 +157,11 @@ class ControlNodeParser {
 
   void FetchMultiCalledFuncGraph(const std::vector<AnfNodePtr> &control_nodes);
 
+  void IsCallInputKernelGraph(const KernelGraphPtr &graph);
+
+  void FetchCallInputKernelGraph(const std::vector<KernelGraphPtr> &graphs,
+                                 const std::vector<DeviceContext *> &device_contexts);
+
   // The front to backend parameters is used to build and link the host data source actor in the control flow scenario.
   FrontToBackendNodeWithContext front_to_backend_parameters_;
   FrontToBackendNodeWithContext front_to_backend_kernels_;
@@ -173,6 +182,8 @@ class ControlNodeParser {
   std::vector<AnfNodePtr> control_node_parameters_;
 
   std::unordered_map<FuncGraphPtr, size_t> multi_called_func_graphs_;
+
+  std::unordered_map<KernelGraphPtr, DeviceContext *> call_input_kernel_graphs_;
 };
 
 using ControlNodeParserPtr = std::shared_ptr<ControlNodeParser>;
