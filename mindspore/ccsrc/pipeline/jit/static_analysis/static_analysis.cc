@@ -949,7 +949,6 @@ AbstractBasePtr ToAbstract(const ValuePtr &value, const AnalysisContextPtr &cont
     auto prim = value->cast<PrimitivePtr>();
     return MakeAbstractClosure(prim, anf_node);
   } else {
-    // py::gil_scoped_acquire pyGuard;
     return value->ToAbstract();
   }
 }

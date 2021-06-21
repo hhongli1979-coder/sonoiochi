@@ -258,7 +258,6 @@ void CheckSigSize(const size_t &sig_size, const bool &has_var, const AbstractBas
 
 AnfNodePtr BuildNewCNode(const FuncGraphPtr &func_graph, const std::string &func_name, const ValuePtr &function,
                          const AbstractBasePtrList &args_spec_list, const std::vector<AnfNodePtr> &params_list) {
-  // py::gil_scoped_acquire pyGuard;
   // args: original inputs
   auto &signature = GetSignature(function);
   std::size_t sig_size = signature.size();
@@ -324,7 +323,6 @@ AnfNodePtr GenerateCNode(const FuncGraphPtr &func_graph, const std::string &func
 }
 
 FuncGraphPtr DoSignatureMetaFuncGraph::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) {
-  // py::gil_scoped_acquire pyGuard;
   FuncGraphPtr func_graph = std::make_shared<FuncGraph>();
 
   for (size_t i = 0; i < args_spec_list.size(); ++i) {
