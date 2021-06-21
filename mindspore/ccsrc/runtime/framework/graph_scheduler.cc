@@ -1775,7 +1775,7 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
   for (const auto &func_graph_witch_call_num : graph_compiler_info.control_node_parser_->multi_called_func_graphs_) {
     const auto &func_graph = func_graph_witch_call_num.first;
     MS_EXCEPTION_IF_NULL(func_graph);
-    auto &actor = FetchActor(func_graph->get_return()->DebugString());
+    auto actor = FetchActor(func_graph->get_return()->DebugString());
     MS_EXCEPTION_IF_NULL(actor);
     MS_LOG(WARNING) << "hello boy ************************************ link return switch start:" << actor->GetAID();
     LinkDataArrowForSwitchActor(graph_compiler_info, dynamic_cast<SwitchActor *>(actor));
