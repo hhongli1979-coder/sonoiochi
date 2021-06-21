@@ -2284,8 +2284,11 @@ void GraphScheduler::LinkOutputResultArrowForGatherActor(const GraphCompilerInfo
   OutputActor *to_actor = actor_set->output_actor_.get();
   MS_EXCEPTION_IF_NULL(to_actor);
 
-  for (const auto gather_actor : actor_set->gather_actors_) {
-    MS_EXCEPTION_IF_NULL(gather_actor);
+  for (const auto &func_graph_to_branch_id : graph_compiler_info.control_node_parser_->func_graph_to_branch_id_) {
+    const auto &func_graph = func_graph_to_branch_id.first;
+    auto actor = FetchActor(func_graph->ToString());
+    MS_EXCEPTION_IF_NULL(actor);
+    auto gather_actor = dynamic_cast<GatherActor *>(actor);
 
     for (size_t i = 0; i < gather_actor->data_nodes_.size(); ++i) {
       const auto front_node = gather_actor->data_nodes_[i];
