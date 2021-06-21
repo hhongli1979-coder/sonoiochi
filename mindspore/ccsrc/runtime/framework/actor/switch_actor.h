@@ -79,6 +79,7 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   void InitSwitch();
   void InitSwitchLayer();
   void InitReturn(const ControlNodeParserPtr &parser);
+  void InitVectorSize(const size_t num);
   // Get index from DeviceTensor.
   size_t GetIndex();
   // Add input for the branch.

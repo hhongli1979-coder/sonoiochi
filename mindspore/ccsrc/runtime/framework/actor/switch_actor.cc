@@ -114,11 +114,12 @@ void SwitchActor::InitReturn(const ControlNodeParserPtr &parser) {
   const auto &call_num = parser->GetFuncGraphCallNum(func_graph);
   InitVectorSize(call_num);
   MS_LOG(WARNING) << "hello boy ************************************** init switch vector size:" << call_num;
-  const auto outputs = FetchAllBranchOutputs(func_graph);
+  std::vector<AnfNodePtr> call_nodes;
+  const auto outputs = FetchFuncGraphOutput(func_graph, &call_nodes);
   for (const auto &output : outputs) {
     MS_LOG(WARNING) << "hello boy **************************************** switch actor:" << GetAID()
                     << " input node:" << AnfAlgo::GetNodeDebugString(output);
-    const auto input_node = AnfAlgo::VisitKernelWithReturnType(func_graph->output());
+    // In return switch actor, input node may be a call node.
     AddCommonInput(input_node);
   }
 }
