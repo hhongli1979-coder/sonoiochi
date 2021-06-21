@@ -131,10 +131,8 @@ class Somas {
   void GenGraphStatisticInfo();
   SomasParameterPtr GetSomasParameter(AnfNodePtr node, size_t index);
   SomasParameterPtr CreateSomasParameter(AnfNodePtr node, size_t index);
-  void InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel, size_t index,
-                            const std::vector<size_t> &section_order);
-  void InitAtomicCleanInputs(bool is_all_nop_node, const CNodePtr &kernel, size_t index,
-                             const std::vector<size_t> &section_order);
+  void InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel, size_t times);
+  void InitAtomicCleanInputs(bool is_all_nop_node, const CNodePtr &kernel, size_t times);
   void ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &calc_tensor,
                                  const std::vector<SomasTensorPtr> &all_tensors_list,
                                  const vector<DynamicBitSet> &nodes_dependency,

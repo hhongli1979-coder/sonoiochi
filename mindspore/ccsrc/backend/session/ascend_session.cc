@@ -985,27 +985,27 @@ static std::vector<CNodePtr> HandleRecursiveCall(const std::vector<CNodePtr> &ke
   return front;
 }
 
-static void UnfoldRecursiveExecOrder(KernelGraph *kernel_graph) {
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  if (!kernel_graph->recursive_call()) {
-    return;
-  }
-  auto kernel_cnodes = kernel_graph->mem_reuse_exec_order();
-  std::vector<CNodePtr> mem_reuse_order;
-  mem_reuse_order.reserve(kernel_cnodes.size());
-  for (uint32_t i = 0; i < kernel_cnodes.size(); i++) {
-    if (!AnfAlgo::HasNodeAttr(kAttrRecursiveStart, kernel_cnodes[i])) {
-      mem_reuse_order.emplace_back(kernel_cnodes[i]);
-      continue;
-    }
-    auto label_id = AnfAlgo::GetNodeAttr<uint32_t>(kernel_cnodes[i], kAttrLabelIndex);
-    std::vector<CNodePtr> back;
-    auto front = HandleRecursiveCall(kernel_cnodes, label_id, &i, &back);
-    mem_reuse_order.insert(mem_reuse_order.end(), front.begin(), front.end());
-    mem_reuse_order.insert(mem_reuse_order.end(), back.begin(), back.end());
-  }
-  kernel_graph->set_mem_reuse_exec_order(mem_reuse_order);
-}
+//static void UnfoldRecursiveExecOrder(KernelGraph *kernel_graph) {
+//  MS_EXCEPTION_IF_NULL(kernel_graph);
+//  if (!kernel_graph->recursive_call()) {
+//    return;
+//  }
+//  auto kernel_cnodes = kernel_graph->mem_reuse_exec_order();
+//  std::vector<CNodePtr> mem_reuse_order;
+//  mem_reuse_order.reserve(kernel_cnodes.size());
+//  for (uint32_t i = 0; i < kernel_cnodes.size(); i++) {
+//    if (!AnfAlgo::HasNodeAttr(kAttrRecursiveStart, kernel_cnodes[i])) {
+//      mem_reuse_order.emplace_back(kernel_cnodes[i]);
+//      continue;
+//    }
+//    auto label_id = AnfAlgo::GetNodeAttr<uint32_t>(kernel_cnodes[i], kAttrLabelIndex);
+//    std::vector<CNodePtr> back;
+//    auto front = HandleRecursiveCall(kernel_cnodes, label_id, &i, &back);
+//    mem_reuse_order.insert(mem_reuse_order.end(), front.begin(), front.end());
+//    mem_reuse_order.insert(mem_reuse_order.end(), back.begin(), back.end());
+//  }
+//  kernel_graph->set_mem_reuse_exec_order(mem_reuse_order);
+//}
 
 static void GetSubGraphExecOrder(const KernelGraph *kernel_graph, uint32_t index, const CNodePtr &back_node,
                                  MemReuseExecOrder *mem_reuse_order) {
@@ -1077,7 +1077,7 @@ void InitMemReuseExecOrder(KernelGraph *kernel_graph) {
   kernel_graph->set_mem_reuse_exec_order(new_exec_order.mem_reuse_order);
   kernel_graph->set_mem_reuse_section_order(new_exec_order.section_order);
   kernel_graph->set_mem_reuse_section_to_times(new_exec_order.section_to_times);
-  // UnfoldRecursiveExecOrder(kernel_graph);
+//  UnfoldRecursiveExecOrder(kernel_graph);
 }
 
 void AscendSession::MemoryAlloc(KernelGraph *kernel_graph) const {
