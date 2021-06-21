@@ -758,7 +758,7 @@ def get_bprop_nll_loss(self):
 
     def bprop(x, target, weight, out, dout):
         total_weight = out[1]
-        dout_x = dout[0]
+        dout_x = dout[0] + 0.000001
         dx = nll_loss_grad(x, dout_x, target, weight, total_weight)
         return dx, zeros_like(target), zeros_like(weight)
 
