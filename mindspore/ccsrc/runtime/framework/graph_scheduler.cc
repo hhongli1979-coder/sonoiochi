@@ -1063,17 +1063,17 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
     const auto &graph_parameters = graph->parameters();
 
     for (const auto &graph_parameter : graph_parameters) {
-      auto front_node = graph->GetFrontAnfByBackendAnf(graph_parameter);
+      const auto &front_node = graph->GetFrontAnfByBackendAnf(graph_parameter);
       if (front_node != nullptr) {
         parameters.emplace_back(front_node);
         continue;
       }
-      front_node = graph->GetFrontNodeByInternalParameter(graph_parameter);
-      if (front_node == nullptr) {
+      const auto &front_node_with_index = graph->GetFrontNodeByInternalParameter(graph_parameter);
+      if (front_node_with_index.first == nullptr) {
         MS_LOG(EXCEPTION) << "Invalid parameter of kernel graph, parameter:"
                           << AnfAlgo::GetNodeDebugString(graph_parameter);
       }
-      parameters.emplace_back(front_node);
+      parameters.emplace_back(front_node_with_index.first);
     }
 
     auto actor_name = graph->ToString();

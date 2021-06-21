@@ -237,15 +237,15 @@ AnfNodePtr GetFrontNodeByBackendNode(const AnfNodePtr &backend_node) {
 }
 
 AnfNodePtr GetFrontNodeByKernelGraph(const AnfNodePtr &backend_node, const KernelGraphPtr &graph) {
-  auto front_node = graph->GetFrontAnfByBackendAnf(backend_node);
+  const auto &front_node = graph->GetFrontAnfByBackendAnf(backend_node);
   if (front_node != nullptr) {
     return front_node;
   }
-  front_node = graph->GetFrontNodeByInternalParameter(backend_node);
-  if (front_node == nullptr) {
+  const auto &front_node_with_index = graph->GetFrontNodeByInternalParameter(backend_node);
+  if (front_node_with_index.first == nullptr) {
     MS_LOG(EXCEPTION) << "Invalid parameter of kernel graph, parameter:" << AnfAlgo::GetNodeDebugString(backend_node);
   }
-  return front_node;
+  return front_node_with_index.first;
 }
 
 FuncGraphPtr GetFuncgraphByBackendNode(const AnfNodePtr &backend_node) {
