@@ -983,7 +983,10 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
 
   const auto &loop_count_actor_name = graph_compiler_info.name_ + "_LoopCountActor";
   const auto &loop_count_actor = FetchActor(loop_count_actor_name);
-  MS_EXCEPTION_IF_NULL(loop_count_actor);
+  if (loop_count_actor == nullptr) {
+    return;
+  }
+
   const auto &output_actor_name = graph_compiler_info.name_ + "_" + "OutputActor";
   const auto &output_actor = FetchActor(output_actor_name);
   MS_EXCEPTION_IF_NULL(output_actor);
