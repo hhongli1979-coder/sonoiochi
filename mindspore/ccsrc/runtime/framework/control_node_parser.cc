@@ -680,6 +680,12 @@ bool ControlNodeParser::IsReturnCall(const FuncGraphPtr &func_graph) {
     const auto outputs = FetchAllBranchOutputs(called_func_graph);
     for (const auto &output : outputs) {
       if (find(front_output_nodes_.begin(), front_output_nodes_.end(), output) == front_output_nodes_.end()) {
+        for (const auto &src : front_output_nodes_) {
+          MS_LOG(WARNING) << "hello boy *************************************** src node:"
+                          << AnfAlgo::GetNodeDebugString(src);
+        }
+        MS_LOG(WARNING) << "hello boy *************************************** dst node:"
+                        << AnfAlgo::GetNodeDebugString(output);
         return false;
       }
     }
@@ -711,6 +717,7 @@ void ControlNodeParser::FetchMultiCalledFuncGraph(const std::vector<AnfNodePtr> 
       if (!IsReturnCall(func_graph_called_num.first)) {
         MS_LOG(WARNING) << "hello boy **************************************** this is a mulit called untail funcgraph:"
                         << func_graph_called_num.first->ToString();
+        multi_called_func_graphs_.emplace_back(func_graph_called_num.first);
       } else {
         MS_LOG(WARNING)
           << "hello boy **************************************** this is not a mulit called untail funcgraph:"

@@ -169,6 +169,8 @@ class ControlNodeParser {
   std::vector<AnfNodePtr> front_output_nodes_;
   // Parameters of control node which come from the host actor.
   std::vector<AnfNodePtr> control_node_parameters_;
+
+  std::vector<FuncGraphPtr> multi_called_func_graphs_;
 };
 
 using ControlNodeParserPtr = std::shared_ptr<ControlNodeParser>;
