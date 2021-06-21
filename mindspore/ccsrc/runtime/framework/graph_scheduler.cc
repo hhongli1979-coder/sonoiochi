@@ -973,6 +973,16 @@ std::vector<SwitchActorPtr> GraphScheduler::BuildSwitchActor(const GraphCompiler
 std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompilerInfo &graph_compiler_info) {
   std::vector<GatherActorPtr> gather_actors;
 
+  const auto &loop_count_actor_name = graph_compiler_info.name_ + "_LoopCountActor";
+  const auto &loop_count_actor = FetchActor(loop_count_actor_name);
+  if (loop_count_actor == nullptr) {
+    return gather_actors;
+  }
+
+  const auto &output_actor_name = graph_compiler_info.name_ + "_" + "OutputActor";
+  const auto &output_actor = FetchActor(output_actor_name);
+  MS_EXCEPTION_IF_NULL(output_actor);
+
   bool is_main_return = true;
   // Each funcgraph has a return node, get the funcgraph from the return node, and create a gather actor.
   std::unordered_map<AnfNodePtr, AnfNodePtr> front_to_backend_kernel;
@@ -980,16 +990,6 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
     front_to_backend_kernel[pair.first] = pair.second->kernel_;
   }
   int branch_id = kSubBranchStartID;
-
-  const auto &loop_count_actor_name = graph_compiler_info.name_ + "_LoopCountActor";
-  const auto &loop_count_actor = FetchActor(loop_count_actor_name);
-  if (loop_count_actor == nullptr) {
-    return;
-  }
-
-  const auto &output_actor_name = graph_compiler_info.name_ + "_" + "OutputActor";
-  const auto &output_actor = FetchActor(output_actor_name);
-  MS_EXCEPTION_IF_NULL(output_actor);
 
   for (const auto &control_node : graph_compiler_info.control_nodes_) {
     const auto &func_graph = control_node->func_graph();
