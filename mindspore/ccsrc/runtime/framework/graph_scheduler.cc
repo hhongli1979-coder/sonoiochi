@@ -990,7 +990,7 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
 
   for (const auto &control_node : graph_compiler_info.control_nodes_) {
     const auto &func_graph = control_node->func_graph();
-    const auto &cnode = node->cast<CNodePtr>();
+    const auto &cnode = control_node->cast<CNodePtr>();
     const auto &inputs = cnode->inputs();
 
     if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimReturn)) {
@@ -1697,7 +1697,7 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
     } else if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
       // Link the data arrow for the input of the call node.
       const auto &actor_name = node->DebugString();
-      auto &actor = FetchActor(actor_name);
+      auto actor = FetchActor(actor_name);
       MS_EXCEPTION_IF_NULL(actor);
       auto gather_actor = dynamic_cast<GatherActor *>(actor);
 
