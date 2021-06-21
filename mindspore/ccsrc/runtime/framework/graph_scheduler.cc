@@ -1878,11 +1878,12 @@ void GraphScheduler::LinkDataArrowByCallInput(const AnfNodePtr &call_node, const
       LinkDataArrowForSwitchActor(switch_actor, to_actor, to_index, branch_index);
 
       const auto &func_graph_to_branch_id = parser->func_graph_to_branch_id_;
-      if (func_graph_to_branch_id.find(func_graph) == func_graph_to_branch_id.end()) {
+      const auto &iter = func_graph_to_branch_id.find(func_graph);
+      if (iter == func_graph_to_branch_id.end()) {
         MS_LOG(EXCEPTION) << "Cannot Find branch id for funcgraph:" << func_graph->ToString();
       }
-      const int branch_id = func_graph_to_branch_id[func_graph];
-      branch_id_to_index_[branch_id] = branch_index;
+      const int branch_id = iter->second;
+      switch_actor->branch_id_to_index_[branch_id] = branch_index;
       continue;
     }
 
