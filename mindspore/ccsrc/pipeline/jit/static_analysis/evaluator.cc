@@ -582,9 +582,13 @@ EvalResultPtr VirtualEvaluator::Eval(AnalysisEnginePtr, const AbstractBasePtrLis
 }
 EvalResultPtr Evaluator::SingleRun(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                    const AnfNodeConfigPtr &out_conf) {
-  // pybind11::gil_scoped_release release;
   auto result = this->Run(engine, args_conf_list, out_conf);
+
+  StaticAnalysisException::Instance().CheckException();
+  pybind11::gil_scoped_release release;
   AnalysisResultCacheMgr::GetInstance().Wait();
+  StaticAnalysisException::Instance().CheckException();
+
   return result;
 }
 }  // namespace abstract

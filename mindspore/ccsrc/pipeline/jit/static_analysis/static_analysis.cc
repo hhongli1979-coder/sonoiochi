@@ -74,9 +74,6 @@ bool AnfNodeConfigEqual::operator()(const AnfNodeConfigPtr lhs, const AnfNodeCon
 
 AnalysisResult AnalysisEngine::Run(const FuncGraphPtr &func_graph, const AbstractBasePtrList &args_spec_list) {
   StaticAnalysisException::Instance().ClearException();
-  // pybind11::gil_scoped_release release;
-  // TiggerToken_scoped_acquire tiggerToken_acquire;
-
   ConfigPtrList args_conf_list;
   (void)std::transform(args_spec_list.begin(), args_spec_list.end(), std::back_inserter(args_conf_list),
                        [](const AbstractBasePtr &arg) -> ConfigPtr { return std::make_shared<VirtualConfig>(arg); });
@@ -99,6 +96,9 @@ AnalysisResult AnalysisEngine::Run(const FuncGraphPtr &func_graph, const Abstrac
   MS_EXCEPTION_IF_NULL(output_conf);
   result.inferred = output_conf->ObtainEvalResult();
   result.context = root_context;
+
+  StaticAnalysisException::Instance().CheckException();
+  pybind11::gil_scoped_release release;
   AnalysisResultCacheMgr::GetInstance().Wait();
   StaticAnalysisException::Instance().CheckException();
   return result;
