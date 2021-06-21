@@ -103,9 +103,11 @@ void AnalysisResultCacheMgr::UpdateCaller(const std::string &caller) {
 std::mutex AnalysisResultCacheMgr::tiggerToken_;
 std::string &AnalysisResultCacheMgr::GetThreadid() { return local_threadid; }
 
-void AnalysisResultCacheMgr::PushTowait(const std::shared_future<EvalResultPtr> &future) {
+void AnalysisResultCacheMgr::PushTowait(const std::shared_future<EvalResultPtr> &future0,
+                                        const std::shared_future<EvalResultPtr> &future1) {
   std::lock_guard<std::recursive_mutex> lock(lock_);
-  waiting_.push_back(future);
+  waiting_.push_back(future0);
+  waiting_.push_back(future1);
 }
 
 void AnalysisResultCacheMgr::PushTodo(const AnfNodeConfigPtr &conf) {

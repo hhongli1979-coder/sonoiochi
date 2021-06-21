@@ -569,16 +569,13 @@ EvalResultPtr AnalysisEngine::ExecuteEvaluators(const std::vector<EvaluatorPtr> 
     MS_EXCEPTION_IF_NULL(eval);
     return eval->Run(shared_from_this(), args_conf_list, out_conf);
   }
-#if !(defined _WIN32 || defined _WIN64)
+
   static bool enable_singleThread = (common::GetEnv("ENV_SINGLE_EVAL") == "1");
   if (enable_singleThread) {
     return ExecuteMultipleEvaluators(evaluators, out_conf, args_conf_list);
   } else {
     return ExecuteMultipleEvaluatorsMultiThread(evaluators, out_conf, args_conf_list);
   }
-#else
-  return ExecuteMultipleEvaluators(evaluators, out_conf, args_conf_list);
-#endif
 }
 
 void AnalysisEngine::SetUndeterminedFlag(const EvaluatorPtr &evaluator) {
@@ -800,8 +797,7 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
                             out_conf, threadId, asyncResult1, asyncResult_main);
 
   // Wait for async threads to finish.
-  AnalysisResultCacheMgr::GetInstance().PushTowait(std::move(future0));
-  AnalysisResultCacheMgr::GetInstance().PushTowait(std::move(future1));
+  AnalysisResultCacheMgr::GetInstance().PushTowait(std::move(future0), std::move(future1));
 
   MS_LOG(DEBUG) << GetInferThread() << "async : wait for one of async to finish.  " << evaluators[0]->ToString()
                 << " or  " << evaluators[1]->ToString();

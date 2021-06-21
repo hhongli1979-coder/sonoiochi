@@ -149,7 +149,7 @@ class AnalysisResultCacheMgr {
   void DumpCache(const std::string &filename);
   // Wait for async Eval(conf) to finish.
   void Wait();
-  void PushTowait(const std::shared_future<EvalResultPtr> &future);
+  void PushTowait(const std::shared_future<EvalResultPtr> &future0, const std::shared_future<EvalResultPtr> &future1);
   void PushTodo(const AnfNodeConfigPtr &conf);
   void Todo();
   static void UpdateCaller(const std::string &caller);
