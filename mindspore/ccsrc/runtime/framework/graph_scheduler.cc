@@ -1873,7 +1873,10 @@ void GraphScheduler::LinkDataArrowByCallInput(const AnfNodePtr &call_node, const
 
   // Collect the output of each funcgraph.
   for (const auto &func_graph : func_graphs) {
+    MS_LOG(EXCEPTION) << "hello boy ************************************ link to funcgraph:" << func_graph->ToString();
     if (parser->IsMultiCalledFuncGraph(func_graph)) {
+      MS_LOG(WARNING) << "hello boy ********************************* this is a multi called funcgraph:"
+                      << func_graph->ToString();
       const auto actor_name = func_graph->get_return()->DebugString();
       auto actor = FetchActor(actor_name);
       MS_EXCEPTION_IF_NULL(actor);
