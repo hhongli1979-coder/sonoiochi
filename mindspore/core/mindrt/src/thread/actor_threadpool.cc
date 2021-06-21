@@ -35,37 +35,49 @@ ActorThreadPool::~ActorThreadPool() {
 
 void ActorThreadPool::AsyncRunMultiTask(Worker *worker) {
   THREAD_RETURN_IF_NULL(worker);
+  static std::atomic_int id = 0;
+  pthread_setname_np(pthread_self(), ("ActorThread_" + std::to_string(id++)).c_str());
   while (alive_) {
     // only run either local KernelTask or PoolQueue ActorTask
+#ifdef ENABLE_MINDRT
+    if (RunLocalKernelTask(worker) || RunPoolQueueActorTask()) {
+      worker->spin = 0;
+    } else {
+      YieldAndDeactive(worker);
+    }
+    if (worker->spin >= kDefaultSpinCount) {
+      std::unique_lock<std::mutex> _l(worker->mutex);
+      worker->cond_var.wait(_l, [&] { return worker->status == kThreadBusy || !alive_; });
+    }
+#else
     bool busy = RunLocalKernelTask(worker) || RunPoolQueueActorTask();
     if (!busy) {
-      // wait until Actor enqueue or distribute KernelTask
+      // wait until enqueue ActorTask or distribute KernelTask
       std::unique_lock<std::mutex> _l(worker->mutex);
       worker->status = kThreadIdle;
       worker->cond_var.wait(_l, [&] { return worker->status == kThreadBusy || !alive_; });
     }
+#endif  // ENABLE_MINDRT
   }
 }
 
 bool ActorThreadPool::RunPoolQueueActorTask() {
-  ActorBase *actor = nullptr;
-  if (!PopActorFromQueue(&actor)) {
+  auto actor = PopActorFromQueue();
+  if (actor == nullptr) {
     return false;
   }
-  if (actor != nullptr) {
-    actor->Run();
-  }
+  actor->Run();
   return true;
 }
 
-bool ActorThreadPool::PopActorFromQueue(ActorBase **actor) {
+ActorReference ActorThreadPool::PopActorFromQueue() {
   std::lock_guard<std::mutex> _l(actor_mutex_);
   if (actor_queue_.empty()) {
-    return false;
+    return nullptr;
   }
-  *actor = actor_queue_.front().get();
+  auto actor = actor_queue_.front();
   actor_queue_.pop();
-  return true;
+  return actor;
 }
 
 void ActorThreadPool::EnqueReadyActor(const ActorReference &actor) {

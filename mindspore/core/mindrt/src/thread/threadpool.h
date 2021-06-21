@@ -28,7 +28,7 @@
 #include "thread/core_affinity.h"
 
 namespace mindspore {
-constexpr int kDefaultSpinCount = 300000;
+constexpr int kDefaultSpinCount = 3000;
 constexpr int kDefaultFrequency = 1;
 constexpr float kMaxScale = 1.;
 
