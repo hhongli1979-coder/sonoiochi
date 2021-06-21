@@ -91,6 +91,7 @@ SET(DE_UT_SRCS
         mind_record_op_test.cc
         mixup_batch_op_test.cc
         mnist_op_test.cc
+        phototour_op_test.cc
         normalize_op_test.cc
         one_hot_op_test.cc
         optimization_pass_test.cc
