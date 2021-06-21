@@ -718,7 +718,7 @@ void ControlNodeParser::FetchMultiCalledFuncGraph(const std::vector<AnfNodePtr> 
       if (!IsReturnCall(func_graph_called_num.first)) {
         MS_LOG(WARNING) << "hello boy **************************************** this is a mulit called untail funcgraph:"
                         << func_graph_called_num.first->ToString();
-        multi_called_func_graphs_.emplace_back(func_graph_called_num.first);
+        multi_called_func_graphs_[func_graph_called_num.first] = func_graph_called_num.second;
       } else {
         MS_LOG(WARNING)
           << "hello boy **************************************** this is not a mulit called untail funcgraph:"
@@ -726,6 +726,14 @@ void ControlNodeParser::FetchMultiCalledFuncGraph(const std::vector<AnfNodePtr> 
       }
     }
   }
+}
+
+size_t ControlNodeParser::GetFuncGraphCallNum(const FuncGraphPtr& func_graph) {
+  if (multi_called_func_graphs_.find(func_graph) == multi_called_func_graphs_.end()) {
+    return 1;
+  }
+
+  return multi_called_func_graphs_[func_graph];
 }
 
 std::vector<AnfNodePtr> ControlNodeParser::FetchAllBranchOutputs(const FuncGraphPtr &func_graph) {

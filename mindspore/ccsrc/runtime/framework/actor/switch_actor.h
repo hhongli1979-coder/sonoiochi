@@ -66,7 +66,7 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   // The switch actor run when receive the input data.
   void RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context);
   // Initialize the input and output information of the switch actor According to node_.
-  void Initialize();
+  void Initialize(const ControlNodeParserPtr &parser);
   // Add input for all branches.
   void AddCommonInput(const AnfNodePtr &node);
   // Fetch the input position of the data node.
@@ -78,7 +78,7 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   void InitPartial(const AnfNodePtr &node, const size_t branch_id);
   void InitSwitch();
   void InitSwitchLayer();
-
+  void InitReturn(const ControlNodeParserPtr &parser);
   // Get index from DeviceTensor.
   size_t GetIndex();
   // Add input for the branch.

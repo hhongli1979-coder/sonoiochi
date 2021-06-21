@@ -85,6 +85,8 @@ class ControlNodeParser {
   DeviceContext *GetFrontValueNodeDeviceContext(const AnfNodePtr &value_node);
 
   int GetBranchIDByFuncGraph(const FuncGraphPtr &func_graph);
+
+  size_t GetFuncGraphCallNum(const FuncGraphPtr &func_graph);
  private:
   friend class GraphScheduler;
 
@@ -170,7 +172,7 @@ class ControlNodeParser {
   // Parameters of control node which come from the host actor.
   std::vector<AnfNodePtr> control_node_parameters_;
 
-  std::vector<FuncGraphPtr> multi_called_func_graphs_;
+  std::unordered_map<FuncGraphPtr, size_t> multi_called_func_graphs_;
 };
 
 using ControlNodeParserPtr = std::shared_ptr<ControlNodeParser>;

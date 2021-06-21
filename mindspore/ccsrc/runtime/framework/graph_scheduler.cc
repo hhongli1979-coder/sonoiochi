@@ -959,7 +959,7 @@ std::vector<SwitchActorPtr> GraphScheduler::BuildSwitchActor(const GraphCompiler
       auto actor_name = control_node->DebugString();
       auto switch_actor = std::make_shared<SwitchActor>(actor_name, graph_compiler_info.device_contexts_[0],
                                                         control_node->cast<CNodePtr>());
-      switch_actor->Initialize();
+      switch_actor->Initialize(graph_compiler_info.control_node_parser_);
 
       // Fetch all the input nodes of switch actor.
       switch_actor->FetchInputNode(graph_compiler_info.control_node_parser_);
@@ -970,11 +970,12 @@ std::vector<SwitchActorPtr> GraphScheduler::BuildSwitchActor(const GraphCompiler
 
   const auto multi_called_func_graphs = graph_compiler_info.control_node_parser_->multi_called_func_graphs_;
   for (const auto &func_graph : multi_called_func_graphs) {
-    const auto &return_node = func_graph->get_return();
+    const auto &return_node = func_graph.first->get_return();
     MS_EXCEPTION_IF_NULL(return_node);
     const auto &actor_name = return_node->DebugString();
     auto switch_actor =
       std::make_shared<SwitchActor>(actor_name, graph_compiler_info.device_contexts_[0], return_node->cast<CNodePtr>());
+    switch_actor->Initialize(graph_compiler_info.control_node_parser_);
 
     InsertActor(switch_actor.get());
     switch_actors.emplace_back(switch_actor);

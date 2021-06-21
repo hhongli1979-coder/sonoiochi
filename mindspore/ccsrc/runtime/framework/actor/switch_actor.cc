@@ -59,11 +59,13 @@ void SwitchActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTe
   }
 }
 
-void SwitchActor::Initialize() {
+void SwitchActor::Initialize(const ControlNodeParserPtr &parser) {
   std::vector<AnfNodePtr> inputs = node_->inputs();
 
   if (IsPrimitive(inputs[0], prim::kPrimSwitch)) {
     InitSwitch();
+  } else if (IsPrimitive(inputs[0], prim::kPrimReturn)) {
+    InitReturn(parser);
   } else {
     InitSwitchLayer();
   }
@@ -97,6 +99,30 @@ void SwitchActor::InitPartial(const AnfNodePtr &node, const size_t branch_id) {
   }
 }
 
+void SwitchActor::InitVectorSize(const size_t num) {
+  branch_total_inputs_.resize(num);
+  branch_inputs_pos_.resize(num);
+  branch_func_graph_.resize(num);
+  output_branch_arrows_.resize(num);
+  output_branch_result_arrows_.resize(num);
+  output_branch_control_arrows_.resize(num);
+}
+
+void SwitchActor::InitReturn(const ControlNodeParserPtr &parser) {
+  const auto &func_graph = node_->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  const auto &call_num = parser->GetFuncGraphCallNum(func_graph);
+  InitVectorSize(call_num);
+  MS_LOG(WARNING) << "hello boy ************************************** init switch vector size:" << call_num;
+  const auto outputs = FetchAllBranchOutputs(func_graph);
+  for (const auto &output : outputs) {
+    MS_LOG(WARNING) << "hello boy **************************************** switch actor:" << GetAID()
+                    << " input node:" << AnfAlgo::GetNodeDebugString(output);
+    const auto input_node = AnfAlgo::VisitKernelWithReturnType(func_graph->output());
+    AddCommonInput(input_node);
+  }
+}
+
 void SwitchActor::InitSwitch() {
   // The inputs of the switch node:
   // [0] ValueNode<Primitive> kSwitch.
@@ -108,12 +134,7 @@ void SwitchActor::InitSwitch() {
     MS_LOG(EXCEPTION) << "Length of inputs of primitive " << prim::kPrimSwitch->name() << " is not equal 4";
   }
 
-  branch_total_inputs_.resize(kSwitchPartialNum);
-  branch_inputs_pos_.resize(kSwitchPartialNum);
-  branch_func_graph_.resize(kSwitchPartialNum);
-  output_branch_arrows_.resize(kSwitchPartialNum);
-  output_branch_result_arrows_.resize(kSwitchPartialNum);
-  output_branch_control_arrows_.resize(kSwitchPartialNum);
+  InitVectorSize(kSwitchPartialNum);
 
   input_nodes_.push_back(inputs[kSwitchCondPos]);
   input_datas_num_++;
@@ -136,12 +157,7 @@ void SwitchActor::InitSwitchLayer() {
 
   // The second input of SwitchLayer is maketuple node, which includes all branches.
   auto branch_nodes = inputs[kSwitchLayerBranchPos]->cast<CNodePtr>()->inputs();
-  branch_total_inputs_.resize(branch_nodes.size() - 1);
-  branch_inputs_pos_.resize(branch_nodes.size() - 1);
-  branch_func_graph_.resize(branch_nodes.size() - 1);
-  output_branch_arrows_.resize(branch_nodes.size() - 1);
-  output_branch_result_arrows_.resize(branch_nodes.size() - 1);
-  output_branch_control_arrows_.resize(branch_nodes.size() - 1);
+  InitVectorSize(branch_nodes.size() - 1);
 
   // Parse all branches.
   for (size_t i = 1; i < branch_nodes.size(); ++i) {
