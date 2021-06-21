@@ -120,7 +120,7 @@ void SwitchActor::InitReturn(const ControlNodeParserPtr &parser) {
     MS_LOG(WARNING) << "hello boy **************************************** switch actor:" << GetAID()
                     << " input node:" << AnfAlgo::GetNodeDebugString(output);
     // In return switch actor, input node may be a call node.
-    AddCommonInput(input_node);
+    AddCommonInput(output);
   }
 }
 
