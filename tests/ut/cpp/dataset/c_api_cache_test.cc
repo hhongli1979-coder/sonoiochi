@@ -365,6 +365,48 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheCifar100CApi) {
   iter->Stop();
 }
 
+TEST_F(MindDataTestCacheOp, DISABLED_TestCacheUSPSCApi) {
+  session_id_type env_session;
+  Status s = GetSessionFromEnv(&env_session);
+  EXPECT_EQ(s, Status::OK());
+
+  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, true);
+  EXPECT_NE(some_cache, nullptr);
+
+  // Create a USPS Dataset
+  std::string folder_path = datasets_root_path_ + "/testUSPSDataset/";
+  std::shared_ptr<Dataset> ds = USPS(folder_path, "train", std::make_shared<RandomSampler>(false, 10), some_cache);
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Repeat operation on ds
+  int32_t repeat_num = 2;
+  ds = ds->Repeat(repeat_num);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    auto label = row["label"];
+    ASSERT_OK(iter->GetNextRow(&row));
+  }
+
+  EXPECT_EQ(i, 20);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
 TEST_F(MindDataTestCacheOp, DISABLED_TestCacheVocCApi) {
   session_id_type env_session;
   Status s = GetSessionFromEnv(&env_session);
