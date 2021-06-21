@@ -188,10 +188,10 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
 EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const AbstractBasePtrList &args_abs_list) {
   auto eval_result = evaluator_cache_mgr_->GetValue(args_abs_list);
   if (eval_result != nullptr) {
-    MS_LOG(WARNING) << ToString() << ArgsToString(args_abs_list) << " entered again.";
+    MS_LOG(ERROR) << ToString() << ArgsToString(args_abs_list) << " entered again.";
     return eval_result;
   } else {
-    MS_LOG(WARNING) << ToString() << ArgsToString(args_abs_list) << " entered first.";
+    MS_LOG(DEBUG) << ToString() << " entered first.";
   }
 
   MS_EXCEPTION_IF_NULL(engine);
@@ -404,11 +404,16 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
 
 EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                              const AnfNodeConfigPtr &out_conf) {
-  auto py_tstate = PyEval_SaveThread();
-  std::lock_guard<std::recursive_mutex> eval_lock(eval_loc);
-  PyEval_RestoreThread(py_tstate);
-
-  const std::string &evaluator_name = ToString();
+  const string evaluator_name = ToString();
+  std::unique_lock<std::recursive_timed_mutex> eval_lock(eval_loc_, std::try_to_lock);
+  if (!eval_lock.owns_lock()) {
+    auto py_tstate = PyEval_SaveThread();
+    eval_lock.try_lock_for(std::chrono::seconds(60));
+    PyEval_RestoreThread(py_tstate);
+    if (!eval_lock.owns_lock()) {
+      MS_LOG(EXCEPTION) << "It is timeout to run " << ToString();
+    }
+  }
 
   AbstractBasePtrList args_spec_list;
   (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_spec_list),

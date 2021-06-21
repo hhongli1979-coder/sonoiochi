@@ -98,7 +98,7 @@ class Evaluator : public Base {
   std::string identifier_;
 
   AnfNodeWeakPtr bound_node_;
-  std::recursive_mutex eval_loc;
+  std::recursive_timed_mutex eval_loc_;
 };
 
 class PrimEvaluator : public Evaluator {
