@@ -1697,7 +1697,7 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
       MS_EXCEPTION_IF_NULL(actor);
       auto gather_actor = dynamic_cast<GatherActor *>(actor);
 
-      const auto &func_graph = node->func_graph();
+      const auto &func_graph = GetValueNode<FuncGraphPtr>(inputs[0]);
       MS_EXCEPTION_IF_NULL(func_graph);
       const auto &to_actor = FetchActor(func_graph->ToString());
       MS_EXCEPTION_IF_NULL(to_actor);
