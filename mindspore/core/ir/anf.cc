@@ -30,7 +30,6 @@
 #include "utils/ms_context.h"
 
 namespace mindspore {
-
 // namespace to support intermediate representation definition
 CNode::CNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph)
     : AnfNode(func_graph),
