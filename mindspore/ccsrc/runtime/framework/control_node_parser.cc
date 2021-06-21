@@ -692,10 +692,10 @@ void ControlNodeParser::FetchMultiCalledFuncGraph(const std::vector<AnfNodePtr> 
       const auto &func_graphs = FetchFuncGraphbyCallNode(cnode);
       for (const auto &func_graph : func_graphs) {
         MS_EXCEPTION_IF_NULL(func_graph);
-        if (func_graph_called_num.find(func_graph) == func_graph_called_num.end()) {
-          func_graph_called_num[func_graph] = 1;
+        if (func_graph_called_nums.find(func_graph) == func_graph_called_nums.end()) {
+          func_graph_called_nums[func_graph] = 1;
         } else {
-          func_graph_called_num[func_graph]++;
+          func_graph_called_nums[func_graph]++;
         }
       }
     }
