@@ -242,17 +242,17 @@ bool SwitchActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
 
 void SwitchActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
-  MS_LOG(ERROR) << "hello boy ******************************************** actor launch:" << GetAID();
+  MS_LOG(WARNING) << "hello boy ******************************************** actor launch:" << GetAID();
   input_device_tensors_.resize(input_nodes_.size());
   auto data_iter = input_op_datas_.find(context->sequential_num_);
   if (data_iter != input_op_datas_.end()) {
     for (auto &input_data : data_iter->second) {
       MS_EXCEPTION_IF_NULL(input_data);
       input_device_tensors_[input_data->index_] = input_data->data_;
-      MS_LOG(ERROR) << "hello boy ********************************************* switch actor:" << GetAID()
+      MS_LOG(WARNING) << "hello boy ********************************************* switch actor:" << GetAID()
                     << " get input total:" << input_nodes_.size() << " index:" << input_data->index_;
       if (input_data->data_ == nullptr) {
-        MS_LOG(ERROR) << "hello boy ********************************************* input num:" << input_data->index_
+        MS_LOG(WARNING) << "hello boy ********************************************* input num:" << input_data->index_
                       << "  for node:" << AnfAlgo::GetNodeDebugString(input_nodes_[input_data->index_])
                       << " for actor:" << GetAID() << " is empty";
       }
@@ -270,7 +270,7 @@ void SwitchActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
     input_device_tensors_[device_tensor_store_key.first] = device_tensor;
-    MS_LOG(ERROR) << "hello boy ********************************************* switch actor:" << GetAID()
+    MS_LOG(WARNING) << "hello boy ********************************************* switch actor:" << GetAID()
                   << " get input total:" << input_nodes_.size() << " index:" << device_tensor_store_key.first;
   }
 }
@@ -281,7 +281,7 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
   if (index >= output_branch_arrows_.size()) {
     MS_LOG(EXCEPTION) << "Switch actor invalid index:" << index;
   }
-  MS_LOG(ERROR) << "hello boy ******************************************** switch actor index:" << index;
+  MS_LOG(WARNING) << "hello boy ******************************************** switch actor index:" << index;
 
   auto &output_branch_arrow = output_branch_arrows_[index];
   auto &output_data = output_data_[index];
@@ -291,7 +291,7 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     MS_EXCEPTION_IF_NULL(data_arrow);
     MS_EXCEPTION_IF_NULL(data);
     data->data_ = input_device_tensors_[data_arrow->from_output_index_];
-    MS_LOG(ERROR) << "hello boy *********************************** send addr:" << data->data_
+    MS_LOG(WARNING) << "hello boy *********************************** send addr:" << data->data_
                   << " from:" << GetAID() << " to:" << data_arrow->to_op_id_;
     Async(data_arrow->to_op_id_, &OpActor::RunOpData, data.get(), context);
   }
@@ -302,15 +302,15 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     auto &result_arrow = output_branch_result_arrow[i];
     MS_EXCEPTION_IF_NULL(result_arrow);
     size_t from_index = result_arrow->from_output_index_;
-    MS_LOG(ERROR) << "hello boy ************************************* switch send result num:" << from_index
+    MS_LOG(WARNING) << "hello boy ************************************* switch send result num:" << from_index
                   << "  from:" << GetAID() << "  result addr:" << input_device_tensors_[from_index];
     for (const auto &backend_node : front_to_backend_parameter_[input_nodes_[from_index]]) {
-      MS_LOG(ERROR) << "hello boy ************************************* switch send result front node:"
+      MS_LOG(WARNING) << "hello boy ************************************* switch send result front node:"
                     << AnfAlgo::GetNodeDebugString(input_nodes_[from_index])
                     << " backend node:" << AnfAlgo::GetNodeDebugString(backend_node.first);
       if (AnfAlgo::GetMutableOutputAddr(backend_node.first, backend_node.second).get() ==
           input_device_tensors_[from_index]) {
-        MS_LOG(ERROR) << "hello boy ********************************************* switch actor:" << GetAID()
+        MS_LOG(WARNING) << "hello boy ********************************************* switch actor:" << GetAID()
                       << " send result num:" << result_arrow->to_input_index_;
         Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, backend_node.first, backend_node.second,
               result_arrow->to_input_index_, context);
@@ -322,7 +322,7 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
   // Send output control.
   auto source_aid = const_cast<AID *>(&GetAID());
   for (auto &output_control : output_branch_control_arrows_[index]) {
-    MS_LOG(ERROR) << "hello boy ****************************************** switch actor send control arrow to:"
+    MS_LOG(WARNING) << "hello boy ****************************************** switch actor send control arrow to:"
                   << output_control;
     Async(output_control, &OpActor::RunOpControl, source_aid, context);
   }
@@ -357,15 +357,15 @@ void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
     const auto &input_node = input_nodes_[i];
     front_to_backend_parameter_[input_node] = parser->FetchBackendInputNodes(input_node);
   }
-  MS_LOG(ERROR) << "hello boy ***************************************** print switch front to backend node start";
+  MS_LOG(WARNING) << "hello boy ***************************************** print switch front to backend node start";
   for (const auto &pair : front_to_backend_parameter_) {
     const auto &inputs = pair.second;
     for (const auto &input : inputs) {
-      MS_LOG(ERROR) << "hello boy ****************** switch actor input:" << AnfAlgo::GetNodeDebugString(pair.first)
+      MS_LOG(WARNING) << "hello boy ****************** switch actor input:" << AnfAlgo::GetNodeDebugString(pair.first)
                     << " from node:" << AnfAlgo::GetNodeDebugString(input.first) << " index:" << input.second;
     }
   }
-  MS_LOG(ERROR) << "hello boy ***************************************** print switch front to backend node end";
+  MS_LOG(WARNING) << "hello boy ***************************************** print switch front to backend node end";
 }
 
 }  // namespace runtime

@@ -52,7 +52,7 @@ size_t GatherActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
 
 void GatherActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
-  MS_LOG(ERROR) << "hello boy **************************************** input data num:" << input_data->index_;
+  MS_LOG(WARNING) << "hello boy **************************************** input data num:" << input_data->index_;
   auto sequential_num = context->sequential_num_;
   input_op_datas_[sequential_num].emplace_back(input_data);
 
@@ -103,11 +103,11 @@ void GatherActor::FetchBackendInputNode(const FuncGraphPtr &func_graph,
   for (const auto parameters : func_iter->second) {
     if (parameters.size() != graph_inputs.size()) {
       for (const auto &parameter : parameters) {
-        MS_LOG(ERROR) << "hello boy *********************************** parameter:"
+        MS_LOG(WARNING) << "hello boy *********************************** parameter:"
                       << AnfAlgo::GetNodeDebugString(parameter);
       }
       for (const auto &parameter : graph_inputs) {
-        MS_LOG(ERROR) << "hello boy *********************************** input:"
+        MS_LOG(WARNING) << "hello boy *********************************** input:"
                       << AnfAlgo::GetNodeDebugString(parameter);
       }
       MS_LOG(EXCEPTION) << "Parameters num is invalid, current:" << parameters.size() << " need:" << graph_inputs.size()
@@ -178,7 +178,7 @@ void GatherActor::SendOutput(OpContext<DeviceTensor> *context) const {
     for (const auto &backend_node : front_to_backend_parameter_.at(front_node)) {
       if (AnfAlgo::GetMutableOutputAddr(backend_node.first, backend_node.second).get() ==
           input_device_tensors_[from_index]) {
-        MS_LOG(ERROR) << "hello boy ********************************************* gather actor:" << GetAID()
+        MS_LOG(WARNING) << "hello boy ********************************************* gather actor:" << GetAID()
                       << " send result num:" << result_arrow->to_input_index_;
         Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, backend_node.first, backend_node.second,
               result_arrow->to_input_index_, context);
@@ -190,7 +190,7 @@ void GatherActor::SendOutput(OpContext<DeviceTensor> *context) const {
   // Send output data.
   for (auto &output_data : output_data_) {
     MS_EXCEPTION_IF_NULL(output_data);
-    MS_LOG(ERROR) << "hello boy *********************************** send addr:" << output_data->data_
+    MS_LOG(WARNING) << "hello boy *********************************** send addr:" << output_data->data_
                   << " from:" << GetAID() << " to:" << output_data->op_id_;
     Async(output_data->op_id_, &OpActor::RunOpData, output_data, context);
   }
@@ -204,7 +204,7 @@ void GatherActor::SendOutput(OpContext<DeviceTensor> *context) const {
 
 void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
-  MS_LOG(ERROR) << "hello boy ******************************************** actor launch:" << GetAID();
+  MS_LOG(WARNING) << "hello boy ******************************************** actor launch:" << GetAID();
   auto data_iter = input_op_datas_.find(context->sequential_num_);
   if (data_iter != input_op_datas_.end()) {
     for (auto &input_data : data_iter->second) {
@@ -225,11 +225,11 @@ void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
     input_device_tensors_[device_tensor_store_key.first] = device_tensor;
-    MS_LOG(ERROR) << "hello boy ********************************************* gather actor:" << GetAID()
+    MS_LOG(WARNING) << "hello boy ********************************************* gather actor:" << GetAID()
                   << " get input total:" << data_nodes_.size() << " index:" << device_tensor_store_key.first;
   }
 
-  MS_LOG(ERROR) << "hello boy ************************************ print start";
+  MS_LOG(WARNING) << "hello boy ************************************ print start";
   for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
     const auto tensor = input_device_tensors_[i];
 
@@ -252,9 +252,9 @@ void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
     } else {
       MS_LOG(ERROR) << "Index must be Int type.";
     }
-    MS_LOG(ERROR) << "hello boy ************************************ value:" << index;
+    MS_LOG(WARNING) << "hello boy ************************************ value:" << index;
   }
-  MS_LOG(ERROR) << "hello boy ************************************ print end";
+  MS_LOG(WARNING) << "hello boy ************************************ print end";
 
   for (size_t i = 0; i < output_data_by_output_index_.size(); ++i) {
     const auto &data = input_device_tensors_[i];
@@ -267,7 +267,7 @@ void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
 
 bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
   MS_EXCEPTION_IF_NULL(context);
-  MS_LOG(ERROR) << "hello boy ************************************************ check gather launch cond, need data:"
+  MS_LOG(WARNING) << "hello boy ************************************************ check gather launch cond, need data:"
                 << input_datas_num_ << " control:" << input_controls_num_;
   if (input_datas_num_ != 0) {
     auto data_iter = input_op_datas_.find(context->sequential_num_);

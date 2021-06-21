@@ -220,7 +220,7 @@ void KernelActor::PushInputDeviceTensor(const std::vector<TensorPtr> *input_tens
 void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(device_context_);
-  MS_LOG(ERROR) << "hello boy ******************************************** actor launch:" << GetAID();
+  MS_LOG(WARNING) << "hello boy ******************************************** actor launch:" << GetAID();
 
   const auto &data_iter = input_op_datas_.find(context->sequential_num_);
   if (data_iter != input_op_datas_.end()) {
@@ -279,7 +279,7 @@ void KernelActor::FetchOutputDeviceTensor() {
 
 void KernelActor::PreLaunchKernel(OpContext<DeviceTensor> *) {
   for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
-    MS_LOG(ERROR) << "hello boy ****************************************** kernel:"
+    MS_LOG(WARNING) << "hello boy ****************************************** kernel:"
                   << AnfAlgo::GetNodeDebugString(kernel_) << " index:" << i << " actor:" << GetAID();
     MS_EXCEPTION_IF_NULL(input_device_tensors_[i]);
     launch_info_.inputs_[i]->addr = input_device_tensors_[i]->GetMutablePtr();
@@ -318,7 +318,7 @@ void KernelActor::SendOutput(OpContext<DeviceTensor> *context) const {
   // Send output data.
   for (auto &output_data : output_data_) {
     MS_EXCEPTION_IF_NULL(output_data);
-    MS_LOG(ERROR) << "hello boy *********************************** send addr:" << output_data->data_
+    MS_LOG(WARNING) << "hello boy *********************************** send addr:" << output_data->data_
                   << " from:" << GetAID() << " to:" << output_data->op_id_;
     Async(output_data->op_id_, &OpActor::RunOpData, output_data, context);
   }
@@ -326,7 +326,7 @@ void KernelActor::SendOutput(OpContext<DeviceTensor> *context) const {
   // Send graph output result.
   for (const auto &result_arrow : output_result_arrows_) {
     MS_EXCEPTION_IF_NULL(result_arrow);
-    MS_LOG(ERROR) << "hello boy ********************************************* kernel actor:" << GetAID()
+    MS_LOG(WARNING) << "hello boy ********************************************* kernel actor:" << GetAID()
                   << " send result num:" << result_arrow->to_input_index_;
     Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, kernel_, result_arrow->from_output_index_,
           result_arrow->to_input_index_, context);

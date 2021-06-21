@@ -41,7 +41,6 @@ using FrontToBackendNodeWithContext = std::unordered_map<AnfNodePtr, std::pair<A
 using FuncGraphToParameter = std::unordered_map<FuncGraphPtr, std::vector<std::vector<AnfNodePtr>>>;
 using HostParameterToWeight = std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>>;
 using NodeWithDeviceContext = std::vector<std::pair<AnfNodePtr, DeviceContext *>>;
-
 // Check whether node is a call node, there are two types of call nodes:
 // 1. First input of node is a cnode.
 // 2. First input of node is a funcgraph value node.
@@ -147,6 +146,10 @@ class ControlNodeParser {
   //    subsequent call node.
   void FetchFrontToFrontParameterMap(const std::vector<AnfNodePtr> &control_nodes,
                                      std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> *front_to_front_parameter);
+
+  bool IsReturnCall(const FuncGraphPtr &func_graph);
+
+  void FetchMultiCalledFuncGraph(const std::vector<AnfNodePtr> &control_nodes);
 
   // The front to backend parameters is used to build and link the host data source actor in the control flow scenario.
   FrontToBackendNodeWithContext front_to_backend_parameters_;

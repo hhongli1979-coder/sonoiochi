@@ -86,7 +86,7 @@ void LoopCountActor::RunOpControl(AID *input_control, OpContext<DeviceTensor> *c
   MS_EXCEPTION_IF_NULL(context);
   auto sequential_num = context->sequential_num_;
   input_op_controls_[sequential_num].emplace_back(input_control);
-  MS_LOG(ERROR) << "hello boy ********************************************** loop count receive from:"
+  MS_LOG(WARNING) << "hello boy ********************************************** loop count receive from:"
                 << *input_control;
   if (CheckLoopCountIncreaseCondition(context)) {
     IncreaseLoopCount(context);
@@ -185,7 +185,8 @@ bool LoopCountActor::CheckLoopCountIncreaseCondition(OpContext<DeviceTensor> *co
     return false;
   }
 
-  MS_LOG(ERROR) << "hello boy *************************************** loop count receive control branch:" << branch_id_
+  MS_LOG(WARNING) << "hello boy *************************************** loop count receive control branch:"
+                  << branch_id_
                 << "  need:" << branch_id_to_input_controls_num_[branch_id_]
                 << " received:" << input_op_controls_[sequential_num].size();
   return input_op_controls_[sequential_num].size() == branch_id_to_input_controls_num_[branch_id_];
