@@ -1094,7 +1094,7 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const GraphCompilerInf
   auto from_kernel = from_kernel_with_output_idx.first;
   auto front_node = GetFrontNodeByBackendNode(from_kernel);
 
-  if (graph_compiler_info.control_node_parser_->IsCallInputKernelGraph(graph)) {
+  if (from_kernel->isa<Parameter>() && graph_compiler_info.control_node_parser_->IsCallInputKernelGraph(graph)) {
     // When there is a call input in the kernel graph, all the inputs of the kernel graph needs to be sent by gather.
     const auto actor_name = graph->ToString();
     auto actor = FetchActor(actor_name);
