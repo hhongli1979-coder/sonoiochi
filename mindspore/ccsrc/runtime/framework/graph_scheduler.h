@@ -233,7 +233,7 @@ class GraphScheduler {
   void LinkDataArrowByCallInput(const AnfNodePtr &call_node, const ControlNodeParserPtr &parser,
                                 OpActor<DeviceTensor> *to_actor, const size_t to_index);
   void LinkDataArrowForSwitchActor(SwitchActor *from_actor, OpActor<DeviceTensor> *to_actor, const size_t to_index,
-                                   const size_t branch_index = kInvalidBranchID);
+                                   const size_t branch_index = SIZE_MAX);
   void LinkControlArrowForGatherActor(std::vector<GatherActorPtr> *from_actors, LoopCountActor *to_actor,
                                       const std::vector<KernelGraphPtr> &graphs);
   void LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> *switch_actors);

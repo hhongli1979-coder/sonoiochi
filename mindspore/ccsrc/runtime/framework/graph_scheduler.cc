@@ -1981,7 +1981,7 @@ void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *from_actor, OpActo
   MS_EXCEPTION_IF_NULL(to_actor);
   size_t start_branch = 0;
   size_t max_branch = from_actor->output_branch_arrows_.size();
-  if (branch_index != kInvalidBranchID) {
+  if (branch_index != SIZE_MAX) {
     start_branch = branch_index;
     max_branch = branch_index + 1;
   }
