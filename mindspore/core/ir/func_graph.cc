@@ -53,7 +53,7 @@ FuncGraph::FuncGraph()
   switch_input_ = std::make_shared<bool>(false);
   switch_layer_input_ = std::make_shared<bool>(false);
 }
-std::recursive_mutex FuncGraph::fun_graph_loc_;
+
 abstract::AbstractBasePtr FuncGraph::ToAbstract() {
   auto temp_context = abstract::AnalysisContext::DummyContext();
   return std::make_shared<abstract::FuncGraphAbstractClosure>(shared_from_base<FuncGraph>(), temp_context);

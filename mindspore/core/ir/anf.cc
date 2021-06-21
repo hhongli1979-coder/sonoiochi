@@ -30,7 +30,6 @@
 #include "utils/ms_context.h"
 
 namespace mindspore {
-std::recursive_mutex AnfNode::anf_node_loc_;
 
 // namespace to support intermediate representation definition
 CNode::CNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph)

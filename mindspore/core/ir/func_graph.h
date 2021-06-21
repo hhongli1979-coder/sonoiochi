@@ -393,7 +393,6 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
 
   bool dropped() const { return dropped_; }
   void set_dropped(bool dropped) { dropped_ = dropped; }
-  static std::recursive_mutex fun_graph_loc_;
 
   std::string bprop_hash() const { return bprop_hash_; }
   void set_bprop_hash(const std::string &bprop_hash) { bprop_hash_ = bprop_hash; }

@@ -202,7 +202,6 @@ class AnfNode : public Base {
 
   bool grad() { return need_grad_; }
   void set_grad(const bool &need_grad) { need_grad_ = need_grad; }
-  static std::recursive_mutex anf_node_loc_;
 
  protected:
   // Hold a weak ref to Graph as Graph also hold ref to AnfNode.
