@@ -772,8 +772,8 @@ void ControlNodeParser::FetchCallInputKernelGraph(const std::vector<KernelGraphP
 
     const auto inputs = graph->parameters();
     for (const auto &input : inputs) {
-      const auto &internal_parameter = graph->GetFrontNodeByInternalParameter(input);
-      if (internal_parameter != nullptr && IsCallNode(internal_parameter)) {
+      const auto &internal_parameter_with_index = graph->GetFrontNodeByInternalParameter(input);
+      if (internal_parameter_with_index.first != nullptr && IsCallNode(internal_parameter_with_index.first)) {
         call_input_kernel_graphs_[graph] = device_context;
         MS_LOG(WARNING) << "hello boy **************************************** a call input kernel graph:"
                         << graph->ToString();

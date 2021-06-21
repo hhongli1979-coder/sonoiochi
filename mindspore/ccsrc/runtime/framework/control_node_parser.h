@@ -157,7 +157,7 @@ class ControlNodeParser {
 
   void FetchMultiCalledFuncGraph(const std::vector<AnfNodePtr> &control_nodes);
 
-  void IsCallInputKernelGraph(const KernelGraphPtr &graph);
+  bool IsCallInputKernelGraph(const KernelGraphPtr &graph);
 
   void FetchCallInputKernelGraph(const std::vector<KernelGraphPtr> &graphs,
                                  const std::vector<DeviceContext *> &device_contexts);
