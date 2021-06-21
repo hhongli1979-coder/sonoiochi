@@ -56,7 +56,7 @@ class Evaluator : public Base {
   virtual EvalResultPtr SingleRun(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                   const AnfNodeConfigPtr &out_conf);
 
-  virtual AbstractBasePtrList NormalizeArgs(const AbstractBasePtrList &args_spec_list) { return args_spec_list; }
+  virtual AbstractBasePtrList NormalizeArgs(const AbstractBasePtrList &args_spec_list) const { return args_spec_list; }
 
   virtual AbstractBasePtrList BroadenUndeterminedArgs(const AbstractBasePtrList &args_spec_list) {
     return args_spec_list;
