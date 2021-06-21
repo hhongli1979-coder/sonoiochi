@@ -447,6 +447,22 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
       stream->tensors_.push_back(tensor);
       node->tensors_.insert(tensor);
       node->output_tensors_.push_back(tensor);
+      //Add output tensors of the same cnode same output_tensor_index into ref_node_contraints
+      if(nodes.size()>1){
+        if(section_order[i]==0) {
+          vector<size_t> ref_node_list(output_tensor_index);
+          ref_node_constraints_.push_back(ref_node_list);
+        }
+        else{
+          SomasTensorPtr first_node_corresp_output_tensor = nodes[0]->output_tensors_[index];
+          auto red_node_list=std::find_if(ref_node_constraints_.begin(), ref_node_constraints_.end(),
+                                            [first_node_corresp_output_tensor](vector<size_t> aRefList){
+                                              return first_node_corresp_output_tensor->GetId()==aRefList[0];
+                                            });
+          red_node_list->push_back(tensor->GetId());
+
+        }
+      }
       index++;
     }
 
