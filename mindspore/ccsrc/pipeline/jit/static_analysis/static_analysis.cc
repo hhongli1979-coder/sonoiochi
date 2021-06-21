@@ -134,11 +134,13 @@ void AnalysisEngine::SaveEvalResultInCache(const AnfNodeConfigPtr &conf, const E
   }
 }
 
-EvalResultPtr AnalysisEngine::ObtainEvalResultWithCache(const AnfNodeConfigPtr &conf) {
+EvalResultPtr AnalysisEngine::ObtainEvalResultWithCache(AnfNodeConfigPtr conf) {
   MS_EXCEPTION_IF_NULL(conf);
   static AnalysisResultCacheMgr &cache_mgr = AnalysisResultCacheMgr::GetInstance();
   auto result = cache_mgr.GetValue(conf);
   if (result != nullptr) {
+    auto tmp = result->abstract();
+    MS_LOG(ERROR) << "conf: " << &conf << ", result: " << &result << ", " << &tmp;
     return result;
   }
   MS_LOG(DEBUG) << "Evaluate cache miss for NodeConfig: " << conf->ToString();
@@ -149,6 +151,8 @@ EvalResultPtr AnalysisEngine::ObtainEvalResultWithCache(const AnfNodeConfigPtr &
   MS_LOG(DEBUG) << "Evaluate node on demond for NodeConfig: " << conf->ToString()
                 << ", result: " << result->abstract().get() << ", " << result->abstract()->ToString();
   SaveEvalResultInCache(conf, result);
+  auto tmp = result->abstract();
+  MS_LOG(ERROR) << "conf: " << &conf << ", result: " << &result << ", " << &tmp;
   return result;
 }
 
@@ -864,6 +868,7 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<Evalua
 
 EvalResultPtr AnfNodeConfig::ObtainEvalResult() {
   AnfNodeConfigPtr self = shared_from_base<AnfNodeConfig>();
+  MS_LOG(ERROR) << "this: " << this << ", self: " << &self;
   return engine_.lock()->ObtainEvalResultWithCache(self);
 }
 

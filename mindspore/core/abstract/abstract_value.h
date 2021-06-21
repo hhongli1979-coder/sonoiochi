@@ -113,7 +113,7 @@ class AbstractBase : public Base {
   virtual AbstractBasePtr Join(const AbstractBasePtr &) { return shared_from_base<AbstractBase>(); }
 
   friend std::ostream &operator<<(std::ostream &os, const std::shared_ptr<AbstractBase> &a) {
-    os << a->ToString();
+    os << a.get() << "/" << a->ToString();
     return os;
   }
 

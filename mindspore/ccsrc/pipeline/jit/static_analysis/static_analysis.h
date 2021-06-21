@@ -217,7 +217,7 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   // args_spec_list: The abstracted arguments for the func_graph. Must be a tuple of AbstractBase.
   AnalysisResult Run(const FuncGraphPtr &func_graph, const AbstractBasePtrList &args_spec_list);
   void SaveEvalResultInCache(const AnfNodeConfigPtr &conf, const EvalResultPtr &result);
-  EvalResultPtr ObtainEvalResultWithCache(const AnfNodeConfigPtr &conf);
+  EvalResultPtr ObtainEvalResultWithCache(AnfNodeConfigPtr conf);
   // Return the Evaluator for the given function.
   EvaluatorPtr GetEvaluatorFor(const AbstractFunctionPtr &fn);
 

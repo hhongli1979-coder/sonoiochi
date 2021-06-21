@@ -470,15 +470,23 @@ EvalResultPtr SymbolicPrimEvaluator::Run(AnalysisEnginePtr, const ConfigPtrList 
 EvalResultPtr TrackedEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                     const AnfNodeConfigPtr &out_conf) {
   AbstractBasePtrList args_spec_list;
+  MS_LOG(ERROR) << "=====START=====";
   (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_spec_list),
                        [](const ConfigPtr &conf) -> AbstractBasePtr {
                          MS_EXCEPTION_IF_NULL(conf);
-                         return conf->ObtainEvalResult()->abstract();
+                         auto ev = conf->ObtainEvalResult();
+                         auto ret = ev->abstract();
+                         MS_LOG(ERROR) << "transform: " << &ret << " --> " << ret << ", eval_res: " << &ev << ", conf: " << &conf << "/" << conf.get();
+                         return ret;
                        });
   EvalResultPtr res = sub_evaluator_->Run(engine, args_conf_list, out_conf);
   // Don't lookup from cache, as different out_conf with same node but different context
   // may add different entry to anfnode_config_map_, like getattr primitive.
+  for (auto &arg : args_spec_list) {
+    MS_LOG(ERROR) << "______set: " << &arg << " --> " << arg;
+  }
   evaluator_cache_mgr_->SetValue(args_spec_list, res);
+  MS_LOG(ERROR) << "=====END=====";
   return res;
 }
 
