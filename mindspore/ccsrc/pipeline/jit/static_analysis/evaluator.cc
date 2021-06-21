@@ -240,6 +240,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   return std::make_shared<EvalResult>(res_base, nullptr);
 }
 
+static std::recursive_mutex joined_shapes_lock_;
 AbstractBasePtrList FuncGraphEvaluator::NormalizeArgs(const AbstractBasePtrList &args_spec_list) {
   MS_EXCEPTION_IF_NULL(func_graph_);
   if (func_graph_->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUES)) {
@@ -258,9 +259,12 @@ AbstractBasePtrList FuncGraphEvaluator::NormalizeArgs(const AbstractBasePtrList 
                            }
                            return arg;
                          });
-    if (func_graph_->joined_shapes_.size() == broaded_list.size()) {
-      for (size_t i = 0; i < broaded_list.size(); ++i) {
-        broaded_list[i]->set_shape(func_graph_->joined_shapes_[i]);
+    {
+      std::lock_guard<std::recursive_mutex> joined_shapes_lock(joined_shapes_lock_);
+      if (func_graph_->joined_shapes_.size() == broaded_list.size()) {
+        for (size_t i = 0; i < broaded_list.size(); ++i) {
+          broaded_list[i]->set_shape(func_graph_->joined_shapes_[i]);
+        }
       }
     }
 
@@ -293,12 +297,15 @@ AbstractBasePtrList FuncGraphEvaluator::BroadenUndeterminedArgs(const AbstractBa
         // If there is loop variant, all arguments need to be broaden to avoid wrong constant propagation.
         if (!(joined_args_spec_list_1 == args_spec_list)) {
           func_graph_->set_flag(FUNC_GRAPH_FLAG_IGNORE_VALUES, true);
-          func_graph_->joined_shapes_.clear();
-          std::transform(joined_args_spec_list_1.begin(), joined_args_spec_list_1.end(),
-                         std::back_inserter(func_graph_->joined_shapes_), [](const AbstractBasePtr &arg_spec) {
-                           MS_EXCEPTION_IF_NULL(arg_spec);
-                           return arg_spec->GetShapeTrack();
-                         });
+          {
+            std::lock_guard<std::recursive_mutex> joined_shapes_lock(joined_shapes_lock_);
+            func_graph_->joined_shapes_.clear();
+            std::transform(joined_args_spec_list_1.begin(), joined_args_spec_list_1.end(),
+                          std::back_inserter(func_graph_->joined_shapes_), [](const AbstractBasePtr &arg_spec) {
+                            MS_EXCEPTION_IF_NULL(arg_spec);
+                            return arg_spec->GetShapeTrack();
+                          });
+          }
           joined_args_spec_list_1 = NormalizeArgs(joined_args_spec_list_1);
           MS_LOG(DEBUG) << "Set " << func_graph_->ToString() << " with IGNORE_VALUES flag.";
         }
@@ -314,12 +321,15 @@ AbstractBasePtrList FuncGraphEvaluator::BroadenUndeterminedArgs(const AbstractBa
       if (!(joined_args_spec_list_2 == args_spec_list)) {
         trace_.push_back(joined_args_spec_list_2);
         func_graph_->set_flag(FUNC_GRAPH_FLAG_IGNORE_VALUES, true);
-        func_graph_->joined_shapes_.clear();
-        std::transform(joined_args_spec_list_2.begin(), joined_args_spec_list_2.end(),
-                       std::back_inserter(func_graph_->joined_shapes_), [](const AbstractBasePtr &arg_spec) {
-                         MS_EXCEPTION_IF_NULL(arg_spec);
-                         return arg_spec->GetShapeTrack();
-                       });
+        {
+          std::lock_guard<std::recursive_mutex> joined_shapes_lock(joined_shapes_lock_);
+          func_graph_->joined_shapes_.clear();
+          std::transform(joined_args_spec_list_2.begin(), joined_args_spec_list_2.end(),
+                        std::back_inserter(func_graph_->joined_shapes_), [](const AbstractBasePtr &arg_spec) {
+                          MS_EXCEPTION_IF_NULL(arg_spec);
+                          return arg_spec->GetShapeTrack();
+                        });
+        }
         joined_args_spec_list_2 = NormalizeArgs(joined_args_spec_list_2);
         MS_LOG(DEBUG) << "Set " << func_graph_->ToString() << " with IGNORE_VALUES flag.";
       }
