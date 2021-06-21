@@ -190,6 +190,8 @@ class GPUEnvChecker(EnvChecker):
                            "the correct cuda version has been installed, you can refer to the "
                            "installation guidelines: https://www.mindspore.cn/install")
             return path_list
+        finally:
+            pass
 
     def _read_version(self, file_path):
         """Get gpu version info in version.txt."""
@@ -292,6 +294,8 @@ class AscendEnvChecker(EnvChecker):
                 logger.warning(process.stdout.strip())
         except subprocess.TimeoutExpired:
             logger.info("Package te, topi, hccl version check timed out, skip.")
+        finally:
+            pass
 
     def set_env(self):
         if not self.tbe_path:
@@ -311,6 +315,8 @@ class AscendEnvChecker(EnvChecker):
                 raise EnvironmentError(
                     f"No such directory: {self.tbe_path}, Please check if Ascend 910 AI software package is "
                     "installed correctly.")
+        finally:
+            pass
 
         # check te version after set te env
         self.check_deps_version()
@@ -397,6 +403,8 @@ def check_version_and_env_config():
         env_checker.set_env()
     except ImportError as e:
         env_checker.check_env(e)
+    finally:
+        pass
 
 
 def _set_pb_env():

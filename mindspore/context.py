@@ -63,6 +63,8 @@ def _make_directory(path):
         except PermissionError as e:
             logger.error(f"No write permission on the directory `{path}, error = {e}")
             raise ValueError(f"No write permission on the directory `{path}`.")
+        finally:
+            pass
     return real_path
 
 
@@ -277,6 +279,8 @@ class _Context:
         except (TypeError, ValueError) as exo:
             raise ValueError("The %r set by 'env_config_path' should be a json file. "
                              "Detail: %s." % (env_config_path, str(exo)))
+        finally:
+            pass
         self.set_param(ms_ctx_param.env_config_path, env_config_path)
 
     setters = {
@@ -332,6 +336,8 @@ def _context():
             default_backend = default_config.__backend__
         except ImportError:
             logger.error("import default config fail")
+        finally:
+            pass
         _k_context = _Context()
         _k_context.enable_debug_runtime = False
         if default_backend == 'debug':

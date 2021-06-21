@@ -60,6 +60,7 @@ class Initializer:
     def __call__(self, arr):
         return self._initialize(arr)
 
+
 def _register(*aliases):
     """Return the alias register."""
     def alias_reg(cls):
@@ -388,6 +389,7 @@ class Normal(Initializer):
         output_data = output_tensor.asnumpy()
         output_data = output_data * self.sigma + self.mean
         _assignment(arr, output_data)
+
 
 @_register()
 class TruncatedNormal(Initializer):

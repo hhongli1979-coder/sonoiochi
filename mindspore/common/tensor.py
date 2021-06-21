@@ -1207,6 +1207,8 @@ class Tensor(Tensor_):
             msg = "Error shape={}".format(shape)
             logger.error(msg)
             raise ValueError(msg)
+        finally:
+            pass
 
         class seed_context:
             '''set and restore seed'''
