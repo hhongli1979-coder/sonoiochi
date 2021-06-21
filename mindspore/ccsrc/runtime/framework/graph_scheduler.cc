@@ -1038,10 +1038,6 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
     }
   }
 
-  for (const auto &control_node : graph_compiler_info.control_nodes_) {
-
-  }
-
   return gather_actors;
 }
 
