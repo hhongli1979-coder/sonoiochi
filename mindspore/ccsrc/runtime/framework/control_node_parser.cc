@@ -668,7 +668,7 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchControlNodeParameter(const std::
 
 bool ControlNodeParser::IsReturnCall(const FuncGraphPtr &func_graph) {
   if (!IsCallNode(func_graph->output())) {
-    return true;
+    return false;
   }
   const auto &called_func_graphs = FetchFuncGraphbyCallNode(func_graph->output()->cast<CNodePtr>());
   for (const auto &called_func_graph : called_func_graphs) {
