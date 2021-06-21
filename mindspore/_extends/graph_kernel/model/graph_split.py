@@ -574,11 +574,16 @@ class GraphSplitAscend(GraphSplitByPattern):
     REDUCE_FUSE_DEPTH = 10
 
     def get_default_mode(self, op):
-        if op.prim == "MatMul" or op.prim == "BatchMatMul":
+        if self._is_matmul(op):
             return self.Area.MODE_COMPOSITE if op.inputs[0].dtype == "float16" else self.Area.MODE_BASIC
         if op.prim in ("Tile", "BroadcastTo", "ExpandDims"):
             return self.Area.MODE_COMPOSITE
         return self.Area.MODE_BASIC
+    
+    def _is_matmul(self, op):
+        if op.prim == "MatMul" or op.prim == "BatchMatMul":
+            return True
+        return False
 
     def do_split(self):
         """Split graph by pattern"""
@@ -676,41 +681,54 @@ class GraphSplitAscend(GraphSplitByPattern):
                     fused.append(a)
             return fused, True
 
-        def _matmul_depth(dom):
-            if dom.dom_op().prim != "MatMul" and dom.dom_op().prim != "BatchMatMul":
+        def _matmul_forward(dom):
+            if not self._is_matmul(dom.dom_op()):
+                return None
+            fused = []
+            for a, _ in dom.in_relations.items():
+                if a.pattern == PrimLib.ELEMWISE and a.check_acyclic(dom):
+                    fused.append(a)
+                if a.dom_op().prim == "TransData" and _transdata_pattern_support(a, dom) and a.check_acyclic(dom):
+                    fused.append(a)
+            return fused, True
+
+        def _matmul_backward(dom):
+            if not self._is_matmul(dom.dom_op()):
                 return None
             fused = []
             for a, _ in dom.out_relations.items():
-                if a.pattern == PrimLib.ELEMWISE and a.check_acyclic(dom):
+                if a.pattern == PrimLib.ELEMWISE and dom.check_acyclic(a):
+                    fused.append(a)
+                if a.dom_op().prim == "TransData" and _transdata_pattern_support(a, dom) and dom.check_acyclic(a):
                     fused.append(a)
             return fused, False
 
-        def _transdata_pattern_support(dom, a):
-            transdata_op = dom.dom_op()
-
-            # Currently, if transdata has the pad, it is not used to fuse
-            def _has_pad():
-                res = False
+        def _transdata_pattern_support(transdata_area, a):
+            def _transdata_has_pad(transdata_op):
                 input_shape = transdata_op.inputs[0].shape
                 output_shape = transdata_op.output.shape
                 cube_size = 16
                 for dim in input_shape[-2:]:
                     if dim % cube_size != 0:
-                        res = True
+                        return True
                 for dim in output_shape[-2:]:
                     if dim % cube_size != 0:
-                        res = True
-                return res
-            has_pad = _has_pad()
-            if has_pad:
+                        return True
+                return False
+            # Currently, if transdata has the pad, it is not used to fuse
+            if _transdata_has_pad(transdata_area.dom_op()):
                 return False
 
-            if a.dom_op().prim == "MatMul" and len(dom.ops) == 1:
+            # matmul + transdata
+            if self._is_matmul(a.dom_op()):
+                for op in transdata_area.ops:
+                    if self._is_matmul(op):
+                        return False
                 return True
 
             # reshape/elewise/broadcast + transdata
-            if a.pattern <= PrimLib.BROADCAST and len(dom.ops) == 1:
-                op_attrs = dom.dom_op().attrs
+            if a.pattern <= PrimLib.BROADCAST:
+                op_attrs = transdata_area.dom_op().attrs
                 if 'src_format' not in op_attrs.keys() \
                         or 'dst_format' not in op_attrs.keys():
                     logger.error("src_format or dst_format not be found in the attrs of Transdata op")
@@ -719,8 +737,7 @@ class GraphSplitAscend(GraphSplitByPattern):
                 if src_format == DF.FRAC_NZ and dst_format in (DF.DEFAULT, DF.NCHW):
                     return True
                 # For the Default/NCHW to FRAC_NZ, currently only the Cast+Transdata is supported
-                if src_format in (DF.DEFAULT, DF.NCHW) and dst_format == DF.FRAC_NZ\
-                        and len(a.ops) == 1 and a.dom_op().prim == "Cast" and not a.is_output:
+                if src_format in (DF.DEFAULT, DF.NCHW) and dst_format == DF.FRAC_NZ:
                     return True
             return False
 
@@ -755,9 +772,10 @@ class GraphSplitAscend(GraphSplitByPattern):
             changed = self.fuse(_reduce_width) or changed
             changed = self.fuse(_broadcast_depth) or changed
             changed = self.fuse(_broadcast_width) or changed
-            changed = self.fuse(_matmul_depth) or changed
+            changed = self.fuse(_transdata) or changed
+            changed = self.fuse(_matmul_forward) or changed
+            changed = self.fuse(_matmul_backward) or changed
             changed = self.fuse(_reduce_output) or changed
-        self.fuse(_transdata)
 
 
 
