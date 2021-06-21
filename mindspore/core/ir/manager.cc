@@ -15,15 +15,18 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include "ir/manager.h"
-#include <mutex>
+
 #include <algorithm>
 #include <list>
+
 #include "ir/func_graph.h"
 #include "utils/convert_utils_base.h"
 #include "base/core_ops.h"
 
 namespace mindspore {
+
 FuncGraphManagerPtr MakeManager(const std::vector<FuncGraphPtr> &func_graphs, bool manage) {
   auto m = std::make_shared<FuncGraphManager>(func_graphs, manage);
   m->Init();
