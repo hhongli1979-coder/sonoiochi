@@ -222,9 +222,8 @@ class GraphScheduler {
 
   // Control flow link interface.
   void LinkArrowByControlNode(const GraphCompilerInfo &graph_compiler_info, ActorSet *actor_set);
-  void LinkDataArrowForGatherActor(GatherActor *from_actor, KernelActor *to_actor,
-                                   KernelWithIndex from_kernel_with_output_idx,
-                                   KernelWithIndex to_kernel_with_input_idx);
+  void LinkDataArrowForGatherActor(GatherActor *from_actor, const AnfNodePtr from_kernel, KernelActor *to_actor,
+                                   const size_t to_index);
   void LinkDataArrowForSwitchActor(const GraphCompilerInfo &graph_compiler_info, SwitchActor *actor);
   // Connect the input of the actor.
   void LinkDataArrowByControlNode(const GraphCompilerInfo &graph_compiler_info, const AnfNodePtr &input_node,

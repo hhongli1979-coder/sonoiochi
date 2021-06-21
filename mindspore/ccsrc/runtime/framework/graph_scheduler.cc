@@ -981,22 +981,30 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
   }
   int branch_id = kSubBranchStartID;
 
+  const auto &loop_count_actor_name = graph_compiler_info.name_ + "_LoopCountActor";
+  const auto &loop_count_actor = FetchActor(loop_count_actor_name);
+  MS_EXCEPTION_IF_NULL(loop_count_actor);
+  const auto &output_actor_name = graph_compiler_info.name_ + "_" + "OutputActor";
+  const auto &output_actor = FetchActor(output_actor_name);
+  MS_EXCEPTION_IF_NULL(output_actor);
+
   for (const auto &control_node : graph_compiler_info.control_nodes_) {
-    // Root funcgraph does not need to create a gather actor.
+    const auto &func_graph = control_node->func_graph();
+    const auto &cnode = node->cast<CNodePtr>();
+    const auto &inputs = cnode->inputs();
+
     if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimReturn)) {
+      // Root funcgraph does not need to create a gather actor.
       if (is_main_return) {
         is_main_return = false;
         continue;
       }
 
-      const auto &cnode = control_node->cast<CNodePtr>();
-      const auto inputs = cnode->inputs();
       // If the output of funcgraph is a value node, no need to create gather actor.
       if (inputs[kReturnInputPos]->isa<ValueNode>()) {
         continue;
       }
 
-      auto func_graph = control_node->func_graph();
       auto actor_name = func_graph->ToString();
       std::vector<AnfNodePtr> parameters;
       for (const auto &parameter : func_graph->get_inputs()) {
@@ -1004,13 +1012,6 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
           parameters.emplace_back(parameter);
         }
       }
-
-      const auto &loop_count_actor_name = graph_compiler_info.name_ + "_LoopCountActor";
-      const auto &loop_count_actor = FetchActor(loop_count_actor_name);
-      MS_EXCEPTION_IF_NULL(loop_count_actor);
-      const auto &output_actor_name = graph_compiler_info.name_ + "_" + "OutputActor";
-      const auto &output_actor = FetchActor(output_actor_name);
-      MS_EXCEPTION_IF_NULL(output_actor);
 
       auto gather_actor = std::make_shared<GatherActor>(actor_name, parameters, loop_count_actor->GetAID(),
                                                         output_actor->GetAID(), branch_id++);
@@ -1020,7 +1021,25 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
                                           front_to_backend_kernel);
       InsertActor(gather_actor.get());
       gather_actors.emplace_back(gather_actor);
+    } else if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
+      std::vector<AnfNodePtr> parameters;
+      for (size_t i = kCallInputStartPos; i < inputs[i]; ++i) {
+        if (!HasAbstractMonad(inputs[i])) {
+          parameters.emplace_back(inputs[i]);
+        }
+      }
+
+      auto func_graph = control_node->func_graph();
+      auto actor_name = control_node->DebugString();
+      auto gather_actor = std::make_shared<GatherActor>(actor_name, parameters, loop_count_actor->GetAID(),
+                                                        output_actor->GetAID(), kInvalidBranchID);
+      InsertActor(gather_actor.get());
+      gather_actors.emplace_back(gather_actor);
     }
+  }
+
+  for (const auto &control_node : graph_compiler_info.control_nodes_) {
+
   }
 
   return gather_actors;
@@ -1047,7 +1066,8 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const GraphCompilerInf
     }
     auto actor_name = func_graph->ToString();
     const auto &from_actor = dynamic_cast<GatherActor *>(FetchActor(actor_name));
-    LinkDataArrowForGatherActor(from_actor, to_actor, from_kernel_with_output_idx, to_kernel_with_input_idx);
+    LinkDataArrowForGatherActor(from_actor, from_kernel_with_output_idx.first, to_actor,
+                                to_kernel_with_input_idx.second);
   } else if (IsHostQueueDSActor(from_kernel, graph, tensor, graph_compiler_info.origin_parameters_order_)) {
     // Link the data arrows of host queue data source actor.
     std::string actor_name = graph_compiler_info.name_ + "_HostDSActor";
@@ -1676,12 +1696,19 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
       LinkDataArrowForSwitchActor(graph_compiler_info, dynamic_cast<SwitchActor *>(actor));
     } else if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
       // Link the data arrow for the input of the call node.
-      auto func_graph = GetValueNode<FuncGraphPtr>(inputs[0]);
-      auto actor = actor_name_to_actor_[func_graph->ToString()];
+      const auto &actor_name = node->DebugString();
+      auto &actor = FetchActor(actor_name);
+      MS_EXCEPTION_IF_NULL(actor);
+      auto gather_actor = dynamic_cast<GatherActor *>(actor);
+
+      const auto &func_graph = node->func_graph();
+      MS_EXCEPTION_IF_NULL(func_graph);
+      const auto &to_actor = FetchActor(func_graph->ToString());
+      MS_EXCEPTION_IF_NULL(to_actor);
+
       size_t persist_input_num = 0;
       for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
         MS_EXCEPTION_IF_NULL(actor);
-        auto gather_actor = dynamic_cast<GatherActor *>(actor);
         if (inputs[i]->isa<ValueNode>()) {
           const auto &node_value = inputs[i]->cast<ValueNodePtr>()->value();
           if (!node_value->isa<tensor::Tensor>()) {
@@ -1705,6 +1732,10 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
           MS_LOG(ERROR) << "hello boy ******************************** call LinkDataArrowByControlNode";
           LinkDataArrowByControlNode(graph_compiler_info, inputs[i], actor, i - kCallInputStartPos - persist_input_num);
         }
+
+        auto op_arrow = std::make_shared<DataArrow>(i - kCallInputStartPos - persist_input_num, to_actor->GetAID(),
+                                                    i - kCallInputStartPos - persist_input_num);
+        gather_actor->output_data_arrows_.emplace_back(op_arrow);
       }
     } else if (inputs[0]->isa<CNode>()) {
       // Link switch inputs which is on the call node.
@@ -1740,15 +1771,11 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
   LinkOutputResultArrowForSwitchActor(graph_compiler_info, actor_set);
 }
 
-void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, KernelActor *to_actor,
-                                                 KernelWithIndex from_kernel_with_output_idx,
-                                                 KernelWithIndex to_kernel_with_input_idx) {
+void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, const AnfNodePtr from_kernel,
+                                                 KernelActor *to_actor, const size_t to_index) {
   MS_EXCEPTION_IF_NULL(from_actor);
   MS_EXCEPTION_IF_NULL(to_actor);
-
-  auto from_kernel = from_kernel_with_output_idx.first;
   MS_EXCEPTION_IF_NULL(from_kernel);
-  auto to_input_index = to_kernel_with_input_idx.second;
 
   auto front_node = GetFrontNodeByBackendNode(from_kernel);
   if (front_node == nullptr) {
@@ -1757,8 +1784,7 @@ void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, Kernel
 
   auto position = from_actor->FetchDataNodePosition(front_node);
 
-  auto to_aid = to_actor->GetAID();
-  auto op_arrow = std::make_shared<DataArrow>(position, to_aid, to_input_index);
+  auto op_arrow = std::make_shared<DataArrow>(position, to_actor->GetAID(), to_index);
   from_actor->output_data_arrows_.emplace_back(op_arrow);
   to_actor->input_datas_num_++;
 }
