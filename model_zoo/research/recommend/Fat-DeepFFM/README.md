@@ -185,10 +185,6 @@ Parameters for both training and evaluation can be set in config.py
 
   The model checkpoint will be saved in the current directory.
 
-- running on GPU
-
-  To do.
-
 ### Distributed Training
 
 - running on Ascend
@@ -198,10 +194,6 @@ Parameters for both training and evaluation can be set in config.py
   ```
 
   The above shell script will run distribute training in the background. You can view the results through the file `log[X]/output.log`. The loss value are saved in loss.log file.
-
-- running on GPU
-
-  To do.
 
 ## [Evaluation Process](#contents)
 
@@ -226,10 +218,6 @@ Parameters for both training and evaluation can be set in config.py
   ```log
   {'AUC': 0.8091001899667086}
   ```
-
-- evaluation on dataset when running on GPU
-
-  To do.
 
 ## Inference Process
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 echo "Please run the script as: "
-echo "for example: bash scripts/run_eval.sh  0 Asecend  /dataset_path  /ckpt_path"
+echo "for example: bash scripts/run_eval.sh  0 Ascend  /dataset_path  /ckpt_path"
 echo "After running the script, the network runs in the background, The log will be generated in logx/output.log"
 
 export LANG="zh_CN.UTF-8"

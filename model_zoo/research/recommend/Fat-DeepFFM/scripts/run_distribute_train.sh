@@ -1,6 +1,6 @@
 #!/bin/bash
 echo "Please run the script as: "
-echo "for example: bash scripts/run_distribute_train.sh  /dataset_path 8  scripts/hccl_8p.json Flase"
+echo "for example: bash scripts/run_distribute_train.sh  /dataset_path 8  scripts/hccl_8p.json False"
 echo "After running the script, the network runs in the background, The log will be generated in logx/output.log"
 
 export LANG="zh_CN.UTF-8"
