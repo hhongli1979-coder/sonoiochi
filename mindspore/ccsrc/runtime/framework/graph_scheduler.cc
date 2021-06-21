@@ -1100,6 +1100,9 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const GraphCompilerInf
     auto actor = FetchActor(actor_name);
     MS_EXCEPTION_IF_NULL(actor);
     const auto &front_node = GetFrontNodeByKernelGraph(from_kernel, graph);
+    MS_LOG(WARNING) << "hello boy ****************************************** link gather actor front node:"
+                    << AnfAlgo::GetNodeDebugString(front_node)
+                    << " backend node:" << AnfAlgo::GetNodeDebugString(from_kernel);
     LinkDataArrowForGatherActor(dynamic_cast<GatherActor *>(actor), front_node, to_actor,
                                 to_kernel_with_input_idx.second);
     return;
@@ -1122,6 +1125,9 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const GraphCompilerInf
     if (front_node == nullptr) {
       MS_LOG(EXCEPTION) << "Cannot find front node of node:" << AnfAlgo::GetNodeDebugString(from_kernel);
     }
+    MS_LOG(WARNING) << "hello boy ****************************************** link gather actor front node:"
+                    << AnfAlgo::GetNodeDebugString(front_node)
+                    << " backend node:" << AnfAlgo::GetNodeDebugString(from_kernel_with_output_idx.first);
     LinkDataArrowForGatherActor(from_actor, front_node, to_actor, to_kernel_with_input_idx.second);
   } else if (IsHostQueueDSActor(from_kernel, graph, tensor, graph_compiler_info.origin_parameters_order_)) {
     // Link the data arrows of host queue data source actor.
