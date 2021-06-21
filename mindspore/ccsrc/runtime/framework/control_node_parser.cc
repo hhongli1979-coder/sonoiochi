@@ -670,6 +670,11 @@ bool ControlNodeParser::IsReturnCall(const FuncGraphPtr &func_graph) {
   if (!IsCallNode(func_graph->output())) {
     return false;
   }
+
+  if (func_graph->output()->isa<ValueNode>()) {
+    return true;
+  }
+
   const auto &called_func_graphs = FetchFuncGraphbyCallNode(func_graph->output()->cast<CNodePtr>());
   for (const auto &called_func_graph : called_func_graphs) {
     const auto outputs = FetchAllBranchOutputs(called_func_graph);
