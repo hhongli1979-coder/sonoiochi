@@ -73,6 +73,8 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimNotInDict, {InferImplNotInDict, nullptr, true}},
     {prim::kPrimIsConsant, {InferImplIsConstant, nullptr, true}},
     // Maths
+    {prim::kPrimMul, {ops::MulInfer, nullptr, true}},
+    {prim::kPrimAdd, {ops::AddInfer, nullptr, true}},
     {prim::kPrimSquare, {InferImplSquare, nullptr, true}},
     {prim::kPrimMatMul, {InferImplMatMul, nullptr, true}},
     {prim::kPrimBatchMatMul, {InferImplBatchMatMul, nullptr, true}},
