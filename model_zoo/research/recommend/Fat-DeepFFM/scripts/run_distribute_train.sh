@@ -1,6 +1,5 @@
 #!/bin/bash
 echo "Please run the script as: "
-echo "sh scripts/run_distribute_train.sh DEVICE_NUM DATASET_PATH RANK_TABLE_FILE"
 echo "for example: bash scripts/run_distribute_train.sh  /dataset_path 8  scripts/hccl_8p.json Flase"
 echo "After running the script, the network runs in the background, The log will be generated in logx/output.log"
 

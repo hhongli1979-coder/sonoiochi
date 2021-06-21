@@ -78,15 +78,16 @@ After installing MindSpore via the official website, you can start training and 
     --do_eval=True > output.log 2>&1 &
 
   # run distributed training example
-  sh scripts/run_distribute_train.sh 8 /scripts/hccl_8p.json
+   bash scripts/run_distribute_train.sh  /dataset_path 8  scripts/hccl_8p.json Flase
 
   # run evaluation example
   python eval.py \
     --dataset_path='dataset/mindrecord' \
     --ckpt_path='./checkpoint/Fat-DeepFFM.ckpt'\
+    --device_target = 'Ascend'\
     --device_id=0  > eval_output.log 2>&1 &
   OR
-  sh scripts/run_eval.sh 0  checkpoint_path/Fat-DeepFFM.ckpt
+  bash scripts/run_eval.sh  0 Asecend  /dataset_path  /ckpt_path
   ```
 
   For distributed training, a hccl configuration file with JSON format needs to be created in advance.
@@ -212,17 +213,18 @@ Parameters for both training and evaluation can be set in config.py
 
   ```shell
   python eval.py \
-    --dataset_path='dataset/test' \
-    --checkpoint_path='./checkpoint/deepfm.ckpt' \
+    --dataset_path=' /dataset_path' \
+    --checkpoint_path='/ckpt_path' \
+    --device_id=0 \
     --device_target='Ascend' > ms_log/eval_output.log 2>&1 &
   OR
-  sh scripts/run_eval.sh 0 Ascend /dataset_path /checkpoint_path/deepfm.ckpt
+  bash scripts/run_eval.sh  0 Asecend  /dataset_path  /ckpt_path
   ```
 
   The above python command will run in the background. You can view the results through the file "eval_output.log". The accuracy is saved in auc.log file.
 
   ```log
-  {'result': {'AUC': 0.8057789065281104, 'eval_time': 35.64779996871948}}
+  {'AUC': 0.8091001899667086}
   ```
 
 - evaluation on dataset when running on GPU
@@ -257,7 +259,7 @@ bash run_infer_310.sh [MINDIR_PATH] [DATASET_PATH] [NEED_PREPROCESS] [DEVICE_ID]
 Inference result is saved in current path, you can find result like this in acc.log file.
 
 ```bash
-auc : 0.8057789065281104
+'AUC': 0.8091001899667086
 ```
 
 # [Model Description](#contents)
@@ -280,7 +282,7 @@ auc : 0.8057789065281104
 | Loss                       | 0.45                                                        | To do                  |
 | Speed                      | 1pc: 8.16 ms/step;                                          | To do                  |
 | Total time                 | 1pc: 4 hours;                                               | To do                  |
-| Parameters (M)             | 87.65                                                        | To do                  |
+| Parameters (M)             | 560.34                                                        | To do                  |
 | Checkpoint for Fine tuning | 87.65M (.ckpt file)                                           | To do                  |
 | Scripts                    | [deepfm script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/recommend/deepfm) | To do                  |
 

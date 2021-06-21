@@ -16,17 +16,17 @@
 import argparse
 import os
 
-from config import ModelConfig
-from dataset import get_mindrecord_dataset
-from deepffm import ModelBuilder
-from metrics import AUCMetric
+from src.config import ModelConfig
+from src.dataset import get_mindrecord_dataset
+from src.fat_deepffm import ModelBuilder
+from src.metrics import AUCMetric
 from mindspore import context, Model
 from mindspore.common import set_seed
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 
 parser = argparse.ArgumentParser(description='CTR Prediction')
 parser.add_argument('--dataset_path', type=str, default="/data/FM/mindrecord", help='Dataset path')
-parser.add_argument('--ckpt_path', type=str, default="/ checkpoint/Fat-DeepFFM-24_5166.ckpt", help='Checkpoint path')
+parser.add_argument('--ckpt_path', type=str, default="/checkpoint/Fat-DeepFFM-24_5166.ckpt", help='Checkpoint path')
 parser.add_argument('--eval_file_name', type=str, default="./auc.log",
                     help='Auc log file path. Default: "./auc.log"')
 parser.add_argument('--loss_file_name', type=str, default="./loss.log",

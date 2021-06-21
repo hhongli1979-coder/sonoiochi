@@ -32,3 +32,5 @@ class ModelConfig:
     keep_prob = 0.6
     ckpt_path = "./data/"
     keep_checkpoint_max = 50
+    cats_dim = 26
+    dense_dim = 13

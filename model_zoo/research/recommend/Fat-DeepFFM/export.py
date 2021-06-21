@@ -19,6 +19,8 @@ import numpy as np
 
 from mindspore import context, Tensor
 from mindspore.train.serialization import export, load_checkpoint
+from src.config import ModelConfig
+from src.fat_deepffm import ModelBuilder
 
 parser = argparse.ArgumentParser(description="deepfm export")
 parser.add_argument("--device_id", type=int, default=0, help="Device id")

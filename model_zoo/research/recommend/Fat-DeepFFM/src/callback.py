@@ -32,7 +32,7 @@ class AUCCallBack(Callback):
         self.eval_dataset = eval_dataset
         self.eval_file_path = eval_file_path
 
-    def epoch_end(self):
+    def epoch_end(self, run_context):
         start_time = time.time()
         out = self.model.eval(self.eval_dataset)
         eval_time = int(time.time() - start_time)
@@ -85,17 +85,17 @@ class TimeMonitor(Callback):
         self.epoch_time = None
         self.step_time = None
 
-    def epoch_begin(self):
+    def epoch_begin(self, run_context):
         self.epoch_time = time.time()
 
-    def epoch_end(self):
+    def epoch_end(self, run_context):
         epoch_mseconds = (time.time() - self.epoch_time) * 1000
         per_step_mseconds = epoch_mseconds / self.data_size
         print("epoch time: {0}, per step time: {1}".format(epoch_mseconds, per_step_mseconds), flush=True)
 
-    def step_begin(self):
+    def step_begin(self, run_context):
         self.step_time = time.time()
 
-    def step_end(self):
+    def step_end(self, run_context):
         step_mseconds = (time.time() - self.step_time) * 1000
         print(f"step time {step_mseconds}", flush=True)

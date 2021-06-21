@@ -20,8 +20,8 @@ from src.callback import AUCCallBack
 from src.callback import TimeMonitor, LossCallback
 from src.config import ModelConfig
 from src.dataset import get_mindrecord_dataset
-from src.deepffm import ModelBuilder
-from metrics import AUCMetric
+from src.fat_deepffm import ModelBuilder
+from src.metrics import AUCMetric
 from mindspore import context, Model
 from mindspore.common import set_seed
 from mindspore.communication.management import init
