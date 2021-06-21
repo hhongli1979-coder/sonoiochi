@@ -1911,6 +1911,7 @@ void GraphScheduler::LinkDataArrowByCallInput(const AnfNodePtr &call_node, OpAct
 void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *from_actor, OpActor<DeviceTensor> *to_actor,
                                                  const size_t to_index) {
   MS_EXCEPTION_IF_NULL(from_actor);
+  MS_EXCEPTION_IF_NULL(to_actor);
 
   for (size_t i = 0; i < from_actor->output_branch_arrows_.size(); ++i) {
     if (from_actor->branch_inputs_pos_[i].empty()) {
@@ -1943,6 +1944,11 @@ void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_c
     auto position = from_actor->FetchDataNodePosition(input_node);
     auto op_arrow = std::make_shared<DataArrow>(position, to_actor->GetAID(), to_index);
     from_actor->output_data_arrows_.emplace_back(op_arrow);
+  } else if (IsSwitchActor(input_node)) {
+    const auto &actor_name = input_node->DebugString();
+    auto actor = FetchActor(actor_name);
+    MS_EXCEPTION_IF_NULL(actor);
+    LinkDataArrowForSwitchActor(dynamic_cast<SwitchActor *>(actor), to_actor, to_index);
   } else if (IsKernelActor(input_node)) {
     MS_LOG(WARNING) << "hello boy *************************************** link kernel node:"
                   << AnfAlgo::GetNodeDebugString(input_node);
