@@ -670,7 +670,7 @@ bool ControlNodeParser::IsReturnCall(const FuncGraphPtr &func_graph) {
   if (!IsCallNode(func_graph->output())) {
     return true;
   }
-  const auto called_func_graphs = FetchFuncGraphbyCallNode(func_graph->output());
+  const auto &called_func_graphs = FetchFuncGraphbyCallNode(func_graph->output()->cast<CNodePtr>());
   for (const auto &called_func_graph : called_func_graphs) {
     const auto outputs = FetchAllBranchOutputs(called_func_graph);
     for (const auto &output : outputs) {
@@ -688,11 +688,10 @@ void ControlNodeParser::FetchMultiCalledFuncGraph(const std::vector<AnfNodePtr> 
 
   for (const auto &control_node : control_nodes) {
     CNodePtr cnode = control_node->cast<CNodePtr>();
-    const auto &inputs = cnode->inputs();
-    if (IsCallNode(control_node)) {
-      MS_EXCEPTION_IF_NULL(func_graph);
-      const auto &func_graphs = FetchFuncGraphbyCallNode(control_node);
+    if (IsCallNode(cnode)) {
+      const auto &func_graphs = FetchFuncGraphbyCallNode(cnode);
       for (const auto &func_graph : func_graphs) {
+        MS_EXCEPTION_IF_NULL(func_graph);
         if (func_graph_called_num.find(func_graph) == func_graph_called_num.end()) {
           func_graph_called_num[func_graph] = 1;
         } else {
@@ -713,8 +712,6 @@ void ControlNodeParser::FetchMultiCalledFuncGraph(const std::vector<AnfNodePtr> 
       }
     }
   }
-
-  return parameters;
 }
 
 std::vector<AnfNodePtr> ControlNodeParser::FetchAllBranchOutputs(const FuncGraphPtr &func_graph) {
