@@ -705,10 +705,11 @@ void ControlNodeParser::FetchMultiCalledFuncGraph(const std::vector<AnfNodePtr> 
     if (func_graph_called_num.second > 1) {
       if (!IsReturnCall(func_graph_called_num.first)) {
         MS_LOG(WARNING) << "hello boy **************************************** this is a mulit called untail funcgraph:"
-                        << func_graph_called_num.first;
+                        << func_graph_called_num.first->ToString();
       } else {
-        MS_LOG(WARNING) << "hello boy **************************************** this is not a mulit called untail funcgraph:"
-                        << func_graph_called_num.first;      
+        MS_LOG(WARNING)
+          << "hello boy **************************************** this is not a mulit called untail funcgraph:"
+          << func_graph_called_num.first->ToString();
       }
     }
   }
