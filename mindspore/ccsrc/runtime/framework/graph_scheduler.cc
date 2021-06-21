@@ -1772,6 +1772,16 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
     }
   }
 
+  for (const auto &func_graph_witch_call_num : graph_compiler_info.control_node_parser_->multi_called_func_graphs_) {
+    const auto &func_graph = func_graph_witch_call_num.first;
+    MS_EXCEPTION_IF_NULL(func_graph);
+    actor = FetchActor(func_graph->get_return()->DebugString());
+    MS_EXCEPTION_IF_NULL(actor);
+    MS_LOG(WARNING) << "hello boy ************************************ link return switch start:" << actor->GetAID();
+    LinkDataArrowForSwitchActor(graph_compiler_info, dynamic_cast<SwitchActor *>(actor));
+    MS_LOG(WARNING) << "hello boy ************************************ link return switch end:" << actor->GetAID();
+  }
+
   LinkBranchArrowForGatherActor(graph_compiler_info, actor_set);
 
   LinkControlArrowForGatherActor(&(actor_set->gather_actors_), actor_set->loop_count_actor_.get(),
