@@ -39,9 +39,12 @@ import threading
 import copy
 import weakref
 import numpy as np
+import scipy.io as sio
+from PIL import Image
 
 import mindspore._c_dataengine as cde
 from mindspore._c_expression import typing
+import mindspore.common.dtype as mstype
 
 from mindspore import log as logger
 from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched
@@ -58,7 +61,7 @@ from .validators import check_batch, check_shuffle, check_map, check_filter, che
     check_celebadataset, check_minddataset, check_generatordataset, check_sync_wait, check_zip_dataset, \
     check_add_column, check_textfiledataset, check_concat, check_random_dataset, check_split, \
     check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset, check_paddeddataset, \
-    check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send
+    check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send, check_flowers102dataset
 from ..core.config import get_callback_timeout, _init_device_info, get_enable_shared_mem, get_num_parallel_workers, \
     get_prefetch_size
 from ..core.datatypes import mstype_to_detype, mstypelist_to_detypelist
@@ -5300,6 +5303,181 @@ class CSVDataset(SourceDataset):
         return cde.CSVNode(self.dataset_files, self.field_delim, self.column_defaults, self.column_names,
                            self.num_samples, self.shuffle_flag, self.num_shards, self.shard_id)
 
+class _Flowers102Dataset:
+    """
+    Load Flowers102Dataset.
+    """
+    def __init__(self, dataset_dir, task, usage, decode):
+        self.dataset_dir = dataset_dir
+        self.task = task
+        self.usage = usage
+        self.decode = decode
+
+        for i in range(1, 8190):
+            if not os.path.exists(os.path.join(self.dataset_dir,"jpg", "image_"+str(i).zfill(5)+".jpg")):
+                raise RuntimeError("Can not find image file: " +
+                                   os.path.join(self.dataset_dir,"jpg", "image_"+str(i).zfill(5)+".jpg"))
+
+        if self.task == "Segmentation":
+            for i in range(1, 8190):
+                if not os.path.exists(os.path.join(self.dataset_dir, "segmim", "segmim_"+str(i).zfill(5)+".jpg")):
+                    raise RuntimeError("Can not find image file: " +
+                                       os.path.join(self.dataset_dir, "segmim", "segmim_"+str(i).zfill(5)+".jpg"))
+
+        # minus one for 0 ~ 101
+        self.labels = (sio.loadmat(os.path.join(self.dataset_dir, "imagelabels.mat"))["labels"][0] - 1).astype(np.uint32)
+        split = sio.loadmat(os.path.join(self.dataset_dir, "setid.mat"))
+        if self.usage == 'train':
+            self.indices = split["trnid"][0].tolist()
+        elif self.usage == 'test':
+            self.indices = split["tstid"][0].tolist()
+        elif self.usage == 'validation':
+            self.indices = split["valid"][0].tolist()
+        elif self.usage == 'all':
+            self.indices = split["trnid"][0].tolist()
+            self.indices += split["tstid"][0].tolist()
+            self.indices += split["valid"][0].tolist()
+        else:
+            raise RuntimeError("Invalid usage for Flowers102Dataset")
+
+    def __getitem__(self, index):
+        # range: 1 ~ 8189
+        image_path = os.path.join(self.dataset_dir, "jpg", "image_" + str(self.indices[index]).zfill(5) + ".jpg")
+
+        if self.decode is True:
+            image = np.asarray(Image.open(image_path).convert("RGB"))
+        else:
+            image = np.fromfile(image_path, dtype=np.uint8)
+
+        label = self.labels[self.indices[index] - 1]
+
+        if self.task == "Segmentation":
+            segmentation_path = os.path.join(self.dataset_dir, "segmim", "segmim_" + str(self.indices[index]).zfill(5) + ".jpg")
+            segmentation = np.asarray(Image.open(segmentation_path).convert("RGB"))
+            return (image, segmentation, label)
+
+        return (image, label)
+
+    def __len__(self):
+        return len(self.indices)
+
+class Flowers102Dataset(GeneratorDataset):
+    """
+    Creates a dataset with given data slices, mainly for loading Python data into dataset.
+
+    This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive. The table
+    below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using 'sampler' and 'shuffle'
+       :widths: 25 25 50
+       :header-rows: 1
+
+       * - Parameter 'sampler'
+         - Parameter 'shuffle'
+         - Expected Order Behavior
+       * - None
+         - None
+         - random order
+       * - None
+         - True
+         - random order
+       * - None
+         - False
+         - sequential order
+       * - Sampler object
+         - None
+         - order defined by sampler
+       * - Sampler object
+         - True
+         - not allowed
+       * - Sampler object
+         - False
+         - not allowed
+
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        task (str): one of 'Classification' or 'Segmentation' (default='Classification').
+        usage (str): one of 'train', 'test', 'validation' or 'all' (default='train').
+        num_samples (int, optional): The number of samples to be included in the dataset (default=None, all images).
+        num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel (default=1).
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset. Random accessible input is required.
+            (default=None, expected order behavior shown in the table).
+        decode (bool, optional): decode the images after reading (default=False).
+        sampler (Union[Sampler, Iterable], optional): Object used to choose samples from the dataset. Random accessible
+            input is required (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
+            Random accessible input is required. When this argument is specified, 'num_samples' reflects the max
+            sample number of per shard.
+        shard_id (int, optional): The shard ID within num_shards (default=None). This argument must be specified only
+            when num_shards is also specified. Random accessible input is required.
+
+    Examples:
+        >>> flowers102_dataset_dir = "/path/to/flowers102_dataset_directory"
+        >>> dataset = ds.Flowers102Dataset(dataset_dir = flowers102_dataset_dir,
+        >>>                                task = "Classification",
+        >>>                                usage = "train",
+        >>>                                decode = True)
+    """
+
+    @check_flowers102dataset
+    def __init__(self, dataset_dir, task="Classification", usage="train", num_samples=None, num_parallel_workers=1,
+                 shuffle=None, decode=False, sampler=None, num_shards=None, shard_id=None):
+        self.usage = replace_none(usage, "train")
+        self.task = replace_none(task, "Classification")
+        self.decode = replace_none(decode, False)
+        dataset = _Flowers102Dataset(dataset_dir, self.task, self.usage, self.decode)
+
+        schema = Schema()
+        # decode = True: 0-255
+        # decode = False: byte
+        schema.add_column(name='image', de_type=mstype.uint8)
+        if self.task == "Segmentation":
+            schema.add_column(name='segmentation', de_type=mstype.uint8)
+        schema.add_column(name='label', de_type=mstype.uint32)
+
+        super().__init__(dataset, column_names=None, column_types=None, schema=schema, num_samples=num_samples,
+                         num_parallel_workers=num_parallel_workers, shuffle=shuffle, sampler=sampler,
+                         num_shards=num_shards, shard_id=shard_id)
+
+    def get_class_indexing(self):
+        """
+        Get the class index.
+
+        Returns:
+            dict, a str-to-int mapping from label name to index.
+        """
+        class_names = [
+            "pink primrose", "hard-leaved pocket orchid", "canterbury bells",
+            "sweet pea", "english marigold", "tiger lily", "moon orchid",
+            "bird of paradise", "monkshood", "globe thistle", "snapdragon",
+            "colt's foot", "king protea", "spear thistle", "yellow iris",
+            "globe-flower", "purple coneflower", "peruvian lily", "balloon flower",
+            "giant white arum lily", "fire lily", "pincushion flower", "fritillary",
+            "red ginger", "grape hyacinth", "corn poppy", "prince of wales feathers",
+            "stemless gentian", "artichoke", "sweet william", "carnation",
+            "garden phlox", "love in the mist", "mexican aster", "alpine sea holly",
+            "ruby-lipped cattleya", "cape flower", "great masterwort", "siam tulip",
+            "lenten rose", "barbeton daisy", "daffodil", "sword lily", "poinsettia",
+            "bolero deep blue", "wallflower", "marigold", "buttercup", "oxeye daisy",
+            "common dandelion", "petunia", "wild pansy", "primula", "sunflower",
+            "pelargonium", "bishop of llandaff", "gaura", "geranium", "orange dahlia",
+            "pink-yellow dahlia?", "cautleya spicata", "japanese anemone",
+            "black-eyed susan", "silverbush", "californian poppy", "osteospermum",
+            "spring crocus", "bearded iris", "windflower", "tree poppy", "gazania",
+            "azalea", "water lily", "rose", "thorn apple", "morning glory",
+            "passion flower", "lotus", "toad lily", "anthurium", "frangipani",
+            "clematis", "hibiscus", "columbine", "desert-rose", "tree mallow",
+            "magnolia", "cyclamen", "watercress", "canna lily", "hippeastrum",
+            "bee balm", "ball moss", "foxglove", "bougainvillea", "camellia", "mallow",
+            "mexican petunia", "bromelia", "blanket flower", "trumpet creeper",
+            "blackberry lily"
+        ]
+
+        class_dict = {}
+        for i in range(len(class_names)):
+            class_dict[class_names[i]] = i
+
+        return class_dict
 
 class TextFileDataset(SourceDataset):
     """
