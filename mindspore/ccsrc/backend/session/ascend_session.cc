@@ -942,6 +942,12 @@ void AscendSession::BuildDynamicKernel(const std::shared_ptr<KernelGraph> &kerne
   MS_LOG(INFO) << "Finish!";
 }
 
+struct MemReuseExecOrder {
+  std::vector<CNodePtr> mem_reuse_order;
+  std::vector<size_t> section_order;
+  std::map<CNodePtr, size_t> section_to_times;
+};
+
 static CNodePtr GetNextLabelSet(const std::vector<CNodePtr> &kernel_nodes, uint32_t index) {
   uint32_t node_sizes = kernel_nodes.size();
   if (index >= node_sizes - 1) {
@@ -987,40 +993,48 @@ static std::vector<CNodePtr> HandleRecursiveCall(const std::vector<CNodePtr> &ke
   return front;
 }
 
-static void UnfoldRecursiveExecOrder(KernelGraph *kernel_graph) {
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  if (!kernel_graph->recursive_call()) {
-    return;
-  }
-  auto kernel_cnodes = kernel_graph->mem_reuse_exec_order();
-  std::vector<CNodePtr> mem_reuse_order;
-  mem_reuse_order.reserve(kernel_cnodes.size());
-  for (uint32_t i = 0; i < kernel_cnodes.size(); i++) {
-    if (!AnfAlgo::HasNodeAttr(kAttrRecursiveStart, kernel_cnodes[i])) {
-      mem_reuse_order.emplace_back(kernel_cnodes[i]);
-      continue;
-    }
-    auto label_id = AnfAlgo::GetNodeAttr<uint32_t>(kernel_cnodes[i], kAttrLabelIndex);
-    std::vector<CNodePtr> back;
-    auto front = HandleRecursiveCall(kernel_cnodes, label_id, &i, &back);
-    mem_reuse_order.insert(mem_reuse_order.end(), front.begin(), front.end());
-    mem_reuse_order.insert(mem_reuse_order.end(), back.begin(), back.end());
-  }
-  kernel_graph->set_mem_reuse_exec_order(mem_reuse_order);
-}
+//static void UnfoldRecursiveExecOrder(KernelGraph *kernel_graph) {
+//  MS_EXCEPTION_IF_NULL(kernel_graph);
+//  if (!kernel_graph->recursive_call()) {
+//    return;
+//  }
+//  auto kernel_cnodes = kernel_graph->mem_reuse_exec_order();
+//  std::vector<CNodePtr> mem_reuse_order;
+//  mem_reuse_order.reserve(kernel_cnodes.size());
+//  for (uint32_t i = 0; i < kernel_cnodes.size(); i++) {
+//    if (!AnfAlgo::HasNodeAttr(kAttrRecursiveStart, kernel_cnodes[i])) {
+//      mem_reuse_order.emplace_back(kernel_cnodes[i]);
+//      continue;
+//    }
+//    auto label_id = AnfAlgo::GetNodeAttr<uint32_t>(kernel_cnodes[i], kAttrLabelIndex);
+//    std::vector<CNodePtr> back;
+//    auto front = HandleRecursiveCall(kernel_cnodes, label_id, &i, &back);
+//    mem_reuse_order.insert(mem_reuse_order.end(), front.begin(), front.end());
+//    mem_reuse_order.insert(mem_reuse_order.end(), back.begin(), back.end());
+//  }
+//  kernel_graph->set_mem_reuse_exec_order(mem_reuse_order);
+//}
 
 static void GetSubGraphExecOrder(const KernelGraph *kernel_graph, uint32_t index, const CNodePtr &back_node,
-                                 std::vector<CNodePtr> *mem_reuse_order) {
+                                 MemReuseExecOrder *mem_reuse_order) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_EXCEPTION_IF_NULL(mem_reuse_order);
   auto label_id = AnfAlgo::GetNodeAttr<uint32_t>(back_node, kAttrLabelIndex);
+  size_t times = 0;
+  if (mem_reuse_order->section_to_times.find(back_node) != mem_reuse_order->section_to_times.end()) {
+    times = mem_reuse_order->section_to_times[back_node];
+  }
+  times++;
   auto kernel_cnodes = kernel_graph->execution_order();
   for (auto i = index; i < kernel_cnodes.size(); i++) {
-    mem_reuse_order->emplace_back(kernel_cnodes[i]);
+    mem_reuse_order->mem_reuse_order.emplace_back(kernel_cnodes[i]);
+    mem_reuse_order->section_order.emplace_back(times);
     if (AnfAlgo::IsLabelIndexInNode(kernel_cnodes[i], label_id)) {
+      mem_reuse_order->section_to_times.emplace(back_node, times);
       return;
     }
   }
+  MS_LOG(EXCEPTION) << "Get much more cnodes than subgraphs";
 }
 
 void InitMemReuseExecOrder(KernelGraph *kernel_graph) {
@@ -1030,9 +1044,10 @@ void InitMemReuseExecOrder(KernelGraph *kernel_graph) {
   }
   std::unordered_map<uint32_t, uint32_t> label_id_index_map;
   auto kernel_cnodes = kernel_graph->execution_order();
-  std::vector<CNodePtr> mem_reuse_order;
+  MemReuseExecOrder new_exec_order;
   for (size_t i = 0; i < kernel_cnodes.size(); i++) {
-    mem_reuse_order.emplace_back(kernel_cnodes[i]);
+    new_exec_order.mem_reuse_order.emplace_back(kernel_cnodes[i]);
+    new_exec_order.section_order.emplace_back(0);
     if (AnfAlgo::CheckPrimitiveType(kernel_cnodes[i], prim::kPrimLabelSwitch) &&
         !AnfAlgo::HasNodeAttr(kAttrRecursive, kernel_cnodes[i]) &&
         !AnfAlgo::HasNodeAttr(kAttrReturn, kernel_cnodes[i])) {
@@ -1042,7 +1057,7 @@ void InitMemReuseExecOrder(KernelGraph *kernel_graph) {
           continue;
         }
         auto back_node = GetNextLabelSet(kernel_cnodes, i);
-        GetSubGraphExecOrder(kernel_graph, label_id_index_map[label_id], back_node, &mem_reuse_order);
+        GetSubGraphExecOrder(kernel_graph, label_id_index_map[label_id], back_node, &new_exec_order);
       }
       continue;
     }
@@ -1054,7 +1069,7 @@ void InitMemReuseExecOrder(KernelGraph *kernel_graph) {
         continue;
       }
       auto back_node = GetNextLabelSet(kernel_cnodes, i);
-      GetSubGraphExecOrder(kernel_graph, label_id_index_map[label_id], back_node, &mem_reuse_order);
+      GetSubGraphExecOrder(kernel_graph, label_id_index_map[label_id], back_node, &new_exec_order);
       continue;
     }
     if (AnfAlgo::CheckPrimitiveType(kernel_cnodes[i], prim::kPrimLabelSet) &&
@@ -1067,8 +1082,10 @@ void InitMemReuseExecOrder(KernelGraph *kernel_graph) {
       continue;
     }
   }
-  kernel_graph->set_mem_reuse_exec_order(mem_reuse_order);
-  UnfoldRecursiveExecOrder(kernel_graph);
+  kernel_graph->set_mem_reuse_exec_order(new_exec_order.mem_reuse_order);
+  kernel_graph->set_mem_reuse_section_order(new_exec_order.section_order);
+  kernel_graph->set_mem_reuse_section_to_times(new_exec_order.section_to_times);
+//  UnfoldRecursiveExecOrder(kernel_graph);
 }
 
 void AscendSession::MemoryAlloc(KernelGraph *kernel_graph) const {
