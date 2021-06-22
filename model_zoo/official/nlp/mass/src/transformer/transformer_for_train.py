@@ -48,8 +48,8 @@ class PredLogProbs(nn.Cell):
         self.log_softmax = nn.LogSoftmax(axis=-1)
         self.shape_flat_sequence_tensor = (config.batch_size * config.seq_length, self.width)
         self.cast = P.Cast()
-        self.compute_type = config.compute_type
-        self.dtype = config.dtype
+        self.compute_type = mstype.float16
+        self.dtype = mstype.float32
         self.get_shape = P.Shape()
 
     def construct(self, input_tensor, output_weights):

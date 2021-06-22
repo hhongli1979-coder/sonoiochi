@@ -14,7 +14,6 @@
 # ============================================================================
 """Train api."""
 import os
-import argparse
 import pickle
 
 import numpy as np
@@ -40,16 +39,8 @@ from src.utils import LossCallBack
 from src.utils import one_weight, zero_weight, weight_variable
 from src.utils import square_root_schedule
 from src.utils.lr_scheduler import polynomial_decay_scheduler, BertLearningRate
-
-parser = argparse.ArgumentParser(description='MASS train entry point.')
-parser.add_argument("--config", type=str, required=True, help="model config json file path.")
-parser.add_argument("--platform", type=str, required=True, help="model working platform.")
-
-def get_config(config):
-    config = TransformerConfig.from_json_file(config)
-    config.compute_type = mstype.float16
-    config.dtype = mstype.float32
-    return config
+from src.model_utils.config import config
+from src.model_utils.moxing_adapter import moxing_wrapper
 
 
 def _train(model, config: TransformerConfig,
@@ -81,7 +72,7 @@ def _train(model, config: TransformerConfig,
         # Test the accuracy of the model.
         if test_dataset is not None:
             print(" | Start test job.")
-            result = infer(_config)
+            result = infer(config)
             with open("validation_res_after_pre_training.bin", "wb") as f:
                 pickle.dump(result, f, 1)
 
@@ -95,18 +86,18 @@ def _train(model, config: TransformerConfig,
         # Test the accuracy of the model.
         if test_dataset is not None:
             print(" | Start test job.")
-            result = infer(_config)
+            result = infer(config)
             with open("validation_res_after_pre_training.bin", "wb") as f:
                 pickle.dump(result, f, 1)
 
 
 def _load_checkpoint_to_net(config, network):
     """load parameters to network from checkpoint."""
-    if config.existed_ckpt:
-        if config.existed_ckpt.endswith(".npz"):
-            weights = np.load(config.existed_ckpt)
+    if config.checkpoint_file_path:
+        if config.checkpoint_file_path.endswith(".npz"):
+            weights = np.load(config.checkpoint_file_path)
         else:
-            weights = load_checkpoint(config.existed_ckpt)
+            weights = load_checkpoint(config.checkpoint_file_path)
         for param in network.trainable_params():
             weights_name = param.name
             if weights_name not in weights:
@@ -115,9 +106,9 @@ def _load_checkpoint_to_net(config, network):
             if isinstance(weights[weights_name], Parameter):
                 param.set_data(weights[weights_name].data)
             elif isinstance(weights[weights_name], Tensor):
-                param.set_data(Tensor(weights[weights_name].asnumpy(), config.dtype))
+                param.set_data(Tensor(weights[weights_name].asnumpy(), mstype.float32))
             elif isinstance(weights[weights_name], np.ndarray):
-                param.set_data(Tensor(weights[weights_name], config.dtype))
+                param.set_data(Tensor(weights[weights_name], mstype.float32))
             else:
                 param.set_data(weights[weights_name])
     else:
@@ -223,20 +214,21 @@ def _build_training_pipeline(config: TransformerConfig,
     rank_size = os.getenv('RANK_SIZE')
     callbacks = []
     callbacks.append(time_cb)
+    ckpt_save_dir = os.path.join(config.output_path, config.checkpoint_path)
     if rank_size is not None and int(rank_size) > 1:
         loss_monitor = LossCallBack(config, rank_id=MultiAscend.get_rank())
         callbacks.append(loss_monitor)
         if MultiAscend.get_rank() % 8 == 0:
             ckpt_callback = ModelCheckpoint(
                 prefix=config.ckpt_prefix,
-                directory=os.path.join(config.ckpt_path, 'ckpt_{}'.format(MultiAscend.get_rank())),
+                directory=os.path.join(ckpt_save_dir, 'ckpt_{}'.format(MultiAscend.get_rank())),
                 config=ckpt_config)
             callbacks.append(ckpt_callback)
 
     if rank_size is None or int(rank_size) == 1:
         ckpt_callback = ModelCheckpoint(
             prefix=config.ckpt_prefix,
-            directory=os.path.join(config.ckpt_path, 'ckpt_{}'.format(os.getenv('DEVICE_ID'))),
+            directory=os.path.join(ckpt_save_dir, 'ckpt_{}'.format(os.getenv('DEVICE_ID'))),
             config=ckpt_config)
         loss_monitor = LossCallBack(config, rank_id=os.getenv('DEVICE_ID'))
         callbacks.append(loss_monitor)
@@ -260,6 +252,7 @@ def _setup_parallel_env(platform):
     )
 
 
+@moxing_wrapper()
 def train_parallel(config: TransformerConfig, platform: "Ascend"):
     """
     Train model with multi ascend chips.
@@ -271,6 +264,11 @@ def train_parallel(config: TransformerConfig, platform: "Ascend"):
 
     print(f" | Starting training on {os.getenv('RANK_SIZE', None)} devices.")
 
+    if config.task == "train":
+        filenames = os.listdir(config.data_path)
+        config.fine_tune_dataset = [os.path.join(config.data_path, filename) for filename in filenames]
+    else:
+        config.test_dataset = os.path.join(config.data_path, "gigaword_test_dataset.tfrecord-001-of-001")
     pre_train_dataset = load_dataset(
         data_files=config.pre_train_dataset,
         batch_size=config.batch_size, epoch_count=1,
@@ -303,6 +301,7 @@ def train_parallel(config: TransformerConfig, platform: "Ascend"):
                              platform=platform)
 
 
+@moxing_wrapper()
 def train_single(config: TransformerConfig, platform: "Ascend"):
     """
     Train model on single device.
@@ -311,6 +310,11 @@ def train_single(config: TransformerConfig, platform: "Ascend"):
         config (TransformerConfig): Config for model.
     """
     print(" | Starting training on single device.")
+    if config.task == "train":
+        filenames = os.listdir(config.data_path)
+        config.fine_tune_dataset = [os.path.join(config.data_path, filename) for filename in filenames]
+    else:
+        config.test_dataset = os.path.join(config.data_path, "gigaword_test_dataset.tfrecord-001-of-001")
     pre_train_dataset = load_dataset(data_files=config.pre_train_dataset,
                                      batch_size=config.batch_size,
                                      epoch_count=1,
@@ -334,36 +338,24 @@ def train_single(config: TransformerConfig, platform: "Ascend"):
                              platform=platform)
 
 
-def _check_args(config):
-    if not os.path.exists(config):
-        raise FileNotFoundError("`config` is not existed.")
-    if not isinstance(config, str):
-        raise ValueError("`config` must be type of str.")
-
-
 if __name__ == '__main__':
-    args, _ = parser.parse_known_args()
-
     device_id = os.getenv('DEVICE_ID', None)
     if device_id is None:
         device_id = 0
     device_id = int(device_id)
     context.set_context(
         mode=context.GRAPH_MODE,
-        device_target=args.platform,
+        device_target=config.device_target,
         reserve_class_name_in_scope=False,
         device_id=device_id,
         max_call_depth=2000)
 
     _rank_size = os.getenv('RANK_SIZE')
 
-    _check_args(args.config)
-    _config = get_config(args.config)
-
-    set_seed(_config.random_seed)
-    context.set_context(save_graphs=_config.save_graphs)
+    set_seed(config.random_seed)
+    context.set_context(save_graphs=config.save_graphs)
 
     if _rank_size is not None and int(_rank_size) > 1:
-        train_parallel(_config, args.platform)
+        train_parallel(config, config.device_target)
     else:
-        train_single(_config, args.platform)
+        train_single(config, config.device_target)

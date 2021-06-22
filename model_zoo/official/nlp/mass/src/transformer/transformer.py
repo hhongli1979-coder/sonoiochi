@@ -86,7 +86,7 @@ class Transformer(nn.Cell):
             initializer_range=config.initializer_range,
             hidden_dropout_prob=config.hidden_dropout_prob,
             hidden_act=config.hidden_act,
-            compute_type=config.compute_type)
+            compute_type=mstype.float16)
 
         self.decoder = TransformerDecoder(
             attn_embed_dim=self.attn_embed_dim,
@@ -97,11 +97,11 @@ class Transformer(nn.Cell):
             initializer_range=config.initializer_range,
             dropout_prob=config.hidden_dropout_prob,
             hidden_act=config.hidden_act,
-            compute_type=config.compute_type)
+            compute_type=mstype.float16)
 
         self.cast = P.Cast()
-        self.dtype = config.dtype
-        self.cast_compute_type = SaturateCast(dst_type=config.compute_type)
+        self.dtype =mstype.float32
+        self.cast_compute_type = SaturateCast(dst_type=mstype.float16)
         self.slice = P.StridedSlice()
         self.dropout = nn.Dropout(keep_prob=1.0 - config.hidden_dropout_prob)
 
