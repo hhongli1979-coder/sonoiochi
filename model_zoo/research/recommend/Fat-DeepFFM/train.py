@@ -30,7 +30,7 @@ from mindspore.train.callback import CheckpointConfig, ModelCheckpoint
 
 parser = argparse.ArgumentParser(description='CTR Prediction')
 parser.add_argument('--dataset_path', type=str, default="./data/mindrecord", help='Dataset path')
-parser.add_argument('--ckpt_path', type=str, default="./checkpoint/Fat-DeepFFM", help='Checkpoint path')
+parser.add_argument('--ckpt_path', type=str, default="Fat-DeepFFM", help='Checkpoint path')
 parser.add_argument('--eval_file_name', type=str, default="./auc.log",
                     help='Auc log file path. Default: "./auc.log"')
 parser.add_argument('--loss_file_name', type=str, default="./loss.log",
@@ -77,7 +77,7 @@ if __name__ == '__main__':
                                      keep_checkpoint_max=model_config.keep_checkpoint_max)
         ckpoint_cb = ModelCheckpoint(prefix=args.ckpt_path, config=config_ck)
         cb += [ckpoint_cb]
-    if args.do_eval:
+    if args.do_eval and device_id == 0:
         ds_test = get_mindrecord_dataset(args.dataset_path, train_mode=False)
         eval_callback = AUCCallBack(model, ds_test, eval_file_path=args.eval_file_name)
         cb.append(eval_callback)
