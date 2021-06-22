@@ -18,8 +18,11 @@
 #include "src/delegate/delegate_utils.h"
 
 namespace mindspore::lite {
-// TODO add state management
-
+static std::set<mindspore::schema::PrimitiveType> trt_specific_weight_nodes = {
+  schema::PrimitiveType_Conv2DFusion,   schema::PrimitiveType_Conv2dTransposeFusion,
+  schema::PrimitiveType_ScaleFusion,    schema::PrimitiveType_BatchNorm,
+  schema::PrimitiveType_FullConnection, schema::PrimitiveType_InstanceNorm,
+  schema::PrimitiveType_TileFusion,     schema::PrimitiveType_PadFusion};
 TensorRTSubGraph::~TensorRTSubGraph() {
   if (builder_ != nullptr) {
     delete builder_;
@@ -115,16 +118,19 @@ int TensorRTSubGraph::BuildTensorRTGraph() {
       }
 
       auto trt_tensor = FindTensorRTInputs(cur_op, in_tensor);
-      // TODO whether it is a special operator like Conv2D.
       // weight tensor
       if (trt_tensor == nullptr) {
-        if (in_tensor == nullptr) {
-          MS_LOG(ERROR) << "Weight Tensor is nullptr.";
-          return RET_ERROR;
+        if (trt_specific_weight_nodes.find(cur_op->type()) == trt_specific_weight_nodes.end()) {
+          if (in_tensor == nullptr) {
+            MS_LOG(ERROR) << "Weight Tensor is nullptr.";
+            return RET_ERROR;
+          }
+          trt_tensor = lite::CreateConstantTensorFromMS(builder_->GetNetwork()[0]->network_, in_tensor);
+          cur_op->AddInnerInTensors(trt_tensor);
         }
-        trt_tensor = lite::CreateConstantTensorFromMS(builder_->GetNetwork()[0]->network_, in_tensor);
+      } else {
+        cur_op->AddInnerInTensors(trt_tensor);
       }
-      cur_op->AddInnerInTensors(trt_tensor);
     }
 
     ret = cur_op->AddInnerOp(builder_->GetNetwork()[0]->network_);
