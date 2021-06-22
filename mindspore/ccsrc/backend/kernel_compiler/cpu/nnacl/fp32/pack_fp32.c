@@ -695,4 +695,5 @@ void PackWeightConvDw3x3Fp32(const void *src, void *dst, int channel) {
     }
   }
 }
+
 #endif

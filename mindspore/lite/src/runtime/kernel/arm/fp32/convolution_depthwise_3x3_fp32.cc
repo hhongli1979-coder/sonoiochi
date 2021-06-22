@@ -60,6 +60,7 @@ int ConvolutionDepthwise3x3CPUKernel::InitWeightBias() {
     auto bias_tensor = in_tensors_[kBiasIndex];
     auto ori_bias = reinterpret_cast<float *>(bias_tensor->data_c());
     memcpy(bias_data_, ori_bias, bias_tensor->ElementsNum() * sizeof(float));
+    std::cout << "ele num " << bias_tensor->ElementsNum() << "\n";
   }
 
   return RET_OK;
