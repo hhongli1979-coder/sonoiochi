@@ -89,8 +89,6 @@ class ControlNodeParser {
   int GetBranchIDByFuncGraph(const FuncGraphPtr &func_graph);
 
   size_t GetFuncGraphCallNum(const FuncGraphPtr &func_graph);
-
-  bool IsMultiCalledFuncGraph(const FuncGraphPtr &func_graph);
  private:
   friend class GraphScheduler;
 
@@ -155,7 +153,7 @@ class ControlNodeParser {
 
   bool IsReturnCall(const FuncGraphPtr &func_graph);
 
-  void FetchMultiCalledFuncGraph(const std::vector<AnfNodePtr> &control_nodes);
+  void FetchFuncGraphCallNum(const std::vector<AnfNodePtr> &control_nodes);
 
   bool IsCallInputKernelGraph(const KernelGraphPtr &graph);
 
@@ -182,7 +180,7 @@ class ControlNodeParser {
   // Parameters of control node which come from the host actor.
   std::vector<AnfNodePtr> control_node_parameters_;
 
-  std::unordered_map<FuncGraphPtr, size_t> multi_called_func_graphs_;
+  std::unordered_map<FuncGraphPtr, size_t> func_graph_to_call_num_;
 
   std::unordered_map<KernelGraphPtr, DeviceContext *> call_input_kernel_graphs_;
 };

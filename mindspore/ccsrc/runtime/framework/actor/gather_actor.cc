@@ -16,6 +16,7 @@
 
 #include "runtime/framework/actor/gather_actor.h"
 #include "runtime/framework/actor/output_actor.h"
+#include "runtime/framework/actor/switch_actor.h"
 #include "runtime/framework/actor/memory_manager_actor.h"
 #include "runtime/framework/actor/loop_count_actor.h"
 #include "mindrt/include/async/async.h"
@@ -58,7 +59,7 @@ void GatherActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTe
   MS_EXCEPTION_IF_NULL(context);
   MS_LOG(WARNING) << "hello boy **************************************** input data num:" << input_data->index_;
   auto sequential_num = context->sequential_num_;
-  input_op_datas_[sequential_num].emplace_back(input_data);
+  input_datas_[sequential_num][input_data->index_].push(input_data->data_);
 
   if (CheckLaunchCondition(context)) {
     FetchInputDeviceTensor(context);
@@ -160,18 +161,43 @@ void GatherActor::FetchBackendInputNode(const FuncGraphPtr &func_graph,
   }
 }
 
+void GatherActor::CollectBranchId(const int branch_id, OpContext<DeviceTensor> *context) {
+  MS_EXCEPTION_IF_NULL(context);
+  auto &sequential_num = context->sequential_num_;
+  input_branch_ids_[sequential_num] = branch_id;
+  MS_LOG(WARNING) << "hello boy ************************************* gather actor:" << GetAID()
+                  << " collect branch id:" << branch_id;
+  // When all the inputs are collected, then allocate memory and callback launch.
+  if (CheckLaunchCondition(context)) {
+    // Infer kernel shape and update abstract info for dynamic shape kernel.
+    FetchInputDeviceTensor(context);
+    EraseInput(context);
+    SendOutput(context);
+  }
+}
+
 void GatherActor::SendOutput(OpContext<DeviceTensor> *context) const {
   MS_EXCEPTION_IF_NULL(context);
-
   // Branch arrow and result arrow must be executed before the data arrow and control arrow, otherwise the output
   // actor may receive the loop count message first and cause the output to be abnormal.
+
+  if (find(output_branch_arrows_.begin(), output_branch_arrows_.end(), switch_aid_) != output_branch_arrows_.end()) {
+    int branch_id = input_branch_id_;
+    MS_LOG(WARNING) << "hello boy ****************************************** gather send branch id:" << branch_id
+                    << " from actor:" << GetAID() << " to:" << switch_aid_;
+    Async(switch_aid_, &SwitchActor::CollectBranchId, branch_id, context);
+  }
+  if (find(output_branch_arrows_.begin(), output_branch_arrows_.end(), gather_aid_) != output_branch_arrows_.end()) {
+    MS_LOG(WARNING) << "hello boy ****************************************** gather send branch id:" << local_branch_id_
+                    << " from actor:" << GetAID() << " to:" << gather_aid_;
+    Async(gather_aid_, &GatherActor::CollectBranchId, local_branch_id_, context);
+  }
   if (find(output_branch_arrows_.begin(), output_branch_arrows_.end(), loop_count_aid_) !=
       output_branch_arrows_.end()) {
-    Async(loop_count_aid_, &LoopCountActor::CollectBranchId, branch_id_, context);
+    Async(loop_count_aid_, &LoopCountActor::CollectBranchId, local_branch_id_, context);
   }
-  if (find(output_branch_arrows_.begin(), output_branch_arrows_.end(), output_aid_) !=
-      output_branch_arrows_.end()) {
-    Async(output_aid_, &OutputActor::CollectBranchId, branch_id_, context);
+  if (find(output_branch_arrows_.begin(), output_branch_arrows_.end(), output_aid_) != output_branch_arrows_.end()) {
+    Async(output_aid_, &OutputActor::CollectBranchId, local_branch_id_, context);
   }
 
   // Send graph output result.
@@ -209,11 +235,11 @@ void GatherActor::SendOutput(OpContext<DeviceTensor> *context) const {
 void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_LOG(WARNING) << "hello boy ******************************************** actor launch:" << GetAID();
-  auto data_iter = input_op_datas_.find(context->sequential_num_);
-  if (data_iter != input_op_datas_.end()) {
+  auto data_iter = input_datas_.find(context->sequential_num_);
+  if (data_iter != input_datas_.end()) {
     for (auto &input_data : data_iter->second) {
-      MS_EXCEPTION_IF_NULL(input_data);
-      input_device_tensors_[input_data->index_] = input_data->data_;
+      input_device_tensors_[input_data.first] = input_data.second.top();
+      input_data.second.pop();
     }
   }
 
@@ -267,6 +293,10 @@ void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
       output_data->data_ = data;
     }
   }
+
+  if (input_branch_id_num_ != 0) {
+    input_branch_id_ = input_branch_ids_[context->sequential_num_];
+  }
 }
 
 bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
@@ -274,12 +304,17 @@ bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
   MS_LOG(WARNING) << "hello boy ************************************************ check gather launch cond, need data:"
                 << input_datas_num_ << " control:" << input_controls_num_;
   if (input_datas_num_ != 0) {
-    auto data_iter = input_op_datas_.find(context->sequential_num_);
-    if (data_iter == input_op_datas_.end()) {
+    auto data_iter = input_datas_.find(context->sequential_num_);
+    if (data_iter == input_datas_.end()) {
       return false;
     }
     if (data_iter->second.size() + device_tensor_store_keys_.size() != input_datas_num_) {
       return false;
+    }
+    for (const auto &input_stack : data_iter->second) {
+      if (input_stack.second.empty()) {
+        return false;
+      }
     }
   }
 
@@ -292,13 +327,30 @@ bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
       return false;
     }
   }
+
+  if (input_branch_id_num_ != 0) {
+    auto branch_id_iter = input_branch_ids_.find(context->sequential_num_);
+    if (branch_id_iter == input_branch_ids_.end()) {
+      return false;
+    }
+  }
   return true;
 }
 
 void GatherActor::EraseInput(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
-  if (input_datas_num_ != 0) {
-    auto ret = input_op_datas_.erase(context->sequential_num_);
+  auto data_iter = input_datas_.find(context->sequential_num_);
+  bool is_empty = true;
+  if (data_iter != input_datas_.end()) {
+    for (const auto &input_data : data_iter->second) {
+      if (!input_data.second.empty()) {
+        is_empty = false;
+        break;
+      }
+    }
+  }
+  if (is_empty) {
+    auto ret = input_datas_.erase(context->sequential_num_);
     if (ret == 0) {
       std::string error_info = "Erase input data failed: " + GetAID().Name();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
@@ -309,6 +361,14 @@ void GatherActor::EraseInput(OpContext<DeviceTensor> *context) {
     auto ret = input_op_controls_.erase(context->sequential_num_);
     if (ret == 0) {
       std::string error_info = "Erase input controls failed: " + GetAID().Name();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
+  }
+
+  if (input_branch_id_num_ != 0) {
+    auto ret = input_branch_ids_.erase(context->sequential_num_);
+    if (ret == 0) {
+      std::string error_info = "Erase input branch id failed: " + GetAID().Name();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
   }

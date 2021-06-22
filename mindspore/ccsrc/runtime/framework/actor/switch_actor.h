@@ -57,8 +57,13 @@ constexpr size_t kMakeTupleInputStartPos = 1;
 // 5. Free Memory
 class SwitchActor : public SwitchActorBase<DeviceTensor> {
  public:
-  SwitchActor(const std::string &name, DeviceContext *device_context, const CNodePtr &node)
-      : SwitchActorBase(name), device_context_(device_context), node_(node) {}
+  SwitchActor(const std::string &name, DeviceContext *device_context, const CNodePtr &node, const int branch_id,
+              const int input_branch_id_num)
+      : SwitchActorBase(name),
+        device_context_(device_context),
+        node_(node),
+        local_branch_id_(branch_id),
+        input_branch_id_num_(input_branch_id_num) {}
   ~SwitchActor() override = default;
 
   void Init() override;
@@ -71,7 +76,7 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   void AddCommonInput(const AnfNodePtr &node);
   // Fetch the input position of the data node.
   size_t FetchDataNodePosition(const AnfNodePtr &data_node) const;
-
+  void CollectBranchId(const int branch_id, OpContext<DeviceTensor> *context);
  private:
   friend class GraphScheduler;
 
@@ -81,7 +86,7 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   void InitReturn(const ControlNodeParserPtr &parser);
   void InitVectorSize(const size_t num);
   // Get index from DeviceTensor.
-  size_t GetIndex();
+  size_t GetIndex(OpContext<DeviceTensor> *context);
   // Add input for the branch.
   void AddInput(const AnfNodePtr &node, size_t branch);
 
@@ -101,20 +106,26 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   std::vector<AnfNodePtr> input_nodes_;
   // The position of the branch output in the input_nodes_.
   std::vector<std::vector<size_t>> branch_inputs_pos_;
+  
+  std::unordered_map<uuids::uuid *, std::unordered_map<size_t, std::stack<DeviceTensor *>>> input_datas_;
 
+  std::vector<int> input_branch_id_;
   // Control arrows of different branches.
   std::vector<std::vector<AID>> output_branch_control_arrows_;
+  // Branch id arrows of different branches.
+  std::vector<std::vector<AID>> output_branch_branch_arrows_;
   // Result arrows of different branches.
   std::vector<std::vector<DataArrowPtr>> output_branch_result_arrows_;
 
   // When the output is a value node from switch actor, the actor needs to send the anfnode to the output actor,
   // so all the nodes that may send the device tensor to switch actor are recorded.
   std::unordered_map<AnfNodePtr, std::vector<KernelWithIndex>> front_to_backend_parameter_;
-
+  std::unordered_map<uuids::uuid *, std::stack<int>> input_branch_ids_;
   std::vector<std::vector<AnfNodePtr>> branch_total_inputs_;
   std::vector<FuncGraphPtr> branch_func_graph_;
 
   std::unordered_map<int, size_t> branch_id_to_index_;
+
   // Pair<index, anfNode> points to the dependent device tensor store, anfNode is the key of the device tensor store.
   std::vector<std::pair<size_t, AnfNode *>> device_tensor_store_keys_;
 
@@ -130,6 +141,8 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   // The dependent input controls number.
   size_t input_controls_num_{0};
   CNodePtr node_;
+  int local_branch_id_;
+  size_t input_branch_id_num_;
 
   //  The output_data_ corresponds to the output_data_arrows_ one by one.
   std::vector<std::vector<OpDataUniquePtr<DeviceTensor>>> output_data_;

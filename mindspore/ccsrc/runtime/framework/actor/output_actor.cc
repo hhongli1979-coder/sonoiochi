@@ -109,7 +109,9 @@ void OutputActor::CollectOutput(const AnfNodePtr &output_node, size_t output_ind
                                 OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(output_node);
   MS_EXCEPTION_IF_NULL(context);
-
+  MS_LOG(WARNING) << "hello boy *********************************************** output actor recevice output:"
+                  << AnfAlgo::GetNodeDebugString(output_node) << " index:" << output_index
+                  << " pos:" << output_position;
   // Collect the output result in the last loop which is represented by "loop_count_ - current_count_ == 1".
   if (loop_count_ - current_count_ != 1) {
     return;

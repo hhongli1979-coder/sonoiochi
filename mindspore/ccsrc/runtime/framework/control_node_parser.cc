@@ -374,7 +374,7 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr>& control_nodes, cons
 
   front_output_nodes_ = FetchAllBranchOutputs(root_graph);
 
-  FetchMultiCalledFuncGraph(control_nodes);
+  FetchFuncGraphCallNum(control_nodes);
 
   FetchCallInputKernelGraph(graphs, device_contexts);
 }
@@ -417,9 +417,6 @@ void ControlNodeParser::FetchValueNodeInSwitchNode(const AnfNodePtr& switch_node
       }
     }
   }
-}
-bool ControlNodeParser::IsMultiCalledFuncGraph(const FuncGraphPtr &func_graph) {
-  return multi_called_func_graphs_.find(func_graph) != multi_called_func_graphs_.end();
 }
 
 DeviceContext* ControlNodeParser::GetFrontValueNodeDeviceContext(const AnfNodePtr& value_node) { 
@@ -711,45 +708,43 @@ bool ControlNodeParser::IsReturnCall(const FuncGraphPtr &func_graph) {
   return true;
 }
 
-void ControlNodeParser::FetchMultiCalledFuncGraph(const std::vector<AnfNodePtr> &control_nodes) {
-  std::unordered_map<FuncGraphPtr, int> func_graph_called_nums;
-
+void ControlNodeParser::FetchFuncGraphCallNum(const std::vector<AnfNodePtr> &control_nodes) {
   for (const auto &control_node : control_nodes) {
     CNodePtr cnode = control_node->cast<CNodePtr>();
     if (IsCallNode(cnode)) {
+      MS_LOG(WARNING) << "hello boy ********************************** call node:"
+                      << AnfAlgo::GetNodeDebugString(cnode);
       const auto &func_graphs = FetchFuncGraphbyCallNode(cnode);
       for (const auto &func_graph : func_graphs) {
+        MS_LOG(WARNING) << "hello boy ********************************** funcgraph:" << func_graph->ToString();
         MS_EXCEPTION_IF_NULL(func_graph);
-        if (func_graph_called_nums.find(func_graph) == func_graph_called_nums.end()) {
-          func_graph_called_nums[func_graph] = 1;
+        if (func_graph->output()->isa<ValueNode>()) {
+          MS_LOG(WARNING) << "hello boy ******************************* skip value node return funcgraph:"
+                          << func_graph->ToString();
+          continue;
+        }
+
+        if (func_graph_to_call_num_.find(func_graph) == func_graph_to_call_num_.end()) {
+          func_graph_to_call_num_[func_graph] = 1;
         } else {
-          func_graph_called_nums[func_graph]++;
+          func_graph_to_call_num_[func_graph]++;
         }
       }
     }
   }
 
-  for (const auto &func_graph_called_num : func_graph_called_nums) {
-    if (func_graph_called_num.second > 1) {
-      if (!IsReturnCall(func_graph_called_num.first)) {
-        MS_LOG(WARNING) << "hello boy **************************************** this is a mulit called untail funcgraph:"
-                        << func_graph_called_num.first->ToString();
-        multi_called_func_graphs_[func_graph_called_num.first] = func_graph_called_num.second;
-      } else {
-        MS_LOG(WARNING)
-          << "hello boy **************************************** this is not a mulit called untail funcgraph:"
-          << func_graph_called_num.first->ToString();
-      }
-    }
+  for (const auto &func_graph_called_num : func_graph_to_call_num_) {
+    MS_LOG(WARNING) << "hello boy **************************************** funcgraph:"
+                    << func_graph_called_num.first->ToString() << " call num:" << func_graph_called_num.second;
   }
 }
 
 size_t ControlNodeParser::GetFuncGraphCallNum(const FuncGraphPtr& func_graph) {
-  if (multi_called_func_graphs_.find(func_graph) == multi_called_func_graphs_.end()) {
-    return 1;
+  if (func_graph_to_call_num_.find(func_graph) == func_graph_to_call_num_.end()) {
+    MS_LOG(EXCEPTION) << "Invalid funcgraph:" << func_graph->ToString();
   }
 
-  return multi_called_func_graphs_[func_graph];
+  return func_graph_to_call_num_[func_graph];
 }
 
 std::vector<AnfNodePtr> ControlNodeParser::FetchAllBranchOutputs(const FuncGraphPtr &func_graph) {
@@ -784,16 +779,11 @@ void ControlNodeParser::FetchCallInputKernelGraph(const std::vector<KernelGraphP
 }
 
 void ControlNodeParser::SetBranchIDForFuncGraph(const std::vector<AnfNodePtr> &control_nodes) {
-  bool is_main_return = true;
-  int branch_id = kSubBranchStartID;
+  int branch_id = 0;
 
   for (const auto &control_node : control_nodes) {
     // Root funcgraph does not need to create a gather actor.
     if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimReturn)) {
-      if (is_main_return) {
-        is_main_return = false;
-        continue;
-      }
 
       const auto &cnode = control_node->cast<CNodePtr>();
       const auto &inputs = cnode->inputs();
@@ -812,7 +802,7 @@ int ControlNodeParser::GetBranchIDByFuncGraph(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
 
   if (func_graph_to_branch_id_.find(func_graph) == func_graph_to_branch_id_.end()) {
-    return kInvalidBranchID;
+    MS_LOG(EXCEPTION) << "Invalid branch id for funcgraph:" << func_graph->ToString();
   }
   return func_graph_to_branch_id_[func_graph];
 }

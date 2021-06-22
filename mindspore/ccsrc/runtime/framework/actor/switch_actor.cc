@@ -16,6 +16,7 @@
 
 #include "runtime/framework/actor/switch_actor.h"
 #include "runtime/framework/actor/output_actor.h"
+#include "runtime/framework/actor/gather_actor.h"
 #include "runtime/framework/actor/memory_manager_actor.h"
 #include "mindrt/include/async/async.h"
 #include "abstract/utils.h"
@@ -39,17 +40,21 @@ void SwitchActor::Init() {
 
 void SwitchActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
-  auto sequential_num = context->sequential_num_;
-  if (input_data->index_==0 && input_op_datas_.find(sequential_num) != input_op_datas_.end()) {
-    auto &datas = input_op_datas_[sequential_num];
-    for (auto iter = datas.begin(); iter != datas.end(); ++iter) {
-      if ((*iter)->index_ == 0) {
-        datas.erase(iter);
-        break;
-      }
+  MS_LOG(WARNING) << "hello boy ************************************ switch actor:" << GetAID()
+                  << " receive data num:" << input_data->index_;
+  const auto &sequential_num = context->sequential_num_;
+  auto &input_datas = input_datas_[sequential_num];
+  input_datas[input_data->index_].push(input_data->data_);
+  MS_LOG(WARNING) << "hello boy ************************************ switch actor:" << GetAID()
+                  << " receive data index:" << input_data->index_
+                  << " current num:" << input_datas_[sequential_num][input_data->index_].size();
+
+  for (auto input_datas : input_datas_) {
+    for ( auto input_data : input_datas.second) {
+      MS_LOG(WARNING) << "hello boy *********************************** print actor:" << GetAID()
+                      << "index:" << input_data.first << " num:" << input_data.second.size();
     }
   }
-  input_op_datas_[sequential_num].emplace_back(input_data);
 
   // When all the inputs are collected, then allocate memory and callback launch.
   if (CheckLaunchCondition(context)) {
@@ -57,6 +62,14 @@ void SwitchActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTe
     EraseInput(context);
     SendOutput(context);
   }
+}
+
+void SwitchActor::CollectBranchId(const int branch_id, OpContext<DeviceTensor> *context) {
+  MS_EXCEPTION_IF_NULL(context);
+  auto &sequential_num = context->sequential_num_;
+  input_branch_ids_[sequential_num].push(branch_id);
+  MS_LOG(WARNING) << "hello boy ************************************* switch actor:" << GetAID()
+                  << " collect branch id:" << branch_id;
 }
 
 void SwitchActor::Initialize(const ControlNodeParserPtr &parser) {
@@ -106,6 +119,7 @@ void SwitchActor::InitVectorSize(const size_t num) {
   output_branch_arrows_.resize(num);
   output_branch_result_arrows_.resize(num);
   output_branch_control_arrows_.resize(num);
+  output_branch_branch_arrows_.resize(num);
 }
 
 void SwitchActor::InitReturn(const ControlNodeParserPtr &parser) {
@@ -114,14 +128,8 @@ void SwitchActor::InitReturn(const ControlNodeParserPtr &parser) {
   const auto &call_num = parser->GetFuncGraphCallNum(func_graph);
   InitVectorSize(call_num);
   MS_LOG(WARNING) << "hello boy ************************************** init switch vector size:" << call_num;
-  std::vector<AnfNodePtr> call_nodes;
-  const auto outputs = FetchFuncGraphOutput(func_graph, &call_nodes);
-  for (const auto &output : outputs) {
-    MS_LOG(WARNING) << "hello boy **************************************** switch actor:" << GetAID()
-                    << " input node:" << AnfAlgo::GetNodeDebugString(output);
-    // In return switch actor, input node may be a call node.
-    AddCommonInput(output);
-  }
+
+  AddCommonInput(func_graph->output());
 }
 
 void SwitchActor::InitSwitch() {
@@ -211,7 +219,21 @@ void SwitchActor::AddInput(const AnfNodePtr &node, const size_t branch) {
   }
 }
 
-size_t SwitchActor::GetIndex() {
+size_t SwitchActor::GetIndex(OpContext<DeviceTensor> *context) {
+  if (input_branch_id_num_ != 0) {
+    if (input_branch_ids_.find(context->sequential_num_) == input_branch_ids_.end() ||
+        input_branch_ids_[context->sequential_num_].empty()) {
+      MS_LOG(EXCEPTION) << "Invalid branch id for actor:" << GetAID();
+    }
+    size_t branch_id = input_branch_ids_[context->sequential_num_].top();
+    input_branch_ids_[context->sequential_num_].pop();
+    if (branch_id_to_index_.find(branch_id) == branch_id_to_index_.end()) {
+      MS_LOG(EXCEPTION) << "Invalid branch id for switch actor:" << GetAID() << " branch id:" << branch_id;
+    }
+    MS_LOG(WARNING) << "hello boy ****************************************** switch actor get branch id:" << branch_id;
+    return branch_id_to_index_[branch_id];
+  }
+
   DeviceTensor *device_tensor = input_device_tensors_[0];
   auto inputs = node_->inputs();
   TypeId type_id = AnfAlgo::GetOutputInferDataType(inputs[kSwitchCondPos], 0);
@@ -246,14 +268,27 @@ size_t SwitchActor::GetIndex() {
 bool SwitchActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
   MS_EXCEPTION_IF_NULL(context);
   if (input_datas_num_ != 0) {
-    auto data_iter = input_op_datas_.find(context->sequential_num_);
-    if (data_iter == input_op_datas_.end()) {
+    auto data_iter = input_datas_.find(context->sequential_num_);
+    if (data_iter == input_datas_.end()) {
+      MS_LOG(WARNING) << "hello boy *************************************** switch actor:" << GetAID()
+                      << " check launch, need data:" << input_datas_num_ << " current:0";
       return false;
     }
     if (data_iter->second.size() != input_datas_num_) {
+      MS_LOG(WARNING) << "hello boy *************************************** switch actor:" << GetAID()
+                      << " check launch,need data : " << input_datas_num_ << " current:" << data_iter->second.size();
       return false;
     }
+    for (const auto &input_stack : data_iter->second) {
+      if (input_stack.second.empty()) {
+        MS_LOG(WARNING) << "hello boy *************************************** switch actor:" << GetAID()
+                        << " check launch,need data : " << input_datas_num_ << " input:" << input_stack.first
+                        << " is empty";
+        return false;
+      }
+    }
   }
+  MS_LOG(WARNING) << "hello boy *************************************** switch actor:" << GetAID() << " can launch";
   return true;
 }
 
@@ -261,21 +296,22 @@ void SwitchActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_LOG(WARNING) << "hello boy ******************************************** actor launch:" << GetAID();
   input_device_tensors_.resize(input_nodes_.size());
-  auto data_iter = input_op_datas_.find(context->sequential_num_);
-  if (data_iter != input_op_datas_.end()) {
+  auto data_iter = input_datas_.find(context->sequential_num_);
+  if (data_iter != input_datas_.end()) {
     for (auto &input_data : data_iter->second) {
-      MS_EXCEPTION_IF_NULL(input_data);
-      input_device_tensors_[input_data->index_] = input_data->data_;
+      input_device_tensors_[input_data.first] = input_data.second.top();
       MS_LOG(WARNING) << "hello boy ********************************************* switch actor:" << GetAID()
-                    << " get input total:" << input_nodes_.size() << " index:" << input_data->index_;
-      if (input_data->data_ == nullptr) {
-        MS_LOG(WARNING) << "hello boy ********************************************* input num:" << input_data->index_
-                      << "  for node:" << AnfAlgo::GetNodeDebugString(input_nodes_[input_data->index_])
-                      << " for actor:" << GetAID() << " is empty";
+                      << " get input total:" << input_nodes_.size() << " index:" << input_data.first;
+      if (input_data.second.top() == nullptr) {
+        MS_LOG(WARNING) << "hello boy ********************************************* input num:" << input_data.first
+                        << "  for node:" << AnfAlgo::GetNodeDebugString(input_nodes_[input_data.first])
+                        << " for actor:" << GetAID() << " is empty";
       }
+      input_data.second.pop();
+      MS_LOG(WARNING) << "hello boy ******************************************** actor:" << GetAID()
+                      << " index:" << input_data.first << " pop, current num:" << input_data.second.size();
     }
   }
-  data_iter->second.clear();
 
   for (const auto &device_tensor_store_key : device_tensor_store_keys_) {
     auto device_tensor =
@@ -294,11 +330,20 @@ void SwitchActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
 
 void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
-  auto index = GetIndex();
+  auto index = GetIndex(context);
   if (index >= output_branch_arrows_.size()) {
     MS_LOG(EXCEPTION) << "Switch actor invalid index:" << index;
   }
   MS_LOG(WARNING) << "hello boy ******************************************** switch actor index:" << index;
+
+  if (local_branch_id_ >= 0) {
+    const auto &branch_arrows = output_branch_branch_arrows_[index];
+    for (const auto &branch_arrow : branch_arrows) {
+      MS_LOG(WARNING) << "hello boy ************************************* switch actor:" << GetAID()
+                      << " send branch id:" << local_branch_id_ << " to:" << branch_arrow;
+      Async(branch_arrow, &GatherActor::CollectBranchId, local_branch_id_, context);    
+    }
+  }
 
   auto &output_branch_arrow = output_branch_arrows_[index];
   auto &output_data = output_data_[index];
@@ -347,8 +392,20 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
 
 void SwitchActor::EraseInput(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
-  if (input_datas_num_ != 0) {
-    auto ret = input_op_datas_.erase(context->sequential_num_);
+  auto data_iter = input_datas_.find(context->sequential_num_);
+  bool is_empty = true;
+  if (data_iter != input_datas_.end()) {
+    for (const auto &input_data : data_iter->second) {
+      if (!input_data.second.empty()) {
+        is_empty = false;
+        break;
+      }
+    }
+  }
+  if (is_empty) {
+    auto ret = input_datas_.erase(context->sequential_num_);
+    MS_LOG(WARNING) << "hello boy *********************************************** switch actor clear input:"
+                    << GetAID();
     if (ret == 0) {
       std::string error_info = "Erase input data failed: " + GetAID().Name();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);

@@ -40,12 +40,16 @@ constexpr size_t kReturnInputPos = 1;
 class GatherActor : public OpActor<DeviceTensor> {
  public:
   GatherActor(const std::string &name, const std::vector<AnfNodePtr> &parameters, const AID loop_count_aid,
-              const AID output_aid, const int branch_id)
+              const AID output_aid, const AID switch_aid, const AID gather_aid, const int branch_id,
+              const int input_branch_id_num)
       : OpActor(name),
         data_nodes_(parameters),
         loop_count_aid_(loop_count_aid),
         output_aid_(output_aid),
-        branch_id_(branch_id) {
+        switch_aid_(switch_aid),
+        gather_aid_(gather_aid),
+        local_branch_id_(branch_id),
+        input_branch_id_num_(input_branch_id_num) {
     device_contexts_.resize(parameters.size());
   }
   ~GatherActor() override = default;
@@ -57,7 +61,7 @@ class GatherActor : public OpActor<DeviceTensor> {
   void RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) override;
   // The gather actor run when receive the input control.
   void RunOpControl(AID *input_control, OpContext<DeviceTensor> *context) override;
-
+  void CollectBranchId(const int branch_id, OpContext<DeviceTensor> *context);
   void Init() override;
 
  private:
@@ -78,10 +82,15 @@ class GatherActor : public OpActor<DeviceTensor> {
   // The device tensors for launch.
   std::vector<DeviceTensor *> input_device_tensors_;
 
+  int input_branch_id_;
+
   std::vector<DataArrowPtr> output_result_arrows_;
 
   std::vector<AID> output_branch_arrows_;
 
+  std::unordered_map<uuids::uuid *, int> input_branch_ids_;
+
+  std::unordered_map<uuids::uuid *, std::unordered_map<size_t, std::stack<DeviceTensor *>>> input_datas_;
   // Parameters of sub funcgraph, which is the front node.
   std::vector<AnfNodePtr> data_nodes_;
   std::vector<DeviceContext *> device_contexts_;
@@ -100,6 +109,8 @@ class GatherActor : public OpActor<DeviceTensor> {
 
   const AID loop_count_aid_;
   const AID output_aid_;
+  const AID switch_aid_;
+  const AID gather_aid_;
 
   // Cache unique output data by output index to modify the output data effectively.
   std::vector<std::vector<OpDataUniquePtr<DeviceTensor>>> output_data_by_output_index_;
@@ -108,7 +119,8 @@ class GatherActor : public OpActor<DeviceTensor> {
 
   // When the result of the graph is sent to the output actor, the gather actor of the graph needs
   // to send branch_id to the output actor to determine the corresponding weight.
-  int branch_id_;
+  int local_branch_id_;
+  size_t input_branch_id_num_;
 };
 
 using GatherActorPtr = std::shared_ptr<GatherActor>;

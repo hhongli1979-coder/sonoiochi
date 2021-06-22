@@ -956,9 +956,11 @@ std::vector<SwitchActorPtr> GraphScheduler::BuildSwitchActor(const GraphCompiler
   for (const auto &control_node : graph_compiler_info.control_nodes_) {
     if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimSwitch) ||
         AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimSwitchLayer)) {
-      auto actor_name = control_node->DebugString();
+      const auto func_graph = control_node->func_graph();
+      const auto branch_id = graph_compiler_info.control_node_parser_->GetBranchIDByFuncGraph(func_graph);
+      const auto &actor_name = control_node->DebugString();
       auto switch_actor = std::make_shared<SwitchActor>(actor_name, graph_compiler_info.device_contexts_[0],
-                                                        control_node->cast<CNodePtr>());
+                                                        control_node->cast<CNodePtr>(), branch_id, 0);
       switch_actor->Initialize(graph_compiler_info.control_node_parser_);
 
       // Fetch all the input nodes of switch actor.
@@ -968,13 +970,13 @@ std::vector<SwitchActorPtr> GraphScheduler::BuildSwitchActor(const GraphCompiler
     }
   }
 
-  const auto multi_called_func_graphs = graph_compiler_info.control_node_parser_->multi_called_func_graphs_;
-  for (const auto &func_graph : multi_called_func_graphs) {
-    const auto &return_node = func_graph.first->get_return();
+  const auto func_graphs_to_call_num = graph_compiler_info.control_node_parser_->func_graph_to_call_num_;
+  for (const auto &func_graph_to_call_num : func_graphs_to_call_num) {
+    const auto &return_node = func_graph_to_call_num.first->get_return();
     MS_EXCEPTION_IF_NULL(return_node);
     const auto &actor_name = return_node->DebugString();
-    auto switch_actor =
-      std::make_shared<SwitchActor>(actor_name, graph_compiler_info.device_contexts_[0], return_node->cast<CNodePtr>());
+    auto switch_actor = std::make_shared<SwitchActor>(actor_name, graph_compiler_info.device_contexts_[0],
+                                                      return_node->cast<CNodePtr>(), kInvalidBranchID, 1);
     switch_actor->Initialize(graph_compiler_info.control_node_parser_);
 
     InsertActor(switch_actor.get());
@@ -997,18 +999,21 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
   const auto &output_actor = FetchActor(output_actor_name);
   MS_EXCEPTION_IF_NULL(output_actor);
 
+  const auto parser = graph_compiler_info.control_node_parser_;
+
   bool is_main_return = true;
   // Each funcgraph has a return node, get the funcgraph from the return node, and create a gather actor.
   std::unordered_map<AnfNodePtr, AnfNodePtr> front_to_backend_kernel;
   for (const auto &pair : front_node_to_actor_) {
     front_to_backend_kernel[pair.first] = pair.second->kernel_;
   }
-  int branch_id = kSubBranchStartID;
 
   for (const auto &control_node : graph_compiler_info.control_nodes_) {
     const auto &func_graph = control_node->func_graph();
     const auto &cnode = control_node->cast<CNodePtr>();
     const auto &inputs = cnode->inputs();
+    const auto &return_node = func_graph->get_return();
+    const auto &output_switch_aid = FetchActor(return_node->DebugString())->GetAID();
 
     if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimReturn)) {
       // Root funcgraph does not need to create a gather actor.
@@ -1030,15 +1035,23 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
         }
       }
 
+      const auto branch_id = parser->GetBranchIDByFuncGraph(func_graph);
+
       auto gather_actor = std::make_shared<GatherActor>(actor_name, parameters, loop_count_actor->GetAID(),
-                                                        output_actor->GetAID(), branch_id++);
+                                                        output_actor->GetAID(), output_switch_aid, AID(), branch_id, 1);
       gather_actor->FetchBackendInputNode(func_graph, graph_compiler_info.origin_parameters_order_,
                                           graph_compiler_info.control_node_parser_->front_to_backend_parameters_,
                                           graph_compiler_info.control_node_parser_->func_graph_to_parameters_,
                                           front_to_backend_kernel);
       InsertActor(gather_actor.get());
       gather_actors.emplace_back(gather_actor);
-    } else if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
+    }
+  }
+
+  for (const auto &control_node : graph_compiler_info.control_nodes_) {
+    const auto &cnode = control_node->cast<CNodePtr>();
+    const auto &inputs = cnode->inputs();
+    if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
       std::vector<AnfNodePtr> parameters;
       for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
         if (!HasAbstractMonad(inputs[i])) {
@@ -1048,8 +1061,12 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
 
       auto func_graph = control_node->func_graph();
       auto actor_name = control_node->DebugString();
-      auto gather_actor = std::make_shared<GatherActor>(actor_name, parameters, loop_count_actor->GetAID(),
-                                                        output_actor->GetAID(), kInvalidBranchID);
+      const auto branch_id = parser->GetBranchIDByFuncGraph(func_graph);
+      const auto &to_func_graph = GetValueNode<FuncGraphPtr>(inputs[0]);
+      const auto &to_actor = FetchActor(to_func_graph->ToString());
+      auto gather_actor =
+        std::make_shared<GatherActor>(actor_name, parameters, loop_count_actor->GetAID(), output_actor->GetAID(), AID(),
+                                      to_actor->GetAID(), branch_id, 0);
       InsertActor(gather_actor.get());
       gather_actors.emplace_back(gather_actor);
     }
@@ -1077,7 +1094,7 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
 
     auto actor_name = graph->ToString();
     auto gather_actor = std::make_shared<GatherActor>(actor_name, parameters, loop_count_actor->GetAID(),
-                                                      output_actor->GetAID(), kInvalidBranchID);
+                                                      output_actor->GetAID(), AID(), AID(), kInvalidBranchID, 0);
     InsertActor(gather_actor.get());
     gather_actors.emplace_back(gather_actor);
 
@@ -1743,6 +1760,7 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ke
 void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compiler_info, ActorSet *actor_set) {
   for (const auto &node : graph_compiler_info.control_nodes_) {
     CNodePtr cnode = node->cast<CNodePtr>();
+    const auto &from_func_graph = node->func_graph();
     auto inputs = cnode->inputs();
     // Link data arrow for switch node.
     if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimSwitch) ||
@@ -1785,7 +1803,8 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
           persist_input_num++;
         } else {
           MS_LOG(WARNING) << "hello boy ******************************** call LinkDataArrowByControlNode";
-          LinkDataArrowByControlNode(graph_compiler_info, inputs[i], actor, i - kCallInputStartPos - persist_input_num);
+          LinkDataArrowByControlNode(graph_compiler_info, inputs[i], from_func_graph, actor,
+                                     i - kCallInputStartPos - persist_input_num);
         }
 
         auto op_arrow = std::make_shared<DataArrow>(i - kCallInputStartPos - persist_input_num, to_actor->GetAID(),
@@ -1809,13 +1828,14 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
         switch_actor->AddCommonInput(inputs[i]);
         auto pos = switch_actor->FetchDataNodePosition(inputs[i]);
         MS_LOG(WARNING) << "hello boy ******************************** call LinkDataArrowByControlNode";
-        LinkDataArrowByControlNode(graph_compiler_info, inputs[i], switch_actor, pos - kCallInputStartPos);
+        LinkDataArrowByControlNode(graph_compiler_info, inputs[i], from_func_graph, switch_actor,
+                                   pos - kCallInputStartPos);
       }
     }
   }
 
-  for (const auto &func_graph_witch_call_num : graph_compiler_info.control_node_parser_->multi_called_func_graphs_) {
-    const auto &func_graph = func_graph_witch_call_num.first;
+  for (const auto &func_graph_with_call_num : graph_compiler_info.control_node_parser_->func_graph_to_call_num_) {
+    const auto &func_graph = func_graph_with_call_num.first;
     MS_EXCEPTION_IF_NULL(func_graph);
     auto actor = FetchActor(func_graph->get_return()->DebugString());
     MS_EXCEPTION_IF_NULL(actor);
@@ -1833,19 +1853,21 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
     for (const auto &input_node : gather_actor->data_nodes_) {
       MS_LOG(WARNING) << "hello boy ************************************ link kernel graph gather start:"
                       << actor->GetAID() << " for node:" << AnfAlgo::GetNodeDebugString(input_node);
-      LinkDataArrowByControlNode(graph_compiler_info, input_node, gather_actor,
+      const auto &from_func_graph = kernel_graph->GetFuncGraph();
+      LinkDataArrowByControlNode(graph_compiler_info, input_node, from_func_graph, gather_actor,
                                  gather_actor->FetchDataNodePosition(input_node));
       MS_LOG(WARNING) << "hello boy ************************************ link kernel graph gather end:"
                       << actor->GetAID() << " for node:" << AnfAlgo::GetNodeDebugString(input_node);
     }
   }
+  LinkBranchArrowForSwitchActor(graph_compiler_info, actor_set);
 
   LinkBranchArrowForGatherActor(graph_compiler_info, actor_set);
 
   LinkControlArrowForGatherActor(&(actor_set->gather_actors_), actor_set->loop_count_actor_.get(),
                                  graph_compiler_info.graphs_);
 
-  LinkControlArrowForSwitchActor(&(actor_set->switch_actors_));
+  LinkControlArrowForSwitchActor(&(actor_set->switch_actors_), actor_set->loop_count_actor_.get());
 
   LinkOutputResultArrowForGatherActor(graph_compiler_info, actor_set);
 
@@ -1866,119 +1888,75 @@ void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, const 
 }
 
 void GraphScheduler::LinkDataArrowByCallInput(const AnfNodePtr &call_node, const ControlNodeParserPtr &parser,
-                                              OpActor<DeviceTensor> *to_actor, const size_t to_index) {
+                                              const FuncGraphPtr &from_func_graph, OpActor<DeviceTensor> *to_actor,
+                                              const size_t to_index) {
   // Fetch all the funcgraph that call node would call.
   const auto cnode = call_node->cast<CNodePtr>();
   std::vector<FuncGraphPtr> func_graphs = FetchFuncGraphbyCallNode(cnode);
 
   // Collect the output of each funcgraph.
   for (const auto &func_graph : func_graphs) {
-    MS_LOG(WARNING) << "hello boy ************************************ link to funcgraph:" << func_graph->ToString();
-    if (parser->IsMultiCalledFuncGraph(func_graph)) {
-      MS_LOG(WARNING) << "hello boy ********************************* this is a multi called funcgraph:"
-                      << func_graph->ToString();
-      const auto actor_name = func_graph->get_return()->DebugString();
-      auto actor = FetchActor(actor_name);
-      MS_EXCEPTION_IF_NULL(actor);
-      auto switch_actor = dynamic_cast<SwitchActor *>(actor);
-      const size_t branch_index = switch_actor->branch_id_to_index_.size();
-      LinkDataArrowForSwitchActor(switch_actor, to_actor, to_index, branch_index);
+    if (func_graph->output()->isa<ValueNode>()) {
+      const auto &call_inputs = cnode->inputs();
+      if (AnfAlgo::CheckPrimitiveType(call_inputs[0], prim::kPrimSwitch)) {
+        const auto &actor_name = call_inputs[0]->DebugString();
+        const auto &actor = FetchActor(actor_name);
+        MS_EXCEPTION_IF_NULL(actor);
+        auto switch_actor = dynamic_cast<SwitchActor *>(actor);
+        MS_EXCEPTION_IF_NULL(switch_actor);
 
-      const auto &func_graph_to_branch_id = parser->func_graph_to_branch_id_;
-      const auto &iter = func_graph_to_branch_id.find(func_graph);
-      if (iter == func_graph_to_branch_id.end()) {
-        MS_LOG(EXCEPTION) << "Cannot Find branch id for funcgraph:" << func_graph->ToString();
+        const auto &iter =
+          find(switch_actor->input_nodes_.begin(), switch_actor->input_nodes_.end(), func_graph->output());
+        if (iter == switch_actor->input_nodes_.end()) {
+          MS_LOG(EXCEPTION) << "Invalid input node for switch actor:" << switch_actor->GetAID()
+                            << " node:" << AnfAlgo::GetNodeDebugString(func_graph->output());
+        }
+        size_t pos = iter - switch_actor->input_nodes_.begin();
+
+        // Add output for each branch of switch.
+        for (size_t i = 0; i < switch_actor->branch_inputs_pos_.size(); ++i) {
+          const auto poses = switch_actor->branch_inputs_pos_[i];
+          if (find(poses.begin(), poses.end(), pos) == poses.end()) {
+            continue;
+          }
+
+          auto op_arrow = std::make_shared<DataArrow>(pos, to_actor->GetAID(), to_index);
+          MS_LOG(WARNING) << "hello boy ************************************* link data arrow from:"
+                          << switch_actor->GetAID() << " to:" << to_actor->GetAID();
+          switch_actor->output_branch_arrows_[i].emplace_back(op_arrow);
+        }
+      } else {
+        MS_LOG(EXCEPTION) << "Invalid funcgraph:" << func_graph->ToString();
       }
-      const int branch_id = iter->second;
-      switch_actor->branch_id_to_index_[branch_id] = branch_index;
       continue;
     }
 
-    std::vector<AnfNodePtr> call_nodes;
-    const auto &branch_outputs = FetchFuncGraphOutput(func_graph, &call_nodes);
-    for (const auto branch_output : branch_outputs) {
-      MS_LOG(WARNING) << "hello boy ****************************************** branch output node:"
-                      << AnfAlgo::GetNodeDebugString(branch_output);
-      // The output of funcgraph can only have one.
-      auto outputs = AnfAlgo::GetAllOutputWithIndex(branch_output);
-      if (outputs.size() != 1) {
-        MS_LOG(EXCEPTION) << "Output of func graph is more than one, func graph:" << func_graph->ToString();
-      }
+    MS_LOG(WARNING) << "hello boy ************************************ link to funcgraph:" << func_graph->ToString();
+    const auto actor_name = func_graph->get_return()->DebugString();
+    MS_LOG(WARNING) << "hello boy ************************************ actor_name:" << actor_name;
+    auto actor = FetchActor(actor_name);
+    MS_EXCEPTION_IF_NULL(actor);
+    auto switch_actor = dynamic_cast<SwitchActor *>(actor);
+    MS_EXCEPTION_IF_NULL(switch_actor);
+    const size_t branch_index = switch_actor->branch_id_to_index_.size();
 
-      auto output_with_index = outputs[0];
-      if (IsSwitchActor(output_with_index.first)) {
-        const auto &from_actor = FetchActor(output_with_index.first->DebugString());
-        MS_EXCEPTION_IF_NULL(from_actor);
-        MS_LOG(WARNING) << "hello boy ************************************* link data arrow from:"
-                        << from_actor->GetAID() << " to:" << to_actor->GetAID();
-        LinkDataArrowForSwitchActor(dynamic_cast<SwitchActor *>(from_actor), to_actor, to_index);
-      } else if (IsKernelActor(output_with_index.first)) {
-        // Input is a kernel actor.
-        const auto &iter = front_node_to_actor_.find(output_with_index.first);
-        if (iter == front_node_to_actor_.end()) {
-          MS_LOG(EXCEPTION) << "Cannot find kernel actor of front node:"
-                            << AnfAlgo::GetNodeDebugString(output_with_index.first);
-        }
-        auto from_actor = iter->second;
-        auto op_arrow = std::make_shared<DataArrow>(output_with_index.second, to_actor->GetAID(), to_index);
-        from_actor->output_data_arrows_.emplace_back(op_arrow);
-        auto device_tensor = AnfAlgo::GetMutableOutputAddr(from_actor->kernel_, output_with_index.second, false);
-        UpdateRefCount(device_tensor.get(), true);
-      } else if (output_with_index.first->isa<Parameter>()) {
-        // Input is a parameter from gather actor.
-        const auto &actor_name = func_graph->ToString();
-        auto actor = FetchActor(actor_name);
-        MS_EXCEPTION_IF_NULL(actor);
-        auto gather_actor = dynamic_cast<GatherActor *>(actor);
-        MS_EXCEPTION_IF_NULL(gather_actor);
+    const auto &func_graph_to_branch_id = parser->func_graph_to_branch_id_;
+    const auto &iter = func_graph_to_branch_id.find(from_func_graph);
 
-        const auto &iter =
-          find(gather_actor->data_nodes_.begin(), gather_actor->data_nodes_.end(), output_with_index.first);
-        if (iter == gather_actor->data_nodes_.end()) {
-          MS_LOG(EXCEPTION) << "Cannot find parameter:" << AnfAlgo::GetNodeDebugString(output_with_index.first)
-                            << " in funcgraph";
-        }
-        const size_t pos = iter - gather_actor->data_nodes_.begin();
-        auto op_arrow = std::make_shared<DataArrow>(pos, to_actor->GetAID(), to_index);
-        gather_actor->output_data_arrows_.emplace_back(op_arrow);
-      } else if (output_with_index.first->isa<ValueNode>()) {
-        // If the output is a value node, then the value node needs to be sent by the switch actor.
-        const auto &call_inputs = cnode->inputs();
-        if (AnfAlgo::CheckPrimitiveType(call_inputs[0], prim::kPrimSwitch)) {
-          const auto &actor_name = call_inputs[0]->DebugString();
-          const auto &actor = FetchActor(actor_name);
-          MS_EXCEPTION_IF_NULL(actor);
-          auto switch_actor = dynamic_cast<SwitchActor *>(actor);
-          MS_EXCEPTION_IF_NULL(switch_actor);
-
-          const auto &iter =
-            find(switch_actor->input_nodes_.begin(), switch_actor->input_nodes_.end(), output_with_index.first);
-          if (iter == switch_actor->input_nodes_.end()) {
-            MS_LOG(EXCEPTION) << "Invalid input node for switch actor:" << switch_actor->GetAID()
-                              << " node:" << AnfAlgo::GetNodeDebugString(output_with_index.first);
-          }
-          size_t pos = iter - switch_actor->input_nodes_.begin();
-
-          // Add output for each branch of switch.
-          for (size_t i = 0; i < switch_actor->branch_inputs_pos_.size(); ++i) {
-            const auto poses = switch_actor->branch_inputs_pos_[i];
-            if (find(poses.begin(), poses.end(), pos) == poses.end()) {
-              continue;
-            }
-
-            auto op_arrow = std::make_shared<DataArrow>(pos, to_actor->GetAID(), to_index);
-            MS_LOG(WARNING) << "hello boy ************************************* link data arrow from:"
-                            << switch_actor->GetAID() << " to:" << to_actor->GetAID();
-            switch_actor->output_branch_arrows_[i].emplace_back(op_arrow);
-          }
-        } else {
-          MS_LOG(EXCEPTION) << "Invalid input for call node:" << AnfAlgo::GetNodeDebugString(call_node);
-        }
-      } else {
-        MS_LOG(EXCEPTION) << "Output of func graph is not a parameter or kernel, func graph:" << func_graph->ToString()
-                          << " output node:" << AnfAlgo::GetNodeDebugString(output_with_index.first);
-      }
+    int branch_id = kMainBranchID;
+    if (iter != func_graph_to_branch_id.end()) {
+      branch_id = iter->second;
     }
+    MS_LOG(WARNING) << "hello boy ************************************ prepare link switch actor:" << actor_name
+                    << " branch index:" << branch_index << " branch id:" << branch_id;
+    if (switch_actor->branch_id_to_index_.find(branch_id) != switch_actor->branch_id_to_index_.end()) {
+      LinkDataArrowForSwitchActor(switch_actor, to_actor, to_index, switch_actor->branch_id_to_index_[branch_id]);
+      continue;
+    }
+    MS_LOG(WARNING) << "hello boy ************************************ switch actor:" << actor_name
+                    << " branch index:" << branch_index << " branch id:" << branch_id;
+    LinkDataArrowForSwitchActor(switch_actor, to_actor, to_index, branch_index);
+    switch_actor->branch_id_to_index_[branch_id] = branch_index;
   }
 }
 
@@ -1992,7 +1970,11 @@ void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *from_actor, OpActo
     start_branch = branch_index;
     max_branch = branch_index + 1;
   }
+  MS_LOG(WARNING) << "hello boy *********************************************** start branch:" << start_branch
+                  << "  max branch:" << max_branch;
   for (size_t i = start_branch; i < max_branch; ++i) {
+    MS_LOG(WARNING) << "hello boy ******************************** input vector size:"
+                    << from_actor->branch_inputs_pos_.size();
     if (from_actor->branch_inputs_pos_[i].empty()) {
       MS_LOG(EXCEPTION) << "No input for switch actor:" << from_actor->GetAID() << " branch:" << i;
     }
@@ -2005,19 +1987,19 @@ void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *from_actor, OpActo
 }
 
 void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_compiler_info,
-                                                const AnfNodePtr &input_node, OpActor<DeviceTensor> *to_actor,
-                                                const size_t to_index) {
+                                                const AnfNodePtr &input_node, const FuncGraphPtr &from_func_graph,
+                                                OpActor<DeviceTensor> *to_actor, const size_t to_index) {
   const auto &parameters = graph_compiler_info.origin_parameters_order_;
   const auto &front_to_backend_parameter = graph_compiler_info.control_node_parser_->front_to_backend_parameters_;
 
   if (IsCallNode(input_node)) {
     // The actor input is a call node.
     MS_LOG(WARNING) << "hello boy *************************************** link call node:"
-                  << AnfAlgo::GetNodeDebugString(input_node);
-    LinkDataArrowByCallInput(input_node, graph_compiler_info.control_node_parser_, to_actor, to_index);
+                    << AnfAlgo::GetNodeDebugString(input_node);
+    LinkDataArrowByCallInput(input_node, graph_compiler_info.control_node_parser_, from_func_graph, to_actor, to_index);
   } else if (IsGatherActor(input_node, actor_name_to_actor_)) {
     MS_LOG(WARNING) << "hello boy *************************************** link gahter node:"
-                  << AnfAlgo::GetNodeDebugString(input_node);
+                    << AnfAlgo::GetNodeDebugString(input_node);
     // The actor input is a parameter in gather actor.
     auto from_actor = dynamic_cast<GatherActor *>(actor_name_to_actor_[input_node->func_graph()->ToString()]);
     auto position = from_actor->FetchDataNodePosition(input_node);
@@ -2030,7 +2012,7 @@ void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_c
     LinkDataArrowForSwitchActor(dynamic_cast<SwitchActor *>(actor), to_actor, to_index);
   } else if (IsKernelActor(input_node)) {
     MS_LOG(WARNING) << "hello boy *************************************** link kernel node:"
-                  << AnfAlgo::GetNodeDebugString(input_node);
+                    << AnfAlgo::GetNodeDebugString(input_node);
     // The actor input is a cnode.
     auto input_witch_index = AnfAlgo::VisitKernelWithReturnType(input_node, 0);
     if (front_node_to_actor_.find(input_witch_index.first) == front_node_to_actor_.end()) {
@@ -2044,7 +2026,7 @@ void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_c
     UpdateRefCount(device_tensor.get(), true);
   } else if (find(parameters.begin(), parameters.end(), input_node) != parameters.end()) {
     MS_LOG(WARNING) << "hello boy *************************************** link data source node:"
-                  << AnfAlgo::GetNodeDebugString(input_node);
+                    << AnfAlgo::GetNodeDebugString(input_node);
     // The actor input is a parameter in host data source actor.
     std::string actor_name = graph_compiler_info.name_ + "_HostDSActor";
 
@@ -2082,9 +2064,12 @@ void GraphScheduler::LinkDataArrowForSwitchActor(const GraphCompilerInfo &graph_
     if (input->isa<ValueNode>()) {
       continue;
     }
+
+    const FuncGraphPtr from_func_graph = actor->node_->func_graph();
     MS_LOG(WARNING) << "hello boy ****************************************** link node:"
-                  << AnfAlgo::GetNodeDebugString(input);
-    LinkDataArrowByControlNode(graph_compiler_info, input, actor, i);
+                    << AnfAlgo::GetNodeDebugString(input) << "for actor" << actor->GetAID()
+                    << " in funcgraph:" << from_func_graph->ToString();
+    LinkDataArrowByControlNode(graph_compiler_info, input, from_func_graph, actor, i);
   }
 
   // Link switch output.
@@ -2160,20 +2145,49 @@ void GraphScheduler::LinkControlArrowForGatherActor(std::vector<GatherActorPtr> 
   }
 }
 
-void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> *switch_actors) {
+void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> *switch_actors,
+                                                    LoopCountActor *to_actor) {
   for (auto &switch_actor : (*switch_actors)) {
     for (size_t i = 0; i < switch_actor->output_branch_arrows_.size(); ++i) {
       const auto &arrows = switch_actor->output_branch_arrows_[i];
-      if (arrows.empty() && switch_actor->branch_func_graph_[i] != nullptr) {
-        const auto &actor_name = switch_actor->branch_func_graph_[i]->ToString();
-        const auto &actor = FetchActor(actor_name);
-        if (actor != nullptr) {
-          const auto &gather_actor = dynamic_cast<GatherActor *>(actor);
-          switch_actor->output_branch_control_arrows_[i].emplace_back(gather_actor->GetAID());
-          gather_actor->input_controls_num_++;
-          MS_LOG(WARNING) << "hello boy ***************************************** link control arrow branch:" << i
-                        << " from:" << switch_actor->GetAID() << " to:" << gather_actor->GetAID();
+      if (arrows.empty()) {
+        if (switch_actor->branch_func_graph_[i] != nullptr) {
+          const auto &actor_name = switch_actor->branch_func_graph_[i]->ToString();
+          const auto &actor = FetchActor(actor_name);
+          if (actor != nullptr) {
+            const auto &gather_actor = dynamic_cast<GatherActor *>(actor);
+            switch_actor->output_branch_control_arrows_[i].emplace_back(gather_actor->GetAID());
+            gather_actor->input_controls_num_++;
+            MS_LOG(WARNING) << "hello boy ***************************************** link control arrow branch:" << i
+                            << " from:" << switch_actor->GetAID() << " to:" << gather_actor->GetAID();
+          }
+        } else {
+          switch_actor->output_branch_control_arrows_[i].emplace_back(to_actor->GetAID());
+          to_actor->branch_id_to_input_controls_num_[kMainBranchID]++;
         }
+      }
+    }
+  }
+}
+
+void GraphScheduler::LinkBranchArrowForSwitchActor(const GraphCompilerInfo &graph_compiler_info,
+                                                   const ActorSet *actor_set) {
+  for (const auto &control_node : graph_compiler_info.control_nodes_) {
+    if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimSwitch) ||
+        AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimSwitchLayer)) {
+      const auto &actor_name = control_node->DebugString();
+      auto actor = FetchActor(actor_name);
+      MS_EXCEPTION_IF_NULL(actor);
+      auto switch_actor = dynamic_cast<SwitchActor *>(actor);
+      for (size_t i = 0; i < switch_actor->branch_func_graph_.size(); ++i) {
+        const auto &func_graph = switch_actor->branch_func_graph_[i];
+        if (func_graph == nullptr || func_graph->output()->isa<ValueNode>()) {
+          continue;
+        }
+
+        const auto &gather_actor = FetchActor(func_graph->ToString());
+        MS_EXCEPTION_IF_NULL(gather_actor);
+        switch_actor->output_branch_branch_arrows_[i].emplace_back(gather_actor->GetAID());
       }
     }
   }
@@ -2183,6 +2197,26 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
                                                    const ActorSet *actor_set) {
   if (graph_compiler_info.control_nodes_.empty()) {
     return;
+  }
+
+  for (const auto &control_node : graph_compiler_info.control_nodes_) {
+    const auto &cnode = control_node->cast<CNodePtr>();
+    const auto &inputs = cnode->inputs();
+    if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
+      const auto &actor_name = control_node->DebugString();
+      auto actor = FetchActor(actor_name);
+      MS_EXCEPTION_IF_NULL(actor);
+      auto gather_actor = dynamic_cast<GatherActor *>(actor);
+      gather_actor->output_branch_arrows_.emplace_back(gather_actor->gather_aid_);
+    }
+  }
+
+  for (const auto &func_graph_with_call_num : graph_compiler_info.control_node_parser_->func_graph_to_call_num_) {
+    const auto &actor_name = func_graph_with_call_num.first->ToString();
+    auto actor = FetchActor(actor_name);
+    MS_EXCEPTION_IF_NULL(actor);
+    auto gather_actor = dynamic_cast<GatherActor *>(actor);
+    gather_actor->output_branch_arrows_.emplace_back(gather_actor->switch_aid_);
   }
 
   const auto func_graph = graph_compiler_info.control_nodes_[0]->func_graph();
@@ -2288,6 +2322,10 @@ void GraphScheduler::LinkOutputResultArrowForGatherActor(const GraphCompilerInfo
   MS_EXCEPTION_IF_NULL(to_actor);
 
   for (const auto &func_graph_to_branch_id : graph_compiler_info.control_node_parser_->func_graph_to_branch_id_) {
+    if (func_graph_to_branch_id.second == kMainBranchID) {
+      continue;
+    }
+
     const auto &func_graph = func_graph_to_branch_id.first;
     auto actor = FetchActor(func_graph->ToString());
     MS_EXCEPTION_IF_NULL(actor);
