@@ -27,11 +27,11 @@ int ShapeTensorRTOp::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> 
     MS_LOG(ERROR) << op_tag << "network is invalid";
     return RET_ERROR;
   }
-  auto activation_op = this->GetPrimitive()->value_as_Shape();  // ActionT structure
-  if (activation_op == nullptr) {
-    MS_LOG(ERROR) << op_tag << "op action convert failed";
-    return RET_ERROR;
-  }
+  // auto activation_op = this->GetPrimitive()->value_as_Shape(); //ActionT structure
+  // if (activation_op == nullptr) {
+  //   MS_LOG(ERROR) <<  op_tag << "op action convert failed";
+  //   return RET_ERROR;
+  // }
   nvinfer1::IShapeLayer *current_layer_ = nullptr;
   // TODO shape layer has many input?
   current_layer_ = network->addShape(*this->GetInnerInTensors()[0]);

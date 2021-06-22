@@ -45,11 +45,11 @@ int GatherTensorRTOp::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition>
   }
 
   // Gather
-  auto activation_op = this->GetPrimitive()->value_as_Gather();  // ActionT structure
-  if (activation_op == nullptr) {
-    MS_LOG(ERROR) << op_tag << "op action convert failed";
-    return RET_ERROR;
-  }
+  // auto activation_op = this->GetPrimitive()->value_as_Gather(); //ActionT structure
+  // if (activation_op == nullptr) {
+  //   MS_LOG(ERROR) << op_tag << "op action convert failed";
+  //   return RET_ERROR;
+  // }
 
   nvinfer1::IGatherLayer *current_layer_ = nullptr;
   // TODO shape layer has many input?

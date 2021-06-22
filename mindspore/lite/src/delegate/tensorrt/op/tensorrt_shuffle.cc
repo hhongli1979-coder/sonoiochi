@@ -48,7 +48,52 @@ int ShuffleTensorRTOp::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition
   return RET_OK;
 }
 
-int ShuffleTensorRTOp::AddSqueezeOp(nvinfer1::IShuffleLayer *current_layer_) { return RET_OK; }
+int ShuffleTensorRTOp::AddSqueezeOp(nvinfer1::IShuffleLayer *current_layer_) {
+  // TODO, upsqueeze only one input
+  // squeeze
+  auto squeeze_op = this->GetPrimitive()->value_as_Squeeze();
+  if (squeeze_op == nullptr) {
+    MS_LOG(ERROR) << op_tag << "AddSqueezeOp convert failed";
+    return RET_ERROR;
+  }
+  if(in_tensors.size() > 1) {
+    MS_LOG(WARNING) << op_tag << "AddSqueezeOp in_tensors.size needs check, size: " << in_tensors.size();
+  }
+
+  //axis
+  auto axis = squeeze_op->axis();
+  auto axis_val = std::vector<int64_t>(axis->begin(), axis->end());
+
+  std::cout << op_tag << "liuxu axis->size(): " << axis_val.size() << std::endl;
+
+  nvinfer1::Dims squeeze_dims;
+  squeeze_dims.nbDims = in_tensors[0]->shape().size() - axis_val.size();
+  std::cout << op_tag << "liuxu AddSqueezeOp, squeeze_dims.nbDims: " << squeeze_dims.nbDims << std::endl;
+
+  for(unsigned i = 0; i < in_tensors[0]->shape().size(); i++) {
+    for(int j = 0; j < squeeze_dims.nbDims;) {
+      std::vector<int64_t>::iterator it = find(axis_val.begin(), axis_val.end(), i);
+      if (it != axis_val.end()) {
+        if (in_tensors[0]->shape()[i] != 1) {
+          MS_LOG(WARNING) << op_tag << "AddSqueezeOp shape of axis needs check, axis: " << i << ", shape: " << in_tensors[0]->shape()[i];
+        }
+        continue;
+      } else {
+        squeeze_dims.d[j] = in_tensors[0]->shape()[i];
+      }
+      j++;
+    }
+  }
+
+  for(auto d : squeeze_dims.d) {
+    std::cout << op_tag << "squeeze_dims: "<< d << ", ";
+  }
+
+  std::cout << std::endl;
+  current_layer_->setReshapeDimensions(squeeze_dims);
+  return current_layer_->getOutput(0) == nullptr ? RET_ERROR: RET_OK;
+}
+
 int ShuffleTensorRTOp::AddUnsqueezeOp(nvinfer1::IShuffleLayer *current_layer_) {
   // TODO, upsqueeze only one input
   // Unsqueeze

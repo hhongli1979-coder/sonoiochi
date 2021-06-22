@@ -16,6 +16,7 @@
 
 #include "src/delegate/tensorrt/op/tensorrt_convolution.h"
 #include "src/delegate/tensorrt/tensorrt_utils.h"
+#include "nnacl/pack.h"
 
 namespace mindspore::lite {
 
@@ -61,26 +62,47 @@ int ConvolutionTensorRTOp::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefini
     kernelSize->d[i] = kernel_size->Get(i);
   }
 
-  // TODO transpose weight
+  // transpose weight
   tensor::MSTensor *weight_tensor = in_tensors[1];
-  nvinfer1::Weights kernelWeights{DataTypeConverter(weight_tensor->data_type()), weight_tensor->data(),
-                                  weight_tensor->ElementsNum()};
+  nvinfer1::Weights *kernelWeights = new (std::nothrow)nvinfer1::Weights();
+    if (kernelWeights == nullptr) {
+    MS_LOG(ERROR) <<  op_tag << "Weights create failed for kernel";
+    return RET_ERROR;
+  }
+  kernelWeights->count = weight_tensor->ElementsNum();
+  kernelWeights->type = nvinfer1::DataType::kFLOAT;//TensorRTUtils::DataTypeConverter(weight_tensor->data_type());
+  // TODO type size? tmp use float
+  std::cout << op_tag << "liuxu kernelWeights->type: " << (int)kernelWeights->type << std::endl;
+  // IHWO -> GOIHW
+  std::vector<int> weight_shape = weight_tensor->shape();
+  float *src_val = reinterpret_cast<float *>(weight_tensor->data());
+  // TODO free
+  auto nchw_data = reinterpret_cast<float *>(malloc(weight_tensor->ElementsNum() * sizeof(float)));
+  if (nchw_data == nullptr) {
+    MS_LOG(ERROR) << "malloc buffer failed.";
+  }
+  PackNHWCToNCHWFp32(src_val, nchw_data, weight_shape[0], weight_shape[1] * weight_shape[2], weight_shape[3], 0, 0);
+  kernelWeights->values = nchw_data;
 
-  nvinfer1::Weights *biasWeights = nullptr;
-  if (in_tensors.size() >= 3) {
-    biasWeights = new (std::nothrow) nvinfer1::Weights();
-    if (biasWeights == nullptr) {
-      MS_LOG(ERROR) << op_tag << "Weights create failed";
-      return RET_ERROR;
-    }
+  // transpose bias
+  nvinfer1::Weights *biasWeights = new (std::nothrow)nvinfer1::Weights();
+  if (biasWeights == nullptr) {
+    MS_LOG(ERROR) <<  op_tag << "Weights create failed";
+    return RET_ERROR;
+  }
+  if (in_tensors.size() >= 3 ) {
     tensor::MSTensor *bias_tensor = in_tensors[2];
-    biasWeights->type = DataTypeConverter(bias_tensor->data_type());
+    biasWeights->type = lite::DataTypeConverter(bias_tensor->data_type());
     biasWeights->values = bias_tensor->data();
     biasWeights->count = bias_tensor->ElementsNum();
+  } else {
+    biasWeights->type = nvinfer1::DataType::kFLOAT;
+    biasWeights->count = 0;
+    biasWeights->values = nullptr;
   }
 
   nvinfer1::IConvolutionLayer *conv_layer_ = network->addConvolutionNd(*transpose_layer_in->getOutput(0), nbOutputMaps,
-                                                                       *kernelSize, kernelWeights, *biasWeights);
+                                                                       *kernelSize, *kernelWeights, *biasWeights);
 
   if (conv_layer_ == nullptr) {
     MS_LOG(ERROR) << op_tag << "ConvolutionLayer failed";

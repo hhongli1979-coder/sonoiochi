@@ -48,7 +48,7 @@ class ShuffleTensorRTOp : public TensorRTOp {
   int AddSqueezeOp(nvinfer1::IShuffleLayer *current_layer_);
   int AddUnsqueezeOp(nvinfer1::IShuffleLayer *current_layer_);
   int AddTransposeOp(nvinfer1::IShuffleLayer *current_layer_);
-  const char *op_tag = "ActivationTensorRTOp: ";
+  const char* op_tag = "ShuffleTensorRTOp: ";
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_OP_SHUFFLE_
