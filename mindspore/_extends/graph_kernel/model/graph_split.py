@@ -358,10 +358,6 @@ class GraphSplitByPattern:
         """fuse Areas by pattern repeatedly"""
         raise Exception("pattern_fuse() is not implemented in {}".format(self.__class__.__name__))
 
-    def recompute_fuse(self):
-        """copy cheap computing regions out to new areas so as to enable more pattern fuse"""
-        raise Exception("recompute_fuse() is not implemented in {}".format(self.__class__.__name__))
-
     def split(self):
         """Split graph by pattern"""
         self.pattern_fuse()
@@ -401,7 +397,7 @@ class GraphSplitByPattern:
         if new_areas:
             self.areas += new_areas
 
-    def set_recompute(self, dom_area, ops , user_area):
+    def set_recompute(self, dom_area, ops, user_area):
         """set the recompute area and connect with other areas"""
         self.recom_area.recompute_ops.extend(ops)
         #recom_area: set dom_op and correct ops length
@@ -537,7 +533,7 @@ class GraphSplitByPattern:
                     user_areas = self.select_user_area(cheap_region[-1].output)
                     if not user_areas:
                         continue
-                    for i, user_area in enumerate(user_areas):
+                    for user_area in user_areas:
                         self.set_recompute(dom, cheap_region, user_area)
                         self.pattern_fuse(self.fuse_recom)
                         self.clear_recompute()
