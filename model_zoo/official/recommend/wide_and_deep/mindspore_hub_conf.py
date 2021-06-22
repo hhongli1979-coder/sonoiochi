@@ -13,8 +13,9 @@
 # limitations under the License.
 # ============================================================================
 """hub config."""
-from src.config import WideDeepConfig
+from src.model_utils.config import config as cfg
 from src.wide_and_deep import PredictWithSigmoid, WideDeepModel
+
 
 def get_WideDeep_net(config):
     """
@@ -26,7 +27,6 @@ def get_WideDeep_net(config):
 
 def create_network(name, *args, **kwargs):
     if name == 'wide_and_deep':
-        wide_deep_config = WideDeepConfig()
-        eval_net = get_WideDeep_net(wide_deep_config)
+        eval_net = get_WideDeep_net(cfg)
         return eval_net
     raise NotImplementedError(f"{name} is not implemented in the repo")
