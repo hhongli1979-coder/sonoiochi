@@ -234,7 +234,7 @@ class TransformerInferModel(nn.Cell):
             batch_size=config.batch_size * config.beam_width,
             seq_length=1,
             width=self.hidden_size,
-            compute_type=config.compute_type)
+            compute_type=mstype.float32)
 
         self.encoder = TransformerEncoder(
             attn_embed_dim=self.attn_embed_dim,
@@ -245,7 +245,7 @@ class TransformerInferModel(nn.Cell):
             initializer_range=config.initializer_range,
             hidden_dropout_prob=config.hidden_dropout_prob,
             hidden_act=config.hidden_act,
-            compute_type=config.compute_type)
+            compute_type=mstype.float32)
 
         decoder_cell = TransformerDecoderStep(
             config=config,
@@ -255,7 +255,7 @@ class TransformerInferModel(nn.Cell):
             num_attn_heads=config.num_attention_heads,
             intermediate_size=config.intermediate_size,
             hidden_dropout_prob=config.hidden_dropout_prob,
-            compute_type=config.compute_type,
+            compute_type=mstype.float16,
             initializer_range=config.initializer_range,
             hidden_act="relu",
             embedding_lookup=self.embedding_lookup,
@@ -275,8 +275,8 @@ class TransformerInferModel(nn.Cell):
             max_decode_length=config.max_decode_length)
 
         self.cast = P.Cast()
-        self.dtype = config.dtype
-        self.cast_compute_type = SaturateCast(dst_type=config.compute_type)
+        self.dtype = mstype.float32
+        self.cast_compute_type = SaturateCast(dst_type=mstype.float32)
         self.expand = P.ExpandDims()
         self.multiply = P.Mul()
 
