@@ -1,0 +1,76 @@
+/**
+ * Copyright 2021 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_SUB_GTAPH_
+#define MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_SUB_GTAPH_
+#include <utility>
+#include "include/kernel.h"
+#include "src/delegate/tensorrt/tensorrt_builder.h"
+#include "src/delegate/tensorrt/tensorrt_utils.h"
+
+namespace mindspore::lite {
+
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
+using OpIter = std::vector<TensorRTOp *>::iterator;
+
+class TensorRTSubGraph : public kernel::Kernel {
+ public:
+  TensorRTSubGraph(std::vector<TensorRTOp *> ops, const std::vector<tensor::MSTensor *> &inputs,
+                   const std::vector<tensor::MSTensor *> &outputs)
+      : kernel::Kernel(inputs, outputs, nullptr, nullptr), all_ops_(std::move(ops)) {}
+
+  ~TensorRTSubGraph() override;
+
+  int Prepare() override;
+
+  int Execute() override;
+
+  int ReSize() override {
+    MS_LOG(ERROR) << "TensorRT does not support the resize function temporarily.";
+    return lite::RET_ERROR;
+  }
+
+  int BuildTensorRTGraph();
+
+  TensorRTBuilder *GetTensorRTBuilder() { return this->builder_; }
+
+  void SetHasPreprocess(bool has_preprocess) { this->has_preprocess = has_preprocess; }
+
+  int Init();
+
+ private:
+  int BuildEngine();
+
+  int ProcessInput(TensorRTBuilder::InnerBuilder *inner_builder);
+
+  TensorRTBuilder *builder_ = nullptr;
+
+  // TensorRTContext *context = nullptr;
+
+  // BufferManager *buffer_manager  = nullptr;
+
+  std::vector<TensorRTOp *> all_ops_{};
+  // entry nodes in nodes
+  std::vector<TensorRTOp *> in_ops_{};
+  // exit nodes in nodes
+  std::vector<TensorRTOp *> out_ops_{};
+
+  int batch_size = 1;
+
+  bool has_preprocess = false;
+};
+}  // namespace mindspore::lite
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_SUB_GTAPH_

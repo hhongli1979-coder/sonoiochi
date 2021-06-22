@@ -38,6 +38,7 @@
 #if GPU_OPENCL
 #include "src/runtime/kernel/opencl/opencl_subgraph.h"
 #endif
+#include "src/delegate/tensorrt/tensorrt_delegate.h"
 
 namespace mindspore {
 namespace lite {
@@ -517,16 +518,8 @@ int LiteSession::CompileGraph(Model *model) {
     return ret;
   }
 
-#ifdef ENABLE_MINDRT
-  if (use_mindrt_run) {
-    IsolateOutputTensor();
-    executor_ = new (std::nothrow) MindrtExecutor(&graph_output_map_);
-  } else {
-#endif
-    executor_ = new (std::nothrow) Executor();
-#ifdef ENABLE_MINDRT
-  }
-#endif
+  executor_ = new (std::nothrow) Executor();
+
   if (executor_ == nullptr) {
     MS_LOG(ERROR) << "New Executor failed";
     is_running_.store(false);
@@ -651,6 +644,7 @@ int LiteSession::Init(const Context *context) {
     }
   }
 #endif
+  delegate_ = std::shared_ptr<TensorRTDelegate>(new (std::nothrow) TensorRTDelegate());
   if (delegate_ != nullptr) {
     auto delegate_ret = delegate_->Init();
     if (delegate_ret == RET_NOT_SUPPORT) {

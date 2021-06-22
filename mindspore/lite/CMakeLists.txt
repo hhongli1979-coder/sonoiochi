@@ -272,6 +272,13 @@ if(ENABLE_MODEL_OBF)
     set(OBF_LIBS libmsdeobfuscator-lite.so)
 endif()
 
+set(TENSORRT_PATH $ENV{TENSORRT_PATH})
+set(TENSORRT_CUDA_PATH $ENV{TENSORRT_CUDA_PATH})
+set(TENSORRT_LIB_PATH $ENV{TENSORRT_PATH}/lib)
+set(TENSORRT_CUDA_LIB_PATH $ENV{TENSORRT_CUDA_PATH}/lib64)
+MESSAGE("----------liuxu in lite cmakelist, TENSORRT_PATH = ${TENSORRT_PATH}")
+MESSAGE("----------liuxu in lite cmakelist, TENSORRT_CUDA_PATH = ${TENSORRT_CUDA_PATH}")
+
 if(MSLITE_ENABLE_CONVERTER)
     include_directories(${PYTHON_INCLUDE_DIRS})
     include(${TOP_DIR}/cmake/external_libs/eigen.cmake)

@@ -60,7 +60,6 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/common/tensor_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/dynamic_library_loader.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/delegate.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/common/quant_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/inner_allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/infer_manager.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/tensor.cc
@@ -198,6 +197,14 @@ if(ENABLE_MINDRT)
     target_link_libraries(mindspore-lite mindrt_mid)
     target_link_libraries(mindspore-lite_static mindrt_mid)
 endif()
+
+include_directories(${TENSORRT_PATH})
+include_directories(${TENSORRT_PATH}/include)
+include_directories(${TENSORRT_CUDA_PATH})
+include_directories(${TENSORRT_CUDA_PATH}/include)
+add_subdirectory(delegate/tensorrt)
+target_link_libraries(mindspore-lite tensorrt_kernel_mid)
+target_link_libraries(mindspore-lite_static tensorrt_kernel_mid)
 
 if(MSLITE_GPU_BACKEND STREQUAL opencl)
     add_subdirectory(runtime/kernel/opencl)
