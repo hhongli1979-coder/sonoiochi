@@ -117,6 +117,7 @@ if(MSLITE_GPU_BACKEND STREQUAL cuda)
             )
 endif()
 set(TRAIN_SRC
+        ${CMAKE_CURRENT_SOURCE_DIR}/common/quant_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_populate_parameter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/transfer_session.cc

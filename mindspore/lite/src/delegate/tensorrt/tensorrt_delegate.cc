@@ -25,7 +25,14 @@
 
 namespace mindspore::lite {
 int TensorRTDelegate::Init() {
-  // TODO do what?
+  op_func_lists_.clear();
+  op_func_lists_ = {
+    {schema::PrimitiveType_Activation, GetTensorRTOp<ActivationTensorRTOp>},
+    {schema::PrimitiveType_Shape, GetTensorRTOp<ShapeTensorRTOp>},
+    {schema::PrimitiveType_Concat, GetTensorRTOp<ConcateTensorRTOp>},
+    {schema::PrimitiveType_Conv2DFusion, GetTensorRTOp<ConvolutionTensorRTOp>},
+    {schema::PrimitiveType_Unsqueeze, GetTensorRTOp<ShuffleTensorRTOp>},
+  };
   return RET_OK;
 }
 
@@ -87,45 +94,17 @@ bool TensorRTDelegate::IsValidInputOp(kernel::Kernel *kernel) {
 }
 
 TensorRTOp *TensorRTDelegate::FindTensorRTOp(kernel::Kernel *kernel, const schema::Primitive *primitive) {
-  // TODO just new a TensorRTOP, set actual value after addxxxlayer
   auto in_tensors = kernel->inputs();
   auto out_tensors = kernel->outputs();
   auto name = kernel->name();
-  TensorRTOp *tensorRT_op = nullptr;
   auto node_type = primitive->value_type();
-  std::cout << "Get FindTensorRTOp node_type:" << node_type << ", name: " << name << std::endl;
-  switch (node_type) {
-    // TODO more shcema
-    case schema::PrimitiveType_Activation:
-      tensorRT_op = GetTensorRTOp<ActivationTensorRTOp>(primitive, in_tensors, out_tensors, name);
-      break;
-    case schema::PrimitiveType_Shape:
-      tensorRT_op = GetTensorRTOp<ShapeTensorRTOp>(primitive, in_tensors, out_tensors, name);
-      break;
-    case schema::PrimitiveType_Gather:
-      tensorRT_op = GetTensorRTOp<GatherTensorRTOp>(primitive, in_tensors, out_tensors, name);
-      break;
-    case schema::PrimitiveType_Concat:
-      tensorRT_op = GetTensorRTOp<ConcateTensorRTOp>(primitive, in_tensors, out_tensors, name);
-      break;
-    case schema::PrimitiveType_Conv2DFusion:
-      tensorRT_op = GetTensorRTOp<ConvolutionTensorRTOp>(primitive, in_tensors, out_tensors, name);
-      break;
-    case schema::PrimitiveType_Unsqueeze:
-      // case schema::PrimitiveType_Squeeze:
-      // case schema::PrimitiveType_Transpose:
-      tensorRT_op = GetTensorRTOp<ShuffleTensorRTOp>(primitive, in_tensors, out_tensors, name);
-      break;
-    // case schema::PrimitiveType_ConstantOfShape:
-    //   tensorRT_op = GetTensorRTOp<ConstantTensorRTOp>(primitive, in_tensors, out_tensors, name);
-    //   break;
-    default:
-      MS_LOG(WARNING) << "Unsupported op type for TensorRT. kernel->name:" << kernel->name()
-                      << schema::EnumNamePrimitiveType(primitive->value_type());
-      return nullptr;
+  if (op_func_lists_.find(node_type) != op_func_lists_.end()) {
+    return op_func_lists_[node_type](primitive, in_tensors, out_tensors, name);
+  } else {
+    MS_LOG(WARNING) << "Unsupported op type for TensorRT. kernel->name:" << kernel->name()
+                    << schema::EnumNamePrimitiveType(primitive->value_type());
+    return nullptr;
   }
-  std::cout << "Get TensorRT Kernel " << kernel->name() << ":\t " << kernel << std::endl;
-  return tensorRT_op;
 }
 
 TensorRTSubGraph *TensorRTDelegate::CreateTensorRTGraph(const std::vector<TensorRTOp *> &ops, DelegateModel *model,

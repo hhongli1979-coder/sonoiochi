@@ -25,6 +25,9 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::lite {
+typedef TensorRTOp *(*TensorRTGetOp)(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
+                           const std::vector<tensor::MSTensor *> &out_tensors, std::string name);
+
 class TensorRTDelegate : public Delegate {
  public:
   TensorRTDelegate(){};
@@ -42,6 +45,9 @@ class TensorRTDelegate : public Delegate {
                                         KernelIter end);
 
   bool IsValidInputOp(kernel::Kernel *kernel);
+
+  std::map<schema::PrimitiveType, TensorRTGetOp> op_func_lists_;
+
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_DELEGATE_
