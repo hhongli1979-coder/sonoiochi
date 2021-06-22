@@ -26,6 +26,11 @@ from mindspore.context import ParallelMode
 from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
 from mindspore.communication.management import get_group_size
 from src.utils import ClipByGlobalNorm
+from mindspore import context
+from mindspore.context import ParallelMode
+from mindspore.communication.management import get_group_size, create_group
+from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
+from mindspore.common.parameter import Parameter
 
 GRADIENT_CLIP_TYPE = 1
 GRADIENT_CLIP_VALUE = 1.0

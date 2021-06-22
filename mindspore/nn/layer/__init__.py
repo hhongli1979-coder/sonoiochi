@@ -33,6 +33,7 @@ from .math import *
 from .combined import *
 from .timedistributed import *
 from .thor_layer import DenseThor, Conv2dThor, EmbeddingThor
+from .transformer import *
 
 __all__ = []
 __all__.extend(activation.__all__)
@@ -49,3 +50,4 @@ __all__.extend(math.__all__)
 __all__.extend(combined.__all__)
 __all__.extend(timedistributed.__all__)
 __all__.extend(thor_layer.__all__)
+__all__.extend(transformer.__all__)
