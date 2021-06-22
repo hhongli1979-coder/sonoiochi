@@ -1,7 +1,7 @@
 BASE:=$(shell git rev-parse --show-toplevel)
 APP:=readfb 
 
-SRC:=readfb.cc graph.cc 
+SRC:=readfb.cc graph.cc topological.cc
 OBJ:=$(SRC:.cc=.o)
 
 CFLAGS = -g

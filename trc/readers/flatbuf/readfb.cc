@@ -2,12 +2,14 @@
 #include <fstream>
 #include <string>
 #include <queue>
+#include <algorithm>
 #include <getopt.h>
 #include <map>
 
 #include "schema/model_generated.h"
 #include "schema/ops_generated.h"
 #include "core/ir/dtype/type_id.h"
+#include "graph.h"
 
 using namespace mindspore::schema;
 
@@ -233,10 +235,11 @@ void printSubGraph(const SubGraph *sg) {
   }
   std::cout << "\n";
   std::cout << "nodeIndices: #" << sg->nodeIndices()->size() << "\n";
-  // for (int i = 0; i < sg->nodeIndices()->size(); i++) {
-  //   std::cout << sg->nodeIndices()->Get(i) << " ";
-  // }
-  // std::cout << "\n";
+  int min = std::min(static_cast<int>(sg->nodeIndices()->size()), 10);
+  for (int i = 0; i < min; i++) {
+    std::cout << sg->nodeIndices()->Get(i) << " ";
+  }
+  std::cout << "\n";
   std::cout << "tensorIndices: #" << sg->tensorIndices()->size() << "\n";
   // for (int i = 0; i < sg->tensorIndices()->size(); i++) {
   //   std::cout << sg->tensorIndices()->Get(i) << " ";
@@ -313,6 +316,14 @@ int main(int argc, char **argv) {
     printSubGraph(subgraph);
   }
 
+  auto g = Graph(metaGraph);
+  std::vector<const CNode *> nodes;
+  for (int i = 0; i < metaGraph->nodes()->size(); i++) {
+    nodes.push_back(metaGraph->nodes()->Get(i));
+  }
+  std::cout << "topolocial order" << "\n";
+  g.TopologicalSortNodes1(&nodes);
+  g.MemoryDump(nodes);
   std::fstream outs("graph.dot", std::ios::out);
   createDot(metaGraph, outs);
 }
