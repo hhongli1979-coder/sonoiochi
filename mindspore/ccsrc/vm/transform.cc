@@ -244,6 +244,13 @@ bool CompileGraph::Compile(const FuncGraphPtr &graph) {
         MS_LOG(EXCEPTION) << "must be anfnode here NodeInfo: " << trace::GetDebugInfo(graph->debug_info());
       }
       CNodePtr node = cut_node->cast<CNodePtr>();
+      MS_LOG(ERROR) << "lzy_log return value: " << cut_node->cast<CNodePtr>()->input(1)->DebugString();
+      if (node->input(1)->isa<ValueNode>()) {
+        MS_LOG(ERROR) << "lzy_log return value";
+      } else if (node->input(1)->isa<Parameter>()) {
+        MS_LOG(ERROR) << "lzy_log return parameter";
+      }
+
       ret = InterpretNode(graph, node);
       MS_LOG(DEBUG) << "End a cut node";
       if (ret == RET_BREAK) {
@@ -543,6 +550,7 @@ BackendPtr CreateBackend() {
     BackendPtr backend = nullptr;
     // Create MindRTBackend or MsBackend according to whether mindrt is used.
     if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
+      MS_LOG(ERROR) << "lzy_log begin create MindRt backend";
       backend = std::make_shared<MindRTBackend>(name, target, device_id);
     } else {
       backend = std::make_shared<MsBackend>(name, target, device_id);
@@ -577,7 +585,13 @@ void SetMindRTEnable() {
 #endif
 
   MS_LOG(INFO) << "Enable mindRT.";
-  context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, true);
+  auto env = std::getenv("MINDRT");
+  auto mindrt_num = std::stoi(env);
+  if (mindrt_num > 0) {
+    context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, true);
+  } else {
+    context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
+  }
 }
 
 }  // namespace compile

@@ -985,6 +985,7 @@ DeviceAddressPtr AnfRuntimeAlgorithm::GetMutableOutputAddr(const AnfNodePtr &nod
                                                            bool visit_nop_node) {
   MS_EXCEPTION_IF_NULL(node);
   if (opt::IsNopNode(node) && visit_nop_node) {
+    MS_LOG(ERROR) << "lzy_log nope node " << node->fullname_with_scope();
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     if (cnode->inputs().size() == kNopNodeInputSize) {
@@ -997,6 +998,7 @@ DeviceAddressPtr AnfRuntimeAlgorithm::GetMutableOutputAddr(const AnfNodePtr &nod
   // Critical path performance optimization: `KernelInfo` is unique subclass of `KernelInfoDevice`
   auto kernel_info = static_cast<device::KernelInfo *>(node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
+  MS_LOG(ERROR) << "lzy_log node " << node->fullname_with_scope() << ", node.get() : " << node.get();
   auto addr = kernel_info->GetMutableOutputAddr(output_idx);
   if (addr == nullptr) {
     MS_LOG(EXCEPTION) << "Output_idx" << output_idx << " of node " << node->DebugString() << " output addr is not exist"
