@@ -91,7 +91,7 @@ nvinfer1::ITensor *FindTensorRTInputs(TensorRTOp *cur_op, tensor::MSTensor *in_t
     for (size_t i = 0; i < input_op->outputs().size(); i++) {
       auto out_tensor = input_op->outputs().at(i);
       if (in_tensor == out_tensor) {
-        return cur_op->GetInnerOutTensor().at(i);
+        return input_op->GetInnerOutTensor().at(i);
       }
     }
   }
