@@ -117,7 +117,7 @@ int ConvolutionTensorRTOp::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefini
   nvinfer1::ILayer *activation_layer_ = nullptr;
   if (ms_op->activation_type() != schema::ActivationType::ActivationType_NO_ACTIVATION) {
     nvinfer1::ActivationType action = ActivationTypeConverter(ms_op->activation_type());
-    nvinfer1::IActivationLayer *activation_layer_ = network->addActivation(*conv_layer_->getOutput(0), action);
+    activation_layer_ = network->addActivation(*conv_layer_->getOutput(0), action);
     if (activation_layer_ == nullptr) {
       MS_LOG(ERROR) << op_tag << "addActivation for conv failed";
       return RET_ERROR;
