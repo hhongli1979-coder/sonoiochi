@@ -17,6 +17,7 @@ Data operations, will be used in train.py
 """
 
 import os
+import sys
 import math
 import argparse
 import cv2
@@ -26,6 +27,7 @@ import pycocotools.coco as coco
 import mindspore.dataset as ds
 from mindspore import log as logger
 from mindspore.mindrecord import FileWriter
+sys.path.append(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 from src.image import get_affine_transform, affine_transform
 from src.image import gaussian_radius, draw_umich_gaussian, draw_msra_gaussian, draw_dense_reg
 from src.visual import visual_image
@@ -428,14 +430,8 @@ class COCOHP(ds.Dataset):
 
 if __name__ == '__main__':
     # Convert coco2017 dataset to mindrecord to improve performance on host
-    from src.config import dataset_config
+    from src.model_utils.config import config, dataset_config
 
-    parser = argparse.ArgumentParser(description='CenterNet MindRecord dataset')
-    parser.add_argument("--coco_data_dir", type=str, default="", help="Coco dataset directory.")
-    parser.add_argument("--mindrecord_dir", type=str, default="", help="MindRecord dataset dir.")
-    parser.add_argument("--mindrecord_prefix", type=str, default="coco_hp.train.mind",
-                        help="Prefix of MindRecord dataset filename.")
-    args_opt = parser.parse_args()
     dsc = COCOHP(dataset_config, run_mode="train")
-    dsc.init(args_opt.coco_data_dir)
-    dsc.transfer_coco_to_mindrecord(args_opt.mindrecord_dir, args_opt.mindrecord_prefix, shard_num=8)
+    dsc.init(config.coco_data_dir)
+    dsc.transfer_coco_to_mindrecord(config.mindrecord_dir, config.mindrecord_prefix, shard_num=8)
