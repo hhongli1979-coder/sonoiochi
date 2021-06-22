@@ -22,6 +22,7 @@
 #include "src/delegate/tensorrt/op/tensorrt_shuffle.h"
 #include "src/delegate/tensorrt/op/tensorrt_concate.h"
 #include "src/delegate/tensorrt/op/tensorrt_convolution.h"
+#include "src/delegate/tensorrt/op/tensorrt_elementwise.h"
 
 namespace mindspore::lite {
 int TensorRTDelegate::Init() {
@@ -29,9 +30,15 @@ int TensorRTDelegate::Init() {
   op_func_lists_ = {
     {schema::PrimitiveType_Activation, GetTensorRTOp<ActivationTensorRTOp>},
     {schema::PrimitiveType_Shape, GetTensorRTOp<ShapeTensorRTOp>},
+    {schema::PrimitiveType_Gather, GetTensorRTOp<GatherTensorRTOp>},
+    {schema::PrimitiveType_Unsqueeze, GetTensorRTOp<ShuffleTensorRTOp>},
+    {schema::PrimitiveType_Squeeze, GetTensorRTOp<ShuffleTensorRTOp>},
     {schema::PrimitiveType_Concat, GetTensorRTOp<ConcateTensorRTOp>},
     {schema::PrimitiveType_Conv2DFusion, GetTensorRTOp<ConvolutionTensorRTOp>},
-    {schema::PrimitiveType_Unsqueeze, GetTensorRTOp<ShuffleTensorRTOp>},
+    {schema::PrimitiveType_SubFusion, GetTensorRTOp<ElementWiseTensorRTOp>},
+    {schema::PrimitiveType_DivFusion, GetTensorRTOp<ElementWiseTensorRTOp>},
+    {schema::PrimitiveType_PowFusion, GetTensorRTOp<ElementWiseTensorRTOp>},
+    {schema::PrimitiveType_AddFusion, GetTensorRTOp<ElementWiseTensorRTOp>},
   };
   return RET_OK;
 }
