@@ -46,8 +46,8 @@ train_steps = 200
 batch_size = 12
 frequency = 100
 momentum = 0.9
-weight_decay = 5e-4
-loss_scale = 1.0
+weight_decay = 0.0
+loss_scale = 1024.0
 
 bert_net_cfg = BertConfig(
     seq_length=512,
