@@ -578,7 +578,6 @@ EvalResultPtr AnalysisEngine::ExecuteEvaluators(const std::vector<EvaluatorPtr> 
 #endif
 }
 
-<<<<<<< HEAD
 void AnalysisEngine::SetUndeterminedFlag(const EvaluatorPtr &evaluator, const FuncGraphPtr &possible_parent_fg) {
     static std::mutex fg_lock;
     std::lock_guard<std::mutex> infer_lock(fg_lock);
@@ -804,8 +803,11 @@ void AnalysisEngine::SetUndeterminedFlag(const EvaluatorPtr &evaluator, const Fu
     AsyncAbstractResultPtr asyncResult0 = std::make_shared<AsyncAbstractResult>();
     AsyncAbstractResultPtr asyncResult1 = std::make_shared<AsyncAbstractResult>();
 
-    SetUndeterminedFlag(evaluators[0]);
-    SetUndeterminedFlag(evaluators[1]);
+    MS_EXCEPTION_IF_NULL(out_conf);
+    MS_EXCEPTION_IF_NULL(out_conf->node());
+    auto possible_parent_fg = out_conf->node()->func_graph();
+    SetUndeterminedFlag(evaluators[0], possible_parent_fg);
+    SetUndeterminedFlag(evaluators[1], possible_parent_fg);
     std::string threadId = AnalysisResultCacheMgr::GetThreadid();
 
     MS_LOG(DEBUG) << GetInferThread() << "async : " << evaluators[0]->ToString();

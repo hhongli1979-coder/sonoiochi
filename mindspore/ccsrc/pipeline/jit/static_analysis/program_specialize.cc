@@ -547,7 +547,7 @@ std::pair<AbstractBasePtrList, AbstractBasePtr> FuncGraphSpecializer::BuildFromB
   EvalResultPtr ret = nullptr;
   AbstractBasePtrList broaded_argvals;
   std::vector<AbstractBasePtrList> args_vector;
-  const auto &origin_eval_cache = evalcaches_[eval]->GetCache();
+  auto &origin_eval_cache = evalcaches_[eval]->GetCache();
   for (auto &argvals_map : origin_eval_cache) {
     auto argvals = argvals_map.first;
     args_vector.push_back(argvals);
@@ -566,13 +566,13 @@ std::pair<AbstractBasePtrList, AbstractBasePtr> FuncGraphSpecializer::BuildFromB
     }
     MS_LOG(DEBUG) << "Joined argvals: " << joined_argvals.size() << ", " << ::mindspore::ToString(joined_argvals);
     EvaluatorCacheMgrPtr real = std::make_shared<EvaluatorCacheMgr>();
-    auto choices_cache = origin_eval_cache.find(joined_argvals);
-    if (choices_cache != origin_eval_cache.end()) {
-      MS_LOG(DEBUG) << "Find unique Choices in original eval cache, so use it: " << choices_cache->second->ToString();
+    auto joined_eval_result = origin_eval_cache.get(joined_argvals);
+    if (joined_eval_result != nullptr) {
+      MS_LOG(DEBUG) << "Find unique Choices in original eval cache, so use it: " << joined_eval_result->ToString();
 
-      real->SetValue(joined_argvals, choices_cache->second);
+      real->SetValue(joined_argvals, joined_eval_result);
       evalcaches_[eval] = real;
-      return std::make_pair(joined_argvals, choices_cache->second->abstract());
+      return std::make_pair(joined_argvals, joined_eval_result->abstract());
     } else {
       ConfigPtrList args_conf_list;
       (void)std::transform(broaded_argvals.begin(), broaded_argvals.end(), std::back_inserter(args_conf_list),
