@@ -202,6 +202,9 @@ size_t SwitchActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
 }
 
 void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t branch) {
+  MS_LOG(WARNING) << "hello boy *********************************** switch actor:" << GetAID()
+                  << " add input node:" << AnfAlgo::GetNodeDebugString(node_with_index.first)
+                  << " index:" << node_with_index.second << " branch:" << branch;
   const auto &node = node_with_index.first;
 
   if (AnfAlgo::CheckPrimitiveType(node_, prim::kPrimReturn) && IsPersistentDeviceTensor(node)) {
@@ -244,6 +247,9 @@ void SwitchActor::AddInput(const AnfNodePtr &node, const size_t branch) {
   }
 
   const auto &real_input = AnfAlgo::VisitKernelWithReturnType(node, 0);
+  MS_LOG(WARNING) << " hello boy ***********************************  switch actor:" << GetAID()
+                  << " add input:" << AnfAlgo::GetNodeDebugString(real_input.first) << " index:" << real_input.second;
+
   if (AnfAlgo::CheckPrimitiveType(real_input.first, prim::kPrimMakeTuple)) {
     const auto &inputs = real_input.first->cast<CNodePtr>()->inputs();
     for (size_t i = kMakeTupleInputStartPos; i < inputs.size();++i) {
@@ -252,6 +258,11 @@ void SwitchActor::AddInput(const AnfNodePtr &node, const size_t branch) {
   } else if (IsCallNode(real_input.first)) {
     std::vector<AnfNodePtr> call_nodes;
     const auto call_output_num = FetchOutputSizebyCallNode(real_input.first, &call_nodes);
+    MS_LOG(WARNING) << "hello boy ***************************** call output num:" << call_output_num;
+
+    if (call_output_num <= 0) {
+      MS_LOG(EXCEPTION) << "Invalid ouput num for call input:" << AnfAlgo::GetNodeDebugString(real_input.first);
+    }
     for (size_t i = 0; i < call_output_num; ++i) {
       AddInput({real_input.first, i}, branch);
     }
