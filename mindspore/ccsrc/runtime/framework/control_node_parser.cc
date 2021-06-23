@@ -1011,7 +1011,7 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(
   } else if (AnfAlgo::CheckPrimitiveType(front_output, prim::kPrimMakeTuple)) {
     const auto &cnode = front_output->cast<CNodePtr>();
     const auto &inputs = cnode->inputs();
-    for (const size_t i = kMakeTupleInputStartPos; i < inputs.size(); ++i) {
+    for (size_t i = kMakeTupleInputStartPos; i < inputs.size(); ++i) {
       const auto outputs = FetchBackendOutputByFrontOutput(inputs[i], call_nodes, switch_nodes);
       backend_outputs.insert(backend_outputs.end(), outputs.begin(), outputs.end());    
     }
