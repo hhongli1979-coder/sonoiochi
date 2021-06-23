@@ -29,11 +29,9 @@ class TensorRTAllocator {
   int SyncQueue();
   static TensorRTAllocator *GetInstance();
 
-  Allocator *GetAllocator() { return default_allocator_; }
 
  private:
   std::map<mindspore::tensor::MSTensor *, void *> cuda_tensor_map_;
-  static CudaRuntime *cuda_runtime_instance_;
 };
 }  // namespace mindspore::lite
 #endif  // LITE_TENSORRT_ALLOCATOR_H

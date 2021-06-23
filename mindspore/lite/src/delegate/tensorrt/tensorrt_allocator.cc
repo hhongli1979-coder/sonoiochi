@@ -22,16 +22,6 @@
 #include "src/delegate/tensorrt/tensorrt_utils.h"
 
 namespace mindspore::lite {
-static std::mutex g_mtx;
-TensorRTAllocator *TensorRTAllocator::GetInstance() {
-  std::unique_lock<std::mutex> lck(g_mtx);
-  static TensorRTAllocator trt_runtime;
-  if (cuda_runtime_instance_ == nullptr) {
-    cuda_runtime_instance_ = &trt_runtime;
-  }
-  return cuda_runtime_instance_;
-}
-
 void *TensorRTAllocator::MallocDeviceMem(mindspore::tensor::MSTensor *host_tensor) {
   if (host_tensor == nullptr) {
     return nullptr;
@@ -65,7 +55,8 @@ void *TensorRTAllocator::GetDevicePtr(mindspore::tensor::MSTensor *host_tensor) 
   return this->cuda_tensor_map_.find(host_tensor)->second;
 }
 
-int TensorRTAllocator::SyncMemInHostAndDevice(mindspore::tensor::MSTensor *host_tensor, bool is_host2device, bool sync) {
+int TensorRTAllocator::SyncMemInHostAndDevice(mindspore::tensor::MSTensor *host_tensor, bool is_host2device,
+                                              bool sync) {
   if (host_tensor == nullptr || host_tensor->data() == nullptr ||
       cuda_tensor_map_.find(host_tensor) == cuda_tensor_map_.end()) {
     MS_LOG(ERROR) << " host or device ptr is null.";
@@ -101,15 +92,6 @@ int TensorRTAllocator::ClearDeviceMem() {
     if (cuda_ret != cudaSuccess && cuda_ret != cudaErrorCudartUnloading) {
       MS_LOG(WARNING) << "free cuda failed for " << cudaGetErrorName(cuda_ret);
     }
-  }
-  return RET_OK;
-}
-
-int TensorRTAllocator::SyncQueue() {
-  auto ret = cudaStreamSynchronize(device_->GetCudaStream());
-  if (ret != cudaSuccess) {
-    MS_LOG(ERROR) << "Sync queue failed.";
-    return RET_ERROR;
   }
   return RET_OK;
 }

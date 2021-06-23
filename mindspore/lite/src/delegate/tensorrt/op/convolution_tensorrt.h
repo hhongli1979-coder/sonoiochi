@@ -26,7 +26,7 @@ namespace mindspore::lite {
 class ConvolutionTensorRT : public TensorRTOp {
  public:
   ConvolutionTensorRT(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-                        const std::vector<tensor::MSTensor *> &out_tensors, std::string name)
+                      const std::vector<tensor::MSTensor *> &out_tensors, std::string name)
       : TensorRTOp(primitive, in_tensors, out_tensors, name) {}
 
   ~ConvolutionTensorRT() override {}
@@ -51,7 +51,7 @@ class ConvolutionTensorRT : public TensorRTOp {
   inline nvinfer1::Dims *DimsConverter(std::vector<int64_t> vetcor) {
     nvinfer1::Dims *dims = new (std::nothrow) nvinfer1::Dims();
     if (dims == nullptr) {
-      MS_LOG(ERROR) << op_tag << "DimsConverter create Dims failed";
+      MS_LOG(ERROR) << "DimsConverter create Dims failed";
       return nullptr;
     }
     if (!vetcor.empty() && vetcor.size() >= 1) {

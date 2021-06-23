@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "src/delegate/tensorrt/op/tensorrt_convolution.h"
+#include "src/delegate/tensorrt/op/convolution_tensorrt.h"
 #include "src/delegate/tensorrt/tensorrt_utils.h"
 #include "NvInfer.h"
 #include "nnacl/pack.h"
@@ -151,7 +151,7 @@ int ConvolutionTensorRT::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefiniti
 }
 
 void ConvolutionTensorRT::SetAttributes(const schema::Conv2DFusion *conv_prim,
-                                          nvinfer1::IConvolutionLayer *conv_layer_) {
+                                        nvinfer1::IConvolutionLayer *conv_layer_) {
   auto stride = conv_prim->stride();
   if (stride != nullptr) {
     auto stride_val = std::vector<int64_t>(stride->begin(), stride->end());
