@@ -145,12 +145,12 @@ Parameters for dataset and network (Training/Evaluation):
 
 ### Pre-training Model Download
 
-- The CPM network pre training model can be downloaded here: [Model Download](https://cpm.baai.ac.cn/download.html).
+- The CPM network pre training model may be downloaded from here: [Model Download](https://cpm.baai.ac.cn/download.html).
   Suppose you have the following documents:
     - CPM-large/latest_checkpointed_iteration.txt
     - CPM-large/80000/mp_rank_00_model_states.pt
     - CPM-large/80000/mp_rank_01_model_states.pt
-  Next, the model integration script[change_mp.py](https://github.com/TsinghuaAI/CPM-Generate/blob/main/change_mp.py) is used to synthesize the above two fragment models into a complete single model.
+  Next, you may use the model integration linked script [change_mp.py](https://github.com/TsinghuaAI/CPM-Generate/blob/main/change_mp.py) to synthesize the above two fragment models into a complete single model.
 
 ```[bash]
    python change_mp.py /path/to/CPM 1
@@ -162,7 +162,7 @@ Parameters for dataset and network (Training/Evaluation):
   Then run the file`gpt_ckpt_2_mindspore.py` in the warehouse to convert the model into the model that can be loaded directly by Mindstore in the warehouse. Pay attention to modify the input and output file address in the file.
   We get the model that mindpool can load, such as:`cpm_mindspore_1p_fp32.ckpt`.
 
-- Word segmentation Download: [Model Download](https://github.com/TsinghuaAI/CPM-Finetune/tree/main/bpe_3w_new).
+- Word segmentation may be download: [Model Download](https://github.com/TsinghuaAI/CPM-Finetune/tree/main/bpe_3w_new).
   Suppose you have the following documents:
     - bpe_3w_new/chinese_vocab.model
     - bpe_3w_new/chinese_vocab.vocab
@@ -179,7 +179,7 @@ Parameters for dataset and network (Training/Evaluation):
     - chid_json/test.json
     - chid_json/test_answer.json
 
-- Data preprocessing: you may use the link [preprocess_chid_zeroshot.py](https://github.com/TsinghuaAI/CPM-Finetune/blob/main/preprocess_chid_zeroshot.py)to process the original data into the corresponding JSON format.
+- Data preprocessing: you may use this linked file [preprocess_chid_zeroshot.py](https://github.com/TsinghuaAI/CPM-Finetune/blob/main/preprocess_chid_zeroshot.py) to process the original data into the corresponding JSON format.
 
 ```[bash]
    python preprocess_chid_zeroshot.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_path ${PATH_TO_TOKENIZER VOCAB} --output_dir ${PATH_TO_OUTPUT_JSON}
@@ -268,7 +268,7 @@ In addition to zero shot reasoning, the pre training model can also be trained b
     - chid_json/test.json
     - chid_json/test_answer.json
 
-- Data preprocessing: you may use this link [preprocess_chid_finetune.py](https://github.com/TsinghuaAI/CPM-Finetune/blob/main/preprocess_chid_finetune.py) scripts process the original data into the corresponding JSON format.
+- Data preprocessing: you may use this linked [preprocess_chid_finetune.py](https://github.com/TsinghuaAI/CPM-Finetune/blob/main/preprocess_chid_finetune.py) script process the original data into the corresponding JSON format.
 
 ```[bash]
    python preprocess_chid_finetune.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_path ${PATH_TO_TOKENIZER VOCAB} --output_dir ${PATH_TO_OUTPUT_JSON}
