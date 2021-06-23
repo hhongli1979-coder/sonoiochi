@@ -2229,8 +2229,14 @@ void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> 
       }
     }
   }
-
-  to_actor->branch_id_to_input_controls_num_[kMainBranchID]++;
+  const auto &outputs = graph_compiler_info.origin_outputs_order_;
+  for (const auto &output : outputs) {
+    if (IsCallNode(output)) {
+      to_actor->branch_id_to_input_controls_num_[kMainBranchID]++;
+      MS_LOG(WARNING)
+        << "hello boy ************************************** add copntrol num for main branch by switch actor";
+    }
+  }
 }
 
 void GraphScheduler::LinkBranchArrowForSwitchActor(const GraphCompilerInfo &graph_compiler_info,
