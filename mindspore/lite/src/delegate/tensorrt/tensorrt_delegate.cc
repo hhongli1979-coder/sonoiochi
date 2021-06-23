@@ -16,29 +16,29 @@
 
 #include "src/delegate/tensorrt/tensorrt_delegate.h"
 #include "src/delegate/delegate_utils.h"
-#include "src/delegate/tensorrt/op/tensorrt_activation.h"
-#include "src/delegate/tensorrt/op/tensorrt_shape.h"
-#include "src/delegate/tensorrt/op/tensorrt_gather.h"
-#include "src/delegate/tensorrt/op/tensorrt_shuffle.h"
-#include "src/delegate/tensorrt/op/tensorrt_concate.h"
-#include "src/delegate/tensorrt/op/tensorrt_convolution.h"
-#include "src/delegate/tensorrt/op/tensorrt_elementwise.h"
+#include "src/delegate/tensorrt/op/activation_tensorrt.h"
+#include "src/delegate/tensorrt/op/shape_tensorrt.h"
+#include "src/delegate/tensorrt/op/gather_tensorrt.h"
+#include "src/delegate/tensorrt/op/shuffle_tensorrt.h"
+#include "src/delegate/tensorrt/op/concate_tensorrt.h"
+#include "src/delegate/tensorrt/op/convolution_tensorrt.h"
+#include "src/delegate/tensorrt/op/elementwise_tensorrt.h"
 
 namespace mindspore::lite {
 int TensorRTDelegate::Init() {
   op_func_lists_.clear();
   op_func_lists_ = {
-    {schema::PrimitiveType_Activation, GetTensorRTOp<ActivationTensorRTOp>},
-    {schema::PrimitiveType_Shape, GetTensorRTOp<ShapeTensorRTOp>},
-    {schema::PrimitiveType_Gather, GetTensorRTOp<GatherTensorRTOp>},
-    {schema::PrimitiveType_Unsqueeze, GetTensorRTOp<ShuffleTensorRTOp>},
-    {schema::PrimitiveType_Squeeze, GetTensorRTOp<ShuffleTensorRTOp>},
-    {schema::PrimitiveType_Concat, GetTensorRTOp<ConcateTensorRTOp>},
-    {schema::PrimitiveType_Conv2DFusion, GetTensorRTOp<ConvolutionTensorRTOp>},
-    {schema::PrimitiveType_SubFusion, GetTensorRTOp<ElementWiseTensorRTOp>},
-    {schema::PrimitiveType_DivFusion, GetTensorRTOp<ElementWiseTensorRTOp>},
-    {schema::PrimitiveType_PowFusion, GetTensorRTOp<ElementWiseTensorRTOp>},
-    {schema::PrimitiveType_AddFusion, GetTensorRTOp<ElementWiseTensorRTOp>},
+    {schema::PrimitiveType_Activation, GetTensorRTOp<ActivationTensorRT>},
+    {schema::PrimitiveType_Shape, GetTensorRTOp<ShapeTensorRT>},
+    {schema::PrimitiveType_Gather, GetTensorRTOp<GatherTensorRT>},
+    {schema::PrimitiveType_Unsqueeze, GetTensorRTOp<ShuffleTensorRT>},
+    {schema::PrimitiveType_Squeeze, GetTensorRTOp<ShuffleTensorRT>},
+    {schema::PrimitiveType_Concat, GetTensorRTOp<ConcateTensorRT>},
+    {schema::PrimitiveType_Conv2DFusion, GetTensorRTOp<ConvolutionTensorRT>},
+    {schema::PrimitiveType_SubFusion, GetTensorRTOp<ElementWiseTensorRT>},
+    {schema::PrimitiveType_DivFusion, GetTensorRTOp<ElementWiseTensorRT>},
+    {schema::PrimitiveType_PowFusion, GetTensorRTOp<ElementWiseTensorRT>},
+    {schema::PrimitiveType_AddFusion, GetTensorRTOp<ElementWiseTensorRT>},
   };
   return RET_OK;
 }

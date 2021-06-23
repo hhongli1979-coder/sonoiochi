@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_OP_SOFTMAX_
-#define MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_OP_SOFTMAX_
+#ifndef MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_SOFTMAX_TENSORRT_H_
+#define MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_SOFTMAX_TENSORRT_H_
 
 #include "src/delegate/tensorrt/op/tensorrt_op.h"
 
@@ -22,32 +22,28 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 namespace mindspore::lite {
 
-class SoftMaxTensorRTOp : public TensorRTOp {
+class SoftMaxTensorRT : public TensorRTOp {
   public:
-  SoftMaxTensorRTOp(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
+  SoftMaxTensorRT(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
     const std::vector<tensor::MSTensor *> &out_tensors, std::string name)
   : TensorRTOp(primitive, in_tensors, out_tensors, name) {}
 
-  ~SoftMaxTensorRTOp() override {
+  ~SoftMaxTensorRT() override {
   }
 
   int Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-    const std::vector<tensor::MSTensor *> &out_tensors) {
-    // TODO
-    return RET_OK;
-  }
+    const std::vector<tensor::MSTensor *> &out_tensors);
 
   int AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network) override;
 
   int IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-    const std::vector<tensor::MSTensor *> &out_tensors) override{
-    // TODO
-    return RET_OK;
-  }
+    const std::vector<tensor::MSTensor *> &out_tensors) override;
+
+  static nvinfer1::ISoftMaxLayer *AddSoftMaxOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network,
+    TensorRTOp* tensorrt_op);
+
   protected:
     nvinfer1::ILayer *layer_ = nullptr;
-  private:
-    const char* op_tag = "SoftMaxTensorRTOp: ";
 };
 }
-#endif // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_OP_SOFTMAX_
+#endif // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_SOFTMAX_TENSORRT_H_
