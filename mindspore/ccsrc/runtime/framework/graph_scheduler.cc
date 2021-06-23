@@ -3032,12 +3032,12 @@ void GraphScheduler::PrintActorSet(ActorSetPtr actor_set) {
                       << " send to:" << names[arrow.Name()];
       });
     });
-    for (const auto &pair: actor->front_to_backend_parameter_) {
-      const auto &inputs = pair.second;
+    for (size_t i = 0; i < actor->backend_parameters_.size(); ++i) {
+      const auto &inputs = actor->backend_parameters_;
       for (const auto &input : inputs) {
         MS_LOG(WARNING) << "hello boy ****************** switch actor input:"
-                      << AnfAlgo::GetNodeDebugString(pair.first)
-                      << " from node:" << AnfAlgo::GetNodeDebugString(input.first) << " index:" << input.second;
+                        << AnfAlgo::GetNodeDebugString(actor->input_nodes_[i])
+                        << " from node:" << AnfAlgo::GetNodeDebugString(input.first) << " index:" << input.second;
       }
     }
   });

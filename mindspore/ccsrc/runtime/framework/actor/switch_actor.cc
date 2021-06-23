@@ -120,6 +120,7 @@ void SwitchActor::InitVectorSize(const size_t num) {
   output_branch_result_arrows_.resize(num);
   output_branch_control_arrows_.resize(num);
   output_branch_branch_arrows_.resize(num);
+  backend_parameters_.resize(num);
 }
 
 void SwitchActor::InitReturn(const ControlNodeParserPtr &parser) {
@@ -128,8 +129,13 @@ void SwitchActor::InitReturn(const ControlNodeParserPtr &parser) {
   const auto &call_num = parser->GetFuncGraphCallNum(func_graph);
   InitVectorSize(call_num);
   MS_LOG(WARNING) << "hello boy ************************************** init switch vector size:" << call_num;
-
-  AddCommonInput(func_graph->output());
+  const auto &func_graph_output = func_graph->output();
+  auto outputs = AnfAlgo::GetAllOutputWithIndex(func_graph_output);
+  for (const auto &output : outputs) {
+    MS_LOG(WARNING) << "hello boy ******************************************* switch actor:" << GetAID()
+                    << " add input:" << AnfAlgo::GetNodeDebugString(output);
+    AddCommonInput(output);
+  }
 }
 
 void SwitchActor::InitSwitch() {
@@ -195,6 +201,18 @@ size_t SwitchActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
 
 void SwitchActor::AddInput(const AnfNodePtr &node, const size_t branch) {
   branch_total_inputs_[branch].push_back(node);
+
+  if (AnfAlgo::CheckPrimitiveType(node_, prim::kPrimReturn) && IsPersistentDeviceTensor(node)) {
+    const auto iter = find(input_nodes_.begin(), input_nodes_.end(), node); 
+    if (iter != input_nodes_.end()) {
+      branch_inputs_pos_[branch].push_back(iter - input_nodes_.begin());
+      return;
+    }
+    device_tensor_store_keys_.push_back({input_nodes_.size(), node.get()});
+    branch_inputs_pos_[branch].push_back(input_nodes_.size());
+    input_nodes_.push_back(node);
+    return;
+  }
 
   if (node->isa<ValueNode>() && (!HasAbstractMonad(node))) {
     device_tensor_store_keys_.push_back({input_nodes_.size(), node.get()});
@@ -366,7 +384,7 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     size_t from_index = result_arrow->from_output_index_;
     MS_LOG(WARNING) << "hello boy ************************************* switch send result num:" << from_index
                   << "  from:" << GetAID() << "  result addr:" << input_device_tensors_[from_index];
-    for (const auto &backend_node : front_to_backend_parameter_[input_nodes_[from_index]]) {
+    for (const auto &backend_node : backend_parameters_[from_index]) {
       MS_LOG(WARNING) << "hello boy ************************************* switch send result front node:"
                     << AnfAlgo::GetNodeDebugString(input_nodes_[from_index])
                     << " backend node:" << AnfAlgo::GetNodeDebugString(backend_node.first);
@@ -429,14 +447,15 @@ void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
 
   for (size_t i = 0; i < input_nodes_.size(); ++i) {
     const auto &input_node = input_nodes_[i];
-    front_to_backend_parameter_[input_node] = parser->FetchBackendInputNodes(input_node);
+    backend_parameters_[i] = parser->FetchBackendInputNodes(input_node);
   }
   MS_LOG(WARNING) << "hello boy ***************************************** print switch front to backend node start";
-  for (const auto &pair : front_to_backend_parameter_) {
-    const auto &inputs = pair.second;
+  for (size_t i = 0; i < backend_parameters_.size(); ++i) {
+    const auto &inputs = backend_parameters_;
     for (const auto &input : inputs) {
-      MS_LOG(WARNING) << "hello boy ****************** switch actor input:" << AnfAlgo::GetNodeDebugString(pair.first)
-                    << " from node:" << AnfAlgo::GetNodeDebugString(input.first) << " index:" << input.second;
+      MS_LOG(WARNING) << "hello boy *********************************** switch actor input:"
+                      << AnfAlgo::GetNodeDebugString(input_nodes_[i])
+                      << " from node:" << AnfAlgo::GetNodeDebugString(input.first) << " index:" << input.second;
     }
   }
   MS_LOG(WARNING) << "hello boy ***************************************** print switch front to backend node end";
