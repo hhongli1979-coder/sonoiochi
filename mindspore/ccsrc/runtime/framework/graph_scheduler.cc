@@ -2252,10 +2252,16 @@ void GraphScheduler::LinkBranchArrowForSwitchActor(const GraphCompilerInfo &grap
       }
     }
   }
+
+  auto loop_count_actor = actor_set->loop_count_actor_;
+  if (loop_count_actor == nullptr) {
+    return;
+  }
+
   const auto &outputs = graph_compiler_info.origin_outputs_order_;
   for (const auto &output : outputs) {
     if (IsCallNode(output.first.first)) {
-      to_actor->branch_id_to_input_controls_num_[kMainBranchID]++;
+      loop_count_actor->branch_id_to_input_controls_num_[kMainBranchID]++;
       MS_LOG(WARNING)
         << "hello boy ************************************** add copntrol num for main branch by switch actor";
     }
