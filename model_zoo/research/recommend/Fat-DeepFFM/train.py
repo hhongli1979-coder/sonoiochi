@@ -69,7 +69,7 @@ if __name__ == '__main__':
     train_net, test_net = ModelBuilder(model_config).get_train_eval_net()
     auc_metric = AUCMetric()
     model = Model(train_net, eval_network=test_net, metrics={"AUC": auc_metric})
-    time_callback = TimeMonitor(data_size=1)
+    time_callback = TimeMonitor(data_size=ds_train.get_dataset_size())
     loss_callback = LossCallback(args.loss_file_name)
     cb = [loss_callback, time_callback]
     if rank_size == 1 or device_id == 0:
