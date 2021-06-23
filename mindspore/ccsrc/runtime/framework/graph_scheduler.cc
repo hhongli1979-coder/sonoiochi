@@ -1662,11 +1662,48 @@ void GraphScheduler::LinkOutputResultArrowForSwitchActor(const GraphCompilerInfo
                                                          const ActorSet *actor_set) {
   const auto &to_actor = actor_set->output_actor_;
   const auto &loop_count_actor = actor_set->loop_count_actor_;
-  const auto &switch_actors = actor_set->switch_actors_;
   if (to_actor == nullptr || loop_count_actor == nullptr) {
     return;
   }
 
+  using KernelMapPosition = std::map<KernelWithIndex, std::pair<int, std::vector<size_t>>, session::KernelWithIndexCmp>;
+
+  const auto &outputs = graph_compiler_info.origin_outputs_order_;
+  const auto &func_graph_to_branch_id = graph_compiler_info.control_node_parser_->func_graph_to_branch_id_;
+  for (const auto &output : outputs) {
+    const auto &output_node = output.first.first;
+    const auto &output_index = output.first.second;
+    const auto output_poses = output.second.second;
+    if (IsCallNode(output_node)) {
+      const auto &func_graphs = FetchFuncGraphbyCallNode(output_node->cast<CNodePtr>());
+      for (const auto func_graph : func_graphs) {
+        const auto &actor_name = func_graph->get_return()->DebugString();
+        auto actor = FetchActor(actor_name);
+        MS_EXCEPTION_IF_NULL(actor);
+        auto switch_actor = dynamic_cast<SwitchActor *>(actor);
+
+        const size_t branch_index = switch_actor->branch_id_to_index_.size();
+        int branch_id = kMainBranchID;
+        if (iter != func_graph_to_branch_id.end()) {
+          branch_id = iter->second;
+        }
+        MS_LOG(WARNING) << "hello boy ************************************ prepare link result arrow for switch actor:"
+                        << actor_name << " branch index:" << branch_index << " branch id:" << branch_id;
+        if (switch_actor->branch_id_to_index_.find(branch_id) != switch_actor->branch_id_to_index_.end()) {
+          branch_index = switch_actor->branch_id_to_index_[branch_id];
+        }
+        MS_LOG(WARNING) << "hello boy ************************************ link result arrow for switch actor:"
+                        << actor_name << " branch index:" << branch_index << " branch id:" << branch_id;
+
+        for (const auto output_pos : output_poses) {
+          auto op_arrow = std::make_shared<DataArrow>(output_index, to_actor->GetAID(), output_pos);
+          from_actor->output_branch_result_arrows_[branch_index].emplace_back(op_arrow);
+        }
+      }
+    }
+  }
+
+  const auto &switch_actors = actor_set->switch_actors_;
   for (const auto &from_actor : switch_actors) {
     MS_EXCEPTION_IF_NULL(from_actor);
     auto origin_output_with_index = KernelWithIndex(from_actor->node_, 0);
