@@ -77,7 +77,7 @@ if __name__ == '__main__':
                                      keep_checkpoint_max=model_config.keep_checkpoint_max)
         ckpoint_cb = ModelCheckpoint(prefix=args.ckpt_path, config=config_ck)
         cb += [ckpoint_cb]
-    if args.do_eval and device_id == 0:
+    if args.do_eval or device_id == 0:
         ds_test = get_mindrecord_dataset(args.dataset_path, train_mode=False)
         eval_callback = AUCCallBack(model, ds_test, eval_file_path=args.eval_file_name)
         cb.append(eval_callback)
