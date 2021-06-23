@@ -192,7 +192,8 @@ void SwitchActor::AddCommonInput(const AnfNodePtr &node) {
 }
 
 size_t SwitchActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
-  const auto &iter = find(input_nodes_.begin(), input_nodes_.end(), data_node);
+  const auto data_node_with_index = AnfAlgo::VisitKernelWithReturnType(data_node);
+  const auto &iter = find(input_nodes_.begin(), input_nodes_.end(), data_node_with_index);
   if (iter == input_nodes_.end()) {
     MS_LOG(EXCEPTION) << "Data node: " << data_node->fullname_with_scope()
                       << " is not exist in gather actor:" << GetAID();
