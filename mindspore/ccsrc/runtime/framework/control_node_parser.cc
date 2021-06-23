@@ -962,6 +962,11 @@ void ControlNodeParser::FetchFrontToBackendKernel(const std::vector<KernelGraphP
         auto front_node = graph->GetFrontAnfByBackendAnf(kernel);
         if (front_node != nullptr) {
           front_to_backend_kernels_[front_node] = {kernel, device_context};
+          MS_LOG(WARNING) << "hello boy ************************************ front to bankend kernel front:"
+                          << AnfAlgo::GetNodeDebugString(front_node)
+                          << " backend:" << AnfAlgo::GetNodeDebugString(kernel)
+                          << " front graph:" << front_node->func_graph()->ToString()
+                          << " backend graph:" << kernel->func_graph()->ToString();
         }
       }
     }
