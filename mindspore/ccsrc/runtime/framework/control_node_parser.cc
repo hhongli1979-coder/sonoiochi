@@ -424,6 +424,8 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr>& control_nodes, cons
   FetchFuncGraphCallNum(control_nodes);
 
   FetchCallInputKernelGraph(graphs, device_contexts);
+
+  FetchBackendInputNode();
 }
 
 void ControlNodeParser::FetchValueNodeInSwitchNode(const AnfNodePtr& switch_node,
@@ -993,8 +995,8 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(
   } else if (front_output->isa<Parameter>()) {
     MS_LOG(WARNING) << "hello boy ********************************* emplace parameter node:"
                   << AnfAlgo::GetNodeDebugString(front_output)<<" start";
-    const auto iter = front_to_backend_parameters_.find(front_output);
-    if (iter != front_to_backend_parameters_.end()) {
+    const auto iter = formal_to_real_parameters_.find(front_output);
+    if (iter != formal_to_real_parameters_.end()) {
       backend_outputs.push_back({iter->second.first, 0});
     } else {
       MS_LOG(EXCEPTION) << "Cannot find backend node for front parameter:" << AnfAlgo::GetNodeDebugString(front_output);
@@ -1122,6 +1124,81 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchInputNodeFromSwitchNode(const An
   }
 
   return outputs;
+}
+
+
+void ControlNodeParser::FetchBackendInputNode() {
+  for (const auto &func_graph_to_parameters : func_graph_to_parameters_) {
+    const auto &func_graph = func_graph_to_parameters.first;
+
+    std::vector<AnfNodePtr> graph_inputs;
+    for (const auto &input : func_graph->get_inputs()) {
+      // Monad input would not send to gather actor.
+      if (HasAbstractMonad(input) ||
+          (input->isa<Parameter>() && AnfAlgo::IsParameterWeight(input->cast<ParameterPtr>()))) {
+        continue;
+      }
+      graph_inputs.emplace_back(input);
+    }
+
+    // Collect all backend input node to gather, There are two situations:
+    // 1. The parameter from the host data source.
+    // 2. Output the kernel actor.
+    for (const auto parameters : func_graph_to_parameters->second) {
+      if (parameters.size() != graph_inputs.size()) {
+        for (const auto &parameter : parameters) {
+          MS_LOG(WARNING) << "hello boy *********************************** parameter:"
+                          << AnfAlgo::GetNodeDebugString(parameter);
+        }
+        for (const auto &parameter : graph_inputs) {
+          MS_LOG(WARNING) << "hello boy *********************************** input:"
+                          << AnfAlgo::GetNodeDebugString(parameter);
+        }
+        MS_LOG(EXCEPTION) << "Parameters num is invalid, current:" << parameters.size()
+                          << " need:" << graph_inputs.size() << " func_graph:" << func_iter->first->ToString();
+      }
+
+      for (size_t i = 0; i < parameters.size(); ++i) {
+        if (parameters[i]->isa<Parameter>()) {
+          // Input node is a parameter from host data source actor.
+          std::vector<AnfNodePtr> invalid_inputs;
+          std::vector<AnfNodePtr> front_inputs = FetchInputNodeByParameter(parameters[i], root_graph_parameters_,
+                                                                           &invalid_inputs, func_graph_to_parameters_);
+
+          for (const auto &front_input : front_inputs) {
+            const auto node_with_index = AnfAlgo::VisitKernelWithReturnType(front_input, 0);
+
+            if (node_with_index.first->isa<Parameter>()) {
+              const auto &iter = front_to_backend_parameters_.find(parameters[i]);
+              if (iter == front_to_backend_parameters_.end()) {
+                MS_LOG(EXCEPTION) << "Cannot find backend node of node:"
+                                  << AnfAlgo::GetNodeDebugString(node_with_index.first);
+              }
+              formal_to_real_parameters_[graph_inputs[i]].push_back({iter->second.first, 0});
+            } else {
+              const auto iter = front_to_backend_kernels_.find(node_with_index.first);
+              if (iter == front_to_backend_kernels_.end()) {
+                MS_LOG(EXCEPTION) << "Cannot find actor of front node:"
+                                  << AnfAlgo::GetNodeDebugString(node_with_index.first);
+              }
+              formal_to_real_parameters_[graph_inputs[i]].push_back({iter->second, node_with_index.second});
+            }
+          }
+        } else if (parameters[i]->isa<ValueNode>()) {
+          formal_to_real_parameters_[graph_inputs[i]].push_back({parameters[i], 0});
+        } else {
+          // Input node is a cnode.
+          const auto node_with_index = AnfAlgo::VisitKernelWithReturnType(parameters[i], 0);
+          const auto iter = front_to_backend_kernels_.find(node_with_index.first);
+          if (iter == front_to_backend_kernels_.end()) {
+            MS_LOG(EXCEPTION) << "Cannot find backend node of node:"
+                              << AnfAlgo::GetNodeDebugString(node_with_index.first);
+          }
+          formal_to_real_parameters_[graph_inputs[i]].push_back({iter->second, node_with_index.second});
+        }
+      }
+    }
+  }
 }
 }  // namespace runtime
 }  // namespace mindspore
