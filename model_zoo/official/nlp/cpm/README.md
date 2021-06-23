@@ -179,7 +179,7 @@ Parameters for dataset and network (Training/Evaluation):
     - chid_json/test.json
     - chid_json/test_answer.json
 
-- Data preprocessing: you may use [preprocess_chid_zeroshot.py](https://github.com/TsinghuaAI/CPM-Finetune/blob/main/preprocess_chid_zeroshot.py)to process the original data into the corresponding JSON format.
+- Data preprocessing: you may use the link [preprocess_chid_zeroshot.py](https://github.com/TsinghuaAI/CPM-Finetune/blob/main/preprocess_chid_zeroshot.py)to process the original data into the corresponding JSON format.
 
 ```[bash]
    python preprocess_chid_zeroshot.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_path ${PATH_TO_TOKENIZER VOCAB} --output_dir ${PATH_TO_OUTPUT_JSON}
@@ -268,7 +268,7 @@ In addition to zero shot reasoning, the pre training model can also be trained b
     - chid_json/test.json
     - chid_json/test_answer.json
 
-- Data preprocessing: you may use [preprocess_chid_finetune.py](https://github.com/TsinghuaAI/CPM-Finetune/blob/main/preprocess_chid_finetune.py) scripts process the original data into the corresponding JSON format.
+- Data preprocessing: you may use this link [preprocess_chid_finetune.py](https://github.com/TsinghuaAI/CPM-Finetune/blob/main/preprocess_chid_finetune.py) scripts process the original data into the corresponding JSON format.
 
 ```[bash]
    python preprocess_chid_finetune.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_path ${PATH_TO_TOKENIZER VOCAB} --output_dir ${PATH_TO_OUTPUT_JSON}
@@ -290,7 +290,7 @@ The template is defined and implemented in `process_sample` function of the `pre
 ]
 ```
 
-After processing, three files, namely `train.json`, `valid.json` and `test.json` will be generated in the output directory `--output_dir`.
+After processing, three files, namely `train.json`, `dev.json` and `test.json` will be generated in the output directory `--output_dir`.
 
 - After data preprocessing, the JSON data is transformed into mindrecord data set.
 
@@ -303,7 +303,7 @@ Mainly, `data_file` is the JSON data address, such as`/home/dataset/finetune_dat
        `vocab_path` is the address folder directory of the dictionary, its definition is the same as before.
        `output_path` is the preprocessing output address, such as`/home/dataset/finetune_dataset/`.
 
-After processing, the mindrecord file of training and reasoning is generated in the specified directory `--output_path`, such as`train.mindrecord` and`test.mindrecord`.
+After processing, the mindrecord file of training and reasoning is generated in the specified directory `--output_path`, such as `train.mindrecord`, `dev.mindrecord` and `test.mindrecord`.
 
 ### Finetune Training Process
 
@@ -320,13 +320,14 @@ After processing, the mindrecord file of training and reasoning is generated in 
 
 ``` bash
     cd scripts
-    bash run_distribute_train_ascend_multi_machine.sh Dataset_addr PreTrain_ckpt_addr Rank_table_addr SERVER_ID
+    bash run_distribute_train_ascend_multi_machine.sh Dataset_addr PreTrain_ckpt_addr Rank_table_addr SERVER_ID RANK_SIZE_ALL
 ```
 
 Mainly, `Dataset_addr` is the address of the dataset, such as `/home/dataset/finetune_dataset/train.mindrecord`.
        `PreTrain_ckpt_addr` is the address for the pre training model, such as `/home/cpm_mindspore_1p_fp32.ckpt`.
-       `Rank_table_addr` is a rank address for distributed training, such as `/home/rank_table_8p.json`.
+       `Rank_table_addr` is a rank address for distributed training, such as `/home/rank_table_32p.json`.
        `SERVER_ID` is the sequence of the machine numbers from 0 in the multi machine process, such as: 0.
+       `RANK_SIZE_ALL` is the numbers of rank size, such as: 32.
 
 **Attention**：Because the CPM model is too large to train on one card, distributed training is needed, including model parallel and data parallel.
     In distributed parallel training, the device of the machine is the device of the device_ ID is numbered from 1 and incremented by 1.
