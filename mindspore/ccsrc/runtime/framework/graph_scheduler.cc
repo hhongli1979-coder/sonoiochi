@@ -1695,6 +1695,7 @@ void GraphScheduler::LinkOutputResultArrowForSwitchActor(const GraphCompilerInfo
 
         for (const auto output_pos : output_poses) {
           auto op_arrow = std::make_shared<DataArrow>(output_index, to_actor->GetAID(), output_pos);
+          to_actor->device_contexts_[output_pos] = switch_actor->device_context_;
           switch_actor->output_branch_result_arrows_[branch_index].emplace_back(op_arrow);
         }
       }
