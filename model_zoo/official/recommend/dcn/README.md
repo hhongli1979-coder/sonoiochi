@@ -161,7 +161,7 @@ config.py中训练相关参数如下：
 ### 评估
 
 ```bash
-python eval.py  --ckpt_path=YOUR_CHECKPOINT_PATH(按默认参数训练可设置为./checkpoints/deepcross_train-5_2582.ckpt)
+python eval.py  --ckpt_path=YOUR_CHECKPOINT_PATH(按默认参数训练可设置为./checkpoints/deepcross_train-10_2582.ckpt)
 或
 sh scripts/run_eval.sh YOUR_CHECKPOINT_PATH
 ```
