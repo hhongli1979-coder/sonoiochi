@@ -528,7 +528,7 @@ def check_bucket_batch_by_length(method):
                            'bucket_boundaries', 'bucket_batch_sizes']
 
         type_check_list([column_names, bucket_boundaries,
-                        bucket_batch_sizes], (list, ), nreq_param_list)
+                        bucket_batch_sizes ], (list,), nreq_param_list)
 
         nbool_param_list = ['pad_to_bucket_boundary', 'drop_remainder']
         type_check_list([pad_to_bucket_boundary, drop_remainder],
@@ -1200,7 +1200,7 @@ def check_gnn_get_sampled_neighbors(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [node_list, neighbor_nums, neighbor_types,
-        _], _ = parse_user_args(method, *args, **kwargs)
+        _ ], _ = parse_user_args(method, *args, **kwargs)
 
         check_gnn_list_or_ndarray(node_list, 'node_list')
 
