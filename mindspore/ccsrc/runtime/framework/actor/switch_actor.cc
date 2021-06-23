@@ -214,6 +214,11 @@ void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t b
   }
 
   if (node->isa<ValueNode>()) {
+    const auto iter = find(input_nodes_.begin(), input_nodes_.end(), node_with_index);
+    if (iter != input_nodes_.end()) {
+      branch_inputs_pos_[branch].push_back(iter - input_nodes_.begin());
+      return;
+    }
     device_tensor_store_keys_.push_back({input_nodes_.size(), node.get()});
     branch_inputs_pos_[branch].push_back(input_nodes_.size());
     input_nodes_.push_back(node_with_index);
