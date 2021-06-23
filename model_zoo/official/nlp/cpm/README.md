@@ -327,7 +327,7 @@ Mainly, `Dataset_addr` is the address of the dataset, such as `/home/dataset/fin
        `PreTrain_ckpt_addr` is the address for the pre training model, such as `/home/cpm_mindspore_1p_fp32.ckpt`.
        `Rank_table_addr` is a rank address for distributed training, such as `/home/rank_table_32p.json`.
        `SERVER_ID` is the sequence of the machine numbers from 0 in the multi machine process, such as: 0.
-       `RANK_SIZE_ALL` is the numbers of rank size, such as: 32.
+       `RANK_SIZE_ALL` 'is the total number of cards used, that is, the total number in `Rank_table_addr`, such as: 32.
 
 **Attention**：Because the CPM model is too large to train on one card, distributed training is needed, including model parallel and data parallel.
     In distributed parallel training, the device of the machine is the device of the device_ ID is numbered from 1 and incremented by 1.
@@ -373,7 +373,7 @@ The inference performance and accuracy of zero-shot single machine and dual card
 | MindSpore Version           | 1.3.0                       |
 | Dataset                     | ChID            |
 | Number of parallel models  | 2                           |
-| Speed                | 152ms/step (2pcs)                  |
+| Speed                | 140ms/step (2pcs)                  |
 | batch_size          | 2                           |
 | Output              | Accuracy                  |
 | Accuracy            | accuracy=67.94%                   |
