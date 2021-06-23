@@ -1963,7 +1963,8 @@ void GraphScheduler::LinkDataArrowByCallInput(const KernelWithIndex &call_node_w
 
           auto op_arrow = std::make_shared<DataArrow>(pos, to_actor->GetAID(), to_index);
           MS_LOG(WARNING) << "hello boy ************************************* link data arrow from:"
-                          << switch_actor->GetAID() << " to:" << to_actor->GetAID();
+                          << switch_actor->GetAID() << " to:" << to_actor->GetAID() << " from branch:" << i
+                          << " index:" << pos << " to index:" << to_index;
           switch_actor->output_branch_arrows_[i].emplace_back(op_arrow);
         }
       } else {
