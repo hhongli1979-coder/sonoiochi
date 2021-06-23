@@ -1023,7 +1023,7 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(
   } else if (front_output->isa<CNode>()) {
     const auto iter = front_to_backend_kernels_.find(front_output);
     if (iter != front_to_backend_kernels_.end()) {
-      const auto &output_with_index = AnfAlgo::VisitKernelWithReturnType(iter->first, 0);
+      const auto &output_with_index = AnfAlgo::VisitKernelWithReturnType(iter->second.first, 0);
       backend_outputs.emplace_back(output_with_index);
       MS_LOG(WARNING) << "hello boy ********************************* emplace cnode:"
                     << AnfAlgo::GetNodeDebugString(front_output);
