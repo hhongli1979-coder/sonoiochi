@@ -96,6 +96,21 @@ AnfNodePtr EliminateUpdateStateOnlyUsedNode(const CNodePtr &update_state, const 
   return update_state->input(kInputIndex);
 }
 
+bool ExitMonadInMakeTuple(const CNodePtr &make_tuple) {
+  for (auto &input : make_tuple->inputs()) {
+    auto input_cnode = input->cast<CNodePtr>();
+    if (input_cnode != nullptr) {
+      auto last_node_in_input = input_cnode->inputs().back();
+      if (HasAbstractMonad(last_node_in_input)) {
+        return true;
+      }
+    } else if (HasAbstractMonad(input_cnode)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Eliminate UpdateState that attaches a pure (no-side-effect) node.
 // Convert:
 //   x = pure_node(args) # no side effect
@@ -117,7 +132,9 @@ AnfNodePtr EliminateUpdateStateForPureNode(const CNodePtr &update_state, const A
   if (cnode->size() > 1) {
     // If the last input is a monad, means the attach node has side-effect and
     // we should keep UpdateState; otherwise, we will remove the UpdateState.
-    if (HasAbstractMonad(cnode->inputs().back())) {
+    if (IsPrimitiveCNode(cnode, prim::kPrimMakeTuple) && ExitMonadInMakeTuple(cnode)) {
+      return nullptr;
+    } else if (HasAbstractMonad(cnode->inputs().back())) {
       return nullptr;
     }
   }
