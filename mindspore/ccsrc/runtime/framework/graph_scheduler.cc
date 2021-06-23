@@ -2258,14 +2258,19 @@ void GraphScheduler::LinkBranchArrowForSwitchActor(const GraphCompilerInfo &grap
     return;
   }
 
+  std::set<AnfNodePtr> call_outputs;
   const auto &outputs = graph_compiler_info.origin_outputs_order_;
   for (const auto &output : outputs) {
-    if (IsCallNode(output.first.first)) {
-      loop_count_actor->branch_id_to_input_controls_num_[kMainBranchID]++;
-      MS_LOG(WARNING)
-        << "hello boy ************************************** add copntrol num for main branch by switch actor";
+    if (IsCallNode(output.first.first) && call_outputs.find(output.first.first) == call_outputs.end()) {
+      call_outputs.insert(output.first.first);
     }
   }
+
+  loop_count_actor->branch_id_to_input_controls_num_[kMainBranchID] += call_outputs.size();
+
+  MS_LOG(WARNING)
+    << "hello boy ************************************** add copntrol num for main branch by switch actor:"
+    << call_outputs.size();
 }
 
 void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &graph_compiler_info,
