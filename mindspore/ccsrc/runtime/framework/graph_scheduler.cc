@@ -2205,6 +2205,10 @@ void GraphScheduler::LinkControlArrowForGatherActor(std::vector<GatherActorPtr> 
 
 void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> *switch_actors,
                                                     LoopCountActor *to_actor) {
+  if (to_actor == nullptr) {
+    return;
+  }
+
   for (auto &switch_actor : (*switch_actors)) {
     for (size_t i = 0; i < switch_actor->output_branch_arrows_.size(); ++i) {
       const auto &arrows = switch_actor->output_branch_arrows_[i];
