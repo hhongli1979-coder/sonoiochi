@@ -2205,7 +2205,7 @@ void GraphScheduler::LinkControlArrowForGatherActor(std::vector<GatherActorPtr> 
 
 void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> *switch_actors,
                                                     LoopCountActor *to_actor) {
-  if (to_actor == nullptr) {
+  if (to_actor == nullptr || (*switch_actors).empty()) {
     return;
   }
 
