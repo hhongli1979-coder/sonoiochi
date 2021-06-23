@@ -170,7 +170,6 @@ class SGD(Optimizer):
         self.momentum = Parameter(Tensor(momentum, mstype.float32), name="momentum")
         self.accum = self.parameters.clone(prefix="accum", init='zeros')
         self.stat = self.parameters.clone(prefix="stat", init='ones')
-        self.hyper_map = C.HyperMap()
 
     def construct(self, gradients):
         params = self.parameters

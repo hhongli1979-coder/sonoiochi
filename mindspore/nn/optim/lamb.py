@@ -281,7 +281,6 @@ class Lamb(Optimizer):
         if not self.dynamic_lr:
             self.global_step = Parameter(initializer(0, [1]), name='global_step')
             self.assignadd = P.AssignAdd()
-        self.hyper_map = C.HyperMap()
         self.device_ascend = context.get_context("device_target") == "Ascend"
 
     def construct(self, gradients):
