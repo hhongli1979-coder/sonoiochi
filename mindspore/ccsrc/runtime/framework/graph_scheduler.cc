@@ -1685,6 +1685,8 @@ void GraphScheduler::LinkOutputResultArrowForSwitchActor(const GraphCompilerInfo
 
         if (switch_actor->branch_id_to_index_.find(kMainBranchID) != switch_actor->branch_id_to_index_.end()) {
           branch_index = switch_actor->branch_id_to_index_[kMainBranchID];
+        } else {
+          switch_actor->branch_id_to_index_[kMainBranchID] = branch_index;        
         }
         MS_LOG(WARNING) << "hello boy ************************************ link result arrow for switch actor:"
                         << actor_name << " branch index:" << branch_index << " branch id:" << kMainBranchID;
