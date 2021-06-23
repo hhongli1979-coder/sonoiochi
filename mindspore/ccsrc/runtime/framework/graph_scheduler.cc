@@ -1869,7 +1869,7 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
 
   LinkControlArrowForSwitchActor(&(actor_set->switch_actors_), actor_set->loop_count_actor_.get());
 
-  LinkOutputResultArrowForGatherActor(graph_compiler_info, actor_set);
+//  LinkOutputResultArrowForGatherActor(graph_compiler_info, actor_set);
 
   LinkOutputResultArrowForSwitchActor(graph_compiler_info, actor_set);
 }
@@ -2219,6 +2219,7 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
     gather_actor->output_branch_arrows_.emplace_back(gather_actor->switch_aid_);
   }
 
+  /*
   const auto func_graph = graph_compiler_info.control_nodes_[0]->func_graph();
   const auto &loop_count_actor = actor_set->loop_count_actor_.get();
   const auto &output_actor = actor_set->output_actor_.get();
@@ -2313,6 +2314,7 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
     MS_LOG(WARNING) << "hello boy ******************************************** loop count control branch:" << pair.first
                   << " num:" << pair.second;
   }
+  */
 }
 
 void GraphScheduler::LinkOutputResultArrowForGatherActor(const GraphCompilerInfo &graph_compiler_info,
