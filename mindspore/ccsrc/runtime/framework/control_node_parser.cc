@@ -997,7 +997,7 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(
                   << AnfAlgo::GetNodeDebugString(front_output)<<" start";
     const auto iter = formal_to_real_parameters_.find(front_output);
     if (iter != formal_to_real_parameters_.end()) {
-      backend_outputs.push_back({iter->second.first, 0});
+      backend_outputs.insert(backend_outputs.end(), iter->second.begin(), iter->second.end());
     } else {
       MS_LOG(EXCEPTION) << "Cannot find backend node for front parameter:" << AnfAlgo::GetNodeDebugString(front_output);
     }
@@ -1144,7 +1144,7 @@ void ControlNodeParser::FetchBackendInputNode() {
     // Collect all backend input node to gather, There are two situations:
     // 1. The parameter from the host data source.
     // 2. Output the kernel actor.
-    for (const auto parameters : func_graph_to_parameters->second) {
+    for (const auto parameters : func_graph_to_parameters.second) {
       if (parameters.size() != graph_inputs.size()) {
         for (const auto &parameter : parameters) {
           MS_LOG(WARNING) << "hello boy *********************************** parameter:"
@@ -1155,7 +1155,7 @@ void ControlNodeParser::FetchBackendInputNode() {
                           << AnfAlgo::GetNodeDebugString(parameter);
         }
         MS_LOG(EXCEPTION) << "Parameters num is invalid, current:" << parameters.size()
-                          << " need:" << graph_inputs.size() << " func_graph:" << func_iter->first->ToString();
+                          << " need:" << graph_inputs.size() << " func_graph:" << func_graph->ToString();
       }
 
       for (size_t i = 0; i < parameters.size(); ++i) {
