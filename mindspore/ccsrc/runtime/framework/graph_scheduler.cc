@@ -1942,8 +1942,9 @@ void GraphScheduler::LinkDataArrowByCallInput(const KernelWithIndex &call_node_w
         auto switch_actor = dynamic_cast<SwitchActor *>(actor);
         MS_EXCEPTION_IF_NULL(switch_actor);
 
+        const auto &output_with_index = KernelWithIndex(func_graph->output(), 0);
         const auto &iter =
-          find(switch_actor->input_nodes_.begin(), switch_actor->input_nodes_.end(), {func_graph->output(), 0});
+          find(switch_actor->input_nodes_.begin(), switch_actor->input_nodes_.end(), output_with_index);
         if (iter == switch_actor->input_nodes_.end()) {
           MS_LOG(EXCEPTION) << "Invalid input node for switch actor:" << switch_actor->GetAID()
                             << " node:" << AnfAlgo::GetNodeDebugString(func_graph->output());
