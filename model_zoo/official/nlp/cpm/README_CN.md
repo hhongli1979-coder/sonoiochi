@@ -151,7 +151,7 @@ Parameters for dataset and network (Training/Evaluation):
     - CPM-large/latest_checkpointed_iteration.txt
     - CPM-large/80000/mp_rank_00_model_states.pt
     - CPM-large/80000/mp_rank_01_model_states.pt
-  接下来，您可能会使用模型合并脚本[change_mp.py](https://github.com/TsinghuaAI/CPM-Generate/blob/main/change_mp.py)将上述两个分片模型合成完整的单个模型：
+  接下来，您可能会使用模型合并脚本[change_mp.py](https://github.com/TsinghuaAI/CPM-Generate/blob/main/change_mp.py)（点击该链接）将上述两个分片模型合成完整的单个模型：
 
 ```[bash]
    python change_mp.py /path/to/CPM 1
@@ -171,7 +171,7 @@ Parameters for dataset and network (Training/Evaluation):
 
 ### Zero-shot准备数据集
 
-- 原始数据集下载地址[ChiD-Dataset](https://drive.google.com/drive/folders/1gL01xbFBcrgP0TmgOhJ_uplkeG-BCwvM)，可参考[ChiD-Dataset说明](https://github.com/chujiezheng/ChID-Dataset)。
+- 原始数据集下载地址为[ChiD-Dataset](https://drive.google.com/drive/folders/1gL01xbFBcrgP0TmgOhJ_uplkeG-BCwvM)，可参考[ChiD-Dataset说明](https://github.com/chujiezheng/ChID-Dataset)。
   假设您已获得下列文件：
     - chid_json/train.json
     - chid_json/train_answer.json
@@ -180,7 +180,7 @@ Parameters for dataset and network (Training/Evaluation):
     - chid_json/test.json
     - chid_json/test_answer.json
 
-- 数据预处理：您可能会使用脚本[preprocess_chid_zeroshot.py](https://github.com/TsinghuaAI/CPM-Finetune/blob/main/preprocess_chid_zeroshot.py)将原始数据处理成相应的json格式。
+- 数据预处理：您可能会使用脚本[preprocess_chid_zeroshot.py](https://github.com/TsinghuaAI/CPM-Finetune/blob/main/preprocess_chid_zeroshot.py)（点击该链接）将原始数据处理成相应的json格式。
 
 ```[bash]
    python preprocess_chid_zeroshot.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_path ${PATH_TO_TOKENIZER VOCAB} --output_dir ${PATH_TO_OUTPUT_JSON}
@@ -226,7 +226,7 @@ Parameters for dataset and network (Training/Evaluation):
 
 预处理完成后，在上述指定的`--output_dir`输出目录下会生成`test.json`文件。
 
-- 将上一步得到的`--output_dir`路径下产生的json数据转换为MindRecord数据格式：
+- 在本工程下将上一步得到的`--output_dir`路径下产生的json数据转换为MindRecord数据格式：
 
 ```[bash]
    python make_zero_shot_mindrecord.py --data_file ${PATH_TO_DATA_FILE} --vocab_path ${PATH_TO_TOKENIZER VOCAB} --output_path ${PATH_TO_OUTPUT FILE}
@@ -270,7 +270,7 @@ Parameters for dataset and network (Training/Evaluation):
     - chid_json/test.json
     - chid_json/test_answer.json
 
-- 数据预处理：您可能会使用脚本[preprocess_chid_finetune.py](https://github.com/TsinghuaAI/CPM-Finetune/blob/main/preprocess_chid_finetune.py)将原始数据处理成相应的json格式。
+- 数据预处理：您可能会使用脚本[preprocess_chid_finetune.py](https://github.com/TsinghuaAI/CPM-Finetune/blob/main/preprocess_chid_finetune.py)（点击该链接）将原始数据处理成相应的json格式。
 
 ```[bash]
    python preprocess_chid_finetune.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_path ${PATH_TO_TOKENIZER VOCAB} --output_dir ${PATH_TO_OUTPUT_JSON}
@@ -291,9 +291,9 @@ Parameters for dataset and network (Training/Evaluation):
 ]
 ```
 
-处理完成后，在上述指定的`--output_dir`输出目录下会生成 `train.json`, `valid.json`, `test.json` 三个文件。
+处理完成后，在上述指定的`--output_dir`输出目录下会生成 `train.json`, `dev.json`, `test.json` 三个文件。
 
-- 将上一步得到的`--output_dir`路径下产生的json数据转换为MindRecord数据格式进行训练：
+- 在本工程里将上一步得到的`--output_dir`路径下产生的json数据转换为MindRecord数据格式进行训练：
 
 ```[bash]
    cd ./data_process/
@@ -303,7 +303,7 @@ Parameters for dataset and network (Training/Evaluation):
 主要地，`--data_file`是数据地址，如`/home/dataset/finetune_dataset/train.json`；`--vocab_path`为字典的地址文件夹目录，同上；
        `--output_path`为生成的mindrecord的输出结果文件夹目录,如`/home/dataset/finetune_dataset/`；
 
-处理完成后，指定的`--output_path`目录下生成训练和推理的mindrecord文件，如`train.mindrecord`和`test.mindrecord`。
+处理完成后，指定的`--output_path`目录下生成训练和推理的mindrecord文件，如`train.mindrecord`、`dev.mindrecord`和`test.mindrecord`。
 
 ### Finetune训练过程
 
@@ -373,7 +373,7 @@ Zero-shot单机双卡推理性能和精度如下：
 | MindSpore版本     | 1.3.0                       |
 | 数据集             | ChID数据集            |
 | 模型并行数           | 2                           |
-| 速度                | 152毫秒/步                   |
+| 速度                | 140毫秒/步                   |
 | Ascend芯片使用数量  | 2                           |
 | batch_size          | 2                           |
 | 输出              | 准确率                  |
