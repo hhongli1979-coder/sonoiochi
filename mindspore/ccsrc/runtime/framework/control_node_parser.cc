@@ -975,6 +975,8 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendInputNodes(const Anf
 std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(const AnfNodePtr &front_output,
                                                                                 std::vector<AnfNodePtr> *call_nodes,
                                                                                 std::vector<AnfNodePtr> *switch_nodes) {
+  MS_LOG(WARNING) << "hello boy ********************************* Fetch backend for node:"
+                  << AnfAlgo::GetNodeDebugString(front_output) << " start";
   std::vector<KernelWithIndex> backend_outputs;
   if (front_output->isa<ValueNode>()) {
     MS_LOG(WARNING) << "hello boy ********************************* emplace value node:"
@@ -1016,6 +1018,8 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(
   } else {
     MS_LOG(EXCEPTION) << "Invalid front node:" << AnfAlgo::GetNodeDebugString(front_output);
   }
+  MS_LOG(WARNING) << "hello boy ********************************* Fetch backend for node:"
+                  << AnfAlgo::GetNodeDebugString(front_output) << " end";
 
   return backend_outputs;
 }
