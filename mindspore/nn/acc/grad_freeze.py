@@ -246,7 +246,7 @@ def freeze_cell(reducer_flag, network, optimizer, sens, grad, use_grad_accumulat
     if reducer_flag:
         param_processer = ParameterProcess()
         grad_reducers = (DistributedGradReducer(param_processer.assign_parameter_group(opt.parameters),
-                                                mean, degree, param_fusion=True) for opt in optimizer.opts)
+                                                mean, degree) for opt in optimizer.opts)
         freeze_nets = tuple(_TrainFreezeCell(network, sens, grad, reducer,
                                              use_grad_accumulation, opt, max_accumulation_step)
                             for reducer, opt in zip(grad_reducers, optimizer.opts))
