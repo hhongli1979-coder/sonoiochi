@@ -334,7 +334,11 @@ std::vector<AnfNodePtr> FetchInputNodeByParameter(const AnfNodePtr &parameter,
     }
   }
 
-  size_t pos = find(self_inputs.begin(), self_inputs.end(), parameter) - self_inputs.begin();
+  const auto iter = find(self_inputs.begin(), self_inputs.end(), parameter);
+  if (iter == self_inputs.end()) {
+    MS_LOG(EXCEPTION) << "Cannot find parameter node:" << AnfAlgo::GetNodeDebugString(parameter);
+  }
+  size_t pos = iter - self_inputs.begin();
   for (const auto parameters : graph_to_real_parameters.at(func_graph)) {
     const auto input = parameters[pos];
     if (input->isa<CNode>()) {
