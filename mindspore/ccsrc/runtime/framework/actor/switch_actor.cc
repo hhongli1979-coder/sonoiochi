@@ -474,7 +474,7 @@ void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
                     << " input:" << AnfAlgo::GetNodeDebugString(input_node) << " start";
     backend_parameters_[i] = parser->FetchBackendInputNodes(input_node);
     MS_LOG(WARNING) << "hello boy ***************************************** fetch for actor:" << GetAID()
-                    << " input:" << AnfAlgo::GetNodeDebugString(input_node) << " start";
+                    << " input:" << AnfAlgo::GetNodeDebugString(input_node) << " end";
   }
   MS_LOG(WARNING) << "hello boy ***************************************** print switch front to backend node start";
   for (size_t i = 0; i < backend_parameters_.size(); ++i) {

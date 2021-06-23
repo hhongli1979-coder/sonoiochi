@@ -982,13 +982,15 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(
     backend_outputs.push_back({front_output, 0});
   } else if (front_output->isa<Parameter>()) {
     MS_LOG(WARNING) << "hello boy ********************************* emplace parameter node:"
-                  << AnfAlgo::GetNodeDebugString(front_output);
+                  << AnfAlgo::GetNodeDebugString(front_output)<<" start";
     const auto iter = front_to_backend_parameters_.find(front_output);
     if (iter != front_to_backend_parameters_.end()) {
       backend_outputs.push_back({iter->second.first, 0});
     } else {
       MS_LOG(EXCEPTION) << "Cannot find backend node for front parameter:" << AnfAlgo::GetNodeDebugString(front_output);
     }
+    MS_LOG(WARNING) << "hello boy ********************************* emplace parameter node:"
+                    << AnfAlgo::GetNodeDebugString(front_output) << " end";
   } else if (AnfAlgo::CheckPrimitiveType(front_output, prim::kPrimSwitch)) {
     const auto &switch_outputs = FetchInputNodeFromSwitchNode(front_output, call_nodes, switch_nodes);
     for (const auto &switch_output : switch_outputs) {
