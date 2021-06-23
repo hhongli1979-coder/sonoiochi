@@ -185,6 +185,8 @@ class ControlNodeParser {
   std::unordered_map<FuncGraphPtr, size_t> func_graph_to_call_num_;
 
   std::unordered_map<KernelGraphPtr, DeviceContext *> call_input_kernel_graphs_;
+
+  std::vector<AnfNodePtr> root_graph_parameters_;
 };
 
 using ControlNodeParserPtr = std::shared_ptr<ControlNodeParser>;

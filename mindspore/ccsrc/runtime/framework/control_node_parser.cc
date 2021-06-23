@@ -246,7 +246,6 @@ size_t FetchOutputSizebyCallNode(const AnfNodePtr &node, std::vector<AnfNodePtr>
   return 0;
 }
 
-
 FuncGraphPtr FetchFuncGraphByNode(const AnfNodePtr &node) {
   auto front_node = GetFrontNodeByBackendNode(node);
 
@@ -402,6 +401,9 @@ std::pair<AnfNodePtr, DeviceContext*> ControlNodeParser::FetchBackendNodeByFront
 
 void ControlNodeParser::Parse(const std::vector<AnfNodePtr>& control_nodes, const std::vector<KernelGraphPtr>& graphs,
   const std::vector<DeviceContext*>& device_contexts, const FuncGraphPtr& root_graph) {
+
+  root_graph_parameters_ = root_graph->parameters();
+
   SetBranchIDForFuncGraph(control_nodes);
 
   FetchFrontToBackendParameterMap(graphs, device_contexts, control_nodes);
@@ -865,6 +867,7 @@ void ControlNodeParser::FetchFrontToBackendParameterMap(const std::vector<Kernel
     auto device_context = device_contexts[i];
     for (const auto &parameter : graph->parameters()) {
       auto front_node = graph->GetFrontAnfByBackendAnf(parameter);
+
       if (front_node != nullptr && front_node->isa<Parameter>() &&
           front_to_backend_parameters_.find(front_node) == front_to_backend_parameters_.end()) {
         front_to_backend_parameters_[front_node] = {parameter, device_context};
@@ -1004,6 +1007,13 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(
     for (const auto &call_output : call_outputs) {
       const auto outputs = FetchBackendOutputByFrontOutput(call_output, call_nodes, switch_nodes);
       backend_outputs.insert(backend_outputs.end(), outputs.begin(), outputs.end());
+    }
+  } else if (AnfAlgo::CheckPrimitiveType(front_output, prim::kPrimMakeTuple)) {
+    const auto &cnode = front_output->cast<CNodePtr>();
+    const auto &inputs = cnode->inputs();
+    for (const size_t i = kMakeTupleInputStartPos; i < inputs.size(); ++i) {
+      const auto outputs = FetchBackendOutputByFrontOutput(inputs[i], call_nodes, switch_nodes);
+      backend_outputs.insert(backend_outputs.end(), outputs.begin(), outputs.end());    
     }
   } else if (front_output->isa<CNode>()) {
     const auto iter = front_to_backend_kernels_.find(front_output);
