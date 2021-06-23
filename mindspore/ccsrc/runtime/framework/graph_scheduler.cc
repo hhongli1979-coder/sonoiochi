@@ -1953,6 +1953,19 @@ void GraphScheduler::LinkDataArrowByCallInput(const KernelWithIndex &call_node_w
                             << " node:" << AnfAlgo::GetNodeDebugString(func_graph->output());
         }
         size_t pos = iter - switch_actor->input_nodes_.begin();
+        for (const auto &node_with_index : switch_actor->input_nodes_) {
+          MS_LOG(WARNING) << "hello boy **************************************** switch actor:"
+                          << switch_actor->GetAID()
+                          << " input node:" << AnfAlgo::GetNodeDebugString(node_with_index.first)
+                          << " index:" << node_with_index.second;
+        }
+        for (size_t i = 0; i < switch_actor->branch_inputs_pos_.size(); ++i) {
+          for (size_t j = 0; j < switch_actor->branch_inputs_pos_[i].size(); ++j) {
+            MS_LOG(WARNING) << "hello boy **************************************** switch actor:"
+                            << switch_actor->GetAID() << " branch:" << i << " index:" << j << " pos"
+                            << branch_inputs_pos_[i][j];
+          }
+        }
 
         // Add output for each branch of switch.
         for (size_t i = 0; i < switch_actor->branch_inputs_pos_.size(); ++i) {
