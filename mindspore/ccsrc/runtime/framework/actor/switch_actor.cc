@@ -113,7 +113,6 @@ void SwitchActor::InitPartial(const AnfNodePtr &node, const size_t branch_id) {
 }
 
 void SwitchActor::InitVectorSize(const size_t num) {
-  branch_total_inputs_.resize(num);
   branch_inputs_pos_.resize(num);
   branch_func_graph_.resize(num);
   output_branch_arrows_.resize(num);
@@ -199,41 +198,62 @@ size_t SwitchActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
   return iter - input_nodes_.begin();
 }
 
-void SwitchActor::AddInput(const AnfNodePtr &node, const size_t branch) {
-  branch_total_inputs_[branch].push_back(node);
+void SwitchActor::AddInput(const auto& KernelWithIndex node_with_index, const size_t branch) {
+  const auto &node = node_with_index.first;
 
   if (AnfAlgo::CheckPrimitiveType(node_, prim::kPrimReturn) && IsPersistentDeviceTensor(node)) {
-    const auto iter = find(input_nodes_.begin(), input_nodes_.end(), node); 
+    const auto iter = find(input_nodes_.begin(), input_nodes_.end(), node_with_index);
     if (iter != input_nodes_.end()) {
       branch_inputs_pos_[branch].push_back(iter - input_nodes_.begin());
       return;
     }
     device_tensor_store_keys_.push_back({input_nodes_.size(), node.get()});
     branch_inputs_pos_[branch].push_back(input_nodes_.size());
-    input_nodes_.push_back(node);
+    input_nodes_.push_back(node_with_index);
     return;
   }
 
-  if (node->isa<ValueNode>() && (!HasAbstractMonad(node))) {
+  if (node->isa<ValueNode>()) {
     device_tensor_store_keys_.push_back({input_nodes_.size(), node.get()});
     branch_inputs_pos_[branch].push_back(input_nodes_.size());
-    input_nodes_.push_back(node);
+    input_nodes_.push_back(node_with_index);
     return;
   }
 
   // Switch actor only receives parameter, updatestate node output is U, need to be skipped.
-  if (IsPersistentDeviceTensor(node) || AnfAlgo::CheckPrimitiveType(node, prim::kPrimUpdateState) ||
-      HasAbstractMonad(node)) {
+  if (IsPersistentDeviceTensor(node)) {
     return;
   }
 
-  auto iter = find(input_nodes_.begin(), input_nodes_.end(), node);
+  auto iter = find(input_nodes_.begin(), input_nodes_.end(), node_with_index);
   if (iter == input_nodes_.end()) {
     branch_inputs_pos_[branch].push_back(input_nodes_.size());
-    input_nodes_.push_back(node);
+    input_nodes_.push_back(node_with_index);
     ++input_datas_num_;
   } else {
     branch_inputs_pos_[branch].push_back(iter - input_nodes_.begin());
+  }
+}
+
+void SwitchActor::AddInput(const AnfNodePtr &node, const size_t branch) {
+  if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimUpdateState) || HasAbstractMonad(node)) {
+    return;
+  }
+
+  const auto &real_input = AnfAlgo::VisitKernelWithReturnType(node, 0);
+  if (AnfAlgo::CheckPrimitiveType(real_input.first, prim::kPrimMakeTuple)) {
+    const auto &inputs = real_input.first->cast<CNodePtr>()->inputs();
+    for (size_t i = kMakeTupleInputStartPos; i < inputs.size();++i) {
+      AddInput(inputs[i], branch);
+    }
+  } else if (IsCallNode(real_input.first)) {
+    std::vector<AnfNodePtr> call_nodes;
+    const auto call_output_num = FetchOutputSizebyCallNode(real_input.first, &call_nodes);
+    for (size_t i = 0; i < call_output_num; ++i) {
+      AddInput({real_input.first, i}, branch);
+    }
+  } else {
+    AddInput({real_input.first, i}, branch);
   }
 }
 

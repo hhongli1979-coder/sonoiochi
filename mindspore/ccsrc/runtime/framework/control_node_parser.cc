@@ -202,6 +202,50 @@ std::vector<FuncGraphPtr> FetchFuncGraphbyCallNode(const CNodePtr &node) {
   return func_graphs;
 }
 
+size_t FetchOutputSizebyCallNode(const AnfNodePtr &node, std::vector<AnfNodePtr> *call_nodes) {
+  if (!IsCallNode(node)) {
+    MS_LOG(EXCEPTION) << "Invalid call node:" << AnfAlgo::GetNodeDebugString(node);
+  }
+  if (find((*call_nodes).begin(), (*call_nodes).end(), node) != (*call_nodes).end()) {
+    return 0;
+  }
+  (*call_nodes).emplace_back(node);
+
+  const auto &func_graphs = FetchFuncGraphbyCallNode(node);
+  for (const auto &func_graph : func_graphs) {
+    const auto &output = func_graph->output();
+    const auto &real_output = AnfAlgo::VisitKernelWithReturnType(output, 0);
+    if (IsCallNode(real_output.first)) {
+      size_t output_num = FetchOutputSizebyCallNode(real_output.first);
+      if (output_num > 0) {
+        return output_num;
+      }
+    } else if (AnfAlgo::CheckPrimitiveType(real_output.first, prim::kPrimMakeTuple)) {
+      size_t total_num = 0;
+      const auto &inputs = real_output.first->cast<CNodePtr>()->inputs();
+      size_t i = 1;
+      for (; i < inputs.size(); ++i) {
+        if (IsCallNode(inputs[i])) {
+          size_t call_output_num = FetchOutputSizebyCallNode(inputs[i]);
+          if (call_output_num = 0) {
+            break;
+          }
+          total_num += call_output_num;
+        } else {
+          ++total_num;
+        }
+      }
+      if (i == inputs.size()) {
+        return total_num;
+      }
+    } else {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+
 FuncGraphPtr FetchFuncGraphByNode(const AnfNodePtr &node) {
   auto front_node = GetFrontNodeByBackendNode(node);
 

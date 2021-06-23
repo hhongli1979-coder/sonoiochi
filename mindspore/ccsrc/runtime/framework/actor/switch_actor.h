@@ -103,7 +103,7 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   void FetchInputNode(const ControlNodeParserPtr &parser);
   // All inputs of the switch actor, excluding weight and tensor.
   // Used to receive input data, the first input is the condition of switch.
-  std::vector<AnfNodePtr> input_nodes_;
+  std::vector<KernelWithIndex> input_nodes_;
   // The position of the branch output in the input_nodes_.
   std::vector<std::vector<size_t>> branch_inputs_pos_;
   
@@ -121,7 +121,7 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   // so all the nodes that may send the device tensor to switch actor are recorded.
   std::vector<std::vector<KernelWithIndex>> backend_parameters_;
   std::unordered_map<uuids::uuid *, std::stack<int>> input_branch_ids_;
-  std::vector<std::vector<AnfNodePtr>> branch_total_inputs_;
+
   std::vector<FuncGraphPtr> branch_func_graph_;
 
   std::unordered_map<int, size_t> branch_id_to_index_;

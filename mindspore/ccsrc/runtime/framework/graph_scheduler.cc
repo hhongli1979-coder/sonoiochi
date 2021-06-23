@@ -1836,7 +1836,8 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
           persist_input_num++;
         } else {
           MS_LOG(WARNING) << "hello boy ******************************** call LinkDataArrowByControlNode";
-          LinkDataArrowByControlNode(graph_compiler_info, inputs[i], from_func_graph, actor,
+          const auto &input_with_index = AnfAlgo::VisitKernelWithReturnType(inputs[i], 0);
+          LinkDataArrowByControlNode(graph_compiler_info, input_with_index, from_func_graph, actor,
                                      i - kCallInputStartPos - persist_input_num);
         }
 
@@ -1861,6 +1862,7 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
         switch_actor->AddCommonInput(inputs[i]);
         auto pos = switch_actor->FetchDataNodePosition(inputs[i]);
         MS_LOG(WARNING) << "hello boy ******************************** call LinkDataArrowByControlNode";
+        const auo &input_with_index = AnfAlgo::VisitKernelWithReturnType(inputs[i], 0);
         LinkDataArrowByControlNode(graph_compiler_info, inputs[i], from_func_graph, switch_actor,
                                    pos - kCallInputStartPos);
       }
@@ -1887,7 +1889,8 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
       MS_LOG(WARNING) << "hello boy ************************************ link kernel graph gather start:"
                       << actor->GetAID() << " for node:" << AnfAlgo::GetNodeDebugString(input_node);
       const auto &from_func_graph = kernel_graph->GetFuncGraph();
-      LinkDataArrowByControlNode(graph_compiler_info, input_node, from_func_graph, gather_actor,
+      const auto &input_with_index = AnfAlgo::VisitKernelWithReturnType(input_node, 0);
+      LinkDataArrowByControlNode(graph_compiler_info, input_with_index, from_func_graph, gather_actor,
                                  gather_actor->FetchDataNodePosition(input_node));
       MS_LOG(WARNING) << "hello boy ************************************ link kernel graph gather end:"
                       << actor->GetAID() << " for node:" << AnfAlgo::GetNodeDebugString(input_node);
@@ -1920,11 +1923,12 @@ void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, const 
   to_actor->input_datas_num_++;
 }
 
-void GraphScheduler::LinkDataArrowByCallInput(const AnfNodePtr &call_node, const ControlNodeParserPtr &parser,
+void GraphScheduler::LinkDataArrowByCallInput(const KernelWithIndex &call_node_with_index,
+                                              const ControlNodeParserPtr &parser,
                                               const FuncGraphPtr &from_func_graph, OpActor<DeviceTensor> *to_actor,
                                               const size_t to_index) {
   // Fetch all the funcgraph that call node would call.
-  const auto cnode = call_node->cast<CNodePtr>();
+  const auto cnode = call_node_with_index.first->cast<CNodePtr>();
   std::vector<FuncGraphPtr> func_graphs = FetchFuncGraphbyCallNode(cnode);
 
   // Collect the output of each funcgraph.
@@ -2011,25 +2015,30 @@ void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *from_actor, OpActo
     if (from_actor->branch_inputs_pos_[i].empty()) {
       MS_LOG(EXCEPTION) << "No input for switch actor:" << from_actor->GetAID() << " branch:" << i;
     }
-    const auto from_index = from_actor->branch_inputs_pos_[i][0];
-    auto op_arrow = std::make_shared<DataArrow>(from_index, to_actor->GetAID(), to_index);
-    MS_LOG(WARNING) << "hello boy ************************************* link data arrow from:" << from_actor->GetAID()
-                    << " to:" << to_actor->GetAID() << " branch:" << i;
-    from_actor->output_branch_arrows_[i].emplace_back(op_arrow);
+    for (size_t j = 0; j < from_actor->branch_inputs_pos_[i].size(); ++j) {
+      const auto from_index = from_actor->branch_inputs_pos_[i][j];
+      auto op_arrow = std::make_shared<DataArrow>(from_index, to_actor->GetAID(), to_index);
+      MS_LOG(WARNING) << "hello boy ************************************* link data arrow from:" << from_actor->GetAID()
+                      << " to:" << to_actor->GetAID() << " branch:" << i << " index:" << j;
+      from_actor->output_branch_arrows_[i].emplace_back(op_arrow);
+    }
   }
 }
 
 void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_compiler_info,
-                                                const AnfNodePtr &input_node, const FuncGraphPtr &from_func_graph,
-                                                OpActor<DeviceTensor> *to_actor, const size_t to_index) {
+                                                const KernelWithIndex &input_with_index,
+                                                const FuncGraphPtr &from_func_graph, OpActor<DeviceTensor> *to_actor,
+                                                const size_t to_index) {
   const auto &parameters = graph_compiler_info.origin_parameters_order_;
   const auto &front_to_backend_parameter = graph_compiler_info.control_node_parser_->front_to_backend_parameters_;
+  const auto &input_node = input_with_index.first;
 
   if (IsCallNode(input_node)) {
     // The actor input is a call node.
     MS_LOG(WARNING) << "hello boy *************************************** link call node:"
                     << AnfAlgo::GetNodeDebugString(input_node);
-    LinkDataArrowByCallInput(input_node, graph_compiler_info.control_node_parser_, from_func_graph, to_actor, to_index);
+    LinkDataArrowByCallInput(input_with_index, graph_compiler_info.control_node_parser_, from_func_graph, to_actor,
+                             to_index);
   } else if (IsGatherActor(input_node, actor_name_to_actor_)) {
     MS_LOG(WARNING) << "hello boy *************************************** link gahter node:"
                     << AnfAlgo::GetNodeDebugString(input_node);
@@ -2047,15 +2056,14 @@ void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_c
     MS_LOG(WARNING) << "hello boy *************************************** link kernel node:"
                     << AnfAlgo::GetNodeDebugString(input_node);
     // The actor input is a cnode.
-    auto input_witch_index = AnfAlgo::VisitKernelWithReturnType(input_node, 0);
-    if (front_node_to_actor_.find(input_witch_index.first) == front_node_to_actor_.end()) {
+    if (front_node_to_actor_.find(input_node) == front_node_to_actor_.end()) {
       MS_LOG(EXCEPTION) << "Cannot find switch actor input_node:" << AnfAlgo::GetNodeDebugString(input_node);
     }
 
-    auto op_arrow = std::make_shared<DataArrow>(input_witch_index.second, to_actor->GetAID(), to_index);
-    auto from_actor = front_node_to_actor_[input_witch_index.first];
+    auto op_arrow = std::make_shared<DataArrow>(input_with_index.second, to_actor->GetAID(), to_index);
+    auto from_actor = front_node_to_actor_[input_node];
     from_actor->output_data_arrows_.emplace_back(op_arrow);
-    auto device_tensor = AnfAlgo::GetMutableOutputAddr(from_actor->kernel_, input_witch_index.second, false);
+    auto device_tensor = AnfAlgo::GetMutableOutputAddr(from_actor->kernel_, input_with_index.second, false);
     UpdateRefCount(device_tensor.get(), true);
   } else if (find(parameters.begin(), parameters.end(), input_node) != parameters.end()) {
     MS_LOG(WARNING) << "hello boy *************************************** link data source node:"
@@ -2094,13 +2102,13 @@ void GraphScheduler::LinkDataArrowForSwitchActor(const GraphCompilerInfo &graph_
   const auto &inputs = actor->input_nodes_;
   for (size_t i = 0; i < inputs.size(); ++i) {
     auto input = inputs[i];
-    if (input->isa<ValueNode>()) {
+    if (input.first->isa<ValueNode>()) {
       continue;
     }
 
     const FuncGraphPtr from_func_graph = actor->node_->func_graph();
     MS_LOG(WARNING) << "hello boy ****************************************** link node:"
-                    << AnfAlgo::GetNodeDebugString(input) << "for actor" << actor->GetAID()
+                    << AnfAlgo::GetNodeDebugString(input.first) << "for actor" << actor->GetAID()
                     << " in funcgraph:" << from_func_graph->ToString();
     LinkDataArrowByControlNode(graph_compiler_info, input, from_func_graph, actor, i);
   }

@@ -155,6 +155,8 @@ class ControlNodeParser {
 
   void FetchFuncGraphCallNum(const std::vector<AnfNodePtr> &control_nodes);
 
+  size_t FetchOutputSizebyCallNode(const AnfNodePtr &node, std::vector<AnfNodePtr> *call_nodes);
+
   bool IsCallInputKernelGraph(const KernelGraphPtr &graph);
 
   void FetchCallInputKernelGraph(const std::vector<KernelGraphPtr> &graphs,
