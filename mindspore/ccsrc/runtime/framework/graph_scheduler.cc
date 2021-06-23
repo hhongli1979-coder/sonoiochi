@@ -1208,7 +1208,7 @@ void GraphScheduler::LinkDataArrowForInternalParameter(const AnfNodePtr &interna
     const auto &actor = FetchActor(actor_name);
     MS_EXCEPTION_IF_NULL(actor);
     auto switch_actor = dynamic_cast<SwitchActor *>(actor);
-    LinkDataArrowForSwitchActor(switch_actor, to_actor, to_kernel_with_input_idx.second);
+    LinkDataArrowForSwitchActor(switch_actor, 0, to_actor, to_kernel_with_input_idx.second);
     to_actor->input_datas_num_++;
   } else if (IsKernelActor(front_output_node)) {
     auto from_actor = dynamic_cast<KernelActor *>(actor_pair.first);
@@ -1987,17 +1987,19 @@ void GraphScheduler::LinkDataArrowByCallInput(const KernelWithIndex &call_node_w
     MS_LOG(WARNING) << "hello boy ************************************ prepare link switch actor:" << actor_name
                     << " branch index:" << branch_index << " branch id:" << branch_id;
     if (switch_actor->branch_id_to_index_.find(branch_id) != switch_actor->branch_id_to_index_.end()) {
-      LinkDataArrowForSwitchActor(switch_actor, to_actor, to_index, switch_actor->branch_id_to_index_[branch_id]);
+      LinkDataArrowForSwitchActor(switch_actor, call_node_with_index.second, to_actor, to_index,
+                                  switch_actor->branch_id_to_index_[branch_id]);
       continue;
     }
     MS_LOG(WARNING) << "hello boy ************************************ switch actor:" << actor_name
                     << " branch index:" << branch_index << " branch id:" << branch_id;
-    LinkDataArrowForSwitchActor(switch_actor, to_actor, to_index, branch_index);
+    LinkDataArrowForSwitchActor(switch_actor, call_node_with_index.second, to_actor, to_index, branch_index);
     switch_actor->branch_id_to_index_[branch_id] = branch_index;
   }
 }
 
-void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *from_actor, OpActor<DeviceTensor> *to_actor,
+void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *from_actor, const size_t from_index,
+                                                 OpActor<DeviceTensor> *to_actor,
                                                  const size_t to_index, const size_t branch_index) {
   MS_EXCEPTION_IF_NULL(from_actor);
   MS_EXCEPTION_IF_NULL(to_actor);
@@ -2015,13 +2017,10 @@ void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *from_actor, OpActo
     if (from_actor->branch_inputs_pos_[i].empty()) {
       MS_LOG(EXCEPTION) << "No input for switch actor:" << from_actor->GetAID() << " branch:" << i;
     }
-    for (size_t j = 0; j < from_actor->branch_inputs_pos_[i].size(); ++j) {
-      const auto from_index = from_actor->branch_inputs_pos_[i][j];
-      auto op_arrow = std::make_shared<DataArrow>(from_index, to_actor->GetAID(), to_index);
-      MS_LOG(WARNING) << "hello boy ************************************* link data arrow from:" << from_actor->GetAID()
-                      << " to:" << to_actor->GetAID() << " branch:" << i << " index:" << j;
-      from_actor->output_branch_arrows_[i].emplace_back(op_arrow);
-    }
+    auto op_arrow = std::make_shared<DataArrow>(from_index, to_actor->GetAID(), to_index);
+    MS_LOG(WARNING) << "hello boy ************************************* link data arrow from:" << from_actor->GetAID()
+                    << " to:" << to_actor->GetAID() << " branch:" << i << " index:" << from_index;
+    from_actor->output_branch_arrows_[i].emplace_back(op_arrow);
   }
 }
 
@@ -2051,7 +2050,7 @@ void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_c
     const auto &actor_name = input_node->DebugString();
     auto actor = FetchActor(actor_name);
     MS_EXCEPTION_IF_NULL(actor);
-    LinkDataArrowForSwitchActor(dynamic_cast<SwitchActor *>(actor), to_actor, to_index);
+    LinkDataArrowForSwitchActor(dynamic_cast<SwitchActor *>(actor), 0. to_actor, to_index);
   } else if (IsKernelActor(input_node)) {
     MS_LOG(WARNING) << "hello boy *************************************** link kernel node:"
                     << AnfAlgo::GetNodeDebugString(input_node);

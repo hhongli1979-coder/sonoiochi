@@ -132,7 +132,7 @@ void SwitchActor::InitReturn(const ControlNodeParserPtr &parser) {
   auto outputs = AnfAlgo::GetAllOutputWithIndex(func_graph_output);
   for (const auto &output : outputs) {
     MS_LOG(WARNING) << "hello boy ******************************************* switch actor:" << GetAID()
-                    << " add input:" << AnfAlgo::GetNodeDebugString(output);
+                    << " add input:" << AnfAlgo::GetNodeDebugString(output.first);
     AddCommonInput(output);
   }
 }
