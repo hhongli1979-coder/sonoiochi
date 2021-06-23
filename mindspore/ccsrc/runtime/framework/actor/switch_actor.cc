@@ -133,7 +133,7 @@ void SwitchActor::InitReturn(const ControlNodeParserPtr &parser) {
   for (const auto &output : outputs) {
     MS_LOG(WARNING) << "hello boy ******************************************* switch actor:" << GetAID()
                     << " add input:" << AnfAlgo::GetNodeDebugString(output.first);
-    AddCommonInput(output);
+    AddCommonInput(output.first);
   }
 }
 
@@ -150,7 +150,8 @@ void SwitchActor::InitSwitch() {
 
   InitVectorSize(kSwitchPartialNum);
 
-  input_nodes_.push_back(inputs[kSwitchCondPos]);
+  const auto cond_node = AnfAlgo::VisitKernelWithReturnType(inputs[kSwitchCondPos]);
+  input_nodes_.push_back(cond_node);
   input_datas_num_++;
   // Init the two branches of switch node.
   InitPartial(inputs[kSwitchFalseBranchPos], static_cast<size_t>(false));
@@ -167,7 +168,8 @@ void SwitchActor::InitSwitchLayer() {
     MS_LOG(EXCEPTION) << "Length of inputs of primitive " << prim::kPrimSwitchLayer->name() << " is not equal 3";
   }
 
-  input_nodes_.push_back(inputs[kSwitchLayerCondPos]);
+  const auto cond_node = AnfAlgo::VisitKernelWithReturnType(inputs[kSwitchLayerCondPos]);
+  input_nodes_.push_back(cond_node);
 
   // The second input of SwitchLayer is maketuple node, which includes all branches.
   auto branch_nodes = inputs[kSwitchLayerBranchPos]->cast<CNodePtr>()->inputs();
@@ -198,7 +200,7 @@ size_t SwitchActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
   return iter - input_nodes_.begin();
 }
 
-void SwitchActor::AddInput(const auto& KernelWithIndex node_with_index, const size_t branch) {
+void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t branch) {
   const auto &node = node_with_index.first;
 
   if (AnfAlgo::CheckPrimitiveType(node_, prim::kPrimReturn) && IsPersistentDeviceTensor(node)) {
@@ -253,7 +255,7 @@ void SwitchActor::AddInput(const AnfNodePtr &node, const size_t branch) {
       AddInput({real_input.first, i}, branch);
     }
   } else {
-    AddInput({real_input.first, i}, branch);
+    AddInput(real_input, branch);
   }
 }
 
@@ -342,7 +344,7 @@ void SwitchActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
                       << " get input total:" << input_nodes_.size() << " index:" << input_data.first;
       if (input_data.second.top() == nullptr) {
         MS_LOG(WARNING) << "hello boy ********************************************* input num:" << input_data.first
-                        << "  for node:" << AnfAlgo::GetNodeDebugString(input_nodes_[input_data.first])
+                        << "  for node:" << AnfAlgo::GetNodeDebugString(input_nodes_[input_data.first].first)
                         << " for actor:" << GetAID() << " is empty";
       }
       input_data.second.pop();
@@ -406,7 +408,7 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
                   << "  from:" << GetAID() << "  result addr:" << input_device_tensors_[from_index];
     for (const auto &backend_node : backend_parameters_[from_index]) {
       MS_LOG(WARNING) << "hello boy ************************************* switch send result front node:"
-                    << AnfAlgo::GetNodeDebugString(input_nodes_[from_index])
+                    << AnfAlgo::GetNodeDebugString(input_nodes_[from_index].first)
                     << " backend node:" << AnfAlgo::GetNodeDebugString(backend_node.first);
       if (AnfAlgo::GetMutableOutputAddr(backend_node.first, backend_node.second).get() ==
           input_device_tensors_[from_index]) {
@@ -466,7 +468,7 @@ void SwitchActor::SendMemoryFreeReq(OpContext<DeviceTensor> *context) {
 void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
 
   for (size_t i = 0; i < input_nodes_.size(); ++i) {
-    const auto &input_node = input_nodes_[i];
+    const auto &input_node = input_nodes_[i].first;
     backend_parameters_[i] = parser->FetchBackendInputNodes(input_node);
   }
   MS_LOG(WARNING) << "hello boy ***************************************** print switch front to backend node start";
@@ -474,7 +476,7 @@ void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
     const auto &inputs = backend_parameters_;
     for (const auto &input : inputs) {
       MS_LOG(WARNING) << "hello boy *********************************** switch actor input:"
-                      << AnfAlgo::GetNodeDebugString(input_nodes_[i])
+                      << AnfAlgo::GetNodeDebugString(input_nodes_[i].first)
                       << " from node:" << AnfAlgo::GetNodeDebugString(input.first) << " index:" << input.second;
     }
   }

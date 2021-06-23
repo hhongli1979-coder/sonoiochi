@@ -1862,7 +1862,7 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
         switch_actor->AddCommonInput(inputs[i]);
         auto pos = switch_actor->FetchDataNodePosition(inputs[i]);
         MS_LOG(WARNING) << "hello boy ******************************** call LinkDataArrowByControlNode";
-        const auo &input_with_index = AnfAlgo::VisitKernelWithReturnType(inputs[i], 0);
+        const auto &input_with_index = AnfAlgo::VisitKernelWithReturnType(inputs[i], 0);
         LinkDataArrowByControlNode(graph_compiler_info, inputs[i], from_func_graph, switch_actor,
                                    pos - kCallInputStartPos);
       }
@@ -2050,7 +2050,7 @@ void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_c
     const auto &actor_name = input_node->DebugString();
     auto actor = FetchActor(actor_name);
     MS_EXCEPTION_IF_NULL(actor);
-    LinkDataArrowForSwitchActor(dynamic_cast<SwitchActor *>(actor), 0. to_actor, to_index);
+    LinkDataArrowForSwitchActor(dynamic_cast<SwitchActor *>(actor), 0, to_actor, to_index);
   } else if (IsKernelActor(input_node)) {
     MS_LOG(WARNING) << "hello boy *************************************** link kernel node:"
                     << AnfAlgo::GetNodeDebugString(input_node);
@@ -2889,7 +2889,7 @@ void GraphScheduler::DumpSwitchActor(const SwitchActor *actor, std::ofstream &of
 
   ofs << "\t\tactor input num:" << actor->input_nodes_.size() << "\n";
   for (const auto &node : actor->input_nodes_) {
-    ofs << "\t\t\t" << AnfAlgo::GetNodeDebugString(node) << '\n';
+    ofs << "\t\t\t" << AnfAlgo::GetNodeDebugString(node.first) << '\n';
   }
 
   ofs << "\t\tactor input pos:\n";
@@ -3043,7 +3043,7 @@ void GraphScheduler::PrintActorSet(ActorSetPtr actor_set) {
       const auto &inputs = actor->backend_parameters_;
       for (const auto &input : inputs) {
         MS_LOG(WARNING) << "hello boy ****************** switch actor input:"
-                        << AnfAlgo::GetNodeDebugString(actor->input_nodes_[i])
+                        << AnfAlgo::GetNodeDebugString(actor->input_nodes_[i].first)
                         << " from node:" << AnfAlgo::GetNodeDebugString(input.first) << " index:" << input.second;
       }
     }

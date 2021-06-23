@@ -89,7 +89,7 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   size_t GetIndex(OpContext<DeviceTensor> *context);
   // Add input for the branch.
   void AddInput(const AnfNodePtr &node, size_t branch);
-
+  void AddInput(const KernelWithIndex node_with_index, const size_t branch);
   // Check whether satisfy the condition for send outputs.
   bool CheckLaunchCondition(OpContext<DeviceTensor> *context) const;
   // Fetch the args of switch branch.

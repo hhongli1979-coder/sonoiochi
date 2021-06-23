@@ -211,7 +211,7 @@ size_t FetchOutputSizebyCallNode(const AnfNodePtr &node, std::vector<AnfNodePtr>
   }
   (*call_nodes).emplace_back(node);
 
-  const auto &func_graphs = FetchFuncGraphbyCallNode(node);
+  const auto &func_graphs = FetchFuncGraphbyCallNode(node->cast<CNodePtr>());
   for (const auto &func_graph : func_graphs) {
     const auto &output = func_graph->output();
     const auto &real_output = AnfAlgo::VisitKernelWithReturnType(output, 0);
@@ -222,12 +222,13 @@ size_t FetchOutputSizebyCallNode(const AnfNodePtr &node, std::vector<AnfNodePtr>
       }
     } else if (AnfAlgo::CheckPrimitiveType(real_output.first, prim::kPrimMakeTuple)) {
       size_t total_num = 0;
-      const auto &inputs = real_output.first->cast<CNodePtr>()->inputs();
+      const auto &tuple_cnode = real_output.first->cast<CNodePtr>();
+      const auto &inputs = tuple_cnode->inputs();
       size_t i = 1;
       for (; i < inputs.size(); ++i) {
         if (IsCallNode(inputs[i])) {
           size_t call_output_num = FetchOutputSizebyCallNode(inputs[i]);
-          if (call_output_num = 0) {
+          if (call_output_num == 0) {
             break;
           }
           total_num += call_output_num;

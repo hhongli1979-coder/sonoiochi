@@ -48,7 +48,9 @@ bool IsCallNode(const AnfNodePtr &node);
 
 FuncGraphPtr FetchFuncGraphByNode(const AnfNodePtr &node);
 
-// Get front node by backend node.
+size_t FetchOutputSizebyCallNode(const AnfNodePtr &node, std::vector<AnfNodePtr> *call_nodes);
+
+  // Get front node by backend node.
 AnfNodePtr GetFrontNodeByBackendNode(const AnfNodePtr &backend_node);
 
 AnfNodePtr GetFrontNodeByKernelGraph(const AnfNodePtr &backend_node, const KernelGraphPtr &graph);
@@ -154,8 +156,6 @@ class ControlNodeParser {
   bool IsReturnCall(const FuncGraphPtr &func_graph);
 
   void FetchFuncGraphCallNum(const std::vector<AnfNodePtr> &control_nodes);
-
-  size_t FetchOutputSizebyCallNode(const AnfNodePtr &node, std::vector<AnfNodePtr> *call_nodes);
 
   bool IsCallInputKernelGraph(const KernelGraphPtr &graph);
 
