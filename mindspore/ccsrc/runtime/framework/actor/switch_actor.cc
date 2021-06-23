@@ -470,7 +470,11 @@ void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
 
   for (size_t i = 0; i < input_nodes_.size(); ++i) {
     const auto &input_node = input_nodes_[i].first;
+    MS_LOG(WARNING) << "hello boy ***************************************** fetch for actor:" << GetAID()
+                    << " input:" << AnfAlgo::GetNodeDebugString(input_node) << " start";
     backend_parameters_[i] = parser->FetchBackendInputNodes(input_node);
+    MS_LOG(WARNING) << "hello boy ***************************************** fetch for actor:" << GetAID()
+                    << " input:" << AnfAlgo::GetNodeDebugString(input_node) << " start";
   }
   MS_LOG(WARNING) << "hello boy ***************************************** print switch front to backend node start";
   for (size_t i = 0; i < backend_parameters_.size(); ++i) {

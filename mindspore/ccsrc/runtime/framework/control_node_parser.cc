@@ -976,7 +976,6 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(
                                                                                 std::vector<AnfNodePtr> *call_nodes,
                                                                                 std::vector<AnfNodePtr> *switch_nodes) {
   std::vector<KernelWithIndex> backend_outputs;
-
   if (front_output->isa<ValueNode>()) {
     MS_LOG(WARNING) << "hello boy ********************************* emplace value node:"
                   << AnfAlgo::GetNodeDebugString(front_output);
