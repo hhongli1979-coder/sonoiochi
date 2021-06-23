@@ -20,7 +20,6 @@
 #include "nnacl/pack.h"
 
 namespace mindspore::lite {
-
 int ConvolutionTensorRTOp::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network) {
   if (this->type() != schema::PrimitiveType_Conv2DFusion) {
     MS_LOG(ERROR) << op_tag << "wrong schema type";
@@ -31,8 +30,8 @@ int ConvolutionTensorRTOp::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefini
     return RET_ERROR;
   }
   // Conv2DFusion
-  const schema::Conv2DFusion *ms_op = this->GetPrimitive()->value_as_Conv2DFusion();
-  if (ms_op == nullptr) {
+  const schema::Conv2DFusion *conv_prim = this->GetPrimitive()->value_as_Conv2DFusion();
+  if (conv_prim == nullptr) {
     MS_LOG(ERROR) << op_tag << "op action convert failed";
     return RET_ERROR;
   }
@@ -46,14 +45,14 @@ int ConvolutionTensorRTOp::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefini
   this->SetLayer(transpose_layer_in);
 
   // conv
-  int nbOutputMaps = ms_op->out_channel();
+  int nbOutputMaps = conv_prim->out_channel();
   if (nbOutputMaps <= 0) {
     MS_LOG(ERROR) << op_tag << "out_channel is invalid";
     return RET_ERROR;
   }
 
   nvinfer1::Dims *kernelSize = new nvinfer1::Dims;
-  auto kernel_size = ms_op->kernel_size();
+  auto kernel_size = conv_prim->kernel_size();
   if (kernel_size == nullptr) {
     MS_LOG(ERROR) << op_tag << "kernel_size is null";
     return RET_ERROR;
@@ -76,7 +75,7 @@ int ConvolutionTensorRTOp::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefini
   // TODO type size? tmp use float
   std::vector<int> weight_shape = weight_tensor->shape();
   float *src_val = reinterpret_cast<float *>(weight_tensor->data());
-  // todo free
+  // TODO free
   auto nchw_data = reinterpret_cast<float *>(malloc(weight_tensor->ElementsNum() * sizeof(float)));
   if (nchw_data == nullptr) {
     MS_LOG(ERROR) << "Malloc buffer failed.";
@@ -111,25 +110,35 @@ int ConvolutionTensorRTOp::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefini
   }
 
   // add params
-  SetAttributes(ms_op, conv_layer_);
+  SetAttributes(conv_prim, conv_layer_);
   this->SetLayer(conv_layer_);
 
-  // TODO activation
   nvinfer1::ILayer *activation_layer_ = nullptr;
-  if (ms_op->activation_type() != schema::ActivationType::ActivationType_NO_ACTIVATION) {
-    nvinfer1::ActivationType action = ActivationTypeConverter(ms_op->activation_type());
-    activation_layer_ = network->addActivation(*conv_layer_->getOutput(0), action);
+  if (conv_prim->activation_type() == schema::ActivationType::ActivationType_NO_ACTIVATION) {
+    activation_layer_ = conv_layer_;
+  } else if (conv_prim->activation_type() == schema::ActivationType::ActivationType_RELU) {
+    activation_layer_ = network->addActivation(*conv_layer_->getOutput(0), nvinfer1::ActivationType::kRELU);
     if (activation_layer_ == nullptr) {
       MS_LOG(ERROR) << op_tag << "addActivation for conv failed";
       return RET_ERROR;
     }
     this->SetLayer(activation_layer_);
+  } else if (conv_prim->activation_type() == schema::ActivationType::ActivationType_RELU6) {
+    auto activation = network->addActivation(*conv_layer_->getOutput(0), nvinfer1::ActivationType::kCLIP);
+    if (activation == nullptr) {
+      MS_LOG(ERROR) << op_tag << "addActivation for conv failed";
+      return RET_ERROR;
+    }
+    activation->setAlpha(0);
+    activation->setBeta(6);
+    activation_layer_ = activation;
+    this->SetLayer(activation_layer_);
   } else {
-    activation_layer_ = conv_layer_;
+    MS_LOG(DEBUG) << "Unsupported op action type for conv TensorRT: " << conv_prim->activation_type();
+    return RET_ERROR;
   }
 
   // transpose: NCHW->NHWC
-  // TODO many output
   nvinfer1::IShuffleLayer *transpose_layer_out = NCHW2NHWC(network, *activation_layer_->getOutput(0));
   if (transpose_layer_out == nullptr) {
     MS_LOG(ERROR) << op_tag << "op action convert failed";
@@ -141,8 +150,9 @@ int ConvolutionTensorRTOp::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefini
   return RET_OK;
 }
 
-void ConvolutionTensorRTOp::SetAttributes(const schema::Conv2DFusion *ms_op, nvinfer1::IConvolutionLayer *conv_layer_) {
-  auto stride = ms_op->stride();
+void ConvolutionTensorRTOp::SetAttributes(const schema::Conv2DFusion *conv_prim,
+                                          nvinfer1::IConvolutionLayer *conv_layer_) {
+  auto stride = conv_prim->stride();
   if (stride != nullptr) {
     auto stride_val = std::vector<int64_t>(stride->begin(), stride->end());
     nvinfer1::Dims *dims = DimsConverter(stride_val);
@@ -151,21 +161,7 @@ void ConvolutionTensorRTOp::SetAttributes(const schema::Conv2DFusion *ms_op, nvi
     }
   }
 
-  auto padding = ms_op->pad_list();
-  if (padding != nullptr) {
-    auto padding_val = std::vector<int64_t>(padding->begin(), padding->end());
-    nvinfer1::Dims *dims = DimsConverter(padding_val);
-    if (dims != nullptr) {
-      conv_layer_->setPaddingNd(*dims);
-    }
-  }
-
-  int nbGroups = ms_op->group();
-  if (nbGroups > 0) {
-    conv_layer_->setNbGroups(nbGroups);
-  }
-
-  auto dilation = ms_op->dilation();
+  auto dilation = conv_prim->dilation();
   if (dilation != nullptr) {
     auto dilation_val = std::vector<int64_t>(dilation->begin(), dilation->end());
     nvinfer1::Dims *dims = DimsConverter(dilation_val);
@@ -173,11 +169,32 @@ void ConvolutionTensorRTOp::SetAttributes(const schema::Conv2DFusion *ms_op, nvi
       conv_layer_->setDilationNd(*dims);
     }
   }
-  schema::PadMode pad_mode = ms_op->pad_mode();
-  // TODO other mode
+
+  int nbGroups = conv_prim->group();
+  if (nbGroups > 0) {
+    conv_layer_->setNbGroups(nbGroups);
+  }
+
+  schema::PadMode pad_mode = conv_prim->pad_mode();
   if (pad_mode == schema::PadMode::PadMode_SAME) {
-    // TODO ??    kSAME_UPPER = 2,          //!< Use SAME padding with prePadding <= postPadding.
     conv_layer_->setPaddingMode(nvinfer1::PaddingMode::kSAME_UPPER);
+  } else {
+    auto padding = conv_prim->pad_list();
+    if (padding != nullptr) {
+      auto padding_val = std::vector<int64_t>(padding->begin(), padding->end());
+      nvinfer1::Dims *dims = new (std::nothrow) nvinfer1::Dims();
+      if (dims == nullptr) {
+        MS_LOG(ERROR) << op_tag << "DimsConverter create Dims failed";
+      }
+      if (padding_val.size() == 4) {
+        dims->nbDims = 2;
+        dims->d[0] = padding_val[0];
+        dims->d[1] = padding_val[2];
+      }
+      if (dims != nullptr) {
+        conv_layer_->setPaddingNd(*dims);
+      }
+    }
   }
 }
 }  // namespace mindspore::lite

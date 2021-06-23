@@ -21,6 +21,6 @@
 namespace mindspore::lite {
 
 int SoftMaxTensorRTOp::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network) {
-  
+  return RET_OK;
 }
-}
+}  // namespace mindspore::lite
