@@ -420,7 +420,7 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
                     << AnfAlgo::GetNodeDebugString(input_nodes_[from_index].first)
                     << " backend node:" << AnfAlgo::GetNodeDebugString(backend_node.first);
       MS_LOG(WARNING) << "hello boy ************************************* check graph in bankend node:"
-                      << backend_node.first->ToString();
+                      << backend_node.first->func_graph()->ToString();
       if (AnfAlgo::GetMutableOutputAddr(backend_node.first, backend_node.second).get() ==
           input_device_tensors_[from_index]) {
         MS_LOG(WARNING) << "hello boy ********************************************* switch actor:" << GetAID()
