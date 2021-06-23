@@ -1616,12 +1616,7 @@ class Dataset:
             lists, dynamic_shapes, min_shapes, max_shapes of source data.
         """
         if not self.dynamic_setting[1]:
-<<<<<<< HEAD
             raise RuntimeError("dynamic_columns is not set, call set_dynamic_columns() by final Dataset Op.")
-=======
-            raise RuntimeError(
-                "dynamic_columns is not set, call set_dynamic_columns() first.")
->>>>>>> [feat][assistant][I3J6VQ] add new data operator LFW
 
         if self.saved_output_shapes is not None and self.saved_min_shapes is not None and \
                 self.saved_max_shapes is not None:
