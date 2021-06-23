@@ -1181,7 +1181,7 @@ void ControlNodeParser::FetchBackendInputNode() {
                 MS_LOG(EXCEPTION) << "Cannot find actor of front node:"
                                   << AnfAlgo::GetNodeDebugString(node_with_index.first);
               }
-              formal_to_real_parameters_[graph_inputs[i]].push_back({iter->second, node_with_index.second});
+              formal_to_real_parameters_[graph_inputs[i]].push_back({iter->second.first, node_with_index.second});
             }
           }
         } else if (parameters[i]->isa<ValueNode>()) {
@@ -1194,7 +1194,7 @@ void ControlNodeParser::FetchBackendInputNode() {
             MS_LOG(EXCEPTION) << "Cannot find backend node of node:"
                               << AnfAlgo::GetNodeDebugString(node_with_index.first);
           }
-          formal_to_real_parameters_[graph_inputs[i]].push_back({iter->second, node_with_index.second});
+          formal_to_real_parameters_[graph_inputs[i]].push_back({iter->second.first, node_with_index.second});
         }
       }
     }
