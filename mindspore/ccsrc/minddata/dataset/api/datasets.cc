@@ -995,6 +995,7 @@ LFWDataset::LFWDataset(const std::vector<char> &dataset_dir, bool decode, const 
   // Create logical representation of LFWDataset.
   auto sampler_obj = sampler.get().Parse();
   auto ds = std::make_shared<LFWNode>(CharToString(dataset_dir), decode, sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
 ManifestDataset::ManifestDataset(const std::vector<char> &dataset_file, const std::vector<char> &usage,
