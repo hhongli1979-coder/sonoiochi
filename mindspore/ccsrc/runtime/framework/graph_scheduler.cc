@@ -1679,7 +1679,7 @@ void GraphScheduler::LinkOutputResultArrowForSwitchActor(const GraphCompilerInfo
         MS_EXCEPTION_IF_NULL(actor);
         auto switch_actor = dynamic_cast<SwitchActor *>(actor);
 
-        const size_t branch_index = switch_actor->branch_id_to_index_.size();
+        size_t branch_index = switch_actor->branch_id_to_index_.size();
         MS_LOG(WARNING) << "hello boy ************************************ prepare link result arrow for switch actor:"
                         << actor_name << " branch index:" << branch_index << " branch id:" << kMainBranchID;
 
