@@ -668,7 +668,8 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
     size_t position = 0;
     auto outputs = AnfAlgo::GetAllOutputWithIndex(branch_output);
     if (runtime::IsCallNode(branch_output)) {
-      size_t call_output_num = runtime::FetchOutputSizebyCallNode(branch_output);
+      std::vector<AnfNodePtr> call_nodes;
+      size_t call_output_num = runtime::FetchOutputSizebyCallNode(branch_output, &call_nodes);
       for (size_t i = 0; i < call_output_num; ++i) {
         outputs.push_back({branch_output, i});
       }
