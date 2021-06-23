@@ -667,8 +667,8 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
       (all_branch_output.size() == 1 ? runtime::kMainBranchID : parser->GetBranchIDByFuncGraph(branch_output->func_graph()));
     size_t position = 0;
     auto outputs = AnfAlgo::GetAllOutputWithIndex(branch_output);
-    if (IsCallNode(branch_output)) {
-      size_t call_output_num = FetchOutputSizebyCallNode(branch_output);
+    if (runtime::IsCallNode(branch_output)) {
+      size_t call_output_num = runtime::FetchOutputSizebyCallNode(branch_output);
       for (size_t i = 0; i < call_output_num; ++i) {
         outputs.push_back({branch_output, i});
       }
