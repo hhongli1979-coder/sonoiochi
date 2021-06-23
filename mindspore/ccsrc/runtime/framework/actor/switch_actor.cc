@@ -82,6 +82,7 @@ void SwitchActor::Initialize(const ControlNodeParserPtr &parser) {
   } else {
     InitSwitchLayer();
   }
+  backend_parameters_.resize(input_nodes_.size());
 }
 
 void SwitchActor::InitPartial(const AnfNodePtr &node, const size_t branch_id) {
@@ -119,7 +120,6 @@ void SwitchActor::InitVectorSize(const size_t num) {
   output_branch_result_arrows_.resize(num);
   output_branch_control_arrows_.resize(num);
   output_branch_branch_arrows_.resize(num);
-  backend_parameters_.resize(num);
 }
 
 void SwitchActor::InitReturn(const ControlNodeParserPtr &parser) {
