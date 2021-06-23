@@ -273,6 +273,9 @@ size_t SwitchActor::GetIndex(OpContext<DeviceTensor> *context) {
     }
     size_t branch_id = input_branch_ids_[context->sequential_num_].top();
     input_branch_ids_[context->sequential_num_].pop();
+    MS_LOG(WARNING) << "hello boy ************************************* switch actor:" << GetAID()
+                    << " use branch id input:" << branch_id
+                    << " current num:" << input_branch_ids_[context->sequential_num_].size();
     if (branch_id_to_index_.find(branch_id) == branch_id_to_index_.end()) {
       MS_LOG(EXCEPTION) << "Invalid branch id for switch actor:" << GetAID() << " branch id:" << branch_id;
     }
