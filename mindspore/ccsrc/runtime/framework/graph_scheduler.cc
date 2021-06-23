@@ -1666,10 +1666,7 @@ void GraphScheduler::LinkOutputResultArrowForSwitchActor(const GraphCompilerInfo
     return;
   }
 
-  using KernelMapPosition = std::map<KernelWithIndex, std::pair<int, std::vector<size_t>>, session::KernelWithIndexCmp>;
-
   const auto &outputs = graph_compiler_info.origin_outputs_order_;
-  const auto &func_graph_to_branch_id = graph_compiler_info.control_node_parser_->func_graph_to_branch_id_;
   for (const auto &output : outputs) {
     const auto &output_node = output.first.first;
     const auto &output_index = output.first.second;
@@ -1682,10 +1679,10 @@ void GraphScheduler::LinkOutputResultArrowForSwitchActor(const GraphCompilerInfo
         MS_EXCEPTION_IF_NULL(actor);
         auto switch_actor = dynamic_cast<SwitchActor *>(actor);
 
+        const size_t branch_index = switch_actor->branch_id_to_index_.size();
         MS_LOG(WARNING) << "hello boy ************************************ prepare link result arrow for switch actor:"
                         << actor_name << " branch index:" << branch_index << " branch id:" << kMainBranchID;
 
-        const size_t branch_index = switch_actor->branch_id_to_index_.size();
         if (switch_actor->branch_id_to_index_.find(kMainBranchID) != switch_actor->branch_id_to_index_.end()) {
           branch_index = switch_actor->branch_id_to_index_[kMainBranchID];
         }
