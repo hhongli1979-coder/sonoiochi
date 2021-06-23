@@ -1963,7 +1963,7 @@ void GraphScheduler::LinkDataArrowByCallInput(const KernelWithIndex &call_node_w
           for (size_t j = 0; j < switch_actor->branch_inputs_pos_[i].size(); ++j) {
             MS_LOG(WARNING) << "hello boy **************************************** switch actor:"
                             << switch_actor->GetAID() << " branch:" << i << " index:" << j << " pos"
-                            << branch_inputs_pos_[i][j];
+                            << switch_actor->branch_inputs_pos_[i][j];
           }
         }
 
