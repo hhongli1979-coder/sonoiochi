@@ -1201,7 +1201,7 @@ void ControlNodeParser::FetchBackendInputNode() {
   }
   for (const auto front_to_backend_parameters : front_to_backend_parameters_) {
     formal_to_real_parameters_[front_to_backend_parameters.first].push_back(
-      {front_to_backend_parameters.second->first, 0});
+      {front_to_backend_parameters.second.first, 0});
   }
 }
 }  // namespace runtime
