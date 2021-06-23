@@ -151,7 +151,7 @@ Parameters for dataset and network (Training/Evaluation):
     - CPM-large/latest_checkpointed_iteration.txt
     - CPM-large/80000/mp_rank_00_model_states.pt
     - CPM-large/80000/mp_rank_01_model_states.pt
-  接下来，您可能会使用模型合并脚本[change_mp.py](https://github.com/TsinghuaAI/CPM-Generate/blob/main/change_mp.py)（点击该链接）将上述两个分片模型合成完整的单个模型：
+  接下来，您可能会使用模型合并脚本链接为[change_mp.py](https://github.com/TsinghuaAI/CPM-Generate/blob/main/change_mp.py)将上述两个分片模型合成完整的单个模型：
 
 ```[bash]
    python change_mp.py /path/to/CPM 1
@@ -180,7 +180,7 @@ Parameters for dataset and network (Training/Evaluation):
     - chid_json/test.json
     - chid_json/test_answer.json
 
-- 数据预处理：您可能会使用脚本[preprocess_chid_zeroshot.py](https://github.com/TsinghuaAI/CPM-Finetune/blob/main/preprocess_chid_zeroshot.py)（点击该链接）将原始数据处理成相应的json格式。
+- 数据预处理：您可能会使用脚本链接为[preprocess_chid_zeroshot.py](https://github.com/TsinghuaAI/CPM-Finetune/blob/main/preprocess_chid_zeroshot.py)（点击该链接）将原始数据处理成相应的json格式。
 
 ```[bash]
    python preprocess_chid_zeroshot.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_path ${PATH_TO_TOKENIZER VOCAB} --output_dir ${PATH_TO_OUTPUT_JSON}
@@ -270,7 +270,7 @@ Parameters for dataset and network (Training/Evaluation):
     - chid_json/test.json
     - chid_json/test_answer.json
 
-- 数据预处理：您可能会使用脚本[preprocess_chid_finetune.py](https://github.com/TsinghuaAI/CPM-Finetune/blob/main/preprocess_chid_finetune.py)（点击该链接）将原始数据处理成相应的json格式。
+- 数据预处理：您可能会使用脚本链接为[preprocess_chid_finetune.py](https://github.com/TsinghuaAI/CPM-Finetune/blob/main/preprocess_chid_finetune.py)将原始数据处理成相应的json格式。
 
 ```[bash]
    python preprocess_chid_finetune.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_path ${PATH_TO_TOKENIZER VOCAB} --output_dir ${PATH_TO_OUTPUT_JSON}
