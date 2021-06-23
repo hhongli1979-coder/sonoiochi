@@ -150,7 +150,7 @@ void SwitchActor::InitSwitch() {
 
   InitVectorSize(kSwitchPartialNum);
 
-  const auto cond_node = AnfAlgo::VisitKernelWithReturnType(inputs[kSwitchCondPos]);
+  const auto cond_node = AnfAlgo::VisitKernelWithReturnType(inputs[kSwitchCondPos], 0);
   input_nodes_.push_back(cond_node);
   input_datas_num_++;
   // Init the two branches of switch node.
@@ -168,7 +168,7 @@ void SwitchActor::InitSwitchLayer() {
     MS_LOG(EXCEPTION) << "Length of inputs of primitive " << prim::kPrimSwitchLayer->name() << " is not equal 3";
   }
 
-  const auto cond_node = AnfAlgo::VisitKernelWithReturnType(inputs[kSwitchLayerCondPos]);
+  const auto cond_node = AnfAlgo::VisitKernelWithReturnType(inputs[kSwitchLayerCondPos], 0);
   input_nodes_.push_back(cond_node);
 
   // The second input of SwitchLayer is maketuple node, which includes all branches.
@@ -473,7 +473,7 @@ void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
   }
   MS_LOG(WARNING) << "hello boy ***************************************** print switch front to backend node start";
   for (size_t i = 0; i < backend_parameters_.size(); ++i) {
-    const auto &inputs = backend_parameters_;
+    const auto &inputs = backend_parameters_[i];
     for (const auto &input : inputs) {
       MS_LOG(WARNING) << "hello boy *********************************** switch actor input:"
                       << AnfAlgo::GetNodeDebugString(input_nodes_[i].first)

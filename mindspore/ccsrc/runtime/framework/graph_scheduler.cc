@@ -1863,7 +1863,7 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
         auto pos = switch_actor->FetchDataNodePosition(inputs[i]);
         MS_LOG(WARNING) << "hello boy ******************************** call LinkDataArrowByControlNode";
         const auto &input_with_index = AnfAlgo::VisitKernelWithReturnType(inputs[i], 0);
-        LinkDataArrowByControlNode(graph_compiler_info, inputs[i], from_func_graph, switch_actor,
+        LinkDataArrowByControlNode(graph_compiler_info, input_with_index, from_func_graph, switch_actor,
                                    pos - kCallInputStartPos);
       }
     }
@@ -3040,7 +3040,7 @@ void GraphScheduler::PrintActorSet(ActorSetPtr actor_set) {
       });
     });
     for (size_t i = 0; i < actor->backend_parameters_.size(); ++i) {
-      const auto &inputs = actor->backend_parameters_;
+      const auto &inputs = actor->backend_parameters_[i];
       for (const auto &input : inputs) {
         MS_LOG(WARNING) << "hello boy ****************** switch actor input:"
                         << AnfAlgo::GetNodeDebugString(actor->input_nodes_[i].first)

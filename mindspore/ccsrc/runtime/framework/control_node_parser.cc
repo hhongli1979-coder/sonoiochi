@@ -216,7 +216,7 @@ size_t FetchOutputSizebyCallNode(const AnfNodePtr &node, std::vector<AnfNodePtr>
     const auto &output = func_graph->output();
     const auto &real_output = AnfAlgo::VisitKernelWithReturnType(output, 0);
     if (IsCallNode(real_output.first)) {
-      size_t output_num = FetchOutputSizebyCallNode(real_output.first);
+      size_t output_num = FetchOutputSizebyCallNode(real_output.first, call_nodes);
       if (output_num > 0) {
         return output_num;
       }
@@ -227,7 +227,7 @@ size_t FetchOutputSizebyCallNode(const AnfNodePtr &node, std::vector<AnfNodePtr>
       size_t i = 1;
       for (; i < inputs.size(); ++i) {
         if (IsCallNode(inputs[i])) {
-          size_t call_output_num = FetchOutputSizebyCallNode(inputs[i]);
+          size_t call_output_num = FetchOutputSizebyCallNode(inputs[i], call_nodes);
           if (call_output_num == 0) {
             break;
           }
