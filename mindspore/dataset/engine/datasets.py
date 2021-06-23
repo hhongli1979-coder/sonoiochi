@@ -1677,12 +1677,6 @@ class Dataset:
                 dynamic_shapes.append(dynamic_shape.tolist())
             else:
                 # Also append fix shape to keep order of column shape
-<<<<<<< HEAD
-=======
-                if col in dynamic_columns:
-                    logger.warning(
-                        "column [" + col + "] has no dynamic shape but set by set_dynamic_columns()")
->>>>>>> [feat][assistant][I3J6VQ] add new data operator LFW
                 fix_shape = list(list(shape_set)[0])
                 max_shapes.append(fix_shape)
                 min_shapes.append(fix_shape)
