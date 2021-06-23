@@ -20,26 +20,26 @@
 #include "nnacl/pack.h"
 
 namespace mindspore::lite {
-int ConvolutionTensorRTOp::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network) {
+int ConvolutionTensorRT::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network) {
   if (this->type() != schema::PrimitiveType_Conv2DFusion) {
-    MS_LOG(ERROR) << op_tag << "wrong schema type";
+    MS_LOG(ERROR) << "wrong schema type";
     return RET_ERROR;
   }
   if (network == nullptr) {
-    MS_LOG(ERROR) << op_tag << "network is invalid";
+    MS_LOG(ERROR) << "network is invalid";
     return RET_ERROR;
   }
   // Conv2DFusion
   const schema::Conv2DFusion *conv_prim = this->GetPrimitive()->value_as_Conv2DFusion();
   if (conv_prim == nullptr) {
-    MS_LOG(ERROR) << op_tag << "op action convert failed";
+    MS_LOG(ERROR) << "op action convert failed";
     return RET_ERROR;
   }
   // transpose: NHWC->NCHW
   // TODO many input, no?
   nvinfer1::IShuffleLayer *transpose_layer_in = NHWC2NCHW(network, *tensorrt_in_tensors_[0]);
   if (transpose_layer_in == nullptr) {
-    MS_LOG(ERROR) << op_tag << "op action convert failed";
+    MS_LOG(ERROR) << "op action convert failed";
     return RET_ERROR;
   }
   this->SetLayer(transpose_layer_in);
@@ -47,14 +47,14 @@ int ConvolutionTensorRTOp::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefini
   // conv
   int nbOutputMaps = conv_prim->out_channel();
   if (nbOutputMaps <= 0) {
-    MS_LOG(ERROR) << op_tag << "out_channel is invalid";
+    MS_LOG(ERROR) << "out_channel is invalid";
     return RET_ERROR;
   }
 
   nvinfer1::Dims *kernelSize = new nvinfer1::Dims;
   auto kernel_size = conv_prim->kernel_size();
   if (kernel_size == nullptr) {
-    MS_LOG(ERROR) << op_tag << "kernel_size is null";
+    MS_LOG(ERROR) << "kernel_size is null";
     return RET_ERROR;
   }
   kernelSize->nbDims = (int)kernel_size->size();
@@ -66,7 +66,7 @@ int ConvolutionTensorRTOp::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefini
   tensor::MSTensor *weight_tensor = in_tensors[1];
   nvinfer1::Weights *kernelWeights = new (std::nothrow) nvinfer1::Weights();
   if (kernelWeights == nullptr) {
-    MS_LOG(ERROR) << op_tag << "Weights create failed for kernel";
+    MS_LOG(ERROR) << "Weights create failed for kernel";
     return RET_ERROR;
   }
   kernelWeights->count = weight_tensor->ElementsNum();
@@ -87,7 +87,7 @@ int ConvolutionTensorRTOp::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefini
   // transpose bias
   nvinfer1::Weights *biasWeights = new (std::nothrow) nvinfer1::Weights();
   if (biasWeights == nullptr) {
-    MS_LOG(ERROR) << op_tag << "Weights create failed";
+    MS_LOG(ERROR) << "Weights create failed";
     return RET_ERROR;
   }
   if (in_tensors.size() >= 3) {
@@ -105,7 +105,7 @@ int ConvolutionTensorRTOp::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefini
                                                                        *kernelSize, *kernelWeights, *biasWeights);
 
   if (conv_layer_ == nullptr) {
-    MS_LOG(ERROR) << op_tag << "ConvolutionLayer failed";
+    MS_LOG(ERROR) << "ConvolutionLayer failed";
     return RET_ERROR;
   }
 
@@ -119,14 +119,14 @@ int ConvolutionTensorRTOp::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefini
   } else if (conv_prim->activation_type() == schema::ActivationType::ActivationType_RELU) {
     activation_layer_ = network->addActivation(*conv_layer_->getOutput(0), nvinfer1::ActivationType::kRELU);
     if (activation_layer_ == nullptr) {
-      MS_LOG(ERROR) << op_tag << "addActivation for conv failed";
+      MS_LOG(ERROR) << "addActivation for conv failed";
       return RET_ERROR;
     }
     this->SetLayer(activation_layer_);
   } else if (conv_prim->activation_type() == schema::ActivationType::ActivationType_RELU6) {
     auto activation = network->addActivation(*conv_layer_->getOutput(0), nvinfer1::ActivationType::kCLIP);
     if (activation == nullptr) {
-      MS_LOG(ERROR) << op_tag << "addActivation for conv failed";
+      MS_LOG(ERROR) << "addActivation for conv failed";
       return RET_ERROR;
     }
     activation->setAlpha(0);
@@ -141,7 +141,7 @@ int ConvolutionTensorRTOp::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefini
   // transpose: NCHW->NHWC
   nvinfer1::IShuffleLayer *transpose_layer_out = NCHW2NHWC(network, *activation_layer_->getOutput(0));
   if (transpose_layer_out == nullptr) {
-    MS_LOG(ERROR) << op_tag << "op action convert failed";
+    MS_LOG(ERROR) << "op action convert failed";
     return RET_ERROR;
   }
   this->SetLayer(transpose_layer_out);
@@ -150,7 +150,7 @@ int ConvolutionTensorRTOp::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefini
   return RET_OK;
 }
 
-void ConvolutionTensorRTOp::SetAttributes(const schema::Conv2DFusion *conv_prim,
+void ConvolutionTensorRT::SetAttributes(const schema::Conv2DFusion *conv_prim,
                                           nvinfer1::IConvolutionLayer *conv_layer_) {
   auto stride = conv_prim->stride();
   if (stride != nullptr) {
@@ -184,7 +184,7 @@ void ConvolutionTensorRTOp::SetAttributes(const schema::Conv2DFusion *conv_prim,
       auto padding_val = std::vector<int64_t>(padding->begin(), padding->end());
       nvinfer1::Dims *dims = new (std::nothrow) nvinfer1::Dims();
       if (dims == nullptr) {
-        MS_LOG(ERROR) << op_tag << "DimsConverter create Dims failed";
+        MS_LOG(ERROR) << "DimsConverter create Dims failed";
       }
       if (padding_val.size() == 4) {
         dims->nbDims = 2;

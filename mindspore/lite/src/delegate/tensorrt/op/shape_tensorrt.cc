@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,17 +14,34 @@
  * limitations under the License.
  */
 
-#include "src/delegate/tensorrt/op/tensorrt_shape.h"
+#include "src/delegate/tensorrt/op/shape_tensorrt.h"
 
 namespace mindspore::lite {
-
-int ShapeTensorRTOp::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network) {
+int ShapeTensorRT::Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
+          const std::vector<tensor::MSTensor *> &out_tensors) {
+  // TODO
+  return RET_OK;
+}
+int ShapeTensorRT::IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
+              const std::vector<tensor::MSTensor *> &out_tensors) {
+  auto shape_op = primitive->value_as_Shape();
+  if (shape_op == nullptr) {
+    MS_LOG(ERROR) << "convert failed";
+    return RET_ERROR;
+  }
+  if (in_tensors.size() != 1 || out_tensors.size() != 1) {
+    MS_LOG(ERROR) << "invalid tensor size of softmax";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+int ShapeTensorRT::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network) {
   if (this->type() != schema::PrimitiveType_Shape) {
-    MS_LOG(ERROR) << op_tag << "wrong schema type";
+    MS_LOG(ERROR) << "wrong schema type";
     return RET_ERROR;
   }
   if (network == nullptr) {
-    MS_LOG(ERROR) << op_tag << "network is invalid";
+    MS_LOG(ERROR) << "network is invalid";
     return RET_ERROR;
   }
   // auto activation_op = this->GetPrimitive()->value_as_Shape(); //ActionT structure
@@ -33,11 +50,10 @@ int ShapeTensorRTOp::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> 
   //   return RET_ERROR;
   // }
   nvinfer1::IShapeLayer *current_layer_ = nullptr;
-  // TODO shape layer has many input?
   current_layer_ = network->addShape(*this->GetInnerInTensors()[0]);
 
   if (current_layer_ == nullptr) {
-    MS_LOG(DEBUG) << op_tag << "add shape op failed for TensorRT.";
+    MS_LOG(DEBUG) << "add shape op failed for TensorRT.";
     return RET_ERROR;
   }
   this->SetLayer(current_layer_);

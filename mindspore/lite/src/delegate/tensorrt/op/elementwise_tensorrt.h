@@ -13,39 +13,34 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_OP_CONSTANT_
-#define MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_OP_CONSTANT_
+#ifndef MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_ELEMENTWISE_TENSORRT_H_
+#define MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_ELEMENTWISE_TENSORRT_H_
 
 #include "src/delegate/tensorrt/op/tensorrt_op.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
-namespace mindspore::lite {
+using mindspore::lite::RET_INVALID_OP_ATTR;
+namespace mindspore::lite{
 
-class ConstantTensorRTOp : public TensorRTOp {
- public:
-  ConstantTensorRTOp(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-                     const std::vector<tensor::MSTensor *> &out_tensors, std::string name)
-      : TensorRTOp(primitive, in_tensors, out_tensors, name) {}
+class ElementWiseTensorRT : public TensorRTOp {
+  public:
+  ElementWiseTensorRT(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
+    const std::vector<tensor::MSTensor *> &out_tensors, std::string name)
+  : TensorRTOp(primitive, in_tensors, out_tensors, name) {}
 
-  ~ConstantTensorRTOp() override {}
+  ~ElementWiseTensorRT() override {
+  }
 
   int Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-           const std::vector<tensor::MSTensor *> &out_tensors) {
-    // TODO
-    return RET_OK;
-  }
+    const std::vector<tensor::MSTensor *> &out_tensors);
 
   int AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network) override;
 
   int IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-                const std::vector<tensor::MSTensor *> &out_tensors) override {
-    // TODO
-    return RET_OK;
-  }
-
- private:
-  const char *op_tag = "ConstantTensorRTOp: ";
+    const std::vector<tensor::MSTensor *> &out_tensors) override;
+  private:
+  std::map<schema::PrimitiveType, nvinfer1::ElementWiseOperation> element_wise_ops_;
 };
-}  // namespace mindspore::lite
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_OP_CONSTANT_
+}
+#endif // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_ELEMENTWISE_TENSORRT_H_

@@ -22,7 +22,8 @@ static std::set<mindspore::schema::PrimitiveType> trt_specific_weight_nodes = {
   schema::PrimitiveType_Conv2DFusion,   schema::PrimitiveType_Conv2dTransposeFusion,
   schema::PrimitiveType_ScaleFusion,    schema::PrimitiveType_BatchNorm,
   schema::PrimitiveType_FullConnection, schema::PrimitiveType_InstanceNorm,
-  schema::PrimitiveType_TileFusion,     schema::PrimitiveType_PadFusion};
+  schema::PrimitiveType_TileFusion,     schema::PrimitiveType_PadFusion,
+  schema::PrimitiveType_Transpose,      schema::PrimitiveType_Gather};
 TensorRTSubGraph::~TensorRTSubGraph() {
   if (builder_ != nullptr) {
     delete builder_;

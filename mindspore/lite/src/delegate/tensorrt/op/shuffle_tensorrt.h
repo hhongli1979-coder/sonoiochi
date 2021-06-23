@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_OP_SHUFFLE_
-#define MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_OP_SHUFFLE_
+#ifndef MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_SHUFFLE_TENSORRT_H_
+#define MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_SHUFFLE_TENSORRT_H_
 
 #include "src/delegate/tensorrt/op/tensorrt_op.h"
 
@@ -22,33 +22,26 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 namespace mindspore::lite {
 
-class ShuffleTensorRTOp : public TensorRTOp {
+class ShuffleTensorRT : public TensorRTOp {
  public:
-  ShuffleTensorRTOp(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-                    const std::vector<tensor::MSTensor *> &out_tensors, std::string name)
+  ShuffleTensorRT(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
+                  const std::vector<tensor::MSTensor *> &out_tensors, std::string name)
       : TensorRTOp(primitive, in_tensors, out_tensors, name) {}
 
-  ~ShuffleTensorRTOp() override {}
+  ~ShuffleTensorRT() override {}
 
   int Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-           const std::vector<tensor::MSTensor *> &out_tensors) {
-    // TODO
-    return RET_OK;
-  }
+           const std::vector<tensor::MSTensor *> &out_tensors);
 
   int AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network) override;
 
   int IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-                const std::vector<tensor::MSTensor *> &out_tensors) override {
-    // TODO
-    return RET_OK;
-  }
+                const std::vector<tensor::MSTensor *> &out_tensors) override;
 
  private:
   int AddSqueezeOp(nvinfer1::IShuffleLayer *current_layer_);
   int AddUnsqueezeOp(nvinfer1::IShuffleLayer *current_layer_);
   int AddTransposeOp(nvinfer1::IShuffleLayer *current_layer_);
-  const char* op_tag = "ShuffleTensorRTOp: ";
 };
 }  // namespace mindspore::lite
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_OP_SHUFFLE_
+#endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_SHUFFLE_TENSORRT_H_
