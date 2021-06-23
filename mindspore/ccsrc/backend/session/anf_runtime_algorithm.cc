@@ -301,6 +301,11 @@ std::vector<KernelWithIndex> AnfRuntimeAlgorithm::GetAllOutputWithIndex(const An
   std::vector<KernelWithIndex> ret;
   std::vector<KernelWithIndex> ret_empty;
 
+  if (node->isa<Parameter>()) {
+    ret.push_back({node, 0});
+    return ret;
+  }
+
   // The makeTuple node need expand and recurse.
   if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimMakeTuple)) {
     auto make_tuple = node->cast<CNodePtr>();
