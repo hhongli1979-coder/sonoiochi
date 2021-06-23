@@ -1682,22 +1682,19 @@ void GraphScheduler::LinkOutputResultArrowForSwitchActor(const GraphCompilerInfo
         MS_EXCEPTION_IF_NULL(actor);
         auto switch_actor = dynamic_cast<SwitchActor *>(actor);
 
-        const size_t branch_index = switch_actor->branch_id_to_index_.size();
-        int branch_id = kMainBranchID;
-        if (iter != func_graph_to_branch_id.end()) {
-          branch_id = iter->second;
-        }
         MS_LOG(WARNING) << "hello boy ************************************ prepare link result arrow for switch actor:"
-                        << actor_name << " branch index:" << branch_index << " branch id:" << branch_id;
-        if (switch_actor->branch_id_to_index_.find(branch_id) != switch_actor->branch_id_to_index_.end()) {
-          branch_index = switch_actor->branch_id_to_index_[branch_id];
+                        << actor_name << " branch index:" << branch_index << " branch id:" << kMainBranchID;
+
+        const size_t branch_index = switch_actor->branch_id_to_index_.size();
+        if (switch_actor->branch_id_to_index_.find(kMainBranchID) != switch_actor->branch_id_to_index_.end()) {
+          branch_index = switch_actor->branch_id_to_index_[kMainBranchID];
         }
         MS_LOG(WARNING) << "hello boy ************************************ link result arrow for switch actor:"
-                        << actor_name << " branch index:" << branch_index << " branch id:" << branch_id;
+                        << actor_name << " branch index:" << branch_index << " branch id:" << kMainBranchID;
 
         for (const auto output_pos : output_poses) {
           auto op_arrow = std::make_shared<DataArrow>(output_index, to_actor->GetAID(), output_pos);
-          from_actor->output_branch_result_arrows_[branch_index].emplace_back(op_arrow);
+          switch_actor->output_branch_result_arrows_[branch_index].emplace_back(op_arrow);
         }
       }
     }
