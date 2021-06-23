@@ -2204,11 +2204,12 @@ void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> 
           }
         } else {
           switch_actor->output_branch_control_arrows_[i].emplace_back(to_actor->GetAID());
-          to_actor->branch_id_to_input_controls_num_[kMainBranchID]++;
         }
       }
     }
   }
+
+  to_actor->branch_id_to_input_controls_num_[kMainBranchID]++;
 }
 
 void GraphScheduler::LinkBranchArrowForSwitchActor(const GraphCompilerInfo &graph_compiler_info,
