@@ -320,13 +320,14 @@ Parameters for dataset and network (Training/Evaluation):
 
 ``` bash
     cd scripts
-    bash run_distribute_train_ascend_multi_machine.sh Dataset_addr PreTrain_ckpt_addr Rank_table_addr SERVER_ID
+    bash run_distribute_train_ascend_multi_machine.sh Dataset_addr PreTrain_ckpt_addr Rank_table_addr SERVER_ID RANK_SIZE_ALL
 ```
 
 主要地，`Dataset_addr` 是数据地址，如`/home/dataset/finetune_dataset/train.mindrecord`；
        `PreTrain_ckpt_addr` 为预训练模型的地址，如`/home/cpm_mindspore_1p_fp32.ckpt`；
        `Rank_table_addr` 为Rank_table的地址,如`/home/rank_table_8p.json`；
-       `SERVER_ID` 为多机过程中，机器从0开始编号的的依次顺序，如：0。
+       `SERVER_ID` 为多机过程中，机器从0开始编号的的依次顺序，如：0；
+       `RANK_SIZE_ALL`为使用的卡的总数，即Rank_table_addr里的卡的数量。
 
 **注意**：由于本CPM模型较大，无法在一张卡上训练，需要进行分布式训练，包括：模型并行和数据并行。
        分布式并行训练时，机器的device的device_id从1开始编号，依次递增1。
