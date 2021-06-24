@@ -21,7 +21,6 @@ import numpy as np
 import mindspore.nn as nn
 
 from mindspore import Tensor, context
-from mindspore.communication.management import init, get_rank, get_group_size
 from mindspore.nn.optim.momentum import Momentum
 from mindspore.train.model import Model
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
@@ -36,7 +35,7 @@ from src.dataset import classification_dataset
 
 from model_utils.moxing_adapter import config
 from model_utils.moxing_adapter import moxing_wrapper
-from model_utils.device_adapter import get_device_id, get_rank_id, get_device_num
+from model_utils.device_adapter import get_device_id, get_rank_id, get_device_num, get_local_device_num
 
 class ParameterReduce(nn.Cell):
     """ParameterReduce"""
@@ -58,7 +57,6 @@ def get_top5_acc(top5_arg, gt_class):
         if gt in top5:
             sub_count += 1
     return sub_count
-
 
 def modelarts_pre_process():
     '''modelarts pre process function.'''
@@ -94,18 +92,7 @@ def modelarts_pre_process():
         sync_lock = "/tmp/unzip_sync.lock"
 
         # Each server contains 8 devices as most.
-        if config.device_target == "GPU":
-            init()
-            device_id = get_rank()
-            device_num = get_group_size()
-        elif config.device_target == "Ascend":
-            device_id = get_device_id()
-            device_num = get_device_num()
-        else:
-            raise ValueError("Not support device_target.")
-
-        # Each server contains 8 devices as most.
-        if device_id % min(device_num, 8) == 0 and not os.path.exists(sync_lock):
+        if get_device_id() % get_local_device_num() == 0 and not os.path.exists(sync_lock):
             print("Zip file path: ", zip_file_1)
             print("Unzip file save dir: ", save_dir_1)
             unzip(zip_file_1, save_dir_1)
@@ -120,7 +107,7 @@ def modelarts_pre_process():
                 break
             time.sleep(1)
 
-        print("Device: {}, Finish sync unzip data from {} to {}.".format(device_id, zip_file_1, save_dir_1))
+        print("Device: {}, Finish sync unzip data from {} to {}.".format(get_device_id(), zip_file_1, save_dir_1))
 
     config.log_path = os.path.join(config.output_path, config.log_path)
 
