@@ -656,7 +656,8 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
   // Get all the outputs. In control flow, there may be multiple branch output.
   runtime::KernelMapPosition outputs_order;
   size_t outputs_num = 0;
-  std::vector<AnfNodePtr> all_branch_output = {root_graph->output()};
+  std::vector<AnfNodePtr> all_branch_output = {
+    AnfAlgo::VisitKernelWithReturnType(root_graph->output(), 0, false, {prim::kPrimTupleGetItem})};
   for (int j = 0; j < SizeToInt(all_branch_output.size()); ++j) {
     // In general, there is only one output branch, and the branch id is 0 at this time. In the control flow,
     // there are multi-branch output scenarios. Different branches may have different weight nodes. When output
