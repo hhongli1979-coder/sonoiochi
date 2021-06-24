@@ -19,6 +19,7 @@
 #include "include/kernel.h"
 #include "src/delegate/tensorrt/tensorrt_builder.h"
 #include "src/delegate/tensorrt/tensorrt_utils.h"
+#include "src/delegate/tensorrt/tensorrt_allocator.h"
 
 namespace mindspore::lite {
 
@@ -54,13 +55,9 @@ class TensorRTSubGraph : public kernel::Kernel {
  private:
   int BuildEngine();
 
-  int ProcessInput(TensorRTBuilder::InnerBuilder *inner_builder);
-
   TensorRTBuilder *builder_ = nullptr;
 
-  // TensorRTContext *context = nullptr;
-
-  // BufferManager *buffer_manager  = nullptr;
+  TensorRTAllocator *allocator_ = nullptr;
 
   std::vector<TensorRTOp *> all_ops_{};
   // entry nodes in nodes
@@ -71,6 +68,8 @@ class TensorRTSubGraph : public kernel::Kernel {
   int batch_size = 1;
 
   bool has_preprocess = false;
+
+  void **cuda_tensor_bindings_;
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_SUB_GTAPH_

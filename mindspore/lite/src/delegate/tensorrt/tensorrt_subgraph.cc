@@ -36,51 +36,51 @@ int TensorRTSubGraph::Prepare() {
     MS_LOG(ERROR) << "TensorRTSubGraph invalid prepare state.";
     return RET_ERROR;
   }
-  // TODO create buffer manger, copy tmp
-  // TODO what if in_op has different batch_size?
+  allocator_ = new TensorRTAllocator();
   if (batch_size <= 0) {
     MS_LOG(ERROR) << "TensorRTSubGraph has invalid batch size.";
     return RET_ERROR;
   }
-  if (builder_->CreateBufferManagers() != RET_OK || builder_->CreateExecutionContexts() != RET_OK) {
-    MS_LOG(ERROR) << "TensorRTSubGraph create buffer manager or context failed.";
-    return RET_ERROR;
+  auto ret = builder_->CreateExecutionContexts();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "TensorRTSubGraph create context failed.";
+    return ret;
   }
   return RET_OK;
 }
 
 int TensorRTSubGraph::Execute() {
-  std::cout << "liuxu subgraph network cnt: " << builder_->NetworkCnt() << std::endl;
-
   for (TensorRTBuilder::InnerBuilder *inner_builder : builder_->GetNetwork()) {
-    // process input
-    if (ProcessInput(inner_builder) != RET_OK) {
-      MS_LOG(ERROR) << "process input failed.";
+    int binding_num = inner_builder->engine_->getNbBindings();
+    cuda_tensor_bindings_ = new (std::nothrow) void *[binding_num];
+    if (cuda_tensor_bindings_ == nullptr) {
+      MS_LOG(ERROR) << "malloc tensor binding array failed.";
       return RET_ERROR;
     }
-    inner_builder->buffer_manager->copyInputToDevice();
-    if (batch_size <= 0) {
-      MS_LOG(ERROR) << "TensorRTSubGraph has invalid batch size.";
-      return RET_ERROR;
+
+    for (auto tensor : inputs_) {
+      auto device_ptr = allocator_->MallocDeviceMem(tensor);
+      int index = inner_builder->engine_->getBindingIndex(tensor->tensor_name().c_str());
+      cuda_tensor_bindings_[index] = device_ptr;
     }
-    if (inner_builder->context_ == nullptr ||
-        builder_->Execute(inner_builder, 1 /*batch_size*/, inner_builder->buffer_manager->getDeviceBindings().data()) !=
-          RET_OK) {
+
+    for (auto tensor : outputs_) {
+      tensor->MutableData();
+      auto device_ptr = allocator_->MallocDeviceMem(tensor);
+      int index = inner_builder->engine_->getBindingIndex(tensor->tensor_name().c_str());
+      cuda_tensor_bindings_[index] = device_ptr;
+    }
+
+    for (auto tensor : inputs_) {
+      allocator_->SyncMemInHostAndDevice(tensor, true);
+    }
+    auto ret = inner_builder->context_->execute(batch_size, cuda_tensor_bindings_);
+    if (!ret) {
       MS_LOG(ERROR) << "TensorRT execute failed.";
       return RET_ERROR;
     }
-    inner_builder->buffer_manager->copyOutputToHost();
-    // TODO copy to output tensor or next op
-    // TODO bangding output tensort and netwerk
-    for (size_t i = 0; i < outputs_.size(); i++) {
-      std::string tensor_name = outputs_[i]->tensor_name();
-      void *out_buffer = static_cast<void *>(inner_builder->buffer_manager->getHostBuffer(tensor_name));
-      void *out_tensor_data = outputs_[i]->MutableData();
-      if (outputs_[i]->Size() != inner_builder->buffer_manager->size(tensor_name)) {
-        MS_LOG(WARNING) << "TensorRTSubGraph has invalid buffer size of buffer_manager ad output tensor.";
-      }
-      memcpy(out_tensor_data, out_buffer, outputs_[i]->Size());
-      std::cout << "liuxu outputs_[i]->Size(): " << outputs_[i]->Size() << std::endl;
+    for (auto tensor : outputs_) {
+      allocator_->SyncMemInHostAndDevice(tensor, false);
     }
   }
 
@@ -197,29 +197,4 @@ int TensorRTSubGraph::BuildEngine() {
   }
   return RET_OK;
 }
-
-int TensorRTSubGraph::ProcessInput(TensorRTBuilder::InnerBuilder *inner_builder) {
-  if (inner_builder->buffer_manager == nullptr) {
-    MS_LOG(ERROR) << "TensorRTSubGraph has invalid buffer_manager.";
-    return RET_ERROR;
-  }
-  // TODO builder_ and input tensor bangding
-  // TODO inputs only 1
-  std::string tensor_name = inputs_[0]->tensor_name();
-  std::cout << "liuxu TensorRTSubGraph::ProcessInput, tensor_name: " << tensor_name << std::endl;
-  void *hostDataBuffer = static_cast<void *>(inner_builder->buffer_manager->getHostBuffer(tensor_name));
-  void *input_tensor_data = inputs_[0]->data();
-  if (hostDataBuffer == nullptr || input_tensor_data == nullptr) {
-    MS_LOG(ERROR) << "TensorRTSubGraph has invalid buffer";
-    return RET_ERROR;
-  }
-  if (inputs_[0]->Size() != inner_builder->buffer_manager->size(tensor_name)) {
-    MS_LOG(WARNING) << "TensorRTSubGraph has invalid buffer size of buffer_manager: "
-                    << inner_builder->buffer_manager->size(tensor_name) << " and input tensor: " << inputs_[0]->Size();
-  }
-  memcpy(hostDataBuffer, input_tensor_data, inputs_[0]->Size());
-  std::cout << "liuxu inputs_[0]->Size(): " << inputs_[0]->Size() << std::endl;
-  return RET_OK;
-}
-
 }  // namespace mindspore::lite

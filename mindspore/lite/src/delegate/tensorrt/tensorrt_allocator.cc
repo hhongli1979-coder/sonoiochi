@@ -67,22 +67,11 @@ int TensorRTAllocator::SyncMemInHostAndDevice(mindspore::tensor::MSTensor *host_
   void *src_ptr = is_host2device ? host_tensor->data() : device_ptr;
   void *dst_ptr = is_host2device ? device_ptr : host_tensor->data();
   cudaMemcpyKind kind = is_host2device ? cudaMemcpyHostToDevice : cudaMemcpyDeviceToHost;
-  //  auto cuda_ret = cudaMemcpyAsync(dst_ptr, src_ptr, host_tensor->Size(), kind, device_->GetCudaStream());
-  //  if (cuda_ret != cudaSuccess) {
-  //    MS_LOG(ERROR) << "copy mem failed.";
-  //    return RET_ERROR;
-  //  }
-  //  if (sync) {
   auto cuda_ret = cudaMemcpy(dst_ptr, src_ptr, host_tensor->Size(), kind);
   if (cuda_ret != cudaSuccess) {
     MS_LOG(ERROR) << "copy mem failed.";
     return RET_ERROR;
   }
-  //    cuda_ret = cudaStreamSynchronize(device_->GetCudaStream());
-  //    if (cuda_ret != cudaSuccess) {
-  //      MS_LOG(ERROR) << "sync mem failed.";
-  //      return RET_ERROR;
-  //    }
   return RET_OK;
 }
 

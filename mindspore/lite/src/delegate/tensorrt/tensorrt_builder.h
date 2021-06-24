@@ -18,7 +18,6 @@
 #include "include/NvInfer.h"
 #include "include/errorcode.h"
 #include "src/delegate/tensorrt/tensorrt_utils.h"
-#include "src/delegate/tensorrt/tensorrt_buffers.h"
 #define MAX_BATCH_SIZE 64
 
 using mindspore::lite::RET_ERROR;
@@ -28,8 +27,12 @@ namespace mindspore::lite {
 
 class TensorRTLogger : public nvinfer1::ILogger {
   void log(Severity severity, const char *msg) override {
-    if (severity == Severity::kINTERNAL_ERROR) {
+    if (severity == Severity::kINTERNAL_ERROR || severity == Severity::kERROR) {
       MS_LOG(ERROR) << msg;
+    } else if (severity == Severity::kWARNING) {
+      MS_LOG(WARNING) << msg;
+    } else if (severity == Severity::kINFO) {
+      MS_LOG(INFO) << msg;
     } else {
       MS_LOG(DEBUG) << msg;
     }
@@ -49,7 +52,6 @@ class TensorRTBuilder {
     TensorrtUniquePtr<nvinfer1::IBuilderConfig> config_ = nullptr;
     std::shared_ptr<nvinfer1::ICudaEngine> engine_ = nullptr;
     TensorrtUniquePtr<nvinfer1::IExecutionContext> context_ = nullptr;
-    BufferManager *buffer_manager = nullptr;
   };
 
   TensorRTBuilder() {
@@ -75,18 +77,11 @@ class TensorRTBuilder {
     }
   }
 
-  bool IsValid(InnerBuilder *inner_builder) {
-    return (builder_ != nullptr && inner_builder->network_ != nullptr && inner_builder->config_ != nullptr);
-  }
-
   size_t NetworkCnt() { return tensorrt_builders_.size(); }
 
   std::vector<InnerBuilder *> GetNetwork() { return tensorrt_builders_; }
 
   int BuildEngine(InnerBuilder *inner_builder);
-
-  // TODO TensorRTAllocator
-  int CreateBufferManagers();
 
   int CreateExecutionContexts();
 

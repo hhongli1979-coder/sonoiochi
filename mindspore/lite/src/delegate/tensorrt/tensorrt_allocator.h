@@ -24,12 +24,8 @@ class TensorRTAllocator {
  public:
   void *MallocDeviceMem(mindspore::tensor::MSTensor *host_tensor);
   void *GetDevicePtr(mindspore::tensor::MSTensor *host_tensor);
-  int SyncMemInHostAndDevice(mindspore::tensor::MSTensor *host_tensor, bool is_host2device, bool sync);
+  int SyncMemInHostAndDevice(mindspore::tensor::MSTensor *host_tensor, bool is_host2device, bool sync=true);
   int ClearDeviceMem();
-  int SyncQueue();
-  static TensorRTAllocator *GetInstance();
-
-
  private:
   std::map<mindspore::tensor::MSTensor *, void *> cuda_tensor_map_;
 };

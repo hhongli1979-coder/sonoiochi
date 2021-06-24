@@ -18,11 +18,6 @@
 
 namespace mindspore::lite {
 TensorRTBuilder::~TensorRTBuilder() {
-  // TODO clear all tensorrt_builders_
-  for (auto inner_builder : tensorrt_builders_) {
-    delete inner_builder->buffer_manager;
-    inner_builder->buffer_manager = nullptr;
-  }
   tensorrt_builders_.clear();
 }
 int TensorRTBuilder::AddNetwork(bool is_preprocess) {
@@ -35,22 +30,6 @@ int TensorRTBuilder::AddNetwork(bool is_preprocess) {
   tensorrt_builders_.push_back(inner_builder);
 
   return (inner_builder->network_ != nullptr && inner_builder->config_ != nullptr) ? RET_OK : RET_ERROR;
-}
-
-int TensorRTBuilder::CreateBufferManagers() {
-  if (NetworkCnt() == 0) {
-    MS_LOG(ERROR) << "on network created for tensorrt_builder";
-    return RET_ERROR;
-  }
-  for (InnerBuilder *inner_builder : tensorrt_builders_) {
-    // TODO batch size
-    inner_builder->buffer_manager = new (std::nothrow) BufferManager(inner_builder->engine_, batch_size_);
-    if (inner_builder->buffer_manager == nullptr) {
-      MS_LOG(ERROR) << "buffer_manager create failed";
-      return RET_ERROR;
-    }
-  }
-  return RET_OK;
 }
 
 int TensorRTBuilder::BuildEngine(InnerBuilder *inner_builder) {
@@ -80,13 +59,5 @@ int TensorRTBuilder::CreateExecutionContext(InnerBuilder *inner_builder) {
   }
   inner_builder->context_ = this->makeUnique(inner_builder->engine_->createExecutionContext());
   return (inner_builder->context_ == nullptr) ? RET_ERROR : RET_OK;
-}
-
-int TensorRTBuilder::Execute(InnerBuilder *inner_builder, int batch_size, void **bindings) {
-  if (inner_builder->is_preprocess) {
-    return inner_builder->context_->executeV2(bindings) ? RET_OK : RET_ERROR;
-  } else {
-    return inner_builder->context_->execute(batch_size, bindings) ? RET_OK : RET_ERROR;
-  }
 }
 }  // namespace mindspore::lite
