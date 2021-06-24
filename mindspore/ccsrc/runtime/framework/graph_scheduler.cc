@@ -1855,6 +1855,8 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
 
         auto op_arrow = std::make_shared<DataArrow>(i - kCallInputStartPos - persist_input_num, to_actor->GetAID(),
                                                     i - kCallInputStartPos - persist_input_num);
+        MS_LOG(WARNING) << "hello boy ************************************ gather actor" << gather_actor->GetAID()
+                        << " link output from index:" << op_arrow->from_output_index_;
         gather_actor->output_data_arrows_.emplace_back(op_arrow);
       }
     } else if (inputs[0]->isa<CNode>()) {
@@ -1932,6 +1934,8 @@ void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, const 
   auto position = from_actor->FetchDataNodePosition(front_node);
 
   auto op_arrow = std::make_shared<DataArrow>(position, to_actor->GetAID(), to_index);
+  MS_LOG(WARNING) << "hello boy ************************************ gather actor" << from_actor->GetAID()
+                  << " link output from index:" << position;
   from_actor->output_data_arrows_.emplace_back(op_arrow);
   to_actor->input_datas_num_++;
 }
@@ -2074,6 +2078,8 @@ void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_c
     auto from_actor = dynamic_cast<GatherActor *>(actor_name_to_actor_[input_node->func_graph()->ToString()]);
     auto position = from_actor->FetchDataNodePosition(input_node);
     auto op_arrow = std::make_shared<DataArrow>(position, to_actor->GetAID(), to_index);
+    MS_LOG(WARNING) << "hello boy ************************************ gather actor" << from_actor->GetAID()
+                    << " link output from index:" << position;
     from_actor->output_data_arrows_.emplace_back(op_arrow);
   } else if (IsSwitchActor(input_node)) {
     const auto &actor_name = input_node->DebugString();
