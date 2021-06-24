@@ -6,9 +6,7 @@ file(GLOB_RECURSE TENSORRT_RUNTIME_SRC
         )
 
 include_directories(${TENSORRT_PATH})
-include_directories(${TENSORRT_PATH}/include)
 include_directories(${TENSORRT_CUDA_PATH})
-include_directories(${TENSORRT_CUDA_PATH}/include)
 
 add_library(libcudart SHARED IMPORTED)
 set_target_properties(libcudart PROPERTIES IMPORTED_LOCATION

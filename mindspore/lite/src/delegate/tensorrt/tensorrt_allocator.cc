@@ -16,7 +16,7 @@
 
 #include "tensorrt_allocator.h"
 #include "src/common/log_adapter.h"
-#include <cuda_runtime.h>
+#include "include/cuda_runtime.h"
 #include <mutex>
 #include "src/delegate/tensorrt/tensorrt_utils.h"
 

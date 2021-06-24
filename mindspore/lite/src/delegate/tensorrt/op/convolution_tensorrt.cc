@@ -16,7 +16,7 @@
 
 #include "src/delegate/tensorrt/op/convolution_tensorrt.h"
 #include "src/delegate/tensorrt/tensorrt_utils.h"
-#include "NvInfer.h"
+#include "include/NvInfer.h"
 #include "nnacl/pack.h"
 
 namespace mindspore::lite {
