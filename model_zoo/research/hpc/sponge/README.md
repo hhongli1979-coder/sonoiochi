@@ -89,7 +89,7 @@ After training, the following results are stored in `ala_NVT_290_10ns.out`:
 
 ```text
 _steps_ _TEMP_ _TOT_POT_ENE_ _BOND_ENE_ _ANGLE_ENE_ _DIHEDRAL_ENE_ _14LJ_ENE_ _14CF_ENE_ _LJ_ENE_ _CF_PME_ENE_
-      1 293.105   -6117.709   1204.406       7.096          4.491      3.456     44.018 1372.488    -8753.664
+      0 0.000   -5713.804         0.037       0.900         14.909      9.072    194.477  765.398    -6698.648
    ...
 ```
 
