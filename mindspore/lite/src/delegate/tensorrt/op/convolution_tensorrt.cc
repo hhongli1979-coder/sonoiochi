@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,6 +20,24 @@
 #include "nnacl/pack.h"
 
 namespace mindspore::lite {
+int ConvolutionTensorRT::Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
+          const std::vector<tensor::MSTensor *> &out_tensors) {
+  // TODO
+  return RET_OK;
+}
+int ConvolutionTensorRT::IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
+              const std::vector<tensor::MSTensor *> &out_tensors) {
+  auto conv_op = primitive->value_as_Conv2DFusion();
+  if (conv_op == nullptr) {
+    MS_LOG(ERROR) << "convert failed";
+    return RET_ERROR;
+  }
+  if (in_tensors.size() < 2 || out_tensors.size() != 1) {
+    MS_LOG(ERROR) << "invalid tensor size of conv";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
 int ConvolutionTensorRT::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network) {
   if (this->type() != schema::PrimitiveType_Conv2DFusion) {
     MS_LOG(ERROR) << "wrong schema type";
@@ -196,5 +214,19 @@ void ConvolutionTensorRT::SetAttributes(const schema::Conv2DFusion *conv_prim,
       }
     }
   }
+}
+nvinfer1::Dims *ConvolutionTensorRT::DimsConverter(std::vector<int64_t> vetcor) {
+  nvinfer1::Dims *dims = new (std::nothrow) nvinfer1::Dims();
+  if (dims == nullptr) {
+    MS_LOG(ERROR) << "DimsConverter create Dims failed";
+    return nullptr;
+  }
+  if (!vetcor.empty() && vetcor.size() >= 1) {
+    dims->nbDims = vetcor.size();
+    for (int i = 0; i < dims->nbDims; i++) {
+      dims->d[i] = vetcor[i];
+    }
+  }
+  return dims;
 }
 }  // namespace mindspore::lite

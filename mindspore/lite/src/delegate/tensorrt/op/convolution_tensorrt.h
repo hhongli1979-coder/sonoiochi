@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_TENSORRT_OP_CONVOLUTION_TENSORRT_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_TENSORRT_OP_CONVOLUTION_TENSORRT_H_
+#ifndef MINDSPORE_LITE_SRC_TENSORRT_OP_CONVOLUTION_TENSORRT_H_
+#define MINDSPORE_LITE_SRC_TENSORRT_OP_CONVOLUTION_TENSORRT_H_
 
 #include "src/delegate/tensorrt/op/tensorrt_op.h"
 
@@ -32,36 +32,17 @@ class ConvolutionTensorRT : public TensorRTOp {
   ~ConvolutionTensorRT() override {}
 
   int Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-           const std::vector<tensor::MSTensor *> &out_tensors) {
-    // TODO
-    return RET_OK;
-  }
+           const std::vector<tensor::MSTensor *> &out_tensors);
 
   int AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network) override;
 
   int IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-                const std::vector<tensor::MSTensor *> &out_tensors) override {
-    // TODO
-    return RET_OK;
-  }
+                const std::vector<tensor::MSTensor *> &out_tensors) override;
 
  private:
   void SetAttributes(const schema::Conv2DFusion *ms_op, nvinfer1::IConvolutionLayer *current_layer_);
 
-  inline nvinfer1::Dims *DimsConverter(std::vector<int64_t> vetcor) {
-    nvinfer1::Dims *dims = new (std::nothrow) nvinfer1::Dims();
-    if (dims == nullptr) {
-      MS_LOG(ERROR) << "DimsConverter create Dims failed";
-      return nullptr;
-    }
-    if (!vetcor.empty() && vetcor.size() >= 1) {
-      dims->nbDims = vetcor.size();
-      for (int i = 0; i < dims->nbDims; i++) {
-        dims->d[i] = vetcor[i];
-      }
-    }
-    return dims;
-  }
+  nvinfer1::Dims *DimsConverter(std::vector<int64_t> vetcor);
 };
 }  // namespace mindspore::lite
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_TENSORRT_OP_CONVOLUTION_TENSORRT_H_
+#endif  // MINDSPORE_LITE_SRC_TENSORRT_OP_CONVOLUTION_TENSORRT_H_
