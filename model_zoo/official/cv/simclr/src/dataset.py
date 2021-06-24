@@ -47,7 +47,7 @@ def create_dataset(args, dataset_mode, repeat_num=1):
         dataset_path = args.train_dataset_path
     else:
         dataset_path = args.eval_dataset_path
-    if args.run_distribute and args.device_target == "Ascend":
+    if args.run_distribute:
         data_set = ds.Cifar10Dataset(dataset_path, num_parallel_workers=8, shuffle=True,
                                      num_shards=args.device_num, shard_id=args.device_id)
     else:
