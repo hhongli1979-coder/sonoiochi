@@ -94,8 +94,10 @@ int Graph::TopologicalSortNodes(std::vector<CNode *> *nodes) {
 
 size_t Graph::tensor_size(const Tensor *t) {
   size_t res = 1;
+  if (t->dims()) {
   for (int i = 0; i < t->dims()->size(); i++) {
     res *= t->dims()->Get(i);
+  }
   }
   switch (t->dataType()) {
     case mindspore::kNumberTypeFloat32:
@@ -108,6 +110,10 @@ size_t Graph::tensor_size(const Tensor *t) {
     case mindspore::kNumberTypeInt32:
       res *= sizeof(int);
       break;
+    default:
+      std::cout << "unsupported size"
+                << "\n";
+      assert(1);
   }
   return res;
 }

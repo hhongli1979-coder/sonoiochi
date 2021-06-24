@@ -188,6 +188,8 @@ void printTensor(const Tensor *tensor) {
     for (int i = 0; i < dims->size(); i++) {
       std::cout << " " << dims->Get(i);
     }
+  } else {
+    std::cout << "no dimention";
   }
   std::cout << "\n";
   int size = (tensor->data()) ? tensor->data()->size() : 0;
