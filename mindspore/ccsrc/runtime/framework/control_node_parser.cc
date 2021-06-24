@@ -350,7 +350,7 @@ std::vector<AnfNodePtr> FetchInputNodeByParameter(const AnfNodePtr &parameter,
         MS_LOG(WARNING) << "hello boy ************************************ node:" << AnfAlgo::GetNodeDebugString(node);
       }
       MS_LOG(EXCEPTION) << "hello boy ****************************************invalid input num:" << parameters.size()
-                        << " and:" << self_inputs.size();
+                        << " and:" << self_inputs.size() << " for func_graph:" << func_graph->ToString();
     }
     const auto input = parameters[pos];
     if (input->isa<CNode>()) {
