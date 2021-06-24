@@ -1915,7 +1915,8 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
   LinkControlArrowForGatherActor(&(actor_set->gather_actors_), actor_set->loop_count_actor_.get(),
                                  graph_compiler_info.graphs_);
 
-  LinkControlArrowForSwitchActor(&(actor_set->switch_actors_), actor_set->loop_count_actor_.get());
+  LinkControlArrowForSwitchActor(&(actor_set->switch_actors_), actor_set->loop_count_actor_.get(),
+                                 graph_compiler_info.origin_outputs_order_);
 
 //  LinkOutputResultArrowForGatherActor(graph_compiler_info, actor_set);
 
@@ -2214,7 +2215,8 @@ void GraphScheduler::LinkControlArrowForGatherActor(std::vector<GatherActorPtr> 
 }
 
 void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> *switch_actors,
-                                                    LoopCountActor *to_actor) {
+                                                    LoopCountActor *to_actor,
+                                                    const KernelMapPosition &origin_outputs_order) {
   if (to_actor == nullptr || (*switch_actors).empty()) {
     return;
   }
@@ -2222,23 +2224,52 @@ void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> 
   for (auto &switch_actor : (*switch_actors)) {
     for (size_t i = 0; i < switch_actor->output_branch_arrows_.size(); ++i) {
       const auto &arrows = switch_actor->output_branch_arrows_[i];
-      if (arrows.empty()) {
-        if (switch_actor->branch_func_graph_[i] != nullptr) {
-          const auto &actor_name = switch_actor->branch_func_graph_[i]->ToString();
-          const auto &actor = FetchActor(actor_name);
-          if (actor != nullptr) {
-            const auto &gather_actor = dynamic_cast<GatherActor *>(actor);
-            switch_actor->output_branch_control_arrows_[i].emplace_back(gather_actor->GetAID());
-            gather_actor->input_controls_num_++;
-            MS_LOG(WARNING) << "hello boy ***************************************** link control arrow branch:" << i
-                            << " from:" << switch_actor->GetAID() << " to:" << gather_actor->GetAID();
-          }
-        } else {
-          switch_actor->output_branch_control_arrows_[i].emplace_back(to_actor->GetAID());
+      if (arrows.empty() && switch_actor->branch_func_graph_[i] != nullptr) {
+        const auto &actor_name = switch_actor->branch_func_graph_[i]->ToString();
+        const auto &actor = FetchActor(actor_name);
+        if (actor != nullptr) {
+          const auto &gather_actor = dynamic_cast<GatherActor *>(actor);
+          switch_actor->output_branch_control_arrows_[i].emplace_back(gather_actor->GetAID());
+          gather_actor->input_controls_num_++;
+          MS_LOG(WARNING) << "hello boy ***************************************** link control arrow branch:" << i
+                          << " from:" << switch_actor->GetAID() << " to:" << gather_actor->GetAID();
         }
       }
     }
   }
+
+  std::set<AnfNodePtr> call_nodes;
+  const auto &outputs = graph_compiler_info.origin_outputs_order_;
+  for (const auto &output : outputs) {
+    call_nodes.insert(output.first.first);
+  }
+
+  loop_count_actor->branch_id_to_input_controls_num_[kMainBranchID] += call_nodes.size();
+
+  for (const auto &call_node : call_nodes) {
+    const auto &func_graphs = FetchFuncGraphbyCallNode(call_node);
+    for (const auto func_graph : func_graphs) {
+      MS_EXCEPTION_IF_NULL(func_graph);
+      const auto &actor_name = func_graph->get_return()->DebugString();
+      auto actor = FetchActor(actor_name);
+      MS_EXCEPTION_IF_NULL(actor);
+      auto switch_actor = dynamic_cast<SwitchActor *>(actor);
+
+      size_t branch_index = switch_actor->branch_id_to_index_.size();
+      if (switch_actor->branch_id_to_index_.find(kMainBranchID) != switch_actor->branch_id_to_index_.end()) {
+        branch_index = switch_actor->branch_id_to_index_[kMainBranchID];
+      } else {
+        switch_actor->branch_id_to_index_[kMainBranchID] = branch_index;
+      }
+
+      switch_actor->output_branch_control_arrows_[branch_index].emplace_back(to_actor->GetAID());
+      MS_LOG(WARNING) << "hello boy ****************************** link control from switch actor:"
+                      << switch_actor.GetAID();
+    }
+  }
+
+  MS_LOG(WARNING) << "hello boy ********************************* add copntrol num for main branch by switch actor:"
+                  << call_nodes.size();
 }
 
 void GraphScheduler::LinkBranchArrowForSwitchActor(const GraphCompilerInfo &graph_compiler_info,
@@ -2262,25 +2293,6 @@ void GraphScheduler::LinkBranchArrowForSwitchActor(const GraphCompilerInfo &grap
       }
     }
   }
-
-  auto loop_count_actor = actor_set->loop_count_actor_;
-  if (loop_count_actor == nullptr) {
-    return;
-  }
-
-  std::set<AnfNodePtr> call_outputs;
-  const auto &outputs = graph_compiler_info.origin_outputs_order_;
-  for (const auto &output : outputs) {
-    if (IsCallNode(output.first.first) && call_outputs.find(output.first.first) == call_outputs.end()) {
-      call_outputs.insert(output.first.first);
-    }
-  }
-
-  loop_count_actor->branch_id_to_input_controls_num_[kMainBranchID] += call_outputs.size();
-
-  MS_LOG(WARNING)
-    << "hello boy ************************************** add copntrol num for main branch by switch actor:"
-    << call_outputs.size();
 }
 
 void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &graph_compiler_info,
