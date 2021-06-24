@@ -1895,6 +1895,9 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
       }
       auto switch_actor = dynamic_cast<SwitchActor *>(switch_op_actor);
       for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
+        if (HasAbstractMonad(inputs[i])) {
+          continue;
+        }
         switch_actor->AddCommonInput(inputs[i]);
         auto pos = switch_actor->FetchDataNodePosition(inputs[i]);
         MS_LOG(WARNING) << "hello boy ******************************** call LinkDataArrowByControlNode";
