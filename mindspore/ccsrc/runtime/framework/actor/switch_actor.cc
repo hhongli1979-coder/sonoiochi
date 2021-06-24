@@ -312,11 +312,13 @@ size_t SwitchActor::GetIndex(OpContext<DeviceTensor> *context) {
   if (size > sizeof(int64_t)) {
     MS_LOG(EXCEPTION) << "Index must be Int type.";
   }
-
+  MS_LOG(WARNING) << "hello boy ***************************************** switch actor:" << GetAID()
+                  << "Index type:" << type_id << " size:" << size;
   int64_t index = 0;
   char buf[kMaxSwitchCondSize] = {0};
   ShapeVector host_shape;
   device_tensor->SyncDeviceToHost(host_shape, size, type_id, static_cast<void *>(buf));
+  MS_LOG(WARNING) << "hello boy ***************************************** switch actor:" << GetAID() << " sync ok";
 
   if (type_id == TypeId::kNumberTypeInt32) {
     index = static_cast<int64_t>((static_cast<int32_t *>(static_cast<void *>(buf)))[0]);
