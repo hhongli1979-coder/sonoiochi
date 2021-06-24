@@ -30,6 +30,7 @@ package_name = os.getenv('MS_PACKAGE_NAME').replace("\n", "")
 
 pwd = os.path.dirname(os.path.realpath(__file__))
 pkg_dir = os.path.join(pwd, 'build/package')
+os.environ['PYTHONPATH'] = pkg_dir
 
 
 def _read_file(filename):
@@ -102,6 +103,11 @@ def build_dependencies():
     commit_file = os.path.join(pwd, 'mindspore', '.commit_id')
     with open(commit_file, 'w') as f:
         _write_commit_file(f)
+
+    generate_bprop_mindir_cmd = "python " + pkg_dir + "/mindspore/ops/bprop_mindir/generate_mindir.py"
+    ret = os.system(generate_bprop_mindir_cmd)
+    if ret != 0:
+        raise Exception("Generate bprop mindir failed.")
 
 
 build_dependencies()
