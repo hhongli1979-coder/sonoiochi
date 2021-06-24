@@ -18,7 +18,7 @@ echo "==========================================================================
 echo "Please run the script as: "
 echo "sh run_test_distribute_ascend.sh DEV_DATASET_PATH DEV_JSON_PATH TEST_DATASET_PATH TEST_JSON_PATH MODEL_CKPT CKPT_NUMBER RANK_TABLE_PATH"
 echo "for example:"
-echo "sh run_test_distribute_ascend.sh /disk0/dataset/finetune_dataset/finetune_dev.mindrecord /disk0/dataset/finetune_dataset/dev.json /disk0/dataset/finetune_dataset/finetune_test.mindrecord /disk0/dataset/finetune_dataset/test.json /disk2/ckpt_8p 8 /disk0/rank_table_2p.json"
+echo "sh run_test_distribute_ascend.sh /disk0/dataset/finetune_dataset/finetune_dev.mindrecord /disk0/dataset/finetune_dataset/dev.json /disk0/dataset/finetune_dataset/finetune_test.mindrecord /disk0/dataset/finetune_dataset/test.json /disk2/ckpt_8p 8 4"
 echo "It is better to use absolute path."
 echo "=============================================================================================================="
 exit 1;
@@ -44,34 +44,39 @@ MODEL_CKPT=$(get_real_path $5)
 echo $MODEL_CKPT
 CKPT_NUMBER=$6
 echo $CKPT_NUMBER
-RANK_TABLE_PATH=$(get_real_path $7)
-echo $RANK_TABLE_PATH
+DEVICEID=$7
+echo $DEVICEID
 
 current_exec_path=$(pwd)
 echo ${current_exec_path}
 
-export RANK_SIZE=2
-export DEVICE_NUM=2
-export RANK_TABLE_FILE=$RANK_TABLE_PATH
+result_path=${current_exec_path}/result.txt
+rm -rf $result_path
+echo ${result_path}
 
-for((i=0;i<=1;i++));
+export RANK_SIZE=1
+export DEVICE_NUM=1
+for((ckptepoch=4;ckptepoch<=10;ckptepoch++));
 do
-    rm -rf ${current_exec_path}/eval$i
-    mkdir ${current_exec_path}/eval$i
-    cd ${current_exec_path}/eval$i
-    cp -r ../../*.py ./
-    cp -r ../../src ./
-    cp -r ../../scripts/*.sh ./
-
-    export RANK_ID=$i
-    export DEVICE_ID=$i
-    echo "start eval for rank $RANK_ID, device $DEVICE_ID"
-    env > env.log
-    python ../../test.py  --dev_dataset $DEV_DATASET --dev_data_path $DEV_LABEL \
+  rm -rf ${current_exec_path}/eval_${ckptepoch}
+  mkdir ${current_exec_path}/eval_${ckptepoch}
+  cd ${current_exec_path}/eval_${ckptepoch}
+  cp -r ../../*.py ./
+  cp -r ../../src ./
+  cp -r ../../scripts/*.sh ./
+  export RANK_ID=0
+  export DEVICE_ID=$DEVICEID
+  echo "start eval for rank $RANK_ID, device $DEVICE_ID"
+  echo "start eval for ckpt_epoch: $ckptepoch, result_path: ${result_path}"
+  env > env.log
+  python ../../test.py  --dev_dataset $DEV_DATASET --dev_data_path $DEV_LABEL \
        --test_dataset $TEST_DATASET --test_data_path $TEST_LABEL \
        --ckpt_path $MODEL_CKPT  --ckpt_partition $CKPT_NUMBER \
-       --distribute True --has_train_strategy True> log_cpm.log 2>&1 &
-    
-    cd ${current_exec_path}
+       --ckpt_epoch $ckptepoch --result_path $result_path \
+       --distribute False --has_train_strategy True> log_cpm.log 2>&1
+
+  cd ${current_exec_path}
 done
+
 cd ${current_exec_path}
+python ../sort.py --result_path=$result_path
