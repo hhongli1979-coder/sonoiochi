@@ -262,7 +262,7 @@ bool IsNopNode(const AnfNodePtr &node) {
     return false;
   }
 
-  static std::unordered_set<std::string> nop_nodes = {prim::kPrimReshape->name(), kExpandDimsOpName,
+  static std::unordered_set<std::string> nop_nodes = {kExpandDimsOpName,
                                                       prim::kPrimSqueeze->name(), prim::kPrimFlatten->name(),
                                                       kFlattenGradOpName,         prim::kPrimReformat->name()};
   if (node == nullptr || !node->isa<CNode>()) {
