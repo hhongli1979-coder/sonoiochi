@@ -193,9 +193,9 @@ std::vector<FuncGraphPtr> FetchFuncGraphbyCallNode(const CNodePtr &node) {
                AnfAlgo::CheckPrimitiveType(cnode_inputs[kSwitchLayerBranchPos], prim::kPrimMakeTuple)) {
       const auto &tuple_inputs = cnode_inputs[kSwitchLayerBranchPos]->cast<CNodePtr>()->inputs();
 
-      for (size_t i = 1; i < tuple_inputs.size(); ++i) {
+      for (size_t i = kMakeTupleInputStartPos; i < tuple_inputs.size(); ++i) {
         if (AnfAlgo::CheckPrimitiveType(tuple_inputs[i], prim::kPrimPartial)) {
-          func_graphs.emplace_back(GetFuncGraphFromPartial(cnode_inputs[i]));
+          func_graphs.emplace_back(GetFuncGraphFromPartial(tuple_inputs[i]));
         } else if (IsValueNode<FuncGraph>(tuple_inputs[i])) {
           func_graphs.emplace_back(GetValueNode<FuncGraphPtr>(tuple_inputs[i]));
         }
