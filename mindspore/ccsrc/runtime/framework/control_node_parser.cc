@@ -1237,46 +1237,55 @@ void ControlNodeParser::FetchBackendInputNodebyFrontNode(const AnfNodePtr &real_
   }
 }
 
+void ControlNodeParser::FetchBackendInputNodebyFuncGraph(const FuncGraphPtr& func_graph) {
+  std::vector<AnfNodePtr> graph_inputs;
+  for (const auto &input : func_graph->get_inputs()) {
+    // Monad input would not send to gather actor.
+    if (HasAbstractMonad(input) ||
+        (input->isa<Parameter>() && AnfAlgo::IsParameterWeight(input->cast<ParameterPtr>()))) {
+      continue;
+    }
+    graph_inputs.emplace_back(input);
+  }
+
+  // Collect all backend input node to gather, There are two situations:
+  // 1. The parameter from the host data source.
+  // 2. Output the kernel actor.
+  for (const auto parameters : func_graph_to_parameters.second) {
+    if (parameters.size() != graph_inputs.size()) {
+      for (const auto &parameter : parameters) {
+        MS_LOG(WARNING) << "hello boy *********************************** parameter:"
+                        << AnfAlgo::GetNodeDebugString(parameter);
+      }
+      for (const auto &parameter : graph_inputs) {
+        MS_LOG(WARNING) << "hello boy *********************************** input:"
+                        << AnfAlgo::GetNodeDebugString(parameter);
+      }
+      MS_LOG(EXCEPTION) << "Parameters num is invalid, current:" << parameters.size() << " need:" << graph_inputs.size()
+                        << " func_graph:" << func_graph->ToString();
+    }
+
+    for (size_t i = 0; i < parameters.size(); ++i) {
+      FetchBackendInputNodebyFrontNode(parameters[i], graph_inputs[i]);
+    }
+  }
+}
+
 void ControlNodeParser::FetchBackendInputNode() {
   for (const auto &func_graph_to_parameters : func_graph_to_parameters_) {
     const auto &func_graph = func_graph_to_parameters.first;
-
-    std::vector<AnfNodePtr> graph_inputs;
-    for (const auto &input : func_graph->get_inputs()) {
-      // Monad input would not send to gather actor.
-      if (HasAbstractMonad(input) ||
-          (input->isa<Parameter>() && AnfAlgo::IsParameterWeight(input->cast<ParameterPtr>()))) {
-        continue;
-      }
-      graph_inputs.emplace_back(input);
-    }
-
-    // Collect all backend input node to gather, There are two situations:
-    // 1. The parameter from the host data source.
-    // 2. Output the kernel actor.
-    for (const auto parameters : func_graph_to_parameters.second) {
-      if (parameters.size() != graph_inputs.size()) {
-        for (const auto &parameter : parameters) {
-          MS_LOG(WARNING) << "hello boy *********************************** parameter:"
-                          << AnfAlgo::GetNodeDebugString(parameter);
-        }
-        for (const auto &parameter : graph_inputs) {
-          MS_LOG(WARNING) << "hello boy *********************************** input:"
-                          << AnfAlgo::GetNodeDebugString(parameter);
-        }
-        MS_LOG(EXCEPTION) << "Parameters num is invalid, current:" << parameters.size()
-                          << " need:" << graph_inputs.size() << " func_graph:" << func_graph->ToString();
-      }
-
-      for (size_t i = 0; i < parameters.size(); ++i) {
-        FetchBackendInputNodebyFrontNode(parameters[i], graph_inputs[i]);
-      }
-    }
+    FetchBackendInputNodebyFuncGraph(func_graph);
   }
+
   for (const auto front_to_backend_parameters : front_to_backend_parameters_) {
     formal_to_real_parameters_[front_to_backend_parameters.first].push_back(
       {front_to_backend_parameters.second.first, 0});
   }
+}
+
+
+std::vector<KernelWithIndex> ControlNodeParser::GetBackendInputByParameter(const AnfNodePtr& parameter) {
+  return formal_to_real_parameters_[parameter];
 }
 }  // namespace runtime
 }  // namespace mindspore

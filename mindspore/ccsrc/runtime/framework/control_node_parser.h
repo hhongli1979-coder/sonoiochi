@@ -91,6 +91,8 @@ class ControlNodeParser {
   int GetBranchIDByFuncGraph(const FuncGraphPtr &func_graph);
 
   size_t GetFuncGraphCallNum(const FuncGraphPtr &func_graph);
+
+  std::vector<KernelWithIndex> GetBackendInputByParameter(const AnfNodePtr &parameter);
  private:
   friend class GraphScheduler;
 
@@ -162,6 +164,7 @@ class ControlNodeParser {
   void FetchCallInputKernelGraph(const std::vector<KernelGraphPtr> &graphs,
                                  const std::vector<DeviceContext *> &device_contexts);
   void FetchBackendInputNode();
+  void FetchBackendInputNodebyFuncGraph(const FuncGraphPtr &func_graph);
   void FetchBackendInputNodebyFrontNode(const AnfNodePtr &real_parameter, const AnfNodePtr &formal_parameter);
   // The front to backend parameters is used to build and link the host data source actor in the control flow scenario.
   FrontToBackendNodeWithContext front_to_backend_parameters_;
