@@ -162,7 +162,7 @@ class ControlNodeParser {
   void FetchCallInputKernelGraph(const std::vector<KernelGraphPtr> &graphs,
                                  const std::vector<DeviceContext *> &device_contexts);
   void FetchBackendInputNode();
-
+  void FetchBackendInputNodebyFrontNode(const AnfNodePtr &real_parameter, const AnfNodePtr &formal_parameter);
   // The front to backend parameters is used to build and link the host data source actor in the control flow scenario.
   FrontToBackendNodeWithContext front_to_backend_parameters_;
 
