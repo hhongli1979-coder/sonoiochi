@@ -130,5 +130,4 @@ nvinfer1::ActivationType ActivationTypeConverter(schema::ActivationType ms_code)
   }
   return action_code;
 }
-
 }  // namespace mindspore::lite

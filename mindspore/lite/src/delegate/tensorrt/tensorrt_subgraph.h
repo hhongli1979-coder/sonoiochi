@@ -21,16 +21,19 @@
 #include "src/delegate/tensorrt/tensorrt_utils.h"
 
 namespace mindspore::lite {
-
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
-using OpIter = std::vector<TensorRTOp *>::iterator;
-
 class TensorRTSubGraph : public kernel::Kernel {
  public:
   TensorRTSubGraph(std::vector<TensorRTOp *> ops, const std::vector<tensor::MSTensor *> &inputs,
                    const std::vector<tensor::MSTensor *> &outputs)
-      : kernel::Kernel(inputs, outputs, nullptr, nullptr), all_ops_(std::move(ops)) {}
+      : kernel::Kernel(inputs, outputs, nullptr, nullptr), all_ops_(std::move(ops)) {
+    trt_specific_weight_nodes_ = {schema::PrimitiveType_Conv2DFusion,   schema::PrimitiveType_Conv2dTransposeFusion,
+                                  schema::PrimitiveType_ScaleFusion,    schema::PrimitiveType_BatchNorm,
+                                  schema::PrimitiveType_FullConnection, schema::PrimitiveType_InstanceNorm,
+                                  schema::PrimitiveType_TileFusion,     schema::PrimitiveType_PadFusion,
+                                  schema::PrimitiveType_Transpose,      schema::PrimitiveType_Gather};
+  }
 
   ~TensorRTSubGraph() override;
 
@@ -61,6 +64,8 @@ class TensorRTSubGraph : public kernel::Kernel {
   std::vector<TensorRTOp *> out_ops_{};
 
   void **tensor_bindings_{nullptr};
+
+  std::set<mindspore::schema::PrimitiveType> trt_specific_weight_nodes_;
 
   // save in/out tensor name for subgraph isolate.
   std::vector<std::string> trt_in_tensor_name_;

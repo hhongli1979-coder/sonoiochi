@@ -25,7 +25,6 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::lite {
-
 class TensorRTLogger : public nvinfer1::ILogger {
   void log(Severity severity, const char *msg) override {
     if (severity == Severity::kINTERNAL_ERROR || severity == Severity::kERROR) {

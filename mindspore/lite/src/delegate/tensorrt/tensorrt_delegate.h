@@ -31,7 +31,7 @@ typedef TensorRTOp *(*TensorRTGetOp)(const schema::Primitive *primitive,
 
 class TensorRTDelegate : public Delegate {
  public:
-  TensorRTDelegate(){};
+  TensorRTDelegate() = default;
 
   ~TensorRTDelegate() override = default;
 

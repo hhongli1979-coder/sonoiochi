@@ -35,7 +35,5 @@ nvinfer1::IShuffleLayer *NCHW2NHWC(nvinfer1::INetworkDefinition *network, nvinfe
 nvinfer1::ActivationType ActivationTypeConverter(schema::ActivationType ms_code);
 
 nvinfer1::ITensor *CreateConstantTensorFromMS(nvinfer1::INetworkDefinition *network, tensor::MSTensor *ms_tensor);
-
 }  // namespace mindspore::lite
-
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_UTILS_H_

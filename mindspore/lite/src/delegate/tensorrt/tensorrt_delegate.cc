@@ -63,7 +63,6 @@ int TensorRTDelegate::Build(DelegateModel *model) {
       tensorrt_ops.push_back(tensorrt_op);
       end = iter;
     } else {
-      // TODO:抽象函数 65-72
       if (tensorrt_ops.size() > 0) {
         auto tensorrt_subgraph = CreateTensorRTGraph(tensorrt_ops, model, from, end);
         if (tensorrt_subgraph == nullptr) {
@@ -127,12 +126,14 @@ TensorRTSubGraph *TensorRTDelegate::CreateTensorRTGraph(const std::vector<Tensor
   // 1. For every op, find pre and next ops
   FindPreNextOps<TensorRTOp>(ops);
 
+  // 2. Init TensorRT SubGraph.
   auto ret = tensorrt_graph->Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "TensorRTGraph init failed.";
     return nullptr;
   }
 
+  // 3. Build TensorRT Model.
   ret = tensorrt_graph->BuildTensorRTGraph();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "TensorRTGraph build failed.";

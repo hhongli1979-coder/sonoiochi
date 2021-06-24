@@ -18,12 +18,6 @@
 #include "src/delegate/delegate_utils.h"
 
 namespace mindspore::lite {
-static std::set<mindspore::schema::PrimitiveType> trt_specific_weight_nodes = {
-  schema::PrimitiveType_Conv2DFusion,   schema::PrimitiveType_Conv2dTransposeFusion,
-  schema::PrimitiveType_ScaleFusion,    schema::PrimitiveType_BatchNorm,
-  schema::PrimitiveType_FullConnection, schema::PrimitiveType_InstanceNorm,
-  schema::PrimitiveType_TileFusion,     schema::PrimitiveType_PadFusion,
-  schema::PrimitiveType_Transpose,      schema::PrimitiveType_Gather};
 TensorRTSubGraph::~TensorRTSubGraph() {
   if (network_ != nullptr) {
     network_->destroy();
@@ -97,7 +91,7 @@ int TensorRTSubGraph::BuildTensorRTGraph() {
       auto trt_tensor = FindTensorRTInputs(cur_op, in_tensor);
       // weight tensor
       if (trt_tensor == nullptr) {
-        if (trt_specific_weight_nodes.find(cur_op->type()) == trt_specific_weight_nodes.end()) {
+        if (trt_specific_weight_nodes_.find(cur_op->type()) == trt_specific_weight_nodes_.end()) {
           if (in_tensor == nullptr) {
             MS_LOG(ERROR) << "Weight Tensor is nullptr.";
             return RET_ERROR;
