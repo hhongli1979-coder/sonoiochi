@@ -96,11 +96,17 @@ void FetchParameterBySwitchLayerNode(const AnfNodePtr &switch_layer_node, const 
       const auto &partial_inputs = tuple_inputs[i]->cast<CNodePtr>()->inputs();
       for (size_t j = kPartialInputStartPos; j < partial_inputs.size(); ++j) {
         if (CheckValidFuncGraphInput(partial_inputs[j])) {
+          MS_LOG(WARNING) << "hello boy *************************************** switch layer node:"
+                          << AnfAlgo::GetNodeDebugString(switch_layer_node)
+                          << "  add parameter:" << AnfAlgo::GetNodeDebugString(partial_inputs[j]);
           parameters.emplace_back(partial_inputs[j]);
         }
       }
       for (size_t j = kCallInputStartPos; j < call_inputs.size(); ++j) {
         if (CheckValidFuncGraphInput(call_inputs[j])) {
+          MS_LOG(WARNING) << "hello boy *************************************** switch layer node:"
+                          << AnfAlgo::GetNodeDebugString(switch_layer_node)
+                          << "  add parameter:" << AnfAlgo::GetNodeDebugString(call_inputs[j]);
           parameters.emplace_back(call_inputs[j]);
         }
       }
@@ -110,6 +116,9 @@ void FetchParameterBySwitchLayerNode(const AnfNodePtr &switch_layer_node, const 
       std::vector<AnfNodePtr> parameters;
       for (size_t j = kCallInputStartPos; j < call_inputs.size(); ++j) {
         if (CheckValidFuncGraphInput(call_inputs[j])) {
+          MS_LOG(WARNING) << "hello boy *************************************** switch layer node:"
+                          << AnfAlgo::GetNodeDebugString(switch_layer_node)
+                          << "  add parameter:" << AnfAlgo::GetNodeDebugString(call_inputs[j]);
           parameters.emplace_back(call_inputs[j]);
         }
       }
