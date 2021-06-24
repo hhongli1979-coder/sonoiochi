@@ -1275,6 +1275,10 @@ void ClearResAtexit() {
 #else
   ConfigManager::GetInstance().ResetIterNum();
 #endif
+  {
+    py::gil_scoped_release gil_release;
+    session::ExecutorManager::Instance().Clear();
+  }
   session::ExecutorManager::Instance().Clear();
   device::KernelRuntimeManager::Instance().ClearRuntimeResource();
 
