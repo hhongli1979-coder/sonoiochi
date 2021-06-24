@@ -518,7 +518,16 @@ int LiteSession::CompileGraph(Model *model) {
     return ret;
   }
 
-  executor_ = new (std::nothrow) Executor();
+#ifdef ENABLE_MINDRT
+  if (use_mindrt_run) {
+    IsolateOutputTensor();
+    executor_ = new (std::nothrow) MindrtExecutor(&graph_output_map_);
+  } else {
+#endif
+    executor_ = new (std::nothrow) Executor();
+#ifdef ENABLE_MINDRT
+  }
+#endif
 
   if (executor_ == nullptr) {
     MS_LOG(ERROR) << "New Executor failed";

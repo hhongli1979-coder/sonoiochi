@@ -46,41 +46,43 @@ int TensorRTSubGraph::Prepare() {
     MS_LOG(ERROR) << "TensorRTSubGraph create context failed.";
     return ret;
   }
+  auto inner_builder = builder_->GetNetwork()[0];
+  int binding_num = inner_builder->engine_->getNbBindings();
+  cuda_tensor_bindings_ = new (std::nothrow) void *[binding_num];
+  if (cuda_tensor_bindings_ == nullptr) {
+    MS_LOG(ERROR) << "malloc tensor binding array failed.";
+    return RET_ERROR;
+  }
+
+  for (auto tensor : inputs_) {
+    auto device_ptr = allocator_->MallocDeviceMem(tensor);
+    int index = inner_builder->engine_->getBindingIndex(tensor->tensor_name().c_str());
+    cuda_tensor_bindings_[index] = device_ptr;
+    trt_in_tensor_name_.push_back(tensor->tensor_name());
+  }
+
+  for (auto tensor : outputs_) {
+    tensor->MutableData();
+    auto device_ptr = allocator_->MallocDeviceMem(tensor);
+    int index = inner_builder->engine_->getBindingIndex(tensor->tensor_name().c_str());
+    cuda_tensor_bindings_[index] = device_ptr;
+    trt_out_tensor_name_.push_back(tensor->tensor_name());
+  }
   return RET_OK;
 }
 
 int TensorRTSubGraph::Execute() {
   for (TensorRTBuilder::InnerBuilder *inner_builder : builder_->GetNetwork()) {
-    int binding_num = inner_builder->engine_->getNbBindings();
-    cuda_tensor_bindings_ = new (std::nothrow) void *[binding_num];
-    if (cuda_tensor_bindings_ == nullptr) {
-      MS_LOG(ERROR) << "malloc tensor binding array failed.";
-      return RET_ERROR;
-    }
-
-    for (auto tensor : inputs_) {
-      auto device_ptr = allocator_->MallocDeviceMem(tensor);
-      int index = inner_builder->engine_->getBindingIndex(tensor->tensor_name().c_str());
-      cuda_tensor_bindings_[index] = device_ptr;
-    }
-
-    for (auto tensor : outputs_) {
-      tensor->MutableData();
-      auto device_ptr = allocator_->MallocDeviceMem(tensor);
-      int index = inner_builder->engine_->getBindingIndex(tensor->tensor_name().c_str());
-      cuda_tensor_bindings_[index] = device_ptr;
-    }
-
-    for (auto tensor : inputs_) {
-      allocator_->SyncMemInHostAndDevice(tensor, true);
+    for (size_t i = 0; i < inputs_.size(); i++) {
+      allocator_->SyncMemInHostAndDevice(inputs_[i], trt_in_tensor_name_[i], true);
     }
     auto ret = inner_builder->context_->execute(batch_size, cuda_tensor_bindings_);
     if (!ret) {
       MS_LOG(ERROR) << "TensorRT execute failed.";
       return RET_ERROR;
     }
-    for (auto tensor : outputs_) {
-      allocator_->SyncMemInHostAndDevice(tensor, false);
+    for (size_t i = 0; i < outputs_.size(); i++) {
+      allocator_->SyncMemInHostAndDevice(outputs_[i], trt_out_tensor_name_[i], false);
     }
   }
 

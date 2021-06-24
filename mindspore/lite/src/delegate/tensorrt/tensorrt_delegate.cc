@@ -105,6 +105,7 @@ TensorRTOp *TensorRTDelegate::FindTensorRTOp(kernel::Kernel *kernel, const schem
   auto out_tensors = kernel->outputs();
   auto name = kernel->name();
   auto node_type = primitive->value_type();
+
   if (op_func_lists_.find(node_type) != op_func_lists_.end()) {
     return op_func_lists_[node_type](primitive, in_tensors, out_tensors, name);
   } else {

@@ -70,6 +70,10 @@ class TensorRTSubGraph : public kernel::Kernel {
   bool has_preprocess = false;
 
   void **cuda_tensor_bindings_;
+
+  std::vector<std::string> trt_in_tensor_name_;
+
+  std::vector<std::string> trt_out_tensor_name_;
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_SUB_GTAPH_

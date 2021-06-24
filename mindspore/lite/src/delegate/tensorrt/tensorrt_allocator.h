@@ -23,11 +23,13 @@ namespace mindspore::lite {
 class TensorRTAllocator {
  public:
   void *MallocDeviceMem(mindspore::tensor::MSTensor *host_tensor);
-  void *GetDevicePtr(mindspore::tensor::MSTensor *host_tensor);
-  int SyncMemInHostAndDevice(mindspore::tensor::MSTensor *host_tensor, bool is_host2device, bool sync=true);
+  void *GetDevicePtr(const std::string &tensor_name);
+  int SyncMemInHostAndDevice(mindspore::tensor::MSTensor *host_tensor, const std::string &device_tensor_name,
+                             bool is_host2device, bool sync = true);
   int ClearDeviceMem();
+
  private:
-  std::map<mindspore::tensor::MSTensor *, void *> cuda_tensor_map_;
+  std::map<std::string, void *> cuda_tensor_map_;
 };
 }  // namespace mindspore::lite
 #endif  // LITE_TENSORRT_ALLOCATOR_H

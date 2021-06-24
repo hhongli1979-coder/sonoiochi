@@ -18,7 +18,6 @@
 #include "src/common/log_adapter.h"
 #include <cuda_runtime.h>
 #include <mutex>
-#include "NvInfer.h"
 #include "src/delegate/tensorrt/tensorrt_utils.h"
 
 namespace mindspore::lite {
@@ -26,7 +25,7 @@ void *TensorRTAllocator::MallocDeviceMem(mindspore::tensor::MSTensor *host_tenso
   if (host_tensor == nullptr) {
     return nullptr;
   }
-  if (cuda_tensor_map_.find(host_tensor) != cuda_tensor_map_.end()) {
+  if (cuda_tensor_map_.find(host_tensor->tensor_name()) != cuda_tensor_map_.end()) {
     return nullptr;
   }
 
@@ -41,28 +40,28 @@ void *TensorRTAllocator::MallocDeviceMem(mindspore::tensor::MSTensor *host_tenso
     MS_LOG(ERROR) << "Cuda Malloc failed for size:" << host_tensor->Size();
     return nullptr;
   }
-  cuda_tensor_map_[host_tensor] = device_ptr;
+  cuda_tensor_map_[host_tensor->tensor_name()] = device_ptr;
   return device_ptr;
 }
 
-void *TensorRTAllocator::GetDevicePtr(mindspore::tensor::MSTensor *host_tensor) {
-  if (host_tensor == nullptr) {
+void *TensorRTAllocator::GetDevicePtr(const std::string &tensor_name) {
+  if (tensor_name.empty()) {
     return nullptr;
   }
-  if (cuda_tensor_map_.find(host_tensor) == cuda_tensor_map_.end()) {
+  if (cuda_tensor_map_.find(tensor_name) == cuda_tensor_map_.end()) {
     return nullptr;
   }
-  return this->cuda_tensor_map_.find(host_tensor)->second;
+  return this->cuda_tensor_map_.find(tensor_name)->second;
 }
 
-int TensorRTAllocator::SyncMemInHostAndDevice(mindspore::tensor::MSTensor *host_tensor, bool is_host2device,
-                                              bool sync) {
+int TensorRTAllocator::SyncMemInHostAndDevice(mindspore::tensor::MSTensor *host_tensor,
+                                              const std::string &device_tensor_name, bool is_host2device, bool sync) {
   if (host_tensor == nullptr || host_tensor->data() == nullptr ||
-      cuda_tensor_map_.find(host_tensor) == cuda_tensor_map_.end()) {
+      cuda_tensor_map_.find(device_tensor_name) == cuda_tensor_map_.end()) {
     MS_LOG(ERROR) << " host or device ptr is null.";
     return RET_ERROR;
   }
-  auto device_ptr = cuda_tensor_map_.find(host_tensor)->second;
+  auto device_ptr = cuda_tensor_map_.find(device_tensor_name)->second;
 
   void *src_ptr = is_host2device ? host_tensor->data() : device_ptr;
   void *dst_ptr = is_host2device ? device_ptr : host_tensor->data();
@@ -76,7 +75,7 @@ int TensorRTAllocator::SyncMemInHostAndDevice(mindspore::tensor::MSTensor *host_
 }
 
 int TensorRTAllocator::ClearDeviceMem() {
-  for (auto iter : cuda_tensor_map_) {
+  for (const auto& iter : cuda_tensor_map_) {
     auto cuda_ret = cudaFree(iter.second);
     if (cuda_ret != cudaSuccess && cuda_ret != cudaErrorCudartUnloading) {
       MS_LOG(WARNING) << "free cuda failed for " << cudaGetErrorName(cuda_ret);
