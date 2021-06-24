@@ -2032,13 +2032,13 @@ void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *from_actor, const 
   for (size_t i = start_branch; i < max_branch; ++i) {
     MS_LOG(WARNING) << "hello boy ******************************** input vector size:"
                     << from_actor->branch_inputs_pos_.size();
-    if (from_actor->branch_inputs_pos_[i].empty()) {
+    if (from_actor->branch_inputs_pos_[i].size() <= from_index) {
       MS_LOG(EXCEPTION) << "No input for switch actor:" << from_actor->GetAID() << " branch:" << i;
     }
-    auto op_arrow = std::make_shared<DataArrow>(from_actor->branch_inputs_pos_[from_index], to_actor->GetAID(), to_index);
+    auto op_arrow = std::make_shared<DataArrow>(from_actor->branch_inputs_pos_[i][from_index], to_actor->GetAID(), to_index);
     MS_LOG(WARNING) << "hello boy ************************************* link data arrow from:" << from_actor->GetAID()
                     << " to:" << to_actor->GetAID() << " branch:" << i
-                    << " index:" << from_actor->branch_inputs_pos_[from_index];
+                    << " index:" << from_actor->branch_inputs_pos_[i][from_index];
     from_actor->output_branch_arrows_[i].emplace_back(op_arrow);
   }
 }
