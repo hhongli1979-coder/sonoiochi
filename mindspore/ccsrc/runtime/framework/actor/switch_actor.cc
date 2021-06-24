@@ -206,8 +206,8 @@ size_t SwitchActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
   const auto data_node_with_index = AnfAlgo::VisitKernelWithReturnType(data_node, 0);
   const auto &iter = find(input_nodes_.begin(), input_nodes_.end(), data_node_with_index);
   if (iter == input_nodes_.end()) {
-    MS_LOG(EXCEPTION) << "Data node: " << data_node->fullname_with_scope()
-                      << " is not exist in gather actor:" << GetAID();
+    MS_LOG(EXCEPTION) << "Data node: " << AnfAlgo::GetNodeDebugString(data_node)
+                      << " is not exist in switch actor:" << GetAID();
   }
   return iter - input_nodes_.begin();
 }
