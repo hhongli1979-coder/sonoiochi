@@ -445,8 +445,8 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr>& control_nodes, cons
   control_node_parameters_ = FetchControlNodeParameter(control_nodes);
   MS_LOG(WARNING) << "hello boy ************************************** parse";
 
-  front_output_nodes_ = FetchAllBranchOutputs(root_graph);
-  MS_LOG(WARNING) << "hello boy ************************************** parse";
+  //front_output_nodes_ = FetchAllBranchOutputs(root_graph);
+ // MS_LOG(WARNING) << "hello boy ************************************** parse";
 
   FetchFuncGraphCallNum(control_nodes);
   MS_LOG(WARNING) << "hello boy ************************************** parse";
