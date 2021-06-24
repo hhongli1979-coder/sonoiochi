@@ -2187,7 +2187,7 @@ void GraphScheduler::LinkControlArrowForGatherActor(std::vector<GatherActorPtr> 
       }
     }
   }
-
+  /*
   // link control arrow to loop count actor.
   for (auto &from_actor : *from_actors) {
     MS_EXCEPTION_IF_NULL(from_actor);
@@ -2200,7 +2200,7 @@ void GraphScheduler::LinkControlArrowForGatherActor(std::vector<GatherActorPtr> 
       MS_LOG(WARNING) << "hello boy ************************************** add copntrol num for main branch by actor:"
                     << from_actor->GetAID();
     }
-  }
+  }*/
 }
 
 void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> *switch_actors,
