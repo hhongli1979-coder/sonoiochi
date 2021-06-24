@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_UTILS_
-#define MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_UTILS_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_UTILS_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_UTILS_H_
 #include <vector>
 #include "include/NvInfer.h"
 #include "src/delegate/tensorrt/op/tensorrt_op.h"
@@ -34,9 +34,8 @@ nvinfer1::IShuffleLayer *NCHW2NHWC(nvinfer1::INetworkDefinition *network, nvinfe
 
 nvinfer1::ActivationType ActivationTypeConverter(schema::ActivationType ms_code);
 
-nvinfer1::ITensor *CreateConstantTensorFromMS(nvinfer1::INetworkDefinition *network,
-                                              tensor::MSTensor *ms_tensor);
+nvinfer1::ITensor *CreateConstantTensorFromMS(nvinfer1::INetworkDefinition *network, tensor::MSTensor *ms_tensor);
 
 }  // namespace mindspore::lite
 
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_UTILS_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_UTILS_H_

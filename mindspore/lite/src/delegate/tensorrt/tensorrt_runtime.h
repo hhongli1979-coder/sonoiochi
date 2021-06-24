@@ -18,6 +18,7 @@
 #include "include/NvInfer.h"
 #include "include/errorcode.h"
 #include "src/delegate/tensorrt/tensorrt_utils.h"
+#include "src/delegate/tensorrt/tensorrt_allocator.h"
 #define MAX_BATCH_SIZE 64
 
 using mindspore::lite::RET_ERROR;
@@ -40,9 +41,6 @@ class TensorRTLogger : public nvinfer1::ILogger {
 };
 
 class TensorRTRuntime {
-  template <typename T>
-  using TensorrtUniquePtr = std::unique_ptr<T, InferDeleter>;
-
  public:
   TensorRTRuntime() {
     builder_ = nvinfer1::createInferBuilder(this->logger_);
@@ -53,12 +51,14 @@ class TensorRTRuntime {
     if (builder_ != nullptr) {
       builder_->destroy();
     }
+    if (allocator_ != nullptr) {
+      delete allocator_;
+    }
   };
 
-  static TensorRTRuntime *GetInstance() {
-    static TensorRTRuntime instance;
-    return &instance;
-  }
+  static TensorRTRuntime *GetInstance();
+
+  int Init();
 
   nvinfer1::IBuilder *GetBuilder() { return this->builder_; }
 
@@ -66,9 +66,14 @@ class TensorRTRuntime {
 
   void SetBatchSize(int batch_size) { batch_size_ = batch_size; }
 
+  TensorRTAllocator *GetAllocator() { return this->allocator_; }
+
  private:
+  static TensorRTRuntime *cuda_runtime_instance_;
+  bool is_init_ = false;
   nvinfer1::IBuilder *builder_;
   TensorRTLogger logger_;
+  TensorRTAllocator *allocator_{nullptr};
   int batch_size_ = 1;
 };
 }  // namespace mindspore::lite

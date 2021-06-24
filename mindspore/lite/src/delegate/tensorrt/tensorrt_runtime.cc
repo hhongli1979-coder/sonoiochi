@@ -15,5 +15,28 @@
  */
 
 #include "src/delegate/tensorrt/tensorrt_runtime.h"
+#include <mutex>
 namespace mindspore::lite {
+static std::mutex g_mtx;
+TensorRTRuntime *TensorRTRuntime::cuda_runtime_instance_ = nullptr;
+TensorRTRuntime *TensorRTRuntime::GetInstance() {
+  std::unique_lock<std::mutex> lck(g_mtx);
+  static TensorRTRuntime cuda_runtime;
+  if (cuda_runtime_instance_ == nullptr) {
+    cuda_runtime_instance_ = &cuda_runtime;
+  }
+  return cuda_runtime_instance_;
+}
+int TensorRTRuntime::Init() {
+  if (is_init_) {
+    return RET_OK;
+  }
+  allocator_ = new (std::nothrow) TensorRTAllocator();
+  if (allocator_ == nullptr) {
+    MS_LOG(ERROR) << "Create allocator failed.";
+    return RET_ERROR;
+  }
+  is_init_ = true;
+  return RET_OK;
+}
 }  // namespace mindspore::lite

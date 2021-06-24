@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef LITE_TENSORRT_ALLOCATOR_H
-#define LITE_TENSORRT_ALLOCATOR_H
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_TENSORRT_ALLOCATOR_H
+#define MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_TENSORRT_ALLOCATOR_H
 #include <map>
 #include "include/ms_tensor.h"
 #include "src/delegate/tensorrt/tensorrt_allocator.h"
@@ -32,4 +32,4 @@ class TensorRTAllocator {
   std::map<std::string, void *> cuda_tensor_map_;
 };
 }  // namespace mindspore::lite
-#endif  // LITE_TENSORRT_ALLOCATOR_H
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_TENSORRT_ALLOCATOR_H

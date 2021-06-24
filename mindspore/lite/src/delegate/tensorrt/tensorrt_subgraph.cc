@@ -33,6 +33,11 @@ int TensorRTSubGraph::Init() {
     return RET_ERROR;
   }
   runtime_ = TensorRTRuntime::GetInstance();
+  ret = runtime_->Init();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "TensorRTRuntime init failed.";
+    return RET_ERROR;
+  }
   this->network_ = runtime_->GetBuilder()->createNetworkV2(
     1U << static_cast<uint32_t>(nvinfer1::NetworkDefinitionCreationFlag::kEXPLICIT_BATCH));
   if (this->network_ == nullptr) {
@@ -120,8 +125,7 @@ int TensorRTSubGraph::BuildTensorRTGraph() {
 }
 
 int TensorRTSubGraph::Prepare() {
-  allocator_ = new TensorRTAllocator();
-  if (batch_size <= 0) {
+  if (runtime_->GetBatchSize() <= 0) {
     MS_LOG(ERROR) << "TensorRTSubGraph has invalid batch size.";
     return RET_ERROR;
   }
@@ -142,7 +146,7 @@ int TensorRTSubGraph::Prepare() {
   }
 
   for (auto tensor : inputs_) {
-    auto device_ptr = allocator_->MallocDeviceMem(tensor);
+    auto device_ptr = runtime_->GetAllocator()->MallocDeviceMem(tensor);
     int index = this->engine_->getBindingIndex(tensor->tensor_name().c_str());
     tensor_bindings_[index] = device_ptr;
     trt_in_tensor_name_.push_back(tensor->tensor_name());
@@ -150,7 +154,7 @@ int TensorRTSubGraph::Prepare() {
 
   for (auto tensor : outputs_) {
     tensor->MutableData();
-    auto device_ptr = allocator_->MallocDeviceMem(tensor);
+    auto device_ptr = runtime_->GetAllocator()->MallocDeviceMem(tensor);
     int index = this->engine_->getBindingIndex(tensor->tensor_name().c_str());
     tensor_bindings_[index] = device_ptr;
     trt_out_tensor_name_.push_back(tensor->tensor_name());
@@ -160,15 +164,15 @@ int TensorRTSubGraph::Prepare() {
 
 int TensorRTSubGraph::Execute() {
   for (size_t i = 0; i < inputs_.size(); i++) {
-    allocator_->SyncMemInHostAndDevice(inputs_[i], trt_in_tensor_name_[i], true);
+    runtime_->GetAllocator()->SyncMemInHostAndDevice(inputs_[i], trt_in_tensor_name_[i], true);
   }
-  auto ret = this->context_->execute(batch_size, tensor_bindings_);
+  auto ret = this->context_->execute(runtime_->GetBatchSize(), tensor_bindings_);
   if (!ret) {
     MS_LOG(ERROR) << "TensorRT execute failed.";
     return RET_ERROR;
   }
   for (size_t i = 0; i < outputs_.size(); i++) {
-    allocator_->SyncMemInHostAndDevice(outputs_[i], trt_out_tensor_name_[i], false);
+    runtime_->GetAllocator()->SyncMemInHostAndDevice(outputs_[i], trt_out_tensor_name_[i], false);
   }
   return RET_OK;
 }
