@@ -434,8 +434,32 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     MS_EXCEPTION_IF_NULL(data_arrow);
     MS_EXCEPTION_IF_NULL(data);
     data->data_ = input_device_tensors_[data_arrow->from_output_index_];
-    MS_LOG(WARNING) << "hello boy *********************************** send addr:" << data->data_
-                  << " from:" << GetAID() << " to:" << data_arrow->to_op_id_;
+
+    TypeId type_id = AnfAlgo::GetOutputInferDataType(input_nodes_[data_arrow->from_output_index_].first, 0);
+    size_t size = abstract::TypeIdSize(type_id);
+    if (size > sizeof(int64_t)) {
+      MS_LOG(EXCEPTION) << "Index must be Int type.";
+    }
+
+    int64_t index = 0;
+    char buf[10] = {0};
+    ShapeVector host_shape;
+    input_device_tensors_[data_arrow->from_output_index_]->SyncDeviceToHost(host_shape, size, type_id,
+                                                                            static_cast<void *>(buf));
+
+    if (type_id == TypeId::kNumberTypeInt32) {
+      index = static_cast<int64_t>((static_cast<int32_t *>(static_cast<void *>(buf)))[0]);
+    } else if (type_id == TypeId::kNumberTypeInt64) {
+      index = (static_cast<int64_t *>(static_cast<void *>(buf)))[0];
+    } else if (type_id == TypeId::kNumberTypeBool) {
+    } else {
+      MS_LOG(WARNING) << "hello boy ******************************************* value print type:" << type_id;
+    }
+    MS_LOG(WARNING) << "hello boy ************************************ value print switch actor:" << GetAID()
+                    << " value:" << index << " index:" << data_arrow->from_output_index_;
+
+    MS_LOG(WARNING) << "hello boy *********************************** send addr:" << data->data_ << " from:" << GetAID()
+                    << " to:" << data_arrow->to_op_id_ << " send value:" << ;
     Async(data_arrow->to_op_id_, &OpActor::RunOpData, data.get(), context);
   }
 
