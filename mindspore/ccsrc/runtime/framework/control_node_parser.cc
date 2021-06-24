@@ -654,6 +654,14 @@ void ControlNodeParser::FetchFrontToFrontParameterMap(
   const auto &call_input_parse = [front_to_front_parameter](const std::vector<AnfNodePtr> &parameters,
                                                             const std::vector<AnfNodePtr> &call_inputs,
                                                             const size_t call_input_start_pos) {
+    for (const auto &parameter : parameters) {
+      MS_LOG(WARNING) << "hello boy ********************************** parameter:"
+                      << AnfAlgo::GetNodeDebugString(parameter);
+    }
+    for (const auto &call_input : call_inputs) {
+      MS_LOG(WARNING) << "hello boy ********************************** call_input:"
+                      << AnfAlgo::GetNodeDebugString(call_input);
+    }
     for (size_t i = 0; i < call_inputs.size(); ++i) {
       if (call_inputs[i]->isa<Parameter>()) {
         (*front_to_front_parameter)[call_inputs[i]].push_back(parameters[i + call_input_start_pos]);
