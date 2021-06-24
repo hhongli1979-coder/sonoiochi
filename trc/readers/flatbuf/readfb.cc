@@ -2,12 +2,14 @@
 #include <fstream>
 #include <string>
 #include <queue>
+#include <algorithm>
 #include <getopt.h>
 #include <map>
 
 #include "schema/model_generated.h"
 #include "schema/ops_generated.h"
 #include "core/ir/dtype/type_id.h"
+#include "graph.h"
 
 using namespace mindspore::schema;
 
@@ -21,8 +23,6 @@ void PrintTensorVal(const Tensor *tensor, int size) {
   for (int i = 0; i < size; i++) std::cout << data[i] << " ";
   std::cout << "\n";
 }
-
-
 
 std::string fmt_str(int fmt) {
   switch (fmt) {
@@ -188,6 +188,8 @@ void printTensor(const Tensor *tensor) {
     for (int i = 0; i < dims->size(); i++) {
       std::cout << " " << dims->Get(i);
     }
+  } else {
+    std::cout << "no dimention";
   }
   std::cout << "\n";
   int size = (tensor->data()) ? tensor->data()->size() : 0;
@@ -220,7 +222,7 @@ void printTensor(const Tensor *tensor) {
   std::cout << "\n";
 }
 
-void printSubGraph(const SubGraph *sg) { 
+void printSubGraph(const SubGraph *sg) {
   std::cout << "subgraph name:" << sg->name()->str() << "\n";
   std::cout << "inputIndices: #" << sg->inputIndices()->size() << "\n";
   for (int i = 0; i < sg->inputIndices()->size(); i++) {
@@ -233,16 +235,17 @@ void printSubGraph(const SubGraph *sg) {
   }
   std::cout << "\n";
   std::cout << "nodeIndices: #" << sg->nodeIndices()->size() << "\n";
-  // for (int i = 0; i < sg->nodeIndices()->size(); i++) {
-  //   std::cout << sg->nodeIndices()->Get(i) << " ";
-  // }
-  // std::cout << "\n";
+  int min = std::min(static_cast<int>(sg->nodeIndices()->size()), 10);
+  for (int i = 0; i < min; i++) {
+    std::cout << sg->nodeIndices()->Get(i) << " ";
+  }
+  std::cout << "\n";
   std::cout << "tensorIndices: #" << sg->tensorIndices()->size() << "\n";
   // for (int i = 0; i < sg->tensorIndices()->size(); i++) {
   //   std::cout << sg->tensorIndices()->Get(i) << " ";
   // }
   // std::cout << "\n";
-  }
+}
 
 int main(int argc, char **argv) {
   if (argc < 2) {
@@ -313,7 +316,13 @@ int main(int argc, char **argv) {
     printSubGraph(subgraph);
   }
 
+  auto g = Graph(metaGraph);
+  std::vector<const CNode *> nodes;
+  for (int i = 0; i < metaGraph->nodes()->size(); i++) {
+    nodes.push_back(metaGraph->nodes()->Get(i));
+  }
+  g.TopologicalSortNodes1(&nodes);
+  g.MemoryTest1(nodes, "memory.txt");
   std::fstream outs("graph.dot", std::ios::out);
   createDot(metaGraph, outs);
 }
-
