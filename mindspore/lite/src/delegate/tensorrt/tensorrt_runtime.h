@@ -39,66 +39,37 @@ class TensorRTLogger : public nvinfer1::ILogger {
   }
 };
 
-class TensorRTBuilder {
+class TensorRTRuntime {
   template <typename T>
   using TensorrtUniquePtr = std::unique_ptr<T, InferDeleter>;
 
  public:
-  // TODO 是否可以去掉？
-  struct InnerBuilder {
-    InnerBuilder(bool is_preprocess) : is_preprocess(is_preprocess) {}
-    bool is_preprocess = false;
-    TensorrtUniquePtr<nvinfer1::INetworkDefinition> network_ = nullptr;
-    TensorrtUniquePtr<nvinfer1::IBuilderConfig> config_ = nullptr;
-    std::shared_ptr<nvinfer1::ICudaEngine> engine_ = nullptr;
-    TensorrtUniquePtr<nvinfer1::IExecutionContext> context_ = nullptr;
-  };
-
-  TensorRTBuilder() {
-    builder_ = TensorrtUniquePtr<nvinfer1::IBuilder>(nvinfer1::createInferBuilder(this->logger_));
+  TensorRTRuntime() {
+    builder_ = nvinfer1::createInferBuilder(this->logger_);
     builder_->setMaxBatchSize(MAX_BATCH_SIZE);
   }
 
-  ~TensorRTBuilder();
+  ~TensorRTRuntime() {
+    if (builder_ != nullptr) {
+      builder_->destroy();
+    }
+  };
 
-  int AddNetwork(bool is_preprocess);
+  static TensorRTRuntime *GetInstance() {
+    static TensorRTRuntime instance;
+    return &instance;
+  }
 
-  int Execute(InnerBuilder *inner_builder, int batch_size, void **bindings);
-
-  TensorrtUniquePtr<nvinfer1::IBuilder> &GetBuilder() { return this->builder_; }
+  nvinfer1::IBuilder *GetBuilder() { return this->builder_; }
 
   int GetBatchSize() { return batch_size_; }
 
   void SetBatchSize(int batch_size) { batch_size_ = batch_size; }
 
-  void SetMaxWorkspaceSize(size_t workspaceSize) {
-    for (auto inner_builder : tensorrt_builders_) {
-      inner_builder->config_->setMaxWorkspaceSize(workspaceSize);
-    }
-  }
-
-  size_t NetworkCnt() { return tensorrt_builders_.size(); }
-
-  std::vector<InnerBuilder *> GetNetwork() { return tensorrt_builders_; }
-
-  int BuildEngine(InnerBuilder *inner_builder);
-
-  int CreateExecutionContexts();
-
  private:
-  TensorrtUniquePtr<nvinfer1::IBuilder> builder_;
+  nvinfer1::IBuilder *builder_;
   TensorRTLogger logger_;
   int batch_size_ = 1;
-  template <typename T>
-  TensorrtUniquePtr<T> makeUnique(T *t) {
-    if (!t) {
-      throw std::runtime_error{"Failed to create TensorRT object"};
-    }
-    return TensorrtUniquePtr<T>{t};
-  }
-  std::vector<InnerBuilder *> tensorrt_builders_;
-
-  int CreateExecutionContext(InnerBuilder *inner_builder);
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_BUILDER_

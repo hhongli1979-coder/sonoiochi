@@ -24,81 +24,37 @@ static std::set<mindspore::schema::PrimitiveType> trt_specific_weight_nodes = {
   schema::PrimitiveType_FullConnection, schema::PrimitiveType_InstanceNorm,
   schema::PrimitiveType_TileFusion,     schema::PrimitiveType_PadFusion,
   schema::PrimitiveType_Transpose,      schema::PrimitiveType_Gather};
-TensorRTSubGraph::~TensorRTSubGraph() {
-  if (builder_ != nullptr) {
-    delete builder_;
-    builder_ = nullptr;
-  }
-}
+TensorRTSubGraph::~TensorRTSubGraph() { MS_LOG(ERROR) << "Release Memory"; }
 
-int TensorRTSubGraph::Prepare() {
-  if (builder_ == nullptr || builder_->NetworkCnt() == 0) {
-    MS_LOG(ERROR) << "TensorRTSubGraph invalid prepare state.";
-    return RET_ERROR;
-  }
-  allocator_ = new TensorRTAllocator();
-  if (batch_size <= 0) {
-    MS_LOG(ERROR) << "TensorRTSubGraph has invalid batch size.";
-    return RET_ERROR;
-  }
-  auto ret = builder_->CreateExecutionContexts();
+int TensorRTSubGraph::Init() {
+  auto ret = GetGraphInOutOps(inputs_, outputs_, in_ops_, out_ops_, all_ops_);
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "TensorRTSubGraph create context failed.";
-    return ret;
-  }
-  auto inner_builder = builder_->GetNetwork()[0];
-  int binding_num = inner_builder->engine_->getNbBindings();
-  cuda_tensor_bindings_ = new (std::nothrow) void *[binding_num];
-  if (cuda_tensor_bindings_ == nullptr) {
-    MS_LOG(ERROR) << "malloc tensor binding array failed.";
+    MS_LOG(ERROR) << "Get NPU subgraph input and output ops failed.";
     return RET_ERROR;
   }
-
-  for (auto tensor : inputs_) {
-    auto device_ptr = allocator_->MallocDeviceMem(tensor);
-    int index = inner_builder->engine_->getBindingIndex(tensor->tensor_name().c_str());
-    cuda_tensor_bindings_[index] = device_ptr;
-    trt_in_tensor_name_.push_back(tensor->tensor_name());
-  }
-
-  for (auto tensor : outputs_) {
-    tensor->MutableData();
-    auto device_ptr = allocator_->MallocDeviceMem(tensor);
-    int index = inner_builder->engine_->getBindingIndex(tensor->tensor_name().c_str());
-    cuda_tensor_bindings_[index] = device_ptr;
-    trt_out_tensor_name_.push_back(tensor->tensor_name());
+  runtime_ = TensorRTRuntime::GetInstance();
+  this->network_ = runtime_->GetBuilder()->createNetworkV2(
+    1U << static_cast<uint32_t>(nvinfer1::NetworkDefinitionCreationFlag::kEXPLICIT_BATCH));
+  if (this->network_ == nullptr) {
+    MS_LOG(ERROR) << "New network failed.";
+    return RET_ERROR;
   }
   return RET_OK;
 }
 
-int TensorRTSubGraph::Execute() {
-  for (TensorRTBuilder::InnerBuilder *inner_builder : builder_->GetNetwork()) {
-    for (size_t i = 0; i < inputs_.size(); i++) {
-      allocator_->SyncMemInHostAndDevice(inputs_[i], trt_in_tensor_name_[i], true);
-    }
-    auto ret = inner_builder->context_->execute(batch_size, cuda_tensor_bindings_);
-    if (!ret) {
-      MS_LOG(ERROR) << "TensorRT execute failed.";
-      return RET_ERROR;
-    }
-    for (size_t i = 0; i < outputs_.size(); i++) {
-      allocator_->SyncMemInHostAndDevice(outputs_[i], trt_out_tensor_name_[i], false);
-    }
+int TensorRTSubGraph::BuildEngine() {
+  // TODO config param
+  this->config_ = runtime_->GetBuilder()->createBuilderConfig();
+  if (this->config_ == nullptr) {
+    MS_LOG(ERROR) << "create builder config failed.";
+    return RET_ERROR;
   }
-
+  engine_ = runtime_->GetBuilder()->buildEngineWithConfig(*this->network_, *this->config_), InferDeleter();
+  if (engine_ == nullptr) {
+    MS_LOG(ERROR) << "Create engine failed in TensorRT network";
+    return RET_ERROR;
+  }
   return RET_OK;
-}
-
-nvinfer1::ITensor *FindTensorRTInputs(TensorRTOp *cur_op, tensor::MSTensor *in_tensor) {
-  for (auto input_op : cur_op->in_ops()) {
-    for (size_t i = 0; i < input_op->outputs().size(); i++) {
-      auto out_tensor = input_op->outputs().at(i);
-      if (in_tensor == out_tensor) {
-        return input_op->GetInnerOutTensor().at(i);
-      }
-    }
-  }
-  return nullptr;
 }
 
 int TensorRTSubGraph::BuildTensorRTGraph() {
@@ -114,8 +70,8 @@ int TensorRTSubGraph::BuildTensorRTGraph() {
           MS_LOG(ERROR) << "Unsupported input data type " << in_tensor->data_type();
           return RET_ERROR;
         }
-        auto trt_tensor = builder_->GetNetwork()[0]->network_->addInput(in_tensor->tensor_name().c_str(), cuda_dtype,
-                                                                        GetCudaDimsByMsShape(in_tensor->shape()));
+        auto trt_tensor = this->network_->addInput(in_tensor->tensor_name().c_str(), cuda_dtype,
+                                                   GetCudaDimsByMsShape(in_tensor->shape()));
         cur_op->AddInnerInTensors(trt_tensor);
         continue;
       }
@@ -128,7 +84,7 @@ int TensorRTSubGraph::BuildTensorRTGraph() {
             MS_LOG(ERROR) << "Weight Tensor is nullptr.";
             return RET_ERROR;
           }
-          trt_tensor = lite::CreateConstantTensorFromMS(builder_->GetNetwork()[0]->network_, in_tensor);
+          trt_tensor = lite::CreateConstantTensorFromMS(this->network_, in_tensor);
           cur_op->AddInnerInTensors(trt_tensor);
         }
       } else {
@@ -136,7 +92,7 @@ int TensorRTSubGraph::BuildTensorRTGraph() {
       }
     }
 
-    ret = cur_op->AddInnerOp(builder_->GetNetwork()[0]->network_);
+    ret = cur_op->AddInnerOp(this->network_);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Add op failed in TensorRT network";
       return RET_ERROR;
@@ -149,7 +105,7 @@ int TensorRTSubGraph::BuildTensorRTGraph() {
       for (size_t index = 0; index < out_op->outputs().size(); index++) {
         if (out_op->outputs()[index] == out_tensor) {
           out_op->GetInnerOutTensor()[index]->setName(out_tensor->tensor_name().c_str());
-          builder_->GetNetwork()[0]->network_->markOutput(*out_op->GetInnerOutTensor()[index]);
+          this->network_->markOutput(*out_op->GetInnerOutTensor()[index]);
         }
       }
     }
@@ -163,40 +119,69 @@ int TensorRTSubGraph::BuildTensorRTGraph() {
   return RET_OK;
 }
 
-int TensorRTSubGraph::Init() {
-  auto ret = GetGraphInOutOps(inputs_, outputs_, in_ops_, out_ops_, all_ops_);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Get NPU subgraph input and output ops failed.";
+int TensorRTSubGraph::Prepare() {
+  allocator_ = new TensorRTAllocator();
+  if (batch_size <= 0) {
+    MS_LOG(ERROR) << "TensorRTSubGraph has invalid batch size.";
+    return RET_ERROR;
+  }
+  if (this->engine_ == nullptr) {
+    MS_LOG(ERROR) << "engine_ is null in this builder_";
+    return RET_ERROR;
+  }
+  this->context_ = this->engine_->createExecutionContext();
+  if (this->context_ == nullptr) {
+    MS_LOG(ERROR) << "TensorRTSubGraph create context failed.";
+    return RET_ERROR;
+  }
+  int binding_num = this->engine_->getNbBindings();
+  tensor_bindings_ = new (std::nothrow) void *[binding_num];
+  if (tensor_bindings_ == nullptr) {
+    MS_LOG(ERROR) << "malloc tensor binding array failed.";
     return RET_ERROR;
   }
 
-  builder_ = new (std::nothrow) TensorRTBuilder();
-  if (builder_ == nullptr) {
-    MS_LOG(ERROR) << "TensorRTBuilder create failed.";
-    return RET_ERROR;
+  for (auto tensor : inputs_) {
+    auto device_ptr = allocator_->MallocDeviceMem(tensor);
+    int index = this->engine_->getBindingIndex(tensor->tensor_name().c_str());
+    tensor_bindings_[index] = device_ptr;
+    trt_in_tensor_name_.push_back(tensor->tensor_name());
   }
 
-  // TODO only create one network, what if many network?
-  ret = builder_->AddNetwork(has_preprocess);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "TensorRTBuilder init failed.";
-    return ret;
+  for (auto tensor : outputs_) {
+    tensor->MutableData();
+    auto device_ptr = allocator_->MallocDeviceMem(tensor);
+    int index = this->engine_->getBindingIndex(tensor->tensor_name().c_str());
+    tensor_bindings_[index] = device_ptr;
+    trt_out_tensor_name_.push_back(tensor->tensor_name());
   }
-
-  // TODO tmp no batch size
-  // batch_size = subgraph_in_ops[0]->inputs()[0]->shape()[0];
-  // std::cout << "liuxu subgrap batch_size: " << batch_size << std::endl;
   return RET_OK;
 }
 
-int TensorRTSubGraph::BuildEngine() {
-  // TODO config param
-  // TODO only one
-  auto ret = builder_->BuildEngine(builder_->GetNetwork()[0]);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Create engine failed in TensorRT network";
-    return ret;
+int TensorRTSubGraph::Execute() {
+  for (size_t i = 0; i < inputs_.size(); i++) {
+    allocator_->SyncMemInHostAndDevice(inputs_[i], trt_in_tensor_name_[i], true);
+  }
+  auto ret = this->context_->execute(batch_size, tensor_bindings_);
+  if (!ret) {
+    MS_LOG(ERROR) << "TensorRT execute failed.";
+    return RET_ERROR;
+  }
+  for (size_t i = 0; i < outputs_.size(); i++) {
+    allocator_->SyncMemInHostAndDevice(outputs_[i], trt_out_tensor_name_[i], false);
   }
   return RET_OK;
+}
+
+nvinfer1::ITensor *TensorRTSubGraph::FindTensorRTInputs(TensorRTOp *cur_op, tensor::MSTensor *in_tensor) {
+  for (auto input_op : cur_op->in_ops()) {
+    for (size_t i = 0; i < input_op->outputs().size(); i++) {
+      auto out_tensor = input_op->outputs().at(i);
+      if (in_tensor == out_tensor) {
+        return input_op->GetInnerOutTensor().at(i);
+      }
+    }
+  }
+  return nullptr;
 }
 }  // namespace mindspore::lite

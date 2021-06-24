@@ -38,7 +38,7 @@ int ConvolutionTensorRT::IsSupport(const schema::Primitive *primitive, const std
   }
   return RET_OK;
 }
-int ConvolutionTensorRT::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network) {
+int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   if (this->type() != schema::PrimitiveType_Conv2DFusion) {
     MS_LOG(ERROR) << "wrong schema type";
     return RET_ERROR;

@@ -41,8 +41,8 @@ nvinfer1::Dims GetCudaDimsByMsShape(const std::vector<int> &shape) {
   }
   return nvinfer1::Dims();
 }
-nvinfer1::IShuffleLayer *SetTranspose(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network,
-                                      nvinfer1::ITensor &input, nvinfer1::Permutation permutation) {
+nvinfer1::IShuffleLayer *SetTranspose(nvinfer1::INetworkDefinition *network, nvinfer1::ITensor &input,
+                                      nvinfer1::Permutation permutation) {
   nvinfer1::IShuffleLayer *layer = network->addShuffle(input);
   if (layer == nullptr) {
     MS_LOG(ERROR) << "failed to create ShuffleLayer when create transpose op.";
@@ -69,20 +69,19 @@ nvinfer1::DataType DataTypeConverter(TypeId type_id) {
   return data_type;
 }
 
-nvinfer1::IShuffleLayer *NHWC2NCHW(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network, nvinfer1::ITensor &input) {
+nvinfer1::IShuffleLayer *NHWC2NCHW(nvinfer1::INetworkDefinition *network, nvinfer1::ITensor &input) {
   // NHWC 0123 NCHW 0312
   nvinfer1::Permutation perm{{0, 3, 1, 2}};
   return SetTranspose(network, input, perm);
 }
 
-nvinfer1::IShuffleLayer *NCHW2NHWC(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network, nvinfer1::ITensor &input) {
+nvinfer1::IShuffleLayer *NCHW2NHWC(nvinfer1::INetworkDefinition *network, nvinfer1::ITensor &input) {
   // NCHW 0123 NHWC 0231
   nvinfer1::Permutation perm{{0, 2, 3, 1}};
   return SetTranspose(network, input, perm);
 }
 
-nvinfer1::ITensor *CreateConstantTensorFromMS(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network,
-                                              tensor::MSTensor *ms_tensor) {
+nvinfer1::ITensor *CreateConstantTensorFromMS(nvinfer1::INetworkDefinition *network, tensor::MSTensor *ms_tensor) {
   if (network == nullptr) {
     MS_LOG(ERROR) << "network is null for CreateConstantTensorFromMS";
     return nullptr;

@@ -36,7 +36,7 @@ int ConcateTensorRT::IsSupport(const schema::Primitive *primitive, const std::ve
   }
   return RET_OK;
 }
-int ConcateTensorRT::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network) {
+int ConcateTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   if (this->type() != schema::PrimitiveType_Concat) {
     MS_LOG(ERROR) << "wrong schema type";
     return RET_ERROR;

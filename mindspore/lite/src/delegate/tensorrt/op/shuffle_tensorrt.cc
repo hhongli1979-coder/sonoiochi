@@ -32,7 +32,7 @@ int ShuffleTensorRT::IsSupport(const schema::Primitive *primitive, const std::ve
   return RET_OK;
 }
 
-int ShuffleTensorRT::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network) {
+int ShuffleTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   if (network == nullptr) {
     MS_LOG(ERROR) << "network is invalid";
     return RET_ERROR;

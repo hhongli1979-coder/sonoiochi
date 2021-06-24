@@ -23,27 +23,25 @@ using mindspore::lite::RET_OK;
 namespace mindspore::lite {
 
 class SoftMaxTensorRT : public TensorRTOp {
-  public:
+ public:
   SoftMaxTensorRT(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-    const std::vector<tensor::MSTensor *> &out_tensors, std::string name)
-  : TensorRTOp(primitive, in_tensors, out_tensors, name) {}
+                  const std::vector<tensor::MSTensor *> &out_tensors, std::string name)
+      : TensorRTOp(primitive, in_tensors, out_tensors, name) {}
 
-  ~SoftMaxTensorRT() override {
-  }
+  ~SoftMaxTensorRT() override {}
 
   int Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-    const std::vector<tensor::MSTensor *> &out_tensors);
+           const std::vector<tensor::MSTensor *> &out_tensors);
 
-  int AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network) override;
+  int AddInnerOp(nvinfer1::INetworkDefinition *network) override;
 
   int IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-    const std::vector<tensor::MSTensor *> &out_tensors) override;
+                const std::vector<tensor::MSTensor *> &out_tensors) override;
 
-  static nvinfer1::ISoftMaxLayer *AddSoftMaxOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network,
-    TensorRTOp* tensorrt_op);
+  static nvinfer1::ISoftMaxLayer *AddSoftMaxOp(nvinfer1::INetworkDefinition *network, TensorRTOp *tensorrt_op);
 
-  protected:
-    nvinfer1::ILayer *layer_ = nullptr;
+ protected:
+  nvinfer1::ILayer *layer_ = nullptr;
 };
-}
-#endif // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_SOFTMAX_TENSORRT_H_
+}  // namespace mindspore::lite
+#endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_SOFTMAX_TENSORRT_H_

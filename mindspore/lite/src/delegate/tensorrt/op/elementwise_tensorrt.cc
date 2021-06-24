@@ -48,7 +48,7 @@ int ElementWiseTensorRT::IsSupport(const schema::Primitive *primitive, const std
   }
   return RET_OK;
 }
-int ElementWiseTensorRT::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network) {
+int ElementWiseTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   if (network == nullptr || this->GetInnerInTensors().size() < 2) {
     MS_LOG(ERROR) << "network or input tensor size is invalid";
     return RET_ERROR;

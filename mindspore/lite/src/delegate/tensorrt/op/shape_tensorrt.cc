@@ -35,7 +35,7 @@ int ShapeTensorRT::IsSupport(const schema::Primitive *primitive, const std::vect
   }
   return RET_OK;
 }
-int ShapeTensorRT::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network) {
+int ShapeTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   if (this->type() != schema::PrimitiveType_Shape) {
     MS_LOG(ERROR) << "wrong schema type";
     return RET_ERROR;

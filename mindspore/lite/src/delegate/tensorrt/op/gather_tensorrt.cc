@@ -40,7 +40,7 @@ int GatherTensorRT::IsSupport(const schema::Primitive *primitive, const std::vec
   return RET_OK;
 }
 
-int GatherTensorRT::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network) {
+int GatherTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   if (this->type() != schema::PrimitiveType_Gather) {
     MS_LOG(ERROR) << "wrong schema type";
     return RET_ERROR;

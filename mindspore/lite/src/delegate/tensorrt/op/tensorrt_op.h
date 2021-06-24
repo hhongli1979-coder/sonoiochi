@@ -53,7 +53,7 @@ class TensorRTOp {  // :: baseop
   virtual int IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
                         const std::vector<tensor::MSTensor *> &out_tensors) = 0;
 
-  virtual int AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network) = 0;
+  virtual int AddInnerOp(nvinfer1::INetworkDefinition *network) = 0;
 
   const schema::Primitive *GetPrimitive();
 

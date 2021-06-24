@@ -17,7 +17,7 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_SUB_GTAPH_
 #include <utility>
 #include "include/kernel.h"
-#include "src/delegate/tensorrt/tensorrt_builder.h"
+#include "src/delegate/tensorrt/tensorrt_runtime.h"
 #include "src/delegate/tensorrt/tensorrt_utils.h"
 #include "src/delegate/tensorrt/tensorrt_allocator.h"
 
@@ -46,8 +46,6 @@ class TensorRTSubGraph : public kernel::Kernel {
 
   int BuildTensorRTGraph();
 
-  TensorRTBuilder *GetTensorRTBuilder() { return this->builder_; }
-
   void SetHasPreprocess(bool has_preprocess) { this->has_preprocess = has_preprocess; }
 
   int Init();
@@ -55,9 +53,11 @@ class TensorRTSubGraph : public kernel::Kernel {
  private:
   int BuildEngine();
 
-  TensorRTBuilder *builder_ = nullptr;
+  nvinfer1::ITensor *FindTensorRTInputs(TensorRTOp *cur_op, tensor::MSTensor *in_tensor);
 
-  TensorRTAllocator *allocator_ = nullptr;
+  TensorRTRuntime *runtime_{nullptr};
+
+  TensorRTAllocator *allocator_{nullptr};
 
   std::vector<TensorRTOp *> all_ops_{};
   // entry nodes in nodes
@@ -69,11 +69,16 @@ class TensorRTSubGraph : public kernel::Kernel {
 
   bool has_preprocess = false;
 
-  void **cuda_tensor_bindings_;
+  void **tensor_bindings_{nullptr};
 
+  // save in/out tensor name for subgraph isolate.
   std::vector<std::string> trt_in_tensor_name_;
-
   std::vector<std::string> trt_out_tensor_name_;
+
+  nvinfer1::INetworkDefinition* network_{nullptr};
+  nvinfer1::IBuilderConfig* config_{nullptr};
+  nvinfer1::ICudaEngine* engine_{nullptr};
+  nvinfer1::IExecutionContext* context_{nullptr};
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_SUB_GTAPH_

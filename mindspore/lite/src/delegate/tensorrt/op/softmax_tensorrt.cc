@@ -39,7 +39,7 @@ int SoftMaxTensorRT::IsSupport(const schema::Primitive *primitive, const std::ve
   return RET_OK;
 }
 
-int SoftMaxTensorRT::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network) {
+int SoftMaxTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   if (network == nullptr) {
     MS_LOG(ERROR) << "network is invalid";
     return RET_ERROR;
@@ -54,8 +54,7 @@ int SoftMaxTensorRT::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> 
   return RET_OK;
 }
 
-nvinfer1::ISoftMaxLayer *SoftMaxTensorRT::AddSoftMaxOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network,
-                                                       TensorRTOp *tensorrt_op) {
+nvinfer1::ISoftMaxLayer *SoftMaxTensorRT::AddSoftMaxOp(nvinfer1::INetworkDefinition *network, TensorRTOp *tensorrt_op) {
   nvinfer1::ISoftMaxLayer *current_layer_ = network->addSoftMax(*tensorrt_op->GetInnerInTensors()[0]);
   if (current_layer_ == nullptr) {
     MS_LOG(ERROR) << "add softmax op failed for TensorRT.";

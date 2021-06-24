@@ -28,13 +28,13 @@ nvinfer1::Dims GetCudaDimsByMsShape(const std::vector<int> &shape);
 
 nvinfer1::DataType DataTypeConverter(TypeId type_id);
 
-nvinfer1::IShuffleLayer *NHWC2NCHW(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network, nvinfer1::ITensor &input);
+nvinfer1::IShuffleLayer *NHWC2NCHW(nvinfer1::INetworkDefinition *network, nvinfer1::ITensor &input);
 
-nvinfer1::IShuffleLayer *NCHW2NHWC(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network, nvinfer1::ITensor &input);
+nvinfer1::IShuffleLayer *NCHW2NHWC(nvinfer1::INetworkDefinition *network, nvinfer1::ITensor &input);
 
 nvinfer1::ActivationType ActivationTypeConverter(schema::ActivationType ms_code);
 
-nvinfer1::ITensor *CreateConstantTensorFromMS(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network,
+nvinfer1::ITensor *CreateConstantTensorFromMS(nvinfer1::INetworkDefinition *network,
                                               tensor::MSTensor *ms_tensor);
 
 }  // namespace mindspore::lite

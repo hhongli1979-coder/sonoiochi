@@ -37,7 +37,7 @@ int ActivationTensorRT::IsSupport(const schema::Primitive *primitive, const std:
   }
   return RET_OK;
 }
-int ActivationTensorRT::AddInnerOp(TensorrtUniquePtr<nvinfer1::INetworkDefinition> &network) {
+int ActivationTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   if (this->type() != schema::PrimitiveType_Activation) {
     MS_LOG(ERROR) << "wrong schema type";
     return RET_ERROR;
