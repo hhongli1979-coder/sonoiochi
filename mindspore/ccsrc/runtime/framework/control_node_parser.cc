@@ -122,6 +122,8 @@ void FetchParameterBySwitchLayerNode(const AnfNodePtr &switch_layer_node, const 
           parameters.emplace_back(call_inputs[j]);
         }
       }
+      MS_LOG(WARNING) << "hello boy ******************************************* add parameters for func_graph"
+                      << func_graph->ToString();
       (*graph_to_real_parameters)[func_graph].emplace_back(parameters);
     }
   }
