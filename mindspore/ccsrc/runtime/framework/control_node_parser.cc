@@ -158,6 +158,15 @@ void CreateDeviceTensorForValueNode(const AnfNodePtr &front_node, const AnfNodeP
 }
 }  // namespace
 
+// Return true if the node has Ref abstract.
+bool HasAbstractRef(const AnfNodePtr &node) {
+  if (node == nullptr) {
+    return false;
+  }
+  auto &abs = node->abstract();
+  return (abs != nullptr) && abs->isa<abstract::AbstractRef>();
+}
+
 bool IsCallNode(const AnfNodePtr &node) {
   if (!node->isa<CNode>()) {
     return false;
