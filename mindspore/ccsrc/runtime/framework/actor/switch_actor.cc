@@ -181,6 +181,7 @@ void SwitchActor::InitSwitchLayer() {
 
   const auto cond_node = AnfAlgo::VisitKernelWithReturnType(inputs[kSwitchLayerCondPos], 0);
   input_nodes_.push_back(cond_node);
+  input_datas_num_++;
 
   // The second input of SwitchLayer is maketuple node, which includes all branches.
   auto branch_nodes = inputs[kSwitchLayerBranchPos]->cast<CNodePtr>()->inputs();
