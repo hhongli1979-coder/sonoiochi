@@ -2265,7 +2265,7 @@ void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> 
 
       switch_actor->output_branch_control_arrows_[branch_index].emplace_back(to_actor->GetAID());
       MS_LOG(WARNING) << "hello boy ****************************** link control from switch actor:"
-                      << switch_actor.GetAID();
+                      << switch_actor->GetAID();
     }
   }
 
