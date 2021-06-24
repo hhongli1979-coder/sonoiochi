@@ -166,7 +166,7 @@ int ShuffleTensorRT::AddTransposeOp(nvinfer1::IShuffleLayer *current_layer_) {
   }
   // perm
   tensor::MSTensor *perm_ternsor = in_tensors[1];
-  if (perm_ternsor->data() == nullptr || perm_ternsor->ElementsNum() != perm_ternsor->shape().size()) {
+  if (perm_ternsor->data() == nullptr || perm_ternsor->ElementsNum() != static_cast<int>(perm_ternsor->shape().size())) {
     MS_LOG(ERROR) << "AddTransposeOp perm_ternsor data is invalid.";
     return RET_ERROR;
   }
@@ -179,5 +179,6 @@ int ShuffleTensorRT::AddTransposeOp(nvinfer1::IShuffleLayer *current_layer_) {
   }
   // TODO, after shape use setSecondTranspose
   current_layer_->setFirstTranspose(*perm);
+  return RET_OK;
 }
 }  // namespace mindspore::lite
