@@ -369,11 +369,12 @@ bool SwitchActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
     }
     if (data_iter->second.size() != input_controls_num_) {
       MS_LOG(WARNING) << "hello boy *************************************** switch actor:" << GetAID()
-                      << " check launch,need control : " << input_controls_num_ << " current:" << data_iter->second.size();
+                      << " check launch,need control : " << input_controls_num_
+                      << " current:" << data_iter->second.size();
       return false;
     }
     for (const auto &input_stack : data_iter->second) {
-      if (input_stack<=0) {
+      if (input_stack.second <= 0) {
         MS_LOG(WARNING) << "hello boy *************************************** switch actor:" << GetAID()
                         << " check launch,need data : " << input_controls_num_ << " input aid:" << input_stack.first
                         << " is empty";
