@@ -336,6 +336,8 @@ void KernelActor::SendOutput(OpContext<DeviceTensor> *context) const {
   if (output_control_arrows_.size() > 0) {
     auto source_aid = const_cast<AID *>(&GetAID());
     for (auto &output_control : output_control_arrows_) {
+      MS_LOG(WARNING) << "hello boy ********************************************* kernel actor:" << GetAID()
+                      << " send control to:" << output_control;
       Async(output_control, &OpActor::RunOpControl, source_aid, context);
     }
   }
