@@ -1,11 +1,11 @@
-/*
- * Copyright (c) 2021. Huawei Technologies Co., Ltd. All rights reserved.
+/**
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- *     http://www.apache.org/licenses/LICENSE-2.0
+ * http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -22,7 +22,7 @@
 #include <sys/stat.h>
 
 using namespace MxBase;
-const uint32_t TENSOR_DIM = 3;
+const uint32_t EACH_LABEL_LENGTH = 4;
 const uint32_t MAX_LENGTH = 128;
 const uint32_t CLASS_NUM = 41;
 
@@ -248,14 +248,14 @@ void BertNerBase::GetClunerLabel(const std::vector<uint32_t> &argmax, std::multi
         if (argmax[i] > 0) {
             if (findCluner == false) {
                 start = i;
-                clunerName = labelMap_[argmax[i]];
+                clunerName = labelMap_[(argmax[i] + EACH_LABEL_LENGTH - 1) / EACH_LABEL_LENGTH];
                 findCluner = true;
             } else {
-                if (labelMap_[argmax[i]] != clunerName) {
+                if (labelMap_[(argmax[i] + EACH_LABEL_LENGTH - 1) / EACH_LABEL_LENGTH] != clunerName) {
                     std::vector<uint32_t> position = {start - 1, i - 2};
                     clunerMap.insert(std::pair<std::string, std::vector<uint32_t>>(clunerName, position));
                     start = i;
-                    clunerName = labelMap_[argmax[i]];
+                    clunerName = labelMap_[(argmax[i] + EACH_LABEL_LENGTH - 1) / EACH_LABEL_LENGTH];
                 }
             }
         } else {

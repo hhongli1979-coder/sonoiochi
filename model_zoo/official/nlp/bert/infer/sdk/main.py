@@ -1,19 +1,16 @@
-#!/usr/bin/env python
-# coding=utf-8
-
-#Copyright 2021 Huawei Technologies Co., Ltd
-
-#Licensed under the Apache License, Version 2.0 (the "License");
-#you may not use this file except in compliance with the License.
-#You may obtain a copy of the License at
-
-#http://www.apache.org/licenses/LICENSE-2.0
-
-#Unless required by applicable law or agreed to in writing, software
-#distributed under the License is distributed on an "AS IS" BASIS,
-#WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-#See the License for the specific language governing permissions and
-#limitations under the License.
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 # ============================================================================
 
 import argparse
@@ -51,8 +48,6 @@ def send_source_data(id, filename, stream_name, stream_manager):
     """
     tensor = np.fromfile(filename, dtype=np.int32)
     tensor = np.expand_dims(tensor, 0)
-    # print("**************************************")
-    # print("{}: {}".format(filename, tensor))
     tensor_package_list = MxpiDataType.MxpiTensorPackageList()
     tensor_package = tensor_package_list.tensorPackageVec.add()
     array_bytes = tensor.tobytes()
@@ -119,7 +114,7 @@ def read_label_file(label_file):
     return label_list
 
 
-def process_infer_to_cluner(args, logit_id):
+def process_infer_to_cluner(args, logit_id, each_label_length=4):
     """
     logit_id.shape = [128], example:
     [0..32.34..0]
@@ -127,22 +122,21 @@ def process_infer_to_cluner(args, logit_id):
     out example: 'position': [9, 10]
     """
     label_list = read_label_file(os.path.realpath(args.label_file))
-    # print(label_list)
     find_cluner = False
     result_list = []
     for i, value in enumerate(logit_id):
         if value > 0:
             if not find_cluner:
                 start = i
-                cluner_name = label_list[value]
+                cluner_name = label_list[(value + each_label_length - 1) // each_label_length]
                 find_cluner = True
             else:
-                if label_list[value] != cluner_name:
+                if label_list[(value + each_label_length - 1) // each_label_length] != cluner_name:
                     item = {}
                     item[cluner_name] = [start - 1, i - 2]
                     result_list.append(item)
                     start = i
-                    cluner_name = label_list[value]
+                    cluner_name = label_list[(value + each_label_length - 1) // each_label_length]
         else:
             if find_cluner:
                 item = {}
@@ -153,7 +147,7 @@ def process_infer_to_cluner(args, logit_id):
     return result_list
 
 
-def calc_f1_socre(args, file_name, logit_id):
+def calc_f1_socre(args, file_name, logit_id, class_num=41, max_seq_length=128):
     """
     support two method to calc f1 sore
     if dataset has two class, suggest using BF1
@@ -166,39 +160,39 @@ def calc_f1_socre(args, file_name, logit_id):
     label_file = os.path.realpath(os.path.join(args.data_dir, "03_data", file_name))
     print(label_file)
     label_ids = np.fromfile(label_file, np.int32)
-    label_ids.reshape(128, -1)
+    label_ids.reshape(max_seq_length, -1)
     global TP, FP, FN
     if args.f1_method == "BF1":
-        pos_eva = np.isin(logit_id, [i for i in range(1, 41)])
-        pos_label = np.isin(label_ids, [i for i in range(1, 41)])
+        pos_eva = np.isin(logit_id, [i for i in range(1, class_num)])
+        pos_label = np.isin(label_ids, [i for i in range(1, class_num)])
         TP += np.sum(pos_eva & pos_label)
         FP += np.sum(pos_eva & (~pos_label))
         FN += np.sum((~pos_eva) & pos_label)
     else:
-        target = np.zeros((len(label_ids), 41), dtype=np.int32)
-        pred = np.zeros((len(logit_id), 41), dtype=np.int32)
+        target = np.zeros((len(label_ids), class_num), dtype=np.int32)
+        pred = np.zeros((len(logit_id), class_num), dtype=np.int32)
         for i, label in enumerate(label_ids):
             if label > 0:
                 target[i][label] = 1
         for i, label in enumerate(logit_id):
             if label > 0:
                 pred[i][label] = 1
-        target = target.reshape(41, -1)
-        pred = pred.reshape(41, -1)
-        for i in range(0, 41):
-            for j in range(0, 128):
+        target = target.reshape(class_num, -1)
+        pred = pred.reshape(class_num, -1)
+        for i in range(0, class_num):
+            for j in range(0, max_seq_length):
                 if pred[i][j] == 1:
                     if target[i][j] == 1:
                         TP += 1
                     else:
                         FP += 1
-            for j in range(0, 128):
+            for j in range(0, max_seq_length):
                 if target[i][j] == 1 and pred[i][j] != 1:
                     FN += 1
         print("FP:{}, FN:{}, TP:{}.".format(FP, FN, TP))
 
 
-def post_process(args, file_name, infer_result):
+def post_process(args, file_name, infer_result, max_seq_length=128):
     """
     1. get logit from infer result
     2. convert tensor to Visualization results
@@ -209,12 +203,11 @@ def post_process(args, file_name, infer_result):
     result = MxpiDataType.MxpiTensorPackageList()
     result.ParseFromString(infer_result[0].messageBuf)
     res = np.frombuffer(result.tensorPackageVec[0].tensorVec[0].dataStr, dtype='<f4')
-    res = res.reshape(128, -1)
+    res = res.reshape(max_seq_length, -1)
     print("output tensor is: ", res.shape)
 
     logit_id = np.argmax(res, axis=-1)
     logit_id = np.reshape(logit_id, -1)
-    # print(logit_id)
     cluner_list = process_infer_to_cluner(args, logit_id)
     print(cluner_list)
     with open(args.output_file, "a") as file:
@@ -245,7 +238,6 @@ def run():
     # input_ids file list, every file content a tensor[1,128]
     file_list = glob.glob(os.path.join(os.path.realpath(args.data_dir), "00_data", "*.bin"))
     for input_ids in file_list:
-        print(input_ids)
         file_name = input_ids.split('/')[-1]
         if not send_appsrc_data(args, file_name, stream_name, stream_manager_api):
             return
