@@ -64,6 +64,23 @@ void SwitchActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTe
   }
 }
 
+void SwitchActor::RunOpControl(AID *input_control, OpContext<DeviceTensor> *context) {
+  MS_EXCEPTION_IF_NULL(context);
+  auto &sequential_num = context->sequential_num_;
+  if (input_controls_[sequential_num].find(input_control) == input_controls_[sequential_num].end()) {
+    input_controls_[sequential_num][input_control] = 0;
+  } 
+  input_controls_[sequential_num][input_control]++;
+
+  // When all the inputs are collected, then allocate memory and callback launch.
+  if (CheckLaunchCondition(context)) {
+    FetchInputDeviceTensor(context);
+    EraseInput(context);
+    SendOutput(context);
+  }
+}
+
+
 void SwitchActor::CollectBranchId(const int branch_id, OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
@@ -342,6 +359,29 @@ bool SwitchActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
       }
     }
   }
+
+  if (input_controls_num_ != 0) {
+    auto data_iter = input_controls_.find(context->sequential_num_);
+    if (data_iter == input_controls_.end()) {
+      MS_LOG(WARNING) << "hello boy *************************************** switch actor:" << GetAID()
+                      << " check launch, need control:" << input_controls_num_ << " current:0";
+      return false;
+    }
+    if (data_iter->second.size() != input_controls_num_) {
+      MS_LOG(WARNING) << "hello boy *************************************** switch actor:" << GetAID()
+                      << " check launch,need control : " << input_controls_num_ << " current:" << data_iter->second.size();
+      return false;
+    }
+    for (const auto &input_stack : data_iter->second) {
+      if (input_stack<=0) {
+        MS_LOG(WARNING) << "hello boy *************************************** switch actor:" << GetAID()
+                        << " check launch,need data : " << input_controls_num_ << " input aid:" << input_stack.first
+                        << " is empty";
+        return false;
+      }
+    }
+  }
+
   MS_LOG(WARNING) << "hello boy *************************************** switch actor:" << GetAID() << " can launch";
   return true;
 }
@@ -500,16 +540,16 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
 void SwitchActor::EraseInput(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   auto data_iter = input_datas_.find(context->sequential_num_);
-  bool is_empty = true;
+  bool is_data_empty = true;
   if (data_iter != input_datas_.end()) {
     for (const auto &input_data : data_iter->second) {
       if (!input_data.second.empty()) {
-        is_empty = false;
+        is_data_empty = false;
         break;
       }
     }
   }
-  if (is_empty) {
+  if (is_data_empty) {
     auto ret = input_datas_.erase(context->sequential_num_);
     MS_LOG(WARNING) << "hello boy *********************************************** switch actor clear input:"
                     << GetAID();
@@ -520,10 +560,24 @@ void SwitchActor::EraseInput(OpContext<DeviceTensor> *context) {
   }
 
   if (input_controls_num_ != 0) {
-    auto ret = input_op_controls_.erase(context->sequential_num_);
-    if (ret == 0) {
-      std::string error_info = "Erase input controls failed: " + GetAID().Name();
-      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    auto control_iter = input_controls_.find(context->sequential_num_);
+    bool is_control_empty = true;
+    if (control_iter != input_controls_.end()) {
+      for (const auto &input_control : control_iter->second) {
+        if (input_control.second>0) {
+          is_control_empty = false;
+          break;
+        }
+      }
+    }
+    if (is_control_empty) {
+      auto ret = input_controls_.erase(context->sequential_num_);
+      MS_LOG(WARNING) << "hello boy *********************************************** switch actor clear control input:"
+                      << GetAID();
+      if (ret == 0) {
+        std::string error_info = "Erase input control failed: " + GetAID().Name();
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+      }
     }
   }
 }

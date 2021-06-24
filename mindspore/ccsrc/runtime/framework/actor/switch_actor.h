@@ -70,6 +70,8 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
 
   // The switch actor run when receive the input data.
   void RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context);
+
+  void RunOpControl(AID *input_control, OpContext<DeviceTensor> *context);
   // Initialize the input and output information of the switch actor According to node_.
   void Initialize(const ControlNodeParserPtr &parser);
   // Add input for all branches.
@@ -106,8 +108,12 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   std::vector<KernelWithIndex> input_nodes_;
   // The position of the branch output in the input_nodes_.
   std::vector<std::vector<size_t>> branch_inputs_pos_;
-  
+
   std::unordered_map<uuids::uuid *, std::unordered_map<size_t, std::stack<DeviceTensor *>>> input_datas_;
+
+  std::unordered_map<uuids::uuid *, std::unordered_map<AID*, size_t>> input_controls_;
+
+  std::unordered_map<uuids::uuid *, std::stack<int>> input_branch_ids_;
 
   std::vector<int> input_branch_id_;
   // Control arrows of different branches.
@@ -120,7 +126,6 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   // When the output is a value node from switch actor, the actor needs to send the anfnode to the output actor,
   // so all the nodes that may send the device tensor to switch actor are recorded.
   std::vector<std::vector<KernelWithIndex>> backend_parameters_;
-  std::unordered_map<uuids::uuid *, std::stack<int>> input_branch_ids_;
 
   std::vector<FuncGraphPtr> branch_func_graph_;
 

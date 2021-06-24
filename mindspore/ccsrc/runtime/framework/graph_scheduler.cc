@@ -1411,11 +1411,34 @@ void GraphScheduler::LinkControlArrowForKernelActor(std::vector<KernelActorPtr> 
       if ((from_actor->output_data_arrows_.size() == 0) && (from_actor->output_control_arrows_.size() == 0)) {
         MS_EXCEPTION_IF_NULL(from_actor->kernel_);
         MS_LOG(INFO) << from_actor->kernel_->fullname_with_scope() << " is not real used by other nodes.";
+
+        // Check whether the kernel actor belongs to the root graph.
+        // In general, all no output nodes belong to the root funcgraph, and the corresponding switch actor for output
+        // should be empty. In control flow, the control arrow of the no output node in the sub funcgraph should be sent
+        // to the output switch actor.
+        const auto &graph = from_actor->kernel_->func_graph();
+        OpActor<DeviceTensor> *actor = nullptr;
+        if (graph != nullptr) {
+          const auto &kernel_graph = dynamic_cast<KernelGraph *>(graph.get());
+          const auto func_graph = kernel_graph->GetFuncGraph();
+          if (func_graph != nullptr) {
+            actor = FetchActor(func_graph->get_return()->DebugString());
+            if (actor != nullptr) {
+              auto switch_actor = dynamic_cast<SwitchActor *>(actor);
+              from_actor->output_control_arrows_.emplace_back(switch_actor->GetAID());
+              switch_actor->input_controls_num_++;
+              MS_LOG(WARNING) << "hello boy ************************ kernel actor:" << from_actor->GetAID()
+                              << " link control to actor:" << actor->GetAID();
+              continue;
+            }
+          }
+        }
+
         auto to_aid = to_actor->GetAID();
         from_actor->output_control_arrows_.emplace_back(to_aid);
         to_actor->branch_id_to_input_controls_num_[kMainBranchID]++;
         MS_LOG(WARNING) << "hello boy ************************************** add copntrol num for main branch by actor:"
-                      << from_actor->GetAID();
+                        << from_actor->GetAID();
       }
     }
   }
