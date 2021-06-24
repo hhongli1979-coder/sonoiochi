@@ -1103,6 +1103,10 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
     }
 
     auto actor_name = graph->ToString();
+    for (const auto &parameter : parameters) {
+      MS_LOG(WARNING) << "hello boy ********************************** add parameter for gather actor:" << actor_name
+                      << " node" << AnfAlgo::GetNodeDebugString(parameter);
+    }
     auto gather_actor = std::make_shared<GatherActor>(actor_name, parameters, loop_count_actor->GetAID(),
                                                       output_actor->GetAID(), AID(), AID(), kInvalidBranchID, 0);
     InsertActor(gather_actor.get());
