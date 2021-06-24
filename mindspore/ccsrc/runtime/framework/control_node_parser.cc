@@ -440,17 +440,22 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr>& control_nodes, cons
   FetchFrontValueNode(control_nodes, graphs, device_contexts);
 
   FetchFrontToBackendKernel(graphs, device_contexts);
-
+  MS_LOG(WARNING) << "hello boy ************************************** parse";
   // Get inputs of control node which come from the host actor.
   control_node_parameters_ = FetchControlNodeParameter(control_nodes);
+  MS_LOG(WARNING) << "hello boy ************************************** parse";
 
   front_output_nodes_ = FetchAllBranchOutputs(root_graph);
+  MS_LOG(WARNING) << "hello boy ************************************** parse";
 
   FetchFuncGraphCallNum(control_nodes);
+  MS_LOG(WARNING) << "hello boy ************************************** parse";
 
   FetchCallInputKernelGraph(graphs, device_contexts);
+  MS_LOG(WARNING) << "hello boy ************************************** parse";
 
   FetchBackendInputNode();
+  MS_LOG(WARNING) << "hello boy ************************************** parse";
 }
 
 void ControlNodeParser::FetchValueNodeInSwitchNode(const AnfNodePtr& switch_node,
