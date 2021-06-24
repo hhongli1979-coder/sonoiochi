@@ -2248,7 +2248,7 @@ void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> 
   to_actor->branch_id_to_input_controls_num_[kMainBranchID] += call_nodes.size();
 
   for (const auto &call_node : call_nodes) {
-    const auto &func_graphs = FetchFuncGraphbyCallNode(call_node);
+    const auto &func_graphs = FetchFuncGraphbyCallNode(call_node->cast<CNodePtr>());
     for (const auto func_graph : func_graphs) {
       MS_EXCEPTION_IF_NULL(func_graph);
       const auto &actor_name = func_graph->get_return()->DebugString();
