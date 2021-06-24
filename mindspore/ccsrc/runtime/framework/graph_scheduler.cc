@@ -1096,6 +1096,9 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
                           << AnfAlgo::GetNodeDebugString(graph_parameter);
       }
 
+      if (IsPersistentDeviceTensor(front_node_with_index.first) || HasAbstractMonad(front_node_with_index.first)) {
+        continue;
+      }
       parameters.emplace_back(front_node_with_index.first);
     }
 
