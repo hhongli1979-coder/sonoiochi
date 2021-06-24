@@ -385,7 +385,7 @@ void SwitchActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
     const auto tensor = input_device_tensors_[i];
 
-    TypeId type_id = AnfAlgo::GetOutputInferDataType(input_nodes_[i], 0);
+    TypeId type_id = AnfAlgo::GetOutputInferDataType(input_nodes_[i].first, 0);
     size_t size = abstract::TypeIdSize(type_id);
     if (size > sizeof(int64_t)) {
       MS_LOG(EXCEPTION) << "Index must be Int type.";
