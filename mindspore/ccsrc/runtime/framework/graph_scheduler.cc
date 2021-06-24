@@ -1081,7 +1081,7 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
     const auto &graph_parameters = graph->parameters();
 
     for (const auto &graph_parameter : graph_parameters) {
-      if (IsPersistentDeviceTensor(front_node_with_index.first) || HasAbstractMonad(front_node_with_index.first)) {
+      if (IsPersistentDeviceTensor(graph_parameter) || HasAbstractMonad(graph_parameter)) {
         continue;
       }
 
