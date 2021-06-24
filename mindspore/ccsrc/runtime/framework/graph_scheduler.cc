@@ -1081,7 +1081,8 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
     const auto &graph_parameters = graph->parameters();
 
     for (const auto &graph_parameter : graph_parameters) {
-      if (IsPersistentDeviceTensor(graph_parameter) || HasAbstractMonad(graph_parameter)) {
+      if (IsPersistentDeviceTensor(AnfAlgo::VisitKernelWithReturnType(graph_parameter, 0)) ||
+          HasAbstractMonad(graph_parameter)) {
         continue;
       }
 
