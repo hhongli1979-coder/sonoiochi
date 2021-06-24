@@ -1828,6 +1828,24 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
     CNodePtr cnode = node->cast<CNodePtr>();
     const auto &from_func_graph = node->func_graph();
     auto inputs = cnode->inputs();
+
+    if (inputs[0]->isa<CNode>()) {
+      auto actor = FetchActor(inputs[0]->DebugString());
+      MS_EXCEPTION_IF_NULL(actor);
+      auto switch_actor = dynamic_cast<SwitchActor *>(actor);
+      for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
+        if (HasAbstractMonad(inputs[i])) {
+          continue;
+        }
+        switch_actor->AddCommonInput(inputs[i]);
+      }
+    }
+  }
+
+  for (const auto &node : graph_compiler_info.control_nodes_) {
+    CNodePtr cnode = node->cast<CNodePtr>();
+    const auto &from_func_graph = node->func_graph();
+    auto inputs = cnode->inputs();
     // Link data arrow for switch node.
     if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimSwitch) ||
         AnfAlgo::CheckPrimitiveType(node, prim::kPrimSwitchLayer)) {
@@ -1880,30 +1898,6 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
         MS_LOG(WARNING) << "hello boy ************************************ gather actor" << gather_actor->GetAID()
                         << " link output from index:" << op_arrow->from_output_index_;
         gather_actor->output_data_arrows_.emplace_back(op_arrow);
-      }
-    } else if (inputs[0]->isa<CNode>()) {
-      // Link switch inputs which is on the call node.
-      if ((!AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitch)) &&
-          (!AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitchLayer))) {
-        MS_LOG(EXCEPTION) << "First input node of call node is not switch, node:"
-                          << AnfAlgo::GetNodeDebugString(inputs[0]);
-      }
-
-      auto switch_op_actor = FetchActor(inputs[0]->DebugString());
-      if (switch_op_actor == nullptr) {
-        MS_LOG(EXCEPTION) << "Cannot find actor of switch node:" << AnfAlgo::GetNodeDebugString(inputs[0]);
-      }
-      auto switch_actor = dynamic_cast<SwitchActor *>(switch_op_actor);
-      for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
-        if (HasAbstractMonad(inputs[i])) {
-          continue;
-        }
-        switch_actor->AddCommonInput(inputs[i]);
-        auto pos = switch_actor->FetchDataNodePosition(inputs[i]);
-        MS_LOG(WARNING) << "hello boy ******************************** call LinkDataArrowByControlNode";
-        const auto &input_with_index = AnfAlgo::VisitKernelWithReturnType(inputs[i], 0);
-        LinkDataArrowByControlNode(graph_compiler_info, input_with_index, from_func_graph, switch_actor,
-                                   pos - kCallInputStartPos);
       }
     }
   }
