@@ -388,7 +388,8 @@ bool SwitchActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
     }
   }
 
-  MS_LOG(WARNING) << "hello boy *************************************** switch actor:" << GetAID() << " can launch";
+  MS_LOG(WARNING) << "hello boy *************************************** switch actor:" << GetAID()
+                  << "data:" << input_datas_num_ << " control:" << input_controls_num_ << " can launch";
   return true;
 }
 
