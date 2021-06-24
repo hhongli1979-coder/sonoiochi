@@ -1192,6 +1192,8 @@ void ControlNodeParser::FetchBackendInputNode() {
                                   << AnfAlgo::GetNodeDebugString(front_to_backend_parameters.first) << " backend:"
                                   << AnfAlgo::GetNodeDebugString(front_to_backend_parameters.second.first);
                 }
+                MS_LOG(WARNING) << "Cannot find backend node of node:"
+                                  << AnfAlgo::GetNodeDebugString(node_with_index.first);
                 continue;
               }
               formal_to_real_parameters_[graph_inputs[i]].push_back({iter->second.first, 0});
