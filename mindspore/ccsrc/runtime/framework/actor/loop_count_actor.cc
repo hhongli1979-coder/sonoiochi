@@ -98,6 +98,7 @@ void LoopCountActor::CollectBranchId(const int branch_id, OpContext<DeviceTensor
   branch_id_ = branch_id;
 
   if (CheckLoopCountIncreaseCondition(context)) {
+    MS_LOG(WARNING) << "hello boy ************************************************";
     IncreaseLoopCount(context);
   }
 }
@@ -120,6 +121,7 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *context) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
   }
 
+  MS_LOG(WARNING) << "hello boy ************************************************";
   total_running_count_++;
   current_count_++;
   MS_LOG(INFO) << "Loop count actor(" << GetAID().Name() << ") running, loop count: " << loop_count_
@@ -127,10 +129,12 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *context) {
 
   // Debug actor is blocked, must wait debug actor callback message to process continue.
   if (debug_aid_ != nullptr) {
+    MS_LOG(WARNING) << "hello boy ************************************************";
     SendDebugReq(context);
     return;
   }
 
+  MS_LOG(WARNING) << "hello boy ************************************************";
   SendOutput(context);
 }
 
@@ -139,20 +143,24 @@ void LoopCountActor::SendOutput(OpContext<DeviceTensor> *context) {
   if (recorder_aid_ != nullptr) {
     Async(*recorder_aid_, &RecorderActor::RecordOnStepEnd, context);
   }
-
+  MS_LOG(WARNING) << "hello boy ************************************************";
   SendMemoryAllocReq(context);
 }
 
 void LoopCountActor::SendMemoryAllocReq(OpContext<DeviceTensor> *context) {
+  MS_LOG(WARNING) << "hello boy ************************************************";
   if (current_count_ == loop_count_) {
+    MS_LOG(WARNING) << "hello boy ************************************************";
     // Need wait MemoryManagerActor running finished to avoid the illegal memory timing problem before
     // LoopCountActor exits, because other processors which are not in actor also will allocate or free memory.
     Async(memory_manager_aid_, &MemoryManagerActor::Wait, context, GetAID());
   } else if (continuous_memory_alloc_list_list_.size() > 0) {
+    MS_LOG(WARNING) << "hello boy ************************************************";
     // Allocate continuous memory in the begin of next step running.
     Async(memory_manager_aid_, &MemoryManagerActor::AllocateContinuousMemory, &continuous_memory_alloc_list_list_,
           &size_list_list_, &total_size_list_, &device_contexts_, context, GetAID());
   } else {
+    MS_LOG(WARNING) << "hello boy ************************************************";
     OnMemoryAllocFinish(context);
   }
 }
