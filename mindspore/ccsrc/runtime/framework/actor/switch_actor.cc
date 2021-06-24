@@ -455,11 +455,9 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     } else {
       MS_LOG(WARNING) << "hello boy ******************************************* value print type:" << type_id;
     }
-    MS_LOG(WARNING) << "hello boy ************************************ value print switch actor:" << GetAID()
-                    << " value:" << index << " index:" << data_arrow->from_output_index_;
-
     MS_LOG(WARNING) << "hello boy *********************************** send addr:" << data->data_ << " from:" << GetAID()
-                    << " to:" << data_arrow->to_op_id_ << " send value:" << ;
+                    << " to:" << data_arrow->to_op_id_ << " send value:" << index
+                    << " index:" << data_arrow->from_output_index_;
     Async(data_arrow->to_op_id_, &OpActor::RunOpData, data.get(), context);
   }
 
