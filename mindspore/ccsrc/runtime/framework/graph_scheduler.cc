@@ -1081,6 +1081,10 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
     const auto &graph_parameters = graph->parameters();
 
     for (const auto &graph_parameter : graph_parameters) {
+      if (IsPersistentDeviceTensor(front_node_with_index.first) || HasAbstractMonad(front_node_with_index.first)) {
+        continue;
+      }
+
       const auto &front_node = graph->GetFrontAnfByBackendAnf(graph_parameter);
       if (front_node != nullptr) {
         parameters.emplace_back(front_node);
@@ -1091,6 +1095,7 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
         MS_LOG(EXCEPTION) << "Invalid parameter of kernel graph, parameter:"
                           << AnfAlgo::GetNodeDebugString(graph_parameter);
       }
+
       parameters.emplace_back(front_node_with_index.first);
     }
 
