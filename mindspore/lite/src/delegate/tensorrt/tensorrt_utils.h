@@ -26,6 +26,8 @@ nvinfer1::DataType GetCudaTypeByMsType(mindspore::TypeId ms_type);
 
 nvinfer1::Dims GetCudaDimsByMsShape(const std::vector<int> &shape);
 
+nvinfer1::Dims GetCudaDimsByMsData(void *data, int size);
+
 nvinfer1::DataType DataTypeConverter(TypeId type_id);
 
 nvinfer1::IShuffleLayer *NHWC2NCHW(nvinfer1::INetworkDefinition *network, nvinfer1::ITensor &input);

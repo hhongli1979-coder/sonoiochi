@@ -32,59 +32,55 @@ int ShuffleTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     MS_LOG(ERROR) << "network is invalid";
     return RET_ERROR;
   }
-  nvinfer1::IShuffleLayer *current_layer_ = network->addShuffle(*this->GetInnerInTensors()[0]);
-  if (current_layer_ == nullptr) {
-    MS_LOG(ERROR) << "add Shuffle op failed for TensorRT.";
-    return RET_ERROR;
-  }
-
+  nvinfer1::IShuffleLayer *current_layer = nullptr;
   switch (this->type()) {
     case schema::PrimitiveType_Unsqueeze: {
-      int ret = AddUnsqueezeOp(current_layer_);
-      if (ret != RET_OK) {
-        MS_LOG(ERROR) << "AddUnSqueezeOp failed.";
-        return ret;
-      }
+      current_layer = AddUnsqueezeOp(network);
       break;
     }
     case schema::PrimitiveType_Squeeze: {
-      int ret = AddSqueezeOp(current_layer_);
-      if (ret != RET_OK) {
-        MS_LOG(ERROR) << "AddSqueezeOp failed.";
-        return ret;
-      }
+      current_layer = AddSqueezeOp(network);
       break;
     }
     case schema::PrimitiveType_Transpose: {
-      int ret = AddTransposeOp(current_layer_);
-      if (ret != RET_OK) {
-        MS_LOG(ERROR) << "AddTransposeOpss failed.";
-        return ret;
-      }
+      current_layer = AddTransposeOp(network);
+      break;
+    }
+    case schema::PrimitiveType_Reshape: {
+      current_layer = AddReshapeOp(network);
       break;
     }
     default:
       MS_LOG(ERROR) << "Unsupported op type.";
       return RET_ERROR;
   }
-  this->SetLayer(current_layer_);
-  this->AddInnerOutTensors(current_layer_->getOutput(0));
+  if (current_layer == nullptr || current_layer->getOutput(0) == nullptr) {
+    MS_LOG(ERROR) << "add layer failed for " << schema::EnumNamePrimitiveType(this->type());
+    return RET_ERROR;
+  }
+  this->SetLayer(current_layer);
+  this->AddInnerOutTensors(current_layer->getOutput(0));
   return RET_OK;
 }
 
-int ShuffleTensorRT::AddSqueezeOp(nvinfer1::IShuffleLayer *current_layer_) {
+nvinfer1::IShuffleLayer *ShuffleTensorRT::AddSqueezeOp(nvinfer1::INetworkDefinition *network) {
+  nvinfer1::IShuffleLayer *current_layer_ = network->addShuffle(*this->GetInnerInTensors()[0]);
+  if (current_layer_ == nullptr) {
+    MS_LOG(ERROR) << "add Shuffle AddSqueezeOp failed for TensorRT.";
+    return nullptr;
+  }
   // squeeze
   auto squeeze_op = this->GetPrimitive()->value_as_Squeeze();
   if (squeeze_op == nullptr) {
     MS_LOG(ERROR) << "AddSqueezeOp convert failed";
-    return RET_ERROR;
+    return nullptr;
   }
 
   // axis
   auto axis = squeeze_op->axis();
   if (axis == nullptr) {
     MS_LOG(ERROR) << "AddSqueezeOp has invalid axis";
-    return RET_ERROR;
+    return nullptr;
   }
   auto axis_val = std::vector<int64_t>(axis->begin(), axis->end());
 
@@ -112,15 +108,20 @@ int ShuffleTensorRT::AddSqueezeOp(nvinfer1::IShuffleLayer *current_layer_) {
   }
 
   current_layer_->setReshapeDimensions(squeeze_dims);
-  return current_layer_->getOutput(0) == nullptr ? RET_ERROR : RET_OK;
+  return current_layer_;
 }
 
-int ShuffleTensorRT::AddUnsqueezeOp(nvinfer1::IShuffleLayer *current_layer_) {
+nvinfer1::IShuffleLayer *ShuffleTensorRT::AddUnsqueezeOp(nvinfer1::INetworkDefinition *network) {
+  nvinfer1::IShuffleLayer *current_layer_ = network->addShuffle(*this->GetInnerInTensors()[0]);
+  if (current_layer_ == nullptr) {
+    MS_LOG(ERROR) << "add Shuffle AddUnsqueezeOp failed for TensorRT.";
+    return nullptr;
+  }
   // Unsqueeze
   auto unsqueeze_op = this->GetPrimitive()->value_as_Unsqueeze();
   if (unsqueeze_op == nullptr) {
     MS_LOG(ERROR) << "AddUnsqueezeOp convert failed";
-    return RET_ERROR;
+    return nullptr;
   }
   if (in_tensors_.size() != 1) {
     MS_LOG(WARNING) << "AddUnsqueezeOp size of in tensort needs check: " << in_tensors_.size();
@@ -146,25 +147,30 @@ int ShuffleTensorRT::AddUnsqueezeOp(nvinfer1::IShuffleLayer *current_layer_) {
   }
 
   current_layer_->setReshapeDimensions(unsqueeze_dims);
-  return current_layer_->getOutput(0) == nullptr ? RET_ERROR : RET_OK;
+  return current_layer_;
 }
 
-int ShuffleTensorRT::AddTransposeOp(nvinfer1::IShuffleLayer *current_layer_) {
+nvinfer1::IShuffleLayer *ShuffleTensorRT::AddTransposeOp(nvinfer1::INetworkDefinition *network) {
+  nvinfer1::IShuffleLayer *current_layer_ = network->addShuffle(*this->GetInnerInTensors()[0]);
+  if (current_layer_ == nullptr) {
+    MS_LOG(ERROR) << "add Shuffle AddUnsqueezeOp failed for TensorRT.";
+    return nullptr;
+  }
   auto transpose_op = this->GetPrimitive()->value_as_Transpose();
   if (transpose_op == nullptr) {
     MS_LOG(ERROR) << "AddTransposeOp convert failed";
-    return RET_ERROR;
+    return nullptr;
   }
   if (in_tensors_.size() != 2) {
     MS_LOG(ERROR) << "AddTransposeOp size of in tensort needs check: " << in_tensors_.size();
-    return RET_ERROR;
+    return nullptr;
   }
   // perm
   tensor::MSTensor *perm_ternsor = in_tensors_[1];
   if (perm_ternsor->data() == nullptr ||
       perm_ternsor->ElementsNum() != static_cast<int>(perm_ternsor->shape().size())) {
     MS_LOG(ERROR) << "AddTransposeOp perm_ternsor data is invalid.";
-    return RET_ERROR;
+    return nullptr;
   }
   int *perm_data = reinterpret_cast<int *>(perm_ternsor->data());
 
@@ -175,6 +181,34 @@ int ShuffleTensorRT::AddTransposeOp(nvinfer1::IShuffleLayer *current_layer_) {
   }
   // TODO, after shape use setSecondTranspose
   current_layer_->setFirstTranspose(*perm);
-  return RET_OK;
+  return current_layer_;
+}
+
+nvinfer1::IShuffleLayer *ShuffleTensorRT::AddReshapeOp(nvinfer1::INetworkDefinition *network) {
+  auto reshape_op = this->GetPrimitive()->value_as_Reshape();
+  if (reshape_op == nullptr) {
+    MS_LOG(ERROR) << "AddReshapeOp convert failed";
+    return nullptr;
+  }
+  if (in_tensors_.size() != 2) {
+    MS_LOG(ERROR) << "AddReshapeOp size of in tensort needs check: " << in_tensors_.size();
+    return nullptr;
+  }
+  //input
+  nvinfer1::IShuffleLayer *current_layer = nullptr;
+  if (in_tensors_[0]->data() == nullptr) {
+    current_layer = network->addShuffle(*this->GetInnerInTensors()[0]);
+    if (current_layer == nullptr) {
+      MS_LOG(ERROR) << "AddReshapeOp addShuffle failed.";
+      return nullptr;
+    }
+    tensor::MSTensor *shape_tensor = in_tensors_[1];
+    nvinfer1::Dims dims = GetCudaDimsByMsData(shape_tensor->data(), shape_tensor->ElementsNum());
+    current_layer->setReshapeDimensions(dims);
+  } else {
+    MS_LOG(ERROR) << "AddReshapeOp unsupport infer shape mode.";
+    return nullptr;
+  }
+  return current_layer;
 }
 }  // namespace mindspore::lite

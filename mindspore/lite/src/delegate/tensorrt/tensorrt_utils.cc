@@ -41,6 +41,15 @@ nvinfer1::Dims GetCudaDimsByMsShape(const std::vector<int> &shape) {
   }
   return nvinfer1::Dims();
 }
+nvinfer1::Dims GetCudaDimsByMsData(void *data, int size) {
+  nvinfer1::Dims *dims = new (std::nothrow)nvinfer1::Dims();
+  dims->nbDims = size;
+  int *dims_data = reinterpret_cast<int *>(data);
+  for (int i = 0; i < size; i++) {
+    dims->d[i] = (*dims_data)++;
+  }
+  return *dims;
+}
 nvinfer1::IShuffleLayer *SetTranspose(nvinfer1::INetworkDefinition *network, nvinfer1::ITensor &input,
                                       nvinfer1::Permutation permutation) {
   nvinfer1::IShuffleLayer *layer = network->addShuffle(input);

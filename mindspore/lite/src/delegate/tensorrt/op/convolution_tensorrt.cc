@@ -197,6 +197,7 @@ void ConvolutionTensorRT::SetAttributes(const schema::Conv2DFusion *conv_prim,
     auto padding = conv_prim->pad_list();
     if (padding != nullptr) {
       auto padding_val = std::vector<int64_t>(padding->begin(), padding->end());
+      // TODO GetCudaDimsByMsShape
       nvinfer1::Dims *dims = new (std::nothrow) nvinfer1::Dims();
       if (dims == nullptr) {
         MS_LOG(ERROR) << "DimsConverter create Dims failed";
