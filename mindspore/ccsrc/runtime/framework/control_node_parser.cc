@@ -695,6 +695,13 @@ void ControlNodeParser::FetchFrontToFrontParameterMap(
         partial_input_parse(switch_inputs[kSwitchFalseBranchPos], call_inputs);
       }
     } else {
+      MS_LOG(WARNING) << "hello boy **************************** switch layer node:"
+                      << AnfAlgo::GetNodeDebugString(switch_node);
+      for (const auto &call_input : call_inputs) {
+        MS_LOG(WARNING) << "hello boy **************************** call input node:"
+                        << AnfAlgo::GetNodeDebugString(call_input);
+      
+      }
       // Parse the switchlayer node. The switchlayer node has a maketuple node input, which is a tuple of funcgraphs.
       // call_inputs will be the input of these funcgraphs.
       const auto &tuple_node = switch_inputs[kSwitchLayerBranchPos]->cast<CNodePtr>();
