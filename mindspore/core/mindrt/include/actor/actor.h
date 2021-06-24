@@ -31,6 +31,7 @@ namespace mindspore {
 class ActorBase;
 class ActorMgr;
 class ActorPolicy;
+class ActorWorker;
 class ActorThreadPool;
 
 using ActorReference = std::shared_ptr<ActorBase>;
@@ -58,6 +59,7 @@ class ActorBase {
   }
 
   explicit ActorBase(const std::string &name);
+  explicit ActorBase(const std::string &name, ActorThreadPool *pool);
   virtual ~ActorBase();
 
   // send  MessageBase message to the  actor.
@@ -149,7 +151,7 @@ class ActorBase {
 
  private:
   friend class ActorMgr;
-  friend class ActorThreadPool;
+  friend class ActorWorker;
 
   // KMSG Msg Handler
   virtual void HandlekMsg(const std::unique_ptr<MessageBase> &msg);
@@ -197,7 +199,6 @@ class ActorBase {
   void SetRunningStatus(bool start);
 
   std::unique_ptr<ActorPolicy> actorPolicy;
-  ActorThreadPool *pool_{nullptr};
 
   AID id;
   std::map<std::string, ActorFunction> actionFunctions;
@@ -205,6 +206,8 @@ class ActorBase {
 
   std::string msgRecords[MAX_ACTOR_RECORD_SIZE];
   uint32_t recordNextPoint = 0;
+
+  ActorThreadPool *pool_{nullptr};
 };
 
 };  // namespace mindspore

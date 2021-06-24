@@ -36,7 +36,9 @@
 #ifdef ENABLE_GE
 #include "utils/callbacks_ge.h"
 #endif
-
+#ifdef ENABLE_DEBUGGER
+#include "debug/debugger/debugger.h"
+#endif
 namespace mindspore {
 namespace compile {
 bool Backend::GetCond(const BaseRef &c, bool *const value) { return BaseRefToBool(c, value); }
@@ -251,7 +253,7 @@ void MsBackend::SetDebugger() { target_sess_->SetDebugger(); }
 #endif
 
 MindRTBackend::MindRTBackend(const std::string &backend_name, const std::string &device_name, uint32_t device_id)
-    : Backend(backend_name), device_name_(device_name), device_id_(device_id) {
+    : Backend(backend_name), device_name_(device_name) {
   root_graph_ = nullptr;
   auto ms_context = MsContext::GetInstance();
   const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
@@ -264,6 +266,8 @@ MindRTBackend::MindRTBackend(const std::string &backend_name, const std::string 
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
   device_context->Initialize();
   device_id_ = device_context->device_context_key().device_id_;
+
+  runtime::GraphScheduler::GetInstance().Initialize();
 }
 
 const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
@@ -575,10 +579,24 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
   MS_EXCEPTION_IF_NULL(actor_set);
   runtime::GraphScheduler::GetInstance().PrepareRun(actor_set, graph_compiler_info, input_tensors);
+
+// PreExecuteGraph
+#ifdef ENABLE_DEBUGGER
+  auto debugger = Debugger::GetInstance();
+  if (debugger) {
+    debugger->Debugger::PreExecuteGraphDebugger(graph_compiler_info.graphs_);
+  }
+#endif
   if (!runtime::GraphScheduler::GetInstance().Run(actor_set)) {
     MS_LOG(EXCEPTION) << "The actor runs failed, actor name: " << actor_set->name_;
   }
 
+// PostExecuteGraph
+#ifdef ENABLE_DEBUGGER
+  if (debugger) {
+    debugger->Debugger::PostExecuteGraphDebugger(graph_compiler_info.graphs_);
+  }
+#endif
   // Sync device stream.
   const auto &first_device_context = graph_compiler_info.device_contexts_[0];
   MS_EXCEPTION_IF_NULL(first_device_context);
@@ -627,9 +645,21 @@ void MindRTBackend::ConstructOutputs(const AnfNodePtr &output_node,
     return;
   }
 
-  // Judge the output whether tuple or not by the outputs number.
+  // The empty value node return the empty VectorRef.
+  if (output_node->isa<ValueNode>()) {
+    auto value = output_node->cast<ValueNodePtr>()->value();
+    MS_EXCEPTION_IF_NULL(value);
+    if (value->isa<ValueTuple>() && (value->cast<ValueTuplePtr>()->size() == 0)) {
+      outputs->emplace_back(VectorRef());
+      return;
+    }
+  }
+
   auto outputs_num = AnfAlgo::GetOutputTensorNum(output_node);
-  if (outputs_num > 1) {
+  auto &output_abstract = output_node->abstract();
+  MS_EXCEPTION_IF_NULL(output_abstract);
+  // Wrap output to VectorRef if the output is tuple.
+  if (output_abstract->isa<abstract::AbstractTuple>()) {
     VectorRef output_tuple;
     for (size_t i = 0; i < outputs_num; ++i) {
       output_tuple.emplace_back(std::move(output_tensors[*output_position]));
@@ -637,10 +667,21 @@ void MindRTBackend::ConstructOutputs(const AnfNodePtr &output_node,
     }
     outputs->emplace_back(std::move(output_tuple));
   } else {
-    outputs->emplace_back(std::move(output_tensors[*output_position]));
-    ++(*output_position);
+    for (size_t i = 0; i < outputs_num; ++i) {
+      outputs->emplace_back(std::move(output_tensors[*output_position]));
+      ++(*output_position);
+    }
   }
 }
+
+#ifdef ENABLE_DEBUGGER
+void MindRTBackend::SetDebugger() {
+  auto debugger_ = Debugger::GetInstance();
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  debugger_->Init(device_id_, ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
+}
+#endif
 
 std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(const FuncGraphPtr &root_graph) {
   MS_EXCEPTION_IF_NULL(root_graph);

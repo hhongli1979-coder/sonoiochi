@@ -4490,7 +4490,9 @@ def copysign(x1, x2, dtype=None):
     if not isinstance(x2, (int, float, list, tuple, Tensor)):
         _raise_type_error('integer, float, list, tuple or Tensor are expected, but got', x2)
     x1, x2 = _to_tensor(x1, x2)
-    x2 = _broadcast_to_shape(x2, x1.shape)
+    shape_out = _infer_out_shape(F.shape(x1), F.shape(x2))
+    x1 = _broadcast_to_shape(x1, shape_out)
+    x2 = _broadcast_to_shape(x2, shape_out)
     if _check_same_type(F.dtype(x1), mstype.bool_) or _check_same_type(F.dtype(x2), mstype.bool_):
         _raise_type_error("sign does not accept dtype bool.")
 
@@ -4517,7 +4519,7 @@ def digitize(x, bins, right=False):
 
     Args:
         x (Union[int, float, bool, list, tuple, Tensor]): Input array to be binned.
-        bins (Union[int, float, bool, list, tuple, Tensor]): Array of bins. It has to
+        bins (Union[list, tuple, Tensor]): Array of bins. It has to
             be 1-dimensional and monotonic.
         right (boolean, optional): Indicating whether the intervals include the right
             or the left bin edge. Default behavior is ``(right==False)`` indicating
@@ -4540,7 +4542,7 @@ def digitize(x, bins, right=False):
         [1 3 3 4 5]
     """
     x, bins = _to_tensor(x, bins)
-    if F.rank(bins) > 1:
+    if F.rank(bins) != 1:
         _raise_value_error('bins should be 1-dimensional')
     if x.size == 0:
         return x

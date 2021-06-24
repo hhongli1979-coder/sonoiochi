@@ -145,16 +145,6 @@ if(ENABLE_MINDRT)
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_mindrt.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/mindrt_executor.cc
         )
-elseif(TARGET_HIMIX200)
-    include_directories(${CORE_DIR}/mindrt)
-    include_directories(${CORE_DIR}/mindrt/include)
-    include_directories(${CORE_DIR}/mindrt/src)
-    set(LITE_SRC
-        ${LITE_SRC}
-        ${CORE_DIR}/mindrt/src/thread/core_affinity.cc
-        ${CORE_DIR}/mindrt/src/thread/actor_threadpool.cc
-        ${CORE_DIR}/mindrt/src/thread/threadpool.cc
-        )
 endif()
 
 add_subdirectory(ops)
@@ -212,7 +202,7 @@ else()
     target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid)
 endif()
 if(SUPPORT_NPU)
-    add_subdirectory(runtime/agent/npu)
+    add_subdirectory(delegate/npu)
     target_link_libraries(mindspore-lite npu_kernel_mid)
     target_link_libraries(mindspore-lite_static npu_kernel_mid)
 endif()

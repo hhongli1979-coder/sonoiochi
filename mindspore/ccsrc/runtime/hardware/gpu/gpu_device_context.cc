@@ -37,6 +37,7 @@
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
 #include "debug/rdr/running_data_recorder.h"
 #include "utils/comm_manager.h"
+#include "debug/debugger/debugger.h"
 
 namespace mindspore {
 namespace device {
@@ -64,7 +65,7 @@ bool GPUDeviceContext::Initialize() {
     MS_EXCEPTION_IF_NULL(get_local_rank_funcptr);
     device_context_key_.device_id_ = IntToUint((*get_local_rank_funcptr)());
 
-    DeviceContextManager::GetInstance().UpdataDeviceContextKey(old_key, device_context_key_);
+    DeviceContextManager::GetInstance().UpdateDeviceContextKey(old_key, device_context_key_);
 
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
@@ -90,6 +91,12 @@ bool GPUDeviceContext::Initialize() {
     MS_EXCEPTION_IF_NULL(init_nccl_comm_funcptr);
     (*init_nccl_comm_funcptr)();
   }
+
+  auto rank_id = GetRankID();
+  auto &json_parser = DumpJsonParser::GetInstance();
+  // Dump json config file if dump is enabled
+  json_parser.CopyJsonToDir(rank_id);
+  json_parser.CopyMSCfgJsonToDir(rank_id);
 
   initialized_ = true;
   return ret;
@@ -125,6 +132,12 @@ bool GPUDeviceContext::InitDevice() {
 
 void GPUDeviceContext::Destroy() {
   // Release GPU buffer manager resource
+  auto debugger = Debugger::GetInstance();
+  if (debugger && debugger->debugger_enabled()) {
+    debugger->SetTrainingDone(true);
+    debugger->SendMetadata(false);
+  }
+
   if (GpuBufferMgr::GetInstance().IsInit()) {
     if (!GpuBufferMgr::GetInstance().IsClosed() && !GpuBufferMgr::GetInstance().CloseNotify()) {
       MS_LOG(EXCEPTION) << "Could not close gpu data queue.";
@@ -359,6 +372,7 @@ bool GPUDeviceContext::LaunchKernelWithProfiling(const CNodePtr &kernel, const s
                                                  const std::vector<AddressPtr> &workspace,
                                                  const std::vector<AddressPtr> &outputs) const {
   MS_EXCEPTION_IF_NULL(kernel);
+
   auto kernel_graph = std::dynamic_pointer_cast<KernelGraph>(kernel->func_graph());
   MS_EXCEPTION_IF_NULL(kernel_graph);
 

@@ -71,7 +71,7 @@ other datasets need to use the same format as MS COCO.
 - Hardware（Ascend）
     - Prepare hardware environment with Ascend processor.
 - Framework
-    - [MindSpore](https://www.mindspore.cn/)
+    - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
     - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
     - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
@@ -371,7 +371,7 @@ YOLOv5 on 118K images(The annotation and data format must be the same as coco201
 | Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory, 755G             |
 | uploaded Date              | 5/14/2021 (month/day/year)                                  |
 | MindSpore Version          | 1.0.0-alpha                                                 |
-| Dataset                    | 11.8K images                                                |
+| Dataset                    | 118K images                                                |
 | Training Parameters        | epoch=320, batch_size=8, lr=0.01, momentum=0.9              |
 | Optimizer                  | Momentum                                                    |
 | Loss Function              | Sigmoid Cross Entropy with logits, Giou Loss                |
@@ -380,7 +380,7 @@ YOLOv5 on 118K images(The annotation and data format must be the same as coco201
 | Speed                      | 1p 55 img/s 8p 440 img/s(shape=640)                         |
 | Total time                 | 80h                                                         |
 | Checkpoint for Fine tuning | 58M (.ckpt file)                                            |
-| Scripts                    | https://gitee.com/mindspore/mindspore/tree/master/model_zoo/|
+| Scripts                    | <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/>|
 
 ### Inference Performance
 

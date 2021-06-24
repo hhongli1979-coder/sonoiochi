@@ -211,6 +211,11 @@ DeviceAddressPtr GPUKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t 
   return std::make_shared<GPUDeviceAddress>(device_ptr, device_size, format, type_id);
 }
 
+DeviceAddressPtr GPUKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
+                                                       TypeId type_id, const AnfNodePtr &node, size_t out_index) {
+  return std::make_shared<GPUDeviceAddress>(device_ptr, device_size, format, type_id, node, out_index);
+}
+
 bool GPUKernelRuntime::InitDevice() {
   if (GPUDeviceManager::GetInstance().device_count() <= 0) {
     MS_LOG(ERROR) << "No GPU device found.";
@@ -399,6 +404,10 @@ void GPUKernelRuntime::FetchMemUnitSize(const session::KernelGraph *graph) {
   }
   if (max_sum_size > GPUMemoryAllocator::GetInstance().mem_alloc_unit_size()) {
     size_t unit_size = (max_sum_size / DYNAMIC_MEM_ALLOC_UNIT_SIZE + 1) * DYNAMIC_MEM_ALLOC_UNIT_SIZE;
+    size_t free_mem_size = GPUMemoryAllocator::GetInstance().free_mem_size();
+    constexpr float kValidMemoryRatio = 0.9;
+    free_mem_size = kValidMemoryRatio * free_mem_size;
+    unit_size = std::min(unit_size, free_mem_size);
     GPUMemoryAllocator::GetInstance().set_mem_alloc_unit_size(unit_size);
   }
 }
@@ -748,7 +757,7 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
     if (!mock) {
       LaunchKernelWithoutMock(graph, kernel, kernel_inputs, kernel_workspaces, kernel_outputs, profiling);
 
-      if (gpu_kernel && dynamic_kernel && dynamic_kernel->is_dynamic_shape()) {
+      if (gpu_kernel != nullptr && dynamic_kernel != nullptr && dynamic_kernel->is_dynamic_shape()) {
         gpu_kernel->PostExecute();
       }
 
@@ -839,7 +848,7 @@ bool GPUKernelRuntime::RunOpLaunchKernelDynamic(const session::KernelGraph *grap
       MS_LOG(ERROR) << "Launch kernel failed.";
       return false;
     }
-    if (gpu_kernel && dynamic_kernel && dynamic_kernel->is_dynamic_shape()) {
+    if (gpu_kernel != nullptr && dynamic_kernel != nullptr && dynamic_kernel->is_dynamic_shape()) {
       gpu_kernel->PostExecute();
     }
   }
