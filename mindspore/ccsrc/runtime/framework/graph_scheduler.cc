@@ -2239,12 +2239,13 @@ void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> 
   }
 
   std::set<AnfNodePtr> call_nodes;
-  const auto &outputs = graph_compiler_info.origin_outputs_order_;
-  for (const auto &output : outputs) {
-    call_nodes.insert(output.first.first);
+  for (const auto &output : origin_outputs_order) {
+    if (IsCallNode(output.first.first)) {
+      call_nodes.insert(output.first.first);    
+    }
   }
 
-  loop_count_actor->branch_id_to_input_controls_num_[kMainBranchID] += call_nodes.size();
+  to_actor->branch_id_to_input_controls_num_[kMainBranchID] += call_nodes.size();
 
   for (const auto &call_node : call_nodes) {
     const auto &func_graphs = FetchFuncGraphbyCallNode(call_node);
