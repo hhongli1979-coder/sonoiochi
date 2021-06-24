@@ -60,7 +60,7 @@ class TensorRTRuntime {
  private:
   static TensorRTRuntime *cuda_runtime_instance_;
   bool is_init_ = false;
-  nvinfer1::IBuilder *builder_;
+  nvinfer1::IBuilder *builder_{nullptr};
   TensorRTLogger logger_;
   TensorRTAllocator *allocator_{nullptr};
   int batch_size_ = 1;

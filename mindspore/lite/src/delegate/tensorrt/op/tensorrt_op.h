@@ -34,7 +34,7 @@ class TensorRTOp {
       : op_primitive(primitive),
         in_tensors_(std::move(in_tensors)),
         out_tensors_(std::move(out_tensors)),
-        op_name(std::move(name)) {
+        op_name_(std::move(name)) {
     if (primitive != nullptr) {
       this->type_ = primitive->value_type();
     }
@@ -92,7 +92,7 @@ class TensorRTOp {
 
   std::vector<TensorRTOp *> out_ops_;
 
-  std::string op_name;
+  std::string op_name_;
 
   schema::PrimitiveType type_ = schema::PrimitiveType_NONE;
 };

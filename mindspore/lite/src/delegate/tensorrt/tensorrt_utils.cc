@@ -42,7 +42,7 @@ nvinfer1::Dims GetCudaDimsByMsShape(const std::vector<int> &shape) {
   return nvinfer1::Dims();
 }
 nvinfer1::Dims GetCudaDimsByMsData(void *data, int size) {
-  nvinfer1::Dims *dims = new (std::nothrow)nvinfer1::Dims();
+  auto *dims = new (std::nothrow) nvinfer1::Dims();
   dims->nbDims = size;
   int *dims_data = reinterpret_cast<int *>(data);
   for (int i = 0; i < size; i++) {
@@ -95,14 +95,11 @@ nvinfer1::ITensor *CreateConstantTensorFromMS(nvinfer1::INetworkDefinition *netw
     MS_LOG(ERROR) << "network is null for CreateConstantTensorFromMS";
     return nullptr;
   }
-  // const char* name = ms_tensor->tensor_name().c_str();
-
   Vector<int> shape = ms_tensor->shape();
-  nvinfer1::Dims *dims = new nvinfer1::Dims();
+  auto *dims = new nvinfer1::Dims();
   dims->nbDims = shape.size();
   for (size_t i = 0; i < shape.size(); i++) {
     dims->d[i] = shape[i];
-    // TODO type[MAX_DIMS]
   }
   nvinfer1::DataType data_type = DataTypeConverter(ms_tensor->data_type());
 
@@ -116,7 +113,6 @@ nvinfer1::ITensor *CreateConstantTensorFromMS(nvinfer1::INetworkDefinition *netw
 }
 
 nvinfer1::ActivationType ActivationTypeConverter(schema::ActivationType ms_code) {
-  // TODO, don't sure: kCLIP, kHARD_SIGMOID, kSCALED_TANH
   std::map<schema::ActivationType, nvinfer1::ActivationType> action_map = {
     {schema::ActivationType_RELU, nvinfer1::ActivationType::kRELU},
     {schema::ActivationType_SIGMOID, nvinfer1::ActivationType::kSIGMOID},
@@ -126,9 +122,6 @@ nvinfer1::ActivationType ActivationTypeConverter(schema::ActivationType ms_code)
     {schema::ActivationType_SELU, nvinfer1::ActivationType::kSELU},
     {schema::ActivationType_SOFTSIGN, nvinfer1::ActivationType::kSOFTSIGN},
     {schema::ActivationType_SOFTPLUS, nvinfer1::ActivationType::kSOFTPLUS},
-    // {schema::ActivationType_RELU, nvinfer1::ActivationType::kCLIP},
-    // {schema::ActivationType_RELU, nvinfer1::ActivationType::kHARD_SIGMOID},
-    // {schema::ActivationType_RELU, nvinfer1::ActivationType::kSCALED_TANH},
     {schema::ActivationType_THRESHOLDRELU, nvinfer1::ActivationType::kTHRESHOLDED_RELU}};
   auto iter = action_map.find(ms_code);
   nvinfer1::ActivationType action_code = nvinfer1::ActivationType::kRELU;

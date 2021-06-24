@@ -32,7 +32,7 @@ std::vector<nvinfer1::ITensor *> &TensorRTOp::GetInnerOutTensor() { return this-
 
 std::vector<nvinfer1::ITensor *> &TensorRTOp::GetInnerInTensors() { return this->tensorrt_in_tensors_; }
 
-std::string TensorRTOp::GetOpName() { return this->op_name; }
+std::string TensorRTOp::GetOpName() { return this->op_name_; }
 
 std::vector<tensor::MSTensor *> &TensorRTOp::inputs() { return this->in_tensors_; }
 
