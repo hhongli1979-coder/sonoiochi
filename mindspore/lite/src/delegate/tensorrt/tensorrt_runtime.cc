@@ -31,6 +31,13 @@ int TensorRTRuntime::Init() {
   if (is_init_) {
     return RET_OK;
   }
+  builder_ = nvinfer1::createInferBuilder(this->logger_);
+  if (builder_ == nullptr) {
+    MS_LOG(ERROR) << "create infer builder failed.";
+    return RET_ERROR;
+  }
+  builder_->setMaxBatchSize(MAX_BATCH_SIZE);
+
   allocator_ = new (std::nothrow) TensorRTAllocator();
   if (allocator_ == nullptr) {
     MS_LOG(ERROR) << "Create allocator failed.";
@@ -38,5 +45,17 @@ int TensorRTRuntime::Init() {
   }
   is_init_ = true;
   return RET_OK;
+}
+
+TensorRTRuntime::~TensorRTRuntime() {
+  if (builder_ != nullptr) {
+    builder_->destroy();
+    builder_ = nullptr;
+  }
+  if (allocator_ != nullptr) {
+    allocator_->ClearDeviceMem();
+    delete allocator_;
+    allocator_ = nullptr;
+  }
 }
 }  // namespace mindspore::lite

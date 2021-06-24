@@ -42,19 +42,9 @@ class TensorRTLogger : public nvinfer1::ILogger {
 
 class TensorRTRuntime {
  public:
-  TensorRTRuntime() {
-    builder_ = nvinfer1::createInferBuilder(this->logger_);
-    builder_->setMaxBatchSize(MAX_BATCH_SIZE);
-  }
+  TensorRTRuntime() = default;
 
-  ~TensorRTRuntime() {
-    if (builder_ != nullptr) {
-      builder_->destroy();
-    }
-    if (allocator_ != nullptr) {
-      delete allocator_;
-    }
-  };
+  ~TensorRTRuntime();
 
   static TensorRTRuntime *GetInstance();
 

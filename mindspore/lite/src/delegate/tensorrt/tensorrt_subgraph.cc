@@ -24,7 +24,20 @@ static std::set<mindspore::schema::PrimitiveType> trt_specific_weight_nodes = {
   schema::PrimitiveType_FullConnection, schema::PrimitiveType_InstanceNorm,
   schema::PrimitiveType_TileFusion,     schema::PrimitiveType_PadFusion,
   schema::PrimitiveType_Transpose,      schema::PrimitiveType_Gather};
-TensorRTSubGraph::~TensorRTSubGraph() { MS_LOG(ERROR) << "Release Memory"; }
+TensorRTSubGraph::~TensorRTSubGraph() {
+  if (network_ != nullptr) {
+    network_->destroy();
+    network_ = nullptr;
+  }
+  if (config_ != nullptr) {
+    config_->destroy();
+    config_ = nullptr;
+  }
+  if (engine_ != nullptr) {
+    engine_->destroy();
+    engine_ = nullptr;
+  }
+}
 
 int TensorRTSubGraph::Init() {
   auto ret = GetGraphInOutOps(inputs_, outputs_, in_ops_, out_ops_, all_ops_);
