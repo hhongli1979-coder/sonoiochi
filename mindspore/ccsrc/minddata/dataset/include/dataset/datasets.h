@@ -1170,6 +1170,62 @@ inline std::shared_ptr<ImageFolderDataset> ImageFolder(const std::string &datase
                                               MapStringToChar(class_indexing), cache);
 }
 
+class LFWDataset : public Dataset {
+ public:
+  explicit LFWDataset(const std::vector<char> &dataset_dir, bool decode, const std::shared_ptr<Sampler> &sampler,
+                      const std::shared_ptr<DatasetCache> &cache);
+  explicit LFWDataset(const std::vector<char> &dataset_dir, bool decode, const Sampler *sampler,
+                      const std::shared_ptr<DatasetCache> &cache);
+  explicit LFWDataset(const std::vector<char> &dataset_dir, bool decode, const std::reference_wrapper<Sampler> sampler,
+                      const std::shared_ptr<DatasetCache> &cache);
+  ~LFWDataset() = default;
+};
+
+/// \notes A source dataset that reads images from a tree of directories
+///     All images within one folder have the same label
+///     The generated dataset has two columns ["image", "label"]
+/// \param[in] dataset_dir Path to the root directory that contains the dataset
+/// \param[in] decode A flag to decode in Lfw
+/// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset. If sampler is not
+/// given,
+///     a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler())
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current LFWDataset
+inline std::shared_ptr<LFWDataset> LFW(const std::string &dataset_dir, bool decode = false,
+                                       const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
+                                       const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<LFWDataset>(StringToChar(dataset_dir), decode, sampler, cache);
+}
+
+/// \brief Function to create an LFWDataset
+/// \notes A source dataset that reads images from a tree of directories
+///     All images within one folder have the same label
+///     The generated dataset has two columns ["image", "label"]
+/// \param[in] dataset_dir Path to the root directory that contains the dataset
+/// \param[in] decode A flag to decode in Lfw
+/// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current LFWDataset
+inline std::shared_ptr<LFWDataset> LFW(const std::string &dataset_dir, bool decode, const Sampler *sampler,
+                                       const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<LFWDataset>(StringToChar(dataset_dir), decode, sampler, cache);
+}
+
+/// \brief Function to create an LFWDataset
+/// \notes A source dataset that reads images from a tree of directories
+///     All images within one folder have the same label
+///     The generated dataset has two columns ["image", "label"]
+/// \param[in] dataset_dir Path to the root directory that contains the dataset
+/// \param[in] decode A flag to decode in LFW
+/// \param[in] sampler Sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
+/// \return Shared pointer to the current LFWDataset
+inline std::shared_ptr<LFWDataset> LFW(const std::string &dataset_dir, bool decode,
+                                       const std::reference_wrapper<Sampler> sampler,
+                                       const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<LFWDataset>(StringToChar(dataset_dir), decode, sampler, cache);
+}
+
 class ManifestDataset : public Dataset {
  public:
   explicit ManifestDataset(const std::vector<char> &dataset_file, const std::vector<char> &usage,
