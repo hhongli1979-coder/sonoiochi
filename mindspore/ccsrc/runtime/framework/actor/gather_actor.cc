@@ -32,6 +32,7 @@ void GatherActor::Init() {
 
   for (auto &data_arrow : output_data_arrows_) {
     MS_EXCEPTION_IF_NULL(data_arrow);
+    MS_LOG(WARNING) << "hello boy *************************************  from index:" << data_arrow->from_output_index_;
     if (IntToSize(data_arrow->from_output_index_) >= input_datas_num_) {
       MS_LOG(EXCEPTION) << "The output index is out of range: " << GetAID().Name();
     }
