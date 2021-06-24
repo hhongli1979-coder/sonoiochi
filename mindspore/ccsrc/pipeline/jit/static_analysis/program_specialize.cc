@@ -573,12 +573,13 @@ std::pair<AbstractBasePtrList, AbstractBasePtr> FuncGraphSpecializer::BuildFromB
       real->SetValue(joined_argvals, joined_eval_result);
       evalcaches_[eval] = real;
       return std::make_pair(joined_argvals, joined_eval_result->abstract());
-    }//  else {
+    }  //  else {
     //   ConfigPtrList args_conf_list;
     //   (void)std::transform(broaded_argvals.begin(), broaded_argvals.end(), std::back_inserter(args_conf_list),
     //                        [](AbstractBasePtr v) -> ConfigPtr { return std::make_shared<VirtualConfig>(v); });
 
-    //   MS_LOG(DEBUG) << "Cannot find Joined argvals in cache, run with broaded argvals " << broaded_argvals.size() << ", "
+    //   MS_LOG(DEBUG) << "Cannot find Joined argvals in cache, run with broaded argvals " << broaded_argvals.size() <<
+    //   ", "
     //                 << ::mindspore::ToString(broaded_argvals);
     //   ret = eval->SingleRun(engine_, args_conf_list, nullptr);
     //   real->SetValue(broaded_argvals, ret);

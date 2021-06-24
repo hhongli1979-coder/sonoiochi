@@ -311,16 +311,17 @@ class IncorporateGetitemSwitch : public AnfVisitor {
     MS_EXCEPTION_IF_NULL(tuple_getitem);
     bool has_env_type = false;
     if (tuple_getitem->input(1)->abstract() && tuple_getitem->input(1)->abstract()->isa<abstract::AbstractTuple>()) {
-      auto abs_tuple = tuple_getitem->input(1)->abstract()->cast<abstract::AbstractTuplePtr>();
+      const auto &abs_tuple = *(tuple_getitem->input(1)->abstract()->cast<abstract::AbstractTuplePtr>());
       // eliminate (envinstance, value1, value2, ...) built by bprop func_graph()
-      if (abs_tuple->size() >= 1) {
-        if ((*abs_tuple)[0]->isa<abstract::AbstractScalar>() && (*abs_tuple)[0]->GetValueTrack()->isa<EnvInstance>()) {
+      if (abs_tuple.size() >= 1) {
+        // Value maybe kAnyValue, so check the type track;
+        if (abs_tuple[0]->isa<abstract::AbstractScalar>() && abs_tuple[0]->GetTypeTrack()->isa<EnvType>()) {
           has_env_type = true;
         }
       }
       // eliminate (value, bprop_func) built by fprop func_graph
-      if (abs_tuple->size() >= 2) {
-        if ((*abs_tuple)[1]->isa<abstract::AbstractFunction>()) {
+      if (abs_tuple.size() >= 2) {
+        if (abs_tuple[1]->isa<abstract::AbstractFunction>()) {
           has_env_type = true;
         }
       }
