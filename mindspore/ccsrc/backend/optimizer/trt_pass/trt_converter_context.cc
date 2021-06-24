@@ -23,6 +23,7 @@
 #include <memory>
 #include <sstream>
 #include <algorithm>
+#include <variant>
 #include "runtime/device/gpu/trt_loader.h"
 #include "backend/optimizer/trt_pass/trt_op_factory.h"
 #include "backend/kernel_compiler/gpu/trt/trt_utils.h"
@@ -67,12 +68,12 @@ bool TrtConverterContext::Parser() {
     ConvertFunc convert_func = converter_factory.GetConvertFunc(op_name);
     auto result = convert_func(node, this->shared_from_this());
     if (!result.first) {
-      MS_LOG(ERROR) << op_name << " converter failed.";
+      MS_LOG(WARNING) << op_name << " converter failed.";
       return false;
     }
     auto ret = StoreLayerOutput(node, result.second);
     if (!ret) {
-      MS_LOG(ERROR) << op_name << " converter failed.";
+      MS_LOG(WARNING) << op_name << " converter failed.";
       return false;
     }
   }
@@ -89,10 +90,11 @@ bool TrtConverterContext::Serialize(std::string *model) {
   const auto &context = MsContext::GetInstance();
   const auto &precision_mode = context->get_param<std::string>(MS_CTX_INFER_PRECISION_MODE);
   if (precision_mode == "fp16") {
-    MS_LOG(WARNING) << "Inference with mixed precision mode. It will take few minutes for operators selection.";
+    MS_LOG(INFO) << "Inference with mixed precision mode";
     config_->setFlag(nvinfer1::BuilderFlag::kFP16);
   }
 
+  MS_LOG(WARNING) << "It will take few minutes for operators selection.";
   engine_ = TrtPtr(builder_->buildEngineWithConfig(*network_, *config_));
   MS_EXCEPTION_IF_NULL(engine_);
 
@@ -117,7 +119,9 @@ bool TrtConverterContext::InitInputTable() {
 
       nvinfer1::Weights weight;
       weight.values = tensor->data_c();
-      weight.type = TrtUtils::MsDtypeToTrtDtype(tensor->data_type());
+      std::variant<bool, nvinfer1::DataType> type = TrtUtils::MsDtypeToTrtDtype(tensor->data_type());
+      TRT_VARIANT_CHECK(type, 1UL, false);
+      weight.type = std::get<nvinfer1::DataType>(type);
       weight.count = tensor->DataSize();
       output_map_[input_node][0] = LayerInput(weight, tensor->shape());
     }
@@ -142,7 +146,9 @@ bool TrtConverterContext::InitValueNodeTable() {
           const auto &tensor = tensors[i];
           nvinfer1::Weights weight;
           weight.values = tensor->data_c();
-          weight.type = TrtUtils::MsDtypeToTrtDtype(tensor->data_type());
+          std::variant<bool, nvinfer1::DataType> type = TrtUtils::MsDtypeToTrtDtype(tensor->data_type());
+          TRT_VARIANT_CHECK(type, 1UL, false);
+          weight.type = std::get<nvinfer1::DataType>(type);
           weight.count = tensor->DataSize();
           output_map_[value_node][i] = LayerInput(weight, tensor->shape());
         }
@@ -179,7 +185,9 @@ bool TrtConverterContext::StoreLayerOutput(const AnfNodePtr &node, const std::ve
 LayerInput *TrtConverterContext::LoadInputOnDemand(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto input = node->cast<ParameterPtr>();
-  const nvinfer1::DataType &trt_dtype = TrtUtils::MsDtypeToTrtDtype(AnfAlgo::GetOutputInferDataType(node, 0));
+  std::variant<bool, nvinfer1::DataType> type = TrtUtils::MsDtypeToTrtDtype(AnfAlgo::GetOutputInferDataType(node, 0));
+  TRT_VARIANT_CHECK(type, 1UL, nullptr);
+  const auto &trt_dtype = std::get<nvinfer1::DataType>(type);
   const nvinfer1::Dims &trt_dims = TrtUtils::MsDimsToTrtDims(AnfAlgo::GetOutputInferShape(node, 0), false);
   nvinfer1::ITensor *tensor = network_->addInput(input->name().c_str(), trt_dtype, trt_dims);
   const std::vector<int64_t> &shape = TrtUtils::TrtDimsToMsDims(trt_dims);
@@ -195,16 +203,20 @@ bool TrtConverterContext::LoadLayerInput(const AnfNodePtr &node, std::vector<Lay
     if (node_iter == output_map_.end()) {
       if (item.first->isa<Parameter>()) {
         LayerInput *input = LoadInputOnDemand(item.first);
+        if (input == nullptr) {
+          MS_LOG(WARNING) << "LoadLayerInput failed.";
+          return false;
+        }
         inputs->push_back(*input);
         continue;
       }
-      MS_LOG(ERROR) << "node: " << node->DebugString() << " not found.";
+      MS_LOG(WARNING) << "node: " << node->DebugString() << " not found.";
       return false;
     }
 
     auto out_iter = node_iter->second.find(item.second);
     if (out_iter == node_iter->second.end()) {
-      MS_LOG(ERROR) << "node: " << node->DebugString() << "output index: " << item.second << " not found.";
+      MS_LOG(WARNING) << "node: " << node->DebugString() << "output index: " << item.second << " not found.";
       return false;
     }
 

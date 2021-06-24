@@ -21,7 +21,9 @@
 
 #include "vm/transform.h"
 #include "backend/session/session_factory.h"
+#include "backend/optimizer/common/helper.h"
 #include "pipeline/pynative/pynative_execute.h"
+#include "pipeline/jit/parse/data_converter.h"
 #include "ir/anf.h"
 #include "pybind_api/ir/base_ref_py.h"
 #include "utils/callbacks.h"
@@ -250,26 +252,35 @@ void MsBackend::SetDebugger() { target_sess_->SetDebugger(); }
 
 MindRTBackend::MindRTBackend(const std::string &backend_name, const std::string &device_name, uint32_t device_id)
     : Backend(backend_name), device_name_(device_name), device_id_(device_id) {
-  auto cut_list = compile::GetMsNonlinearOps();
+  root_graph_ = nullptr;
+  auto ms_context = MsContext::GetInstance();
+  const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
+  auto &cut_list = pynative_mode ? compile::control_ops : GetMsNonlinearOps();
+
   graph_partition_ = std::make_shared<GraphPartition>(cut_list, backend_name);
   graph_compiler_ = std::make_shared<GraphCompiler>();
+
+  const auto &device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+  device_context->Initialize();
+  device_id_ = device_context->device_context_key().device_id_;
 }
 
 const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   MS_EXCEPTION_IF_NULL(func_graph);
-  FuncGraphPtr root_graph = WrapPrimitives(func_graph);
-  MS_EXCEPTION_IF_NULL(root_graph);
+  root_graph_ = WrapPrimitives(func_graph);
+  MS_EXCEPTION_IF_NULL(root_graph_);
   // Register a summary callback function, which is called in the final stages of summary.
   graph_compiler_->RegisterSummaryCallBackFunc(callbacks::SummarySaveCallback);
 
   // Compile root graph.
   graph_id_to_device_context_.clear();
   control_nodes_.clear();
-  CompileGraph(root_graph);
+  CompileGraph(root_graph_);
 
   // Compile sub graphs.
-  FuncGraphSet sub_graphs = root_graph->manager()->func_graphs();
+  FuncGraphSet sub_graphs = root_graph_->manager()->func_graphs();
   for (auto sub_graph : sub_graphs) {
     if (sub_graph != func_graph && sub_graph != nullptr) {
       CompileGraph(sub_graph);
@@ -277,7 +288,7 @@ const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
   }
 
   // Construct the graph compiler info.
-  auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph);
+  auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph_);
 
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -346,35 +357,133 @@ const ActorInfo &MindRTBackend::CompileGraph(const OpRunInfo &op_run_info, const
   device_context->Initialize();
 
   bool single_op_cache_hit;
-  (void)graph_compiler_->CompileGraph(op_run_info, graph_info, tensors_mask, input_tensors, &single_op_cache_hit,
-                                      device_context);
+  auto graph_id = graph_compiler_->CompileGraph(op_run_info, graph_info, tensors_mask, input_tensors,
+                                                &single_op_cache_hit, device_context);
+  // The actor set name: graph_id + single operator name.
+  std::string actor_info = std::to_string(graph_id) + "_" + op_run_info.op_name;
   if (single_op_cache_hit) {
-    return graph_info;
+    auto iter = actor_to_graph_compiler_info_.find(actor_info);
+    if (iter == actor_to_graph_compiler_info_.end()) {
+      MS_LOG(EXCEPTION) << "Can not find graph compiler info for actor set: " << actor_info;
+    }
+    return iter->first;
   }
 
   graph_info_to_device_context_.clear();
   graph_info_to_device_context_[graph_info] = device_context;
 
-  auto graph_compiler_info = ConstructGraphCompilerInfo(tensors_mask, input_tensors);
+  auto graph_compiler_info = ConstructGraphCompilerInfo(actor_info, tensors_mask, input_tensors);
   const auto actor_set =
     runtime::GraphScheduler::GetInstance().Transform(*graph_compiler_info, runtime::GraphExecutionStrategy::kStep);
   runtime::GraphScheduler::GetInstance().Schedule(actor_set);
   graph_compiler_info->input_tensors_.clear();
 
-  actor_to_graph_compiler_info_.emplace(actor_set->name_, std::move(graph_compiler_info));
-  return actor_set->name_;
+  auto ret = actor_to_graph_compiler_info_.emplace(actor_info, std::move(graph_compiler_info));
+  return ret.first->first;
 }
+
+namespace {
+void PlantTensorTupleToVector(const py::tuple &tuple_inputs, std::vector<tensor::TensorPtr> *tensors) {
+  MS_EXCEPTION_IF_NULL(tensors);
+  for (const auto &input_object : tuple_inputs) {
+    if (!py::isinstance<tensor::Tensor>(input_object)) {
+      MS_LOG(EXCEPTION) << "The input object is not a tensor!";
+    }
+    auto tensor = py::cast<tensor::TensorPtr>(input_object);
+    MS_EXCEPTION_IF_NULL(tensor);
+    tensors->emplace_back(tensor);
+  }
+}
+
+void ConvertValueTupleToTensor(const py::object &input_object, std::vector<tensor::TensorPtr> *tensors) {
+  MS_EXCEPTION_IF_NULL(tensors);
+  ValuePtr input_value = parse::data_converter::PyDataToValue(input_object);
+  MS_EXCEPTION_IF_NULL(input_value);
+  if (!input_value->isa<ValueTuple>()) {
+    MS_LOG(EXCEPTION) << "The input object is not a value tuple!";
+  }
+
+  auto value_tuple = input_value->cast<ValueTuplePtr>();
+  MS_EXCEPTION_IF_NULL(value_tuple);
+  tensor::TensorPtr tensor_ptr = opt::CreateTupleTensor(value_tuple);
+  MS_EXCEPTION_IF_NULL(tensor_ptr);
+  tensors->emplace_back(tensor_ptr);
+}
+
+void ConvertMultiPyObjectToTensor(const py::object &input_object, std::vector<tensor::TensorPtr> *tensors) {
+  MS_EXCEPTION_IF_NULL(tensors);
+  if (!py::isinstance<py::tuple>(input_object)) {
+    MS_LOG(EXCEPTION) << "The input should be a tuple!";
+  }
+
+  auto tuple_inputs = py::cast<py::tuple>(input_object);
+  if (tuple_inputs.empty()) {
+    MS_LOG(EXCEPTION) << "The size of input list or tuple is 0!";
+  }
+
+  auto inputs = py::cast<py::tuple>(input_object);
+  if (py::isinstance<tensor::Tensor>(inputs[0])) {
+    PlantTensorTupleToVector(inputs, tensors);
+  } else {
+    ConvertValueTupleToTensor(input_object, tensors);
+  }
+}
+
+void RunControlOperator(const KernelGraphPtr &graph, const AnfNodePtr &kernel, std::vector<TensorPtr> *input_tensors,
+                        VectorRef *op_outputs) {
+  AnfNodePtr front_node = graph->GetFrontAnfByBackendAnf(kernel);
+  MS_EXCEPTION_IF_NULL(front_node);
+  if (!front_node->isa<CNode>()) {
+    MS_LOG(EXCEPTION) << "The front node of bprop_cut is not CNode";
+  }
+
+  CNodePtr cnode = front_node->cast<CNodePtr>();
+  const std::vector<AnfNodePtr> &node_inputs = cnode->inputs();
+  if (node_inputs.empty()) {
+    MS_LOG(EXCEPTION) << "The inputs of node[" << cnode->fullname_with_scope() << "] is empty";
+  }
+
+  const AnfNodePtr &fn = node_inputs.at(0);
+  if (!IsValueNode<Primitive>(fn)) {
+    MS_LOG(EXCEPTION) << "The input[0] of kernel[" << kernel->fullname_with_scope()
+                      << "] is not a ValueNode of Primitive";
+  }
+
+  PrimitivePtr prim = GetValueNode<PrimitivePtr>(fn);
+  if (prim->name() == kBpropCutOpName) {
+    VectorRef args;
+    (void)std::transform(input_tensors->begin(), input_tensors->end(), std::back_inserter(args.elements_),
+                         [](tensor::TensorPtr &tensor) { return std::move(tensor); });
+
+    BaseRef out = prim->RunHookFunction(args);
+
+    if (utils::isa<PyObjectRef>(out)) {
+      PyObjectRef py_ref = utils::cast<PyObjectRef>(out);
+      auto out_py_tuple = py_ref.object_;
+      std::vector<tensor::TensorPtr> output_tensors;
+      ConvertMultiPyObjectToTensor(out_py_tuple, &output_tensors);
+      (void)std::transform(output_tensors.begin(), output_tensors.end(), std::back_inserter(op_outputs->elements_),
+                           [](tensor::TensorPtr &tensor) { return std::move(tensor); });
+    }
+  }
+}
+}  // namespace
 
 void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs,
                                        const std::vector<std::vector<tensor::TensorPtr>> &inputs, VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   for (size_t graph_index = 0; graph_index < graphs.size(); ++graph_index) {
     const auto &graph = graphs[graph_index];
-    std::map<AnfNodePtr, size_t> parameter_index;
-    std::map<KernelWithIndex, std::vector<std::vector<size_t>>> output_indexes;
     std::map<KernelWithIndex, tensor::TensorPtr> op_output_map;
 
-    graph_compiler_->GetParamAndOutputIndex(graph, inputs[graph_index], outputs, &parameter_index, &output_indexes);
+    std::map<AnfNodePtr, size_t> parameter_index;
+    GraphOutputInfo graph_output_info;
+    graph_output_info.graph_outputs = outputs;
+    graph_compiler_->GetParamAndOutputIndex(graph, inputs[graph_index], outputs, &parameter_index,
+                                            &graph_output_info.output_indexes);
+
+    std::map<KernelWithIndex, size_t> cnode_ref_count;
+    graph_compiler_->CalculateRefCount(graph, &cnode_ref_count);
 
     // Clear bucket resources every step
     if (graph->is_bprop()) {
@@ -390,30 +499,36 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
       graph_compiler_->GetSingleOpRunInfoAndGraphInfo(kernel, input_tensor_info.input_tensors, &op_run_info,
                                                       &graph_info);
 
-      const ActorInfo &actor_info =
-        CompileGraph(op_run_info, graph_info, &input_tensor_info.input_tensors_mask, &input_tensor_info.input_tensors);
-      VectorRef op_outputs =
-        RunGraph(actor_info, &op_run_info, &input_tensor_info.input_tensors_mask, &input_tensor_info.input_tensors);
+      VectorRef op_outputs;
+      if (!AnfAlgo::IsControlOpExecInBackend(kernel)) {
+        const ActorInfo &actor_info = CompileGraph(op_run_info, graph_info, &input_tensor_info.input_tensors_mask,
+                                                   &input_tensor_info.input_tensors);
+        RunGraph(actor_info, &op_run_info, &input_tensor_info.input_tensors_mask, &input_tensor_info.input_tensors,
+                 &op_outputs);
+      } else {
+        RunControlOperator(graph, kernel, &input_tensor_info.input_tensors, &op_outputs);
+      }
 
-      std::vector<tensor::TensorPtr> new_output_tensors;
-      graph_compiler_->RecoverGraphOutput(kernel, op_outputs, output_indexes, &op_output_map, outputs,
-                                          &new_output_tensors);
+      graph_compiler_->UpdateRefCount(input_tensor_info.input_kernel, &cnode_ref_count, &op_output_map);
+
+      graph_output_info.graph_output_tensors.clear();
+      graph_compiler_->RecoverGraphOutput(kernel, op_outputs, cnode_ref_count, &op_output_map, &graph_output_info);
 
       // Save grad node to Bucket
-      if (graph->is_bprop()) {
-        graph_compiler_->AddGradAddrToBucket(graph->graph_id(), new_output_tensors);
+      if (graph->is_bprop() && (!AnfAlgo::IsControlOpExecInBackend(kernel))) {
+        graph_compiler_->AddGradAddrToBucket(graph->graph_id(), graph_output_info.graph_output_tensors);
       }
     }
   }
 }
 
-VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args) {
+void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs) {
   MS_LOG(INFO) << "Run actor begin, actor name: " << actor_info;
   const auto &context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   if (context_ptr->get_param<bool>(MS_CTX_PRECOMPILE_ONLY)) {
     MS_LOG(INFO) << "PrecompileOnly, stop run graph";
-    return VectorRef();
+    return;
   }
 
   // Fetch the graph compiler info.
@@ -440,20 +555,19 @@ VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &
   std::vector<tensor::TensorPtr> input_tensor;
 
   // Get inputs of control node which come from the host actor.
-  std::vector<AnfNodePtr> control_node_parameters =
-    ControlNodeParser::FetchControlNodeParameter(graph_compiler_info.control_nodes_);
+  const auto &control_node_parameters = graph_compiler_info.control_node_parser_->GetControlNodeParameter();
   for (const auto &parameter : control_node_parameters) {
     PushTensor(args, origin_parameters, parameter, &input_tensor);
   }
   input_tensors.emplace_back(input_tensor);
 
   // Run in the pynative mode.
-  VectorRef outputs;
+  MS_EXCEPTION_IF_NULL(outputs);
   auto ms_context = MsContext::GetInstance();
   const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
   if (pynative_mode) {
-    RunGraphBySingleOp(graph_compiler_info.graphs_, input_tensors, &outputs);
-    return outputs;
+    RunGraphBySingleOp(graph_compiler_info.graphs_, input_tensors, outputs);
+    return;
   }
 
   mindspore::ScopedLongRunning long_running;
@@ -481,18 +595,51 @@ VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &
   // Fetch outputs.
   MS_EXCEPTION_IF_NULL(actor_set->output_actor_);
   auto &output_tensors = actor_set->output_actor_->outputs();
-  if (output_tensors.size() > 1) {
-    VectorRef tmp;
-    (void)std::transform(output_tensors.begin(), output_tensors.end(), std::back_inserter(tmp.elements_),
-                         [](tensor::TensorPtr &tensor) { return std::move(tensor); });
-    outputs.emplace_back(std::move(tmp));
-  } else if (output_tensors.size() == 1) {
-    outputs.emplace_back(std::move(output_tensors.front()));
+  if (output_tensors.size() > 0) {
+    size_t output_position = 0;
+    ConstructOutputs(root_graph_->output(), output_tensors, &output_position, outputs);
   }
   MS_LOG(INFO) << "Run actor end, actor name: " << actor_info;
 
   graph_compiler_->Summary(graph_compiler_info.graphs_);
-  return outputs;
+}
+
+void MindRTBackend::ConstructOutputs(const AnfNodePtr &output_node,
+                                     const std::vector<tensor::TensorPtr> &output_tensors, size_t *output_position,
+                                     VectorRef *outputs) {
+  // The makeTuple node need expand and recurse.
+  if (AnfAlgo::CheckPrimitiveType(output_node, prim::kPrimMakeTuple)) {
+    auto make_tuple = output_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(make_tuple);
+    VectorRef make_tuple_output;
+    for (size_t i = 1; i < make_tuple->inputs().size(); i++) {
+      ConstructOutputs(make_tuple->input(i), output_tensors, output_position, &make_tuple_output);
+    }
+    outputs->emplace_back(std::move(make_tuple_output));
+    return;
+  }
+
+  // The depend node need get the real node.
+  if (AnfAlgo::CheckPrimitiveType(output_node, prim::kPrimDepend)) {
+    auto depend_node = output_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(depend_node);
+    ConstructOutputs(depend_node->input(kRealInputIndexInDepend), output_tensors, output_position, outputs);
+    return;
+  }
+
+  // Judge the output whether tuple or not by the outputs number.
+  auto outputs_num = AnfAlgo::GetOutputTensorNum(output_node);
+  if (outputs_num > 1) {
+    VectorRef output_tuple;
+    for (size_t i = 0; i < outputs_num; ++i) {
+      output_tuple.emplace_back(std::move(output_tensors[*output_position]));
+      ++(*output_position);
+    }
+    outputs->emplace_back(std::move(output_tuple));
+  } else {
+    outputs->emplace_back(std::move(output_tensors[*output_position]));
+    ++(*output_position);
+  }
 }
 
 std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(const FuncGraphPtr &root_graph) {
@@ -508,101 +655,74 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
     name.append("_").append(std::to_string(graph_id_to_context.first));
   }
 
+  auto parser = std::make_shared<ControlNodeParser>();
+  parser->Parse(control_nodes_, graphs, device_contexts, root_graph);
+
   // Get all the outputs. In control flow, there may be multiple branch output.
   runtime::KernelMapPosition outputs_order;
   size_t outputs_num = 0;
-  const auto &all_branch_output = ControlNodeParser::FetchAllBranchOutputs(root_graph);
-  for (const auto &branch_output : all_branch_output) {
+  const auto &all_branch_output = parser->FetchAllBranchOutputs(root_graph);
+  for (int j = 0; j < SizeToInt(all_branch_output.size()); ++j) {
+    // In general, there is only one output branch, and the branch id is 0 at this time. In the control flow,
+    // there are multi-branch output scenarios. Different branches may have different weight nodes. When output
+    // actor run, the corresponding weight node needs to be obtained according to different branches. Therefore,
+    // the branch of the output nodes needs to be recorded.
+    const int branch_id = ((all_branch_output.size() == 1 ? runtime::kMainBranchID : (j + runtime::kSubBranchStartID)));
+    const auto &branch_output = all_branch_output[j];
     size_t position = 0;
-    if (AnfAlgo::CheckPrimitiveType(branch_output, prim::kPrimMakeTuple)) {
-      const auto &outputs = AnfAlgo::GetAllOutput(branch_output, {prim::kPrimTupleGetItem});
-      outputs_num = outputs.size();
-
-      for (const auto &output : outputs) {
-        const auto &output_with_index = AnfAlgo::VisitKernelWithReturnType(output, 0, false);
-        MS_EXCEPTION_IF_NULL(output_with_index.first);
-        // The InitDataSetQueue kernel has no output.
-        if (AnfAlgo::GetCNodeName(output_with_index.first) == kInitDatasetQueueOpName) {
-          continue;
-        }
-        outputs_order.emplace(output_with_index, position++);
-      }
-    } else if (branch_output->isa<CNode>()) {
-      outputs_num = AnfAlgo::GetOutputTensorNum(branch_output);
-      for (size_t i = 0; i < outputs_num; i++) {
-        const auto &output_with_index = AnfAlgo::VisitKernelWithReturnType(branch_output, i, false);
-        MS_EXCEPTION_IF_NULL(output_with_index.first);
-        // The InitDataSetQueue kernel has no output.
-        if (AnfAlgo::GetCNodeName(output_with_index.first) == kInitDatasetQueueOpName) {
-          continue;
-        }
-        outputs_order.emplace(output_with_index, position++);
+    auto outputs = AnfAlgo::GetAllOutputWithIndex(branch_output);
+    outputs_num = outputs.size();
+    for (const auto &output : outputs) {
+      if (outputs_order.count(output) == 0) {
+        outputs_order[output] = {branch_id, {position++}};
+      } else {
+        outputs_order[output].second.emplace_back(position++);
       }
     }
   }
 
-  // Fetch all the relationships between front parameters and backend parameters which will be used to
-  // build and link actors.
-  FrontToBackendNodeWithContext front_to_backend_parameter;
-  ControlNodeParser::FetchFrontToBackendParameterMap(graphs, device_contexts, control_nodes_,
-                                                     &front_to_backend_parameter);
-
-  // The funcgraph to parameters map records the input parameters of funcgraph and is used to initialize
-  // the input node of gather,
-  FuncGraphToParameter func_graph_to_parameters;
-  ControlNodeParser::FetchFuncGraphToParameterMap(control_nodes_, &func_graph_to_parameters);
-
-  // host parameter to weights records the weights in the subgraph corresponding to the node in the root funcgraph.
-  // When initializing the weights, all related weights need to be recorded as the same device tensor.
-  HostParameterToWeight host_parameter_to_weights;
-  ControlNodeParser::FetchHostParameterToWeightMap(control_nodes_, &host_parameter_to_weights);
-
   std::vector<std::vector<int64_t> *> tensors_mask;
   std::vector<std::vector<tensor::TensorPtr> *> input_tensors;
   return std::make_unique<GraphCompilerInfo>(graphs, device_contexts, tensors_mask, input_tensors, control_nodes_,
-                                             root_graph->parameters(), outputs_order, front_to_backend_parameter,
-                                             func_graph_to_parameters, host_parameter_to_weights, all_branch_output,
-                                             outputs_num, name);
+                                             root_graph->parameters(), parser, outputs_order, outputs_num, name);
 }
 
 std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(
-  const std::vector<int64_t> *tensors_mask, const std::vector<tensor::TensorPtr> *input_tensors) {
+  const ActorInfo &actor_info, const std::vector<int64_t> *tensors_mask,
+  const std::vector<tensor::TensorPtr> *input_tensors) {
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   std::vector<KernelGraphPtr> graphs;
   std::vector<DeviceContext *> device_contexts;
   runtime::KernelMapPosition outputs_order;
   size_t position = 0;
-  std::string name;
 
   for (const auto &graph_info_to_context : graph_info_to_device_context_) {
     const auto &graph = graph_compiler_->Fetch(graph_info_to_context.first);
     graphs.emplace_back(graph);
     device_contexts.emplace_back(graph_info_to_context.second);
-    name.append(graph_info_to_context.first);
 
-    const auto &outputs = AnfAlgo::GetAllOutput(graph->output(), {prim::kPrimTupleGetItem});
+    auto outputs = AnfAlgo::GetAllOutputWithIndex(graph->output());
     for (const auto &output : outputs) {
-      const auto &output_with_index = AnfAlgo::VisitKernelWithReturnType(output, 0, false);
-      MS_EXCEPTION_IF_NULL(output_with_index.first);
-      // The InitDataSetQueue kernel has no output.
-      if (AnfAlgo::GetCNodeName(output_with_index.first) == kInitDatasetQueueOpName) {
-        continue;
+      if (outputs_order.count(output) == 0) {
+        outputs_order[output] = {runtime::kMainBranchID, {position++}};
+      } else {
+        outputs_order[output].second.emplace_back(position++);
       }
-      outputs_order.emplace(output_with_index, position++);
     }
   }
+
   std::vector<std::vector<int64_t> *> tensors_mask_list(1, const_cast<std::vector<int64_t> *>(tensors_mask));
   std::vector<std::vector<TensorPtr> *> input_tensors_list(1,
                                                            const_cast<std::vector<tensor::TensorPtr> *>(input_tensors));
-  return std::make_unique<GraphCompilerInfo>(
-    graphs, device_contexts, tensors_mask_list, input_tensors_list, std::vector<AnfNodePtr>(),
-    std::vector<AnfNodePtr>(), outputs_order, FrontToBackendNodeWithContext(), FuncGraphToParameter(),
-    HostParameterToWeight(), std::vector<AnfNodePtr>(), outputs_order.size(), name);
+  auto parser = std::make_shared<ControlNodeParser>();
+  return std::make_unique<GraphCompilerInfo>(graphs, device_contexts, tensors_mask_list, input_tensors_list,
+                                             std::vector<AnfNodePtr>(), std::vector<AnfNodePtr>(), parser,
+                                             outputs_order, outputs_order.size(), actor_info);
 }
 
-VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, OpRunInfo *op_run_info,
-                                  const std::vector<int64_t> *tensors_mask,
-                                  const std::vector<tensor::TensorPtr> *input_tensors) {
+void MindRTBackend::RunGraph(const ActorInfo &actor_info, OpRunInfo *op_run_info,
+                             const std::vector<int64_t> *tensors_mask,
+                             const std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs) {
   const auto &graph_iter = actor_to_graph_compiler_info_.find(actor_info);
   if (graph_iter == actor_to_graph_compiler_info_.end()) {
     MS_LOG(EXCEPTION) << "Can't find the graph compiler info.";
@@ -632,24 +752,35 @@ VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, OpRunInfo *op_run
     }
   }
 
-  runtime::GraphScheduler::GetInstance().PrepareRun(actor_set, graph_compiler_info, {tensors_without_value_node});
+  runtime::GraphScheduler::GetInstance().PrepareRun(actor_set, graph_compiler_info, {tensors_without_value_node},
+                                                    runtime::GraphExecutionStrategy::kStep);
   if (!runtime::GraphScheduler::GetInstance().Run(actor_set, runtime::GraphExecutionStrategy::kStep, input_tensors)) {
     MS_LOG(EXCEPTION) << "The actor runs failed, actor name: " << actor_set->name_;
   }
 
   // Fetch outputs.
+  MS_EXCEPTION_IF_NULL(outputs);
   MS_EXCEPTION_IF_NULL(actor_set->output_actor_);
   auto &output_tensors = actor_set->output_actor_->outputs();
-  VectorRef outputs;
-  (void)std::transform(output_tensors.begin(), output_tensors.end(), std::back_inserter(outputs.elements_),
+  (void)std::transform(output_tensors.begin(), output_tensors.end(), std::back_inserter(outputs->elements_),
                        [](tensor::TensorPtr &tensor) { return std::move(tensor); });
 
-  // update output abstract of dynamic op to op_run_info
+  // Update output abstract of dynamic op to op_run_info
   if (op_run_info->is_dynamic_shape) {
     UpdateOutputAbstract(graph_compiler_info.graphs_.front(), op_run_info);
   }
 
-  return outputs;
+  // Release the kernel resource.
+  const auto &graph = graph_compiler_info.graphs_.front();
+  MS_EXCEPTION_IF_NULL(graph);
+  const auto &kernel = graph->execution_order().front();
+  MS_EXCEPTION_IF_NULL(kernel);
+  if (kOpCacheBlackList.find(AnfAlgo::GetCNodeName(kernel)) != kOpCacheBlackList.end()) {
+    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+    if (kernel_mod) {
+      kernel_mod->ReleaseResource();
+    }
+  }
 }
 }  // namespace compile
 }  // namespace mindspore

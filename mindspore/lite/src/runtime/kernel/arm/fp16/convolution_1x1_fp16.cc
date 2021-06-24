@@ -56,10 +56,18 @@ int Convolution1x1FP16CPUKernel::InitConv1x1Param() {
   if ((matmul_param_->row_ > (row_tile_ * op_parameter_->thread_num_)) && (matmul_param_->row_ > matmul_param_->col_)) {
     multi_thread_by_hw_ = true;
     thread_count_ = MSMIN(op_parameter_->thread_num_, UP_DIV(matmul_param_->row_, row_tile_));
+    if (thread_count_ <= 0) {
+      MS_LOG(ERROR) << "thread_count_ must be greater than 0!";
+      return RET_ERROR;
+    }
     thread_stride_ = UP_DIV(UP_DIV(matmul_param_->row_, row_tile_), thread_count_) * row_tile_;
   } else {
     multi_thread_by_hw_ = false;
     thread_count_ = MSMIN(op_parameter_->thread_num_, UP_DIV(matmul_param_->col_, col_tile_));
+    if (thread_count_ <= 0) {
+      MS_LOG(ERROR) << "thread_count_ must be greater than 0!";
+      return RET_ERROR;
+    }
     thread_stride_ = UP_DIV(UP_DIV(matmul_param_->col_, col_tile_), thread_count_) * col_tile_;
   }
 
@@ -89,7 +97,7 @@ int Convolution1x1FP16CPUKernel::InitWeightBias() {
         return RET_ERROR;
       }
     }
-    void *bias_origin_tmp = is_trainable() ? in_tensors_.at(2)->data_c() : origin_bias_;
+    void *bias_origin_tmp = IsTrainable() ? in_tensors_.at(2)->data_c() : origin_bias_;
     memcpy(bias_data_, bias_origin_tmp, output_channel * sizeof(float16_t));
     memset(reinterpret_cast<char *>(bias_data_) + bias_size, 0, size - bias_size);
   }
@@ -103,7 +111,7 @@ int Convolution1x1FP16CPUKernel::InitWeightBias() {
       return RET_ERROR;
     }
   }
-  void *weight_origin_tmp = is_trainable() ? weight_tensor->data_c() : origin_weight_;
+  void *weight_origin_tmp = IsTrainable() ? weight_tensor->data_c() : origin_weight_;
   memset(reinterpret_cast<char *>(weight_ptr_) + down_size, 0, size - down_size);
   ColMajor2Row8MajorFp16(weight_origin_tmp, weight_ptr_, input_channel, output_channel, true);
 
@@ -219,6 +227,8 @@ static int Convolution1x1Fp16RunHw(void *cdata, int task_id, float lhs_scale, fl
 int Convolution1x1FP16CPUKernel::Run() {
   auto input_data = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data_c());
   auto output_data = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
+  MS_ASSERT(input_data != nullptr);
+  MS_ASSERT(output_data != nullptr);
   if (input_data == nullptr || output_data == nullptr) {
     MS_LOG(ERROR) << "Convolution1x1 Fp16 get null tensor data!";
     return RET_ERROR;
@@ -230,7 +240,7 @@ int Convolution1x1FP16CPUKernel::Run() {
     return RET_MEMORY_FAILED;
   }
 
-  if (is_trainable() && (IsTrain() || is_repack())) {
+  if (IsTrainable() && (IsTrain() || IsRepack())) {
     auto ret = InitWeightBias();
     if (ret != 0) {
       MS_LOG(ERROR) << "Convolution 1x1 fp16 repack weight failure";
@@ -251,16 +261,14 @@ int Convolution1x1FP16CPUKernel::Run() {
 
     int ret = RET_ERROR;
     if (multi_thread_by_hw_) {
-      ret = static_cast<const lite::InnerContext *>(this->context_)
-              ->thread_pool_->ParallelLaunch(Convolution1x1Fp16RunHw, this, thread_count_);
+      ret = ParallelLaunch(this->context_, Convolution1x1Fp16RunHw, this, thread_count_);
     } else {
 #ifdef ENABLE_ARM64
       RowMajor2Col16MajorFp16Opt(input_ptr_, pack_input_, matmul_param_->row_, matmul_param_->deep_);
 #else
       RowMajor2Col12MajorFp16Opt(input_ptr_, pack_input_, matmul_param_->row_, matmul_param_->deep_);
 #endif
-      ret = static_cast<const lite::InnerContext *>(this->context_)
-              ->thread_pool_->ParallelLaunch(Convolution1x1Fp16RunOc, this, thread_count_);
+      ret = ParallelLaunch(this->context_, Convolution1x1Fp16RunOc, this, thread_count_);
     }
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "ParallelLaunch failed.";
@@ -275,11 +283,10 @@ int Convolution1x1FP16CPUKernel::Run() {
 }
 
 int Convolution1x1FP16CPUKernel::Eval() {
-  InnerKernel::Eval();
-  if (is_trainable()) {
+  if (IsTrainable()) {
     is_repack_ = true;
   }
-  return RET_OK;
+  return InnerKernel::Eval();
 }
 
 }  // namespace mindspore::kernel

@@ -120,8 +120,12 @@ class OptimizeIRPassLib {
 
   // virtual output
   SubstitutionPtr virtual_output_eliminate_;
-  // Receive
+
+  // PipelineSplit
   SubstitutionPtr receive_eliminate_;
+  SubstitutionPtr virtual_accu_grad_;
+  SubstitutionPtr virtual_assign_add_;
+  SubstitutionPtr mirror_micro_step_;
 
   // Convert
   SubstitutionPtr print_tuple_wrapper_;
@@ -152,6 +156,9 @@ class OptimizeIRPassLib {
 
   // Eliminate getattr bool scalar
   SubstitutionPtr bool_scalar_eliminate_;
+
+  // Recompute
+  SubstitutionPtr set_cell_output_no_recompute_;
 };
 
 // the collection of irpass for resolve action

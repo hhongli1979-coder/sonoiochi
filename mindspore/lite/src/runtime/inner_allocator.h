@@ -35,7 +35,7 @@ struct AllocatorContext {
 
 class DefaultAllocator : public Allocator {
  public:
-  DefaultAllocator();
+  explicit DefaultAllocator(size_t aligned_size = 32);
   ~DefaultAllocator() override;
   void SetContext(const AllocatorContext &ctx);
   void *Malloc(size_t size) override;
@@ -52,9 +52,9 @@ class DefaultAllocator : public Allocator {
   void UnLock();
   bool ReuseMemory(size_t free_size, size_t size);
   struct MemBuf {
-    std::atomic_int ref_count_ = 0;
-    size_t size;
-    void *buf;
+    std::atomic_int ref_count_ = {0};
+    size_t size = 0;
+    void *buf = nullptr;
   };
 
   std::mutex lock_;

@@ -19,24 +19,24 @@
 #include "tools/optimizer/parallel/spliter.h"
 #include "ops/fusion/conv2d_fusion.h"
 #include "tools/optimizer/parallel/split_strategy.h"
+#include "nnacl/op_base.h"
 
 using mindspore::lite::converter::FmkType;
 using mindspore::schema::PrimitiveType_Conv2dTransposeFusion;
 namespace mindspore {
 namespace opt {
-int MultiConvSplit ::GenSplitInfo() {
+int MultiConvSplit::GenSplitInfo() {
   split_info_.out_num = this->strategy_.dev_num;
   for (const auto &dev_type : this->strategy_.dev_types) {
-    if (dev_type == "cpu") {
-      split_info_.dev_types.push_back(mindspore::lite::DeviceType::DT_CPU);
-    } else if (dev_type == "gpu") {
-      split_info_.dev_types.push_back(mindspore::lite::DeviceType::DT_GPU);
-    } else if (dev_type == "npu") {
-      split_info_.dev_types.push_back(mindspore::lite::DeviceType::DT_NPU);
-    } else {
-      MS_LOG(ERROR) << "Do not support DeviceType:" << dev_type << "now.";
-      return RET_ERROR;
+    for (const auto &support_split_device : kSupportSplitedDevices) {
+      if (dev_type == support_split_device.first) {
+        split_info_.dev_types.push_back(support_split_device.second);
+      }
     }
+  }
+  if (split_info_.dev_types.empty()) {
+    MS_LOG(ERROR) << "unsupported DeviceType. ";
+    return RET_ERROR;
   }
   // only can get N && H && CIN &&
   std::vector<int64_t> tmp(split_info_.out_num, 0);
@@ -54,28 +54,67 @@ int MultiConvSplit ::GenSplitInfo() {
   split_info_.extend_bottom = std::vector<int64_t>(split_info_.size_splits.size(), 0);
   split_info_.extend_top = std::vector<int64_t>(split_info_.size_splits.size(), 0);
   split_info_.primitive_type = primitive_type_;
+  ori_split_ratios_ = split_info_.size_splits;
   return RET_OK;
 }
 
-int MultiConvSplit::GetMultiConvNodes(const FuncGraphPtr &func_graph, const AnfNodePtr &conv_node) {
-  MS_EXCEPTION_IF_NULL(func_graph);
+//  assume we only split to two devices
+bool MultiConvSplit::CheckSplitValid() {
+  // check conv node prim
+  for (const auto &conv_node : conv_nodes_) {
+    auto conv_cnode = conv_node->cast<CNodePtr>();
+    auto conv_prim = GetValueNode<std::shared_ptr<ops::Conv2DFusion>>(conv_cnode->input(kAnfPrimitiveIndex));
+    if (conv_prim->get_pad_mode() != SAME) {
+      return false;
+    }
+  }
+  // check final split ratio
+  int64_t total_block_count = 0;
+  int64_t visited_block = 0;
+  auto final_ratios = split_info_.size_splits;
+  for (int64_t i = 0; i < split_info_.out_num; ++i) {
+    if (final_ratios.at(i) <= 0) {
+      return false;
+    }
+    total_block_count += final_ratios.at(i);
+    if (i == 0) {
+      visited_block += final_ratios.at(i);
+    }
+  }
+  // check split extend_top
+  auto front_conv_node = conv_nodes_.back();
+  auto ori_graph_input_shape = Spliter::GetInstance()->graph_node_input_shapes();
+  auto ori_front_conv_input_iter = ori_graph_input_shape.find(front_conv_node->fullname_with_scope());
+  if (ori_front_conv_input_iter == ori_graph_input_shape.end()) {
+    return false;
+  }
+  int64_t split_axis_value_0 = UP_DIV(split_info_.ori_split_axis_value * visited_block, total_block_count);
+  if (split_axis_value_0 >= split_info_.ori_split_axis_value) {
+    return false;
+  }
+  int64_t split_axis_value_1 = split_info_.ori_split_axis_value - split_axis_value_0;
+  split_axis_value_1 += (split_info_.extend_top.back() + split_info_.extend_bottom.back());
+  return split_axis_value_1 < split_info_.ori_split_axis_value;
+}
+
+int MultiConvSplit::GetMultiConvNodes(const AnfNodePtr &conv_node) {
+  MS_EXCEPTION_IF_NULL(func_graph_);
   MS_EXCEPTION_IF_NULL(conv_node);
   // get nodes to be splited
   // node in graph 1->2->3...
   // node in vector ...->3->2->1
   std::string conv_cnode_name = conv_node->fullname_with_scope();
-  MS_LOG(INFO) << "---node name:" << conv_cnode_name;
   auto graph_node_outputs = Spliter::GetInstance()->graph_node_outputs();
   auto it = graph_node_outputs.find(conv_cnode_name);
-  if (it == graph_node_outputs.end()) {
-    MS_LOG(INFO) << "This node may be the last node of graph,it do not has any out-nodes.";
+  if (it == graph_node_outputs.end() || it->second.size() > kDefaultBatch) {
+    MS_LOG(ERROR) << "This node may be the last node of graph,it do not has any out-nodes.";
     return RET_ERROR;
   }
   conv_nodes_.push_back(conv_node);
-  int32_t idx = 0;
-  while (idx < split_info_.in_num_conv - 1) {
-    auto curr_node = conv_nodes_[idx];
-    auto curr_cnode = conv_nodes_[idx]->cast<CNodePtr>();
+  int32_t index = 0;
+  while (index < split_info_.in_num_conv - 1) {
+    auto curr_node = conv_nodes_[index];
+    auto curr_cnode = conv_nodes_[index]->cast<CNodePtr>();
     auto tmp_node = curr_cnode->input(1);
     if (!IsConv2D(tmp_node)) {
       break;
@@ -86,15 +125,13 @@ int MultiConvSplit::GetMultiConvNodes(const FuncGraphPtr &func_graph, const AnfN
     if (it == graph_node_outputs.end()) {
       return RET_ERROR;
     }
-    if (it->second.size() > 1) {
+    if (it->second.size() > kDefaultBatch) {
       break;
     }
     conv_nodes_.push_back(tmp_node);
-    idx++;
+    index++;
   }
-
-  // no need split in multi_node_pass
-  if (conv_nodes_.size() < 2) {
+  if (conv_nodes_.size() != static_cast<size_t>(split_info_.in_num_conv)) {
     return RET_ERROR;
   }
   return RET_OK;
@@ -107,7 +144,8 @@ AnfNodePtr MultiConvSplit::MultiConvNHSplit(const AnfNodePtr &node) {
   CreateOutputsOfSplitWithOverlap(func_graph_, conv_nodes_[conv_nodes_.size() - 1], &split_outputs, &split_info_,
                                   conv_cnode_name);
   // Create Conv node
-  for (int32_t i = conv_nodes_.size() - 1; i >= 0; i--) {
+  int res_conv_numbers = static_cast<int>(conv_nodes_.size() - 1);
+  for (int32_t i = res_conv_numbers; i >= 0; i--) {
     std::vector<AnfNodePtr> outputs_node;
     SplitSingleConv(conv_nodes_[i], split_outputs, {}, {}, &outputs_node);
     split_outputs.clear();
@@ -121,20 +159,27 @@ AnfNodePtr MultiConvSplit::MultiConvNHSplit(const AnfNodePtr &node) {
 }
 
 void MultiConvSplit::SplitSingleConv(const AnfNodePtr &ori_node, const std::vector<AnfNodePtr> &inputs_node,
-                                     const std::vector<AnfNodePtr> &weight_node,
+                                     const std::vector<AnfNodePtr> &weight_nodes,
                                      const std::vector<AnfNodePtr> &bias_nodes, std::vector<AnfNodePtr> *outputs_node) {
   auto ori_conv_cnode = ori_node->cast<CNodePtr>();
   auto ori_attr = GetValueNode<std::shared_ptr<ops::Conv2DFusion>>(ori_conv_cnode->input(kAnfPrimitiveIndex));
-  for (int32_t output_conv_index = 0; output_conv_index < static_cast<int32_t>(split_info_.out_num);
-       output_conv_index++) {
+  for (int64_t output_conv_index = 0; output_conv_index < (split_info_.out_num); output_conv_index++) {
     // Create Conv node attr
     auto conv_prim = CopyConvPrim(ori_attr);
+    auto ori_node_name = ori_node->fullname_with_scope();
+    auto graph_node_input_shapes = Spliter::GetInstance()->graph_node_input_shapes();
+    auto input_shape_iter = graph_node_input_shapes.find(ori_node_name);
+    if (input_shape_iter == graph_node_input_shapes.end()) {
+      return;
+    }
+    auto input_shapes = input_shape_iter->second;
+    auto input_shape = input_shapes.front();
     // adjust primitive
-    AdJustConvPrim(conv_prim, output_conv_index);
+    AdJustConvPrim(conv_prim, input_shape, output_conv_index);
     // node inputs
     std::vector<AnfNodePtr> conv_inputs;
     conv_inputs.push_back(NewValueNode(conv_prim));
-    AdJustInputs(ori_node, inputs_node, weight_node, bias_nodes, output_conv_index, &conv_inputs);
+    AdJustInputs(ori_node, inputs_node, weight_nodes, bias_nodes, output_conv_index, &conv_inputs);
     // create new conv node
     CreateNewConvNode(ori_node, conv_inputs, output_conv_index, outputs_node);
   }
@@ -147,7 +192,7 @@ void MultiConvSplit::AdJustInputs(const AnfNodePtr &ori_conv_node, const std::ve
   // feature_map
   conv_inputs->push_back(new_inputs_node[output_conv_index]);
   // W+bias
-  for (size_t j = 2; j < ori_conv_cnode->size(); j++) {
+  for (size_t j = kDefaultBatch + 1; j < ori_conv_cnode->size(); j++) {
     conv_inputs->push_back(ori_conv_cnode->input(j));
   }
 }
@@ -175,7 +220,7 @@ AnfNodePtr MultiConvSplit::DoSplit(const FuncGraphPtr &func_graph, const AnfNode
     return node;
   }
   func_graph_ = func_graph;
-  ret = GetMultiConvNodes(func_graph, node);
+  ret = GetMultiConvNodes(node);
   if (ret != RET_OK) {
     return node;
   }
@@ -194,14 +239,20 @@ AnfNodePtr MultiConvSplitH::SplitMultiConv(const AnfNodePtr &node) {
   if (!UpdateSplitInfo(func_graph_, conv_nodes_, &split_info_)) {
     return node;
   }
+  if (!CheckSplitValid()) {
+    return node;
+  }
   return MultiConvNHSplit(node);
 }
 
-void MultiConvSplitH::AdJustConvPrim(const std::shared_ptr<ops::Conv2DFusion> &conv_prim, int output_conv_index) {
-  auto pad_list = conv_prim->get_pad_list();
+void MultiConvSplitH::AdJustConvPrim(const std::shared_ptr<ops::Conv2DFusion> &conv_prim,
+                                     const ShapeVector &input_shape, int output_conv_index) {
+  int64_t input_h = input_shape.at(kAxisH);
+  int64_t input_w = input_shape.at(kAxisW);
+  auto pad_list = GetSplitPadList(conv_prim, input_h, input_w);
   if (output_conv_index == 0) {
     pad_list[kPadDown] = 0;
-  } else if (output_conv_index == static_cast<int32_t>(split_info_.out_num - 1)) {
+  } else if (output_conv_index == static_cast<int>(split_info_.out_num - 1)) {
     pad_list[kPadUp] = 0;
   } else {
     pad_list[kPadUp] = 0;

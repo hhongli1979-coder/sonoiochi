@@ -107,7 +107,8 @@ class TopCellInfo {
                                   const FuncGraphPtr &grad_graph) {
     ms_function_grad_cache_[graph_phase] = std::make_pair(func_graph, grad_graph);
   }
-  void clear();
+  void ClearDeviceMemory();
+  void Clear();
 
  private:
   bool is_topest_{false};
@@ -190,7 +191,7 @@ class GradExecutor {
                               const OpExecInfoPtr &op_exec_info, ValuePtrList *input_values,
                               CNodePtr *ms_function_cnode);
   void UpdateForwardTensorInfoInBpropGraph(const OpExecInfoPtr &op_exec_info, const py::object &out_real);
-  void SaveForwardTensorInfoInBpropGraph(const pipeline::ResourcePtr &resource);
+  void SaveForwardTensorInfoInBpropGraph(const pipeline::ResourcePtr &resource) const;
   py::object CheckGraph(const py::object &cell, const py::args &args);
   void RunGradGraph(py::object *ret, const py::object &cell, const py::tuple &args);
   void EraseTopCellFromTopCellList(const TopCellInfoPtr &top_cell);
@@ -319,8 +320,7 @@ class ForwardExecutor {
   py::object DoParamMixPrecisionCast(bool *is_cast, const py::object &obj, const std::string &op_name, size_t index);
   py::object DoParamMixPrecisionCastTuple(bool *is_cast, const py::tuple &tuple, const std::string &op_name,
                                           size_t index);
-  py::object DoAutoCast(const py::object &arg, const TypeId &type_id, const std::string &op_name, size_t index,
-                        const std::string &obj_id);
+  py::object DoAutoCast(const py::object &arg, const TypeId &type_id, const std::string &op_name, size_t index);
   void DoSignatrueCast(const PrimitivePyPtr &prim, const std::map<SignatureEnumDType, TypeId> &dst_type,
                        const std::vector<SignatureEnumDType> &dtypes, const OpExecInfoPtr &op_exec_info);
 
@@ -328,8 +328,6 @@ class ForwardExecutor {
   GradExecutorWeakPtr grad_executor_;
   PrimAbsCache prim_abs_list_;
   std::unordered_map<std::string, abstract::AbstractBasePtr> node_abs_map_;
-  // Used to cache cast struct
-  std::unordered_map<std::string, OpExecInfoPtr> cast_struct_map_;
 };
 
 class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {

@@ -28,32 +28,16 @@ namespace mindspore::lite {
 void LiteOpActor::RunOpData(OpData<lite::Tensor> *inputs, OpContext<lite::Tensor> *context) {
   auto op_uuid = context->sequential_num_;
   input_op_datas_[op_uuid].push_back(inputs);
-
   inputs_data_[inputs->index_] = inputs->data_;
-  /* in-case infershape done in runtime */
-  kernel_->in_tensors()[inputs->index_]->set_shape(inputs->data_->shape());
-  kernel_->in_tensors()[inputs->index_]->set_format(inputs->data_->format());
-
   if (input_op_datas_[op_uuid].size() < kernel_->in_tensors().size()) {
     return;
   }
 
-  auto ret = CheckInputData();
+  auto ret = SetInputData();
   if (ret != RET_OK) {
     input_op_datas_.erase(op_uuid);
     context->SetFailed(ret);
     return;
-  }
-
-  ret = SetInputData();
-  if (ret != RET_OK) {
-    input_op_datas_.erase(op_uuid);
-    context->SetFailed(ret);
-    return;
-  }
-
-  for (auto &arrow : output_data_arrows()) {
-    kernel_->out_tensors().at(arrow->from_output_index_)->IncRefCount();
   }
 
   ret = RunKernel(*(reinterpret_cast<const KernelCallBack *>(context->kernel_call_back_before_)),
@@ -87,15 +71,19 @@ void LiteOpActor::IsolateInputData(std::vector<std::shared_ptr<LiteOpActor>> *ac
     for (QuantArg quant : old_tensor->quant_params()) {
       new_tensor->AddQuantParam(quant);
     }
-    isolate_input_map_.insert(std::make_pair(old_tensor, new_tensor));
+    isolate_input_map_.insert(std::make_pair(new_tensor, old_tensor));
 
     int ref_count = 0;
     /* set op input for calculate */
-    for (auto in_node : reinterpret_cast<kernel::SubGraphKernel *>(kernel_)->in_nodes()) {
-      for (size_t node_in_index = 0; node_in_index < in_node->in_tensors().size(); node_in_index++) {
-        if (old_tensor == in_node->in_tensors()[node_in_index]) {
-          in_node->set_in_tensor(new_tensor, node_in_index);
-          ref_count++;
+    if (kernel_->desc().delegate != nullptr) {
+      ref_count++;
+    } else {
+      for (auto in_node : reinterpret_cast<kernel::SubGraphKernel *>(kernel_)->in_nodes()) {
+        for (size_t node_in_index = 0; node_in_index < in_node->in_tensors().size(); node_in_index++) {
+          if (old_tensor == in_node->in_tensors()[node_in_index]) {
+            in_node->set_in_tensor(new_tensor, node_in_index);
+            ref_count++;
+          }
         }
       }
     }
@@ -122,8 +110,8 @@ int LiteOpActor::LiteActorInit(std::vector<std::shared_ptr<LiteOpActor>> *actors
 int LiteOpActor::ResizeGraphInput(const std::vector<mindspore::tensor::MSTensor *> &inputs,
                                   const std::vector<std::vector<int>> &dims) {
   for (auto map : isolate_input_map_) {
-    auto src_tensor = map.first;
-    auto isolate_tensor = map.second;
+    auto isolate_tensor = map.first;
+    auto src_tensor = map.second;
     for (size_t i = 0; i < inputs.size(); i++) {
       if (src_tensor == inputs[i]) {
         isolate_tensor->set_shape(dims[i]);
@@ -162,6 +150,10 @@ int LiteOpActor::CompileArrowThroughOutputKernels() {
 }
 
 int LiteOpActor::CompileArrowThroughPartialCall() {
+  if (kernel_->desc().delegate != nullptr) {
+    MS_LOG(INFO) << "kernel is delegate subgraph kernel.";
+    return RET_OK;
+  }
   auto *subgraph_kernel = reinterpret_cast<kernel::SubGraphKernel *>(kernel_);
   if (subgraph_kernel == nullptr) {
     MS_LOG(INFO) << "kernel is not subgraph kernel, no partial call.";
@@ -217,34 +209,25 @@ int LiteOpActor::CompileArrow() {
   return ret;
 }
 
-int LiteOpActor::CheckInputData() {
-  if (kernel_->in_tensors().size() != inputs_data_.size()) {
-    MS_LOG(ERROR) << "kernel:" << kernel_->name() << " inputs_data_.size(): " << inputs_data_.size()
-                  << " vs kernel_->in_tensors().size(): " << kernel_->in_tensors().size() << " are not equal.";
-    return RET_PARAM_INVALID;
-  }
-
-  for (size_t i = 0; i < inputs_data_.size(); ++i) {
-    if (kernel_->in_tensors()[i]->shape() != inputs_data_[i]->shape()) {
-      MS_LOG(ERROR) << "inputs_data_[" << i << "].shape: " << inputs_data_[i]->shape() << " vs kernel_->in_tensors()["
-                    << i << "].shape: " << kernel_->in_tensors()[i]->shape() << " are not equal.";
-      return RET_PARAM_INVALID;
-    }
-  }
-  return RET_OK;
-}
-
 void LiteOpActor::MoveInputData(Tensor *dst_tensor, Tensor *src_tensor) {
   MS_ASSERT(src_tensor != dst_tensor);
 
   dst_tensor->FreeData();
   dst_tensor->ResetRefCount();
+
+  if (src_tensor->allocator() == nullptr && !(src_tensor->IsConst()) && !(src_tensor->IsGraphInput())) {
+    // delegate graph kernel output tensor
+    dst_tensor->MallocData();
+    memcpy(dst_tensor->data(), src_tensor->data(), src_tensor->Size());
+    return;
+  }
+
   dst_tensor->set_allocator(src_tensor->allocator());
   if (src_tensor->allocator() != nullptr) {
     src_tensor->allocator()->IncRefCount(src_tensor->data(), dst_tensor->ref_count());
   }
   // todo fix tensorlist
-  dst_tensor->set_data(src_tensor->data());
+  dst_tensor->set_data(src_tensor->MutableData()); /* using MutableData to sync GPU data */
 
   if (src_tensor->IsConst() || src_tensor->IsGraphInput()) {
     dst_tensor->set_own_data(false);
@@ -271,7 +254,7 @@ int LiteOpActor::CastTensorData(Tensor *dst, Tensor *src) {
                   << "src tensor: " << src->tensor_name() << " shape: " << src->shape();
     return RET_PARAM_INVALID;
   }
-  auto dst_data = dst->MutableData();
+  auto dst_data = dst->MutableData(); /* using MutableData to sync GPU data */
   auto src_data = src->MutableData();
   auto src_nums_size = src->ElementsNum();
   auto dst_data_type = static_cast<int>(dst->data_type());
@@ -294,6 +277,12 @@ int LiteOpActor::SetInputData() {
   for (size_t i = 0; i < inputs_data_.size(); ++i) {
     auto dst_tensor = kernel_->in_tensors()[i];
     auto src_tensor = inputs_data_[i];
+
+    /* infershape done in runtime */
+    dst_tensor->set_shape(src_tensor->shape());
+    dst_tensor->set_format(src_tensor->format());
+    dst_tensor->ResetRefCount();
+
     if (src_tensor->data_type() != dst_tensor->data_type()) {
       CopyInputData(dst_tensor, src_tensor);
     } else {
@@ -330,10 +319,11 @@ int LiteOpActor::PrepareOutputData() {
   return RET_OK;
 }
 
-std::vector<std::shared_ptr<LiteOpActor>> CreateOpActor(const std::vector<kernel::LiteKernel *> &kernels) {
+std::vector<std::shared_ptr<LiteOpActor>> CreateOpActor(const std::vector<kernel::LiteKernel *> &kernels,
+                                                        const lite::InnerContext *ctx) {
   std::vector<std::shared_ptr<LiteOpActor>> actors;
   std::unordered_map<size_t, AID> partial_map{};
-  auto thread_pool = kernels[0]->Context()->thread_pool_;
+  auto thread_pool = ctx->thread_pool();
   if (thread_pool == nullptr) {
     MS_LOG(ERROR) << "thread pool is nullptr";
     return actors;
@@ -558,10 +548,7 @@ void LiteSwitchOpActor::AsyncFalseBranchOutput(OpContext<Tensor> *context) {
   }
 }
 
-int MindrtInit(bool subgraph_split) {
-  int thread_count = subgraph_split ? 2 : 1;
-  return mindspore::Initialize("tcp://127.0.0.1:8080", "", "", "", thread_count);
-}
+int MindrtInit() { return mindspore::Initialize("tcp://127.0.0.1:8080", "", "", ""); }
 
 void MindrtTerminate(const std::vector<std::shared_ptr<LiteOpActor>> &actor_list) {
   for (const auto &actor : actor_list) {

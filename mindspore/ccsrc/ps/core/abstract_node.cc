@@ -15,6 +15,7 @@
  */
 
 #include "ps/core/abstract_node.h"
+#include "ps/core/node_recovery.h"
 
 namespace mindspore {
 namespace ps {
@@ -30,14 +31,14 @@ void AbstractNode::Register(const std::shared_ptr<TcpClient> &client) {
   register_message.set_ip(node_info_.ip_);
   register_message.set_port(node_info_.port_);
 
+  MS_LOG(INFO) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
+               << " the node id:" << node_info_.node_id_ << " begin to register to the scheduler!";
+
   if (!SendMessageSync(client, message_meta, Protos::PROTOBUF, register_message.SerializeAsString().data(),
                        register_message.ByteSizeLong())) {
     MS_LOG(EXCEPTION) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
                       << " the node id:" << node_info_.node_id_ << " register timeout!";
   }
-
-  MS_LOG(INFO) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
-               << " the node id:" << node_info_.node_id_ << "is registering to scheduler!";
 }
 
 void AbstractNode::ProcessRegisterResp(std::shared_ptr<MessageMeta> meta, const void *data, size_t size) {
@@ -50,17 +51,11 @@ void AbstractNode::ProcessRegisterResp(std::shared_ptr<MessageMeta> meta, const 
                       << " is not match the current node id:" << node_info_.node_id_;
   }
 
-  if (register_resp_message.rank_id() < 0) {
-    MS_LOG(EXCEPTION) << "The rank id is wrong.";
-  }
-  node_info_.rank_id_ = register_resp_message.rank_id();
-
   // Receive the Register message, indicating that the scheduler is alive, so update the time point at which the
   // scheduler is alive
   UpdateSchedulerTime();
 
-  MS_LOG(INFO) << "The node id is:" << node_info_.node_id_ << ", and the rank id is:" << node_info_.rank_id_
-               << " registered scheduler success!";
+  MS_LOG(INFO) << "The node id is:" << node_info_.node_id_ << " registered scheduler success!";
 }
 
 bool AbstractNode::Broadcast(const enum NodeRole &node_role, const DataPtr &message, size_t size, int command,
@@ -89,23 +84,21 @@ bool AbstractNode::Broadcast(const enum NodeRole &node_role, const DataPtr &mess
 }
 
 void AbstractNode::set_ready_for_scale_out() {
+  MS_LOG(INFO) << "[Scale out]: begin to set ready for scale out.";
   Register(client_to_scheduler_);
   connected_nodes_.clear();
 }
 
 void AbstractNode::set_ready_for_scale_in() {
+  MS_LOG(INFO) << "[Scale in]: begin to set ready for scale in.";
   if (!is_current_node_scale_in_) {
     Register(client_to_scheduler_);
     connected_nodes_.clear();
-  } else {
-    current_cluster_state_ = ClusterState::CLUSTER_SCALE_IN;
-    node_info_.rank_id_ = UINT32_MAX;
-    MS_LOG(WARNING) << "Trigger cluster scale in done event.";
-    OnEventCallback(ClusterEvent::CLUSTER_SCALE_IN_DONE);
   }
 }
 
 void AbstractNode::set_scale_out_done() {
+  MS_LOG(INFO) << "[Scale out]: begin to set scale out done.";
   auto message_meta = std::make_shared<MessageMeta>();
   message_meta->set_cmd(NodeCommand::SCALE_OUT_DONE);
 
@@ -119,10 +112,11 @@ void AbstractNode::set_scale_out_done() {
   }
 
   MS_LOG(INFO) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
-               << " the node id:" << node_info_.node_id_ << "is send scale_out_done to scheduler!";
+               << " the node id:" << node_info_.node_id_ << "is send scale_out_done to scheduler successful!";
 }
 
 void AbstractNode::set_scale_in_done() {
+  MS_LOG(INFO) << "[Scale in]: begin to set scale in done.";
   auto message_meta = std::make_shared<MessageMeta>();
   message_meta->set_cmd(NodeCommand::SCALE_IN_DONE);
 
@@ -136,11 +130,34 @@ void AbstractNode::set_scale_in_done() {
   }
 
   MS_LOG(INFO) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
-               << " the node id:" << node_info_.node_id_ << "is send scale_in_done to scheduler!";
+               << " the node id:" << node_info_.node_id_ << "is send scale_in_done to scheduler successful!";
+}
+
+void AbstractNode::BroadcastEvent(const uint32_t &event) {
+  auto message_meta = std::make_shared<MessageMeta>();
+  message_meta->set_cmd(NodeCommand::SEND_EVENT);
+
+  EventMessage event_message;
+  event_message.set_event(event);
+  event_message.set_node_id(node_info_.node_id_);
+
+  if (!SendMessageSync(client_to_scheduler_, message_meta, Protos::PROTOBUF, event_message.SerializeAsString().data(),
+                       event_message.ByteSizeLong())) {
+    MS_LOG(ERROR) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
+                  << " the node id:" << node_info_.node_id_ << " send event timeout!";
+    return;
+  }
+
+  MS_LOG(INFO) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
+               << " the node id:" << node_info_.node_id_ << "is send event to scheduler!";
 }
 
 void AbstractNode::RegisterEventCallback(const core::ClusterEvent &event, const EventCallback &event_cb) {
   event_to_callback_.try_emplace(event, event_cb);
+}
+
+void AbstractNode::RegisterCustomEventCallback(const uint32_t &event, const EventCallback &event_cb) {
+  custom_event_to_callback_.try_emplace(event, event_cb);
 }
 
 bool AbstractNode::Send(const enum NodeRole &node_role, const uint32_t &rank_id, const DataPtr &data, size_t len,
@@ -361,6 +378,18 @@ int32_t AbstractNode::worker_num() const { return worker_num_; }
 
 int32_t AbstractNode::server_num() const { return server_num_; }
 
+void AbstractNode::set_worker_num(const int32_t &worker_num) { worker_num_ = worker_num; }
+
+void AbstractNode::set_server_num(const int32_t &server_num) { server_num_ = server_num; }
+
+std::string AbstractNode::scheduler_ip() const { return scheduler_ip_; }
+
+void AbstractNode::set_scheduler_ip(const std::string &scheduler_ip) { scheduler_ip_ = scheduler_ip; }
+
+uint16_t AbstractNode::scheduler_port() const { return scheduler_port_; }
+
+void AbstractNode::set_scheduler_port(const uint16_t &scheduler_port) { scheduler_port_ = scheduler_port; }
+
 ClusterState AbstractNode::cluster_state() const { return current_cluster_state_; }
 
 void AbstractNode::StartHeartbeatTimer(const std::shared_ptr<TcpClient> &client) {
@@ -434,10 +463,13 @@ void AbstractNode::ProcessHeartbeatResp(std::shared_ptr<MessageMeta> meta, const
     wait_start_cond_.notify_all();
   }
 
-  if (current_cluster_state_ == ClusterState::NODE_TIMEOUT) {
-    is_ready_ = true;
-    wait_start_cond_.notify_all();
-    OnEventCallback(ClusterEvent::NODE_TIMEOUT);
+  if (node_recovery_ == nullptr) {
+    MS_LOG(INFO) << "The recovery is disable.";
+    if (current_cluster_state_ == ClusterState::NODE_TIMEOUT) {
+      is_ready_ = true;
+      wait_start_cond_.notify_all();
+      OnEventCallback(ClusterEvent::NODE_TIMEOUT);
+    }
   }
 }
 
@@ -471,11 +503,23 @@ void AbstractNode::ProcessSendMetadata(std::shared_ptr<TcpConnection> conn, std:
   MS_EXCEPTION_IF_NULL(conn);
   MS_EXCEPTION_IF_NULL(meta);
   MS_EXCEPTION_IF_NULL(data);
+  if (is_current_node_scale_in_) {
+    MS_LOG(WARNING) << "Trigger cluster scale in done event.";
+    node_info_.rank_id_ = UINT32_MAX;
+    OnEventCallback(ClusterEvent::CLUSTER_SCALE_IN_DONE);
+    return;
+  }
   SendMetadataMessage send_meta_message;
   send_meta_message.ParseFromArray(data, size);
   worker_num_ = send_meta_message.worker_num();
   server_num_ = send_meta_message.server_num();
-  MS_LOG(WARNING) << "The send metadata worker num:" << worker_num_ << ", server num:" << server_num_;
+  if (send_meta_message.rank_id() < 0) {
+    MS_LOG(EXCEPTION) << "The rank id is wrong.";
+  }
+  node_info_.rank_id_ = send_meta_message.rank_id();
+  current_cluster_state_ = send_meta_message.cluster_state();
+  MS_LOG(INFO) << "The send metadata worker num:" << worker_num_ << ", server num:" << server_num_
+               << ", cluster state is:" << current_cluster_state_ << ", the rank id:" << node_info_.rank_id_;
 
   nodes_address_.clear();
   for (const auto &it : send_meta_message.servers_meta()) {
@@ -527,6 +571,18 @@ void AbstractNode::ProcessScaleInDone(std::shared_ptr<TcpConnection> conn, std::
   server_->SendMessage(conn, meta, Protos::RAW, data, size);
   is_ready_ = true;
   current_cluster_state_ = ClusterState::CLUSTER_READY;
+}
+
+void AbstractNode::ProcessEvent(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta,
+                                const Protos &protos, const void *data, size_t size) {
+  MS_EXCEPTION_IF_NULL(conn);
+  MS_EXCEPTION_IF_NULL(meta);
+  MS_EXCEPTION_IF_NULL(data);
+  EventRespMessage event_resp_message;
+  event_resp_message.ParseFromArray(data, size);
+  uint32_t event = event_resp_message.event();
+  server_->SendMessage(conn, meta, Protos::RAW, data, size);
+  OnCustomEventCallback(event);
 }
 
 void AbstractNode::ProcessScaleOut(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta,
@@ -600,9 +656,7 @@ bool AbstractNode::WaitForDisconnect(const uint32_t &timeout) {
 }
 
 bool AbstractNode::InitClientToScheduler() {
-  std::string scheduler_host = PSContext::instance()->cluster_config().scheduler_host;
-  uint16_t scheduler_port = PSContext::instance()->cluster_config().scheduler_port;
-  client_to_scheduler_ = std::make_shared<TcpClient>(scheduler_host, scheduler_port);
+  client_to_scheduler_ = std::make_shared<TcpClient>(scheduler_ip_, scheduler_port_);
   client_to_scheduler_->SetMessageCallback(
     [&](std::shared_ptr<MessageMeta> meta, const Protos &protos, const void *data, size_t size) {
       try {
@@ -632,7 +686,11 @@ bool AbstractNode::InitClientToScheduler() {
       client_to_scheduler_->Init();
     }
   });
-  return client_to_scheduler_->WaitConnected();
+  bool wait_res = client_to_scheduler_->WaitConnected();
+  if (!wait_res) {
+    is_ready_ = true;
+  }
+  return wait_res;
 }
 
 const std::shared_ptr<TcpClient> &AbstractNode::GetOrCreateTcpClient(const uint32_t &rank_id) {
@@ -641,7 +699,7 @@ const std::shared_ptr<TcpClient> &AbstractNode::GetOrCreateTcpClient(const uint3
     return connected_nodes_[rank_id];
   } else {
     if (nodes_address_.find(std::make_pair(NodeRole::SERVER, rank_id)) == nodes_address_.end()) {
-      MS_LOG(EXCEPTION) << "Worker node Fetch servers failed!";
+      MS_LOG(EXCEPTION) << "Worker receive nodes info from scheduler failed!";
     }
     std::string ip = nodes_address_[std::make_pair(NodeRole::SERVER, rank_id)].first;
     uint16_t port = nodes_address_[std::make_pair(NodeRole::SERVER, rank_id)].second;
@@ -788,6 +846,7 @@ void AbstractNode::InitCommandHandler() {
   handlers_[NodeCommand::FINISH] = nullptr;
   handlers_[NodeCommand::SCALE_OUT_DONE] = nullptr;
   handlers_[NodeCommand::SCALE_IN_DONE] = nullptr;
+  handlers_[NodeCommand::SEND_EVENT] = nullptr;
 }
 
 void AbstractNode::InitServerHandler() {
@@ -799,6 +858,7 @@ void AbstractNode::InitServerHandler() {
   server_handler_[NodeCommand::SCALE_IN] = &AbstractNode::ProcessScaleIn;
   server_handler_[NodeCommand::SCALE_OUT_DONE] = &AbstractNode::ProcessScaleOutDone;
   server_handler_[NodeCommand::SCALE_IN_DONE] = &AbstractNode::ProcessScaleInDone;
+  server_handler_[NodeCommand::SEND_EVENT] = &AbstractNode::ProcessEvent;
 }
 
 void AbstractNode::InitNodeInfo(const NodeRole &role) {
@@ -806,6 +866,7 @@ void AbstractNode::InitNodeInfo(const NodeRole &role) {
   node_info_.node_role_ = role;
   node_info_.ip_ = server_->BoundIp();
   node_info_.port_ = server_->BoundPort();
+
   MS_LOG(INFO) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
                << " is generate uuid is:" << node_info_.node_id_ << ", the ip:" << server_->BoundIp()
                << ", the port:" << server_->BoundPort();
@@ -814,14 +875,37 @@ void AbstractNode::InitNodeInfo(const NodeRole &role) {
 void AbstractNode::InitNodeNum() {
   worker_num_ = PSContext::instance()->cluster_config().initial_worker_num;
   server_num_ = PSContext::instance()->cluster_config().initial_server_num;
+  scheduler_ip_ = PSContext::instance()->cluster_config().scheduler_host;
+  scheduler_port_ = PSContext::instance()->cluster_config().scheduler_port;
+  MS_LOG(INFO) << "The worker num:" << worker_num_ << ", the server num:" << server_num_
+               << ", the scheduler ip:" << scheduler_ip_ << ", the scheduler port:" << scheduler_port_;
+}
+
+bool AbstractNode::Recover() {
+  if (config_->Exists(kKeyRecovery)) {
+    MS_LOG(INFO) << "The node is support recovery.";
+    node_recovery_ = std::make_unique<NodeRecovery>(this);
+    node_recovery_->Initialize(config_->Get(kKeyRecovery, ""));
+    return node_recovery_->Recover();
+  }
+  return false;
 }
 
 void AbstractNode::OnEventCallback(const ClusterEvent &event) {
   if (!event_to_callback_.count(event)) {
-    MS_LOG(ERROR) << "The event callback of " << event << " is not set.";
+    MS_LOG(ERROR) << "[Event]:The event callback of " << event << " is not set.";
   } else {
-    MS_LOG(INFO) << "Trigger the event:" << event;
+    MS_LOG(INFO) << "[Event]:Trigger the event:" << event;
     event_to_callback_[event]();
+  }
+}
+
+void AbstractNode::OnCustomEventCallback(const uint32_t &event) {
+  if (!custom_event_to_callback_.count(event)) {
+    MS_LOG(WARNING) << "[Custom event]:The event callback of " << event << " is not set.";
+  } else {
+    MS_LOG(INFO) << "[Custom event]:Trigger the event:" << event;
+    custom_event_to_callback_[event]();
   }
 }
 }  // namespace core

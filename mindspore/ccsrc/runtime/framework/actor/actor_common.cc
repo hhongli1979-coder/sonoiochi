@@ -44,13 +44,16 @@ bool IsDeviceQueueDSActor(const AnfNodePtr &node) {
   return false;
 }
 
+bool IsSwitchActor(const AnfNodePtr &node) { return AnfAlgo::CheckPrimitiveType(node, prim::kPrimSwitch); }
+
 bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph, const TensorPtr &tensor,
-                        const std::vector<AnfNodePtr> &host_parameters) {
+                        const std::vector<AnfNodePtr> &host_parameters, GraphExecutionStrategy strategy) {
   MS_EXCEPTION_IF_NULL(node);
   if (node->isa<Parameter>() && (!AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>()))) {
     // There is device address in tensor, indicating the input tensor is certain kernel's output,
     // so it's unnecessary to put the input node to host queue data source actor.
-    if (tensor != nullptr && std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address()) != nullptr) {
+    if (strategy == GraphExecutionStrategy::kStep && tensor != nullptr &&
+        std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address()) != nullptr) {
       return false;
     }
 
@@ -113,15 +116,19 @@ bool IsPersistentDeviceTensor(const AnfNodePtr &node) {
 }
 
 bool IsGatherActor(const AnfNodePtr &front_node,
-                   const std::unordered_map<std::string, OpActor<DeviceTensor> *> &actor_name_to_actor_) {
+                   const std::unordered_map<std::string, OpActor<DeviceTensor> *> &actor_name_to_actor) {
   if (front_node->isa<Parameter>() && (!AnfAlgo::IsParameterWeight(front_node->cast<ParameterPtr>())) &&
       front_node->func_graph() != nullptr) {
     const auto &func_graph = front_node->func_graph();
-    if (func_graph != nullptr && actor_name_to_actor_.find(func_graph->ToString()) != actor_name_to_actor_.end()) {
+    if (func_graph != nullptr && actor_name_to_actor.find(func_graph->ToString()) != actor_name_to_actor.end()) {
       return true;
     }
   }
   return false;
 }
 }  // namespace runtime
+
+// Judge whether to use mindRT. GPU and CPU use mindRT currently, and other hardwares will use it in the future.
+// Return false in the transitional stage.
+bool IsMindRTUsed() { return false; }
 }  // namespace mindspore

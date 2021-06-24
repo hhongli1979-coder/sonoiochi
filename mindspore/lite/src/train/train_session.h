@@ -25,19 +25,19 @@
 #include "src/lite_session.h"
 
 /*
-                 Inheritance Diagram
+       Inheritance Diagram
 
-            +-------------------------------+
-            |     session::LiteSession      |
-            +--------+------------+---------+
-                    /              \
- +-----------------+-----+  +-------+------------+
- | session::TrainSession |  | lite::LiteSession  |
- +-----------------+-----+  +-------+------------+
-                    \              /
-            +--------+------------+---------+
-            |       lite::TrainSession      |
-            +-------------------------------+
+  +-------------------------------+
+  |     session::LiteSession      |
+  +--------------↑----------------+
+                 |
+  +--------------+----------------+
+  |        lite::LiteSession      |
+  +--------------↑----------------+
+                 |
+  +--------------+----------------+
+  |       lite::TrainSession      |
+  +-------------------------------+
 */
 
 namespace mindspore {
@@ -90,6 +90,10 @@ class TrainSession : virtual public lite::LiteSession {
     return outputs;
   }
   int Export(const std::string &fb_name, ModelType model_type, QuantizationType quant_type, FormatType) override;
+
+  std::vector<tensor::MSTensor *> GetFeatureMaps() const override;
+
+  int UpdateFeatureMaps(const std::vector<tensor::MSTensor *> &features_map) override;
 
  protected:
   int AllocWorkSpace();

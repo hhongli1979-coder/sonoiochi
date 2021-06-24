@@ -192,90 +192,6 @@ void GenOpOutputStubTensor(const KernelGraphPtr &single_op_graph, const CNodePtr
   }
 }
 
-bool IsBackward(const CNodePtr &cnode) {
-  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  return prim->HasAttr(BACKWARD);
-}
-
-// compare the value of send/recv sr_tag
-bool comp(const CNodePtr &node1, const CNodePtr &node2) {
-  auto prim1 = GetValueNode<PrimitivePtr>(node1->input(0));
-  MS_EXCEPTION_IF_NULL(prim1);
-  auto prim2 = GetValueNode<PrimitivePtr>(node1->input(0));
-  MS_EXCEPTION_IF_NULL(prim2);
-  auto sr_tag_value1 = prim1->GetAttr(SR_TAG);
-  MS_EXCEPTION_IF_NULL(sr_tag_value1);
-  auto sr_tag_value2 = prim2->GetAttr(SR_TAG);
-  MS_EXCEPTION_IF_NULL(sr_tag_value2);
-  auto sr_tag1 = GetValue<int64_t>(sr_tag_value1);
-  auto sr_tag2 = GetValue<int64_t>(sr_tag_value2);
-  return sr_tag1 < sr_tag2;
-}
-
-// Reorder the execution order of send
-void ReorderSend(std::vector<CNodePtr> *execution_order, std::vector<CNodePtr> op_v) {
-  auto last_node = op_v.back();
-  for (auto &node : op_v) {
-    if (node == last_node) {
-      continue;
-    }
-    auto iter = std::find(execution_order->begin(), execution_order->end(), node);
-    (void)execution_order->erase(iter);
-  }
-  std::sort(op_v.begin(), op_v.end(), comp);
-  auto last_node_iter = std::find(execution_order->begin(), execution_order->end(), last_node);
-  auto node_iter = execution_order->erase(last_node_iter);
-  // all send will insert the end of the last node
-  execution_order->insert(node_iter, op_v.begin(), op_v.end());
-}
-
-// Reorder the execution order of receive
-void ReorderRecv(std::vector<CNodePtr> *execution_order, std::vector<CNodePtr> op_v) {
-  auto begin_node = op_v.front();
-  for (auto &node : op_v) {
-    if (node == begin_node) {
-      continue;
-    }
-    auto iter = std::find(execution_order->begin(), execution_order->end(), node);
-    (void)execution_order->erase(iter);
-  }
-  std::sort(op_v.begin(), op_v.end(), comp);
-  auto begin_node_iter = std::find(execution_order->begin(), execution_order->end(), begin_node);
-  auto node_iter = execution_order->erase(begin_node_iter);
-  // all receive will insert before the begin node
-  execution_order->insert(node_iter, op_v.begin(), op_v.end());
-}
-
-void ReorderSendRecv(std::vector<CNodePtr> *execution_order) {
-  std::vector<CNodePtr> forward_send, forward_recv, backward_send, backward_recv;
-  for (auto &cnode : *execution_order) {
-    if (IsPrimitiveCNode(cnode, prim::kPrimSend) && IsBackward(cnode)) {
-      backward_send.push_back(cnode);
-      continue;
-    } else if (IsPrimitiveCNode(cnode, prim::kPrimSend)) {
-      forward_send.push_back(cnode);
-      continue;
-    }
-    if (IsPrimitiveCNode(cnode, prim::kPrimReceive) && IsBackward(cnode)) {
-      backward_recv.push_back(cnode);
-    } else if (IsPrimitiveCNode(cnode, prim::kPrimReceive)) {
-      forward_recv.push_back(cnode);
-    }
-  }
-  if (!forward_send.empty()) {
-    ReorderSend(execution_order, forward_send);
-  }
-  if (!backward_send.empty()) {
-    ReorderSend(execution_order, backward_send);
-  }
-  if (!forward_recv.empty()) {
-    ReorderRecv(execution_order, forward_recv);
-  }
-  if (!backward_recv.empty()) {
-    ReorderRecv(execution_order, backward_recv);
-  }
-}
-
 size_t LoadCtrlInputTensor(const std::shared_ptr<KernelGraph> &graph, std::vector<tensor::TensorPtr> *inputs) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Load kInputCtrlTensors";
@@ -461,6 +377,7 @@ GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
   std::vector<KernelGraphPtr> all_graphs;
   auto root_graph = ConstructKernelGraph(func_graph, &all_graphs);
   for (const auto &graph : all_graphs) {
+    graph->set_root_graph_id(root_graph->graph_id());
     UnifyMindIR(graph);
   }
   // Update Graph Dynamic Shape Attr
@@ -510,10 +427,6 @@ GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
 
   // adjust kernel
   AdjustKernel(root_graph);
-  // reorder send/recv
-  auto execution_order = root_graph->execution_order();
-  ReorderSendRecv(&execution_order);
-  root_graph->set_execution_order(execution_order);
 #if ENABLE_CPU && ENABLE_D
   InitPsWorker(root_graph);
 #endif
@@ -538,13 +451,13 @@ GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
   root_graph->SetOptimizerFlag();
   DumpAllGraphs(all_graphs);
   // Save memory profiling data to proto file
-  if (ProfilingManager::GetInstance().IsProfiling()) {
+  auto profiling_instance = MemoryProfiling::GetInstance();
+  if (profiling_instance.IsMemoryProfilingEnable()) {
     auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
     MS_EXCEPTION_IF_NULL(runtime_instance);
     uint64_t mem_size = runtime_instance->GetAvailableMemMaxSize();
-    auto instance = MemoryProfiling::GetInstance();
-    instance.SetDeviceMemSize(mem_size);
-    instance.SaveMemoryProfiling();
+    profiling_instance.SetDeviceMemSize(mem_size);
+    profiling_instance.SaveMemoryProfiling();
   }
   // return the root_graph id to backend
   auto graph_id = root_graph->graph_id();
@@ -922,7 +835,13 @@ void AscendSession::InitRuntimeResource() {
   if (!runtime_instance->Init()) {
     MS_LOG(EXCEPTION) << "Kernel runtime init error.";
   }
-  DumpInit(device_id_);
+  auto env_table_file = common::GetEnv("RANK_TABLE_FILE");
+  auto env_rank_id = common::GetEnv("RANK_ID");
+  if (!(env_table_file.empty() || env_rank_id.empty())) {
+    // get actual rank id if it's distribution training case.
+    rank_id_ = GetRankId();
+  }
+  DumpInit(rank_id_);
   MS_LOG(INFO) << "Finish!";
 }
 
@@ -1218,14 +1137,14 @@ void AscendSession::Execute(const std::shared_ptr<KernelGraph> &kernel_graph, bo
 void AscendSession::DumpSetup(const std::shared_ptr<KernelGraph> &kernel_graph) const {
   MS_LOG(INFO) << "Start!";
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  E2eDump::DumpSetup(kernel_graph.get(), device_id_);
+  E2eDump::DumpSetup(kernel_graph.get(), rank_id_);
   MS_LOG(INFO) << "Finish!";
 }
 
 void AscendSession::Dump(const std::shared_ptr<KernelGraph> &kernel_graph) const {
   MS_LOG(INFO) << "Start!";
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  E2eDump::DumpData(kernel_graph.get(), device_id_);
+  E2eDump::DumpData(kernel_graph.get(), rank_id_);
   MS_LOG(INFO) << "Finish!";
 }
 
@@ -1242,7 +1161,6 @@ void AscendSession::DumpAllGraphs(const std::vector<KernelGraphPtr> &all_graphs)
   }
   auto kernel_runtime = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
   MS_EXCEPTION_IF_NULL(kernel_runtime);
-  uint32_t device_id = kernel_runtime->device_id();
   for (auto &graph : all_graphs) {
     MS_EXCEPTION_IF_NULL(graph);
     std::string name = "graph_build." + std::to_string(graph->graph_id());
@@ -1256,7 +1174,7 @@ void AscendSession::DumpAllGraphs(const std::vector<KernelGraphPtr> &all_graphs)
     }
     std::string final_graph = "trace_code_graph_" + std::to_string(graph->graph_id());
     if (json_parser.e2e_dump_enabled() || json_parser.async_dump_enabled()) {
-      std::string root_dir = json_parser.path() + "/rank_" + std::to_string(device_id);
+      std::string root_dir = json_parser.path() + "/rank_" + std::to_string(rank_id_);
       std::string target_dir = root_dir + "/graphs";
       std::string ir_file_path = target_dir + "/" + "ms_output_" + final_graph + ".ir";
       DumpIRProtoWithSrcInfo(graph, final_graph, target_dir, kDebugWholeStack);

@@ -140,12 +140,11 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
   }
   inner_size_ = inner_size;
   outter_size_ = outter_size;
-  const std::vector<int> threads = {context_->thread_num_, context_->thread_num_, 1};
+  const std::vector<int> threads = {op_parameter_->thread_num_, op_parameter_->thread_num_, 1};
   for (int stage = 0; stage < static_cast<int>(threads.size()); stage++) {
     stage_ = stage;
     threads_ = threads.at(stage);
-    int error_code = static_cast<const lite::InnerContext *>(this->context_)
-                       ->thread_pool_->ParallelLaunch(SparseSoftmaxCrossEntropyWithLogitsRun, this, threads_);
+    int error_code = ParallelLaunch(this->context_, SparseSoftmaxCrossEntropyWithLogitsRun, this, threads_);
     if (error_code != RET_OK) {
       MS_LOG(ERROR) << "SparseSoftmaxCrossEntropyWithLogits function error error_code[" << error_code << "]";
       return RET_ERROR;

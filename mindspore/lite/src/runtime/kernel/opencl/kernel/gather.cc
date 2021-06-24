@@ -108,17 +108,20 @@ int GatherOpenCLKernel::Prepare() {
   if (in_tensors_.at(0)->shape().size() == 1 && axis_ == 0) {
     axis_ = 3;
   }
-#ifdef PROGRAM_WITH_IL
-  kernel_ = ocl_runtime_->GetKernelFromBinary(kernel_name);
-#else
   std::string program_name = "gather";
-  ocl_runtime_->LoadSource(program_name, gather_source);
+  if (!ocl_runtime_->LoadSource(program_name, gather_source)) {
+    MS_LOG(ERROR) << "Load source failed.";
+    return RET_ERROR;
+  }
   auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
-  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
-#endif
+  auto ret = ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Build kernel failed.";
+    return ret;
+  }
   if (in_tensors_.at(1)->IsConst()) {
     intensor1_is_tensor = false;
-    int ret = InitWeights();
+    ret = InitWeights();
     if (ret != RET_OK) {
       return ret;
     }
@@ -132,6 +135,7 @@ int GatherOpenCLKernel::Prepare() {
 int GatherOpenCLKernel::ConvertTensorToweight() {
   auto allocator = ocl_runtime_->GetAllocator();
   auto indices_tensor = in_tensors_.at(1);
+  allocator->MapBuffer(indices_tensor->data_c(), CL_MAP_WRITE, nullptr, true);
   auto indices_num = indices_tensor->ElementsNum();
   indices_data_ =
     reinterpret_cast<int32_t *>(allocator->Malloc(sizeof(int32_t) * indices_num, lite::opencl::MemType::BUF));
@@ -152,6 +156,7 @@ int GatherOpenCLKernel::ConvertTensorToweight() {
     return RET_ERROR;
   }
   allocator->UnmapBuffer(indices_data_);
+  allocator->UnmapBuffer(indices_tensor->data_c());
   return RET_OK;
 }
 
@@ -214,5 +219,4 @@ int GatherOpenCLKernel::Run() {
 REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Gather, OpenCLKernelCreator<GatherOpenCLKernel>);
 REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Gather, OpenCLKernelCreator<GatherOpenCLKernel>);
 REG_KERNEL(kGPU, kNumberTypeInt32, PrimitiveType_Gather, OpenCLKernelCreator<GatherOpenCLKernel>);
-
 }  // namespace mindspore::kernel

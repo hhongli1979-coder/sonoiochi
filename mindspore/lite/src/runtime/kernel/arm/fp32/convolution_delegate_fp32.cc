@@ -43,6 +43,7 @@ float *ConvolutionDelegateCPUKernel::CopyData(lite::Tensor *tensor) {
     MS_LOG(ERROR) << "Malloc data failed.";
     return nullptr;
   }
+  MS_ASSERT(tensor->data_c() != nullptr);
   memcpy(data, tensor->data_c(), tensor->Size());
   return data;
 }
@@ -64,6 +65,7 @@ int ConvolutionDelegateCPUKernel::GetWeightAndBias() {
 int ConvolutionDelegateCPUKernel::GetWeightData() {
   if (InferShapeDone()) {
     origin_weight_ = reinterpret_cast<float *>(in_tensors_.at(kWeightIndex)->data_c());
+    MS_ASSERT(origin_weight_ != nullptr);
     return RET_OK;
   }
   origin_weight_ = CopyData(in_tensors_.at(kWeightIndex));
@@ -79,6 +81,7 @@ int ConvolutionDelegateCPUKernel::GetBiasData() {
   if (in_tensors_.size() == 3) {
     if (InferShapeDone()) {
       origin_bias_ = reinterpret_cast<float *>(in_tensors_.at(kBiasIndex)->data_c());
+      MS_ASSERT(origin_bias_ != nullptr);
       return RET_OK;
     } else {
       origin_bias_ = CopyData(in_tensors_.at(kBiasIndex));
@@ -133,7 +136,7 @@ void ConvolutionDelegateCPUKernel::SetInputOutputShapeInfo() {
   conv_param->output_h_ = output->Height();
   conv_param->output_w_ = output->Width();
   conv_param->output_channel_ = output->Channel();
-  conv_param->op_parameter_.thread_num_ = context_->thread_num_;
+  conv_param->op_parameter_.thread_num_ = op_parameter_->thread_num_;
 }
 
 kernel::InnerKernel *ConvolutionDelegateCPUKernel::CpuConvFp32KernelSelect() {
@@ -142,8 +145,7 @@ kernel::InnerKernel *ConvolutionDelegateCPUKernel::CpuConvFp32KernelSelect() {
   if (conv_param->kernel_h_ == 1 && conv_param->kernel_w_ == 1) {
 #ifdef ENABLE_AVX
     if (conv_param->pad_d_ == 0 && conv_param->pad_l_ == 0 && conv_param->pad_r_ == 0 && conv_param->pad_u_ == 0 &&
-        conv_param->output_channel_ % 8 == 0 && conv_param->stride_h_ == 1 && conv_param->stride_w_ == 1 &&
-        conv_param->input_channel_ % 8 == 0) {
+        conv_param->stride_h_ == 1 && conv_param->stride_w_ == 1 && conv_param->input_channel_ % 8 == 0) {
       kernel = new (std::nothrow) kernel::ConvolutionSWCPUKernel(
         op_parameter_, in_tensors_, out_tensors_, static_cast<const lite::InnerContext *>(this->context_),
         origin_weight_, origin_bias_);
@@ -164,7 +166,7 @@ kernel::InnerKernel *ConvolutionDelegateCPUKernel::CpuConvFp32KernelSelect() {
         op_parameter_, in_tensors_, out_tensors_, static_cast<const lite::InnerContext *>(this->context_), out_unit,
         origin_weight_, origin_bias_);
     } else {
-      if (conv_param->input_channel_ / context_->thread_num_ > 64) {
+      if (conv_param->input_channel_ / op_parameter_->thread_num_ > 64) {
         kernel = new (std::nothrow) kernel::ConvolutionCPUKernel(
           op_parameter_, in_tensors_, out_tensors_, static_cast<const lite::InnerContext *>(this->context_),
           origin_weight_, origin_bias_);
@@ -190,6 +192,8 @@ kernel::InnerKernel *ConvolutionDelegateCPUKernel::CpuConvFp32KernelSelect() {
       return nullptr;
     }
   }
+
+  kernel->set_name("act_" + name_);
   return kernel;
 }
 
@@ -278,14 +282,6 @@ kernel::InnerKernel *CpuConvFp32KernelCreator(const std::vector<lite::Tensor *> 
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "kernel is nullptr.";
     free(op_parameter);
-    return nullptr;
-  }
-
-  auto ret = kernel->Init();
-  if (ret != RET_OK && ret != RET_INFER_INVALID) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << op_parameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(op_parameter->type_));
-    delete kernel;
     return nullptr;
   }
   return kernel;

@@ -15,17 +15,13 @@
  */
 
 #include "nnacl/fp16_grad/convolution_grad_filter.h"
+#include "nnacl/intrinsics/ms_simd_instructions_fp16.h"
+#include "nnacl/errorcode.h"
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
 #endif
 
 #ifdef ENABLE_NEON
-
-static float32x4_t vmlal_f16(float16x4_t x, float16x4_t dy, float32x4_t sum) {
-  float32x4_t x_fp32 = vcvt_f32_f16(x);
-  float32x4_t dy_fp32 = vcvt_f32_f16(dy);
-  return vmlaq_f32(sum, x_fp32, dy_fp32);
-}
 
 static int FilterGrad32Arm(const float16_t *x, const float16_t *dy, int i_c, int k_idx, float16_t *dw,
                            const ConvParameter *conv_param) {
@@ -70,23 +66,23 @@ static int FilterGrad32Arm(const float16_t *x, const float16_t *dy, int i_c, int
 
           float16x8_t x_0 = vld1q_f16(x_addr + offset_x);
           float16x8_t dy_0 = vld1q_f16(dy_addr + offset_dy);
-          sum_0 = vmlal_f16(vget_low_f16(x_0), vget_low_f16(dy_0), sum_0);
-          sum_1 = vmlal_f16(vget_high_f16(x_0), vget_high_f16(dy_0), sum_1);
+          sum_0 = MS_VMLAL_F16(vget_low_f16(x_0), vget_low_f16(dy_0), sum_0);
+          sum_1 = MS_VMLAL_F16(vget_high_f16(x_0), vget_high_f16(dy_0), sum_1);
 
           float16x8_t x_1 = vld1q_f16(x_addr + offset_x + 8);
           float16x8_t dy_1 = vld1q_f16(dy_addr + offset_dy + 8);
-          sum_2 = vmlal_f16(vget_low_f16(x_1), vget_low_f16(dy_1), sum_2);
-          sum_3 = vmlal_f16(vget_high_f16(x_1), vget_high_f16(dy_1), sum_3);
+          sum_2 = MS_VMLAL_F16(vget_low_f16(x_1), vget_low_f16(dy_1), sum_2);
+          sum_3 = MS_VMLAL_F16(vget_high_f16(x_1), vget_high_f16(dy_1), sum_3);
 
           float16x8_t x_2 = vld1q_f16(x_addr + offset_x + 16);
           float16x8_t dy_2 = vld1q_f16(dy_addr + offset_dy + 16);
-          sum_4 = vmlal_f16(vget_low_f16(x_2), vget_low_f16(dy_2), sum_4);
-          sum_5 = vmlal_f16(vget_high_f16(x_2), vget_high_f16(dy_2), sum_5);
+          sum_4 = MS_VMLAL_F16(vget_low_f16(x_2), vget_low_f16(dy_2), sum_4);
+          sum_5 = MS_VMLAL_F16(vget_high_f16(x_2), vget_high_f16(dy_2), sum_5);
 
           float16x8_t x_3 = vld1q_f16(x_addr + offset_x + 24);
           float16x8_t dy_3 = vld1q_f16(dy_addr + offset_dy + 24);
-          sum_6 = vmlal_f16(vget_low_f16(x_3), vget_low_f16(dy_3), sum_6);
-          sum_7 = vmlal_f16(vget_high_f16(x_3), vget_high_f16(dy_3), sum_7);
+          sum_6 = MS_VMLAL_F16(vget_low_f16(x_3), vget_low_f16(dy_3), sum_6);
+          sum_7 = MS_VMLAL_F16(vget_high_f16(x_3), vget_high_f16(dy_3), sum_7);
         }
       }
     }
@@ -143,13 +139,13 @@ static int FilterGrad16Arm(const float16_t *x, const float16_t *dy, int i_c, int
 
           float16x8_t x_0 = vld1q_f16(x_addr + offset_x);
           float16x8_t dy_0 = vld1q_f16(dy_addr + offset_dy);
-          sum_0 = vmlal_f16(vget_low_f16(x_0), vget_low_f16(dy_0), sum_0);
-          sum_1 = vmlal_f16(vget_high_f16(x_0), vget_high_f16(dy_0), sum_1);
+          sum_0 = MS_VMLAL_F16(vget_low_f16(x_0), vget_low_f16(dy_0), sum_0);
+          sum_1 = MS_VMLAL_F16(vget_high_f16(x_0), vget_high_f16(dy_0), sum_1);
 
           float16x8_t x_1 = vld1q_f16(x_addr + offset_x + 8);
           float16x8_t dy_1 = vld1q_f16(dy_addr + offset_dy + 8);
-          sum_2 = vmlal_f16(vget_low_f16(x_1), vget_low_f16(dy_1), sum_2);
-          sum_3 = vmlal_f16(vget_high_f16(x_1), vget_high_f16(dy_1), sum_3);
+          sum_2 = MS_VMLAL_F16(vget_low_f16(x_1), vget_low_f16(dy_1), sum_2);
+          sum_3 = MS_VMLAL_F16(vget_high_f16(x_1), vget_high_f16(dy_1), sum_3);
         }
       }
     }
@@ -199,8 +195,8 @@ static int FilterGrad8Arm(const float16_t *x, const float16_t *dy, int i_c, int 
           int offset_dy = idx * out_ch + i_c;
           float16x8_t x_0 = vld1q_f16(x_addr + offset_x);
           float16x8_t dy_0 = vld1q_f16(dy_addr + offset_dy);
-          sum_0 = vmlal_f16(vget_low_f16(x_0), vget_low_f16(dy_0), sum_0);
-          sum_1 = vmlal_f16(vget_high_f16(x_0), vget_high_f16(dy_0), sum_1);
+          sum_0 = MS_VMLAL_F16(vget_low_f16(x_0), vget_low_f16(dy_0), sum_0);
+          sum_1 = MS_VMLAL_F16(vget_high_f16(x_0), vget_high_f16(dy_0), sum_1);
         }
       }
     }
@@ -248,7 +244,7 @@ static int FilterGrad4Arm(const float16_t *x, const float16_t *dy, int i_c, int 
           int offset_dy = idx * out_ch + i_c;
           float16x4_t x_0 = vld1_f16(x_addr + offset_x);
           float16x4_t dy_0 = vld1_f16(dy_addr + offset_dy);
-          sum_0 = vmlal_f16(x_0, dy_0, sum_0);
+          sum_0 = MS_VMLAL_F16(x_0, dy_0, sum_0);
         }
       }
     }
@@ -297,7 +293,7 @@ static int FilterGradLeftoverArm(const float16_t *x, const float16_t *dy, int i_
           int offset_dy = idx * out_ch + i_c;
           float16x4_t x_0 = vld1_f16(x_addr + offset_x);
           float16x4_t dy_0 = vld1_f16(dy_addr + offset_dy);
-          sum_0 = vmlal_f16(x_0, dy_0, sum_0);
+          sum_0 = MS_VMLAL_F16(x_0, dy_0, sum_0);
         }
       }
     }
@@ -361,5 +357,5 @@ int ConvDwFilterFp16Grad(const float16_t *x, const float16_t *dy, float16_t *dw,
       dw[i_c * k_spatial + k_idx] = sum;
     }
   }
-  return 0;
+  return NNACL_OK;
 }

@@ -34,7 +34,7 @@ int InstanceNormCPUKernel::Init() {
 }
 
 int InstanceNormCPUKernel::ReSize() {
-  param_->op_parameter_.thread_num_ = context_->thread_num_;
+  param_->op_parameter_.thread_num_ = op_parameter_->thread_num_;
   auto shape = in_tensors_.front()->shape();
   param_->batch_ = shape[0];
   param_->inner_size_ = shape[2] * shape[3];
@@ -66,8 +66,7 @@ int InstanceNormCPUKernel::Run() {
   gamma_data_ = reinterpret_cast<float *>(in_tensors_.at(1)->data_c());
   beta_data_ = reinterpret_cast<float *>(in_tensors_.at(2)->data_c());
   dst_data_ = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
-  auto ret = static_cast<const lite::InnerContext *>(this->context_)
-               ->thread_pool_->ParallelLaunch(InstanceNormRun, this, op_parameter_->thread_num_);
+  auto ret = ParallelLaunch(this->context_, InstanceNormRun, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "InstanceNormRun error error_code[" << ret << "]";
     return ret;

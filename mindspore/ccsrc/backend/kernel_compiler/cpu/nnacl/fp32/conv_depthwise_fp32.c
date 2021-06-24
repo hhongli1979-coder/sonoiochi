@@ -32,6 +32,9 @@ void ConvDwFp32Row(float *output_ptr, const float *input_ptr, const float *weigh
 
 void ConvDw(float *output_data, const float *input_data, const float *weight_data, const float *bias_data,
             const ConvParameter *conv_param, int task_id) {
+  if (conv_param->thread_num_ == 0 || conv_param->dilation_h_ == 0) {
+    return;
+  }
   int h_step = UP_DIV(conv_param->output_h_, conv_param->thread_num_);
   int h_start = h_step * task_id;
   int h_end = MSMIN(h_start + h_step, conv_param->output_h_);
@@ -85,6 +88,9 @@ void ConvDw(float *output_data, const float *input_data, const float *weight_dat
 }
 
 void InitSlidingParam(SlidingWindowParam *sliding, const ConvParameter *conv_param, int block) {
+  if (block == 0) {
+    return;
+  }
   int left = 0;
   int right = conv_param->output_w_;
   int top = 0;
@@ -183,6 +189,9 @@ void ConvDwBorderPixel(float *dst, const float *src, const float *weight, const 
 
 void ConvDwBorder(float *dst, const float *src, const float *weight, const float *bias, int top, int bottom, int left,
                   int right, const ConvParameter *conv_param, const SlidingWindowParam *sliding) {
+  if (conv_param->dilation_h_ == 0 || conv_param->dilation_w_ == 0) {
+    return;
+  }
   bool relu = conv_param->act_type_ == ActType_Relu;
   bool relu6 = conv_param->act_type_ == ActType_Relu6;
   float *dst_h = dst + top * sliding->out_h_step_;
@@ -203,6 +212,9 @@ void ConvDwBorder(float *dst, const float *src, const float *weight, const float
       const float *weight_kernel = weight + (start_kh * conv_param->kernel_w_ + start_kw) * C4NUM;
 #ifdef ENABLE_AVX
       ConvDwFp32BorderParam *param = (ConvDwFp32BorderParam *)malloc(sizeof(ConvDwFp32BorderParam));
+      if (param == NULL) {
+        return;
+      }
       param->dst = dst_kernel;
       param->src = src_kernel;
       param->weight = weight_kernel;
@@ -278,6 +290,9 @@ void ConvDwSWFp32(float *output_data, const float *input_data, const float *weig
                   const ConvParameter *conv_param, const SlidingWindowParam *sliding, int task_id) {
   bool relu = conv_param->act_type_ == ActType_Relu;
   bool relu6 = conv_param->act_type_ == ActType_Relu6;
+  if (conv_param->thread_num_ == 0) {
+    return;
+  }
   const float *src = input_data;
   float *dst = output_data;
   for (int b = 0; b < conv_param->output_batch_; b++) {
@@ -818,6 +833,9 @@ void ConvDwFp32IndirectRow(float *output, float **input, const float *weights, c
 
 void ConvDwIndirection(float *output_data, float **indirect_buffer, const float *weight_data, const float *bias_data,
                        float *zero_ptr, const ConvParameter *conv_param, int task_id) {
+  if (conv_param->thread_num_ == 0) {
+    return;
+  }
   int step_w = conv_param->dilation_w_ == 1 ? conv_param->stride_w_ : conv_param->kernel_w_;
   int step_h =
     (conv_param->kernel_h_ * conv_param->kernel_w_) + (conv_param->output_w_ - 1) * step_w * conv_param->kernel_h_;
@@ -878,6 +896,9 @@ void DeconvDwBorderPixel(float *dst, const float *src, const float *weight, int 
 
 void DeconvDwBorder(float *dst, const float *src, const float *weight, int top, int bottom, int left, int right,
                     const ConvParameter *conv_param, const SlidingWindowParam *sliding) {
+  if (conv_param->dilation_h_ == 0 || conv_param->dilation_w_ == 0) {
+    return;
+  }
   const float *src_h = src + top * sliding->out_h_step_;
   for (int ih = top; ih < bottom; ih++) {
     int oh = ih * conv_param->stride_h_ - conv_param->pad_u_;
@@ -961,6 +982,9 @@ void DeconvDwSWFp32(float *output_data, const float *input_data, const float *we
                     const ConvParameter *conv_param, const SlidingWindowParam *sliding, int task_id) {
   const float *src = input_data;
   float *dst = output_data;
+  if (conv_param->thread_num_ == 0) {
+    return;
+  }
   for (int b = 0; b < conv_param->output_batch_; b++) {
     for (int oc = task_id; oc < sliding->c_block_; oc += conv_param->thread_num_) {
       const float *src_data = src + oc * C4NUM;
@@ -1181,18 +1205,18 @@ void DepthwiseSW3x32Kernel(float *dst, const float *src, const float *weight, co
   asm volatile(
     "cmpq $0, %2\n"
     "je 0f\n"
-    "vmovups (%2), %%ymm0\n"
-    "vmovups 0x20(%2), %%ymm1\n"
-    "vmovups 0x40(%2), %%ymm2\n"
-    "vmovups 0x60(%2), %%ymm3\n"
-    "vmovups (%2), %%ymm4\n"
-    "vmovups 0x20(%2), %%ymm5\n"
-    "vmovups 0x40(%2), %%ymm6\n"
-    "vmovups 0x60(%2), %%ymm7\n"
-    "vmovups (%2), %%ymm8\n"
-    "vmovups 0x20(%2), %%ymm9\n"
-    "vmovups 0x40(%2), %%ymm10\n"
-    "vmovups 0x60(%2), %%ymm11\n"
+    "vmovaps (%2), %%ymm0\n"
+    "vmovaps 0x20(%2), %%ymm1\n"
+    "vmovaps 0x40(%2), %%ymm2\n"
+    "vmovaps 0x60(%2), %%ymm3\n"
+    "vmovaps (%2), %%ymm4\n"
+    "vmovaps 0x20(%2), %%ymm5\n"
+    "vmovaps 0x40(%2), %%ymm6\n"
+    "vmovaps 0x60(%2), %%ymm7\n"
+    "vmovaps (%2), %%ymm8\n"
+    "vmovaps 0x20(%2), %%ymm9\n"
+    "vmovaps 0x40(%2), %%ymm10\n"
+    "vmovaps 0x60(%2), %%ymm11\n"
     "jmp 1f\n"
     "0:\n"
     "vxorps %%ymm0, %%ymm0, %%ymm0\n"
@@ -1212,34 +1236,34 @@ void DepthwiseSW3x32Kernel(float *dst, const float *src, const float *weight, co
     "movq %0, %%rcx\n"  // src_h
     "2:\n"              // LoopW
 
-    "vmovups (%1), %%ymm12\n"
-    "vmovups (%%rcx), %%ymm13\n"
-    "vmovups (%%rcx, %7), %%ymm14\n"
-    "vmovups (%%rcx, %7, 2), %%ymm15\n"
+    "vmovaps (%1), %%ymm12\n"
+    "vmovaps (%%rcx), %%ymm13\n"
+    "vmovaps (%%rcx, %7), %%ymm14\n"
+    "vmovaps (%%rcx, %7, 2), %%ymm15\n"
     "vfmadd231ps %%ymm12, %%ymm13, %%ymm0\n"
     "vfmadd231ps %%ymm12, %%ymm14, %%ymm4\n"
     "vfmadd231ps %%ymm12, %%ymm15, %%ymm8\n"
 
-    "vmovups 0x20(%1), %%ymm12\n"
-    "vmovups 0x20(%%rcx), %%ymm13\n"
-    "vmovups 0x20(%%rcx, %7), %%ymm14\n"
-    "vmovups 0x20(%%rcx, %7, 2), %%ymm15\n"
+    "vmovaps 0x20(%1), %%ymm12\n"
+    "vmovaps 0x20(%%rcx), %%ymm13\n"
+    "vmovaps 0x20(%%rcx, %7), %%ymm14\n"
+    "vmovaps 0x20(%%rcx, %7, 2), %%ymm15\n"
     "vfmadd231ps %%ymm12, %%ymm13, %%ymm1\n"
     "vfmadd231ps %%ymm12, %%ymm14, %%ymm5\n"
     "vfmadd231ps %%ymm12, %%ymm15, %%ymm9\n"
 
-    "vmovups 0x40(%1), %%ymm12\n"
-    "vmovups 0x40(%%rcx), %%ymm13\n"
-    "vmovups 0x40(%%rcx, %7), %%ymm14\n"
-    "vmovups 0x40(%%rcx, %7, 2), %%ymm15\n"
+    "vmovaps 0x40(%1), %%ymm12\n"
+    "vmovaps 0x40(%%rcx), %%ymm13\n"
+    "vmovaps 0x40(%%rcx, %7), %%ymm14\n"
+    "vmovaps 0x40(%%rcx, %7, 2), %%ymm15\n"
     "vfmadd231ps %%ymm12, %%ymm13, %%ymm2\n"
     "vfmadd231ps %%ymm12, %%ymm14, %%ymm6\n"
     "vfmadd231ps %%ymm12, %%ymm15, %%ymm10\n"
 
-    "vmovups 0x60(%1), %%ymm12\n"
-    "vmovups 0x60(%%rcx), %%ymm13\n"
-    "vmovups 0x60(%%rcx, %7), %%ymm14\n"
-    "vmovups 0x60(%%rcx, %7, 2), %%ymm15\n"
+    "vmovaps 0x60(%1), %%ymm12\n"
+    "vmovaps 0x60(%%rcx), %%ymm13\n"
+    "vmovaps 0x60(%%rcx, %7), %%ymm14\n"
+    "vmovaps 0x60(%%rcx, %7, 2), %%ymm15\n"
     "vfmadd231ps %%ymm12, %%ymm13, %%ymm3\n"
     "vfmadd231ps %%ymm12, %%ymm14, %%ymm7\n"
     "vfmadd231ps %%ymm12, %%ymm15, %%ymm11\n"
@@ -1297,18 +1321,18 @@ void DepthwiseSW3x32Kernel(float *dst, const float *src, const float *weight, co
     "vminps %%ymm14, %%ymm11, %%ymm11\n"
 
     "0:\n"
-    "vmovups %%ymm0, (%2)\n"  // dst_0
-    "vmovups %%ymm1, 0x20(%2)\n"
-    "vmovups %%ymm2, 0x40(%2)\n"
-    "vmovups %%ymm3, 0x60(%2)\n"
-    "vmovups %%ymm4, (%2, %1, 1)\n"
-    "vmovups %%ymm5, 0x20(%2, %1, 1)\n"
-    "vmovups %%ymm6, 0x40(%2, %1, 1)\n"
-    "vmovups %%ymm7, 0x60(%2, %1, 1)\n"
-    "vmovups %%ymm8, (%2, %1, 2)\n"
-    "vmovups %%ymm9, 0x20(%2, %1, 2)\n"
-    "vmovups %%ymm10, 0x40(%2, %1, 2)\n"
-    "vmovups %%ymm11, 0x60(%2, %1, 2)\n"
+    "vmovaps %%ymm0, (%2)\n"  // dst_0
+    "vmovaps %%ymm1, 0x20(%2)\n"
+    "vmovaps %%ymm2, 0x40(%2)\n"
+    "vmovaps %%ymm3, 0x60(%2)\n"
+    "vmovaps %%ymm4, (%2, %1, 1)\n"
+    "vmovaps %%ymm5, 0x20(%2, %1, 1)\n"
+    "vmovaps %%ymm6, 0x40(%2, %1, 1)\n"
+    "vmovaps %%ymm7, 0x60(%2, %1, 1)\n"
+    "vmovaps %%ymm8, (%2, %1, 2)\n"
+    "vmovaps %%ymm9, 0x20(%2, %1, 2)\n"
+    "vmovaps %%ymm10, 0x40(%2, %1, 2)\n"
+    "vmovaps %%ymm11, 0x60(%2, %1, 2)\n"
     :
     : "a"(act_flag), "r"(oc_algin), "r"(dst)
     : "%ecx", "%ymm0", "%ymm1", "%ymm2", "%ymm3", "%ymm4", "%ymm5", "%ymm6", "%ymm7", "%ymm8", "%ymm9", "%ymm10",
@@ -1325,10 +1349,10 @@ void DepthwiseSW1x32Kernel(float *dst, const float *src, const float *weight, co
   asm volatile(
     "cmpq $0, %2\n"
     "je 0f\n"
-    "vmovups (%2), %%ymm0\n"
-    "vmovups 0x20(%2), %%ymm1\n"
-    "vmovups 0x40(%2), %%ymm2\n"
-    "vmovups 0x60(%2), %%ymm3\n"
+    "vmovaps (%2), %%ymm0\n"
+    "vmovaps 0x20(%2), %%ymm1\n"
+    "vmovaps 0x40(%2), %%ymm2\n"
+    "vmovaps 0x60(%2), %%ymm3\n"
     "jmp 1f\n"
     "0:\n"
     "vxorps %%ymm0, %%ymm0, %%ymm0\n"
@@ -1339,10 +1363,10 @@ void DepthwiseSW1x32Kernel(float *dst, const float *src, const float *weight, co
     "movq %4, %%rsi\n"  // width
     "movq %0, %%rcx\n"  // src_h
     "2:\n"              // Loopw
-    "vmovups (%%rcx), %%ymm4\n"
-    "vmovups 0x20(%%rcx), %%ymm5\n"
-    "vmovups 0x40(%%rcx), %%ymm6\n"
-    "vmovups 0x60(%%rcx), %%ymm7\n"
+    "vmovaps (%%rcx), %%ymm4\n"
+    "vmovaps 0x20(%%rcx), %%ymm5\n"
+    "vmovaps 0x40(%%rcx), %%ymm6\n"
+    "vmovaps 0x60(%%rcx), %%ymm7\n"
     // Weight data is loaded directly from memory instead of into registers for calculation.
     "vfmadd231ps (%1), %%ymm4, %%ymm0\n"
     "vfmadd231ps 0x20(%1), %%ymm5, %%ymm1\n"
@@ -1385,10 +1409,10 @@ void DepthwiseSW1x32Kernel(float *dst, const float *src, const float *weight, co
     "vminps %%ymm14, %%ymm3, %%ymm3\n"
 
     "0:\n"
-    "vmovups %%ymm0, (%2)\n"  // dst_0
-    "vmovups %%ymm1, 0x20(%2)\n"
-    "vmovups %%ymm2, 0x40(%2)\n"
-    "vmovups %%ymm3, 0x60(%2)\n"
+    "vmovaps %%ymm0, (%2)\n"  // dst_0
+    "vmovaps %%ymm1, 0x20(%2)\n"
+    "vmovaps %%ymm2, 0x40(%2)\n"
+    "vmovaps %%ymm3, 0x60(%2)\n"
     :
     : "a"(act_flag), "r"(oc_algin), "r"(dst)
     : "%ecx", "%ymm0", "%ymm1", "%ymm2", "%ymm3", "%ymm12", "%ymm14");
@@ -1407,19 +1431,19 @@ void DepthwiseSW4x24Kernel(float *dst, const float *src, const float *weight, co
   asm volatile(
     "cmpq $0, %2\n"
     "je 0f\n"
-    "vmovups (%2), %%ymm0\n"
-    "vmovups 0x20(%2), %%ymm1\n"
-    "vmovups 0x40(%2), %%ymm2\n"
+    "vmovaps (%2), %%ymm0\n"
+    "vmovaps 0x20(%2), %%ymm1\n"
+    "vmovaps 0x40(%2), %%ymm2\n"
     // We need to copy ymm0 to ymm3 to reduce IO time, but unfortunately I didn't find the corresponding instruction.
-    "vmovups (%2), %%ymm3\n"
-    "vmovups 0x20(%2), %%ymm4\n"
-    "vmovups 0x40(%2), %%ymm5\n"
-    "vmovups (%2), %%ymm6\n"
-    "vmovups 0x20(%2), %%ymm7\n"
-    "vmovups 0x40(%2), %%ymm8\n"
-    "vmovups (%2), %%ymm9\n"
-    "vmovups 0x20(%2), %%ymm10\n"
-    "vmovups 0x40(%2), %%ymm11\n"
+    "vmovaps (%2), %%ymm3\n"
+    "vmovaps 0x20(%2), %%ymm4\n"
+    "vmovaps 0x40(%2), %%ymm5\n"
+    "vmovaps (%2), %%ymm6\n"
+    "vmovaps 0x20(%2), %%ymm7\n"
+    "vmovaps 0x40(%2), %%ymm8\n"
+    "vmovaps (%2), %%ymm9\n"
+    "vmovaps 0x20(%2), %%ymm10\n"
+    "vmovaps 0x40(%2), %%ymm11\n"
     "jmp 1f\n"
     "0:\n"
     "vxorps %%ymm0, %%ymm0, %%ymm0\n"
@@ -1438,33 +1462,33 @@ void DepthwiseSW4x24Kernel(float *dst, const float *src, const float *weight, co
     "movq %4, %%rsi\n"  // width
     "movq %0, %%rcx\n"  // src_h
     "2:\n"              // LoopW
-    "vmovups (%1), %%ymm12\n"
-    "vmovups (%%rcx), %%ymm13\n"
-    "vmovups (%%rcx, %7, 1), %%ymm14\n"
+    "vmovaps (%1), %%ymm12\n"
+    "vmovaps (%%rcx), %%ymm13\n"
+    "vmovaps (%%rcx, %7, 1), %%ymm14\n"
     "vfmadd231ps %%ymm12, %%ymm13, %%ymm0\n"
     "vfmadd231ps %%ymm12, %%ymm14, %%ymm3\n"
-    "vmovups (%%rcx, %7, 2), %%ymm15\n"
-    "vmovups (%%rcx, %9), %%ymm13\n"
+    "vmovaps (%%rcx, %7, 2), %%ymm15\n"
+    "vmovaps (%%rcx, %9), %%ymm13\n"
     "vfmadd231ps %%ymm12, %%ymm15, %%ymm6\n"
     "vfmadd231ps %%ymm12, %%ymm13, %%ymm9\n"
 
-    "vmovups 0x20(%1), %%ymm12\n"
-    "vmovups 0x20(%%rcx), %%ymm13\n"
-    "vmovups 0x20(%%rcx, %7, 1), %%ymm14\n"
+    "vmovaps 0x20(%1), %%ymm12\n"
+    "vmovaps 0x20(%%rcx), %%ymm13\n"
+    "vmovaps 0x20(%%rcx, %7, 1), %%ymm14\n"
     "vfmadd231ps %%ymm12, %%ymm13, %%ymm1\n"
     "vfmadd231ps %%ymm12, %%ymm14, %%ymm4\n"
-    "vmovups 0x20(%%rcx, %7, 2), %%ymm15\n"
-    "vmovups 0x20(%%rcx, %9), %%ymm13\n"
+    "vmovaps 0x20(%%rcx, %7, 2), %%ymm15\n"
+    "vmovaps 0x20(%%rcx, %9), %%ymm13\n"
     "vfmadd231ps %%ymm12, %%ymm15, %%ymm7\n"
     "vfmadd231ps %%ymm12, %%ymm13, %%ymm10\n"
 
-    "vmovups 0x40(%1), %%ymm12\n"
-    "vmovups 0x40(%%rcx), %%ymm13\n"
-    "vmovups 0x40(%%rcx, %7, 1), %%ymm14\n"
+    "vmovaps 0x40(%1), %%ymm12\n"
+    "vmovaps 0x40(%%rcx), %%ymm13\n"
+    "vmovaps 0x40(%%rcx, %7, 1), %%ymm14\n"
     "vfmadd231ps %%ymm12, %%ymm13, %%ymm2\n"
     "vfmadd231ps %%ymm12, %%ymm14, %%ymm5\n"
-    "vmovups 0x40(%%rcx, %7, 2), %%ymm15\n"
-    "vmovups 0x40(%%rcx, %9), %%ymm13\n"
+    "vmovaps 0x40(%%rcx, %7, 2), %%ymm15\n"
+    "vmovaps 0x40(%%rcx, %9), %%ymm13\n"
     "vfmadd231ps %%ymm12, %%ymm15, %%ymm8\n"
     "vfmadd231ps %%ymm12, %%ymm13, %%ymm11\n"
 
@@ -1521,18 +1545,18 @@ void DepthwiseSW4x24Kernel(float *dst, const float *src, const float *weight, co
     "vminps %%ymm14, %%ymm11, %%ymm11\n"
 
     "0:\n"
-    "vmovups %%ymm0, (%2)\n"  // dst_0
-    "vmovups %%ymm1, 0x20(%2)\n"
-    "vmovups %%ymm2, 0x40(%2)\n"
-    "vmovups %%ymm3, (%2, %1, 1)\n"
-    "vmovups %%ymm4, 0x20(%2, %1, 1)\n"
-    "vmovups %%ymm5, 0x40(%2, %1, 1)\n"
-    "vmovups %%ymm6, (%2, %1, 2)\n"
-    "vmovups %%ymm7, 0x20(%2, %1, 2)\n"
-    "vmovups %%ymm8, 0x40(%2, %1, 2)\n"
-    "vmovups %%ymm9, (%3)\n"  // dst+3
-    "vmovups %%ymm10, 0x20(%3)\n"
-    "vmovups %%ymm11, 0x40(%3)\n"
+    "vmovaps %%ymm0, (%2)\n"  // dst_0
+    "vmovaps %%ymm1, 0x20(%2)\n"
+    "vmovaps %%ymm2, 0x40(%2)\n"
+    "vmovaps %%ymm3, (%2, %1, 1)\n"
+    "vmovaps %%ymm4, 0x20(%2, %1, 1)\n"
+    "vmovaps %%ymm5, 0x40(%2, %1, 1)\n"
+    "vmovaps %%ymm6, (%2, %1, 2)\n"
+    "vmovaps %%ymm7, 0x20(%2, %1, 2)\n"
+    "vmovaps %%ymm8, 0x40(%2, %1, 2)\n"
+    "vmovaps %%ymm9, (%3)\n"  // dst+3
+    "vmovaps %%ymm10, 0x20(%3)\n"
+    "vmovaps %%ymm11, 0x40(%3)\n"
     :
     : "a"(act_flag), "r"(oc_algin), "r"(dst), "r"(dst_3)
     : "%ecx", "%ymm0", "%ymm1", "%ymm2", "%ymm3", "%ymm4", "%ymm5", "%ymm6", "%ymm7", "%ymm8", "%ymm9", "%ymm10",
@@ -1549,9 +1573,9 @@ void DepthwiseSW1x24Kernel(float *dst, const float *src, const float *weight, co
   asm volatile(
     "cmpq $0, %2\n"
     "je 0f\n"
-    "vmovups (%2), %%ymm0\n"
-    "vmovups 0x20(%2), %%ymm1\n"
-    "vmovups 0x40(%2), %%ymm2\n"
+    "vmovaps (%2), %%ymm0\n"
+    "vmovaps 0x20(%2), %%ymm1\n"
+    "vmovaps 0x40(%2), %%ymm2\n"
     "jmp 1f\n"
     "0:\n"
     "vxorps %%ymm0, %%ymm0, %%ymm0\n"
@@ -1561,9 +1585,9 @@ void DepthwiseSW1x24Kernel(float *dst, const float *src, const float *weight, co
     "movq %4, %%rsi\n"  // width
     "movq %0, %%rcx\n"  // src_h
     "2:\n"              // Loopw
-    "vmovups (%%rcx), %%ymm4\n"
-    "vmovups 0x20(%%rcx), %%ymm5\n"
-    "vmovups 0x40(%%rcx), %%ymm6\n"
+    "vmovaps (%%rcx), %%ymm4\n"
+    "vmovaps 0x20(%%rcx), %%ymm5\n"
+    "vmovaps 0x40(%%rcx), %%ymm6\n"
     // Weight data is loaded directly from memory instead of into registers for calculation.
     "vfmadd231ps (%1), %%ymm4, %%ymm0\n"
     "vfmadd231ps 0x20(%1), %%ymm5, %%ymm1\n"
@@ -1603,9 +1627,9 @@ void DepthwiseSW1x24Kernel(float *dst, const float *src, const float *weight, co
     "vminps %%ymm14, %%ymm2, %%ymm2\n"
 
     "0:\n"
-    "vmovups %%ymm0, (%2)\n"  // dst_0
-    "vmovups %%ymm1, 0x20(%2)\n"
-    "vmovups %%ymm2, 0x40(%2)\n"
+    "vmovaps %%ymm0, (%2)\n"  // dst_0
+    "vmovaps %%ymm1, 0x20(%2)\n"
+    "vmovaps %%ymm2, 0x40(%2)\n"
     :
     : "a"(act_flag), "r"(oc_algin), "r"(dst)
     : "%ecx", "%ymm0", "%ymm1", "%ymm2", "%ymm12", "%ymm14");
@@ -1624,15 +1648,15 @@ void DepthwiseSW4x16Kernel(float *dst, const float *src, const float *weight, co
   asm volatile(
     "cmpq $0, %2\n"
     "je 0f\n"
-    "vmovups (%2), %%ymm0\n"
-    "vmovups 0x20(%2), %%ymm1\n"
+    "vmovaps (%2), %%ymm0\n"
+    "vmovaps 0x20(%2), %%ymm1\n"
     // We need to copy ymm0 to ymm3 to reduce IO time, but unfortunately I didn't find the corresponding instruction.
-    "vmovups (%2), %%ymm3\n"
-    "vmovups 0x20(%2), %%ymm4\n"
-    "vmovups (%2), %%ymm6\n"
-    "vmovups 0x20(%2), %%ymm7\n"
-    "vmovups (%2), %%ymm9\n"
-    "vmovups 0x20(%2), %%ymm10\n"
+    "vmovaps (%2), %%ymm3\n"
+    "vmovaps 0x20(%2), %%ymm4\n"
+    "vmovaps (%2), %%ymm6\n"
+    "vmovaps 0x20(%2), %%ymm7\n"
+    "vmovaps (%2), %%ymm9\n"
+    "vmovaps 0x20(%2), %%ymm10\n"
     "jmp 1f\n"
     "0:\n"
     "vxorps %%ymm0, %%ymm0, %%ymm0\n"
@@ -1647,21 +1671,21 @@ void DepthwiseSW4x16Kernel(float *dst, const float *src, const float *weight, co
     "movq %4, %%rsi\n"  // width
     "movq %0, %%rcx\n"  // src_h
     "2:\n"              // LoopW
-    "vmovups (%1), %%ymm12\n"
-    "vmovups (%%rcx), %%ymm13\n"
-    "vmovups (%%rcx, %7, 1), %%ymm14\n"
-    "vmovups (%%rcx, %7, 2), %%ymm15\n"
-    "vmovups (%%rcx, %9), %%ymm2\n"
+    "vmovaps (%1), %%ymm12\n"
+    "vmovaps (%%rcx), %%ymm13\n"
+    "vmovaps (%%rcx, %7, 1), %%ymm14\n"
+    "vmovaps (%%rcx, %7, 2), %%ymm15\n"
+    "vmovaps (%%rcx, %9), %%ymm2\n"
     "vfmadd231ps %%ymm12, %%ymm13, %%ymm0\n"
     "vfmadd231ps %%ymm12, %%ymm14, %%ymm3\n"
     "vfmadd231ps %%ymm12, %%ymm15, %%ymm6\n"
     "vfmadd231ps %%ymm12, %%ymm2, %%ymm9\n"
 
-    "vmovups 0x20(%1), %%ymm12\n"
-    "vmovups 0x20(%%rcx), %%ymm13\n"
-    "vmovups 0x20(%%rcx, %7, 1), %%ymm14\n"
-    "vmovups 0x20(%%rcx, %7, 2), %%ymm15\n"
-    "vmovups 0x20(%%rcx, %9), %%ymm2\n"
+    "vmovaps 0x20(%1), %%ymm12\n"
+    "vmovaps 0x20(%%rcx), %%ymm13\n"
+    "vmovaps 0x20(%%rcx, %7, 1), %%ymm14\n"
+    "vmovaps 0x20(%%rcx, %7, 2), %%ymm15\n"
+    "vmovaps 0x20(%%rcx, %9), %%ymm2\n"
     "vfmadd231ps %%ymm12, %%ymm13, %%ymm1\n"
     "vfmadd231ps %%ymm12, %%ymm14, %%ymm4\n"
     "vfmadd231ps %%ymm12, %%ymm15, %%ymm7\n"
@@ -1712,14 +1736,14 @@ void DepthwiseSW4x16Kernel(float *dst, const float *src, const float *weight, co
     "vminps %%ymm14, %%ymm10, %%ymm10\n"
 
     "0:\n"
-    "vmovups %%ymm0, (%2)\n"  // dst_0
-    "vmovups %%ymm1, 0x20(%2)\n"
-    "vmovups %%ymm3, (%2, %1, 1)\n"
-    "vmovups %%ymm4, 0x20(%2, %1, 1)\n"
-    "vmovups %%ymm6, (%2, %1, 2)\n"
-    "vmovups %%ymm7, 0x20(%2, %1, 2)\n"
-    "vmovups %%ymm9, (%3)\n"  // dst+3
-    "vmovups %%ymm10, 0x20(%3)\n"
+    "vmovaps %%ymm0, (%2)\n"  // dst_0
+    "vmovaps %%ymm1, 0x20(%2)\n"
+    "vmovaps %%ymm3, (%2, %1, 1)\n"
+    "vmovaps %%ymm4, 0x20(%2, %1, 1)\n"
+    "vmovaps %%ymm6, (%2, %1, 2)\n"
+    "vmovaps %%ymm7, 0x20(%2, %1, 2)\n"
+    "vmovaps %%ymm9, (%3)\n"  // dst+3
+    "vmovaps %%ymm10, 0x20(%3)\n"
     :
     : "a"(act_flag), "r"(oc_algin), "r"(dst), "r"(dst_3)
     : "%ecx", "%ymm0", "%ymm1", "%ymm3", "%ymm4", "%ymm6", "%ymm7", "%ymm9", "%ymm10", "%ymm12", "%ymm14");
@@ -1735,8 +1759,8 @@ void DepthwiseSW1x16Kernel(float *dst, const float *src, const float *weight, co
   asm volatile(
     "cmpq $0, %2\n"
     "je 0f\n"
-    "vmovups (%2), %%ymm0\n"
-    "vmovups 0x20(%2), %%ymm1\n"
+    "vmovaps (%2), %%ymm0\n"
+    "vmovaps 0x20(%2), %%ymm1\n"
     "jmp 1f\n"
     "0:\n"
     "vxorps %%ymm0, %%ymm0, %%ymm0\n"
@@ -1745,8 +1769,8 @@ void DepthwiseSW1x16Kernel(float *dst, const float *src, const float *weight, co
     "movq %4, %%rsi\n"  // width
     "movq %0, %%rcx\n"  // src_h
     "2:\n"              // Loopw
-    "vmovups (%%rcx), %%ymm4\n"
-    "vmovups 0x20(%%rcx), %%ymm5\n"
+    "vmovaps (%%rcx), %%ymm4\n"
+    "vmovaps 0x20(%%rcx), %%ymm5\n"
     // Weight data is loaded directly from memory instead of into registers for calculation.
     "vfmadd231ps (%1), %%ymm4, %%ymm0\n"
     "vfmadd231ps 0x20(%1), %%ymm5, %%ymm1\n"
@@ -1783,8 +1807,8 @@ void DepthwiseSW1x16Kernel(float *dst, const float *src, const float *weight, co
     "vminps %%ymm14, %%ymm1, %%ymm1\n"
 
     "0:\n"
-    "vmovups %%ymm0, (%2)\n"  // dst_0
-    "vmovups %%ymm1, 0x20(%2)\n"
+    "vmovaps %%ymm0, (%2)\n"  // dst_0
+    "vmovaps %%ymm1, 0x20(%2)\n"
     :
     : "a"(act_flag), "r"(oc_algin), "r"(dst)
     : "%ecx", "%ymm0", "%ymm1", "%ymm12", "%ymm14");
@@ -1804,14 +1828,14 @@ void DepthwiseSW8x8Kernel(float *dst, const float *src, const float *weight, con
   asm volatile(
     "cmpq $0, %0\n"
     "je 0f\n"
-    "vmovups (%0), %%ymm0\n"
-    "vmovups (%0), %%ymm1\n"
-    "vmovups (%0), %%ymm2\n"
-    "vmovups (%0), %%ymm3\n"
-    "vmovups (%0), %%ymm4\n"
-    "vmovups (%0), %%ymm5\n"
-    "vmovups (%0), %%ymm6\n"
-    "vmovups (%0), %%ymm7\n"
+    "vmovaps (%0), %%ymm0\n"
+    "vmovaps (%0), %%ymm1\n"
+    "vmovaps (%0), %%ymm2\n"
+    "vmovaps (%0), %%ymm3\n"
+    "vmovaps (%0), %%ymm4\n"
+    "vmovaps (%0), %%ymm5\n"
+    "vmovaps (%0), %%ymm6\n"
+    "vmovaps (%0), %%ymm7\n"
     "jmp 1f\n"
     "0:\n"
     "vxorps %%ymm0, %%ymm0, %%ymm0\n"
@@ -1833,23 +1857,23 @@ void DepthwiseSW8x8Kernel(float *dst, const float *src, const float *weight, con
     "movq %0, %%rcx\n"  // src_h
     "LoopW:\n"
     "movq %%rcx, %%rax\n"
-    "vmovups (%1), %%ymm12\n"
-    "vmovups (%%rax), %%ymm13\n"
-    "vmovups (%%rax, %6), %%ymm14\n"
-    "vmovups (%%rax, %6, 2), %%ymm15\n"
+    "vmovaps (%1), %%ymm12\n"
+    "vmovaps (%%rax), %%ymm13\n"
+    "vmovaps (%%rax, %6), %%ymm14\n"
+    "vmovaps (%%rax, %6, 2), %%ymm15\n"
     "vfmadd231ps %%ymm12, %%ymm13, %%ymm0\n"
     "vfmadd231ps %%ymm12, %%ymm14, %%ymm1\n"
     "vfmadd231ps %%ymm12, %%ymm15, %%ymm2\n"
     "addq %7, %%rax\n"
-    "vmovups (%%rax), %%ymm13\n"
-    "vmovups (%%rax, %6), %%ymm14\n"
-    "vmovups (%%rax, %6, 2), %%ymm15\n"
+    "vmovaps (%%rax), %%ymm13\n"
+    "vmovaps (%%rax, %6), %%ymm14\n"
+    "vmovaps (%%rax, %6, 2), %%ymm15\n"
     "vfmadd231ps %%ymm12, %%ymm13, %%ymm3\n"
     "vfmadd231ps %%ymm12, %%ymm14, %%ymm4\n"
     "vfmadd231ps %%ymm12, %%ymm15, %%ymm5\n"
     "addq %7, %%rax\n"
-    "vmovups (%%rax), %%ymm13\n"
-    "vmovups (%%rax, %6), %%ymm14\n"
+    "vmovaps (%%rax), %%ymm13\n"
+    "vmovaps (%%rax, %6), %%ymm14\n"
     "vfmadd231ps %%ymm12, %%ymm13, %%ymm6\n"
     "vfmadd231ps %%ymm12, %%ymm14, %%ymm7\n"
 
@@ -1898,14 +1922,14 @@ void DepthwiseSW8x8Kernel(float *dst, const float *src, const float *weight, con
     "vminps %%ymm14, %%ymm7, %%ymm7\n"
 
     "Write:\n"
-    "vmovups %%ymm0, (%2)\n"  // dst_0
-    "vmovups %%ymm1, (%2, %1)\n"
-    "vmovups %%ymm2, (%2, %1, 2)\n"
-    "vmovups %%ymm3, (%3)\n"  // dst_3
-    "vmovups %%ymm4, (%2, %1, 4)\n"
-    "vmovups %%ymm5, (%4)\n"  // dst_5
-    "vmovups %%ymm6, (%4, %1, 1)\n"
-    "vmovups %%ymm7, (%4, %1, 2)\n"
+    "vmovaps %%ymm0, (%2)\n"  // dst_0
+    "vmovaps %%ymm1, (%2, %1)\n"
+    "vmovaps %%ymm2, (%2, %1, 2)\n"
+    "vmovaps %%ymm3, (%3)\n"  // dst_3
+    "vmovaps %%ymm4, (%2, %1, 4)\n"
+    "vmovaps %%ymm5, (%4)\n"  // dst_5
+    "vmovaps %%ymm6, (%4, %1, 1)\n"
+    "vmovaps %%ymm7, (%4, %1, 2)\n"
     :
     : "a"(act_flag), "r"(oc_algin), "r"(dst), "r"(dst_3), "r"(dst_5)
     : "%ecx", "%ymm0", "%ymm1", "%ymm2", "%ymm3", "%ymm4", "%ymm5", "%ymm6", "%ymm7", "%ymm12", "%ymm14");
@@ -1921,7 +1945,7 @@ void DepthwiseSW1x8Kernel(float *dst, const float *src, const float *weight, con
   asm volatile(
     "cmpq $0, %2\n"
     "je 0f\n"
-    "vmovups (%2), %%ymm0\n"
+    "vmovaps (%2), %%ymm0\n"
     "jmp 1f\n"
     "0:\n"
     "vxorps %%ymm0, %%ymm0, %%ymm0\n"
@@ -1929,7 +1953,7 @@ void DepthwiseSW1x8Kernel(float *dst, const float *src, const float *weight, con
     "movq %4, %%rsi\n"  // width
     "movq %0, %%rcx\n"  // src_h
     "2:\n"              // Loopw
-    "vmovups (%%rcx), %%ymm4\n"
+    "vmovaps (%%rcx), %%ymm4\n"
     // Weight data is loaded directly from memory instead of into registers for calculation.
     "vfmadd231ps (%1), %%ymm4, %%ymm0\n"
     "addq $32, %1\n"
@@ -1963,7 +1987,7 @@ void DepthwiseSW1x8Kernel(float *dst, const float *src, const float *weight, con
     "vminps %%ymm14, %%ymm0, %%ymm0\n"
 
     "0:\n"
-    "vmovups %%ymm0, (%2)\n"  // dst_0
+    "vmovaps %%ymm0, (%2)\n"  // dst_0
     :
     : "a"(act_flag), "r"(oc_algin), "r"(dst)
     : "%ecx", "%ymm0", "%ymm12", "%ymm14");

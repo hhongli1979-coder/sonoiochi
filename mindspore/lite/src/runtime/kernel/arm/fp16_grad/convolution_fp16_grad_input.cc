@@ -19,6 +19,7 @@
 #include "nnacl/pack.h"
 #include "nnacl/fp16_grad/pack_fp16_ext.h"
 #include "nnacl/fp16_grad/gemm_fp16.h"
+#include "nnacl/fp16_grad/convolution_grad_input.h"
 #include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
@@ -64,6 +65,11 @@ int ConvolutionGradInputCPUKernelFp16::ReSize() {
                   ? false
                   : true;
 
+  do_dw_ = (conv_param->output_channel_ == conv_param->group_) &&
+               (conv_param->input_channel_ == conv_param->output_channel_) && (conv_param->dilation_h_ == 1) &&
+               (conv_param->dilation_w_ == 1)
+             ? true
+             : false;
   return RET_OK;
 }
 
@@ -102,6 +108,15 @@ int ConvolutionGradInputCPUKernelFp16::Execute(int task_id) {
   count = (count < 0) ? 0 : count;
   int start = stride * task_id;
   int end = start + count;
+
+  if (do_dw_) {
+    stride = UP_DIV(groups, thread_num);
+    count = MSMIN(stride, groups - stride * task_id);
+    count = (count < 0) ? 0 : count;
+    start = stride * task_id;
+    ConvDwInputGradFp16(dy_addr, w_addr, dx_addr, start, count, conv_param);
+    return RET_OK;
+  }
 
   for (i = start; i < end; ++i) {
     for (j = 0; j < groups; ++j) {
@@ -158,8 +173,7 @@ int ConvolutionGradInputCPUKernelFp16::Run() {
   auto *out_dx = out_tensors_.at(0);
   auto dx_addr = reinterpret_cast<float16_t *>(out_dx->data_c());
   memset(dx_addr, 0, sizeof(float16_t) * batch * in_ch * in_h * in_w);
-  int error_code = static_cast<const lite::InnerContext *>(this->context_)
-                     ->thread_pool_->ParallelLaunch(ConvolutionGradInputFp16Run, this, context_->thread_num_);
+  int error_code = ParallelLaunch(this->context_, ConvolutionGradInputFp16Run, this, context_->thread_num_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "bias function error error_code[" << error_code << "]";
     return RET_ERROR;

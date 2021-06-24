@@ -281,17 +281,8 @@ void GPUKernelRuntime::ClearGraphRuntimeResource(uint32_t graph_id, const std::v
                                                  const std::unordered_set<ValueNodePtr> &value_nodes,
                                                  const std::vector<CNodePtr> &execution_order) {
   MS_LOG(INFO) << "Clear graph:" << graph_id << " GPU runtime resource";
-  // Release the kernel resource.
-  for (const auto &kernel : execution_order) {
-    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-    if (kernel_mod == nullptr) {
-      continue;
-    }
-    kernel_mod->ReleaseResource();
-  }
   // Clear the output address of graph.
   ClearOutputAddress(inputs, value_nodes, execution_order);
-
   graph_output_map_.erase(graph_id);
 }
 
@@ -348,6 +339,68 @@ bool GPUKernelRuntime::IsDistributedTraining(const session::KernelGraph *graph) 
   const auto &kernels = graph->execution_order();
   return std::any_of(kernels.begin(), kernels.end(),
                      [](const AnfNodePtr &kernel) { return AnfAlgo::IsCommunicationOp(kernel); });
+}
+
+void GPUKernelRuntime::FetchMemUnitSize(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  mem_reuse_util_->ResetDynamicUsedRefCount();
+  size_t max_sum_size = 0;
+  size_t current_sum_size = 0;
+  auto &kernels = graph->execution_order();
+  for (const auto &cnode : kernels) {
+    auto kernel_mode = AnfAlgo::GetKernelMod(cnode);
+    MS_EXCEPTION_IF_NULL(kernel_mode);
+    auto kernel = cnode->cast<AnfNodePtr>();
+    MS_EXCEPTION_IF_NULL(kernel);
+    if (AnfAlgo::IsCommunicationOp(kernel)) {
+      continue;
+    }
+    const auto &input_size_list = kernel_mode->GetInputSizeList();
+    const auto &output_size_list = kernel_mode->GetOutputSizeList();
+    const auto &workspace_size_list = kernel_mode->GetWorkspaceSizeList();
+
+    size_t input_size = std::accumulate(input_size_list.begin(), input_size_list.end(), 0);
+    size_t output_size = std::accumulate(output_size_list.begin(), output_size_list.end(), 0);
+    size_t workspace_size = std::accumulate(workspace_size_list.begin(), workspace_size_list.end(), 0);
+    current_sum_size = current_sum_size + input_size + output_size + workspace_size;
+    if (current_sum_size > max_sum_size) {
+      max_sum_size = current_sum_size;
+    }
+
+    // Free the input of kernel by reference count.
+    size_t input_num = AnfAlgo::GetInputTensorNum(kernel);
+    if (input_num != input_size_list.size()) {
+      continue;
+    }
+    for (size_t i = 0; i < input_num; ++i) {
+      auto kernel_ref_count_ptr = mem_reuse_util_->GetKernelInputRef(cnode, i);
+      if (kernel_ref_count_ptr == nullptr) {
+        continue;
+      }
+      kernel_ref_count_ptr->ref_count_dynamic_use_--;
+      if (kernel_ref_count_ptr->ref_count_dynamic_use_ < 0) {
+        MS_LOG(EXCEPTION) << "Check dynamic reference count failed.";
+      }
+      if (kernel_ref_count_ptr->ref_count_dynamic_use_ == 0) {
+        auto remove_size = kernel_ref_count_ptr->ref_count_ * input_size_list.at(i);
+        if (remove_size <= current_sum_size) {
+          current_sum_size -= remove_size;
+        } else {
+          current_sum_size = 0;
+        }
+      }
+    }
+    auto output_workspace_size = output_size + workspace_size;
+    if (output_workspace_size <= current_sum_size) {
+      current_sum_size -= output_workspace_size;
+    } else {
+      current_sum_size = 0;
+    }
+  }
+  if (max_sum_size > GPUMemoryAllocator::GetInstance().mem_alloc_unit_size()) {
+    size_t unit_size = (max_sum_size / DYNAMIC_MEM_ALLOC_UNIT_SIZE + 1) * DYNAMIC_MEM_ALLOC_UNIT_SIZE;
+    GPUMemoryAllocator::GetInstance().set_mem_alloc_unit_size(unit_size);
+  }
 }
 
 void GPUKernelRuntime::AssignMemory(session::KernelGraph *graph) {
@@ -425,6 +478,7 @@ bool GPUKernelRuntime::RunOneStep(const session::KernelGraph *graph) {
     return LaunchKernelDynamic(graph);
   }
   // Mock run first step
+  FetchMemUnitSize(graph);
   bool ret = LaunchKernelDynamic(graph, true, false);
   is_first_step_map_[graph_id] = false;
   if (ret) {
@@ -654,14 +708,6 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
   mindspore::RDR::RecordGPUMemAddressInfo(SubModuleId::SM_KERNEL, name, kernels.size());
   size_t id = 0;
 #endif
-  auto profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
-  MS_EXCEPTION_IF_NULL(profiler_inst);
-
-  if (profiler_inst->GetEnableFlag() && profiler::gpu::ProfilingUtils::IsFirstStep(graph->graph_id())) {
-    profiler::gpu::ProfilingTraceInfo profiling_trace =
-      profiler::gpu::ProfilingUtils::GetProfilingTraceFromEnv(NOT_NULL(graph));
-    profiler_inst->SetStepTraceOpName(profiling_trace);
-  }
   CNodePtr last_kernel = GetLastKernel(graph);
   for (const auto &kernel : kernels) {
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
@@ -700,22 +746,7 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
     mindspore::RDR::UpdateGPUMemAddressInfo(SubModuleId::SM_KERNEL, name, op_name, mem_info, id++);
 #endif
     if (!mock) {
-      if (!profiling) {
-        if (profiler_inst->GetEnableFlag()) {
-          profiler_inst->OpDataProducerBegin(kernel->fullname_with_scope(), stream_);
-        }
-        if (!kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_)) {
-          MS_LOG(EXCEPTION) << "Launch kernel failed: " << kernel->fullname_with_scope();
-        }
-        if (profiler_inst->GetEnableFlag()) {
-          profiler_inst->OpDataProducerEnd();
-          if (profiler_inst->GetSyncEnableFlag()) {
-            CHECK_OP_RET_WITH_ERROR(SyncStream(), "Profiler SyncStream failed.");
-          }
-        }
-      } else {
-        LaunchKernelWithTimeProfiling(kernel, kernel_inputs, kernel_workspaces, kernel_outputs);
-      }
+      LaunchKernelWithoutMock(graph, kernel, kernel_inputs, kernel_workspaces, kernel_outputs, profiling);
 
       if (gpu_kernel && dynamic_kernel && dynamic_kernel->is_dynamic_shape()) {
         gpu_kernel->PostExecute();
@@ -746,6 +777,37 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
   }
   ClearSwapInfo(mock);
   return true;
+}
+
+void GPUKernelRuntime::LaunchKernelWithoutMock(const session::KernelGraph *graph, const AnfNodePtr &kernel,
+                                               const AddressPtrList &inputs, const AddressPtrList &workspaces,
+                                               const AddressPtrList &outputs, bool profiling) {
+  auto profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
+  MS_EXCEPTION_IF_NULL(profiler_inst);
+
+  if (profiler_inst->GetEnableFlag() && profiler::gpu::ProfilingUtils::IsFirstStep(graph->graph_id())) {
+    profiler::gpu::ProfilingTraceInfo profiling_trace =
+      profiler::gpu::ProfilingUtils::GetProfilingTraceFromEnv(NOT_NULL(graph));
+    profiler_inst->SetStepTraceOpName(profiling_trace);
+  }
+
+  if (!profiling) {
+    if (profiler_inst->GetEnableFlag()) {
+      profiler_inst->OpDataProducerBegin(kernel->fullname_with_scope(), stream_);
+    }
+    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+    if (!kernel_mod->Launch(inputs, workspaces, outputs, stream_)) {
+      MS_LOG(EXCEPTION) << "Launch kernel failed: " << kernel->fullname_with_scope();
+    }
+    if (profiler_inst->GetEnableFlag()) {
+      profiler_inst->OpDataProducerEnd();
+      if (profiler_inst->GetSyncEnableFlag()) {
+        CHECK_OP_RET_WITH_ERROR(SyncStream(), "Profiler SyncStream failed.");
+      }
+    }
+  } else {
+    LaunchKernelWithTimeProfiling(kernel, inputs, workspaces, outputs);
+  }
 }
 
 bool GPUKernelRuntime::RunOpLaunchKernelDynamic(const session::KernelGraph *graph) {
@@ -832,7 +894,11 @@ bool GPUKernelRuntime::AddMemorySwapTask(const AnfNodePtr &kernel, bool mock, bo
         device_address->set_status(DeviceAddressStatus::kInDevice);
       } else if (status == DeviceAddressStatus::kInHost) {
         if (!device_address->ptr_ && !AttemptMallocMem(device_address, device_address->size_, mock)) {
-          return false;
+          auto context_ptr = MsContext::GetInstance();
+          MS_EXCEPTION_IF_NULL(context_ptr);
+          auto device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+          MS_LOG(EXCEPTION) << "Device(id:" << device_id
+                            << ") memory isn't enough and alloc failed, alloc size:" << device_address->size_;
         }
         float cost_time = 0;
         mem_swap_manager_->AddMemSwapTask(SwapKind::kHostToDevice, device_address, host_address, mock, profiling,
@@ -1002,12 +1068,19 @@ bool GPUKernelRuntime::AllocKernelOutputDynamicRes(const mindspore::kernel::Kern
   MS_EXCEPTION_IF_NULL(kernel);
   MS_EXCEPTION_IF_NULL(kernel_outputs);
   UpdateHostSwapOutQueue(mock);
+  if (AnfAlgo::IsCommunicationOp(kernel)) {
+    AllocCommunicationOpOutputDynamicRes(kernel);
+  }
   auto output_sizes = kernel_mod.GetOutputSizeList();
   for (size_t i = 0; i < output_sizes.size(); ++i) {
     auto device_address = GetMutableOutputAddr(kernel, i, false);
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_address->ptr_ == nullptr && !AttemptMallocMem(device_address, output_sizes[i], mock)) {
-      return false;
+      auto context_ptr = MsContext::GetInstance();
+      MS_EXCEPTION_IF_NULL(context_ptr);
+      auto device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+      MS_LOG(EXCEPTION) << "Device(id:" << device_id
+                        << ") memory isn't enough and alloc failed, alloc size:" << output_sizes[i];
     }
     kernel::AddressPtr output = std::make_shared<kernel::Address>();
     MS_EXCEPTION_IF_NULL(output);
@@ -1031,7 +1104,11 @@ bool GPUKernelRuntime::AllocKernelWorkspaceDynamicRes(const mindspore::kernel::K
     }
     auto device_address = AnfAlgo::GetMutableWorkspaceAddr(kernel, i);
     if (device_address->ptr_ == nullptr && !AttemptMallocMem(device_address, workspace_sizes[i], mock)) {
-      return false;
+      auto context_ptr = MsContext::GetInstance();
+      MS_EXCEPTION_IF_NULL(context_ptr);
+      auto device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+      MS_LOG(EXCEPTION) << "Device(id:" << device_id
+                        << ") memory isn't enough and alloc failed, alloc size:" << workspace_sizes[i];
     }
     kernel::AddressPtr workspace = std::make_shared<kernel::Address>();
     MS_EXCEPTION_IF_NULL(workspace);
@@ -1055,7 +1132,6 @@ void GPUKernelRuntime::AllocCommunicationOpDynamicRes(const session::KernelGraph
     if (AnfAlgo::IsCommunicationOp(kernel) && AnfAlgo::GetCNodeName(kernel) != kHcomSendOpName &&
         AnfAlgo::GetCNodeName(kernel) != kReceiveOpName) {
       AllocCommunicationOpInputDynamicRes(kernel);
-      AllocCommunicationOpOutputDynamicRes(kernel);
     }
   }
 }
@@ -1146,13 +1222,6 @@ void GPUKernelRuntime::FreeKernelDynamicRes(const mindspore::AnfNodePtr &kernel)
       if (i == index) {
         continue;
       }
-    }
-
-    auto kernel_with_index = GetPrevNodeOutput(kernel, i);
-    // Maintain output addr of fused communication op to improve training performance
-    if (AnfAlgo::IsCommunicationOp(kernel_with_index.first) &&
-        AnfAlgo::GetInputTensorNum(kernel_with_index.first) > 1) {
-      continue;
     }
 
     auto kernel_ref_count_ptr = mem_reuse_util_->GetKernelInputRef(cnode, i);

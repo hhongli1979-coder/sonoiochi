@@ -168,7 +168,7 @@ constexpr char CLONED_INDEX[] = "cloned_index";
 constexpr char BE_CLONED_INDEX[] = "be_cloned_index";
 constexpr char GROUP_RANKS[] = "group_ranks";
 constexpr char IS_IN_FORWARD[] = "is_in_forward";
-constexpr char DTYPE[] = "DType";
+constexpr char DTYPE[] = "dtype";
 constexpr char DEV_NUM[] = "dev_num";
 constexpr char MEAN_FLAG[] = "mean_flag";
 constexpr char GRAD_ACCUMULATION_STEP[] = "grad_accumulation_step";
@@ -187,6 +187,20 @@ constexpr char OPTIMIZER_SUB_STRING[] = "optimizer";
 constexpr char DEVICE[] = "Device";
 constexpr char PARALLEL_OPTIMIZER_ALLGATHER[] = "parallel_optimizer_allgather";
 constexpr char CELLLIST_KEYWORD_PATTERN[] = "-CellList/(\\d+)-";
+
+constexpr char OUT_CHANNEL[] = "out_channel";
+constexpr char KERNEL_SIZE[] = "kernel_size";
+constexpr char MODE[] = "mode";
+constexpr char PAD_MODE[] = "pad_mode";
+constexpr char PAD_LIST[] = "pad_list";
+constexpr char STRIDE[] = "stride";
+constexpr char DILATION[] = "dilation";
+constexpr char FORMAT[] = "format";
+constexpr char NCHW[] = "NCHW";
+constexpr char IS_TRAINING[] = "is_training";
+constexpr char EPSILON[] = "epsilon";
+constexpr char MOMENTUM[] = "momentum";
+constexpr char DEVICE_NUM[] = "device_num";
 
 // Operator
 constexpr char VIRTUAL_DIV[] = "_VirtualDiv";
@@ -257,6 +271,7 @@ constexpr char CONV2D[] = "Conv2D";
 constexpr char FUSE_BATCH_NORM[] = "FusedBatchNorm";
 constexpr char FUSE_BATCH_NORM_EX[] = "FusedBatchNormEx";
 constexpr char BATCH_NORM[] = "BatchNorm";
+constexpr char SYNC_BATCH_NORM[] = "SyncBatchNorm";
 constexpr char LAYER_NORM[] = "LayerNorm";
 constexpr char POOLING[] = "Pooling";
 constexpr char CAST[] = "Cast";
@@ -347,6 +362,23 @@ constexpr char KStridedSlice[] = "StridedSlice";
 constexpr char UNIQUE[] = "Unique";
 constexpr char GATHERND[] = "GatherNd";
 constexpr char SCATTER_UPDATE[] = "ScatterUpdate";
+
+// pipeline
+constexpr char MICRO[] = "micro";
+constexpr char DEST_RANK[] = "dest_rank";
+constexpr char SRC_RANK[] = "src_rank";
+constexpr char PIPELINE_PARAM[] = "pipeline_param";
+constexpr char PIPELINE_END[] = "pipeline_end";
+constexpr char PIPELINE_BEGIN[] = "pipeline_begin";
+constexpr char MAIN_GRAPH[] = "main_graph";
+constexpr char SR_TAG[] = "sr_tag";
+constexpr char GROUP_BACK[] = "group_back";
+constexpr char MIRROR_MICRO_STEP_OPERATOR[] = "_MirrorMicroStepOperator";
+constexpr char PARAMETER_MICRO[] = "parameter_micro";
+constexpr char VIRTUAL_ASSIGN_ADD[] = "_VirtualAssignAdd";
+constexpr char VIRTUAL_ACCU_GRAD[] = "_VirtualAccuGrad";
+constexpr char ACCU_GRAD[] = "accu_grad";
+constexpr char PARAMETER_START[] = "parameter_start";
 
 // Parallel don't care
 constexpr char STRING_EQUAL[] = "string_equal";

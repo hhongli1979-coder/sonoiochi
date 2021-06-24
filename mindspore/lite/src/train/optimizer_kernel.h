@@ -23,6 +23,12 @@
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::lite::RET_OUT_OF_TENSOR_RANGE;
+
+static __attribute__((always_inline)) inline bool MS_ISNAN(float var) {
+  volatile float d = var;
+  return d != d;
+}
+
 namespace mindspore::kernel {
 
 class OptimizerKernel : public InnerKernel {
@@ -111,18 +117,25 @@ class OptimizerKernel : public InnerKernel {
       return ret;
     }
 
-    auto t = in_tensors_.at(grad_idx_);
-    auto gradient = reinterpret_cast<float *>(t->data_c());
-    int length = in_tensors_.at(grad_idx_)->ElementsNum();
-    auto is_scale = t->IsScale();
-    auto scale = t->get_scale();
-    if (is_scale) {
-      t->set_scale(1.0f / scale);
+    auto ctx = static_cast<const lite::InnerContext *>(this->context_);
+    if (ctx->IsCpuFloat16Enabled()) {
+      auto t = in_tensors_.at(grad_idx_);
+      auto gradient = reinterpret_cast<float *>(t->data_c());
+      int length = in_tensors_.at(grad_idx_)->ElementsNum();
+
       for (int i = 0; i < length; ++i) {
-        gradient[i] *= (1.0f / scale);
-        if (std::isnan(gradient[i]) || std::isinf(gradient[i])) {
+        if (MS_ISNAN(gradient[i]) || std::isinf(gradient[i])) {
           MS_LOG(INFO) << "optimizer grad is nan or inf";
           return RET_OUT_OF_TENSOR_RANGE;
+        }
+      }
+
+      auto is_scale = t->IsScale();
+      auto scale = t->get_scale();
+      if (is_scale) {
+        t->set_scale(1.0f / scale);
+        for (int i = 0; i < length; ++i) {
+          gradient[i] *= (1.0f / scale);
         }
       }
     }
@@ -136,7 +149,6 @@ class OptimizerKernel : public InnerKernel {
   int grad_idx_ = 0;
   float *grad_sum_ = nullptr;
   bool valid_grad_sum_ = false;
-  float scale_ = 1.0f;
 
  private:
   WeightUpdateMode weight_update_mod_ = WeightUpdateMode::NORMAL;

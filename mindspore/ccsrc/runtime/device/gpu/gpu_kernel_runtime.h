@@ -29,11 +29,13 @@
 #include "runtime/device/kernel_runtime.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "backend/optimizer/mem_reuse/mem_swap_manager.h"
+#include "backend/optimizer/mem_reuse/mem_reuse.h"
 
 namespace mindspore {
 namespace device {
 namespace gpu {
 using mindspore::device::memswap::MemSwapManagerPtr;
+using mindspore::memreuse::MemReuseUtilPtr;
 class GPUKernelRuntime : public KernelRuntime {
  public:
   GPUKernelRuntime() = default;
@@ -106,10 +108,15 @@ class GPUKernelRuntime : public KernelRuntime {
   void ClearSwapInfo(bool mock);
   void AllocInplaceNodeMemory(const session::KernelGraph *graph);
   bool IsDistributedTraining(const session::KernelGraph *graph);
+  void FetchMemUnitSize(const session::KernelGraph *graph);
 
   DeviceAddressPtr GetPrevNodeMutableOutputAddr(const AnfNodePtr &node, size_t i, bool visit_nop_node);
   DeviceAddressPtr GetMutableOutputAddr(const AnfNodePtr &node, size_t i, bool visit_nop_node);
   session::KernelWithIndex GetPrevNodeOutput(const AnfNodePtr &node, size_t i);
+
+  void LaunchKernelWithoutMock(const session::KernelGraph *graph, const AnfNodePtr &kernel,
+                               const AddressPtrList &inputs, const AddressPtrList &workspaces,
+                               const AddressPtrList &outputs, bool profiling);
 
   std::unordered_map<uint32_t, MemReuseUtilPtr> mem_reuse_util_map_;
   std::unordered_map<uint32_t, MemSwapManagerPtr> mem_swap_map_;

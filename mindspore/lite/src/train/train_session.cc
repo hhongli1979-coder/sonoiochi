@@ -61,6 +61,10 @@ TrainSession::TrainSession() {
 
 int TrainSession::Init(const Context *context, const TrainCfg *train_cfg) {
   if (train_cfg != nullptr) {
+    if (train_cfg->mix_precision_cfg_.loss_scale_ <= 0) {
+      MS_LOG(ERROR) << "illegal loss scale configuration";
+      return RET_NULL_PTR;
+    }
     cfg_ = *train_cfg;
   }
   return lite::LiteSession::Init(context);
@@ -115,26 +119,23 @@ void TrainSession::FreeWorkSpace() {
 
 int TrainSession::InitCallBack() {
   sched_mix_precision_callback_ = [&](const Model::Node *node) {
+    if (!context_->IsCpuFloat16Enabled()) {
+      return false;
+    }
     auto node_type = GetPrimitiveType(node->primitive_);
     if (node_type == schema::PrimitiveType_Cast) {
       return false;
     }
-    TensorPtrVector inputs;
     auto in_size = node->input_indices_.size();
-    inputs.reserve(in_size);
-    for (size_t k = 0; k < in_size; ++k) {
-      inputs.emplace_back(model_->all_tensors_.at(node->input_indices_[k]));
+    bool force_fp16 = false;
+    for (std::size_t k = 0; k < in_size; k++) {
+      schema::Tensor *tensor = model_->all_tensors_.at(node->input_indices_[k]);
+      if ((tensor->dataType() == kNumberTypeFloat16) && (tensor->nodeType() == NodeType_ValueNode)) {
+        force_fp16 = true;
+        break;
+      }
     }
-    bool force_fp16 = (inputs.size() > 0 && std::any_of(inputs.begin(), inputs.end(),
-                                                        [&](schema::Tensor *tensor) {
-                                                          return ((tensor->dataType() == kNumberTypeFloat16) &&
-                                                                  (tensor->nodeType() == NodeType_ValueNode));
-                                                        }))
-                        ? true
-                        : false;
-    inputs.clear();
-    auto node_name = node->name_;
-
+    const auto &node_name = node->name_;
     bool is_fp16 = true;
     if (!force_fp16) {
       // optimizer runs in fp32
@@ -142,7 +143,7 @@ int TrainSession::InitCallBack() {
         is_fp16 = false;
       }
       // loss function runs in fp32
-      if ((node_name.find(get_loss_name()) != std::string::npos) && (node_name.find(kGradName) == std::string::npos)) {
+      if ((node_name.find(get_loss_name()) != std::string::npos)) {
         is_fp16 = false;
       }
       // run bn according to user configuration
@@ -244,24 +245,21 @@ void TrainSession::FreeRestoreTensors() {
 bool TrainSession::IsLossTensor(Tensor *tensor) {
   MS_ASSERT(tensor != nullptr);
   auto t_n = tensor->tensor_name();
-  // return ((t_n.find(get_loss_name()) != std::string::npos) && !(t_n.find(kGradName) != std::string::npos));
   return (t_n.find(get_loss_name()) != std::string::npos);
 }
 
 bool TrainSession::AllInputsNeedScale(kernel::LiteKernel *kernel) {
   auto type = kernel->type();
-  auto is_scale = false;
-
-  for (auto &tensor : kernel->in_tensors()) {
-    is_scale |= tensor->IsScale();
-  }
-
+  bool is_scale = false;
   switch (type) {
     case schema::PrimitiveType_AbsGrad:
     case schema::PrimitiveType_AddFusion:
     case schema::PrimitiveType_SubFusion:
     case schema::PrimitiveType_AddN:
-      return (true && is_scale);
+      for (auto &tensor : kernel->in_tensors()) {
+        is_scale = is_scale || tensor->IsScale();
+      }
+      return (is_scale);
     default:
       return false;
   }
@@ -549,7 +547,7 @@ void TrainSession::CompileOptimizedKernels() {
     if (!IsOptimizer(kernel)) {
       for (auto it : kernel->in_tensors()) {
         if (std::find(out_tensor.begin(), out_tensor.end(), it) != out_tensor.end()) {
-          kernel->set_trainable(true);
+          kernel->SetTrainable(true);
           break;
         }
       }
@@ -611,7 +609,7 @@ int TrainSession::AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr,
       }
     }
 
-    if (IsBN(kernel) && kernel->is_trainable()) {
+    if (IsBN(kernel) && kernel->IsTrainable()) {
       auto batchnorm = static_cast<kernel::BatchnormCPUKernel *>(kernel->kernel());
       auto ret = RET_OK;
       if (mod == kernel::OptimizerKernel::WeightUpdateMode::VIRTUAL_BATCH) {
@@ -708,17 +706,45 @@ int TrainSession::Export(const std::string &file_name, ModelType model_type, Qua
   if (orig_train_state) Train();
   return status;
 }
+std::vector<tensor::MSTensor *> TrainSession::GetFeatureMaps() const {
+  std::vector<tensor::MSTensor *> features;
+  for (auto cur_tensor : this->tensors_) {
+    if (cur_tensor->IsConst() && cur_tensor->data_type() == kNumberTypeFloat32) {
+      features.push_back(cur_tensor);
+    }
+  }
+  return features;
+}
+
+int TrainSession::UpdateFeatureMaps(const std::vector<tensor::MSTensor *> &features_map) {
+  for (auto feature : features_map) {
+    bool find = false;
+    for (auto tensor : tensors_) {
+      if (!tensor->IsConst() || tensor->data_type() != kNumberTypeFloat32) {
+        continue;
+      }
+      if (feature->tensor_name() != tensor->tensor_name()) {
+        continue;
+      }
+      if (feature->Size() != tensor->Size()) {
+        MS_LOG(ERROR) << "feature name:" << feature->tensor_name() << ",len diff:"
+                      << "old is:" << tensor->Size() << "new is:" << feature->Size();
+        return RET_ERROR;
+      }
+      find = true;
+      memcpy(tensor->data(), feature->data(), tensor->Size());
+    }
+    if (!find) {
+      MS_LOG(ERROR) << "cannot find feature:" << feature->tensor_name() << ",update failed";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
 }  // namespace lite
 
 session::LiteSession *session::LiteSession::CreateTrainSession(const std::string &fn, const lite::Context *context,
                                                                bool train_mode, const lite::TrainCfg *cfg) {
-  if (cfg != nullptr) {
-    // test legal configuration
-    if (cfg->mix_precision_cfg_.loss_scale_ <= 0) {
-      MS_LOG(ERROR) << "illegal loss scale configuration";
-      return nullptr;
-    }
-  }
   auto session = std::make_unique<lite::TrainSession>();
   if (session == nullptr) {
     MS_LOG(ERROR) << "create session failed";
@@ -757,7 +783,6 @@ session::LiteSession *session::LiteSession::CreateTrainSession(const std::string
     MS_LOG(ERROR) << "Could not switch to Train Modei " << train_mode;
     return nullptr;
   }
-
   return session.release();
 }
 

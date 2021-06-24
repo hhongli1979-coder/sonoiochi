@@ -21,6 +21,7 @@
 #include "ir/dtype/type_id.h"
 
 namespace mindspore {
+enum Format : int64_t ;
 namespace tensor {
 /// \brief MSTensor defined tensor in MindSpore Lite.
 class MS_API MSTensor {
@@ -39,15 +40,10 @@ class MS_API MSTensor {
   static MSTensor *CreateTensor(const String &name, TypeId type, const Vector<int> &shape, const void *data,
                                 size_t data_len);
 
-  /// \brief Set memory allocator for current MSTensor.
-  ///
-  /// \param[in] allocator Define memory allocator, which is shown in allocator.h.
-  virtual void set_allocator(mindspore::Allocator *allocator) = 0;
-
   /// \brief Get memory allocator of current MSTensor.
   ///
   /// \return Pointer of memory allocator class.
-  virtual mindspore::Allocator *allocator() const = 0;
+  virtual AllocatorPtr allocator() const = 0;
 
   /// \brief Get data type of the MindSpore Lite MSTensor.
   ///
@@ -58,7 +54,19 @@ class MS_API MSTensor {
   virtual TypeId data_type() const = 0;
 
   /// \brief Set data type of current MSTensor.
+  ///
+  /// \param[in] data_type Define data type, which is shown in type_id.h.
   virtual void set_data_type(TypeId data_type) = 0;
+
+  /// \brief Set format of current MSTensor.
+  ///
+  /// \param[in] format Define format of data, which is shown in format.h
+  virtual void set_format(mindspore::Format format) = 0;
+
+  /// \brief Get format of current MSTensor.
+  ///
+  /// \return format, which is shown in format.h
+  virtual mindspore::Format format() const = 0;
 
   /// \brief Get shape of the MindSpore Lite MSTensor.
   ///

@@ -28,24 +28,18 @@ ConvolutionDepthwiseSWCPUKernelX86::~ConvolutionDepthwiseSWCPUKernelX86() {
     delete sliding_;
     sliding_ = nullptr;
   }
-  if (packed_weight_ != nullptr) {
-    free(packed_weight_);
-    packed_weight_ = nullptr;
-  }
-  if (packed_bias_ != nullptr) {
-    free(packed_bias_);
-    packed_bias_ = nullptr;
-  }
+  FreeAlignedData(reinterpret_cast<void **>(&packed_weight_));
+  FreeAlignedData(reinterpret_cast<void **>(&packed_bias_));
 }
 
 int ConvolutionDepthwiseSWCPUKernelX86::InitWeightBias() {
   // init weight: o, h, w, i; o == group, i == 1
   auto weight_tensor = in_tensors_.at(kWeightIndex);
-  origin_weight_ = reinterpret_cast<float *>(weight_tensor->MutableData());
+  origin_weight_ = reinterpret_cast<float *>(weight_tensor->data_c());
+  MS_ASSERT(origin_weight_ != nullptr);
   int oc_algin = UP_DIV(weight_tensor->Batch(), oc_tile_);
   int pack_weight_size = oc_algin * oc_tile_ * weight_tensor->Height() * weight_tensor->Width();
-
-  packed_weight_ = reinterpret_cast<float *>(malloc(pack_weight_size * sizeof(float)));
+  packed_weight_ = reinterpret_cast<float *>(MallocAlignedData(alignment, pack_weight_size * sizeof(float)));
   if (packed_weight_ == nullptr) {
     MS_LOG(ERROR) << "Malloc packed_weight_ is failed!";
     return RET_NULL_PTR;
@@ -55,8 +49,8 @@ int ConvolutionDepthwiseSWCPUKernelX86::InitWeightBias() {
   if (in_tensors_.size() == kInputSize2) {
     auto bias_size = oc_algin * oc_tile_;
     auto bias_tensor = in_tensors_.at(kBiasIndex);
-    auto ori_bias = reinterpret_cast<float *>(bias_tensor->MutableData());
-    packed_bias_ = reinterpret_cast<float *>(malloc(bias_size * sizeof(float)));
+    auto ori_bias = reinterpret_cast<float *>(bias_tensor->data_c());
+    packed_bias_ = reinterpret_cast<float *>(MallocAlignedData(alignment, bias_size * sizeof(float)));
     if (packed_bias_ == nullptr) {
       MS_LOG(ERROR) << "Malloc bias_data buffer failed.";
       return RET_NULL_PTR;
@@ -144,12 +138,13 @@ int ConvolutionDepthwiseSWCPUKernelX86::Run() {
     return RET_ERROR;
   }
 
-  if (IsTrain() && is_trainable()) {
+  if (IsTrain() && IsTrainable()) {
     PackWeight();
   }
 
   auto input_tensor = in_tensors_.at(kInputIndex);
-  auto input_ptr = reinterpret_cast<float *>(input_tensor->MutableData());
+  auto input_ptr = reinterpret_cast<float *>(input_tensor->data_c());
+  MS_ASSERT(input_ptr != nullptr);
 
   if (input_need_align_) {
     PackNHWCToNHWCXFp32(input_ptr, packed_input_, conv_param_->input_batch_,
@@ -159,14 +154,14 @@ int ConvolutionDepthwiseSWCPUKernelX86::Run() {
   }
 
   auto output_tensor = out_tensors_.at(kOutputIndex);
-  auto output_ptr = reinterpret_cast<float *>(output_tensor->MutableData());
+  auto output_ptr = reinterpret_cast<float *>(output_tensor->data_c());
+  MS_ASSERT(output_ptr != nullptr);
 
   if (!output_need_align_) {
     packed_output_ = output_ptr;
   }
 
-  ret = static_cast<const lite::InnerContext *>(this->context_)
-          ->thread_pool_->ParallelLaunch(ConvDwSWAvxRun, this, conv_param_->thread_num_);
+  ret = ParallelLaunch(this->context_, ConvDwSWAvxRun, this, conv_param_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvDwSWAvxRun error: error_code[" << ret << "]";
   }
@@ -198,8 +193,12 @@ void ConvolutionDepthwiseSWCPUKernelX86::PackWeight() {
 }
 
 int ConvolutionDepthwiseSWCPUKernelX86::Eval() {
-  InnerKernel::Eval();
-  if (is_trainable()) {
+  auto ret = InnerKernel::Eval();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "eval failed!";
+    return ret;
+  }
+  if (IsTrainable()) {
     PackWeight();
   }
   return RET_OK;

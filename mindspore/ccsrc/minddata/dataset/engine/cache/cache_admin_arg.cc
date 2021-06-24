@@ -36,14 +36,14 @@ namespace dataset {
 const char CacheAdminArgHandler::kServerBinary[] = "cache_server";
 
 CacheAdminArgHandler::CacheAdminArgHandler()
-    : port_(kCfgDefaultCachePort),
+    : command_id_(CommandId::kCmdUnknown),
       num_workers_(kDefaultNumWorkers),
       shm_mem_sz_(kDefaultSharedMemorySize),
       log_level_(kDefaultLogLevel),
       memory_cap_ratio_(kDefaultMemoryCapRatio),
       hostname_(kCfgDefaultCacheHost),
-      spill_dir_(""),
-      command_id_(CommandId::kCmdUnknown) {
+      port_(kCfgDefaultCachePort),
+      spill_dir_("") {
   std::string env_cache_host = common::GetEnv("MS_CACHE_HOST");
   std::string env_cache_port = common::GetEnv("MS_CACHE_PORT");
   if (!env_cache_host.empty()) {
@@ -99,7 +99,7 @@ CacheAdminArgHandler::CacheAdminArgHandler()
 
 CacheAdminArgHandler::~CacheAdminArgHandler() = default;
 
-Status CacheAdminArgHandler::AssignArg(std::string option, std::vector<uint32_t> *out_arg,
+Status CacheAdminArgHandler::AssignArg(const std::string &option, std::vector<uint32_t> *out_arg,
                                        std::stringstream *arg_stream, CommandId command_id) {
   // Detect if the user tried to provide this argument more than once
   ArgValue selected_arg = arg_map_[option];
@@ -144,7 +144,7 @@ Status CacheAdminArgHandler::AssignArg(std::string option, std::vector<uint32_t>
   return Status::OK();
 }
 
-Status CacheAdminArgHandler::AssignArg(std::string option, int32_t *out_arg, std::stringstream *arg_stream,
+Status CacheAdminArgHandler::AssignArg(const std::string &option, int32_t *out_arg, std::stringstream *arg_stream,
                                        CommandId command_id) {
   // Detect if the user tried to provide this argument more than once
   ArgValue selected_arg = arg_map_[option];
@@ -179,7 +179,7 @@ Status CacheAdminArgHandler::AssignArg(std::string option, int32_t *out_arg, std
 
   // Now, attempt to convert the value into it's numeric format for output
   try {
-    *out_arg = std::stoul(value_as_string);
+    *out_arg = static_cast<int32_t>(std::stoul(value_as_string));
   } catch (const std::exception &e) {
     std::string err_msg = "Invalid numeric value: " + value_as_string;
     return Status(StatusCode::kMDSyntaxError, err_msg);
@@ -188,7 +188,7 @@ Status CacheAdminArgHandler::AssignArg(std::string option, int32_t *out_arg, std
   return Status::OK();
 }
 
-Status CacheAdminArgHandler::AssignArg(std::string option, std::string *out_arg, std::stringstream *arg_stream,
+Status CacheAdminArgHandler::AssignArg(const std::string &option, std::string *out_arg, std::stringstream *arg_stream,
                                        CommandId command_id) {
   // Detect if the user tried to provide this argument more than once
   ArgValue selected_arg = arg_map_[option];
@@ -231,7 +231,7 @@ Status CacheAdminArgHandler::AssignArg(std::string option, std::string *out_arg,
   return Status::OK();
 }
 
-Status CacheAdminArgHandler::AssignArg(std::string option, float *out_arg, std::stringstream *arg_stream,
+Status CacheAdminArgHandler::AssignArg(const std::string &option, float *out_arg, std::stringstream *arg_stream,
                                        CommandId command_id) {
   // Detect if the user tried to provide this argument more than once
   ArgValue selected_arg = arg_map_[option];
@@ -395,11 +395,11 @@ Status CacheAdminArgHandler::RunCommand() {
       break;
     }
     case CommandId::kCmdStart: {
-      RETURN_IF_NOT_OK(StartServer(command_id_));
+      RETURN_IF_NOT_OK(StartServer());
       break;
     }
     case CommandId::kCmdStop: {
-      RETURN_IF_NOT_OK(StopServer(command_id_));
+      RETURN_IF_NOT_OK(StopServer());
       break;
     }
     case CommandId::kCmdGenerateSession: {
@@ -494,14 +494,15 @@ Status CacheAdminArgHandler::ShowServerInfo() {
   int value_w = 50;
   std::cout << "Cache Server Configuration: " << std::endl;
   std::cout << std::string(name_w + value_w, '-') << std::endl;
-  std::cout << std::setw(name_w) << "config name" << std::setw(value_w) << "value" << std::endl;
+  std::cout << std::left << std::setw(name_w) << "config name" << std::setw(value_w) << "value" << std::endl;
   std::cout << std::string(name_w + value_w, '-') << std::endl;
-  std::cout << std::setw(name_w) << "hostname" << std::setw(value_w) << hostname_ << std::endl;
-  std::cout << std::setw(name_w) << "port" << std::setw(value_w) << port_ << std::endl;
-  std::cout << std::setw(name_w) << "number of workers" << std::setw(value_w) << std::to_string(num_workers)
+  std::cout << std::left << std::setw(name_w) << "hostname" << std::setw(value_w) << hostname_ << std::endl;
+  std::cout << std::left << std::setw(name_w) << "port" << std::setw(value_w) << port_ << std::endl;
+  std::cout << std::left << std::setw(name_w) << "number of workers" << std::setw(value_w)
+            << std::to_string(num_workers) << std::endl;
+  std::cout << std::left << std::setw(name_w) << "log level" << std::setw(value_w) << std::to_string(log_level)
             << std::endl;
-  std::cout << std::setw(name_w) << "log level" << std::setw(value_w) << std::to_string(log_level) << std::endl;
-  std::cout << std::setw(name_w) << "spill dir" << std::setw(value_w) << spill_dir << std::endl;
+  std::cout << std::left << std::setw(name_w) << "spill dir" << std::setw(value_w) << spill_dir << std::endl;
   std::cout << std::string(name_w + value_w, '-') << std::endl;
 
   std::cout << "Active sessions: " << std::endl;
@@ -516,7 +517,7 @@ Status CacheAdminArgHandler::ShowServerInfo() {
   return Status::OK();
 }
 
-Status CacheAdminArgHandler::StopServer(CommandId command_id) {
+Status CacheAdminArgHandler::StopServer() {
   CacheClientGreeter comm(hostname_, port_, 1);
   RETURN_IF_NOT_OK(comm.ServiceStart());
   SharedMessage msg;
@@ -547,7 +548,7 @@ Status CacheAdminArgHandler::StopServer(CommandId command_id) {
   return Status::OK();
 }
 
-Status CacheAdminArgHandler::StartServer(CommandId command_id) {
+Status CacheAdminArgHandler::StartServer() {
   // There currently does not exist any "install path" or method to identify which path the installed binaries will
   // exist in. As a temporary approach, we will assume that the server binary shall exist in the same path as the
   // cache_admin binary (this process).
@@ -562,10 +563,10 @@ Status CacheAdminArgHandler::StartServer(CommandId command_id) {
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
   canonical_path.resize(strlen(canonical_path.data()));
-  int last_seperator = canonical_path.find_last_of('/');
-  CHECK_FAIL_RETURN_UNEXPECTED(last_seperator != std::string::npos, "No / found");
+  uint64_t last_separator = canonical_path.find_last_of('/');
+  CHECK_FAIL_RETURN_UNEXPECTED(last_separator != std::string::npos, "No / found");
   // truncate the binary name so we are left with the absolute path of cache_admin binary
-  canonical_path.resize(last_seperator + 1);
+  canonical_path.resize(last_separator + 1);
   std::string cache_server_binary = canonical_path + std::string(kServerBinary);
 
   // Create a pipe before we fork. If all goes well, the child will run as a daemon in the background
@@ -587,26 +588,31 @@ Status CacheAdminArgHandler::StartServer(CommandId command_id) {
     close(fd[1]);
     (void)dup2(fd[0], STDIN_FILENO);
     close(fd[0]);
-    int status;
-    if (waitpid(pid, &status, 0) == -1) {
-      RETURN_STATUS_UNEXPECTED("waitpid fails. errno = " + std::to_string(errno));
-    }
     std::string msg;
-    const int32_t buf_sz = 1024;
+    const uint32_t buf_sz = 1024;
     msg.resize(buf_sz);
     auto n = read(0, msg.data(), buf_sz);
+    // keep reading until we drain the pipe
+    while (n > 0) {
+      msg.resize(n);
+      // Not an error, some info message goes to stdout
+      std::cout << msg;
+      msg.resize(buf_sz);
+      n = read(0, msg.data(), buf_sz);
+    }
     if (n < 0) {
       std::string err_msg = "Failed to read from pipeline " + std::to_string(errno);
       RETURN_STATUS_UNEXPECTED(err_msg);
     }
-    msg.resize(n);
+
+    int status;
+    if (waitpid(pid, &status, 0) == -1) {
+      RETURN_STATUS_UNEXPECTED("waitpid fails. errno = " + std::to_string(errno));
+    }
     if (WIFEXITED(status)) {
       auto exit_status = WEXITSTATUS(status);
       if (exit_status) {
         return Status(StatusCode::kMDUnexpectedError, msg);
-      } else {
-        // Not an error, some info message goes to stdout
-        std::cout << msg << std::endl;
       }
     }
     return Status::OK();

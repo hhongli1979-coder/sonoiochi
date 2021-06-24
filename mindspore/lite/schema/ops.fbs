@@ -212,6 +212,12 @@ union PrimitiveType {
     CumSum,
     SplitWithOverlap,
     GenOP,
+    RaggedRange,
+    GLU,
+    TensorArray,
+    TensorArrayRead,
+    TensorArrayWrite,
+    Affine,
 }
 
 table Abs {
@@ -1124,7 +1130,7 @@ table SplitWithOverlap {
     extend_top: [long];
     extend_bottom: [long];
     split_dim: long;
-    stride: long;
+    split_stride: long;
     pad_top: long;
     trans_format: bool = false;
 }
@@ -1162,4 +1168,32 @@ table GenOP {
     reduce_mode: ReduceMode;
     reduce_to_end: bool;
     coeff: float;
+}
+
+table RaggedRange {
+}
+
+table GLU {
+    axis: long = -1;
+}
+
+table TensorArray {
+    dynamic_size: bool = false;
+    identical_element_shapes: bool = false;
+    element_shape: [int];
+    data_type: int;
+}
+
+table TensorArrayRead {
+}
+
+table TensorArrayWrite {
+}
+
+table Affine {
+    context: [long];
+    output_dim: long;
+    activation_type: ActivationType = 0;
+    transpose_a: bool = false;
+    transpose_b: bool = false;
 }

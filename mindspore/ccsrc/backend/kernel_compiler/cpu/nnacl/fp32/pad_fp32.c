@@ -19,6 +19,9 @@
 
 void Pad(const float *input_data, float *output_data, const int *input_shape, const int *output_shape,
          const int *paddings, int tid, int thread_num) {
+  if (thread_num == 0) {
+    return;
+  }
   int in[4], out[4];
   for (in[0] = 0; in[0] < input_shape[0]; in[0]++) {
     out[0] = in[0] + paddings[0];
@@ -38,7 +41,8 @@ int TransOut2InputDimIndex(int out_dim_index, int left_pad, int in_dim, int offs
   if (out_dim_index < left_pad) {
     // left pad
     const int index_sum = left_pad + offset - 1;
-    return MSMAX(index_sum - out_dim_index, offset);
+    int in_index = MSMAX(index_sum - out_dim_index, offset);
+    return MSMIN(in_index, in_dim - 1);
   }
   out_dim_index -= left_pad;
   if (out_dim_index < in_dim) {

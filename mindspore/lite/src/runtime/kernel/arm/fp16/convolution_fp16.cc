@@ -46,7 +46,7 @@ int ConvolutionFP16CPUKernel::InitWeightBias() {
     }
   }
   memset(packed_weight_, 0, pack_weight_size * sizeof(float16_t));
-  void *weight_origin_tmp = is_trainable() ? filter_tensor->data_c() : origin_weight_;
+  void *weight_origin_tmp = IsTrainable() ? filter_tensor->data_c() : origin_weight_;
   RowMajor2Col8MajorFp16(weight_origin_tmp, packed_weight_, out_channel, in_channel * kernel_plane, false);
 
   // init bias
@@ -60,7 +60,7 @@ int ConvolutionFP16CPUKernel::InitWeightBias() {
   memset(bias_data_, 0, oc8 * sizeof(float16_t));
   if (in_tensors_.size() == kInputSize2) {
     auto bias_tensor = in_tensors_.at(kBiasIndex);
-    void *bias_origin_tmp = is_trainable() ? bias_tensor->data_c() : origin_bias_;
+    void *bias_origin_tmp = IsTrainable() ? bias_tensor->data_c() : origin_bias_;
     memcpy(bias_data_, bias_origin_tmp, out_channel * sizeof(float16_t));
   }
   return RET_OK;
@@ -102,7 +102,7 @@ int ConvolutionFP16CPUKernel::Init() {
 void ConvolutionFP16CPUKernel::AdjustNumberOfThread() {
   auto out_tensor = out_tensors_.front();
   int out_plane = out_tensor->Height() * out_tensor->Width();
-  thread_count_ = MSMIN(ctx_->thread_num_, UP_DIV(out_plane, row_tile_));
+  thread_count_ = MSMIN(op_parameter_->thread_num_, UP_DIV(out_plane, row_tile_));
   conv_param_->thread_num_ = thread_count_;
 }
 
@@ -123,6 +123,8 @@ int ConvolutionFP16CPUKernel::ReSize() {
 int ConvolutionFP16CPUKernel::RunImpl(int task_id) {
   auto input_ptr = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data_c());
   auto output_ptr = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
+  MS_ASSERT(input_ptr != nullptr);
+  MS_ASSERT(output_ptr != nullptr);
   if (input_ptr == nullptr || output_ptr == nullptr) {
     MS_LOG(ERROR) << "Convolution Fp16 get null tensor data!";
     return RET_ERROR;
@@ -150,7 +152,7 @@ int ConvolutionFP16CPUKernel::Run() {
     return RET_ERROR;
   }
 
-  if (is_trainable() && (IsTrain() || is_repack())) {
+  if (IsTrainable() && (IsTrain() || IsRepack())) {
     ret = InitWeightBias();
     if (ret != 0) {
       MS_LOG(ERROR) << "Convolution 1x1 fp16 repack weight failure";
@@ -158,8 +160,7 @@ int ConvolutionFP16CPUKernel::Run() {
     }
     is_repack_ = false;
   }
-  ret = static_cast<const lite::InnerContext *>(this->context_)
-          ->thread_pool_->ParallelLaunch(ConvolutionFp16Impl, this, thread_count_);
+  ret = ParallelLaunch(this->context_, ConvolutionFp16Impl, this, thread_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "conv fp16 error ret[" << ret << "]";
   }
@@ -169,10 +170,9 @@ int ConvolutionFP16CPUKernel::Run() {
 }
 
 int ConvolutionFP16CPUKernel::Eval() {
-  InnerKernel::Eval();
-  if (is_trainable()) {
+  if (IsTrainable()) {
     is_repack_ = true;
   }
-  return RET_OK;
+  return InnerKernel::Eval();
 }
 }  // namespace mindspore::kernel

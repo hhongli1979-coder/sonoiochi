@@ -350,6 +350,14 @@ void DebuggerProtoExporter::ExportFuncGraph(const FuncGraphPtr &func_graph, debu
 
   MS_LOG(INFO) << "graph names: " << func_graph->ToString();
 
+  // cast FuncGraph to KernelGraph to access root_graph_id()
+  uint32_t root_graph_id = static_cast<session::KernelGraph *>(func_graph.get())->root_graph_id();
+
+  MS_LOG(INFO) << "root graph id: " << root_graph_id;
+
+  // set root graph id
+  graph_proto->set_root_name(std::to_string(root_graph_id));
+
   ExportParameters(func_graph, graph_proto);
 
   ExportCNodes(func_graph, graph_proto, &const_map, dump_location);
@@ -553,36 +561,17 @@ void DumpIRProtoWithSrcInfo(const FuncGraphPtr &func_graph, const std::string &s
     return;
   }
   std::string file_path = target_dir + "/" + "ms_output_" + suffix + ".pb";
-  bool status = Common::CreateNotExistDirs(target_dir);
-  if (!status) {
-    MS_LOG(ERROR) << "Failed at CreateNotExistDirs in dump_proto";
+  auto realpath = Common::GetRealPath(file_path);
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed, path=" << file_path;
     return;
   }
-  if (file_path.size() > PATH_MAX) {
-    MS_LOG(ERROR) << "File path " << file_path << " is too long.";
-    return;
-  }
-  char real_path[PATH_MAX] = {0};
-  char *real_path_ret = nullptr;
-#if defined(_WIN32) || defined(_WIN64)
-  real_path_ret = _fullpath(real_path, file_path.c_str(), PATH_MAX);
-#else
-  real_path_ret = realpath(file_path.c_str(), real_path);
-#endif
-  if (real_path_ret == nullptr) {
-    MS_LOG(DEBUG) << "dir " << file_path << " does not exit.";
-  } else {
-    std::string path_string = real_path;
-    if (chmod(common::SafeCStr(path_string), S_IRUSR | S_IWUSR) == -1) {
-      MS_LOG(ERROR) << "Modify file:" << real_path << " to rw fail.";
-      return;
-    }
-  }
+  ChangeFileMode(realpath.value(), S_IWUSR);
 
   // write to pb file
-  std::ofstream ofs(real_path);
+  std::ofstream ofs(realpath.value());
   if (!ofs.is_open()) {
-    MS_LOG(ERROR) << "Open file '" << real_path << "' failed!";
+    MS_LOG(ERROR) << "Open file '" << realpath.value() << "' failed!";
     return;
   }
   ofs << graph_proto;

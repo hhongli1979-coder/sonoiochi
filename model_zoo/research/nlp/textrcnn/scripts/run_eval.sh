@@ -13,6 +13,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+if [ $# != 2 ] && [ $# != 1 ]; then
+  echo "Usage: sh run_eval.sh [CKPT_PATH] [DEVICE_ID]"
+  exit 1
+fi
+
+if [ $# == 2 ]; then
+  export DEVICE_ID=$2
+else
+  export DEVICE_ID=0
+fi
+
 ulimit -u unlimited
 
 BASEPATH=$(cd "`dirname $0`" || exit; pwd)

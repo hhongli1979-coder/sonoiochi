@@ -72,6 +72,7 @@ class AnfRuntimeAlgorithm {
                                                      prim::kPrimMakeTuple});
   static std::vector<AnfNodePtr> GetAllOutput(const AnfNodePtr &node,
                                               const std::vector<PrimitivePtr> &return_types = {});
+  static std::vector<KernelWithIndex> GetAllOutputWithIndex(const AnfNodePtr &node);
   // get cnode primitive
   static AnfNodePtr GetCNodePrimitiveNode(const CNodePtr &node);
   static void SetNodeInput(const CNodePtr &node, const AnfNodePtr &input_node, size_t index);
@@ -297,6 +298,11 @@ class AnfRuntimeAlgorithm {
     return result;
   }
   static bool IsOneOfPrimitiveCNode(const AnfNodePtr &node, const PrimitiveSet &prim_set);
+
+  // Judge a control operator need be compiled into kernel graph rather than be cut into single op and
+  // executed in vm. For example, the operator "bprop_cut" will be compiled into kernel graph and be launch
+  // in backend in PyNative mode.
+  static bool IsControlOpExecInBackend(const AnfNodePtr &node);
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;

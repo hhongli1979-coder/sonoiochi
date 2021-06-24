@@ -40,7 +40,16 @@ enum FmkType {
   FmkType_ONNX_LOW_VERSION = 5
 };
 
+enum ParallelSplitType { SplitNo = 0, SplitByUserRatio = 1, SplitByUserAttr = 2 };
 constexpr auto kMaxSplitRatio = 10;
+constexpr auto kComputeRate = "computeRate";
+constexpr auto kSplitDevice0 = "device0";
+constexpr auto kSplitDevice1 = "device1";
+struct ParallelSplitConfig {
+  ParallelSplitType parallel_split_type_ = SplitNo;
+  std::vector<int64_t> parallel_compute_rates_;
+  std::vector<std::string> parallel_devices_;
+};
 
 class Flags : public virtual mindspore::lite::FlagParser {
  public:
@@ -72,6 +81,8 @@ class Flags : public virtual mindspore::lite::FlagParser {
   std::string weightFile;
   TypeId inputDataType;
   TypeId outputDataType;
+  std::string save_fp16_str_ = "off";
+  bool save_fp16_ = false;
   // used for quantization
   std::string quantTypeStr;
   schema::QuantType quantType;
@@ -82,9 +93,7 @@ class Flags : public virtual mindspore::lite::FlagParser {
   int quantWeightSize;
   std::string bitNumIn;
   int bitNum;
-  bool parallelMode = false;
-  std::vector<int64_t> parallel_compute_rates_;
-  std::vector<std::string> parallel_devices_;
+  ParallelSplitConfig parallel_split_config_{};
   std::string configFile;
   std::string quantWeightChannelStr;
   int quantWeightChannel;
@@ -92,10 +101,11 @@ class Flags : public virtual mindspore::lite::FlagParser {
   bool trainModel = false;
   std::vector<std::string> pluginsPath;
   bool disableFusion = false;
+  std::string dec_key = "";
+  std::string dec_mode = "AES-GCM";
 };
 
-bool CheckOfflineParallelConfig(const std::string &file, std::vector<int64_t> *compute_rates,
-                                std::vector<std::string> *parallel_devices);
+bool CheckOfflineParallelConfig(const std::string &file, ParallelSplitConfig *parallel_split_config);
 
 std::string GetStrFromConfigFile(const std::string &file, const std::string &target_key);
 

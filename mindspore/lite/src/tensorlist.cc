@@ -23,9 +23,8 @@
 #include "src/tensor.h"
 
 namespace mindspore::lite {
-
 TensorList::TensorList(std::vector<int> shape, std::vector<int> element_shape, Category category)
-    : Tensor(kObjectTypeTensorType, std::move(shape), schema::Format::Format_NHWC, category),
+    : Tensor(kObjectTypeTensorType, std::move(shape), mindspore::NHWC, category),
       element_shape_(std::move(element_shape)) {}
 
 TensorList::~TensorList() {
@@ -113,9 +112,9 @@ int TensorList::MallocTensorListData(TypeId dtype, const std::vector<std::vector
   return RET_OK;
 }
 
-int TensorList::MallocData(const mindspore::Allocator *allocator) {
+int TensorList::MallocData(const AllocatorPtr allocator) {
   if (allocator != nullptr) {
-    allocator_ = const_cast<mindspore::Allocator *>(allocator);
+    allocator_ = allocator;
   }
   // malloc data buf of each tensor in tensors_
   for (int i = 0; i < this->ElementsNum(); ++i) {
@@ -300,5 +299,4 @@ STATUS TensorList::Decode(const int *data) {
 }
 
 bool TensorList::IsConst() const { return this->category_ == CONST_TENSOR || this->category_ == CONST_SCALAR; }
-
 }  // namespace mindspore::lite

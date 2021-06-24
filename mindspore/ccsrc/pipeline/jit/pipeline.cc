@@ -18,6 +18,7 @@
 
 #include "pipeline/jit/pipeline.h"
 
+#include <memory>
 #include <sstream>
 #include <map>
 #include <unordered_map>
@@ -51,6 +52,8 @@
 #include "load_mindir/load_model.h"
 #include "pipeline/jit/prim_bprop_optimizer.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "runtime/framework/actor/actor_common.h"
+#include "utils/crypto.h"
 
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/constants.h"
@@ -163,7 +166,7 @@ void SetGpuLoopSink(const ResourcePtr &resource) {
     auto manager = func_graph->manager();
     size_t graph_nums = manager->func_graphs().size();
     int64_t sinksize = ConfigManager::GetInstance().iter_num();
-    if (graph_nums == 1) {
+    if (graph_nums == 1 || IsMindRTUsed()) {
       resource->set_gpu_loopsink(true, sinksize);
     } else {
       resource->set_gpu_loopsink(false, sinksize);
@@ -188,7 +191,7 @@ void GetCachedFuncGraph(const ResourcePtr &resource) {
     return;
   }
   MS_LOG(INFO) << "Use the compilation cache \"" << realpath.value() << "\" and execute the backend actions only.";
-  FuncGraphPtr fg = LoadMindIR(realpath.value());
+  FuncGraphPtr fg = mindspore::LoadMindIR(realpath.value());
   if (fg == nullptr) {
     MS_LOG(EXCEPTION) << "Failed to load the compilation cache file: " << realpath.value();
   }
@@ -452,6 +455,7 @@ void ExecutorPy::GetWeightInfo(const CNodePtr &root_node, const AnfNodePtr &weig
                                std::map<std::string, std::pair<PrimitivePyAdapterPtr, std::string>> *fake_quant_table) {
   std::string weight_name;
   auto x = root_node->input(1);
+  MS_EXCEPTION_IF_NULL(x);
   if (IsPrimitiveCNode(weight_node, prim::kPrimLoad)) {
     weight_name = weight_node->cast<CNodePtr>()->input(1)->cast<ParameterPtr>()->name();
   } else {
@@ -489,7 +493,8 @@ void ExecutorPy::GetWeightInfo(const CNodePtr &root_node, const AnfNodePtr &weig
   if (cnode == nullptr || IsPrimitiveCNode(cnode, prim::kPrimLoad) || cnode->size() != 4) {
     return;
   }
-  auto fakequant_min_node = cnode->input(2);
+  const size_t fakequant_index = 2;
+  auto fakequant_min_node = cnode->input(fakequant_index);
   if (!fakequant_min_node->isa<Parameter>() && !IsPrimitiveCNode(fakequant_min_node, prim::kPrimLoad)) {
     return;
   }
@@ -524,13 +529,14 @@ std::map<std::string, std::pair<PrimitivePyAdapterPtr, std::string>> ExecutorPy:
            IsPrimitiveCNode(node, prim::kPrimFakeLearnedScaleQuantPerLayer) ||
            IsPrimitiveCNode(node, prim::kPrimFakeLearnedScaleQuantPerChannel);
   };
+  const size_t root_node_size = 3;
+  const size_t weight_index = 2;
   for (const auto &node : nodes) {
     auto root_node = node->cast<CNodePtr>();
-    const size_t root_node_size = 3;
     if (root_node == nullptr || root_node->size() != root_node_size) {
       continue;
     }
-    auto weight = root_node->input(2);
+    auto weight = root_node->input(weight_index);
     if (!is_quant_cnode(weight)) {
       auto tuple_node = weight->cast<CNodePtr>();
       if (tuple_node != nullptr) {
@@ -544,7 +550,8 @@ std::map<std::string, std::pair<PrimitivePyAdapterPtr, std::string>> ExecutorPy:
     }
     // get parameter weight's name
     auto cnode = weight->cast<CNodePtr>();
-    auto weight_node = cnode->input(2);
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto weight_node = cnode->input(weight_index);
     if (!weight_node->isa<Parameter>() && !IsPrimitiveCNode(weight_node, prim::kPrimLoad)) {
       continue;
     }
@@ -793,7 +800,7 @@ void Pipeline::Run() {
 #ifdef ENABLE_DUMP_IR
       if (mindspore::RecorderManager::Instance().RdrEnable()) {
         MS_LOG(INFO) << "Recording FuncGraph in pipeline using RDR.";
-        std::string name = GetBaseNameForIR(i, action.first);
+        std::string name = GetBaseNameForIR(SizeToLong(i), action.first);
         if (graph != nullptr) {
           auto graph_clone = BasicClone(graph);
           if (graph_clone != nullptr) {
@@ -814,7 +821,7 @@ void Pipeline::Run() {
 
       if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && graph != nullptr) {
         user_graph = graph;
-        std::string base_name = GetBaseNameForIR(i, action.first);
+        std::string base_name = GetBaseNameForIR(SizeToLong(i), action.first);
 
         // generate IR file in dot format, which can be converted to svg file using graphviz dot command
         draw::Draw(base_name + ".dot", graph);
@@ -879,6 +886,7 @@ void ProcessVmArgInner(const py::tuple &args, const ResourcePtr &res, VectorRef 
     for (std::size_t i = (*arg_list).size(); i < graph_params_size; i++) {
       MS_EXCEPTION_IF_NULL(graph_params[i]);
       auto param_ptr = (graph_params[i])->cast<ParameterPtr>();
+      MS_EXCEPTION_IF_NULL(param_ptr);
       if (!param_ptr->has_default()) {
         MS_LOG(EXCEPTION) << "Parameter[" << i << "] has no default param";
       }
@@ -1000,7 +1008,7 @@ void ExecutorPy::UpdataParamNodeDefaultInput(const std::string &phase,
   }
 }
 
-void ExecutorPy::RunInitGraph(const py::dict &init_params, const std::string &phase) {
+void ExecutorPy::RunInitGraph(const py::dict &init_params, const std::string &phase) const {
 #ifdef ENABLE_GE
   RunGEInitGraph(init_params, phase);
 #endif
@@ -1023,7 +1031,7 @@ bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t ba
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (!context::IsTsdOpened(ms_context) || !context::IsGeInited(ms_context)) {
-    (void)InitPipeline();
+    InitPipeline();
   }
 #endif
   if (iter_num == -1) {
@@ -1090,13 +1098,14 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   auto backend = compile::CreateBackend();
   MS_EXCEPTION_IF_NULL(backend);
   // The data set graph compiling and running of mindRT.
-  if (compile::IsMindRTUsed()) {
+  if (IsMindRTUsed()) {
     const auto &mindrt_backend = std::dynamic_pointer_cast<compile::MindRTBackend>(backend);
     MS_EXCEPTION_IF_NULL(mindrt_backend);
     auto &actor_info = mindrt_backend->CompileGraphs(func_graph);
     VectorRef args;
     if (need_run) {
-      (void)mindrt_backend->RunGraph(actor_info, args);
+      VectorRef outputs;
+      mindrt_backend->RunGraph(actor_info, args, &outputs);
     }
     ConfigManager::GetInstance().set_iter_num(size);
     return true;
@@ -1183,7 +1192,10 @@ void ExportGraph(const std::string &file_name, const std::string &, const std::s
 #endif
 }
 
-FuncGraphPtr LoadMindIR(const std::string &file_name) { return mindspore::LoadMindIR(file_name); }
+FuncGraphPtr LoadMindIR(const std::string &file_name, char *dec_key, const size_t key_len,
+                        const std::string &dec_mode) {
+  return mindspore::LoadMindIR(file_name, false, reinterpret_cast<unsigned char *>(dec_key), key_len, dec_mode);
+}
 
 void ReleaseGeTsd() {
   auto context_ptr = MsContext::GetInstance();
@@ -1280,5 +1292,31 @@ void ClearResAtexit() {
   parse::CleanDataClassToClassMap();
   trace::ClearTraceStack();
 }
+
+py::bytes PyEncrypt(char *plain_data, const size_t plain_len, char *key, const size_t key_len, std::string enc_mode) {
+  size_t encrypt_len;
+  auto encrypt_data = mindspore::Encrypt(&encrypt_len, reinterpret_cast<Byte *>(plain_data), plain_len,
+                                         reinterpret_cast<Byte *>(key), key_len, enc_mode);
+  if (encrypt_data == nullptr) {
+    MS_LOG(ERROR) << "Encrypt failed";
+    return py::bytes();
+  }
+  auto py_encrypt_data = py::bytes(reinterpret_cast<char *>(encrypt_data.get()), encrypt_len);
+  return py_encrypt_data;
+}
+
+py::bytes PyDecrypt(std::string encrypt_data_path, char *key, const size_t key_len, std::string dec_mode) {
+  size_t decrypt_len;
+  auto decrypt_data =
+    mindspore::Decrypt(&decrypt_len, encrypt_data_path, reinterpret_cast<Byte *>(key), key_len, dec_mode);
+  if (decrypt_data == nullptr) {
+    MS_LOG(ERROR) << "Decrypt failed";
+    return py::bytes();
+  }
+  auto py_decrypt_data = py::bytes(reinterpret_cast<char *>(decrypt_data.get()), decrypt_len);
+  return py_decrypt_data;
+}
+
+bool PyIsCipherFile(const std::string &file_path) { return mindspore::IsCipherFile(file_path); }
 }  // namespace pipeline
 }  // namespace mindspore

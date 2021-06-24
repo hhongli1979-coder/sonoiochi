@@ -35,8 +35,8 @@
 #include "profiler/device/gpu/gpu_profiling_utils.h"
 #include "backend/session/kernel_graph.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
-#include "debug/rdr/recorder_manager.h"
-#include "debug/rdr/mem_address_recorder.h"
+#include "debug/rdr/running_data_recorder.h"
+#include "utils/comm_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -58,10 +58,17 @@ bool GPUDeviceContext::Initialize() {
   const void *collective_handle_ = CollectiveInitializer::instance().collective_handle();
   bool collective_inited = CollectiveInitializer::instance().collective_inited();
   if (collective_inited && collective_handle_ != nullptr) {
+    DeviceContextKey old_key = device_context_key_;
     auto get_local_rank_funcptr =
       reinterpret_cast<GetLocalRankId>(dlsym(const_cast<void *>(collective_handle_), "local_rank_id"));
     MS_EXCEPTION_IF_NULL(get_local_rank_funcptr);
     device_context_key_.device_id_ = IntToUint((*get_local_rank_funcptr)());
+
+    DeviceContextManager::GetInstance().UpdataDeviceContextKey(old_key, device_context_key_);
+
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_context_key_.device_id_);
   }
 
   // Set device id and initialize device resource.
@@ -184,10 +191,14 @@ void GPUDeviceContext::OptimizeGraph(const KernelGraphPtr &graph) const {
   // Optimization pass which is irrelevant to device type or format.
   OptimizeGraphWithoutDeviceInfo(graph);
 
+  FormatTransformChecker::GetInstance().CheckSupportFormatTransform(graph);
   SetOperatorInfo(graph->execution_order());
 
   // Optimization pass which is relevant to device type or format.
   OptimizeGraphWithDeviceInfo(graph);
+
+  // Run final optimization.
+  opt::CommonFinalOptimization(graph);
 
   // Graph kernel fusion optimization
   if (context::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
@@ -229,6 +240,8 @@ void GPUDeviceContext::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph) 
   pm->AddPass(std::make_shared<opt::AddReluV2Fusion>());
   pm->AddPass(std::make_shared<opt::AddReluGradV2Fusion>());
   pm->AddPass(std::make_shared<opt::AllReduceFusion>());
+  pm->AddPass(std::make_shared<opt::AllGatherFusion>());
+  pm->AddPass(std::make_shared<opt::ConcatOutputsForAllGather>());
   pm->AddPass(std::make_shared<opt::GetitemTuple>());
   pm->AddPass(std::make_shared<opt::ReducePrecisionFusion>("reduce_precision"));
   optimizer->AddPassManager(pm);
@@ -270,6 +283,7 @@ void GPUDeviceContext::UpdateGraphDynamicShapeAttr(const NotNull<KernelGraphPtr>
 
 void GPUDeviceContext::OptimizeSingleOpGraph(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
+  FormatTransformChecker::GetInstance().CheckSupportFormatTransform(graph);
   SetOperatorInfo(graph->execution_order());
 
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
@@ -288,7 +302,7 @@ void GPUDeviceContext::SetOperatorInfo(const std::vector<CNodePtr> &nodes) const
 
 void GPUDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const { CreateGPUKernel(nodes); }
 
-void GPUDeviceContext::UpdateKernelDynamicShape(const CNodePtr &kernel) const {
+void GPUDeviceContext::UpdateDynamicShape(const CNodePtr &kernel) const {
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
 
@@ -309,6 +323,7 @@ bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
                                     const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
                                     bool is_dynamic_shape) const {
   MS_EXCEPTION_IF_NULL(kernel);
+  MS_LOG(DEBUG) << "Launch kernel: " << kernel->fullname_with_scope();
   if (!BindDeviceToCurrentThread()) {
     return false;
   }
@@ -319,8 +334,10 @@ bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
   MS_EXCEPTION_IF_NULL(profiler_inst);
   bool ret = true;
   if (!profiler_inst->GetEnableFlag()) {
+    std::lock_guard<std::mutex> locker(launch_mutex_);
     ret = DoLaunchKernel(kernel_mod, inputs, workspace, outputs);
   } else {
+    std::lock_guard<std::mutex> locker(launch_mutex_);
     ret = LaunchKernelWithProfiling(kernel, inputs, workspace, outputs);
   }
 
@@ -342,8 +359,6 @@ bool GPUDeviceContext::LaunchKernelWithProfiling(const CNodePtr &kernel, const s
                                                  const std::vector<AddressPtr> &workspace,
                                                  const std::vector<AddressPtr> &outputs) const {
   MS_EXCEPTION_IF_NULL(kernel);
-  std::lock_guard<std::mutex> locker(launch_mutex_);
-
   auto kernel_graph = std::dynamic_pointer_cast<KernelGraph>(kernel->func_graph());
   MS_EXCEPTION_IF_NULL(kernel_graph);
 
@@ -373,7 +388,6 @@ bool GPUDeviceContext::DoLaunchKernel(KernelMod *kernel_mod, const std::vector<A
                                       const std::vector<AddressPtr> &workspace,
                                       const std::vector<AddressPtr> &outputs) const {
   MS_EXCEPTION_IF_NULL(kernel_mod);
-  std::lock_guard<std::mutex> locker(launch_mutex_);
   return kernel_mod->Launch(inputs, workspace, outputs, streams_.front());
 }
 
@@ -384,20 +398,24 @@ bool GPUDeviceContext::SyncStream(size_t stream_id) const {
   bool result = GPUDeviceManager::GetInstance().SyncStream(streams_[stream_id]);
 #ifdef ENABLE_DUMP_IR
   if (!result) {
-    RecorderManager::Instance().TriggerAll();
+    mindspore::RDR::TriggerAll();
   }
   // clear RDR gpu memory info
-  if (RecorderManager::Instance().CheckRdrGPUMemIsRecord()) {
-    std::string name = "mem_address_list";
-    std::string submodule_name = "KERNEL";
-    auto recorder = RecorderManager::Instance().GetRecorder(submodule_name, name);
-    if (recorder != nullptr) {
-      auto mem_recorder = std::dynamic_pointer_cast<GPUMemAddressRecorder>(recorder);
-      mem_recorder->CleanUp();
-    }
-  }
+  mindspore::RDR::ClearGPUMemAddressInfo();
 #endif
   return result;
+}
+
+uint32_t GPUDeviceContext::GetRankID() const {
+  const void *collective_handle_ = CollectiveInitializer::instance().collective_handle();
+  bool collective_inited = CollectiveInitializer::instance().collective_inited();
+  uint32_t rank_id = 0;
+  if (collective_inited && collective_handle_ != nullptr) {
+    if (!CommManager::GetInstance().GetRankID(kNcclWorldGroup, &rank_id)) {
+      MS_LOG(EXCEPTION) << "Failed to get rank id.";
+    }
+  }
+  return rank_id;
 }
 
 std::shared_ptr<Bucket> GPUDeviceContext::CreateBucket(uint32_t bucket_id, uint32_t bucket_size) const {

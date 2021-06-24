@@ -38,6 +38,7 @@ const char tensor_header[] = R"RAW(
 #define MINDSPORE_LITE_MICRO_LIBRARY_SOURCE_TENSOR_H_
 
 #include "include/ms_tensor.h"
+#include "include/ir/format.h"
 
 namespace mindspore {
 namespace lite {
@@ -60,10 +61,12 @@ class MTensor : public mindspore::tensor::MSTensor {
   MTensor(String name, TypeId type, Vector<int32_t> shape) : tensor_name_(name), data_type_(type), shape_(shape) {}
   ~MTensor() override;
 
-  void set_allocator(mindspore::Allocator *allocator) override {}
-  mindspore::Allocator *allocator() const override { return nullptr; }
+  void set_allocator(AllocatorPtr allocator) override {}
+  AllocatorPtr allocator() const override { return nullptr; }
   TypeId data_type() const override { return data_type_; }
   void set_data_type(TypeId data_type) override { data_type_ = data_type; }
+  void set_format(mindspore::Format format) override {}
+  mindspore::Format format() const override { return mindspore::NHWC; }
   Vector<int> shape() const override { return shape_; }
   void set_shape(const Vector<int> &shape) override { shape_ = shape; }
   int ElementsNum() const override;

@@ -70,10 +70,13 @@ int ConstantOfShapeCPUKernel::Run() {
   param_->element_size_ = output->ElementsNum();
   output_ptr_ = output->data_c();
   int thread_count = MSMIN(op_parameter_->thread_num_, param_->element_size_);
+  if (thread_count == 0) {
+    MS_LOG(ERROR) << "div zero";
+    return RET_ERROR;
+  }
   thread_stride_ = UP_DIV(param_->element_size_, thread_count);
 
-  auto ret = static_cast<const lite::InnerContext *>(this->context_)
-               ->thread_pool_->ParallelLaunch(ConstantOfShapeRun, this, thread_count);
+  auto ret = ParallelLaunch(this->context_, ConstantOfShapeRun, this, thread_count);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConstantOfShapeRun error error_code[" << ret << "]";
     return ret;

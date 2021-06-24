@@ -37,7 +37,9 @@ namespace mindspore {
 namespace opt {
 inline const PrimitivePtr kPrimMakeTupleV2 = std::make_shared<Primitive>("make_tuple");
 inline const PrimitivePtr kPrimIdentity = std::make_shared<Primitive>("Identity");
-const PrimitivePtr kPrimConv2DBackpropInputFusion = std::make_shared<Primitive>(ops::kNameConv2DBackpropInputFusion);
+inline const PrimitivePtr kPrimConv2DBackpropInputFusion =
+  std::make_shared<Primitive>(ops::kNameConv2DBackpropInputFusion);
+
 std::vector<int> CastToInt(const ValuePtr &value);
 
 std::vector<std::vector<int>> CastToVec2DInt(const ValuePtr &value);
@@ -100,6 +102,8 @@ bool IsMultiOutputTensors(const FuncGraphPtr &graph, const AnfNodePtr &node);
 bool IsConcatNode(const BaseRef &n);
 
 size_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item);
+
+std::vector<int> GetIntParameterData(const ParameterPtr &param_ptr);
 
 tensor::TensorPtr GetTensorInfo(const AnfNodePtr &node);
 

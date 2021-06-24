@@ -101,6 +101,7 @@ constexpr auto kSOC_VERSION = "SOC_VERSION";
 constexpr auto kJIsDynamicShape = "is_dynamic_shape";
 constexpr auto kJDynamicIndex = "dynamic_index";
 constexpr auto kJSocInfo = "SocInfo";
+constexpr auto kNCHWShapeSize = 4;
 
 const auto kPyPath = "/usr/local/Ascend/opp/op_impl/built-in/ai_core/tbe";
 
@@ -144,7 +145,7 @@ bool TbeKernelJsonCreator::GenTbeSingleKernelJson(const std::shared_ptr<mindspor
   op_info_json[kJOutputs] = outputs_json;
   // generate attrs json
   nlohmann::json attrs_json;
-  (void)GenTbeAttrJson(anf_node, op_info_ptr, &attrs_json);
+  GenTbeAttrJson(anf_node, op_info_ptr, &attrs_json);
   op_info_json[kJAttrs] = attrs_json;
   auto soc_version = TbeKernelJsonCreator::GetSocVersion();
   op_info_json[kJSocVersion] = soc_version;
@@ -233,6 +234,7 @@ void TbeKernelJsonCreator::GenValidInputDescJson(const std::shared_ptr<AnfNode> 
   input_desc_json[kJShape] = shape;
   input_desc_json[kJFormat] = format;
   input_desc_json[kJValid] = value;
+  input_desc_json[kJAddrType] = 0;
   input_desc_json[kJParamType] = input_ptr->param_type();
   input_desc_json[kJRange] = tbe::TbeDynamicShapeUtil::GetInputDynamicRange(anf_node, real_input_index);
   input_list->emplace_back(input_desc_json);
@@ -463,6 +465,7 @@ void TbeKernelJsonCreator::GenOutputList(const std::shared_ptr<AnfNode> &anf_nod
     output_obj[kJOriFormat] = def_format;
     output_obj[kJName] = output_ptr->name();
     output_obj[kJValid] = true;
+    output_obj[kJAddrType] = 0;
     output_obj[kJParamType] = output_ptr->param_type();
     output_obj[kJRange] = tbe::TbeDynamicShapeUtil::GetOutputDynamicRange(anf_node, *output_idx);
     output_list->emplace_back(output_obj);
@@ -945,6 +948,7 @@ void TbeKernelBuild::GenDescJson(const std::shared_ptr<mindspore::AnfNode> &anf_
     ori_shape.emplace_back(1);
   }
   (*output_desc)[kJOriShape] = ori_shape;
+  (*output_desc)[kJAddrType] = 0;
   // !! Note: output_index, only node's output use it
   (*output_desc)[kJOutputIndex] = desc_output_idx;
   // shape
@@ -956,7 +960,7 @@ void TbeKernelBuild::GenDescJson(const std::shared_ptr<mindspore::AnfNode> &anf_
   // !! Note: format: only data node's output use it
   auto format = AnfAlgo::GetOutputFormat(anf_node, node_out_idx);
   if (format == kOpFormat_DEFAULT) {
-    format = ori_shape.size() == 4 ? kOpFormat_NCHW : kOpFormat_ND;
+    format = ori_shape.size() == kNCHWShapeSize ? kOpFormat_NCHW : kOpFormat_ND;
   } else if (format == kOpFormat_FRAC_Z) {
     format = kOpFormat_FRACTAL_Z;
   }
@@ -1001,6 +1005,7 @@ void TbeKernelBuild::GenFusionOutputDescJson(const std::shared_ptr<mindspore::An
 
 void TbeKernelBuild::GenReusedOutputDesc(const std::shared_ptr<mindspore::AnfNode> &anf_node, size_t index,
                                          size_t output_index, nlohmann::json *output_desc, const size_t out_size) {
+  (*output_desc)[kJAddrType] = 0;
   std::string output_desc_name = anf_node->fullname_with_scope() + "_" + std::to_string(index);
   (*output_desc)[kJName] = output_desc_name;
   (*output_desc)[kJOutputIndex] = output_index;
@@ -1008,6 +1013,7 @@ void TbeKernelBuild::GenReusedOutputDesc(const std::shared_ptr<mindspore::AnfNod
   (*output_desc)[kJShape] = shape;
   auto type_id = AnfAlgo::GetOutputDeviceDataType(anf_node, out_size - 1);
   (*output_desc)[kJDataType] = tbe::TypeIdToString(type_id);
+  GenSuffixDescJson(output_desc);
 }
 
 bool TbeKernelBuild::GetSpecInputLayers(const std::string &op_name,
@@ -1360,23 +1366,24 @@ bool TbeKernelBuild::CalOutputSize(const nlohmann::json &fusion_op_list,
     size_t real_idx = kernel_idx.second;
     auto full_name = real_node->fullname_with_scope();
     for (const auto &op : fusion_op_list) {
-      if (op[kJName] == full_name) {
-        auto op_output_desces = op[kJOutputDesc];
-        if (output_node != real_node) {
-          // tuple_get item
-          auto output_desc = op_output_desces[real_idx];
+      if (op[kJName] != full_name) {
+        continue;
+      }
+      auto op_output_desces = op[kJOutputDesc];
+      if (output_node != real_node) {
+        // tuple_get item
+        auto output_desc = op_output_desces[real_idx];
+        if (output_desc[kJShape].empty()) {
+          MS_LOG(INFO) << "Fusion error: output_desc's shape is empty. real_index " << real_idx;
+          return false;
+        }
+        output_size_list->push_back(GetIOSizeImpl(output_desc));
+      } else {
+        for (const auto &output_desc : op_output_desces) {
           if (output_desc[kJShape].empty()) {
-            MS_LOG(INFO) << "Fusion error: output_desc's shape is empty. real_index " << real_idx;
-            return false;
+            continue;
           }
           output_size_list->push_back(GetIOSizeImpl(output_desc));
-        } else {
-          for (const auto &output_desc : op_output_desces) {
-            if (output_desc[kJShape].empty()) {
-              continue;
-            }
-            output_size_list->push_back(GetIOSizeImpl(output_desc));
-          }
         }
       }
     }

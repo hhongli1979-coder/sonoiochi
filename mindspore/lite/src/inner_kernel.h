@@ -40,9 +40,6 @@ class InnerKernel : public Kernel {
               const lite::Context *ctx)
       : op_parameter_(parameter), in_tensors_(std::move(in_tensors)), out_tensors_(std::move(out_tensors)) {
     context_ = ctx;
-    if (op_parameter_ != nullptr && ctx != nullptr) {
-      op_parameter_->thread_num_ = ctx->thread_num_;
-    }
   }
 
   virtual ~InnerKernel() {
@@ -127,7 +124,7 @@ class InnerKernel : public Kernel {
     return true;
   }
 
-  schema::PrimitiveType type() override {
+  schema::PrimitiveType type() const override {
     return (this->op_parameter_ != nullptr) ? schema::PrimitiveType(this->op_parameter_->type_)
                                             : schema::PrimitiveType_NONE;
   }
@@ -186,9 +183,9 @@ class InnerKernel : public Kernel {
 
   virtual bool IsEval() const { return !this->train_mode_; }
 
-  virtual void set_trainable(bool trainable = true) { this->trainable_ = trainable; }
+  virtual void SetTrainable(bool trainable = true) { this->trainable_ = trainable; }
 
-  virtual bool is_trainable() const { return this->trainable_; }
+  virtual bool IsTrainable() const { return this->trainable_; }
 
   TypeId registry_data_type(void) { return registry_data_type_; }
 

@@ -57,7 +57,7 @@ int LayerNormFp16CPUKernel::ReSize() {
   for (size_t i = param_->begin_params_axis_; i < shape.size(); ++i) {
     param_->params_inner_size_ *= shape.at(i);
   }
-  param_->op_parameter_.thread_num_ = MSMIN(param_->norm_outer_size_, context_->thread_num_);
+  op_parameter_->thread_num_ = MSMIN(param_->norm_outer_size_, op_parameter_->thread_num_);
   return RET_OK;
 }
 
@@ -95,8 +95,7 @@ int LayerNormFp16CPUKernel::Run() {
     var_data_ =
       reinterpret_cast<float16_t *>(context_->allocator->Malloc(param_->norm_outer_size_ * sizeof(float16_t)));
   }
-  ret = static_cast<const lite::InnerContext *>(this->context_)
-          ->thread_pool_->ParallelLaunch(LayerNormFp16Run, this, op_parameter_->thread_num_);
+  ret = ParallelLaunch(this->context_, LayerNormFp16Run, this, op_parameter_->thread_num_);
   if (out_tensors_.size() != 3) {
     context_->allocator->Free(mean_data_);
     context_->allocator->Free(var_data_);

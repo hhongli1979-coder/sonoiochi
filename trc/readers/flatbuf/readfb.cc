@@ -1,6 +1,7 @@
 #include <iostream>
 #include <fstream>
 #include <string>
+#include <queue>
 #include <getopt.h>
 #include <map>
 
@@ -20,6 +21,8 @@ void PrintTensorVal(const Tensor *tensor, int size) {
   for (int i = 0; i < size; i++) std::cout << data[i] << " ";
   std::cout << "\n";
 }
+
+
 
 std::string fmt_str(int fmt) {
   switch (fmt) {
@@ -174,16 +177,11 @@ void printNode(const CNode *node) {
 }
 
 void printTensor(const Tensor *tensor) {
-  union {
-    float x;
-    unsigned char b[4];
-    int i;
-  } val;
-
   std::cout << "tensor name: " << tensor->name()->str() << "\n";
   std::cout << "tensor type: " << TensorType(tensor->nodeType()) << "\n";
   std::cout << "format:" << fmt_str(tensor->format()) << "\n";
   std::cout << "data type:" << data_type_str(tensor->dataType()) << "\n";
+  std::cout << "ref count:" << tensor->refCount() << "\n";
   std::cout << "dim: ";
   auto dims = tensor->dims();
   if (dims != nullptr) {
@@ -222,6 +220,30 @@ void printTensor(const Tensor *tensor) {
   std::cout << "\n";
 }
 
+void printSubGraph(const SubGraph *sg) { 
+  std::cout << "subgraph name:" << sg->name()->str() << "\n";
+  std::cout << "inputIndices: #" << sg->inputIndices()->size() << "\n";
+  for (int i = 0; i < sg->inputIndices()->size(); i++) {
+    std::cout << sg->inputIndices()->Get(i) << " ";
+  }
+  std::cout << "\n";
+  std::cout << "outputIndices: #" << sg->outputIndices()->size() << "\n";
+  for (int i = 0; i < sg->outputIndices()->size(); i++) {
+    std::cout << sg->outputIndices()->Get(i) << " ";
+  }
+  std::cout << "\n";
+  std::cout << "nodeIndices: #" << sg->nodeIndices()->size() << "\n";
+  // for (int i = 0; i < sg->nodeIndices()->size(); i++) {
+  //   std::cout << sg->nodeIndices()->Get(i) << " ";
+  // }
+  // std::cout << "\n";
+  std::cout << "tensorIndices: #" << sg->tensorIndices()->size() << "\n";
+  // for (int i = 0; i < sg->tensorIndices()->size(); i++) {
+  //   std::cout << sg->tensorIndices()->Get(i) << " ";
+  // }
+  // std::cout << "\n";
+  }
+
 int main(int argc, char **argv) {
   if (argc < 2) {
     std::cout << "please enter fb file \n";
@@ -232,6 +254,10 @@ int main(int argc, char **argv) {
   }
   std::ifstream infile;
   infile.open(argv[1], std::ios::binary | std::ios::in);
+  if (!infile.good()) {
+    std::cout << "cannot read " << argv[1] << "\n";
+    return 1;
+  }
   infile.seekg(0, std::ios::end);
   int length = infile.tellg();
   infile.seekg(0, std::ios::beg);
@@ -280,6 +306,14 @@ int main(int argc, char **argv) {
     std::cout << "tensor #" << i << "\n=============\n";
     printTensor(tensor);
   }
+  std::cout << "print subgraphs \n==================\n";
+  for (int i = 0; i < metaGraph->subGraph()->size(); i++) {
+    auto subgraph = metaGraph->subGraph()->Get(i);
+    std::cout << "subgraph #" << i << "\n=============\n";
+    printSubGraph(subgraph);
+  }
+
   std::fstream outs("graph.dot", std::ios::out);
   createDot(metaGraph, outs);
 }
+

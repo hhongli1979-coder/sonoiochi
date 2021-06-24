@@ -63,7 +63,9 @@ def restricted_loads(s):
         return RestrictedUnpickler(f, encoding='bytes').load()
     except pickle.UnpicklingError:
         raise RuntimeError("Not a valid Cifar100 Dataset.")
-    else:
+    except UnicodeDecodeError:
+        raise RuntimeError("Not a valid Cifar100 Dataset.")
+    except:
         raise RuntimeError("Unexpected error while Unpickling Cifar100 Dataset.")
 
 
@@ -105,13 +107,15 @@ class Cifar100:
         files = os.listdir(self.path)
         for file in files:
             if file == "train":
-                with open(os.path.join(self.path, file), 'rb') as f: # load train data
+                real_file_path = os.path.realpath(self.path)
+                with open(os.path.join(real_file_path, file), 'rb') as f: # load train data
                     dic = restricted_loads(f.read())
                     images = np.array(dic[b"data"].reshape([-1, 3, 32, 32]))
                     fine_labels.append(dic[b"fine_labels"])
                     coarse_labels.append(dic[b"coarse_labels"])
             elif file == "test":                                     # load test data
-                with open(os.path.join(self.path, file), 'rb') as f:
+                real_file_path = os.path.realpath(self.path)
+                with open(os.path.join(real_file_path, file), 'rb') as f:
                     dic = restricted_loads(f.read())
                     test_images = np.array(dic[b"data"].reshape([-1, 3, 32, 32]))
                     test_fine_labels = np.array(dic[b"fine_labels"])

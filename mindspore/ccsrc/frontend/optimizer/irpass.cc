@@ -50,6 +50,7 @@
 #include "frontend/optimizer/irpass/switch_or_switch_layer_defer_inline.h"
 #include "frontend/optimizer/irpass/call_graph_tuple_transform.h"
 #include "frontend/optimizer/irpass/bool_scalar_eliminate.h"
+#include "frontend/optimizer/irpass/recompute_prepare.h"
 
 namespace mindspore {
 namespace opt {
@@ -206,8 +207,14 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   virtual_output_eliminate_ =
     MakeSubstitution(std::make_shared<VirtualOutputEliminater>(), "virtual_output_eliminate", prim::kPrimVirtualOutput);
 
-  // Receive
+  // PipelineSplit
   receive_eliminate_ = MakeSubstitution(std::make_shared<ReceiveEliminater>(), "receive_eliminate", prim::kPrimReceive);
+  virtual_accu_grad_ =
+    MakeSubstitution(std::make_shared<VirtualAccuGradEliminater>(), "virtual_accu_grad", prim::kPrimVirtualAccuGrad);
+  virtual_assign_add_ =
+    MakeSubstitution(std::make_shared<VirtualAssignAddEliminater>(), "virtual_assign_add", prim::kPrimVirtualAssignAdd);
+  mirror_micro_step_ =
+    MakeSubstitution(std::make_shared<MirrorMicroStepEliminater>(), "mirror_micro_step", prim::kPrimMirrorMicroStep);
 
   // Convert
   print_tuple_wrapper_ =
@@ -244,6 +251,10 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
     MakeSubstitution(std::make_shared<SwitchLayerDeferInline>(), "switch_layer_defer_inline", prim::kPrimSwitchLayer);
 
   bool_scalar_eliminate_ = MakeSubstitution(std::make_shared<BoolScalarEliminate>(), "bool_scalar_eliminate_", IsCNode);
+
+  // recompute
+  set_cell_output_no_recompute_ = MakeSubstitution(std::make_shared<SetCellOutputNoRecompute>(),
+                                                   "set_cell_output_no_recompute", IsValueNode<FuncGraph>);
 }
 
 ResolveIRPassLib::ResolveIRPassLib() {

@@ -86,8 +86,11 @@ TEST_F(TestBNGradFp32, BNGradFp32) {
   ASSERT_NE(creator, nullptr);
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(bn_param), &ctx, desc);
   ASSERT_NE(kernel_obj, nullptr);
+  auto ret = kernel_obj->Init();
+  EXPECT_EQ(0, ret);
   kernel_obj->AllocWorkspace();
-  kernel_obj->Run();
+  ret = kernel_obj->Run();
+  EXPECT_EQ(0, ret);
   std::cout << "==========dx==========\n";
   auto dx = reinterpret_cast<float *>(outputs[0]->MutableData());
   for (int i = 0; i < 7; i++) std::cout << dx[i] << " ";
@@ -187,8 +190,11 @@ TEST_F(TestBNGradFp32, BNTtrainFp32) {
   float *curr_mean = reinterpret_cast<float *>(mean_tensor.MutableData());
   float *curr_var = reinterpret_cast<float *>(var_tensor.MutableData());
 
+  auto ret = kernel_obj->Init();
+  EXPECT_EQ(0, ret);
+
   kernel_obj->Train();
-  kernel_obj->set_trainable(true);
+  kernel_obj->SetTrainable(true);
   kernel_obj->Run();
 
   std::cout << "================save_mean==============================\n";

@@ -29,6 +29,7 @@
 #include "ps/core/follower_scaler.h"
 #include "utils/ms_exception.h"
 #include "ps/constants.h"
+#include "ps/core/recovery_base.h"
 
 namespace mindspore {
 namespace ps {
@@ -44,7 +45,11 @@ class AbstractNode : public Node {
         server_thread_(nullptr),
         worker_num_(-1),
         server_num_(-1),
-        is_current_node_scale_in_(false) {}
+        is_current_node_scale_in_(false),
+        follower_scaler_(nullptr),
+        node_recovery_(nullptr),
+        scheduler_ip_(""),
+        scheduler_port_(0) {}
   ~AbstractNode() override = default;
 
   typedef void (AbstractNode::*ResponseHandler)(std::shared_ptr<MessageMeta> meta, const void *data, size_t size);
@@ -68,8 +73,13 @@ class AbstractNode : public Node {
   // Send scale_in_done instructions to the scheduler.
   void set_scale_in_done();
 
+  // The worker/server sends the event to the scheduler, and then the scheduler broadcasts this event to all nodes.
+  void BroadcastEvent(const uint32_t &event);
+
   // Set the callback corresponding to the event.
   void RegisterEventCallback(const ClusterEvent &event, const EventCallback &event_cb);
+  // Set the callback corresponding to the custom event.
+  void RegisterCustomEventCallback(const uint32_t &event, const EventCallback &event_cb);
 
   bool Send(const enum NodeRole &node_role, const uint32_t &rank_id, const DataPtr &data, size_t len, int command,
             const uint32_t &timeout = kCommTimeoutInSeconds);
@@ -100,6 +110,15 @@ class AbstractNode : public Node {
   int32_t worker_num() const;
   int32_t server_num() const;
 
+  void set_worker_num(const int32_t &worker_num);
+  void set_server_num(const int32_t &server_num);
+
+  std::string scheduler_ip() const;
+  void set_scheduler_ip(const std::string &scheduler_ip);
+
+  uint16_t scheduler_port() const;
+  void set_scheduler_port(const uint16_t &scheduler_port);
+
   ClusterState cluster_state() const;
 
  protected:
@@ -129,6 +148,10 @@ class AbstractNode : public Node {
   void ProcessScaleInDone(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta, const Protos &protos,
                           const void *data, size_t size);
 
+  // The worker/server processes the SEND_EVENT message from scheduelr
+  void ProcessEvent(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta, const Protos &protos,
+                    const void *data, size_t size);
+
   void StartHeartbeatTimer(const std::shared_ptr<TcpClient> &client);
   void UpdateSchedulerTime();
   bool CheckSchedulerTimeout() const;
@@ -150,9 +173,13 @@ class AbstractNode : public Node {
   void InitNodeInfo(const NodeRole &role);
   // Initialize worker num and server num by cluster config.
   void InitNodeNum();
+  // Node recover by cluster config.
+  bool Recover();
 
   // Trigger the callback corresponding to the event.
   void OnEventCallback(const ClusterEvent &event);
+  // Trigger the callback corresponding to the custom event.
+  void OnCustomEventCallback(const uint32_t &event);
 
   std::unique_ptr<std::thread> heart_beat_thread_;
   std::unique_ptr<std::thread> client_to_scheduler_thread_;
@@ -201,8 +228,23 @@ class AbstractNode : public Node {
   // Each ClusterEvent corresponds to a EventCallback to process the event.
   std::map<ClusterEvent, EventCallback> event_to_callback_;
 
+  // Each custom event corresponds to a EventCallback to process the event.
+  // This event is sent to the scheduler, and then the scheduler broadcasts this event to all nodes.
+  // for example:
+  // In order to ensure the consistency of the cluster, the server broadcasts an iteration_end event to notify all other
+  // nodes to modify the iteration status
+  std::map<uint32_t, EventCallback> custom_event_to_callback_;
+
   // Scaler for worker/server node.
   std::unique_ptr<FollowerScaler> follower_scaler_;
+
+  // Recovery for worker/server node.
+  std::unique_ptr<RecoveryBase> node_recovery_;
+
+  // The ip of scheduler.
+  std::string scheduler_ip_;
+  // The port of scheduler.
+  uint16_t scheduler_port_;
 };
 }  // namespace core
 }  // namespace ps

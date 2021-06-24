@@ -110,7 +110,6 @@ int BatchNormOpenCLKernel::Initweight() {
       memcpy(offset_, in_tensors_.at(2)->data_c(), weight_size);
       memcpy(mean_, in_tensors_.at(3)->data_c(), weight_size);
       memcpy(variance_, in_tensors_.at(4)->data_c(), weight_size);
-
     } else {
       auto scale_fp32 = reinterpret_cast<float *>(scale_);
       auto offset_fp32 = reinterpret_cast<float *>(offset_);
@@ -166,11 +165,18 @@ int BatchNormOpenCLKernel::Prepare() {
   std::string kernel_name = "Batch_normalization_NHWC4";
   std::string source = batchnorm_source;
   std::string program_name = "Batch_normalization";
-  ocl_runtime_->LoadSource(program_name, source);
+  if (!ocl_runtime_->LoadSource(program_name, source)) {
+    MS_LOG(ERROR) << "Load source failed.";
+    return RET_ERROR;
+  }
   auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
-  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
+  auto ret = ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Build kernel failed.";
+    return ret;
+  }
   MS_LOG(DEBUG) << kernel_name << " Init Done!";
-  int ret = Initweight();
+  ret = Initweight();
   if (ret) {
     MS_LOG(ERROR) << "Initweight failed ";
     return RET_ERROR;

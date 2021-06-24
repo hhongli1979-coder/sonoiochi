@@ -19,6 +19,7 @@
 #include "nnacl/pack.h"
 #include "nnacl/fp32_grad/pack_ext.h"
 #include "nnacl/fp32_grad/gemm.h"
+#include "nnacl/fp32_grad/convolution_grad_input.h"
 #include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH;
@@ -53,7 +54,7 @@ int ConvolutionGradInputCPUKernel::ReSize() {
 
   int n = conv_param->kernel_w_ * conv_param->kernel_h_ * conv_param->input_channel_ / conv_param->group_;
   int k = conv_param->output_channel_ / conv_param->group_;
-  int thread_num = context_->thread_num_;
+  int thread_num = op_parameter_->thread_num_;
   mat_alloc_ = MatSizeTotal(chunk_, n, k, 0);
   set_workspace_size((ws_size_ + mat_alloc_) * sizeof(float) * thread_num);
 
@@ -63,6 +64,12 @@ int ConvolutionGradInputCPUKernel::ReSize() {
                     (conv_param->stride_w_ == 1) && (conv_param->group_ == 1)
                   ? false
                   : true;
+
+  do_dw_ = (conv_param->output_channel_ == conv_param->group_) &&
+               (conv_param->input_channel_ == conv_param->output_channel_) && (conv_param->dilation_h_ == 1) &&
+               (conv_param->dilation_w_ == 1)
+             ? true
+             : false;
 
   return RET_OK;
 }
@@ -91,7 +98,7 @@ int ConvolutionGradInputCPUKernel::Execute(int task_id) {
   int groups = conv_param->group_;
   int out_h = conv_param->output_h_;
   int out_w = conv_param->output_w_;
-  int thread_num = context_->thread_num_;
+  int thread_num = op_parameter_->thread_num_;
   int m = out_h * out_w;
   int n = k_w * k_h * in_ch / groups;
   int k = out_ch / groups;
@@ -102,6 +109,18 @@ int ConvolutionGradInputCPUKernel::Execute(int task_id) {
   count = (count < 0) ? 0 : count;
   int start = stride * task_id;
   int end = start + count;
+
+  if (do_dw_) {
+    stride = UP_DIV(groups, thread_num);
+    count = MSMIN(stride, groups - stride * task_id);
+    count = (count < 0) ? 0 : count;
+    start = stride * task_id;
+    for (i = 0; i < batch; ++i) {
+      ConvDwInputGrad(dy_addr + (i * groups) * m * k, w_addr, dx_addr + (i * groups) * in_h * in_w, start, count,
+                      conv_param);
+    }
+    return RET_OK;
+  }
 
   for (i = start; i < end; ++i) {
     for (j = 0; j < groups; ++j) {
@@ -157,8 +176,7 @@ int ConvolutionGradInputCPUKernel::Run() {
   auto *out_dx = out_tensors_.at(0);
   auto dx_addr = reinterpret_cast<float *>(out_dx->MutableData());
   memset(dx_addr, 0, sizeof(float) * batch * in_ch * in_h * in_w);
-  int error_code = static_cast<const lite::InnerContext *>(this->context_)
-                     ->thread_pool_->ParallelLaunch(ConvolutionGradInputRun, this, context_->thread_num_);
+  int error_code = ParallelLaunch(this->context_, ConvolutionGradInputRun, this, op_parameter_->thread_num_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "bias function error error_code[" << error_code << "]";
     return RET_ERROR;

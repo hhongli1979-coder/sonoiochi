@@ -76,13 +76,13 @@ int MindrtExecutor::Resize(const std::vector<mindspore::tensor::MSTensor *> &inp
 }
 
 int MindrtExecutor::Prepare(const std::vector<kernel::LiteKernel *> &kernels, const std::vector<Tensor *> &inputs,
-                            const std::vector<Tensor *> &outputs) {
+                            const std::vector<Tensor *> &outputs, const lite::InnerContext *ctx) {
   auto ret = MindrtInit();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "MindrtInit failed";
     return ret;
   }
-  op_actors_ = CreateOpActor(kernels);
+  op_actors_ = CreateOpActor(kernels, ctx);
   if (op_actors_.size() != kernels.size()) {
     MS_LOG(ERROR) << "CreateOpActor failed";
     return RET_ERROR;
@@ -104,6 +104,7 @@ void MindrtExecutor::TransferGraphOutput() {
     auto dst_tensor = tensor_map.second;
     auto src_tensor = tensor_map.first;
     dst_tensor->set_shape(src_tensor->shape());
+    /* dst tensor free in FreeOutputTensor */
 
     if (src_tensor->data_type() == kNumberTypeFloat16) {
       dst_tensor->MallocData();
@@ -118,30 +119,26 @@ void MindrtExecutor::TransferGraphOutput() {
   return;
 }
 
+void MindrtExecutor::FreeOutputTensor() {
+  for (auto tensor_map : *output_tensor_map_) {
+    auto dst_tensor = tensor_map.second;
+    dst_tensor->FreeData();
+  }
+  return;
+}
+
 int MindrtExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                         const std::vector<kernel::LiteKernel *> &kernels, mindspore::Allocator *allocator,
                         const KernelCallBack &before, const KernelCallBack &after) {
-  MS_ASSERT(nullptr != allocator);
-  if (kernels.front()->type() != schema::PrimitiveType_Merge) {
-    auto ret = CheckTensorsInvalid(in_tensors);
-    if (RET_OK != ret) {
-      MS_LOG(ERROR) << "CheckInputs failed";
-      return ret;
-    }
-  }
-  // clear ref_count
-  for (auto *tensor : kernels.front()->in_tensors()) {
-    tensor->set_ref_count(0);
-  }
+  FreeOutputTensor();
 
   auto ret = MindrtRun<Tensor>(input_data_, &output_data_, &before, &after);
-  if (RET_OK != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "MindrtRun failed";
     return ret;
   }
 
   TransferGraphOutput();
-
   return RET_OK;
 }
 }  // namespace mindspore::lite
