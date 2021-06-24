@@ -37,24 +37,24 @@ void InitBertParam(InitParam &initParam)
 
 APP_ERROR ReadFilesFromPath(const std::string &path, std::vector<std::string> &files)
 {
-	DIR *dir = NULL;
-	struct dirent *ptr = NULL;
+    DIR *dir = NULL;
+    struct dirent *ptr = NULL;
 
-	if ((dir=opendir(path.c_str())) == NULL) {
-		LogError << "Open dir error: " << path;
+    if ((dir=opendir(path.c_str())) == NULL) {
+        LogError << "Open dir error: " << path;
         return APP_ERR_COMM_OPEN_FAIL;
     }
- 
-	while ((ptr=readdir(dir)) != NULL)
-	{
-        // d_type == 8 is file 
+
+    while ((ptr=readdir(dir)) != NULL)
+    {
+        // d_type == 8 is file
         if (ptr->d_type == 8) {
             files.push_back(ptr->d_name);
         }
-	}
-	closedir(dir);
-	// sort ascending order
-	sort(files.begin(), files.end());
+    }
+    closedir(dir);
+    // sort ascending order
+    sort(files.begin(), files.end());
     return APP_ERR_OK;
 }
 
