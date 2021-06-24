@@ -24,8 +24,6 @@ void PrintTensorVal(const Tensor *tensor, int size) {
   std::cout << "\n";
 }
 
-
-
 std::string fmt_str(int fmt) {
   switch (fmt) {
     case Format_NCHW:
@@ -222,7 +220,7 @@ void printTensor(const Tensor *tensor) {
   std::cout << "\n";
 }
 
-void printSubGraph(const SubGraph *sg) { 
+void printSubGraph(const SubGraph *sg) {
   std::cout << "subgraph name:" << sg->name()->str() << "\n";
   std::cout << "inputIndices: #" << sg->inputIndices()->size() << "\n";
   for (int i = 0; i < sg->inputIndices()->size(); i++) {
@@ -245,7 +243,7 @@ void printSubGraph(const SubGraph *sg) {
   //   std::cout << sg->tensorIndices()->Get(i) << " ";
   // }
   // std::cout << "\n";
-  }
+}
 
 int main(int argc, char **argv) {
   if (argc < 2) {
@@ -321,10 +319,8 @@ int main(int argc, char **argv) {
   for (int i = 0; i < metaGraph->nodes()->size(); i++) {
     nodes.push_back(metaGraph->nodes()->Get(i));
   }
-  std::cout << "topolocial order" << "\n";
   g.TopologicalSortNodes1(&nodes);
-  g.MemoryDump(nodes);
+  g.MemoryTest1(nodes, "memory.txt");
   std::fstream outs("graph.dot", std::ios::out);
   createDot(metaGraph, outs);
 }
-

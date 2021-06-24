@@ -25,7 +25,7 @@ class Graph {
   int TopologicalSortNodes(std::vector<CNode *> *nodes);
   void TopologicalSortNodes1(std::vector<const CNode *> *nodes);
   void InitTensorInitRefCount();
-  void MemoryDump(const std::vector<const CNode *> &nodes);
+  void MemoryTest1(const std::vector<const CNode *> &nodes, std::string file_name = "");
 
  private:
   MapCNode map_in_;
@@ -34,6 +34,7 @@ class Graph {
   MapCNodeIdx map_out_i_;
   std::vector<int> tensor_refcount;
   size_t tensor_size(const Tensor *t);
+  void InitRefCount();
   const MetaGraph *graph_;
   std::vector<CNode *> nodes_;
 };
