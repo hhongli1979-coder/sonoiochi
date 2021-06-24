@@ -91,10 +91,7 @@ void GatherActor::FetchBackendInputNode(const FuncGraphPtr &func_graph, const Co
         (input->isa<Parameter>() && AnfAlgo::IsParameterWeight(input->cast<ParameterPtr>()))) {
       continue;
     }
-    const auto &backend_node_with_indexs = parser->GetBackendInputByParameter(input);
-    for (const auto &backend_node_with_index : backend_node_with_indexs) {
-      front_to_backend_parameter_[input].emplace_back(backend_node_with_index.first);
-    }
+    front_to_backend_parameter_[input] = parser->GetBackendInputByParameter(input);
   }
 }
 
