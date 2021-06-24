@@ -708,8 +708,12 @@ void ControlNodeParser::FetchFrontToFrontParameterMap(
       const auto &tuple_inputs = tuple_node->inputs();
       for (const auto &input : tuple_inputs) {
         if (AnfAlgo::CheckPrimitiveType(input, prim::kPrimPartial)) {
+          MS_LOG(WARNING) << "hello boy *************************************** partial node:"
+                          << AnfAlgo::GetNodeDebugString(input);
           partial_input_parse(input, call_inputs);
         } else {
+          MS_LOG(WARNING) << "hello boy *************************************** funcgraph node:"
+                          << AnfAlgo::GetNodeDebugString(input);
           auto func_graph = GetValueNode<FuncGraphPtr>(input);
           call_input_parse(func_graph->parameters(), call_inputs, 0);
         }
