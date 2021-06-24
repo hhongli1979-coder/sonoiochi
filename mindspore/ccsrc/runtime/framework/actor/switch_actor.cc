@@ -381,7 +381,7 @@ void SwitchActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
                   << " get input total:" << input_nodes_.size() << " index:" << device_tensor_store_key.first;
   }
 
-  MS_LOG(WARNING) << "hello boy ************************************ switch actor:" << GetAID() << " print start";
+  MS_LOG(WARNING) << "hello boy ************************************ value print switch actor:" << GetAID() << " print start";
   for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
     const auto tensor = input_device_tensors_[i];
 
@@ -402,11 +402,11 @@ void SwitchActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
       index = (static_cast<int64_t *>(static_cast<void *>(buf)))[0];
     } else if (type_id == TypeId::kNumberTypeBool) {
     } else {
-      MS_LOG(WARNING) << "hello boy ******************************************* type:" << type_id;
+      MS_LOG(WARNING) << "hello boy ******************************************* value print type:" << type_id;
     }
-    MS_LOG(WARNING) << "hello boy ************************************ value:" << index;
+    MS_LOG(WARNING) << "hello boy ************************************ value print switch actor:" << GetAID() << " value:" << index;
   }
-  MS_LOG(WARNING) << "hello boy ************************************ switch actor:" << GetAID() << " print end";
+  MS_LOG(WARNING) << "hello boy ************************************ value print switch actor:" << GetAID() << " print end";
 }
 
 void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
