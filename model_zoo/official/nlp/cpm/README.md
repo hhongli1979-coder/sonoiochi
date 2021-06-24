@@ -145,12 +145,12 @@ Parameters for dataset and network (Training/Evaluation):
 
 ### Pre-training Model Download
 
-- The CPM network pre training model can be downloaded here: [Model Download](https://cpm.baai.ac.cn/download.html).
+- The CPM network pre training model may be downloaded from here: [Model Download](https://cpm.baai.ac.cn/download.html).
   Suppose you have the following documents:
     - CPM-large/latest_checkpointed_iteration.txt
     - CPM-large/80000/mp_rank_00_model_states.pt
     - CPM-large/80000/mp_rank_01_model_states.pt
-  Next, the model integration script[change_mp.py](https://github.com/TsinghuaAI/CPM-Generate/blob/main/change_mp.py) is used to synthesize the above two fragment models into a complete single model.
+  Next, you may use the model integration linked script [change_mp.py](https://github.com/TsinghuaAI/CPM-Generate/blob/main/change_mp.py) to synthesize the above two fragment models into a complete single model.
 
 ```[bash]
    python change_mp.py /path/to/CPM 1
@@ -162,7 +162,7 @@ Parameters for dataset and network (Training/Evaluation):
   Then run the file`gpt_ckpt_2_mindspore.py` in the warehouse to convert the model into the model that can be loaded directly by Mindstore in the warehouse. Pay attention to modify the input and output file address in the file.
   We get the model that mindpool can load, such as:`cpm_mindspore_1p_fp32.ckpt`.
 
-- Word segmentation Download: [Model Download](https://github.com/TsinghuaAI/CPM-Finetune/tree/main/bpe_3w_new).
+- Word segmentation may be download: [Model Download](https://github.com/TsinghuaAI/CPM-Finetune/tree/main/bpe_3w_new).
   Suppose you have the following documents:
     - bpe_3w_new/chinese_vocab.model
     - bpe_3w_new/chinese_vocab.vocab
@@ -179,7 +179,7 @@ Parameters for dataset and network (Training/Evaluation):
     - chid_json/test.json
     - chid_json/test_answer.json
 
-- Data preprocessing: you may use [preprocess_chid_zeroshot.py](https://github.com/TsinghuaAI/CPM-Finetune/blob/main/preprocess_chid_zeroshot.py)to process the original data into the corresponding JSON format.
+- Data preprocessing: you may use this linked file [preprocess_chid_zeroshot.py](https://github.com/TsinghuaAI/CPM-Finetune/blob/main/preprocess_chid_zeroshot.py) to process the original data into the corresponding JSON format.
 
 ```[bash]
    python preprocess_chid_zeroshot.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_path ${PATH_TO_TOKENIZER VOCAB} --output_dir ${PATH_TO_OUTPUT_JSON}
@@ -268,7 +268,7 @@ In addition to zero shot reasoning, the pre training model can also be trained b
     - chid_json/test.json
     - chid_json/test_answer.json
 
-- Data preprocessing: you may use [preprocess_chid_finetune.py](https://github.com/TsinghuaAI/CPM-Finetune/blob/main/preprocess_chid_finetune.py) scripts process the original data into the corresponding JSON format.
+- Data preprocessing: you may use this linked [preprocess_chid_finetune.py](https://github.com/TsinghuaAI/CPM-Finetune/blob/main/preprocess_chid_finetune.py) script process the original data into the corresponding JSON format.
 
 ```[bash]
    python preprocess_chid_finetune.py --data_dir ${PATH_TO_DATA_DIR} --tokenizer_path ${PATH_TO_TOKENIZER VOCAB} --output_dir ${PATH_TO_OUTPUT_JSON}
@@ -290,7 +290,7 @@ The template is defined and implemented in `process_sample` function of the `pre
 ]
 ```
 
-After processing, three files, namely `train.json`, `valid.json` and `test.json` will be generated in the output directory `--output_dir`.
+After processing, three files, namely `train.json`, `dev.json` and `test.json` will be generated in the output directory `--output_dir`.
 
 - After data preprocessing, the JSON data is transformed into mindrecord data set.
 
@@ -303,7 +303,7 @@ Mainly, `data_file` is the JSON data address, such as`/home/dataset/finetune_dat
        `vocab_path` is the address folder directory of the dictionary, its definition is the same as before.
        `output_path` is the preprocessing output address, such as`/home/dataset/finetune_dataset/`.
 
-After processing, the mindrecord file of training and reasoning is generated in the specified directory `--output_path`, such as`train.mindrecord` and`test.mindrecord`.
+After processing, the mindrecord file of training and reasoning is generated in the specified directory `--output_path`, such as `train.mindrecord`, `dev.mindrecord` and `test.mindrecord`.
 
 ### Finetune Training Process
 
@@ -320,13 +320,14 @@ After processing, the mindrecord file of training and reasoning is generated in 
 
 ``` bash
     cd scripts
-    bash run_distribute_train_ascend_multi_machine.sh Dataset_addr PreTrain_ckpt_addr Rank_table_addr SERVER_ID
+    bash run_distribute_train_ascend_multi_machine.sh Dataset_addr PreTrain_ckpt_addr Rank_table_addr SERVER_ID RANK_SIZE_ALL
 ```
 
 Mainly, `Dataset_addr` is the address of the dataset, such as `/home/dataset/finetune_dataset/train.mindrecord`.
        `PreTrain_ckpt_addr` is the address for the pre training model, such as `/home/cpm_mindspore_1p_fp32.ckpt`.
-       `Rank_table_addr` is a rank address for distributed training, such as `/home/rank_table_8p.json`.
+       `Rank_table_addr` is a rank address for distributed training, such as `/home/rank_table_32p.json`.
        `SERVER_ID` is the sequence of the machine numbers from 0 in the multi machine process, such as: 0.
+       `RANK_SIZE_ALL` 'is the total number of cards used, that is, the total number in `Rank_table_addr`, such as: 32.
 
 **Attention**：Because the CPM model is too large to train on one card, distributed training is needed, including model parallel and data parallel.
     In distributed parallel training, the device of the machine is the device of the device_ ID is numbered from 1 and incremented by 1.
@@ -372,7 +373,7 @@ The inference performance and accuracy of zero-shot single machine and dual card
 | MindSpore Version           | 1.3.0                       |
 | Dataset                     | ChID            |
 | Number of parallel models  | 2                           |
-| Speed                | 152ms/step (2pcs)                  |
+| Speed                | 140ms/step (2pcs)                  |
 | batch_size          | 2                           |
 | Output              | Accuracy                  |
 | Accuracy            | accuracy=67.94%                   |
