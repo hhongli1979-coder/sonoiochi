@@ -18,13 +18,8 @@
 #include "src/delegate/tensorrt/tensorrt_utils.h"
 
 namespace mindspore::lite {
-int ConcateTensorRT::Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-          const std::vector<tensor::MSTensor *> &out_tensors) {
-  // TODO
-  return RET_OK;
-}
 int ConcateTensorRT::IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-              const std::vector<tensor::MSTensor *> &out_tensors) {
+                               const std::vector<tensor::MSTensor *> &out_tensors) {
   auto concate_op = primitive->value_as_Concat();
   if (concate_op == nullptr) {
     MS_LOG(ERROR) << "convert failed";
@@ -53,7 +48,7 @@ int ConcateTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     return RET_ERROR;
   }
   MS_LOG(INFO) << "in tensort size of concate: " << tensorrt_in_tensors_.size();
-  if (tensorrt_in_tensors_.size() != in_tensors.size()) {
+  if (tensorrt_in_tensors_.size() != in_tensors_.size()) {
     MS_LOG(ERROR) << "concate_op in tensor is invalid";
     return RET_ERROR;
   }
@@ -80,5 +75,4 @@ int ConcateTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
 
   return RET_OK;
 }
-
 }  // namespace mindspore::lite

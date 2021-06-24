@@ -19,13 +19,8 @@
 #include "src/delegate/delegate_utils.h"
 
 namespace mindspore::lite {
-int ActivationTensorRT::Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-          const std::vector<tensor::MSTensor *> &out_tensors) {
-  // TODO
-  return RET_OK;
-}
 int ActivationTensorRT::IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-              const std::vector<tensor::MSTensor *> &out_tensors) {
+                                  const std::vector<tensor::MSTensor *> &out_tensors) {
   auto activation_op = primitive->value_as_Activation();
   if (activation_op == nullptr) {
     MS_LOG(ERROR) << "convert failed";

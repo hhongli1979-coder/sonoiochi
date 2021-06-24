@@ -17,13 +17,8 @@
 #include "src/delegate/tensorrt/op/shape_tensorrt.h"
 
 namespace mindspore::lite {
-int ShapeTensorRT::Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-          const std::vector<tensor::MSTensor *> &out_tensors) {
-  // TODO
-  return RET_OK;
-}
 int ShapeTensorRT::IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-              const std::vector<tensor::MSTensor *> &out_tensors) {
+                             const std::vector<tensor::MSTensor *> &out_tensors) {
   auto shape_op = primitive->value_as_Shape();
   if (shape_op == nullptr) {
     MS_LOG(ERROR) << "convert failed";

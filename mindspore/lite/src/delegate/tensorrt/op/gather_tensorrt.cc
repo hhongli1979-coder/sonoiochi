@@ -18,14 +18,8 @@
 #include "src/delegate/tensorrt/tensorrt_utils.h"
 
 namespace mindspore::lite {
-int GatherTensorRT::Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-          const std::vector<tensor::MSTensor *> &out_tensors) {
-  // TODO
-
-  return RET_OK;
-}
 int GatherTensorRT::IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-                                const std::vector<tensor::MSTensor *> &out_tensors) {
+                              const std::vector<tensor::MSTensor *> &out_tensors) {
   // TODO no need of input parm
   if (in_tensors[1]->data_type() != kNumberTypeInt32) {
     MS_LOG(ERROR) << "Gather indices only support Int32";
@@ -60,7 +54,7 @@ int GatherTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   nvinfer1::IGatherLayer *current_layer_ = nullptr;
   MS_LOG(INFO) << "input tensor size: " << this->GetInnerInTensors().size();
   // TODO change MSTensor to ITensor
-  nvinfer1::ITensor *add_tensor = lite::CreateConstantTensorFromMS(network, this->in_tensors[1]);
+  nvinfer1::ITensor *add_tensor = lite::CreateConstantTensorFromMS(network, this->in_tensors_[1]);
   if (add_tensor == nullptr) {
     MS_LOG(ERROR) << "add a new tensor failed for TensorRT GatherTensorRTOp.";
     return RET_ERROR;
@@ -71,12 +65,12 @@ int GatherTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     MS_LOG(DEBUG) << "add shape op failed for TensorRT.";
     return RET_ERROR;
   }
-  if (out_tensors.size() != (size_t)current_layer_->getNbOutputs()) {
+  if (out_tensors_.size() != (size_t)current_layer_->getNbOutputs()) {
     MS_LOG(WARNING) << "output ITensor and MSTensor has different size, need check.";
     return RET_ERROR;
   }
-  for (size_t i = 0; i < out_tensors.size(); i++) {
-    current_layer_->getOutput(i)->setName(out_tensors[i]->tensor_name().c_str());
+  for (size_t i = 0; i < out_tensors_.size(); i++) {
+    current_layer_->getOutput(i)->setName(out_tensors_[i]->tensor_name().c_str());
   }
 
   this->SetLayer(current_layer_);

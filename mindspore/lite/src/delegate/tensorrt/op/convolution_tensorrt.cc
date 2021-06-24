@@ -20,13 +20,9 @@
 #include "nnacl/pack.h"
 
 namespace mindspore::lite {
-int ConvolutionTensorRT::Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-          const std::vector<tensor::MSTensor *> &out_tensors) {
-  // TODO
-  return RET_OK;
-}
-int ConvolutionTensorRT::IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-              const std::vector<tensor::MSTensor *> &out_tensors) {
+int ConvolutionTensorRT::IsSupport(const schema::Primitive *primitive,
+                                   const std::vector<tensor::MSTensor *> &in_tensors,
+                                   const std::vector<tensor::MSTensor *> &out_tensors) {
   auto conv_op = primitive->value_as_Conv2DFusion();
   if (conv_op == nullptr) {
     MS_LOG(ERROR) << "convert failed";
@@ -38,6 +34,7 @@ int ConvolutionTensorRT::IsSupport(const schema::Primitive *primitive, const std
   }
   return RET_OK;
 }
+
 int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   if (this->type() != schema::PrimitiveType_Conv2DFusion) {
     MS_LOG(ERROR) << "wrong schema type";
@@ -81,7 +78,7 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   }
 
   // transpose weight
-  tensor::MSTensor *weight_tensor = in_tensors[1];
+  tensor::MSTensor *weight_tensor = in_tensors_[1];
   nvinfer1::Weights *kernelWeights = new (std::nothrow) nvinfer1::Weights();
   if (kernelWeights == nullptr) {
     MS_LOG(ERROR) << "Weights create failed for kernel";
@@ -108,8 +105,8 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     MS_LOG(ERROR) << "Weights create failed";
     return RET_ERROR;
   }
-  if (in_tensors.size() >= 3) {
-    tensor::MSTensor *bias_tensor = in_tensors[2];
+  if (in_tensors_.size() >= 3) {
+    tensor::MSTensor *bias_tensor = in_tensors_[2];
     biasWeights->type = DataTypeConverter(bias_tensor->data_type());
     biasWeights->values = bias_tensor->data();
     biasWeights->count = bias_tensor->ElementsNum();

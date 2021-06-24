@@ -18,26 +18,9 @@
 #include "src/delegate/tensorrt/tensorrt_utils.h"
 
 namespace mindspore::lite {
-int ElementWiseTensorRT::Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-  const std::vector<tensor::MSTensor *> &out_tensors) {
-  element_wise_ops_.clear();
-  element_wise_ops_ = {
-    {schema::PrimitiveType_AddFusion, nvinfer1::ElementWiseOperation::kSUM},
-    {schema::PrimitiveType_PowFusion, nvinfer1::ElementWiseOperation::kPOW},
-    {schema::PrimitiveType_DivFusion, nvinfer1::ElementWiseOperation::kDIV},
-    {schema::PrimitiveType_SubFusion, nvinfer1::ElementWiseOperation::kSUB},
-  };
-  return RET_OK;
-}
-int ElementWiseTensorRT::IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-  const std::vector<tensor::MSTensor *> &out_tensors) {
-  if (element_wise_ops_.size() == 0) {
-    int ret = Init(primitive, in_tensors, out_tensors);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "init failed";
-      return RET_ERROR;
-    }
-  }
+int ElementWiseTensorRT::IsSupport(const schema::Primitive *primitive,
+                                   const std::vector<tensor::MSTensor *> &in_tensors,
+                                   const std::vector<tensor::MSTensor *> &out_tensors) {
   if (element_wise_ops_.find(this->type()) == element_wise_ops_.end()) {
     MS_LOG(ERROR) << "invaid PrimitiveType for ElementWiseTensorRT, PrimitiveType: " << this->type();
     return RET_ERROR;
@@ -60,7 +43,8 @@ int ElementWiseTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   } else {
     trt_op = element_wise_ops_[this->type()];
   }
-  nvinfer1::IElementWiseLayer *current_layer_ = network->addElementWise(*this->GetInnerInTensors()[0], *this->GetInnerInTensors()[1], trt_op);
+  nvinfer1::IElementWiseLayer *current_layer_ =
+    network->addElementWise(*this->GetInnerInTensors()[0], *this->GetInnerInTensors()[1], trt_op);
 
   if (current_layer_ == nullptr) {
     MS_LOG(ERROR) << "addElementWise failed for TensorRT.";
@@ -70,4 +54,4 @@ int ElementWiseTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   this->AddInnerOutTensors(current_layer_->getOutput(0));
   return RET_OK;
 }
-}
+}  // namespace mindspore::lite

@@ -25,13 +25,10 @@ namespace mindspore::lite {
 class ActivationTensorRT : public TensorRTOp {
  public:
   ActivationTensorRT(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-                       const std::vector<tensor::MSTensor *> &out_tensors, std::string name)
+                     const std::vector<tensor::MSTensor *> &out_tensors, const std::string &name)
       : TensorRTOp(primitive, in_tensors, out_tensors, name) {}
 
   ~ActivationTensorRT() override {}
-
-  int Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-           const std::vector<tensor::MSTensor *> &out_tensors);
 
   int AddInnerOp(nvinfer1::INetworkDefinition *network) override;
 
@@ -40,7 +37,6 @@ class ActivationTensorRT : public TensorRTOp {
 
  protected:
   nvinfer1::ILayer *layer_ = nullptr;
-
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_ACTIVATION_TENSORRT_H_

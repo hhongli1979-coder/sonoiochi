@@ -26,13 +26,10 @@ namespace mindspore::lite {
 class ConvolutionTensorRT : public TensorRTOp {
  public:
   ConvolutionTensorRT(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-                      const std::vector<tensor::MSTensor *> &out_tensors, std::string name)
+                      const std::vector<tensor::MSTensor *> &out_tensors, const std::string &name)
       : TensorRTOp(primitive, in_tensors, out_tensors, name) {}
 
   ~ConvolutionTensorRT() override {}
-
-  int Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-           const std::vector<tensor::MSTensor *> &out_tensors);
 
   int AddInnerOp(nvinfer1::INetworkDefinition *network) override;
 

@@ -67,7 +67,7 @@ int TensorRTSubGraph::BuildEngine() {
     MS_LOG(ERROR) << "create builder config failed.";
     return RET_ERROR;
   }
-  engine_ = runtime_->GetBuilder()->buildEngineWithConfig(*this->network_, *this->config_), InferDeleter();
+  engine_ = runtime_->GetBuilder()->buildEngineWithConfig(*this->network_, *this->config_);
   if (engine_ == nullptr) {
     MS_LOG(ERROR) << "Create engine failed in TensorRT network";
     return RET_ERROR;

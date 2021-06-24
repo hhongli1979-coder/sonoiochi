@@ -17,11 +17,6 @@
 #include "src/delegate/tensorrt/op/shuffle_tensorrt.h"
 
 namespace mindspore::lite {
-int ShuffleTensorRT::Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-                          const std::vector<tensor::MSTensor *> &out_tensors) {
-  return RET_OK;
-}
-
 int ShuffleTensorRT::IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
                                const std::vector<tensor::MSTensor *> &out_tensors) {
   if (in_tensors.size() < 1) {
@@ -93,24 +88,24 @@ int ShuffleTensorRT::AddSqueezeOp(nvinfer1::IShuffleLayer *current_layer_) {
   }
   auto axis_val = std::vector<int64_t>(axis->begin(), axis->end());
 
-  if (in_tensors.size() != 1) {
-    MS_LOG(WARNING) << "AddSqueezeOp size of in tensort needs check: " << in_tensors.size();
+  if (in_tensors_.size() != 1) {
+    MS_LOG(WARNING) << "AddSqueezeOp size of in tensort needs check: " << in_tensors_.size();
   }
   nvinfer1::Dims squeeze_dims;
-  squeeze_dims.nbDims = in_tensors[0]->shape().size() - axis_val.size();
+  squeeze_dims.nbDims = in_tensors_[0]->shape().size() - axis_val.size();
   MS_LOG(INFO) << "AddSqueezeOp, squeeze_dims.nbDims: " << squeeze_dims.nbDims;
 
-  for (unsigned i = 0; i < in_tensors[0]->shape().size(); i++) {
+  for (unsigned i = 0; i < in_tensors_[0]->shape().size(); i++) {
     for (int j = 0; j < squeeze_dims.nbDims;) {
       std::vector<int64_t>::iterator it = find(axis_val.begin(), axis_val.end(), i);
       if (it != axis_val.end()) {
-        if (in_tensors[0]->shape()[i] != 1) {
+        if (in_tensors_[0]->shape()[i] != 1) {
           MS_LOG(WARNING) << "AddSqueezeOp shape of axis needs check, axis: " << i
-                          << ", shape: " << in_tensors[0]->shape()[i];
+                          << ", shape: " << in_tensors_[0]->shape()[i];
         }
         continue;
       } else {
-        squeeze_dims.d[j] = in_tensors[0]->shape()[i];
+        squeeze_dims.d[j] = in_tensors_[0]->shape()[i];
       }
       j++;
     }
@@ -127,24 +122,24 @@ int ShuffleTensorRT::AddUnsqueezeOp(nvinfer1::IShuffleLayer *current_layer_) {
     MS_LOG(ERROR) << "AddUnsqueezeOp convert failed";
     return RET_ERROR;
   }
-  if (in_tensors.size() != 1) {
-    MS_LOG(WARNING) << "AddUnsqueezeOp size of in tensort needs check: " << in_tensors.size();
+  if (in_tensors_.size() != 1) {
+    MS_LOG(WARNING) << "AddUnsqueezeOp size of in tensort needs check: " << in_tensors_.size();
   }
   // axis
   auto axis = unsqueeze_op->axis();
 
   nvinfer1::Dims unsqueeze_dims;
-  unsqueeze_dims.nbDims = in_tensors[0]->shape().size() + axis->size();
+  unsqueeze_dims.nbDims = in_tensors_[0]->shape().size() + axis->size();
   MS_LOG(INFO) << "AddSqueezeOp, unsqueeze_dims.nbDims: " << unsqueeze_dims.nbDims;
 
   for (unsigned i = 0; i < axis->size(); i++) {
     unsqueeze_dims.d[axis->Get(i)] = 1;
   }
 
-  for (unsigned i = 0; i < in_tensors[0]->shape().size(); i++) {
+  for (unsigned i = 0; i < in_tensors_[0]->shape().size(); i++) {
     for (int j = 0; j < unsqueeze_dims.nbDims;) {
       if (unsqueeze_dims.d[j] != 1) {
-        unsqueeze_dims.d[j] = in_tensors[0]->shape()[i];
+        unsqueeze_dims.d[j] = in_tensors_[0]->shape()[i];
       }
       j++;
     }
@@ -160,13 +155,14 @@ int ShuffleTensorRT::AddTransposeOp(nvinfer1::IShuffleLayer *current_layer_) {
     MS_LOG(ERROR) << "AddTransposeOp convert failed";
     return RET_ERROR;
   }
-  if (in_tensors.size() != 2) {
-    MS_LOG(ERROR) << "AddTransposeOp size of in tensort needs check: " << in_tensors.size();
+  if (in_tensors_.size() != 2) {
+    MS_LOG(ERROR) << "AddTransposeOp size of in tensort needs check: " << in_tensors_.size();
     return RET_ERROR;
   }
   // perm
-  tensor::MSTensor *perm_ternsor = in_tensors[1];
-  if (perm_ternsor->data() == nullptr || perm_ternsor->ElementsNum() != static_cast<int>(perm_ternsor->shape().size())) {
+  tensor::MSTensor *perm_ternsor = in_tensors_[1];
+  if (perm_ternsor->data() == nullptr ||
+      perm_ternsor->ElementsNum() != static_cast<int>(perm_ternsor->shape().size())) {
     MS_LOG(ERROR) << "AddTransposeOp perm_ternsor data is invalid.";
     return RET_ERROR;
   }

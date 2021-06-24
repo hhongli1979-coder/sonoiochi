@@ -19,28 +19,32 @@
 #include "src/delegate/tensorrt/op/tensorrt_op.h"
 
 using mindspore::lite::RET_ERROR;
-using mindspore::lite::RET_OK;
 using mindspore::lite::RET_INVALID_OP_ATTR;
-namespace mindspore::lite{
+using mindspore::lite::RET_OK;
+namespace mindspore::lite {
 
 class ElementWiseTensorRT : public TensorRTOp {
-  public:
+ public:
   ElementWiseTensorRT(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-    const std::vector<tensor::MSTensor *> &out_tensors, std::string name)
-  : TensorRTOp(primitive, in_tensors, out_tensors, name) {}
-
-  ~ElementWiseTensorRT() override {
+                      const std::vector<tensor::MSTensor *> &out_tensors, const std::string &name)
+      : TensorRTOp(primitive, in_tensors, out_tensors, name) {
+    element_wise_ops_ = {
+      {schema::PrimitiveType_AddFusion, nvinfer1::ElementWiseOperation::kSUM},
+      {schema::PrimitiveType_PowFusion, nvinfer1::ElementWiseOperation::kPOW},
+      {schema::PrimitiveType_DivFusion, nvinfer1::ElementWiseOperation::kDIV},
+      {schema::PrimitiveType_SubFusion, nvinfer1::ElementWiseOperation::kSUB},
+    };
   }
 
-  int Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-    const std::vector<tensor::MSTensor *> &out_tensors);
+  ~ElementWiseTensorRT() override {}
 
   int AddInnerOp(nvinfer1::INetworkDefinition *network) override;
 
   int IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-    const std::vector<tensor::MSTensor *> &out_tensors) override;
-  private:
+                const std::vector<tensor::MSTensor *> &out_tensors) override;
+
+ private:
   std::map<schema::PrimitiveType, nvinfer1::ElementWiseOperation> element_wise_ops_;
 };
-}
-#endif // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_ELEMENTWISE_TENSORRT_H_
+}  // namespace mindspore::lite
+#endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_ELEMENTWISE_TENSORRT_H_

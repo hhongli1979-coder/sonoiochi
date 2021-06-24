@@ -19,12 +19,6 @@
 #include "NvInfer.h"
 
 namespace mindspore::lite {
-int SoftMaxTensorRT::Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-                          const std::vector<tensor::MSTensor *> &out_tensors) {
-  // TODO
-  return RET_OK;
-}
-
 int SoftMaxTensorRT::IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
                                const std::vector<tensor::MSTensor *> &out_tensors) {
   auto softmax_op = primitive->value_as_Softmax();
