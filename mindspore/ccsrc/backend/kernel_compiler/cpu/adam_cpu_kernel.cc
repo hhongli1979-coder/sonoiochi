@@ -122,6 +122,11 @@ bool AdamCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const 
     MS_LOG(EXCEPTION) << "Adam not support " << dtype_;
     return false;
   }
+  for (size_t i = 0; i < outputs.size(); ++i) {
+    if (memcpy_s(outputs[i]->addr, outputs[i]->size, inputs[i]->addr, inputs[i]->size) != EOK) {
+      MS_LOG(EXCEPTION) << "Launch kernel error: memcpy failed.";
+    }
+  }
   return true;
 }
 }  // namespace kernel

@@ -115,6 +115,9 @@ bool RMSPropCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, 
     LaunchRMSPropUseCenter(variable, mean_square, moment, gradients, mean_gradients, momentum, learning_rate, decay,
                            epsilon);
   }
+  if (memcpy_s(outputs[0]->addr, outputs[0]->size, inputs[0]->addr, inputs[0]->size) != EOK) {
+    MS_LOG(EXCEPTION) << "Launch kernel error: memcpy failed.";
+  }
   return true;
 }
 
