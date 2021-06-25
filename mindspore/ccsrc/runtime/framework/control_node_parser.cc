@@ -219,8 +219,8 @@ std::pair<AnfNodePtr, DeviceContext *> FetchBackendNodeByFrontNode(
 }
 }  // namespace
 
-std::vector<KernelWithIndex> FetchInputsFromParameter(const AnfNodePtr &node) {
-  std::vector<KernelWithIndex> parameters;
+std::vector<AnfNodePtr> FetchInputsFromParameter(const AnfNodePtr &node) {
+  std::vector<AnfNodePtr> parameters;
   if (!AnfAlgo::CheckPrimitiveType(node, prim::kPrimMakeTuple)) {
     parameters.emplace_back(AnfAlgo::VisitKernelWithReturnType(node, 0, false, {prim::kPrimTupleGetItem}).first);
     return parameters;
