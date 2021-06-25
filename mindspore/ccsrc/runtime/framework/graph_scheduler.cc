@@ -1097,7 +1097,7 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
       }
 
       if (AnfAlgo::CheckPrimitiveType(front_node_with_index.first, prim::kPrimMakeTuple)) {
-        const auto &sub_parameters = FetchInputsFromParameter(front_node_with_index.first);
+        const auto &sub_parameters = FetchInputsFromMakeTuple(front_node_with_index.first);
         parameters.insert(parameters.end(), sub_parameters.begin(), sub_parameters.end());
       }
 

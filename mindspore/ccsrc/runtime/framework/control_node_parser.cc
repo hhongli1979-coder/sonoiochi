@@ -219,16 +219,19 @@ std::pair<AnfNodePtr, DeviceContext *> FetchBackendNodeByFrontNode(
 }
 }  // namespace
 
-std::vector<AnfNodePtr> FetchInputsFromParameter(const AnfNodePtr &node) {
+std::vector<AnfNodePtr> FetchInputsFromMakeTuple(const AnfNodePtr &node) {
   std::vector<AnfNodePtr> parameters;
   if (!AnfAlgo::CheckPrimitiveType(node, prim::kPrimMakeTuple)) {
-    parameters.emplace_back(AnfAlgo::VisitKernelWithReturnType(node, 0, false, {prim::kPrimTupleGetItem}).first);
+    const auto &parameter = AnfAlgo::VisitKernelWithReturnType(node, 0, false, {prim::kPrimTupleGetItem}).first;
+    MS_LOG(WARNING) << "hello boy ************************************** add make tuple input node:"
+                    << AnfAlgo::GetNodeDebugString(parameter);
+    parameters.emplace_back(parameter);
     return parameters;
   }
 
   const auto &inputs = node->cast<CNodePtr>()->inputs();
   for (size_t i = kMakeTupleInputStartPos; i < inputs.size(); ++i) {
-    const auto &sub_parameters = FetchInputsFromParameter(inputs[i]);
+    const auto &sub_parameters = FetchInputsFromMakeTuple(inputs[i]);
     parameters.insert(parameters.end(), sub_parameters.begin(), sub_parameters.end());
   }
 
