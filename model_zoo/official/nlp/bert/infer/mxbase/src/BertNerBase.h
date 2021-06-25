@@ -34,6 +34,12 @@ struct InitParam {
     uint32_t classNum;
 };
 
+enum DataIndex {
+    INPUT_IDS = 0,
+    INPUT_MASK = 1,
+    TOKEN_TYPE = 2,
+};
+
 class BertNerBase {
 public:
     APP_ERROR Init(const InitParam &initParam);

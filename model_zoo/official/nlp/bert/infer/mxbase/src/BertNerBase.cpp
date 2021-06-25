@@ -246,7 +246,7 @@ void BertNerBase::GetClunerLabel(const std::vector<uint32_t> &argmax, std::multi
     std::string clunerName;
     for (uint32_t i = 0; i < argmax.size(); i++) {
         if (argmax[i] > 0) {
-            if (findCluner == false) {
+            if (!findCluner) {
                 start = i;
                 clunerName = labelMap_[(argmax[i] + EACH_LABEL_LENGTH - 1) / EACH_LABEL_LENGTH];
                 findCluner = true;
@@ -259,7 +259,7 @@ void BertNerBase::GetClunerLabel(const std::vector<uint32_t> &argmax, std::multi
                 }
             }
         } else {
-            if (findCluner == true) {
+            if (findCluner) {
                 std::vector<uint32_t> position = {start - 1, i - 2};
                 clunerMap.insert(std::pair<std::string, std::vector<uint32_t>>(clunerName, position));
                 findCluner = false;
@@ -307,19 +307,19 @@ APP_ERROR BertNerBase::Process(const std::string &inferPath, const std::string &
 {
     std::vector<TensorBase> inputs = {};
     std::string inputIdsFile = inferPath + "00_data/" + fileName;
-    APP_ERROR ret = ReadInputTensor(inputIdsFile, 0, inputs);
+    APP_ERROR ret = ReadInputTensor(inputIdsFile, INPUT_IDS, inputs);
     if (ret != APP_ERR_OK) {
         LogError << "Read input ids failed, ret=" << ret << ".";
         return ret;
     }
     std::string inputMaskFile = inferPath + "01_data/" + fileName;
-    ret = ReadInputTensor(inputMaskFile, 1, inputs);
+    ret = ReadInputTensor(inputMaskFile, INPUT_MASK, inputs);
     if (ret != APP_ERR_OK) {
         LogError << "Read input mask file failed, ret=" << ret << ".";
         return ret;
     }
     std::string tokenTypeIdFile = inferPath + "02_data/" + fileName;
-    ret = ReadInputTensor(tokenTypeIdFile, 2, inputs);
+    ret = ReadInputTensor(tokenTypeIdFile, TOKEN_TYPE, inputs);
     if (ret != APP_ERR_OK) {
         LogError << "Read token typeId file failed, ret=" << ret << ".";
         return ret;
