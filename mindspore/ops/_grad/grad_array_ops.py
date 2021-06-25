@@ -747,6 +747,17 @@ def get_bprop_scatter_non_aliasing_add_update(self):
     return bprop
 
 
+@bprop_getters.register(P.TensorCopySlices)
+def get_bprop_tensor_copy(self):
+    """Generate bprop for TensorCopySlices"""
+    tensor_copy = P.TensorCopySlices()
+    strided_slice = P.StridedSlice()
+
+    def bprop(x, update, begin, end, stride, out, dout):
+        x_grad = tensor_copy(dout, zeros_like(update))
+        update_grad = strided_slice(dout, begin, end, stride)
+        return x_grad, update_grad, zeros_like(begin), zeros_like(end), zeros_like(stride)
+
 @bprop_getters.register(P.TensorScatterUpdate)
 def get_bprop_tensor_scatter_update(self):
     """Generate bprop for TensorScatterUpdate"""

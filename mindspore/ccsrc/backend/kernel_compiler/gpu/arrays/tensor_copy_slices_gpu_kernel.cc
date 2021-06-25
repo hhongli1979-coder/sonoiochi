@@ -14,36 +14,36 @@
  * limitations under the License.
  */
 
-#include "backend/kernel_compiler/gpu/arrays/tensor_stride_update_gpu_kernel.h"
+#include "backend/kernel_compiler/gpu/arrays/tensor_copy_slices_gpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
-MS_REG_GPU_KERNEL_ONE(TensorStrideUpdate,
+MS_REG_GPU_KERNEL_ONE(TensorCopySlices,
                       KernelAttr()
                       .AddInputAttr(kNumberTypeFloat64)
                       .AddInputAttr(kNumberTypeFloat64)
                       .AddOutputAttr(kNumberTypeFloat64),
-                      TensorStrideUpdateGpuKernel, double)
+                      TensorCopySlicesGpuKernel, double)
 
-MS_REG_GPU_KERNEL_ONE(TensorStrideUpdate,
+MS_REG_GPU_KERNEL_ONE(TensorCopySlices,
                       KernelAttr()
                           .AddInputAttr(kNumberTypeFloat32)
                           .AddInputAttr(kNumberTypeFloat32)
                           .AddOutputAttr(kNumberTypeFloat32),
-                      TensorStrideUpdateGpuKernel, float)
+                      TensorCopySlicesGpuKernel, float)
 
-MS_REG_GPU_KERNEL_ONE(TensorStrideUpdate,
+MS_REG_GPU_KERNEL_ONE(TensorCopySlices,
                       KernelAttr()
                           .AddInputAttr(kNumberTypeInt64)
                           .AddInputAttr(kNumberTypeInt64)
                           .AddOutputAttr(kNumberTypeInt64),
-                      TensorStrideUpdateGpuKernel, int64_t)
+                      TensorCopySlicesGpuKernel, int64_t)
 
-MS_REG_GPU_KERNEL_ONE(TensorStrideUpdate,
+MS_REG_GPU_KERNEL_ONE(TensorCopySlices,
                       KernelAttr()
                           .AddInputAttr(kNumberTypeInt32)
                           .AddInputAttr(kNumberTypeInt32)
                           .AddOutputAttr(kNumberTypeInt32),
-                      TensorStrideUpdateGpuKernel, int)
+                      TensorCopySlicesGpuKernel, int)
 }  // namespace kernel
 }  // namespace mindspore

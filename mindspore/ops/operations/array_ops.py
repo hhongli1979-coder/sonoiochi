@@ -3417,30 +3417,32 @@ class GatherNd(PrimitiveWithInfer):
         validator.check_tensor_dtype_valid("indices", indices_dtype, mstype.int_type, self.name)
         return x_dtype
 
-class TensorStrideUpdate(PrimitiveWithInfer):
+class TensorCopySlices(PrimitiveWithInfer):
     """
     Copy continues memory.
-    Args:
-        - **dim** (Tensor) - The dimention of x.
-        - **slice** (Tensor) - The slice(start, end) of last dimention of x.
 
     Inputs:
         - **x** (Tensor) - The target Tensor.
         - **value** (Tensor) - The tensor to update x.
+        - **begin** (tuple[int])
+        - **end** (tuple[int])
+        - **stride** (tuple[int])
 
     Outputs:
-        - Tensor, has the same shape and dtype of x.
+        - **y** (Tensor), has the same shape and dtype of x.
     """
 
     @prim_attr_register
-    def __init__(self, dim, slice):
+    def __init__(self):
         """Initialize TensorScatterUpdate"""
-        self.init_prim_io_names(inputs=['x', 'value'], outputs=['y'])
+        self.init_prim_io_names(inputs=['x', 'value', 'begin', 'end', 'strides'], outputs=['y'])
 
+    # TODO(caifubi): Move to c++
     def infer_shape(self, x_shape, value_shape):
         """check shape"""
         return x_shape
 
+    # TODO(caifubi): Move to c++
     def infer_dtype(self, x_dtype, value_dtype):
         """check dtype"""
         return x_dtype

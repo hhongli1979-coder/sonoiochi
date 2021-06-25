@@ -503,7 +503,7 @@ def _copy_continus_data_to_tensor(data, value, tuple_index, op_name, fancy_posit
     if last_slice is not None:
         dims = itertools.product(*tuple_index_new)
         for dim in dims:
-            data = P.TensorStrideUpdate(dim, last_slice)(data, value)
+            data = P.TensorCopySlices(dim, last_slice)(data, value)
     else:
         """debug"""
         raise ValueError("Not support")
@@ -720,7 +720,7 @@ def tensor_setitem_by_slice_with_tensor(data, input_slice, value):
     if check_result:
         data_shape = F.shape(data)
         start, stop, step = const_utils.normalize_slice(input_slice, data_shape[0])
-        result = P.TensorStrideUpdate([], (start, stop, step))(data, value)
+        result = P.TensorCopySlices([], (start, stop, step))(data, value)
     return result
 
 
