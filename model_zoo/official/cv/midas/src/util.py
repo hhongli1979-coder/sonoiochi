@@ -1,8 +1,8 @@
 import sys
-import re
 import numpy as np
 import cv2
 from PIL import Image
+
 TAG_FLOAT = 202021.25
 TAG_CHAR = 'PIEH'
 
@@ -53,7 +53,7 @@ def write_depth(path, depth, bits=1):
     elif bits == 2:
         cv2.imwrite(path + ".png", out.astype("uint16"))
 
-    return
+    return out
 
 
 def write_pfm(path, image, scale=1):
@@ -101,7 +101,7 @@ def depth_read_kitti(filename):
     :type filename: object
     """
     depth_png = np.array(Image.open(filename), dtype=int)
-    assert (np.max(depth_png) > 255)
+    assert np.max(depth_png) > 255
 
     depth = depth_png.astype(np.float) / 256.
     depth[depth_png == 0] = -1.
@@ -112,13 +112,17 @@ def depth_read_sintel(filename):
     """ Read depth data from file, return as numpy array. """
     f = open(filename, 'rb')
     check = np.fromfile(f, dtype=np.float32, count=1)[0]
-    assert check == TAG_FLOAT, ' depth_read:: Wrong tag in flow file (should be: {0}, is: {1}). Big-endian machine? '.format(
+    assert check == TAG_FLOAT, ' depth_read:: Wrong tag in flow file ' \
+                               '(should be: {0}, is: {1}). Big-endian machine? ' \
+        .format(
         TAG_FLOAT, check)
     width = np.fromfile(f, dtype=np.int32, count=1)[0]
     height = np.fromfile(f, dtype=np.int32, count=1)[0]
     size = width * height
-    assert width > 0 and height > 0 and 1 < size < 100000000, ' depth_read:: Wrong input size (width = {0}, height = {1}).'.format(
-        width, height)
+    assert width > 0 and height > 0 and 1 < size < 100000000, \
+        ' depth_read:: Wrong input size (width = {0}, height = {1}).' \
+            .format(
+            width, height)
     depth = np.fromfile(f, dtype=np.float32, count=-1).reshape((height, width))
     return depth
 

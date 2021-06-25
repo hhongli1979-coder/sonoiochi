@@ -150,7 +150,7 @@ img_height: 384                                                  #输入网络�
 nm_img_mean: [0.485, 0.456, 0.406]                               #图片预处理正则化参数
 nm_img_std: [0.229, 0.224, 0.225]
 resize_target: True                                              #如果为True,修改image, mask, target的尺寸，否则只修改image尺寸
-keep_aspect_ratio: False                                         #保持纵横比 
+keep_aspect_ratio: False                                         #保持纵横比
 ensure_multiple_of: 32                                           #图片尺寸为32倍数
 resize_method: "upper_bound"                                     #resize模式
 ```

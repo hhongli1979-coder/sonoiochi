@@ -1,10 +1,8 @@
 import glob
-import os
+from collections import OrderedDict
 import cv2
 import numpy as np
 from src.utils.transforms import Resize, NormalizeImage, PrepareForNet
-import random
-from collections import OrderedDict
 import h5py
 from src.config import config
 
@@ -67,7 +65,7 @@ class LoadImagesDepth:
                                   keep_aspect_ratio=config.keep_aspect_ratio,
                                   ensure_multiple_of=config.ensure_multiple_of,
                                   resize_method=config.resize_method,
-                                  image_interpolation_method=cv2.INTER_CUBIC, )
+                                  image_interpolation_method=cv2.INTER_CUBIC)
         self.img_input_2 = NormalizeImage(mean=config.nm_img_mean, std=config.nm_img_std)
         self.img_input_3 = PrepareForNet()
 
@@ -79,11 +77,10 @@ class LoadImagesDepth:
                     start_index = c
             img_path = self.img_files[ds][files_index - start_index]
             depth_path = self.depth_files[ds][files_index - start_index]
-            return self.get_data(ds, img_path, depth_path)
         else:
             img_path = self.img_files[self.ds][files_index]
             depth_path = self.depth_files[self.ds][files_index]
-            return self.get_data(self.ds, img_path, depth_path)
+        return self.get_data(self.ds, img_path, depth_path)
 
     def get_data(self, ds, img_path, label_path):
         sample = {}

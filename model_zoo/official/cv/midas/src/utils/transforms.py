@@ -1,6 +1,6 @@
+import math
 import numpy as np
 import cv2
-import math
 
 
 def apply_min_size(sample, size, image_interpolation_method=cv2.INTER_AREA):
@@ -45,19 +45,19 @@ def apply_min_size(sample, size, image_interpolation_method=cv2.INTER_AREA):
     return tuple(shape)
 
 
-class  Resize(object):
+class Resize:
     """Resize sample to given size (width, height).
     """
 
     def __init__(
-        self,
-        width,
-        height,
-        resize_target=True,
-        keep_aspect_ratio=False,
-        ensure_multiple_of=1,
-        resize_method="lower_bound",
-        image_interpolation_method=cv2.INTER_AREA,
+            self,
+            width,
+            height,
+            resize_target=True,
+            keep_aspect_ratio=False,
+            ensure_multiple_of=1,
+            resize_method="lower_bound",
+            image_interpolation_method=cv2.INTER_AREA,
     ):
         """Init.
 
@@ -78,7 +78,8 @@ class  Resize(object):
                 Defaults to 1.
             resize_method (str, optional):
                 "lower_bound": Output will be at least as large as the given size.
-                "upper_bound": Output will be at max as large as the given size. (Output size might be smaller than given size.)
+                "upper_bound": Output will be at max as large as the given size.
+                (Output size might be smaller than given size.)
                 "minimal": Scale as least as possible.  (Output size might be smaller than given size.)
                 Defaults to "lower_bound".
         """
@@ -194,7 +195,7 @@ class  Resize(object):
         return sample
 
 
-class NormalizeImage(object):
+class NormalizeImage:
     """Normlize image by given mean and std.
     """
 
@@ -208,7 +209,7 @@ class NormalizeImage(object):
         return sample
 
 
-class PrepareForNet(object):
+class PrepareForNet:
     """Prepare sample for usage as network input.
     """
 

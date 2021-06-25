@@ -1,7 +1,5 @@
-from src.midas_net import MidasNet
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from src.utils.transforms import Resize, NormalizeImage, PrepareForNet
-import argparse
 from mindspore import context
 import cv2
 import glob
@@ -11,11 +9,13 @@ import src.util as util
 from mindspore import Tensor
 from mindspore import dtype as mstype
 from src.config import config
+from src.midas_net import MidasNet
+
 
 
 def export():
     print("initialize")
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=2, save_graphs=False, )
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=2, save_graphs=False)
     net = MidasNet()
     param_dict = load_checkpoint(config.model_path)
     load_param_into_net(net, param_dict)
@@ -25,7 +25,7 @@ def export():
                          keep_aspect_ratio=config.keep_aspect_ratio,
                          ensure_multiple_of=config.ensure_multiple_of,
                          resize_method=config.resize_method,
-                         image_interpolation_method=cv2.INTER_CUBIC, )
+                         image_interpolation_method=cv2.INTER_CUBIC)
     img_input_2 = NormalizeImage(mean=config.nm_img_mean, std=config.nm_img_std)
     img_input_3 = PrepareForNet()
     # get input

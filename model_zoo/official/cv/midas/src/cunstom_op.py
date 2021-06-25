@@ -10,6 +10,7 @@ class GlobalAvgPooling(nn.Cell):
     Args:
          mean (tuple): means for each channel.
     """
+
     def __init__(self):
         super(GlobalAvgPooling, self).__init__()
         self.mean = P.ReduceMean(False)
@@ -27,6 +28,7 @@ class SEBlock(nn.Cell):
         channel (int): number of feature maps.
         reduction (int): weight.
     """
+
     def __init__(self, channel, reduction=16):
         super(SEBlock, self).__init__()
 
@@ -52,6 +54,7 @@ class SEBlock(nn.Cell):
         y = self.reshape(y, (b, c, 1, 1))
         return x * y
 
+
 class GroupConv(nn.Cell):
     """
     group convolution operation.
@@ -65,6 +68,7 @@ class GroupConv(nn.Cell):
     Returns:
         tensor, output tensor.
     """
+
     def __init__(self, in_channels, out_channels, kernel_size, stride, pad_mode="pad", pad=0, groups=1, has_bias=False):
         super(GroupConv, self).__init__()
         assert in_channels % groups == 0 and out_channels % groups == 0
@@ -74,7 +78,7 @@ class GroupConv(nn.Cell):
         self.op_concat = P.Concat(axis=1)
         self.cast = P.Cast()
         for _ in range(groups):
-            self.convs.append(nn.Conv2d(in_channels//groups, out_channels//groups,
+            self.convs.append(nn.Conv2d(in_channels // groups, out_channels // groups,
                                         kernel_size=kernel_size, stride=stride, has_bias=has_bias,
                                         padding=pad, pad_mode=pad_mode, group=1))
 

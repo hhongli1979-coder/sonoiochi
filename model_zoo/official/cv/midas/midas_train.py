@@ -1,21 +1,18 @@
+import os
+import json
 from mindspore import dtype as mstype
-from mindspore import context, save_checkpoint
-from src.midas_net import MidasNet, Loss, NetwithCell, TrainOneStepCell
+from mindspore import context
+from src.midas_net import MidasNet, Loss, NetwithCell
 import mindspore.nn as nn
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore import Tensor
 from mindspore.train.model import Model
-import os
 from mindspore.context import ParallelMode
 from mindspore.train.callback import LossMonitor, TimeMonitor
 from mindspore.communication.management import init
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig
-import argparse
 import mindspore.dataset as ds
 from src.utils.loadImgDepth import LoadImagesDepth
-import json
-import ast
-import numpy as np
 from src.config import config
 
 
@@ -92,7 +89,7 @@ def train(mixdata_path):
     data_config = json.load(f)
     print("dataset_paths:", data_config)
     img_paths = data_config['img']
-    depth_paths = data_config['depth']
+    #depth_paths = data_config['depth']
     f.close()
     mix_dataset = LoadImagesDepth(loca_path=local_data_path, img_paths=img_paths, naive=True)
     if config.is_modelarts or config.run_distribute:
@@ -104,7 +101,7 @@ def train(mixdata_path):
                                           shuffle=True)
     mix_dataset = mix_dataset.batch(8, drop_remainder=True)
     per_step_size = mix_dataset.get_dataset_size()
-    total_step=epoch_number_total*per_step_size
+    total_step = epoch_number_total * per_step_size
     # define net_loss_opt
     net = MidasNet()
     net = net.set_train()

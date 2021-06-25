@@ -3,13 +3,10 @@ from src.midas_net import MidasNet
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from src.utils.transforms import Resize, PrepareForNet, NormalizeImage
 import numpy as np
-import mindspore.dataset as ds
 import mindspore.ops as ops
-import mindspore.nn as nn
-from mindspore import Tensor, Model
-from mindspore import context, DatasetHelper, Model
+from mindspore import Tensor
+from mindspore import context, Model
 from mindspore import dtype as mstype
-import argparse
 from src.util import depth_read_kitti, depth_read_sintel, BadPixelMetric
 import cv2
 import glob
@@ -20,26 +17,24 @@ import json
 import struct
 from src.config import config
 
+img_input_1 = Resize(config.img_width,
+                     config.img_height,
+                     resize_target=True,
+                     keep_aspect_ratio=True,
+                     ensure_multiple_of=32,
+                     resize_method="upper_bound",
+                     image_interpolation_method=cv2.INTER_CUBIC)
+img_input_2 = NormalizeImage(mean=config.nm_img_mean, std=config.nm_img_std)
+img_input_3 = PrepareForNet()
+
 
 def eval_Kitti(data_path, net):
-    img_input_1 = Resize(config.img_width,
-                         config.img_height,
-                         resize_target=True,
-                         keep_aspect_ratio=True,
-                         ensure_multiple_of=32,
-                         resize_method="upper_bound",
-                         image_interpolation_method=cv2.INTER_CUBIC, )
-    img_input_2 = NormalizeImage(mean=config.nm_img_mean, std=config.nm_img_std)
-    img_input_3 = PrepareForNet()
-
     metric = BadPixelMetric(1.25, 80, 'KITTI')
     loss_sum = 0
     sample = {}
     image_path = glob.glob(os.path.join(data_path, '*', 'image', '*.png'))
-
     num = 0
-
-    for ind, file_name in enumerate(image_path):
+    for file_name in image_path:
         num += 1
         print(f"processing: {num} / {len(image_path)}")
         image = np.array(Image.open(file_name)).astype(float)  # (436,1024,3)
@@ -82,18 +77,7 @@ def eval_Kitti(data_path, net):
 
 
 def eval_TUM(datapath, net):
-    img_input_1 = Resize(config.img_width,
-                         config.img_height,
-                         resize_target=True,
-                         keep_aspect_ratio=True,
-                         ensure_multiple_of=32,
-                         resize_method="upper_bound",
-                         image_interpolation_method=cv2.INTER_CUBIC, )
-    img_input_2 = NormalizeImage(mean=config.nm_img_mean, std=config.nm_img_std)
-    img_input_3 = PrepareForNet()
-
     # get data
-
     metric = BadPixelMetric(1.25, 10, 'TUM')
     loss_sum = 0
     sample = {}
@@ -147,25 +131,14 @@ def eval_TUM(datapath, net):
 
 
 def eval_Sintel(datapath, net):
-    img_input_1 = Resize(config.img_width,
-                         config.img_height,
-                         resize_target=True,
-                         keep_aspect_ratio=True,
-                         ensure_multiple_of=32,
-                         resize_method="upper_bound",
-                         image_interpolation_method=cv2.INTER_CUBIC, )
-    img_input_2 = NormalizeImage(mean=config.nm_img_mean, std=config.nm_img_std)
-    img_input_3 = PrepareForNet()
-
     # get data
-
     metric = BadPixelMetric(1.25, 72, 'sintel')
     loss_sum = 0
     sample = {}
     image_path = glob.glob(os.path.join(datapath, 'final_left', '*', '*.png'))
 
     num = 0
-    for ind, file_name in enumerate(image_path):
+    for file_name in image_path:
         num += 1
         print(f"processing: {num} / {len(image_path)}")
         image = np.array(Image.open(file_name)).astype(float)  # (436,1024,3)
@@ -211,23 +184,13 @@ def eval_Sintel(datapath, net):
 
 
 def eval_ETH3D(datapath, net):
-    img_input_1 = Resize(config.img_width,
-                         config.img_height,
-                         resize_target=True,
-                         keep_aspect_ratio=True,
-                         ensure_multiple_of=32,
-                         resize_method="upper_bound",
-                         image_interpolation_method=cv2.INTER_CUBIC, )
-    img_input_2 = NormalizeImage(mean=config.nm_img_mean, std=config.nm_img_std)
-    img_input_3 = PrepareForNet()
-
     metric = BadPixelMetric(1.25, 72, 'ETH3D')
 
     loss_sum = 0
     sample = {}
     image_path = glob.glob(os.path.join(datapath, '*', 'images', 'dslr_images', '*.JPG'))
     num = 0
-    for ind, file_name in enumerate(image_path):
+    for file_name in image_path:
         num += 1
         print(f"processing: {num} / {len(image_path)}")
         image = cv2.imread(file_name) / 255
@@ -298,15 +261,6 @@ def eval_NYU(net, data_set, metric):
 
 
 def eval_DIW(datapath, net):
-    img_input_1 = Resize(config.img_width,
-                         config.img_height,
-                         resize_target=True,
-                         keep_aspect_ratio=True,
-                         ensure_multiple_of=32,
-                         resize_method="upper_bound",
-                         image_interpolation_method=cv2.INTER_CUBIC, )
-    img_input_2 = NormalizeImage(mean=config.nm_img_mean, std=config.nm_img_std)
-    img_input_3 = PrepareForNet()
     loss_sum = 0
     num = 0
     sample = {}
@@ -360,7 +314,7 @@ def run_eval():
     net = MidasNet()
     param_dict = load_checkpoint(config.ckpt_path)
     load_param_into_net(net, param_dict)
-    metric = BadPixelMetric()
+    # metric = BadPixelMetric()
     results = {}
     if config.data_name == 'Sintel' or config.data_name == "all":
         result_sintel = eval_Sintel(datapath_Sintel, net)
