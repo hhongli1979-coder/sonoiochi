@@ -131,7 +131,7 @@ The structure of the files in this repository is shown below.
  │ │ ├─matching.py                //calculating box distance
  │ │ └─multitracker.py            //JDETracker
  │ ├─tracking_utils
- │ │ ├─evalution.py               //evaluate tracking results
+ │ │ ├─evaluation.py               //evaluate tracking results
  │ │ ├─io.py                      //I/o tool
  │ │ ├─kalman_filter.py           //Kalman filter for tracking bounding boxes
  │ │ ├─log.py                     //logging tools

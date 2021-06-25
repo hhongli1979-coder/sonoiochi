@@ -17,7 +17,7 @@ from src.backbone_hrnet_18 import get_seg_model
 from src.net_infer_310 import DLASeg_conv
 
 
-class STrack(BaseTrack):
+class Track(BaseTrack):
     shared_kalman = KalmanFilter()
 
     def __init__(self, tlwh, score, temp_feat, buffer_size=30):
@@ -60,7 +60,7 @@ class STrack(BaseTrack):
             for i, st in enumerate(stracks):
                 if st.state != TrackState.Tracked:
                     multi_mean[i][7] = 0
-            multi_mean, multi_covariance = STrack.shared_kalman.multi_predict(multi_mean, multi_covariance)
+            multi_mean, multi_covariance = Track.shared_kalman.multi_predict(multi_mean, multi_covariance)
             for i, (mean, cov) in enumerate(zip(multi_mean, multi_covariance)):
                 stracks[i].mean = mean
                 stracks[i].covariance = cov
@@ -95,7 +95,7 @@ class STrack(BaseTrack):
     def update(self, new_track, frame_id, update_feature=True):
         """
         Update a matched track
-        :type new_track: STrack
+        :type new_track: Track
         :type frame_id: int
         :type update_feature: bool
         :return:
@@ -192,9 +192,9 @@ class JDETracker(object):
         param_dict = load_checkpoint(opt.load_model)
         load_param_into_net(self.model, param_dict)
         print('loaded {}'.format(opt.load_model))
-        self.tracked_stracks = []  # type: list[STrack]
-        self.lost_stracks = []  # type: list[STrack]
-        self.removed_stracks = []  # type: list[STrack]
+        self.tracked_stracks = []  # type: list[Track]
+        self.lost_stracks = []  # type: list[Track]
+        self.removed_stracks = []  # type: list[Track]
 
         self.frame_id = 0
         self.det_thresh = opt.conf_thres
@@ -252,7 +252,7 @@ class JDETracker(object):
         #                   (0, 255, 0), 2)
         # cv2.imwrite('/opt_data/xidian_wks/kasor/Fairmot/img0.jpg', img0)
         if len(dets) > 0:
-            detections = [STrack(STrack.tlbr_to_tlwh(tlbrs[:4]), tlbrs[4], f, 30) for
+            detections = [Track(Track.tlbr_to_tlwh(tlbrs[:4]), tlbrs[4], f, 30) for
                           (tlbrs, f) in zip(dets[:, :5], id_feature)]
         else:
             detections = []
@@ -270,7 +270,7 @@ class JDETracker(object):
         # Predict the current location with KF
         # for strack in strack_pool:
         # strack.predict()
-        STrack.multi_predict(strack_pool)
+        Track.multi_predict(strack_pool)
         dists = matching.embedding_distance(strack_pool, detections)
         # dists = matching.iou_distance(strack_pool, detections)
         dists = matching.fuse_motion(self.kalman_filter, dists, strack_pool, detections)

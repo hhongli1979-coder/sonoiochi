@@ -74,8 +74,8 @@ def ious(atlbrs, btlbrs):
 def iou_distance(atracks, btracks):
     """
     Compute cost based on IoU
-    :type atracks: list[STrack]
-    :type btracks: list[STrack]
+    :type atracks: list[Track]
+    :type btracks: list[Track]
 
     :rtype cost_matrix np.ndarray
     """
@@ -93,7 +93,7 @@ def iou_distance(atracks, btracks):
 
 def embedding_distance(tracks, detections, metric='cosine'):
     """
-    :param tracks: list[STrack]
+    :param tracks: list[Track]
     :param detections: list[BaseTrack]
     :param metric:
     :return: cost_matrix np.ndarray

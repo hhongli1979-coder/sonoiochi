@@ -79,7 +79,7 @@ class opts(object):
     # input
     self.parser.add_argument('--input_res', type=int, default=-1,
                              help='input height and width. -1 for default from '
-                             'dataset. Will be overriden by input_h | input_w')
+                             'dataset. Will be overridden by input_h | input_w')
     self.parser.add_argument('--input_h', type=int, default=-1,
                              help='input height. -1 for default from dataset.')
     self.parser.add_argument('--input_w', type=int, default=-1,
