@@ -42,6 +42,7 @@ typedef struct MatMulParameter {
   // other parameter
   int row_;
   int col_;
+  int row_aligned_;
   int row_4_;
   int row_6_;
   int row_12_;
