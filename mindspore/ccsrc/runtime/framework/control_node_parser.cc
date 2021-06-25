@@ -229,7 +229,7 @@ std::vector<KernelWithIndex> FetchInputsFromParameter(const AnfNodePtr &node) {
   const auto &inputs = node->cast<CNodePtr>()->inputs();
   for (size_t i = kMakeTupleInputStartPos; i < inputs.size(); ++i) {
     const auto &sub_parameters = FetchInputsFromParameter(inputs[i]);
-    parameters.insert(parameters.end(), sub_parameters, begin(), sub_parameters.end());
+    parameters.insert(parameters.end(), sub_parameters.begin(), sub_parameters.end());
   }
 
   return parameters;
