@@ -22,9 +22,9 @@ void ActorWorker::CreateThread(ActorThreadPool *pool, ThreadPolicy policy) {
   THREAD_RETURN_IF_NULL(pool);
   pool_ = pool;
   if (policy == KThreadSpin) {
-    thread_ = std::thread(&ActorWorker::RunWithSpin, this);
+    thread_ = std::make_unique<std::thread>(std::thread(&ActorWorker::RunWithSpin, this));
   } else if (policy == kThreadWait) {
-    thread_ = std::thread(&ActorWorker::RunWithWait, this);
+    thread_ = std::make_unique<std::thread>(std::thread(&ActorWorker::RunWithWait, this));
   }
 }
 

@@ -24,12 +24,12 @@ Worker::~Worker() {
     alive_ = false;
   }
   cond_var_.notify_one();
-  if (thread_.joinable()) {
-    thread_.join();
+  if (thread_->joinable()) {
+    thread_->join();
   }
 }
 
-void Worker::CreateThread() { thread_ = std::thread(&Worker::Run, this); }
+void Worker::CreateThread() { thread_ = std::make_unique<std::thread>(std::thread(&Worker::Run, this)); }
 
 void Worker::Run() {
 #ifndef __APPLE__
