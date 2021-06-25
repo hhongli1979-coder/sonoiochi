@@ -1097,13 +1097,8 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
       }
 
       if (AnfAlgo::CheckPrimitiveType(front_node_with_index.first, prim::kPrimMakeTuple)) {
-        const auto &inputs = front_node_with_index.first->cast<CNodePtr>()->inputs();
-        for (size_t i = kMakeTupleInputStartPos; i < inputs.size(); ++i) {
-          MS_LOG(WARNING) << "hello boy ******************************** add maketuple input:"
-                          << AnfAlgo::GetNodeDebugString(inputs[i]) << " index:" << i;
-          parameters.emplace_back(inputs[i]);          
-        }
-        continue;
+        const auto &sub_parameters = FetchInputsFromParameter(front_node_with_index.first);
+        parameters.insert(parameters.end(), sub_parameters.begin(), sub_parameters.end());
       }
 
       parameters.emplace_back(front_node_with_index.first);

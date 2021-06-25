@@ -219,6 +219,22 @@ std::pair<AnfNodePtr, DeviceContext *> FetchBackendNodeByFrontNode(
 }
 }  // namespace
 
+std::vector<KernelWithIndex> FetchInputsFromParameter(const AnfNodePtr &node) {
+  std::vector<KernelWithIndex> parameters;
+  if (!AnfAlgo::CheckPrimitiveType(node, prim::kPrimMakeTuple)) {
+    parameters.emplace_back(node);
+    return parameters;
+  }
+
+  const auto &inputs = node->cast<CNodePtr>()->inputs();
+  for (size_t i = kMakeTupleInputStartPos; i < inputs.size(); ++i) {
+    const auto &sub_parameters = FetchInputsFromParameter(inputs[i]);
+    parameters.insert(parameters.end(), sub_parameters, begin(), sub_parameters.end());
+  }
+
+  return parameters;
+}
+
 // Return true if the node has Ref abstract.
 bool HasAbstractRef(const AnfNodePtr &node) {
   if (node == nullptr) {
