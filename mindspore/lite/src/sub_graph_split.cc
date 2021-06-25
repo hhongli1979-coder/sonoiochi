@@ -159,7 +159,7 @@ SearchSubGraph::CostModel SearchSubGraph::CalculateConv2DFusion(Model::Node *nod
     } else {
       int out_unit;
       if (CheckIfUseWinograd(&out_unit, param)) {
-        size_t winograd_conv_cost = WinogradConvMul();
+        size_t winograd_conv_cost = CommConvMul(weight_shape, output_shape);
         cost.mul_cost_ += winograd_conv_cost;
       } else {
         size_t comm_conv_mul_cost = CommConvMul(weight_shape, output_shape);
@@ -170,7 +170,7 @@ SearchSubGraph::CostModel SearchSubGraph::CalculateConv2DFusion(Model::Node *nod
 #if defined(ENABLE_ARM) || (defined(ENABLE_SSE) && !defined(ENABLE_AVX))
     if (CheckConvDw1DWinograd(param, context_->thread_num_)) {
       /* ConvolutionDepthwise3x3CPUKernel */
-      size_t winograd_convdw_cost = WinogradConvDwMul();
+      size_t winograd_convdw_cost = CommConvdwMul(weight_shape, output_shape);
       cost.mul_cost_ += winograd_convdw_cost;
     } else {
       /* ConvolutionDepthwiseIndirectCPUKernel */
@@ -579,9 +579,11 @@ void SearchSubGraph::InitMiddleSubgraph(std::vector<uint32_t> *multy_in_nodes) {
     Model::Node *node = node_list_[node_index];
     for (uint32_t input_tensor_index : node->input_indices_) {
       Tensor *tensor = &tensors_[input_tensor_index];
-      if (tensor->type_ == CONST) continue;
+      if (tensor->type_ == CONST || tensor->type_ == INPUT) continue;
 
       std::vector<uint32_t> input_nodes = tensor->out_nodes_;
+      if (input_nodes.empty()) continue;
+
       Subgraph sub;
       sub.ends_.push_back(input_nodes[0]);
       InsertNodeByMid(input_nodes[0], &sub);
@@ -602,6 +604,9 @@ void SearchSubGraph::InitSearchSubGraphByMiddle() {
 
   InitMiddleSubgraph(&multy_in_nodes);
 
+  if (node_sub_map_.size() > kMaxSubGraphCount) {
+    node_sub_map_.clear();
+  }
   return;
 }
 
@@ -770,6 +775,9 @@ void SearchSubGraph::SubGraphSplitByMiddle() {
   InitSearchSubGraphByMiddle();
   for (auto map : node_sub_map_) {
     std::vector<Subgraph> &subgraphs = map.second;
+    if (subgraphs.size() < kDefalutSubGraphSize) {
+      continue;
+    }
 
     CalculateCostModel(&subgraphs);
     InitSubgraphRuntimeInfo(&subgraphs);
@@ -933,15 +941,6 @@ void SearchSubGraph::InsertParallelNode(uint32_t index, Subgraph *subgraph) {
     for (uint32_t next_node : next_nodes) {
       InsertParallelNode(next_node, subgraph);
     }
-  }
-}
-
-void SearchSubGraph::InitSearchParallelSubGraph() {
-  // for every graph output, find a parallel subgraph
-  for (uint32_t output : *output_nodes_) {
-    Subgraph subgraph;
-    InsertParallelNode(output, &subgraph);
-    sub_graphs_.push_back(std::move(subgraph));
   }
 }
 
