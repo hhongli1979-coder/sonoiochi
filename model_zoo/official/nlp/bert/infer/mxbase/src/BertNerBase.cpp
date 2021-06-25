@@ -248,14 +248,14 @@ void BertNerBase::GetClunerLabel(const std::vector<uint32_t> &argmax, std::multi
         if (argmax[i] > 0) {
             if (!findCluner) {
                 start = i;
-                clunerName = labelMap_[(argmax[i] + EACH_LABEL_LENGTH - 1) / EACH_LABEL_LENGTH];
+                clunerName = labelMap_[(argmax[i] - 1) / EACH_LABEL_LENGTH];
                 findCluner = true;
             } else {
-                if (labelMap_[(argmax[i] + EACH_LABEL_LENGTH - 1) / EACH_LABEL_LENGTH] != clunerName) {
+                if (labelMap_[(argmax[i] - 1) / EACH_LABEL_LENGTH] != clunerName) {
                     std::vector<uint32_t> position = {start - 1, i - 2};
                     clunerMap.insert(std::pair<std::string, std::vector<uint32_t>>(clunerName, position));
                     start = i;
-                    clunerName = labelMap_[(argmax[i] + EACH_LABEL_LENGTH - 1) / EACH_LABEL_LENGTH];
+                    clunerName = labelMap_[(argmax[i] - 1) / EACH_LABEL_LENGTH];
                 }
             }
         } else {

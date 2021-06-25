@@ -34,7 +34,7 @@ def parse_args():
     parser.add_argument("--data_dir", type=str, default="",
                         help="Dataset contain input_ids, input_mask, segment_ids, label_ids")
     parser.add_argument("--label_file", type=str, default="", help="label ids to name")
-    parser.add_argument("--output_file", type=str, default="", help="label ids to name")
+    parser.add_argument("--output_file", type=str, default="", help="save result to file")
     parser.add_argument("--f1_method", type=str, default="BF1", help="calc F1 use the number label,(BF1, MF1)")
     parser.add_argument("--do_eval", type=bool, default=False, help="eval the accuracy of model ")
     args_opt = parser.parse_args()
@@ -128,15 +128,15 @@ def process_infer_to_cluner(args, logit_id, each_label_length=4):
         if value > 0:
             if not find_cluner:
                 start = i
-                cluner_name = label_list[(value + each_label_length - 1) // each_label_length]
+                cluner_name = label_list[(value - 1) // each_label_length]
                 find_cluner = True
             else:
-                if label_list[(value + each_label_length - 1) // each_label_length] != cluner_name:
+                if label_list[(value - 1) // each_label_length] != cluner_name:
                     item = {}
                     item[cluner_name] = [start - 1, i - 2]
                     result_list.append(item)
                     start = i
-                    cluner_name = label_list[(value + each_label_length - 1) // each_label_length]
+                    cluner_name = label_list[(value - 1) // each_label_length]
         else:
             if find_cluner:
                 item = {}

@@ -1,4 +1,3 @@
-O
 address
 book
 company
