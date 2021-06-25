@@ -45,7 +45,7 @@ bool CheckValidFuncGraphInput(const AnfNodePtr &node) {
   if (HasAbstractMonad(node)) {
     return false;
   } else if (node->isa<Parameter>()) {
-    return !AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>());
+    return !HasAbstractRef(node);
   }
   return true;
 }
@@ -391,7 +391,7 @@ FuncGraphPtr GetFuncgraphByBackendNode(const AnfNodePtr &backend_node) {
 
 std::vector<AnfNodePtr> FetchInputNodeByParameter(const AnfNodePtr &parameter,
                                                   const std::vector<AnfNodePtr> &host_ds_parameters,
-                                                  std::vector<AnfNodePtr> *invalid_inputs,
+                                                  std::set<AnfNodePtr> *invalid_inputs,
                                                   const FuncGraphToParameter &graph_to_real_parameters) {
   std::vector<AnfNodePtr> input_nodes;
 
@@ -1320,7 +1320,7 @@ void ControlNodeParser::FetchBackendInputNodebyFrontNode(const AnfNodePtr &real_
                                                          const AnfNodePtr &formal_parameter) {
   if (real_parameter->isa<Parameter>()) {
     // Input node is a parameter from host data source actor.
-    std::vector<AnfNodePtr> invalid_inputs;
+    std::set<AnfNodePtr> invalid_inputs;
     std::vector<AnfNodePtr> front_inputs =
       FetchInputNodeByParameter(real_parameter, root_graph_parameters_, &invalid_inputs, func_graph_to_parameters_);
 
@@ -1375,8 +1375,7 @@ void ControlNodeParser::FetchBackendInputNode() {
     std::vector<AnfNodePtr> graph_inputs;
     for (const auto &input : func_graph->get_inputs()) {
       // Monad input would not send to gather actor.
-      if (HasAbstractMonad(input) ||
-          (input->isa<Parameter>() && AnfAlgo::IsParameterWeight(input->cast<ParameterPtr>()))) {
+      if (HasAbstractMonad(input) || (input->isa<Parameter>() && HasAbstractRef(input))) {
         continue;
       }
       graph_inputs.emplace_back(input);

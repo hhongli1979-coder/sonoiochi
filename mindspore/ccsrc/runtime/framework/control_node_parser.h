@@ -64,7 +64,7 @@ std::vector<FuncGraphPtr> FetchFuncGraphbyCallNode(const CNodePtr &node);
 // Fetch all backend input nodes by parameter for gather actor.
 std::vector<AnfNodePtr> FetchInputNodeByParameter(const AnfNodePtr &parameter,
                                                   const std::vector<AnfNodePtr> &host_ds_parameters,
-                                                  std::vector<AnfNodePtr> *invalid_inputs,
+                                                  std::set<AnfNodePtr> *invalid_inputs,
                                                   const FuncGraphToParameter &graph_to_real_parameters);
 
 // Find the output of the funcgraph, if the output is a call node, return the output of the funcgraph
