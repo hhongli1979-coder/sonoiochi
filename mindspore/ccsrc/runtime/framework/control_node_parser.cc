@@ -418,9 +418,11 @@ std::vector<AnfNodePtr> FetchInputNodeByParameter(const AnfNodePtr &parameter,
   std::vector<AnfNodePtr> self_inputs;
   for (const auto &input : func_graph->get_inputs()) {
     // Monad input need not send to funcgraph.
-    if (!HasAbstractMonad(input)) {
-      self_inputs.emplace_back(input);
+    if (HasAbstractMonad(input) ||
+        (input->isa<Parameter>() && AnfAlgo::IsParameterWeight(input->cast<ParameterPtr>()))) {
+      continue;
     }
+    self_inputs.emplace_back(input);
   }
 
   const auto iter = find(self_inputs.begin(), self_inputs.end(), parameter);
