@@ -84,15 +84,12 @@ def send_appsrc_data(args, file_name, stream_name, stream_manager):
         appsrc2: token type_id
     """
     input_ids = os.path.realpath(os.path.join(args.data_dir, "00_data", file_name))
-    print(input_ids)
     if not send_source_data(0, input_ids, stream_name, stream_manager):
         return False
     input_mask = os.path.realpath(os.path.join(args.data_dir, "01_data", file_name))
-    print(input_mask)
     if not send_source_data(1, input_mask, stream_name, stream_manager):
         return False
     token_type_id = os.path.realpath(os.path.join(args.data_dir, "02_data", file_name))
-    print(token_type_id)
     if not send_source_data(2, token_type_id, stream_name, stream_manager):
         return False
     return True
@@ -158,7 +155,6 @@ def calc_f1_socre(args, file_name, logit_id, class_num=41, max_seq_length=128):
     FN: in target but not in pred
     """
     label_file = os.path.realpath(os.path.join(args.data_dir, "03_data", file_name))
-    print(label_file)
     label_ids = np.fromfile(label_file, np.int32)
     label_ids.reshape(max_seq_length, -1)
     global TP, FP, FN
@@ -189,7 +185,6 @@ def calc_f1_socre(args, file_name, logit_id, class_num=41, max_seq_length=128):
             for j in range(0, max_seq_length):
                 if target[i][j] == 1 and pred[i][j] != 1:
                     FN += 1
-        print("FP:{}, FN:{}, TP:{}.".format(FP, FN, TP))
 
 
 def post_process(args, file_name, infer_result, max_seq_length=128):
@@ -199,7 +194,7 @@ def post_process(args, file_name, infer_result, max_seq_length=128):
     3. if do_eval, calc the precision, recall and f1score
     """
     # print the infer result
-    print("**************************************")
+    print("==============================================================")
     result = MxpiDataType.MxpiTensorPackageList()
     result.ParseFromString(infer_result[0].messageBuf)
     res = np.frombuffer(result.tensorPackageVec[0].tensorVec[0].dataStr, dtype='<f4')
