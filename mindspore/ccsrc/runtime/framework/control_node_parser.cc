@@ -319,7 +319,7 @@ std::vector<AnfNodePtr> FetchFuncGraphOutput(const FuncGraphPtr &func_graph, std
 }
 
 // Recursive interface, get all possible output nodes of call node.
-std::vector<AnfNodePtr> ControlNodeParser::FetchOutputByCallNode(const AnfNodePtr &call_node,
+std::vector<AnfNodePtr> FetchOutputByCallNode(const AnfNodePtr &call_node,
                                                                  std::set<AnfNodePtr> *call_nodes,
                                                                  std::set<AnfNodePtr> *switch_nodes) {
   MS_LOG(WARNING) << "hello boy **************************** call node:" << AnfAlgo::GetNodeDebugString(call_node);
@@ -367,7 +367,7 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchOutputByCallNode(const AnfNodePt
 }
 
 // Recursive interface, get all possible output nodes of switch node.
-std::vector<AnfNodePtr> ControlNodeParser::FetchOutputBySwitchNode(const AnfNodePtr &switch_node,
+std::vector<AnfNodePtr> FetchOutputBySwitchNode(const AnfNodePtr &switch_node,
                                                                         std::set<AnfNodePtr> *call_nodes,
                                                                         std::set<AnfNodePtr> *switch_nodes) {
   MS_LOG(WARNING) << "hello boy **************************** switch node:" << AnfAlgo::GetNodeDebugString(switch_node);
