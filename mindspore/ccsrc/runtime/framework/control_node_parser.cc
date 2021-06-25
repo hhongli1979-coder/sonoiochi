@@ -937,13 +937,13 @@ std::vector<AnfNodePtr> FetchInputParameterbyControlNode(const AnfNodePtr &node,
     (*switch_nodes).insert(node);
 
     const auto &cnode = node->cast<CNodePtr>();
-    const auto &inputs = node->inputs();
+    const auto &inputs = cnode->inputs();
     if (inputs.size() != kSwitchInputNum) {
       MS_LOG(EXCEPTION) << "Invalid switch node:" << AnfAlgo::GetNodeDebugString(node);
     }
 
     for (size_t i = kSwitchTrueBranchPos; i < kSwitchInputNum; ++i) {
-      if (inputs[i]->isa<Parameter>) {
+      if (inputs[i]->isa<Parameter>()) {
         parameters.emplace_back(inputs[i]);
       } else if (IsCallNode(inputs[i]) || AnfAlgo::CheckPrimitiveType(inputs[i], prim::kPrimSwitch)) {
         const auto &sub_parameters = FetchInputParameterbyControlNode(inputs[i], switch_nodes, call_nodes);
@@ -1000,9 +1000,9 @@ void ControlNodeParser::FetchFrontToBackendParameterMap(const std::vector<Kernel
                         << AnfAlgo::GetNodeDebugString(parameter)
                         << " to internal front node:" << AnfAlgo::GetNodeDebugString(internal_front_node.first)
                         << " in funcgraph:" << internal_front_node.first->func_graph()->ToString();
-        std::vector<AnfNodePtr> call_nodes;
-        std::vector<AnfNodePtr> switch_nodes;
-        std::vector<AnfNodePtr> front_paramters =
+        std::set<AnfNodePtr> call_nodes;
+        std::set<AnfNodePtr> switch_nodes;
+        std::set<AnfNodePtr> front_paramters =
           FetchInputParameterbyControlNode(internal_front_node.first, &switch_nodes, &call_nodes);
         for (const auto &front_paramter : front_paramters) {
           if (front_to_backend_parameters_.find(front_paramter) == front_to_backend_parameters_.end()) {
