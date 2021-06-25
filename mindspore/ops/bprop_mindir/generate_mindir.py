@@ -14,8 +14,8 @@
 # ============================================================================
 """Generate the mindir for bprop"""
 import os
-import numpy as np
 
+import mindspore
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
@@ -57,16 +57,16 @@ class GradNet(nn.Cell):
 
 
 def test_relu():
-    x = Tensor(np.array([[[[-1, 1, 10],
-                           [1, -1, 1],
-                           [10, 1, -1]]]]).astype(np.float32))
+    x = Tensor([[[[-1, 1, 10],
+                  [1, -1, 1],
+                  [10, 1, -1]]]], mindspore.float32)
     relu = NetRelu()
     grad = GradNet(relu)
     grad(x)
 
 
 def test_identity():
-    x = Tensor(np.array([1, 2, 3, 4]).astype(np.int64))
+    x = Tensor([1, 2, 3, 4], mindspore.int64)
     identity = NetIdentity()
     grad = GradNet(identity)
     grad(x)
