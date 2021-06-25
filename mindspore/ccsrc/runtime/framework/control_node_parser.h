@@ -138,15 +138,6 @@ class ControlNodeParser {
   // Get the pos input of call node to funcgraph.
   AnfNodePtr GetCallNodeInputByPos(const AnfNodePtr &call_node, const FuncGraphPtr &func_graph, const size_t pos);
 
-  // Find the corresponding backend parameter for the front_node. If the front_node does not have the corresponding
-  // backend parameter, then recursively find the backend parameters of other front parameters corresponding to the
-  // front_node.
-  std::pair<AnfNodePtr, DeviceContext *> FetchBackendNodeByFrontNode(
-    const AnfNodePtr &front_node,
-    const std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> &front_to_front_parameter,
-    const std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>> &front_to_backend_parameter,
-    std::set<AnfNodePtr> *invalid_node);
-
   // The relationship between front parameters indicates that the parameter is directly used as the input of the
   // funcgraph. There are two situations:
   // 1. The parameter is used as the input of the call node,

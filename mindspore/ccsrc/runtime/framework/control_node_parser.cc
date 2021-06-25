@@ -169,6 +169,54 @@ void CreateDeviceTensorForValueNode(const AnfNodePtr &front_node, const AnfNodeP
   MS_EXCEPTION_IF_NULL(address);
   AnfAlgo::SetOutputAddr(address, 0, front_node.get());
 }
+
+// Find the corresponding backend parameter for the front_node. If the front_node does not have the corresponding
+// backend parameter, then recursively find the backend parameters of other front parameters corresponding to the
+// front_node.
+std::pair<AnfNodePtr, DeviceContext *> FetchBackendNodeByFrontNode(
+  const AnfNodePtr &front_node,
+  const std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> &real_to_formal_front_parameters,
+  const std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> &formal_to_real_front_parameters,
+  const std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>> &front_to_backend_parameter,
+  std::set<AnfNodePtr> *invalid_node) {
+  // Check whether the front_node has been looked for.
+  if ((*invalid_node).find(front_node) != (*invalid_node).end()) {
+    return std::pair<AnfNodePtr, DeviceContext *>();
+  }
+  (*invalid_node).insert(front_node);
+
+  const auto front_to_backend_iter = front_to_backend_parameter.find(front_node);
+  if (front_to_backend_iter != front_to_backend_parameter.end()) {
+    return front_to_backend_iter->second;
+  }
+
+  const auto &real_to_formal_iter = real_to_formal_front_parameters.find(front_node);
+  if (real_to_formal_iter == real_to_formal_front_parameters.end()) {
+    return std::pair<AnfNodePtr, DeviceContext *>();
+  }
+  for (const auto &next_node : real_to_formal_iter->second) {
+    auto banckend_node =
+      FetchBackendNodeByFrontNode(next_node, real_to_formal_front_parameters, formal_to_real_front_parameters,
+                                  front_to_backend_parameter, invalid_node);
+    if (banckend_node.first != nullptr) {
+      return banckend_node;
+    }
+  }
+
+  const auto &formal_to_real_iter = formal_to_real_front_parameters.find(front_node);
+  if (formal_to_real_iter == formal_to_real_front_parameters.end()) {
+    return std::pair<AnfNodePtr, DeviceContext *>();
+  }
+  for (const auto &next_node : formal_to_real_iter->second) {
+    auto banckend_node =
+      FetchBackendNodeByFrontNode(next_node, real_to_formal_front_parameters, formal_to_real_front_parameters,
+                                  front_to_backend_parameter, invalid_node);
+    if (banckend_node.first != nullptr) {
+      return banckend_node;
+    }
+  }
+  return std::pair<AnfNodePtr, DeviceContext *>();
+}
 }  // namespace
 
 // Return true if the node has Ref abstract.
@@ -406,51 +454,6 @@ std::vector<AnfNodePtr> FetchFuncGraphOutput(const FuncGraphPtr &func_graph, std
     outputs.insert(outputs.end(), single_outputs.begin(), single_outputs.end());
   }
   return outputs;
-}
-
-std::pair<AnfNodePtr, DeviceContext *> ControlNodeParser::FetchBackendNodeByFrontNode(
-  const AnfNodePtr &front_node,
-  const std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> &real_to_formal_front_parameters,
-  const std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> &formal_to_real_front_parameters,
-  const std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>> &front_to_backend_parameter,
-  std::set<AnfNodePtr> *invalid_node) {
-  // Check whether the front_node has been looked for.
-  if ((*invalid_node).find(front_node) != (*invalid_node).end()) {
-    return std::pair<AnfNodePtr, DeviceContext *>();
-  }
-  (*invalid_node).insert(front_node);
-
-  const auto front_to_backend_iter = front_to_backend_parameter.find(front_node);
-  if (front_to_backend_iter != front_to_backend_parameter.end()) {
-    return front_to_backend_iter->second;
-  }
-
-  const auto &real_to_formal_iter = real_to_formal_front_parameters.find(front_node);
-  if (real_to_formal_iter == real_to_formal_front_parameters.end()) {
-    return std::pair<AnfNodePtr, DeviceContext *>();
-  }
-  for (const auto &next_node : real_to_formal_iter->second) {
-    auto banckend_node =
-      FetchBackendNodeByFrontNode(next_node, real_to_formal_front_parameters, formal_to_real_front_parameters,
-                                  front_to_backend_parameter, invalid_node);
-    if (banckend_node.first != nullptr) {
-      return banckend_node;
-    }
-  }
-
-  const auto &formal_to_real_iter = formal_to_real_front_parameters.find(front_node);
-  if (formal_to_real_iter == formal_to_real_front_parameters.end()) {
-    return std::pair<AnfNodePtr, DeviceContext *>();
-  }
-  for (const auto &next_node : formal_to_real_iter->second) {
-    auto banckend_node =
-      FetchBackendNodeByFrontNode(next_node, real_to_formal_front_parameters, formal_to_real_front_parameters,
-                                  front_to_backend_parameter, invalid_node);
-    if (banckend_node.first != nullptr) {
-      return banckend_node;
-    }
-  }
-  return std::pair<AnfNodePtr, DeviceContext *>();
 }
 
 void ControlNodeParser::Parse(const std::vector<AnfNodePtr>& control_nodes, const std::vector<KernelGraphPtr>& graphs,
@@ -1056,8 +1059,8 @@ void ControlNodeParser::FetchFrontToBackendParameterMap(const std::vector<Kernel
   for (const auto &front_pair : real_to_formal_front_parameters) {
     std::set<AnfNodePtr> invalid_node;
     const auto &backend_node =
-      FetchBackendNodeByFrontNode(front_pair.first, real_to_formal_front_parameters,
-                                  formal_to_real_front_parameters front_to_backend_parameters_, &invalid_node);
+      FetchBackendNodeByFrontNode(front_pair.first, real_to_formal_front_parameters, formal_to_real_front_parameters,
+                                  front_to_backend_parameters_, &invalid_node);
     if (backend_node.first != nullptr) {
       if (front_to_backend_parameters_.find(front_pair.first) == front_to_backend_parameters_.end()) {
         front_to_backend_parameters_[front_pair.first] = backend_node;
