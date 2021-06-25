@@ -926,6 +926,46 @@ int ControlNodeParser::GetBranchIDByFuncGraph(const FuncGraphPtr &func_graph) {
   return func_graph_to_branch_id_[func_graph];
 }
 
+std::vector<AnfNodePtr> FetchInputParameterbyControlNode(const AnfNodePtr &node, std::set<AnfNodePtr> *switch_nodes,
+                                                         std::set<AnfNodePtr> *call_nodes) {
+  std::vector<AnfNodePtr> parameters;
+
+  if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimSwitch)) {
+    if ((*switch_nodes).find(node) != (*switch_nodes).end()) {
+      return parameters;
+    }
+    (*switch_nodes).insert(node);
+
+    const auto &cnode = node->cast<CNodePtr>();
+    const auto &inputs = node->inputs();
+    if (inputs.size() != kSwitchInputNum) {
+      MS_LOG(EXCEPTION) << "Invalid switch node:" << AnfAlgo::GetNodeDebugString(node);
+    }
+
+    for (size_t i = kSwitchTrueBranchPos; i < kSwitchInputNum; ++i) {
+      if (inputs[i]->isa<Parameter>) {
+        parameters.emplace_back(inputs[i]);
+      } else if (IsCallNode(inputs[i]) || AnfAlgo::CheckPrimitiveType(inputs[i], prim::kPrimSwitch)) {
+        const auto &sub_parameters = FetchInputParameterbyControlNode(inputs[i], switch_nodes, call_nodes);
+        parameters.insert(parameters.end(), sub_parameters.begin(), sub_parameters.end());
+      }
+    }
+  } else if(IsCallNode(node)){
+    if ((*call_nodes).find(node) != (*call_nodes).end()) {
+      return parameters;
+    }
+    (*call_nodes).insert(node);
+
+    const auto &func_graphs = FetchFuncGraphbyCallNode(node->cast<CNodePtr>());
+    for (const auto &func_graph : func_graphs) {
+      if (func_graph->output()->isa<Parameter>()) {
+        parameters.emplace_back(func_graph->output());
+      }
+    }
+  }
+  return parameters;
+}
+
 void ControlNodeParser::FetchFrontToBackendParameterMap(const std::vector<KernelGraphPtr> &graphs,
                                                         const std::vector<DeviceContext *> &device_contexts,
                                                         const std::vector<AnfNodePtr> &control_nodes) {
@@ -943,14 +983,35 @@ void ControlNodeParser::FetchFrontToBackendParameterMap(const std::vector<Kernel
       if (front_node != nullptr && front_node->isa<Parameter>() &&
           front_to_backend_parameters_.find(front_node) == front_to_backend_parameters_.end()) {
         front_to_backend_parameters_[front_node] = {parameter, device_context};
-      } 
+      }
+    }
+  }
 
+  // This for loop cannot be combined with the for loop above, because the relationship between front
+  // and backend needs to be consistent with HostDataSource.
+  for (size_t i = 0; i < graphs.size(); ++i) {
+    const auto &graph = graphs[i];
+    auto device_context = device_contexts[i];
+    for (const auto &parameter : graph->parameters()) {
       const auto &internal_front_node = graph->GetFrontNodeByInternalParameter(parameter);
+
       if (internal_front_node.first != nullptr) {
         MS_LOG(WARNING) << "hello boy ******************************************* parameter:"
                         << AnfAlgo::GetNodeDebugString(parameter)
                         << " to internal front node:" << AnfAlgo::GetNodeDebugString(internal_front_node.first)
                         << " in funcgraph:" << internal_front_node.first->func_graph()->ToString();
+        std::vector<AnfNodePtr> call_nodes;
+        std::vector<AnfNodePtr> switch_nodes;
+        std::vector<AnfNodePtr> front_paramters =
+          FetchInputParameterbyControlNode(internal_front_node.first, &switch_nodes, &call_nodes);
+        for (const auto &front_paramter : front_paramters) {
+          if (front_to_backend_parameters_.find(front_paramter) == front_to_backend_parameters_.end()) {
+            front_to_backend_parameters_[front_paramter] = {parameter, device_context};
+            MS_LOG(WARNING)
+              << "hello boy ****************************************** add front to backend parameter, front:"
+              << AnfAlgo::GetNodeDebugString(front_paramter) << " backend:" << AnfAlgo::GetNodeDebugString(parameter);
+          }
+        }
       }
     }
   }
