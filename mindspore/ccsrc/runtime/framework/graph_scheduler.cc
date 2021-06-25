@@ -1054,7 +1054,7 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
     if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
       std::vector<AnfNodePtr> parameters;
       for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
-        if (HasAbstractMonad(inputs[i]) || IsPersistentDeviceTensor(inputs[i])) {
+        if (HasAbstractMonad(inputs[i]) || HasAbstractRef(inputs[i])) {
           continue;
         }
         parameters.emplace_back(inputs[i]);
