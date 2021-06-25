@@ -241,7 +241,7 @@ bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
     auto data_iter = input_datas_.find(context->sequential_num_);
     if (data_iter == input_datas_.end()) {
       MS_LOG(WARNING) << "hello boy *************************************** gather actor:" << GetAID()
-                      << " check launch,need data : " << input_datas_num_ << " current:0" << data_iter->second.size();
+                      << " check launch,need data : " << input_datas_num_ << " current:0";
       return false;
     }
     if (data_iter->second.size() + device_tensor_store_keys_.size() != input_datas_num_) {
@@ -263,9 +263,14 @@ bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
   if (input_controls_num_ != 0) {
     auto control_iter = input_op_controls_.find(context->sequential_num_);
     if (control_iter == input_op_controls_.end()) {
+      MS_LOG(WARNING) << "hello boy *************************************** gather actor:" << GetAID()
+                      << " check launch, need control:" << input_controls_num_ << " current:0";
       return false;
     }
     if (control_iter->second.size() != input_controls_num_) {
+      MS_LOG(WARNING) << "hello boy *************************************** gather actor:" << GetAID()
+                      << " check launch, need control:" << input_controls_num_
+                      << " current:" << control_iter->second.size();
       return false;
     }
   }
