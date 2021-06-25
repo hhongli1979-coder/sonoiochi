@@ -80,7 +80,7 @@ class Worker {
   void WaitUntilActive();
 
   bool alive_{true};
-  std::thread thread_;
+  std::unique_ptr<std::thread> thread_;
   std::atomic_int status_{kThreadBusy};
 
   std::mutex mutex_;
