@@ -1002,7 +1002,7 @@ void ControlNodeParser::FetchFrontToBackendParameterMap(const std::vector<Kernel
                         << " in funcgraph:" << internal_front_node.first->func_graph()->ToString();
         std::set<AnfNodePtr> call_nodes;
         std::set<AnfNodePtr> switch_nodes;
-        std::set<AnfNodePtr> front_paramters =
+        const auto &front_paramters =
           FetchInputParameterbyControlNode(internal_front_node.first, &switch_nodes, &call_nodes);
         for (const auto &front_paramter : front_paramters) {
           if (front_to_backend_parameters_.find(front_paramter) == front_to_backend_parameters_.end()) {
