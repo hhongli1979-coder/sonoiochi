@@ -246,9 +246,8 @@ bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
     }
     if (data_iter->second.size() + device_tensor_store_keys_.size() != input_datas_num_) {
       MS_LOG(WARNING) << "hello boy *************************************** gather actor:" << GetAID()
-                      << " check launch,need data:" << input_datas_num_
-                      << " current input:" << data_iter->second.size()
-                      << " current store:" device_tensor_store_keys_.size();
+                      << " check launch,need data:" << input_datas_num_ << " current input:" << data_iter->second.size()
+                      << " current store:" << device_tensor_store_keys_.size();
       return false;
     }
     for (const auto &input_stack : data_iter->second) {
