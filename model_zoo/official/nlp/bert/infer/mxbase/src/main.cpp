@@ -61,7 +61,7 @@ APP_ERROR ReadFilesFromPath(const std::string &path, std::vector<std::string> &f
 int main(int argc, char* argv[])
 {
     if (argc <= 1) {
-        LogWarn << "Please input image path, such as './yolov3 /input/data 0'.";
+        LogWarn << "Please input image path, such as './bert /input/data 0'.";
         return APP_ERR_OK;
     }
 
