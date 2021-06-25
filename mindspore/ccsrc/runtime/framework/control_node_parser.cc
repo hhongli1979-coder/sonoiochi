@@ -317,8 +317,10 @@ std::vector<AnfNodePtr> FetchFuncGraphOutput(const FuncGraphPtr &func_graph, std
   }
   return outputs;
 }
+std::vector<AnfNodePtr> FetchOutputBySwitchNode(const AnfNodePtr &switch_node, std::set<AnfNodePtr> *call_nodes,
+                                                std::set<AnfNodePtr> *switch_nodes);
 
-// Recursive interface, get all possible output nodes of call node.
+  // Recursive interface, get all possible output nodes of call node.
 std::vector<AnfNodePtr> FetchOutputByCallNode(const AnfNodePtr &call_node,
                                                                  std::set<AnfNodePtr> *call_nodes,
                                                                  std::set<AnfNodePtr> *switch_nodes) {
