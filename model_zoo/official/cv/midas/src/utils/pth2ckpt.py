@@ -44,17 +44,15 @@ def pytorch2mindspore():
             name = 'backbone_bn.gamma'
         if name.startswith('conv1.weight'):
             name = 'backbone_conv.weight'
-        if name.startswith('last_linear'):
-            continue
         if name.endswith('layer1.0.weight'):
             name = 'backbone_conv.weight'
-        elif name.endswith('layer1.1.weight'):
+        if name.endswith('layer1.1.weight'):
             name = 'backbone_bn.gamma'
-        elif name.endswith('layer1.1.bias'):
+        if name.endswith('layer1.1.bias'):
             name = 'backbone_bn.beta'
-        elif name.endswith('layer0.bn1.running_mean'):
+        if name.endswith('layer0.bn1.running_mean'):
             name = 'model.bn.moving_mean'
-        elif name.endswith('layer0.bn1.running_var'):
+        if name.endswith('layer0.bn1.running_var'):
             name = 'model.bn.moving_variance'
         if name.endswith('bn1.weight'):
             name = name[:name.rfind('weight')]
@@ -77,51 +75,51 @@ def pytorch2mindspore():
         if name.find('downsample') != -1:
             if name.endswith('0.weight'):
                 name = name[:name.rfind('downsample')] + 'down_sample.conv.weight'
-            elif name.endswith('1.weight'):
+            if name.endswith('1.weight'):
                 name = name[:name.rfind('downsample')] + 'down_sample.bn.gamma'
-            elif name.endswith('1.bias'):
+            if name.endswith('1.bias'):
                 name = name[:name.rfind('downsample')] + 'down_sample.bn.beta'
-            elif name.endswith('1.running_mean'):
+            if name.endswith('1.running_mean'):
                 name = name[:name.rfind('downsample')] + 'down_sample.bn.moving_mean'
-            elif name.endswith('1.running_var'):
+            if name.endswith('1.running_var'):
                 name = name[:name.rfind('downsample')] + 'down_sample.bn.moving_variance'
 
         if name.startswith('layer'):
             if name.endswith('conv1.weight'):
                 name = name
-            elif name.endswith('bn1.weight'):
+            if name.endswith('bn1.weight'):
                 name = name[:name.rfind('weight')] + 'gamma'
-            elif name.endswith('bn1.bias'):
+            if name.endswith('bn1.bias'):
                 name = name[:name.rfind('bias')] + 'beta'
-            elif name.endswith('bn1.running_mean'):
+            if name.endswith('bn1.running_mean'):
                 name = name[:name.rfind('running_mean')] + 'moving_mean'
-            elif name.endswith('bn1.running_var'):
+            if name.endswith('bn1.running_var'):
                 name = name[:name.rfind('running_var')] + 'moving_variance'
-            elif name.endswith('bn2.weight'):
+            if name.endswith('bn2.weight'):
                 name = name[:name.rfind('weight')] + 'gamma'
-            elif name.endswith('bn2.bias'):
+            if name.endswith('bn2.bias'):
                 name = name[:name.rfind('bias')] + 'beta'
-            elif name.endswith('bn2.running_mean'):
+            if name.endswith('bn2.running_mean'):
                 name = name[:name.rfind('running_mean')] + 'moving_mean'
-            elif name.endswith('bn2.running_var'):
+            if name.endswith('bn2.running_var'):
                 name = name[:name.rfind('running_var')] + 'moving_variance'
-            elif name.endswith('conv3.weight'):
+            if name.endswith('conv3.weight'):
                 name = name
-            elif name.endswith('bn3.weight'):
+            if name.endswith('bn3.weight'):
                 name = name[:name.rfind('weight')] + 'gamma'
-            elif name.endswith('bn3.bias'):
+            if name.endswith('bn3.bias'):
                 name = name[:name.rfind('bias')] + 'beta'
-            elif name.endswith('bn3.running_mean'):
+            if name.endswith('bn3.running_mean'):
                 name = name[:name.rfind('running_mean')] + 'moving_mean'
-            elif name.endswith('bn3.running_var'):
+            if name.endswith('bn3.running_var'):
                 name = name[:name.rfind('running_var')] + 'moving_variance'
-            elif name.endswith('fc1.weight'):
+            if name.endswith('fc1.weight'):
                 name = name[:name.rfind('_')] + '.fc1.weight'
-            elif name.endswith('fc1.bias'):
+            if name.endswith('fc1.bias'):
                 name = name[:name.rfind('_')] + '.fc1.bias'
-            elif name.endswith('fc2.weight'):
+            if name.endswith('fc2.weight'):
                 name = name[:name.rfind('_')] + '.fc2.weight'
-            elif name.endswith('fc2.bias'):
+            if name.endswith('fc2.bias'):
                 name = name[:name.rfind('_')] + '.fc2.bias'
 
         param_dict['name'] = name
