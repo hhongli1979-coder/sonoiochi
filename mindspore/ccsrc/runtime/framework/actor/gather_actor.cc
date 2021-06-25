@@ -240,13 +240,22 @@ bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
   if (input_datas_num_ != 0) {
     auto data_iter = input_datas_.find(context->sequential_num_);
     if (data_iter == input_datas_.end()) {
+      MS_LOG(WARNING) << "hello boy *************************************** gather actor:" << GetAID()
+                      << " check launch,need data : " << input_datas_num_ << " current:0" << data_iter->second.size();
       return false;
     }
     if (data_iter->second.size() + device_tensor_store_keys_.size() != input_datas_num_) {
+      MS_LOG(WARNING) << "hello boy *************************************** gather actor:" << GetAID()
+                      << " check launch,need data:" << input_datas_num_
+                      << " current input:" << data_iter->second.size()
+                      << " current store:" device_tensor_store_keys_.size();
       return false;
     }
     for (const auto &input_stack : data_iter->second) {
       if (input_stack.second.empty()) {
+        MS_LOG(WARNING) << "hello boy *************************************** gather actor:" << GetAID()
+                        << " check launch,need data : " << input_datas_num_ << " input:" << input_stack.first
+                        << " is empty";
         return false;
       }
     }
@@ -265,6 +274,8 @@ bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
   if (input_branch_id_num_ != 0) {
     auto branch_id_iter = input_branch_ids_.find(context->sequential_num_);
     if (branch_id_iter == input_branch_ids_.end()) {
+      MS_LOG(WARNING) << "hello boy *************************************** gather actor:" << GetAID()
+                      << " input branch id is empty";
       return false;
     }
   }
