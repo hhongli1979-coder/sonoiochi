@@ -1092,7 +1092,7 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
         continue;
       }
 
-      if (IsPersistentDeviceTensor(AnfAlgo::VisitKernelWithReturnType(front_node_with_index.first, 0).first) ||
+      if (HasAbstractRef(AnfAlgo::VisitKernelWithReturnType(front_node_with_index.first, 0).first) ||
           HasAbstractMonad(front_node_with_index.first)) {
         continue;
       }
@@ -1898,7 +1898,7 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
                         << (gather_actor->device_contexts_[i - kCallInputStartPos - persist_input_num] == nullptr
                               ? "true"
                               : "false");
-        } else if ((inputs[i]->isa<Parameter>() && AnfAlgo::IsParameterWeight(inputs[i]->cast<ParameterPtr>())) ||
+        } else if ((inputs[i]->isa<Parameter>() && HasAbstractRef(inputs[i]->cast<ParameterPtr>())) ||
                    AnfAlgo::CheckPrimitiveType(inputs[i], prim::kPrimUpdateState) || HasAbstractMonad(inputs[i])) {
           persist_input_num++;
           continue;
