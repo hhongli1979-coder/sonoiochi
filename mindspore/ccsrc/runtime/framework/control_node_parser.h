@@ -45,7 +45,7 @@ using NodeWithDeviceContext = std::vector<std::pair<AnfNodePtr, DeviceContext *>
 // 1. First input of node is a cnode.
 // 2. First input of node is a funcgraph value node.
 bool IsCallNode(const AnfNodePtr &node);
-
+bool HasAbstractRef(const AnfNodePtr &node);
 FuncGraphPtr FetchFuncGraphByNode(const AnfNodePtr &node);
 
 size_t FetchOutputSizebyCallNode(const AnfNodePtr &node, std::vector<AnfNodePtr> *call_nodes);

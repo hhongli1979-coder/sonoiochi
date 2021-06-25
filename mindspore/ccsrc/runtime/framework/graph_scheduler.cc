@@ -1032,9 +1032,10 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
       auto actor_name = func_graph->ToString();
       std::vector<AnfNodePtr> parameters;
       for (const auto &parameter : func_graph->get_inputs()) {
-        if (!HasAbstractMonad(parameter)) {
-          parameters.emplace_back(parameter);
+        if (HasAbstractMonad(parameter) || HasAbstractRef(parameter)) {
+          continue;
         }
+        parameters.emplace_back(parameter);
       }
 
       const auto branch_id = parser->GetBranchIDByFuncGraph(func_graph);
