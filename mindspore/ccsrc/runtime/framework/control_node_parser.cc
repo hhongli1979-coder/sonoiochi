@@ -22,6 +22,15 @@
 namespace mindspore {
 namespace runtime {
 
+// Return true if the node has Ref abstract.
+bool HasAbstractRef(const AnfNodePtr &node) {
+  if (node == nullptr) {
+    return false;
+  }
+  auto &abs = node->abstract();
+  return (abs != nullptr) && abs->isa<abstract::AbstractRef>();
+}
+
 namespace {
 // Fetch all the weight parameters related to node. It runs like this:
 // if we have a map like {{a, {b, c}}, {b, {d, e}}}, final we will get {{a, {b, c, d, e}}, {b, {c, d}}}.
@@ -238,15 +247,6 @@ std::vector<AnfNodePtr> FetchInputsFromMakeTuple(const AnfNodePtr &node) {
   return parameters;
 }
 
-// Return true if the node has Ref abstract.
-bool HasAbstractRef(const AnfNodePtr &node) {
-  if (node == nullptr) {
-    return false;
-  }
-  auto &abs = node->abstract();
-  return (abs != nullptr) && abs->isa<abstract::AbstractRef>();
-}
-
 bool IsCallNode(const AnfNodePtr &node) {
   if (!node->isa<CNode>()) {
     return false;
@@ -401,7 +401,7 @@ std::vector<AnfNodePtr> FetchInputNodeByParameter(const AnfNodePtr &parameter,
   }
 
   // Record the node which has been collected.
-  (*invalid_inputs).emplace_back(parameter);
+  (*invalid_inputs).insert(parameter);
 
   // If the parameter node is a parameter of host data source actor, return it.
   if (find(host_ds_parameters.begin(), host_ds_parameters.end(), parameter) != host_ds_parameters.end()) {
