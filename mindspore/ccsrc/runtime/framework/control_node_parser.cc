@@ -764,7 +764,7 @@ void ControlNodeParser::FetchFrontToFrontParameterMap(
     }
   }
 
-  for (const auto &real_to_formal : front_to_front_parameter) {
+  for (const auto &real_to_formal : (*front_to_front_parameter)) {
     for (const auto &formal : real_to_formal.second) {
       MS_LOG(WARNING) << "hello boy **************************************** front to front print real:"
                       << AnfAlgo::GetNodeDebugString(real_to_formal.first)
