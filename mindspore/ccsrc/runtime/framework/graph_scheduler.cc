@@ -1086,8 +1086,9 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
       }
       const auto &front_node_with_index = graph->GetFrontNodeByInternalParameter(graph_parameter);
       if (front_node_with_index.first == nullptr) {
-        MS_LOG(EXCEPTION) << "Invalid parameter of kernel graph, parameter:"
+        MS_LOG(WARNING) << "Invalid parameter of kernel graph, parameter:"
                           << AnfAlgo::GetNodeDebugString(graph_parameter);
+        continue;
       }
 
       if (IsPersistentDeviceTensor(AnfAlgo::VisitKernelWithReturnType(front_node_with_index.first, 0).first) ||
