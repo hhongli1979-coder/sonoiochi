@@ -190,7 +190,7 @@ ms_build_flatbuffers_lite(FBS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/schema/ fbs_inne
 
 string(REPLACE "-g" "" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
 string(REPLACE "-g" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
-if("${CMAKE_BUILD_TYPE}" STREQUAL "Debug")
+if(NOT WIN32)
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -DDebug -g")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DDebug -g")
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fvisibility=default")

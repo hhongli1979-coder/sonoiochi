@@ -432,17 +432,18 @@ isFailed=0
 
 if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86-avx" ]]; then
     # Run on x86-avx
+    cp ${x86_path}/sse/mindspore-lite-${version}-linux-x64.tar.gz ${x86_path}/avx/ || exit 1
     echo "start Run x86 avx ..."
     Run_x86_avx &
     Run_x86_avx_PID=$!
-    sleep 1
+    sleep 10
 fi
 if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86" ]]; then
     # Run on x86
     echo "start Run x86 ..."
     Run_x86 &
     Run_x86_PID=$!
-    sleep 1
+    sleep 10
 fi
 if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86-sse" ]]; then
     # Run on x86-sse
