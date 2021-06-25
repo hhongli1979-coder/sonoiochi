@@ -22,15 +22,6 @@
 namespace mindspore {
 namespace runtime {
 
-// Return true if the node has Ref abstract.
-bool HasAbstractRef(const AnfNodePtr &node) {
-  if (node == nullptr) {
-    return false;
-  }
-  auto &abs = node->abstract();
-  return (abs != nullptr) && abs->isa<abstract::AbstractRef>();
-}
-
 namespace {
 // Fetch all the weight parameters related to node. It runs like this:
 // if we have a map like {{a, {b, c}}, {b, {d, e}}}, final we will get {{a, {b, c, d, e}}, {b, {c, d}}}.
@@ -227,6 +218,15 @@ std::pair<AnfNodePtr, DeviceContext *> FetchBackendNodeByFrontNode(
   return std::pair<AnfNodePtr, DeviceContext *>();
 }
 }  // namespace
+
+// Return true if the node has Ref abstract.
+bool HasAbstractRef(const AnfNodePtr &node) {
+  if (node == nullptr) {
+    return false;
+  }
+  auto &abs = node->abstract();
+  return (abs != nullptr) && abs->isa<abstract::AbstractRef>();
+}
 
 std::vector<AnfNodePtr> FetchInputsFromMakeTuple(const AnfNodePtr &node) {
   std::vector<AnfNodePtr> parameters;
