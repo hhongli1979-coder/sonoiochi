@@ -219,7 +219,7 @@ void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t b
                   << " index:" << node_with_index.second << " branch:" << branch;
   const auto &node = node_with_index.first;
 
-  if (AnfAlgo::CheckPrimitiveType(node_, prim::kPrimReturn) && IsPersistentDeviceTensor(node)) {
+  if (AnfAlgo::CheckPrimitiveType(node_, prim::kPrimReturn) && HasAbstractRef(node)) {
     const auto iter = find(input_nodes_.begin(), input_nodes_.end(), node_with_index);
     if (iter != input_nodes_.end()) {
       branch_inputs_pos_[branch].push_back(iter - input_nodes_.begin());
@@ -244,7 +244,7 @@ void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t b
   }
 
   // Switch actor only receives parameter, updatestate node output is U, need to be skipped.
-  if (IsPersistentDeviceTensor(node)) {
+  if (HasAbstractRef(node)) {
     return;
   }
 
