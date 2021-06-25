@@ -943,6 +943,14 @@ void ControlNodeParser::FetchFrontToBackendParameterMap(const std::vector<Kernel
       if (front_node != nullptr && front_node->isa<Parameter>() &&
           front_to_backend_parameters_.find(front_node) == front_to_backend_parameters_.end()) {
         front_to_backend_parameters_[front_node] = {parameter, device_context};
+      } 
+
+      const auto &internal_front_node = graph->GetFrontNodeByInternalParameter(parameter);
+      if (internal_front_node.first != nullptr) {
+        MS_LOG(WARNING) << "hello boy ******************************************* parameter:"
+                        << AnfAlgo::GetNodeDebugString(parameter)
+                        << " to internal front node:" << AnfAlgo::GetNodeDebugString(internal_front_node.first)
+                        << " in funcgraph:" << internal_front_node.first->func_graph()->ToString();
       }
     }
   }
