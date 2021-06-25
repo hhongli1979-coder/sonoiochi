@@ -41,6 +41,7 @@ void FetchWeightbyHostParameter(const AnfNodePtr &node, std::vector<AnfNodePtr> 
   }
 }
 
+// Check whether the input is a valid parameter.
 bool CheckValidFuncGraphInput(const AnfNodePtr &node) {
   if (HasAbstractMonad(node)) {
     return false;
@@ -56,7 +57,7 @@ FuncGraphPtr GetFuncGraphFromPartial(const AnfNodePtr &node) {
   return GetValueNode<FuncGraphPtr>(partial_inputs[1]);
 }
 
-// Get the corresponding relationship between funcgraph and parameters in the switch node.
+// Get the relationship between funcgraph and parameters in the switch node.
 void FetchParameterBySwitchNode(const AnfNodePtr &switch_node, FuncGraphToParameter *graph_to_real_parameters) {
   const auto &switch_cnode = switch_node->cast<CNodePtr>();
   const auto &switch_inputs = switch_cnode->inputs();
@@ -89,11 +90,16 @@ void FetchParameterBySwitchLayerNode(const AnfNodePtr &switch_layer_node, const 
   }
 
   auto tuple_inputs = switch_layer_inputs[kSwitchLayerBranchPos]->cast<CNodePtr>()->inputs();
+
+  // Get the parameter corresponding to each funcgraph in make tuple.
   for (size_t i = kMakeTupleInputStartPos; i < tuple_inputs.size(); ++i) {
     if (AnfAlgo::CheckPrimitiveType(tuple_inputs[i], prim::kPrimPartial)) {
+      // Tuple branch is a partial node.
       const auto &func_graph = GetFuncGraphFromPartial(tuple_inputs[i]);
       std::vector<AnfNodePtr> parameters;
       const auto &partial_inputs = tuple_inputs[i]->cast<CNodePtr>()->inputs();
+
+      // Get inputs in partial node.
       for (size_t j = kPartialInputStartPos; j < partial_inputs.size(); ++j) {
         if (CheckValidFuncGraphInput(partial_inputs[j])) {
           MS_LOG(WARNING) << "hello boy *************************************** switch layer node:"
@@ -102,6 +108,8 @@ void FetchParameterBySwitchLayerNode(const AnfNodePtr &switch_layer_node, const 
           parameters.emplace_back(partial_inputs[j]);
         }
       }
+
+      // Get inputs in call node.
       for (size_t j = kCallInputStartPos; j < call_inputs.size(); ++j) {
         if (CheckValidFuncGraphInput(call_inputs[j])) {
           MS_LOG(WARNING) << "hello boy *************************************** switch layer node:"
@@ -114,8 +122,11 @@ void FetchParameterBySwitchLayerNode(const AnfNodePtr &switch_layer_node, const 
                       << func_graph->ToString();
       (*graph_to_real_parameters)[func_graph].emplace_back(parameters);
     } else if (tuple_inputs[i]->isa<ValueNode>() && IsValueNode<FuncGraph>(tuple_inputs[i])) {
+      // Tuple branch is a call node.
       const auto &func_graph = GetValueNode<FuncGraphPtr>(tuple_inputs[i]);
       std::vector<AnfNodePtr> parameters;
+
+      // Get inputs in call node.
       for (size_t j = kCallInputStartPos; j < call_inputs.size(); ++j) {
         if (CheckValidFuncGraphInput(call_inputs[j])) {
           MS_LOG(WARNING) << "hello boy *************************************** switch layer node:"
@@ -217,6 +228,182 @@ std::pair<AnfNodePtr, DeviceContext *> FetchBackendNodeByFrontNode(
   }
   return std::pair<AnfNodePtr, DeviceContext *>();
 }
+
+// Fetch all backend input nodes by parameter for gather actor.
+std::vector<AnfNodePtr> FetchInputNodeByParameter(const AnfNodePtr &parameter,
+                                                  const std::vector<AnfNodePtr> &host_ds_parameters,
+                                                  std::set<AnfNodePtr> *invalid_inputs,
+                                                  const FuncGraphToParameter &graph_to_real_parameters) {
+  std::vector<AnfNodePtr> input_nodes;
+
+  // If the node has been collected, skip it.
+  if (find((*invalid_inputs).begin(), (*invalid_inputs).end(), parameter) != (*invalid_inputs).end()) {
+    return input_nodes;
+  }
+
+  // Record the node which has been collected.
+  (*invalid_inputs).insert(parameter);
+
+  // If the parameter node is a parameter of host data source actor, return it.
+  if (find(host_ds_parameters.begin(), host_ds_parameters.end(), parameter) != host_ds_parameters.end()) {
+    input_nodes.emplace_back(parameter);
+    return input_nodes;
+  }
+
+  // Check the parameter which send to its funcgraph.
+  const auto &func_graph = parameter->func_graph();
+  if (graph_to_real_parameters.find(func_graph) == graph_to_real_parameters.end()) {
+    return input_nodes;
+  }
+
+  std::vector<AnfNodePtr> self_inputs;
+  for (const auto &input : func_graph->get_inputs()) {
+    // Monad input need not send to funcgraph.
+    if (HasAbstractMonad(input) || HasAbstractRef(input)) {
+      continue;
+    }
+    self_inputs.emplace_back(input);
+  }
+
+  const auto iter = find(self_inputs.begin(), self_inputs.end(), parameter);
+  if (iter == self_inputs.end()) {
+    MS_LOG(EXCEPTION) << "Cannot find parameter node:" << AnfAlgo::GetNodeDebugString(parameter);
+  }
+  size_t pos = iter - self_inputs.begin();
+  MS_LOG(WARNING) << "hello boy **************************************** aaaaaaa pos:" << pos;
+
+  for (const auto parameters : graph_to_real_parameters.at(func_graph)) {
+    if (parameters.size() != self_inputs.size()) {
+      for (const auto &node : parameters) {
+        MS_LOG(WARNING) << "hello boy ************************************ node:" << AnfAlgo::GetNodeDebugString(node);
+      }
+      for (const auto &node : self_inputs) {
+        MS_LOG(WARNING) << "hello boy ************************************ node:" << AnfAlgo::GetNodeDebugString(node);
+      }
+      MS_LOG(EXCEPTION) << "hello boy ****************************************invalid input num:" << parameters.size()
+                        << " and:" << self_inputs.size() << " for func_graph:" << func_graph->ToString();
+    }
+    const auto input = parameters[pos];
+    if (input->isa<CNode>()) {
+      input_nodes.emplace_back(input);
+    } else if (input->isa<Parameter>()) {
+      // If input is a parameter, you need to find its input recursively.
+      auto inputs = FetchInputNodeByParameter(input, host_ds_parameters, invalid_inputs, graph_to_real_parameters);
+      input_nodes.insert(input_nodes.end(), inputs.begin(), inputs.end());
+    }
+  }
+  return input_nodes;
+}
+
+// Find the output of the funcgraph, if the output is a call node, return the output of the funcgraph
+// called by the call node.
+std::vector<AnfNodePtr> FetchFuncGraphOutput(const FuncGraphPtr &func_graph, std::vector<AnfNodePtr> *call_nodes) {
+  std::vector<AnfNodePtr> outputs;
+  const auto &output = func_graph->output();
+  const auto &real_output = AnfAlgo::VisitKernelWithReturnType(output, 0, false, {prim::kPrimTupleGetItem});
+  if (find((*call_nodes).begin(), (*call_nodes).end(), real_output.first) != (*call_nodes).end()) {
+    return outputs;
+  }
+  if (!IsCallNode(real_output.first)) {
+    outputs.push_back(real_output.first);
+    return outputs;
+  }
+
+  (*call_nodes).push_back(real_output.first);
+  std::vector<FuncGraphPtr> func_graphs = FetchFuncGraphbyCallNode(real_output.first);
+  for (const auto &graph : func_graphs) {
+    auto single_outputs = FetchFuncGraphOutput(graph, call_nodes);
+    outputs.insert(outputs.end(), single_outputs.begin(), single_outputs.end());
+  }
+  return outputs;
+}
+
+// Recursive interface, get all possible output nodes of call node.
+std::vector<AnfNodePtr> ControlNodeParser::FetchOutputByCallNode(const AnfNodePtr &call_node,
+                                                                 std::set<AnfNodePtr> *call_nodes,
+                                                                 std::set<AnfNodePtr> *switch_nodes) {
+  MS_LOG(WARNING) << "hello boy **************************** call node:" << AnfAlgo::GetNodeDebugString(call_node);
+  std::vector<AnfNodePtr> outputs;
+  if ((*call_nodes).find(call_node) != (*call_nodes).end()) {
+    return outputs;
+  }
+  (*call_nodes).insert(call_node);
+
+  const auto func_graphs = FetchFuncGraphbyCallNode(call_node);
+
+  MS_LOG(WARNING) << "hello boy **************************** call node";
+  for (const auto func_graph : func_graphs) {
+    MS_LOG(WARNING) << "hello boy **************************** call funcgraph:" << func_graph->ToString();
+    if (func_graph->output()->isa<ValueNode>()) {
+      MS_LOG(WARNING) << "hello boy ********************************* emplace value node:"
+                      << AnfAlgo::GetNodeDebugString(func_graph->output());
+      outputs.push_back(func_graph->output());
+    } else {
+      std::vector<AnfNodePtr> sub_call_nodes;
+      const std::vector<AnfNodePtr> graph_outputs = FetchFuncGraphOutput(func_graph, &sub_call_nodes);
+      for (const auto &graph_output : graph_outputs) {
+        if (graph_output->isa<Parameter>()) {
+          MS_LOG(WARNING) << "hello boy ********************************* emplace parameter node:"
+                          << AnfAlgo::GetNodeDebugString(graph_output);
+          outputs.push_back(graph_output);
+        } else if (AnfAlgo::CheckPrimitiveType(graph_output, prim::kPrimSwitch)) {
+          const auto &switch_outputs = FetchOutputBySwitchNode(graph_output, call_nodes, switch_nodes);
+          outputs.insert(outputs.end(), switch_outputs.begin(), switch_outputs.end());
+        } else if (IsCallNode(graph_output)) {
+          const auto &call_outputs = FetchOutputByCallNode(graph_output, call_nodes, switch_nodes);
+          outputs.insert(outputs.end(), call_outputs.begin(), call_outputs.end());
+        } else if (graph_output->isa<CNode>()) {
+          MS_LOG(WARNING) << "hello boy ********************************* emplace cnode:"
+                          << AnfAlgo::GetNodeDebugString(graph_output);
+          outputs.emplace_back(graph_output);
+        } else {
+          MS_LOG(EXCEPTION) << "Invalid front output:" << AnfAlgo::GetNodeDebugString(graph_output);
+        }
+      }
+    }
+  }
+
+  return outputs;
+}
+
+// Recursive interface, get all possible output nodes of switch node.
+std::vector<AnfNodePtr> ControlNodeParser::FetchOutputBySwitchNode(const AnfNodePtr &switch_node,
+                                                                        std::set<AnfNodePtr> *call_nodes,
+                                                                        std::set<AnfNodePtr> *switch_nodes) {
+  MS_LOG(WARNING) << "hello boy **************************** switch node:" << AnfAlgo::GetNodeDebugString(switch_node);
+
+  std::vector<AnfNodePtr> outputs;
+  if ((*switch_nodes).find(switch_node) != (*switch_nodes).end()) {
+    return outputs;
+  }
+  (*switch_nodes).insert(switch_node);
+
+  if (!switch_node->isa<CNode>()) {
+    MS_LOG(EXCEPTION) << "Invalid switch node:" << AnfAlgo::GetNodeDebugString(switch_node);
+  }
+  const auto &inputs = switch_node->cast<CNodePtr>()->inputs();
+  if (inputs.size() != kSwitchInputNum) {
+    MS_LOG(EXCEPTION) << "Invalid switch node:" << AnfAlgo::GetNodeDebugString(switch_node);
+  }
+
+  for (size_t i = kSwitchTrueBranchPos; i < kSwitchInputNum; ++i) {
+    MS_LOG(WARNING) << "hello boy *************************************** switch input " << i << ":"
+                    << AnfAlgo::GetNodeDebugString(inputs[i]);
+    if (AnfAlgo::CheckPrimitiveType(inputs[i], prim::kPrimPartial)) {
+      continue;
+    } else if (AnfAlgo::CheckPrimitiveType(inputs[i], prim::kPrimSwitch)) {
+      const auto &switch_outputs = FetchOutputBySwitchNode(inputs[i], call_nodes, switch_nodes);
+      outputs.insert(outputs.end(), switch_outputs.begin(), switch_outputs.end());
+    } else if (IsCallNode(inputs[i])) {
+      const auto &call_outputs = FetchOutputByCallNode(inputs[i], call_nodes, switch_nodes);
+      outputs.insert(outputs.end(), call_outputs.begin(), call_outputs.end());
+    } else {
+      outputs.emplace_back(inputs[i]);
+    }
+  }
+
+  return outputs;
+}
 }  // namespace
 
 // Return true if the node has Ref abstract.
@@ -228,7 +415,16 @@ bool HasAbstractRef(const AnfNodePtr &node) {
   return (abs != nullptr) && abs->isa<abstract::AbstractRef>();
 }
 
-std::vector<AnfNodePtr> FetchInputsFromMakeTuple(const AnfNodePtr &node) {
+bool IsCallNode(const AnfNodePtr &node) {
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  const auto &cnode = node->cast<CNodePtr>();
+  const auto &inputs = cnode->inputs();
+  return inputs[0]->isa<CNode>() || (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0]));
+}
+
+std::vector<AnfNodePtr> FetchInputsByMakeTuple(const AnfNodePtr &node) {
   std::vector<AnfNodePtr> parameters;
   if (!AnfAlgo::CheckPrimitiveType(node, prim::kPrimMakeTuple)) {
     const auto &parameter = AnfAlgo::VisitKernelWithReturnType(node, 0, false, {prim::kPrimTupleGetItem}).first;
@@ -240,26 +436,20 @@ std::vector<AnfNodePtr> FetchInputsFromMakeTuple(const AnfNodePtr &node) {
 
   const auto &inputs = node->cast<CNodePtr>()->inputs();
   for (size_t i = kMakeTupleInputStartPos; i < inputs.size(); ++i) {
-    const auto &sub_parameters = FetchInputsFromMakeTuple(inputs[i]);
+    const auto &sub_parameters = FetchInputsByMakeTuple(inputs[i]);
     parameters.insert(parameters.end(), sub_parameters.begin(), sub_parameters.end());
   }
 
   return parameters;
 }
 
-bool IsCallNode(const AnfNodePtr &node) {
-  if (!node->isa<CNode>()) {
-    return false;
-  }
-  const auto &cnode = node->cast<CNodePtr>();
-  const auto &inputs = cnode->inputs();
-  return inputs[0]->isa<CNode>() || (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0]));
-}
-
-std::vector<FuncGraphPtr> FetchFuncGraphbyCallNode(const CNodePtr &node) {
+std::vector<FuncGraphPtr> FetchFuncGraphbyCallNode(const AnfNodePtr &node) {
   std::vector<FuncGraphPtr> func_graphs;
-  const auto &call_inputs = node->inputs();
+  if (!node->isa<CNode>()) {
+    return func_graphs;
+  }
 
+  const auto &call_inputs = node->cast<CNodePtr>()->inputs();
   if (call_inputs[0]->isa<CNode>()) {
     const auto &cnode = call_inputs[0]->cast<CNodePtr>();
     const auto &cnode_inputs = cnode->inputs();
@@ -300,10 +490,11 @@ size_t FetchOutputSizebyCallNode(const AnfNodePtr &node, std::vector<AnfNodePtr>
   }
   (*call_nodes).emplace_back(node);
 
-  const auto &func_graphs = FetchFuncGraphbyCallNode(node->cast<CNodePtr>());
+  const auto &func_graphs = FetchFuncGraphbyCallNode(node);
   for (const auto &func_graph : func_graphs) {
     const auto &output = func_graph->output();
     const auto &real_output = AnfAlgo::VisitKernelWithReturnType(output, 0);
+
     if (IsCallNode(real_output.first)) {
       size_t output_num = FetchOutputSizebyCallNode(real_output.first, call_nodes);
       if (output_num > 0) {
@@ -343,7 +534,8 @@ FuncGraphPtr FetchFuncGraphByNode(const AnfNodePtr &node) {
     if (node->isa<CNode>()) {
       const auto &cnode = node->cast<CNodePtr>();
       const auto &inputs = cnode->inputs();
-      for (size_t i = 1; i < inputs.size(); ++i) {
+
+      for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
         const auto &func_graph = FetchFuncGraphByNode(inputs[i]);
         if (func_graph != nullptr) {
           return func_graph;
@@ -389,111 +581,24 @@ FuncGraphPtr GetFuncgraphByBackendNode(const AnfNodePtr &backend_node) {
   return front_node->func_graph();
 }
 
-std::vector<AnfNodePtr> FetchInputNodeByParameter(const AnfNodePtr &parameter,
-                                                  const std::vector<AnfNodePtr> &host_ds_parameters,
-                                                  std::set<AnfNodePtr> *invalid_inputs,
-                                                  const FuncGraphToParameter &graph_to_real_parameters) {
-  std::vector<AnfNodePtr> input_nodes;
-
-  // If the node has been collected, skip it.
-  if (find((*invalid_inputs).begin(), (*invalid_inputs).end(), parameter) != (*invalid_inputs).end()) {
-    return input_nodes;
-  }
-
-  // Record the node which has been collected.
-  (*invalid_inputs).insert(parameter);
-
-  // If the parameter node is a parameter of host data source actor, return it.
-  if (find(host_ds_parameters.begin(), host_ds_parameters.end(), parameter) != host_ds_parameters.end()) {
-    input_nodes.emplace_back(parameter);
-    return input_nodes;
-  }
-
-  // Check the parameter which send to its funcgraph.
-  const auto &func_graph = parameter->func_graph();
-  if (graph_to_real_parameters.find(func_graph) == graph_to_real_parameters.end()) {
-    return input_nodes;
-  }
-
-  std::vector<AnfNodePtr> self_inputs;
-  for (const auto &input : func_graph->get_inputs()) {
-    // Monad input need not send to funcgraph.
-    if (HasAbstractMonad(input) ||HasAbstractRef(input)) {
-      continue;
-    }
-    self_inputs.emplace_back(input);
-  }
-
-  const auto iter = find(self_inputs.begin(), self_inputs.end(), parameter);
-  if (iter == self_inputs.end()) {
-    MS_LOG(EXCEPTION) << "Cannot find parameter node:" << AnfAlgo::GetNodeDebugString(parameter);
-  }
-  size_t pos = iter - self_inputs.begin();
-  MS_LOG(WARNING) << "hello boy **************************************** aaaaaaa pos:" << pos;
-
-  for (const auto parameters : graph_to_real_parameters.at(func_graph)) {
-    if (parameters.size() != self_inputs.size()) {
-      for (const auto &node : parameters) {
-        MS_LOG(WARNING) << "hello boy ************************************ node:" << AnfAlgo::GetNodeDebugString(node);
-      }
-      for (const auto &node : self_inputs) {
-        MS_LOG(WARNING) << "hello boy ************************************ node:" << AnfAlgo::GetNodeDebugString(node);
-      }
-      MS_LOG(EXCEPTION) << "hello boy ****************************************invalid input num:" << parameters.size()
-                        << " and:" << self_inputs.size() << " for func_graph:" << func_graph->ToString();
-    }
-    const auto input = parameters[pos];
-    if (input->isa<CNode>()) {
-      input_nodes.emplace_back(input);
-    } else if (input->isa<Parameter>()) {
-      // If input is a parameter, you need to find its input recursively.
-      auto inputs = FetchInputNodeByParameter(input, host_ds_parameters, invalid_inputs, graph_to_real_parameters);
-      input_nodes.insert(input_nodes.end(), inputs.begin(), inputs.end());
-    }
-  }
-  return input_nodes;
-}
-
-std::vector<AnfNodePtr> FetchFuncGraphOutput(const FuncGraphPtr &func_graph, std::vector<AnfNodePtr> *call_nodes) {
-  std::vector<AnfNodePtr> outputs;
-  const auto &output = func_graph->output();
-  const auto &real_output = AnfAlgo::VisitKernelWithReturnType(output, 0, false, {prim::kPrimTupleGetItem});
-  if (find((*call_nodes).begin(), (*call_nodes).end(), real_output.first) != (*call_nodes).end()) {
-    return outputs;
-  }
-  if (!IsCallNode(real_output.first)) {
-    outputs.push_back(real_output.first);
-    return outputs;
-  }
-
-  (*call_nodes).push_back(real_output.first);
-  const auto &call_cnode = real_output.first->cast<CNodePtr>();
-  std::vector<FuncGraphPtr> func_graphs = FetchFuncGraphbyCallNode(call_cnode);
-  for (const auto &graph : func_graphs) {
-    auto single_outputs = FetchFuncGraphOutput(graph, call_nodes);
-    outputs.insert(outputs.end(), single_outputs.begin(), single_outputs.end());
-  }
-  return outputs;
-}
-
 void ControlNodeParser::Parse(const std::vector<AnfNodePtr>& control_nodes, const std::vector<KernelGraphPtr>& graphs,
   const std::vector<DeviceContext*>& device_contexts, const FuncGraphPtr& root_graph) {
 
   root_graph_parameters_ = root_graph->parameters();
 
-  SetBranchIDForFuncGraph(control_nodes);
+  CreateBranchIDForFuncGraph(control_nodes);
 
-  FetchFrontToBackendParameterMap(graphs, device_contexts, control_nodes);
+  FetchFrontToBackendParameter(graphs, device_contexts, control_nodes);
 
-  FetchFuncGraphToParameterMap(control_nodes);
+  FetchFuncGraphToParameter(control_nodes);
 
-  FetchHostParameterToWeightMap(control_nodes);
+  FetchHostParameterToWeight(control_nodes);
 
   FetchFrontValueNode(control_nodes, graphs, device_contexts);
 
   FetchFrontToBackendKernel(graphs, device_contexts);
   MS_LOG(WARNING) << "hello boy ************************************** parse";
-  // Get inputs of control node which come from the host actor.
+
   control_node_parameters_ = FetchControlNodeParameter(control_nodes);
   MS_LOG(WARNING) << "hello boy ************************************** parse";
 
@@ -510,7 +615,55 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr>& control_nodes, cons
   MS_LOG(WARNING) << "hello boy ************************************** parse";
 }
 
-void ControlNodeParser::FetchValueNodeInSwitchNode(const AnfNodePtr& switch_node,
+std::vector<KernelWithIndex> ControlNodeParser::GetBackendInputByParameter(const AnfNodePtr &parameter) {
+  return formal_to_real_parameters_[parameter];
+}
+
+std::vector<KernelWithIndex> ControlNodeParser::FetchBackendInputNodeByFrontNode(const AnfNodePtr &front_output) {
+  std::set<AnfNodePtr> call_nodes;
+  std::set<AnfNodePtr> switch_nodes;
+  return FetchBackendOutputByFrontOutput(front_output, &call_nodes, &switch_nodes);
+}
+
+int ControlNodeParser::GetBranchIDByFuncGraph(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+
+  if (func_graph_to_branch_id_.find(func_graph) == func_graph_to_branch_id_.end()) {
+    MS_LOG(EXCEPTION) << "Invalid branch id for funcgraph:" << func_graph->ToString();
+  }
+  return func_graph_to_branch_id_[func_graph];
+}
+
+bool ControlNodeParser::IsCallInputKernelGraph(const KernelGraphPtr &graph) {
+  if (call_input_kernel_graphs_.find(graph) == call_input_kernel_graphs_.end()) {
+    return false;
+  }
+  return true;
+}
+
+size_t ControlNodeParser::GetCallNumByFuncGraph(const FuncGraphPtr &func_graph) {
+  if (func_graph_to_call_num_.find(func_graph) == func_graph_to_call_num_.end()) {
+    MS_LOG(EXCEPTION) << "Invalid funcgraph:" << func_graph->ToString();
+  }
+
+  return func_graph_to_call_num_[func_graph];
+}
+
+std::vector<AnfNodePtr> ControlNodeParser::FetchAllBranchOutputs(const FuncGraphPtr &func_graph) {
+  std::vector<AnfNodePtr> call_nodes;
+  return FetchFuncGraphOutput(func_graph, &call_nodes);
+}
+
+DeviceContext *ControlNodeParser::GetFrontValueNodeDeviceContext(const AnfNodePtr &value_node) {
+  for (const auto front_node_with_context : front_value_nodes_) {
+    if (front_node_with_context.first == value_node) {
+      return front_node_with_context.second;
+    }
+  }
+  return nullptr;
+}
+
+void ControlNodeParser::FetchValueNodeBySwitchNode(const AnfNodePtr &switch_node,
   std::vector<AnfNodePtr>* value_nodes) {
   const auto& cnode = switch_node->cast<CNodePtr>();
   const auto& inputs = cnode->inputs();
@@ -532,7 +685,7 @@ void ControlNodeParser::FetchValueNodeInSwitchNode(const AnfNodePtr& switch_node
       if (call_inputs.empty() || (!AnfAlgo::CheckPrimitiveType(call_inputs[0], prim::kPrimSwitch))) {
         continue;
       }
-      FetchValueNodeInSwitchNode(call_inputs[0], value_nodes);
+      FetchValueNodeBySwitchNode(call_inputs[0], value_nodes);
     }
     else if (AnfAlgo::CheckPrimitiveType(input, prim::kPrimPartial)) {
       const auto& partial_node = input->cast<CNodePtr>();
@@ -548,15 +701,6 @@ void ControlNodeParser::FetchValueNodeInSwitchNode(const AnfNodePtr& switch_node
       }
     }
   }
-}
-
-DeviceContext* ControlNodeParser::GetFrontValueNodeDeviceContext(const AnfNodePtr& value_node) { 
-  for (const auto front_node_with_context : front_value_nodes_) {
-    if (front_node_with_context.first == value_node) {
-      return front_node_with_context.second;
-    }
-  }
-  return nullptr;
 }
 
 void ControlNodeParser::FetchFrontValueNode(const std::vector<AnfNodePtr>& control_nodes,
@@ -613,7 +757,7 @@ void ControlNodeParser::FetchFrontValueNode(const std::vector<AnfNodePtr>& contr
         MS_EXCEPTION_IF_NULL(front_output_node);
         if (AnfAlgo::CheckPrimitiveType(front_output_node, prim::kPrimSwitch)) {
           std::vector<AnfNodePtr> value_nodes;
-          FetchValueNodeInSwitchNode(front_output_node, &value_nodes);
+          FetchValueNodeBySwitchNode(front_output_node, &value_nodes);
           for (const auto value_node : value_nodes) {
             CreateDeviceTensorForValueNode(value_node, parameter, device_contexts[index]);
             front_value_nodes_.push_back({value_node, device_contexts[index]});
@@ -622,86 +766,6 @@ void ControlNodeParser::FetchFrontValueNode(const std::vector<AnfNodePtr>& contr
       }
     }
   }
-}
-
-AnfNodePtr ControlNodeParser::GetCallNodeInputByPos(const AnfNodePtr &call_node, const FuncGraphPtr &func_graph,
-                                                    const size_t pos) {
-  const auto &cnode = call_node->cast<CNodePtr>();
-  const auto &inputs = cnode->inputs();
-  if (inputs.empty()) {
-    MS_LOG(EXCEPTION) << "Input of call node is empty, node:" << AnfAlgo::GetNodeDebugString(call_node);
-  }
-
-  if (inputs[0]->isa<CNode>()) {
-    // The first input of call node is a switch node.
-    if (AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitch)) {
-      if (inputs.size() != kSwitchInputNum) {
-        MS_LOG(EXCEPTION) << "Invalid input num of switch node, num:" << inputs.size();
-      }
-
-      auto switch_cnode = inputs[0]->cast<CNodePtr>();
-      auto switch_inputs = switch_cnode->inputs();
-      auto true_partial_cnode = switch_inputs[kSwitchTrueBranchPos]->cast<CNodePtr>();
-      auto partial_inputs = true_partial_cnode->inputs();
-      if (partial_inputs.size() <= kPartialFuncGraphPos) {
-        MS_LOG(EXCEPTION) << "Invalid input num of switch node, num:" << inputs.size();
-      }
-      auto true_func_graph = GetValueNode<FuncGraphPtr>(partial_inputs[kPartialFuncGraphPos]);
-
-      // If the funcgraph is not in true branch, it must be in false branch.
-      if (true_func_graph != func_graph) {
-        auto false_partial_cnode = switch_inputs[kSwitchFalseBranchPos]->cast<CNodePtr>();
-        partial_inputs = false_partial_cnode->inputs();
-      }
-      if (pos + kPartialInputStartPos >= partial_inputs.size()) {
-        MS_LOG(EXCEPTION) << "Invalid input pos:" << pos << " node:" << AnfAlgo::GetNodeDebugString(call_node);
-      }
-      return partial_inputs[pos + kPartialInputStartPos];
-    } else if (AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitchLayer)) {
-      if (inputs.size() != kSwitchLayerInputNum) {
-        MS_LOG(EXCEPTION) << "Invalid input num of switchlayer node, num:" << inputs.size();
-      }
-
-      // The first input of call node is a switchlayer node.
-      auto switch_layer_cnode = inputs[0]->cast<CNodePtr>();
-      const auto &make_tuple_node = switch_layer_cnode->input(kSwitchLayerBranchPos);
-      const auto &make_tuple_cnode = make_tuple_node->cast<CNodePtr>();
-      const auto &tuple_inputs = make_tuple_cnode->inputs();
-
-      for (const auto &node : tuple_inputs) {
-        // tuple input is a value node of funcgraph.
-        if (node->isa<ValueNode>() && IsValueNode<FuncGraph>(node)) {
-          auto branch_graph = GetValueNode<FuncGraphPtr>(node);
-          if (branch_graph == func_graph) {
-            if (pos + kCallInputStartPos >= inputs.size()) {
-              MS_LOG(EXCEPTION) << "Invalid input pos:" << pos << " node:" << AnfAlgo::GetNodeDebugString(call_node);
-            }
-            return inputs[pos + kCallInputStartPos];
-          }
-        } else if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimPartial)) {
-          // tuple input is a partial, it means that part of the input of funcgraph is on partial and part on call.
-          auto partial_cnode = node->cast<CNodePtr>();
-          auto partial_input = partial_cnode->inputs();
-          if (func_graph == GetValueNode<FuncGraphPtr>(partial_input[kPartialFuncGraphPos])) {
-            if (pos + kPartialInputStartPos >= partial_input.size()) {
-              return inputs[pos + kPartialInputStartPos - partial_input.size()];
-            } else {
-              return partial_input[pos + kPartialInputStartPos];
-            }
-          }
-        }
-      }
-    } else {
-      MS_LOG(EXCEPTION) << "Invalid input node:" << AnfAlgo::GetNodeDebugString(inputs[0]);
-    }
-  } else {
-    // The first input of funcgraph is a value node of funcgraph.
-    if (pos + kCallInputStartPos >= inputs.size()) {
-      MS_LOG(EXCEPTION) << "Invalid input pos:" << pos << " node:" << AnfAlgo::GetNodeDebugString(call_node);
-    }
-    return inputs[pos + kCallInputStartPos];
-  }
-  return nullptr;
 }
 
 void ControlNodeParser::FetchFrontToFrontParameterMap(
@@ -838,41 +902,12 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchControlNodeParameter(const std::
   return parameters;
 }
 
-bool ControlNodeParser::IsReturnCall(const FuncGraphPtr &func_graph) {
-  if (func_graph->output()->isa<ValueNode>()) {
-    return true;
-  }
-
-  if (!IsCallNode(func_graph->output())) {
-    return false;
-  }
-
-  const auto &called_func_graphs = FetchFuncGraphbyCallNode(func_graph->output()->cast<CNodePtr>());
-  for (const auto &called_func_graph : called_func_graphs) {
-    const auto outputs = FetchAllBranchOutputs(called_func_graph);
-    for (const auto &output : outputs) {
-      if (find(front_output_nodes_.begin(), front_output_nodes_.end(), output) == front_output_nodes_.end()) {
-        for (const auto &src : front_output_nodes_) {
-          MS_LOG(WARNING) << "hello boy *************************************** src node:"
-                          << AnfAlgo::GetNodeDebugString(src);
-        }
-        MS_LOG(WARNING) << "hello boy *************************************** dst node:"
-                        << AnfAlgo::GetNodeDebugString(output);
-        return false;
-      }
-    }
-  }
-
-  return true;
-}
-
 void ControlNodeParser::FetchFuncGraphCallNum(const std::vector<AnfNodePtr> &control_nodes) {
   for (const auto &control_node : control_nodes) {
-    CNodePtr cnode = control_node->cast<CNodePtr>();
-    if (IsCallNode(cnode)) {
+    if (IsCallNode(control_node)) {
       MS_LOG(WARNING) << "hello boy ********************************** call node:"
-                      << AnfAlgo::GetNodeDebugString(cnode);
-      const auto &func_graphs = FetchFuncGraphbyCallNode(cnode);
+                      << AnfAlgo::GetNodeDebugString(control_node);
+      const auto &func_graphs = FetchFuncGraphbyCallNode(control_node);
       for (const auto &func_graph : func_graphs) {
         MS_LOG(WARNING) << "hello boy ********************************** funcgraph:" << func_graph->ToString();
         MS_EXCEPTION_IF_NULL(func_graph);
@@ -897,26 +932,6 @@ void ControlNodeParser::FetchFuncGraphCallNum(const std::vector<AnfNodePtr> &con
   }
 }
 
-size_t ControlNodeParser::GetFuncGraphCallNum(const FuncGraphPtr& func_graph) {
-  if (func_graph_to_call_num_.find(func_graph) == func_graph_to_call_num_.end()) {
-    MS_LOG(EXCEPTION) << "Invalid funcgraph:" << func_graph->ToString();
-  }
-
-  return func_graph_to_call_num_[func_graph];
-}
-
-std::vector<AnfNodePtr> ControlNodeParser::FetchAllBranchOutputs(const FuncGraphPtr &func_graph) {
-  std::vector<AnfNodePtr> call_nodes;
-  return FetchFuncGraphOutput(func_graph, &call_nodes);
-}
-
-bool ControlNodeParser::IsCallInputKernelGraph(const KernelGraphPtr &graph) {
-  if (call_input_kernel_graphs_.find(graph) == call_input_kernel_graphs_.end()) {
-    return false;
-  }
-  return true;
-}
-
 void ControlNodeParser::FetchCallInputKernelGraph(const std::vector<KernelGraphPtr> &graphs,
                                                   const std::vector<DeviceContext *> &device_contexts) {
   for (size_t i = 0; i < graphs.size(); ++i) {
@@ -936,7 +951,7 @@ void ControlNodeParser::FetchCallInputKernelGraph(const std::vector<KernelGraphP
   }
 }
 
-void ControlNodeParser::SetBranchIDForFuncGraph(const std::vector<AnfNodePtr> &control_nodes) {
+void ControlNodeParser::CreateBranchIDForFuncGraph(const std::vector<AnfNodePtr> &control_nodes) {
   int branch_id = 0;
 
   for (const auto &control_node : control_nodes) {
@@ -954,15 +969,6 @@ void ControlNodeParser::SetBranchIDForFuncGraph(const std::vector<AnfNodePtr> &c
       func_graph_to_branch_id_[func_graph] = branch_id++;
     }
   }
-}
-
-int ControlNodeParser::GetBranchIDByFuncGraph(const FuncGraphPtr &func_graph) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-
-  if (func_graph_to_branch_id_.find(func_graph) == func_graph_to_branch_id_.end()) {
-    MS_LOG(EXCEPTION) << "Invalid branch id for funcgraph:" << func_graph->ToString();
-  }
-  return func_graph_to_branch_id_[func_graph];
 }
 
 std::vector<AnfNodePtr> FetchInputParameterbyControlNode(const AnfNodePtr &node, std::set<AnfNodePtr> *switch_nodes,
@@ -995,7 +1001,7 @@ std::vector<AnfNodePtr> FetchInputParameterbyControlNode(const AnfNodePtr &node,
     }
     (*call_nodes).insert(node);
 
-    const auto &func_graphs = FetchFuncGraphbyCallNode(node->cast<CNodePtr>());
+    const auto &func_graphs = FetchFuncGraphbyCallNode(node);
     for (const auto &func_graph : func_graphs) {
       if (func_graph->output()->isa<Parameter>()) {
         parameters.emplace_back(func_graph->output());
@@ -1005,7 +1011,7 @@ std::vector<AnfNodePtr> FetchInputParameterbyControlNode(const AnfNodePtr &node,
   return parameters;
 }
 
-void ControlNodeParser::FetchFrontToBackendParameterMap(const std::vector<KernelGraphPtr> &graphs,
+void ControlNodeParser::FetchFrontToBackendParameter(const std::vector<KernelGraphPtr> &graphs,
                                                         const std::vector<DeviceContext *> &device_contexts,
                                                         const std::vector<AnfNodePtr> &control_nodes) {
   if (graphs.size() != device_contexts.size()) {
@@ -1092,7 +1098,7 @@ void ControlNodeParser::FetchFrontToBackendParameterMap(const std::vector<Kernel
   }
 }
 
-void ControlNodeParser::FetchHostParameterToWeightMap(const std::vector<AnfNodePtr> &control_nodes) {
+void ControlNodeParser::FetchHostParameterToWeight(const std::vector<AnfNodePtr> &control_nodes) {
   std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> front_to_front_parameter;
 
   FetchFrontToFrontParameterMap(control_nodes, &front_to_front_parameter);
@@ -1104,7 +1110,7 @@ void ControlNodeParser::FetchHostParameterToWeightMap(const std::vector<AnfNodeP
   }
 }
 
-void ControlNodeParser::FetchFuncGraphToParameterMap(const std::vector<AnfNodePtr> &control_nodes) {
+void ControlNodeParser::FetchFuncGraphToParameter(const std::vector<AnfNodePtr> &control_nodes) {
   for (const auto &control_node : control_nodes) {
     const auto &cnode = control_node->cast<CNodePtr>();
     const auto &inputs = cnode->inputs();
@@ -1166,16 +1172,9 @@ void ControlNodeParser::FetchFrontToBackendKernel(const std::vector<KernelGraphP
   }
 }
 
-std::vector<KernelWithIndex> ControlNodeParser::FetchBackendInputNodes(const AnfNodePtr& front_output) {
-  std::vector<AnfNodePtr> call_nodes;
-  std::vector<AnfNodePtr> switch_nodes;
-  return FetchBackendOutputByFrontOutput(front_output, &call_nodes, &switch_nodes);
-}
-
-
 std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(const AnfNodePtr &front_output,
-                                                                                std::vector<AnfNodePtr> *call_nodes,
-                                                                                std::vector<AnfNodePtr> *switch_nodes) {
+                                                                                std::set<AnfNodePtr> *call_nodes,
+                                                                                std::set<AnfNodePtr> *switch_nodes) {
   MS_LOG(WARNING) << "hello boy ********************************* Fetch backend for node:"
                   << AnfAlgo::GetNodeDebugString(front_output) << " start";
   std::vector<KernelWithIndex> backend_outputs;
@@ -1195,7 +1194,7 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(
     MS_LOG(WARNING) << "hello boy ********************************* emplace parameter node:"
                     << AnfAlgo::GetNodeDebugString(front_output) << " end";
   } else if (AnfAlgo::CheckPrimitiveType(front_output, prim::kPrimSwitch)) {
-    const auto &switch_outputs = FetchInputNodeFromSwitchNode(front_output, call_nodes, switch_nodes);
+    const auto &switch_outputs = FetchOutputBySwitchNode(front_output, call_nodes, switch_nodes);
     for (const auto &switch_output : switch_outputs) {
       const auto outputs = FetchBackendOutputByFrontOutput(switch_output, call_nodes, switch_nodes);
       backend_outputs.insert(backend_outputs.end(), outputs.begin(), outputs.end());
@@ -1232,91 +1231,6 @@ std::vector<KernelWithIndex> ControlNodeParser::FetchBackendOutputByFrontOutput(
   return backend_outputs;
 }
 
-std::vector<AnfNodePtr> ControlNodeParser::FetchOutputByCallNode(const AnfNodePtr &call_node,
-                                                                 std::vector<AnfNodePtr> *call_nodes,
-                                                                 std::vector<AnfNodePtr> *switch_nodes) {
-  MS_LOG(WARNING) << "hello boy **************************** call node:" << AnfAlgo::GetNodeDebugString(call_node);
-  std::vector<AnfNodePtr> outputs;
-  if (find(call_nodes->begin(), call_nodes->end(), call_node) != call_nodes->end()) {
-    return outputs;
-  }
-  call_nodes->emplace_back(call_node);
-
-  const auto func_graphs = FetchFuncGraphbyCallNode(call_node->cast<CNodePtr>());
-
-  MS_LOG(WARNING) << "hello boy **************************** call node";
-  for (const auto func_graph : func_graphs) {
-    MS_LOG(WARNING) << "hello boy **************************** call funcgraph:" << func_graph->ToString();
-    if (func_graph->output()->isa<ValueNode>()) {
-      MS_LOG(WARNING) << "hello boy ********************************* emplace value node:"
-                    << AnfAlgo::GetNodeDebugString(func_graph->output());
-      outputs.push_back(func_graph->output());
-    } else {
-      std::vector<AnfNodePtr> sub_call_nodes;
-      const std::vector<AnfNodePtr> graph_outputs = FetchFuncGraphOutput(func_graph, &sub_call_nodes);
-      for (const auto &graph_output : graph_outputs) {
-        if (graph_output->isa<Parameter>()) {
-          MS_LOG(WARNING) << "hello boy ********************************* emplace parameter node:"
-                        << AnfAlgo::GetNodeDebugString(graph_output);
-          outputs.push_back(graph_output);
-        } else if (AnfAlgo::CheckPrimitiveType(graph_output, prim::kPrimSwitch)) {
-          const auto &switch_outputs = FetchInputNodeFromSwitchNode(graph_output, call_nodes, switch_nodes);
-          outputs.insert(outputs.end(), switch_outputs.begin(), switch_outputs.end());
-        } else if (IsCallNode(graph_output)) {
-          const auto &call_outputs = FetchOutputByCallNode(graph_output, call_nodes, switch_nodes);
-          outputs.insert(outputs.end(), call_outputs.begin(), call_outputs.end());
-        } else if (graph_output->isa<CNode>()) {
-          MS_LOG(WARNING) << "hello boy ********************************* emplace cnode:"
-                        << AnfAlgo::GetNodeDebugString(graph_output);
-          outputs.emplace_back(graph_output);
-        } else {
-          MS_LOG(EXCEPTION) << "Invalid front output:" << AnfAlgo::GetNodeDebugString(graph_output);
-        }
-      }
-    }
-  }
-
-  return outputs;
-}
-
-std::vector<AnfNodePtr> ControlNodeParser::FetchInputNodeFromSwitchNode(const AnfNodePtr &switch_node,
-                                                                        std::vector<AnfNodePtr> *call_nodes,
-                                                                        std::vector<AnfNodePtr> *switch_nodes) {
-  MS_LOG(WARNING) << "hello boy **************************** switch node:" << AnfAlgo::GetNodeDebugString(switch_node);
-
-  std::vector<AnfNodePtr> outputs;
-  if (find(switch_nodes->begin(), switch_nodes->end(), switch_node) != switch_nodes->end()) {
-    return outputs;
-  }
-  switch_nodes->emplace_back(switch_node);
-
-  if (!switch_node->isa<CNode>()) {
-    MS_LOG(EXCEPTION) << "Invalid switch node:" << AnfAlgo::GetNodeDebugString(switch_node);
-  }
-  const auto &inputs = switch_node->cast<CNodePtr>()->inputs();
-  if (inputs.size() != kSwitchInputNum) {
-    MS_LOG(EXCEPTION) << "Invalid switch node:" << AnfAlgo::GetNodeDebugString(switch_node);
-  }
-
-  for (size_t i = kSwitchTrueBranchPos; i < kSwitchInputNum; ++i) {
-    MS_LOG(WARNING) << "hello boy *************************************** switch input " << i << ":"
-                  << AnfAlgo::GetNodeDebugString(inputs[i]);
-    if (AnfAlgo::CheckPrimitiveType(inputs[i], prim::kPrimPartial)) {
-      continue;
-    } else if (AnfAlgo::CheckPrimitiveType(inputs[i], prim::kPrimSwitch)) {
-      const auto &switch_outputs = FetchInputNodeFromSwitchNode(inputs[i], call_nodes, switch_nodes);
-      outputs.insert(outputs.end(), switch_outputs.begin(), switch_outputs.end());
-    } else if (IsCallNode(inputs[i])) {
-      const auto &call_outputs = FetchOutputByCallNode(inputs[i], call_nodes, switch_nodes);
-      outputs.insert(outputs.end(), call_outputs.begin(), call_outputs.end());
-    } else {
-      outputs.emplace_back(inputs[i]);
-    }
-  }
-
-  return outputs;
-}
-
 void ControlNodeParser::FetchBackendInputNodebyFrontNode(const AnfNodePtr &real_parameter,
                                                          const AnfNodePtr &formal_parameter) {
   if (real_parameter->isa<Parameter>()) {
@@ -1351,7 +1265,7 @@ void ControlNodeParser::FetchBackendInputNodebyFrontNode(const AnfNodePtr &real_
   } else if (real_parameter->isa<ValueNode>()) {
     formal_to_real_parameters_[formal_parameter].push_back({real_parameter, 0});
   } else if (IsCallNode(real_parameter)) {
-    const auto func_graphs = FetchFuncGraphbyCallNode(real_parameter->cast<CNodePtr>());
+    const auto func_graphs = FetchFuncGraphbyCallNode(real_parameter);
     for (const auto func_graph : func_graphs) {
       FetchBackendInputNodebyFrontNode(func_graph->output(), formal_parameter);    
     }
@@ -1364,10 +1278,6 @@ void ControlNodeParser::FetchBackendInputNodebyFrontNode(const AnfNodePtr &real_
     }
     formal_to_real_parameters_[formal_parameter].push_back({iter->second.first, node_with_index.second});
   }
-}
-
-void ControlNodeParser::FetchBackendInputNodebyFuncGraph(const FuncGraphPtr& func_graph) {
-
 }
 
 void ControlNodeParser::FetchBackendInputNode() {
@@ -1412,8 +1322,5 @@ void ControlNodeParser::FetchBackendInputNode() {
 }
 
 
-std::vector<KernelWithIndex> ControlNodeParser::GetBackendInputByParameter(const AnfNodePtr& parameter) {
-  return formal_to_real_parameters_[parameter];
-}
 }  // namespace runtime
 }  // namespace mindspore
