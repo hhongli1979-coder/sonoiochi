@@ -110,7 +110,7 @@ TensorRTOp *TensorRTDelegate::FindTensorRTOp(kernel::Kernel *kernel, const schem
     return op_func_lists_[node_type](primitive, in_tensors, out_tensors, name);
   } else {
     MS_LOG(WARNING) << "Unsupported op type for TensorRT. kernel->name:" << kernel->name()
-                    << schema::EnumNamePrimitiveType(primitive->value_type());
+                    << " type:" << schema::EnumNamePrimitiveType(primitive->value_type());
     return nullptr;
   }
 }
