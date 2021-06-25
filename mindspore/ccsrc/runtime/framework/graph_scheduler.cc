@@ -1161,9 +1161,9 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const GraphCompilerInf
       MS_LOG(EXCEPTION) << "Cannot find front node of node:" << AnfAlgo::GetNodeDebugString(from_kernel);
     }
     if (HasAbstractRef(from_kernel)) {
-      to_actor->device_tensor_store_keys_.emplace_back(to_kernel_with_input_idx.second, from_kernel.get());
+      to_actor->device_tensor_store_keys_.emplace_back(to_kernel_with_input_idx.second, front_node.get());
       MS_LOG(WARNING) << "hello boy *************************** add device store node for kernel actor:"
-                      << to_actor->GetAID() << " node:" << AnfAlgo::GetNodeDebugString(from_kernel);
+                      << to_actor->GetAID() << " node:" << AnfAlgo::GetNodeDebugString(front_node);
       return;
     }
 
