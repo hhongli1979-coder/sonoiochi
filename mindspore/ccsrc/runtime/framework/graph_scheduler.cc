@@ -1164,7 +1164,7 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const GraphCompilerInf
       to_actor->device_tensor_store_keys_.emplace_back(to_kernel_with_input_idx.second, from_kernel.get());
       MS_LOG(WARNING) << "hello boy *************************** add device store node for kernel actor:"
                       << to_actor->GetAID() << " node:" << AnfAlgo::GetNodeDebugString(from_kernel);
-      continue;
+      return;
     }
 
     MS_LOG(WARNING) << "hello boy ****************************************** link gather actor front node:"
