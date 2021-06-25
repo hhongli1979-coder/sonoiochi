@@ -82,7 +82,7 @@ int main(int argc, char* argv[])
         return ret;
     }
     // do eval and calc the f1 score
-    uint32_t eval = atoi(argv[2]);
+    bool eval = atoi(argv[2]);
     for (uint32_t i = 0; i < files.size(); i++) {
         LogInfo << "read file name: " << files[i];
         ret = bertBase->Process(inferPath, files[i], eval);
@@ -93,7 +93,7 @@ int main(int argc, char* argv[])
         }
     }
 
-    if (eval == 1) {
+    if (eval) {
         LogInfo << "==============================================================";
         float precision = g_TP * 1.0 / (g_TP + g_FP);
         LogInfo << "Precision: " << precision;

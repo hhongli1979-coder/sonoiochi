@@ -228,8 +228,8 @@ def run():
 
     # create streams by pipeline config file
     with open(os.path.realpath(args.pipeline), 'rb') as f:
-        pipelineStr = f.read()
-    ret = stream_manager_api.CreateMultipleStreams(pipelineStr)
+        pipeline_str = f.read()
+    ret = stream_manager_api.CreateMultipleStreams(pipeline_str)
     if ret != 0:
         print("Failed to create Stream, ret=%s" % str(ret))
         return

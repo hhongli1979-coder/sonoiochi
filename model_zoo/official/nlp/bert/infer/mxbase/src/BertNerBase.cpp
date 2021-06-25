@@ -303,7 +303,7 @@ APP_ERROR BertNerBase::WriteResult(const std::string &fileName, const std::vecto
     return APP_ERR_OK;
 }
 
-APP_ERROR BertNerBase::Process(const std::string &inferPath, const std::string &fileName, uint32_t eval)
+APP_ERROR BertNerBase::Process(const std::string &inferPath, const std::string &fileName, bool eval)
 {
     std::vector<TensorBase> inputs = {};
     std::string inputIdsFile = inferPath + "00_data/" + fileName;
@@ -345,7 +345,7 @@ APP_ERROR BertNerBase::Process(const std::string &inferPath, const std::string &
         return ret;
     }
 
-    if (eval == 1) {
+    if (eval) {
         std::string labelFile = inferPath + "03_data/" + fileName;
         ret = CalcF1Score(labelFile, argmax);
         if (ret != APP_ERR_OK) {
