@@ -212,7 +212,7 @@ single-path-nas的作者用一个7x7的大卷积，来代表3x3、5x5和7x7的�
 | 上传日期              | 2021-06-27                                 |
 | MindSpore版本          | 1.2.0                                                 |
 | 数据集                    | ImageNet-1k，5万张图像                                                |
-| 训练参数        | epoch=200, batch_size=256, lr_init=0.26（单卡为0.13,四卡为1.5）               |
+| 训练参数        | epoch=200, batch_size=256, lr_init=0.26（单卡为0.26,四卡为1.5）               |
 | 优化器                  | Momentum                                                    |
 | 损失函数              | Softmax交叉熵                                       |
 | 输出                    | 概率                                                 |
