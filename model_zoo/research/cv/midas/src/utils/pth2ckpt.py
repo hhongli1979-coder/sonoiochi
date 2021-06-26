@@ -20,6 +20,7 @@ import numpy as np
 
 
 def pytorch2mindspore():
+    """pth to ckpt."""
     par_dict = torch.load('model-f6b98070.pt', map_location='cpu')
     new_params_list = []
     for name in par_dict:
