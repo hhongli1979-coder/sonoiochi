@@ -97,7 +97,6 @@ endif()
 
 if(MSLITE_ENABLE_TENSORRT)
     set(SUPPORT_TENSORRT on)
-    add_compile_definitions(GPU_TENSORRT)
     if(DEFINED ENV{TENSORRT_PATH})
         message("TENSORRT_PATH = $ENV{TENSORRT_PATH}")
     else()

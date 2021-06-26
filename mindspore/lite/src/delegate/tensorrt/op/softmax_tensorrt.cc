@@ -15,7 +15,7 @@
  */
 
 #include "src/delegate/tensorrt/op/softmax_tensorrt.h"
-#include "include/NvInfer.h"
+#include <NvInfer.h>
 
 namespace mindspore::lite {
 int SoftMaxTensorRT::IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,

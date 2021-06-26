@@ -1,3 +1,5 @@
+include_directories(${TENSORRT_PATH}/include)
+include_directories(${CUDA_PATH}/include)
 file(GLOB_RECURSE TENSORRT_RUNTIME_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/op/*.cc

@@ -15,7 +15,7 @@
  */
 #ifndef MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_BUILDER_
 #define MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_BUILDER_
-#include "include/NvInfer.h"
+#include <NvInfer.h>
 #include "include/errorcode.h"
 #include "src/delegate/tensorrt/tensorrt_utils.h"
 #include "src/delegate/tensorrt/tensorrt_allocator.h"

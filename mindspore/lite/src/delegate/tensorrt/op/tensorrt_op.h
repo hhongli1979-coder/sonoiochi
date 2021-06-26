@@ -21,7 +21,7 @@
 #include "include/kernel.h"
 #include "src/common/log_adapter.h"
 #include "include/errorcode.h"
-#include "include/NvInfer.h"
+#include <NvInfer.h>
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
