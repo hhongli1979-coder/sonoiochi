@@ -238,7 +238,7 @@ sh run_eval.sh [DEVICE_ID] [DATA_NAME]
 使用val.json查看推理的结果,如下所示：
 
 ```text
-{"Kitti": 24.222 "Sintel":0.323    "TUM":15.08  "ETH3D":0.158 "NYU":20.499 }
+{"Kitti": 24.222 "Sintel":0.323 "TUM":15.08 "ETH3D":0.158 "NYU":20.499 }
 ```
 
 # 模型描述
