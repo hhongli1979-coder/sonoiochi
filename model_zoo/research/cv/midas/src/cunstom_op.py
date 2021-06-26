@@ -89,4 +89,3 @@ class GroupConv(nn.Cell):
             outputs = outputs + (self.convs[i](self.cast(features[i], mstype.float32)),)
         out = self.op_concat(outputs)
         return out
-

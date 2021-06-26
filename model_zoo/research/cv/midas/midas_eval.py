@@ -1,21 +1,36 @@
-from src.midas_net import MidasNet
-from mindspore.train import serialization
-from src.utils import transforms
-import numpy as np
-import mindspore.ops as ops
-from mindspore import Tensor
-from mindspore import context
-from mindspore import dtype as mstype
-from src.util import depth_read_kitti, depth_read_sintel, BadPixelMetric
-import cv2
+# Copyright 2020 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""eval midas."""
 import glob
 import csv
 import os
-from PIL import Image
-import json
 import struct
+import json
+import numpy as np
+from mindspore import Tensor
+from mindspore import context
+from mindspore import dtype as mstype
+from mindspore.train import serialization
+import mindspore.ops as ops
+from src.util import depth_read_kitti, depth_read_sintel, BadPixelMetric
+from src.midas_net import MidasNet
 from src.config import config
+from src.utils import transforms
 from scipy.io import loadmat
+import cv2
+from PIL import Image
 import h5py
 
 
@@ -320,7 +335,7 @@ def eval_NYU(datamat, splitmat, net):
                          keep_aspect_ratio=True,
                          ensure_multiple_of=32,
                          resize_method="upper_bound",
-                         image_interpolation_method=cv2.INTER_CUBIC, )
+                         image_interpolation_method=cv2.INTER_CUBIC)
     img_input_2 = NormalizeImage(mean=config.nm_img_mean, std=config.nm_img_std)
     img_input_3 = PrepareForNet()
 

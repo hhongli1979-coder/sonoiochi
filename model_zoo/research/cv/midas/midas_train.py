@@ -1,17 +1,31 @@
+# Copyright 2020 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""train midas."""
 import os
 import json
 from mindspore import dtype as mstype
 from mindspore import context
-from src.midas_net import MidasNet, Loss, NetwithCell
 from mindspore import nn as nn
-from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore import Tensor
-from mindspore.train.model import Model
 from mindspore.context import ParallelMode
-from mindspore.train.callback import LossMonitor, TimeMonitor
-from mindspore.communication.management import init
-from mindspore.train.callback import ModelCheckpoint, CheckpointConfig
 import mindspore.dataset as ds
+from mindspore.train.serialization import load_checkpoint, load_param_into_net
+from mindspore.train.model import Model
+from mindspore.train.callback import LossMonitor, TimeMonitor,ModelCheckpoint, CheckpointConfig
+from mindspore.communication.management import init
+from src.midas_net import MidasNet, Loss, NetwithCell
 from src.utils import loadImgDepth
 from src.config import config
 
@@ -103,14 +117,18 @@ def train(mixdata_path):
     # backbone_params_lr = Tensor(dynamic_lr(5, epoch_number_total, per_step_size, 1e-5, 1e-7), mstype.float32)
     if config.lr_decay:
         group_params = [{'params': backbone_params,
-                         'lr': nn.PolynomialDecayLR(config.backbone_params_lr, config.backbone_params_end_lr,
+                         'lr': nn.PolynomialDecayLR(config.backbone_params_lr
+                                                    , config.backbone_params_end_lr,
                                                     epoch_number_total * per_step_size, config.power)},
                         {'params': no_backbone_params,
-                         'lr': nn.PolynomialDecayLR(config.no_backbone_params_lr, config.no_backbone_params_end_lr,
+                         'lr': nn.PolynomialDecayLR(config.no_backbone_params_lr,
+                                                    config.no_backbone_params_end_lr,
                                                     epoch_number_total * per_step_size, config.power)},
                         {'order_params': net.trainable_params()}]
     else:
-        group_params = [{'params': backbone_params, 'lr': 1e-5}, {'params': no_backbone_params, 'lr': 1e-4}, {'order_params': net.trainable_params()}]
+        group_params = [{'params': backbone_params, 'lr': 1e-5},
+                        {'params': no_backbone_params, 'lr': 1e-4}
+                        , {'order_params': net.trainable_params()}]
     optim = nn.Adam(group_params)
     netwithLoss = NetwithCell(net, loss)
     midas_net = nn.TrainOneStepCell(netwithLoss, optim)
@@ -120,12 +138,14 @@ def train(mixdata_path):
     time_cb = TimeMonitor()
     checkpointconfig = CheckpointConfig(saved_network=net)
     if config.is_modelarts:
-        ckpoint_cb = ModelCheckpoint(prefix='Midas_{}'.format(device_id), directory=local_data_path + '/output/ckpt', config=checkpointconfig)
+        ckpoint_cb = ModelCheckpoint(prefix='Midas_{}'.format(device_id), directory=local_data_path + '/output/ckpt',
+                                     config=checkpointconfig)
     else:
         ckpoint_cb = ModelCheckpoint(prefix='Midas_{}'.format(device_id), directory='./ckpt/', config=checkpointconfig)
     callbacks = [loss_cb, time_cb, ckpoint_cb]
     # train
-    print("Starting Training:per_step_size={},batchsize={},epoch={}".format(per_step_size, batch_size, epoch_number_total))
+    print("Starting Training:per_step_size={},batchsize={},epoch={}".format(per_step_size, batch_size,
+                                                                            epoch_number_total))
     model.train(epoch_number_total, mix_dataset, callbacks=callbacks)
     if config.is_modelarts:
         mox.file.copy_parallel(local_data_path + "/output", output_path)
