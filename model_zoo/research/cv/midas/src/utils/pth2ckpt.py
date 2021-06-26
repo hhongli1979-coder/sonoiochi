@@ -96,44 +96,6 @@ def pytorch2mindspore():
                 name = name[:name.rfind('downsample')] + 'down_sample.bn.moving_mean'
             if name.endswith('1.running_var'):
                 name = name[:name.rfind('downsample')] + 'down_sample.bn.moving_variance'
-
-        if name.startswith('layer'):
-            if name.endswith('conv1.weight'):
-                name = name
-            if name.endswith('bn1.weight'):
-                name = name[:name.rfind('weight')] + 'gamma'
-            if name.endswith('bn1.bias'):
-                name = name[:name.rfind('bias')] + 'beta'
-            if name.endswith('bn1.running_mean'):
-                name = name[:name.rfind('running_mean')] + 'moving_mean'
-            if name.endswith('bn1.running_var'):
-                name = name[:name.rfind('running_var')] + 'moving_variance'
-            if name.endswith('bn2.weight'):
-                name = name[:name.rfind('weight')] + 'gamma'
-            if name.endswith('bn2.bias'):
-                name = name[:name.rfind('bias')] + 'beta'
-            if name.endswith('bn2.running_mean'):
-                name = name[:name.rfind('running_mean')] + 'moving_mean'
-            if name.endswith('bn2.running_var'):
-                name = name[:name.rfind('running_var')] + 'moving_variance'
-            if name.endswith('conv3.weight'):
-                name = name
-            if name.endswith('bn3.weight'):
-                name = name[:name.rfind('weight')] + 'gamma'
-            if name.endswith('bn3.bias'):
-                name = name[:name.rfind('bias')] + 'beta'
-            if name.endswith('bn3.running_mean'):
-                name = name[:name.rfind('running_mean')] + 'moving_mean'
-            if name.endswith('bn3.running_var'):
-                name = name[:name.rfind('running_var')] + 'moving_variance'
-            if name.endswith('fc1.weight'):
-                name = name[:name.rfind('_')] + '.fc1.weight'
-            if name.endswith('fc1.bias'):
-                name = name[:name.rfind('_')] + '.fc1.bias'
-            if name.endswith('fc2.weight'):
-                name = name[:name.rfind('_')] + '.fc2.weight'
-            if name.endswith('fc2.bias'):
-                name = name[:name.rfind('_')] + '.fc2.bias'
         param_dict['name'] = name
         param_dict['data'] = Tensor(parameter.numpy())
         new_params_list.append(param_dict)
