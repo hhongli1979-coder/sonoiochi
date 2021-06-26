@@ -95,16 +95,36 @@ nvinfer1::ITensor *CreateConstantTensorFromMS(nvinfer1::INetworkDefinition *netw
     MS_LOG(ERROR) << "network is null for CreateConstantTensorFromMS";
     return nullptr;
   }
-  Vector<int> shape = ms_tensor->shape();
-  auto *dims = new nvinfer1::Dims();
-  dims->nbDims = shape.size();
-  for (size_t i = 0; i < shape.size(); i++) {
-    dims->d[i] = shape[i];
-  }
+  nvinfer1::Dims dims = GetCudaDimsByMsShape(ms_tensor->shape());
   nvinfer1::DataType data_type = DataTypeConverter(ms_tensor->data_type());
 
   nvinfer1::Weights weights{data_type, ms_tensor->data(), ms_tensor->ElementsNum()};
-  nvinfer1::IConstantLayer *constant_tensor = network->addConstant(*dims, weights);
+  nvinfer1::IConstantLayer *constant_tensor = network->addConstant(dims, weights);
+  if (constant_tensor == nullptr) {
+    MS_LOG(ERROR) << "create constant_tensor failed.";
+    return nullptr;
+  }
+  return constant_tensor->getOutput(0);
+}
+
+nvinfer1::ITensor *CreateConstantTensorFromScalar(nvinfer1::INetworkDefinition *network,
+                                              Vector<int> shape, float value) {
+  nvinfer1::Dims dims = GetCudaDimsByMsShape(shape);
+  int cnt = 1;
+  for (int c : shape) {
+    cnt *= c;
+  }
+  MS_LOG(INFO) << "create constant tensor of cnt: " << cnt;
+  float values[cnt];
+  std::fill(values, values + cnt, value);
+  float *values_data = reinterpret_cast<float *>(malloc(cnt * sizeof(float)));
+  if (values_data == nullptr) {
+    MS_LOG(ERROR) << "Malloc buffer failed.";
+    return nullptr;
+  }
+  memcpy(values_data, values, cnt * sizeof(float));
+  nvinfer1::Weights weights{nvinfer1::DataType::kFLOAT, values_data, cnt};
+  nvinfer1::IConstantLayer *constant_tensor = network->addConstant(dims, weights);
   if (constant_tensor == nullptr) {
     MS_LOG(ERROR) << "create constant_tensor failed.";
     return nullptr;

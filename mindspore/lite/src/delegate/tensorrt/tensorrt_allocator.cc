@@ -56,7 +56,7 @@ void *TensorRTAllocator::GetDevicePtr(const std::string &tensor_name) {
 
 int TensorRTAllocator::SyncMemInHostAndDevice(mindspore::tensor::MSTensor *host_tensor,
                                               const std::string &device_tensor_name, bool is_host2device, bool sync) {
-  if (host_tensor == nullptr || host_tensor->data() == nullptr ||
+  if (host_tensor == nullptr || host_tensor->MutableData() == nullptr ||
       cuda_tensor_map_.find(device_tensor_name) == cuda_tensor_map_.end()) {
     MS_LOG(ERROR) << " host or device ptr is null.";
     return RET_ERROR;

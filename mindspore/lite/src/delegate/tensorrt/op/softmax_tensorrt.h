@@ -35,10 +35,9 @@ class SoftMaxTensorRT : public TensorRTOp {
   int IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
                 const std::vector<tensor::MSTensor *> &out_tensors) override;
 
-  static nvinfer1::ISoftMaxLayer *AddSoftMaxOp(nvinfer1::INetworkDefinition *network, TensorRTOp *tensorrt_op);
-
- protected:
-  nvinfer1::ILayer *layer_ = nullptr;
+ private:
+  bool with_log_ = false;
+  nvinfer1::ISoftMaxLayer *AddSoftMaxOp(nvinfer1::INetworkDefinition *network, TensorRTOp *tensorrt_op);
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_SOFTMAX_TENSORRT_H_

@@ -173,7 +173,7 @@ int TensorRTSubGraph::Execute() {
   for (size_t i = 0; i < inputs_.size(); i++) {
     runtime_->GetAllocator()->SyncMemInHostAndDevice(inputs_[i], trt_in_tensor_name_[i], true);
   }
-  auto ret = this->context_->execute(runtime_->GetBatchSize(), tensor_bindings_);
+  auto ret = this->context_->executeV2(tensor_bindings_);
   if (!ret) {
     MS_LOG(ERROR) << "TensorRT execute failed.";
     return RET_ERROR;

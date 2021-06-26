@@ -36,10 +36,10 @@ class ShuffleTensorRT : public TensorRTOp {
                 const std::vector<tensor::MSTensor *> &out_tensors) override;
 
  private:
-  nvinfer1::IShuffleLayer *AddSqueezeOp(nvinfer1::INetworkDefinition *network);
-  nvinfer1::IShuffleLayer *AddUnsqueezeOp(nvinfer1::INetworkDefinition *network);
-  nvinfer1::IShuffleLayer *AddTransposeOp(nvinfer1::INetworkDefinition *network);
-  nvinfer1::IShuffleLayer *AddReshapeOp(nvinfer1::INetworkDefinition *network);
+  int AddSqueezeOp(nvinfer1::IShuffleLayer *current_layer_);
+  int AddUnsqueezeOp(nvinfer1::IShuffleLayer *current_layer_);
+  int AddTransposeOp(nvinfer1::IShuffleLayer *current_layer_);
+  int AddReshapeOp(nvinfer1::IShuffleLayer *current_layer_);
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_SHUFFLE_TENSORRT_H_

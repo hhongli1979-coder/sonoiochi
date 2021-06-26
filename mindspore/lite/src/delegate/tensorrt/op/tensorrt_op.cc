@@ -20,7 +20,7 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::lite {
-const schema::Primitive *TensorRTOp::GetPrimitive() { return this->op_primitive; }
+const schema::Primitive *TensorRTOp::GetPrimitive() { return this->op_primitive_; }
 
 void TensorRTOp::SetLayer(nvinfer1::ILayer *layer) { this->layers_.push_back(layer); }
 
