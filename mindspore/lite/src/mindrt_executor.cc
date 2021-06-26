@@ -112,6 +112,7 @@ void MindrtExecutor::TransferGraphOutput() {
                     reinterpret_cast<float *>(dst_tensor->data_c()), dst_tensor->ElementsNum());
     } else {
       dst_tensor->set_data(src_tensor->data());
+      dst_tensor->set_own_data(false);
       src_tensor->set_data(nullptr);
     }
     src_tensor->DecRefCount();
