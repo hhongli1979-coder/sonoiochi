@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""cunstom op."""
+"""custom op."""
 import mindspore.nn as nn
 from mindspore.ops import operations as P
 from mindspore.common import dtype as mstype
@@ -58,6 +58,7 @@ class SEBlock(nn.Cell):
         self.cast = P.Cast()
 
     def construct(self, x):
+        """construct"""
         b, c = self.shape(x)
         y = self.avg_pool(x)
 

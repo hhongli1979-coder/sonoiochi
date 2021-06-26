@@ -128,8 +128,8 @@ def train(mixdata_path):
                         {'order_params': net.trainable_params()}]
     else:
         group_params = [{'params': backbone_params, 'lr': 1e-5},
-                        {'params': no_backbone_params, 'lr': 1e-4}
-            , {'order_params': net.trainable_params()}]
+                        {'params': no_backbone_params, 'lr': 1e-4},
+                        {'order_params': net.trainable_params()}]
     optim = nn.Adam(group_params)
     netwithLoss = NetwithCell(net, loss)
     midas_net = nn.TrainOneStepCell(netwithLoss, optim)

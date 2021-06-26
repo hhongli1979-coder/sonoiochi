@@ -60,7 +60,7 @@ Midas的总体网络架构如下：
 # 环境要求
 
 - 硬件(Ascend)
-  - 准备Ascend处理器搭建硬件环境。
+  - 准备Ascend处理器搭建硬件环境.
 - 框架
   - [MindSpore](https://www.mindspore.cn/install/en)
 - 如需查看详情，请参见如下资源：
