@@ -24,17 +24,13 @@
 
 #include "actor/actor.h"
 #include "actor/buslog.h"
-
 #include "async/spinlock.h"
 #include "async/status.h"
 #include "async/uuid_generator.h"
-
 #include "litebus.hpp"
-
 #include "async/future_base.h"
 
 namespace mindspore {
-
 template <typename T>
 class Promise;
 
@@ -99,20 +95,8 @@ class Future : public FutureBase {
       return data->t;
     }
 
-    //        try {
     data->t = data->future.get();
     data->gotten = true;
-    //        } catch (std::future_error const &e) {
-    //            ICTSBASE_LOG_STRING(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_ERROR, PID_LITEBUS_LOG, "Future error: %s",
-    //            "%s",
-    //                                e.what());
-    //        } catch (std::exception const &e) {
-    //            ICTSBASE_LOG_STRING(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_ERROR, PID_LITEBUS_LOG, "Standard exception:
-    //            %s",
-    //                                "%s", e.what());
-    //        } catch (...) {
-    //            ICTSBASE_LOG0(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_ERROR, PID_LITEBUS_LOG, "Unknown exception.");
-    //        }
 
     return data->t;
   }
@@ -395,12 +379,9 @@ class Promise {
   explicit Promise(const T &t) : future(t) {}
 
   virtual ~Promise() {
-    //        try {
     if (future.data) {
       future.Abandon();
     }
-    //        } catch (...) {
-    //        }
   }
 
   void SetValue(const T &value) const { Set(value); }
@@ -451,7 +432,5 @@ class Promise<void>;
 
 template <typename T>
 class Promise<T &>;
-
 };  // namespace mindspore
-
 #endif

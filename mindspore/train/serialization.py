@@ -19,6 +19,7 @@ import stat
 import math
 import shutil
 from threading import Thread, Lock
+from collections import defaultdict
 import numpy as np
 
 import mindspore.nn as nn
@@ -36,8 +37,11 @@ from mindspore.common.api import _executor
 from mindspore.common import dtype as mstype
 from mindspore._checkparam import check_input_data, Validator
 from mindspore.compression.export import quant_export
-from mindspore.parallel._tensor import _load_tensor
+from mindspore.parallel._tensor import _load_tensor, _reshape_param_data, _reshape_param_data_with_weight
+from mindspore.parallel._tensor import _get_tensor_strategy, _get_tensor_slice_index
 from mindspore.parallel._utils import _infer_rank_list, _remove_repeated_slices
+from mindspore.parallel._cell_wrapper import get_allgather_cell
+from mindspore.communication.management import get_rank, get_group_size
 from .._c_expression import load_mindir
 
 
@@ -497,8 +501,6 @@ def _get_merged_param_data(net, param_name, param_data, integrated_save):
     Returns:
         Tensor, the combined tensor which with the whole data value.
     """
-    from mindspore.parallel._cell_wrapper import get_allgather_cell
-    from mindspore.parallel._tensor import _reshape_param_data, _reshape_param_data_with_weight
     layout = net.parameter_layout_dict[param_name]
     if len(layout) < 6:
         logger.info("layout dict does not contain the key %s", param_name)
@@ -506,43 +508,35 @@ def _get_merged_param_data(net, param_name, param_data, integrated_save):
 
     dev_mat = layout[0]
     tensor_map = layout[1]
-    field_size = layout[3]
     uniform_split = layout[4]
     opt_shard_group = layout[5]
 
     allgather_net = None
+    mp_weight = False
+    for dim in tensor_map:
+        if dim != -1:
+            mp_weight = True
+            break
     if param_name in net.parallel_parameter_merge_net_dict:
         allgather_net = net.parallel_parameter_merge_net_dict[param_name]
     else:
         logger.info("need to create allgather net for %s", param_name)
-
-    if integrated_save:
-        if uniform_split == 0:
-            raise RuntimeError("Integrated save checkpoint only support uniform split tensor now.")
-        # while any dim is not equal to -1, means param is split and needs to be merged
-        # pipeline parallel need to be supported here later
-        for dim in tensor_map:
-            if dim != -1:
-                if allgather_net is None:
-                    if opt_shard_group:
-                        allgather_net = get_allgather_cell(opt_shard_group, True)
-                    else:
-                        allgather_net = get_allgather_cell(opt_shard_group, False)
-                    net.parallel_parameter_merge_net_dict[param_name] = allgather_net
-                param_data = allgather_net(param_data)
-                if field_size:
-                    return _reshape_param_data_with_weight(param_data, dev_mat, field_size)
-                return _reshape_param_data(param_data, dev_mat, tensor_map)
-        if opt_shard_group:
-            if allgather_net is None:
+        if integrated_save:
+            if uniform_split == 0:
+                raise RuntimeError("Integrated save checkpoint only support uniform split tensor now.")
+            # while any dim is not equal to -1, means param is split and needs to be merged
+            # pipeline parallel need to be supported here later
+            if mp_weight:
+                allgather_net = get_allgather_cell(opt_shard_group, bool(opt_shard_group))
+            elif opt_shard_group:
                 allgather_net = get_allgather_cell(opt_shard_group, False)
-                net.parallel_parameter_merge_net_dict[param_name] = allgather_net
-            param_data = allgather_net(param_data)
-    elif opt_shard_group:
-        if allgather_net is None:
+        elif opt_shard_group and context.get_auto_parallel_context("optimizer_weight_shard_aggregated_save"):
             allgather_net = get_allgather_cell(opt_shard_group, False)
-            net.parallel_parameter_merge_net_dict[param_name] = allgather_net
+        net.parallel_parameter_merge_net_dict[param_name] = allgather_net
+    if allgather_net:
         param_data = allgather_net(param_data)
+    if mp_weight and integrated_save:
+        param_data = _reshape_param_data(param_data, dev_mat, tensor_map)
     return param_data
 
 
@@ -577,7 +571,6 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
 
     Notes:
         When exporting to AIR format, the size of a single tensor can not exceed 2GB.
-        Otherwise, a small wrong air file will be exported.
 
     Args:
         net (Cell): MindSpore network.
@@ -653,12 +646,12 @@ def _export(net, file_name, file_format, *inputs):
 def _save_mindir(net, file_name, *inputs):
     """Save MindIR format file."""
     model = mindir_model()
-    if net._auto_parallel_mode:
+    if net.auto_parallel_mode:
         phase_name = "predict"
     else:
         phase_name = 'export.mindir'
     graph_id, _ = _executor.compile(net, *inputs, phase=phase_name,
-                                    do_convert=False, auto_parallel_mode=net._auto_parallel_mode)
+                                    do_convert=False, auto_parallel_mode=net.auto_parallel_mode)
     mindir_stream = _executor._get_func_graph_proto(net, graph_id, 'mind_ir')
 
     net_dict = net.parameters_dict()
@@ -701,7 +694,7 @@ def _save_mindir(net, file_name, *inputs):
             file_prefix = file_prefix[:-7]
         current_path = os.path.abspath(file_name)
         dirname = os.path.dirname(current_path)
-        data_path = dirname + "/" + file_prefix + "_variables"
+        data_path = os.path.join(dirname, file_prefix+"_variables")
         if os.path.exists(data_path):
             shutil.rmtree(data_path)
         os.makedirs(data_path, exist_ok=True)
@@ -723,7 +716,7 @@ def _save_mindir(net, file_name, *inputs):
                     data_size += sys.getsizeof(byte_data) / 1024
                     break
             if data_size > TOTAL_SAVE:
-                data_file_name = data_path + "/" + "data_" + str(index)
+                data_file_name = os.path.join(data_path, "data_"+str(index))
                 with open(data_file_name, "ab") as f:
                     os.chmod(data_file_name, stat.S_IRUSR | stat.S_IWUSR)
                     f.write(graphproto.SerializeToString())
@@ -732,14 +725,14 @@ def _save_mindir(net, file_name, *inputs):
                 del graphproto.parameter[:]
 
         if graphproto.parameter:
-            data_file_name = data_path + "/" + "data_" + str(index)
+            data_file_name = os.path.join(data_path, "data_"+str(index))
             with open(data_file_name, "ab") as f:
                 os.chmod(data_file_name, stat.S_IRUSR | stat.S_IWUSR)
                 f.write(graphproto.SerializeToString())
 
         # save graph
         del model.graph.parameter[:]
-        graph_file_name = dirname + "/" + file_prefix + "_graph.mindir"
+        graph_file_name = os.path.join(dirname, file_prefix+"_graph.mindir")
         with open(graph_file_name, 'wb') as f:
             os.chmod(graph_file_name, stat.S_IRUSR | stat.S_IWUSR)
             f.write(model.SerializeToString())
@@ -830,13 +823,10 @@ def parse_print(print_file_name):
                 np_type = tensor_to_np_type[data_type]
                 param_data = np.fromstring(data, np_type)
                 ms_type = tensor_to_ms_type[data_type]
-                param_dim = []
-                for dim in dims:
-                    param_dim.append(dim)
-                if param_dim:
-                    param_value = param_data.reshape(param_dim)
+                if dims and dims != [0]:
+                    param_value = param_data.reshape(dims)
                     tensor_list.append(Tensor(param_value, ms_type))
-                # Scale type
+                # Scalar type
                 else:
                     data_type_ = data_type.lower()
                     if 'float' in data_type_:
@@ -896,15 +886,12 @@ def _merge_param_with_strategy(sliced_data, parameter_name, strategy, is_even):
         all_gather_tensor = Tensor(np.concatenate(sliced_data))
 
         if field_size > 0:
-            from mindspore.parallel._tensor import _reshape_param_data_with_weight
             merged_tensor = _reshape_param_data_with_weight(all_gather_tensor, dev_mat, field_size)
 
         else:
-            from mindspore.parallel._tensor import _reshape_param_data
             merged_tensor = _reshape_param_data(all_gather_tensor, dev_mat, tensor_map)
 
     else:
-        from mindspore.parallel._tensor import _get_tensor_strategy, _get_tensor_slice_index
         tensor_strategy = _get_tensor_strategy(dev_mat, tensor_map)
 
         slice_count = 1
@@ -1066,38 +1053,27 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
     return merged_parameter
 
 
-def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=None):
+def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=None, train_strategy_filename=None):
     """
     Load checkpoint into net for distributed predication.
 
     Args:
         network (Cell): Network for distributed predication.
-        checkpoint_filenames (list(str)): The name of Checkpoint files
-            in order of rank id.
-        predict_strategy (Optional(dict)): Strategy of predication process, whose key
-            is parameter name, and value is a list or a tuple that the first four
-            elements are [dev_matrix, tensor_map, param_split_shape, field]. If None,
-            it means that the predication process just uses single device.
-            Default: None.
+        checkpoint_filenames (list[str]): The name of Checkpoint files in order of rank id.
+        predict_strategy (dict): Strategy of predication process, whose key is parameter name, and value is a list or
+            a tuple that the first four elements are [dev_matrix, tensor_map, param_split_shape, field]. If None,
+            it means that the predication process just uses single device. Default: None.
 
     Raises:
         TypeError: The type of inputs do not match the requirements.
         ValueError: Failed to load checkpoint into net.
     """
     network = Validator.check_isinstance("network", network, nn.Cell)
+    _check_checkpoint_file(checkpoint_filenames)
+    _check_predict_strategy(predict_strategy)
 
-    for index, filename in enumerate(checkpoint_filenames):
-        if not isinstance(filename, str) or not os.path.exists(filename) \
-                or filename[-5:] != ".ckpt" or os.path.getsize(filename) == 0:
-            raise ValueError(f"Please make sure that the {filename} at index {index} is a valid checkpoint file.")
-
-    if not _check_predict_strategy(predict_strategy):
-        raise ValueError(f"Please make sure that the key of predict_strategy is str, "
-                         f"and the value is a list or a tuple that the first four elements are "
-                         f"dev_matrix (list[int]), tensor_map (list[int]), "
-                         f"param_split_shape (list[int]) and field_size (zero).")
-
-    train_strategy_filename = context.get_auto_parallel_context("strategy_ckpt_load_file")
+    if train_strategy_filename is None:
+        train_strategy_filename = context.get_auto_parallel_context("strategy_ckpt_load_file")
     _train_strategy = build_searched_strategy(train_strategy_filename)
     train_strategy = _convert_to_list(_train_strategy)
 
@@ -1111,15 +1087,51 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
 
     rank_list = _infer_rank_list(train_strategy, predict_strategy)
 
+    param_total_dict = defaultdict(dict)
+    for file_index, file_name in enumerate(checkpoint_filenames):
+        ckpt_dict = load_checkpoint(file_name)
+        for param_name, param in ckpt_dict.items():
+            param_total_dict[param_name][file_index] = param
+
     param_dict = {}
+    param_not_in_strategy = []
+    param_not_in_ckpt = []
     for _, param in network.parameters_and_names():
         sliced_params = []
         if param.name not in rank_list.keys():
+            param_not_in_strategy.append(param.name)
             continue
+        if param.name not in param_total_dict:
+            param_not_in_ckpt.append(param.name)
+            continue
+
         param_rank = rank_list[param.name][0]
         skip_merge_split = rank_list[param.name][1]
+        shard_stride = train_strategy[param.name][4]
+        if train_strategy[param.name][5]:
+            shard_size = len(checkpoint_filenames) / shard_stride / train_strategy[param.name][5]
+        else:
+            shard_size = 0
         for rank in param_rank:
-            sliced_param = _load_single_param(checkpoint_filenames[rank], param.name)
+            param_total_list = list(range(0, len(checkpoint_filenames)))
+            if shard_size > 0:
+                shard_total_list = [param_total_list[i:i + shard_size] for i in
+                                    range(0, len(checkpoint_filenames), shard_size)]
+                param_total_list = shard_total_list[rank // shard_size]
+            if shard_stride > 0:
+                param_stride = []
+                # merge pre parameter
+                param_index = param_total_list[0:param_total_list.index(rank) + 1][::-1][::shard_stride]
+                param_index.extend(param_total_list[param_total_list.index(rank):][::shard_stride])
+                param_index = list(set(param_index))
+                param_index.sort()
+                for rank_num in param_index:
+                    param_stride.append(param_total_dict[param.name][rank_num].data.asnumpy())
+
+                sliced_param = Parameter(Tensor(np.concatenate(param_stride)), name=param.name)
+            else:
+                sliced_param = param_total_dict[param.name][rank]
+
             sliced_params.append(sliced_param)
         if skip_merge_split:
             split_param = sliced_params[0]
@@ -1127,7 +1139,25 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
             param_unique_strategy = _remove_repeated_slices(train_strategy[param.name])
             _param_unique_strategy = _convert_to_layout(param.name, param_unique_strategy)
             split_param = _merge_and_split(sliced_params, _param_unique_strategy, predict_strategy)
+        opt_shard_group = predict_strategy[param.name][5]
+        if opt_shard_group:
+            data = split_param.data.asnumpy()
+            rank = get_rank(opt_shard_group)
+            size = get_group_size(opt_shard_group)
+            try:
+                data_slice = np.split(data, size)[rank]
+            except BaseException as e:
+                logger.error("Failed to load opt shard slice in load distributed checkpoint for {}. Data shape is {}"
+                             " and group is {}".format(param.name, split_param.data.shape, opt_shard_group))
+                raise RuntimeError(e.__str__())
+            split_param = Parameter(Tensor(data_slice), param.name,
+                                    split_param.requires_grad, split_param.layerwise_parallel)
         param_dict[param.name] = split_param
+
+    if param_not_in_strategy:
+        logger.warning("{} parameters in network are not in the sclice strategy.".format(param_not_in_strategy))
+    if param_not_in_ckpt:
+        logger.warning("{} parameters in sclice strategy but not in the checkpoint file.".format(param_not_in_ckpt))
 
     load_param_into_net(network, param_dict)
 
@@ -1143,19 +1173,31 @@ def _check_predict_strategy(predict_strategy):
         return True
 
     if predict_strategy is None:
-        return True
-
+        return
+    flag = True
     predict_strategy = Validator.check_isinstance("predict_strategy", predict_strategy, dict)
     for key in predict_strategy.keys():
         if not isinstance(key, str) or not isinstance(predict_strategy[key], (list, tuple)) \
                 or len(predict_strategy[key]) < 4:
-            return False
+            flag = False
         dev_matrix, tensor_map, param_split_shape, field_size = predict_strategy[key][:4]
         if not _check_int_list(dev_matrix) or not _check_int_list(tensor_map) or \
                 not (_check_int_list(param_split_shape) or not param_split_shape) or \
                 not (isinstance(field_size, int) and field_size == 0):
-            return False
-    return True
+            flag = False
+    if not flag:
+        raise ValueError(f"Please make sure that the key of predict_strategy is str, "
+                         f"and the value is a list or a tuple that the first four elements are "
+                         f"dev_matrix (list[int]), tensor_map (list[int]), "
+                         f"param_split_shape (list[int]) and field_size (zero).")
+
+
+def _check_checkpoint_file(checkpoint_filenames):
+    """Check checkpoint file name."""
+    for index, filename in enumerate(checkpoint_filenames):
+        if not isinstance(filename, str) or not os.path.exists(filename) \
+                or filename[-5:] != ".ckpt" or os.path.getsize(filename) == 0:
+            raise ValueError(f"Please make sure that the {filename} at index {index} is a valid checkpoint file.")
 
 
 def _convert_to_list(strategy):
@@ -1168,7 +1210,9 @@ def _convert_to_list(strategy):
             tensor_map = list(layout.tensor_map[0].dim)
             param_split_shape = list(layout.param_split_shape[0].dim)
             field_size = int(layout.field)
-            train_map[param_name] = [dev_mat, tensor_map, param_split_shape, field_size]
+            shard_stride = int(layout.opt_weight_shard_step)
+            shard_size = int(layout.opt_weight_shard_size)
+            train_map[param_name] = [dev_mat, tensor_map, param_split_shape, field_size, shard_stride, shard_size]
         except BaseException as e:
             raise ValueError(f"{e.__str__()}. Please make sure that strategy matches the node_strategy.proto.")
     return train_map
@@ -1211,59 +1255,3 @@ def _merge_and_split(sliced_params, train_strategy, predict_strategy):
     layerwise_parallel = merged_param.layerwise_parallel
     split_param = Parameter(split_tensor, param_name, requires_grad, layerwise_parallel)
     return split_param
-
-
-def _load_single_param(ckpt_file_name, param_name):
-    """Load a parameter from checkpoint."""
-    checkpoint_list = Checkpoint()
-
-    try:
-        with open(ckpt_file_name, "rb") as f:
-            pb_content = f.read()
-        checkpoint_list.ParseFromString(pb_content)
-    except BaseException as e:
-        logger.error("Failed to read the checkpoint file `%s` during load single parameter,"
-                     " please check the correct of the file.", ckpt_file_name)
-        raise ValueError(e.__str__())
-
-    parameter = None
-    try:
-        param_data_list = []
-        for element_id, element in enumerate(checkpoint_list.value):
-            if element.tag != param_name:
-                continue
-            data = element.tensor.tensor_content
-            data_type = element.tensor.tensor_type
-            np_type = tensor_to_np_type[data_type]
-            ms_type = tensor_to_ms_type[data_type]
-            element_data = np.frombuffer(data, np_type)
-            param_data_list.append(element_data)
-            if (element_id == len(checkpoint_list.value) - 1) or \
-                    (element.tag != checkpoint_list.value[element_id + 1].tag):
-                param_data = np.concatenate((param_data_list), axis=0)
-                param_data_list.clear()
-                dims = element.tensor.dims
-                if dims == [0]:
-                    if 'Float' in data_type:
-                        param_data = float(param_data[0])
-                    elif 'Int' in data_type:
-                        param_data = int(param_data[0])
-                    parameter = Parameter(Tensor(param_data, ms_type), name=element.tag)
-                elif dims == [1]:
-                    parameter = Parameter(Tensor(param_data, ms_type), name=element.tag)
-                else:
-                    param_dim = []
-                    for dim in dims:
-                        param_dim.append(dim)
-                    param_value = param_data.reshape(param_dim)
-                    parameter = Parameter(Tensor(param_value, ms_type), name=element.tag)
-                break
-
-    except BaseException as e:
-        logger.error("Failed to load the checkpoint file `%s`.", ckpt_file_name)
-        raise RuntimeError(e.__str__())
-
-    if parameter is None:
-        raise ValueError(f"There is no parameter named {param_name} in this checkpoint file {ckpt_file_name}, "
-                         f"please check parameter name or checkpoint file.")
-    return parameter

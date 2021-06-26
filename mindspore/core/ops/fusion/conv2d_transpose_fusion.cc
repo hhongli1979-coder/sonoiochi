@@ -23,7 +23,7 @@ void Conv2dTransposeFusion::Init(int64_t in_channel, int64_t out_channel, const 
                                  int64_t mode, const PadMode &pad_mode, const std::vector<int64_t> &pad,
                                  const std::vector<int64_t> &stride, const std::vector<int64_t> &dilation,
                                  int64_t group, const Format &format, const std::vector<int64_t> &pad_list,
-                                 const std::vector<int64_t> &output_paddings, const ActivationType activation_type) {
+                                 const std::vector<int64_t> &output_paddings, ActivationType activation_type) {
   set_in_channel(in_channel);
   set_out_channel(out_channel);
   set_kernel_size(kernel_size);
@@ -40,36 +40,37 @@ void Conv2dTransposeFusion::Init(int64_t in_channel, int64_t out_channel, const 
 }
 
 void Conv2dTransposeFusion::set_kernel_size(const std::vector<int64_t> &kernel_size) {
-  CheckAndConvertUtils::CheckInteger(kKernelSize, kernel_size.size(), kEqual, 2, name());
+  (void)CheckAndConvertUtils::CheckInteger(kKernelSize, SizeToLong(kernel_size.size()), kEqual, 2, name());
   for (int64_t item : kernel_size) {
-    CheckAndConvertUtils::CheckInteger(kKernelSize, item, kGreaterEqual, 1, name());
+    (void)CheckAndConvertUtils::CheckInteger(kKernelSize, item, kGreaterEqual, 1, name());
   }
-  AddAttr(kKernelSize, MakeValue(kernel_size));
+  (void)AddAttr(kKernelSize, MakeValue(kernel_size));
 }
 
 void Conv2dTransposeFusion::set_dilation(const std::vector<int64_t> &dilation) {
-  CheckAndConvertUtils::CheckInteger(kDilation, dilation.size(), kEqual, 2, name());
+  (void)CheckAndConvertUtils::CheckInteger(kDilation, SizeToLong(dilation.size()), kEqual, 2, name());
   for (int64_t item : dilation) {
-    CheckAndConvertUtils::CheckInteger(kDilation, item, kGreaterEqual, 1, name());
+    (void)CheckAndConvertUtils::CheckInteger(kDilation, item, kGreaterEqual, 1, name());
   }
-  AddAttr(kDilation, MakeValue(dilation));
+  (void)AddAttr(kDilation, MakeValue(dilation));
 }
 
 void Conv2dTransposeFusion::set_output_paddings(const std::vector<int64_t> &output_paddings) {
-  CheckAndConvertUtils::CheckInteger(koutputPaddings, output_paddings.size(), kGreaterEqual, 1, name());
+  (void)CheckAndConvertUtils::CheckInteger(kOutputPaddings, SizeToLong(output_paddings.size()), kGreaterEqual, 1,
+                                           name());
   for (int64_t item : output_paddings) {
-    CheckAndConvertUtils::CheckInteger(koutputPaddings, item, kGreaterEqual, 0, name());
+    (void)CheckAndConvertUtils::CheckInteger(kOutputPaddings, item, kGreaterEqual, 0, name());
   }
-  AddAttr(koutputPaddings, MakeValue(output_paddings));
+  (void)AddAttr(kOutputPaddings, MakeValue(output_paddings));
 }
 
-void Conv2dTransposeFusion::set_activation_type(const ActivationType activation_type) {
+void Conv2dTransposeFusion::set_activation_type(ActivationType activation_type) {
   int64_t swi = activation_type;
   this->AddAttr(kActivationType, MakeValue(swi));
 }
 
 std::vector<int64_t> Conv2dTransposeFusion::get_output_paddings() const {
-  auto value_ptr = GetAttr(koutputPaddings);
+  auto value_ptr = GetAttr(kOutputPaddings);
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 

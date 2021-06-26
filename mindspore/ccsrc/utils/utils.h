@@ -266,6 +266,8 @@ constexpr auto kLARSUpdateName = "LARSUpdate";
 constexpr auto kBasicLSTMCellCStateGradOpName = "BasicLSTMCellCStateGrad";
 constexpr auto kBasicLSTMCellCStateGradV2OpName = "BasicLSTMCellCStateGradV2";
 constexpr auto kMatMulV2OpName = "MatMulV2";
+constexpr auto kMatMulOpName = "MatMul";
+constexpr auto kBatchMatMulOpName = "BatchMatMul";
 constexpr auto kBroadcastToOpName = "BroadcastTo";
 constexpr auto kFusedAddReluV2Name = "FusedAddReluV2";
 constexpr auto kFusedAddReluGradV2Name = "FusedAddReluGradV2";
@@ -319,10 +321,15 @@ constexpr auto kAttrAtomicWorkspaceIndexs = "atomic_workspace_clean_indexs";
 constexpr auto kAttrSwitchCondition = "switch_condition";
 constexpr auto kAttrDataType = "data_type";
 constexpr auto kAttrActiveTarget = "active_target";
+constexpr auto kAttrActiveStreamId = "active_stream_id";
 constexpr auto kAttrActiveStreamList = "active_stream_list";
 constexpr auto kAttrTrueBranchStream = "true_branch_stream";
 constexpr auto kAttrStreamSwitchKind = "stream_switch_kind";
 constexpr auto kAttrEventId = "event_id";
+constexpr auto kAttrLabelId = "label_id";
+constexpr auto kAttrLogicId = "logic_id";
+constexpr auto kAttrNodeInfo = "node_info";
+constexpr auto kAttrNodeName = "node_name";
 constexpr auto kAttrDynInput = "dynamic";
 constexpr auto kAttrDynInputSizes = "dyn_input_sizes";
 constexpr auto kAttrSrcFormat = "src_format";
@@ -337,6 +344,9 @@ constexpr auto kAttrLabelForInsertStreamActive = "label_for_insert_stream_active
 constexpr auto kAttrFpBpEnd = "fpbp_end";
 constexpr auto kAttrFusion = "fusion";
 constexpr auto kAttrGroup = "group";
+constexpr auto kAttrGroups = "groups";
+constexpr auto kAttrFracZGroup = "fracz_group";
+constexpr auto kAttrFracZGroupIdx = "fracz_group_idx";
 constexpr auto kAttrOp = "op";
 constexpr auto kAttrDestRank = "dest_rank";
 constexpr auto kAttrSrcRank = "src_rank";
@@ -420,6 +430,8 @@ const size_t kShape2dDims = 2;
 const size_t kShape5dDims = 5;
 const size_t kShape1dDims = 1;
 const size_t kCubeSize = 16;
+const size_t kC04Size = 4;
+const size_t kNiSize = 16;
 const size_t kMemAlignSize = 512;
 const size_t kBNChannelMultipleFactor = 4;
 const int kParameterDataTensorMask = 0;
@@ -438,9 +450,11 @@ constexpr auto kCallKernelGraphIndex = 1;
 constexpr auto kSwitchTrueKernelGraphIndex = 2;
 constexpr auto kSwitchFalseKernelGraphIndex = 3;
 constexpr auto kMakeTupleInSwitchLayerIndex = 2;
+constexpr auto kSwitchLayerInputSize = 3;
 // index define of control depend
 constexpr auto kControlDependPriorIndex = 1;
 constexpr auto kControlDependBehindIndex = 2;
+constexpr auto kControlDependInputSize = 3;
 constexpr auto kControlDependMode = "depend_mode";
 // index define of depend
 constexpr auto kRealInputIndexInDepend = 1;
@@ -449,6 +463,7 @@ constexpr auto kDependInputSize = 3;
 // index define of UpdateState
 constexpr auto kUpdateStateStateInput = 1;
 constexpr auto kUpdateStateRealInput = 2;
+
 // format
 constexpr auto kOpFormat_DEFAULT = "DefaultFormat";
 constexpr auto kOpFormat_NC1KHKWHWC0 = "NC1KHKWHWC0";
@@ -480,7 +495,8 @@ const std::set<std::string> kOpFormatList = {kOpFormat_DEFAULT,      kOpFormat_N
                                              kOpFormat_NDC1HWC0,     kOpFormat_NCDHW,
                                              kOpFormat_FRACTAL_Z_3D, kOpFormat_DHWNC,
                                              kOpFormat_DHWCN};
-const std::set<std::string> kDefaultCompatibleFormat = {kOpFormat_ND, kOpFormat_NCHW, kOpFormat_NHWC, kOpFormat_HWCN};
+const std::set<std::string> kDefaultCompatibleFormat = {kOpFormat_ND, kOpFormat_NCHW, kOpFormat_NHWC, kOpFormat_HWCN,
+                                                        kOpFormat_NCDHW};
 const std::set<std::string> kOptOperatorSet = {kMomentumOpName,
                                                kApplyMomentumOpName,
                                                kApplyAdadeltaOpName,
@@ -497,9 +513,12 @@ const std::set<std::string> kOptOperatorSet = {kMomentumOpName,
                                                kApplyProximalAdagradOpName,
                                                kApplyProximalGradientDescentOpName,
                                                kApplyRMSPropOpName,
+                                               kAdamApplyOneWithDecayOpName,
+                                               kAdamApplyOneWithDecayAssignOpName,
                                                kFusedAdamWeightDecayName,
                                                kFusedAdamName,
                                                kFusedSparseAdamName,
+                                               kFusedMulApplyMomentumOpName,
                                                kFusedWeightScaleApplyMomentum,
                                                kFusedScaleApplyMomentum,
                                                kApplyCenteredRMSPropOpName,

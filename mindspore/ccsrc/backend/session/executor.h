@@ -166,7 +166,7 @@ class Executor {
              const std::vector<int64_t> &tensors_mask);
   void RunOpsInGraph(const SessionPtr &session, const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
                      VectorRef *outputs);
-  bool CreateCommGroup(const std::string &group_name, std::vector<uint32_t> ranks);
+  bool CreateCommGroup(const std::string &group_name, const std::vector<uint32_t> &ranks);
   bool DestroyCommGroup(const std::string &group_name);
   void OnEvent(const ExecutorEvent &event);
 
@@ -174,8 +174,9 @@ class Executor {
   void RunTask(const std::shared_ptr<Task> &task, bool sync, bool long_run = false);
   std::vector<std::shared_ptr<RunGraphTask>> GetNewReadyTasks();
   bool IsTaskReady(const std::shared_ptr<RunGraphTask> &task);
-  void WaitLockedInputs(const SessionPtr &session, const std::shared_ptr<RunGraphTask> &task);
+  void WaitLockedInputs(const std::shared_ptr<RunGraphTask> &task);
   void OnWorkerExit();
+  void OnClear();
   void OnRunGraphFinished();
   void OnException();
   void ClearDoneTasks();

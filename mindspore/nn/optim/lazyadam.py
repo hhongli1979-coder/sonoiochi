@@ -107,7 +107,8 @@ class LazyAdam(Optimizer):
     r"""
     This optimizer will apply a lazy adam algorithm when gradient is sparse.
 
-    The original adam algorithm is proposed in `Adam: A Method for Stochastic Optimization <https://arxiv.org/abs/1412.6980>`_.
+    The original adam algorithm is proposed in
+    `Adam: A Method for Stochastic Optimization <https://arxiv.org/abs/1412.6980>`_.
 
     The updating formulas are as follows,
 
@@ -183,8 +184,11 @@ class LazyAdam(Optimizer):
             If true, update the gradients using NAG.
             If false, update the gradients without using NAG. Default: False.
         weight_decay (Union[float, int]): Weight decay (L2 penalty). Default: 0.0.
-        loss_scale (float): A floating point value for the loss scale. Should be equal to or greater than 1. Default:
-                            1.0.
+        loss_scale (float): A floating point value for the loss scale. Should be equal to or greater than 1. In general,
+            use the default value. Only when `FixedLossScaleManager` is used for training and the `drop_overflow_update`
+            in `FixedLossScaleManager` is set to False, then this value needs to be the same as the `loss_scale` in
+            `FixedLossScaleManager`. Refer to class :class:`mindspore.FixedLossScaleManager` for more details.
+            Default: 1.0.
 
     Inputs:
         - **gradients** (tuple[Tensor]) - The gradients of `params`, the shape is the same as `params`.
@@ -279,19 +283,7 @@ class LazyAdam(Optimizer):
 
     @Optimizer.target.setter
     def target(self, value):
-        """If the input value is set to "CPU", the parameters will be updated on the host using the Fused
-           optimizer operation."""
-        if not isinstance(value, str):
-            raise TypeError("The value must be str type, but got value type is {}".format(type(value)))
-
-        if value not in ('CPU', 'Ascend', 'GPU'):
-            raise ValueError("The value must be 'CPU', 'Ascend' or 'GPU', but got value {}".format(value))
-
-        if self._target == "CPU" and value in('Ascend', 'GPU'):
-            raise ValueError("In the CPU environment, target cannot be set to 'GPU' and 'Ascend'.")
-
-        if self._target == "Ascend" and value == 'GPU':
-            raise ValueError("In the Ascend environment, target cannot be set to 'GPU'.")
-
-        self._is_device = (value != 'CPU')
-        self._target = value
+        """
+        If the input value is set to "CPU", the parameters will be updated on the host using the Fused
+        optimizer operation."""
+        self._set_base_target(value)

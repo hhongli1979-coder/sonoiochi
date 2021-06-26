@@ -252,7 +252,7 @@ bool CombineLikeGraphs(const ResourcePtr &res) {
           continue;
         }
         auto repl_n = cloned->cast<CNodePtr>();
-        repl_n->set_input(n.second, param);
+        repl_n->set_input(IntToSize(n.second), param);
       }
     }
     MS_LOG(DEBUG) << "Fg0 used_global_parameters size :" << fg->used_global_parameters().size();
@@ -268,7 +268,8 @@ bool CombineLikeGraphs(const ResourcePtr &res) {
       (void)new_node_inputs.insert(new_node_inputs.end(), fvs.begin(), fvs.end());
       AnfNodePtr out = g->NewCNodeBefore(g->get_return(), new_node_inputs);
       g->set_output(out);
-      MS_LOG(DEBUG) << "Combine graph newout:" << out->DebugString(4);
+      const int recursive_level = 4;
+      MS_LOG(DEBUG) << "Combine graph newout:" << out->DebugString(recursive_level);
     }
     MS_LOG(DEBUG) << "End combine graph:" << it.first;
   }
@@ -543,7 +544,7 @@ bool ExecuteAction(const ResourcePtr &res) {
 }
 
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
-bool StartPSWorkerAction(const ResourcePtr &res) {
+bool StartPSWorkerAction(const ResourcePtr &) {
   ps::Worker::GetInstance().Run();
   return true;
 }

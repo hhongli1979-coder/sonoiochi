@@ -189,8 +189,7 @@ class DynamicAnalysis {
                         const std::vector<std::string> &compare_prim = {});
   bool ParseIfWhileExprNode(const std::shared_ptr<parse::ParseAst> &ast, const py::object &node);
   bool ParseAssignExprNode(const std::shared_ptr<parse::ParseAst> &ast, const py::object &node);
-  bool ParseAugAssignExprNode(const std::shared_ptr<parse::ParseAst> &ast, const py::object &node,
-                              const std::vector<std::string> &compare_prim = {});
+  bool ParseAugAssignExprNode(const py::object &node, const std::vector<std::string> &compare_prim = {});
   bool ParseForExprNode(const std::shared_ptr<parse::ParseAst> &ast, const py::object &node);
   std::string ParseNodeName(const std::shared_ptr<parse::ParseAst> &ast, const py::object &node,
                             parse::AstMainType type);
@@ -205,25 +204,22 @@ class GradExecutor {
   explicit GradExecutor(const ForwardExecutorPtr &forward_executor = nullptr)
       : forward_executor_(ForwardExecutorWeakPtr(forward_executor)) {}
 
-  std::function<void(py::object *, const py::object &, const py::args &)> InitGraph = [this](auto &&PH1, auto &&PH2,
-                                                                                             auto &&PH3) {
-    NewGraphInner(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2), std::forward<decltype(PH3)>(PH3));
+  std::function<py::object(const py::object &, const py::args &)> InitGraph = [this](auto &&PH1, auto &&PH2) {
+    return NewGraphInner(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2));
   };
-  std::function<void(py::object *, const py::object &, const py::object &, const py::args &)> LinkGraph =
-    [this](auto &&PH1, auto &&PH2, auto &&PH3, auto &&PH4) {
-      EndGraphInner(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2),
-                    std::forward<decltype(PH3)>(PH3), std::forward<decltype(PH4)>(PH4));
+  std::function<py::object(const py::object &, const py::object &, const py::args &)> LinkGraph =
+    [this](auto &&PH1, auto &&PH2, auto &&PH3) {
+      return EndGraphInner(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2),
+                           std::forward<decltype(PH3)>(PH3));
     };
-  std::function<void(py::object *, const GradOperationPtr &, const py::object &, const py::object &, const py::args &)>
-    GradGraph = [this](auto &&PH1, auto &&PH2, auto &&PH3, auto &&PH4, auto &&PH5) {
-      GradNetInner(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2), std::forward<decltype(PH3)>(PH3),
-                   std::forward<decltype(PH4)>(PH4), std::forward<decltype(PH5)>(PH5));
+  std::function<py::object(const GradOperationPtr &, const py::object &, const py::object &, const py::args &)>
+    GradGraph = [this](auto &&PH1, auto &&PH2, auto &&PH3, auto &&PH4) {
+      return GradNetInner(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2),
+                          std::forward<decltype(PH3)>(PH3), std::forward<decltype(PH4)>(PH4));
     };
-  std::function<void(py::object *, const py::object &, const py::tuple &, const py::object &)> RunGraph =
-    [this](auto &&PH1, auto &&PH2, auto &&PH3, auto &&PH4) {
-      RunGradGraph(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2), std::forward<decltype(PH3)>(PH3),
-                   std::forward<decltype(PH4)>(PH4));
-    };
+  std::function<py::object(const py::object &, const py::tuple &)> RunGraph = [this](auto &&PH1, auto &&PH2) {
+    return RunGradGraph(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2));
+  };
 
   FuncGraphPtr curr_g() const;
   TopCellInfoPtr top_cell() const;
@@ -239,7 +235,7 @@ class GradExecutor {
   void SaveOutputNodeMap(const std::string &obj_id, const py::object &out_real, const AnfNodePtr &cnode);
   void SaveAllResult(const OpExecInfoPtr &op_exec_info, const AnfNodePtr &node, const py::object &out_real);
   py::object CheckGraph(const py::object &cell, const py::args &args);
-  void RunGradGraph(py::object *ret, const py::object &cell, const py::tuple &args, const py::object &phase);
+  py::object RunGradGraph(const py::object &cell, const py::tuple &args);
   bool need_construct_graph() const { return !graph_stack_.empty() && grad_flag_; }
   void set_dynamic_analysis(DynamicAnalysisPtr dynamic_analysis) { dynamic_analysis_ = std::move(dynamic_analysis); }
   std::stack<FuncGraphPtr> &graph_stack() { return graph_stack_; }
@@ -269,11 +265,11 @@ class GradExecutor {
   void MakeNestedCnode(const std::string &cell_id, const py::args &args, const ResourcePtr &resource,
                        const py::object &out, bool has_sens);
   void RecoverGraphParams(const FuncGraphPtr &newfg, const std::string &cell_id, std::vector<AnfNodePtr> *inputs);
-  bool MakeBpropNestedCnode(const py::object &cell, const py::object &out, const std::string &cell_id);
+  bool MakeBpropNestedCnode(const py::object &cell, const py::object &out);
 
   // Dynamic
   bool CheckDynamicCell(const std::string &cell_id);
-  bool CheckRealDynamicCell(const std::string &cell_id);
+  bool CheckRealDynamicCell();
   void ClearDynamicTopRes(const std::string &cell_id);
 
   void PushCurrentGraphToStack();
@@ -298,9 +294,9 @@ class GradExecutor {
   bool CheckCellChanged(const std::string &cell_id);
   void UpdateTopCellInfo(const std::string &cell_id, bool vm_compiled);
   void DumpGraphIR(const std::string &filename, const FuncGraphPtr &graph);
-  void NewGraphInner(py::object *ret, const py::object &cell, const py::args &args);
+  py::object NewGraphInner(const py::object &cell, const py::args &args);
   void MakeNewTopGraph(const string &cell_id, const py::args &args);
-  void EndGraphInner(py::object *ret, const py::object &cell, const py::object &out, const py::args &args);
+  py::object EndGraphInner(const py::object &cell, const py::object &out, const py::args &args);
   void EndGraphByOutId(const py::object &cell, const std::string &cell_id, const py::object &out,
                        const std::string &out_id, const py::args &args);
   bool EndBpropGraph(const string &cell_id);
@@ -308,8 +304,8 @@ class GradExecutor {
                              const std::string &cell_id, const py::args &args);
   std::string GetGradCellId(bool has_sens, const py::object &cell, const py::args &args, py::object *forward_args,
                             py::object *sens = nullptr);
-  void GradNetInner(py::object *ret, const GradOperationPtr &grad, const py::object &cell, const py::object &weights,
-                    const py::args &args);
+  py::object GradNetInner(const GradOperationPtr &grad, const py::object &cell, const py::object &weights,
+                          const py::args &args);
   void SetTopCellTensorId(const std::string &cell_id);
   bool CheckGradParamsChanged(const std::string &cell_id, const py::object &weights, const py::object &sens);
   void SetGradGraphParams(const FuncGraphPtr &df_builder, const ResourcePtr &resource, size_t size);
@@ -380,11 +376,11 @@ class ForwardExecutor {
   ForwardExecutor() = default;
   ~ForwardExecutor() = default;
 
-  std::function<void(py::object *, const OpExecInfoPtr &)> RunOpS = [this](auto &&PH1, auto &&PH2) {
-    RunOpInner(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2));
+  std::function<py::object(const OpExecInfoPtr &)> RunOpS = [this](auto &&PH1) {
+    return RunOpInner(std::forward<decltype(PH1)>(PH1));
   };
 
-  void RunOpInner(py::object *ret, const OpExecInfoPtr &op_exec_info);
+  py::object RunOpInner(const OpExecInfoPtr &op_exec_info);
   OpExecInfoPtr GenerateOpExecInfo(const py::args &args);
   void set_grad_executor(const GradExecutorPtr &grad_executor) { grad_executor_ = GradExecutorWeakPtr(grad_executor); }
   std::unordered_map<std::string, abstract::AbstractBasePtr> &node_abs_map() { return node_abs_map_; }
@@ -406,7 +402,6 @@ class ForwardExecutor {
                                     PynativeStatusCode *status);
   AnfNodePtr MakeCNode(const OpExecInfoPtr &op_exec_info, std::vector<int64_t> *op_masks,
                        abstract::AbstractBasePtrList *args_spec_list);
-  bool FindOpMask(py::object obj, std::vector<int64_t> *op_masks, std::string id);
   void GetArgsSpec(const OpExecInfoPtr &op_exec_info, std::vector<int64_t> *op_masks, std::vector<AnfNodePtr> *inputs,
                    abstract::AbstractBasePtrList *args_spec_list);
   abstract::AbstractBasePtr CheckConstValue(const PrimitivePyPtr &prim, const py::object &obj,
@@ -435,8 +430,6 @@ class ForwardExecutor {
   std::unordered_map<std::string, TensorIdWithTensor> cell_tensor_id_with_tensor_;
   // Used to cache cast struct
   std::unordered_map<std::string, OpExecInfoPtr> cast_struct_map_;
-  // Used to cache op_mask
-  std::unordered_map<std::string, int64_t> op_mask_map_;
 };
 
 class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
@@ -458,8 +451,8 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
 
   void EnterConstruct(const py::object &cell);
   void LeaveConstruct(const py::object &cell);
-  GradExecutorPtr grad_executor();
-  ForwardExecutorPtr forward_executor();
+  GradExecutorPtr grad_executor() const;
+  ForwardExecutorPtr forward_executor() const;
 
   void set_grad_flag(bool flag);
   void NewGraph(const py::object &cell, const py::args &args);
@@ -467,7 +460,7 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   void GradNet(const GradOperationPtr &grad, const py::object &cell, const py::object &weights, const py::args &args);
   py::object CheckGraph(const py::object &cell, const py::args &args);
   py::object CheckAlreadyRun(const py::object &cell, const py::args &args);
-  py::object Run(const py::object &cell, const py::tuple &args, const py::object &phase);
+  py::object Run(const py::object &cell, const py::tuple &args);
 
   // Used by graph clean
   bool GetIsDynamicCell();

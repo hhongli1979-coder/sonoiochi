@@ -142,7 +142,7 @@ class RegOp:
         Raises:
             TypeError: If the type of value is not list.
             ValueError: If the size of param list is not equal to the size of key list, or
-                        the size of param list is not equal to the size of funtion list.
+                        the size of param list is not equal to the size of function list.
         """
         for i in [param_list, key_list, fn_list]:
             if not isinstance(i, list):
@@ -273,11 +273,13 @@ class AkgRegOp(RegOp):
 
 
 class AkgGpuRegOp(AkgRegOp):
+    """Class for AkgGpu op info register"""
     def __init__(self, op_name):
         super(AkgGpuRegOp, self).__init__(op_name, "CUDA")
 
 
 class AkgAscendRegOp(AkgRegOp):
+    """Class for AkgAscend op info register"""
     def __init__(self, op_name):
         super(AkgAscendRegOp, self).__init__(op_name, "AiCore")
 
@@ -353,9 +355,9 @@ class TBERegOp(RegOp):
         self.kernel_name_ = ''
         self.partial_flag_ = False
         self.reshape_type_ = ''
-        self.dynamic_format_ = False
         self.dynamic_shape_ = False
         self.need_check_supported_ = False
+        self.is_dynamic_format_ = False
         self.op_pattern_ = ""
 
     def async_flag(self, async_flag):
@@ -382,7 +384,8 @@ class TBERegOp(RegOp):
 
     def compute_cost(self, compute_cost):
         """
-        Define the calculation efficiency of operator, which refers to the value of the cost model in the tiling module.
+        Define the calculation efficiency of operator, which refers to the value of the cost model
+        in the tiling module.
 
         Args:
             compute_cost (int): Value of compute cost. Default: 10.
@@ -424,17 +427,6 @@ class TBERegOp(RegOp):
         self.reshape_type_ = reshape_type
         return self
 
-    def dynamic_format(self, dynamic_format):
-        """
-        Whether the operator supports dynamic selection of format and dtype or not.
-
-        Args:
-            dynamic_format (bool): Value of dynamic format. Default: false.
-        """
-        self._is_bool(dynamic_format)
-        self.dynamic_format_ = dynamic_format
-        return self
-
     def dynamic_shape(self, dynamic_shape):
         """
         Whether the operator supports dynamic shape.
@@ -451,15 +443,26 @@ class TBERegOp(RegOp):
         Whether the operator need check supports.
 
         Args:
-            :param need_check_supported: (bool): Value of need_check_supported. Default: false.
+            need_check_supported (bool): Value of need_check_supported. Default: false.
         """
         self._is_bool(need_check_supported)
         self.need_check_supported_ = need_check_supported
         return self
 
+    def is_dynamic_format(self, is_dynamic_format):
+        """
+        Whether the operator need cal op_select_format api.
+
+        Args:
+            is_dynamic_format (bool): The format needs to be dynamically obtained. Default: false.
+        """
+        self._is_bool(is_dynamic_format)
+        self.is_dynamic_format_ = is_dynamic_format
+        return self
+
     def op_pattern(self, pattern=None):
         """
-        The behavior type of opeator, such as broadcast, reduce and so on.
+        The behavior type of operator, such as broadcast, reduce and so on.
 
         Args:
             pattern (str): Value of op pattern.

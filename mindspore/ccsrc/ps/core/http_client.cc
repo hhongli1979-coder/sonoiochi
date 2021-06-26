@@ -33,7 +33,8 @@ void HttpClient::Init() {
   MS_EXCEPTION_IF_NULL(dns_base_);
 }
 
-Status HttpClient::Post(const std::string &url, const void *body, size_t len, std::shared_ptr<std::vector<char>> output,
+Status HttpClient::Post(const std::string &url, const void *body, size_t len,
+                        const std::shared_ptr<std::vector<char>> &output,
                         const std::map<std::string, std::string> &headers) {
   MS_EXCEPTION_IF_NULL(body);
   MS_EXCEPTION_IF_NULL(output);
@@ -48,7 +49,7 @@ Status HttpClient::Post(const std::string &url, const void *body, size_t len, st
 
   struct evhttp_connection *connection =
     evhttp_connection_base_new(event_base_, dns_base_, handler->GetHostByUri(), handler->GetUriPort());
-  if (!connection) {
+  if (connection == nullptr) {
     MS_LOG(ERROR) << "Create http connection failed!";
     return Status::BADREQUEST;
   }
@@ -64,7 +65,7 @@ Status HttpClient::Post(const std::string &url, const void *body, size_t len, st
   return CreateRequest(handler, connection, request, HttpMethod::HM_POST);
 }
 
-Status HttpClient::Get(const std::string &url, std::shared_ptr<std::vector<char>> output,
+Status HttpClient::Get(const std::string &url, const std::shared_ptr<std::vector<char>> &output,
                        const std::map<std::string, std::string> &headers) {
   MS_EXCEPTION_IF_NULL(output);
   auto handler = std::make_shared<HttpMessageHandler>();
@@ -78,7 +79,7 @@ Status HttpClient::Get(const std::string &url, std::shared_ptr<std::vector<char>
 
   struct evhttp_connection *connection =
     evhttp_connection_base_new(event_base_, dns_base_, handler->GetHostByUri(), handler->GetUriPort());
-  if (!connection) {
+  if (connection == nullptr) {
     MS_LOG(ERROR) << "Create http connection failed!";
     return Status::BADREQUEST;
   }
@@ -94,7 +95,7 @@ void HttpClient::ReadCallback(struct evhttp_request *request, void *arg) {
   MS_EXCEPTION_IF_NULL(request);
   MS_EXCEPTION_IF_NULL(arg);
   auto handler = static_cast<HttpMessageHandler *>(arg);
-  if (event_base_loopexit(handler->http_base(), nullptr) != 0) {
+  if (event_base_loopexit(const_cast<event_base *>(handler->http_base()), nullptr) != 0) {
     MS_LOG(EXCEPTION) << "event base loop exit failed!";
   }
 }
@@ -104,15 +105,14 @@ int HttpClient::ReadHeaderDoneCallback(struct evhttp_request *request, void *arg
   MS_EXCEPTION_IF_NULL(arg);
   auto handler = static_cast<HttpMessageHandler *>(arg);
   handler->set_request(request);
-  MS_LOG(DEBUG) << "The http response code is:" << evhttp_request_get_response_code(request)
-                << ", The request code line is:" << evhttp_request_get_response_code_line(request);
   struct evkeyvalq *headers = evhttp_request_get_input_headers(request);
-  struct evkeyval *header;
+  MS_EXCEPTION_IF_NULL(headers);
+  struct evkeyval *header = nullptr;
   TAILQ_FOREACH(header, headers, next) {
     MS_LOG(DEBUG) << "The key:" << header->key << ",The value:" << header->value;
     std::string len = "Content-Length";
     if (!strcmp(header->key, len.c_str())) {
-      handler->set_content_len(strtouq(header->value, nullptr, 10));
+      handler->set_content_len(strtouq(header->value, nullptr, kBase));
       handler->InitBodySize();
     }
   }
@@ -128,15 +128,15 @@ void HttpClient::ReadChunkDataCallback(struct evhttp_request *request, void *arg
   MS_EXCEPTION_IF_NULL(evbuf);
   int n = 0;
   while ((n = evbuffer_remove(evbuf, &buf, sizeof(buf))) > 0) {
-    handler->ReceiveMessage(buf, n);
+    handler->ReceiveMessage(buf, IntToSize(n));
   }
 }
 
-void HttpClient::RequestErrorCallback(enum evhttp_request_error error, void *arg) {
+void HttpClient::RequestErrorCallback(evhttp_request_error error, void *arg) {
   MS_EXCEPTION_IF_NULL(arg);
   auto handler = static_cast<HttpMessageHandler *>(arg);
   MS_LOG(ERROR) << "The request failed, the error is:" << error;
-  if (event_base_loopexit(handler->http_base(), nullptr) != 0) {
+  if (event_base_loopexit(const_cast<event_base *>(handler->http_base()), nullptr) != 0) {
     MS_LOG(EXCEPTION) << "event base loop exit failed!";
   }
 }
@@ -150,35 +150,38 @@ void HttpClient::ConnectionCloseCallback(struct evhttp_connection *connection, v
   }
 }
 
-void HttpClient::AddHeaders(const std::map<std::string, std::string> &headers, struct evhttp_request *request,
-                            std::shared_ptr<HttpMessageHandler> handler) {
+void HttpClient::AddHeaders(const std::map<std::string, std::string> &headers, const struct evhttp_request *request,
+                            const std::shared_ptr<HttpMessageHandler> &handler) {
   MS_EXCEPTION_IF_NULL(request);
-  if (evhttp_add_header(evhttp_request_get_output_headers(request), "Host", handler->GetHostByUri()) != 0) {
+  if (evhttp_add_header(evhttp_request_get_output_headers(const_cast<evhttp_request *>(request)), "Host",
+                        handler->GetHostByUri()) != 0) {
     MS_LOG(EXCEPTION) << "Add header failed!";
   }
   for (auto &header : headers) {
-    if (evhttp_add_header(evhttp_request_get_output_headers(request), header.first.data(), header.second.data()) != 0) {
+    if (evhttp_add_header(evhttp_request_get_output_headers(const_cast<evhttp_request *>(request)), header.first.data(),
+                          header.second.data()) != 0) {
       MS_LOG(EXCEPTION) << "Add header failed!";
     }
   }
 }
 
-void HttpClient::InitRequest(std::shared_ptr<HttpMessageHandler> handler, const std::string &url,
-                             struct evhttp_request *request) {
+void HttpClient::InitRequest(const std::shared_ptr<HttpMessageHandler> &handler, const std::string &url,
+                             const struct evhttp_request *request) {
   MS_EXCEPTION_IF_NULL(request);
   MS_EXCEPTION_IF_NULL(handler);
   handler->set_http_base(event_base_);
   handler->ParseUrl(url);
-  evhttp_request_set_header_cb(request, ReadHeaderDoneCallback);
-  evhttp_request_set_chunked_cb(request, ReadChunkDataCallback);
-  evhttp_request_set_error_cb(request, RequestErrorCallback);
+  evhttp_request_set_header_cb(const_cast<evhttp_request *>(request), ReadHeaderDoneCallback);
+  evhttp_request_set_chunked_cb(const_cast<evhttp_request *>(request), ReadChunkDataCallback);
+  evhttp_request_set_error_cb(const_cast<evhttp_request *>(request), RequestErrorCallback);
 
   MS_LOG(DEBUG) << "The url is:" << url << ", The host is:" << handler->GetHostByUri()
                 << ", The port is:" << handler->GetUriPort() << ", The request_url is:" << handler->GetRequestPath();
 }
 
-Status HttpClient::CreateRequest(std::shared_ptr<HttpMessageHandler> handler, struct evhttp_connection *connection,
-                                 struct evhttp_request *request, HttpMethod method) {
+Status HttpClient::CreateRequest(const std::shared_ptr<HttpMessageHandler> &handler,
+                                 struct evhttp_connection *connection, struct evhttp_request *request,
+                                 HttpMethod method) {
   MS_EXCEPTION_IF_NULL(handler);
   MS_EXCEPTION_IF_NULL(connection);
   MS_EXCEPTION_IF_NULL(request);
@@ -196,8 +199,6 @@ Status HttpClient::CreateRequest(std::shared_ptr<HttpMessageHandler> handler, st
   }
 
   if (handler->request()) {
-    MS_LOG(DEBUG) << "The http response code is:" << evhttp_request_get_response_code(handler->request())
-                  << ", The request code line is:" << evhttp_request_get_response_code_line(handler->request());
     return Status(evhttp_request_get_response_code(handler->request()));
   }
   return Status::INTERNAL;
@@ -205,7 +206,6 @@ Status HttpClient::CreateRequest(std::shared_ptr<HttpMessageHandler> handler, st
 
 bool HttpClient::Start() {
   MS_EXCEPTION_IF_NULL(event_base_);
-  // int ret = event_base_dispatch(event_base_);
   int ret = event_base_loop(event_base_, 0);
   if (ret == 0) {
     MS_LOG(DEBUG) << "Event base dispatch success!";

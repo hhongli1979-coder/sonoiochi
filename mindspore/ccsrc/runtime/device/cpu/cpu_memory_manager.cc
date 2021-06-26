@@ -21,7 +21,6 @@
 namespace mindspore {
 namespace device {
 namespace cpu {
-
 uint8_t *CPUMemoryManager::MallocStaticMem(size_t size, bool, uint32_t) {
   void *ptr = malloc(size);
   if (ptr != nullptr) {
@@ -73,7 +72,13 @@ void CPUMemoryManager::ResetDynamicMemory() {
   dynamic_mem_.clear();
 }
 
-CPUMemoryManager::~CPUMemoryManager() { MemFree(); }
+CPUMemoryManager::~CPUMemoryManager() {
+  try {
+    MemFree();
+  } catch (std::exception &e) {
+    MS_LOG(EXCEPTION) << "MemFree exception in ~CPUMemoryManager(), " << e.what();
+  }
+}
 
 void CPUMemoryManager::MemFree() {
   if (mem_ptr_ != nullptr) {

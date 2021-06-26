@@ -21,6 +21,7 @@
 #include <algorithm>
 
 #include "utils/utils.h"
+#include "utils/check_convert_utils.h"
 #include "transform/graph_ir/op_adapter_base.h"
 #include "transform/graph_ir/io_format_map.h"
 
@@ -60,7 +61,7 @@ std::vector<int64_t> ConvertAnyUtil(const ValuePtr &value, const std::string &na
 std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<std::vector<int64_t>>, const AnyTraits<std::string>) {
   MS_EXCEPTION_IF_NULL(value);
   auto vec = value->cast<ValueTuplePtr>();
-  if (nullptr == vec) {
+  if (vec == nullptr) {
     MS_LOG(EXCEPTION) << "not ValueTuplePtr";
   }
   std::ostringstream buffer;
@@ -78,7 +79,7 @@ std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<std::vector<in
 std::vector<float> ConvertAnyUtil(const ValuePtr &value, const AnyTraits<std::vector<float>>, const AnyTraits<float>) {
   MS_EXCEPTION_IF_NULL(value);
   auto vec = value->cast<ValueTuplePtr>();
-  if (nullptr == vec) {
+  if (vec == nullptr) {
     MS_LOG(EXCEPTION) << "not ValueTuplePtr";
   }
   std::vector<float> list;
@@ -92,7 +93,7 @@ std::vector<int64_t> ConvertAnyUtil(const ValuePtr &value, const std::string &fo
                                     const AnyTraits<std::vector<int64_t>>, const AnyTraits<int64_t>) {
   MS_EXCEPTION_IF_NULL(value);
   auto vec = value->cast<ValueTuplePtr>();
-  if (nullptr == vec) {
+  if (vec == nullptr) {
     MS_LOG(EXCEPTION) << "not ValueTuplePtr";
   }
   std::vector<int64_t> list;
@@ -305,6 +306,13 @@ std::string GetOpIOFormat(const AnfNodePtr &anf) {
   if (iter->second == "format") {
     ValuePtr format = prim->GetAttr("format");
     MS_EXCEPTION_IF_NULL(format);
+    std::string type_name = prim->name();
+    bool converted = CheckAndConvertUtils::ConvertAttrValueToString(type_name, "format", &format);
+    if (!converted) {
+      MS_LOG(ERROR) << "Fail to convert from attr value to string"
+                    << " for Op: " << type_name;
+      return ret;
+    }
     return GetValue<std::string>(format);
   }
   return iter->second;

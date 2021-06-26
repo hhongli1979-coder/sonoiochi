@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -92,8 +92,10 @@ def _transform_indexing_tensor(broadcast_shape, final_shape, new_shape, x):
 
 
 def _transform_ellipsis_to_slice(data, tuple_index, op_name):
-    """Check if the tuple index len is longer than the data's dims and transform ellipsis in the indices
-    to several slice"""
+    """
+    Check if the tuple index len is longer than the data's dims and transform ellipsis in the indices
+    to several slice.
+    """
     data_shape = F.shape(data)
     data_rank = len(data_shape)
     indexes_types = hyper_map(F.typeof, tuple_index)
@@ -155,7 +157,6 @@ def tensor_index_by_number(data, number_index):
     return const_utils.raise_index_error("Only support integers, slices(`:`), ellipsis(`...`), None and bool.")
 
 
-# TODO wait to remove after setitem by Yang Linfeng
 def _tensor_index_by_bool(data, bool_index):
     """Tensor getitem by a single bool value"""
     if bool_index:
@@ -460,6 +461,7 @@ def _tensor_setitem_by_int_tensor_with_scalar(data, index, value):
 
 
 def tensor_setitem_by_tensor_with_number(data, index, value):
+    """Assigns the tensor by tensor with number value."""
     index_dtype = F.dtype(index)
     tensor_dtype = const_utils.get_index_tensor_dtype(index_dtype)
     if tensor_dtype == const_utils.BOOL_:

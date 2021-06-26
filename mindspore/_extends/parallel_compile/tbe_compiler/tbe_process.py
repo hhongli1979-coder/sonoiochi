@@ -34,6 +34,8 @@ RL_COMPILE = "RL_COMPILE"
 RL_OFFLINE = "RL_OFFLINE"
 RL_ONLINE = "RL_ONLINE"
 
+COMPILE_TIME_OUT_SECONDS = 600
+
 
 def create_tbe_parallel_process():
     """
@@ -63,6 +65,8 @@ def op_select_format(op_json: str):
 
     except TBEException as e:
         return "TBEException: " + str(e)
+    finally:
+        pass
 
     return ret
 
@@ -86,6 +90,8 @@ def check_supported(op_json: str):
 
     except TBEException as e:
         return "TBEException: " + str(e)
+    finally:
+        pass
 
     return ret
 
@@ -102,14 +108,16 @@ def run_compiler(op_json):
     """
     try:
         tbe_compiler = os.path.join(os.path.split(os.path.realpath(__file__))[0], "compiler.py")
-        completed_object = subprocess.run([sys.executable, tbe_compiler], input=op_json, timeout=300,
-                                          text=True, capture_output=True, check=True)
+        completed_object = subprocess.run([sys.executable, tbe_compiler], input=op_json,
+                                          timeout=COMPILE_TIME_OUT_SECONDS, text=True, capture_output=True, check=True)
         return "Success", completed_object.stderr
     except subprocess.TimeoutExpired:
         tb = traceback.format_exc()
         return "TBEException", "ERROR: " + tb + "\ninput_args: " + op_json
     except subprocess.CalledProcessError as e:
         return "TBEException", "ERROR:\n" + e.stdout + "\n" + e.stderr + "\ninput_args: " + op_json
+    finally:
+        pass
 
 
 class TbeProcess:
@@ -163,7 +171,7 @@ class TbeProcess:
                 res = "TBEException", \
                       "ERROR: [MS_BUILD_PROCESS_NUM] should be in range(1, 25), but got : " + str(process_num)
         elif not process_num.isdigit():
-            res = "TBEException", "ERROR: [MS_BUILD_PROCESS_NUM] type should be a int num, but got :" + process_num
+            res = "TBEException", "ERROR: [MS_BUILD_PROCESS_NUM] type should be an int num, but got :" + process_num
         return res
 
     def init_auto_tune_env(self, tune_mode):
@@ -196,6 +204,8 @@ class TbeProcess:
                   "export PYTHONPATH=${fwk_path}/python/site-packages/auto_tune.egg/auto_tune:$PYTHONPATH" \
                   "export PYTHONPATH=${fwk_path}/python/site-packages/schedule_search.egg:$PYTHONPATH"
             return res
+        finally:
+            pass
 
         from .tuner import TbeTuner
         if self.compile_process_num > 2:
@@ -363,7 +373,7 @@ class TbeProcess:
         ret = 0, "Failed", "Failed"
         if self.__running_tasks:
             task_id, task_future = self.__running_tasks.pop(0)
-            ret_type, result = task_future.get(330)
+            ret_type, result = task_future.get(COMPILE_TIME_OUT_SECONDS)
             if ret_type == "Success":
                 ret = task_id, "Success", result
             elif ret_type in ("Exception", "TBEException"):
@@ -377,8 +387,9 @@ class TbeProcess:
         if self.__running_tune_tasks:
             query_count = 0
             total_query_count = len(self.__running_tune_tasks) * 2 * 60
+            from .tuner import get_finish_tasks
             while query_count < total_query_count:
-                ret = self.__tuner.get_finish_tasks()
+                ret = get_finish_tasks()
                 if not ret:
                     query_count = query_count + 1
                     time.sleep(30)

@@ -37,10 +37,6 @@ using mindspore::lite::RET_OK;
 
 Status ModelImpl::Build() {
   MS_LOG(DEBUG) << "Start build model.";
-  if (session_ != nullptr) {
-    MS_LOG(DEBUG) << "Model has been already built.";
-    return kSuccess;
-  }
   auto model = graph_->graph_data_->lite_model();
   if (graph_ == nullptr || graph_->graph_data_ == nullptr || model == nullptr) {
     MS_LOG(ERROR) << "Invalid graph.";
@@ -154,6 +150,11 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
                     << ".";
       return kLiteInputTensorError;
     }
+    if (user_input.Data() == nullptr) {
+      ResetTensorData(old_data, input_tensors);
+      MS_LOG(ERROR) << "Tensor " << user_input.Name() << " has no data.";
+      return kLiteInputTensorError;
+    }
     if (user_input.Name() != input->tensor_name()) {
       MS_LOG(WARNING) << "Tensor " << user_input.Name() << " has a different name from input" << input->tensor_name()
                       << ".";
@@ -212,7 +213,7 @@ std::vector<MSTensor> ModelImpl::GetInputs() {
   }
   res.resize(inputs.size());
   for (size_t i = 0; i < inputs.size(); i++) {
-    auto impl = std::shared_ptr<MSTensor::Impl>(new (std::nothrow) MSTensor::Impl(inputs[i]));
+    auto impl = std::make_shared<MSTensor::Impl>(inputs[i]);
     if (impl == nullptr || impl->lite_tensor() == nullptr) {
       MS_LOG(ERROR) << "Create tensor failed.";
       return empty;
@@ -250,7 +251,7 @@ std::vector<MSTensor> ModelImpl::GetOutputs() {
   }
   res.resize(names.size());
   for (size_t i = 0; i < names.size(); i++) {
-    auto impl = std::shared_ptr<MSTensor::Impl>(new (std::nothrow) MSTensor::Impl(outputs[names[i]]));
+    auto impl = std::make_shared<MSTensor::Impl>(outputs[names[i]]);
     if (impl == nullptr || impl->lite_tensor() == nullptr) {
       MS_LOG(ERROR) << "Create tensor failed.";
       return empty;
@@ -275,7 +276,7 @@ MSTensor ModelImpl::GetInputByTensorName(const std::string &name) {
     MS_LOG(ERROR) << "Model does not contains tensor " << name << " .";
     return MSTensor(nullptr);
   }
-  auto impl = std::shared_ptr<MSTensor::Impl>(new (std::nothrow) MSTensor::Impl(res));
+  auto impl = std::make_shared<MSTensor::Impl>(res);
   if (impl == nullptr || impl->lite_tensor() == nullptr) {
     MS_LOG(ERROR) << "Create tensor failed.";
     return MSTensor(nullptr);
@@ -303,7 +304,7 @@ MSTensor ModelImpl::GetOutputByTensorName(const std::string &name) {
     MS_LOG(ERROR) << "Model does not contains tensor " << name << " .";
     return MSTensor(nullptr);
   }
-  auto impl = std::shared_ptr<MSTensor::Impl>(new (std::nothrow) MSTensor::Impl(res));
+  auto impl = std::make_shared<MSTensor::Impl>(res);
   if (impl == nullptr || impl->lite_tensor() == nullptr) {
     MS_LOG(ERROR) << "Create tensor failed.";
     return MSTensor(nullptr);
@@ -326,7 +327,7 @@ std::vector<MSTensor> ModelImpl::GetOutputsByNodeName(const std::string &name) {
   }
   res.resize(outputs.size());
   for (size_t i = 0; i < outputs.size(); i++) {
-    auto impl = std::shared_ptr<MSTensor::Impl>(new (std::nothrow) MSTensor::Impl(outputs[i]));
+    auto impl = std::make_shared<MSTensor::Impl>(outputs[i]);
     if (impl == nullptr || impl->lite_tensor() == nullptr) {
       MS_LOG(ERROR) << "Create tensor failed.";
       return empty;
@@ -388,5 +389,4 @@ Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<
   auto ret = session_->Resize(inner_input, truncated_shape);
   return static_cast<StatusCode>(ret);
 }
-
 }  // namespace mindspore

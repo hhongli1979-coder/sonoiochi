@@ -42,6 +42,7 @@ def _is_in_parallel_mode():
     """Get parallel mode."""
     return auto_parallel_context().get_parallel_mode() in ["semi_auto_parallel", "auto_parallel"]
 
+
 def init_to_value(init):
     """Get value of initializer."""
     if isinstance(init, str):
@@ -135,7 +136,8 @@ class Parameter(Tensor_):
         return (
             Parameter, (data, self.name, self.requires_grad, self.layerwise_parallel))
 
-    def __init__(self, default_input, name=None, requires_grad=True, layerwise_parallel=False, parallel_optimizer=True):
+    def __init__(self, default_input, name=None, requires_grad=True, layerwise_parallel=False,
+                 parallel_optimizer=True):
         self.param_info = ParamInfo()
         self.init_in_server = False
         self.cache_enable = False

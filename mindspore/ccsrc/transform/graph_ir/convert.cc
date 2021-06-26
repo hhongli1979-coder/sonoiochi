@@ -16,7 +16,7 @@
 
 #include "transform/graph_ir/convert.h"
 
-#include <inttypes.h>
+#include <cinttypes>
 #include <algorithm>
 #include <stack>
 #include "utils/utils.h"
@@ -668,7 +668,7 @@ void DfGraphConvertor::TraceOutput(const AnfNodePtr node) {
   } else if (name == prim::kTupleGetItem) {
     TraceOutputFromTupleGetItem(anf_out);
   } else {
-    // add outputs;
+    // add outputs
     auto op = Convert(anf_out);
     std::string index;
     if (op != nullptr) {
@@ -762,7 +762,7 @@ void DfGraphConvertor::SetSubgraph(AnfNodePtr node) {
   }
 
   OpAdapterPtr adpt = FindAdapter(node, training_);
-  if (nullptr == adpt) {
+  if (adpt == nullptr) {
     MS_LOG(DEBUG) << "Not found adapter";
     return;
   }
@@ -1212,7 +1212,6 @@ void DfGraphConvertor::SetTupleOpInput(const OpAdapterPtr &adpt, const CNodePtr 
     handler_vec_without_monad->push_back(handler);
   }
   int ret = adpt->setInput(src, index, handler_vec_without_monad);
-
   if ((ret == 0) && pred->isa<CNode>() && (pred->cast<CNodePtr>()->inputs().size() == handler_vec->size() + 1)) {
     for (unsigned int j = 0; j < handler_vec_without_monad->size(); j++) {
       AnfNodePtr input_node = pred->cast<CNodePtr>()->input(j + 1);
@@ -1367,7 +1366,7 @@ void DfGraphConvertor::ProcessSubgraph(AnfNodePtr node, const std::vector<AnfNod
 
 // Update GE op's shape and type info
 void DfGraphConvertor::UpdateOpDesc(const AnfNodePtr node) {
-  if (nullptr == node || !node->isa<CNode>()) {
+  if (node == nullptr || !node->isa<CNode>()) {
     return;
   }
 
@@ -1445,6 +1444,20 @@ void DfGraphConvertor::ConvertMakeTuple(const CNodePtr node) {
   tuple_out_handle_cache_[node.get()] = tuple_items;
 }
 
+void DfGraphConvertor::ConvertTopK(const CNodePtr node) {
+  MS_LOG(INFO) << "Convert TopK second input's type from int64 to int32.";
+  auto value_ptr = node->input(2)->cast<ValueNodePtr>();
+  std::ostringstream ss;
+  ss << "op" << value_ptr.get();
+  op_draw_name_[value_ptr.get()] = ss.str();
+  compute_sout_ << ss.str() << "[label= \"" << value_ptr->value()->ToString() << "\" shape=ellipse]" << endl;
+  auto int64_value = value_ptr->value()->cast<Int64ImmPtr>()->value();
+  OpAdapterPtr adpt = FindAdapter(value_ptr, training_);
+  auto op = adpt->generate(value_ptr);
+  adpt->setAttr(op, "value", static_cast<int32_t>(int64_value));
+  op_cache_[value_ptr.get()] = op;
+}
+
 AnfNodePtr DfGraphConvertor::TraceTupleGetItem(const CNodePtr &node, uint64_t *index) {
   const int TUPLE_GET_ITEM_INDEX = 2;
   if (node->inputs().size() < 3) {  // "tuple_getitem" primitive must have 3 inputs
@@ -1487,7 +1500,7 @@ OutHandler DfGraphConvertor::GetHandler(const AnfNodePtr &node, const std::stack
     return OutHandler(Convert(node), "");
   } else {
     OpAdapterPtr adpt = FindAdapter(node, training_);
-    if (nullptr == adpt) {
+    if (adpt == nullptr) {
       MS_LOG(ERROR) << "Can not get node output as adpt is nullptr!";
       error_ = NOT_FOUND;
       return OutHandler(nullptr, "");
@@ -1568,13 +1581,13 @@ AnfNodePtr DfGraphConvertor::GetRealOpNode(AnfNodePtr node) {
     // make_tuple apply inputs:make_tuple, [tuple_items,]
     if (IsPrimitiveCNode(node_inputs[1], prim::kPrimMakeTuple)) {
       auto tuple_inputs = node->cast<CNodePtr>()->inputs();
-      if (tuple_inputs.size() < IntToSize(index + 1)) {
+      if (tuple_inputs.size() < LongToSize(index + 1L)) {
         MS_LOG(ERROR) << "make tuple input items node not correct! size:" << tuple_inputs.size()
                       << ", item index:" << index;
         error_ = FAILED;
         return node;
       }
-      return GetRealOpNode(tuple_inputs[IntToSize(index + 1)]);
+      return GetRealOpNode(tuple_inputs[LongToSize(index + 1L)]);
     }
     return GetRealOpNode(node_inputs[1]);
   }
@@ -1723,7 +1736,7 @@ bool DfGraphConvertor::GetControlDependList(const CNodePtr &node,
   if (mode_ptr != nullptr) {
     auto mode_int = mode_ptr->cast<Int64ImmPtr>();
     MS_EXCEPTION_IF_NULL(mode_int);
-    depend_mode = mode_int->value();
+    depend_mode = LongToInt(mode_int->value());
     MS_LOG(DEBUG) << "depend_mode = " << depend_mode;
   }
   if (depend_mode == DEPEND_MODE_ON_PARAMETER_USE) {
@@ -1804,6 +1817,12 @@ bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) 
   if (name == "" || name == prim::kPrimReturn->name() || name == prim::kPrimDepend->name() ||
       name == prim::kPrimSwitchLayer->name() || name == prim::kPrimPartial->name()) {
     return false;
+  }
+
+  // Convert TopK second input from int64 to int32.
+  if (name == prim::kPrimTopK->name()) {
+    ConvertTopK(node);
+    return true;
   }
 
   // make_tuple is used for a dynamic_input, convert it to a vector of OutHandlers
@@ -1949,7 +1968,7 @@ OperatorPtr DfGraphConvertor::ConvertValueNode(const ValueNodePtr node) {
 }
 
 void DfGraphConvertor::DrawCNode(const CNodePtr node, const OpAdapterPtr adpt) {
-  if (nullptr == adpt || nullptr == node) {
+  if (adpt == nullptr || node == nullptr) {
     MS_LOG(ERROR) << "Failed to draw apply node as adpt or node is nullptr!";
     return;
   }

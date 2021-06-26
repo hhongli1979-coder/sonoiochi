@@ -32,6 +32,7 @@
 
 namespace mindspore {
 namespace kernel {
+constexpr int kRecurseLevel = 2;
 constexpr char kAxis[] = "axis";
 constexpr char kTypeInt32[] = "Int32";
 const std::unordered_map<std::string, TypeId> type_id_maps = {
@@ -445,12 +446,12 @@ void SaveJsonInfo(const std::string &json_name, const std::string &info, const s
   filewrite << info << std::endl;
   filewrite.close();
 #if defined(_WIN32) || defined(_WIN64)
-  if (nullptr == _fullpath(real_path, path.c_str(), PATH_MAX)) {
+  if (_fullpath(real_path, path.c_str(), PATH_MAX) == nullptr) {
     MS_LOG(DEBUG) << "dir " << path << " does not exit.";
     return;
   }
 #else
-  if (nullptr == realpath(path.c_str(), real_path)) {
+  if (realpath(path.c_str(), real_path) == nullptr) {
     MS_LOG(DEBUG) << "dir " << path << " does not exit.";
     return;
   }
@@ -529,6 +530,57 @@ std::pair<AnfNodePtr, size_t> GetKernelInput(const AnfNodePtr &anf_node, size_t 
   }
 }
 
+void GetUsersInputIndex(const NodeUsersMap &users, const AnfNodePtr &input, const size_t idx,
+                        const std::vector<AnfNodePtr> &node_list,
+                        std::vector<std::pair<AnfNodePtr, std::pair<size_t, size_t>>> *input_index, bool *found) {
+  MS_EXCEPTION_IF_NULL(input_index);
+  MS_EXCEPTION_IF_NULL(found);
+  auto input_users = users.find(input);
+  if (input_users == users.end() || input_users->second.empty()) {
+    MS_EXCEPTION(ArgumentError) << "Input [" << idx << "][" << input->DebugString(kRecurseLevel) << "] of ["
+                                << input->func_graph()->ToString() << "] has no users.";
+  }
+  for (auto const &input_user : input_users->second) {
+    for (auto const &anf_node : node_list) {
+      if (anf_node != input_user.first) {
+        continue;
+      }
+
+      std::vector<int64_t> dyn_input_sizes;
+      auto prim = AnfAlgo::GetCNodePrimitive(anf_node);
+      MS_EXCEPTION_IF_NULL(prim);
+      if (prim->GetAttr(kAttrDynInputSizes) != nullptr) {
+        dyn_input_sizes = GetValue<const std::vector<int64_t>>(prim->GetAttr(kAttrDynInputSizes));
+      }
+
+      if (dyn_input_sizes.empty()) {
+        input_index->push_back(std::make_pair(anf_node, std::make_pair(IntToSize(input_user.second - 1), 0)));
+        *found = true;
+        break;
+      } else {
+        int used_as_idx = input_user.second - 1;
+        int accum_idx = 0;
+        size_t dyn_i = 0;
+        for (; dyn_i < dyn_input_sizes.size(); ++dyn_i) {
+          accum_idx += static_cast<int>(dyn_input_sizes[dyn_i]);
+          if (used_as_idx < accum_idx) {
+            input_index->push_back(std::make_pair(
+              anf_node, std::make_pair(dyn_i, IntToSize(used_as_idx - (accum_idx - dyn_input_sizes[dyn_i])))));
+            break;
+          }
+        }
+        if (dyn_i != dyn_input_sizes.size()) {
+          *found = true;
+          break;
+        }
+      }
+    }
+    if (*found) {
+      break;
+    }
+  }
+}
+
 std::vector<std::pair<AnfNodePtr, std::pair<size_t, size_t>>> GetInputIndex(const std::vector<AnfNodePtr> &node_list,
                                                                             const std::vector<AnfNodePtr> &input_list) {
   std::vector<std::pair<AnfNodePtr, std::pair<size_t, size_t>>> input_index;
@@ -540,52 +592,7 @@ std::vector<std::pair<AnfNodePtr, std::pair<size_t, size_t>>> GetInputIndex(cons
     auto mng = input->func_graph()->manager();
     MS_EXCEPTION_IF_NULL(mng);
     const NodeUsersMap &users = mng->node_users();
-    auto input_users = users.find(input);
-    if (input_users == users.end() || input_users->second.empty()) {
-      MS_EXCEPTION(ArgumentError) << "Input [" << i << "][" << input->DebugString(2) << "] of ["
-                                  << input->func_graph()->ToString() << "] has no users.";
-    }
-
-    for (auto const &input_user : input_users->second) {
-      for (auto const &anf_node : node_list) {
-        if (anf_node != input_user.first) {
-          continue;
-        }
-
-        std::vector<int64_t> dyn_input_sizes;
-        auto prim = AnfAlgo::GetCNodePrimitive(anf_node);
-        MS_EXCEPTION_IF_NULL(prim);
-        if (prim->GetAttr(kAttrDynInputSizes) != nullptr) {
-          dyn_input_sizes = GetValue<const std::vector<int64_t>>(prim->GetAttr(kAttrDynInputSizes));
-        }
-
-        if (dyn_input_sizes.empty()) {
-          input_index.push_back(std::make_pair(anf_node, std::make_pair(IntToSize(input_user.second - 1), 0)));
-          found = true;
-          break;
-        } else {
-          int used_as_idx = input_user.second - 1;
-          int accum_idx = 0;
-          size_t dyn_i = 0;
-          for (; dyn_i < dyn_input_sizes.size(); ++dyn_i) {
-            accum_idx += dyn_input_sizes[dyn_i];
-            if (used_as_idx < accum_idx) {
-              input_index.push_back(std::make_pair(
-                anf_node, std::make_pair(dyn_i, IntToSize(used_as_idx - (accum_idx - dyn_input_sizes[dyn_i])))));
-              break;
-            }
-          }
-          if (dyn_i != dyn_input_sizes.size()) {
-            found = true;
-            break;
-          }
-        }
-      }
-      if (found) {
-        break;
-      }
-    }
-
+    GetUsersInputIndex(users, input, i, node_list, &input_index, &found);
     if (!found) {
       MS_EXCEPTION(ArgumentError) << "Input [" << i << "][" << input->DebugString(2) << "] of ["
                                   << input->func_graph()->ToString() << "] found no related kernel info.";
@@ -763,9 +770,9 @@ std::vector<int64_t> GetReduceAttrAxis(const CNodePtr &cnode) {
   }
   for (const auto &elem : axis_list) {
     if (elem < 0) {
-      axis.emplace_back(input_shape.size() + elem);
+      (void)axis.emplace_back(input_shape.size() + elem);
     } else {
-      axis.emplace_back(elem);
+      (void)axis.emplace_back(elem);
     }
   }
   AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(axis), cnode);
@@ -823,5 +830,17 @@ void ComputeInterpolationWeights(const size_t out_size, const size_t in_size, co
   }
 }
 
+bool GetShapeSize(const std::vector<size_t> &shape, const TypePtr &type_ptr, int64_t *size_i) {
+  MS_EXCEPTION_IF_NULL(type_ptr);
+  size_t type_byte = GetTypeByte(type_ptr);
+  if (type_byte == 0) {
+    return false;
+  }
+  for (size_t j = 0; j < shape.size(); j++) {
+    size_i[0] = LongMulWithOverflowCheck(size_i[0], static_cast<int>(shape[j]));
+  }
+  size_i[0] = LongMulWithOverflowCheck(size_i[0], SizeToInt(type_byte));
+  return true;
+}
 }  // namespace kernel
 }  // namespace mindspore

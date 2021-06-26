@@ -60,7 +60,7 @@ std::shared_ptr<DatasetNode> GeneratorNode::Copy() {
 }
 
 void GeneratorNode::Print(std::ostream &out) const {
-  out << Name() + "(<func>:" + ",columns:" + PrintColumns(column_names_) + ",<col_types>) ";
+  out << (Name() + "(<func>:" + ",columns:" + PrintColumns(column_names_) + ",<col_types>) ");
 }
 
 Status GeneratorNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops) {
@@ -105,7 +105,6 @@ Status GeneratorNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_
 
 // no validation is needed for generator op.
 Status GeneratorNode::ValidateParams() {
-  RETURN_IF_NOT_OK(DatasetNode::ValidateParams());
   if (source_len_ == 0) {
     std::string err_msg = "GeneratorNode: data row of input source must not be 0, got: " + std::to_string(source_len_);
     MS_LOG(ERROR) << err_msg;
@@ -144,8 +143,7 @@ Status GeneratorNode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &s
     return Status::OK();
   } else {
     int64_t sample_size;
-    int64_t num_rows;
-    num_rows = source_len_;
+    int64_t num_rows = source_len_;
     std::shared_ptr<SamplerRT> sampler_rt = nullptr;
     if (sampler_) RETURN_IF_NOT_OK(sampler_->SamplerBuild(&sampler_rt));
     sample_size = sampler_ ? sampler_rt->CalculateNumSamples(num_rows) : num_rows;

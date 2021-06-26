@@ -53,6 +53,7 @@ using mindspore::device::memswap::MemSwapInfoSet;
 using mindspore::device::memswap::MemSwapManager;
 using mindspore::device::memswap::SwapKind;
 static const size_t PARAMETER_OUTPUT_INDEX = 0;
+static thread_local bool cur_thread_device_inited{false};
 
 bool GPUKernelRuntime::SyncStream() {
   if (!GPUDeviceManager::GetInstance().SyncStream(stream_)) {
@@ -62,7 +63,6 @@ bool GPUKernelRuntime::SyncStream() {
     MS_LOG(ERROR) << "Call SyncStream error.";
     return false;
   }
-  FreeAndClearBufferPtrs();
   return true;
 }
 
@@ -71,7 +71,11 @@ bool GPUKernelRuntime::Init() {
   MS_EXCEPTION_IF_NULL(context_ptr);
   enable_relation_cache_ = context_ptr->get_param<bool>(MS_CTX_ENABLE_GRAPH_KERNEL);
 
-  if (device_init_ == true) {
+  if (device_init_) {
+    if (!cur_thread_device_inited) {
+      CHECK_OP_RET_WITH_EXCEPT(CudaDriver::set_current_device(UintToInt(device_id_)), "Failed to set device id");
+      cur_thread_device_inited = true;
+    }
     GPUMemoryAllocator::GetInstance().CheckMaxDeviceMemory();
     return true;
   }
@@ -98,7 +102,6 @@ bool GPUKernelRuntime::Init() {
 }
 
 namespace {
-
 std::vector<int> CheckRealOutput(const std::string &node_name, const size_t &output_size) {
   // define a vector containing real output number
   std::vector<int> real_outputs;
@@ -154,10 +157,7 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
       auto format = kOpFormat_DEFAULT;
       auto gpu_addr = std::make_unique<GPUDeviceAddress>(addr->addr, addr->size, format, type);
       string input_tensor_name = input_kernel_name + ':' + "0";
-      ShapeVector int_shapes;
-      auto shape = AnfAlgo::GetOutputDeviceShape(input_kernel, PARAMETER_OUTPUT_INDEX);
-      (void)std::transform(shape.begin(), shape.end(), std::back_inserter(int_shapes),
-                           [](size_t inner_item) { return SizeToInt(inner_item); });
+      ShapeVector int_shapes = trans::GetRuntimePaddingShape(input_kernel, PARAMETER_OUTPUT_INDEX);
       auto ret = gpu_addr->LoadMemToHost(input_tensor_name, exec_order, format, int_shapes, type, 0, true);
       if (!ret) {
         MS_LOG(ERROR) << "LoadMemToHost:"
@@ -171,8 +171,7 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
     auto output_size = AnfAlgo::GetOutputTensorNum(kernel);
     auto node_name = AnfAlgo::GetCNodeName(kernel);
 
-    std::vector<int> real_outputs;
-    real_outputs = CheckRealOutput(node_name, output_size);
+    std::vector<int> real_outputs = CheckRealOutput(node_name, output_size);
 
     for (int j : real_outputs) {
       auto addr = kernel_outputs[j];
@@ -184,10 +183,7 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
       auto format = kOpFormat_DEFAULT;
       auto gpu_addr = std::make_unique<GPUDeviceAddress>(addr->addr, addr->size, format, type);
       string tensor_name = kernel_name + ':' + std::to_string(j);
-      ShapeVector int_shapes;
-      auto shape = AnfAlgo::GetOutputDeviceShape(kernel, j);
-      (void)std::transform(shape.begin(), shape.end(), std::back_inserter(int_shapes),
-                           [](size_t inner_item) { return SizeToInt(inner_item); });
+      ShapeVector int_shapes = trans::GetRuntimePaddingShape(kernel, j);
       auto ret = gpu_addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, j, false);
       if (!ret) {
         MS_LOG(ERROR) << "LoadMemToHost:"
@@ -200,14 +196,9 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
 }  // namespace
 
 bool GPUKernelRuntime::MemcpyAsync(void *dst, const void *src, uint64_t size, int32_t kind) {
-  std::shared_ptr<char[]> buffer(new char[size]());
-  MS_EXCEPTION_IF_NULL(buffer);
-  std::copy(reinterpret_cast<const char *>(src), reinterpret_cast<const char *>(src) + size, buffer.get());
-  AddBufferPtr(buffer);
-
   auto &stream = GPUDeviceManager::GetInstance().default_stream();
   MS_EXCEPTION_IF_NULL(stream);
-  auto ret = GPUDeviceManager::GetInstance().CopyHostMemToDeviceAsync(dst, buffer.get(), size, stream);
+  auto ret = GPUDeviceManager::GetInstance().CopyHostMemToDeviceAsync(dst, src, size, stream);
   if (!ret) {
     MS_LOG(ERROR) << "CopyHostMemToDeviceAsync failed";
     return false;
@@ -218,6 +209,11 @@ bool GPUKernelRuntime::MemcpyAsync(void *dst, const void *src, uint64_t size, in
 DeviceAddressPtr GPUKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                                        TypeId type_id) {
   return std::make_shared<GPUDeviceAddress>(device_ptr, device_size, format, type_id);
+}
+
+DeviceAddressPtr GPUKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
+                                                       TypeId type_id, const AnfNodePtr &node, size_t out_index) {
+  return std::make_shared<GPUDeviceAddress>(device_ptr, device_size, format, type_id, node, out_index);
 }
 
 bool GPUKernelRuntime::InitDevice() {
@@ -655,14 +651,6 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
   mindspore::RDR::RecordGPUMemAddressInfo(SubModuleId::SM_KERNEL, name, kernels.size());
   size_t id = 0;
 #endif
-  auto profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
-  MS_EXCEPTION_IF_NULL(profiler_inst);
-
-  if (profiler_inst->GetEnableFlag() && profiler::gpu::ProfilingUtils::IsFirstStep(graph->graph_id())) {
-    profiler::gpu::ProfilingTraceInfo profiling_trace =
-      profiler::gpu::ProfilingUtils::GetProfilingTraceFromEnv(NOT_NULL(graph));
-    profiler_inst->SetStepTraceOpName(profiling_trace);
-  }
   CNodePtr last_kernel = GetLastKernel(graph);
   for (const auto &kernel : kernels) {
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
@@ -701,22 +689,7 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
     mindspore::RDR::UpdateGPUMemAddressInfo(SubModuleId::SM_KERNEL, name, op_name, mem_info, id++);
 #endif
     if (!mock) {
-      if (!profiling) {
-        if (profiler_inst->GetEnableFlag()) {
-          profiler_inst->OpDataProducerBegin(kernel->fullname_with_scope(), stream_);
-        }
-        if (!kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_)) {
-          MS_LOG(EXCEPTION) << "Launch kernel failed: " << kernel->fullname_with_scope();
-        }
-        if (profiler_inst->GetEnableFlag()) {
-          profiler_inst->OpDataProducerEnd();
-          if (profiler_inst->GetSyncEnableFlag()) {
-            CHECK_OP_RET_WITH_ERROR(SyncStream(), "Profiler SyncStream failed.");
-          }
-        }
-      } else {
-        LaunchKernelWithTimeProfiling(kernel, kernel_inputs, kernel_workspaces, kernel_outputs);
-      }
+      LaunchKernelWithoutMock(graph, kernel, kernel_inputs, kernel_workspaces, kernel_outputs, profiling);
 
       if (gpu_kernel && dynamic_kernel && dynamic_kernel->is_dynamic_shape()) {
         gpu_kernel->PostExecute();
@@ -747,6 +720,37 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
   }
   ClearSwapInfo(mock);
   return true;
+}
+
+void GPUKernelRuntime::LaunchKernelWithoutMock(const session::KernelGraph *graph, const AnfNodePtr &kernel,
+                                               const AddressPtrList &inputs, const AddressPtrList &workspaces,
+                                               const AddressPtrList &outputs, bool profiling) {
+  auto profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
+  MS_EXCEPTION_IF_NULL(profiler_inst);
+
+  if (profiler_inst->GetEnableFlag() && profiler::gpu::ProfilingUtils::IsFirstStep(graph->graph_id())) {
+    profiler::gpu::ProfilingTraceInfo profiling_trace =
+      profiler::gpu::ProfilingUtils::GetProfilingTraceFromEnv(NOT_NULL(graph));
+    profiler_inst->SetStepTraceOpName(profiling_trace);
+  }
+
+  if (!profiling) {
+    if (profiler_inst->GetEnableFlag()) {
+      profiler_inst->OpDataProducerBegin(kernel->fullname_with_scope(), stream_);
+    }
+    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+    if (!kernel_mod->Launch(inputs, workspaces, outputs, stream_)) {
+      MS_LOG(EXCEPTION) << "Launch kernel failed: " << kernel->fullname_with_scope();
+    }
+    if (profiler_inst->GetEnableFlag()) {
+      profiler_inst->OpDataProducerEnd();
+      if (profiler_inst->GetSyncEnableFlag()) {
+        CHECK_OP_RET_WITH_ERROR(SyncStream(), "Profiler SyncStream failed.");
+      }
+    }
+  } else {
+    LaunchKernelWithTimeProfiling(kernel, inputs, workspaces, outputs);
+  }
 }
 
 bool GPUKernelRuntime::RunOpLaunchKernelDynamic(const session::KernelGraph *graph) {
@@ -1268,7 +1272,6 @@ session::KernelWithIndex GPUKernelRuntime::GetPrevNodeOutput(const AnfNodePtr &n
 
   return addr_iter->second[i];
 }
-
 }  // namespace gpu
 }  // namespace device
 }  // namespace mindspore

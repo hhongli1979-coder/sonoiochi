@@ -32,6 +32,7 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/session/kernel_build_client.h"
 #include "nlohmann/json.hpp"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore::kernel {
 constexpr auto kName = "name";
@@ -63,19 +64,22 @@ void TbeKernelSelect::TbeMetadataInfoEx() {
     MS_LOG(INFO) << "Warning: node(" << cnode_ptr_->fullname_with_scope() << ") not support tbe aicore.";
     return;
   }
-  OpPattern pattern = op_info_ptr->op_pattern();
-  if (pattern == kCommonPattern) {
-    GetCommonPatternKernelInfo(*op_info_ptr);
-  } else if (pattern == kDynamicFormatPattern) {
+
+  if (op_info_ptr->is_dynamic_format()) {
     GetDynamicFormatPatternKernelInfo(*op_info_ptr);
-  } else if (pattern == kFormatAgnosticPattern) {
-    GetAgnosticPatternKernelInfo(*op_info_ptr);
-  } else if (pattern == kBroadcastPattern) {
-    GetBroadcastPatternKernelInfo(*op_info_ptr);
-  } else if (pattern == kReducePattern) {
-    GetReducePatternKernelInfo(*op_info_ptr);
   } else {
-    MS_LOG(INFO) << "Warning: op pattern is invailed.";
+    OpPattern pattern = op_info_ptr->op_pattern();
+    if (pattern == kCommonPattern) {
+      GetCommonPatternKernelInfo(*op_info_ptr);
+    } else if (pattern == kFormatAgnosticPattern) {
+      GetAgnosticPatternKernelInfo(*op_info_ptr);
+    } else if (pattern == kBroadcastPattern) {
+      GetBroadcastPatternKernelInfo(*op_info_ptr);
+    } else if (pattern == kReducePattern) {
+      GetReducePatternKernelInfo(*op_info_ptr);
+    } else {
+      MS_LOG(INFO) << "Warning: op pattern is invailed.";
+    }
   }
   // check support
   FilterInVaildKernelInfo(*op_info_ptr);
@@ -182,7 +186,7 @@ void TbeKernelSelect::FilterInVaildKernelInfo(const OpInfo &op_info) {
     MS_LOG(INFO) << "Warning: get kernel build info failed.";
     return;
   }
-  std::vector<std::shared_ptr<KernelBuildInfo>> new_kernel_info_list;
+  std::vector<std::shared_ptr<KernelBuildInfo>> kernel_info_list;
   auto dynamic_inputs = GetNodeDynamicInputs();
   for (auto iter = kernel_info_list_->begin(); iter != kernel_info_list_->end(); ++iter) {
     if (!FilterInVaildShape(iter, !dynamic_inputs.empty())) {
@@ -193,9 +197,9 @@ void TbeKernelSelect::FilterInVaildKernelInfo(const OpInfo &op_info) {
         continue;
       }
     }
-    new_kernel_info_list.emplace_back(*iter);
+    kernel_info_list.emplace_back(*iter);
   }
-  (*kernel_info_list_) = new_kernel_info_list;
+  (*kernel_info_list_) = kernel_info_list;
 }
 
 bool TbeKernelSelect::FilterInVaildShape(const KernelBuildInfoIter &kernel_build_info_iter, bool is_dynamic_input) {
@@ -226,7 +230,7 @@ bool TbeKernelSelect::IsShapeMatchFormat(const std::vector<size_t> &shape, const
   if (format == kOpFormat_DEFAULT) {
     return true;
   }
-  static std::set<std::string> kServerNotSupportFormat = {kOpFormat_NC1HWC0_C04, kOpFormat_FRACTAL_Z_C04};
+  static const std::set<std::string> kServerNotSupportFormat = {kOpFormat_NC1HWC0_C04, kOpFormat_FRACTAL_Z_C04};
   // if format is default, it remarkes support all format
   if (kOpFormatList.find(format) == kOpFormatList.end()) {
     MS_LOG(EXCEPTION) << "Got the unknown format " << format;
@@ -300,6 +304,7 @@ bool TbeKernelSelect::GenBuilderItem(bool is_input, size_t kernel_build_info_ind
   size_t io_info_num = ios_info.size();
   for (; io_info_index < io_info_num && real_io_tensor_index < real_io_tensor_num; io_info_index++) {
     std::shared_ptr<OpIOInfo> io_info_item = ios_info[io_info_index];
+    MS_EXCEPTION_IF_NULL(io_info_item);
     const auto &kernel_build_info_dtype = io_info_item->dtypes()[kernel_build_info_index];
     std::string kernel_build_info_format;
     if (!io_info_item->formats().empty()) {
@@ -321,7 +326,7 @@ bool TbeKernelSelect::GenBuilderItem(bool is_input, size_t kernel_build_info_ind
           reshape_types->emplace_back(reshape_type);
         }
         dynamic_input_index++;
-        real_io_tensor_index += dynamic_input_size;
+        real_io_tensor_index += LongToSize(dynamic_input_size);
       } else {
         if (ios_info.size() != 1) {
           MS_LOG(EXCEPTION) << "if output is dynamic, so output must has one output.";
@@ -384,7 +389,7 @@ void TbeKernelSelect::CreateNewOpIOInfo(const mindspore::kernel::OpIOInfo &op_io
 
 std::vector<std::string> TbeKernelSelect::SplitStrToVec(const std::string &op_select_json_item) {
   const std::map<std::string, std::string> kDynamicFormatMap = {
-    {"NCHW", "DefaultFormat"}, {"ND", "DefaultFormat"}, {"FRACTAL_Z", "FracZ"}};
+    {"NCHW", "DefaultFormat"}, {"ND", "DefaultFormat"}, {"FRACTAL_Z", "FracZ"}, {"NCDHW", "DefaultFormat"}};
   if (op_select_json_item.empty()) {
     MS_LOG(EXCEPTION) << "Op select ret item is null.";
   }

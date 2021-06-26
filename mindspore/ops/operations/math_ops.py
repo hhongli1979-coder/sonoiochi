@@ -86,6 +86,7 @@ class _MathBinaryOp(_BinaryOp):
 
     @staticmethod
     def do_infer_dtype(x_dtype, y_dtype, valid_dtype=mstype.number_type, prim_name=None):
+        """Staticmethod of infer dtype for _MathBinaryOp."""
         args_type = {"x": x_dtype, "y": y_dtype}
         validator.check_tensors_dtypes_same_and_valid(args_type, valid_dtype, prim_name)
         return x_dtype
@@ -170,7 +171,6 @@ class TensorAdd(_MathBinaryOp):
     Same as operator Add. TensorAdd will be deprecated in the future.
     Please use Add instead.
     """
-    #deprecate_new_name = "Add"
 
     @deprecated("1.1", "Add", True)
     @prim_attr_register
@@ -352,7 +352,7 @@ class _Reduce(PrimitiveWithInfer):
 
             if np_reduce_func is not None:
                 value = input_x['value'].asnumpy()
-                if not axis_v:
+                if not axis_v and axis_v != 0:
                     axis_v = [i for i in range(len(input_x['shape']))]
                     axis_v = tuple(axis_v)
                 value = np_reduce_func(value, axis_v, keepdims=self.keep_dims)
@@ -811,6 +811,7 @@ class MatMul(PrimitiveWithCheck):
         validator.check_value_type("transpose_b", transpose_b, [bool], cls_name)
 
     def check_shape_size(self, x1, x2):
+        """Check the shape size of inputs for MatMul."""
         if len(x1) != 2 or len(x2) != 2:
             raise ValueError('P.MatMul inputs x1, x2 should have the same dimension size and '
                              + f'equal to 2, while x1 size is ({len(x1)}) and x2 size is ({len(x2)}).')
@@ -832,6 +833,7 @@ class MatMul(PrimitiveWithCheck):
         if np.all(np.array(x1) != -1) and np.all(np.array(x2) != -1):
             if x1_col != x2_row:
                 raise ValueError(f'For \'{cls_name}\' evaluator shapes of inputs can not do this operator,'
+                                 f' dimensions must be equal,'
                                  + f' got {x1_col} and {x2_row}, with x1 shape {x1}(transpose_a={self.transpose_a})'
                                  + f', x2 shape {x2}(transpose_b={self.transpose_b}).')
         # set attribute
@@ -1422,6 +1424,10 @@ class SquaredDifference(_MathBinaryOp):
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
 
+    .. math::
+
+        out_{i} = (x_{i} - y_{i}) * (x_{i} - y_{i}) = (x_{i} - y_{i})^2
+
     Inputs:
         - **input_x** (Union[Tensor, Number, bool]) - The first input is a number, or a bool,
           or a tensor whose data type is float16, float32, int32 or bool.
@@ -1486,6 +1492,7 @@ class Square(PrimitiveWithCheck):
         validator.check_tensor_dtype_valid("x", x_dtype, mstype.number_type, self.name)
 
     def infer_value(self, x):
+        """Infer the value of input for Square."""
         if x is not None:
             x = x.asnumpy()
             out = x * x
@@ -1573,6 +1580,7 @@ class Sqrt(PrimitiveWithCheck):
         validator.check_tensor_dtype_valid("x", x_type, mstype.number_type, self.name)
 
     def infer_value(self, x):
+        """Infer the value of input for Sqrt."""
         if x is not None:
             x = x.asnumpy()
             out = np.sqrt(x)
@@ -1879,7 +1887,8 @@ class Log1p(PrimitiveWithInfer):
     Returns the natural logarithm of one plus the input tensor element-wise.
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor. With float16 or float32 data type. The value must be greater than -1.
+        - **input_x** (Tensor) - The input tensor. With float16 or float32 data type.
+          The value must be greater than -1.
 
     Outputs:
         Tensor, has the same shape as the `input_x`.
@@ -2238,29 +2247,32 @@ class DivNoNan(_MathBinaryOp):
 
 class MulNoNan(_MathBinaryOp):
     r"""
-    Computes x * y element-wise. if y is zero, No matter what x is, it will return 0.
+    Computes `input_x` * `input_y` element-wise. If `input_y` is zero, no matter what `input_x` is, it will return 0.
 
     Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
-    When the inputs are two tensors, the shapes of them could be broadcast.
+    When the inputs are two tensors, the shapes of them could be broadcasted.
     When the inputs are one tensor and one scalar, the scalar could only be a constant.
 
     Note:
-        The shapes of X and y should be same or can be broadcasting.
+        The shapes of `input_x` and `input_y` should be the same or can be broadcasted.
 
     Inputs:
-        - **input_x** (Union[Tensor]) - The first input is a tensor whose data type is number.
-        - **input_y** (Union[Tensor]) - The second input is a tensor whose data type is number.
+        - **input_x** (Union[Tensor]) - The first input is a tensor whose data type is one of
+          flota16, float32, int32, int64 currently or scalar.
+        - **input_y** (Union[Tensor]) - The second input is a tensor whose data type is one of
+          flota16, float32, int32, int64 currently or scalar.
 
     Outputs:
-        Tensor, the shape is the same as the one after broadcasting,
-        and the data type is the one with higher precision or higher digits among the two inputs.
+        Tensor, the shape is the same as the shape after broadcasting,
+        and the data type is the one with higher precision among the two inputs.
+
 
     Supported Platforms:
         ``Ascend``
 
-    Raise:
-        TypeError: If x or y is a bool tensor.
+    Raises:
+        TypeError: If neither `input_x` nor `input_y` is a bool Tensor.
 
     Examples:
         >>> x = Tensor(np.array([[-1.0, 6.0, np.inf], [np.nan, -7.0, 4.0]]), ms.float32)
@@ -2802,6 +2814,7 @@ class _LogicBinaryOp(_BinaryOp):
 
     @staticmethod
     def do_infer_dtype(x_dtype, y_dtype, valid_type=mstype.number_type, prim_name=None):
+        """Staticmethod of infer dtype for _LogicBinaryOp."""
         args_dtype = {"x": x_dtype, "y": y_dtype}
         validator.check_tensors_dtypes_same_and_valid(args_dtype, valid_type, prim_name)
         return mstype.tensor_type(mstype.bool_)
@@ -3327,7 +3340,7 @@ class IsNan(PrimitiveWithInfer):
         TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> is_nan = ops.IsNan()
@@ -3747,8 +3760,14 @@ class Asin(PrimitiveWithInfer):
 
 
 class NMSWithMask(PrimitiveWithInfer):
-    """
-    Selects some bounding boxes in descending order of score.
+    r"""
+    When object detection problem is performed in the computer vision field, object detection algorithm generates
+    a plurality of bounding boxes. Selects some bounding boxes in descending order of score(Descending order is not
+    supported in Ascend platform currently). Use the box with the highest score calculate the overlap between other
+    boxes and the current box, and delete the box based on a certain threshold(IOU). The IOU is as follows,
+
+    .. math::
+        \text{IOU} = \frac{\text{Area of Overlap}}{\text{Area of Union}}
 
     Args:
         iou_threshold (float): Specifies the threshold of overlap boxes with respect to
@@ -3781,7 +3800,7 @@ class NMSWithMask(PrimitiveWithInfer):
 
     Examples:
         >>> bbox = np.array([[100.0, 100.0, 50.0, 68.0, 0.63], [150.0, 75.0, 165.0, 115.0, 0.55],
-        [12.0, 190.0, 288.0, 200.0, 0.9], [28.0, 130.0, 106.0, 172.0, 0.3]])
+        ...                  [12.0, 190.0, 288.0, 200.0, 0.9], [28.0, 130.0, 106.0, 172.0, 0.3]])
         >>> bbox[:, 2] += bbox[:, 0]
         >>> bbox[:, 3] += bbox[:, 1]
         >>> inputs = Tensor(bbox, mindspore.float32)
@@ -3864,11 +3883,10 @@ class Sign(PrimitiveWithInfer):
     r"""
     Performs sign on the tensor element-wise.
 
-    Note:
-        .. math::
-            sign(x) = \begin{cases} -1, &if\ x < 0 \cr
-            0, &if\ x = 0 \cr
-            1, &if\ x > 0\end{cases}
+    .. math::
+        sign(x) = \begin{cases} -1, &if\ x < 0 \cr
+        0, &if\ x = 0 \cr
+        1, &if\ x > 0\end{cases}
 
     Inputs:
         - **input_x** (Tensor) - The input tensor.
@@ -3942,6 +3960,10 @@ class Round(PrimitiveWithInfer):
 class Tan(PrimitiveWithInfer):
     """
     Computes tangent of `input_x` element-wise.
+
+    .. math::
+
+        out_i = tan(x_i)
 
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`. Data type must be
@@ -4477,7 +4499,7 @@ class LinSpace(PrimitiveWithInfer):
 class MatrixInverse(PrimitiveWithInfer):
     """
     Returns the inverse of the input matrix. If the matrix is irreversible, an error may be reported or an unknown
-    result may be returned
+    result may be returned.
 
     Note:
         The parameter 'adjoint' is only supporting False right now. Because complex number is not supported at present.
@@ -4486,25 +4508,33 @@ class MatrixInverse(PrimitiveWithInfer):
         adjoint (bool) : An optional bool. Default: False.
 
     Inputs:
-        - **x** (Tensor) - A matrix to be calculated.
-          types: float32, double.
+        - **x** (Tensor) - A matrix to be calculated. The matrix must be at least two dimensions, and the last two
+          dimensions must be the same size. types: float32, float64.
 
     Outputs:
         Tensor, has the same type and shape as input `x`.
+
+    Raises:
+        TypeError: If `adjoint` is not a bool.
+        TypeError: If dtype of `x` is neither float32 nor float64.
+        ValueError: If the last two dimensions of `x` is not same size.
+        ValueError: If the dimension of `x` is less than 2.
 
     Supported Platforms:
         ``GPU``
 
     Examples:
-        >>> mindspore.set_seed(1)
-        >>> x = Tensor(np.random.uniform(-2, 2, (2, 2, 2)), mindspore.float32)
-        >>> matrix_inverse = P.MatrixInverse(adjoint=False)
+        >>> x = Tensor(np.array([[[-0.710504  , -1.1207525],
+        ...                       [-1.7651395 , -1.7576632]],
+        ...                      [[ 0.52412605,  1.9070215],
+        ...                       [ 1.3384849 ,  1.4274558]]]), mindspore.float32)
+        >>> matrix_inverse = ops.MatrixInverse(adjoint=False)
         >>> output = matrix_inverse(x)
         >>> print(output)
-        [[[-0.39052644 -0.43528939]
-          [ 0.98761106 -0.16393748]]
-         [[ 0.52641493 -1.3895369 ]
-          [-1.0693996   1.2040523 ]]]
+        [[[ 2.4095483  -1.536419  ]
+          [-2.4197974   0.97401696]]
+         [[-0.79111797  1.0569006 ]
+          [ 0.74180895 -0.2904787 ]]]
     """
 
     @prim_attr_register
@@ -4535,11 +4565,11 @@ class IndexAdd(PrimitiveWithInfer):
     Inputs:
         - **input_x** (Parameter) - The input tensor to add to, with data type float64, float32, float16, int32, int16,
           int8, uint8.
-        - **indices** (Tensor) - The index of `input_x` on the `axis`th dimension to add to, with data type int32.
-          The `indices` must be 1D with the same size as the size of the `axis`th dimension of `input_y`. The values
-          of `indices` should be in the range of 0 to the size of the `axis`th dimension of `input_x`.
+        - **indices** (Tensor) - The index of `input_x` on the `axis` th dimension to add to, with data type int32.
+          The `indices` must be 1D with the same size as the size of the `axis` th dimension of `input_y`. The values
+          of `indices` should be in the range of 0 to the size of the `axis` th dimension of `input_x`.
         - **input_y** (Tensor) - The input tensor with the value to add. Must have same data type as `input_x`.
-          The shape must be the same as `input_x` except the `axis`th dimension.
+          The shape must be the same as `input_x` except the `axis` th dimension.
 
     Outputs:
         Tensor, has the same shape and dtype as input_x.
@@ -4551,7 +4581,7 @@ class IndexAdd(PrimitiveWithInfer):
         ValueError: If axis is out of `input_x` rank's range.
         ValueError: If `input_x` rank is not the same as `input_y` rank.
         ValueError: If size of `indices` is not equal to dimension of y[axis].
-        ValueError: If `input_y`'s shape is not the same as `input_x` except the `axis`th dimension.
+        ValueError: If `input_y`'s shape is not the same as `input_x` except the `axis` th dimension.
 
     Supported Platforms:
         ``GPU``
@@ -4601,6 +4631,7 @@ class IndexAdd(PrimitiveWithInfer):
         validator.check("x rank", len(x_shape), "y rank", len(y_shape), Rel.EQ, self.name)
         x_rank = len(x_shape)
         validator.check_int_range(self.axis, -x_rank - 1, x_rank, Rel.INC_NEITHER, 'axis', self.name)
+        validator.check_equal_int(len(idx_shape), 1, "rank of idx_shape", self.name)
         validator.check("size of indices", idx_shape[0], "dimension of y[axis]", y_shape[self.axis],
                         Rel.EQ, self.name)
         axis = self.axis if self.axis >= 0 else x_rank + self.axis

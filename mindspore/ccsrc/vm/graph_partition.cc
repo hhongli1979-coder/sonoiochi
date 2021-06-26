@@ -27,6 +27,7 @@
 #include "utils/utils.h"
 #include "utils/ms_context.h"
 #include "ps/ps_context.h"
+#include "ir/anf_utils.h"
 #ifdef ENABLE_GE
 #include "transform/graph_ir/convert.h"
 #endif
@@ -119,8 +120,7 @@ void AddControlEdge(const FuncGraphPtr &graph, const AnfNodePtr &node,
       MS_EXCEPTION_IF_NULL(second_node);
       auto iter = control_edges->find(second_node);
       if (iter == control_edges->end()) {
-        (void)control_edges->insert(
-          std::pair<AnfNodePtr, std::vector<AnfNodePtr>>(second_node, std::vector<AnfNodePtr>{first_node}));
+        (void)control_edges->emplace(second_node, std::vector<AnfNodePtr>{first_node});
       } else {
         iter->second.emplace_back(first_node);
       }
@@ -128,7 +128,7 @@ void AddControlEdge(const FuncGraphPtr &graph, const AnfNodePtr &node,
       if (ref_iter != nodes_ref->end()) {
         ref_iter->second++;
       } else {
-        (void)nodes_ref->insert(std::pair<AnfNodePtr, size_t>(first_node, 1));
+        (void)nodes_ref->emplace(first_node, 1UL);
       }
     }
   }
@@ -156,7 +156,7 @@ void CalcNodeRefCount(const FuncGraphPtr &graph, std::map<AnfNodePtr, size_t> *n
       if (iter != nodes_ref->end()) {
         iter->second++;
       } else {
-        (void)nodes_ref->insert(std::pair<AnfNodePtr, size_t>(input, 1));
+        (void)nodes_ref->emplace(input, 1UL);
       }
       if (visited.find(input) != visited.end()) {
         continue;
@@ -176,7 +176,7 @@ std::vector<AnfNodePtr> OptimizeGetItemOrder(const std::vector<AnfNodePtr> &node
       auto cnode = node->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(cnode);
       auto &inputs = cnode->inputs();
-      if (inputs.size() < 2) {
+      if (inputs.size() <= 1) {
         MS_LOG(EXCEPTION) << "Invalid get item node";
       }
       auto &parent = inputs[1];
@@ -187,8 +187,7 @@ std::vector<AnfNodePtr> OptimizeGetItemOrder(const std::vector<AnfNodePtr> &node
         if (iter_nodes != insert_positions.end()) {
           iter_nodes->second.push_back(node);
         } else {
-          (void)insert_positions.insert(
-            std::pair<size_t, std::vector<AnfNodePtr>>(position, std::vector<AnfNodePtr>{node}));
+          (void)insert_positions.emplace(position, std::vector<AnfNodePtr>{node});
         }
         continue;
       }
@@ -199,7 +198,7 @@ std::vector<AnfNodePtr> OptimizeGetItemOrder(const std::vector<AnfNodePtr> &node
 
   size_t insert_num = 0;
   for (auto &item : insert_positions) {
-    size_t position = item.first + insert_num;
+    auto position = SizeToLong(item.first + insert_num);
     (void)result.insert(result.begin() + position, item.second.begin(), item.second.end());
     insert_num += item.second.size();
   }
@@ -457,8 +456,7 @@ std::vector<AnfNodePtr> ParallelSort(const FuncGraphPtr &graph, const std::strin
   return result;
 }
 
-void AddSegmentDependency(const FuncGraphPtr &graph, const std::string &default_target,
-                          const std::map<AnfNodePtr, GraphSegmentPtr> &node_to_segment) {
+void AddSegmentDependency(const FuncGraphPtr &graph, const std::map<AnfNodePtr, GraphSegmentPtr> &node_to_segment) {
   std::stack<AnfNodePtr> to_visit;
   std::map<AnfNodePtr, size_t> nodes_ref;
   std::map<AnfNodePtr, std::vector<AnfNodePtr>> control_edges;
@@ -527,38 +525,6 @@ bool IsSubGraph(const AnfNodePtr &node) {
     }
   } else if (IsValueNode<FuncGraph>(node)) {
     return true;
-  }
-  return false;
-}
-
-bool IsShapeDynamic(const abstract::ShapePtr &shape) {
-  MS_EXCEPTION_IF_NULL(shape);
-  return std::any_of(shape->shape().begin(), shape->shape().end(), [](int64_t s) { return s < 0; });
-}
-
-bool IsNodeOutputDynamicShape(const CNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  auto base_shape = node->Shape();
-  if (base_shape == nullptr) {
-    MS_LOG(INFO) << "Invalid base shape, node: " << node->fullname_with_scope();
-    return false;
-  }
-  if (base_shape->isa<abstract::Shape>()) {
-    if (IsShapeDynamic(base_shape->cast<abstract::ShapePtr>())) {
-      return true;
-    }
-  } else if (base_shape->isa<abstract::TupleShape>()) {
-    auto tuple_shape = base_shape->cast<abstract::TupleShapePtr>();
-    MS_EXCEPTION_IF_NULL(tuple_shape);
-    for (size_t i = 0; i < tuple_shape->size(); i++) {
-      auto b_shape = (*tuple_shape)[i];
-      if (!b_shape->isa<abstract::Shape>()) {
-        continue;
-      }
-      if (IsShapeDynamic(b_shape->cast<abstract::ShapePtr>())) {
-        return true;
-      }
-    }
   }
   return false;
 }
@@ -669,7 +635,7 @@ void NodesToSegments(const std::vector<AnfNodePtr> &segment_nodes, std::vector<G
   std::set<AnfNodePtr> dynamic_nodes_set;
   for (auto &node : segment_nodes) {
     auto cnode = node->cast<CNodePtr>();
-    if (IsNodeOutputDynamicShape(cnode)) {
+    if (AnfUtils::IsNodeOutputDynamicShape(cnode)) {
       (void)dynamic_nodes_set.insert(node);
     }
   }
@@ -712,7 +678,7 @@ bool GraphPartition::IsCut(const AnfNodePtr &node) {
           ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_HOOK, true);
         }
         if (backend_name_ == kMsConvert && prim->name() == prim::kPrimMakeTuple->name()) {
-          if (inputs.size() < 2) {
+          if (inputs.size() <= 1) {
             return false;
           }
           auto ret = IsSubGraph(inputs[1]);
@@ -778,7 +744,7 @@ std::vector<GraphSegmentPtr> GraphPartition::Partition(const FuncGraphPtr &graph
   }
   MS_LOG(DEBUG) << "Segment size:" << segments.size();
   if (contain_multi_target) {
-    AddSegmentDependency(graph, default_target, node_to_segment);
+    AddSegmentDependency(graph, node_to_segment);
   }
   return segments;
 }

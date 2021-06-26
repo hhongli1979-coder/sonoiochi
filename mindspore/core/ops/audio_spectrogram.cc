@@ -21,6 +21,7 @@
 #include <set>
 #include <vector>
 #include "ops/op_utils.h"
+#include "utils/infer_base.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 
@@ -54,17 +55,6 @@ abstract::ShapePtr AudioSpectrogramInferShape(const PrimitivePtr &primitive,
   return std::make_shared<abstract::Shape>(infer_shape);
 }
 
-TypePtr AudioSpectrogramInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  auto infer_type = input_args[0]->BuildType();
-  auto tensor_type = infer_type->cast<TensorTypePtr>();
-  MS_EXCEPTION_IF_NULL(tensor_type);
-  auto data_type = tensor_type->element();
-  MS_EXCEPTION_IF_NULL(data_type);
-  return data_type;
-}
 }  // namespace
 
 void AudioSpectrogram::set_window_size(const int64_t window_size) {
@@ -75,34 +65,34 @@ int64_t AudioSpectrogram::get_window_size() const {
   return GetValue<int64_t>(value_ptr);
 }
 
-void AudioSpectrogram::set_stride(const int64_t stride) { this->AddAttr(kStride, MakeValue(stride)); }
+void AudioSpectrogram::set_stride(const int64_t stride) { (void)this->AddAttr(kStride, MakeValue(stride)); }
 int64_t AudioSpectrogram::get_stride() const {
   auto value_ptr = GetAttr(kStride);
   return GetValue<int64_t>(value_ptr);
 }
 
-int64_t AudioSpectrogram::Log2Ceil(int64_t length) {
+int64_t AudioSpectrogram::Log2Ceil(int64_t length) const {
   if (length == 0) {
     return -1;
   }
   int64_t floor = 0;
   for (int64_t i = 4; i >= 0; --i) {
     const int64_t shift = (int64_t)(1 << i);
-    int64_t tmp = length >> shift;
+    int64_t tmp = SizeToLong(length >> shift);
     if (tmp != 0) {
       length = tmp;
       floor += shift;
     }
   }
-  return length == (length & ~(length - 1)) ? floor : floor + 1;
+  return length == (length & ~(unsigned int)(length - 1L)) ? floor : floor + 1;
 }
 
 int64_t AudioSpectrogram::GetFftLength(int64_t length) {
   int64_t shift = Log2Ceil(length);
-  return 1 << shift;
+  return SizeToLong(1 << (unsigned int)shift);
 }
 
-void AudioSpectrogram::set_mag_square(const bool mag_square) { this->AddAttr(kMagSquare, MakeValue(mag_square)); }
+void AudioSpectrogram::set_mag_square(const bool mag_square) { (void)this->AddAttr(kMagSquare, MakeValue(mag_square)); }
 bool AudioSpectrogram::get_mag_square() const {
   auto value_ptr = GetAttr(kMagSquare);
   return GetValue<bool>(value_ptr);
@@ -115,7 +105,7 @@ void AudioSpectrogram::Init(const int64_t window_size, const int64_t stride, con
 
 AbstractBasePtr AudioSpectrogramInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                       const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(AudioSpectrogramInferType(primitive, input_args),
+  return std::make_shared<abstract::AbstractTensor>(InferBase::SingleInputOutputInferType(primitive, input_args),
                                                     AudioSpectrogramInferShape(primitive, input_args)->shape());
 }
 REGISTER_PRIMITIVE_C(kNameAudioSpectrogram, AudioSpectrogram);

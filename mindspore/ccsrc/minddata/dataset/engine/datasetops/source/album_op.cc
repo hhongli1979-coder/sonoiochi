@@ -107,7 +107,7 @@ Status AlbumOp::PrescanEntry() {
   Path folder(folder_path_);
   dirname_offset_ = folder_path_.length();
   std::shared_ptr<Path::DirIterator> dirItr = Path::DirIterator::OpenDirectory(&folder);
-  if (folder.Exists() == false || dirItr == nullptr) {
+  if (!folder.Exists() || dirItr == nullptr) {
     RETURN_STATUS_UNEXPECTED("Invalid file, failed to open folder: " + folder_path_);
   }
   MS_LOG(INFO) << "Album folder Path found: " << folder_path_ << ".";
@@ -337,9 +337,9 @@ Status AlbumOp::LoadIntArrayTensor(const nlohmann::json &json_obj, uint32_t col_
     std::vector<int32_t> data;
 
     // Iterate over the integer list and add those values to the output shape tensor
-    auto items = json_obj.items();
-    using it_type = decltype(items.begin());
-    (void)std::transform(items.begin(), items.end(), std::back_inserter(data), [](it_type j) { return j.value(); });
+    auto items1 = json_obj.items();
+    using it_type = decltype(items1.begin());
+    (void)std::transform(items1.begin(), items1.end(), std::back_inserter(data), [](it_type j) { return j.value(); });
 
     RETURN_IF_NOT_OK(Tensor::CreateFromVector(data, &label));
   } else {
@@ -366,9 +366,9 @@ Status AlbumOp::LoadFloatArrayTensor(const nlohmann::json &json_obj, uint32_t co
     std::vector<float> data;
 
     // Iterate over the integer list and add those values to the output shape tensor
-    auto items = json_obj.items();
-    using it_type = decltype(items.begin());
-    (void)std::transform(items.begin(), items.end(), std::back_inserter(data), [](it_type j) { return j.value(); });
+    auto items1 = json_obj.items();
+    using it_type = decltype(items1.begin());
+    (void)std::transform(items1.begin(), items1.end(), std::back_inserter(data), [](it_type j) { return j.value(); });
 
     RETURN_IF_NOT_OK(Tensor::CreateFromVector(data, &float_array));
   } else {
@@ -414,8 +414,8 @@ Status AlbumOp::LoadFloatTensor(const nlohmann::json &json_obj, uint32_t col_num
     MS_LOG(INFO) << "double found: " << json_obj << ".";
     RETURN_IF_NOT_OK(Tensor::CreateScalar<double>(data, &float_tensor));
   } else if (data_schema_->column(col_num).type() == DataType::DE_FLOAT32) {
-    float data = json_obj;
-    RETURN_IF_NOT_OK(Tensor::CreateScalar<float>(data, &float_tensor));
+    float data1 = json_obj;
+    RETURN_IF_NOT_OK(Tensor::CreateScalar<float>(data1, &float_tensor));
     MS_LOG(INFO) << "float found: " << json_obj << ".";
   }
   row->push_back(std::move(float_tensor));
@@ -602,7 +602,7 @@ Status AlbumOp::ComputeColMap() {
   return Status::OK();
 }
 
-Status AlbumOp::GetNextRow(TensorRow *row) {
+Status AlbumOp::GetNextRow(TensorRow *const row) {
   if (image_rows_.empty()) PrescanEntry();
   if (sample_ids_ == nullptr) {
     RETURN_IF_NOT_OK(this->InitSampler());

@@ -56,13 +56,8 @@ using CompileGraphs = compile::CompileGraphs;
 using abstract::AnalysisResult;
 using mindspore::abstract::AnalysisContextPtr;
 using mindspore::validator::Validate;
-
-bool SimplifyDataStructuresPass(const ResourcePtr &res) {
-  MS_EXCEPTION_IF_NULL(res->func_graph());
-
-  FuncGraphPtr func_graph = res->func_graph();
-  bool changed = opt::SimplifyDataStructures(func_graph, res->manager());
-
+namespace {
+void DoRenormalize(const bool &changed, const FuncGraphPtr &func_graph, const ResourcePtr &res) {
   abstract::AbstractBasePtrList args_spec;
   auto parameters = func_graph->parameters();
   (void)std::transform(parameters.begin(), parameters.end(), std::back_inserter(args_spec),
@@ -72,6 +67,15 @@ bool SimplifyDataStructuresPass(const ResourcePtr &res) {
     res->set_func_graph(new_fg);
   }
   res->set_args_spec(args_spec);
+}
+}  // namespace
+
+bool SimplifyDataStructuresPass(const ResourcePtr &res) {
+  MS_EXCEPTION_IF_NULL(res->func_graph());
+
+  FuncGraphPtr func_graph = res->func_graph();
+  bool changed = opt::SimplifyDataStructures(func_graph, res->manager());
+  DoRenormalize(changed, func_graph, res);
   return true;
 }
 
@@ -80,16 +84,7 @@ bool CleanAfterOptAPass(const ResourcePtr &res) {
 
   FuncGraphPtr func_graph = res->func_graph();
   bool changed = opt::CleanAfterOptA(func_graph, res->manager());
-
-  abstract::AbstractBasePtrList args_spec;
-  auto parameters = func_graph->parameters();
-  (void)std::transform(parameters.begin(), parameters.end(), std::back_inserter(args_spec),
-                       [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });
-  if (changed) {
-    FuncGraphPtr new_fg = Renormalize(res, func_graph, args_spec);
-    res->set_func_graph(new_fg);
-  }
-  res->set_args_spec(args_spec);
+  DoRenormalize(changed, func_graph, res);
   return true;
 }
 
@@ -154,17 +149,19 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig a_after_grad = opt::OptPassConfig({
     irpass.inline_without_move_,
   });
-  opt::OptPassConfig a_3 = opt::OptPassConfig({
-    irpass.arithmetic_simplify2_,
-    irpass.same_eliminate_,
-    irpass.check_bprop_eliminate_,
-    irpass.switch_layer_defer_inline_,
-    irpass.replace_applicator_,
-    irpass.mirror_mini_step_elim_,
-    irpass.virtual_add_elim_,
-    irpass.row_tensor_add_zeros_like_,
-    irpass.mini_step_allgather_replace_,
-  });
+  opt::OptPassConfig a_3 = opt::OptPassConfig(
+    {
+      irpass.arithmetic_simplify2_,
+      irpass.same_eliminate_,
+      irpass.check_bprop_eliminate_,
+      irpass.switch_layer_defer_inline_,
+      irpass.replace_applicator_,
+      irpass.mirror_mini_step_elim_,
+      irpass.virtual_add_elim_,
+      irpass.row_tensor_add_zeros_like_,
+      irpass.mini_step_allgather_replace_,
+    },
+    false, true);
   opt::OptPassConfig virtual_dataset = opt::OptPassConfig({irpass.virtual_dataset_eliminate_});
   opt::irpass::ResolveIRPassLib resolve_irpass;
 
@@ -217,8 +214,7 @@ OptPassGroupMap GetOptPassesAfterCconv(const opt::irpass::OptimizeIRPassLib &irp
 
 OptPassGroupMap GetOptPassesTransformGraph(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig d_1 =
-    opt::OptPassConfig({// Safe inlining
-                        irpass.call_graph_tuple_transform_, irpass.item_tuple_or_list_eliminate_});
+    opt::OptPassConfig({irpass.call_graph_tuple_transform_, irpass.item_tuple_or_list_eliminate_});
 
   OptPassGroupMap map_a({{"d_1", d_1}, {"renormalize", opt::OptPassConfig::Renormalize()}});
 
@@ -289,7 +285,7 @@ OptPassGroupMap GetOptPassesGraphKernelB(const opt::irpass::OptimizeIRPassLib &i
   return map;
 }
 
-OptPassGroupMap GetOptPassesC(const opt::irpass::OptimizeIRPassLib &irpass) {
+OptPassGroupMap GetOptPassesC(const opt::irpass::OptimizeIRPassLib &) {
   return OptPassGroupMap({{"renormalize", opt::OptPassConfig::Renormalize()}});
 }
 
@@ -326,7 +322,7 @@ OptPassGroupMap GetPreparePhases(const opt::irpass::OptimizeIRPassLib &irpass) {
   return map;
 }
 
-OptPassGroupMap GetAfterRecomputePass(const opt::irpass::OptimizeIRPassLib &irpass) {
+OptPassGroupMap GetAfterRecomputePass(const opt::irpass::OptimizeIRPassLib &) {
   OptPassGroupMap map({{"cse", opt::OptPassConfig(opt::CSEPass(false))}});
   return map;
 }
@@ -356,6 +352,7 @@ void InitOpt(const ResourcePtr &res) {
       Optimizer::MakeOptimizer("opt_after_recompute", res, GetAfterRecomputePass(irpass));
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
+
     if (!(context_ptr->get_param<bool>(MS_CTX_ENABLE_GRAPH_KERNEL))) {
       g_pass_opts["opt_graph_kernel_a"]->set_enable(false);
       g_pass_opts["opt_graph_kernel_b"]->set_enable(false);
@@ -467,7 +464,7 @@ bool TransformTopGraphPass(const ResourcePtr &res) {
     AbstractBasePtrList abs_spec_list;
     auto &params = func_graph->parameters();
     std::transform(params.begin(), params.end(), std::back_inserter(abs_spec_list),
-                   [](AnfNodePtr node) { return node->abstract(); });
+                   [](const AnfNodePtr &node) { return node->abstract(); });
     res->set_args_spec(abs_spec_list);
   }
   return true;

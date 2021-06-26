@@ -24,7 +24,6 @@
 #include "nnacl/fp32/activation_fp32.h"
 
 namespace mindspore::kernel {
-
 class ActivationOpenCLKernel : public OpenCLKernel {
  public:
   ActivationOpenCLKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
@@ -46,6 +45,5 @@ class ActivationOpenCLKernel : public OpenCLKernel {
   float alpha_;
   GpuTensorInfo outShape;
 };
-
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_ACTIVATION_H_

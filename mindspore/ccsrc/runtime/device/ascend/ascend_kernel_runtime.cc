@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#define PATH_MAX 4096
 #include "runtime/device/ascend/ascend_kernel_runtime.h"
 #include <string>
 #include <vector>
@@ -21,7 +20,7 @@
 #include <utility>
 #include <algorithm>
 #include "runtime/device/ascend/signal_util.h"
-#include "debug/data_dump/e2e_dump_util.h"
+#include "debug/data_dump/e2e_dump.h"
 #include "runtime/device/ascend/ascend_device_address.h"
 #include "utils/ms_context.h"
 #include "utils/context/context_extends.h"
@@ -43,9 +42,9 @@
 #include "debug/anf_ir_dump.h"
 #ifdef MEM_REUSE_DEBUG
 #include "backend/optimizer/mem_reuse/mem_reuse_checker.h"
+#include "debug/env_config_parser.h"
 #endif
 #include "runtime/device/ascend/executor/tiling/op_tiling_calculater.h"
-#include "runtime/device/executor/executor_callback.h"
 #include "runtime/device/ascend/executor/hccl_dynamic_kernel.h"
 #include "utils/config_manager.h"
 #include "runtime/device/ascend/profiling/reporter/op_name_task_stream_reporter.h"
@@ -72,6 +71,7 @@ constexpr uint32_t kTupleStreamId = 1;
 constexpr uint32_t kTupleArgs = 2;
 constexpr uint32_t kProfilingMaxTaskIdInStream = 65531;
 constexpr auto kModuleName = "MindSpore";
+constexpr size_t kPathMax = 4096;
 
 namespace mindspore::device::ascend {
 static thread_local rtContext_t thread_local_rt_context{nullptr};
@@ -83,8 +83,8 @@ std::string GetRankId() {
   MS_EXCEPTION_IF_NULL(mpi_config_ptr);
   if (mpi_config_ptr->enable_mpi()) {
     int rank_id = GetMPIRankId();
-    const char *offset = std::getenv("RANK_OFFSET");
-    if (offset != nullptr) {
+    const std::string offset = std::getenv("RANK_OFFSET");
+    if (offset.empty()) {
       try {
         int rank_offset = std::stoi(offset);
         rank_id += rank_offset;
@@ -338,6 +338,11 @@ DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size
   return std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id);
 }
 
+DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
+                                                          TypeId type_id, const AnfNodePtr &node, size_t out_index) {
+  return std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id, node, out_index);
+}
+
 bool AscendKernelRuntime::Load(session::KernelGraph *graph, bool is_task_sink) {
   if (!is_task_sink) {
     return true;
@@ -393,11 +398,9 @@ bool AscendKernelRuntime::GenTask(const session::KernelGraph *graph) {
     return GenDynamicKernel(graph);
   }
   MS_LOG(INFO) << "GenTask start. GraphId:" << graph->graph_id();
-  DumpJsonParser::GetInstance().UpdateNeedDumpKernels(NOT_NULL(graph));
+  DumpJsonParser::GetInstance().UpdateNeedDumpKernels(*graph);
 #ifdef MEM_REUSE_DEBUG
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  if (!context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_REUSE)) {
+  if (!EnvConfigParser::GetInstance().GetSysMemreuse()) {
     // Get normal graph ir for memreuse
     mindspore::memreuse::MemReuseChecker::GetInstance().CheckNormalIR(graph);
   }
@@ -529,16 +532,16 @@ void AscendKernelRuntime::LaunchDataDump(GraphId graph_id) {
 void AscendKernelRuntime::TaskFailCallback(rtExceptionInfo *task_fail_info) {
   MS_EXCEPTION_IF_NULL(task_fail_info);
   static std::mutex exception_mutex;
+  constexpr uint32_t kOverflowThreshold = 5;
   std::lock_guard<std::mutex> lock(exception_mutex);
   if (task_fail_info->retcode == ACL_ERROR_RT_AICORE_OVER_FLOW) {
     auto node = AscendKernelRuntime::GetErrorNodeName(task_fail_info->streamid, task_fail_info->taskid);
-
     if (!node) {
       MS_LOG(WARNING) << "Node run task overflow, node name is unknown.";
     } else {
       auto key = std::to_string(task_fail_info->streamid) + std::to_string(task_fail_info->taskid) +
                  std::to_string(current_graph_->graph_id());
-      if (overflow_tasks_.find(key) == overflow_tasks_.end() || overflow_tasks_[key] == 5) {
+      if (overflow_tasks_.find(key) == overflow_tasks_.end() || overflow_tasks_[key] == kOverflowThreshold) {
         // print overflow info
         MS_LOG(WARNING) << "Node run task overflow, node name: " << node->fullname_with_scope()
                         << "Task overflow infos task_id: " << task_fail_info->taskid
@@ -575,6 +578,11 @@ CNodePtr AscendKernelRuntime::GetErrorNodeName(uint32_t streamid, uint32_t taski
 void AscendKernelRuntime::DumpTaskExceptionInfo(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   const std::string local_path = std::string("./task_error_dump/") + std::to_string(task_fail_infoes_.at(0).deviceid);
+  if (access(local_path.c_str(), F_OK) == 0) {
+    if (!DeleteDumpDir(local_path)) {
+      MS_LOG(ERROR) << "Delete dump directory " << local_path << " failed";
+    }
+  }
   for (const auto &task_fail_info : task_fail_infoes_) {
     MS_LOG(ERROR) << "Task fail infos task_id: " << task_fail_info.taskid << ", stream_id: " << task_fail_info.streamid
                   << ", tid: " << task_fail_info.tid << ", device_id: " << task_fail_info.deviceid
@@ -587,12 +595,13 @@ void AscendKernelRuntime::DumpTaskExceptionInfo(const session::KernelGraph *grap
     auto full_scope_name = node->fullname_with_scope();
     MS_LOG(ERROR) << "Dump node (" << full_scope_name << ") task error input/output data to: " << local_path
                   << " trace: " << trace::DumpSourceLines(node);
-    E2eDumpUtil::DumpInputImpl(node, false, local_path, &full_scope_name, nullptr);
-    E2eDumpUtil::DumpOutputImpl(node, false, local_path, &full_scope_name, nullptr);
+    E2eDump::DumpInputImpl(node, false, local_path, &full_scope_name, nullptr);
+    E2eDump::DumpOutputImpl(node, false, local_path, &full_scope_name, nullptr);
   }
 }
 
-bool AscendKernelRuntime::Run(session::KernelGraph *graph, bool is_task_sink) {
+bool AscendKernelRuntime::Run(session::KernelGraph *const graph, bool is_task_sink) {
+  const uint64_t kUSecondInSecond = 1000000;
   SignalGuard sg;
   MS_EXCEPTION_IF_NULL(graph);
   bool ret = false;
@@ -610,11 +619,10 @@ bool AscendKernelRuntime::Run(session::KernelGraph *graph, bool is_task_sink) {
   }
 #if defined(_WIN32) || defined(_WIN64)
   auto end_time = std::chrono::steady_clock::now();
-  std::chrono::duration<double, std::ratio<1, 1000000>> cost = end_time - start_time;
+  std::chrono::duration<double, std::ratio<1, kUSecondInSecond>> cost = end_time - start_time;
   MS_LOG(INFO) << "Call MS Run Success in " << cost.count() << " us";
 #else
   (void)gettimeofday(&end_time, nullptr);
-  const uint64_t kUSecondInSecond = 1000000;
   uint64_t cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
   cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
   MS_LOG(INFO) << "Call MS Run Success in " << cost << " us";
@@ -718,7 +726,6 @@ bool AscendKernelRuntime::SyncStream() {
     MS_LOG(ERROR) << "Call runtime rtStreamSynchronize error.";
     return false;
   }
-  FreeAndClearBufferPtrs();
   return true;
 }
 
@@ -729,11 +736,11 @@ bool AscendKernelRuntime::MemcpyAsync(void *dst, const void *src, uint64_t size,
     return false;
   }
 
-  std::shared_ptr<char[]> buffer(new char[size]());
-  MS_EXCEPTION_IF_NULL(buffer);
-  std::copy(reinterpret_cast<const char *>(src), reinterpret_cast<const char *>(src) + size, buffer.get());
-  AddBufferPtr(buffer);
-  if (RT_ERROR_NONE != rtMemcpyAsync(dst, size, buffer.get(), size, static_cast<rtMemcpyKind_t>(kind), stream_)) {
+  auto copy_kind = static_cast<rtMemcpyKind_t>(kind);
+  if (copy_kind != RT_MEMCPY_HOST_TO_DEVICE_EX) {
+    MS_LOG(EXCEPTION) << "Memory copy async not support cache host buffer in kind: " << kind;
+  }
+  if (RT_ERROR_NONE != rtMemcpyAsync(dst, size, src, size, static_cast<rtMemcpyKind_t>(kind), stream_)) {
     MS_LOG(ERROR) << "Call runtime rtMemcpyAsync error.";
     return false;
   }
@@ -795,8 +802,9 @@ bool AscendKernelRuntime::InitDevice() {
 
 bool AscendKernelRuntime::ResetDevice(uint32_t device_id) {
   InnerSetContext();
+  int32_t ret;
   if (stream_ != nullptr) {
-    auto ret = rtStreamDestroy(stream_);
+    ret = rtStreamDestroy(stream_);
     if (ret != RT_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "Call rtStreamDestroy, ret[" << ret << "]";
     }
@@ -804,14 +812,14 @@ bool AscendKernelRuntime::ResetDevice(uint32_t device_id) {
   }
 
   if (communication_stream_ != nullptr) {
-    auto ret = rtStreamDestroy(communication_stream_);
+    ret = rtStreamDestroy(communication_stream_);
     if (ret != RT_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "Call rtStreamDestroy, ret[" << ret << "]";
     }
     communication_stream_ = nullptr;
   }
 
-  auto ret = rtDeviceReset(device_id);
+  ret = rtDeviceReset(device_id);
   if (ret != RT_ERROR_NONE) {
     MS_EXCEPTION(DeviceProcessError) << "Call rtDeviceReset, ret[" << ret << "]";
   }
@@ -835,7 +843,7 @@ bool AscendKernelRuntime::HcclInit() {
       return false;
     }
   }
-  if (strlen(config_path_str) > PATH_MAX) {
+  if (strlen(config_path_str) > kPathMax) {
     MS_LOG(ERROR) << "File path oversize";
     return false;
   }
@@ -932,4 +940,52 @@ uint64_t AscendKernelRuntime::GetAvailableMemMaxSize() const {
   return ascend_mem_manager->GetDeviceMemSize();
 }
 
+bool AscendKernelRuntime::DeleteDumpDir(std::string path) {
+  string real_path = GetRealPath(path);
+  if (DeleteDumpFile(real_path) == -1) {
+    return false;
+  }
+  rmdir(real_path.c_str());
+  return true;
+}
+
+int AscendKernelRuntime::DeleteDumpFile(std::string path) {
+  DIR *dir;
+  struct dirent *dirinfo;
+  struct stat statbuf;
+  string filepath;
+  int result = 0;
+  lstat(path.c_str(), &statbuf);
+
+  if (S_ISREG(statbuf.st_mode)) {
+    result = remove(path.c_str());
+  } else if (S_ISDIR(statbuf.st_mode)) {
+    if ((dir = opendir(path.c_str())) == nullptr) {
+      return -1;
+    }
+
+    while (!result && (dirinfo = readdir(dir))) {
+      if (path[path.size() - 1] != '/') {
+        path = path + "/";
+      }
+      filepath = path + dirinfo->d_name;
+      if (strcmp(dirinfo->d_name, ".") == 0 || strcmp(dirinfo->d_name, "..") == 0) continue;
+      result = DeleteDumpFile(filepath);
+      if (!result) {
+        rmdir(filepath.c_str());
+      }
+    }
+    closedir(dir);
+  }
+  return result;
+}
+
+std::string AscendKernelRuntime::GetRealPath(std::string path) {
+  char real_path_mem[kPathMax] = {0};
+  char *real_path_ret = realpath(path.c_str(), real_path_mem);
+  if (real_path_ret == nullptr) {
+    return "";
+  }
+  return std::string(real_path_mem);
+}
 }  // namespace mindspore::device::ascend

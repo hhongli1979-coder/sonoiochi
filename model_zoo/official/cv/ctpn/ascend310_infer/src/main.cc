@@ -23,6 +23,7 @@
 #include <iosfwd>
 #include <vector>
 #include <fstream>
+#include <sstream>
 
 #include "../inc/utils.h"
 #include "minddata/dataset/include/execute.h"
@@ -98,11 +99,11 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    std::shared_ptr<TensorTransform> decode(new Decode());
-    std::shared_ptr<TensorTransform> resize(new Resize({576, 960}));
-    std::shared_ptr<TensorTransform> normalize(new Normalize({123.675, 116.28, 103.53}, {58.395, 57.12, 57.375}));
-    std::shared_ptr<TensorTransform> hwc2chw(new HWC2CHW());
-    std::shared_ptr<TensorTransform> typeCast(new TypeCast("float16"));
+    auto decode = Decode();
+    auto resize = Resize({576, 960});
+    auto normalize = Normalize({123.675, 116.28, 103.53}, {58.395, 57.12, 57.375});
+    auto hwc2chw = HWC2CHW();
+    auto typeCast = TypeCast("float16");
 
     mindspore::dataset::Execute transformDecode(decode);
     mindspore::dataset::Execute transform({resize, normalize, hwc2chw});
@@ -141,7 +142,7 @@ int main(int argc, char **argv) {
     }
     double average = 0.0;
     int infer_cnt = 0;
-    char tmpCh[256] = {0};
+
     for (auto iter = costTime_map.begin(); iter != costTime_map.end(); iter++) {
         double diff = 0.0;
         diff = iter->second - iter->first;
@@ -149,13 +150,14 @@ int main(int argc, char **argv) {
         infer_cnt++;
     }
 
-    average = average/infer_cnt;
+    average = average / infer_cnt;
 
-    snprintf(tmpCh, sizeof(tmpCh), "NN inference cost average time: %4.3f ms of infer_count %d\n", average, infer_cnt);
+    std::stringstream timeCost;
+    timeCost << "NN inference cost average time: "<< average << " ms of infer_count " << infer_cnt << std::endl;
     std::cout << "NN inference cost average time: "<< average << "ms of infer_count " << infer_cnt << std::endl;
     std::string file_name = "./time_Result" + std::string("/test_perform_static.txt");
     std::ofstream file_stream(file_name.c_str(), std::ios::trunc);
-    file_stream << tmpCh;
+    file_stream << timeCost.str();
     file_stream.close();
     costTime_map.clear();
   return 0;

@@ -42,14 +42,14 @@ int ConcatInt8Coder::Prepare(CoderContext *const context) {
                     "Null pointer reference: quant_concat_parm_->in_quant_args_.");
   for (int i = 0; i < static_cast<int>(input_num); i++) {
     auto *input_tensor = input_tensors().at(i);
-    auto quant_args = input_tensor->quant_params();
-    concat_param_->quant_arg_.in_args_[i].scale_ = quant_args.at(0).scale;
-    concat_param_->quant_arg_.in_args_[i].zp_ = quant_args.at(0).zeroPoint;
+    auto in_quant_args = input_tensor->quant_params();
+    concat_param_->quant_arg_.in_args_[i].scale_ = in_quant_args.at(0).scale;
+    concat_param_->quant_arg_.in_args_[i].zp_ = in_quant_args.at(0).zeroPoint;
   }
 
-  auto quant_args = output_tensor_->quant_params();
-  concat_param_->quant_arg_.out_args_.scale_ = quant_args.at(0).scale;
-  concat_param_->quant_arg_.out_args_.zp_ = quant_args.at(0).zeroPoint;
+  auto out_quant_args = output_tensor_->quant_params();
+  concat_param_->quant_arg_.out_args_.scale_ = out_quant_args.at(0).scale;
+  concat_param_->quant_arg_.out_args_.zp_ = out_quant_args.at(0).zeroPoint;
 
   concat_param_->quant_arg_.output_activation_min_ = std::numeric_limits<int8_t>::min();
   concat_param_->quant_arg_.output_activation_max_ = std::numeric_limits<int8_t>::max();
@@ -63,7 +63,8 @@ int ConcatInt8Coder::Prepare(CoderContext *const context) {
     auto in_shape = input_tensors_.at(i)->shape();
     concat_param_->input_shapes_[i] = reinterpret_cast<int *>(malloc(in_shape.size() * sizeof(int)));
     MS_CHECK_PTR(concat_param_->input_shapes_[i]);
-    memcpy(reinterpret_cast<void *>(concat_param_->input_shapes_[i]), in_shape.data(), sizeof(int) * in_shape.size());
+    memcpy_s(reinterpret_cast<void *>(concat_param_->input_shapes_[i]), sizeof(int) * in_shape.size(), in_shape.data(),
+             sizeof(int) * in_shape.size());
   }
 
   before_axis_size = 1;
@@ -75,8 +76,8 @@ int ConcatInt8Coder::Prepare(CoderContext *const context) {
   int output_dim = static_cast<int>(output_tensor_->shape().size());
   concat_param_->output_shapes_ = reinterpret_cast<int *>(malloc(output_dim * sizeof(int)));
   MS_CHECK_PTR(concat_param_->output_shapes_);
-  memcpy(reinterpret_cast<void *>(concat_param_->output_shapes_), output_tensor_->shape().data(),
-         sizeof(int) * output_dim);
+  memcpy_s(reinterpret_cast<void *>(concat_param_->output_shapes_), output_dim * sizeof(int),
+           output_tensor_->shape().data(), sizeof(int) * output_dim);
   for (int i = axis_ + 1; i < output_dim; i++) {
     after_axis_size *= concat_param_->output_shapes_[i];
   }

@@ -113,7 +113,9 @@ if __name__ == '__main__':
 
     # When create MindDataset, using the fitst mindrecord file, such as FasterRcnn.mindrecord0.
     dataset = create_fasterrcnn_dataset(mindrecord_file, batch_size=config.batch_size,
-                                        device_num=device_num, rank_id=rank)
+                                        device_num=device_num, rank_id=rank,
+                                        num_parallel_workers=config.num_parallel_workers,
+                                        python_multiprocessing=config.python_multiprocessing)
 
     dataset_size = dataset.get_dataset_size()
     print("Create dataset done!")
@@ -151,6 +153,10 @@ if __name__ == '__main__':
             tensor = value.asnumpy().astype(np.float32)
             param_dict[key] = Parameter(tensor, key)
         load_param_into_net(net, param_dict)
+
+    device_type = "Ascend" if context.get_context("device_target") == "Ascend" else "Others"
+    if device_type == "Ascend":
+        net.to_float(mstype.float16)
 
     loss = LossNet()
     lr = Tensor(dynamic_lr(config, dataset_size), mstype.float32)

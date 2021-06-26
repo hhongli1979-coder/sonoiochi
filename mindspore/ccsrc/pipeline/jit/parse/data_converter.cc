@@ -37,7 +37,7 @@ using Tensor = mindspore::tensor::Tensor;
 using TensorPtr = mindspore::tensor::TensorPtr;
 using MetaTensor = mindspore::tensor::MetaTensor;
 using MetaTensorPtr = mindspore::tensor::MetaTensorPtr;
-
+using InstanceConvertFunc = std::function<ValuePtr(const py::object &, bool, const TypePtr &)>;
 FuncGraphPtr ConvertToBpropCut(const py::object &obj) {
   std::vector<std::string> results = data_converter::GetObjKey(obj);
   std::string obj_key = results[0];
@@ -53,7 +53,8 @@ FuncGraphPtr ConvertToBpropCut(const py::object &obj) {
 
   py::object code_obj = py::getattr(bprop_func, "__code__");
   // Three parameters self, out and dout need to be excluded
-  size_t inputs_num = py::cast<int64_t>(py::getattr(code_obj, "co_argcount")) - 3;
+  constexpr auto kBpropExcludeParamNum = 3;
+  size_t inputs_num = py::cast<int64_t>(py::getattr(code_obj, "co_argcount")) - kBpropExcludeParamNum;
   for (size_t i = 0; i < inputs_num; ++i) {
     auto param = bprop_graph->add_parameter();
     outputs.push_back(param);
@@ -219,8 +220,7 @@ bool ConvertFuncGraph(const py::object &obj, ValuePtr *const data) {
 bool ConvertSlice(const py::object &obj, ValuePtr *const data) {
   MS_LOG(DEBUG) << "Converting slice object";
 
-  auto slice_obj = obj.cast<py::slice>();
-  auto convert_func = [obj](std::string attr) -> ValuePtr {
+  auto convert_func = [obj](const std::string &attr) -> ValuePtr {
     auto py_attr = py::getattr(obj, attr.c_str());
     if (py::isinstance<py::none>(py_attr)) {
       return kNone;
@@ -301,20 +301,24 @@ bool ConvertOtherObj(py::object obj, ValuePtr *const data) {
 }
 
 template <typename T>
-bool ConvertNumberWithType(const T &obj, ValuePtr *const data, TypePtr dtype) {
+bool ConvertNumberWithType(const T &obj, ValuePtr *const data, const TypePtr &dtype) {
+  constexpr int kBit8 = 8;
+  constexpr int kBit16 = 16;
+  constexpr int kBit32 = 32;
+  constexpr int kBit64 = 64;
   auto int_dypte = dyn_cast<Int>(dtype);
   if (int_dypte != nullptr) {
     switch (int_dypte->nbits()) {
-      case 8:
+      case kBit8:
         *data = std::make_shared<Int8Imm>(obj);
         break;
-      case 16:
+      case kBit16:
         *data = std::make_shared<Int16Imm>(obj);
         break;
-      case 32:
+      case kBit32:
         *data = std::make_shared<Int32Imm>(obj);
         break;
-      case 64:
+      case kBit64:
         *data = std::make_shared<Int64Imm>(obj);
         break;
       default:
@@ -326,16 +330,16 @@ bool ConvertNumberWithType(const T &obj, ValuePtr *const data, TypePtr dtype) {
   auto uint_dypte = dyn_cast<UInt>(dtype);
   if (uint_dypte != nullptr) {
     switch (uint_dypte->nbits()) {
-      case 8:
+      case kBit8:
         *data = std::make_shared<UInt8Imm>(obj);
         break;
-      case 16:
+      case kBit16:
         *data = std::make_shared<UInt16Imm>(obj);
         break;
-      case 32:
+      case kBit32:
         *data = std::make_shared<UInt32Imm>(obj);
         break;
-      case 64:
+      case kBit64:
         *data = std::make_shared<UInt64Imm>(obj);
         break;
       default:
@@ -347,10 +351,10 @@ bool ConvertNumberWithType(const T &obj, ValuePtr *const data, TypePtr dtype) {
   auto float_dypte = dyn_cast<Float>(dtype);
   if (float_dypte != nullptr) {
     switch (float_dypte->nbits()) {
-      case 32:
+      case kBit32:
         *data = std::make_shared<FP32Imm>(obj);
         break;
-      case 64:
+      case kBit64:
         *data = std::make_shared<FP64Imm>(obj);
         break;
       default:
@@ -362,7 +366,7 @@ bool ConvertNumberWithType(const T &obj, ValuePtr *const data, TypePtr dtype) {
   return false;
 }
 
-bool ConvertIntegerWithType(const int64_t &obj, ValuePtr *const data, TypePtr dtype = nullptr) {
+bool ConvertIntegerWithType(const int64_t &obj, ValuePtr *const data, const TypePtr &dtype = nullptr) {
   if (dtype == nullptr) {
     *data = std::make_shared<Int64Imm>(obj);
     return true;
@@ -371,7 +375,7 @@ bool ConvertIntegerWithType(const int64_t &obj, ValuePtr *const data, TypePtr dt
   return ConvertNumberWithType<int64_t>(obj, data, dtype);
 }
 
-bool ConvertFloatWithType(const float &obj, ValuePtr *const data, TypePtr dtype = nullptr) {
+bool ConvertFloatWithType(const float &obj, ValuePtr *const data, const TypePtr &dtype = nullptr) {
   if (dtype == nullptr) {
     *data = std::make_shared<FP32Imm>(obj);
     return true;
@@ -418,7 +422,7 @@ bool ConvertSingleData(const py::object &obj, ValuePtr *const data) {
   return true;
 }
 
-bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature, TypePtr dtype) {
+bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature, const TypePtr &dtype) {
   // check parameter valid
   if (data == nullptr) {
     MS_LOG(ERROR) << "Data is null pointer";
@@ -468,10 +472,10 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python
   FuncGraphPtr func_graph = nullptr;
   ValuePtr value = nullptr;
   bool is_cache = data_converter::GetObjectValue(obj_id, &value);
-  if (is_cache) {
-    if (value && value->isa<FuncGraph>()) {
-      MS_LOG(DEBUG) << "Get the cache data, obj = " << obj_id;
-      func_graph = value->cast<FuncGraphPtr>();
+  if (is_cache && value != nullptr && value->isa<FuncGraph>()) {
+    MS_LOG(DEBUG) << "Get the cache data, obj = " << obj_id;
+    func_graph = value->cast<FuncGraphPtr>();
+    if (!func_graph->dropped()) {
       return func_graph;
     }
   }

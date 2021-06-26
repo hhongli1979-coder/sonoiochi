@@ -147,74 +147,11 @@ Status UniformCandidateSamplerInfo::InferAsLossDivisor() {
   return SUCCESS;
 }
 
-Status UniformCandidateSamplerInfo::InferMirrorOps() {
-  mirror_ops_.clear();
-  if (inputs_tensor_map_.empty()) {
-    MS_LOG(ERROR) << name_ << ": The inputs tensor map is empty";
-    return FAILED;
-  }
-
-  Shape input_tensor_map = inputs_tensor_map_[0];
-  std::vector<Group> group;
-  if (CreateGroupByTensorMap(input_tensor_map, &group) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Create group for input failed.";
-    return FAILED;
-  }
-
-  OperatorVector mirror_op;
-  if (group.empty()) {
-    MS_LOG(INFO) << name_ << ": The mirror group is empty.";
-    return SUCCESS;
-  } else {
-    mirror_op = CreateMirrorOps(group[0].name(), group[0].GetDevNum());
-    mirror_ops_.push_back(mirror_op);
-    std::string group_name = group[0].name();
-    MS_LOG(INFO) << name_ << " : Create the mirror ops success, the group name is " << group_name;
-  }
-
-  return SUCCESS;
-}
-
-Status UniformCandidateSamplerInfo::InferTensorInfo() {
-  if (inputs_shape_.empty() || outputs_shape_.empty() || inputs_tensor_map_.empty() || outputs_tensor_map_.empty()) {
-    MS_LOG(ERROR) << name_ << ": Invalid args";
-    return FAILED;
-  }
-
-  TensorLayout input_layout, output_layout;
-  // infer tensor layout
-  if (input_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[0], inputs_shape_[0]) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Infer input tensor layout failed.";
-    return FAILED;
-  }
-  TensorInfo input_tensor_info(input_layout);
-  inputs_tensor_info_.push_back(input_tensor_info);
-
-  for (size_t i = 0; i < outputs_shape_.size(); ++i) {
-    // infer tensor layout
-    if (output_layout.InitFromVector(dev_matrix_shape_, outputs_tensor_map_[i], outputs_shape_[i]) != SUCCESS) {
-      MS_LOG(ERROR) << name_ << ": Infer output tensor layout failed.";
-      return FAILED;
-    }
-    TensorInfo output_tensor_info(output_layout);
-    outputs_tensor_info_.push_back(output_tensor_info);
-  }
-  return SUCCESS;
-}
-
 Status UniformCandidateSamplerInfo::SetCostUnderStrategy(const StrategyPtr &strategy) {
   return SetCostUnderStrategyBase(strategy);
 }
 
-Status UniformCandidateSamplerInfo::GenerateStrategies(int64_t stage_id) {
-  if (InferAttrs() != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Infer attrs failed";
-    return FAILED;
-  }
-  if (inputs_shape_.empty()) {
-    MS_LOG(ERROR) << name_ << ": The inputs shape is empty";
-    return FAILED;
-  }
+std::vector<StrategyPtr> UniformCandidateSamplerInfo::GenerateOpStrategies(int64_t stage_id) {
   Shape input_split = {};
   Shapes splittable_input = {};
   size_t splitable_value = 1;
@@ -228,20 +165,10 @@ Status UniformCandidateSamplerInfo::GenerateStrategies(int64_t stage_id) {
 
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, inputs_shape_, splittable_input, &sp_vector) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Generate strategies failed";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << ": Generate strategies failed";
   }
 
-  size_t success = 0;
-  for (auto &sp : sp_vector) {
-    PrintStrategy(sp);
-    if (SetCostUnderStrategy(sp) == SUCCESS) {
-      success++;
-      MS_LOG(INFO) << name_ << ": Successfully generated " << success << " strategy.";
-      PrintStrategy(sp);
-    }
-  }
-  return SUCCESS;
+  return sp_vector;
 }
 
 std::shared_ptr<Strategys> UniformCandidateSamplerInfo::GenerateBatchStrategies() {
@@ -285,7 +212,7 @@ ReplaceGraphPtr UniformCandidateSamplerInfo::replace_graph(const CNodePtr &cnode
 }
 
 Status UniformCandidateSamplerInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
-  GenerateGraph gen_g = GenerateGraph();
+  GenerateGraph gen_g = GenerateGraph(attrs_);
   auto input_strategy = strategy_->GetInputDim().at(0);
   if (gen_g.Init(cnode) != SUCCESS) {
     MS_LOG(ERROR) << "GenerateGraph Init failed";

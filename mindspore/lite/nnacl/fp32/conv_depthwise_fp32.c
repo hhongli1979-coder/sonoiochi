@@ -212,6 +212,7 @@ void ConvDwBorder(float *dst, const float *src, const float *weight, const float
       param->relu = relu;
       param->relu6 = relu6;
       ConvDwFp32Border(param);
+      free(param);
 #elif defined(ENABLE_ARM) || defined(ENABLE_SSE)
       ConvDwFp32Border(dst_kernel, src_kernel, weight_kernel, bias, end_kh - start_kh, end_kw - start_kw,
                        sliding->in_kh_step_ * sizeof(float), sliding->in_kw_step_ * sizeof(float),
@@ -338,8 +339,8 @@ bool CheckConvDw1DWinograd(const ConvParameter *conv_param, int thread_num) {
   return conv_param->kernel_h_ == 3 && conv_param->kernel_w_ == 3 && conv_param->stride_w_ == 1 &&
          conv_param->stride_h_ == 1 && conv_param->dilation_h_ == 1 && conv_param->dilation_w_ == 1 &&
          conv_param->pad_u_ == 1 && conv_param->pad_d_ == 1 && conv_param->pad_l_ == 1 && conv_param->pad_r_ == 1 &&
-         conv_param->input_channel_ == conv_param->output_channel_ &&
-         conv_param->output_h_ / thread_num >= 4;  // better had more than 4 rows for each thread
+         conv_param->input_channel_ == conv_param->output_channel_ && conv_param->output_w_ >= 4 &&
+         conv_param->output_h_ >= thread_num * 4;  // better had more than 4 rows for each thread
 }
 
 void ConvDw3x3RowLeft(const float *src, float *line, int lw, int channel) {

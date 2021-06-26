@@ -27,7 +27,6 @@
 #include "src/common/log_adapter.h"
 
 namespace mindspore {
-
 Status Serialization::Load(const void *model_data, size_t data_size, ModelType model_type, Graph *graph) {
   if (model_type != kMindIR) {
     MS_LOG(ERROR) << "Unsupported IR.";
@@ -38,7 +37,7 @@ Status Serialization::Load(const void *model_data, size_t data_size, ModelType m
     MS_LOG(ERROR) << "New model failed.";
     return kLiteNullptr;
   }
-  auto graph_data = std::shared_ptr<Graph::GraphData>(new (std::nothrow) Graph::GraphData(model));
+  auto graph_data = std::make_shared<Graph::GraphData>(model);
   if (graph_data == nullptr) {
     MS_LOG(ERROR) << "New graph data failed.";
     return kLiteMemoryFailed;

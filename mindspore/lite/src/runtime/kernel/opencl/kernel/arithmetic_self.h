@@ -38,7 +38,6 @@ using mindspore::schema::PrimitiveType_Sqrt;
 using mindspore::schema::PrimitiveType_Square;
 
 namespace mindspore::kernel {
-
 class ArithmeticSelfOpenCLKernel : public OpenCLKernel {
  public:
   using OpenCLKernel::OpenCLKernel;
@@ -56,6 +55,5 @@ class ArithmeticSelfOpenCLKernel : public OpenCLKernel {
  private:
   cl_int4 output_shape_ = {};
 };
-
 }  // namespace mindspore::kernel
 #endif

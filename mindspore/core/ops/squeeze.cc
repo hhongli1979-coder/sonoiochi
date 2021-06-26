@@ -43,7 +43,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
     for (auto &item : axis) {
       CheckAndConvertUtils::CheckInRange<int64_t>("axis_or_elememt", item, kIncludeBoth, {-len, len + 1}, op_name);
       auto idx = item >= 0 ? item : len + item;
-      if (in_shape[idx] != 1) {
+      if (in_shape[LongToSize(idx)] != 1L) {
         MS_EXCEPTION(ValueError) << "Cannot select an axis to squeeze out which has size not equal to one.";
       }
     }
@@ -51,24 +51,23 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
       auto it = std::find(axis.begin(), axis.end(), i);
       auto it2 = std::find(axis.begin(), axis.end(), i - len);
       if (!(it != axis.end() || it2 != axis.end())) {
-        infer_shape.push_back(in_shape[i]);
+        infer_shape.push_back(in_shape[LongToSize(i)]);
       }
     }
   }
   return std::make_shared<abstract::Shape>(infer_shape);
 }
 
-TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  if (std::any_of(input_args.begin(), input_args.end(), [](AbstractBasePtr a) { return a == nullptr; })) {
-    MS_LOG(EXCEPTION) << "nullptr";
+TypePtr InferType(const std::vector<AbstractBasePtr> &input_args) {
+  if (std::any_of(input_args.begin(), input_args.end(), [](AbstractBasePtr arg) { return arg == nullptr; })) {
+    MS_LOG(EXCEPTION) << "Sequence inputs contain nullptr";
   }
   return input_args[0]->BuildType();
 }
 }  // namespace
 AbstractBasePtr SqueezeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
-                                                    InferShape(primitive, input_args)->shape());
+  return std::make_shared<abstract::AbstractTensor>(InferType(input_args), InferShape(primitive, input_args)->shape());
 }
 REGISTER_PRIMITIVE_C(kNameSqueeze, Squeeze);
 }  // namespace ops

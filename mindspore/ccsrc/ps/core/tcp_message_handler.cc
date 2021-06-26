@@ -53,17 +53,20 @@ void TcpMessageHandler::ReceiveMessage(const void *buffer, size_t num) {
       remaining_length_ -= copy_len;
       num -= copy_len;
 
-      int ret = memcpy_s(message_buffer_.get() + last_copy_len_, copy_len, buffer_data, copy_len);
+      size_t dest_size = copy_len;
+      size_t src_size = copy_len;
+      auto ret = memcpy_s(message_buffer_.get() + last_copy_len_, dest_size, buffer_data, src_size);
       last_copy_len_ += copy_len;
       buffer_data += copy_len;
-      if (ret != 0) {
+      if (ret != EOK) {
         MS_LOG(EXCEPTION) << "The memcpy_s error, errorno(" << ret << ")";
       }
 
       if (remaining_length_ == 0) {
         if (message_callback_) {
           std::shared_ptr<MessageMeta> pb_message = std::make_shared<MessageMeta>();
-          pb_message->ParseFromArray(message_buffer_.get(), message_header_.message_meta_length_);
+          CHECK_RETURN_TYPE(
+            pb_message->ParseFromArray(message_buffer_.get(), UintToInt(message_header_.message_meta_length_)));
           message_callback_(pb_message, message_header_.message_proto_,
                             message_buffer_.get() + message_header_.message_meta_length_,
                             message_header_.message_length_ - message_header_.message_meta_length_);

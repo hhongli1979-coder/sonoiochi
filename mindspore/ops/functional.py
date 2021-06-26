@@ -79,6 +79,7 @@ check_bprop = P.CheckBprop()
 equal = P.Equal()
 not_equal = P.NotEqual()
 isfinite = P.IsFinite()
+isnan = P.IsNan()
 assign_sub = P.AssignSub()
 assign_add = P.AssignAdd()
 assign = P.Assign()
@@ -123,7 +124,9 @@ scatter_update = P.ScatterUpdate()
 scatter_nd_update = P.ScatterNdUpdate()
 stack = P.Stack()
 
+
 def pack(x):
+    """Call stack in this pack function."""
     print("WARNING: 'pack' is deprecated from version 1.1 and will be removed in a future version, use 'stack' instead"
           ".")
     return stack(x)

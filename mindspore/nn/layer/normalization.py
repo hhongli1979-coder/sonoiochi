@@ -39,6 +39,7 @@ __all__ = ['BatchNorm1d', 'BatchNorm2d', 'BatchNorm3d', 'LayerNorm', 'GroupNorm'
 
 SYNC_BN_GROUP_NAME = ""
 
+
 class _BatchNorm(Cell):
     """Batch Normalization base class."""
 
@@ -91,12 +92,7 @@ class _BatchNorm(Cell):
             self.device_list = [i for i in range(0, self.rank_size)]
             self.rank_list = self.list_group(self.device_list, self.group_device_num)
             self.rank_list_idx = len(self.rank_list)
-            for i in range(self.rank_list_idx):
-                if self.rank_id in self.rank_list[i]:
-                    self.is_global = True
-                    if SYNC_BN_GROUP_NAME == "":
-                        SYNC_BN_GROUP_NAME = "sync_bn_group"+ str(i)
-                        management.create_group(SYNC_BN_GROUP_NAME, self.rank_list[i])
+            self._create_global_groups()
         # for SyncBatchNorm
         if self.process_groups != 0:
             self.rank_id = get_rank()
@@ -104,14 +100,7 @@ class _BatchNorm(Cell):
             if self.process_groups is not None:
                 validator.check_isinstance("process_groups", self.process_groups, list)
                 self._check_rank_ids(self.process_groups, self.rank_size)
-                for i in range(len(self.process_groups)):
-                    validator.check_isinstance("process_groups[" + str(i) +"]", self.process_groups[i], list)
-                    self.group_device_num = len(self.process_groups[i])
-                    if self.rank_id in self.process_groups[i] and self.group_device_num > 1:
-                        self.is_global = True
-                        if SYNC_BN_GROUP_NAME == "":
-                            SYNC_BN_GROUP_NAME = "sync_bn_group" + str(i)
-                            management.create_group(SYNC_BN_GROUP_NAME, self.process_groups[i])
+                self._create_sync_groups()
             elif self.rank_size > 1:
                 self.is_global = True
                 self.group_device_num = self.rank_size
@@ -177,6 +166,26 @@ class _BatchNorm(Cell):
                 raise ValueError("rank id in process_groups should not be duplicated.")
             seen.add(rid)
 
+    def _create_global_groups(self):
+        for i in range(self.rank_list_idx):
+            if self.rank_id in self.rank_list[i]:
+                self.is_global = True
+                global SYNC_BN_GROUP_NAME
+                if SYNC_BN_GROUP_NAME == "":
+                    SYNC_BN_GROUP_NAME = "sync_bn_group" + str(i)
+                    management.create_group(SYNC_BN_GROUP_NAME, self.rank_list[i])
+
+    def _create_sync_groups(self):
+        for i in range(len(self.process_groups)):
+            validator.check_isinstance("process_groups[" + str(i) + "]", self.process_groups[i], list)
+            self.group_device_num = len(self.process_groups[i])
+            if self.rank_id in self.process_groups[i] and self.group_device_num > 1:
+                self.is_global = True
+                global SYNC_BN_GROUP_NAME
+                if SYNC_BN_GROUP_NAME == "":
+                    SYNC_BN_GROUP_NAME = "sync_bn_group" + str(i)
+                    management.create_group(SYNC_BN_GROUP_NAME, self.process_groups[i])
+
     def construct(self, x):
         _shape_check_bn(self.shape(x), self.input_dims)
         if self.use_batch_statistics is None:
@@ -230,7 +239,7 @@ def _shape_check_bn(in_shape, in_dims):
 
 @constexpr
 def _shape_infer(x_shape, num_feature):
-    """global batch normalization shape and axes infer"""
+    """global Batch Normalization shape and axes infer"""
     if len(x_shape) == 4:
         axes = (0, 2, 3)
         re_shape = (1, num_feature, 1, 1)
@@ -242,7 +251,7 @@ def _shape_infer(x_shape, num_feature):
 
 class BatchNorm1d(_BatchNorm):
     r"""
-    Batch normalization layer over a 2D input.
+    Batch Normalization layer over a 2D input.
 
     Batch Normalization is widely used in convolutional networks. This layer
     applies Batch Normalization over a 2D input (a mini-batch of 1D inputs) to
@@ -294,13 +303,16 @@ class BatchNorm1d(_BatchNorm):
         ValueError: If `momentum` is not in range [0, 1].
 
     Examples:
+        >>> import numpy as np
+        >>> import mindspore.nn as nn
+        >>> from mindspore import Tensor
         >>> net = nn.BatchNorm1d(num_features=4)
-        >>> np.random.seed(0)
-        >>> input = Tensor(np.random.randint(0, 255, [2, 4]), mindspore.float32)
-        >>> output = net(input)
+        >>> input_tensor = Tensor(np.array([[0.7, 0.5, 0.5, 0.6],
+        ...                                 [0.5, 0.4, 0.6, 0.9]]).astype(np.float32))
+        >>> output = net(input_tensor)
         >>> print(output)
-        [[171.99915   46.999763  116.99941  191.99904 ]
-         [ 66.999664 250.99875   194.99902  102.99948 ]]
+        [[ 0.6999965   0.4999975  0.4999975  0.59999704 ]
+         [ 0.4999975   0.399998   0.59999704 0.89999545 ]]
     """
 
     def __init__(self,
@@ -331,7 +343,7 @@ class BatchNorm1d(_BatchNorm):
 
 class BatchNorm2d(_BatchNorm):
     r"""
-    Batch normalization layer over a 4D input.
+    Batch Normalization layer over a 4D input.
 
     Batch Normalization is widely used in convolutional networks. This layer
     applies Batch Normalization over a 4D input (a mini-batch of 2D inputs with
@@ -365,10 +377,16 @@ class BatchNorm2d(_BatchNorm):
             The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'zeros'.
         moving_var_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the moving variance.
             The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'ones'.
-        use_batch_statistics (bool): If true, use the mean value and variance value of current batch data. If false,
-            use the mean value and variance value of specified value. If None, the training process will use the mean
-            and variance of current batch data and track the running mean and variance, the evaluation process will use
-            the running mean and variance. Default: None.
+        use_batch_statistics (bool):
+
+            - If true, use the mean value and variance value of current batch data and track running mean
+              and running varance.
+            - If false, use the mean value and variance value of specified value, and not track statistical value.
+            - If None, The use_batch_statistics is automatically assigned process according to
+              the training and eval mode. During training, batchnorm2d process will be the same
+              with use_batch_statistics=True. Contrarily, in eval, batchnorm2d process will be the same
+              with use_batch_statistics=False. Default: None.
+
         data_format (str): The optional value for data format, is 'NHWC' or 'NCHW'.
             Default: 'NCHW'.
 
@@ -389,17 +407,19 @@ class BatchNorm2d(_BatchNorm):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> import mindspore.nn as nn
+        >>> from mindspore import Tensor
         >>> net = nn.BatchNorm2d(num_features=3)
-        >>> np.random.seed(0)
-        >>> input = Tensor(np.random.randint(0, 255, [1, 3, 2, 2]), mindspore.float32)
-        >>> output = net(input)
+        >>> input_tensor = Tensor(np.ones([1, 3, 2, 2]).astype(np.float32))
+        >>> output = net(input_tensor)
         >>> print(output)
-        [[[[171.99915   46.999763 ]
-           [116.99941  191.99904  ]]
-          [[ 66.999664 250.99875  ]
-           [194.99902  102.99948  ]]
-          [[  8.999955 210.99895  ]
-           [ 20.999895 241.9988   ]]]]
+        [[[[ 0.999995 0.999995 ]
+           [ 0.999995 0.999995 ]]
+          [[ 0.999995 0.999995 ]
+           [ 0.999995 0.999995 ]]
+          [[ 0.999995 0.999995 ]
+           [ 0.999995 0.999995 ]]]]
     """
 
     def __init__(self,
@@ -438,7 +458,7 @@ def _check_3d_shape(input_shape):
 
 class BatchNorm3d(Cell):
     r"""
-    Batch normalization layer over a 5D input.
+    Batch Normalization layer over a 5D input.
 
     Batch Normalization is widely used in convolutional networks. This layer
     applies Batch Normalization over a 5D input (a mini-batch of 3D inputs with
@@ -491,10 +511,12 @@ class BatchNorm3d(Cell):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> import mindspore.nn as nn
+        >>> from mindspore import Tensor
         >>> net = nn.BatchNorm3d(num_features=3)
-        >>> np.random.seed(0)
-        >>> input = Tensor(np.random.randint(0, 255, [16, 3, 10, 32, 32]), mindspore.float32)
-        >>> output = net(input)
+        >>> input_tensor = Tensor(np.ones([16, 3, 10, 32, 32]).astype(np.float32))
+        >>> output = net(input_tensor)
         >>> print(output.shape)
         (16, 3, 10, 32, 32)
     """
@@ -535,12 +557,12 @@ class BatchNorm3d(Cell):
 
 class GlobalBatchNorm(_BatchNorm):
     r"""
-    Global normalization layer over a N-dimension input.
+    Global Batch Normalization layer over a N-dimension input.
 
-    Global Normalization is cross device synchronized batch normalization. The implementation of Batch Normalization
-    only normalizes the data within each device. Global normalization will normalize the input within the group.
-    It has been described in the paper `Batch Normalization: Accelerating Deep Network Training by
-    Reducing Internal Covariate Shift <https://arxiv.org/abs/1502.03167>`_. It rescales and recenters the
+    Global Batch Normalization is cross device synchronized Batch Normalization. The implementation of
+    Batch Normalization only normalizes the data within each device. Global Normalization will normalize
+    the input within the group.It has been described in the paper `Batch Normalization: Accelerating Deep Network
+    Training by Reducing Internal Covariate Shift <https://arxiv.org/abs/1502.03167>`_. It rescales and recenters the
     feature using a mini-batch of data and the learned parameters which can be described in the following formula.
 
     .. math::
@@ -596,24 +618,24 @@ class GlobalBatchNorm(_BatchNorm):
         >>> from mindspore.communication import init
         >>> from mindspore import context
         >>> from mindspore.context import ParallelMode
-        >>> from mindspore import nn, Tensor
+        >>> from mindspore import nn
+        >>> from mindspore import Tensor
         >>> from mindspore.common import dtype as mstype
         >>>
         >>> context.set_context(mode=context.GRAPH_MODE)
         >>> init()
         >>> context.reset_auto_parallel_context()
         >>> context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL)
-        >>> np.random.seed(0)
         >>> global_bn_op = nn.GlobalBatchNorm(num_features=3, device_num_each_group=2)
-        >>> input = Tensor(np.random.randint(0, 255, [1, 3, 2, 2]), mstype.float32)
-        >>> output = global_bn_op(input)
+        >>> input_tensor = Tensor(np.ones([1, 3, 2, 2]).astype(np.float32))
+        >>> output = global_bn_op(input_tensor)
         >>> print(output)
-        [[[[171.99915    46.999763]
-           [116.99941   191.99904 ]]
-          [[ 66.999664  250.99875 ]
-           [194.99902   102.99948 ]]
-          [[  8.999955  210.99895 ]
-           [ 20.9999895 241.9988  ]]]]
+        [[[[ 0.999995 0.999995 ]
+           [ 0.999995 0.999995 ]]
+          [[ 0.999995 0.999995 ]
+           [ 0.999995 0.999995 ]]
+          [[ 0.999995 0.999995 ]
+           [ 0.999995 0.999995 ]]]]
     """
 
     @deprecated("1.2", "SyncBatchNorm", True)
@@ -650,10 +672,10 @@ class GlobalBatchNorm(_BatchNorm):
 
 class SyncBatchNorm(_BatchNorm):
     r"""
-    Sync Batch normalization layer over a N-dimension input.
+    Sync Batch Normalization layer over a N-dimension input.
 
-    Sync Batch Normalization is cross device synchronized batch normalization. The implementation of Batch
-    Normalization only normalizes the data within each device. Sync Batch normalization will normalize the input
+    Sync Batch Normalization is cross device synchronized Batch Normalization. The implementation of Batch
+    Normalization only normalizes the data within each device. Sync Batch Normalization will normalize the input
     within the group. It has been described in the paper `Batch Normalization: Accelerating Deep Network Training by
     Reducing Internal Covariate Shift <https://arxiv.org/abs/1502.03167>`_. It rescales and recenters the
     feature using a mini-batch of data and the learned parameters which can be described in the following formula.
@@ -715,24 +737,24 @@ class SyncBatchNorm(_BatchNorm):
         >>> from mindspore.communication import init
         >>> from mindspore import context
         >>> from mindspore.context import ParallelMode
-        >>> from mindspore import nn, Tensor
+        >>> from mindspore import Tensor
+        >>> from mindspore import nn
         >>> from mindspore.common import dtype as mstype
         >>>
         >>> context.set_context(mode=context.GRAPH_MODE)
         >>> init()
         >>> context.reset_auto_parallel_context()
         >>> context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL)
-        >>> np.random.seed(0)
         >>> sync_bn_op = nn.SyncBatchNorm(num_features=3, process_groups=[[0, 1], [2, 3]])
-        >>> input = Tensor(np.random.randint(0, 255, [1, 3, 2, 2]), mstype.float32)
-        >>> output = sync_bn_op(input)
+        >>> input_tensor = Tensor(np.ones([1, 3, 2, 2]), mstype.float32)
+        >>> output = sync_bn_op(input_tensor)
         >>> print(output)
-        [[[[171.99915    46.999763]
-           [116.99941   191.99904 ]]
-          [[ 66.999664  250.99875 ]
-           [194.99902   102.99948 ]]
-          [[  8.999955  210.99895 ]
-           [ 20.9999895 241.9988  ]]]]
+        [[[[ 0.999995 0.999995 ]
+           [ 0.999995 0.999995 ]]
+          [[ 0.999995 0.999995 ]
+           [ 0.999995 0.999995 ]]
+          [[ 0.999995 0.999995 ]
+           [ 0.999995 0.999995 ]]]]
     """
 
     def __init__(self,
@@ -767,10 +789,10 @@ class LayerNorm(Cell):
     r"""
     Applies Layer Normalization over a mini-batch of inputs.
 
-    Layer normalization is widely used in recurrent neural networks. It applies
+    Layer Normalization is widely used in recurrent neural networks. It applies
     normalization on a mini-batch of inputs for each single training case as described
-    in the paper `Layer Normalization <https://arxiv.org/pdf/1607.06450.pdf>`_. Unlike batch
-    normalization, layer normalization performs exactly the same computation at training and
+    in the paper `Layer Normalization <https://arxiv.org/pdf/1607.06450.pdf>`_. Unlike Batch
+    Normalization, Layer Normalization performs exactly the same computation at training and
     testing time. It can be described using the following formula. It is applied across all channels
     and pixel but only one batch size.
 
@@ -806,7 +828,7 @@ class LayerNorm(Cell):
         TypeError: If `epsilon` is not a float.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.ones([20, 5, 10, 10]), mindspore.float32)
@@ -853,7 +875,7 @@ class LayerNorm(Cell):
 
 class InstanceNorm2d(Cell):
     r"""
-    Instance normalization layer over a 4D input.
+    Instance Normalization layer over a 4D input.
 
     This layer applies Instance Normalization over a 4D input (a mini-batch of 2D inputs with
     additional channel dimension) as described in the paper `Instance Normalization: The Missing Ingredient for
@@ -920,10 +942,13 @@ class InstanceNorm2d(Cell):
             class inheriting from `Initializer` not exists.
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> import mindspore.nn as nn
+        >>> from mindspore import Tensor
         >>> net = nn.InstanceNorm2d(3)
-        >>> np.random.seed(0)
-        >>> input = Tensor(np.random.randint(0, 255, [2, 3, 2, 2]), mindspore.float32)
-        >>> output = net(input)
+        >>> input_tensor = Tensor(np.ones([2, 3, 2, 2]), mindspore.float32)
+        >>> output = net(input_tensor)
         >>> print(output.shape)
         (2, 3, 2, 2)
     """
@@ -1000,9 +1025,9 @@ class GroupNorm(Cell):
     r"""
     Group Normalization over a mini-batch of inputs.
 
-    Group normalization is widely used in recurrent neural networks. It applies
+    Group Normalization is widely used in recurrent neural networks. It applies
     normalization on a mini-batch of inputs for each single training case as described
-    in the paper `Group Normalization <https://arxiv.org/pdf/1803.08494.pdf>`_. Group normalization
+    in the paper `Group Normalization <https://arxiv.org/pdf/1803.08494.pdf>`_. Group Normalization
     divides the channels into groups and computes within each group the mean and variance for normalization,
     and it performs very stable over a wide range of batch size. It can be described using the following formula.
 

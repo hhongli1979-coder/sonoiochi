@@ -32,17 +32,20 @@
 #include "base/core_ops.h"
 #include "abstract/abstract_value.h"
 
-namespace mindspore::pipeline {
+namespace mindspore {
+namespace pipeline {
 namespace {  // namespace anonymous
-
 using ClassTypePtr = std::shared_ptr<parse::ClassType>;
 using RefInputs = OrderedMap<AnfNodePtr, std::vector<size_t>>;
 
 // Add or get a monad parameter.
 AnfNodePtr AddMonadParameter(const FuncGraphPtr &func_graph, const std::string &name,
                              const abstract::AbstractBasePtr &abs) {
+  size_t params_size = func_graph->parameters().size();
+  size_t io_monad_location = params_size;
   // Search for existed parameters, return it if found.
-  for (auto &node : func_graph->parameters()) {
+  for (size_t i = 0; i < params_size; i++) {
+    auto &node = func_graph->parameters()[i];
     auto para = dyn_cast<Parameter>(node);
     if (para == nullptr) {
       continue;
@@ -51,13 +54,23 @@ AnfNodePtr AddMonadParameter(const FuncGraphPtr &func_graph, const std::string &
     if (para_abs && *para_abs == *abs) {
       return para;
     }
+    if (HasAbstractIOMonad(para)) {
+      io_monad_location = i;
+    }
   }
   // Create a new parameter if not existed.
   auto para = std::make_shared<Parameter>(func_graph);
   para->set_name(name);
   para->debug_info()->set_name(name);
   para->set_abstract(abs);
-  func_graph->add_parameter(para);
+  // If io monad parameter added before u monad parameter, should insert u monad before io monad in parameters
+  if (io_monad_location != params_size && abs->isa<abstract::AbstractUMonad>()) {
+    std::vector<AnfNodePtr> params = func_graph->parameters();
+    (void)params.insert(params.begin() + SizeToInt(io_monad_location), para);
+    func_graph->set_parameters(params);
+  } else {
+    func_graph->add_parameter(para);
+  }
   return para;
 }
 
@@ -200,10 +213,10 @@ using SccMap = std::unordered_map<FuncGraphPtr, SccPtr>;
 // ---------------------------------------------------------------------
 class SccFinder {
  public:
-  explicit SccFinder(FuncGraphPtr root) : root_(root) {}
+  explicit SccFinder(const FuncGraphPtr &root) : root_(root) {}
   ~SccFinder() = default;
   void Run() { (void)Search(root_); }
-  SccMap &scc_map() { return scc_map_; }
+  const SccMap &scc_map() const { return scc_map_; }
 
  private:
   // Save state of a func graph.
@@ -266,7 +279,6 @@ class SccFinder {
     return state;
   }
 
- private:
   // The root graph.
   FuncGraphPtr root_;
 
@@ -314,7 +326,7 @@ class SideEffectFinder {
     HandleSwitchLayerCalls();
   }
 
-  void UpdateOrderLists() {
+  void UpdateOrderLists() const {
     // Some cnodes used in current func graph but belong to other func graph, we have to
     // insert them into order list so that we can handle side effects for them.
     UpdateOrderList(root_);
@@ -520,7 +532,7 @@ class SideEffectFinder {
   EffectInfo TraceTupleEffectInfo(const AnfNodePtr &tuple_node, std::stack<int64_t> *tuple_indexes) {
     auto para = dyn_cast<Parameter>(tuple_node);
     if (para != nullptr) {
-      return TraceTupleParaEffectInfo(para, tuple_indexes);
+      return TraceTupleParaEffectInfo(para, *tuple_indexes);
     }
     auto tuple_cnode = dyn_cast<CNode>(tuple_node);
     if (tuple_cnode != nullptr) {
@@ -530,11 +542,11 @@ class SideEffectFinder {
     MS_LOG(EXCEPTION) << "Side effects untraceable: " << tuple_node->DebugString();
   }
 
-  EffectInfo TraceTupleParaEffectInfo(const ParameterPtr &para, std::stack<int64_t> *tuple_indexes) {
+  EffectInfo TraceTupleParaEffectInfo(const ParameterPtr &para, const std::stack<int64_t> &tuple_indexes) {
     EffectInfo info{EffectInfo::kDetected, false, false, false};
     ForEachRealArguments(para, [this, &info, tuple_indexes](const AnfNodePtr &arg) {
       // Merge real argument effect info.
-      auto tuple_indexes_copy = *tuple_indexes;
+      auto tuple_indexes_copy = tuple_indexes;
       auto arg_info = TraceTupleEffectInfo(arg, &tuple_indexes_copy);
       info.Merge(arg_info);
     });
@@ -550,12 +562,12 @@ class SideEffectFinder {
         return {EffectInfo::kDetected, false, false, false};
       }
       // Pop out tuple index.
-      auto index = tuple_indexes->top();
+      auto top_index = tuple_indexes->top();
       tuple_indexes->pop();
       // Follow the tuple item according the index.
-      size_t input_index = static_cast<size_t>(index) + 1;
+      size_t input_index = static_cast<size_t>(top_index) + 1;
       if (input_index >= cnode->size()) {
-        MS_LOG(EXCEPTION) << "Invalid make_tuple: " << cnode->DebugString() << " index=" << index;
+        MS_LOG(EXCEPTION) << "Invalid make_tuple: " << cnode->DebugString() << " index=" << top_index;
       }
       if (tuple_indexes->empty()) {
         // Trace non-tuple.
@@ -578,6 +590,10 @@ class SideEffectFinder {
     if (func_graph != nullptr) {
       return TraceTupleEffectInfo(func_graph->output(), tuple_indexes);
     }
+    // Tuple returned from a Switch call.
+    if (cnode->size() == 1 && IsPrimitiveCNode(cnode->input(0), prim::kPrimSwitch)) {
+      return TraceTupleFromSwitch(cnode->input(0)->cast<CNodePtr>(), *tuple_indexes);
+    }
     // Tuple is returned from J().
     //   %1 = J(primal)
     //   tuple = %1(args)
@@ -588,6 +604,18 @@ class SideEffectFinder {
     // Rare case.
     MS_LOG(WARNING) << "Tuple untraceable from: " << cnode->DebugString(2);
     return {EffectInfo::kDetected, false, false, false};
+  }
+
+  // Trace effect info from a Switch node that output is a tuple.
+  EffectInfo TraceTupleFromSwitch(const CNodePtr &switch_cnode, const std::stack<int64_t> &tuple_indexes) {
+    auto branches = GetSwitchBranches(switch_cnode);
+    EffectInfo info = {EffectInfo::kDetected, false, false, false};
+    for (auto &branch : branches) {
+      auto tuple_indexes_copy = tuple_indexes;
+      EffectInfo branch_info = TraceTupleEffectInfo(branch->output(), &tuple_indexes_copy);
+      info.Merge(branch_info);
+    }
+    return info;
   }
 
   // Setup all branches according the effect info.
@@ -706,12 +734,12 @@ class SideEffectFinder {
   }
 
   int GetParameterIndex(const FuncGraphPtr &func_graph, const ParameterPtr &para) {
-    int index = 0;
+    int parameter_index = 0;
     for (auto &parameter : func_graph->parameters()) {
       if (para == parameter) {
-        return index;
+        return parameter_index;
       }
-      ++index;
+      ++parameter_index;
     }
     MS_LOG(EXCEPTION) << "Parameter not found: " << (para ? para->DebugString() : "<null>");
   }
@@ -727,7 +755,7 @@ class SideEffectFinder {
     return info;
   }
 
-  void ForEachRealArguments(const ParameterPtr &para, std::function<void(const AnfNodePtr &)> handler) {
+  void ForEachRealArguments(const ParameterPtr &para, const std::function<void(const AnfNodePtr &)> &handler) {
     auto func_graph = para->func_graph();
     MS_EXCEPTION_IF_NULL(func_graph);
     // Find index of the parameter, starts from 0.
@@ -975,7 +1003,6 @@ class SideEffectFinder {
     }
   }
 
- private:
   // The root graph.
   FuncGraphPtr root_;
 
@@ -1038,7 +1065,7 @@ class AutoMonadConverter {
   }
 
   // Gets effect info for a cnode.
-  const EffectInfo &GetEffectInfo(const CNodePtr &cnode) {
+  const EffectInfo &GetEffectInfo(const CNodePtr &cnode) const {
     auto &effect_info = cnode->GetEffectInfo();
     if (effect_info.state != EffectInfo::kDetected) {
       // Effect info should have been set by SideEffectFinder.
@@ -1047,9 +1074,7 @@ class AutoMonadConverter {
     return effect_info;
   }
 
-  //
   // Handle CNodes for side effects.
-  //
   void HandleCNodes() {
     // Check whether UpdateState and Depend are required.
     bool update_state = NeedUpdateState();
@@ -1085,9 +1110,8 @@ class AutoMonadConverter {
   // Clean no side effect dependency nodes.
   //   From:  output = Depend(output, StopGrad)
   //          return output
-  //
   //   To:    return output
-  void ClearIsolatedNodes() {
+  void ClearIsolatedNodes() const {
     auto output = GetGraphOutput();
     if (IsPrimitiveCNode(output, prim::kPrimDepend) &&
         IsPrimitiveCNode(output->cast<CNodePtr>()->input(2), prim::kPrimStopGradient)) {
@@ -1103,9 +1127,9 @@ class AutoMonadConverter {
       (void)GetUniverse();
       bool load_with_primitive = (info.load && IsPrimitiveCNode(cnode));
       if (!cnode->IsEffectHandled() && !load_with_primitive) {
-        auto u = NewValueNode(kUMonad);
-        u->set_abstract(kUMonad->ToAbstract());
-        cnode->add_input(u);
+        auto u_node = NewValueNode(kUMonad);
+        u_node->set_abstract(kUMonad->ToAbstract());
+        cnode->add_input(u_node);
       }
     }
     if (info.io) {
@@ -1182,9 +1206,9 @@ class AutoMonadConverter {
       return;
     }
     // Current u monad.
-    auto u = GetUniverse();
+    auto current_u = GetUniverse();
     // Create Load cnodes.
-    auto loads = MakeLoads(cnode, ref_inputs, u);
+    auto loads = MakeLoads(cnode, ref_inputs, current_u);
     if (loads.empty() || !update_state) {
       // Skip UpdateState insertion.
       return;
@@ -1192,7 +1216,7 @@ class AutoMonadConverter {
     // Insert UpdateState if required.
     if (loads.size() == 1) {
       // One Load, no make_tuple needed.
-      u_ = UpdateState(u, loads.front());
+      u_ = UpdateState(current_u, loads.front());
       return;
     }
     // Multiple Loads, Create a MakeTuple before UpdateState.
@@ -1202,7 +1226,7 @@ class AutoMonadConverter {
     loads.insert(loads.begin(), NewValueNode(prim::kPrimMakeTuple));
     auto make_tuple = func_graph_->NewCNode(loads);
     make_tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(load_abstracts));
-    u_ = UpdateState(u, make_tuple);
+    u_ = UpdateState(current_u, make_tuple);
   }
 
   std::vector<AnfNodePtr> MakeLoads(const CNodePtr &cnode, const RefInputs &ref_inputs, const AnfNodePtr &u) {
@@ -1287,7 +1311,7 @@ class AutoMonadConverter {
     func_graph_->set_output(depend_cnode);
   }
 
-  AnfNodePtr GetGraphOutput() {
+  AnfNodePtr GetGraphOutput() const {
     auto output = func_graph_->output();
     if (output != nullptr) {
       return output;
@@ -1339,7 +1363,7 @@ class AutoMonadConverter {
   //   def side_effect_tail_call(args):
   //       a = pure_func(args)
   //       return side_effect_call(a)
-  bool NeedUpdateState() {
+  bool NeedUpdateState() const {
     // Search for the only one side effect cnode.
     CNodePtr side_effect_cnode = nullptr;
     for (auto &cnode : func_graph_->order_list()) {
@@ -1363,12 +1387,11 @@ class AutoMonadConverter {
     return func_graph_->output() != side_effect_cnode;
   }
 
-  bool HasSideEffect(const CNodePtr &cnode) {
-    const auto &info = GetEffectInfo(cnode);
-    return (info.memory || info.load || info.io);
+  bool HasSideEffect(const CNodePtr &cnode) const {
+    const auto &cnode_info = GetEffectInfo(cnode);
+    return (cnode_info.memory || cnode_info.load || cnode_info.io);
   }
 
- private:
   // The func graph to be converted.
   const FuncGraphPtr &func_graph_;
 
@@ -1387,7 +1410,6 @@ class AutoMonadConverter {
   // Current IO state node, null if no IO side effects.
   AnfNodePtr io_;
 };  // class AutoMonadConverter
-
 }  // namespace
 
 // Entry point of the auto-monad phase,
@@ -1454,4 +1476,5 @@ bool ReAutoMonad(const FuncGraphPtr &func_graph) {
   }
   return changed;
 }
-}  // namespace mindspore::pipeline
+}  // namespace pipeline
+}  // namespace mindspore

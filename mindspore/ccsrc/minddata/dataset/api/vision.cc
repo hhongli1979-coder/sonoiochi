@@ -38,7 +38,6 @@ namespace dataset {
 
 // Transform operations for computer vision.
 namespace vision {
-#ifndef ENABLE_ANDROID
 // CONSTRUCTORS FOR API CLASSES TO CREATE VISION TENSOR TRANSFORM OPERATIONS
 // (In alphabetical order)
 
@@ -69,6 +68,7 @@ std::shared_ptr<TensorOperation> Affine::Parse() {
                                            data_->interpolation_, data_->fill_value_);
 }
 
+#ifndef ENABLE_ANDROID
 // AutoContrast Transform Operation.
 struct AutoContrast::Data {
   Data(float cutoff, const std::vector<uint32_t> &ignore) : cutoff_(cutoff), ignore_(ignore) {}
@@ -290,7 +290,7 @@ std::shared_ptr<TensorOperation> Normalize::Parse(const MapTargetDevice &env) {
   if (env == MapTargetDevice::kAscend310) {
 #ifdef ENABLE_ACL
     return std::make_shared<DvppNormalizeOperation>(data_->mean_, data_->std_);
-#endif
+#endif  // ENABLE_ACL
   }
   return std::make_shared<NormalizeOperation>(data_->mean_, data_->std_);
 }
@@ -328,6 +328,7 @@ Pad::Pad(std::vector<int32_t> padding, std::vector<uint8_t> fill_value, BorderTy
 std::shared_ptr<TensorOperation> Pad::Parse() {
   return std::make_shared<PadOperation>(data_->padding_, data_->fill_value_, data_->padding_mode_);
 }
+#endif  // not ENABLE_ANDROID
 
 // RandomAffine Transform Operation.
 struct RandomAffine::Data {
@@ -358,6 +359,7 @@ std::shared_ptr<TensorOperation> RandomAffine::Parse() {
                                                  data_->shear_ranges_, data_->interpolation_, data_->fill_value_);
 }
 
+#ifndef ENABLE_ANDROID
 // RandomColor Transform Operation.
 struct RandomColor::Data {
   Data(float t_lb, float t_ub) : t_lb_(t_lb), t_ub_(t_ub) {}
@@ -594,12 +596,13 @@ struct RandomSelectSubpolicy::Data {
   std::vector<std::vector<std::pair<std::shared_ptr<TensorOperation>, double>>> policy_;
 };
 
-RandomSelectSubpolicy::RandomSelectSubpolicy(std::vector<std::vector<std::pair<TensorTransform *, double>>> policy)
+RandomSelectSubpolicy::RandomSelectSubpolicy(
+  const std::vector<std::vector<std::pair<TensorTransform *, double>>> &policy)
     : data_(std::make_shared<Data>()) {
-  for (int32_t i = 0; i < policy.size(); i++) {
+  for (uint32_t i = 0; i < policy.size(); i++) {
     std::vector<std::pair<std::shared_ptr<TensorOperation>, double>> subpolicy;
 
-    for (int32_t j = 0; j < policy[i].size(); j++) {
+    for (uint32_t j = 0; j < policy[i].size(); j++) {
       TensorTransform *op = policy[i][j].first;
       std::shared_ptr<TensorOperation> operation = (op ? op->Parse() : nullptr);
       double prob = policy[i][j].second;
@@ -610,12 +613,12 @@ RandomSelectSubpolicy::RandomSelectSubpolicy(std::vector<std::vector<std::pair<T
 }
 
 RandomSelectSubpolicy::RandomSelectSubpolicy(
-  std::vector<std::vector<std::pair<std::shared_ptr<TensorTransform>, double>>> policy)
+  const std::vector<std::vector<std::pair<std::shared_ptr<TensorTransform>, double>>> &policy)
     : data_(std::make_shared<Data>()) {
-  for (int32_t i = 0; i < policy.size(); i++) {
+  for (uint32_t i = 0; i < policy.size(); i++) {
     std::vector<std::pair<std::shared_ptr<TensorOperation>, double>> subpolicy;
 
-    for (int32_t j = 0; j < policy[i].size(); j++) {
+    for (uint32_t j = 0; j < policy[i].size(); j++) {
       std::shared_ptr<TensorTransform> op = policy[i][j].first;
       std::shared_ptr<TensorOperation> operation = (op ? op->Parse() : nullptr);
       double prob = policy[i][j].second;
@@ -626,12 +629,12 @@ RandomSelectSubpolicy::RandomSelectSubpolicy(
 }
 
 RandomSelectSubpolicy::RandomSelectSubpolicy(
-  std::vector<std::vector<std::pair<std::reference_wrapper<TensorTransform>, double>>> policy)
+  const std::vector<std::vector<std::pair<std::reference_wrapper<TensorTransform>, double>>> &policy)
     : data_(std::make_shared<Data>()) {
-  for (int32_t i = 0; i < policy.size(); i++) {
+  for (uint32_t i = 0; i < policy.size(); i++) {
     std::vector<std::pair<std::shared_ptr<TensorOperation>, double>> subpolicy;
 
-    for (int32_t j = 0; j < policy[i].size(); j++) {
+    for (uint32_t j = 0; j < policy[i].size(); j++) {
       TensorTransform &op = policy[i][j].first;
       std::shared_ptr<TensorOperation> operation = op.Parse();
       double prob = policy[i][j].second;
@@ -838,9 +841,10 @@ UniformAugment::UniformAugment(const std::vector<TensorTransform *> &transforms,
 
 UniformAugment::UniformAugment(const std::vector<std::shared_ptr<TensorTransform>> &transforms, int32_t num_ops)
     : data_(std::make_shared<Data>()) {
-  (void)std::transform(
-    transforms.begin(), transforms.end(), std::back_inserter(data_->transforms_),
-    [](std::shared_ptr<TensorTransform> op) -> std::shared_ptr<TensorOperation> { return op ? op->Parse() : nullptr; });
+  (void)std::transform(transforms.begin(), transforms.end(), std::back_inserter(data_->transforms_),
+                       [](const std::shared_ptr<TensorTransform> op) -> std::shared_ptr<TensorOperation> {
+                         return op ? op->Parse() : nullptr;
+                       });
   data_->num_ops_ = num_ops;
 }
 

@@ -21,9 +21,14 @@
 #include "frontend/optimizer/opt.h"
 #include "backend/optimizer/common/helper.h"
 
-namespace mindspore::opt {
+namespace mindspore {
+namespace opt {
 constexpr size_t kInputNum = 3;
 constexpr size_t kFloat16Len = 2;  // size of float16;
+constexpr size_t kKernelSizeNum = 5;
+constexpr size_t DIM2 = 2;
+constexpr size_t DIM3 = 3;
+constexpr size_t DIM4 = 4;
 namespace {
 tensor::TensorPtr CreateTensor(const AnfNodePtr &node) {
   // 1 get attr ksize
@@ -34,13 +39,15 @@ tensor::TensorPtr CreateTensor(const AnfNodePtr &node) {
   if (data_format != kOpFormat_NCDHW) {
     MS_LOG(ERROR) << "MaxPool3DGradGrad only support NCDHW.";
   }
-  MS_LOG(DEBUG) << "ksize of MaxPool3DGradGrad:" << ksize;
-  int64_t D = ksize[2];
-  int64_t H = ksize[3];
-  int64_t W = ksize[4];
+  if (ksize.size() != kKernelSizeNum) {
+    MS_LOG(EXCEPTION) << "kernel_size of MaxPool3DGradGrad must be five, but got :" << ksize;
+  }
+  int64_t d = ksize[DIM2];
+  int64_t h = ksize[DIM3];
+  int64_t w = ksize[DIM4];
 
   // 1 create tensor
-  std::vector<int64_t> assist_shape = {1, 1, D, H, W};  // shape:NCDHW
+  std::vector<int64_t> assist_shape = {1, 1, d, h, w};  // shape:NCDHW
   TensorTypePtr tensor_type = std::make_shared<TensorType>(kFloat16);
   MS_EXCEPTION_IF_NULL(tensor_type);
   tensor::DeviceInfo device_info{kOpFormat_NDC1HWC0, tensor_type};
@@ -51,28 +58,29 @@ tensor::TensorPtr CreateTensor(const AnfNodePtr &node) {
   auto data_ptr = assist_tensor->data_c();
   MS_EXCEPTION_IF_NULL(data_ptr);
   std::vector<float16> half_data;
-  int64_t dims = 1 * 1 * D * H * W;
+  const int64_t dims = 1 * 1 * d * h * w;
   int64_t counter = dims;
   for (int64_t i = 0; i < dims; i++) {
     half_data.emplace_back(float16(static_cast<float>(counter)));
     counter--;
   }
 
-  auto elem_num = dims * kFloat16Len;
-  auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(assist_tensor->data().nbytes()), half_data.data(), elem_num);
+  auto elem_num = LongToSize(dims) * kFloat16Len;
+  auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(assist_tensor->data().nbytes()),
+                           reinterpret_cast<void *>(half_data.data()), elem_num);
   if (ret_code != 0) {
-    MS_LOG(ERROR) << "Failed to copy data into Tensor.";
+    MS_LOG(ERROR) << "Failed to copy data into Tensor while creating assist input for MaxPool3dGradGrad op.";
     return nullptr;
   }
   return assist_tensor;
 }
 
 ValueNodePtr CreateValueNode(const AnfNodePtr &node) {
-  tensor::TensorPtr assist_tensor = CreateTensor(node);
-  MS_EXCEPTION_IF_NULL(assist_tensor);
-  auto assist_const = std::make_shared<ValueNode>(assist_tensor);
+  tensor::TensorPtr assist_input_tensor = CreateTensor(node);
+  MS_EXCEPTION_IF_NULL(assist_input_tensor);
+  auto assist_const = std::make_shared<ValueNode>(assist_input_tensor);
   MS_EXCEPTION_IF_NULL(assist_const);
-  auto assist_abstract = assist_tensor->ToAbstract();
+  auto assist_abstract = assist_input_tensor->ToAbstract();
   assist_const->set_abstract(assist_abstract);
   auto assist_kernel_info = std::make_shared<device::KernelInfo>();
   MS_EXCEPTION_IF_NULL(assist_kernel_info);
@@ -104,8 +112,8 @@ const AnfNodePtr MaxPool3DGradGradFission::Process(const FuncGraphPtr &graph, co
   }
   std::vector<AnfNodePtr> new_inputs{NewValueNode(std::make_shared<Primitive>(kMaxPool3DGradGradOpName))};
   auto assist_const = CreateValueNode(cnode);
-  new_inputs.insert(new_inputs.end(), cnode->inputs().begin() + 1, cnode->inputs().end());
-  new_inputs.push_back(assist_const);
+  (void)new_inputs.insert(new_inputs.end(), cnode->inputs().begin() + 1, cnode->inputs().end());
+  (void)new_inputs.emplace_back(assist_const);
   CNodePtr new_cnode = graph->NewCNode(new_inputs);
   MS_EXCEPTION_IF_NULL(new_cnode);
   new_cnode->set_abstract(cnode->abstract());
@@ -117,4 +125,5 @@ const AnfNodePtr MaxPool3DGradGradFission::Process(const FuncGraphPtr &graph, co
   }
   return new_cnode;
 }
-}  // namespace mindspore::opt
+}  // namespace opt
+}  // namespace mindspore

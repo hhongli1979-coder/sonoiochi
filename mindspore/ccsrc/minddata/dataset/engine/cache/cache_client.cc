@@ -47,8 +47,8 @@ Status CacheClient::Builder::SanityCheck() {
   CHECK_FAIL_RETURN_SYNTAX_ERROR(num_connections_ > 0, "rpc connections must be positive");
   CHECK_FAIL_RETURN_SYNTAX_ERROR(prefetch_size_ > 0, "prefetch size must be positive");
   CHECK_FAIL_RETURN_SYNTAX_ERROR(!hostname_.empty(), "hostname must not be empty");
-  CHECK_FAIL_RETURN_SYNTAX_ERROR(port_ > 1024, "Port must be in range (1025..65535)");
-  CHECK_FAIL_RETURN_SYNTAX_ERROR(port_ <= 65535, "Port must be in range (1025..65535)");
+  CHECK_FAIL_RETURN_SYNTAX_ERROR(port_ >= kMinLegalPort, "Port must be in range (1025..65535)");
+  CHECK_FAIL_RETURN_SYNTAX_ERROR(port_ <= kMaxLegalPort, "Port must be in range (1025..65535)");
   CHECK_FAIL_RETURN_SYNTAX_ERROR(hostname_ == "127.0.0.1",
                                  "now cache client has to be on the same host with cache server");
   return Status::OK();
@@ -102,6 +102,9 @@ void CacheClient::Print(std::ostream &out) const {
       << "\n  Prefetch size: " << GetPrefetchSize() << "\n  Local client support: " << std::boolalpha
       << SupportLocalClient();
 }
+
+std::string CacheClient::GetHostname() const { return comm_->GetHostname(); }
+int32_t CacheClient::GetPort() const { return comm_->GetPort(); }
 
 Status CacheClient::WriteRow(const TensorRow &row, row_id_type *row_id_from_server) const {
   auto rq = std::make_shared<CacheRowRequest>(this);
@@ -227,6 +230,10 @@ Status CacheClient::CreateCache(uint32_t tree_crc, bool generate_id) {
         (cache_state == CacheServiceState::kBuildPhase && cookie_.empty())) {
       return Status(StatusCode::kMDDuplicateKey, __LINE__, __FILE__,
                     "Not an error and we should bypass the build phase");
+    }
+    if (async_buffer_stream_) {
+      // Reset the async buffer stream to its initial state. Any stale status and data would get cleaned up.
+      RETURN_IF_NOT_OK(async_buffer_stream_->Reset());
     }
   } else {
     cinfo_.set_crc(tree_crc);  // It's really a new cache we're creating so save our crc in the client
@@ -359,7 +366,7 @@ void CacheClient::ServerRunningOutOfResources() {
     std::vector<row_id_type> row_ids;
     auto sz = p->row_id()->size();
     row_ids.reserve(sz);
-    for (auto i = 0; i < sz; ++i) {
+    for (uint32_t i = 0; i < sz; ++i) {
       row_ids.push_back(p->row_id()->Get(i));
     }
     cache_miss_keys_ = std::make_unique<CacheMissKeys>(row_ids);
@@ -392,7 +399,7 @@ bool CacheClient::CacheMissKeys::KeyIsCacheMiss(row_id_type key) {
   }
 }
 
-CacheClient::AsyncBufferStream::AsyncBufferStream() : cc_(nullptr), offset_addr_(-1), cur_(0), next_addr_(0) {}
+CacheClient::AsyncBufferStream::AsyncBufferStream() : cc_(nullptr), offset_addr_(-1), cur_(0) {}
 
 CacheClient::AsyncBufferStream::~AsyncBufferStream() {
   (void)vg_.ServiceStop();
@@ -471,28 +478,35 @@ Status CacheClient::AsyncBufferStream::SyncFlush(AsyncFlushFlag flag) {
     asyncWriter->rq.reset(
       new BatchCacheRowsRequest(cc_, offset_addr_ + cur_ * kAsyncBufferSize, asyncWriter->num_ele_));
     flush_rc_ = cc_->PushRequest(asyncWriter->rq);
-    if (flush_rc_.IsOk()) {
-      // If we are asked to wait, say this is the final flush, just wait for its completion.
-      bool blocking = (flag & AsyncFlushFlag::kFlushBlocking) == AsyncFlushFlag::kFlushBlocking;
-      if (blocking) {
-        flush_rc_ = asyncWriter->rq->Wait();
-        asyncWriter->rq.reset();
+    RETURN_IF_NOT_OK(flush_rc_);
+
+    // If we are asked to wait, say this is the final flush, just wait for its completion.
+    bool blocking = (flag & AsyncFlushFlag::kFlushBlocking) == AsyncFlushFlag::kFlushBlocking;
+    if (blocking) {
+      // Make sure we are done with all the buffers
+      for (auto i = 0; i < kNumAsyncBuffer; ++i) {
+        if (buf_arr_[i].rq) {
+          Status rc = buf_arr_[i].rq->Wait();
+          if (rc.IsError()) flush_rc_ = rc;
+          buf_arr_[i].rq.reset();
+        }
       }
-      // Prepare for the next buffer.
-      cur_ = (cur_ + 1) % kNumAsyncBuffer;
-      asyncWriter = &buf_arr_[cur_];
-      // Update the cur_ while we have the lock.
-      // Before we do anything, make sure the cache server has done with this buffer, or we will corrupt its content
-      // Also we can also pick up any error from previous flush.
-      if (asyncWriter->rq) {
-        // Save the result into a common area, so worker can see it and quit.
-        flush_rc_ = asyncWriter->rq->Wait();
-        asyncWriter->rq.reset();
-      }
-      asyncWriter->bytes_avail_ = kAsyncBufferSize;
-      asyncWriter->num_ele_ = 0;
     }
+    // Prepare for the next buffer.
+    cur_ = (cur_ + 1) % kNumAsyncBuffer;
+    asyncWriter = &buf_arr_[cur_];
+    // Update the cur_ while we have the lock.
+    // Before we do anything, make sure the cache server has done with this buffer, or we will corrupt its content
+    // Also we can also pick up any error from previous flush.
+    if (asyncWriter->rq) {
+      // Save the result into a common area, so worker can see it and quit.
+      flush_rc_ = asyncWriter->rq->Wait();
+      asyncWriter->rq.reset();
+    }
+    asyncWriter->bytes_avail_ = kAsyncBufferSize;
+    asyncWriter->num_ele_ = 0;
   }
+
   return flush_rc_;
 }
 
@@ -505,6 +519,18 @@ Status CacheClient::AsyncBufferStream::AsyncWriter::Write(int64_t sz, const std:
     bytes_avail_ -= write_sz;
   }
   ++num_ele_;
+  return Status::OK();
+}
+
+Status CacheClient::AsyncBufferStream::Reset() {
+  // Clean up previous running state to be prepared for a new run.
+  cur_ = 0;
+  flush_rc_ = Status::OK();
+  for (auto i = 0; i < kNumAsyncBuffer; ++i) {
+    buf_arr_[i].bytes_avail_ = kAsyncBufferSize;
+    buf_arr_[i].num_ele_ = 0;
+    buf_arr_[i].rq.reset();
+  }
   return Status::OK();
 }
 }  // namespace dataset

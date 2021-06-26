@@ -35,7 +35,7 @@ void BiasAddCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   }
 }
 
-bool BiasAddCPUKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> & /*workspace*/,
+bool BiasAddCPUKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                               const std::vector<AddressPtr> &outputs) {
   if (inputs.size() != 2 || outputs.size() != 1) {
     MS_LOG(EXCEPTION) << "inputs outputs size not supoort";
@@ -57,7 +57,7 @@ bool BiasAddCPUKernel::Launch(const std::vector<AddressPtr> &inputs, const std::
         size_t offset = n * c_size * hw_size + c * hw_size;
         size_t hw = 0;
 #ifdef ENABLE_AVX
-        constexpr size_t C8NUM = 8;
+        const size_t C8NUM = 8;
         size_t hw8 = hw_size / C8NUM * C8NUM;
         const float *in_ptr = src_addr + offset;
         float *out_ptr = output_addr + offset;

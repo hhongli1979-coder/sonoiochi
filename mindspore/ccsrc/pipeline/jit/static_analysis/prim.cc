@@ -253,7 +253,9 @@ EvalResultPtr MixedPrecisionCastEvaluator::Run(AnalysisEnginePtr engine, const C
   ScopeGuard scope_guard(scope);
 
   FuncGraphPtr func_graph = out_conf->node()->func_graph();
-  AnfNodePtr new_node = MixedPrecisionCastHelper(out_node_inputs[2], args_spec_list[1], out_node_inputs[1], func_graph);
+  constexpr size_t source_node_index = 2;
+  AnfNodePtr new_node =
+    MixedPrecisionCastHelper(out_node_inputs[source_node_index], args_spec_list[1], out_node_inputs[1], func_graph);
   AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_node, out_conf->context());
 
   return engine->ForwardConfig(out_conf, fn_conf);
@@ -278,7 +280,6 @@ py::dict AbstractTupleToPython(const AbstractBasePtr &abs_base) {
   py::tuple max_value_tuple(len);
   py::tuple min_shape_tuple(len);
   py::tuple max_shape_tuple(len);
-  auto dic = py::dict();
   bool dyn_shape = false;
   bool dyn_value = false;
 
@@ -303,7 +304,7 @@ py::dict AbstractTupleToPython(const AbstractBasePtr &abs_base) {
       dyn_shape = true;
     }
   }
-
+  auto dic = py::dict();
   dic[ATTR_SHAPE] = shape_tuple;
   dic[ATTR_DTYPE] = dtype_tuple;
   if (arg_tuple->BuildValue()->isa<AnyValue>()) {
@@ -332,7 +333,6 @@ py::dict AbstractListToPython(const AbstractBasePtr &abs_base) {
   py::list value_list(len);
   py::list min_shape_list(len);
   py::list max_shape_list(len);
-  auto dic = py::dict();
   bool dyn_shape = false;
 
   for (size_t i = 0; i < len; i++) {
@@ -348,7 +348,7 @@ py::dict AbstractListToPython(const AbstractBasePtr &abs_base) {
       dyn_shape = true;
     }
   }
-
+  auto dic = py::dict();
   dic[ATTR_SHAPE] = shape_list;
   dic[ATTR_DTYPE] = dtype_list;
   if (arg_list->BuildValue()->isa<AnyValue>()) {
@@ -364,32 +364,52 @@ py::dict AbstractListToPython(const AbstractBasePtr &abs_base) {
 
   return dic;
 }
+
+void ConvertAbstractTensorToPython(const AbstractBasePtr &abs_base, py::dict *dic) {
+  auto arg_tensor = dyn_cast<AbstractTensor>(abs_base);
+  (*dic)[ATTR_SHAPE] = arg_tensor->shape()->shape();
+  if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
+    const auto &min_shape = arg_tensor->shape()->min_shape();
+    const auto &max_shape = arg_tensor->shape()->max_shape();
+    if (!min_shape.empty() && !max_shape.empty()) {
+      (*dic)[ATTR_MIN_SHAPE] = min_shape;
+      (*dic)[ATTR_MAX_SHAPE] = max_shape;
+    }
+  }
+
+  auto min_value = arg_tensor->get_min_value();
+  auto max_value = arg_tensor->get_max_value();
+  if (min_value != nullptr && max_value != nullptr) {
+    (*dic)[ATTR_MIN_VALUE] = BuildValue(min_value);
+    (*dic)[ATTR_MAX_VALUE] = BuildValue(max_value);
+  }
+
+  (*dic)[ATTR_DTYPE] = arg_tensor->BuildType();
+  (*dic)[ATTR_VALUE] = BuildValue(arg_tensor->BuildValue());
+}
+
+void ConvertAbstractFunctionToPython(const AbstractBasePtr &abs_base, py::dict *dic) {
+  (*dic)[ATTR_SHAPE] = py::none();
+  (*dic)[ATTR_DTYPE] = abs_base->BuildType();
+  (*dic)[ATTR_VALUE] = py::none();
+  if (abs_base->isa<PartialAbstractClosure>()) {
+    AbstractBasePtrList args = abs_base->cast<PartialAbstractClosurePtr>()->args();
+    if (!args.empty()) {
+      auto value = args[0]->BuildValue()->cast<parse::ClassTypePtr>();
+      if (value != nullptr) {
+        (*dic)[ATTR_DTYPE] = std::make_shared<TypeType>();
+        (*dic)[ATTR_VALUE] = value->obj();
+      }
+    }
+  }
+}
 }  // end anonymous namespace
 
 py::dict ConvertAbstractToPython(const AbstractBasePtr &abs_base) {
   MS_EXCEPTION_IF_NULL(abs_base);
   auto dic = py::dict();
   if (abs_base->isa<AbstractTensor>()) {
-    auto arg_tensor = dyn_cast<AbstractTensor>(abs_base);
-    dic[ATTR_SHAPE] = arg_tensor->shape()->shape();
-    if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
-      const auto &min_shape = arg_tensor->shape()->min_shape();
-      const auto &max_shape = arg_tensor->shape()->max_shape();
-      if (!min_shape.empty() && !max_shape.empty()) {
-        dic[ATTR_MIN_SHAPE] = min_shape;
-        dic[ATTR_MAX_SHAPE] = max_shape;
-      }
-    }
-
-    auto min_value = arg_tensor->get_min_value();
-    auto max_value = arg_tensor->get_max_value();
-    if (min_value != nullptr && max_value != nullptr) {
-      dic[ATTR_MIN_VALUE] = BuildValue(min_value);
-      dic[ATTR_MAX_VALUE] = BuildValue(max_value);
-    }
-
-    dic[ATTR_DTYPE] = arg_tensor->BuildType();
-    dic[ATTR_VALUE] = BuildValue(arg_tensor->BuildValue());
+    ConvertAbstractTensorToPython(abs_base, &dic);
   } else if (abs_base->isa<AbstractRowTensor>()) {
     auto arg = dyn_cast<AbstractRowTensor>(abs_base);
     dic[ATTR_SHAPE] = arg->shape()->shape();
@@ -424,19 +444,7 @@ py::dict ConvertAbstractToPython(const AbstractBasePtr &abs_base) {
     dic[ATTR_DTYPE] = py::none();
     dic[ATTR_VALUE] = py::none();
   } else if (abs_base->isa<AbstractFunction>()) {
-    dic[ATTR_SHAPE] = py::none();
-    dic[ATTR_DTYPE] = abs_base->BuildType();
-    dic[ATTR_VALUE] = py::none();
-    if (abs_base->isa<PartialAbstractClosure>()) {
-      AbstractBasePtrList args = abs_base->cast<PartialAbstractClosurePtr>()->args();
-      if (!args.empty()) {
-        auto value = args[0]->BuildValue()->cast<parse::ClassTypePtr>();
-        if (value != nullptr) {
-          dic[ATTR_DTYPE] = std::make_shared<TypeType>();
-          dic[ATTR_VALUE] = value->obj();
-        }
-      }
-    }
+    ConvertAbstractFunctionToPython(abs_base, &dic);
   } else if (abs_base->isa<AbstractUndetermined>()) {
     auto arg = dyn_cast<AbstractUndetermined>(abs_base);
     dic[ATTR_SHAPE] = py::none();
@@ -740,7 +748,7 @@ inline void AddToManager(const AnalysisEnginePtr &engine, const FuncGraphPtr fun
   manager->AddFuncGraph(func_graph);
 }
 
-enum REQUIRE_TYPE { ATTR, METHOD };
+enum class REQUIRE_TYPE { ATTR, METHOD };
 
 EvalResultPtr StaticGetterInferred(const ValuePtr &value, const ConfigPtr &data_conf, const AnfNodeConfigPtr &old_conf,
                                    REQUIRE_TYPE require_type = REQUIRE_TYPE::METHOD) {
@@ -921,7 +929,6 @@ EvalResultPtr StaticGetter(const AnalysisEnginePtr &engine, const AbstractBasePt
 }
 }  // end anonymous namespace
 
-// static variable start;
 namespace {
 class EmbedEvaluator : public SymbolicPrimEvaluator {
  public:
@@ -1028,7 +1035,8 @@ class GetAttrEvaluator : public TransitionPrimEvaluator {
       return ret_abstract;
     }
     // Inputs: data, item
-    if (args_spec_list.size() != 2) {
+    constexpr auto kGetAttrArgSize = 2;
+    if (args_spec_list.size() != kGetAttrArgSize) {
       MS_LOG(EXCEPTION) << "Expected args_spec_list size = 2, but has size:" << args_spec_list.size();
     }
     EvalResultPtr ret = nullptr;
@@ -1052,8 +1060,9 @@ class ResolveEvaluator : public TransitionPrimEvaluator {
   MS_DECLARE_PARENT(ResolveEvaluator, TransitionPrimEvaluator);
   EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_spec_list,
                          const ConfigPtr &in_conf0, const AnfNodeConfigPtr &out_conf) override {
+    constexpr auto kResolveArgSize = 2;
     // Inputs: namespace, symbol
-    if (args_spec_list.size() != 2) {
+    if (args_spec_list.size() != kResolveArgSize) {
       MS_LOG(EXCEPTION) << "Expected args_spec_list size = 2, but has size:" << args_spec_list.size();
     }
     EvalResultPtr ret = nullptr;

@@ -13,11 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include "include/api/cell.h"
 #include "src/common/log_adapter.h"
 
 namespace mindspore {
-
 class GraphImpl {};
 
 std::vector<Output> CellBase::operator()(const std::vector<Input> &inputs) const {
@@ -53,7 +53,7 @@ ParameterCell &ParameterCell::operator=(MSTensor &&tensor) {
   return *this;
 }
 
-GraphCell::GraphCell(const Graph &graph) : graph_(std::shared_ptr<Graph>(new (std::nothrow) Graph(graph))) {
+GraphCell::GraphCell(const Graph &graph) : graph_(std::make_shared<Graph>(graph)) {
   if (graph_ == nullptr) {
     MS_LOG(ERROR) << "Invalid graph.";
   }
@@ -65,7 +65,7 @@ GraphCell::GraphCell(const std::shared_ptr<Graph> &graph) : graph_(graph) {
   }
 }
 
-GraphCell::GraphCell(Graph &&graph) : graph_(std::shared_ptr<Graph>(new (std::nothrow) Graph(graph))) {
+GraphCell::GraphCell(Graph &&graph) : graph_(std::make_shared<Graph>(graph)) {
   if (graph_ == nullptr) {
     MS_LOG(ERROR) << "Invalid graph.";
   }
@@ -90,5 +90,4 @@ InputAndOutput::InputAndOutput(const std::shared_ptr<CellBase> &cell, const std:
                                int32_t index) {
   MS_LOG(ERROR) << "Unsupported feature.";
 }
-
 }  // namespace mindspore

@@ -22,20 +22,16 @@
 #include <sstream>
 #include <iostream>
 #include <iomanip>
+#include <string>
 #include "async/option.h"
 
 namespace mindspore {
 namespace uuids {
-
 const std::size_t UUID_SIZE = 16;
 
 struct uuid {
  public:
   static std::size_t Size();
-
-  static std::string ToBytes(const uuid &u);
-
-  static Option<uuid> FromBytes(const std::string &s);
 
   static Option<unsigned char> GetValue(char c);
 
@@ -55,17 +51,11 @@ struct uuid {
 
   uint8_t *EndAddress();
 
-  friend class RandomBasedGenerator;
   friend bool operator==(uuid const &left, uuid const &right);
   friend bool operator!=(uuid const &left, uuid const &right);
   template <typename T, typename F>
   friend std::basic_ostream<T, F> &operator<<(std::basic_ostream<T, F> &s, const struct uuid &outputUuid);
   uint8_t uuidData[UUID_SIZE];
-};
-
-class RandomBasedGenerator {
- public:
-  static uuid GenerateRandomUuid();
 };
 
 // operator override
@@ -88,7 +78,7 @@ std::basic_ostream<T, F> &operator<<(std::basic_ostream<T, F> &s, const struct u
 
   int i = 0;
   for (const uint8_t *ptr = outputUuid.BeginAddress(); ptr < outputUuid.EndAddress(); ++ptr, ++i) {
-    s << std::setw(UUID_WIDTH) << (int)(*ptr);
+    s << std::setw(UUID_WIDTH) << static_cast<int>(*ptr);
     if (i == FIRST_DELIM_OFFSET || i == SECOND_DELIM_OFFSET || i == THIRD_DELIM_OFFSET || i == FOURTH_DELIM_OFFSET) {
       s << '-';
     }
@@ -97,8 +87,6 @@ std::basic_ostream<T, F> &operator<<(std::basic_ostream<T, F> &s, const struct u
   s << std::setfill(static_cast<T>(' ')) << std::dec;
   return s;
 }
-
 }  // namespace uuids
 }  // namespace mindspore
-
 #endif /* UUID_BASE_HPP_ */

@@ -21,6 +21,7 @@
 #include <vector>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "utils/infer_base.h"
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
@@ -33,7 +34,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto prim_name = spacetobatch_prim->name();
   auto input_shape =
     CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), prim_name);
-  CheckAndConvertUtils::CheckInteger("input shape", input_shape.size(), kEqual, 4, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("input shape", SizeToLong(input_shape.size()), kEqual, 4, prim_name);
   std::vector<int64_t> output_shape(input_shape.size());
   auto block_shape_vector = spacetobatch_prim->get_block_size();
   auto paddings = spacetobatch_prim->get_paddings();
@@ -42,29 +43,19 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
     CheckAndConvertUtils::CheckInteger("padded shape", padded % block_shape_vector.size(), kEqual, 0, prim_name);
     output_shape[i + 2] = padded / block_shape_vector.size();
   }
-  output_shape[0] *= block_shape_vector.size() * block_shape_vector.size();
+  output_shape[0] *= SizeToLong(block_shape_vector.size() * block_shape_vector.size());
   return std::make_shared<abstract::Shape>(output_shape);
-}
-
-TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  if (std::any_of(input_args.begin(), input_args.end(), [](AbstractBasePtr a) { return a == nullptr; })) {
-    MS_LOG(EXCEPTION) << "nullptr";
-  }
-  std::map<std::string, TypePtr> types;
-  types.emplace("x", input_args[0]->BuildType());
-  auto infer_type = CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim->name());
-  return TypeIdToType(infer_type);
 }
 }  // namespace
 void SpaceToBatch::set_paddings(const std::vector<std::vector<int64_t>> &paddings) {
   this->AddAttr(kPaddings, MakeValue(paddings));
-  int64_t h = paddings.size();
-  int64_t w = paddings[0].size();
+  int64_t h = SizeToLong(paddings.size());
+  int64_t w = SizeToLong(paddings[0].size());
   std::vector<int64_t> temp_w = {2, 2};
   CheckAndConvertUtils::Check(kPaddings, {h, w}, kEqual, "paddings_shape(2,2)", temp_w, this->name());
-  for (int64_t i = 0; i < h; i++) {
-    for (int64_t j = 0; j < w; j++) {
-      CheckAndConvertUtils::CheckInteger(kPadding, paddings[i][j], kGreaterEqual, 0, this->name());
+  for (size_t i = 0; i < LongToSize(h); i++) {
+    for (size_t j = 0; j < LongToSize(w); j++) {
+      (void)CheckAndConvertUtils::CheckInteger(kPadding, paddings[i][j], kGreaterEqual, 0, this->name());
     }
   }
 }
@@ -88,8 +79,9 @@ void SpaceToBatch::Init(const std::vector<int64_t> block_size, const std::vector
 }
 AbstractBasePtr SpaceToBatchInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
-                                                    InferShape(primitive, input_args)->shape());
+  size_t input_num = 1;
+  auto type = InferBase::CheckSameInferType(primitive, input_args, common_valid_types, input_num);
+  return std::make_shared<abstract::AbstractTensor>(type, InferShape(primitive, input_args));
 }
 REGISTER_PRIMITIVE_C(kNameSpaceToBatch, SpaceToBatch);
 }  // namespace ops

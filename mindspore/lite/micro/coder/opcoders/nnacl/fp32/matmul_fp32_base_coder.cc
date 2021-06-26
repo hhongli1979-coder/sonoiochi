@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 #include "coder/log.h"
+#include "coder/opcoders/parallel.h"
 #include "coder/opcoders/serializers/nnacl_serializer/nnacl_fp32_serializer.h"
 #include "coder/opcoders/file_collector.h"
 #include "nnacl/fp32/matmul_fp32.h"
@@ -27,7 +28,6 @@
 using mindspore::schema::PrimitiveType_MatMul;
 
 namespace mindspore::lite::micro::nnacl {
-
 int MatMulFP32BaseCoder::ReSize() {
   ResizeParameter();
   thread_count_ = MSMIN(thread_num_, UP_DIV(params_->col_align_, col_tile_));
@@ -43,7 +43,7 @@ int MatMulFP32BaseCoder::ReSize() {
 }
 
 int MatMulFP32BaseCoder::InitBiasData() {
-  if (input_tensors_.size() == 3) {
+  if (input_tensors_.size() == DIMENSION_3D) {
     int max_bias_data = UP_ROUND(bias_tensor_->ElementsNum(), C16NUM);
     bias_pack_ptr_size_ = static_cast<size_t>(max_bias_data * sizeof(float));
     bias_ptr_ = reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, kOnlineSize, kOnlinePackWeight));
@@ -182,9 +182,8 @@ int MatMulFP32BaseCoder::DoCode(CoderContext *const context) {
     code.CodeFunction("InitMatrixB", filter_tensor_, b_pack_ptr_, "&mat_mul_parameter", vec_matmul_);
   }
 
-  int task_id = 0;
   int current_stride_oc = thread_stride_ * col_tile_;
-  int current_rest_oc = params_->col_ - task_id * thread_stride_ * col_tile_;
+  int current_rest_oc = params_->col_ - kDefaultTaskId * thread_stride_ * col_tile_;
   int cur_oc = MSMIN(current_stride_oc, current_rest_oc);
   if (cur_oc <= 0) {
     return RET_OK;

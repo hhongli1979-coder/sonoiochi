@@ -32,7 +32,7 @@ class ConfusionMatrix(Metric):
         num_classes (int): Number of classes in the dataset.
         normalize (str): The parameter of calculating ConfusionMatrix supports four Normalization modes, Choose from:
 
-            - **'no_norm'** (None) - No normalization is used. Default: None.
+            - **'no_norm'** (None) - No Normalization is used. Default: None.
             - **'target'** (str) - Normalization based on target value.
             - **'prediction'** (str) - Normalization based on predicted value.
             - **'all'** (str) - Normalization over the whole matrix.
@@ -42,7 +42,7 @@ class ConfusionMatrix(Metric):
     Examples:
         >>> x = Tensor(np.array([1, 0, 1, 0]))
         >>> y = Tensor(np.array([1, 0, 0, 1]))
-        >>> metric = nn.ConfusionMatrix(num_classes=2, normalize=NO_NORM, threshold=0.5)
+        >>> metric = nn.ConfusionMatrix(num_classes=2, normalize="no_norm", threshold=0.5)
         >>> metric.clear()
         >>> metric.update(x, y)
         >>> output = metric.eval()
@@ -66,7 +66,9 @@ class ConfusionMatrix(Metric):
             )
 
         self.normalize = normalize
+        self.confusion_matrix = np.zeros((self.num_classes, self.num_classes))
         self.threshold = validator.check_value_type("threshold", threshold, [float])
+        self._is_update = False
         self.clear()
 
     def clear(self):
@@ -167,16 +169,16 @@ class ConfusionMatrixMetric(Metric):
 
     Examples:
         >>> metric = ConfusionMatrixMetric(skip_channel=True, metric_name="tpr",
-        >>>                                calculation_method=False, decrease="mean")
+        ...                                calculation_method=False, decrease="mean")
         >>> metric.clear()
         >>> x = Tensor(np.array([[[0], [1]], [[1], [0]]]))
         >>> y = Tensor(np.array([[[0], [1]], [[0], [1]]]))
         >>> metric.update(x, y)
         >>> x = Tensor(np.array([[[0], [1]], [[1], [0]]]))
-        >>> y = Tensor(np.array([[[0], [1]], [[1], [1]]]))
+        >>> y = Tensor(np.array([[[0], [1]], [[1], [0]]]))
         >>> avg_output = metric.eval()
         >>> print(avg_output)
-        [0.75]
+        [0.5]
     """
     def __init__(self,
                  skip_channel=True,
@@ -215,8 +217,8 @@ class ConfusionMatrixMetric(Metric):
               The shape of `y_pred` is :math:`(N, C, ...)` or :math:`(N, ...)`.
               As for classification tasks, `y_pred` should has the shape [BN] where N is larger than 1.
               As for segmentation tasks, the shape should be [BNHW] or [BNHWD].
-            - **y** (ndarray) - Compute the true value of the measure. It must be one-hot format and first dim is batch.
-              The shape of `y` is :math:`(N, C, ...)`.
+            - **y** (ndarray) - Compute the true value of the measure. It must be one-hot format and first
+              dim is batch. The shape of `y` is :math:`(N, C, ...)`.
 
         Raises:
             ValueError: If the number of the inputs is not 2.
@@ -333,8 +335,9 @@ class _ConfusionMatrix:
 
 def _get_confusion_matrix(y_pred, y, skip_channel=True):
     """
-    The confusion matrix is calculated. An array of shape [BC4] is returned. The third dimension represents each channel
-    of each sample in the input batch.Where B is the batch size and C is the number of classes to be calculated.
+    The confusion matrix is calculated. An array of shape [BC4] is returned. The third dimension represents
+    each channel of each sample in the input batch.Where B is the batch size and C is the number of classes
+    to be calculated.
 
     Args:
         y_pred (ndarray): input data to compute. It must be one-hot format and first dim is batch.

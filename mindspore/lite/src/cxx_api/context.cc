@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include "include/api/context.h"
 #include <string>
 #include <memory>
@@ -38,7 +39,7 @@ struct DeviceInfoContext::Data {
   std::map<std::string, std::any> params;
 };
 
-Context::Context() : data_(std::shared_ptr<Data>(new (std::nothrow) Data())) {}
+Context::Context() : data_(std::make_shared<Data>()) {}
 
 template <class T, typename U = std::remove_cv_t<std::remove_reference_t<T>>>
 static const U &GetValue(const std::shared_ptr<DeviceInfoContext::Data> &data, const std::string &key) {
@@ -94,7 +95,7 @@ std::vector<std::shared_ptr<DeviceInfoContext>> &Context::MutableDeviceInfo() {
   return data_->device_info_list;
 }
 
-DeviceInfoContext::DeviceInfoContext() : data_(std::shared_ptr<Data>(new (std::nothrow) Data())) {}
+DeviceInfoContext::DeviceInfoContext() : data_(std::make_shared<Data>()) {}
 
 void CPUDeviceInfo::SetEnableFP16(bool is_fp16) {
   if (data_ == nullptr) {
@@ -262,5 +263,4 @@ enum DataType Ascend310DeviceInfo::GetOutputType() const {
   MS_LOG(ERROR) << "Unsupported Feature.";
   return DataType::kTypeUnknown;
 }
-
 }  // namespace mindspore

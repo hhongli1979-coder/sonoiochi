@@ -55,7 +55,7 @@
 #include "debug/anf_ir_utils.h"
 #include "backend/optimizer/graph_kernel/graph_kernel_optimization.h"
 #include "backend/session/ascend_auto_monad.h"
-#include "debug/data_dump/e2e_dump_util.h"
+#include "debug/data_dump/e2e_dump.h"
 #include "debug/anf_ir_dump.h"
 #include "debug/dump_proto.h"
 #ifdef ENABLE_DEBUGGER
@@ -79,7 +79,6 @@
 using mindspore::device::ascend::ProfilingManager;
 using mindspore::profiler::MemoryProfiling;
 
-static constexpr uint32_t kLabelSwitchLabelId = 2;
 namespace mindspore {
 namespace session {
 const size_t kInvalidIndex = SIZE_MAX;
@@ -131,16 +130,6 @@ void SetStreamDistinctionLabel(const KernelGraphPtr &graph, uint32_t label, bool
   }
 }
 
-std::vector<CNodePtr> GetCNodes(const std::vector<AnfNodePtr> &anf_nodes) {
-  std::vector<CNodePtr> cnodes = {};
-  for (const auto &anf : anf_nodes) {
-    MS_EXCEPTION_IF_NULL(anf);
-    if (anf->isa<CNode>()) {
-      cnodes.push_back(anf->cast<CNodePtr>());
-    }
-  }
-  return cnodes;
-}
 void InsertMakeTupleForOutput(NotNull<KernelGraphPtr> root_graph) {
   auto return_node = root_graph->get_return();
   MS_EXCEPTION_IF_NULL(return_node);
@@ -192,7 +181,6 @@ void GenOpOutputStubTensor(const KernelGraphPtr &single_op_graph, const CNodePtr
     tensor::TensorPtr stub_output_tensor =
       std::make_shared<tensor::Tensor>(infer_type, tensor_abstract->shape()->shape(), nullptr);
     const auto &output_type = AnfAlgo::GetOutputDeviceDataType(output_node, output_index);
-    const auto &output_shape = AnfAlgo::GetOutputDeviceShape(output_node, output_index);
     const auto &output_format = AnfAlgo::GetOutputFormat(output_node, output_index);
     tensor::DeviceInfo device_info;
     device_info.format_ = output_format;
@@ -202,7 +190,9 @@ void GenOpOutputStubTensor(const KernelGraphPtr &single_op_graph, const CNodePtr
       std::make_shared<device::ascend::AscendDeviceAddress>(nullptr, 0, output_format, output_type);
     stub_output_tensor->set_device_address(device_address);
     output_tensor_info.output_stub_tensor = stub_output_tensor;
-    output_tensor_info.is_weight = !dynamic_cast<device::KernelInfo *>(output_node->kernel_info())->is_feature_map();
+    auto kernel_info = dynamic_cast<const device::KernelInfo *>(output_node->kernel_info());
+    MS_EXCEPTION_IF_NULL(kernel_info);
+    output_tensor_info.is_weight = !(kernel_info->is_feature_map());
     (*op_output_info)[kernel_with_index] = output_tensor_info;
   }
 }
@@ -279,7 +269,7 @@ bool IsBackward(const CNodePtr &cnode) {
 bool comp(const CNodePtr &node1, const CNodePtr &node2) {
   auto prim1 = GetValueNode<PrimitivePtr>(node1->input(0));
   MS_EXCEPTION_IF_NULL(prim1);
-  auto prim2 = GetValueNode<PrimitivePtr>(node1->input(0));
+  auto prim2 = GetValueNode<PrimitivePtr>(node2->input(0));
   MS_EXCEPTION_IF_NULL(prim2);
   auto sr_tag_value1 = prim1->GetAttr(SR_TAG);
   MS_EXCEPTION_IF_NULL(sr_tag_value1);
@@ -297,8 +287,8 @@ void ReorderSend(std::vector<CNodePtr> *execution_order, std::vector<CNodePtr> o
     if (node == last_node) {
       continue;
     }
-    auto node_iter = std::find(execution_order->begin(), execution_order->end(), node);
-    (void)execution_order->erase(node_iter);
+    auto iter = std::find(execution_order->begin(), execution_order->end(), node);
+    (void)execution_order->erase(iter);
   }
   std::sort(op_v.begin(), op_v.end(), comp);
   auto last_node_iter = std::find(execution_order->begin(), execution_order->end(), last_node);
@@ -314,8 +304,8 @@ void ReorderRecv(std::vector<CNodePtr> *execution_order, std::vector<CNodePtr> o
     if (node == begin_node) {
       continue;
     }
-    auto node_iter = std::find(execution_order->begin(), execution_order->end(), node);
-    (void)execution_order->erase(node_iter);
+    auto iter = std::find(execution_order->begin(), execution_order->end(), node);
+    (void)execution_order->erase(iter);
   }
   std::sort(op_v.begin(), op_v.end(), comp);
   auto begin_node_iter = std::find(execution_order->begin(), execution_order->end(), begin_node);
@@ -363,7 +353,7 @@ GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
   for (const auto &graph : all_graphs) {
     UnifyMindIR(graph);
   }
-  BackendOptimization(all_graphs);
+  opt::BackendCommonOptimization(root_graph);
   // empty graph dont entry to backend
   if (root_graph->execution_order().empty()) {
     MS_LOG(INFO) << root_graph->ToString() << " is empty graph.";
@@ -556,8 +546,7 @@ void AscendSession::CompileChildGraph(const KernelGraphPtr &child_graph) {
 
 bool AscendSession::IsSupportSummary() { return !device::KernelAdjust::NeedInsertSwitch(); }
 
-void AscendSession::RunGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
-                                 VectorRef *const outputs) {
+void AscendSession::RunGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *) {
   MS_LOG(INFO) << "Start";
   auto kernel_graph = GetGraph(graph_id);
   MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -566,10 +555,6 @@ void AscendSession::RunGraphImpl(const GraphId &graph_id, const std::vector<tens
     MS_LOG(INFO) << "No child graph has anf output";
     return;
   }
-  // load data to extra params
-  std::set<KernelGraphPtr> memo;
-  SyncDataToExtraParams(NOT_NULL(kernel_graph), NOT_NULL(&memo));
-  memo.clear();
   // load input data from user input
   LoadInputData(kernel_graph, inputs);
   if (debugger_) {
@@ -622,7 +607,7 @@ void AscendSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &g
     return;
   }
 
-  const auto &graph = PreBuildOp(op_run_info, graph_info, input_tensors, tensors_mask);
+  const auto &graph = PreBuildOp(op_run_info, input_tensors, tensors_mask);
   MS_EXCEPTION_IF_NULL(graph);
   // init runtime resource
   InitRuntimeResource();
@@ -672,7 +657,7 @@ void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_inf
   MS_LOG(INFO) << "Run op " << op_run_info->op_name << " finish!";
 }
 
-KernelGraphPtr AscendSession::PreBuildOp(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
+KernelGraphPtr AscendSession::PreBuildOp(const OpRunInfo &op_run_info,
                                          const std::vector<tensor::TensorPtr> &input_tensors,
                                          const std::vector<int64_t> &tensors_mask) {
   // Construct graph include one op
@@ -730,7 +715,7 @@ void AscendSession::BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfN
   MS_EXCEPTION_IF_NULL(graph);
   std::map<KernelWithIndex, OutputTensorInfo> op_output_info;
   std::vector<CNodePtr> kernels;
-  std::unordered_map<KernelGraphPtr, std::vector<GraphInfo>> single_op_graphs;
+  std::unordered_map<KernelGraphPtr, GraphInfo> single_op_graphs;
   // Collect kernels need to be built in single op graphs
   for (const auto &kernel : graph->execution_order()) {
     // Generate fake input tensors, tensor masks and input kernel with index
@@ -747,18 +732,17 @@ void AscendSession::BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfN
     const auto &single_op_graph_iter = run_op_graphs_.find(graph_info);
     if (single_op_graph_iter != run_op_graphs_.end()) {
       // if graph of same single op exists, the output tensor of current op should be generated
-      const auto &single_op_graph = single_op_graph_iter->second;
-      GenOpOutputStubTensor(single_op_graph, kernel, cnode_refcount, &op_output_info);
+      GenOpOutputStubTensor(single_op_graph_iter->second, kernel, cnode_refcount, &op_output_info);
       continue;
     }
     const auto &single_op_graph =
-      PreBuildOp(op_run_info, graph_info, input_tensor_info.input_tensors, input_tensor_info.input_tensors_mask);
+      PreBuildOp(op_run_info, input_tensor_info.input_tensors, input_tensor_info.input_tensors_mask);
     MS_EXCEPTION_IF_NULL(single_op_graph);
     GenOpOutputStubTensor(single_op_graph, kernel, cnode_refcount, &op_output_info);
     opt::HideNopNode(single_op_graph.get());
     // The graph info could have been changed in PreBuildOp
     const GraphInfo &new_graph_info = GetSingleOpGraphInfo(kernel, input_tensor_info.input_tensors);
-    single_op_graphs.insert({single_op_graph, {graph_info, new_graph_info}});
+    single_op_graphs.emplace(single_op_graph, new_graph_info);
     const auto &execution_order = single_op_graph->execution_order();
     std::copy(execution_order.begin(), execution_order.end(), std::back_inserter(kernels));
   }
@@ -767,19 +751,17 @@ void AscendSession::BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfN
   BuildKernel(kernels);
   // Some new kernel may be added after KernelBuildPreprocess, so collect and build kernels again
   kernels.clear();
-  for (const auto &single_op_graph : single_op_graphs) {
-    device::ascend::KernelBuildPreprocess(single_op_graph.first.get());
-    const auto &execution_order = single_op_graph.first->execution_order();
+  for (const auto &graph_item : single_op_graphs) {
+    device::ascend::KernelBuildPreprocess(graph_item.first.get());
+    const auto &execution_order = graph_item.first->execution_order();
     std::copy(execution_order.begin(), execution_order.end(), std::back_inserter(kernels));
   }
   BuildKernel(kernels);
   // Record single op graphs in run_op_graphs_ so that these graphs can be reused in BuildOpImpl
-  for (const auto &single_op_graph : single_op_graphs) {
-    RunOpMemoryClear(single_op_graph.first.get());
-    for (const auto &graph_info : single_op_graph.second) {
-      run_op_graphs_[graph_info] = single_op_graph.first;
-      MS_LOG(DEBUG) << "Pre build op finished, graph info: " << graph_info;
-    }
+  for (const auto &graph_item : single_op_graphs) {
+    RunOpMemoryClear(graph_item.first.get());
+    run_op_graphs_[graph_item.second] = graph_item.first;
+    MS_LOG(DEBUG) << "Pre build op finished, graph info: " << graph_item.second;
   }
   built_graph_id_.insert(graph_id);
 }
@@ -993,7 +975,7 @@ void AscendSession::Execute(const std::shared_ptr<KernelGraph> &kernel_graph, bo
 void AscendSession::Dump(const std::shared_ptr<KernelGraph> &kernel_graph) const {
   MS_LOG(INFO) << "Start!";
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  E2eDumpUtil::DumpData(kernel_graph.get(), device_id_);
+  E2eDump::DumpData(kernel_graph.get(), device_id_);
   MS_LOG(INFO) << "Finish!";
 }
 
@@ -1177,7 +1159,7 @@ void AscendSession::SyncInitialTenosrToDevice() {
     auto backend_parameter = graph_inputs[input_idx];
     // sync data from host to device
     MS_EXCEPTION_IF_NULL(front_tensor);
-    size_t tensor_size = front_tensor->data().nbytes();
+    size_t tensor_size = LongToSize(front_tensor->data().nbytes());
     auto addr = AnfAlgo::GetOutputAddr(backend_parameter, 0);
     MS_EXCEPTION_IF_NULL(addr);
     if (!addr->SyncHostToDevice(trans::GetRuntimePaddingShape(backend_parameter, 0), tensor_size,
@@ -1187,174 +1169,9 @@ void AscendSession::SyncInitialTenosrToDevice() {
   }
 }
 
-void AscendSession::BackendOptimization(const std::vector<KernelGraphPtr> &all_graphs) {
-  MS_LOG(INFO) << "Start BackendCommonOptimization";
-  for (auto &graph : all_graphs) {
-    opt::BackendCommonOptimization(graph);
-  }
-  MS_LOG(INFO) << "End.";
-}
-
-void AscendSession::LinkChildGraphs(NotNull<KernelGraphPtr> graph) { AscendControlParser::LinkGraph(graph); }
-
-bool AscendSession::IsMultiCallGraph(NotNull<KernelGraphPtr> graph, std::vector<GraphId> parent_graphs) {
-  std::stack<GraphId> post_graph;
-  std::set<GraphId> memo;
-  post_graph.push(graph->graph_id());
-  while (!post_graph.empty()) {
-    auto graph_id = post_graph.top();
-    post_graph.pop();
-    memo.insert(graph_id);
-    for (auto child_graph : graphs_[graph_id]->child_graph_order()) {
-      std::shared_ptr<KernelGraph> child_graph_ptr = child_graph.lock();
-      MS_EXCEPTION_IF_NULL(child_graph_ptr);
-      if (std::find(parent_graphs.begin(), parent_graphs.end(), child_graph_ptr->graph_id()) != parent_graphs.end()) {
-        MS_LOG(DEBUG) << "graph:" << graph->graph_id() << " will call its parent graph:" << child_graph_ptr->graph_id();
-        return false;
-      } else if (memo.find(child_graph_ptr->graph_id()) == memo.end()) {
-        MS_LOG(DEBUG) << "child graph:" << child_graph_ptr->graph_id() << " into deque, wait for check.";
-        post_graph.push(child_graph_ptr->graph_id());
-      }
-    }
-  }
-  return true;
-}
-
-void AscendSession::MultiCallGraphOptimize(NotNull<KernelGraphPtr> root_graph) {
-  for (auto current : parent_graphs_) {
-    if (current.second.size() < 2) {
-      continue;
-    }
-    auto graph = graphs_[current.first];
-    auto parent_kernel_graphs = current.second;
-    if (!IsMultiCallGraph(NOT_NULL(graph), parent_kernel_graphs)) {
-      MS_LOG(DEBUG) << "graph:" << graph->graph_id() << " with it's parent graphs make up a cycle";
-      continue;
-    }
-    MS_LOG(INFO) << "graph: " << graph->graph_id() << " has been called by more than two graphs";
-    int32_t index = 0;
-    std::vector<KernelGraphPtr> child_graphs;
-    auto start_label_id = AnfAlgo::GetNodeAttr<uint32_t>(graph->get_start_label(), kAttrLabelIndex);
-    auto end_node = graph->get_end_goto();
-    ParameterPtr post_label_param = graph->AddExtraParamAndTensor("label_param", 0);
-    std::vector<AnfNodePtr> new_inputs = {std::make_shared<ValueNode>(std::make_shared<Primitive>(kLabelSwitchOpName)),
-                                          post_label_param};
-    for (auto graph_id : parent_kernel_graphs) {
-      auto kg = graphs_[graph_id];
-      auto nodes = kg->execution_order();
-      for (uint32_t i = 0; i < nodes.size(); i++) {
-        if (AnfAlgo::IsLabelIndexInNode(nodes[i], start_label_id)) {
-          if (i < (nodes.size() - 1)) {
-            new_inputs.push_back(nodes[i + 1]);
-          } else {
-            MS_LOG(EXCEPTION) << "No labelset after labelgoto";
-          }
-          ParameterPtr pre_label_param = kg->AddExtraParamAndTensor("label_param", index++);
-          AscendControlParser::InsertMultipleAssignToGraph(NOT_NULL(kg), nodes[i], NOT_NULL(pre_label_param),
-                                                           NOT_NULL(post_label_param));
-        }
-      }
-      kg->SetExecOrderByDefault();
-      child_graphs.push_back(kg);
-    }
-    end_node->set_inputs(new_inputs);
-    AnfAlgo::SetNodeAttr(kAttrChildGraph, MakeValue<std::vector<KernelGraphPtr>>(child_graphs), end_node);
-    std::vector<uint32_t> label_list;
-    for (size_t i = kLabelSwitchLabelId; i < end_node->size(); ++i) {
-      auto input = end_node->input(i);
-      MS_EXCEPTION_IF_NULL(input);
-      if (!input->isa<CNode>() || AnfAlgo::GetCNodeName(input) != kLabelSetOpName) {
-        break;
-      }
-      uint32_t goto_label_id = AnfAlgo::GetNodeAttr<uint32_t>(input, kAttrLabelIndex);
-      label_list.push_back(goto_label_id);
-      MS_LOG(INFO) << "Switch " << end_node->DebugString() << " case " << i - kLabelSwitchLabelId << ": id "
-                   << goto_label_id;
-    }
-    AnfAlgo::SetNodeAttr(kAttrLabelSwitchList, MakeValue<std::vector<uint32_t>>(label_list), end_node);
-    end_node->set_inputs({end_node->input(kAnfPrimitiveIndex), end_node->input(kFirstDataInputIndex)});
-    graph->SetExecOrderByDefault();
-  }
-}
-
-void AscendSession::SyncDataToExtraParams(NotNull<KernelGraphPtr> graph, NotNull<std::set<KernelGraphPtr> *> memo) {
-  if (memo->find(graph.get()) != memo->end()) {
-    return;
-  }
-  memo->insert(graph.get());
-  auto extra_param_tensor = graph->GetExtraParamAndTensor();
-  for (uint32_t i = 0; i < extra_param_tensor.size(); i++) {
-    auto param = extra_param_tensor[i].first;
-    auto tensor = extra_param_tensor[i].second;
-    auto device_address = AnfAlgo::GetMutableOutputAddr(param, 0);
-    MS_EXCEPTION_IF_NULL(device_address);
-    tensor->set_device_address(device_address);
-    if (!device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(param, 0), LongToSize(tensor->data().nbytes()),
-                                          tensor->data_type(), tensor->data_c())) {
-      MS_LOG(EXCEPTION) << "SyncHostToDevice failed.";
-    }
-  }
-  for (auto &child_graph : graph->child_graph_order()) {
-    SyncDataToExtraParams(NOT_NULL(child_graph.lock()), memo);
-  }
-}
-
 void AscendSession::RootGraphExecutorValidate(NotNull<KernelGraphPtr> graph) {
   AscendAutoMonad auto_monad(graph);
   auto_monad.GenerateExecuteOrder();
-}
-
-void AscendSession::CreateMultiBranchOutput(NotNull<KernelGraphPtr> graph, NotNull<std::set<KernelGraphPtr> *> memo) {
-  if (memo->find(graph.get()) != memo->end()) {
-    return;
-  }
-  memo->insert(graph.get());
-  graph->UpdateChildGraphOrder();
-  for (auto &child_graph : graph->child_graph_order()) {
-    CreateMultiBranchOutput(NOT_NULL(child_graph.lock()), memo);
-  }
-  std::map<AnfNodePtr, AnfNodePtr> need_replace_list;
-  auto node_list = GetCNodes(TopoSort(graph->get_return()));
-  for (auto &node : node_list) {
-    if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimCall) || AnfAlgo::CheckPrimitiveType(node, prim::kPrimSwitch) ||
-        AnfAlgo::CheckPrimitiveType(node, prim::kPrimSwitchLayer)) {
-      // create a parameter to store the output of multiple branch and set the parameter as the condition graph's output
-      auto output_param = graph->TransTupleToMakeTuple(graph->NewParameter(node->abstract()));
-      MS_EXCEPTION_IF_NULL(graph->MutableInputs());
-      graph->AddChildGraphResult(output_param);
-
-      std::vector<AnfNodePtr> depend_inputs = {
-        graph->NewValueNode(NewValueNode(std::make_shared<Primitive>(prim::kPrimDepend->name()))), output_param, node};
-      auto depend = graph->NewCNode(depend_inputs);
-      depend->set_abstract(output_param->abstract());
-      need_replace_list.emplace(node, depend);
-      MS_LOG(INFO) << "Create parameter " << output_param->DebugString() << " for call node " << node->DebugString()
-                   << ", depend node is " << depend->DebugString();
-      // insert assign in order to transfer child graph output to parameter
-      auto child_graphs = AnfAlgo::GetCallSwitchKernelGraph(node);
-      for (auto &child_graph : child_graphs) {
-        MS_EXCEPTION_IF_NULL(child_graph);
-        // If graph has no output, the graph is the true graph of while and will call condition graph, no need insert
-        // assign from condition to true graph
-        if (memo->find(child_graph) != memo->end()) {
-          continue;
-        }
-        AscendControlParser::InsertMultipleAssignToGraph(NOT_NULL(child_graph), nullptr,
-                                                         NOT_NULL(child_graph->output()), NOT_NULL(output_param));
-      }
-    }
-  }
-  // searching for nodes' input to replace call by depend(parameter, call)
-  for (auto &node : node_list) {
-    for (size_t i = 0; i < node->size(); ++i) {
-      auto input = node->input(i);
-      auto iter = need_replace_list.find(input);
-      if (iter != need_replace_list.end()) {
-        node->set_input(i, iter->second);
-      }
-    }
-  }
-  memo->erase(graph.get());
 }
 
 void AscendSession::IrFusionPass(const NotNull<KernelGraphPtr> graph, NotNull<std::set<KernelGraphPtr> *> memo) {
@@ -1384,7 +1201,7 @@ void AscendSession::SelectKernel(NotNull<KernelGraphPtr> root_graph) {
   size_t reduce_precision_count = 0;
 
   std::set<KernelGraphPtr> memo;
-  (void)RecurseSelectKernelInfo(root_graph, NOT_NULL(&memo), &raise_precision_count, &reduce_precision_count);
+  RecurseSelectKernelInfo(root_graph, NOT_NULL(&memo), &raise_precision_count, &reduce_precision_count);
   memo.clear();
 
   auto ms_context = MsContext::GetInstance();

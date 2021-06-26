@@ -18,11 +18,6 @@
 namespace mindspore {
 namespace ps {
 namespace core {
-ServerNode::~ServerNode() {
-  MS_LOG(INFO) << "Stop server node!";
-  Stop();
-}
-
 bool ServerNode::Start(const uint32_t &timeout) {
   MS_LOG(INFO) << "Start server node!";
   Initialize();
@@ -47,13 +42,13 @@ bool ServerNode::Start(const uint32_t &timeout) {
 
 void ServerNode::set_handler(const RequestHandler &handler) { request_handler_ = handler; }
 
-void ServerNode::Response(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta, void *data,
-                          size_t size) {
+void ServerNode::Response(const std::shared_ptr<TcpConnection> &conn, const std::shared_ptr<MessageMeta> &meta,
+                          const void *data, size_t size) {
   MS_EXCEPTION_IF_NULL(conn);
   MS_EXCEPTION_IF_NULL(meta);
   MS_EXCEPTION_IF_NULL(data);
   meta->set_role(node_info_.node_role_);
-  meta->set_rank_id(node_info_.rank_id_);
+  meta->set_rank_id(UintToInt(node_info_.rank_id_));
   MS_LOG(DEBUG) << "The node role is:" << CommUtil::NodeRoleToString(node_info_.node_role_)
                 << ", the node id is:" << node_info_.node_id_ << " send the request id is:" << meta->request_id();
   server_->SendMessage(conn, meta, Protos::RAW, data, size);
@@ -64,7 +59,7 @@ void ServerNode::CreateTcpServer() {
   std::string server_ip;
   CommUtil::GetAvailableInterfaceAndIP(&interface, &server_ip);
   server_ = std::make_shared<TcpServer>(server_ip, 0);
-  server_->SetMessageCallback([&](std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta,
+  server_->SetMessageCallback([&](const std::shared_ptr<TcpConnection> &conn, const std::shared_ptr<MessageMeta> &meta,
                                   const Protos &protos, const void *data, size_t size) {
     switch (meta->cmd()) {
       case NodeCommand::SEND_DATA:
@@ -79,9 +74,9 @@ void ServerNode::CreateTcpServer() {
     }
   });
   server_->Init();
-  server_thread_ = std::make_unique<std::thread>([&]() {
+  server_thread_ = std::make_unique<std::thread>([this]() {
     MS_LOG(INFO) << "The server node start a tcp server!";
-    server_->Start();
+    this->server_->Start();
   });
 }
 
@@ -101,14 +96,16 @@ void ServerNode::Initialize() {
   MS_LOG(INFO) << "Server node init client successful!";
 }
 
-void ServerNode::ProcessSendData(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta,
-                                 const Protos &protos, const void *data, size_t size) {
+void ServerNode::ProcessSendData(const std::shared_ptr<TcpConnection> &conn, const std::shared_ptr<MessageMeta> &meta,
+                                 const Protos &, const void *data, size_t size) {
   MS_EXCEPTION_IF_NULL(conn);
   MS_EXCEPTION_IF_NULL(meta);
   MS_EXCEPTION_IF_NULL(data);
   std::shared_ptr<unsigned char[]> res(new unsigned char[size]);
-  int ret = memcpy_s(res.get(), size, data, size);
-  if (ret != 0) {
+  size_t dest_size = size;
+  size_t src_size = size;
+  auto ret = memcpy_s(res.get(), dest_size, data, src_size);
+  if (ret != EOK) {
     MS_LOG(EXCEPTION) << "The memcpy_s error, errorno(" << ret << ")";
   }
   MS_LOG(DEBUG) << "The node role is:" << CommUtil::NodeRoleToString(node_info_.node_role_)
@@ -120,8 +117,8 @@ void ServerNode::ProcessSendData(std::shared_ptr<TcpConnection> conn, std::share
   request_handler_(conn, meta, res, size);
 }
 
-void ServerNode::ProcessCollectiveSendData(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta,
-                                           const void *data, size_t size) {
+void ServerNode::ProcessCollectiveSendData(const std::shared_ptr<TcpConnection> &conn,
+                                           const std::shared_ptr<MessageMeta> &meta, const void *data, size_t size) {
   MS_EXCEPTION_IF_NULL(conn);
   MS_EXCEPTION_IF_NULL(meta);
   server_->SendMessage(conn, meta, Protos::RAW, data, size);

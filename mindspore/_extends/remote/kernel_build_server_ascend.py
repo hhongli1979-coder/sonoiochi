@@ -19,6 +19,7 @@ from mindspore._extends.remote.kernel_build_server import Messager, get_logger, 
 from mindspore._extends.parallel_compile.tbe_compiler.tbe_process import create_tbe_parallel_process, op_select_format
 from mindspore._extends.parallel_compile.tbe_compiler.tbe_process import check_supported
 
+
 class TbeBuilder:
     """Tbe building wrapper"""
 
@@ -42,6 +43,7 @@ class TbeBuilder:
 
     def exit(self):
         self.tbe_builder.exit()
+
 
 class AscendMessager(Messager):
     '''
@@ -93,27 +95,8 @@ class AscendMessager(Messager):
         elif arg == 'TBE/RESET':
             self.tbe_builder.reset()
             self.send_ack()
-        elif arg == 'AKG/START':
-            self.send_ack()
-            process_num_str = self.get_message()
-            self.send_ack()
-            wait_time_str = self.get_message()
-            self.akg_builder.create(int(process_num_str), int(wait_time_str), "ASCEND")
-            self.send_ack()
-        elif arg == 'AKG/DATA':
-            self.send_ack()
-            while True:
-                req = self.get_message()
-                if req.startswith('{'):
-                    self.akg_builder.accept_json(req)
-                    self.send_ack()
-                elif req == 'AKG/WAIT':
-                    res = self.akg_builder.compile()
-                    self.send_res(res)
-                    break
-                else:
-                    self.send_ack(False)
-                    break
+        elif "AKG" in arg:
+            self.akg_builder.handle(self, arg, "ASCEND")
         elif arg == 'FORMAT':
             self.send_ack()
             json = self.get_message()
@@ -139,6 +122,7 @@ class AscendMessager(Messager):
         self.tbe_builder.exit()
         get_logger().info("[TRACE] Ascend Messager Exit...")
         exit()
+
 
 if __name__ == '__main__':
     warnings.simplefilter("ignore")

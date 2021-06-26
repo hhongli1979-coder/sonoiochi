@@ -40,11 +40,11 @@ void AbstractNode::Register(const std::shared_ptr<TcpClient> &client) {
                << " the node id:" << node_info_.node_id_ << "is registering to scheduler!";
 }
 
-void AbstractNode::ProcessRegisterResp(std::shared_ptr<MessageMeta> meta, const void *data, size_t size) {
+void AbstractNode::ProcessRegisterResp(const std::shared_ptr<MessageMeta> &meta, const void *data, size_t size) {
   MS_EXCEPTION_IF_NULL(meta);
   MS_EXCEPTION_IF_NULL(data);
   RegisterRespMessage register_resp_message;
-  register_resp_message.ParseFromArray(data, size);
+  CHECK_RETURN_TYPE(register_resp_message.ParseFromArray(data, SizeToInt(size)));
   if (register_resp_message.node_id() != node_info_.node_id_) {
     MS_LOG(EXCEPTION) << "The node id received:" << register_resp_message.node_id()
                       << " is not match the current node id:" << node_info_.node_id_;
@@ -53,13 +53,13 @@ void AbstractNode::ProcessRegisterResp(std::shared_ptr<MessageMeta> meta, const 
   if (register_resp_message.rank_id() < 0) {
     MS_LOG(EXCEPTION) << "The rank id is wrong.";
   }
-  node_info_.rank_id_ = register_resp_message.rank_id();
+  node_info_.rank_id_ = IntToUint(register_resp_message.rank_id());
 
   MS_LOG(INFO) << "The node id is:" << node_info_.node_id_ << ", and the rank id is:" << node_info_.rank_id_
                << " registered scheduler success!";
 }
 
-bool AbstractNode::Broadcast(const enum NodeRole &node_role, const DataPtr &message, size_t size, int command,
+bool AbstractNode::Broadcast(const NodeRole &node_role, const DataPtr &message, size_t size, int command,
                              const uint32_t &timeout) {
   MS_EXCEPTION_IF_NULL(message);
   if (node_role != NodeRole::SERVER) {
@@ -72,7 +72,7 @@ bool AbstractNode::Broadcast(const enum NodeRole &node_role, const DataPtr &mess
     auto message_meta = std::make_shared<MessageMeta>();
     message_meta->set_cmd(NodeCommand::SEND_DATA);
     message_meta->set_request_id(request_id);
-    message_meta->set_rank_id(node_info_.rank_id_);
+    message_meta->set_rank_id(UintToInt(node_info_.rank_id_));
     message_meta->set_role(node_info_.node_role_);
     message_meta->set_user_cmd(command);
 
@@ -88,7 +88,7 @@ void AbstractNode::set_event_callback(const OnNodeEventMessage &on_node_event_me
   on_node_event_message_ = on_node_event_message;
 }
 
-bool AbstractNode::Send(const enum NodeRole &node_role, const uint32_t &rank_id, const DataPtr &data, size_t len,
+bool AbstractNode::Send(const NodeRole &node_role, const uint32_t &rank_id, const DataPtr &data, size_t len,
                         int command, const uint32_t &timeout) {
   MS_EXCEPTION_IF_NULL(data);
   if (!CommUtil::ValidateRankId(node_role, rank_id)) {
@@ -97,7 +97,7 @@ bool AbstractNode::Send(const enum NodeRole &node_role, const uint32_t &rank_id,
 
   auto message_meta = std::make_shared<MessageMeta>();
   message_meta->set_cmd(NodeCommand::SEND_DATA);
-  message_meta->set_rank_id(node_info_.rank_id_);
+  message_meta->set_rank_id(UintToInt(node_info_.rank_id_));
   message_meta->set_role(node_info_.node_role_);
   message_meta->set_user_cmd(command);
 
@@ -121,7 +121,7 @@ bool AbstractNode::Send(const NodeRole &node_role, const std::vector<uint32_t> &
     auto message_meta = std::make_shared<MessageMeta>();
     message_meta->set_cmd(NodeCommand::SEND_DATA);
     message_meta->set_request_id(request_id);
-    message_meta->set_rank_id(node_info_.rank_id_);
+    message_meta->set_rank_id(UintToInt(node_info_.rank_id_));
     message_meta->set_role(node_info_.node_role_);
     message_meta->set_user_cmd(command);
 
@@ -135,7 +135,7 @@ bool AbstractNode::Send(const NodeRole &node_role, const std::vector<uint32_t> &
   return Wait(request_id, timeout);
 }
 
-bool AbstractNode::Send(const enum NodeRole &node_role, const uint32_t &rank_id, const DataPtr &message, size_t len,
+bool AbstractNode::Send(const NodeRole &node_role, const uint32_t &rank_id, const DataPtr &message, size_t len,
                         int command, VectorPtr *output, const uint32_t &timeout) {
   MS_EXCEPTION_IF_NULL(message);
   MS_EXCEPTION_IF_NULL(output);
@@ -155,7 +155,7 @@ bool AbstractNode::Send(const enum NodeRole &node_role, const uint32_t &rank_id,
   auto message_meta = std::make_shared<MessageMeta>();
   message_meta->set_cmd(NodeCommand::SEND_DATA);
   message_meta->set_request_id(request_id);
-  message_meta->set_rank_id(node_info_.rank_id_);
+  message_meta->set_rank_id(UintToInt(node_info_.rank_id_));
   message_meta->set_role(node_info_.node_role_);
   message_meta->set_user_cmd(command);
 
@@ -196,7 +196,7 @@ bool AbstractNode::Send(const NodeRole &node_role, const std::vector<uint32_t> &
     auto message_meta = std::make_shared<MessageMeta>();
     message_meta->set_cmd(NodeCommand::SEND_DATA);
     message_meta->set_request_id(request_id);
-    message_meta->set_rank_id(node_info_.rank_id_);
+    message_meta->set_rank_id(UintToInt(node_info_.rank_id_));
     message_meta->set_role(node_info_.node_role_);
     message_meta->set_user_cmd(command);
 
@@ -221,7 +221,7 @@ bool AbstractNode::Wait(uint64_t request_id, const uint32_t &timeout) {
   return res;
 }
 
-uint64_t AbstractNode::CollectiveSendAsync(const enum NodeRole &node_role, const uint32_t &rank_id, const void *data,
+uint64_t AbstractNode::CollectiveSendAsync(const NodeRole &node_role, const uint32_t &rank_id, const void *data,
                                            size_t size) {
   MS_EXCEPTION_IF_NULL(data);
   if (!CommUtil::ValidateRankId(node_role, rank_id)) {
@@ -230,15 +230,15 @@ uint64_t AbstractNode::CollectiveSendAsync(const enum NodeRole &node_role, const
 
   std::shared_ptr<MessageMeta> message_meta = std::make_shared<MessageMeta>();
   message_meta->set_cmd(NodeCommand::COLLECTIVE_SEND_DATA);
-  message_meta->set_rank_id(node_info_.rank_id_);
+  message_meta->set_rank_id(UintToInt(node_info_.rank_id_));
   message_meta->set_role(node_info_.node_role_);
 
   auto client = GetOrCreateTcpClient(rank_id);
   return SendMessageAsync(client, message_meta, Protos::RAW, data, size);
 }
 
-std::pair<uint32_t, uint64_t> AbstractNode::CollectiveReceiveAsync(const enum NodeRole &node_role,
-                                                                   const uint32_t &rank_id, VectorPtr *output) {
+std::pair<uint32_t, uint64_t> AbstractNode::CollectiveReceiveAsync(const NodeRole &node_role, const uint32_t &rank_id,
+                                                                   VectorPtr *output) {
   MS_EXCEPTION_IF_NULL(output);
   if (!CommUtil::ValidateRankId(node_role, rank_id)) {
     MS_LOG(EXCEPTION) << "The node role or rank_id is illegal!";
@@ -256,8 +256,8 @@ std::pair<uint32_t, uint64_t> AbstractNode::CollectiveReceiveAsync(const enum No
   } else {
     receive_callbacks_[std::make_pair(rank_id, rank_request_id)] = [=]() mutable {
       receive_callbacks_mutex_.lock();
-      auto res = received_data_[std::make_pair(rank_id, rank_request_id)];
-      *output = res;
+      auto res_output = received_data_[std::make_pair(rank_id, rank_request_id)];
+      *output = res_output;
       received_data_.erase(std::make_pair(rank_id, rank_request_id));
       receive_messages_done_[std::make_pair(rank_id, rank_request_id)] = true;
       MS_LOG(DEBUG) << "Receive data from rank id:" << rank_id << ", the rank request id is:" << rank_request_id;
@@ -268,7 +268,7 @@ std::pair<uint32_t, uint64_t> AbstractNode::CollectiveReceiveAsync(const enum No
   return std::make_pair(rank_id, rank_request_id);
 }
 
-bool AbstractNode::CollectiveWait(std::pair<uint32_t, uint64_t> request_id, const uint32_t &timeout) {
+bool AbstractNode::CollectiveWait(const std::pair<uint32_t, uint64_t> &request_id, const uint32_t &timeout) {
   std::unique_lock<std::mutex> lock(receive_callbacks_mutex_);
   bool res =
     receive_cond_.wait_for(lock, std::chrono::seconds(timeout), [&] { return receive_messages_done_[request_id]; });
@@ -332,11 +332,11 @@ bool AbstractNode::CheckSchedulerTimeout() const {
   return false;
 }
 
-void AbstractNode::ProcessHeartbeatResp(std::shared_ptr<MessageMeta> meta, const void *data, size_t size) {
+void AbstractNode::ProcessHeartbeatResp(const std::shared_ptr<MessageMeta> &meta, const void *data, size_t size) {
   MS_EXCEPTION_IF_NULL(meta);
   MS_EXCEPTION_IF_NULL(data);
   HeartbeatRespMessage heartbeat_resp_message;
-  heartbeat_resp_message.ParseFromArray(data, size);
+  CHECK_RETURN_TYPE(heartbeat_resp_message.ParseFromArray(data, SizeToInt(size)));
 
   is_ready_ = heartbeat_resp_message.is_cluster_ready();
   if (is_ready_.load()) {
@@ -373,11 +373,11 @@ void AbstractNode::FetchServers(const std::shared_ptr<TcpClient> &client) {
   }
 }
 
-void AbstractNode::ProcessFetchServersResp(std::shared_ptr<MessageMeta> meta, const void *data, size_t size) {
+void AbstractNode::ProcessFetchServersResp(const std::shared_ptr<MessageMeta> &meta, const void *data, size_t size) {
   MS_EXCEPTION_IF_NULL(meta);
   MS_EXCEPTION_IF_NULL(data);
   FetchServersRespMessage fetch_servers_resp_message;
-  fetch_servers_resp_message.ParseFromArray(data, size);
+  CHECK_RETURN_TYPE(fetch_servers_resp_message.ParseFromArray(data, SizeToInt(size)));
 
   for (const auto &it : fetch_servers_resp_message.servers_meta()) {
     nodes_address_[std::make_pair(NodeRole::SERVER, it.rank_id())] = std::make_pair(it.ip(), it.port());
@@ -390,11 +390,9 @@ bool AbstractNode::Disconnect(const std::shared_ptr<TcpClient> &client, const ui
   auto meta = std::make_shared<MessageMeta>();
   meta->set_cmd(NodeCommand::FINISH);
 
-  FinishMessage finish_message;
-  finish_message.set_node_id(node_info_.node_id_);
+  std::string finish_message = node_info_.node_id_;
 
-  if (!SendMessageSync(client, meta, Protos::PROTOBUF, finish_message.SerializeAsString().data(),
-                       finish_message.ByteSizeLong())) {
+  if (!SendMessageSync(client, meta, Protos::RAW, finish_message.data(), finish_message.length())) {
     MS_LOG(WARNING) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
                     << " the node id:" << node_info_.node_id_ << " send Finish Message timeout!";
   }
@@ -417,7 +415,7 @@ bool AbstractNode::InitClientToScheduler() {
   uint16_t scheduler_port = ClusterMetadata::instance()->scheduler_port();
   client_to_scheduler_ = std::make_shared<TcpClient>(scheduler_host, scheduler_port);
   client_to_scheduler_->SetMessageCallback(
-    [&](std::shared_ptr<MessageMeta> meta, const Protos &protos, const void *data, size_t size) {
+    [&](const std::shared_ptr<MessageMeta> &meta, const Protos &, const void *data, size_t size) {
       try {
         if (handlers_.count(meta->cmd()) == 0) {
           MS_LOG(EXCEPTION) << "The cmd:" << meta->cmd() << " is not supported!";
@@ -459,7 +457,7 @@ const std::shared_ptr<TcpClient> &AbstractNode::GetOrCreateTcpClient(const int &
     std::string ip = nodes_address_[std::make_pair(NodeRole::SERVER, rank_id)].first;
     uint16_t port = nodes_address_[std::make_pair(NodeRole::SERVER, rank_id)].second;
     auto client = std::make_shared<TcpClient>(ip, port);
-    client->SetMessageCallback([&](std::shared_ptr<MessageMeta> meta, const Protos &protos, const void *data,
+    client->SetMessageCallback([&](const std::shared_ptr<MessageMeta> &meta, const Protos &protos, const void *data,
                                    size_t size) {
       switch (meta->cmd()) {
         case NodeCommand::SEND_DATA:
@@ -490,8 +488,9 @@ bool AbstractNode::SendMessageSync(const std::shared_ptr<TcpClient> &client, con
   return Wait(request_id, timeout);
 }
 
-uint64_t AbstractNode::SendMessageAsync(const std::shared_ptr<TcpClient> &client, std::shared_ptr<MessageMeta> meta,
-                                        const Protos &protos, const void *data, size_t size) {
+uint64_t AbstractNode::SendMessageAsync(const std::shared_ptr<TcpClient> &client,
+                                        const std::shared_ptr<MessageMeta> &meta, const Protos &protos,
+                                        const void *data, size_t size) {
   MS_EXCEPTION_IF_NULL(client);
   MS_EXCEPTION_IF_NULL(meta);
   MS_EXCEPTION_IF_NULL(data);
@@ -503,7 +502,7 @@ uint64_t AbstractNode::SendMessageAsync(const std::shared_ptr<TcpClient> &client
   return request_id;
 }
 
-bool AbstractNode::SendMessageSync(const std::shared_ptr<TcpClient> &client, std::shared_ptr<MessageMeta> meta,
+bool AbstractNode::SendMessageSync(const std::shared_ptr<TcpClient> &client, const std::shared_ptr<MessageMeta> &meta,
                                    const Protos &protos, const void *data, size_t size, const uint32_t &timeout) {
   MS_EXCEPTION_IF_NULL(client);
   MS_EXCEPTION_IF_NULL(meta);
@@ -516,7 +515,7 @@ bool AbstractNode::SendMessageSync(const std::shared_ptr<TcpClient> &client, std
   return Wait(request_id, timeout);
 }
 
-void AbstractNode::ProcessSendDataResp(std::shared_ptr<MessageMeta> meta, const Protos &protos, const void *data,
+void AbstractNode::ProcessSendDataResp(const std::shared_ptr<MessageMeta> &meta, const Protos &, const void *data,
                                        size_t size) {
   MS_EXCEPTION_IF_NULL(meta);
   MS_EXCEPTION_IF_NULL(data);
@@ -528,8 +527,10 @@ void AbstractNode::ProcessSendDataResp(std::shared_ptr<MessageMeta> meta, const 
   auto it = receive_messages_.find(request_id);
   VectorPtr received_data = std::make_shared<std::vector<unsigned char>>(size, 0);
   if (size > 0) {
-    int ret = memcpy_s(received_data.get()->data(), size, data, size);
-    if (ret != 0) {
+    size_t dest_size = size;
+    size_t src_size = size;
+    auto ret = memcpy_s(received_data.get()->data(), dest_size, data, src_size);
+    if (ret != EOK) {
       MS_LOG(EXCEPTION) << "The memcpy_s error, errorno(" << ret << ")";
     }
   }
@@ -570,7 +571,7 @@ void AbstractNode::set_message_callback(const uint64_t &request_id, const Messag
   message_callbacks_[request_id] = callback;
 }
 
-void AbstractNode::NotifyMessageArrival(std::shared_ptr<MessageMeta> meta) {
+void AbstractNode::NotifyMessageArrival(const std::shared_ptr<MessageMeta> &meta) {
   std::lock_guard<std::mutex> lock(message_tracker_mutex_);
   uint64_t request_id = meta->request_id();
 
@@ -578,17 +579,19 @@ void AbstractNode::NotifyMessageArrival(std::shared_ptr<MessageMeta> meta) {
   message_tracker_cond_.notify_all();
 }
 
-void AbstractNode::RunReceiveCallback(std::shared_ptr<MessageMeta> meta, const Protos &protos, const void *data,
+void AbstractNode::RunReceiveCallback(const std::shared_ptr<MessageMeta> &meta, const Protos &, const void *data,
                                       size_t size) {
   MS_EXCEPTION_IF_NULL(meta);
   MS_EXCEPTION_IF_NULL(data);
   receive_callbacks_mutex_.lock();
-  uint32_t rank_id = meta->rank_id();
+  uint32_t rank_id = IntToUint(meta->rank_id());
   // When receiving a collective message, Then generate rank request id,compare with the desired rank request id,
   // If they are equal, then call the callback function
   uint64_t rank_request_id = NextActualRankRequestId(rank_id);
   std::shared_ptr<std::vector<unsigned char>> received_data = std::make_shared<std::vector<unsigned char>>(size, 0);
-  int ret = memcpy_s(received_data->data(), size, data, size);
+  size_t dest_size = size;
+  size_t src_size = size;
+  int ret = memcpy_s(received_data->data(), dest_size, data, src_size);
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "The memcpy_s error, errorno(" << ret << ")";
   }

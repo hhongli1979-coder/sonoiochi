@@ -46,9 +46,13 @@
 #define COMM_SHAPE_SIZE 4
 #define MAX_SHAPE_SIZE 8
 
+#define DIMENSION_1D 1
+#define DIMENSION_2D 2
+#define DIMENSION_3D 3
 #define DIMENSION_4D 4
 #define DIMENSION_6D 6
 #define DIMENSION_7D 7
+#define DIMENSION_8D 8
 #define kInputIndex 0
 #define kWeightIndex 1
 #define kBiasIndex 2

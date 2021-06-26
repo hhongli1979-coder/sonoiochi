@@ -21,6 +21,7 @@
 #include <unordered_map>
 #include <memory>
 #include <chrono>
+#include <nlohmann/json.hpp>
 #include "minddata/dataset/util/status.h"
 
 namespace mindspore {
@@ -65,13 +66,20 @@ class Sampling : public Profiling {
   // Sampling action function. This function will be invoked by performance monitor thread.
   virtual Status Sample() = 0;
   // virtual Status TestPrint() = 0;
-  virtual Status Analyze() = 0;
+  virtual Status Analyze() const = 0;
   virtual ~Sampling() = default;
+  Status ReadJson(nlohmann::json *output);
 };
 
 // Tracing is class of profiling which record samples upon request.
 class Tracing : public Profiling {
-  // Tracing does not define a fixed interface to provide flexible on data recording.
+ public:
+  // Tracing has minimal interface to provide flexible on data recording.
+  // It only includes some common routines.
+  Status SaveToFile();
+
+ protected:
+  std::vector<std::string> value_;
 };
 
 // ProfilingManager is a class manages all profiling infrastructure
@@ -120,7 +128,7 @@ class ProfilingManager {
   Status ChangeFileMode();
 
   // Analyze profile data and print warning messages
-  Status Analyze();
+  Status Analyze() const;
 
  private:
   std::unique_ptr<Monitor> perf_monitor_;

@@ -161,13 +161,13 @@ void TFReaderOp::Print(std::ostream &out, bool show_all) const {
     out << "\nRows per buffer: " << rows_per_buffer_ << "\nTotal rows: " << total_rows_ << "\nDevice id: " << device_id_
         << "\nNumber of devices: " << num_devices_ << "\nShuffle files: " << ((shuffle_files_) ? "yes" : "no")
         << "\nDataset files list: Size: " << dataset_files_list_.size() << "\n";
-    for (int i = 0; i < dataset_files_list_.size(); ++i) {
+    for (size_t i = 0; i < dataset_files_list_.size(); ++i) {
       out << " " << dataset_files_list_[i];
     }
     if (!columns_to_load_.empty()) {
       out << "\nColumns to load:\n";
-      for (int i = 0; i < columns_to_load_.size(); ++i) {
-        out << " " << columns_to_load_[i];
+      for (size_t j = 0; j < columns_to_load_.size(); ++j) {
+        out << " " << columns_to_load_[j];
       }
     }
     out << "\nData Schema:\n";
@@ -589,7 +589,8 @@ Status TFReaderOp::LoadFile(const std::string &filename, const int64_t start_off
     if (start_offset == kInvalidOffset || (rows_total >= start_offset && rows_total < end_offset)) {
       dataengine::Example tf_file;
       if (!tf_file.ParseFromString(serialized_example)) {
-        std::string errMsg = "Invalid file, failed to parse tfrecord file : " + serialized_example;
+        std::string errMsg = "Invalid file, failed to parse tfrecord file : " + filename;
+        MS_LOG(DEBUG) << errMsg + ", details of string: " << serialized_example;
         RETURN_STATUS_UNEXPECTED(errMsg);
       }
       int32_t num_columns = data_schema_->NumColumns();

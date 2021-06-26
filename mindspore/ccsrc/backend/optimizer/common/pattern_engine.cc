@@ -93,7 +93,7 @@ std::ostream &operator<<<VarPtr, BaseRef>(std::ostream &os, const Equiv &equiv) 
       os << "Named " << x.ToString().c_str();
     } else if (utils::isa<VarPtr>(x)) {
       os << "TypeString[Var]";
-      os << utils::cast<VarPtr>(x);
+      os << (utils::cast<VarPtr>(x));
     } else if (utils::isa<FuncGraphPtr>(x)) {
       os << "TypeString[Graph]";
     }
@@ -202,7 +202,7 @@ static int GetSVarStartIndex(const VectorRef &values) {
 }
 
 void UpdateEquivMap(const VectorRef &values_pattern, const BaseRef &expr_ref, const PrimitiveVarMap &primitive_vars,
-                    EquivPtr equiv) {
+                    const EquivPtr &equiv) {
   if (equiv == nullptr || values_pattern.empty() || !utils::isa<AnfNodePtr>(values_pattern[0]) ||
       !utils::isa<AnfNodePtr>(expr_ref)) {
     return;

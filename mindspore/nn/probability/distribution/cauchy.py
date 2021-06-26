@@ -60,7 +60,8 @@ class Cauchy(Distribution):
         >>> loc_b = Tensor([1.0], dtype=mindspore.float32)
         >>> scale_b = Tensor([1.0, 1.5, 2.0], dtype=mindspore.float32)
         >>> # Private interfaces of probability functions corresponding to public interfaces, including
-        >>> # `prob`, `log_prob`, `cdf`, `log_cdf`, `survival_function`, and `log_survival`, have the same arguments as follows.
+        >>> # `prob`, `log_prob`, `cdf`, `log_cdf`, `survival_function`, and `log_survival`,
+        >>> # have the same arguments as follows.
         >>> # Args:
         >>> #     value (Tensor): the value to be evaluated.
         >>> #     loc (Tensor): the location of the distribution. Default: self.loc.
@@ -196,14 +197,14 @@ class Cauchy(Distribution):
         return "Cauchy"
 
     def _get_dist_args(self, loc=None, scale=None):
-        if loc is not None:
-            self.checktensor(loc, 'loc')
-        else:
-            loc = self.loc
         if scale is not None:
             self.checktensor(scale, 'scale')
         else:
             scale = self.scale
+        if loc is not None:
+            self.checktensor(loc, 'loc')
+        else:
+            loc = self.loc
         return loc, scale
 
     def _mode(self, loc=None, scale=None):

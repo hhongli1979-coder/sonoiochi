@@ -55,7 +55,8 @@ class Edge;
 class OperatorInfo {
  public:
   OperatorInfo(std::string name, Shapes inputs_shape, Shapes outputs_shape, PrimitiveAttrs attrs, OperatorCostPtr cost)
-      : name_(std::move(name)),
+      : is_last_node_(false),
+        name_(std::move(name)),
         inputs_shape_(std::move(inputs_shape)),
         outputs_shape_(std::move(outputs_shape)),
         attrs_(std::move(attrs)),
@@ -85,7 +86,8 @@ class OperatorInfo {
 
   // Given the stage_id (which indicates the number of devices),
   // generate all strategies for this operator
-  virtual Status GenerateStrategies(int64_t stage_id) = 0;
+  virtual Status GenerateStrategies(int64_t stage_id);
+  virtual std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) = 0;
   const OperatorCostPtr &operator_cost() const { return operator_cost_; }
   void set_cost(const OperatorCostPtr &cost) { operator_cost_ = cost; }
   virtual Status SetCostUnderStrategy(const StrategyPtr &strategy) = 0;
@@ -177,6 +179,7 @@ class OperatorInfo {
   void set_stage_id(int32_t stage_id) { stage_id_ = stage_id; }
   int32_t stage_id() const { return stage_id_; }
   Status CreateGroupByTensorMap(const Shape &tensor_map, std::vector<Group> *group);
+  Status CreateGroupForOptShard(TensorLayout *const tensor_layout, std::vector<Group> *group);
 
   // Key for user data.
   constexpr static char key[] = "OpInfo";
@@ -189,9 +192,9 @@ class OperatorInfo {
   virtual Status InferTensorMap() = 0;
   virtual Status InferForwardCommunication() = 0;
   virtual Status GetAttrs() = 0;
-  virtual Status InferTensorInfo() = 0;
   virtual Status InferDevMatrixShape() = 0;
   virtual Status InferMirrorOps();
+  virtual Status InferTensorInfo();
   Status CheckStrategyValue(const StrategyPtr &strategy, const Shapes &inputs_shape);
   void SetRepeatedCalcDevMatrix();
   void ResetTensorMapIfRepeatedCalc();

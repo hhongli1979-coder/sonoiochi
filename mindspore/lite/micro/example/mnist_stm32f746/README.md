@@ -1,5 +1,4 @@
 
-
 # Arm Cortex-M编译部署
 
  `Linux` `Cortex-M`  `IOT` `C/C++` `全流程` `模型编译` `模型代码生成` `模型部署` `推理应用` `初级` `中级` `高级`
@@ -51,7 +50,7 @@
 
 ##### 算子相关目录说明
 
-在编译此工程之前需要预先获取对应平台所需要的算子文件，由于Cortex-M平台工程编译一般涉及到较复杂的交叉编译，此处不提供直接预编译的算子库静态库，而是用户根据模型自行组织文件，自主编译Cortex-M7 、Coretex-M4、Cortex-M3等工程。
+在编译此工程之前需要预先获取对应平台所需要的算子文件，由于Cortex-M平台工程编译一般涉及到较复杂的交叉编译，此处不提供直接预编译的算子库静态库，而是用户根据模型自行组织文件，自主编译Cortex-M7 、Coretex-M4、Cortex-M3等工程(对应工程目录结构已在示例代码中给出，用户可自主将对应arm官方的CMSIS源码放置其中即可)。
 
 预置算子静态库的目录如下:
 
@@ -63,6 +62,8 @@
     └── CMSIS           # 对应Arm官方提供的CMSIS平台算子库源文件
     
 ```
+
+  > 在使用过程中，我们注意到引入Softmax相关的CMSIS算子文件时，头文件中需要加入`arm_nnfunctions.h`,使用者可以稍作注意。
 
 生成代码工程目录如下：
 
@@ -123,7 +124,7 @@ make -v              # 查看make版本
    └── STM32F746IGKx_FLASH.ld
    └── test_stm32f746.ioc
    ```
-   
+
 3. 修改makefile文件，组织算子静态库以及模型推理代码,具体makefile文件内容参见[示例](https://gitee.com/mindspore/mindspore/tree/master/mindspore/lite/micro/example/mnist_stm32f746)。
 
    ```bash
@@ -134,10 +135,10 @@ make -v              # 查看make版本
    -IDrivers/STM32F7xx_HAL_Driver/Inc/Legacy \
    -IDrivers/CMSIS/Device/ST/STM32F7xx/Include \
    -Imnist/operator_library/include \                # 新增，指定算子库头文件目录
-   -Imnist/include \                           	  # 新增，指定模型推理代码头文件
-   -Imnist/src                                 	  # 新增，指定模型推理代码头文件
+   -Imnist/include \                              # 新增，指定模型推理代码头文件
+   -Imnist/src                                    # 新增，指定模型推理代码头文件
    ```
-   
+
 4. 在工程目录的Core/Src的main.c编写模型调用代码，具体代码新增如下：
 
    ```cpp
@@ -146,7 +147,7 @@ make -v              # 查看make版本
        SEGGER_RTT_printf(0, "***********mnist test start***********\n");
        const char *model_buffer = nullptr;
        int model_size = 0;
-       session::LiteSession *session = mindspore::session::LiteSession::CreateSession(model_buffer, 		     model_size, nullptr);
+       session::LiteSession *session = mindspore::session::LiteSession::CreateSession(model_buffer, model_size, nullptr);
        Vector<tensor::MSTensor *> inputs = session->GetInputs();
        size_t inputs_num = inputs.size();
        void *inputs_binbuf[inputs_num];
@@ -206,7 +207,6 @@ c                        # 执行模型推理
 
 ## 更多详情
 
-### [Linux_x86_64平台编译部署](https://www.mindspore.cn/tutorial/lite/zh-CN/master/quick_start/quick_start_codegen.html)
+### [Linux_x86_64平台编译部署](https://www.mindspore.cn/tutorial/lite/zh-CN/r1.2/quick_start/quick_start_codegen.html)
 
 ### [Android平台编译部署](https://gitee.com/mindspore/mindspore/tree/master/mindspore/lite/micro/example/mobilenetv2)
-

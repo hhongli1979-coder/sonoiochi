@@ -101,6 +101,10 @@ Status ModelProcess::ConstructTensors(const std::vector<AclTensorInfo> &acl_tens
   aclrtMemcpyKind kind = is_run_on_device_ ? ACL_MEMCPY_HOST_TO_HOST : ACL_MEMCPY_DEVICE_TO_HOST;
   for (size_t i = 0; i < acl_tensor_list.size(); ++i) {
     tensor_list->emplace_back(names[i], data_types[i], shapes[i], nullptr, mem_sizes[i]);
+    if (acl_tensor_list[i].cur_device_data == nullptr) {
+      // when run on device, cur_device_data is nullptr before first execute
+      continue;
+    }
     auto ret = aclrtMemcpy((*tensor_list)[i].MutableData(), (*tensor_list)[i].DataSize(),
                            acl_tensor_list[i].cur_device_data, acl_tensor_list[i].buffer_size, kind);
     if (ret != ACL_ERROR_NONE) {
@@ -176,9 +180,9 @@ Status ModelProcess::CreateDataBuffer(void **data_mem_buffer, size_t buffer_size
   aclError ret;
   auto free_data_buffer = [this](void *dataMemBuffer) {
     if (!is_run_on_device_) {
-      aclrtFree(dataMemBuffer);
+      (void)aclrtFree(dataMemBuffer);
     } else {
-      aclrtFreeHost(dataMemBuffer);
+      (void)aclrtFreeHost(dataMemBuffer);
     }
   };
 
@@ -206,7 +210,7 @@ Status ModelProcess::CreateDataBuffer(void **data_mem_buffer, size_t buffer_size
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "add data buffer failed";
     free_data_buffer(*data_mem_buffer);
-    aclDestroyDataBuffer(data_buffer);
+    (void)aclDestroyDataBuffer(data_buffer);
     return kMCDeviceError;
   }
   return kSuccess;
@@ -234,9 +238,9 @@ Status ModelProcess::InitOutputsBuffer() {
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "Get input shape failed";
       if (!is_run_on_device_) {
-        aclrtFree(data_mem_buffer);
+        (void)aclrtFree(data_mem_buffer);
       } else {
-        aclrtFreeHost(data_mem_buffer);
+        (void)aclrtFreeHost(data_mem_buffer);
       }
       return kMCDeviceError;
     }
@@ -260,16 +264,16 @@ void ModelProcess::DestroyInputsDataset() {
   }
   for (size_t i = 0; i < aclmdlGetDatasetNumBuffers(inputs_); i++) {
     auto dataBuffer = aclmdlGetDatasetBuffer(inputs_, i);
-    aclDestroyDataBuffer(dataBuffer);
+    (void)aclDestroyDataBuffer(dataBuffer);
   }
-  aclmdlDestroyDataset(inputs_);
+  (void)aclmdlDestroyDataset(inputs_);
   inputs_ = nullptr;
 }
 
 void ModelProcess::DestroyInputsDataMem() {
   if (!is_run_on_device_) {
     for (const auto &item : input_infos_) {
-      aclrtFree(item.device_data);
+      (void)aclrtFree(item.device_data);
     }
   }
   input_infos_.clear();
@@ -283,9 +287,9 @@ void ModelProcess::DestroyInputsBuffer() {
 void ModelProcess::DestroyOutputsBuffer() {
   for (const auto &item : output_infos_) {
     if (!is_run_on_device_) {
-      aclrtFree(item.device_data);
+      (void)aclrtFree(item.device_data);
     } else {
-      aclrtFreeHost(item.device_data);
+      (void)aclrtFreeHost(item.device_data);
     }
   }
   output_infos_.clear();
@@ -295,9 +299,9 @@ void ModelProcess::DestroyOutputsBuffer() {
   }
   for (size_t i = 0; i < aclmdlGetDatasetNumBuffers(outputs_); i++) {
     auto dataBuffer = aclmdlGetDatasetBuffer(outputs_, i);
-    aclDestroyDataBuffer(dataBuffer);
+    (void)aclDestroyDataBuffer(dataBuffer);
   }
-  aclmdlDestroyDataset(outputs_);
+  (void)aclmdlDestroyDataset(outputs_);
   outputs_ = nullptr;
 }
 
@@ -357,6 +361,8 @@ Status ModelProcess::SetBatchSize(const std::vector<MSTensor> &inputs) {
 Status ModelProcess::CheckAndInitInput(const std::vector<MSTensor> &inputs) {
   aclError ret;
   inputs_ = aclmdlCreateDataset();
+  constexpr size_t dynamic_batch_size = 1;
+  constexpr size_t dynamic_image_size = 2;
   size_t dynamic_nums = GetDynamicDims(input_infos_);
   // check inputs
   if (inputs.size() != input_infos_.size()) {
@@ -401,7 +407,7 @@ Status ModelProcess::CheckAndInitInput(const std::vector<MSTensor> &inputs) {
         input_buffer = info.cur_device_data;
       }
     } else {
-      input_buffer = const_cast<void *>(data);
+      input_buffer = data;
     }
     auto data_buffer = aclCreateDataBuffer(input_buffer, info.buffer_size);
     if (data_buffer == nullptr) {
@@ -411,11 +417,11 @@ Status ModelProcess::CheckAndInitInput(const std::vector<MSTensor> &inputs) {
     ret = aclmdlAddDatasetBuffer(inputs_, data_buffer);
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "add data buffer failed";
-      aclDestroyDataBuffer(data_buffer);
+      (void)aclDestroyDataBuffer(data_buffer);
       return kMCDeviceError;
     }
   }
-  if (dynamic_nums == 1) {
+  if (dynamic_nums == dynamic_batch_size) {
     if (SetBatchSize(inputs) != kSuccess) {
       MS_LOG(ERROR) << "failed to convert dynamic batch size";
       return kMCDeviceError;
@@ -424,7 +430,7 @@ Status ModelProcess::CheckAndInitInput(const std::vector<MSTensor> &inputs) {
       MS_LOG(ERROR) << "reset output size failed";
       return kMCDeviceError;
     }
-  } else if (dynamic_nums == 2) {
+  } else if (dynamic_nums == dynamic_image_size) {
     MS_LOG(ERROR) << "only dynamic batch size is supported";
     return kMCInvalidInput;
   }

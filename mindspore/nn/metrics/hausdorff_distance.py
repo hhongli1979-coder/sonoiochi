@@ -92,7 +92,7 @@ class HausdorffDistance(Metric):
     Examples:
         >>> x = Tensor(np.array([[3, 0, 1], [1, 3, 0], [1, 0, 2]]))
         >>> y = Tensor(np.array([[0, 2, 1], [1, 2, 1], [0, 0, 1]]))
-        >>> metric = nn.HausdorffDistance
+        >>> metric = nn.HausdorffDistance()
         >>> metric.clear()
         >>> metric.update(x, y, 0)
         >>> mean_average_distance = metric.eval()
@@ -108,6 +108,9 @@ class HausdorffDistance(Metric):
                                                                                            percentile, [float])
         self.directed = directed if directed is None else validator.check_value_type("directed", directed, [bool])
         self.crop = crop if crop is None else validator.check_value_type("crop", crop, [bool])
+        self.y_pred_edges = 0
+        self._is_update = False
+        self.y_edges = 0
         self.clear()
 
     def _is_tuple_rep(self, tup, dim):
@@ -138,7 +141,8 @@ class HausdorffDistance(Metric):
 
         return tuple(inputs)
 
-    def _is_iterable_sequence(self, inputs):
+    @staticmethod
+    def _is_iterable_sequence(inputs):
         """
         Determine if the input is an iterable sequence and it is not a string.
         """

@@ -68,9 +68,8 @@ int Conv2D3x3Int8Coder::InitWeightBias() {
   MS_CHECK_RET_CODE(memset_s(new_bias_addr_, new_bias_size, 0, new_bias_size), "memset_s new_bias_addr_ failed.");
   if (input_tensors_.size() == kInputSize2) {
     auto *ori_bias_addr = reinterpret_cast<int32_t *>(bias_tensor_->data_c());
-    MS_CHECK_RET_CODE(
-      memcpy_s(new_bias_addr_, output_channel * sizeof(int32_t), ori_bias_addr, output_channel * sizeof(int32_t)),
-      "memset_s new_bias_addr_ failed.");
+    MS_CHECK_RET_CODE(memcpy_s(new_bias_addr_, new_bias_size, ori_bias_addr, output_channel * sizeof(int32_t)),
+                      "memset_s new_bias_addr_ failed.");
   } else {
     MS_ASSERT(input_tensors_.size() == kInputSize1);
   }
@@ -129,6 +128,9 @@ int Conv2D3x3Int8Coder::Prepare(CoderContext *const context) {
 int Conv2D3x3Int8Coder::DoCode(CoderContext *const context) {
   Collect(context, {"nnacl/int8/conv_int8.h", "nnacl/int8/conv3x3_int8.h"},
           {"pack_int8.c", "conv_int8.c", "conv3x3_int8.c", "fixed_point.c"});
+  if (thread_num_ > 1) {
+    Collect(context, {"wrapper/int8/conv3x3_run_int8_wrapper.h"}, {"conv3x3_run_int8_wrapper.c"});
+  }
   nnacl::NNaclInt8Serializer code;
   code.precision(kPrecision);
   // call the op function
@@ -146,11 +148,10 @@ int Conv2D3x3Int8Coder::DoCode(CoderContext *const context) {
   if (thread_num_ > 1) {
     code.CodeBaseStruct("Conv3x3Int8Args", kRunArgs, c8_input_, transformed_filter_addr_, new_bias_addr_,
                         output_tensor_, tile_buffer_, block_unit_buffer_, tmp_dst_buffer_, tmp_out_, "&conv_param_");
-    code.CodeFunction(kParallelLaunch, "THREAD_POOL_DEFAULT", "Conv3x3Int8Run", kRunArgsAddr, "thread_num");
+    code.CodeFunction(kParallelLaunch, gThreadPool, "Conv3x3Int8Run", kRunArgsAddr, gThreadNum);
   } else {
-    int task_id = 0;
     code.CodeFunction("Conv3x3Int8", c8_input_, transformed_filter_addr_, new_bias_addr_, output_tensor_, tile_buffer_,
-                      block_unit_buffer_, tmp_dst_buffer_, tmp_out_, task_id, "&conv_param_");
+                      block_unit_buffer_, tmp_dst_buffer_, tmp_out_, kDefaultTaskId, "&conv_param_");
   }
   code.CodeFunction("PackNC4HW4ToNHWCInt8", tmp_out_, output_tensor_, conv_param_->output_batch_,
                     conv_param_->output_h_ * conv_param_->output_w_, conv_param_->output_channel_);

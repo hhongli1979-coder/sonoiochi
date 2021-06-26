@@ -39,11 +39,7 @@ class ParallelInfo {
   ParallelInfo() = default;
   ParallelInfo(const AnfNodePtrList &nodes, const std::vector<DimInfoPtr> &dims, const FusionInfoPtr &fusion_info)
       : nodes_(nodes), dims_(dims), fusion_info_(fusion_info) {}
-  ParallelInfo(const ParallelInfo &obj) {
-    nodes_ = obj.nodes_;
-    dims_ = obj.dims_;
-    fusion_info_ = obj.fusion_info_;
-  }
+  ParallelInfo(const ParallelInfo &obj) : nodes_(obj.nodes_), dims_(obj.dims_), fusion_info_(obj.fusion_info_) {}
   ~ParallelInfo() = default;
 
   size_t GetSize() const {
@@ -66,9 +62,9 @@ class ParallelConfig {
  public:
   ParallelConfig() = default;
   explicit ParallelConfig(size_t max_n) : max_num_for_fuse_(max_n) {}
-  explicit ParallelConfig(const ParallelConfig &obj) { max_num_for_fuse_ = obj.max_num_for_fuse_; }
+  ParallelConfig(const ParallelConfig &obj) { max_num_for_fuse_ = obj.max_num_for_fuse_; }
   ~ParallelConfig() = default;
-  size_t max_num_for_fuse() { return max_num_for_fuse_; }
+  size_t max_num_for_fuse() const { return max_num_for_fuse_; }
 
  private:
   size_t max_num_for_fuse_{10};  // Too many nodes to fuse together may produce bad result.
@@ -90,7 +86,7 @@ class ParallelOpFusion : public Pass {
   bool Run(const FuncGraphPtr &graph) override;
 
  private:
-  std::tuple<AnfNodePtrList, std::vector<int>> GetAvaliableNodesByOffset(int start, const std::vector<int> &offsets,
+  std::tuple<AnfNodePtrList, std::vector<int>> GetAvaliableNodesByOffset(int start, const std::vector<size_t> &offsets,
                                                                          const std::vector<bool> &used,
                                                                          const AnfNodePtrList &nodes,
                                                                          const std::set<int> &excludes);

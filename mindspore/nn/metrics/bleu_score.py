@@ -24,17 +24,18 @@ class BleuScore(Metric):
     Calculates BLEU score of machine translated text with one or more references.
 
     Args:
-        n_gram (int): The n_gram value ranged from 1 to 4. Default: 4
-        smooth (bool): Whether or not to apply smoothing. Default: False
+        n_gram (int): The n_gram value ranged from 1 to 4. Default: 4.
+        smooth (bool): Whether or not to apply smoothing. Default: False.
 
     Example:
         >>> candidate_corpus = [['i', 'have', 'a', 'pen', 'on', 'my', 'desk']]
         >>> reference_corpus = [[['i', 'have', 'a', 'pen', 'in', 'my', 'desk'],
-        >>>                      ['there', 'is', 'a', 'pen', 'on', 'the', 'desk']]]
+        ...                      ['there', 'is', 'a', 'pen', 'on', 'the', 'desk']]]
         >>> metric = BleuScore()
         >>> metric.clear()
         >>> metric.update(candidate_corpus, reference_corpus)
         >>> bleu_score = metric.eval()
+        >>> print(bleu_score)
         0.5946035575013605
     """
     def __init__(self, n_gram=4, smooth=False):
@@ -44,6 +45,14 @@ class BleuScore(Metric):
             raise ValueError('The n_gram value ranged from 1 to 4, but got {}'.format(n_gram))
 
         self.smooth = validator.check_value_type("smooth", smooth, [bool])
+        self._numerator = np.zeros(self.n_gram)
+        self._trans_len = 0
+        self._precision_scores = np.zeros(self.n_gram)
+        self._ref_len = 0
+        self._r = 0.0
+        self._denominator = np.zeros(self.n_gram)
+        self._is_update = False
+        self._c = 0.0
         self.clear()
 
     def clear(self):

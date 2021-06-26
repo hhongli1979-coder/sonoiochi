@@ -23,7 +23,6 @@
 #include <utility>
 #include <memory>
 #include <list>
-
 #include "actor/actor.h"
 #include "actor/buslog.h"
 #include "async/spinlock.h"
@@ -68,12 +67,7 @@ struct FutureData {
         future(promise.get_future()),
         t() {}
 
-  ~FutureData() {
-    //        try {
-    Clear();
-    //        } catch (...) {
-    //        }
-  }
+  ~FutureData() { Clear(); }
 
   // remove all callbacks
   void Clear() {
@@ -104,7 +98,6 @@ struct FutureData {
 };
 
 namespace internal {
-
 template <typename T>
 class DeferredHelper;
 
@@ -179,9 +172,6 @@ static void Afterf(const std::function<Future<T>(const Future<T> &)> &f, const s
 }
 
 void Waitf(const AID &aid);
-
 }  // namespace internal
-
 }  // namespace mindspore
-
 #endif

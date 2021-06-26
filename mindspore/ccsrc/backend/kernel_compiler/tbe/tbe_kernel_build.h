@@ -45,6 +45,10 @@ class TbeKernelBuild {
                                  std::string *fusion_kernel_name);
   static bool GetIOSize(const nlohmann::json &fusion_op_list, const std::vector<AnfNodePtr> &output_nodes,
                         std::vector<size_t> *input_size_list, std::vector<size_t> *output_size_list);
+  static void CalInputSize(const nlohmann::json &fusion_op_list, std::vector<size_t> *input_size_list);
+  static bool CalOutputSize(const nlohmann::json &fusion_op_list,
+                            const std::vector<mindspore::AnfNodePtr> &output_nodes,
+                            std::vector<size_t> *output_size_list);
 
  private:
   TbeKernelBuild() = default;
@@ -93,7 +97,7 @@ class TbeKernelJsonCreator {
   ~TbeKernelJsonCreator() = default;
   bool GenTbeSingleKernelJson(const std::shared_ptr<AnfNode> &anf_node, nlohmann::json *kernel_json);
   std::string json_name() { return json_name_; }
-  bool GenTbeAttrJson(const std::shared_ptr<AnfNode> &anf_node, const std::shared_ptr<OpInfo> &op_info,
+  void GenTbeAttrJson(const std::shared_ptr<AnfNode> &anf_node, const std::shared_ptr<OpInfo> &op_info,
                       nlohmann::json *attrs_json);
   static string GetSocVersion();
 

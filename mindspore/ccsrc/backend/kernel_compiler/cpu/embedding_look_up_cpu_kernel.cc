@@ -31,7 +31,7 @@ void LookUpTableTask(const float *input_addr, const T *indices_addr, float *outp
   for (size_t i = 0; i < indices_lens; ++i) {
     T index = indices_addr[i] - offset;
     if (index >= 0 && index < SizeToInt(first_dim_size)) {
-      size_t pos = index * outer_dim_size;
+      size_t pos = static_cast<size_t>(index) * outer_dim_size;
       auto ret = memcpy_s(output_addr, (indices_lens - i) * lens, input_addr + pos, lens);
       if (ret != EOK) {
         MS_LOG(EXCEPTION) << "LookUpTable task memcpy failed.";
@@ -112,7 +112,7 @@ void EmbeddingLookUpCPUKernel::LaunchKernel(const std::vector<kernel::AddressPtr
     MS_LOG(DEBUG) << "task_offset: " << task_offset << " task_proc_lenss:" << task_proc_lens;
     auto task = [input_addr, indices_addr, output_addr, task_offset, task_proc_lens, this]() {
       LookUpTableTask<T>(input_addr, indices_addr + task_offset, output_addr + task_offset * outer_dim_size_,
-                         task_proc_lens, outer_dim_size_, offset_, first_dim_size_);
+                         task_proc_lens, outer_dim_size_, static_cast<T>(offset_), first_dim_size_);
       return common::SUCCESS;
     };
     tasks.emplace_back(task);
@@ -125,7 +125,7 @@ void EmbeddingLookUpCPUKernel::LaunchKernel(const std::vector<kernel::AddressPtr
 }
 
 bool EmbeddingLookUpCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                      const std::vector<kernel::AddressPtr> & /*workspace*/,
+                                      const std::vector<kernel::AddressPtr> &,
                                       const std::vector<kernel::AddressPtr> &outputs) {
   if (indices_data_type_ == kNumberTypeInt32) {
     LaunchKernel<int>(inputs, outputs);

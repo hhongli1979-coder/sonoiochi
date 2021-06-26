@@ -21,7 +21,7 @@ from mindspore.ops.primitive import constexpr
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
 from mindspore.common.tensor import Tensor
-from mindspore._checkparam import Validator, Rel, twice, triple
+from mindspore._checkparam import Validator, Rel, twice, _check_3d_int_or_tuple
 from mindspore._extends import cell_attr_register
 from ..cell import Cell
 
@@ -109,7 +109,7 @@ class Conv2d(_Conv):
     2D convolution layer.
 
     Applies a 2D convolution over an input tensor which is typically of shape :math:`(N, C_{in}, H_{in}, W_{in})`,
-    where :math:`N` is batch size, :math:`C_{in}` is channel number, and :math:`H_{in}, W_{in})` are height and width.
+    where :math:`N` is batch size, :math:`C_{in}` is channel number, and :math:`H_{in}, W_{in}` are height and width.
     For each batch of shape :math:`(C_{in}, H_{in}, W_{in})`, the formula is defined as:
 
     .. math::
@@ -119,16 +119,17 @@ class Conv2d(_Conv):
     where :math:`ccor` is the cross-correlation operator, :math:`C_{in}` is the input channel number, :math:`j` ranges
     from :math:`0` to :math:`C_{out} - 1`, :math:`W_{ij}` corresponds to the :math:`i`-th channel of the :math:`j`-th
     filter and :math:`out_{j}` corresponds to the :math:`j`-th channel of the output. :math:`W_{ij}` is a slice
-    of kernel and it has shape :math:`(\text{ks_h}, \text{ks_w})`, where :math:`\text{ks_h}` and
-    :math:`\text{ks_w}` are the height and width of the convolution kernel. The full kernel has shape
-    :math:`(C_{out}, C_{in} // \text{group}, \text{ks_h}, \text{ks_w})`, where group is the group number
-    to split the input in the channel dimension.
+    of kernel and it has shape :math:`(\text{kernel_size[0]}, \text{kernel_size[1]})`,
+    where :math:`\text{kernel_size[0]}` and :math:`\text{kernel_size[1]}` are
+    the height and width of the convolution kernel. The full kernel has shape
+    :math:`(C_{out}, C_{in} // \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})`,
+    where group is the group number to split the input in the channel dimension.
 
     If the 'pad_mode' is set to be "valid", the output height and width will be
-    :math:`\left \lfloor{1 + \frac{H_{in} + 2 \times \text{padding} - \text{ks_h} -
-    (\text{ks_h} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor`    and
-    :math:`\left \lfloor{1 + \frac{W_{in} + 2 \times \text{padding} - \text{ks_w} -
-    (\text{ks_w} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor`    respectively.
+    :math:`\left \lfloor{1 + \frac{H_{in} + \text{padding[0]} + \text{padding[1]} - \text{kernel_size[0]} -
+    (\text{kernel_size[0]} - 1) \times (\text{dilation[0]} - 1) }{\text{stride[0]}}} \right \rfloor`    and
+    :math:`\left \lfloor{1 + \frac{W_{in} + \text{padding[2]} + \text{padding[3]} - \text{kernel_size[1]} -
+    (\text{kernel_size[1]} - 1) \times (\text{dilation[1]} - 1) }{\text{stride[1]}}} \right \rfloor`    respectively.
 
     The first introduction can be found in paper `Gradient Based Learning Applied to Document Recognition
     <http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf>`_.
@@ -482,9 +483,9 @@ class Conv3d(_Conv):
     3D convolution layer.
 
     Applies a 3D convolution over an input tensor which is typically of shape
-    For input shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})` and output shape
-     :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`. where :math:`N` is batch size. :math:`C` is channel number.
-     the formula is defined as:
+    :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})` and output shape
+    :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`. where :math:`N` is batch size. :math:`C` is channel number.
+    the formula is defined as:
 
     .. math::
 
@@ -494,21 +495,22 @@ class Conv3d(_Conv):
 
     where :math:`ccor` is the cross-correlation operator.
 
-    If the 'pad_mode' is set to be "valid", the output height and width will be
-    :math:`\left \lfloor{1 + \frac{D_{in} + 2 \times \text{padding} - \text{ks_d} -
-    (\text{ks_d} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor` and
-    :math:`\left \lfloor{1 + \frac{H_{in} + 2 \times \text{padding} - \text{ks_h} -
-    (\text{ks_h} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor` and
-    :math:`\left \lfloor{1 + \frac{W_{in} + 2 \times \text{padding} - \text{ks_w} -
-    (\text{ks_w} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor` respectively.
+    If the 'pad_mode' is set to be "valid", the output depth, height and width will be
+    :math:`\left \lfloor{1 + \frac{D_{in} + \text{padding[0]} + \text{padding[1]} - \text{kernel_size[0]} -
+    (\text{kernel_size[0]} - 1) \times (\text{dilation[0]} - 1) }{\text{stride[0]}}} \right \rfloor` and
+    :math:`\left \lfloor{1 + \frac{H_{in} + \text{padding[2]} + \text{padding[3]} - \text{kernel_size[1]} -
+    (\text{kernel_size[1]} - 1) \times (\text{dilation[1]} - 1) }{\text{stride[1]}}} \right \rfloor` and
+    :math:`\left \lfloor{1 + \frac{W_{in} + \text{padding[4]} + \text{padding[5]} - \text{kernel_size[2]} -
+    (\text{kernel_size[2]} - 1) \times (\text{dilation[2]} - 1) }{\text{stride[2]}}} \right \rfloor` respectively.
 
     Args:
         in_channels (int): The number of input channel :math:`C_{in}`.
         out_channels (int): The number of output channel :math:`C_{out}`.
-        kernel_size (Union[int, tuple[int]]): The data type is int or a tuple of 3 integers. Specifies the height
-            and width of the 3D convolution window. Single int means the value is for the depth, height and the width
-            of the kernel. A tuple of 3 ints means the first value is for the depth, second value is for height
-            and the other is for the width of the kernel.
+        kernel_size (Union[int, tuple[int]]): The data type is int or a tuple of 3 integers.
+            Specifies the depth, height and width of the 3D convolution window.
+            Single int means the value is for the depth, height and the width of the kernel.
+            A tuple of 3 ints means the first value is for the depth, second value is for height and the
+            other is for the width of the kernel.
         stride (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the depth, height and width of movement are both strides, or a tuple of three int numbers that
             represent depth, height and width of movement respectively. Default: 1.
@@ -531,7 +533,7 @@ class Conv3d(_Conv):
         padding (Union(int, tuple[int])): Implicit paddings on both sides of the input.
             The data type is int or a tuple of 6 integers. Default: 0. If `padding` is an integer,
             the paddings of head, tail, top, bottom, left and right are the same, equal to padding.
-            If `paddings` is a tuple of three integers, the padding of head, tail, top, bottom, left and right equal to
+            If `paddings` is a tuple of six integers, the padding of head, tail, top, bottom, left and right equal to
             padding[0], padding[1], padding[2], padding[3], padding[4] and padding[5] correspondingly.
         dilation (Union[int, tuple[int]]): The data type is int or a tuple of 3 integers
             : math:`(dilation_d, dilation_h, dilation_w)`. Currently, dilation on depth only supports the case of 1.
@@ -561,7 +563,7 @@ class Conv3d(_Conv):
 
     Raises:
         TypeError: If `in_channels`, `out_channels` or `group` is not an int.
-        TypeError: If `kernel_size`, `stride`, `padding` or `dilation` is neither an int not a tuple of three.
+        TypeError: If `kernel_size`, `stride`, `padding` or `dilation` is neither an int nor a tuple.
         ValueError: If `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.
         ValueError: If `padding` is less than 0.
         ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
@@ -594,9 +596,9 @@ class Conv3d(_Conv):
                  weight_init='normal',
                  bias_init='zeros',
                  data_format='NCDHW'):
-        kernel_size = triple(kernel_size)
-        stride = triple(stride)
-        dilation = triple(dilation)
+        kernel_size = _check_3d_int_or_tuple("kernel_size", kernel_size, self.cls_name)
+        stride = _check_3d_int_or_tuple("stride", stride, self.cls_name)
+        dilation = _check_3d_int_or_tuple("dilation", dilation, self.cls_name)
         Validator.check_value_type('padding', padding, (int, tuple), self.cls_name)
         if isinstance(padding, tuple):
             Validator.check_equal_int(len(padding), 6, 'padding size', self.cls_name)
@@ -731,10 +733,10 @@ class Conv3dTranspose(_Conv):
     Supported Platforms:
         ``Ascend``
 
-    Raise:
+    Raises:
         TypeError: If `in_channels`, `out_channels` or `group` is not an int.
         TypeError: If `kernel_size`, `stride`, `padding` , `dilation` or `output_padding`
-            is neither an int not a tuple of three.
+                   is neither an int not a tuple of three.
         TypeError: If input data type is not float16 or float32.
         ValueError: If `in_channels`, `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.
         ValueError: If `padding` is less than 0.
@@ -745,7 +747,8 @@ class Conv3dTranspose(_Conv):
 
     Examples:
         >>> input = Tensor(np.ones([32, 16, 10, 32, 32]), mindspore.float32)
-        >>> conv3d_transpose = nn.Conv3dTranspose(in_channels=16, out_channels=3, kernel_size=(4, 6, 2), pad_mode='pad')
+        >>> conv3d_transpose = nn.Conv3dTranspose(in_channels=16, out_channels=3, kernel_size=(4, 6, 2),
+        ...                                       pad_mode='pad')
         >>> output = conv3d_transpose(input)
         >>> print(output.shape)
         (32, 3, 13, 37, 33)
@@ -765,13 +768,13 @@ class Conv3dTranspose(_Conv):
                  weight_init='normal',
                  bias_init='zeros',
                  data_format='NCDHW'):
-        kernel_size = triple(kernel_size)
-        stride = triple(stride)
-        dilation = triple(dilation)
+        kernel_size = _check_3d_int_or_tuple("kernel_size", kernel_size, self.cls_name)
+        stride = _check_3d_int_or_tuple("stride", stride, self.cls_name)
+        dilation = _check_3d_int_or_tuple("dilation", dilation, self.cls_name)
         Validator.check_value_type('padding', padding, (int, tuple), self.cls_name)
         if isinstance(padding, tuple):
             Validator.check_equal_int(len(padding), 6, 'padding size', self.cls_name)
-        output_padding = triple(output_padding)
+        output_padding = _check_3d_int_or_tuple("output_padding", output_padding, self.cls_name, greater_zero=False)
         super(Conv3dTranspose, self).__init__(
             in_channels,
             out_channels,
@@ -826,6 +829,23 @@ class Conv3dTranspose(_Conv):
         return s
 
 
+def _deconv_output_length(is_valid, is_same, is_pad, input_length, filter_size, stride_size, dilation_size, padding):
+    """Calculate the width and height of output."""
+    length = 0
+    filter_size = filter_size + (filter_size - 1) * (dilation_size - 1)
+    if is_valid:
+        if filter_size - stride_size > 0:
+            length = input_length * stride_size + filter_size - stride_size
+        else:
+            length = input_length * stride_size
+    elif is_same:
+        length = input_length * stride_size
+    elif is_pad:
+        length = input_length * stride_size - padding + filter_size - stride_size
+
+    return length
+
+
 class Conv2dTranspose(_Conv):
     r"""
     2D transposed convolution layer.
@@ -839,14 +859,14 @@ class Conv2dTranspose(_Conv):
 
     .. math::
 
-        H_{out} = (H_{in} - 1) \times \text{stride} - 2 \times \text{padding} + \text{dilation} \times
-        (\text{ks_h} - 1) + 1
+        H_{out} = (H_{in} - 1) \times \text{stride[0]} - \left (\text{padding[0]} + \text{padding[1]}\right ) +
+        \text{dilation[0]} \times (\text{kernel_size[0]} - 1) + 1
 
-        W_{out} = (W_{in} - 1) \times \text{stride} - 2 \times \text{padding} + \text{dilation} \times
-        (\text{ks_w} - 1) + 1
+        W_{out} = (W_{in} - 1) \times \text{stride[1]} - \left (\text{padding[2]} + \text{padding[3]}\right ) +
+        \text{dilation[1]} \times (\text{kernel_size[1]} - 1) + 1
 
-    where :math:`\text{ks_h}` is the height of the convolution kernel and :math:`\text{ks_w}` is the width
-    of the convolution kernel.
+    where :math:`\text{kernel_size[0]}` is the height of the convolution kernel and :math:`\text{kernel_size[1]}`
+    is the width of the convolution kernel.
 
     Args:
         in_channels (int): The number of channels in the input space.
@@ -981,28 +1001,12 @@ class Conv2dTranspose(_Conv):
         self.conv2d_transpose.shard(strategy)
         return self
 
-    def _deconv_output_length(self, input_length, filter_size, stride_size, dilation_size, padding):
-        """Calculate the width and height of output."""
-        length = 0
-        filter_size = filter_size + (filter_size - 1) * (dilation_size - 1)
-        if self.is_valid:
-            if filter_size - stride_size > 0:
-                length = input_length * stride_size + filter_size - stride_size
-            else:
-                length = input_length * stride_size
-        elif self.is_same:
-            length = input_length * stride_size
-        elif self.is_pad:
-            length = input_length * stride_size - padding + filter_size - stride_size
-
-        return length
-
     def construct(self, x):
         n, _, h, w = self.shape(x)
-        h_out = self._deconv_output_length(h, self.kernel_size[0], self.stride[0], self.dilation[0],
-                                           self.padding_top + self.padding_bottom)
-        w_out = self._deconv_output_length(w, self.kernel_size[1], self.stride[1], self.dilation[1],
-                                           self.padding_left + self.padding_right)
+        h_out = _deconv_output_length(self.is_valid, self.is_same, self.is_pad, h, self.kernel_size[0],
+                                      self.stride[0], self.dilation[0], self.padding_top + self.padding_bottom)
+        w_out = _deconv_output_length(self.is_valid, self.is_same, self.is_pad, w, self.kernel_size[1],
+                                      self.stride[1], self.dilation[1], self.padding_left + self.padding_right)
         if self.has_bias:
             return self.bias_add(self.conv2d_transpose(x, self.weight, (n, self.out_channels, h_out, w_out)),
                                  self.bias)
@@ -1178,22 +1182,6 @@ class Conv1dTranspose(_Conv):
         self.conv2d_transpose.shard(strategy)
         return self
 
-    def _deconv_output_length(self, input_length, filter_size, stride_size, dilation_size, padding):
-        """Calculate the width and height of output."""
-        length = 0
-        filter_size = filter_size + (filter_size - 1) * (dilation_size - 1)
-        if self.is_valid:
-            if filter_size - stride_size > 0:
-                length = input_length * stride_size + filter_size - stride_size
-            else:
-                length = input_length * stride_size
-        elif self.is_same:
-            length = input_length * stride_size
-        elif self.is_pad:
-            length = input_length * stride_size - padding + filter_size - stride_size
-
-        return length
-
     def construct(self, x):
         x_shape = self.shape(x)
         _check_input_3d(x_shape)
@@ -1201,10 +1189,10 @@ class Conv1dTranspose(_Conv):
 
         n, _, h, w = self.shape(x)
 
-        h_out = self._deconv_output_length(h, self.kernel_size[0], self.stride[0], self.dilation[0],
-                                           self.padding[0] + self.padding[1])
-        w_out = self._deconv_output_length(w, self.kernel_size[1], self.stride[1], self.dilation[1],
-                                           self.padding[2] + self.padding[3])
+        h_out = _deconv_output_length(self.is_valid, self.is_same, self.is_pad, h, self.kernel_size[0],
+                                      self.stride[0], self.dilation[0], self.padding[0] + self.padding[1])
+        w_out = _deconv_output_length(self.is_valid, self.is_same, self.is_pad, w, self.kernel_size[1],
+                                      self.stride[1], self.dilation[1], self.padding[2] + self.padding[3])
         output = self.conv2d_transpose(x, self.weight, (n, self.out_channels, h_out, w_out))
         if self.has_bias:
             output = self.bias_add(output, self.bias)

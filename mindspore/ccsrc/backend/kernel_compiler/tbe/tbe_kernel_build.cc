@@ -29,6 +29,8 @@
 #include "utils/ms_context.h"
 #include "runtime/dev.h"
 #include "utils/trace_base.h"
+#include "utils/convert_utils_base.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -99,6 +101,7 @@ constexpr auto kSOC_VERSION = "SOC_VERSION";
 constexpr auto kJIsDynamicShape = "is_dynamic_shape";
 constexpr auto kJDynamicIndex = "dynamic_index";
 constexpr auto kJSocInfo = "SocInfo";
+constexpr auto kNCHWShapeSize = 4;
 
 const auto kPyPath = "/usr/local/Ascend/opp/op_impl/built-in/ai_core/tbe";
 
@@ -142,7 +145,7 @@ bool TbeKernelJsonCreator::GenTbeSingleKernelJson(const std::shared_ptr<mindspor
   op_info_json[kJOutputs] = outputs_json;
   // generate attrs json
   nlohmann::json attrs_json;
-  (void)GenTbeAttrJson(anf_node, op_info_ptr, &attrs_json);
+  GenTbeAttrJson(anf_node, op_info_ptr, &attrs_json);
   op_info_json[kJAttrs] = attrs_json;
   auto soc_version = TbeKernelJsonCreator::GetSocVersion();
   op_info_json[kJSocVersion] = soc_version;
@@ -197,7 +200,8 @@ bool TbeKernelJsonCreator::GenTbeSingleKernelJson(const std::shared_ptr<mindspor
 }
 
 void GenNoneInputDescJson(const std::shared_ptr<OpIOInfo> &input_ptr, size_t input_i,
-                          std::vector<nlohmann::json> *input_list) {
+                          std::vector<nlohmann::json> *const input_list) {
+  MS_EXCEPTION_IF_NULL(input_ptr);
   nlohmann::json input_desc_json;
   auto in_name = input_ptr->name();
   input_desc_json[kJName] = in_name + std::to_string(input_i);
@@ -208,7 +212,9 @@ void GenNoneInputDescJson(const std::shared_ptr<OpIOInfo> &input_ptr, size_t inp
 void TbeKernelJsonCreator::GenValidInputDescJson(const std::shared_ptr<AnfNode> &anf_node, size_t real_input_index,
                                                  bool value, const std::shared_ptr<OpIOInfo> &input_ptr,
                                                  const string &op_input_name, size_t input_i,
-                                                 std::vector<nlohmann::json> *input_list) {
+                                                 std::vector<nlohmann::json> *const input_list) {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  MS_EXCEPTION_IF_NULL(input_list);
   auto def_format = kOpFormat_NCHW;
   auto dtype = GetDeviceInputType(anf_node, real_input_index);
   auto format = GetDeviceInputFormat(anf_node, real_input_index);
@@ -216,6 +222,9 @@ void TbeKernelJsonCreator::GenValidInputDescJson(const std::shared_ptr<AnfNode> 
   auto ori_shape = AnfAlgo::GetPrevNodeOutputInferShape(anf_node, real_input_index);
   if (anf_node->isa<CNode>() && IsNeedChangeDefaultFormat(anf_node->cast<CNodePtr>())) {
     def_format = kOpFormat_NCDHW;
+  }
+  if (def_format == kOpFormat_NCDHW && k3DFormatSet.find(format) == k3DFormatSet.end()) {
+    format = kOpFormat_NCDHW;
   }
   if (ori_shape.empty()) {
     ori_shape.emplace_back(1);
@@ -396,6 +405,7 @@ bool TbeKernelJsonCreator::GenOutputDescJson(
   size_t real_output_num = AnfAlgo::GetOutputTensorNum(anf_node);
 
   for (const auto &output_ptr : outputs_ptr) {
+    MS_EXCEPTION_IF_NULL(output_ptr);
     size_t output_obj_num = 0;
     if (output_ptr->param_type() == kParamRequred) {
       output_obj_num = 1;
@@ -429,6 +439,8 @@ bool TbeKernelJsonCreator::GenOutputDescJson(
 void TbeKernelJsonCreator::GenOutputList(const std::shared_ptr<AnfNode> &anf_node, const size_t &output_obj_num,
                                          const std::shared_ptr<OpIOInfo> &output_ptr, size_t *output_idx,
                                          std::vector<nlohmann::json> *output_list) {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  MS_EXCEPTION_IF_NULL(output_ptr);
   MS_EXCEPTION_IF_NULL(output_idx);
   MS_EXCEPTION_IF_NULL(output_list);
   auto def_format = kOpFormat_NCHW;
@@ -444,7 +456,9 @@ void TbeKernelJsonCreator::GenOutputList(const std::shared_ptr<AnfNode> &anf_nod
 
     std::vector<int64_t> ori_shape;
     AnfAlgo::GetRealDynamicShape(AnfAlgo::GetOutputInferShape(anf_node, *output_idx), NOT_NULL(&ori_shape));
-    // std::vector<size_t> ori_shape = AnfAlgo::GetOutputInferShape(anf_node, *output_idx);
+    if (def_format == kOpFormat_NCDHW && k3DFormatSet.find(format) == k3DFormatSet.end()) {
+      format = kOpFormat_NCDHW;
+    }
     if (ori_shape.empty()) {
       ori_shape.emplace_back(1);
     }
@@ -463,7 +477,7 @@ void TbeKernelJsonCreator::GenOutputList(const std::shared_ptr<AnfNode> &anf_nod
   }
 }
 
-bool TbeKernelJsonCreator::GenTbeAttrJson(const std::shared_ptr<AnfNode> &anf_node,
+void TbeKernelJsonCreator::GenTbeAttrJson(const std::shared_ptr<AnfNode> &anf_node,
                                           const std::shared_ptr<OpInfo> &op_info, nlohmann::json *attrs_json) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(op_info);
@@ -471,11 +485,12 @@ bool TbeKernelJsonCreator::GenTbeAttrJson(const std::shared_ptr<AnfNode> &anf_no
   auto attrs_ptr = op_info->attrs_ptr();
   std::string op_name = AnfAlgo::GetCNodeName(anf_node);
   if (TbeAdapter::RunAttrPass(anf_node, attrs_ptr, attrs_json)) {
-    return true;
+    return;
   }
   auto primitive = AnfAlgo::GetCNodePrimitive(anf_node);
   MS_EXCEPTION_IF_NULL(primitive);
   for (const auto &attr_ptr : attrs_ptr) {
+    MS_EXCEPTION_IF_NULL(attr_ptr);
     std::string attr_name = attr_ptr->name();
     nlohmann::json attr_obj;
     attr_obj[kJName] = attr_name;
@@ -509,12 +524,11 @@ bool TbeKernelJsonCreator::GenTbeAttrJson(const std::shared_ptr<AnfNode> &anf_no
     }
     (*attrs_json).push_back(attr_obj);
   }
-  return true;
 }
 
 string TbeKernelJsonCreator::GetSocVersion() {
   // Get default soc version.
-  static std::string version;
+  static std::string version = "";
   if (version.empty()) {
     const int kSocVersionLen = 50;
     char soc_version[kSocVersionLen] = {0};
@@ -523,7 +537,11 @@ string TbeKernelJsonCreator::GetSocVersion() {
       MS_LOG(EXCEPTION) << "GetSocVersion failed.";
     }
     // Get soc version from env value.
-    const char *soc_version_env = getenv(kSOC_VERSION);
+    const char *soc_version_env = nullptr;
+    std::string str_soc_version_env = common::GetEnv(kSOC_VERSION);
+    if (!str_soc_version_env.empty()) {
+      soc_version_env = common::SafeCStr(str_soc_version_env);
+    }
     if (soc_version_env != nullptr) {
       if (std::strcmp(soc_version, soc_version_env) != 0) {
         MS_LOG(WARNING) << "SocVerison will be change.";
@@ -539,55 +557,55 @@ string TbeKernelJsonCreator::GetSocVersion() {
   return version;
 }
 
+void ParseListIntAttrValue(const mindspore::ValuePtr &value, nlohmann::json *attr_obj) {
+  MS_EXCEPTION_IF_NULL(value);
+  MS_EXCEPTION_IF_NULL(attr_obj);
+  std::vector<int64_t> attr_value;
+  auto value_type = value->type();
+  MS_EXCEPTION_IF_NULL(value_type);
+  auto value_type_str = value_type->ToString();
+  if (value_type_str == kVTypeInt64) {
+    auto data = GetValue<int64_t>(value);
+    attr_value.push_back(data);
+  } else {
+    auto vec = value->isa<ValueTuple>() ? value->cast<ValueTuplePtr>()->value() : value->cast<ValueListPtr>()->value();
+    if (!vec.empty()) {
+      if (vec[0]->isa<Int32Imm>()) {
+        std::vector<int32_t> attr_value_me = GetValue<std::vector<int32_t>>(value);
+        (void)std::transform(attr_value_me.begin(), attr_value_me.end(), std::back_inserter(attr_value),
+                             [](const int &value) { return static_cast<int64_t>(value); });
+      } else {
+        attr_value = GetValue<std::vector<int64_t>>(value);
+      }
+    }
+  }
+  (*attr_obj)[kJValue] = attr_value;
+}
+
 void TbeKernelJsonCreator::ParseAttrValue(const std::string &type, const mindspore::ValuePtr &value,
                                           nlohmann::json *attr_obj) {
   MS_EXCEPTION_IF_NULL(value);
   MS_EXCEPTION_IF_NULL(attr_obj);
   if (type == kVTypeInt) {
     if (value->isa<Int32Imm>()) {
-      auto attr_value = GetValue<int>(value);
-      (*attr_obj)[kJValue] = attr_value;
+      (*attr_obj)[kJValue] = GetValue<int>(value);
     } else {
-      auto attr_value = GetValue<int64_t>(value);
-      (*attr_obj)[kJValue] = attr_value;
+      (*attr_obj)[kJValue] = GetValue<int64_t>(value);
     }
   } else if (type == kVTypeInt64) {
-    auto attr_value = GetValue<int64_t>(value);
-    (*attr_obj)[kJValue] = attr_value;
+    (*attr_obj)[kJValue] = GetValue<int64_t>(value);
   } else if (type == kVTypeStr) {
-    auto attr_value = GetValue<std::string>(value);
-    if (attr_value == kOpFormat_FRAC_Z) {
-      attr_value = kOpFormat_FRACTAL_Z;
+    auto attr_str_value = GetValue<std::string>(value);
+    if (attr_str_value == kOpFormat_FRAC_Z) {
+      attr_str_value = kOpFormat_FRACTAL_Z;
     }
-    (*attr_obj)[kJValue] = attr_value;
+    (*attr_obj)[kJValue] = attr_str_value;
   } else if (type == kVTypeBool) {
-    auto attr_value = GetValue<bool>(value);
-    (*attr_obj)[kJValue] = attr_value;
+    (*attr_obj)[kJValue] = GetValue<bool>(value);
   } else if (type == kVTypeFloat) {
-    auto attr_value = GetValue<float>(value);
-    (*attr_obj)[kJValue] = attr_value;
+    (*attr_obj)[kJValue] = GetValue<float>(value);
   } else if (type == kVTypeListInt) {
-    std::vector<int64_t> attr_value;
-    auto value_type = value->type();
-    MS_EXCEPTION_IF_NULL(value_type);
-    auto value_type_str = value_type->ToString();
-    if (value_type_str == kVTypeInt64) {
-      auto data = GetValue<int64_t>(value);
-      attr_value.push_back(data);
-    } else {
-      auto vec =
-        value->isa<ValueTuple>() ? value->cast<ValueTuplePtr>()->value() : value->cast<ValueListPtr>()->value();
-      if (!vec.empty()) {
-        if (vec[0]->isa<Int32Imm>()) {
-          std::vector<int32_t> attr_value_me = GetValue<std::vector<int32_t>>(value);
-          (void)std::transform(attr_value_me.begin(), attr_value_me.end(), std::back_inserter(attr_value),
-                               [](const int &value) { return static_cast<int64_t>(value); });
-        } else {
-          attr_value = GetValue<std::vector<int64_t>>(value);
-        }
-      }
-    }
-    (*attr_obj)[kJValue] = attr_value;
+    ParseListIntAttrValue(value, attr_obj);
   } else if (type == kVTypeListFloat) {
     std::vector<float> attr_value;
     auto value_type = value->type();
@@ -601,11 +619,9 @@ void TbeKernelJsonCreator::ParseAttrValue(const std::string &type, const mindspo
     }
     (*attr_obj)[kJValue] = attr_value;
   } else if (type == kVTypeListUInt64) {
-    auto attr_value = GetValue<std::vector<size_t>>(value);
-    (*attr_obj)[kJValue] = attr_value;
+    (*attr_obj)[kJValue] = GetValue<std::vector<size_t>>(value);
   } else if (type == kVTypeListListInt) {
-    auto attr_value = GetValue<std::vector<std::vector<int64_t>>>(value);
-    (*attr_obj)[kJValue] = attr_value;
+    (*attr_obj)[kJValue] = GetValue<std::vector<std::vector<int64_t>>>(value);
   } else {
     MS_LOG(EXCEPTION) << "Type: " << type << "not support";
   }
@@ -621,7 +637,7 @@ void TbeKernelJsonCreator::ParseAttrDefaultValue(const std::string &type, const 
   } else if (type == kVTypeStr) {
     (*attr_obj)[kJValue] = value;
   } else if (type == kVTypeBool) {
-    bool attr_value;
+    bool attr_value = false;
     std::istringstream(value) >> std::boolalpha >> attr_value;
     (*attr_obj)[kJValue] = attr_value;
   } else if (type == kVTypeFloat) {
@@ -725,11 +741,11 @@ std::string TbeKernelJsonCreator::GetDeviceOutputFormat(const AnfNodePtr &anf_no
 
 void GetInputSizeList(const nlohmann::json &input_json, std::vector<size_t> *input_size_list,
                       const AnfNodePtr &anf_node) {
+  MS_EXCEPTION_IF_NULL(input_size_list);
   for (size_t i = 0; i < input_json.size(); i++) {
     for (size_t m = 0; m < input_json[i].size(); m++) {
       size_t size_i = 1;
       if (input_json[i][m][kJValid] == false) {
-        std::string input_name = input_json[i][m][kJName];
         continue;
       }
       for (size_t j = 0; j < input_json[i][m][kJShape].size(); ++j) {
@@ -739,14 +755,14 @@ void GetInputSizeList(const nlohmann::json &input_json, std::vector<size_t> *inp
             MS_LOG(EXCEPTION) << "Invalid Dynamic Shape Max Shape";
           }
           MS_LOG(INFO) << "Change -1 Shape to Max Shape:" << input_max_shape[j];
-          size_i *= input_max_shape[j];
+          size_i = SizetMulWithOverflowCheck(size_i, LongToSize(input_max_shape[j]));
           continue;
         }
-        size_i *= static_cast<size_t>(input_json[i][m][kJShape][j]);
+        size_i = SizetMulWithOverflowCheck(size_i, static_cast<size_t>(input_json[i][m][kJShape][j]));
       }
       std::string dtype = input_json[i][m][kJDtype];
       size_t nbyte = tbe::GetDtypeNbyte(dtype);
-      size_i *= nbyte;
+      size_i = SizetMulWithOverflowCheck(size_i, nbyte);
       input_size_list->push_back(size_i);
     }
   }
@@ -769,14 +785,14 @@ void GetOutputSizeList(const nlohmann::json &output_json, std::vector<size_t> *o
             MS_LOG(EXCEPTION) << "Invalid Dynamic Shape Max Shape";
           }
           MS_LOG(INFO) << "Change -1 Shape to Max Shape:" << output_max_shape[j];
-          size_i *= output_max_shape[j];
+          size_i = SizetMulWithOverflowCheck(size_i, LongToSize(output_max_shape[j]));
           continue;
         }
-        size_i *= static_cast<size_t>(output_json[i][m][kJShape][j]);
+        size_i = SizetMulWithOverflowCheck(size_i, static_cast<size_t>(output_json[i][m][kJShape][j]));
       }
       std::string dtype = output_json[i][m][kJDtype];
       size_t nbyte = tbe::GetDtypeNbyte(dtype);
-      size_i *= nbyte;
+      size_i = SizetMulWithOverflowCheck(size_i, nbyte);
       output_size_list->push_back(size_i);
     }
   }
@@ -854,6 +870,7 @@ void TbeKernelBuild::GenFusionComputeCommonJson(const mindspore::CNodePtr &cnode
   // gen others
   auto origin_type = AnfAlgo::GetCNodeName(cnode);
   auto op_info_ptr = tbe::TbeDynamicShapeUtil::FindOp(origin_type, cnode);
+  MS_EXCEPTION_IF_NULL(op_info_ptr);
   // replace special op type for buffer fusion op
   auto type = GetRealOpType(origin_type);
   (*compute_op_str)[kJtype] = type;
@@ -870,12 +887,9 @@ void TbeKernelBuild::GenFusionComputeCommonJson(const mindspore::CNodePtr &cnode
   // attr_desc
   TbeKernelJsonCreator json_creater(SINGLE_BUILD);
   nlohmann::json json_attr_args;
-  if (!json_creater.GenTbeAttrJson(cnode, op_info_ptr, &json_attr_args)) {
-    MS_LOG(INFO) << "Fusion warning: get prebuild args of attr failed.";
-  }
+  json_creater.GenTbeAttrJson(cnode, op_info_ptr, &json_attr_args);
   nlohmann::json attr_desc;
   for (const auto &attr : json_attr_args) {
-    //    if(attr[kJName] != "isRef" && attr["valid"] == true) {
     if (attr[kJName] != "isRef" && attr[kJValid] == true) {
       attr_desc.push_back(attr[kJValue]);
     }
@@ -900,6 +914,8 @@ void TbeKernelBuild::GenSuffixDescJson(nlohmann::json *output_desc) {
 // FusionDataType fusion_data_type: speceial process json desc output shape [kFusionAddN, kFusionReLUGradV2]
 void TbeKernelBuild::GenDescJson(const std::shared_ptr<mindspore::AnfNode> &anf_node, size_t node_out_idx,
                                  size_t desc_output_idx, nlohmann::json *output_desc, FusionDataType fusion_data_type) {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  MS_EXCEPTION_IF_NULL(output_desc);
   GenPreDescJson(output_desc);
   auto def_format = kOpFormat_NCHW;
   if (anf_node->isa<CNode>() && IsNeedChangeDefaultFormat(anf_node->cast<CNodePtr>())) {
@@ -933,25 +949,31 @@ void TbeKernelBuild::GenDescJson(const std::shared_ptr<mindspore::AnfNode> &anf_
   // !! Note: format: only data node's output use it
   auto format = AnfAlgo::GetOutputFormat(anf_node, node_out_idx);
   if (format == kOpFormat_DEFAULT) {
-    format = ori_shape.size() == 4 ? kOpFormat_NCHW : kOpFormat_ND;
+    format = ori_shape.size() == kNCHWShapeSize ? kOpFormat_NCHW : kOpFormat_ND;
   } else if (format == kOpFormat_FRAC_Z) {
     format = kOpFormat_FRACTAL_Z;
   }
   (*output_desc)[kJFormat] = format;
   // special node
+  constexpr size_t DIM0 = 0;
+  constexpr size_t DIM1 = 1;
+  constexpr size_t DIM2 = 2;
+  constexpr size_t DIM3 = 3;
+  constexpr size_t DIM4 = 4;
+  constexpr size_t C0 = 16;
   if (fusion_data_type == kFusionAddN && format == kOpFormat_NC1HWC0) {
     std::vector<size_t> spec_shape = {};
-    spec_shape.emplace_back(shape[0]);
-    spec_shape.emplace_back(shape[1]);
-    spec_shape.emplace_back(shape[2] * shape[3]);
-    spec_shape.emplace_back(shape[4]);
+    (void)spec_shape.emplace_back(shape[DIM0]);
+    (void)spec_shape.emplace_back(shape[DIM1]);
+    (void)spec_shape.emplace_back(shape[DIM2] * shape[DIM3]);
+    (void)spec_shape.emplace_back(shape[DIM4]);
     (*output_desc)[kJShape] = spec_shape;
   } else if (fusion_data_type == kFusionReLUGradV2) {
     std::vector<size_t> spec_shape = {};
-    spec_shape.emplace_back(shape[0]);
-    spec_shape.emplace_back(shape[1]);
-    spec_shape.emplace_back(shape[2] * shape[3]);
-    spec_shape.emplace_back(16);
+    (void)spec_shape.emplace_back(shape[DIM0]);
+    (void)spec_shape.emplace_back(shape[DIM1]);
+    (void)spec_shape.emplace_back(shape[DIM2] * shape[DIM3]);
+    (void)spec_shape.emplace_back(C0);
     (*output_desc)[kJShape] = spec_shape;
     (*output_desc)[kJDataType] = kVTypeBool;
   }
@@ -972,6 +994,8 @@ void TbeKernelBuild::GenFusionOutputDescJson(const std::shared_ptr<mindspore::An
 
 void TbeKernelBuild::GenReusedOutputDesc(const std::shared_ptr<mindspore::AnfNode> &anf_node, size_t index,
                                          size_t output_index, nlohmann::json *output_desc, const size_t out_size) {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  MS_EXCEPTION_IF_NULL(output_desc);
   std::string output_desc_name = anf_node->fullname_with_scope() + "_" + std::to_string(index);
   (*output_desc)[kJName] = output_desc_name;
   (*output_desc)[kJOutputIndex] = output_index;
@@ -1008,8 +1032,8 @@ bool TbeKernelBuild::GetInputLayers(const std::vector<mindspore::AnfNodePtr> &in
   MS_EXCEPTION_IF_NULL(input_layers);
   MS_EXCEPTION_IF_NULL(spec_data_input);
   auto result = std::find_if(compute_nodes.begin(), compute_nodes.end(), [](const auto &it) {
-    auto op_name = AnfAlgo::GetCNodeName(it);
-    return op_name == kConv2DBackpropInputOpName;
+    auto node_name = AnfAlgo::GetCNodeName(it);
+    return node_name == kConv2DBackpropInputOpName;
   });
   bool need_spec = (result != compute_nodes.end());
   size_t input_size = 0;
@@ -1098,6 +1122,9 @@ bool TbeKernelBuild::IsDynamicInput(const mindspore::CNodePtr &cnode) {
     dyn_input_sizes = GetValue<const std::vector<int64_t>>(dynamic_input_attr);
     auto real_input_size = cnode->inputs().size() - 1;
     auto dyn_input_size = dyn_input_sizes.size();
+    if (dyn_input_sizes.empty()) {
+      MS_LOG(EXCEPTION) << "Cnode's dynamic input attr is empty, the cnode is " << cnode->fullname_with_scope();
+    }
     if (dyn_input_size != 1) {
       MS_LOG(INFO) << "Fusion error: fusion build not support dyn_input_sizes > 1";
       return ret;
@@ -1121,9 +1148,10 @@ size_t TbeKernelBuild::GetOptionalInput(const mindspore::CNodePtr &cnode, bool i
   MS_EXCEPTION_IF_NULL(cnode);
   auto node_name = AnfAlgo::GetCNodeName(cnode);
   auto op_info = tbe::TbeDynamicShapeUtil::FindOp(node_name, cnode);
-  MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(op_info);
   auto node_inputs_size = cnode->inputs().size();
   for (auto &input : cnode->inputs()) {
+    MS_EXCEPTION_IF_NULL(input);
     if (HasAbstractMonad(input)) {
       node_inputs_size--;
     }
@@ -1176,6 +1204,7 @@ bool TbeKernelBuild::GenFusionComputeInputJson(const mindspore::CNodePtr &cnode,
                                                std::vector<nlohmann::json> *input_desc_list, size_t *index) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(input_desc_list);
+  MS_EXCEPTION_IF_NULL(layer_iter);
   std::vector<nlohmann::json> input_desc_list_tmp = {};
   // 1. input json
   bool is_dynamic_input = IsDynamicInput(cnode);
@@ -1270,6 +1299,7 @@ bool TbeKernelBuild::GenFusionComputeJson(const mindspore::AnfNodePtr &compute_n
                                           nlohmann::json *compute_op_str, std::string *fusion_kernel_name,
                                           size_t *index) {
   MS_EXCEPTION_IF_NULL(compute_node);
+  MS_EXCEPTION_IF_NULL(compute_op_str);
   auto cnode = compute_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   // gen input desc
@@ -1293,12 +1323,64 @@ bool TbeKernelBuild::GenFusionComputeJson(const mindspore::AnfNodePtr &compute_n
 size_t TbeKernelBuild::GetIOSizeImpl(const nlohmann::json &desc) {
   size_t ret = 1;
   for (const auto &shape_item : desc[kJShape]) {
-    ret *= static_cast<size_t>(shape_item);
+    ret = SizetMulWithOverflowCheck(ret, static_cast<size_t>(shape_item));
   }
   std::string data_type = desc[kJDataType];
   size_t nbyte = tbe::GetDtypeNbyte(data_type);
-  ret *= nbyte;
+  ret = SizetMulWithOverflowCheck(ret, nbyte);
   return ret;
+}
+
+void TbeKernelBuild::CalInputSize(const nlohmann::json &fusion_op_list, std::vector<size_t> *input_size_list) {
+  MS_EXCEPTION_IF_NULL(input_size_list);
+  // cal input size for malloc
+  for (const auto &op : fusion_op_list) {
+    if (op[kJtype] == "Data") {
+      const auto &data_output_desc = op[kJOutputDesc];
+      for (const auto &data_output : data_output_desc) {
+        if (data_output[kJShape] == "NULL") {
+          break;
+        }
+        input_size_list->push_back(GetIOSizeImpl(data_output));
+      }
+    }
+  }
+}
+
+bool TbeKernelBuild::CalOutputSize(const nlohmann::json &fusion_op_list,
+                                   const std::vector<mindspore::AnfNodePtr> &output_nodes,
+                                   std::vector<size_t> *output_size_list) {
+  MS_EXCEPTION_IF_NULL(output_size_list);
+  // cal output size for malloc
+  for (const auto &output_node : output_nodes) {
+    auto kernel_idx = AnfAlgo::VisitKernel(output_node, 0);
+    auto real_node = kernel_idx.first;
+    size_t real_idx = kernel_idx.second;
+    auto full_name = real_node->fullname_with_scope();
+    for (const auto &op : fusion_op_list) {
+      if (op[kJName] != full_name) {
+        continue;
+      }
+      auto op_output_desces = op[kJOutputDesc];
+      if (output_node != real_node) {
+        // tuple_get item
+        auto output_desc = op_output_desces[real_idx];
+        if (output_desc[kJShape].empty()) {
+          MS_LOG(INFO) << "Fusion error: output_desc's shape is empty. real_index " << real_idx;
+          return false;
+        }
+        output_size_list->push_back(GetIOSizeImpl(output_desc));
+      } else {
+        for (const auto &output_desc : op_output_desces) {
+          if (output_desc[kJShape].empty()) {
+            continue;
+          }
+          output_size_list->push_back(GetIOSizeImpl(output_desc));
+        }
+      }
+    }
+  }
+  return true;
 }
 
 bool TbeKernelBuild::GetIOSize(const nlohmann::json &fusion_op_list,
@@ -1309,49 +1391,9 @@ bool TbeKernelBuild::GetIOSize(const nlohmann::json &fusion_op_list,
   input_size_list->clear();
   output_size_list->clear();
   // cal input size for malloc
-  for (const auto &op : fusion_op_list) {
-    if (op[kJtype] == "Data") {
-      const auto &data_output_desc = op[kJOutputDesc];
-      for (const auto &data_output : data_output_desc) {
-        if (data_output[kJShape] == "NULL") {
-          break;
-        }
-        auto ret = GetIOSizeImpl(data_output);
-        input_size_list->push_back(ret);
-      }
-    }
-  }
+  CalInputSize(fusion_op_list, input_size_list);
   // cal output size for malloc
-  for (const auto &output_node : output_nodes) {
-    auto kernel_idx = AnfAlgo::VisitKernel(output_node, 0);
-    auto real_node = kernel_idx.first;
-    size_t real_idx = kernel_idx.second;
-    auto full_name = real_node->fullname_with_scope();
-    for (const auto &op : fusion_op_list) {
-      if (op[kJName] == full_name) {
-        auto op_output_desces = op[kJOutputDesc];
-        if (output_node != real_node) {
-          // tuple_get item
-          auto output_desc = op_output_desces[real_idx];
-          if (output_desc[kJShape].empty()) {
-            MS_LOG(INFO) << "Fusion error: output_desc's shape is empty. real_index " << real_idx;
-            return false;
-          }
-          auto ret = GetIOSizeImpl(output_desc);
-          output_size_list->push_back(ret);
-        } else {
-          for (const auto &output_desc : op_output_desces) {
-            if (output_desc[kJShape].empty()) {
-              continue;
-            }
-            auto ret = GetIOSizeImpl(output_desc);
-            output_size_list->push_back(ret);
-          }
-        }
-      }
-    }
-  }
-  return true;
+  return CalOutputSize(fusion_op_list, output_nodes, output_size_list);
 }
 }  // namespace kernel
 }  // namespace mindspore

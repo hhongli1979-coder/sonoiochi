@@ -19,6 +19,7 @@
 #include <set>
 #include <unordered_map>
 #include "src/common/prim_util.h"
+#include "src/common/graph_util.h"
 #ifdef ENABLE_V0
 #include "src/ops/compat/compat_register.h"
 #endif
@@ -104,6 +105,12 @@ void LiteModel::Free() {
     tensor_buf = nullptr;
   }
   attr_tensor_bufs_.resize(0);
+#ifdef ENABLE_MODEL_OBF
+  for (auto &prim : deobf_prims_) {
+    free(prim);
+  }
+  deobf_prims_.resize(0);
+#endif
 }
 
 void LiteModel::Destroy() {
@@ -209,6 +216,12 @@ int LiteModel::SubGraphVerify() const {
   auto tensor_size = this->all_tensors_.size();
   auto node_size = this->all_nodes_.size();
 
+  if (sub_graphs_[0]->input_indices_.size() == 0 || GetGraphInputNodes(this).size() == 0 ||
+      sub_graphs_[0]->output_indices_.size() == 0 || GetGraphOutputNodes(this).size() == 0) {
+    MS_LOG(ERROR) << "The model has invalid input and output, please check";
+    return RET_ERROR;
+  }
+
   for (auto &graph : this->sub_graphs_) {
     if (graph == nullptr) {
       MS_LOG(ERROR) << "graph is null.";
@@ -238,7 +251,29 @@ int LiteModel::SubGraphVerify() const {
   return RET_OK;
 }
 
-bool LiteModel::ModelVerify() const { return NodeVerify() == RET_OK && SubGraphVerify() == RET_OK; }
+bool LiteModel::ModelVerify() const {
+  if (this->sub_graphs_.empty()) {
+    MS_LOG(ERROR) << "Model does not have a main graph.";
+    return false;
+  }
+  auto main_graph = this->sub_graphs_.front();
+  for (auto input_index : main_graph->input_indices_) {
+    if (input_index >= this->all_tensors_.size()) {
+      MS_LOG(ERROR) << "Graph indices is beyond tensor_size.";
+      return false;
+    }
+    auto *tensor = this->all_tensors_.at(input_index);
+    if (tensor == nullptr) {
+      MS_LOG(ERROR) << "Tensor in all tensors is nullptr.";
+      return false;
+    }
+    if (tensor->format() != schema::Format_NHWC) {
+      MS_LOG(ERROR) << "Graph input tensor should be NHWC";
+      return false;
+    }
+  }
+  return NodeVerify() == RET_OK && SubGraphVerify() == RET_OK;
+}
 
 const void *LiteModel::GetMetaGraphByVerison() {
   MS_ASSERT(this->buf != nullptr);
@@ -258,13 +293,37 @@ int LiteModel::GenerateModelByVersion(const void *meta_graph) {
   MS_ASSERT(meta_graph != nullptr);
   auto schema_version = VersionManager::GetInstance()->GetSchemaVersion();
   int status = RET_ERROR;
+#ifdef ENABLE_MODEL_OBF
+  DeObfuscator *model_deobf = nullptr;
+#endif
   if (schema_version == SCHEMA_VERSION::SCHEMA_CUR) {
+#ifdef ENABLE_MODEL_OBF
+    if (IsMetaGraphObfuscated<schema::MetaGraph>(*reinterpret_cast<const schema::MetaGraph *>(meta_graph))) {
+      model_deobf =
+        GetModelDeObfuscator<schema::MetaGraph>(*reinterpret_cast<const schema::MetaGraph *>(meta_graph), this);
+      this->model_obfuscated_ = true;
+      if (model_deobf == nullptr) {
+        return RET_ERROR;
+      }
+    }
+#endif
     status = GenerateModel<schema::MetaGraph, schema::CNode>(*reinterpret_cast<const schema::MetaGraph *>(meta_graph));
   }
 #ifdef ENABLE_V0
   if (schema_version == SCHEMA_VERSION::SCHEMA_V0) {
     status = GenerateModel<schema::v0::MetaGraph, schema::v0::CNode>(
       *reinterpret_cast<const schema::v0::MetaGraph *>(meta_graph));
+  }
+#endif
+#ifdef ENABLE_MODEL_OBF
+  if (this->model_obfuscated_) {
+    MS_ASSERT(model_deobf != nullptr);
+    status = DeObfuscateModel(this, model_deobf);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "deobfuscate model wrong.";
+      std::cerr << "deobfuscate model wrong." << std::endl;
+    }
+    delete (model_deobf);
   }
 #endif
   return status;

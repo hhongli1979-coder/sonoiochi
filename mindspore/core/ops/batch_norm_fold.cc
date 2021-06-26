@@ -22,7 +22,6 @@
 
 namespace mindspore {
 namespace ops {
-
 void BatchNormFold::Init(const float momentum, const float epsilon, const bool is_training, const int64_t freeze_bn) {
   set_momentum(momentum);
   set_epsilon(epsilon);
@@ -31,7 +30,7 @@ void BatchNormFold::Init(const float momentum, const float epsilon, const bool i
 }
 
 void BatchNormFold::set_momentum(const float momentum) {
-  CheckAndConvertUtils::CheckInRange<int64_t>(kMomentum, momentum, kIncludeBoth, {0.0, 1.0}, this->name());
+  CheckAndConvertUtils::CheckInRange<float>(kMomentum, momentum, kIncludeBoth, {0.0, 1.0}, this->name());
   this->AddAttr(kMomentum, MakeValue(momentum));
 }
 
@@ -79,7 +78,7 @@ AbstractBasePtr BatchNormFoldInfer(const abstract::AnalysisEnginePtr &, const Pr
     CheckAndConvertUtils::ConvertShapePtrToShape("global_step_shape", input_args[3]->BuildShape(), op_name);
   CheckAndConvertUtils::Check("mean_shape", mean_shape, kEqual, "gamma_shape", variance_shape, op_name);
   CheckAndConvertUtils::Check("mean_shape[0]", mean_shape[0], kEqual, "input channel", x_shape[1], op_name);
-  CheckAndConvertUtils::CheckInteger("global step shape len", global_step_shape.size(), kEqual, 1, op_name);
+  CheckAndConvertUtils::CheckInteger("global step shape len", SizeToLong(global_step_shape.size()), kEqual, 1, op_name);
 
   auto mean_type = input_args[1]->BuildType();
   auto variance_type = input_args[2]->BuildType();

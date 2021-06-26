@@ -64,8 +64,6 @@ void Bucket::Launch() {
   MS_LOG(INFO) << "Bucket launch cost:" << (GetTime() - start) * 1e6 << " us";
 }
 
-// TODO(caifubi): float16 grad cast to float32 grad
-
 void Bucket::UpdateTensorAddr() {
   if (grad_tensor_list_.size() != bucket_size_ || new_tensor_output_addrs_.size() != bucket_size_) {
     MS_LOG(EXCEPTION) << "grad_tensor_list size:" << grad_tensor_list_.size()
@@ -80,7 +78,6 @@ void Bucket::UpdateTensorAddr() {
     // release old addr and manage addr by this Bucket.
     MS_EXCEPTION_IF_NULL(device_address);
     auto origin_dev_ptr = device_address->GetMutablePtr();
-    // FreeDeviceMem(origin_dev_ptr);
     tensor_old_addr_list_.emplace_back(origin_dev_ptr);
     device_address->from_mem_pool_ = false;
     device_address->set_ptr(new_tensor_output_addrs_[i]);
@@ -92,6 +89,7 @@ void Bucket::CalculateMean() {
   MS_EXCEPTION_IF_NULL(parallel_context);
   auto grad_mean = parallel_context->gradients_mean();
   if (!grad_mean) {
+    UpdateTensorOutputAddr(ar_output_addr_);
     return;
   }
   if (launch_mul_ == nullptr) {
@@ -102,14 +100,18 @@ void Bucket::CalculateMean() {
   launch_mul_->SetInputAddr(ar_output_addr_);
   // launch mean
   launch_mul_->LaunchOpKernel();
-  // store output tensor addr
+  // store tensor output addr
   auto launch_output = launch_mul_->GetKernelOutputAddr();
   if (launch_output.size() != 1) {
-    MS_LOG(ERROR) << "launch mul outputs should have one output";
+    MS_LOG(EXCEPTION) << "launch mul outputs should have one output";
   }
-  uint8_t *tensor_output = launch_output[0];
+  UpdateTensorOutputAddr(launch_output[0]);
+}
+
+void Bucket::UpdateTensorOutputAddr(uint8_t *addr) {
+  uint8_t *tensor_output = addr;
   for (size_t i = 0; i < bucket_size_; ++i) {
-    new_tensor_output_addrs_.emplace_back(tensor_output);
+    (void)new_tensor_output_addrs_.emplace_back(tensor_output);
     tensor_output += align_size_list_[i];
   }
 }

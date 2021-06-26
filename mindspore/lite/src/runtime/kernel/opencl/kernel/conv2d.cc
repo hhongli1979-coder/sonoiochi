@@ -41,33 +41,32 @@ using mindspore::schema::PrimitiveType_Conv2DFusion;
 using mindspore::schema::PrimitiveType_FullConnection;
 
 namespace mindspore::kernel {
-
 int Conv2DOpenCLKernel::CheckSpecs() {
   int inputs_num = in_tensors_.size();
-  if (inputs_num != 2 && inputs_num != 3) {
+  if (inputs_num != INPUT_TENSOR_SIZE_2 && inputs_num != INPUT_TENSOR_SIZE_3) {
     MS_LOG(ERROR) << "Conv2D only supports 2 or 3 input Tensor but get " << inputs_num;
     return RET_ERROR;
   }
   int outputs_num = out_tensors_.size();
-  if (outputs_num != 1) {
+  if (outputs_num != OUTPUT_TENSOR_SIZE_1) {
     MS_LOG(ERROR) << "Conv2D only supports 1 output Tensor but get " << outputs_num;
     return RET_ERROR;
   }
 
   int input_ndim = in_tensors_.at(kInputIndex)->shape().size();
-  if (input_ndim != 4) {
+  if (input_ndim != DIMENSION_4D) {
     MS_LOG(ERROR) << "Conv2D only supports 4D input Tensor but get " << input_ndim << "D.";
     return RET_ERROR;
   }
   int output_ndim = out_tensors_.at(kOutputIndex)->shape().size();
-  if (output_ndim != 4) {
+  if (output_ndim != DIMENSION_4D) {
     MS_LOG(ERROR) << "Conv2D only supports 4D output Tensor but get " << output_ndim << "D.";
     return RET_ERROR;
   }
 
   auto *filter_tensor = in_tensors_.at(kWeightIndex);
   int filter_ndim = filter_tensor->shape().size();
-  if (filter_ndim != 4) {
+  if (filter_ndim != DIMENSION_4D) {
     MS_LOG(ERROR) << "Conv2D only supports 4D filter Tensor but get " << filter_ndim << "D.";
     return RET_ERROR;
   }
@@ -76,7 +75,7 @@ int Conv2DOpenCLKernel::CheckSpecs() {
     return RET_ERROR;
   }
 
-  auto *bias_tensor = in_tensors_.size() >= 3 ? in_tensors_.at(kBiasIndex) : nullptr;
+  auto *bias_tensor = in_tensors_.size() >= INPUT_TENSOR_SIZE_3 ? in_tensors_.at(kBiasIndex) : nullptr;
   if (bias_tensor != nullptr && !bias_tensor->IsConst()) {
     MS_LOG(ERROR) << "Conv2D don't support non-constant bias yet.";
     return RET_ERROR;
@@ -130,7 +129,7 @@ void Conv2DOpenCLKernel::InitAttrs() {
   CO_SLICES_ = UP_DIV(CO_, CO_TILE);
   KH_ = param_->kernel_h_;
   KW_ = param_->kernel_w_;
-  has_bias_ = in_tensors_.size() == 3;
+  has_bias_ = in_tensors_.size() == INPUT_TENSOR_SIZE_3;
   // note: TILE_HW_ is only used when use_winograd_=true
   TILE_HW_ = UP_DIV(OW_, 4) * UP_DIV(OH_, 4);
 }
@@ -144,9 +143,7 @@ void Conv2DOpenCLKernel::BuildKernel() {
     kernel_name << "_Img";
   }
   ocl_runtime_->LoadSource(program_name, GetActDefines() + conv2d_source);
-  std::string build_option =
-    (OW_ * CO_SLICES_ <= ocl_runtime_->GetMaxImage2DWidth()) ? "" : " -DEXCEDD_MAX_IMAGE2D_WIDTH";
-  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name.str(), {build_option});
+  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name.str());
 }
 
 void Conv2DOpenCLKernel::SetBlockSize() {
@@ -286,6 +283,7 @@ void Conv2DOpenCLKernel::InitFilter() {
   }
 
   FreeDequantedWeight();
+  FreeTmpWeight(in_tensors_.at(kWeightIndex));
 }
 
 void Conv2DOpenCLKernel::InitBias() {
@@ -322,6 +320,7 @@ void Conv2DOpenCLKernel::InitBias() {
     }
   }
   allocator->UnmapBuffer(packed_bias_);
+  FreeTmpWeight(in_tensors_.at(kWeightIndex));
 }
 
 void Conv2DOpenCLKernel::SetConstArgs() {
@@ -348,6 +347,9 @@ void Conv2DOpenCLKernel::SetGlobalLocal() {
   size_t global_w = UP_DIV(OW_, block_size_.W);
   size_t global_c = UP_DIV(CO_SLICES_, block_size_.C);
   int local_max = filter_type_ == MemType::IMG ? 64 : 128;
+  if (ocl_runtime_->DeviceComputeUnits() > 16) {
+    local_max = 256;
+  }
   const int local_c_max = 16;
   const int OH_threshold = 100;
   const int OW_threshold = 100;
@@ -480,11 +482,9 @@ kernel::LiteKernel *OpenCLConv2DCreator(const std::vector<lite::Tensor *> &input
   MS_ASSERT(!inputs.empty());
   MS_ASSERT(!outputs.empty());
   MS_ASSERT(opParameter);
-  MS_ASSERT(inputs.front()->shape().size() == 4);
-  MS_ASSERT(outputs.front()->shape().size() == 4);
   auto *conv_param = reinterpret_cast<ConvParameter *>(opParameter);
-  int input_channel = inputs.front()->shape().at(3);
-  int output_channel = outputs.front()->shape().at(3);
+  int input_channel = conv_param->input_channel_;
+  int output_channel = conv_param->output_channel_;
   int group = conv_param->group_;
 
   // case 1: depthwise conv2d
@@ -500,7 +500,7 @@ kernel::LiteKernel *OpenCLConv2DCreator(const std::vector<lite::Tensor *> &input
   }
 
   // case 3: common conv2d
-  kernel::OpenCLKernel *kernel;
+  kernel::OpenCLKernel *kernel = nullptr;
   bool infer_shape_done = opParameter->infer_flag_;
   if (infer_shape_done && UseFcReplaceConv(inputs, outputs, conv_param)) {
     auto *fc_param = CreateFcParam(conv_param, inputs);
@@ -529,6 +529,10 @@ kernel::LiteKernel *OpenCLConv2DCreator(const std::vector<lite::Tensor *> &input
     }
   }
   if (!infer_shape_done) {
+    StoreTmpWeight(inputs.at(kWeightIndex));
+    if (inputs.size() > kBiasIndex) {
+      StoreTmpWeight(inputs.at(kBiasIndex));
+    }
     MS_LOG(WARNING) << "kernel don't infer shape yet!";
     return kernel;
   }

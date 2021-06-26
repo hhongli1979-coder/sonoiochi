@@ -22,6 +22,7 @@
 #include <iosfwd>
 #include <vector>
 #include <fstream>
+#include <sstream>
 
 #include "include/api/model.h"
 #include "include/api/context.h"
@@ -66,6 +67,7 @@ int main(int argc, char **argv) {
   auto context = std::make_shared<Context>();
   auto ascend310 = std::make_shared<mindspore::Ascend310DeviceInfo>();
   ascend310->SetDeviceID(FLAGS_device_id);
+  ascend310->SetBufferOptimizeMode("off_optimize");
   context->MutableDeviceInfo().push_back(ascend310);
   mindspore::Graph graph;
   Serialization::Load(FLAGS_mindir_path, ModelType::kMindIR, &graph);
@@ -143,7 +145,7 @@ int main(int argc, char **argv) {
   }
   double average = 0.0;
   int inferCount = 0;
-  char tmpCh[256] = {0};
+
   for (auto iter = costTime_map.begin(); iter != costTime_map.end(); iter++) {
     double diff = 0.0;
     diff = iter->second - iter->first;
@@ -151,12 +153,12 @@ int main(int argc, char **argv) {
     inferCount++;
   }
   average = average / inferCount;
-  snprintf(tmpCh, sizeof(tmpCh), \
-  "NN inference cost average time: %4.3f ms of infer_count %d \n", average, inferCount);
+  std::stringstream timeCost;
+  timeCost << "NN inference cost average time: "<< average << " ms of infer_count " << inferCount << std::endl;
   std::cout << "NN inference cost average time: "<< average << "ms of infer_count " << inferCount << std::endl;
   std::string fileName = "./time_Result" + std::string("/test_perform_static.txt");
   std::ofstream fileStream(fileName.c_str(), std::ios::trunc);
-  fileStream << tmpCh;
+  fileStream << timeCost.str();
   fileStream.close();
   costTime_map.clear();
   return 0;

@@ -23,6 +23,7 @@
 #include <tuple>
 #include <utility>
 #include <memory>
+#include <map>
 #include "ir/anf.h"
 #include "ir/dtype.h"
 #include "base/base.h"
@@ -241,12 +242,26 @@ class AnfRuntimeAlgorithm {
   static std::vector<int64_t> GetOutputMaxShape(const AnfNodePtr &anf_node, size_t index);
   static std::vector<int64_t> GetOutputMinShape(const AnfNodePtr &anf_node, size_t index);
   static bool IsNodeDynamicShape(const AnfNodePtr &node);
-  static void InferShape(const CNodePtr &node);
+  static void InferShape(const CNodePtr &node, std::map<uint32_t, tensor::TensorPtr> *depend_tensors = nullptr);
   static std::vector<size_t> GetInputRealDeviceShapeIfExist(const AnfNodePtr &anf_node, size_t index);
   static std::vector<size_t> GetOutputRealDeviceShapeIfExist(const AnfNodePtr &anf_node, size_t index);
   // Find control_depend real input nodes.
   static void GetAllFatherRealNode(const AnfNodePtr &anf_node, std::vector<AnfNodePtr> *result,
                                    std::set<AnfNodePtr> *visited);
+  // Check whether tensors need broadcast or not.
+  static bool IsTensorBroadcast(const std::vector<size_t> &lhs, const std::vector<size_t> &rhs);
+  // Calc tensor size in byte.
+  template <typename T>
+  static size_t TensorSizeInByte(const std::vector<size_t> &shape) {
+    if (shape.size() == 0) {
+      return 0;
+    }
+    size_t result = sizeof(T);
+    for (size_t i = 0; i < shape.size(); i++) {
+      result *= shape[i];
+    }
+    return result;
+  }
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;

@@ -39,6 +39,11 @@ const AnfNodePtr BatchNormReluGradFusion::Process(const FuncGraphPtr &graph, con
                                                   const EquivPtr &equiv) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
+  auto is_train = AnfAlgo::GetCNodePrimitive(node)->GetAttr("is_training");
+  MS_EXCEPTION_IF_NULL(is_train);
+  if (!GetValue<bool>(is_train)) {
+    return nullptr;
+  }
   auto format_attr = AnfAlgo::GetCNodePrimitive(node)->GetAttr("format");
   MS_EXCEPTION_IF_NULL(format_attr);
   auto format = GetValue<std::string>(format_attr);
@@ -59,7 +64,8 @@ const AnfNodePtr BatchNormReluGradFusion::Process(const FuncGraphPtr &graph, con
   MS_EXCEPTION_IF_NULL(relu_grad);
 
   auto outlist = GetRealNodeUsedList(graph, relu_grad);
-  if (outlist->size() >= 2) {
+  const size_t node_user_num_upper_bound = 2;
+  if (outlist->size() >= node_user_num_upper_bound) {
     return nullptr;
   }
 

@@ -534,7 +534,7 @@ Status Mask(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outpu
 
   RETURN_IF_NOT_OK(Tensor::CreateEmpty(input->shape(), DataType(DataType::DE_BOOL), output));
 
-  std::unique_ptr<TypeCastOp> value_cast_op(new TypeCastOp(input->type()));
+  std::unique_ptr<TypeCastOp> value_cast_op = std::make_unique<TypeCastOp>(input->type());
   std::shared_ptr<Tensor> casted_value;
   if (input->type().IsNumeric()) {
     RETURN_IF_NOT_OK(value_cast_op->Compute(value, &casted_value));
@@ -774,8 +774,8 @@ Status UniqueHelper(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
   auto uniq_size = uniq.size();
   RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({static_cast<int32_t>(uniq_size)}), input->type(), output));
   auto out_iter = (*output)->begin<T>();
-  for (const auto &it : uniq) {
-    *(out_iter + static_cast<ptrdiff_t>(it.second)) = it.first;
+  for (const auto &item : uniq) {
+    *(out_iter + static_cast<ptrdiff_t>(item.second)) = item.first;
   }
   RETURN_IF_NOT_OK(
     Tensor::CreateEmpty(TensorShape({static_cast<int32_t>(uniq_size)}), DataType(DataType::DE_INT32), output_cnt));

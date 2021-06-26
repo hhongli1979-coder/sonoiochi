@@ -41,6 +41,8 @@
 
 #include "ps/core/http_message_handler.h"
 #include "ps/core/comm_util.h"
+#include "ps/constants.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore {
 namespace ps {
@@ -62,9 +64,9 @@ class HttpClient {
 
   virtual ~HttpClient();
 
-  Status Post(const std::string &url, const void *body, size_t len, std::shared_ptr<std::vector<char>> output,
+  Status Post(const std::string &url, const void *body, size_t len, const std::shared_ptr<std::vector<char>> &output,
               const std::map<std::string, std::string> &headers = {});
-  Status Get(const std::string &url, std::shared_ptr<std::vector<char>> output,
+  Status Get(const std::string &url, const std::shared_ptr<std::vector<char>> &output,
              const std::map<std::string, std::string> &headers = {});
 
   void set_connection_timeout(const int &timeout);
@@ -76,10 +78,11 @@ class HttpClient {
   static void RequestErrorCallback(enum evhttp_request_error error, void *arg);
   static void ConnectionCloseCallback(struct evhttp_connection *connection, void *arg);
 
-  void AddHeaders(const std::map<std::string, std::string> &headers, struct evhttp_request *request,
-                  std::shared_ptr<HttpMessageHandler> handler);
-  void InitRequest(std::shared_ptr<HttpMessageHandler> handler, const std::string &url, struct evhttp_request *request);
-  Status CreateRequest(std::shared_ptr<HttpMessageHandler> handler, struct evhttp_connection *connection,
+  void AddHeaders(const std::map<std::string, std::string> &headers, const struct evhttp_request *request,
+                  const std::shared_ptr<HttpMessageHandler> &handler);
+  void InitRequest(const std::shared_ptr<HttpMessageHandler> &handler, const std::string &url,
+                   const struct evhttp_request *request);
+  Status CreateRequest(const std::shared_ptr<HttpMessageHandler> &handler, struct evhttp_connection *connection,
                        struct evhttp_request *request, HttpMethod method);
 
   bool Start();

@@ -31,7 +31,7 @@
 
 namespace mindspore {
 namespace abstract {
-enum State {
+enum class State {
   SAME,
   X_ONE,
   Y_ONE,
@@ -106,17 +106,17 @@ void ComputeReduceIndex(const std::vector<int64_t> &reverse_x, const std::vector
     const int64_t y_i = reverse_y[i];
     const int64_t reduce_idx = SizeToLong(n - 1 - i);
     if (x_i == y_i) {
-      curr = SAME;
+      curr = State::SAME;
     } else if (x_i == 1) {
       grad_x_reduce_idx->push_back(reduce_idx);
-      curr = X_ONE;
+      curr = State::X_ONE;
     } else if (y_i == 1) {
       grad_y_reduce_idy->push_back(reduce_idx);
-      curr = Y_ONE;
+      curr = State::Y_ONE;
     } else {
       MS_LOG(EXCEPTION) << "not compatible shape input for BroadcastGradientArgs";
     }
-    if (curr == SAME && x_i == 1) {
+    if (curr == State::SAME && x_i == 1) {
       grad_x_reduce_idx->push_back(reduce_idx);
       grad_y_reduce_idy->push_back(reduce_idx);
       continue;
@@ -187,7 +187,7 @@ AbstractBasePtr InferImplHasType(const AnalysisEnginePtr &, const PrimitivePtr &
     MS_LOG(EXCEPTION) << "Get the type from AbstractType value failed.";
   }
 
-  TypePtr mode_t = mode_v->cast<TypePtr>();
+  auto mode_t = mode_v->cast<TypePtr>();
   MS_EXCEPTION_IF_NULL(args_spec_list[0]);
   bool v = IsSubtype(args_spec_list[0], mode_t);
   return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(v), kBool);
@@ -248,14 +248,15 @@ AbstractBasePtr InferImplBroadcastGradientArgs(const AnalysisEnginePtr &, const 
   // input: x's shape and y's shape, inputs should be tuple
   // output: tuple of x and y 's reduce index, reduce index should be a tuple
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
+  const size_t inputs_size = 2;
+  CheckArgsSize(op_name, args_spec_list, inputs_size);
   auto arg_x = CheckArg<AbstractTuple>(op_name, args_spec_list, 0);
   auto arg_y = CheckArg<AbstractTuple>(op_name, args_spec_list, 1);
 
-  ValueTuplePtr arg_x_value = arg_x->BuildValue()->cast<ValueTuplePtr>();
+  auto arg_x_value = arg_x->BuildValue()->cast<ValueTuplePtr>();
   MS_EXCEPTION_IF_NULL(arg_x_value);
 
-  ValueTuplePtr arg_y_value = arg_y->BuildValue()->cast<ValueTuplePtr>();
+  auto arg_y_value = arg_y->BuildValue()->cast<ValueTuplePtr>();
   MS_EXCEPTION_IF_NULL(arg_y_value);
 
   const std::vector<ValuePtr> x_shape = arg_x_value->value();
@@ -309,7 +310,8 @@ AbstractBasePtr InferImplListReduce(const AnalysisEnginePtr &engine, const Primi
   // Inputs: a fn, a list and an object of a subclass of a AbstractBase.
   MS_EXCEPTION_IF_NULL(engine);
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 3);
+  const size_t inputs_size = 3;
+  CheckArgsSize(op_name, args_spec_list, inputs_size);
   AbstractFunctionPtr fn = CheckArg<AbstractFunction>(op_name, args_spec_list, 0);
   AbstractListPtr lst = CheckArg<AbstractList>(op_name, args_spec_list, 1);
   AbstractBasePtr dflt = args_spec_list[2];
@@ -340,7 +342,8 @@ AbstractBasePtr InferImplReduceShape(const AnalysisEnginePtr &, const PrimitiveP
                                      const AbstractBasePtrList &args_spec_list) {
   // Inputs: x_shape, axis
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
+  constexpr size_t arg_size = 2;
+  CheckArgsSize(op_name, args_spec_list, arg_size);
   AbstractTuplePtr shape_x = CheckArg<AbstractTuple>(op_name, args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(args_spec_list[1]);
 
@@ -379,7 +382,8 @@ AbstractBasePtr InferImplTupleDiv(const AnalysisEnginePtr &, const PrimitivePtr 
                                   const AbstractBasePtrList &args_spec_list) {
   // Inputs: two tuples.
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
+  constexpr size_t arg_size = 2;
+  CheckArgsSize(op_name, args_spec_list, arg_size);
   AbstractTuplePtr shape_x = CheckArg<AbstractTuple>(op_name, args_spec_list, 0);
   AbstractTuplePtr div_shp = CheckArg<AbstractTuple>(op_name, args_spec_list, 1);
   MS_LOG(INFO) << "DivShape input:" << shape_x->ToString() << ", div:" << div_shp->ToString();
@@ -473,7 +477,8 @@ AbstractBasePtr InferImplMakeRange(const AnalysisEnginePtr &, const PrimitivePtr
     MS_LOG(EXCEPTION) << "Cannot make range from empty input.";
   }
 
-  if (args_spec_list.size() > 3) {
+  constexpr size_t max_args_size = 3;
+  if (args_spec_list.size() > max_args_size) {
     MS_LOG(EXCEPTION) << "Error args size of make range operational.";
   }
 
@@ -621,7 +626,7 @@ AbstractBasePtr InferImplMakeRecord(const AnalysisEnginePtr &, const PrimitivePt
 
   ValuePtr value_track = args_spec_list[0]->GetValueTrack();
   MS_EXCEPTION_IF_NULL(value_track);
-  TypePtr type_ptr = value_track->cast<TypePtr>();
+  auto type_ptr = value_track->cast<TypePtr>();
   if (type_ptr == nullptr) {
     MS_LOG(EXCEPTION) << "Value type error, not Me type:" << value_track->ToString();
   }

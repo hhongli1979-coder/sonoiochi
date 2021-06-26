@@ -52,7 +52,8 @@ Status ConnectorThroughput::Sample() {
     }
     auto prev_out_buffer_count = out_buffer_count_table_[col][out_buffer_count_table_.size() - 1];
     if (dt != 0) {
-      auto thr = (cur_out_buffer_count - prev_out_buffer_count) / (1000 * dt);
+      constexpr int convert_to_seconds = 1000;
+      auto thr = (cur_out_buffer_count - prev_out_buffer_count) / (convert_to_seconds * dt);
       throughput_row[col] = thr;
     } else {
       throughput_row[col] = 0;
@@ -93,21 +94,10 @@ json ConnectorThroughput::ParseOpInfo(const DatasetOp &node, const std::vector<d
 // Save profiling data to file
 // If the file is already exist (created by other sampling node), simply add the data to metrics field.
 Status ConnectorThroughput::SaveToFile() {
-  Path path = Path(file_path_);
   json output;
-  if (path.Exists()) {
-    MS_LOG(DEBUG) << file_path_ << " exists";
-    try {
-      std::ifstream file(file_path_);
-      file >> output;
-    } catch (const std::exception &err) {
-      RETURN_STATUS_UNEXPECTED("Invalid file, failed to open json file: " + file_path_ +
-                               ", please delete it and try again!");
-    }
-  } else {
-    output["sampling_interval"] = GlobalContext::config_manager()->monitor_sampling_interval();
-  }
+  RETURN_IF_NOT_OK(ReadJson(&output));
 
+  Path path = Path(file_path_);
   // Traverse the ExecutionTree for JSON node generation
   int col = 0;
   for (auto &node : *tree_) {
@@ -151,6 +141,6 @@ Status ConnectorThroughput::ChangeFileMode() {
   return Status::OK();
 }
 
-Status ConnectorThroughput::Analyze() { return Status::OK(); }
+Status ConnectorThroughput::Analyze() const { return Status::OK(); }
 }  // namespace dataset
 }  // namespace mindspore

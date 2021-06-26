@@ -237,6 +237,8 @@ class CacheClient {
   int32_t GetNumConnections() const { return num_connections_; }
   int32_t GetPrefetchSize() const { return prefetch_size_; }
   int32_t GetClientId() const { return client_id_; }
+  std::string GetHostname() const;
+  int32_t GetPort() const;
 
   /// MergeOp will notify us when the server can't cache any more rows.
   /// We will stop any attempt to fetch any rows that are most likely
@@ -342,6 +344,9 @@ class CacheClient {
     /// \brief Release the shared memory during shutdown
     /// /note but needs comm layer to be alive.
     Status ReleaseBuffer();
+    /// \brief Reset the AsyncBufferStream into its initial state
+    /// \return Status object
+    Status Reset();
 
    private:
     Status flush_rc_;
@@ -351,7 +356,6 @@ class CacheClient {
     int64_t offset_addr_;
     AsyncWriter buf_arr_[kNumAsyncBuffer];
     int32_t cur_;
-    std::atomic<int64_t> next_addr_;
   };
   std::shared_ptr<AsyncBufferStream> async_buffer_stream_;
 

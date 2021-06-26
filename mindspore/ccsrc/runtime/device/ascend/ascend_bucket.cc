@@ -30,14 +30,6 @@
 #include "runtime/device/ascend/ascend_launch_atomic_clean.h"
 #include "utils/profile.h"
 
-#define CHECK_ASCEND_RT_WITH_EXCEPTION(expression, message)    \
-  {                                                            \
-    rtError_t ret = (expression);                              \
-    if (ret != RT_ERROR_NONE) {                                \
-      MS_LOG(EXCEPTION) << message << ", error code: " << ret; \
-    }                                                          \
-  }
-
 namespace mindspore::device::ascend {
 void AscendBucket::AllocateAllReduceAddr() {
   // Check bucket is full
@@ -46,7 +38,7 @@ void AscendBucket::AllocateAllReduceAddr() {
                       << " is not equal to bucket size:" << bucket_size_;
   }
 
-  auto total_size = 0;
+  size_t total_size = 0;
   std::vector<size_t> origin_size_list;
   for (auto &tensor : grad_tensor_list_) {
     MS_EXCEPTION_IF_NULL(tensor);
@@ -55,7 +47,7 @@ void AscendBucket::AllocateAllReduceAddr() {
     auto origin_size = device_address->GetSize();
     auto align_size = MemoryManager::GetCommonAlignSize(origin_size);
     origin_size_list.emplace_back(origin_size);
-    align_size_list_.emplace_back(align_size);
+    (void)align_size_list_.emplace_back(align_size);
     total_size += align_size;
     memcpy_input_addrs_.emplace_back(std::make_shared<kernel::Address>(
       static_cast<uint8_t *>(device_address->GetMutablePtr()), device_address->GetSize()));
@@ -112,10 +104,11 @@ void AscendBucket::CopyTensorToContiguousMemory() {
       MS_LOG(EXCEPTION) << "rtMemcpyAsync dst size < src size";
     }
 
-    CHECK_ASCEND_RT_WITH_EXCEPTION(
-      rtMemcpyAsync(memcpy_output_addrs_[i]->addr, memcpy_output_addrs_[i]->size, memcpy_input_addrs_[i]->addr,
-                    memcpy_input_addrs_[i]->size, RT_MEMCPY_DEVICE_TO_DEVICE, compute_stream_),
-      "Call rtMemcpyAsync failed");
+    auto ret = rtMemcpyAsync(memcpy_output_addrs_[i]->addr, memcpy_output_addrs_[i]->size, memcpy_input_addrs_[i]->addr,
+                             memcpy_input_addrs_[i]->size, RT_MEMCPY_DEVICE_TO_DEVICE, compute_stream_);
+    if (ret != RT_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "Call rtMemcpyAsync failed, error code:" << ret;
+    }
   }
 }
 

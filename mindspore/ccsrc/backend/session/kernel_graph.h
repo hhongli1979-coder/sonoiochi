@@ -44,7 +44,6 @@ class KernelGraph : public FuncGraph {
     executable_ = true;
     summary_node_exist_ = false;
     stream_distinction_label_ = kInvalidDistincLabel;
-    extra_param_tensor_ = {};
   }
 
   KernelGraph(const KernelGraph &graph) : FuncGraph(graph) {
@@ -88,7 +87,6 @@ class KernelGraph : public FuncGraph {
     first_step_ = graph.first_step_;
     has_optimizer_ = graph.has_optimizer_;
     is_dynamic_shape_ = graph.is_dynamic_shape_;
-    extra_param_tensor_ = graph.extra_param_tensor_;
   }
 
   ~KernelGraph() override;
@@ -107,6 +105,7 @@ class KernelGraph : public FuncGraph {
   ParameterPtr NewParameter(const abstract::AbstractBasePtr &abstract);
   ValueNodePtr NewValueNode(const AbstractBasePtr &abstract, const ValuePtr &value);
   ValueNodePtr NewValueNode(const ValueNodePtr &value_node = nullptr);
+  ValueNodePtr NewValueNode(const tensor::TensorPtr &input_tensor);
   // trans tuple output to maketuple + no_tuple out
   AnfNodePtr TransTupleToMakeTuple(const AnfNodePtr &node);
   void set_execution_order(const std::vector<CNodePtr> &order) { execution_order_ = order; }
@@ -152,7 +151,7 @@ class KernelGraph : public FuncGraph {
   std::vector<bool> *MutableValidInputs() { return &valid_inputs_; }
   std::vector<bool> valid_inputs() const { return valid_inputs_; }
   // replace node in graph
-  void ReplaceNode(NotNull<AnfNodePtr> old_anf_node, NotNull<AnfNodePtr> new_anf_node);
+  void ReplaceNode(const AnfNodePtr &old_anf_node, const AnfNodePtr &new_anf_node);
   // set stream label of graph
   void set_stream_distinction_label(uint32_t stream_label) { stream_distinction_label_ = stream_label; }
   // get stream label of graph
@@ -190,18 +189,19 @@ class KernelGraph : public FuncGraph {
   void PrintGraphExecuteOrder() const;
   const std::map<std::string, std::pair<AnfNodePtr, int>> &summary_nodes() const { return summary_nodes_; }
   void set_summary_nodes(const std::map<std::string, std::pair<AnfNodePtr, int>> &nodes) { summary_nodes_ = nodes; }
-  void AddInternalOutput(const AnfNodePtr &front_node, const AnfNodePtr &node, int output_idx = 0,
-                         bool unique_target = false);
-  void ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr &new_node, int src_output_idx = -1,
-                             int dst_output_idx = -1);
+  void AddInternalOutput(const AnfNodePtr &front_node, const AnfNodePtr &node, size_t output_idx, bool unique_target);
+  void ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr &new_node, size_t src_output_idx,
+                             size_t dst_output_idx);
+  void ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr &new_node);
   AnfNodePtr GetInternalOutputByFrontNode(const AnfNodePtr &front_node) const;
-  bool IsInternalOutput(const AnfNodePtr &node, int output_idx = -1) const;
-  bool IsUniqueTargetInternalOutput(const AnfNodePtr &node, int output_idx) const;
-  void AddInternalOutputTensor(const AnfNodePtr &node, int output_idx, const tensor::TensorPtr &tensor);
-  tensor::TensorPtr GetInternalOutputTensor(const AnfNodePtr &node, int output_idx);
+  bool IsInternalOutput(const AnfNodePtr &node, size_t output_idx) const;
+  bool IsInternalOutput(const AnfNodePtr &node) const;
+  bool IsUniqueTargetInternalOutput(const AnfNodePtr &node, size_t output_idx) const;
+  void AddInternalOutputTensor(const AnfNodePtr &node, size_t output_idx, const tensor::TensorPtr &tensor);
+  tensor::TensorPtr GetInternalOutputTensor(const AnfNodePtr &node, size_t output_idx);
 
-  uint32_t current_epoch() const { return current_epoch_; }
-  void set_current_epoch(uint32_t epoch) { current_epoch_ = epoch; }
+  int32_t current_epoch() const { return current_epoch_; }
+  void set_current_epoch(int32_t epoch) { current_epoch_ = epoch; }
   void UpdateChildGraphOrder();
   const std::vector<AnfNodePtr> &child_graph_result() const { return child_graph_result_; }
   void AddChildGraphResult(const AnfNodePtr &parameter) { child_graph_result_.push_back(parameter); }
@@ -223,9 +223,6 @@ class KernelGraph : public FuncGraph {
     }
   }
   void RemoveNodeFromGraph(const AnfNodePtr &node);
-  // Add Param which pass callback point
-  ParameterPtr AddExtraParamAndTensor(std::string param_name, int32_t value);
-  const std::vector<std::pair<ParameterPtr, tensor::TensorPtr>> GetExtraParamAndTensor() { return extra_param_tensor_; }
   void UpdateGraphDynamicAttr();
   bool is_dynamic_shape() const { return is_dynamic_shape_; }
   void SetOptimizerFlag();
@@ -259,13 +256,13 @@ class KernelGraph : public FuncGraph {
     pre_graph_finished_count_ = 0;
   }
   void OnRunGraphFinished() {
-    for (auto post_graph : post_graphs_) {
+    for (auto &post_graph : post_graphs_) {
       auto post_graph_ptr = post_graph.second.lock();
       if (post_graph_ptr != nullptr) {
         post_graph_ptr->IncPreGraphFinishedCount();
       }
     }
-    for (auto pre_graph : pre_graphs_) {
+    for (auto &pre_graph : pre_graphs_) {
       auto pre_graph_ptr = pre_graph.second.lock();
       if (pre_graph_ptr != nullptr) {
         pre_graph_ptr->IncPostGraphFinishedCount();
@@ -281,21 +278,15 @@ class KernelGraph : public FuncGraph {
   // remove value node form graph
   bool RemoveValueNodeFromGraph(const ValueNodePtr &value_node);
   void SetKernelInfoForNode(const AnfNodePtr &node) const;
-  void ResetInFormat(const AnfNodePtr &node, const std::string &format) const;
-  AnfNodePtr MakeValueNode(const AnfNodePtr &node);
+  AnfNodePtr MakeValueNode(const AnfNodePtr &node) const;
   void VisitNodeDescendants(const AnfNodePtr &node, std::queue<AnfNodePtr> *visit_queue,
                             std::unordered_set<AnfNodePtr> *visited_nodes, bool comm_first = true);
   // update node edge list
   void UpdateNodeEdgeList(std::queue<AnfNodePtr> *seed_nodes);
-  // add node depend edge by data edge or control depend
+  // add node depend edge by data edge
   void AddDependEdge(const AnfNodePtr &node, const AnfNodePtr &input, size_t depend_edge_num);
-  void UpdateNodeInputOutputEdges(const std::vector<AnfNodePtr> &real_prior_nodes,
-                                  const std::vector<AnfNodePtr> &real_depend_nodes);
-  // handle control depend
+
   std::vector<AnfNodePtr> GetOutputNodes(const AnfNodePtr &node);
-  bool HandleControlDependNode(const AnfNodePtr &node, std::queue<AnfNodePtr> *que,
-                               std::unordered_set<AnfNodePtr> *visited_nodes);
-  void UpdateControlDependRelations(const std::vector<AnfNodePtr> &depends);
   AnfNodePtr TransValueNodeTuple(const AbstractBasePtr abstract, const ValuePtr &value);
   AnfNodePtr TransParameterTuple(const AbstractBasePtr &abstract);
   AnfNodePtr TransCNodeTuple(const CNodePtr &node);
@@ -304,14 +295,12 @@ class KernelGraph : public FuncGraph {
   // checkout whether loop exist in graph
   void CheckLoop();
   uint32_t GetLoopNum(std::map<AnfNodePtr, size_t> none_zero_nodes);
-  void GetLoopNodesByDFS(AnfNodePtr node, uint32_t *loop_num);
+  void GetLoopNodesByDFS(const AnfNodePtr &node, uint32_t *loop_num);
 
   // members
   std::shared_ptr<std::vector<AnfNodePtr>> inputs_;
   std::vector<AnfNodePtr> child_graph_result_;
   std::vector<CNodePtr> execution_order_;
-  // extra params and tensors for control flow
-  std::vector<std::pair<ParameterPtr, tensor::TensorPtr>> extra_param_tensor_;
   uint32_t graph_id_;
   uint32_t stream_distinction_label_;
 
@@ -347,9 +336,10 @@ class KernelGraph : public FuncGraph {
   CNodePtr start_label_;
   CNodePtr end_goto_;
   std::unordered_map<AnfNodePtr, AnfNodePtr> front_to_internal_outputs_map_;
-  std::unordered_map<AnfNodePtr, std::unordered_map<int, std::pair<AnfNodePtr, bool>>> internal_outputs_to_front_map_;
-  std::unordered_map<AnfNodePtr, std::unordered_map<int, tensor::TensorPtr>> internal_outputs_tensor_map_;
-  uint32_t current_epoch_;
+  std::unordered_map<AnfNodePtr, std::unordered_map<size_t, std::pair<AnfNodePtr, bool>>>
+    internal_outputs_to_front_map_;
+  std::unordered_map<AnfNodePtr, std::unordered_map<size_t, tensor::TensorPtr>> internal_outputs_tensor_map_;
+  int32_t current_epoch_;
   std::unordered_map<AnfNodePtr, AnfNodePtr> tuple_parameter_to_make_tuple_map_;
   std::set<AnfNodePtr> visited_nodes_;
   std::map<AnfNodePtr, AnfNodePtr> edge_to_;

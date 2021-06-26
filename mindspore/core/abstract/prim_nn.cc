@@ -23,6 +23,12 @@
 
 namespace mindspore {
 namespace abstract {
+const size_t stride_num_element = 2;
+const size_t stride_start_idx = 2;
+const size_t dilation_num_element = 2;
+const size_t dilation_start_idx = 2;
+const size_t padding_num_element = 4;
+const size_t padding_start_idx = 0;
 int64_t GetAndCheckFormat(const ValuePtr &value) {
   int64_t data_format;
   bool result = CheckAndConvertUtils::GetDataFormatEnumValue(value, &data_format);
@@ -42,11 +48,14 @@ AbstractBasePtr InferImplPooling(const AnalysisEnginePtr &, const PrimitivePtr &
 
   ShapePtr input_shape = dyn_cast<Shape>(input_tensor->GetShapeTrack());  // NCHW
   MS_EXCEPTION_IF_NULL(input_shape);
-  if (input_shape->shape().size() != 4) {
+  const size_t input_shape_size = 4;
+  if (input_shape->shape().size() != input_shape_size) {
     MS_LOG(EXCEPTION) << "Pooling input should be a 4-D tensor.";
   }
-  int64_t h_input = input_shape->shape()[2];
-  int64_t w_input = input_shape->shape()[3];
+  constexpr size_t H_INDEX = 2;
+  constexpr size_t W_INDEX = 3;
+  int64_t h_input = input_shape->shape()[H_INDEX];
+  int64_t w_input = input_shape->shape()[W_INDEX];
 
   int64_t window = primitive->GetAttr("window")->cast<Int64ImmPtr>()->value();
   int64_t stride = primitive->GetAttr("stride")->cast<Int64ImmPtr>()->value();
@@ -98,8 +107,9 @@ AbstractBasePtr InferImplPooling(const AnalysisEnginePtr &, const PrimitivePtr &
 AbstractBasePtr InferImplPoolingGrad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const AbstractBasePtrList &args_spec_list) {
   // Inputs: three tensors(y, dy, x).
+  constexpr auto kPoolingGradInputNum = 3;
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 3);
+  CheckArgsSize(op_name, args_spec_list, kPoolingGradInputNum);
   auto out_y = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   auto d_out = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
   auto input_x = CheckArg<AbstractTensor>(op_name, args_spec_list, 2);
@@ -160,8 +170,9 @@ AbstractBasePtr InferImplSparseSoftmaxCrossEntropyWithLogits(const AnalysisEngin
 AbstractBasePtr InferImplBatchNorm(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const AbstractBasePtrList &args_spec_list) {
   // Inputs: five tensors(x, gamma, beta, mean, variance).
+  constexpr auto kBatchNormInputNum = 5;
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 5);
+  CheckArgsSize(op_name, args_spec_list, kBatchNormInputNum);
   AbstractTensorPtr input_x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(input_x);
   MS_EXCEPTION_IF_NULL(input_x->shape());
@@ -230,13 +241,16 @@ AbstractBasePtr InferImplReluGrad(const AnalysisEnginePtr &, const PrimitivePtr 
 AbstractBasePtr InferImplFusedSparseAdam(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                          const AbstractBasePtrList &args_spec_list) {
   // the output is useless, so we dont have to focus on the output shape
-  MS_EXCEPTION_IF_NULL(args_spec_list[1]);
-  MS_EXCEPTION_IF_NULL(args_spec_list[2]);
-  MS_EXCEPTION_IF_NULL(args_spec_list[3]);
+  constexpr size_t dx_index = 1;
+  constexpr size_t dscale_index = 2;
+  constexpr size_t dbias_index = 3;
+  MS_EXCEPTION_IF_NULL(args_spec_list[dx_index]);
+  MS_EXCEPTION_IF_NULL(args_spec_list[dscale_index]);
+  MS_EXCEPTION_IF_NULL(args_spec_list[dbias_index]);
 
-  auto dx = args_spec_list[1]->Broaden();
-  auto dscale = args_spec_list[2]->Broaden();
-  auto dbias = args_spec_list[3]->Broaden();
+  auto dx = args_spec_list[dx_index]->Broaden();
+  auto dscale = args_spec_list[dscale_index]->Broaden();
+  auto dbias = args_spec_list[dbias_index]->Broaden();
 
   AbstractBasePtrList rets = {dx, dscale, dbias};
   return std::make_shared<AbstractTuple>(rets);
@@ -247,35 +261,46 @@ void Conv2DPadFunction(std::vector<int64_t> *output_hw, std::vector<int64_t> *pa
                        const std::vector<int64_t> &dilation, const int64_t &pad_mode,
                        const std::vector<int64_t> &padding) {
   if (pad_mode == PadMode::VALID) {
-    output_hw->push_back(std::ceil(((x_h * 1.0) - dilation[0] * (kernel[0] - 1)) / stride[0]));
-    output_hw->push_back(std::ceil(((x_w * 1.0) - dilation[1] * (kernel[1] - 1)) / stride[1]));
-    pad_list->insert(pad_list->begin(), 4, 0);
+    output_hw->push_back(static_cast<int64_t>(std::ceil(((x_h * 1.0) - dilation[0] * (kernel[0] - 1)) / stride[0])));
+    output_hw->push_back(static_cast<int64_t>(std::ceil(((x_w * 1.0) - dilation[1] * (kernel[1] - 1)) / stride[1])));
+    const size_t nhwc = 4;
+    (void)pad_list->insert(pad_list->begin(), nhwc, 0);
   } else if (pad_mode == PadMode::SAME) {
-    output_hw->push_back(std::ceil((x_h * 1.0) / stride[0]));
-    output_hw->push_back(std::ceil((x_w * 1.0) / stride[1]));
+    output_hw->push_back(static_cast<int64_t>(std::ceil((x_h * 1.0) / stride[0])));
+    output_hw->push_back(static_cast<int64_t>(std::ceil((x_w * 1.0) / stride[1])));
     int64_t pad_needed_h = (output_hw->at(0) - 1) * stride[0] + dilation[0] * (kernel[0] - 1) + 1 - x_h;
     pad_needed_h = std::max((int64_t)0, pad_needed_h);
-    pad_list->push_back(std::floor(pad_needed_h / 2));
+    pad_list->push_back(static_cast<int64_t>(std::floor(pad_needed_h / 2)));
     pad_list->push_back(pad_needed_h - pad_list->at(0));
     int64_t pad_needed_w = (output_hw->at(1) - 1) * stride[1] + dilation[1] * (kernel[1] - 1) + 1 - x_w;
     pad_needed_w = std::max((int64_t)0, pad_needed_w);
-    pad_list->push_back(std::floor(pad_needed_w / 2));
+    pad_list->push_back(static_cast<int64_t>(std::floor(pad_needed_w / 2)));
     pad_list->push_back(pad_needed_w - pad_list->at(2));
   } else if (pad_mode == PadMode::PAD) {
-    pad_list->insert(pad_list->begin(), padding.begin(), padding.end());
-    output_hw->push_back(std::floor(
-      1 +
-      ((x_h * 1.0) + pad_list->at(0) + pad_list->at(1) - kernel[0] - (kernel[0] - 1) * (dilation[0] - 1)) / stride[0]));
-    output_hw->push_back(std::floor(
-      1 +
-      ((x_w * 1.0) + pad_list->at(2) + pad_list->at(3) - kernel[1] - (kernel[1] - 1) * (dilation[1] - 1)) / stride[1]));
+    (void)pad_list->insert(pad_list->begin(), padding.begin(), padding.end());
+    output_hw->push_back(static_cast<int64_t>(std::floor(
+      1 + ((x_h * 1.0) + pad_list->at(0) + pad_list->at(1) - kernel[0] - (kernel[0] - 1) * (dilation[0] - 1)) /
+            stride[0])));
+    output_hw->push_back(static_cast<int64_t>(std::floor(
+      1 + ((x_w * 1.0) + pad_list->at(2) + pad_list->at(3) - kernel[1] - (kernel[1] - 1) * (dilation[1] - 1)) /
+            stride[1])));
   }
+}
+
+void CheckShape(const std::string &op_name, const ShapeVector &w_shape, const AbstractTensorPtr &input_w) {
+  ShapeVector w_min_shape = input_w->shape()->min_shape();
+  ShapeVector w_max_shape = input_w->shape()->max_shape();
+  CheckMinMaxShape(w_shape, &w_min_shape, &w_max_shape);
+  CheckShapeAnyAndPositive(op_name + " w_shape", w_shape);
+  CheckShapeAllPositive(op_name + " w_min_shape", w_min_shape);
+  CheckShapeAllPositive(op_name + " w_max_shape", w_max_shape);
 }
 
 AbstractBasePtr InferImplConv2D(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const AbstractBasePtrList &args_spec_list) {
+  constexpr auto kConv2DInputNum = 2;
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
+  CheckArgsSize(op_name, args_spec_list, kConv2DInputNum);
   AbstractTensorPtr input_x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(input_x);
   MS_EXCEPTION_IF_NULL(input_x->shape());
@@ -290,16 +315,11 @@ AbstractBasePtr InferImplConv2D(const AnalysisEnginePtr &, const PrimitivePtr &p
   MS_EXCEPTION_IF_NULL(input_w);
   MS_EXCEPTION_IF_NULL(input_w->shape());
   ShapeVector w_shape = input_w->shape()->shape();
-  ShapeVector w_min_shape = input_w->shape()->min_shape();
-  ShapeVector w_max_shape = input_w->shape()->max_shape();
-  CheckMinMaxShape(w_shape, &w_min_shape, &w_max_shape);
-  CheckShapeAnyAndPositive(op_name + " w_shape", w_shape);
-  CheckShapeAllPositive(op_name + " w_min_shape", w_min_shape);
-  CheckShapeAllPositive(op_name + " w_max_shape", w_max_shape);
-  int64_t n_axis = 0;
-  int64_t c_axis = 1;
-  int64_t h_axis = 2;
-  int64_t w_axis = 3;
+  CheckShape(op_name, w_shape, input_w);
+  const uint64_t n_axis = 0;
+  uint64_t c_axis = 1;
+  uint64_t h_axis = 2;
+  uint64_t w_axis = 3;
   int64_t data_format = GetAndCheckFormat(primitive->GetAttr("format"));
   if (data_format == Format::NHWC) {
     c_axis = 3;
@@ -316,16 +336,21 @@ AbstractBasePtr InferImplConv2D(const AnalysisEnginePtr &, const PrimitivePtr &p
   if ((w_shape[n_axis] != Shape::SHP_ANY) && (w_shape[n_axis] != out_channel)) {
     MS_LOG(EXCEPTION) << "w_shape[" << n_axis << "] = " << w_shape[n_axis] << " must equal to = " << out_channel;
   }
-  std::vector<int64_t> kernel_size = CheckAttrIntOrTuple(op_name, primitive->GetAttr("kernel_size"), 0, 2);
+  const size_t kernel_size_num_element = 2;
+  std::vector<int64_t> kernel_size =
+    CheckAttrIntOrTuple(op_name, primitive->GetAttr("kernel_size"), 0, kernel_size_num_element);
   if ((w_shape[h_axis] != Shape::SHP_ANY) && (w_shape[h_axis] != kernel_size[0])) {
     MS_LOG(EXCEPTION) << "weight height = " << w_shape[h_axis] << ", must equal to = " << kernel_size[0];
   }
   if ((w_shape[w_axis] != Shape::SHP_ANY) && (w_shape[w_axis] != kernel_size[1])) {
     MS_LOG(EXCEPTION) << "weight width = " << w_shape[w_axis] << ", must equal to = " << kernel_size[1];
   }
-  std::vector<int64_t> stride = CheckAttrIntOrTuple(op_name, primitive->GetAttr("stride"), 2, 2);
-  std::vector<int64_t> dilation = CheckAttrIntOrTuple(op_name, primitive->GetAttr("dilation"), 2, 2);
-  std::vector<int64_t> padding = CheckAttrIntOrTuple(op_name, primitive->GetAttr("pad"), 0, 4);
+  std::vector<int64_t> stride =
+    CheckAttrIntOrTuple(op_name, primitive->GetAttr("stride"), stride_start_idx, stride_num_element);
+  std::vector<int64_t> dilation =
+    CheckAttrIntOrTuple(op_name, primitive->GetAttr("dilation"), dilation_start_idx, dilation_num_element);
+  std::vector<int64_t> padding =
+    CheckAttrIntOrTuple(op_name, primitive->GetAttr("pad"), padding_start_idx, padding_num_element);
   int64_t pad_mode;
   CheckAndConvertUtils::GetPadModEnumValue(primitive->GetAttr("pad_mode"), &pad_mode);
   std::vector<int64_t> output_hw;
@@ -375,7 +400,8 @@ AbstractBasePtr InferImplConv2D(const AnalysisEnginePtr &, const PrimitivePtr &p
 AbstractBasePtr InferImplBiasAdd(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const AbstractBasePtrList &args_spec_list) {
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
+  constexpr size_t args_size = 2;
+  CheckArgsSize(op_name, args_spec_list, args_size);
   auto x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   auto bias = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
   MS_EXCEPTION_IF_NULL(x);
@@ -399,7 +425,7 @@ AbstractBasePtr InferImplBiasAdd(const AnalysisEnginePtr &, const PrimitivePtr &
     MS_LOG(EXCEPTION) << "BiasAdd shape error, data format is " << data_format
                       << ", got bias_shape[0]: " << bias_shape[0] << ", x_channel: " << x_channel << ".";
   }
-  (void)CheckMinMaxShape(x_shape, &x_min_shape, &x_max_shape);
+  CheckMinMaxShape(x_shape, &x_min_shape, &x_max_shape);
   return std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(x_shape, x_min_shape, x_max_shape));
 }
 
@@ -437,7 +463,8 @@ AbstractBasePtr InferImplBpropCut(const AnalysisEnginePtr &, const PrimitivePtr 
                                   const AbstractBasePtrList &args_spec_list) {
   // Inputs: a tensor.
   AbstractBasePtrList args_list;
-  for (size_t i = 0; i < args_spec_list.size() - 2; i++) {
+  constexpr size_t out_and_dout_size = 2;
+  for (size_t i = 0; i < args_spec_list.size() - out_and_dout_size; i++) {
     args_list.push_back(args_spec_list[i]->Broaden());
   }
   return std::make_shared<AbstractTuple>(args_list);
@@ -522,9 +549,12 @@ AbstractBasePtr InferImplLayerNormGrad(const AnalysisEnginePtr &, const Primitiv
   // Outputs: x_backprob, gamma_backprob, beta_backprob
   CheckArgsSize(primitive->name(), args_spec_list, 5);
 
-  auto x_backprob = args_spec_list[0]->Broaden();
-  auto gamma_backprob = args_spec_list[4]->Broaden();
-  auto beta_backprob = args_spec_list[4]->Broaden();
+  constexpr size_t X_INDEX = 0;
+  constexpr size_t GAMMA_INDEX = 4;
+  constexpr size_t BETA_INDEX = 4;
+  auto x_backprob = args_spec_list[X_INDEX]->Broaden();
+  auto gamma_backprob = args_spec_list[GAMMA_INDEX]->Broaden();
+  auto beta_backprob = args_spec_list[BETA_INDEX]->Broaden();
 
   AbstractBasePtrList args_list({x_backprob, gamma_backprob, beta_backprob});
   return std::make_shared<AbstractTuple>(args_list);
@@ -540,7 +570,7 @@ AbstractBasePtr InferImplDropout(const AnalysisEnginePtr &, const PrimitivePtr &
   ShapeVector shape = x->shape()->shape();
   ShapeVector min_shape = x->shape()->min_shape();
   ShapeVector max_shape = x->shape()->max_shape();
-  (void)CheckMinMaxShape(shape, &min_shape, &max_shape);
+  CheckMinMaxShape(shape, &min_shape, &max_shape);
   auto output_shape =
     std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(shape, min_shape, max_shape));
   AbstractBasePtrList ret = {output_shape, output_shape};
@@ -585,11 +615,13 @@ AbstractBasePtr InferImplDropoutGenMask(const AnalysisEnginePtr &, const Primiti
   }
 
   // convert to bytes(8 bits) mask, using round up
-  int64_t n128s = count / 128;
-  if ((count % 128) != 0) {
+  constexpr int max_8bits = 128;
+  int64_t n128s = count / max_8bits;
+  if ((count % max_8bits) != 0) {
     n128s++;
   }
-  int64_t bytes_count = n128s * 16;
+  constexpr int64_t base_count = 16;
+  int64_t bytes_count = n128s * base_count;
   std::vector<int64_t> shape_y{bytes_count};
 
   primitive->set_attr("T", kInt32);
@@ -611,7 +643,8 @@ AbstractBasePtr InferImplSparseApplyProximalAdagrad(const AnalysisEnginePtr &, c
                                                     const AbstractBasePtrList &args_spec_list) {
   CheckRequiredArgsSize(primitive->name(), args_spec_list, 7);
   AbstractBasePtrList elements;
-  for (size_t i = 0; i < 2; ++i) {
+  const size_t args_size = 2;
+  for (size_t i = 0; i < args_size; ++i) {
     elements.push_back(args_spec_list[i]->Clone()->Broaden());
   }
   return std::make_shared<AbstractTuple>(elements);
@@ -632,8 +665,9 @@ AbstractBasePtr InferImplCTCGreedyDecoder(const AnalysisEnginePtr &, const Primi
   CheckArgsSize(op_name, args_spec_list, 2);
   AbstractTensorPtr input = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
 
+  constexpr size_t size_expected = 3;
   auto shape = input->shape();
-  if (shape->shape().size() != 3) {
+  if (shape->shape().size() != size_expected) {
     MS_LOG(EXCEPTION) << "Rank of " << op_name << "'s input must be 3.";
   }
 
@@ -699,11 +733,12 @@ AbstractBasePtr InferImplComputeAccidentalHits(const AnalysisEnginePtr &, const 
                                                const AbstractBasePtrList &args_spec_list) {
   // inputs: true_classes, sampled_candidates
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
+  constexpr size_t size_expected = 2;
+  CheckArgsSize(op_name, args_spec_list, size_expected);
   AbstractTensorPtr input = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
 
   auto shape = input->shape();
-  if (shape->shape().size() != 2) {
+  if (shape->shape().size() != size_expected) {
     MS_LOG(EXCEPTION) << "Rank of " << op_name << "'s input must be 2.";
   }
   ShapeVector indices_shape = {Shape::SHP_ANY};

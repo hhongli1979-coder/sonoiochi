@@ -43,7 +43,6 @@ class ActivationBase : public OperatorInfo {
   Status InferMirrorOps() override;
   Status InferForwardCommunication() override;
   Status InferTensorMap() override;
-  Status InferTensorInfo() override;
   Status InferDevMatrixShape() override;
 };
 
@@ -53,7 +52,7 @@ class Activation : public ActivationBase {
              const PrimitiveAttrs &attrs, OperatorCostPtr cost)
       : ActivationBase(name, inputs_shape, outputs_shape, attrs, cost) {}
   ~Activation() override = default;
-  Status GenerateStrategies(int64_t stage_id) override;
+  std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
 
  protected:
@@ -104,7 +103,7 @@ class Softmax : public ActivationBase {
                    const PrimitiveAttrs &attrs)
       : ActivationBase(name, inputs_shape, outputs_shape, attrs, std::make_shared<SoftmaxCost>()) {}
   ~Softmax() override = default;
-  Status GenerateStrategies(int64_t stage_id) override;
+  std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
 
  protected:
@@ -214,7 +213,6 @@ class ExpandDimsInfo : public ActivationOther {
  protected:
   Status GetAttrs() override;
   Status InferTensorMap() override;
-  Status InferTensorInfo() override;
   Status InferMirrorOps() override;
   Status InferTensorStrategy();
 
@@ -234,9 +232,8 @@ class SqueezeInfo : public ActivationOther {
  protected:
   Status InferAxis(const ValueTuplePtr &value_tuple);
   Status GetAttrs() override;
-  Status InferReplaceOps(const StrategyPtr &strategy);
+  Status InferReplaceOps();
   Status InferTensorMap() override;
-  Status InferTensorInfo() override;
   Status Init(const StrategyPtr &strategy) override;
 
  private:
@@ -265,15 +262,22 @@ class DropoutInfo : public ActivationOther {
               const PrimitiveAttrs &attrs)
       : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<DropOutCost>()) {}
   ~DropoutInfo() override = default;
-  Status GenerateStrategies(int64_t stage_id) override;
+  std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
+  Status Init(const StrategyPtr &strategy) override;
 
  protected:
-  Status CheckStrategy(const StrategyPtr &strategy) override;
-  Status GetAttrs() override { return SUCCESS; }
-  Status InferTensorInfo() override;
+  Status GetAttrs() override;
+  Status InferTensorMap() override;
+  Status InferReplaceOps();
+  Status InferAsLossDivisor() override;
 
  private:
-  bool IsRepeatedStrategy(const StrategyPtr &sp);
+  int64_t seed0_ = 0;
+  int64_t seed1_ = 0;
+  int64_t get_seed() {
+    static int64_t SEED_NUM;
+    return ++SEED_NUM;
+  }
 };
 }  // namespace parallel
 }  // namespace mindspore

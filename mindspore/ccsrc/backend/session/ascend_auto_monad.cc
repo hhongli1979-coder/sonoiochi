@@ -21,6 +21,7 @@
 #include <vector>
 #include <string>
 #include <tuple>
+#include <queue>
 #include <utility>
 #include <memory>
 #include <algorithm>
@@ -35,7 +36,6 @@
 namespace mindspore {
 namespace session {
 namespace {
-
 // Pair of graph and its actual arguments.
 using GraphArgPair = std::pair<KernelGraphPtr, std::vector<AnfNodePtr>>;
 
@@ -79,6 +79,10 @@ void DumpExecuteOrder(NotNull<KernelGraphPtr> kg) {
   }
   std::string filename = "ascend_execute_order_" + std::to_string(kg->graph_id()) + ".dat";
   auto filepath = pipeline::GetSaveGraphsPathName(filename);
+  if (filepath.size() >= PATH_MAX) {
+    MS_LOG(ERROR) << "File path: " << filepath << " is too long.";
+    return;
+  }
   char real_path[PATH_MAX] = {0};
 #if defined(_WIN32) || defined(_WIN64)
   if (_fullpath(filepath, filename.c_str(), PATH_MAX) == nullptr) {
@@ -233,6 +237,8 @@ class BaseContext {
   const std::set<KernelGraphPtr> &visited_graphs() const { return visited_graphs_; }
 
   void ClearVisited() { visited_graphs_.clear(); }
+
+  virtual ~BaseContext() {}
 
  private:
   std::set<KernelGraphPtr> visited_graphs_;
@@ -391,14 +397,14 @@ class CallInfoFinder {
           call_sites.push(&sites.back());
         } else {
           // Find a call-return relation.
-          HandleCallReturn(caller, call_site, kg);
+          HandleCallReturn(call_site, kg);
         }
       }
     }
   }
 
   // Handle a call-return relation.
-  void HandleCallReturn(const KernelGraphPtr &caller, CallSite *call_site, const KernelGraphPtr &callee) {
+  void HandleCallReturn(CallSite *call_site, const KernelGraphPtr &callee) {
     // Create a label for the return point.
     if (call_site->return_label == kNoLabel) {
       call_site->return_label = context_.NewLabel();
@@ -414,8 +420,9 @@ class CallInfoFinder {
 
     // Setup label index if there are multi return points.
     const auto n_return_points = call_info.return_points.size();
+    const size_t return_point_sizes = 2;
     if (n_return_points > 1) {
-      if (n_return_points == 2) {
+      if (n_return_points == return_point_sizes) {
         // Create a parameter to store label index.
         const ShapeVector shape = {1};
         auto abs = std::make_shared<abstract::AbstractTensor>(kInt32, shape);
@@ -460,7 +467,7 @@ class CallInfoFinder {
     MS_EXCEPTION_IF_NULL(input_graph);
     auto kg = GetValueNode<KernelGraphPtr>(input_graph);
     MS_EXCEPTION_IF_NULL(kg);
-    constexpr size_t call_arg_index = 2;
+    constexpr int64_t call_arg_index = 2;
     auto &inputs = cnode->inputs();
     std::vector<AnfNodePtr> args{inputs.begin() + call_arg_index, inputs.end()};
     return {.graph = kg, .args = std::move(args)};
@@ -485,7 +492,7 @@ class CallInfoFinder {
       MS_LOG(EXCEPTION) << "Invalid switch node: " << cnode->DebugString();
     }
     auto graph = GetValueNode<KernelGraphPtr>(inputs.at(1));
-    constexpr size_t arg_index = 2;
+    constexpr int64_t arg_index = 2;
     std::vector<AnfNodePtr> args{inputs.begin() + arg_index, inputs.end()};
     return {.graph = graph, .args = std::move(args)};
   }
@@ -497,7 +504,6 @@ class CallInfoFinder {
     return GetRealNode(node->cast<CNodePtr>()->input(1));
   }
 
- private:
   const KernelGraphPtr &kernel_graph_;
   AscendAutoMonadContext &context_;
 };
@@ -637,7 +643,7 @@ class AscendAutoMonadConverter {
   // Replace a node with new node in current kernel graph.
   // We also replace the arguments used for sub-graph calls.
   void ReplaceNode(const AnfNodePtr &old_node, const AnfNodePtr &new_node) {
-    kernel_graph_->ReplaceNode(NOT_NULL(old_node), NOT_NULL(new_node));
+    kernel_graph_->ReplaceNode(old_node, new_node);
     for (auto &call_site : call_info_.call_sites) {
       for (auto &callee : call_site.callees) {
         std::replace(callee.args.begin(), callee.args.end(), old_node, new_node);
@@ -662,11 +668,9 @@ class AscendAutoMonadConverter {
     return label_goto_switch;
   }
 
-  //
   // Handle return points.
   // use label_goto for single return point;
   // use label_switch for multi return points.
-  //
   void HandleReturnPoints() {
     auto &return_points = call_info_.return_points;
     // No return points.
@@ -713,24 +717,20 @@ class AscendAutoMonadConverter {
     monad_ = UpdateState(GetMonad(), assign_output);
   }
 
-  //
   // Link actual arguments to graph's formal arguments.
-  // for multi-args:
+  // 1. for multi-args:
   //   r = Call(fg, arg1, arg2, u)
   // linked arguments:
   //   r1 = Assign(para1, arg1, c)
   //   r2 = Assign(para2, arg2, c)
   //   tuple = MakeTuple(r1, r2, u)
-  //
-  // for single-arg:
+  // 2. for single-arg:
   //   r = Call(fg, arg)
   // linked arguments:
   //   r = Assign(para1, arg1, c)
-  //
-  // for empty-arg:
+  // 3. for empty-arg:
   //   r = Call(fg)
   // linked arguments return null.
-  //
   AnfNodePtr LinkArguments(const std::vector<AnfNodePtr> &args, const KernelGraphPtr &graph) {
     auto &paras = graph->inputs();
     if (args.size() != paras.size()) {
@@ -765,7 +765,7 @@ class AscendAutoMonadConverter {
       if (target == value) {
         continue;
       }
-      tuple_inputs.emplace_back(AssignAll(target, value, true));
+      (void)tuple_inputs.emplace_back(AssignAll(target, value, true));
     }
     return kernel_graph_->NewCNode(tuple_inputs);
   }
@@ -810,7 +810,7 @@ class AscendAutoMonadConverter {
     tuple_inputs.reserve(targets.size() + 1);
     tuple_inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
     for (size_t i = 0; i < targets.size(); ++i) {
-      tuple_inputs.emplace_back(Assign(targets[i], sources[i], is_link));
+      (void)tuple_inputs.emplace_back(Assign(targets[i], sources[i], is_link));
     }
     return kernel_graph_->NewCNode(tuple_inputs);
   }
@@ -823,7 +823,6 @@ class AscendAutoMonadConverter {
     return update_state_cnode;
   }
 
-  //
   // Make entry label for current graph.
   // from:
   //   def sub_graph(x, y):
@@ -832,7 +831,6 @@ class AscendAutoMonadConverter {
   //   def sub_graph(x, y, c):
   //     c = LabelSet(c) : entry_label
   //     return add(x, y)
-  //
   void SetupEntryLabel() {
     auto entry_label = GetGraphLabel(kernel_graph_);
     if (entry_label != kNoLabel) {
@@ -919,7 +917,6 @@ class AscendAutoMonadConverter {
     AnfAlgo::SetNodeAttr(kAttrChildGraph, MakeValue(graphs), node);
   }
 
- private:
   const KernelGraphPtr &kernel_graph_;
   AscendAutoMonadContext &context_;
 
@@ -982,15 +979,16 @@ class ExecuteOrderGenerator {
       auto iter = std::find_if(labels->begin(), labels->end(), [label_id](auto id) { return id == label_id; });
       // Use new label if find repeated label.
       if (iter == labels->end()) {
-        new_labels.emplace_back(label_id);
+        (void)new_labels.emplace_back(label_id);
+        (void)labels->emplace_back(label_id);
         continue;
       }
-      new_labels.emplace_back(++max_label_);
-      labels_multimap->insert(std::pair<uint32_t, uint32_t>(*iter, max_label_));
+      (void)new_labels.emplace_back(++max_label_);
+      (void)labels_multimap->emplace(*iter, max_label_);
+      (void)labels->emplace_back(max_label_);
       is_new_labels = true;
     }
-    labels->insert(labels->end(), new_labels.begin(), new_labels.end());
-    switch_labels->insert(switch_labels->end(), new_labels.begin(), new_labels.end());
+    (void)switch_labels->insert(switch_labels->end(), new_labels.begin(), new_labels.end());
     if (is_new_labels) {
       AnfAlgo::SetNodeAttr(kAttrLabelSwitchList, MakeValue(new_labels), node);
     }
@@ -1001,12 +999,12 @@ class ExecuteOrderGenerator {
     auto label_id = AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrLabelIndex);
     auto iter = std::find(switch_labels->begin(), switch_labels->end(), label_id);
     if (iter == switch_labels->end()) {
-      labels->emplace_back(label_id);
+      (void)labels->emplace_back(label_id);
       return;
     }
     AnfAlgo::SetNodeAttr(kAttrLabelIndex, MakeValue(++max_label_), node);
-    labels_multimap->insert(std::pair<uint32_t, uint32_t>(*iter, max_label_));
-    labels->emplace_back(max_label_);
+    (void)labels_multimap->emplace(*iter, max_label_);
+    (void)labels->emplace_back(max_label_);
   }
 
   // Unfold Repeated Labels, avoid same label in labelswitches.
@@ -1035,7 +1033,7 @@ class ExecuteOrderGenerator {
     for (auto labels : labels_multimap) {
       auto old_label = labels.first;
       auto new_label = labels.second;
-      auto iter = std::find_if(nodes->begin(), nodes->end(), [old_label](auto node) {
+      auto iter = std::find_if(nodes->begin(), nodes->end(), [old_label](auto node) -> bool {
         if (!AnfAlgo::CheckPrimitiveType(node, prim::kPrimLabelSet)) {
           return false;
         }
@@ -1051,8 +1049,8 @@ class ExecuteOrderGenerator {
       AnfAlgo::SetNodeAttr(kAttrLabelIndex, MakeValue(new_label), cnode);
       auto monad = graph_->NewValueNode(kUMonad->ToAbstract(), kUMonad);
       cnode->set_abstract(monad->abstract());
-      device::ascend::SelectKernelInfo(cnode);
-      nodes->insert(iter, cnode);
+      (void)device::ascend::SelectKernelInfo(cnode);
+      (void)nodes->insert(iter, cnode);
     }
   }
 
@@ -1122,13 +1120,13 @@ class ExecuteOrderGenerator {
     for (auto &graph : all_graphs) {
       auto out = graph->get_return();
       MS_EXCEPTION_IF_NULL(out);
-      search_list->insert(out->cast<CNodePtr>());
+      (void)search_list->insert(out->cast<CNodePtr>());
       auto nodes = TopoSort(out);
       for (auto &node : nodes) {
         MS_EXCEPTION_IF_NULL(node);
         auto cnode = node->cast<CNodePtr>();
         if (cnode != nullptr) {
-          all_nodes.insert(cnode);
+          (void)all_nodes.insert(cnode);
         }
       }
     }
@@ -1142,7 +1140,7 @@ class ExecuteOrderGenerator {
     return input;
   }
 
-  void RemoveSameInputsAssigns(std::vector<CNodePtr> *exec_order) {
+  void RemoveSameInputsAssigns(std::vector<CNodePtr> *exec_order) const {
     for (auto iter = exec_order->begin(); iter != exec_order->end();) {
       auto &node = *iter;
       auto &inputs = node->inputs();
@@ -1185,7 +1183,7 @@ class ExecuteOrderGenerator {
           auto &source = node->inputs().at(kAssignSourceIndex);
           auto kg = target->func_graph()->cast<KernelGraphPtr>();
           MS_EXCEPTION_IF_NULL(kg);
-          kg->ReplaceNode(NOT_NULL(target), NOT_NULL(source));
+          kg->ReplaceNode(target, source);
 
           // replace parameter in graph input
           for (auto &g : all_graphs) {
@@ -1221,11 +1219,11 @@ class ExecuteOrderGenerator {
     auto ref_map = graph_->GetRefMap();
     std::multimap<AnfNodePtr, std::tuple<size_t, AnfNodePtr, size_t>> ref_multimap;
     std::set<AnfNodePtr> root_inputs(graph_->inputs().begin(), graph_->inputs().end());
-    std::transform(ref_map.begin(), ref_map.end(), std::inserter(ref_multimap, ref_multimap.end()),
-                   [](const std::pair<std::pair<AnfNodePtr, size_t>, std::pair<AnfNodePtr, size_t>> &p)
-                     -> std::pair<AnfNodePtr, std::tuple<size_t, AnfNodePtr, size_t>> {
-                     return {p.first.first, {p.first.second, p.second.first, p.second.second}};
-                   });
+    (void)std::transform(ref_map.begin(), ref_map.end(), std::inserter(ref_multimap, ref_multimap.end()),
+                         [](const std::pair<std::pair<AnfNodePtr, size_t>, std::pair<AnfNodePtr, size_t>> &p)
+                           -> std::pair<AnfNodePtr, std::tuple<size_t, AnfNodePtr, size_t>> {
+                           return {p.first.first, {p.first.second, p.second.first, p.second.second}};
+                         });
     auto validate_ref_parameter = [](AnfNodePtr node) -> AnfNodePtr {
       if (node->isa<CNode>() && AnfAlgo::CheckPrimitiveType(node, prim::KPrimTransData)) {
         auto cnode = node->cast<CNodePtr>();
@@ -1251,7 +1249,7 @@ class ExecuteOrderGenerator {
     for (auto &node : search_list) {
       std::set<AnfNodePtr> refed_parameters;
       for (auto [iter, end] = ref_multimap.equal_range(node); iter != end; ++iter) {
-        refed_parameters.insert(validate_ref_parameter(std::get<1>(iter->second)));
+        (void)refed_parameters.insert(validate_ref_parameter(std::get<1>(iter->second)));
       }
       for (auto &in : node->inputs()) {
         auto visit_node = AnfAlgo::VisitKernelWithReturnType(in, 0).first;
@@ -1330,7 +1328,6 @@ class ExecuteOrderGenerator {
   const KernelGraphPtr graph_;
   uint32_t max_label_ = 0;
 };
-
 }  // namespace
 
 void AscendAutoMonad::Run() {

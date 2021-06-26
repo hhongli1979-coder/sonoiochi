@@ -14,6 +14,7 @@
 # ============================================================================
 """Utils of auto parallel"""
 
+import copy
 import numpy as np
 from mindspore import context, log as logger
 from mindspore.context import ParallelMode
@@ -35,9 +36,11 @@ def _get_full_batch():
     """Get whether to use full_batch."""
     return auto_parallel_context().get_full_batch()
 
+
 def _get_pipeline_stages():
     """Get pipeline stages"""
     return auto_parallel_context().get_pipeline_stages()
+
 
 def _check_full_batch():
     """
@@ -60,6 +63,7 @@ def _need_to_full():
             and (not full_batch))
     return need
 
+
 def _to_full_shapes(shapes, device_num):
     """Expanding batch dimension according to device_num, adapt to mindspore minddata graph solution."""
     new_shapes = []
@@ -73,9 +77,11 @@ def _to_full_shapes(shapes, device_num):
         new_shapes.append(new_shape)
     return new_shapes
 
+
 def _to_full_tensor(elem, device_num, global_rank, scaling_sens=None):
     """Convert numpy to tensor, expanding batch dimension according to device_num, adapt to feed the data
-       from host solution."""
+       from host solution.
+    """
     lst = []
     if not isinstance(elem, (tuple, list)):
         elem = [elem]
@@ -106,6 +112,7 @@ def _to_full_tensor(elem, device_num, global_rank, scaling_sens=None):
     if scaling_sens:
         lst.append(Tensor(scaling_sens, mstype.float32))
     return tuple(lst)
+
 
 def _get_gradients_mean():
     """Get if using gradients_mean."""
@@ -145,7 +152,7 @@ def _get_parameter_broadcast():
     parallel_mode = auto_parallel_context().get_parallel_mode()
     parameter_broadcast = auto_parallel_context().get_parameter_broadcast()
 
-    if parallel_mode in ("data_parallel", "hybrid_parallel") and parameter_broadcast is False and get_seed is None:
+    if parallel_mode in ("data_parallel", "hybrid_parallel") and parameter_broadcast is False and get_seed() is None:
         logger.warning("You are suggested to use mindspore.context.set_auto_parallel_context(parameter_broadcast=True)"
                        " or mindspore.common.set_seed() to share parameters among multi-devices.")
 
@@ -185,6 +192,7 @@ def _parameter_broadcast_check(parallel_mode, parameter_broadcast):
         raise ValueError("stand_alone, semi_auto_parallel and auto_parallel "
                          "do not support parameter broadcast, parallel_mode: {0}, parameter_broadcast:{1}"
                          .format(parallel_mode, parameter_broadcast))
+
 
 def _get_python_op(op_name, op_path, instance_name, arglist):
     """Get python operator."""
@@ -232,7 +240,6 @@ def _check_same_layout(tensor_layout1, tensor_layout2):
 
 def _remove_repeated_slices(tensor_layout):
     """generate unrepeated tensor layout"""
-    import copy
     new_tensor_layout = copy.deepcopy(tensor_layout)
     dev_mat = tensor_layout[0][:]
     tensor_map = tensor_layout[1]
@@ -246,6 +253,10 @@ def _remove_repeated_slices(tensor_layout):
 def _infer_rank_list(train_map, predict_map=None):
     """infer checkpoint slices to be loaded"""
     ret = {}
+    if _get_pipeline_stages() > 1:
+        local_rank = int(_get_global_rank() % (_get_device_num() / _get_pipeline_stages()))
+    else:
+        local_rank = _get_global_rank()
     for param_name in train_map:
         train_layout = train_map[param_name]
         train_dev_mat = train_layout[0]
@@ -269,15 +280,13 @@ def _infer_rank_list(train_map, predict_map=None):
         dev_num = np.array(predict_layout[0]).prod()
         # optimization pass
         if _check_same_layout(train_layout, predict_layout):
-            dev_rank = _get_global_rank()
-            ret[param_name] = ([dev_rank], True)
+            ret[param_name] = ([local_rank], True)
             continue
         if _check_similar_layout(train_layout, predict_layout):
             if len(rank_list) == 1:
                 ret[param_name] = (rank_list, True)
             elif len(rank_list) == dev_num:
-                dev_rank = _get_global_rank()
-                ret[param_name] = ([rank_list[dev_rank]], True)
+                ret[param_name] = ([rank_list[local_rank]], True)
             else:
                 ret[param_name] = (rank_list, False)
         else:

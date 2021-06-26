@@ -17,6 +17,7 @@
 #include "minddata/dataset/text/kernels/wordpiece_tokenizer_op.h"
 #include <algorithm>
 #include <utility>
+#include "minddata/dataset/text/kernels/data_utils.h"
 
 namespace mindspore {
 namespace dataset {
@@ -24,16 +25,15 @@ namespace dataset {
 const char WordpieceTokenizerOp::kDefSuffixIndicator[] = "##";
 const int WordpieceTokenizerOp::kDefMaxBytesPerToken = 100;
 const char WordpieceTokenizerOp::kDefUnknownToken[] = "[UNK]";
-const bool WordpieceTokenizerOp::kDefWithOffsets = false;
 
 WordpieceTokenizerOp::WordpieceTokenizerOp(const std::shared_ptr<Vocab> &vocab, const std::string &suffix_indicator,
                                            const int &max_bytes_per_token, const std::string &unknown_token,
                                            const bool &with_offsets)
-    : vocab_(vocab),
+    : TokenizerOp(with_offsets),
+      vocab_(vocab),
       suffix_indicator_(suffix_indicator),
       max_bytes_per_token_(max_bytes_per_token),
-      unknown_token_(unknown_token),
-      with_offsets_(with_offsets) {}
+      unknown_token_(unknown_token) {}
 
 Status WordpieceTokenizerOp::LookupWord(const std::string &input_token, const RuneStrArray &runes, const int start,
                                         bool *out_found, int *out_end) const {
@@ -60,10 +60,10 @@ Status WordpieceTokenizerOp::FoundNoToken(const std::string &input_token, const 
   out_tokens->clear();
   offsets_start->push_back(basic_start);
   if (unknown_token_.empty()) {
-    out_tokens->emplace_back(input_token);
+    (void)out_tokens->emplace_back(input_token);
     offsets_limit->push_back(basic_start + input_token.length());
   } else {
-    out_tokens->emplace_back(unknown_token_);
+    (void)out_tokens->emplace_back(unknown_token_);
     offsets_limit->push_back(basic_start + input_token.length());
   }
   return Status::OK();
@@ -76,7 +76,7 @@ Status WordpieceTokenizerOp::AddSubword(const std::string &input_token, const in
   if (start > 0) {
     subword = suffix_indicator_ + subword;
   }
-  out_tokens->emplace_back(subword);
+  (void)out_tokens->emplace_back(subword);
   return Status::OK();
 }
 
@@ -87,9 +87,9 @@ Status WordpieceTokenizerOp::GetTokens(const std::string &input_token, const uin
     offsets_start->push_back(basic_start);
     if (!unknown_token_.empty()) {
       offsets_limit->push_back(basic_start + unknown_token_.size());
-      out_tokens->emplace_back(unknown_token_);
+      (void)out_tokens->emplace_back(unknown_token_);
     } else {
-      out_tokens->emplace_back(input_token);
+      (void)out_tokens->emplace_back(input_token);
       offsets_limit->push_back(basic_start + input_token.size());
     }
     return Status::OK();
@@ -123,7 +123,7 @@ Status WordpieceTokenizerOp::Compute(const TensorRow &input, TensorRow *output) 
   dsize_t count = 0;
   std::vector<std::string> out_tokens;
   std::vector<uint32_t> offsets_start, offsets_limit;
-  std::shared_ptr<Tensor> token_tensor, offsets_start_tensor, offsets_limit_tensor;
+  std::shared_ptr<Tensor> token_tensor;
   for (auto iter = input[0]->begin<std::string_view>(); iter != input[0]->end<std::string_view>(); iter++) {
     uint32_t basic_start = 0;
     std::vector<std::string> temp_tokens;
@@ -135,18 +135,14 @@ Status WordpieceTokenizerOp::Compute(const TensorRow &input, TensorRow *output) 
     count++;
   }
   if (out_tokens.empty()) {
-    out_tokens.emplace_back("");
+    (void)out_tokens.emplace_back("");
     offsets_start.push_back(0);
     offsets_limit.push_back(0);
   }
-  Tensor::CreateFromVector(out_tokens, &token_tensor);
+  RETURN_IF_NOT_OK(Tensor::CreateFromVector(out_tokens, &token_tensor));
   output->push_back(token_tensor);
   if (with_offsets_) {
-    RETURN_IF_NOT_OK(Tensor::CreateFromVector(offsets_start, &offsets_start_tensor));
-    RETURN_IF_NOT_OK(Tensor::CreateFromVector(offsets_limit, &offsets_limit_tensor));
-
-    output->push_back(offsets_start_tensor);
-    output->push_back(offsets_limit_tensor);
+    RETURN_IF_NOT_OK(AppendOffsetsHelper(offsets_start, offsets_limit, output));
   }
   return Status::OK();
 }

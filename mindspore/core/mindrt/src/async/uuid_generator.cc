@@ -19,10 +19,7 @@
 #include <climits>
 
 namespace mindspore {
-
 namespace uuid_generator {
-UUID UUID::GetRandomUUID() { return UUID(mindspore::uuids::RandomBasedGenerator::GenerateRandomUuid()); }
-
 std::string UUID::ToString() {
   std::ostringstream ret;
   ret << *this;
@@ -55,7 +52,5 @@ int GenHttpServerConnId() {
   return httpServerConnId++;
 }
 #endif
-
 }  // namespace localid_generator
-
 }  // namespace mindspore

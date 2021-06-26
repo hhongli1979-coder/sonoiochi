@@ -20,7 +20,6 @@ from mindspore._checkparam import Validator
 from mindspore.common.dtype import pytype_to_dtype
 from .. import context, nn
 from ._utils import _exec_datagraph, _get_types_and_shapes, _construct_tensor_list
-from ..nn.wrap import GetNextSingleOp
 from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _to_full_shapes
 from ..ops import operations as P
 
@@ -102,6 +101,9 @@ def connect_network_with_dataset(network, dataset_helper):
         Cell, a new network wrapped with 'GetNext' in the case of running the task on Ascend in graph mode, otherwise
         it is the input network.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> from mindspore import DatasetHelper
         >>>
@@ -180,7 +182,7 @@ class DatasetHelper:
         >>> network = Net()
         >>> net_loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean")
         >>> network = nn.WithLossCell(network, net_loss)
-        >>> train_dataset = create_custom_dataset(sparse=True)
+        >>> train_dataset = create_custom_dataset()
         >>> dataset_helper = DatasetHelper(train_dataset, dataset_sink_mode=False)
         >>> for next_element in dataset_helper:
         ...     outputs = network(*next_element)
@@ -242,6 +244,7 @@ class DatasetHelper:
         self.iter.continue_send()
 
     def get_data_info(self):
+        """Get the types and shape of current batch."""
         return self.iter.get_data_info()
 
 
@@ -335,7 +338,7 @@ class _DatasetIterGE(_DatasetIter):
 
 
 class _DatasetIterPyNative(_DatasetIter):
-    """Iter for MS(enable_loop_sink=False)."""
+    """Iter for context (mode=PYNATIVE_MODE)."""
 
     def __init__(self, dataset, sink_size, epoch_num):
         super().__init__(dataset, sink_size, epoch_num)
@@ -367,20 +370,6 @@ class _DatasetIterMSLoopSink(_DatasetIter):
             return tuple()
 
         self.op = op
-
-
-class _DatasetIterMS(_DatasetIter):
-    """Iter for MS(enable_loop_sink=False)."""
-
-    def __init__(self, dataset, sink_size, epoch_num):
-        super().__init__(dataset, sink_size, epoch_num)
-        if sink_size > 0:
-            self.sink_count = sink_size
-        else:
-            self.sink_count = dataset.get_dataset_size()
-
-        queue_name = dataset.__transfer_dataset__.queue_name
-        self.op = GetNextSingleOp(self.dataset_types, self.dataset_shapes, queue_name)
 
 
 class _DatasetIterPSServer(_DatasetIter):

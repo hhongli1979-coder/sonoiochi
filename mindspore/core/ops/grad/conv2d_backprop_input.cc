@@ -23,12 +23,42 @@
 
 namespace mindspore {
 namespace ops {
+void SetPadList(const PrimitivePtr &primitive, const std::vector<int64_t> &dout_shape_norm,
+                const std::vector<int64_t> &x_size_v) {
+  auto kernel_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kKernelSize));
+  auto stride = GetValue<std::vector<int64_t>>(primitive->GetAttr(kStride));
+  auto dilation = GetValue<std::vector<int64_t>>(primitive->GetAttr(kStride));
+  auto pad_list = GetValue<std::vector<int64_t>>(primitive->GetAttr(kPadList));
+  auto pad_mode = PadMode(GetValue<int64_t>(primitive->GetAttr(kPadMode)));
+  if (std::all_of(pad_list.begin(), pad_list.end(), [](int64_t elem) -> bool { return elem != 0; })) {
+    (void)primitive->AddAttr(kPadList, MakeValue(pad_list));
+  } else if (pad_mode == SAME) {
+    auto stride_h = stride[0];
+    auto stride_w = stride[1];
+    auto kernel_h = kernel_size[0];
+    auto kernel_w = kernel_size[1];
+    auto dilation_h = dilation[2];
+    auto dilation_w = dilation[3];
+    auto pad_needed_h = (dout_shape_norm[2] - 1) * stride_h + dilation_h * (kernel_h - 1) + 1 - x_size_v[2];
+    pad_needed_h = 0 > pad_needed_h ? 0 : pad_needed_h;
+    auto pad_top = pad_needed_h / 2;
+    auto pad_bottom = pad_needed_h - pad_top;
+    auto pad_needed_w = (dout_shape_norm[3] - 1) * stride_w + dilation_w * (kernel_w - 1) + 1 - x_size_v[2];
+    pad_needed_w = pad_needed_w > 0L ? pad_needed_w : 0L;
+    auto pad_left = pad_needed_w / 2;
+    auto pad_right = pad_needed_w - pad_left;
+    pad_list = {pad_top, pad_bottom, pad_left, pad_right};
+  } else if (pad_mode == PAD) {
+    pad_list = GetValue<std::vector<int64_t>>(primitive->GetAttr(kPad));
+  }
+  (void)primitive->AddAttr(kPadList, MakeValue(pad_list));
+}
 AbstractBasePtr Conv2DBackpropInputInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, 3, prim_name);
-  for (auto item : input_args) {
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, 3, prim_name);
+  for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
   auto doutput = input_args[0];
@@ -49,33 +79,7 @@ AbstractBasePtr Conv2DBackpropInputInfer(const abstract::AnalysisEnginePtr &, co
   MS_EXCEPTION_IF_NULL(doutput);
   auto dout_shapeptr = dout_shape->cast<abstract::ShapePtr>();
   auto dout_shape_norm = dout_shapeptr->shape();
-  auto kernel_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kKernelSize));
-  auto stride = GetValue<std::vector<int64_t>>(primitive->GetAttr(kStride));
-  auto dilation = GetValue<std::vector<int64_t>>(primitive->GetAttr(kStride));
-  auto pad_list = GetValue<std::vector<int64_t>>(primitive->GetAttr(kPadList));
-  auto pad_mode = PadMode(GetValue<int64_t>(primitive->GetAttr(kPadMode)));
-  if (std::all_of(pad_list.begin(), pad_list.end(), [](int64_t elem) -> bool { return elem != 0; })) {
-    primitive->AddAttr(kPadList, MakeValue(pad_list));
-  } else if (pad_mode == SAME) {
-    auto stride_h = stride[0];
-    auto stride_w = stride[1];
-    auto kernel_h = kernel_size[0];
-    auto kernel_w = kernel_size[1];
-    auto dilation_h = dilation[2];
-    auto dilation_w = dilation[3];
-    auto pad_needed_h = (dout_shape_norm[2] - 1) * stride_h + dilation_h * (kernel_h - 1) + 1 - x_size_v[2];
-    pad_needed_h = 0 > pad_needed_h ? 0 : pad_needed_h;
-    auto pad_top = pad_needed_h / 2;
-    auto pad_bottom = pad_needed_h - pad_top;
-    auto pad_needed_w = (dout_shape_norm[3] - 1) * stride_w + dilation_w * (kernel_w - 1) + 1 - x_size_v[2];
-    pad_needed_w = pad_needed_w > 0L ? pad_needed_w : 0L;
-    auto pad_left = pad_needed_w / 2;
-    auto pad_right = pad_needed_w - pad_left;
-    pad_list = {pad_top, pad_bottom, pad_left, pad_right};
-  } else if (pad_mode == PAD) {
-    pad_list = GetValue<std::vector<int64_t>>(primitive->GetAttr(kPad));
-  }
-  primitive->AddAttr(kPadList, MakeValue(pad_list));
+  SetPadList(primitive, dout_shape_norm, x_size_v);
   return std::make_shared<abstract::AbstractTensor>(element, std::make_shared<abstract::Shape>(x_size_v));
 }
 
@@ -126,7 +130,7 @@ void Conv2DBackpropInput::set_pad_mode(const PadMode &pad_mode) {
 }
 
 void Conv2DBackpropInput::set_pad(const std::vector<int64_t> &pad) {
-  CheckAndConvertUtils::CheckInteger("pad_size", pad.size(), kEqual, 4, name());
+  (void)CheckAndConvertUtils::CheckInteger("pad_size", SizeToLong(pad.size()), kEqual, 4, name());
   AddAttr(kPad, MakeValue(CheckAndConvertUtils::CheckPositiveVector(kPad, pad, name(), true, true)));
 }
 

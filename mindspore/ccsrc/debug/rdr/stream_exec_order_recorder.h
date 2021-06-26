@@ -25,12 +25,6 @@
 
 using json = nlohmann::json;
 
-constexpr auto kAttrNodeName = "node_name";
-constexpr auto kAttrLogicId = "logic_id";
-constexpr auto kAttrNodeInfo = "node_info";
-constexpr auto kAttrLabelId = "label_id";
-constexpr auto kAttrActiveStreamId = "active_stream_id";
-
 namespace mindspore {
 class ExecNode {
  public:
@@ -42,7 +36,7 @@ class ExecNode {
   void SetEventId(const uint32_t &event_id) { event_id_ = event_id; }
   void SetLabelId(const uint32_t &label_id) { label_ids_.push_back(label_id); }
   void SetActiveStreamId(const uint32_t &active_stream_id) { active_stream_ids_.push_back(active_stream_id); }
-  json ExecNode2Json();
+  json ExecNode2Json() const;
 
  private:
   size_t index_;
@@ -50,7 +44,7 @@ class ExecNode {
   uint32_t logic_id_;
   uint32_t stream_id_;
   std::string node_info_;
-  uint32_t event_id_;
+  uint32_t event_id_{0};
   std::vector<uint32_t> label_ids_;
   std::vector<uint32_t> active_stream_ids_;
 };
@@ -99,7 +93,7 @@ class StreamExecOrderRecorder : public BaseRecorder {
     }
   }
   ~StreamExecOrderRecorder() {}
-  virtual void Export();
+  void Export() override;
 
  private:
   std::vector<ExecNodePtr> exec_order_;

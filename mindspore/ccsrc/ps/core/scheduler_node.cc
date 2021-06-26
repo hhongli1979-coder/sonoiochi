@@ -21,7 +21,9 @@ namespace ps {
 namespace core {
 SchedulerNode::~SchedulerNode() {
   MS_LOG(INFO) << "Stop scheduler node!";
-  Stop();
+  if (!Stop()) {
+    MS_LOG(WARNING) << "Scheduler node stop failed.";
+  }
 }
 
 bool SchedulerNode::Start(const uint32_t &timeout) {
@@ -36,14 +38,15 @@ bool SchedulerNode::Start(const uint32_t &timeout) {
   return true;
 }
 
-void SchedulerNode::ProcessHeartbeat(std::shared_ptr<TcpServer> server, std::shared_ptr<TcpConnection> conn,
-                                     std::shared_ptr<MessageMeta> meta, const void *data, size_t size) {
+void SchedulerNode::ProcessHeartbeat(const std::shared_ptr<TcpServer> &server,
+                                     const std::shared_ptr<TcpConnection> &conn,
+                                     const std::shared_ptr<MessageMeta> &meta, const void *data, size_t size) {
   MS_EXCEPTION_IF_NULL(server);
   MS_EXCEPTION_IF_NULL(conn);
   MS_EXCEPTION_IF_NULL(meta);
   MS_EXCEPTION_IF_NULL(data);
   HeartbeatMessage heartbeat_message;
-  heartbeat_message.ParseFromArray(data, size);
+  CHECK_RETURN_TYPE(heartbeat_message.ParseFromArray(data, SizeToInt(size)));
 
   node_manager_.UpdateHeartbeat(heartbeat_message.node_id());
 
@@ -63,8 +66,10 @@ void SchedulerNode::ProcessHeartbeat(std::shared_ptr<TcpServer> server, std::sha
   heartbeat_resp_message.set_is_cluster_timeout(node_manager_.is_cluster_timeout());
   heartbeat_resp_message.set_is_node_timeout(node_manager_.is_node_timeout());
 
-  server->SendMessage(conn, meta, Protos::PROTOBUF, heartbeat_resp_message.SerializeAsString().data(),
-                      heartbeat_resp_message.ByteSizeLong());
+  if (!server->SendMessage(conn, meta, Protos::PROTOBUF, heartbeat_resp_message.SerializeAsString().data(),
+                           heartbeat_resp_message.ByteSizeLong())) {
+    MS_LOG(WARNING) << "Send heart beat failed.";
+  }
 }
 
 void SchedulerNode::Initialize() {
@@ -90,8 +95,8 @@ void SchedulerNode::CreateTcpServer() {
   std::string scheduler_host = ClusterMetadata::instance()->scheduler_host();
   uint32_t scheduler_port = ClusterMetadata::instance()->scheduler_port();
   server_ = std::make_shared<TcpServer>(scheduler_host, scheduler_port);
-  server_->SetMessageCallback([&](std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta,
-                                  const Protos &protos, const void *data, size_t size) {
+  server_->SetMessageCallback([&](const std::shared_ptr<TcpConnection> &conn, const std::shared_ptr<MessageMeta> &meta,
+                                  const Protos &, const void *data, size_t size) {
     if (handlers_.count(meta->cmd()) == 0) {
       MS_LOG(EXCEPTION) << "The cmd:" << meta->cmd() << " is not supported!";
     }
@@ -101,21 +106,22 @@ void SchedulerNode::CreateTcpServer() {
 
   server_->Init();
 
-  scheduler_thread_ = std::make_unique<std::thread>([&]() {
+  scheduler_thread_ = std::make_unique<std::thread>([this]() {
     MS_LOG(INFO) << "The scheduler node start a tcp server!";
-    server_->Start();
+    this->server_->Start();
   });
 }
 
-void SchedulerNode::ProcessRegister(std::shared_ptr<TcpServer> server, std::shared_ptr<TcpConnection> conn,
-                                    std::shared_ptr<MessageMeta> meta, const void *data, size_t size) {
+void SchedulerNode::ProcessRegister(const std::shared_ptr<TcpServer> &server,
+                                    const std::shared_ptr<TcpConnection> &conn,
+                                    const std::shared_ptr<MessageMeta> &meta, const void *data, size_t size) {
   MS_EXCEPTION_IF_NULL(server);
   MS_EXCEPTION_IF_NULL(conn);
   MS_EXCEPTION_IF_NULL(meta);
   MS_EXCEPTION_IF_NULL(data);
   MS_LOG(INFO) << "The scheduler process a register message!";
   RegisterMessage register_message;
-  register_message.ParseFromArray(data, size);
+  CHECK_RETURN_TYPE(register_message.ParseFromArray(data, SizeToInt(size)));
 
   // assign worker node and server node rank id
   int rank_id = node_manager_.NextRankId(register_message);
@@ -133,21 +139,21 @@ void SchedulerNode::ProcessRegister(std::shared_ptr<TcpServer> server, std::shar
                       register_resp_message.ByteSizeLong());
 }
 
-void SchedulerNode::ProcessFinish(std::shared_ptr<TcpServer> server, std::shared_ptr<TcpConnection> conn,
-                                  std::shared_ptr<MessageMeta> meta, const void *data, size_t size) {
+void SchedulerNode::ProcessFinish(const std::shared_ptr<TcpServer> &server, const std::shared_ptr<TcpConnection> &conn,
+                                  const std::shared_ptr<MessageMeta> &meta, const void *data, size_t size) {
   MS_EXCEPTION_IF_NULL(server);
   MS_EXCEPTION_IF_NULL(conn);
   MS_EXCEPTION_IF_NULL(meta);
   MS_EXCEPTION_IF_NULL(data);
-  FinishMessage finish_message;
-  finish_message.ParseFromArray(data, size);
-  node_manager_.AddFinishNode(finish_message);
-  MS_LOG(INFO) << "Process finish message from node id:" << finish_message.node_id();
+  auto finish_message = std::make_unique<std::string>(reinterpret_cast<const char *>(data), size);
+  node_manager_.AddFinishNode(*finish_message);
+  MS_LOG(INFO) << "Process finish message from node id:" << *finish_message;
   server->SendMessage(conn, meta, Protos::PROTOBUF, data, size);
 }
 
-void SchedulerNode::ProcessFetchServers(std::shared_ptr<TcpServer> server, std::shared_ptr<TcpConnection> conn,
-                                        std::shared_ptr<MessageMeta> meta, const void *data, size_t size) {
+void SchedulerNode::ProcessFetchServers(const std::shared_ptr<TcpServer> &server,
+                                        const std::shared_ptr<TcpConnection> &conn,
+                                        const std::shared_ptr<MessageMeta> &meta, const void *data, size_t) {
   MS_EXCEPTION_IF_NULL(server);
   MS_EXCEPTION_IF_NULL(conn);
   MS_EXCEPTION_IF_NULL(meta);
@@ -181,7 +187,8 @@ void SchedulerNode::StartUpdateClusterStateTimer() {
         wait_start_cond_.notify_all();
       }
       if (node_manager_.is_cluster_finish()) {
-        std::this_thread::sleep_for(std::chrono::seconds(ClusterMetadata::instance()->heartbeat_interval() * 2));
+        std::this_thread::sleep_for(
+          std::chrono::seconds(ClusterMetadata::instance()->heartbeat_interval() * kHeartbeatTimes));
         is_finish_ = true;
         wait_finish_cond_.notify_all();
       }
@@ -201,14 +208,14 @@ bool SchedulerNode::Stop() {
   return true;
 }
 
-bool SchedulerNode::Finish(const uint32_t &timeout) {
+bool SchedulerNode::Finish(const uint32_t &) {
   MS_LOG(INFO) << "Finish scheduler node!";
   std::unique_lock<std::mutex> lock(wait_finish_mutex_);
-  wait_finish_cond_.wait(lock, [&] {
-    if (is_finish_.load()) {
+  wait_finish_cond_.wait(lock, [this] {
+    if (this->is_finish_.load()) {
       MS_LOG(INFO) << "The scheduler finish success!";
     }
-    return is_finish_.load();
+    return this->is_finish_.load();
   });
   return true;
 }

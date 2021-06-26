@@ -59,7 +59,8 @@ Status MultiProcess::MainProcess(ProcessFuncCall parent_process, ProcessFuncCall
     MS_LOG_ERROR << "Get shared memory failed";
     return ret;
   }
-  shmat_data_addr_ = shmat_addr_ + sizeof(MessageFlag) * 2;
+  constexpr size_t kMsgStructNum = 2;
+  shmat_data_addr_ = shmat_addr_ + sizeof(MessageFlag) * kMsgStructNum;
   shmat_data_max_size_ = memory_size_ - (shmat_data_addr_ - shmat_addr_);
   MS_LOG_INFO << "Shm addr " << (uint64_t)shmat_addr_;
   if (pid == 0) {
@@ -123,6 +124,7 @@ void MultiProcess::ChildProcess(ProcessFuncCall child_process) {
   receive_msg_ = parent_msg;
   std::thread heartbeat_thread(MultiProcess::HeartbeatThreadFunc, this);
   try {
+    MS_EXCEPTION_IF_NULL(child_process);
     auto ret = child_process(this);
     if (ret != kSuccess) {
       MS_LOG_ERROR << "Child process process failed";
@@ -142,7 +144,12 @@ Status MultiProcess::SendMsg(const void *buffer, uint64_t msg_len) {
   while (msg_len > cur_offset) {
     uint64_t sub_msg_len = std::min(msg_len - cur_offset, shmat_data_max_size_);
 
-    memcpy_s(shmat_data_addr_, shmat_data_max_size_, static_cast<const uint8_t *>(buffer) + cur_offset, sub_msg_len);
+    auto ret =
+      memcpy_s(shmat_data_addr_, shmat_data_max_size_, static_cast<const uint8_t *>(buffer) + cur_offset, sub_msg_len);
+    if (ret != EOK) {
+      MS_LOG(INFO) << "memcpy_s failed, ret = " << ret;
+      return kMEFailed;
+    }
     cur_offset += sub_msg_len;
 
     send_msg_->msg_len = sub_msg_len;
@@ -180,7 +187,11 @@ Status MultiProcess::ReceiveMsg(CreateBufferCall create_buffer_call) {
       msg_len = receive_msg_->msg_total_len;
       msg_buffer = create_buffer_call(msg_len);
     }
-    memcpy_s(msg_buffer + cur_offset, msg_len - cur_offset, shmat_data_addr_, receive_msg_->msg_len);
+    auto ret = memcpy_s(msg_buffer + cur_offset, msg_len - cur_offset, shmat_data_addr_, receive_msg_->msg_len);
+    if (ret != EOK) {
+      MS_LOG(INFO) << "memcpy_s failed, ret = " << ret;
+      return kMEFailed;
+    }
     cur_offset += receive_msg_->msg_len;
     receive_msg_->read_ready_flag = false;
     receive_msg_->read_finish_flag = true;
@@ -192,6 +203,7 @@ Status MultiProcess::ReceiveMsg(CreateBufferCall create_buffer_call) {
 void MultiProcess::HeartbeatThreadFunc(MultiProcess *multi_process) { multi_process->HeartbeatThreadFuncInner(); }
 
 void MultiProcess::HeartbeatThreadFuncInner() {
+  constexpr uint64_t kOvertime = 1024;
   uint64_t last_beat_cnt = 0;
   uint64_t repeat_cnt = 0;
   while (!stopped_) {
@@ -201,7 +213,7 @@ void MultiProcess::HeartbeatThreadFuncInner() {
       break;
     }
     uint64_t heartbeat_gap = receive_msg_->heartbeat - last_beat_cnt;
-    if (heartbeat_gap > 0 && heartbeat_gap < 1024) {
+    if (heartbeat_gap > 0 && heartbeat_gap < kOvertime) {
       last_beat_cnt = receive_msg_->heartbeat;
       repeat_cnt = 0;
     } else {

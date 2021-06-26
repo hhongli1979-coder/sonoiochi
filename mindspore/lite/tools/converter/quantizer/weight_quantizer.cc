@@ -17,6 +17,7 @@
 #include "tools/converter/quantizer/weight_quantizer.h"
 #include <list>
 #include <string>
+#include <utility>
 #include <vector>
 #include <unordered_map>
 #include "tools/optimizer/common/gllo_utils.h"
@@ -26,12 +27,12 @@ using std::string;
 using std::vector;
 
 namespace mindspore::lite::quant {
-WeightQuantizer::WeightQuantizer(FuncGraphPtr graph, const PostQuantConfig &config) : Quantizer(graph) {
+WeightQuantizer::WeightQuantizer(FuncGraphPtr graph, const PostQuantConfig &config) : Quantizer(std::move(graph)) {
   quant_strategy_ = std::make_unique<QuantStrategy>(0, 0);
   config_param_ = config;
 }
 
-WeightQuantizer::WeightQuantizer(FuncGraphPtr graph, const converter::Flags &config) : Quantizer(graph) {
+WeightQuantizer::WeightQuantizer(FuncGraphPtr graph, const converter::Flags &config) : Quantizer(std::move(graph)) {
   this->config_file_ = config.configFile;
   auto quant_size = config.quantWeightSize;
   this->bit_num_ = config.bitNum;
@@ -40,9 +41,9 @@ WeightQuantizer::WeightQuantizer(FuncGraphPtr graph, const converter::Flags &con
   quant_max_ = (1 << (unsigned int)(this->bit_num_ - 1)) - 1;
   quant_min_ = -(1 << (unsigned int)(this->bit_num_ - 1));
   // parse type_id_
-  if (this->bit_num_ > 0 && this->bit_num_ <= 8) {
+  if (this->bit_num_ > 0 && this->bit_num_ <= kMaxBit) {
     type_id_ = kNumberTypeInt8;
-  } else if (this->bit_num_ <= 16) {
+  } else if (this->bit_num_ <= (kMaxBit * 2)) {
     type_id_ = kNumberTypeInt16;
   } else {
     MS_LOG(ERROR) << "invalid input bits";
@@ -57,8 +58,8 @@ WeightQuantizer::~WeightQuantizer() {
   }
 }
 
-STATUS WeightQuantizer::SetAbstract(ParamValueLitePtr param_value, ParameterPtr param_node,
-                                    const PrimitivePtr &primitive) {
+STATUS WeightQuantizer::SetAbstract(const ParamValueLitePtr &param_value, const ParameterPtr &param_node,
+                                    const PrimitivePtr &primitive) const {
   // set dtype
   param_value->set_tensor_type(type_id_);
   auto abstract_base = param_node->abstract();
@@ -78,7 +79,7 @@ STATUS WeightQuantizer::SetAbstract(ParamValueLitePtr param_value, ParameterPtr 
   return RET_OK;
 }
 
-STATUS WeightQuantizer::DoConvQuantize(CNodePtr cnode) {
+STATUS WeightQuantizer::DoConvQuantize(const CNodePtr &cnode) {
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   if (primitive == nullptr) {
     MS_LOG(ERROR) << "primitive is nullptr";
@@ -100,8 +101,9 @@ STATUS WeightQuantizer::DoConvQuantize(CNodePtr cnode) {
   }
 
   if (param_value->tensor_type() != mindspore::kNumberTypeFloat32) {
-    MS_LOG(ERROR) << "model weight data type invalid which is " << param_value->tensor_type();
-    return RET_ERROR;
+    MS_LOG(WARNING) << cnode->fullname_with_scope() << " weight data type is not fp32 but "
+                    << param_value->tensor_type();
+    return RET_OK;
   }
   auto status = RET_ERROR;
   if (type_id_ == kNumberTypeInt8) {
@@ -124,7 +126,7 @@ STATUS WeightQuantizer::DoConvQuantize(CNodePtr cnode) {
   return RET_OK;
 }
 
-STATUS WeightQuantizer::DoMulQuantize(CNodePtr cnode) {
+STATUS WeightQuantizer::DoMulQuantize(const CNodePtr &cnode) {
   auto already_quant = false;
   ParamValueLitePtr param_value = nullptr;
   ParameterPtr param_node = nullptr;
@@ -135,7 +137,8 @@ STATUS WeightQuantizer::DoMulQuantize(CNodePtr cnode) {
       param_node = inputNode->cast<ParameterPtr>();
       if ((param_node != nullptr) && param_node->has_default()) {
         param_value = std::static_pointer_cast<ParamValueLite>(param_node->default_param());
-        if ((param_value == nullptr) || (param_value->tensor_size() == 0) || (param_value->tensor_addr() == nullptr)) {
+        if (param_value == nullptr || param_value->tensor_size() == 0 || param_value->tensor_addr() == nullptr ||
+            param_value->tensor_type() != mindspore::kNumberTypeFloat32) {
           param_value = nullptr;
           continue;
         } else if (param_value->tensor_type() == mindspore::kNumberTypeInt8 ||
@@ -144,9 +147,6 @@ STATUS WeightQuantizer::DoMulQuantize(CNodePtr cnode) {
                        << " quantized";
           already_quant = true;
           break;
-        } else if (param_value->tensor_type() != mindspore::kNumberTypeFloat32) {
-          param_value = nullptr;
-          continue;
         } else {
           index = i;
           break;
@@ -193,7 +193,7 @@ STATUS WeightQuantizer::DoMulQuantize(CNodePtr cnode) {
   return RET_OK;
 }
 
-STATUS WeightQuantizer::DoLstmQuantize(CNodePtr cnode) {
+STATUS WeightQuantizer::DoLstmQuantize(const CNodePtr &cnode) {
   MS_ASSERT(cnode != nullptr);
   auto op_name = cnode->fullname_with_scope();
 
@@ -226,7 +226,7 @@ STATUS WeightQuantizer::DoLstmQuantize(CNodePtr cnode) {
   return status;
 }
 
-STATUS WeightQuantizer::DoGatherQuantize(CNodePtr cnode) {
+STATUS WeightQuantizer::DoGatherQuantize(const CNodePtr &cnode) {
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   MS_ASSERT(primitive != nullptr);
 
@@ -319,7 +319,6 @@ float CompareOutputData(const std::unordered_map<std::string, mindspore::tensor:
 
   float total_mean_error = 0.0f;
   int tensor_cnt = expected_tensor.size();
-
   if (tensor_cnt <= 0) {
     MS_LOG(ERROR) << "unexpected tensor_cnt: " << tensor_cnt;
     return RET_ERROR;
@@ -378,7 +377,7 @@ float CompareOutputData(const std::unordered_map<std::string, mindspore::tensor:
   return total_mean_error / tensor_cnt;
 }
 
-STATUS WeightQuantizer::RunFp32Graph(FuncGraphPtr func_graph) {
+STATUS WeightQuantizer::RunFp32Graph(const FuncGraphPtr &func_graph) {
   auto image_cnt = images_.at(0).size();
   if (!config_param_.input_shapes.empty()) {
     if (config_param_.input_shapes.size() != image_cnt) {
@@ -539,99 +538,101 @@ STATUS WeightQuantizer::DoQuantSearch(const FuncGraphPtr &func_graph) {
     }
     auto op_name = cnode->fullname_with_scope();
     MS_LOG(DEBUG) << "process node: " << op_name << " type: " << primitive->name();
-    if (quant_strategy_->CanConvOpQuantized(cnode) || quant_strategy_->CanMulOpQuantized(cnode)) {
-      auto input_node = cnode->input(2);
-      ParameterPtr param_node;
-      ParamValueLitePtr param_value;
-      status = GetParamNodeAndValue(input_node, op_name, &param_node, &param_value);
-      if (status == RET_CONTINUE) {
-        continue;
-      }
-      // copy origin data in case to recover
-      auto *raw_data = static_cast<float *>(param_value->tensor_addr());
-      auto elem_count = param_value->tensor_shape_size();
-      std::unique_ptr<float[]> origin_data(new (std::nothrow) float[elem_count]);
-      auto ret = memcpy_s(origin_data.get(), sizeof(float) * elem_count, raw_data, param_value->tensor_size());
-      if (ret != EOK) {
-        MS_LOG(ERROR) << "memcpy fail: "
-                      << " dst size: " << sizeof(float) * elem_count << " src size: " << param_value->tensor_size();
+    if (!quant_strategy_->CanConvOpQuantized(cnode) && !quant_strategy_->CanMulOpQuantized(cnode)) {
+      continue;
+    }
+    auto input_node = cnode->input(2);
+    ParameterPtr param_node;
+    ParamValueLitePtr param_value;
+    status = GetParamNodeAndValue(input_node, op_name, &param_node, &param_value);
+    if (status == RET_CONTINUE) {
+      continue;
+    }
+    // copy origin data in case to recover
+    auto *raw_data = static_cast<float *>(param_value->tensor_addr());
+    auto elem_count = param_value->tensor_shape_size();
+    auto val = std::make_unique<float>(elem_count);
+    std::unique_ptr<float[]> origin_data(val.release());
+    auto ret = memcpy_s(origin_data.get(), sizeof(float) * elem_count, raw_data, param_value->tensor_size());
+    if (ret != EOK) {
+      MS_LOG(ERROR) << "memcpy fail: "
+                    << " dst size: " << sizeof(float) * elem_count << " src size: " << param_value->tensor_size();
+      return RET_ERROR;
+    }
+    // 1. try quant
+    for (size_t bit_num_t = 2; bit_num_t <= kMaxBit; bit_num_t++) {
+      status = TryQuant(bit_num_t, param_node, param_value, primitive);
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "TryQuant failed.";
         return RET_ERROR;
       }
-      // 1. try quant
-      for (int bit_num_t = 2; bit_num_t <= 8; bit_num_t++) {
-        status = TryQuant(bit_num_t, param_node, param_value, primitive);
-        if (status != RET_OK) {
-          MS_LOG(ERROR) << "TryQuant failed.";
-          return RET_ERROR;
-        }
-        // 2. evaluate the quant
-        // 2.1 create quant session, get input, output tensor
-        flags.quantType = schema::QuantType_WeightQuant;
-        auto quant_sm = CreateSessionByFuncGraph(func_graph, flags, config_param_.thread_num);
-        auto quant_session = std::unique_ptr<session::LiteSession>(quant_sm.session);
-        if (quant_session == nullptr) {
-          MS_LOG(ERROR) << "create session error: " << status;
-          delete quant_sm.model;
-          return RET_ERROR;
-        }
-        auto quant_inputs = quant_session->GetInputs();
+      // 2. evaluate the quant
+      // 2.1 create quant session, get input, output tensor
+      flags.quantType = schema::QuantType_WeightQuant;
+      auto quant_sm = CreateSessionByFuncGraph(func_graph, flags, config_param_.thread_num);
+      auto quant_session = std::unique_ptr<session::LiteSession>(quant_sm.session);
+      if (quant_session == nullptr) {
+        MS_LOG(ERROR) << "create session error: " << status;
+        delete quant_sm.model;
+        return RET_ERROR;
+      }
+      auto quant_inputs = quant_session->GetInputs();
 
-        auto mean_error = 0.0f;
-        for (size_t i = 0; i < image_cnt; i++) {
-          if (!config_param_.input_shapes.empty()) {
-            status = quant_session->Resize(quant_inputs, {config_param_.input_shapes[i]});
-            if (status != RET_OK) {
-              MS_LOG(ERROR) << "session Resize fail";
-              delete quant_sm.model;
-              return RET_ERROR;
-            }
-          }
-
-          // set multi-input data
-          for (size_t input_index = 0; input_index < quant_inputs.size(); input_index++) {
-            status = CopyInputDataToTensor(input_index, i, images_, quant_inputs[input_index]);
-            if (status != RET_OK) {
-              MS_LOG(ERROR) << "generate input data from images failed!";
-              delete quant_sm.model;
-              return RET_ERROR;
-            }
-          }
-          status = quant_session->RunGraph();
+      auto mean_error = 0.0f;
+      for (size_t i = 0; i < image_cnt; i++) {
+        if (!config_param_.input_shapes.empty()) {
+          status = quant_session->Resize(quant_inputs, {config_param_.input_shapes[i]});
           if (status != RET_OK) {
-            MS_LOG(ERROR) << "quant session run error";
+            MS_LOG(ERROR) << "session Resize fail";
             delete quant_sm.model;
             return RET_ERROR;
           }
-          // 3. compare between quant and fp32
-          auto quant_outputs = quant_session->GetOutputs();
-          mean_error += CompareOutputData<float>(fp32_output_tensors_[i], quant_outputs);
-        }  // end_for: calib data loop
-        delete quant_sm.model;
-        mean_error = mean_error / image_cnt;
-        if (mean_error <= config_param_.mean_error_threshold) {
-          MS_LOG(DEBUG) << "op: " << op_name << " got mixed bit: " << bit_num_t << " mean_error: " << mean_error;
-          opname_bit_[op_name] = bit_num_t;
-          break;
-        } else if (bit_num_t != 8) {
-          MS_LOG(DEBUG) << "op: " << op_name << " intermediate bit: " << bit_num_t << " mean_error: " << mean_error
-                        << " [recover]";
-          // recover
-          status = UpdateTensorDataAndSize(param_value, origin_data.get(), sizeof(float) * elem_count);
+        }
+
+        // set multi-input data
+        for (size_t input_index = 0; input_index < quant_inputs.size(); input_index++) {
+          status = CopyInputDataToTensor(input_index, i, images_, quant_inputs[input_index]);
           if (status != RET_OK) {
-            MS_LOG(ERROR) << "UpdateTensorDataAndSize fail";
+            MS_LOG(ERROR) << "generate input data from images failed!";
+            delete quant_sm.model;
             return RET_ERROR;
           }
-        } else {
-          MS_LOG(DEBUG) << "op: " << op_name << " set bit: " << bit_num_t << " mean_error: " << mean_error;
-          opname_bit_[op_name] = bit_num_t;
         }
-      }  // end bit loop
-    }    //  if: conv and matmul
-  }      // end loop: all cnode
+        status = quant_session->RunGraph();
+        if (status != RET_OK) {
+          MS_LOG(ERROR) << "quant session run error";
+          delete quant_sm.model;
+          return RET_ERROR;
+        }
+        // 3. compare between quant and fp32
+        auto quant_outputs = quant_session->GetOutputs();
+        mean_error += CompareOutputData<float>(fp32_output_tensors_[i], quant_outputs);
+      }  // end_for: calib data loop
+      delete quant_sm.model;
+      mean_error = mean_error / image_cnt;
+      if (mean_error <= config_param_.mean_error_threshold) {
+        MS_LOG(DEBUG) << "op: " << op_name << " got mixed bit: " << bit_num_t << " mean_error: " << mean_error;
+        opname_bit_[op_name] = bit_num_t;
+        break;
+      } else if (bit_num_t != kMaxBit) {
+        MS_LOG(DEBUG) << "op: " << op_name << " intermediate bit: " << bit_num_t << " mean_error: " << mean_error
+                      << " [recover]";
+        // recover
+        status = UpdateTensorDataAndSize(param_value, origin_data.get(), sizeof(float) * elem_count);
+        if (status != RET_OK) {
+          MS_LOG(ERROR) << "UpdateTensorDataAndSize fail";
+          return RET_ERROR;
+        }
+      } else {
+        MS_LOG(DEBUG) << "op: " << op_name << " set bit: " << bit_num_t << " mean_error: " << mean_error;
+        opname_bit_[op_name] = bit_num_t;
+      }
+    }  // end bit loop
+  }    // end loop: all cnode
   return status;
 }
 
-STATUS WeightQuantizer::DoMixedQuant(FuncGraphPtr func_graph) {
+STATUS WeightQuantizer::DoMixedQuant(const FuncGraphPtr &func_graph) {
   // 0.2 Parse input calib files
   auto status = CollectCalibInputs(config_param_.image_paths, config_param_.batch_count, &images_);
   if (status != RET_OK) {
@@ -669,7 +670,7 @@ STATUS WeightQuantizer::DoMixedQuant(FuncGraphPtr func_graph) {
   return RET_OK;
 }
 
-STATUS WeightQuantizer::DoFixedQuant(FuncGraphPtr func_graph) {
+STATUS WeightQuantizer::DoFixedQuant(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
   for (auto &cnode : func_graph->GetOrderedCnodes()) {
     auto primitive = GetValueNode<std::shared_ptr<ops::PrimitiveC>>(cnode->input(0));
@@ -722,7 +723,7 @@ STATUS WeightQuantizer::DoQuantize(FuncGraphPtr func_graph) {
   }
 
   if (config_param_.mixed) {
-    bit_num_ = 8;
+    bit_num_ = kMaxBit;
     quant_max_ = (1 << (unsigned int)(this->bit_num_ - 1)) - 1;
     quant_min_ = -(1 << (unsigned int)(this->bit_num_ - 1));
     type_id_ = kNumberTypeInt8;

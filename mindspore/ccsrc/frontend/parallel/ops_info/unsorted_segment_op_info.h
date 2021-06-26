@@ -31,6 +31,13 @@ namespace mindspore {
 namespace parallel {
 constexpr size_t UNSORTEDSEGMENTOP_INPUTS_SIZE = 2;
 constexpr size_t UNSORTEDSEGMENTOP_OUTPUTS_SIZE = 1;
+
+// The operator UnsortedSegment accepts three inputs:
+// input0 : vector, the shape is x1,x2,x3,...,xr
+// input1 : segment id, the shape is x1,x2,..,xn
+// input2 : value, the number of the segments
+// For Sum:  r >= n
+// For Min:  r >=n, n=1
 class UnsortedSegmentOpInfo : public OperatorInfo {
  public:
   UnsortedSegmentOpInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
@@ -40,7 +47,7 @@ class UnsortedSegmentOpInfo : public OperatorInfo {
   Status Init(const StrategyPtr &strategy) override;
   Status InitForCostModel(const StrategyPtr &strategy) override;
 
-  Status GenerateStrategies(int64_t stage_id) override;
+  std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
   std::shared_ptr<Strategys> GenerateBatchStrategies() override;
 
@@ -48,7 +55,6 @@ class UnsortedSegmentOpInfo : public OperatorInfo {
   Status CheckStrategy(const StrategyPtr &strategy) override;
   Status InferForwardCommunication() override;
   Status InferMirrorOps() override;
-  Status InferTensorInfo() override;
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
   Status GetAttrs() override;
@@ -91,7 +97,6 @@ class UnsortedSegmentMaxInfo : public UnsortedSegmentOpInfo {
  protected:
   Status ComputeReplaceGraph(const CNodePtr &cnode);
 };
-
 }  // namespace parallel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_FRONTEND_PARALLEL_OPS_INFO_UNSORTEDSEGMENTOP_INFO_H_

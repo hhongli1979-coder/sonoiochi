@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -244,8 +244,8 @@ class Primitive(Primitive_):
 
 class PrimitiveWithCheck(Primitive):
     """
-    PrimitiveWithCheck is the base class of primitives in python defines functions for checking operator input arguments
-    but used the infer method registered in c++ source codes.
+    PrimitiveWithCheck is the base class of primitives in python defines functions for checking operator
+    input arguments but used the infer method registered in c++ source codes.
 
     There are three methods can be override to define the check logic of the primitive: __check__(), check_shape(),
     check_dtype(). If __check__() is defined in primitive, the __check__() has highest priority to be called.
@@ -255,18 +255,21 @@ class PrimitiveWithCheck(Primitive):
     Args:
         name (str): Name of the current Primitive.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> # init a Primitive class with check
         >>> class Flatten(PrimitiveWithCheck):
-        >>>     @prim_attr_register
-        >>>     def __init__(self):
-        >>>         pass
-        >>>     def check_shape(self, input_x):
-        >>>         validator.check_int(len(input_x), 1, Rel.GE, 'input_x rank', self.name)
-        >>>
-        >>>     def check_dtype(self, input_x):
-        >>>         validator.check_subclass("input_x", input_x, mstype.tensor, self.name)
-        >>>
+        ...     @prim_attr_register
+        ...     def __init__(self):
+        ...         pass
+        ...     def check_shape(self, input_x):
+        ...         validator.check_int(len(input_x), 1, Rel.GE, 'input_x rank', self.name)
+        ...
+        ...     def check_dtype(self, input_x):
+        ...         validator.check_subclass("input_x", input_x, mstype.tensor, self.name)
+        ...
         >>> # init a Primitive obj
         >>> add = Flatten()
     """
@@ -322,7 +325,8 @@ class PrimitiveWithCheck(Primitive):
 
 class PrimitiveWithInfer(Primitive):
     """
-    PrimitiveWithInfer is the base class of primitives in python and defines functions for tracking inference in python.
+    PrimitiveWithInfer is the base class of primitives in python and defines functions for tracking inference
+    in python.
 
     There are four method can be override to define the infer logic of the primitive: __infer__(), infer_shape(),
     infer_dtype(), and infer_value(). If __infer__() is defined in primitive, the __infer__() has highest priority
@@ -332,19 +336,22 @@ class PrimitiveWithInfer(Primitive):
     Args:
         name (str): Name of the current Primitive.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> # init a Primitive class with infer
         >>> class Add(PrimitiveWithInfer):
-        >>>     @prim_attr_register
-        >>>     def __init__(self):
-        >>>         pass
-        >>>
-        >>>     def infer_shape(self, x, y):
-        >>>         return x # output shape same as first input 'x'
-        >>>
-        >>>     def infer_dtype(self, x, y):
-        >>>         return x # output type same as first input 'x'
-        >>>
+        ...     @prim_attr_register
+        ...     def __init__(self):
+        ...         pass
+        ...
+        ...     def infer_shape(self, x, y):
+        ...         return x # output shape same as first input 'x'
+        ...
+        ...     def infer_dtype(self, x, y):
+        ...         return x # output type same as first input 'x'
+        ...
         >>> # init a Primitive obj
         >>> add = Add()
     """
@@ -526,7 +533,9 @@ def constexpr(fn=None, get_instance=True, name=None):
     """
 
     def deco(fn):
+        """Decorator for CompileOp."""
         class CompileOp(PrimitiveWithInfer):
+            """Class for CompileOp."""
             def __init__(self):
                 op_name = name if name else fn.__name__
                 PrimitiveWithInfer.__init__(self, op_name)

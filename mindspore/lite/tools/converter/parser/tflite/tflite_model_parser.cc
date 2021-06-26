@@ -29,9 +29,9 @@
 #include "ir/func_graph.h"
 
 namespace mindspore::lite {
-std::unique_ptr<tflite::ModelT> TfliteModelParser::ReadTfliteModel(const char *model_path) {
+std::unique_ptr<tflite::ModelT> TfliteModelParser::ReadTfliteModel(const std::string &model_path) {
   size_t size = 0;
-  tflite_model_buf_ = ReadFile(model_path, &size);
+  tflite_model_buf_ = ReadFile(model_path.c_str(), &size);
   if (tflite_model_buf_ == nullptr) {
     MS_LOG(ERROR) << "the file buffer is nullptr";
     return nullptr;
@@ -47,7 +47,7 @@ std::unique_ptr<tflite::ModelT> TfliteModelParser::ReadTfliteModel(const char *m
 FuncGraphPtr TfliteModelParser::Parse(const std::string &model_file, const std::string &weight_file,
                                       const QuantType &quant_type) {
   // load graph
-  tflite_model_ = ReadTfliteModel(model_file.c_str());
+  tflite_model_ = ReadTfliteModel(model_file);
   if (tflite_model_ == nullptr) {
     MS_LOG(ERROR) << "read tflite model failed";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_GRAPH_FILE_ERR);
@@ -307,9 +307,9 @@ STATUS TfliteModelParser::ConvertGraphOutputs() {
     auto make_tuple_prim = NewValueNode(make_tuple_prim_ptr);
     make_tuple_inputs.emplace_back(make_tuple_prim);
     for (auto outputNode : tflite_subgraph->outputs) {
-      outputNode = outputNode < 0 ? outputNode + tflite_subgraph->tensors.size() : outputNode;
-      auto cnode = nodes_.at(outputNode);
-      if (nullptr == cnode) {
+      auto output_node = outputNode < 0 ? outputNode + tflite_subgraph->tensors.size() : outputNode;
+      auto cnode = nodes_.at(output_node);
+      if (cnode == nullptr) {
         MS_LOG(ERROR) << "Can't find input node.";
         return RET_NOT_FIND_OP;
       }
@@ -336,13 +336,13 @@ STATUS TfliteModelParser::ConvertGraphOutputs() {
       MS_LOG(ERROR) << "new Return failed";
       return RET_NULL_PTR;
     }
-    int outputNode = tflite_subgraph->outputs.front() < 0
-                       ? static_cast<int>(tflite_subgraph->outputs.front() + tflite_subgraph->tensors.size())
-                       : static_cast<int>(tflite_subgraph->outputs.front());
+    int output_node = tflite_subgraph->outputs.front() < 0
+                        ? static_cast<int>(tflite_subgraph->outputs.front() + tflite_subgraph->tensors.size())
+                        : static_cast<int>(tflite_subgraph->outputs.front());
     auto valueNode = NewValueNode(returnPrim);
     std::vector<AnfNodePtr> op_inputs{valueNode};
-    auto cnode = nodes_.at(outputNode);
-    if (nullptr == cnode) {
+    auto cnode = nodes_.at(output_node);
+    if (cnode == nullptr) {
       MS_LOG(ERROR) << "Can't find input node.";
       return RET_NOT_FIND_OP;
     }
@@ -387,7 +387,11 @@ STATUS TfliteModelParser::ConvertConstTensor(const tflite::TensorT *tensor, Para
       MS_LOG(ERROR) << "new char[] failed";
       return RET_MEMORY_FAILED;
     }
-    std::memcpy(tensor_data, data.data(), size);
+    if (memcpy_s(tensor_data, size, data.data(), size) != EOK) {
+      MS_LOG(ERROR) << "memcpy data failed";
+      delete[] tensor_data;
+      return RET_ERROR;
+    }
     param_value->SetTensorData(tensor_data, size);
   }
   parameter->set_default_param(param_value);

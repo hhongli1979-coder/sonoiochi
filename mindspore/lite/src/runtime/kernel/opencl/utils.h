@@ -33,7 +33,6 @@ kernel::LiteKernel *GetOpenCLKernel(const std::vector<Tensor *> &in_tensors, con
 }
 
 namespace mindspore::kernel {
-
 struct GpuTensorInfo;
 
 // for fusion
@@ -54,14 +53,15 @@ int GetMaxDivisorStrategy1(int x, int divisor);
 
 std::string CLErrorCode(cl_int error_code);
 
-int WriteToBin(const std::string &file_path, void *data, size_t size);
-
 int GetBroadcastGpuAxis(int ndim, int ori_axis);
 
 void PackNHWCToNHWC4(void *src, void *dst, bool src_is_fp16, bool dst_is_fp16, const GpuTensorInfo &tensor);
 
 int CheckParamLikeTensor(const std::string &kernel_name, const std::string &tensor_name, lite::Tensor *tensor,
                          TypeId expect_data_type, const std::vector<int> &expect_shape);
+
+void StoreTmpWeight(lite::Tensor *tensor);
+void FreeTmpWeight(lite::Tensor *tensor);
 
 template <class T1, class T2>
 void PackNCHWToNC4HW4(void *src, void *dst, int batch, int plane_in, int plane_out, int channel,

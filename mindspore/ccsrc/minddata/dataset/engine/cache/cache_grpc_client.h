@@ -59,6 +59,8 @@ class CacheClientGreeter : public Service {
   friend class CacheClient;
 
  public:
+  constexpr static int32_t kRequestTimeoutDeadlineInSec = 60;
+  constexpr static int32_t kWaitForNewEventDeadlineInSec = 1;
   explicit CacheClientGreeter(const std::string &hostname, int32_t port, int32_t num_connections);
   ~CacheClientGreeter();
 
@@ -86,6 +88,9 @@ class CacheClientGreeter : public Service {
   /// \return Base address of the shared memory.
   const void *SharedMemoryBaseAddr() const { return mem_.SharedMemoryBaseAddr(); }
 
+  std::string GetHostname() const { return hostname_; }
+  int32_t GetPort() const { return port_; }
+
  private:
   std::shared_ptr<grpc::Channel> channel_;
   std::unique_ptr<CacheServerGreeter::Stub> stub_;
@@ -96,8 +101,8 @@ class CacheClientGreeter : public Service {
   mutable std::mutex mux_;
   std::map<int64_t, std::unique_ptr<CacheClientRequestTag>> req_;
   SharedMemory mem_;
-  int32_t port_;
   std::string hostname_;
+  int32_t port_;
 };
 }  // namespace dataset
 }  // namespace mindspore

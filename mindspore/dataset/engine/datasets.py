@@ -27,6 +27,7 @@ import signal
 import time
 import uuid
 import multiprocessing
+from multiprocessing.pool import RUN
 import queue
 from enum import Enum
 from functools import partial
@@ -50,12 +51,12 @@ from . import samplers
 from .iterators import DictIterator, TupleIterator, DummyIterator, check_iterator_cleanup, _set_iterator_cleanup, \
     ITERATORS_LIST, _unset_iterator_cleanup
 from .validators import check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, \
-    check_rename, check_numpyslicesdataset, check_device_send, \
-    check_take, check_project, check_imagefolderdataset, check_mnist_cifar_dataset, check_manifestdataset, \
-    check_tfrecorddataset, check_vocdataset, check_cocodataset, check_celebadataset, check_minddataset, \
-    check_generatordataset, check_sync_wait, check_zip_dataset, check_add_column, check_textfiledataset, check_concat, \
-    check_random_dataset, check_split, check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset, \
-    check_paddeddataset, check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send
+    check_rename, check_numpyslicesdataset, check_device_send, check_take, check_project, check_imagefolderdataset, \
+    check_mnist_cifar_dataset, check_manifestdataset, check_tfrecorddataset, check_vocdataset, check_cocodataset, \
+    check_celebadataset, check_minddataset, check_generatordataset, check_sync_wait, check_zip_dataset, \
+    check_add_column, check_textfiledataset, check_concat, check_random_dataset, check_split, \
+    check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset, check_paddeddataset, \
+    check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send
 from ..core.config import get_callback_timeout, _init_device_info
 from ..core.datatypes import mstype_to_detype, mstypelist_to_detypelist
 from ..core.validator_helpers import replace_none
@@ -145,7 +146,6 @@ class Dataset:
         self.num_parallel_workers = num_parallel_workers
         self.cache = cache
 
-        # todo check the following:
         self._device_iter = 0
         self._input_indexs = ()
         self.saved_output_types = None
@@ -206,9 +206,8 @@ class Dataset:
                 for d in item.children:
                     temp.append(d)
                     op_name[str(d)] = operator_id
-                    if isinstance(d, GeneratorDataset) and d.sample_fn:
-                        if d.sample_fn.pid:
-                            generator_process[operator_id] = [d.num_parallel_workers, set(d.sample_fn.pid)]
+                    if isinstance(d, GeneratorDataset) and d.sample_fn and d.sample_fn.pid:
+                        generator_process[operator_id] = [d.num_parallel_workers, set(d.sample_fn.pid)]
 
             operator_id = operator_id + 1
             return process_name(temp, operator_id)
@@ -1299,8 +1298,6 @@ class Dataset:
             file_type (str, optional): Dataset format (default='mindrecord').
 
         """
-        # todo(CRC) warning("Used shuffle, repeat, batch before save operator.")
-
         ir_tree, api_tree = self.create_ir_tree()
 
         runtime_context = cde.PythonRuntimeContext()
@@ -1434,7 +1431,7 @@ class Dataset:
         runtime_context.AssignConsumer(getter)
         return getter, runtime_context, api_tree
 
-    def _init_size_getter(self):
+    def __init_size_getter(self):
         """
         Get pipeline information.
         """
@@ -1496,7 +1493,7 @@ class Dataset:
             int, number of batches.
         """
         if self.dataset_size is None:
-            runtime_getter = self._init_size_getter()
+            runtime_getter = self.__init_size_getter()
             self.dataset_size = runtime_getter[0].GetDatasetSize(False)
             self.close_pool()
         return self.dataset_size
@@ -1601,6 +1598,7 @@ class Dataset:
         """Reset the dataset for next epoch."""
 
     def is_shuffled(self):
+        """Returns True if the dataset or its children is shuffled."""
         for input_dataset in self.children:
             if input_dataset.is_shuffled():
                 return True
@@ -1608,6 +1606,7 @@ class Dataset:
         return False
 
     def is_sharded(self):
+        """Returns True if the dataset or its children is sharded."""
         for input_dataset in self.children:
             if input_dataset.is_sharded():
                 return True
@@ -1714,6 +1713,7 @@ class MappableDataset(SourceDataset):
         self.sampler = samplers.select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
 
     def add_sampler(self, new_sampler):
+        """ add a sampler """
         # note: By adding a sampler, the sampled IDs will flow to new_sampler
         # after first passing through the current samplers attached to this dataset.
         self.dataset_size = None
@@ -1982,21 +1982,27 @@ class BatchDataset(Dataset):
             # The callable list and _pyfunc_worker_init are used to pass lambda function in to subprocesses
             self.process_pool = multiprocessing.Pool(processes=self.num_parallel_workers,
                                                      initializer=_pyfunc_worker_init, initargs=([self.per_batch_map],))
+
             idx = 0
-            global _OP_NAME
+            global _OP_NAME, _OP_PROCESS, _LOCK
             op_id = _OP_NAME[str(self)]
-            _manager = multiprocessing.Manager()
-            _op_process = _manager.dict()
-            _process_lock = _manager.Lock()
+            process_id = {op_id: [self.num_parallel_workers, set()]}
+            # obtain process id from multiprocessing.pool
+            for pool in self.process_pool._pool:  # pylint: disable=W0212
+                process_id[op_id][1].add(pool.pid)
+            with _LOCK:
+                _OP_PROCESS.update(process_id)
+
             # Wrap per_batch_map into _PythonCallable
-            self.per_batch_map = _PythonCallable(self.per_batch_map, idx, op_id, _op_process, _process_lock,
-                                                 self.num_parallel_workers, self.process_pool)
+            self.per_batch_map = _PythonCallable(self.per_batch_map, idx, self.process_pool)
             self.hook = _ExceptHookHandler()
-            atexit.register(_mp_pool_exit_preprocess, _manager)
+            atexit.register(_mp_pool_exit_preprocess)
+            # If python version greater than 3.8, we need to close ThreadPool in atexit for unclean pool teardown.
+            if sys.version_info >= (3, 8):
+                atexit.register(self.process_pool.close)
 
     def __del__(self):
         if hasattr(self, 'process_pool') and self.process_pool is not None:
-            logger.info("Batch process pool is being terminated.")
             self.process_pool.close()
 
 
@@ -2201,19 +2207,13 @@ def _pyfunc_worker_init(pyfunc_list):
 
 # Pyfunc worker execution function
 # All exceptions will be raised to main processes
-def _pyfunc_worker_exec(index, op_id, mapping, lock, record, *args):
+def _pyfunc_worker_exec(index, *args):
     """
     Internal function for call certain pyfunc in python process.
     """
     # Some threads in multiprocess.pool can't process sigint signal,
     # and will occur hang problem, so ctrl+c will pass to parent process.
     signal.signal(signal.SIGINT, signal.SIG_IGN)
-    if record:
-        pid = os.getpid()
-        with lock:
-            data = mapping[op_id]
-            data[1].add(pid)
-            mapping[op_id] = data
     return _GLOBAL_PYFUNC_LIST[index](*args)
 
 
@@ -2223,40 +2223,20 @@ class _PythonCallable:
     Internal Python function wrapper for multiprocessing pyfunc.
     """
 
-    def __init__(self, py_callable, idx, op_id, mapping, lock, worker_num, pool=None):
+    def __init__(self, py_callable, idx, pool=None):
         # Original Python callable from user.
         self.py_callable = py_callable
         # Process pool created for current iterator.
         self.pool = pool
         # Python callable index for subprocess _GLOBAL_PYFUNC_LIST
         self.idx = idx
-        self.op_id = op_id
-        self.mapping = mapping
-        self.lock = lock
-        self.worker_num = worker_num
-        self.record = True
-        self.mapping[op_id] = [self.worker_num, set()]
-        global _OP_PROCESS, _LOCK
-        with _LOCK:
-            _OP_PROCESS.update(self.mapping)
 
     def __call__(self, *args):
-        if self.pool is not None and self.pool._state == 0 and check_iterator_cleanup() is False:  # pylint: disable=W0212
+        if self._pool_is_running() and check_iterator_cleanup() is False:
             # This call will send the tensors along with Python callable index to the process pool.
             # Block, yield GIL. Current thread will reacquire GIL once result is returned.
-            if self.record:
-                result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, self.op_id, self.mapping, self.lock,
-                                                                     self.record, *args])
-            else:
-                result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, self.op_id, None, None, self.record,
-                                                                     *args])
-            if self.record:
-                data = self.mapping
-                if len(data[self.op_id][1]) == self.worker_num:
-                    self.record = False
-                global _OP_PROCESS, _LOCK
-                with _LOCK:
-                    _OP_PROCESS.update(data)
+            result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, *args])
+
             # todo this check might be wrong
             while check_iterator_cleanup() is False:
                 try:
@@ -2272,16 +2252,23 @@ class _PythonCallable:
         # Invoke original Python callable in master process in case the pool is gone.
         return self.py_callable(*args)
 
+    def _pool_is_running(self):
+        # note here: the RUN state of python3.7 and python3.8 is different:
+        # python3.7: RUN = 0
+        # python3.8: RUN = "RUN"
+        # so we use self.pool._state == RUN instead and we can't use _state == 0 any more.
+        if self.pool is not None and self.pool._state == RUN:  # pylint: disable=W0212
+            return True
+        return False
 
-def _mp_pool_exit_preprocess(manager=None):
+
+def _mp_pool_exit_preprocess():
     if check_iterator_cleanup() is False:
         logger.info("Execution preprocessing process before map exit.")
         # Set the iterator_cleanup flag to True before exiting, and wait 3s for all apply_async
         # applied to the multiprocessing task to prevent multiprocessing from hang when exiting
         _set_iterator_cleanup()
         time.sleep(3)
-    if manager is not None:
-        manager.shutdown()
 
 
 class _ExceptHookHandler:
@@ -2334,7 +2321,6 @@ class MapDataset(Dataset):
         #  If output_columns were not provided then use input_columns
         self.output_columns = self.input_columns if not self.output_columns else self.output_columns
 
-        # todo(crc): move to @check_map
         if self.input_columns and self.output_columns \
                 and len(self.input_columns) != len(self.output_columns) \
                 and not self.column_order:
@@ -2385,30 +2371,35 @@ class MapDataset(Dataset):
                 # The callable list and _pyfunc_worker_init are used to pass lambda function in to subprocesses
                 self.process_pool = multiprocessing.Pool(processes=self.num_parallel_workers,
                                                          initializer=_pyfunc_worker_init, initargs=(callable_list,))
+
                 # Pass #2
-                global _OP_NAME
-                op_id = _OP_NAME[str(self)]
                 idx = 0
-                _manager = multiprocessing.Manager()
-                _op_process = _manager.dict()
-                _process_lock = _manager.Lock()
+                global _OP_NAME, _OP_PROCESS, _LOCK
+                op_id = _OP_NAME[str(self)]
+                # obtain process id from multiprocessing.pool
+                process_id = {op_id: [self.num_parallel_workers, set()]}
+                for pool in self.process_pool._pool:  # pylint: disable=W0212
+                    process_id[op_id][1].add(pool.pid)
+                with _LOCK:
+                    _OP_PROCESS.update(process_id)
                 for op in self.operations:
                     # our c transforms is now callable and should not be run in python multithreading
                     if callable(op) and str(op).find("c_transform") < 0:
                         # Wrap Python callable into _PythonCallable
-                        iter_specific_operations.append(_PythonCallable(op, idx, op_id, _op_process, _process_lock,
-                                                                        self.num_parallel_workers, self.process_pool))
+                        iter_specific_operations.append(_PythonCallable(op, idx, self.process_pool))
                         idx += 1
                     else:
                         # CPP ops remain the same
                         iter_specific_operations.append(op)
                 self.operations = iter_specific_operations
                 self.hook = _ExceptHookHandler()
-                atexit.register(_mp_pool_exit_preprocess, _manager)
+                atexit.register(_mp_pool_exit_preprocess)
+                # If python version greater than 3.8, we need to close ThreadPool in atexit for unclean pool teardown.
+                if sys.version_info >= (3, 8):
+                    atexit.register(self.process_pool.close)
 
     def __del__(self):
         if hasattr(self, 'process_pool') and self.process_pool is not None:
-            logger.info("Map process pool is being terminated.")
             self.process_pool.close()
             self.process_pool.join()
 
@@ -2674,7 +2665,6 @@ class _ToDevice:
         self._to_device.Init(ir_tree)
         self._runtime_context.AssignConsumer(self._to_device)
 
-        # todo remove next when ContextManager is done
         ITERATORS_LIST.append(weakref.ref(self))
         _unset_iterator_cleanup()
 
@@ -2682,12 +2672,21 @@ class _ToDevice:
         self._to_device.Send()
 
     def stop_send(self):
+        """
+        send stop send signal to pipeline, it is used when end of sequence is sent at the epoch end.
+        """
         self._to_device.StopSend()
 
     def continue_send(self):
+        """
+        send continue send signal to pipeline, it is used when end of sequence is sent at the epoch end.
+        """
         self._to_device.ContinueSend()
 
     def get_data_info(self):
+        """
+        Get type and shape of current batch.
+        """
         return self._to_device.GetDataInfo()
 
     def release(self):
@@ -2774,6 +2773,9 @@ class TransferDataset(Dataset):
             self._to_device.continue_send()
 
     def get_data_info(self):
+        """
+        Get type and shape of current batch
+        """
         if self._to_device is not None:
             return self._to_device.get_data_info()
         raise RuntimeError("Calling get_data_info with bad state.")
@@ -3007,8 +3009,8 @@ class MnistDataset(MappableDataset):
     """
 
     @check_mnist_cifar_dataset
-    def __init__(self, dataset_dir, usage=None, num_samples=None, num_parallel_workers=None, shuffle=None, sampler=None,
-                 num_shards=None, shard_id=None, cache=None):
+    def __init__(self, dataset_dir, usage=None, num_samples=None, num_parallel_workers=None, shuffle=None,
+                 sampler=None, num_shards=None, shard_id=None, cache=None):
         super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
                          shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
 
@@ -3257,7 +3259,6 @@ class SamplerFn:
 
 
 def _subprocess_handle(eof, signum, frame):
-    logger.info("The subprocess receives a termination signal.")
     eof.set()
 
 
@@ -3642,7 +3643,6 @@ class TFRecordDataset(SourceDataset):
                  shuffle=Shuffle.GLOBAL, num_shards=None, shard_id=None, shard_equal_rows=False, cache=None):
         super().__init__(num_parallel_workers=num_parallel_workers, num_samples=num_samples, shuffle=shuffle,
                          num_shards=num_shards, shard_id=shard_id, cache=cache)
-        # todo push down to c++
         self.dataset_files = self._find_files(dataset_files)
         self.dataset_files.sort()
 
@@ -3861,8 +3861,8 @@ class Cifar10Dataset(MappableDataset):
     """
 
     @check_mnist_cifar_dataset
-    def __init__(self, dataset_dir, usage=None, num_samples=None, num_parallel_workers=None, shuffle=None, sampler=None,
-                 num_shards=None, shard_id=None, cache=None):
+    def __init__(self, dataset_dir, usage=None, num_samples=None, num_parallel_workers=None, shuffle=None,
+                 sampler=None, num_shards=None, shard_id=None, cache=None):
         super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
                          shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
 
@@ -3965,8 +3965,8 @@ class Cifar100Dataset(MappableDataset):
     """
 
     @check_mnist_cifar_dataset
-    def __init__(self, dataset_dir, usage=None, num_samples=None, num_parallel_workers=None, shuffle=None, sampler=None,
-                 num_shards=None, shard_id=None, cache=None):
+    def __init__(self, dataset_dir, usage=None, num_samples=None, num_parallel_workers=None, shuffle=None,
+                 sampler=None, num_shards=None, shard_id=None, cache=None):
         super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
                          shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
 
@@ -4511,8 +4511,8 @@ class CelebADataset(MappableDataset):
 
     def parse(self, children=None):
         if self.usage != "all":
-            dir = os.path.realpath(self.dataset_dir)
-            partition_file = os.path.join(dir, "list_eval_partition.txt")
+            dataset_dir = os.path.realpath(self.dataset_dir)
+            partition_file = os.path.join(dataset_dir, "list_eval_partition.txt")
             if os.path.exists(partition_file) is False:
                 raise RuntimeError("Partition file can not be found when usage is not 'all'.")
         return cde.CelebANode(self.dataset_dir, self.usage, self.sampler, self.decode, self.extensions)
@@ -4580,82 +4580,7 @@ class CLUEDataset(SourceDataset):
         super().__init__(num_parallel_workers=num_parallel_workers, num_samples=num_samples, shuffle=shuffle,
                          num_shards=num_shards, shard_id=shard_id, cache=cache)
         self.dataset_files = self._find_files(dataset_files)
-
-        self.task_dict = {
-            'AFQMC': {
-                'train': {
-                    'sentence1': 'sentence1', 'sentence2': 'sentence2', 'label': 'label'
-                },
-                'test': {
-                    'id': 'id', 'sentence1': 'sentence1', 'sentence2': 'sentence2'
-                },
-                'eval': {
-                    'sentence1': 'sentence1', 'sentence2': 'sentence2', 'label': 'label'
-                }
-            },
-            'CMNLI': {
-                'train': {
-                    'sentence1': 'sentence1', 'sentence2': 'sentence2', 'label': 'label'
-                },
-                'test': {
-                    'id': 'id', 'sentence1': 'sentence1', 'sentence2': 'sentence2'
-                },
-                'eval': {
-                    'sentence1': 'sentence1', 'sentence2': 'sentence2', 'label': 'label'
-                }
-            },
-            'CSL': {
-                'train': {
-                    'id': 'id', 'abst': 'abst', 'keyword': 'keyword', 'label': 'label'
-                },
-                'test': {
-                    'id': 'id', 'abst': 'abst', 'keyword': 'keyword'
-                },
-                'eval': {
-                    'id': 'id', 'abst': 'abst', 'keyword': 'keyword', 'label': 'label'
-                }
-            },
-            'IFLYTEK': {
-                'train': {
-                    'label': 'label', 'label_des': 'label_des', 'sentence': 'sentence'
-                },
-                'test': {
-                    'id': 'id', 'sentence': 'sentence',
-                },
-                'eval': {
-                    'label': 'label', 'label_des': 'label_des', 'sentence': 'sentence'
-                }
-            },
-            'TNEWS': {
-                'train': {
-                    'label': 'label', 'label_desc': 'label_desc', 'sentence': 'sentence', 'keywords': 'keywords'
-                },
-                'test': {
-                    'id': 'id', 'sentence': 'sentence', 'keywords': 'keywords'
-                },
-                'eval': {
-                    'label': 'label', 'label_desc': 'label_desc', 'sentence': 'sentence', 'keywords': 'keywords'
-                }
-            },
-            'WSC': {
-                'train': {
-                    'span1_index': 'target/span1_index', 'span2_index': 'target/span2_index',
-                    'span1_text': 'target/span1_text', 'span2_text': 'target/span2_text', 'idx': 'idx',
-                    'label': 'label', 'text': 'text'
-                },
-                'test': {
-                    'span1_index': 'target/span1_index', 'span2_index': 'target/span2_index',
-                    'span1_text': 'target/span1_text', 'span2_text': 'target/span2_text', 'idx': 'idx', 'text': 'text'
-                },
-                'eval': {
-                    'span1_index': 'target/span1_index', 'span2_index': 'target/span2_index',
-                    'span1_text': 'target/span1_text', 'span2_text': 'target/span2_text', 'idx': 'idx',
-                    'label': 'label', 'text': 'text'
-                }
-            }
-        }
         self.usage = replace_none(usage, 'train')
-        self.cols_to_keyword = self.task_dict[task][self.usage]
         self.task = replace_none(task, 'AFQMC')
 
     def parse(self, children=None):
@@ -4760,7 +4685,8 @@ class TextFileDataset(SourceDataset):
         self.dataset_files.sort()
 
     def parse(self, children=None):
-        return cde.TextFileNode(self.dataset_files, self.num_samples, self.shuffle_flag, self.num_shards, self.shard_id)
+        return cde.TextFileNode(self.dataset_files, self.num_samples, self.shuffle_flag, self.num_shards,
+                                self.shard_id)
 
 
 class _NumpySlicesDataset:

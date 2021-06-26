@@ -31,7 +31,6 @@ using mindspore::schema::PrimitiveType_Fill;
 using mindspore::schema::PrimitiveType_Shape;
 
 namespace mindspore::kernel {
-
 int FillOpenCLKernel::RunFill() {
   auto allocator_ = ocl_runtime_->GetAllocator();
   auto param = reinterpret_cast<FillParameter *>(this->op_parameter_);
@@ -55,13 +54,12 @@ int FillOpenCLKernel::RunShape() {
   auto tensor_shape = in_tensors_[0]->shape();
   void *tensor_shape_data = tensor_shape.data();
   for (int i = 0; i < tensor_shape.size(); ++i) {
-    fill_value.s[0] = reinterpret_cast<float *>(tensor_shape_data)[i];
-    size_t index = static_cast<size_t>(i);
-    auto src_origin = cl::array<cl::size_type, 3U>{0, index, 0};
-    auto region = cl::array<cl::size_type, 3U>{1, 1, 1};
-    cl::Image2D *out_image = reinterpret_cast<cl::Image2D *>(allocator_->GetImage(src_data));
-    ocl_runtime_->GetDefaultCommandQueue()->enqueueFillImage(*out_image, fill_value, src_origin, region);
+    fill_value.s[i] = reinterpret_cast<float *>(tensor_shape_data)[i];
   }
+  auto src_origin = cl::array<cl::size_type, 3U>{0, 0, 0};
+  auto region = cl::array<cl::size_type, 3U>{1, 1, 1};
+  cl::Image2D *out_image = reinterpret_cast<cl::Image2D *>(allocator_->GetImage(src_data));
+  ocl_runtime_->GetDefaultCommandQueue()->enqueueFillImage(*out_image, fill_value, src_origin, region);
   return RET_OK;
 }
 
@@ -70,17 +68,17 @@ void FillOpenCLKernel::SetConstArgs() {}
 void FillOpenCLKernel::SetGlobalLocal() {}
 
 int FillOpenCLKernel::CheckSpecs() {
-  if (in_tensors_.size() != 1 || out_tensors_.size() != 1) {
+  if (in_tensors_.size() != INPUT_TENSOR_SIZE_1 || out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
     MS_LOG(ERROR) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
     return RET_ERROR;
   }
   auto param = this->op_parameter_;
 
-  if (out_tensors_[0]->shape().size() > 4) {
+  if (out_tensors_[0]->shape().size() > OUTPUT_TENSOR_SIZE_4) {
     MS_LOG(ERROR) << " only support dim <= 4";
     return RET_ERROR;
   }
-  if (in_tensors_[0]->shape().size() > 1 && param->type_ == PrimitiveType_Fill) {
+  if (in_tensors_[0]->shape().size() > DIMENSION_1D && param->type_ == PrimitiveType_Fill) {
     MS_LOG(ERROR) << " fill only support dim = 1";
     return RET_ERROR;
   }
@@ -105,5 +103,4 @@ REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Fill, OpenCLKernelCreator<Fil
 REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Shape, OpenCLKernelCreator<FillOpenCLKernel>);
 REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Fill, OpenCLKernelCreator<FillOpenCLKernel>);
 REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Shape, OpenCLKernelCreator<FillOpenCLKernel>);
-
 }  // namespace mindspore::kernel

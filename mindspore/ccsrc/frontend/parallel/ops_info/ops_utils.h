@@ -21,7 +21,12 @@
 
 namespace mindspore {
 namespace parallel {
+constexpr size_t MAX_RECURSIVE_DEPTH = 1000;
 constexpr size_t PRELU_INPUTS_SIZE = 2;
+constexpr size_t SECOND_INPUT = 2;
+constexpr size_t THIRD_INPUT = 3;
+constexpr size_t TWO_INPUT_INPUTS_SIZE = 2;
+constexpr size_t THREE_INPUT_INPUTS_SIZE = 3;
 constexpr size_t PRELU_OUTPUTS_SIZE = 1;
 constexpr size_t PRELU_SECOND_INPUT_SIZE = 1;
 constexpr int64_t PRELU_CHANNEL_INDEX = 1;
@@ -36,11 +41,17 @@ constexpr size_t SLICE_SIZE_INDEX = 2;
 constexpr size_t SLICE_INPUTS_SIZE = 3;
 constexpr size_t STRIDED_SLICE_ATTRS_SIZE = 5;
 constexpr size_t STRIDED_SLICE_INPUTS_SIZE = 4;
+constexpr size_t STRIDED_SLICE_ARGS_SIZE = 3;
 constexpr size_t STRIDED_SLICE_BEGIN_INDEX = 1;
 constexpr size_t STRIDED_SLICE_END_INDEX = 2;
 constexpr size_t STRIDED_SLICE_STRIDES_INDEX = 3;
 constexpr size_t MATMUL_INPUTS_SIZE = 2;
 constexpr size_t MATMUL_OUTPUTS_SIZE = 1;
+constexpr size_t LAYERNORM_INPUTS_SIZE = 3;
+constexpr size_t ONEHOT_INPUTS_SIZE = 4;
+constexpr size_t UNSORTEDSEGMENTSUM_INPUTS_SIZE = 3;
+constexpr size_t GATHERV2_INPUTS_SIZE = 3;
+constexpr size_t DROPOUTDOMASK_INPUTS_SIZE = 3;
 constexpr size_t ACTIVATION_ATTR_SIZE = 1;
 constexpr size_t SOFTMAX_ATTR_SIZE = 1;
 constexpr size_t ACTIVATION_INPUTS_SIZE = 1;
@@ -56,8 +67,20 @@ constexpr size_t SoftmaxCrossEntropyWithLogitsOutputsSize = 2;
 constexpr size_t UNIQUE_INPUTS_SIZE = 1;
 constexpr size_t UNIQUE_INPUT_SIZE = 1;
 constexpr size_t UNIQUE_OUTPUTS_SIZE = 2;
+constexpr size_t TRANSFER_PERMUTE_ARGS_SIZE = 5;
+constexpr size_t TRANSFER_PERMUTE_SPLIT_COUNT_INDEX = 0;
+constexpr size_t TRANSFER_PERMUTE_SPLIT_DIM_INDEX = 1;
+constexpr size_t TRANSFER_PERMUTE_CONCAT_DIM_INDEX = 2;
+constexpr size_t TRANSFER_PERMUTE_DEV_DIM_INDEX = 3;
+constexpr size_t TRANSFER_PERMUTE_DEV_NUM_INDEX = 4;
+constexpr size_t TRANSFER_CONCAT_ARGS_SIZE = 3;
+constexpr size_t TRANSFER_CONCAT_TENSOR_DIM_INDEX = 0;
+constexpr size_t TRANSFER_CONCAT_DEV_DIM_INDEX = 1;
+constexpr size_t TRANSFER_CONCAT_SPLIT_COUNT_INDEX = 2;
+constexpr size_t TRANSFER_SPLIT_ARGS_SIZE = 3;
 constexpr double EPS = 1e-6;
 constexpr double INF = 1e20;
+constexpr double COST_FACTOR = 2.0;
 
 constexpr char AUTO_PARALLEL_RUN_ONCE_ONLY[] = "auto_parallel_run_once_only";
 constexpr char SEMI_AUTO_PARALLEL_RUN_ONCE_ONLY[] = "semi_auto_parallel_run_once_only";
@@ -188,6 +211,7 @@ constexpr char REDUCE_SCATTER[] = "ReduceScatter";
 constexpr char HOST_REDUCE_SCATTER[] = "_HostReduceScatter";
 constexpr char EMBEDDING_LOOKUP[] = "EmbeddingLookup";
 constexpr char CONCAT[] = "Concat";
+constexpr char SELECT[] = "Select";
 constexpr char SOFTMAX_CROSS_ENTROPY_WITH_LOGITS[] = "SoftmaxCrossEntropyWithLogits";
 constexpr char SIGMOID_CROSS_ENTROPY_WITH_LOGITS[] = "SigmoidCrossEntropyWithLogits";
 constexpr char MATMUL[] = "MatMul";
@@ -324,6 +348,7 @@ constexpr char DEPTHWISE_CONV2D[] = "DepthwiseConv2D";
 constexpr char DROPOUT[] = "Dropout";
 constexpr char KStridedSlice[] = "StridedSlice";
 constexpr char UNIQUE[] = "Unique";
+constexpr char GATHERND[] = "GatherNd";
 
 // Parallel don't care
 constexpr char STRING_EQUAL[] = "string_equal";

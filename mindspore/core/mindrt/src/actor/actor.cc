@@ -20,7 +20,6 @@
 #include "actor/iomgr.h"
 
 namespace mindspore {
-
 ActorBase::ActorBase(const std::string &name)
     : actorThread(nullptr), id(name, ActorMgr::GetActorMgrRef()->GetUrl()), actionFunctions() {}
 
@@ -44,7 +43,7 @@ void ActorBase::Await() {
   MS_LOG(DEBUG) << "ACTOR succeeded in waiting. a=" << actorName.c_str();
 }
 void ActorBase::Terminate() {
-  std::unique_ptr<MessageBase> msg(new (std::nothrow) MessageBase("Terminate", MessageBase::Type::KTERMINATE));
+  std::unique_ptr<MessageBase> msg = std::make_unique<MessageBase>("Terminate", MessageBase::Type::KTERMINATE);
   BUS_OOM_EXIT(msg);
   (void)EnqueMessage(std::move(msg));
 }
@@ -82,7 +81,6 @@ void ActorBase::Run() {
       if (msg == nullptr) {
         continue;
       }
-      //            std::cout << "dequeue message]actor=" << id.Name() << ",msg=" << msg->Name() << std::endl;
       AddMsgRecord(msg->Name());
       switch (msg->GetType()) {
         case MessageBase::Type::KMSG:

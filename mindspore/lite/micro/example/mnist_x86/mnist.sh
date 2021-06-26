@@ -45,7 +45,7 @@ get_version() {
 }
 
 download_inference() {
-    MINDSPORE_FILE_NAME="mindspore-lite-${VERSION_STR}-inference-linux-x64"
+    MINDSPORE_FILE_NAME="mindspore-lite-${VERSION_STR}-linux-x64"
     local MINDSPORE_FILE="${MINDSPORE_FILE_NAME}.tar.gz"
     local MINDSPORE_LITE_DOWNLOAD_URL="https://ms-release.obs.cn-north-4.myhuaweicloud.com/${VERSION_STR}/MindSpore/lite/release/linux/${MINDSPORE_FILE}"
 
@@ -71,7 +71,7 @@ gen_mnist() {
     ${CODEGEN_PATH}/codegen --codePath=${BASEPATH}/build --modelPath=${BASEPATH}/build/${MNIST_FILE}
 }
 
-mkdir -p build
+mkdir -p ${BASEPATH}/build
 
 get_version
 download_inference
@@ -85,6 +85,7 @@ if [[ "${GEN}" == "ON" ]]; then
 fi
 
 # 1. build benchmark
+rm -rf ${BASEPATH}/build/benchmark
 mkdir -p ${BASEPATH}/build/benchmark && cd ${BASEPATH}/build/benchmark || exit 1
 cmake -DPKG_PATH=${PKG_PATH} ${BENCHMARK_PATH}
 make

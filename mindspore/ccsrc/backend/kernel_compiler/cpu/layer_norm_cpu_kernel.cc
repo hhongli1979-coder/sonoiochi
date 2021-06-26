@@ -29,21 +29,21 @@ void LayerNormCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   auto begin_norm_axis = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "begin_norm_axis");
   auto begin_params_axis = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "begin_params_axis");
   if (begin_norm_axis < 0) {
-    begin_norm_axis += x_shape.size();
+    begin_norm_axis += SizeToLong(x_shape.size());
   }
   if (begin_params_axis < 0) {
-    begin_params_axis += x_shape.size();
+    begin_params_axis += SizeToLong(x_shape.size());
   }
-  for (size_t i = 0; i < IntToSize(begin_norm_axis); i++) {
+  for (size_t i = 0; i < LongToSize(begin_norm_axis); i++) {
     block_num_ *= x_shape[i];
   }
-  for (size_t i = IntToSize(begin_norm_axis); i < x_shape.size(); i++) {
+  for (size_t i = LongToSize(begin_norm_axis); i < x_shape.size(); i++) {
     block_size_ *= x_shape[i];
   }
-  for (size_t i = IntToSize(begin_params_axis); i < x_shape.size(); i++) {
+  for (size_t i = LongToSize(begin_params_axis); i < x_shape.size(); i++) {
     param_num_ *= x_shape[i];
   }
-  if (block_num_ <= 0 || block_size_ <= 0) {
+  if (block_num_ == 0 || block_size_ == 0) {
     MS_LOG(EXCEPTION) << "LayerNormCPUKernel input shape error, input shape: " << x_shape;
   }
 }
@@ -81,7 +81,7 @@ void LayerNormCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, con
   }
   std::vector<common::Task> tasks;
   tasks.reserve(thread_num);
-  auto task = [&](size_t start, size_t end) {
+  auto task = [this, &x, &gamma, &beta, &y, &mean, &var, thread_num](size_t start, size_t) {
     for (size_t c = 0; c < ceil(static_cast<double>(block_num_) / thread_num); ++c) {
       if (c * thread_num + start >= block_num_) {
         continue;
@@ -93,8 +93,8 @@ void LayerNormCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, con
         sum += x[j];
         square_sum += x[j] * x[j];
       }
-      T block_mean = sum / block_size_;
-      T block_var = square_sum / block_size_ - block_mean * block_mean;
+      T block_mean = sum / static_cast<T>(block_size_);
+      T block_var = square_sum / static_cast<T>(block_size_) - block_mean * block_mean;
       for (size_t j = i * block_size_; j < (i + 1) * block_size_; ++j) {
         auto param_shift = j % param_num_;
         y[j] = (x[j] - block_mean) / (T)std::sqrt(static_cast<double>(block_var) + eps_) * gamma[param_shift] +

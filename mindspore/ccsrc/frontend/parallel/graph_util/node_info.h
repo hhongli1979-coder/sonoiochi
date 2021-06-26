@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include <unordered_map>
 #include <unordered_set>
 #include "base/base.h"
 #include "ir/anf.h"
@@ -46,9 +47,12 @@ bool AnfNodeIsPrimitive(const AnfNodePtr &anf_node, const std::string &prim_name
 
 bool FindReshape(const CNodePtr &cnode, std::unordered_set<std::string> *op_cache);
 
-bool FindReshapePreNodeStraCosts(const AnfNodePtr &node, OperatorInfoPtr *pre_operator_info, int64_t *out_index);
+bool FindReshapePreNodeStraCosts(const AnfNodePtr &node, OperatorInfoPtr *pre_operator_info, int64_t *out_index,
+                                 size_t curr_depth);
 
-bool FindReshapeNextNodeStraCosts(const CNodePtr &cnode, OperatorInfoPtr *next_operator_info, int64_t *in_index);
+bool FindReshapeNextNodeStraCosts(const CNodePtr &cnode, OperatorInfoPtr *next_operator_info, int64_t *in_index,
+                                  size_t curr_depth);
+void SetUserAttrs(const std::unordered_map<std::string, ValuePtr> &origin_prim_attrs, PrimitivePtr self_prim);
 }  // namespace parallel
 }  // namespace mindspore
 

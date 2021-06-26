@@ -122,7 +122,7 @@ Status AscendGraphImpl::ExecuteModel(const std::vector<MSTensor> &request, std::
       return kMCInvalidInput;
     }
     auto ret = memcpy_s(input->data_c(), input->Size(), item.MutableData(), item.DataSize());
-    if (ret != kSuccess) {
+    if (ret != EOK) {
       MS_LOG(ERROR) << "MSTensor copy failed";
       return kMCFailed;
     }
@@ -214,6 +214,7 @@ Status AscendGraphImpl::Load(uint32_t device_id) {
       MS_LOG(ERROR) << "Compile graph model failed";
       return ret;
     }
+    MS_EXCEPTION_IF_NULL(session_impl_);
     session_impl_->GetModelInputsInfo(graph_id_, &inputs_info_, &input_names_);
     session_impl_->GetModelOutputsInfo(graph_id_, &outputs_info_, &output_names_);
     if (inputs_info_.size() != input_names_.size()) {
@@ -318,7 +319,7 @@ AscendGraphImpl::MsEnvGuard::MsEnvGuard(uint32_t device_id) {
       }
     }
   } else {
-    auto ret = rtSetDevice(device_id_);
+    auto ret = rtSetDevice(static_cast<int32_t>(device_id_));
     if (ret != RT_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "Device " << device_id_ << " call rtSetDevice failed, ret[" << static_cast<int>(ret) << "]";
     }
@@ -346,7 +347,7 @@ AscendGraphImpl::MsEnvGuard::~MsEnvGuard() {
       return;
     }
   } else {
-    auto ret = rtDeviceReset(device_id_);
+    auto ret = rtDeviceReset(static_cast<int32_t>(device_id_));
     if (ret != RT_ERROR_NONE) {
       MS_LOG(ERROR) << "Device " << device_id_ << " call rtDeviceReset failed, ret[" << static_cast<int>(ret) << "]";
       return;
@@ -395,15 +396,15 @@ PythonEnvGuard::~PythonEnvGuard() {
   }
 }
 
-bool PythonEnvGuard::PythonIsInited() { return Py_IsInitialized() != 0; }
+bool PythonEnvGuard::PythonIsInited() const { return Py_IsInitialized() != 0; }
 
-void PythonEnvGuard::InitPython() {
+void PythonEnvGuard::InitPython() const {
   if (!PythonIsInited()) {
     Py_Initialize();
   }
 }
 
-void PythonEnvGuard::FinalizePython() {
+void PythonEnvGuard::FinalizePython() const {
   if (PythonIsInited()) {
     Py_Finalize();
   }

@@ -53,7 +53,6 @@ enum OpPattern {
   kFormatAgnosticPattern = 1,
   kBroadcastPattern = 2,
   kReducePattern = 3,
-  kDynamicFormatPattern = 4,
 };
 
 // Backend processor
@@ -87,9 +86,8 @@ class KernelPack {
   KernelPack() : json_(nullptr), kernel_(nullptr) {}
   KernelPack(const KernelPack &) = default;
   KernelJsonInfo kernel_json_info() const;
-  bool LoadKernelMeta(const std::string &json_f, const std::string &processor);
+  bool LoadKernelMeta(const std::string &json_f);
   bool ReadFromJsonFile(const std::string &json_f, const std::string &processor);
-  const std::string Serialize() const;
   const FlexArray *GetJson() const { return json_; }
   const FlexArray *GetKernel() const { return kernel_; }
   ~KernelPack() {
@@ -116,7 +114,7 @@ using KernelPackPtr = std::shared_ptr<KernelPack>;
  * @brief base class for autotensor kernel and cce kernel.
  */
 struct Address {
-  Address() {}
+  Address() : addr(nullptr), size(0) {}
   Address(void *address_addr, size_t address_size) : addr(address_addr), size(address_size) {}
   void *addr;
   size_t size;

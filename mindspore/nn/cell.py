@@ -89,8 +89,8 @@ class Cell(Cell_):
         self._scope = None
         self._phase = 'train'
         self._parameter_layout_dict = {}
-        self._parallel_parameter_name_list = ()
-        self._parallel_parameter_merge_net_dict = {}
+        self.__parallel_parameter_name_list = ()
+        self.__parallel_parameter_merge_net_dict = {}
         self._create_time = int(time.time() * 1e9)
         self.phase_prefix = ""
         self.parameter_broadcast_done = False
@@ -195,6 +195,10 @@ class Cell(Cell_):
     def phase(self):
         return self._phase
 
+    @property
+    def auto_parallel_mode(self):
+        return self._auto_parallel_mode
+
     @phase.setter
     def phase(self, value):
         if not isinstance(value, str):
@@ -217,23 +221,23 @@ class Cell(Cell_):
 
     @property
     def parallel_parameter_name_list(self):
-        return self._parallel_parameter_name_list
+        return self.__parallel_parameter_name_list
 
     @parallel_parameter_name_list.setter
     def parallel_parameter_name_list(self, value):
         if not isinstance(value, list):
             raise TypeError("'parallel_parameter_name_list' must be list type.")
-        self._parallel_parameter_name_list = value
+        self.__parallel_parameter_name_list = value
 
     @property
     def parallel_parameter_merge_net_dict(self):
-        return self._parallel_parameter_merge_net_dict
+        return self.__parallel_parameter_merge_net_dict
 
     @parallel_parameter_merge_net_dict.setter
     def parallel_parameter_merge_net_dict(self, value):
         if not isinstance(value, dict):
             raise TypeError("'parallel_parameter_merge_net_dict' must be dict type.")
-        self._parallel_parameter_merge_net_dict = value
+        self.__parallel_parameter_merge_net_dict = value
 
     def get_func_graph_proto(self):
         """Return graph binary proto."""
@@ -399,7 +403,7 @@ class Cell(Cell_):
             self._add_attr(key, value)
         self._attr_synced = True
 
-    def _set_attr_for_parameter(self, name, value):
+    def __set_attr_for_parameter(self, name, value):
         """Set attr for parameter."""
         cells = self.__dict__.get('_cells')
         params = self.__dict__.get('_params')
@@ -413,7 +417,7 @@ class Cell(Cell_):
             raise TypeError("The type of value should be Cell, but got Parameter.")
         self.insert_param_to_cell(name, value)
 
-    def _set_attr_for_parameter_tuple(self, name, value):
+    def __set_attr_for_parameter_tuple(self, name, value):
         """Set attr for parameter tuple."""
         params = self.__dict__.get('_params')
         params_list = self.__dict__.get('_params_list')
@@ -430,7 +434,7 @@ class Cell(Cell_):
         else:
             object.__setattr__(self, name, value)
 
-    def _set_attr_for_cell(self, name, value):
+    def __set_attr_for_cell(self, name, value):
         """Set attr for cell."""
         cells = self.__dict__.get('_cells')
         params = self.__dict__.get('_params')
@@ -451,11 +455,11 @@ class Cell(Cell_):
         params = self.__dict__.get('_params')
         tensor_list = self.__dict__.get('_tensor_list')
         if isinstance(value, Parameter):
-            self._set_attr_for_parameter(name, value)
+            self.__set_attr_for_parameter(name, value)
         elif isinstance(value, ParameterTuple):
-            self._set_attr_for_parameter_tuple(name, value)
+            self.__set_attr_for_parameter_tuple(name, value)
         elif isinstance(value, Cell):
-            self._set_attr_for_cell(name, value)
+            self.__set_attr_for_cell(name, value)
         elif params and name in params:
             if isinstance(value, Tensor) and self._params[name] is not None:
                 self._params[name].set_data(value)
@@ -578,10 +582,10 @@ class Cell(Cell_):
         self.argspec = inspect.getfullargspec(fn)
         self._construct_inputs_num = fn.__code__.co_argcount
         self._construct_inputs_names = fn.__code__.co_varnames
+        if self._construct_inputs_num <= 0 or self._construct_inputs_names[0] != 'self' or \
+                self._construct_inputs_num - 1 > len(self._construct_inputs_names):
+            raise ValueError("Auto parallel parameter set error.")
 
-        assert self._construct_inputs_num > 0
-        assert self._construct_inputs_names[0] == 'self'
-        assert self._construct_inputs_num - 1 <= len(self._construct_inputs_names)
         self._construct_inputs_names = self._construct_inputs_names[1:self._construct_inputs_num]
         self._construct_inputs_num = self._construct_inputs_num - 1
 
@@ -1038,7 +1042,9 @@ class Cell(Cell_):
 
     def set_grad(self, requires_grad=True):
         """
-        Sets the cell flag for gradient.
+        Sets the cell flag for gradient. In pynative mode, this parameter specifies whether the network require
+        gradients. If True, the backward network needed to compute the gradients will be generated when the forward
+        network is executed.
 
         Args:
             requires_grad (bool): Specifies if the net need to grad, if it is
@@ -1051,7 +1057,9 @@ class Cell(Cell_):
         """
         Sets the cell to training mode.
 
-        The cell itself and all children cells will be set to training mode.
+        The cell itself and all children cells will be set to training mode. Layers that have different constructions
+        for training and predicting, such as `BatchNorm`, will distinguish between the branches by this attribute. If
+        set to True, the training branch will be executed, otherwise another branch.
 
         Args:
             mode (bool): Specifies whether the model is training. Default: True.
@@ -1190,6 +1198,9 @@ class GraphKernel(Cell):
         auto_prefix (bool): Recursively generate namespaces. Default: True.
         flags (dict) : Set graph flags. Default: None.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> class Relu(nn.GraphKernel):
         ...    def __init__(self):
@@ -1218,6 +1229,9 @@ class GraphCell(Cell):
 
     Args:
         graph (object): A compiled graph loaded from MindIR.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import numpy as np

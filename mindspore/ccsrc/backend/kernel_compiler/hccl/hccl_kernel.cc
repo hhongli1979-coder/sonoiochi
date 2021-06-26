@@ -60,11 +60,12 @@ std::shared_ptr<HcclKernel> HcclKernelFactory::Get(const std::string &name) {
 }
 
 HcclKernelFactory &HcclKernelFactory::Get() {
-  static HcclKernelFactory _this;
+  static HcclKernelFactory _this{};
   return _this;
 }
 
-HcclKernel::HcclKernel() : hccl_count_(0), op_type_(HCCL_REDUCE_SUM), root_id_(0), anf_node_(nullptr) {}
+HcclKernel::HcclKernel()
+    : hccl_count_(0), op_type_(HCCL_REDUCE_SUM), root_id_(0), receive_type_(0), anf_node_(nullptr) {}
 
 HcclKernel::~HcclKernel() {
   hccl_kernel_input_shape_list_.clear();
@@ -166,7 +167,7 @@ const std::vector<size_t> &HcclKernel::GetOutputSizeList() const {
   }
   ulong loop_size = hccl_data_type_list_.size();
   if (AnfAlgo::GetInputTensorNum(anf_node_) > 1 && op_name == kAllGatherOpName && fusion >= 1) {
-    loop_size *= rank_size;
+    loop_size *= static_cast<ulong>(rank_size);
   }
   if (op_name == kReduceScatterOpName && fusion >= 1) {
     loop_size = AnfAlgo::GetOutputTensorNum(anf_node_);

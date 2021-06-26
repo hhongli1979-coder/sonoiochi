@@ -51,7 +51,7 @@ void SyncData(const py::object &arg) {
   }
   if (py::isinstance<tensor::Tensor>(arg)) {
     auto tensor = py::cast<tensor::TensorPtr>(arg);
-    (void)tensor->data_sync();
+    tensor->data_sync();
   }
 }
 }  // namespace
@@ -69,7 +69,7 @@ PrimitivePy::PrimitivePy(const py::str &name, const py::object &python_obj)
 PrimitivePy::~PrimitivePy() {
   // Erase primitive here to set released flag false, to avoid calling released pointer when clear primitives in
   // resource.
-  pipeline::Resource::mem_cleaner().ReleasePrimitivePyObj(this);
+  pipeline::Resource::mem_cleaner().SetReleasePrimitivePyObj(this);
   MS_LOG(DEBUG) << "Release:" << ToString();
 }
 void PrimitivePy::SetPyObj(const py::object &obj) { python_obj_ = obj; }
@@ -96,9 +96,11 @@ py::tuple check_bprop_out(const py::object &grads_obj, const py::tuple &py_args)
   } else {
     grads = py::cast<py::tuple>(grads_obj);
   }
-  if (grads.size() != py_args.size() - 2) {
+  constexpr int not_real_input_args_size = 2;
+  if (grads.size() != py_args.size() - not_real_input_args_size) {
     MS_EXCEPTION(ValueError) << "For user define net bprop, the gradients number: " << grads.size()
-                             << " is not equal to the args number: " << py_args.size() - 2 << ".";
+                             << " is not equal to the args number: " << (py_args.size() - not_real_input_args_size)
+                             << ".";
   }
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_CHECK_BPROP_FLAG)) {
     for (size_t i = 0; i < grads.size(); i++) {
@@ -182,69 +184,88 @@ void PrimitivePy::CheckHookConsistency(const py::object &grad_out, const py::obj
   }
 }
 
+BaseRef PrimitivePy::RunCellBpropFunction(const py::tuple &py_args) const {
+  SyncData(py_args);
+  auto size = py_args.size();
+  constexpr size_t grad_param_nums = 2;
+  py::tuple input_args(size - grad_param_nums);
+  for (size_t i = 0; i < size - grad_param_nums; ++i) {
+    input_args[i] = py_args[i];
+  }
+  py::tuple convert_args(py_args.size());
+  ConvertCTensorToPyTensor(py_args, &convert_args);
+  auto inst = pynative::PynativeExecutor::GetInstance();
+  MS_EXCEPTION_IF_NULL(inst);
+  try {
+    MS_LOG(DEBUG) << "Run bprop function start";
+    inst->NewGraph(hook_, input_args.cast<py::args>());
+    py::object grads_obj = hook_(*convert_args);
+    py::tuple grads = check_bprop_out(grads_obj, py_args);
+    inst->EndGraph(hook_, grads_obj, input_args.cast<py::args>());
+    MS_LOG(DEBUG) << "Run bprop function end";
+    return std::make_shared<PyObjectRef>(grads);
+  } catch (std::exception &bt) {
+    inst->ClearRes();
+    std::rethrow_exception(std::current_exception());
+  }
+}
+
+BaseRef PrimitivePy::RunCellHookFunction(const py::tuple &py_args) const {
+  constexpr size_t grad_input_index = 1;
+  constexpr size_t grad_output_index = 2;
+  constexpr size_t input_param_nums = 3;
+  SyncData(py_args[grad_output_index]);
+
+  py::object obj;
+  auto cell_id = GetValue<std::string>(this->GetAttr(kCellIDAttrName));
+  auto iter = hook_grad_.find(cell_id);
+  if (iter != hook_grad_.end()) {
+    py::tuple convert_args(input_param_nums - 1);
+    py::tuple input_args(input_param_nums - 1);
+    input_args[0] = iter->second;
+    input_args[1] = py_args[grad_output_index];
+    ConvertCTensorToPyTensor(input_args, &convert_args);
+    auto hook_args = py::tuple(input_param_nums);
+    hook_args[0] = cell_id;
+    hook_args[grad_input_index] = py::make_tuple(convert_args[0]);
+    hook_args[grad_output_index] = py::make_tuple(convert_args[1]);
+    obj = hook_(*hook_args);
+    if (py::isinstance<py::none>(obj)) {
+      obj = py_args[grad_output_index];
+    }
+    CheckHookConsistency(obj, py_args[grad_output_index]);
+    (void)hook_grad_.erase(cell_id);
+  } else {
+    hook_grad_[cell_id] = py_args[grad_output_index];
+    obj = py_args[grad_output_index];
+  }
+  obj = py::make_tuple(obj);
+  return std::make_shared<PyObjectRef>(obj);
+}
+
+BaseRef PrimitivePy::RunVariableHookFunction(const py::tuple &py_args) const {
+  constexpr size_t grad_output_index = 2;
+  SyncData(py_args[grad_output_index]);
+  py::object obj = hook_(py::make_tuple(py_args[grad_output_index]));
+  if (py::isinstance<py::none>(obj)) {
+    obj = py_args[grad_output_index];
+  }
+  CheckHookConsistency(obj, py_args[grad_output_index]);
+  obj = py::make_tuple(obj);
+  return std::make_shared<PyObjectRef>(obj);
+}
+
 BaseRef PrimitivePy::RunHookFunction(const VectorRef &args) const {
   py::tuple py_args = ConvertDatatoPyTuple(args);
   bool is_bprop = this->HasAttr(kBpropAttrName);
   if (is_bprop) {
-    SyncData(py_args);
-    auto size = py_args.size();
-    py::tuple input_args(size - 2);
-    for (size_t i = 0; i < size - 2; ++i) {
-      input_args[i] = py_args[i];
-    }
-    py::tuple convert_args(py_args.size());
-    ConvertCTensorToPyTensor(py_args, &convert_args);
-    auto inst = pynative::PynativeExecutor::GetInstance();
-    MS_EXCEPTION_IF_NULL(inst);
-    try {
-      MS_LOG(DEBUG) << "Run bprop function start";
-      inst->NewGraph(hook_, input_args.cast<py::args>());
-      py::object grads_obj = hook_(*convert_args);
-      py::tuple grads = check_bprop_out(grads_obj, py_args);
-      inst->EndGraph(hook_, grads_obj, input_args.cast<py::args>());
-      MS_LOG(DEBUG) << "Run bprop function end";
-      return std::make_shared<PyObjectRef>(grads);
-    } catch (std::exception &bt) {
-      inst->ClearRes();
-      std::rethrow_exception(std::current_exception());
-    }
+    return RunCellBpropFunction(py_args);
   }
-  SyncData(py_args[2]);
   bool is_cell = this->HasAttr(kCellHookAttrName);
-  py::object obj;
   if (is_cell) {
-    auto cell_id = GetValue<std::string>(this->GetAttr(kCellIDAttrName));
-    auto iter = hook_grad_.find(cell_id);
-    if (iter != hook_grad_.end()) {
-      py::tuple convert_args(2);
-      py::tuple input_args(2);
-      input_args[0] = iter->second;
-      input_args[1] = py_args[2];
-      ConvertCTensorToPyTensor(input_args, &convert_args);
-      auto hook_args = py::tuple(3);
-      hook_args[0] = cell_id;
-      hook_args[1] = py::make_tuple(convert_args[0]);
-      hook_args[2] = py::make_tuple(convert_args[1]);
-      obj = hook_(*hook_args);
-      if (py::isinstance<py::none>(obj)) {
-        obj = py_args[2];
-      }
-      CheckHookConsistency(obj, py_args[2]);
-      hook_grad_.erase(cell_id);
-    } else {
-      hook_grad_[cell_id] = py_args[2];
-      obj = py_args[2];
-    }
-  } else {
-    // Hook operator for execute variable hook function
-    obj = hook_(py::make_tuple(py_args[2]));
-    if (py::isinstance<py::none>(obj)) {
-      obj = py_args[2];
-    }
-    CheckHookConsistency(obj, py_args[2]);
+    return RunCellHookFunction(py_args);
   }
-  obj = py::make_tuple(obj);
-  return std::make_shared<PyObjectRef>(obj);
+  return RunVariableHookFunction(py_args);
 }
 
 py::function PrimitivePy::GetComputeFunction() const {

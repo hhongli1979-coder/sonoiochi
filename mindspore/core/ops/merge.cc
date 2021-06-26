@@ -25,7 +25,6 @@
 
 namespace mindspore {
 namespace ops {
-
 AbstractBasePtr MergeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -35,12 +34,12 @@ AbstractBasePtr MergeInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
   auto inputs_type = input_args[0]->BuildType()->cast<TuplePtr>()->elements();
   auto inputs_shape = input_args[0]->BuildShape()->cast<abstract::TupleShapePtr>()->shape();
   std::map<std::string, TypePtr> args;
-  for (int64_t i = 0; i != (int64_t)inputs_type.size(); i++) {
+  for (size_t i = 0; i != inputs_type.size(); i++) {
     args.insert({"input[" + std::to_string(i) + "]", inputs_type[i]});
   }
   std::set<TypeId> template_type = {kNumberTypeBool};
   for (auto item : common_valid_types) {
-    template_type.insert(item);
+    (void)template_type.insert(item);
   }
   CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args, template_type, op_name);
   std::vector<int64_t> in_shape0 = inputs_shape[0]->cast<abstract::ShapePtr>()->shape();

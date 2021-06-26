@@ -49,7 +49,7 @@ void UnsortedSegmentSumCPUKernel::InitKernel(const CNodePtr &kernel_node) {
 }
 
 bool UnsortedSegmentSumCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                         const std::vector<kernel::AddressPtr> & /*workspace*/,
+                                         const std::vector<kernel::AddressPtr> &,
                                          const std::vector<kernel::AddressPtr> &outputs) {
   bool ret{true};
   if (dtype_ == kNumberTypeInt32 && segment_ids_dtype_ == kNumberTypeInt32) {
@@ -86,7 +86,7 @@ bool UnsortedSegmentSumCPUKernel::LaunchKernel(const std::vector<AddressPtr> &in
     if (index < 0 || index >= SizeToInt(output_dim0_)) {
       continue;
     }
-    size_t output_index = index * output_dim1_ + k;
+    size_t output_index = static_cast<size_t>(index) * output_dim1_ + k;
     output_addr[output_index] += input_addr[i];
   }
   return true;

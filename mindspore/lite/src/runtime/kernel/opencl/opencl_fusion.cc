@@ -46,9 +46,7 @@ using mindspore::schema::PrimitiveType_Eltwise;
 using mindspore::schema::PrimitiveType_NONE;
 
 namespace mindspore::kernel {
-
 namespace {
-
 template <typename T0, typename T1>
 inline bool AIsInB(const T0 *a, const T1 *b) {
   MS_ASSERT(a);
@@ -87,7 +85,7 @@ inline bool NC_N11C(const LiteKernel *node) {
     MS_ASSERT(node->out_tensors().front());
     auto input_shape = node->in_tensors().front()->shape();
     auto output_shape = node->out_tensors().front()->shape();
-    return input_shape.size() == 2 && output_shape.size() == 4 &&
+    return input_shape.size() == DIMENSION_2D && output_shape.size() == DIMENSION_4D &&
            output_shape == std::vector<int>({input_shape[0], 1, 1, input_shape[1]});
   }
 }
@@ -101,7 +99,7 @@ inline bool N11C_NC(const LiteKernel *node) {
     MS_ASSERT(node->out_tensors().front());
     auto input_shape = node->in_tensors().front()->shape();
     auto output_shape = node->out_tensors().front()->shape();
-    return input_shape.size() == 4 && output_shape.size() == 2 &&
+    return input_shape.size() == DIMENSION_4D && output_shape.size() == DIMENSION_2D &&
            input_shape == std::vector<int>({output_shape[0], 1, 1, output_shape[1]});
   }
 }
@@ -114,7 +112,7 @@ inline bool NC11_NC(const LiteKernel *node) {
     MS_ASSERT(node->out_tensors().front());
     auto input_shape = node->in_tensors().front()->shape();
     auto output_shape = node->out_tensors().front()->shape();
-    return input_shape.size() == 4 && output_shape.size() == 2 &&
+    return input_shape.size() == DIMENSION_4D && output_shape.size() == DIMENSION_2D &&
            input_shape == std::vector<int>({output_shape[0], output_shape[1], 1, 1});
   }
 }
@@ -124,7 +122,7 @@ std::vector<T *> RemoveDuplicationsButKeepOrder(const std::vector<T *> &vec) {
   std::vector<T *> ret;
   std::set<T *> s;
   for (auto *x : vec) {
-    if (0 == s.count(x)) {
+    if (s.count(x) == 0) {
       ret.push_back(x);
       s.insert(x);
     }
@@ -135,6 +133,8 @@ std::vector<T *> RemoveDuplicationsButKeepOrder(const std::vector<T *> &vec) {
 void Merge(LiteKernel *a, LiteKernel *b, bool remove_a) {
   MS_ASSERT(a);
   MS_ASSERT(b);
+  MS_ASSERT(a->op_parameter()->infer_flag_);
+  MS_ASSERT(b->op_parameter()->infer_flag_);
   if (remove_a) {  // pred->tensor0->a->tensor1->b: remove a tensor1
     // update pred out_kernels: a.in_kernels.out_kernels.replace(a,b)
     for (auto *pred : a->in_kernels()) {
@@ -231,7 +231,10 @@ void TryMergePadXxx(LiteKernel *node, std::set<LiteKernel *> *removed_set, std::
   }
   LiteKernel *pad = node->in_kernels().front();
   MS_ASSERT(pad);
-  if (pad->in_tensors().front()->shape().size() != 4) {
+  if (!pad->op_parameter()->infer_flag_) {
+    return;
+  }
+  if (pad->in_tensors().front()->shape().size() != DIMENSION_4D) {
     return;
   }
   auto *pad_param = reinterpret_cast<PadParameter *>(reinterpret_cast<OpenCLKernel *>(pad)->GetParameter());
@@ -264,6 +267,10 @@ void TryMergeConvReshape(LiteKernel *reshape, std::set<LiteKernel *> *removed_se
   // group must be 1
   LiteKernel *conv = reshape->in_kernels().front();
   MS_ASSERT(conv);
+
+  if (!conv->op_parameter()->infer_flag_) {
+    return;
+  }
   auto *param = reinterpret_cast<ConvParameter *>(reinterpret_cast<OpenCLKernel *>(conv)->GetParameter());
   MS_ASSERT(param);
   if (param->group_ != 1) {
@@ -286,6 +293,9 @@ void TryMergeFcReshape(LiteKernel *reshape, std::set<LiteKernel *> *removed_set,
   bool NC_N11C_flag = NC_N11C(reshape);
   if (NC_N11C_flag || N11C_NC(reshape)) {
     LiteKernel *fc = reshape->in_kernels().front();
+    if (!fc->op_parameter()->infer_flag_) {
+      return;
+    }
     MS_ASSERT(fc);
     MergeRemoveB(fc, reshape, removed_set);
     MS_LOG(DEBUG) << "Merge FullConnection and Reshape" + (NC_N11C_flag ? std::string("(NC->N11C)") : "(N11C->NC)") +
@@ -303,6 +313,9 @@ void TryMergeReshapeFc(LiteKernel *fc, std::set<LiteKernel *> *removed_set, std:
   }
   LiteKernel *reshape = fc->in_kernels().front();
   MS_ASSERT(reshape);
+  if (!reshape->op_parameter()->infer_flag_) {
+    return;
+  }
   bool NC11_NC_flag = NC11_NC(reshape);
   if (NC11_NC_flag || NC_N11C(reshape)) {
     MergeRemoveA(reshape, fc, removed_set);
@@ -317,6 +330,9 @@ void TryMergeArithmeticAct(LiteKernel *act, std::set<LiteKernel *> *removed_set)
   MS_ASSERT(removed_set);
   LiteKernel *arithmetic = act->in_kernels().front();
   MS_ASSERT(arithmetic);
+  if (!arithmetic->op_parameter()->infer_flag_) {
+    return;
+  }
   auto *arithmetic_param =
     reinterpret_cast<ArithmeticParameter *>(reinterpret_cast<OpenCLKernel *>(arithmetic)->GetParameter());
   auto *act_param = reinterpret_cast<ActivationParameter *>(reinterpret_cast<OpenCLKernel *>(act)->GetParameter());
@@ -339,6 +355,10 @@ void TryMergeXxxActivation(LiteKernel *act, std::set<LiteKernel *> *removed_set)
   MS_ASSERT(removed_set);
   auto *act_param = reinterpret_cast<ActivationParameter *>(reinterpret_cast<OpenCLKernel *>(act)->GetParameter());
   LiteKernel *node = act->in_kernels().front();
+  MS_ASSERT(node);
+  if (!node->op_parameter()->infer_flag_) {
+    return;
+  }
   auto *param = reinterpret_cast<ParamType *>(reinterpret_cast<OpenCLKernel *>(node)->GetParameter());
   MS_ASSERT(param);
 
@@ -379,6 +399,9 @@ void TryMergeConvPReLU(LiteKernel *prelu, std::set<LiteKernel *> *removed_set, s
   }
   LiteKernel *conv = prelu->in_kernels().front();
   MS_ASSERT(conv);
+  if (!conv->op_parameter()->infer_flag_) {
+    return;
+  }
   if (reinterpret_cast<Conv2DOpenCLKernel *>(conv)->use_winograd_) {
     return;
   }
@@ -413,9 +436,9 @@ int TryFusionConvScaleWeight(LiteKernel *conv_kernel, LiteKernel *scale_kernel) 
   auto *scale_param =
     reinterpret_cast<ScaleParameter *>(reinterpret_cast<OpenCLKernel *>(scale_kernel)->GetParameter());
   MS_ASSERT(scale_param);
-  MS_ASSERT(conv_kernel->in_tensors().size() >= 2);
+  MS_ASSERT(conv_kernel->in_tensors().size() >= INPUT_TENSOR_SIZE_2);
   auto *filter = conv_kernel->in_tensors().at(1);
-  auto *bias = conv_kernel->in_tensors().size() == 3 ? conv_kernel->in_tensors().at(2) : nullptr;
+  auto *bias = conv_kernel->in_tensors().size() == INPUT_TENSOR_SIZE_3 ? conv_kernel->in_tensors().at(2) : nullptr;
   auto *scale = scale_kernel->in_tensors().at(1);
   auto *offset = scale_kernel->in_tensors().at(2);
   MS_ASSERT(filter);
@@ -423,10 +446,10 @@ int TryFusionConvScaleWeight(LiteKernel *conv_kernel, LiteKernel *scale_kernel) 
   MS_ASSERT(scale);
   MS_ASSERT(offset);
 
-  if (scale_kernel->in_tensors().size() != 3) {
+  if (scale_kernel->in_tensors().size() != INPUT_TENSOR_SIZE_3) {
     return RET_ERROR;
   }
-  if (scale->shape().size() != 1 || scale->shape().at(0) != filter->shape().back() ||
+  if (scale->shape().size() != DIMENSION_1D || scale->shape().at(0) != filter->shape().back() ||
       scale->shape() != offset->shape()) {
     return RET_ERROR;
   }
@@ -439,7 +462,7 @@ int TryFusionConvScaleWeight(LiteKernel *conv_kernel, LiteKernel *scale_kernel) 
   }
 
   // update filter: filter*=scale
-  MS_ASSERT(filter->shape().size() == 4);
+  MS_ASSERT(filter->shape().size() == DIMENSION_4D);
   int CI = filter->shape()[0];
   int KH = filter->shape()[1];
   int KW = filter->shape()[2];
@@ -475,6 +498,9 @@ void TryMergeDeconvScale(LiteKernel *scale, std::set<LiteKernel *> *removed_set,
   }
   LiteKernel *deconv = scale->in_kernels().front();
   MS_ASSERT(deconv);
+  if (!deconv->op_parameter()->infer_flag_) {
+    return;
+  }
 
   // check act_type_
   auto *deconv_param = reinterpret_cast<ConvParameter *>(reinterpret_cast<OpenCLKernel *>(deconv)->GetParameter());
@@ -546,6 +572,9 @@ void CreateEltwiseKernelReplaceOld(FusionEltwiseParameter *param, LiteKernel *ol
 
 // Eltwise + Eltwise
 int TryMergeEltwiseEltwise(LiteKernel *node, std::set<LiteKernel *> *removed_set, std::vector<LiteKernel *> *nodes) {
+  if (!node->op_parameter()->infer_flag_) {
+    return RET_ERROR;
+  }
   MS_ASSERT(node);
   MS_ASSERT(nodes);
   MS_ASSERT(removed_set);
@@ -560,6 +589,9 @@ int TryMergeEltwiseEltwise(LiteKernel *node, std::set<LiteKernel *> *removed_set
   std::map<lite::Tensor *, FusionEltwiseParameter *> pred_params;
   for (LiteKernel *pred : preds) {
     MS_ASSERT(pred);
+    if (!pred->op_parameter()->infer_flag_) {
+      continue;
+    }
     if (AIsInB(pred, nodes) && IsEltwiseAndOperatorSupported(pred) && pred->out_kernels().size() == 1) {
       auto *tensor = pred->out_tensors().front();
       MS_ASSERT(pred->out_kernels().front() == node);
@@ -589,6 +621,9 @@ int TryMergeEltwiseEltwise(LiteKernel *node, std::set<LiteKernel *> *removed_set
 }
 
 void DoSpecificFusion(LiteKernel *node, std::set<LiteKernel *> *removed_set, std::vector<LiteKernel *> *nodes) {
+  if (!node->op_parameter()->infer_flag_) {
+    return;
+  }
   switch (node->Type()) {
     case schema::PrimitiveType_Conv2DFusion:
     case schema::PrimitiveType_Conv2dTransposeFusion: {
@@ -634,7 +669,6 @@ void DoSpecificFusion(LiteKernel *node, std::set<LiteKernel *> *removed_set, std
       break;
   }
 }  // namespace
-
 }  // namespace
 
 int OpenCLSubGraph::FusionPass() {
@@ -693,5 +727,4 @@ int OpenCLSubGraph::FusionPass() {
   MS_LOG(DEBUG) << "number of kernels(after fusion) : " << nodes_.size();
   return RET_OK;
 }
-
 }  // namespace mindspore::kernel

@@ -18,6 +18,7 @@ import numpy as np
 
 import mindspore.common.dtype as mstype
 import mindspore.nn as nn
+from mindspore import context
 from mindspore.common.initializer import initializer
 from mindspore.common.tensor import Tensor
 from mindspore.ops import functional as F
@@ -42,7 +43,6 @@ def _conv(in_channels, out_channels, kernel_size=3, stride=1, padding=0, pad_mod
     layers += [nn.Conv2d(in_channels, out_channels,
                          kernel_size=kernel_size, stride=stride, padding=padding,
                          pad_mode=pad_mode, weight_init=weights, has_bias=True, bias_init=bias_conv)]
-    # layers += [nn.BatchNorm2d(out_channels)]
     return nn.SequentialCell(layers)
 
 
@@ -193,9 +193,9 @@ class Deeptext_VGG16(nn.Cell):
         self.concat1 = P.Concat(axis=1)
         self.roi_align_fuse = _conv(in_channels=1024, out_channels=512, kernel_size=1, padding=0, stride=1)
         self.vgg16_feature_extractor = VGG16FeatureExtraction()
+        self.device_type = "Ascend" if context.get_context("device_target") == "Ascend" else "Others"
 
     def construct(self, img_data, img_metas, gt_bboxes, gt_labels, gt_valids):
-        # f1, f2, f3, f4, f5 = self.vgg16_feature_extractor(img_data)
         _, _, _, f4, f5 = self.vgg16_feature_extractor(img_data)
         f4 = self.cast(f4, mstype.float32)
         f5 = self.cast(f5, mstype.float32)
@@ -262,6 +262,8 @@ class Deeptext_VGG16(nn.Cell):
                 bboxes_all = self.concat(bboxes_tuple)
             else:
                 bboxes_all = bboxes_tuple[0]
+            if self.device_type == "Ascend":
+                bboxes_all = self.cast(bboxes_all, mstype.float16)
             rois = self.concat_1((self.roi_align_index_test_tensor, bboxes_all))
 
         rois = self.cast(rois, mstype.float32)
@@ -306,15 +308,11 @@ class Deeptext_VGG16(nn.Cell):
             out_boxes_i = self.decode(rois, reg_logits_i)
             boxes_all += (out_boxes_i,)
 
-        # img_metas_all = self.split(img_metas)
         scores_all = self.split(scores)
         mask_all = self.split(self.cast(mask_logits, mstype.int32))
 
         boxes_all_with_batchsize = ()
         for i in range(self.test_batch_size):
-            # scale = self.split_shape(self.squeeze(img_metas_all[i]))
-            # scale_h = scale[2]
-            # scale_w = scale[3]
             boxes_tuple = ()
             for j in range(self.num_classes):
                 boxes_tmp = self.split(boxes_all[j])
@@ -430,3 +428,13 @@ class Deeptext_VGG16(nn.Cell):
             multi_level_anchors += (Tensor(anchors.astype(np.float32)),)
 
         return multi_level_anchors
+
+class Deeptext_VGG16_Infer(nn.Cell):
+    def __init__(self, config):
+        super(Deeptext_VGG16_Infer, self).__init__()
+        self.network = Deeptext_VGG16(config)
+        self.network.set_train(False)
+
+    def construct(self, img_data):
+        output = self.network(img_data, None, None, None, None)
+        return output

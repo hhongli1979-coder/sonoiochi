@@ -30,11 +30,14 @@ Status TreeAdapterLite::BuildExecutionTreeRecur(std::shared_ptr<DatasetNode> ir,
 
   (*op) = ops.front();  // return the first op to be added as child by the caller of this function
 
-  RETURN_IF_NOT_OK(tree_->AssociateNode(*op));
-
-  for (size_t i = 1; i < ops.size(); i++) {
+  if (op == NULL) {
+    return StatusCode::kLiteNullptr;
+  }
+  for (size_t i = 0; i < ops.size(); i++) {
     RETURN_IF_NOT_OK(tree_->AssociateNode(ops[i]));
-    RETURN_IF_NOT_OK(ops[i - 1]->AddChild(ops[i]));
+    if (i > 0) {
+      RETURN_IF_NOT_OK(ops[i - 1]->AddChild(ops[i]));
+    }
   }
 
   // Build the children of IR, once they return, add the return value to *op
@@ -54,7 +57,7 @@ Status TreeAdapterLite::BuildTree(std::shared_ptr<DatasetNode> root_ir) {
   return Status::OK();
 }
 
-Status TreeAdapterLite::GetNextRow(TensorRow *row) {
+Status TreeAdapterLite::GetNextRow(TensorRow *const row) {
   RETURN_UNEXPECTED_IF_NULL(root_);
   RETURN_IF_NOT_OK(root_->GetNextRow(row));
   return Status::OK();
