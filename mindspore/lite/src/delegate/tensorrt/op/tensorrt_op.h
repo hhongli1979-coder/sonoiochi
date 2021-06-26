@@ -31,7 +31,7 @@ class TensorRTOp {
  public:
   explicit TensorRTOp(const schema::Primitive *primitive, std::vector<tensor::MSTensor *> in_tensors,
                       std::vector<tensor::MSTensor *> out_tensors, std::string name)
-      : op_primitive(primitive),
+      : op_primitive_(primitive),
         in_tensors_(std::move(in_tensors)),
         out_tensors_(std::move(out_tensors)),
         op_name_(std::move(name)) {
@@ -78,7 +78,7 @@ class TensorRTOp {
  protected:
   std::vector<nvinfer1::ILayer *> layers_;
 
-  const schema::Primitive *op_primitive = nullptr;
+  const schema::Primitive *op_primitive_ = nullptr;
 
   std::vector<tensor::MSTensor *> in_tensors_;
 

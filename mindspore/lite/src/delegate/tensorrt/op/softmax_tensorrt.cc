@@ -20,11 +20,21 @@
 namespace mindspore::lite {
 int SoftMaxTensorRT::IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
                                const std::vector<tensor::MSTensor *> &out_tensors) {
-  auto softmax_op = primitive->value_as_Softmax();
-  if (softmax_op == nullptr) {
-    MS_LOG(ERROR) << "convert failed";
-    return RET_ERROR;
+  if (primitive->value_type() == schema::PrimitiveType::PrimitiveType_LogSoftmax) {
+    with_log_ = true;
+    auto softmax_op = primitive->value_as_LogSoftmax();
+    if (softmax_op == nullptr) {
+      MS_LOG(ERROR) << "LogSoftmax convert failed";
+      return RET_ERROR;
+    }
+  } else {
+    auto softmax_op = primitive->value_as_Softmax();
+    if (softmax_op == nullptr) {
+      MS_LOG(ERROR) << "convert failed";
+      return RET_ERROR;
+    }
   }
+
   if (in_tensors.size() != 1 || out_tensors.size() != 1) {
     MS_LOG(ERROR) << "invalid tensor size of softmax";
     return RET_ERROR;
@@ -37,13 +47,34 @@ int SoftMaxTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     MS_LOG(ERROR) << "network is invalid";
     return RET_ERROR;
   }
-  nvinfer1::ISoftMaxLayer *current_layer_ = AddSoftMaxOp(network, this);
-  if (current_layer_ == nullptr) {
+  nvinfer1::ISoftMaxLayer *softmax_layer_ = AddSoftMaxOp(network, this);
+  if (softmax_layer_ == nullptr) {
     MS_LOG(ERROR) << "add softmax op failed for TensorRT.";
     return RET_ERROR;
   }
-  this->SetLayer(current_layer_);
-  this->AddInnerOutTensors(current_layer_->getOutput(0));
+  softmax_layer_->setName((op_name_ + "_softmax").c_str());
+  this->SetLayer(softmax_layer_);
+  nvinfer1::ITensor *out_tensor = softmax_layer_->getOutput(0);
+  if (out_tensor == nullptr) {
+    MS_LOG(ERROR) << "softmax output tensor create failed for TensorRT.";
+    return RET_ERROR;
+  }
+  out_tensor->setName(out_tensors_[0]->tensor_name().c_str());
+  if (with_log_) {
+    nvinfer1::IUnaryLayer *log_layer = network->addUnary(*out_tensor, nvinfer1::UnaryOperation::kLOG);
+    if (log_layer == nullptr) {
+      MS_LOG(ERROR) << "add log op failed for TensorRT.";
+      return RET_ERROR;
+    }
+    log_layer->setName((op_name_ + "_log").c_str());
+    out_tensor = log_layer->getOutput(0);
+    if (out_tensor == nullptr) {
+      MS_LOG(ERROR) << "softmax log output tensor create failed for TensorRT.";
+      return RET_ERROR;
+    }
+    out_tensor->setName(out_tensors_[0]->tensor_name().c_str());
+  }
+  this->AddInnerOutTensors(out_tensor);
   return RET_OK;
 }
 

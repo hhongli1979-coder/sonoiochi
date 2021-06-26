@@ -32,7 +32,9 @@ class TensorRTSubGraph : public kernel::Kernel {
                                   schema::PrimitiveType_ScaleFusion,    schema::PrimitiveType_BatchNorm,
                                   schema::PrimitiveType_FullConnection, schema::PrimitiveType_InstanceNorm,
                                   schema::PrimitiveType_TileFusion,     schema::PrimitiveType_PadFusion,
-                                  schema::PrimitiveType_Transpose,      schema::PrimitiveType_Gather};
+                                  schema::PrimitiveType_Transpose,      schema::PrimitiveType_Gather,
+                                  schema::PrimitiveType_Reshape,        schema::PrimitiveType_PowFusion,
+                                  schema::PrimitiveType_ReduceFusion};
   }
 
   ~TensorRTSubGraph() override;

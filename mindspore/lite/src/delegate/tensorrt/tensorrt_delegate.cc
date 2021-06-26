@@ -23,6 +23,8 @@
 #include "src/delegate/tensorrt/op/concate_tensorrt.h"
 #include "src/delegate/tensorrt/op/convolution_tensorrt.h"
 #include "src/delegate/tensorrt/op/elementwise_tensorrt.h"
+#include "src/delegate/tensorrt/op/reduce_tensorrt.h"
+#include "src/delegate/tensorrt/op/softmax_tensorrt.h"
 
 namespace mindspore::lite {
 int TensorRTDelegate::Init() {
@@ -40,6 +42,9 @@ int TensorRTDelegate::Init() {
     {schema::PrimitiveType_DivFusion, GetTensorRTOp<ElementWiseTensorRT>},
     {schema::PrimitiveType_PowFusion, GetTensorRTOp<ElementWiseTensorRT>},
     {schema::PrimitiveType_AddFusion, GetTensorRTOp<ElementWiseTensorRT>},
+    {schema::PrimitiveType_Transpose, GetTensorRTOp<ShuffleTensorRT>},
+    {schema::PrimitiveType_ReduceFusion, GetTensorRTOp<ReduceTensorRT>},
+    {schema::PrimitiveType_LogSoftmax, GetTensorRTOp<SoftMaxTensorRT>},
   };
   return RET_OK;
 }
