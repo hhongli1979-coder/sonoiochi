@@ -16,8 +16,10 @@
 """primitive"""
 import inspect
 import copy
+
+import numpy as np
 from mindspore.common.api import _wrap_func
-from mindspore import context, log as logger
+from mindspore import context, log as logger, Tensor
 from mindspore.parallel._utils import _is_in_auto_parallel_mode
 from .._c_expression import Primitive_, real_run_op, prim_type
 from .._checkparam import Validator
@@ -457,6 +459,17 @@ class PrimitiveWithInfer(Primitive):
             fn = getattr(self, 'infer_' + track)
             # fn may return None
             out[track] = fn(*(x[track] for x in args))
+
+        value = out['value']
+        if isinstance(out['value'],Tensor):
+            value = out['value'].asnumpy()
+        else :
+            value = np.array(value)
+
+        if np.isinf(value) or np.isnan(value):
+            raise RuntimeError(self.name + " calculation result is "+value +" in dtype "+out['dtype'])
+
+
 
         # in non-graph_mode, it is not necessary to infer min/max shape
         if not is_graph_mode:
