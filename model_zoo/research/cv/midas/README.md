@@ -238,7 +238,7 @@ sh run_eval.sh [DEVICE_ID] [DATA_NAME]
 使用val.json查看推理的结果,如下所示：
 
 ```text
-{"Kitti": 28.13723609380147}
+{"Kitti": 24.222 "Sintel":0.323    "TUM":15.08  "ETH3D":0.158 "NYU":20.499 }
 ```
 
 # 模型描述
@@ -261,7 +261,7 @@ sh run_eval.sh [DEVICE_ID] [DATA_NAME]
 | 优化器           | Adam                        |
 | 损失函数       | 自定义损失函数          |
 | 速度               | 8pc: 423.4 ms/step        |
-| 训练性能   | "Kitti": 24.381 "Sintel":0.325    "TUM":15.10     |
+| 训练性能   | "Kitti": 24.222 "Sintel":0.323    "TUM":15.08  "ETH3D":0.158 "NYU":20.499   |
 
 # ModelZoo主页
 
