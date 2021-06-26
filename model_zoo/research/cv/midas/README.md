@@ -6,17 +6,17 @@
 - [模型架构](#模型架构)
 - [数据集](#数据集)
 - [特性](#特性)
-  - [混合精度](#混合精度)
+    - [混合精度](#混合精度)
 - [环境要求](#环境要求)
 - [快速入门](#快速入门)
 - [脚本说明](#脚本说明)
-  - [脚本及样例代码](#脚本及样例代码)
-  - [脚本参数](#脚本参数)
-  - [训练过程](#训练过程)
-  - [评估过程](#评估过程)
+    - [脚本及样例代码](#脚本及样例代码)
+    - [脚本参数](#脚本参数)
+    - [训练过程](#训练过程)
+    - [评估过程](#评估过程)
 - [模型描述](#模型描述)
-  - [性能](#性能)
-    - [评估性能](#评估性能)
+    - [性能](#性能)
+        - [评估性能](#评估性能)
 - [随机情况说明](#随机情况说明)
 - [ModelZoo主页](#ModelZoo主页)
 
@@ -45,10 +45,10 @@ Midas的总体网络架构如下：
 使用的数据集：[ReDWeb](<https://www.paperswithcode.com/dataset/redweb>)
 
 - 数据集大小：
-  - 训练集：292M, 3600个图像
+    - 训练集：292M, 3600个图像
 - 数据格式：
-  - 原图imgs：JPG
-  - 深度图RDs：PNG
+    - 原图imgs：JPG
+    - 深度图RDs：PNG
 
 # 特性
 
@@ -60,12 +60,12 @@ Midas的总体网络架构如下：
 # 环境要求
 
 - 硬件(Ascend)
-  - 准备Ascend处理器搭建硬件环境.
+    - 准备Ascend处理器搭建硬件环境.
 - 框架
-  - [MindSpore](https://www.mindspore.cn/install/en)
+    - [MindSpore](https://www.mindspore.cn/install/en)
 - 如需查看详情，请参见如下资源：
-  - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
 
 # 快速入门
 
