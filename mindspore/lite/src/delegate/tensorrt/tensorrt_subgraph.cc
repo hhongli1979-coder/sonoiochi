@@ -153,7 +153,7 @@ int TensorRTSubGraph::Prepare() {
   }
 
   for (auto tensor : inputs_) {
-    auto device_ptr = runtime_->GetAllocator()->MallocDeviceMem(tensor);
+    auto device_ptr = runtime_->GetAllocator()->MallocDeviceMem(tensor, tensor->Size());
     int index = this->engine_->getBindingIndex(tensor->tensor_name().c_str());
     tensor_bindings_[index] = device_ptr;
     trt_in_tensor_name_.push_back(tensor->tensor_name());
@@ -161,7 +161,7 @@ int TensorRTSubGraph::Prepare() {
 
   for (auto tensor : outputs_) {
     tensor->MutableData();
-    auto device_ptr = runtime_->GetAllocator()->MallocDeviceMem(tensor);
+    auto device_ptr = runtime_->GetAllocator()->MallocDeviceMem(tensor, tensor->Size());
     int index = this->engine_->getBindingIndex(tensor->tensor_name().c_str());
     tensor_bindings_[index] = device_ptr;
     trt_out_tensor_name_.push_back(tensor->tensor_name());
@@ -179,6 +179,9 @@ int TensorRTSubGraph::Execute() {
     return RET_ERROR;
   }
   for (size_t i = 0; i < outputs_.size(); i++) {
+    if (outputs_[i]->MutableData() == nullptr) {
+      MS_LOG(ERROR) << "Malloc output tensor data failed.";
+    }
     runtime_->GetAllocator()->SyncMemInHostAndDevice(outputs_[i], trt_out_tensor_name_[i], false);
   }
   return RET_OK;

@@ -23,7 +23,7 @@ namespace mindspore::lite {
 class TensorRTAllocator {
  public:
   TensorRTAllocator() = default;
-  void *MallocDeviceMem(mindspore::tensor::MSTensor *host_tensor);
+  void *MallocDeviceMem(mindspore::tensor::MSTensor *host_tensor, size_t size);
   void *GetDevicePtr(const std::string &tensor_name);
   int SyncMemInHostAndDevice(mindspore::tensor::MSTensor *host_tensor, const std::string &device_tensor_name,
                              bool is_host2device, bool sync = true);

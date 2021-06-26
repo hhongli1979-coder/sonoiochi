@@ -21,7 +21,7 @@
 #include "src/delegate/tensorrt/tensorrt_utils.h"
 
 namespace mindspore::lite {
-void *TensorRTAllocator::MallocDeviceMem(mindspore::tensor::MSTensor *host_tensor) {
+void *TensorRTAllocator::MallocDeviceMem(mindspore::tensor::MSTensor *host_tensor, size_t size) {
   if (host_tensor == nullptr) {
     return nullptr;
   }
@@ -35,9 +35,9 @@ void *TensorRTAllocator::MallocDeviceMem(mindspore::tensor::MSTensor *host_tenso
     return nullptr;
   }
   void *device_ptr;
-  auto cuda_ret = cudaMalloc(&device_ptr, host_tensor->Size());
+  auto cuda_ret = cudaMalloc(&device_ptr, size);
   if (cuda_ret != cudaSuccess) {
-    MS_LOG(ERROR) << "Cuda Malloc failed for size:" << host_tensor->Size();
+    MS_LOG(ERROR) << "Cuda Malloc failed for size:" << size;
     return nullptr;
   }
   cuda_tensor_map_[host_tensor->tensor_name()] = device_ptr;
@@ -75,7 +75,7 @@ int TensorRTAllocator::SyncMemInHostAndDevice(mindspore::tensor::MSTensor *host_
 }
 
 int TensorRTAllocator::ClearDeviceMem() {
-  for (const auto& iter : cuda_tensor_map_) {
+  for (const auto &iter : cuda_tensor_map_) {
     auto cuda_ret = cudaFree(iter.second);
     if (cuda_ret != cudaSuccess && cuda_ret != cudaErrorCudartUnloading) {
       MS_LOG(WARNING) << "free cuda failed for " << cudaGetErrorName(cuda_ret);
