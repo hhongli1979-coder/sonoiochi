@@ -1,17 +1,16 @@
 import os
 import os.path as osp
-import argparse
-from src.tracking_utils.log import logger
 import logging
+from src.opts import opts
+from src.tracking_utils import visualization as vis
+from src.tracker.multitracker import JDETracker
+from src.tracking_utils.log import logger
 from src.tracking_utils.utils import mkdir_if_missing
 import src.utils.jde as datasets
-from src.tracker.multitracker import JDETracker
 from src.tracking_utils.timer import Timer
 from mindspore import Tensor, ops, context
 from mindspore import dtype as mstype
-from src.opts import opts
 from src.tracking_utils.evaluation import Evaluator
-from src.tracking_utils import visualization as vis
 import cv2
 import motmetrics as mm
 import numpy as np
@@ -36,7 +35,7 @@ def write_results(filename, results, data_type):
                 x2, y2 = x1 + w, y1 + h
                 line = save_format.format(frame=frame_id, id=track_id, x1=x1, y1=y1, x2=x2, y2=y2, w=w, h=h)
                 f.write(line)
-    logger.info('save results to {}'.format(filename))
+    logger.info('save results to %s', filename)
 
 
 def eval_seq(opt, dataloader, data_type, result_filename, save_dir=None, show_image=True, frame_rate=30,
@@ -49,6 +48,7 @@ def eval_seq(opt, dataloader, data_type, result_filename, save_dir=None, show_im
     frame_id = 0
     # for path, img, img0 in dataloader:
     for i, (path, img, img0) in enumerate(dataloader):
+        print(i, path)
         if frame_id % 20 == 0:
             logger.info('Processing frame {} ({:.2f} fps)'.format(frame_id, 1. / max(1e-5, timer.average_time)))
         # run tracking
@@ -92,7 +92,7 @@ def main(opt, data_root, det_root=None, seqs=('MOT17-01-SDP',), exp_name='MOT17_
     timer_avgs, timer_calls = [], []
     for seq in seqs:
         output_dir = os.path.join(data_root, '..', 'outputs', exp_name, seq) if save_images or save_videos else None
-        logger.info('start seq: {}'.format(seq))
+        logger.info('start seq: %s',seq)
         dataloader = datasets.LoadImages(osp.join(data_root, seq, 'img1'), (1088, 608))
         result_filename = os.path.join(result_root, '{}.txt'.format(seq))
         meta_info = open(os.path.join(data_root, seq, 'seqinfo.ini')).read()
@@ -102,7 +102,7 @@ def main(opt, data_root, det_root=None, seqs=('MOT17-01-SDP',), exp_name='MOT17_
         n_frame += nf
         timer_avgs.append(ta)
         timer_calls.append(tc)
-        logger.info('Evaluate seq: {}'.format(seq))
+        logger.info('Evaluate seq: %s',seq)
         evaluator = Evaluator(data_root, seq, data_type)
         accs.append(evaluator.eval_file(result_filename))
         if save_videos:
@@ -131,20 +131,20 @@ def main(opt, data_root, det_root=None, seqs=('MOT17-01-SDP',), exp_name='MOT17_
 
 
 if __name__ == '__main__':
-    opt = opts().init()
+    opts = opts().init()
     context.set_context(
         mode=context.GRAPH_MODE,
         # mode=context.PYNATIVE_MODE,
         device_target="Ascend",
-        device_id=opt.id,
+        device_id=opts.id,
         save_graphs=False)
     seqs_str = '''  MOT20-01'''
 
-    data_root = os.path.join(opt.data_dir, 'MOT20/train')
-    seqs = [seq.strip() for seq in seqs_str.split()]
-    main(opt,
-         data_root=data_root,
-         seqs=seqs,
+    data_roots = os.path.join(opts.data_dir, 'MOT20/train')
+    seq = [seq.strip() for seq in seqs_str.split()]
+    main(opts,
+         data_root=data_roots,
+         seqs=seq,
          exp_name='MOT20_distribute_dla34_conv',
          show_image=False,
          save_images=False,

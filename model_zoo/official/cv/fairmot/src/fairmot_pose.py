@@ -13,26 +13,13 @@
 # limitations under the License.
 # ============================================================================
 """
-Fairmot for traininig and evaluation
+Fairmot for training and evaluation
 """
 
-import math
 import numpy as np
-from mindspore import Parameter
 import mindspore.nn as nn
-import mindspore.ops as ops
-from mindspore import dtype as mstype
 from mindspore.common.tensor import Tensor
-from mindspore.common.initializer import Constant
-from mindspore.common import dtype as mstype
 from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
-from mindspore.context import ParallelMode
-from mindspore.communication.management import get_group_size
-from mindspore import context
-from .backbone_dla import DLASeg
-from .util import Sigmoid, TransposeGatherFeature
-from .losses import FocalLoss, RegLoss
-from .config import config
 from mindspore import ParameterTuple
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F

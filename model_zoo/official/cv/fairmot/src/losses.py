@@ -5,12 +5,9 @@ import mindspore.ops as ops
 import mindspore as ms
 from mindspore.common.tensor import Tensor
 from mindspore.common.parameter import Parameter
-from mindspore.common.initializer import initializer
 from mindspore.common import dtype as mstype
-from mindspore.train.callback import Callback
-from mindspore.nn.learning_rate_schedule import LearningRateSchedule, PolynomialDecayLR, WarmUpLR
 from .util import Sigmoid, TransposeGatherFeature
-from src.config import config
+
 
 class FocalLoss(nn.Cell):
     """
@@ -105,7 +102,7 @@ class CenterNetMultiPoseLossCell(nn.Cell):
         Tensor, total loss.
     """
 
-    def __init__(self,opt):
+    def __init__(self, opt):
         super(CenterNetMultiPoseLossCell, self).__init__()
         self.crit = FocalLoss()
         # self.crit_wh = RegWeightedL1Loss() if not config.net.dense_hp else nn.L1Loss(reduction='sum')

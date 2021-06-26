@@ -81,7 +81,7 @@ FairMot model uses mix dataset to train and validate in this repository. We use 
 
 ## [Model Checkpoints](#contents)
 
-Before you start your training process, you need to obtain mindspore pretrained models. 
+Before you start your training process, you need to obtain mindspore pretrained models.
 FairMOT model (DLA-34 backbone) is pretrained on the CrowdHuman for 60 epochs with the self-supervised learning approach and then trained on the MIX dataset for 30 epochs. The models can be downloaded here:
 crowdhuman_dla34.pth [[Google]](https://drive.google.com/file/d/1SFOhg_vos_xSYHLMTDGFVZBYjo8cr2fG/view?usp=sharing) [[Baidu, code:ggzx ]](https://pan.baidu.com/s/1JZMCVDyQnQCa5veO73YaMw) [[Onedrive]](https://microsoftapc-my.sharepoint.com/:u:/g/personal/v-yifzha_microsoft_com/EUsj0hkTNuhKkj9bo9kE7ZsBpmHvqDz6DylPQPhm94Y08w?e=3OF4XN).
 fairmot_dla34.pth [[Google]](https://drive.google.com/file/d/1iqRQjsG9BawIl8SlFomMg5iwkb6nqSpi/view?usp=sharing) [[Baidu, code:uouv]](https://pan.baidu.com/s/1H1Zp8wrTKDk20_DSPAeEkg) [[Onedrive]](https://microsoftapc-my.sharepoint.com/:u:/g/personal/v-yifzha_microsoft_com/EWHN_RQA08BDoEce_qFW-ogBNUsb0jnxG3pNS3DJ7I8NmQ?e=p0Pul1). (This is the model we get 73.7 MOTA on the MOT17 test set. )
@@ -149,7 +149,7 @@ The structure of the files in this repository is shown below.
  │ ├─fairmot_poase.py             //WithLossCell
  │ ├─losses.py                    //loss
  │ ├─opts.py                      // total config
- │ ├─util.py                      //routine operation    
+ │ ├─util.py                      //routine operation
  │ └─backbone_dla_conv.py         //dla34_conv net
  ├─fairmot_eval.py                // eval scripts
  ├─fairmot_export.py              // run scripts
@@ -214,6 +214,7 @@ For example, you can run the shell command below to launch the validation proced
 ```shell
 sh scripts/run_eval.sh 0
 ```
+
 The tracing results can be viewed in `/MOT20/distribute_dla34_conv`.
 
 # [Model Description](#contents)

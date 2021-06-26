@@ -2,12 +2,11 @@
 import numpy as np
 import scipy.linalg
 
-
-"""
-Table for the 0.95 quantile of the chi-square distribution with N degrees of
-freedom (contains values for N=1, ..., 9). Taken from MATLAB/Octave's chi2inv
-function and used as Mahalanobis gating threshold.
-"""
+# """
+# Table for the 0.95 quantile of the chi-square distribution with N degrees of
+# freedom (contains values for N=1, ..., 9). Taken from MATLAB/Octave's chi2inv
+# function and used as Mahalanobis gating threshold.
+# """
 chi2inv95 = {
     1: 3.8415,
     2: 5.9915,
@@ -20,22 +19,22 @@ chi2inv95 = {
     9: 16.919}
 
 
-class KalmanFilter(object):
-    """
-    A simple Kalman filter for tracking bounding boxes in image space.
-
-    The 8-dimensional state space
-
-        x, y, a, h, vx, vy, va, vh
-
-    contains the bounding box center position (x, y), aspect ratio a, height h,
-    and their respective velocities.
-
-    Object motion follows a constant velocity model. The bounding box location
-    (x, y, a, h) is taken as direct observation of the state space (linear
-    observation model).
-
-    """
+class KalmanFilter:
+    # """
+    # A simple Kalman filter for tracking bounding boxes in image space.
+    #
+    # The 8-dimensional state space
+    #
+    #     x, y, a, h, vx, vy, va, vh
+    #
+    # contains the bounding box center position (x, y), aspect ratio a, height h,
+    # and their respective velocities.
+    #
+    # Object motion follows a constant velocity model. The bounding box location
+    # (x, y, a, h) is taken as direct observation of the state space (linear
+    # observation model).
+    #
+    # """
 
     def __init__(self):
         ndim, dt = 4, 1.
@@ -53,22 +52,22 @@ class KalmanFilter(object):
         self._std_weight_velocity = 1. / 160
 
     def initiate(self, measurement):
-        """Create track from unassociated measurement.
-
-        Parameters
-        ----------
-        measurement : ndarray
-            Bounding box coordinates (x, y, a, h) with center position (x, y),
-            aspect ratio a, and height h.
-
-        Returns
-        -------
-        (ndarray, ndarray)
-            Returns the mean vector (8 dimensional) and covariance matrix (8x8
-            dimensional) of the new track. Unobserved velocities are initialized
-            to 0 mean.
-
-        """
+        # """Create track from unassociated measurement.
+        #
+        # Parameters
+        # ----------
+        # measurement : ndarray
+        #     Bounding box coordinates (x, y, a, h) with center position (x, y),
+        #     aspect ratio a, and height h.
+        #
+        # Returns
+        # -------
+        # (ndarray, ndarray)
+        #     Returns the mean vector (8 dimensional) and covariance matrix (8x8
+        #     dimensional) of the new track. Unobserved velocities are initialized
+        #     to 0 mean.
+        #
+        # """
         mean_pos = measurement
         mean_vel = np.zeros_like(mean_pos)
         mean = np.r_[mean_pos, mean_vel]
@@ -116,7 +115,7 @@ class KalmanFilter(object):
             self._std_weight_velocity * mean[3]]
         motion_cov = np.diag(np.square(np.r_[std_pos, std_vel]))
 
-        #mean = np.dot(self._motion_mat, mean)
+        # mean = np.dot(self._motion_mat, mean)
         mean = np.dot(mean, self._motion_mat.T)
         covariance = np.linalg.multi_dot((
             self._motion_mat, covariance, self._motion_mat.T)) + motion_cov
@@ -258,13 +257,13 @@ class KalmanFilter(object):
 
         d = measurements - mean
         if metric == 'gaussian':
-            return np.sum(d * d, axis=1)
+            result = np.sum(d * d, axis=1)
         elif metric == 'maha':
             cholesky_factor = np.linalg.cholesky(covariance)
             z = scipy.linalg.solve_triangular(
                 cholesky_factor, d.T, lower=True, check_finite=False,
                 overwrite_b=True)
-            squared_maha = np.sum(z * z, axis=0)
-            return squared_maha
+            result = np.sum(z * z, axis=0)
         else:
             raise ValueError('invalid distance metric')
+        return result

@@ -1,5 +1,4 @@
 import mindspore.nn as nn
-from mindspore import Tensor
 from mindspore import dtype as mstype
 import mindspore.ops as ops
 from src.models.utils import _gather_feat, _tranpose_and_gather_feat
@@ -10,14 +9,14 @@ def _nms(heat, kernel=3):
     select = ops.Select()
     zeroslike = ops.ZerosLike()
     equal = ops.Equal()
-    #pad = (kernel - 1) // 2
+    # pad = (kernel - 1) // 2
     pool = nn.MaxPool2d((kernel, kernel), stride=1, pad_mode='same')
-    heat=cast(heat,mstype.float16)
+    heat = cast(heat, mstype.float16)
     hmax = pool(heat)
-    keep = equal(hmax,heat)
+    keep = equal(hmax, heat)
     input_x = zeroslike(heat)
     M = select(keep, heat, input_x)
-    M=cast(M,mstype.float32)
+    M = cast(M, mstype.float32)
     return M
 
 
@@ -30,7 +29,7 @@ def _topk(scores, K=40):
     div = ops.Div()
     topk_ys = cast(div(topk_inds, width), mstype.float32)
     topk_xs = cast((topk_inds % width), mstype.float32)
-    topk_score, topk_ind = topk(topk_scores.view(batch,-1), K)
+    topk_score, topk_ind = topk(topk_scores.view(batch, -1), K)
     topk_clses = cast(div(topk_ind, K), mstype.int32)
     topk_inds = _gather_feat(
         topk_inds.view(batch, -1, 1), topk_ind).view(batch, K)
@@ -42,7 +41,7 @@ def _topk(scores, K=40):
 def mot_decode(heat, wh, reg=None, ltrb=False, K=100):
     cast = ops.Cast()
     concat = ops.Concat(axis=2)
-    batch, cat, height, width = heat.shape
+    batch,_ = heat.shape
     heat = _nms(heat)
     scores, inds, clses, ys, xs = _topk(heat, K=K)
     if reg is not None:
@@ -59,17 +58,17 @@ def mot_decode(heat, wh, reg=None, ltrb=False, K=100):
     else:
         wh = wh.view(batch, K, 2)
     clses = clses.view(batch, K, 1)
-    clses=cast(clses,mstype.float32)
+    clses = cast(clses, mstype.float32)
     scores = scores.view(batch, K, 1)
     if ltrb:
         bboxes = concat((xs - wh[..., 0:1],
-                            ys - wh[..., 1:2],
-                            xs + wh[..., 2:3],
-                            ys + wh[..., 3:4]))
+                         ys - wh[..., 1:2],
+                         xs + wh[..., 2:3],
+                         ys + wh[..., 3:4]))
     else:
         bboxes = concat((xs - wh[..., 0:1] / 2,
-                            ys - wh[..., 1:2] / 2,
-                            xs + wh[..., 0:1] / 2,
-                            ys + wh[..., 1:2] / 2))
+                         ys - wh[..., 1:2] / 2,
+                         xs + wh[..., 0:1] / 2,
+                         ys + wh[..., 1:2] / 2))
     detections = concat((bboxes, scores, clses))
     return detections, inds

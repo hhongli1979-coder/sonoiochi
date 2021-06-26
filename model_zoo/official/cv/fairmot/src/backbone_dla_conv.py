@@ -19,9 +19,7 @@ deep layer aggregation backbone
 import numpy as np
 import mindspore.nn as nn
 import mindspore.ops as ops
-from .dcn_v2 import DeformConv2d as DCN
 from mindspore.common.initializer import Constant
-from .util import Sigmoid, TransposeGatherFeature
 
 BN_MOMENTUM = 0.1
 
@@ -230,7 +228,7 @@ class DeformConv(nn.Cell):
             nn.BatchNorm2d(cout, momentum=BN_MOMENTUM),
             nn.ReLU()
         ])
-        self.conv = nn.Conv2d(cin, cout, kernel_size=3, stride=1,has_bias=False)
+        self.conv = nn.Conv2d(cin, cout, kernel_size=3, stride=1, has_bias=False)
 
     def construct(self, x):
         x = self.conv(x)
@@ -380,8 +378,8 @@ class DLASeg_conv(nn.Cell):
         hm = self.hm_fc(y[-1])
         # hm = self.sigmoid(hm)
         wh = self.wh_fc(y[-1])
-        id = self.id_fc(y[-1])
+        feature_id = self.id_fc(y[-1])
         reg = self.reg_fc(y[-1])
-        feature = (hm, id, wh, reg)
+        feature = (hm, feature_id, wh, reg)
 
         return feature

@@ -9,10 +9,10 @@ def get_logger(name='root'):
     handler = logging.StreamHandler()
     handler.setFormatter(formatter)
 
-    logger = logging.getLogger(name)
-    logger.setLevel(logging.DEBUG)
-    logger.addHandler(handler)
-    return logger
+    logger_ = logging.getLogger(name)
+    logger_.setLevel(logging.DEBUG)
+    logger_.addHandler(handler)
+    return logger_
 
 
 logger = get_logger('root')

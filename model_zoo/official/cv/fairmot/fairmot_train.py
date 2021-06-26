@@ -1,30 +1,23 @@
-import argparse
 import json
-from src.utils.jde import JointDataset
-import mindspore.ops as ops
-import mindspore.dataset as ds
+import os
 from mindspore import context
-import numpy as np
 from mindspore import Tensor
 from mindspore import dtype as mstype
-from src.utils.logger import Logger
-import os
-from src.config import config
-from src.backbone_dla import GatherMultiPoseFeatureCell
-from src.backbone import DLASeg
-from src.backbone_dla_conv import DLASeg_conv
-from src.fairmot_pose import WithLossCell, TrainOneStepCell
-import mindspore.nn as nn
-from src.utils.lr_schedule import dynamic_lr
-from mindspore.train.callback import LossMonitor, TimeMonitor, ModelCheckpoint, CheckpointConfig
 from mindspore import Model
-from src.losses import CenterNetMultiPoseLossCell
-from src.utils.callback import LossCallback
-from src.opts import opts
-from mindspore.train.serialization import load_checkpoint, load_param_into_net
+import mindspore.nn as nn
+import mindspore.dataset as ds
 from mindspore.context import ParallelMode
+from mindspore.train.callback import TimeMonitor, ModelCheckpoint, CheckpointConfig
 from mindspore.communication.management import init
-from src.backbone_hrnet_18 import get_seg_model
+from mindspore.train.serialization import load_checkpoint, load_param_into_net
+from src.opts import opts
+from src.losses import CenterNetMultiPoseLossCell
+from src.backbone_dla_conv import DLASeg_conv
+from src.fairmot_pose import WithLossCell
+from src.utils.lr_schedule import dynamic_lr
+from src.utils.jde import JointDataset
+from src.utils.callback import LossCallback
+
 
 
 def train(opt):
@@ -82,7 +75,6 @@ def train(opt):
         dataset_root = local_data_path
     dataset = JointDataset(opt, dataset_root, train_set_paths, (1088, 608), augment=True)
     opt = opts().update_dataset_info_and_set_heads(opt, dataset)
-    config.dataset.nID = dataset.nID
     if opt.is_modelarts or opt.run_distribute:
         Ms_dataset = ds.GeneratorDataset(dataset, ['input', 'hm', 'reg_mask', 'ind', 'wh', 'reg', 'ids'],
                                          shuffle=True, num_parallel_workers=8,
@@ -92,22 +84,12 @@ def train(opt):
                                          shuffle=True)
     Ms_dataset = Ms_dataset.batch(batch_size=opt.batch_size, drop_remainder=True)
     batch_dataset_size = Ms_dataset.get_dataset_size()
-    if opt.arch == 'dla_34':
-        net = DLASeg(opt.heads,
-                     pretrained=True,
-                     down_ratio=4,
-                     final_kernel=1,
-                     last_level=5,
-                     head_conv=256)
-    elif opt.arch == 'hrnet_18':
-        net = get_seg_model(width=18,heads=opt.heads)
-    else:
-        net = DLASeg_conv(opt.heads,
-                          pretrained=True,
-                          down_ratio=4,
-                          final_kernel=1,
-                          last_level=5,
-                          head_conv=256)
+    net = DLASeg_conv(opt.heads,
+                      pretrained=True,
+                      down_ratio=4,
+                      final_kernel=1,
+                      last_level=5,
+                      head_conv=256)
     net = net.set_train()
     param_dict = load_checkpoint(load_path)
     load_param_into_net(net, param_dict)
@@ -137,5 +119,5 @@ def train(opt):
 
 
 if __name__ == '__main__':
-    opt = opts().parse()
-    train(opt)
+    opts = opts().parse()
+    train(opts)

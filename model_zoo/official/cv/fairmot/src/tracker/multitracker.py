@@ -1,20 +1,16 @@
-from src.tracking_utils.kalman_filter import KalmanFilter
+from collections import deque
 import numpy as np
-from src.backbone import DLASeg
-from src.config import config
 import mindspore.nn as nn
 import mindspore.ops as ops
+from mindspore.train.serialization import load_checkpoint, load_param_into_net
+from src.backbone_dla_conv import DLASeg_conv
+from src.tracker import matching
 from src.models.decode import mot_decode
 from src.models.utils import _tranpose_and_gather_feat
 from src.utils.tools import ctdet_post_process
 from src.tracker.basetrack import BaseTrack, TrackState
-from src.tracker import matching
 from src.tracking_utils.log import logger
-from mindspore.train.serialization import load_checkpoint, load_param_into_net
-from collections import deque
-import cv2
-from src.backbone_hrnet_18 import get_seg_model
-from src.net_infer_310 import DLASeg_conv
+from src.tracking_utils.kalman_filter import KalmanFilter
 
 
 class Track(BaseTrack):
@@ -54,7 +50,7 @@ class Track(BaseTrack):
 
     @staticmethod
     def multi_predict(stracks):
-        if len(stracks) > 0:
+        if stracks:
             multi_mean = np.asarray([st.mean.copy() for st in stracks])
             multi_covariance = np.asarray([st.covariance for st in stracks])
             for i, st in enumerate(stracks):
@@ -168,7 +164,7 @@ class Track(BaseTrack):
         return 'OT_{}_({}-{})'.format(self.track_id, self.start_frame, self.end_frame)
 
 
-class JDETracker(object):
+class JDETracker:
     def __init__(self, opt, frame_rate=30, infer_310=True):
         self.opt = opt
         self.infer_310 = infer_310
@@ -201,11 +197,11 @@ class JDETracker(object):
         self.buffer_size = int(frame_rate / 30.0 * opt.track_buffer)
         self.max_time_lost = self.buffer_size
         self.max_per_image = opt.K
-        self.mean = np.array([0.408, 0.447, 0.47], dtype=np.float32).reshape(1, 1, 3)
-        self.std = np.array([0.289, 0.274, 0.278], dtype=np.float32).reshape(1, 1, 3)
+        self.mean = np.array([0.408, 0.447, 0.47], dtype=np.float32).reshape(1, 1)
+        self.std = np.array([0.289, 0.274, 0.278], dtype=np.float32).reshape(1, 1)
         self.kalman_filter = KalmanFilter()
 
-    def update(self, im_blob, img0,result=None):
+    def update(self, im_blob, img0, result=None):
         self.frame_id += 1
         activated_starcks = []
         refind_stracks = []
@@ -221,12 +217,12 @@ class JDETracker(object):
         meta = {'c': c, 's': s,
                 'out_height': inp_height // self.opt.down_ratio,
                 'out_width': inp_width // self.opt.down_ratio}
-        ''' Step 1: Network forward, get detections & embeddings'''
+        # Step 1: Network forward, get detections & embeddings
         if self.infer_310:
-            id_feature,dets = self.model(im_blob)
+            id_feature, dets = self.model(im_blob)
             print(id_feature.shape)
             print(dets.shape)
-            id_feature=id_feature.asnumpy()
+            id_feature = id_feature.asnumpy()
 
         else:
             feature = self.model(im_blob)
@@ -251,12 +247,12 @@ class JDETracker(object):
         #                   (bbox[2], bbox[3]),
         #                   (0, 255, 0), 2)
         # cv2.imwrite('/opt_data/xidian_wks/kasor/Fairmot/img0.jpg', img0)
-        if len(dets) > 0:
+        if dets:
             detections = [Track(Track.tlbr_to_tlwh(tlbrs[:4]), tlbrs[4], f, 30) for
                           (tlbrs, f) in zip(dets[:, :5], id_feature)]
         else:
             detections = []
-        ''' Add newly detected tracklets to tracked_stracks'''
+        # Add newly detected tracklets to tracked_stracks
         unconfirmed = []
         tracked_stracks = []
         for track in self.tracked_stracks:
@@ -265,11 +261,8 @@ class JDETracker(object):
             else:
                 tracked_stracks.append(track)
 
-        ''' Step 2: First association, with embedding'''
+        # Step 2: First association, with embedding
         strack_pool = joint_stracks(tracked_stracks, self.lost_stracks)
-        # Predict the current location with KF
-        # for strack in strack_pool:
-        # strack.predict()
         Track.multi_predict(strack_pool)
         dists = matching.embedding_distance(strack_pool, detections)
         # dists = matching.iou_distance(strack_pool, detections)
@@ -286,7 +279,7 @@ class JDETracker(object):
                 track.re_activate(det, self.frame_id, new_id=False)
                 refind_stracks.append(track)
 
-        ''' Step 3: Second association, with IOU'''
+        # Step 3: Second association, with IOU
         detections = [detections[i] for i in u_detection]
         r_tracked_stracks = [strack_pool[i] for i in u_track if strack_pool[i].state == TrackState.Tracked]
         dists = matching.iou_distance(r_tracked_stracks, detections)
@@ -308,7 +301,7 @@ class JDETracker(object):
                 track.mark_lost()
                 lost_stracks.append(track)
 
-        '''Deal with unconfirmed tracks, usually tracks with only one beginning frame'''
+        # Deal with unconfirmed tracks, usually tracks with only one beginning frame
         detections = [detections[i] for i in u_detection]
         dists = matching.iou_distance(unconfirmed, detections)
         matches, u_unconfirmed, u_detection = matching.linear_assignment(dists, thresh=0.7)
@@ -320,14 +313,14 @@ class JDETracker(object):
             track.mark_removed()
             removed_stracks.append(track)
 
-        """ Step 4: Init new stracks"""
+        # Step 4: Init new stracks
         for inew in u_detection:
             track = detections[inew]
             if track.score < self.det_thresh:
                 continue
             track.activate(self.kalman_filter, self.frame_id)
             activated_starcks.append(track)
-        """ Step 5: Update state"""
+        # Step 5: Update state
         for track in self.lost_stracks:
             if self.frame_id - track.end_frame > self.max_time_lost:
                 track.mark_removed()

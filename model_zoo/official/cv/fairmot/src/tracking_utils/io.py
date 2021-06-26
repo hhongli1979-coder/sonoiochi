@@ -42,22 +42,20 @@ def read_results(filename, data_type: str, is_gt=False, is_ignore=False):
     return read_fun(filename, is_gt, is_ignore)
 
 
-"""
-labels={'ped', ...			% 1
-'person_on_vhcl', ...	% 2
-'car', ...				% 3
-'bicycle', ...			% 4
-'mbike', ...			% 5
-'non_mot_vhcl', ...		% 6
-'static_person', ...	% 7
-'distractor', ...		% 8
-'occluder', ...			% 9
-'occluder_on_grnd', ...		%10
-'occluder_full', ...		% 11
-'reflection', ...		% 12
-'crowd' ...			% 13
-};
-"""
+# labels={'ped', ...			% 1
+# 'person_on_vhcl', ...	% 2
+# 'car', ...				% 3
+# 'bicycle', ...			% 4
+# 'mbike', ...			% 5
+# 'non_mot_vhcl', ...		% 6
+# 'static_person', ...	% 7
+# 'distractor', ...		% 8
+# 'occluder', ...			% 9
+# 'occluder_on_grnd', ...		%10
+# 'occluder_full', ...		% 11
+# 'reflection', ...		% 12
+# 'crowd' ...			% 13
+# };
 
 
 def read_mot_results(filename, is_gt, is_ignore):
@@ -75,7 +73,7 @@ def read_mot_results(filename, is_gt, is_ignore):
                     continue
                 results_dict.setdefault(fid, list())
 
-                box_size = float(linelist[4]) * float(linelist[5])
+                # box_size = float(linelist[4]) * float(linelist[5])
 
                 if is_gt:
                     if 'MOT16-' in filename or 'MOT17-' in filename:
@@ -96,10 +94,10 @@ def read_mot_results(filename, is_gt, is_ignore):
                 else:
                     score = float(linelist[6])
 
-                #if box_size > 7000:
-                #if box_size <= 7000 or box_size >= 15000:
-                #if box_size < 15000:
-                    #continue
+                # if box_size > 7000:
+                # if box_size <= 7000 or box_size >= 15000:
+                # if box_size < 15000:
+                # continue
 
                 tlwh = tuple(map(float, linelist[2:6]))
                 target_id = int(linelist[1])
@@ -110,7 +108,7 @@ def read_mot_results(filename, is_gt, is_ignore):
 
 
 def unzip_objs(objs):
-    if len(objs) > 0:
+    if objs:
         tlwhs, ids, scores = zip(*objs)
     else:
         tlwhs, ids, scores = [], [], []
