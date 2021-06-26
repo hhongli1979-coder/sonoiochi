@@ -15,16 +15,18 @@ from PIL import Image
 import json
 import struct
 from src.config import config
+from scipy.io import loadmat
+import h5py
 
 
 def eval_Kitti(data_path, net):
     img_input_1 = transforms.Resize(config.img_width,
-                         config.img_height,
-                         resize_target=True,
-                         keep_aspect_ratio=True,
-                         ensure_multiple_of=32,
-                         resize_method="lower_bound",
-                         image_interpolation_method=cv2.INTER_CUBIC)
+                                    config.img_height,
+                                    resize_target=None,
+                                    keep_aspect_ratio=True,
+                                    ensure_multiple_of=32,
+                                    resize_method="lower_bound",
+                                    image_interpolation_method=cv2.INTER_CUBIC)
     img_input_2 = transforms.NormalizeImage(mean=config.nm_img_mean, std=config.nm_img_std)
     img_input_3 = transforms.PrepareForNet()
     metric = BadPixelMetric(1.25, 80, 'KITTI')
@@ -76,12 +78,12 @@ def eval_Kitti(data_path, net):
 
 def eval_TUM(datapath, net):
     img_input_1 = transforms.Resize(config.img_width,
-                         config.img_height,
-                         resize_target=True,
-                         keep_aspect_ratio=True,
-                         ensure_multiple_of=32,
-                         resize_method="upper_bound",
-                         image_interpolation_method=cv2.INTER_CUBIC)
+                                    config.img_height,
+                                    resize_target=None,
+                                    keep_aspect_ratio=True,
+                                    ensure_multiple_of=32,
+                                    resize_method="upper_bound",
+                                    image_interpolation_method=cv2.INTER_CUBIC)
     img_input_2 = transforms.NormalizeImage(mean=config.nm_img_mean, std=config.nm_img_std)
     img_input_3 = transforms.PrepareForNet()
     # get data
@@ -139,12 +141,12 @@ def eval_TUM(datapath, net):
 
 def eval_Sintel(datapath, net):
     img_input_1 = transforms.Resize(config.img_width,
-                         config.img_height,
-                         resize_target=True,
-                         keep_aspect_ratio=True,
-                         ensure_multiple_of=32,
-                         resize_method="upper_bound",
-                         image_interpolation_method=cv2.INTER_CUBIC)
+                                    config.img_height,
+                                    resize_target=None,
+                                    keep_aspect_ratio=True,
+                                    ensure_multiple_of=32,
+                                    resize_method="upper_bound",
+                                    image_interpolation_method=cv2.INTER_CUBIC)
     img_input_2 = transforms.NormalizeImage(mean=config.nm_img_mean, std=config.nm_img_std)
     img_input_3 = transforms.PrepareForNet()
     # get data
@@ -201,12 +203,12 @@ def eval_Sintel(datapath, net):
 
 def eval_ETH3D(datapath, net):
     img_input_1 = transforms.Resize(config.img_width,
-                         config.img_height,
-                         resize_target=True,
-                         keep_aspect_ratio=True,
-                         ensure_multiple_of=32,
-                         resize_method="upper_bound",
-                         image_interpolation_method=cv2.INTER_CUBIC)
+                                    config.img_height,
+                                    resize_target=None,
+                                    keep_aspect_ratio=True,
+                                    ensure_multiple_of=32,
+                                    resize_method="upper_bound",
+                                    image_interpolation_method=cv2.INTER_CUBIC)
     img_input_2 = transforms.NormalizeImage(mean=config.nm_img_mean, std=config.nm_img_std)
     img_input_3 = transforms.PrepareForNet()
     metric = BadPixelMetric(1.25, 72, 'ETH3D')
@@ -260,39 +262,14 @@ def eval_ETH3D(datapath, net):
     return loss_sum / num
 
 
-def eval_NYU(net, data_set, metric):
-    expand = ops.ExpandDims()
-    count = 0
-    loss_num = 0
-    data_size = data_set.get_dataset_size()
-    for data in data_set.create_dict_iterator():
-        count += 1
-        print("NYU is {}/{}".format(count, data_size))
-        prediction = net(data['image'])
-        prediction = expand(prediction, 0)
-        target = data['depth'].asnumpy()
-        mask = data['mask'].asnumpy()
-        resize_bilinear = ops.ResizeBilinear(mask.shape[1:])
-        prediction = resize_bilinear(prediction)
-        prediction = np.squeeze(prediction.asnumpy())
-        loss = metric(prediction, target, mask)
-
-        loss_num += loss
-
-        print('loss is ', loss)
-
-    loss_num /= data_size
-    return loss_num
-
-
 def eval_DIW(datapath, net):
     img_input_1 = transforms.Resize(config.img_width,
-                         config.img_height,
-                         resize_target=True,
-                         keep_aspect_ratio=True,
-                         ensure_multiple_of=32,
-                         resize_method="upper_bound",
-                         image_interpolation_method=cv2.INTER_CUBIC)
+                                    config.img_height,
+                                    resize_target=True,
+                                    keep_aspect_ratio=True,
+                                    ensure_multiple_of=32,
+                                    resize_method="upper_bound",
+                                    image_interpolation_method=cv2.INTER_CUBIC)
     img_input_2 = transforms.NormalizeImage(mean=config.nm_img_mean, std=config.nm_img_std)
     img_input_3 = transforms.PrepareForNet()
     loss_sum = 0
@@ -336,19 +313,77 @@ def eval_DIW(datapath, net):
     return (num - loss_sum) / num
 
 
+def eval_NYU(datamat, splitmat, net):
+    img_input_1 = Resize(config.img_width,
+                         config.img_height,
+                         resize_target=None,
+                         keep_aspect_ratio=True,
+                         ensure_multiple_of=32,
+                         resize_method="upper_bound",
+                         image_interpolation_method=cv2.INTER_CUBIC, )
+    img_input_2 = NormalizeImage(mean=config.nm_img_mean, std=config.nm_img_std)
+    img_input_3 = PrepareForNet()
+
+    # get data
+
+    metric = BadPixelMetric(1.25, 10, 'NYU')
+    loss_sum = 0
+    sample = {}
+    mat = loadmat(splitmat)
+    indices = [ind[0] - 1 for ind in mat["testNdxs"]]
+    num = 0
+    with h5py.File(datamat, "r") as f:
+        for ind in indices:
+            num += 1
+            print(num)
+            image = np.swapaxes(f["images"][ind], 0, 2)
+            image = image / 255
+            depth = np.swapaxes(f["rawDepths"][ind], 0, 1)
+            mask = (depth > 0) & (depth < 10)
+
+            # mask = mask1
+            sample['image'] = image
+            sample["depth"] = depth
+            sample["mask"] = mask
+            sample = img_input_1(sample)
+            sample = img_input_2(sample)
+            sample = img_input_3(sample)
+            sample['image'] = Tensor([sample["image"]], mstype.float32)
+            sample['depth'] = Tensor([sample["depth"]], mstype.float32)
+            sample['mask'] = Tensor([sample["mask"]], mstype.int32)
+
+            print(sample['image'].shape, sample['depth'].shape)
+            prediction = net(sample['image'])
+
+            mask = sample['mask'].asnumpy()
+            depth = sample['depth'].asnumpy()
+
+            expand_dims = ops.ExpandDims()
+            prediction = expand_dims(prediction, 0)
+            resize_bilinear = ops.ResizeBilinear(mask.shape[1:])
+            prediction = resize_bilinear(prediction)
+            prediction = np.squeeze(prediction.asnumpy())
+            loss = metric(prediction, depth, mask)
+
+            print('loss is ', loss)
+            loss_sum += loss
+
+    print(f"bad pixel: {loss_sum / num:.3f}")
+    return loss_sum / num
+
+
 def run_eval():
     datapath_TUM = config.datapath_TUM
     datapath_Sintel = config.datapath_Sintel
     datapath_ETH3D = config.datapath_ETH3D
     datapath_Kitti = config.datapath_Kitti
     datapath_DIW = config.datapath_DIW
-    # data_set = ds.MindDataset(dataset_file="NYU.mindrecord")
-    # data_set = data_set.batch(1, drop_remainder=True)
+    datamat = config.datapath_NYU[0]
+    splitmat = config.datapath_NYU[1]
 
     net = MidasNet()
     param_dict = serialization.load_checkpoint(config.ckpt_path)
     serialization.load_param_into_net(net, param_dict)
-    # metric = BadPixelMetric()
     results = {}
     if config.data_name == 'Sintel' or config.data_name == "all":
         result_sintel = eval_Sintel(datapath_Sintel, net)
@@ -365,8 +400,9 @@ def run_eval():
     if config.data_name == 'ETH3D' or config.data_name == "all":
         result_ETH3D = eval_ETH3D(datapath_ETH3D, net)
         results['ETH3D'] = result_ETH3D
-
-    # result_nyu = eval_NYU(net, data_set, metric)
+    if config.data_name == 'NYU' or config.data_name == "all":
+        result_NYU = eval_NYU(datamat, splitmat, net)
+        results['NYU'] = result_NYU
 
     print(results)
     json.dump(results, open(config.ann_file, 'w'))

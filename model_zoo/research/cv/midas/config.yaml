@@ -10,7 +10,7 @@ no_backbone_params_end_lr: 0.0000001
 backbone_params_lr: 0.00001
 backbone_params_end_lr: 0.00000001
 power: 0.5
-epoch_size: 500
+epoch_size: 400
 batch_size: 8
 lr_decay: False
 train_data_dir: '/opt_data/xidian_wks/czp'
@@ -41,7 +41,7 @@ datapath_Sintel: '/opt_data/xidian_wks/czp/data/sintel/sintel-data'     #Sintel�
 datapath_ETH3D: '/opt_data/xidian_wks/czp/data/ETH3D/ETH3D-data'        #ETH3D数据集地址
 datapath_Kitti: '/opt_data/xidian_wks/czp/data/Kitti_raw_data'          #Kitti数据集地址
 datapath_DIW: '/opt_data/xidian_wks/czp/data/DIW'                       #DIW数据集地址
-
+datapath_NYU: ['/opt_data/xidian_wks/czp/data/NYU/nyu.mat','/opt_data/xidian_wks/czp/data/NYU/splits.mat']               #DIW数据集地址
 ann_file: 'val.json'                                                    #存放推理结果的文件地址
 ckpt_path: '/opt_data/xidian_wks/czp/midas/Midas_2-489_56.ckpt'  #存放推理使用的ckpt地址
 data_name: 'Kitti'                                                      #需要推理的数据集名称，有 Sintel,Kitti,TUM,DIW,ETH3D,all

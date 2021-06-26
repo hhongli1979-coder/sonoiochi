@@ -8,15 +8,15 @@ import mindspore.ops as ops
 import src.util as util
 from mindspore import Tensor
 from mindspore import dtype as mstype
-from .src.config import config
-from .src.midas_net import MidasNet
+from src.config import config
+from src.midas_net import MidasNet
 
 
 def export():
     print("initialize")
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=2, save_graphs=False)
     net = MidasNet()
-    param_dict = serialization.load_checkpoint(config.model_path)
+    param_dict = serialization.load_checkpoint(config.model_weights)
     serialization.load_param_into_net(net, param_dict)
     img_input_1 = transforms.Resize(config.img_width,
                                     config.img_height,
