@@ -35,7 +35,6 @@ int LstmTensorRTOp::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     MS_LOG(ERROR) << "network is invalid";
     return RET_ERROR;
   }
-  // Conv2DFusion
   const schema::LSTM *lstm_prim = this->GetPrimitive()->value_as_LSTM();
   if (lstm_prim == nullptr) {
     MS_LOG(ERROR) << "get lstm primitive failed";
@@ -53,11 +52,14 @@ int LstmTensorRTOp::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   auto bidirectional = lstm_prim->bidirectional();
   bidirectional == true ? lstm_layer->setDirection(nvinfer1::RNNDirection::kBIDIRECTION)
                         : lstm_layer->setDirection(nvinfer1::RNNDirection::kUNIDIRECTION);
-  if (tensorrt_in_tensors_.size() == 3) {
-    lstm_layer->setCellState(*tensorrt_in_tensors_[1]);
-    lstm_layer->setHiddenState(*tensorrt_in_tensors_[2]);
+  if (tensorrt_in_tensors_.size() >= 5) {
+    lstm_layer->setHiddenState(*tensorrt_in_tensors_[4]);
+  }
+  if (tensorrt_in_tensors_.size() >= 6) {
+    lstm_layer->setCellState(*tensorrt_in_tensors_[5]);
   }
 
+  // lite lstm weight order: input, output, forget, cell
   std::vector<nvinfer1::RNNGateType> gate_order({
     nvinfer1::RNNGateType::kINPUT,
     nvinfer1::RNNGateType::kOUTPUT,
@@ -65,7 +67,7 @@ int LstmTensorRTOp::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     nvinfer1::RNNGateType::kCELL,
   });
 
-  // input weight
+  // input weight, origin shape: (1 or 2, 4 * hidden_size, input_size)
   auto input_weight_tensor = in_tensors_[1];
   auto input_weight_date = reinterpret_cast<float *>(input_weight_tensor->data());
   auto input_size = input_weight_tensor->shape()[2];
@@ -90,7 +92,7 @@ int LstmTensorRTOp::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     input_weights.push_back(weight);
   }
 
-  // state weight
+  // state weight, origin shape: (1 or 2, 4 * hidden_size, hidden_size)
   auto state_weight_tensor = in_tensors_[2];
   auto state_weight_date = reinterpret_cast<float *>(state_weight_tensor->data());
   std::vector<nvinfer1::Weights *> state_weights;
@@ -112,9 +114,9 @@ int LstmTensorRTOp::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     state_weights.push_back(weight);
   }
 
-  // bias
+  // bias, origin shape: (1 or 2, 8 * hidden_size)
   auto bias_tensor = in_tensors_[3];
-  auto bias_date = reinterpret_cast<float *>(bias_tensor->data());
+  auto bias_data = reinterpret_cast<float *>(bias_tensor->data());
   auto bias_num = bidirectional ? 16 : 8;
   std::vector<nvinfer1::Weights *> bias_weights;
   for (int i = 0; i < bias_num; i++) {
@@ -125,7 +127,7 @@ int LstmTensorRTOp::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     }
     weight->count = hidden_size;
     weight->type = nvinfer1::DataType::kFLOAT;
-    weight->values = bias_date + hidden_size;
+    weight->values = bias_data + hidden_size;
     bias_weights.push_back(weight);
   }
 
@@ -133,14 +135,15 @@ int LstmTensorRTOp::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     lstm_layer->setWeightsForGate(0, gate_order[i], true, *(input_weights[i]));
     lstm_layer->setWeightsForGate(0, gate_order[i], false, *(state_weights[i]));
     lstm_layer->setBiasForGate(0, gate_order[i], true, *(bias_weights[i]));
-    lstm_layer->setWeightsForGate(0, gate_order[i], false, *(bias_weights[i + 4]));
+    lstm_layer->setBiasForGate(0, gate_order[i], false, *(bias_weights[i + 4]));
   }
+  // TODO, not sure bidirectional means layercount 2, not find set backward weight function
   if (bidirectional) {
     for (int i = 0; i < 4; i++) {
-      lstm_layer->setWeightsForGate(0, gate_order[i], true, *(input_weights[i + 4]));
-      lstm_layer->setWeightsForGate(0, gate_order[i], false, *(state_weights[i + 4]));
-      lstm_layer->setBiasForGate(0, gate_order[i], true, *(bias_weights[i + 8]));
-      lstm_layer->setWeightsForGate(0, gate_order[i], false, *(bias_weights[i + 12]));
+      lstm_layer->setWeightsForGate(1, gate_order[i], true, *(input_weights[i + 4]));
+      lstm_layer->setWeightsForGate(1, gate_order[i], false, *(state_weights[i + 4]));
+      lstm_layer->setBiasForGate(1, gate_order[i], true, *(bias_weights[i + 8]));
+      lstm_layer->setBiasForGate(1, gate_order[i], false, *(bias_weights[i + 12]));
     }
   }
 

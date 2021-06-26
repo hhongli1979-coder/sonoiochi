@@ -29,11 +29,6 @@ class LstmTensorRTOp : public TensorRTOp {
 
   ~LstmTensorRTOp() override {}
 
-  int Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-           const std::vector<tensor::MSTensor *> &out_tensors) {
-    return RET_OK;
-  }
-
   int AddInnerOp(nvinfer1::INetworkDefinition *network) override;
 
   int IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
