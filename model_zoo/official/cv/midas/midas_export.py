@@ -1,33 +1,32 @@
-from mindspore.train.serialization import load_checkpoint, load_param_into_net
-from src.utils.transforms import Resize, NormalizeImage, PrepareForNet
-from mindspore import context
-import cv2
 import glob
 import os
+from mindspore.train import serialization
+from src.utils import transforms
+from mindspore import context
+import cv2
 import mindspore.ops as ops
 import src.util as util
 from mindspore import Tensor
 from mindspore import dtype as mstype
-from src.config import config
-from src.midas_net import MidasNet
-
+from .src.config import config
+from .src.midas_net import MidasNet
 
 
 def export():
     print("initialize")
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=2, save_graphs=False)
     net = MidasNet()
-    param_dict = load_checkpoint(config.model_path)
-    load_param_into_net(net, param_dict)
-    img_input_1 = Resize(config.img_width,
-                         config.img_height,
-                         resize_target=config.resize_target,
-                         keep_aspect_ratio=config.keep_aspect_ratio,
-                         ensure_multiple_of=config.ensure_multiple_of,
-                         resize_method=config.resize_method,
-                         image_interpolation_method=cv2.INTER_CUBIC)
-    img_input_2 = NormalizeImage(mean=config.nm_img_mean, std=config.nm_img_std)
-    img_input_3 = PrepareForNet()
+    param_dict = serialization.load_checkpoint(config.model_path)
+    serialization.load_param_into_net(net, param_dict)
+    img_input_1 = transforms.Resize(config.img_width,
+                                    config.img_height,
+                                    resize_target=config.resize_target,
+                                    keep_aspect_ratio=config.keep_aspect_ratio,
+                                    ensure_multiple_of=config.ensure_multiple_of,
+                                    resize_method=config.resize_method,
+                                    image_interpolation_method=cv2.INTER_CUBIC)
+    img_input_2 = transforms.NormalizeImage(mean=config.nm_img_mean, std=config.nm_img_std)
+    img_input_3 = transforms.PrepareForNet()
     # get input
     img_names = glob.glob(os.path.join(config.input_path, "*"))
     num_images = len(img_names)
@@ -54,7 +53,7 @@ def export():
         prediction = squeeze(prediction).asnumpy()
         # output
         filename = os.path.join(
-            output_path, os.path.splitext(os.path.basename(img_name))[0]
+            config.output_path, os.path.splitext(os.path.basename(img_name))[0]
         )
         util.write_depth(filename, prediction, bits=2)
 

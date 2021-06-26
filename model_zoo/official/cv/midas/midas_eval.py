@@ -1,11 +1,10 @@
-import mindspore
 from src.midas_net import MidasNet
-from mindspore.train.serialization import load_checkpoint, load_param_into_net
-from src.utils.transforms import Resize, PrepareForNet, NormalizeImage
+from mindspore.train import serialization
+from src.utils import transforms
 import numpy as np
 import mindspore.ops as ops
 from mindspore import Tensor
-from mindspore import context, Model
+from mindspore import context
 from mindspore import dtype as mstype
 from src.util import depth_read_kitti, depth_read_sintel, BadPixelMetric
 import cv2
@@ -17,18 +16,17 @@ import json
 import struct
 from src.config import config
 
-img_input_1 = Resize(config.img_width,
-                     config.img_height,
-                     resize_target=True,
-                     keep_aspect_ratio=True,
-                     ensure_multiple_of=32,
-                     resize_method="upper_bound",
-                     image_interpolation_method=cv2.INTER_CUBIC)
-img_input_2 = NormalizeImage(mean=config.nm_img_mean, std=config.nm_img_std)
-img_input_3 = PrepareForNet()
-
 
 def eval_Kitti(data_path, net):
+    img_input_1 = transforms.Resize(config.img_width,
+                         config.img_height,
+                         resize_target=True,
+                         keep_aspect_ratio=True,
+                         ensure_multiple_of=32,
+                         resize_method="lower_bound",
+                         image_interpolation_method=cv2.INTER_CUBIC)
+    img_input_2 = transforms.NormalizeImage(mean=config.nm_img_mean, std=config.nm_img_std)
+    img_input_3 = transforms.PrepareForNet()
     metric = BadPixelMetric(1.25, 80, 'KITTI')
     loss_sum = 0
     sample = {}
@@ -77,6 +75,15 @@ def eval_Kitti(data_path, net):
 
 
 def eval_TUM(datapath, net):
+    img_input_1 = transforms.Resize(config.img_width,
+                         config.img_height,
+                         resize_target=True,
+                         keep_aspect_ratio=True,
+                         ensure_multiple_of=32,
+                         resize_method="upper_bound",
+                         image_interpolation_method=cv2.INTER_CUBIC)
+    img_input_2 = transforms.NormalizeImage(mean=config.nm_img_mean, std=config.nm_img_std)
+    img_input_3 = transforms.PrepareForNet()
     # get data
     metric = BadPixelMetric(1.25, 10, 'TUM')
     loss_sum = 0
@@ -131,6 +138,15 @@ def eval_TUM(datapath, net):
 
 
 def eval_Sintel(datapath, net):
+    img_input_1 = transforms.Resize(config.img_width,
+                         config.img_height,
+                         resize_target=True,
+                         keep_aspect_ratio=True,
+                         ensure_multiple_of=32,
+                         resize_method="upper_bound",
+                         image_interpolation_method=cv2.INTER_CUBIC)
+    img_input_2 = transforms.NormalizeImage(mean=config.nm_img_mean, std=config.nm_img_std)
+    img_input_3 = transforms.PrepareForNet()
     # get data
     metric = BadPixelMetric(1.25, 72, 'sintel')
     loss_sum = 0
@@ -184,6 +200,15 @@ def eval_Sintel(datapath, net):
 
 
 def eval_ETH3D(datapath, net):
+    img_input_1 = transforms.Resize(config.img_width,
+                         config.img_height,
+                         resize_target=True,
+                         keep_aspect_ratio=True,
+                         ensure_multiple_of=32,
+                         resize_method="upper_bound",
+                         image_interpolation_method=cv2.INTER_CUBIC)
+    img_input_2 = transforms.NormalizeImage(mean=config.nm_img_mean, std=config.nm_img_std)
+    img_input_3 = transforms.PrepareForNet()
     metric = BadPixelMetric(1.25, 72, 'ETH3D')
 
     loss_sum = 0
@@ -261,6 +286,15 @@ def eval_NYU(net, data_set, metric):
 
 
 def eval_DIW(datapath, net):
+    img_input_1 = transforms.Resize(config.img_width,
+                         config.img_height,
+                         resize_target=True,
+                         keep_aspect_ratio=True,
+                         ensure_multiple_of=32,
+                         resize_method="upper_bound",
+                         image_interpolation_method=cv2.INTER_CUBIC)
+    img_input_2 = transforms.NormalizeImage(mean=config.nm_img_mean, std=config.nm_img_std)
+    img_input_3 = transforms.PrepareForNet()
     loss_sum = 0
     num = 0
     sample = {}
@@ -312,8 +346,8 @@ def run_eval():
     # data_set = data_set.batch(1, drop_remainder=True)
 
     net = MidasNet()
-    param_dict = load_checkpoint(config.ckpt_path)
-    load_param_into_net(net, param_dict)
+    param_dict = serialization.load_checkpoint(config.ckpt_path)
+    serialization.load_param_into_net(net, param_dict)
     # metric = BadPixelMetric()
     results = {}
     if config.data_name == 'Sintel' or config.data_name == "all":

@@ -114,15 +114,13 @@ def depth_read_sintel(filename):
     check = np.fromfile(f, dtype=np.float32, count=1)[0]
     assert check == TAG_FLOAT, ' depth_read:: Wrong tag in flow file ' \
                                '(should be: {0}, is: {1}). Big-endian machine? ' \
-        .format(
-        TAG_FLOAT, check)
+        .format(TAG_FLOAT, check)
     width = np.fromfile(f, dtype=np.int32, count=1)[0]
     height = np.fromfile(f, dtype=np.int32, count=1)[0]
     size = width * height
     assert width > 0 and height > 0 and 1 < size < 100000000, \
         ' depth_read:: Wrong input size (width = {0}, height = {1}).' \
-            .format(
-            width, height)
+        .format(width, height)
     depth = np.fromfile(f, dtype=np.float32, count=-1).reshape((height, width))
     return depth
 

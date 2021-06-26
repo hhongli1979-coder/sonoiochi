@@ -10,7 +10,6 @@ def pytorch2mindspore():
     for name in par_dict:
         param_dict = {}
         parameter = par_dict[name]
-
         name = name.replace('pretrained.', 'backbone_', 1)
         name = name.replace('backbone_layer1.4.0.', 'backbone_layer1.0.', 1)
         name = name.replace('backbone_layer1.4.1.', 'backbone_layer1.1.', 1)
@@ -25,7 +24,6 @@ def pytorch2mindspore():
                     data = Tensor(y[i])
                     new_params_list.append({"name": name, 'data': data})
                 continue
-
             if name.endswith('conv2.weight'):
                 continue
         name = name.replace('scratch.layer1_rn', 'layer1_rn_scratch', 1)
@@ -37,7 +35,6 @@ def pytorch2mindspore():
         name = name.replace('scratch.refinenet2', 'refinenet2_scratch', 1)
         name = name.replace('scratch.refinenet1', 'refinenet1_scratch', 1)
         name = name.replace('scratch.output_conv', 'output_conv_scratch', 1)
-
         if name.startswith('bn1.bias'):
             name = 'backbone_bn.beta'
         if name.startswith('bn1.weight'):
@@ -121,14 +118,9 @@ def pytorch2mindspore():
                 name = name[:name.rfind('_')] + '.fc2.weight'
             if name.endswith('fc2.bias'):
                 name = name[:name.rfind('_')] + '.fc2.bias'
-
         param_dict['name'] = name
         param_dict['data'] = Tensor(parameter.numpy())
         new_params_list.append(param_dict)
-    i = 1
-    for name in new_params_list:
-        print(i, name['name'])
-        i += 1
     save_checkpoint(new_params_list, 'midas_pth.ckpt')
 
 

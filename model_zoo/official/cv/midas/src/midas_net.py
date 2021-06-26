@@ -1,16 +1,17 @@
-import mindspore.nn as nn
-from mindspore.ops.operations import Add, Split, Concat
-from mindspore.ops import operations as P
-from src.cunstom_op import SEBlock, GroupConv
-from src.blocks_ms import Interpolate, FeatureFusionBlock
-from mindspore.ops import composite as C
 import numpy as np
-from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
-from mindspore.ops import functional as F
-from src.loss import ScaleAndShiftInvariantLoss
 from mindspore import ops
 from mindspore import ParameterTuple
 from mindspore import Tensor
+import mindspore.nn as nn
+from mindspore.ops import operations as P
+from mindspore.ops import composite as C
+from mindspore.ops.operations import Add, Split, Concat
+from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
+from mindspore.ops import functional as F
+from src.cunstom_op import SEBlock, GroupConv
+from src.blocks_ms import Interpolate, FeatureFusionBlock
+from src.loss import ScaleAndShiftInvariantLoss
+
 from src.config import config
 
 

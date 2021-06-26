@@ -77,7 +77,7 @@ Midas的总体网络架构如下：
 
 - 数据集准备
 
-  midas网络模型使用ReDWeb数据集用于训练和推理，数据集可通过[ReDWeb](<https://www.paperswithcode.com/dataset/redweb>)官方网站下载使用。
+  midas网络模型使用ReDWeb数据集用于训练,使用DIW,ETH3D,Sintel,KITTI,NYU,TUM数据集进行推理,数据集可通过[ReDWeb](<https://www.paperswithcode.com/dataset/redweb>),[DIW](https://github.com/princeton-vl/relative_depth),[ETH3D](https://www.eth3d.net/),[Sintel](http://sintel.is.tue.mpg.de/),[Kitti](http://www.cvlibs.net/datasets/kitti/raw_data.php),[NYU](https://cs.nyu.edu/~silberman/datasets/),[TUM](https://vision.in.tum.de/data/datasets/rgbd-dataset)官方网站下载使用。
 
 - Ascend处理器环境运行
 
@@ -122,7 +122,7 @@ Midas的总体网络架构如下：
 
 ## 脚本参数
 
-在src/config.py中配置相关参数。
+在config.yaml中配置相关参数。
 
 - 配置训练相关参数：
 
@@ -136,9 +136,9 @@ no_backbone_params_end_lr: 0.00000001                            #1e-8
 backbone_params_lr: 0.0001                                       #1e-4
 backbone_params_end_lr: 0.0000001                                #1e-7
 power: 0.5                                                       #PolynomialDecayLR种控制lr参数
-epoch_size: 600                                                  #总epoch
+epoch_size: 400                                                  #总epoch
 batch_size: 8                                                    #batch_size
-lr_decay: True                                                   #是否采用动态学习率
+lr_decay: False                                                   #是否采用动态学习率
 train_data_dir: '/opt_data/xidian_wks/czp'                       #训练集根路径
 width_per_group: 8                                               #网络参数
 groups: 32
@@ -198,15 +198,26 @@ model_weights: '/ckpt/Midas_0-600_56_1.ckpt'#模型参数路径
 
 ```text
 分布式训练结果（8P）
-epoch:1 step:56, loss is 0.0008106
-epoch:2 step:56, loss is 0.0006160
-epoch:3 step:56, loss is 0.0006480
-epoch:4 step:56, loss is 0.0005620
-epoch:5 step:56, loss is 0.0005207
+epoch: 1 step: 56, loss is 579.5216
+epoch time: 1497998.993 ms, per step time: 26749.982 ms
+epoch: 2 step: 56, loss is 773.3644
+epoch time: 74565.443 ms, per step time: 1331.526 ms
+epoch: 3 step: 56, loss is 270.76688
+epoch time: 63373.872 ms, per step time: 1131.676 ms
+epoch: 4 step: 56, loss is 319.71643
+epoch time: 61290.421 ms, per step time: 1094.472 ms
 ...
-epoch:138 step:56, loss is 0.0003183
-epoch:139 step:56, loss is 0.0002866
-epoch:1200 step:56, loss is 0.0003393
+epoch time: 58586.128 ms, per step time: 1046.181 ms
+epoch: 396 step: 56, loss is 8.707727
+epoch time: 63755.860 ms, per step time: 1138.498 ms
+epoch: 397 step: 56, loss is 8.139318
+epoch time: 47222.517 ms, per step time: 843.259 ms
+epoch: 398 step: 56, loss is 10.746628
+epoch time: 23364.224 ms, per step time: 417.218 ms
+epoch: 399 step: 56, loss is 7.4859796
+epoch time: 24304.195 ms, per step time: 434.003 ms
+epoch: 400 step: 56, loss is 8.2024975
+epoch time: 23696.833 ms, per step time: 423.158 ms
 ```
 
 ## 评估过程
@@ -245,12 +256,12 @@ sh run_eval.sh [DEVICE_ID] [DATA_NAME]
 | 上传日期       | 2021-06-24 |
 | MindSpore版本   | 1.2.0                       |
 | 数据集             | ReDWeb                  |
-| 预训练模型            | ReDWeb                  |
-| 训练参数 | epoch=600, batch_size=8   |
+| 预训练模型            | ResNeXt_101_WSL                  |
+| 训练参数 | epoch=400, batch_size=8, no_backbone_lr=1e-4,backbone_lr=1e-5   |
 | 优化器           | Adam                        |
 | 损失函数       | 自定义损失函数          |
-| 速度               | 1pc: 251.4 ms/step        |
-| 训练性能   | "Kitti": 28.13723609380147          |
+| 速度               | 8pc: 423.4 ms/step        |
+| 训练性能   | "Kitti": 24.381 "Sintel":0.325    "TUM":15.10     |
 
 # ModelZoo主页
 

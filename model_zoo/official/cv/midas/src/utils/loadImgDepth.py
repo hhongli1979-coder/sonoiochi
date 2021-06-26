@@ -1,64 +1,28 @@
 import glob
+import h5py
 from collections import OrderedDict
 import cv2
 import numpy as np
 from src.utils.transforms import Resize, NormalizeImage, PrepareForNet
-import h5py
 from src.config import config
 
 
 class LoadImagesDepth:
-    def __init__(self, loca_path=None, img_paths=None, Movies=False, DIML=False, RW=False, Mega=False, naive=False):
+    def __init__(self, local_path=None, img_paths=None):
         self.img_files = OrderedDict()
         self.depth_files = OrderedDict()
         self.nF = 0
-        self.naive = naive
         for ds, path in img_paths.items():
-            self.img_files[ds] = sorted(glob.glob(loca_path + path))
-            if ds == 'Movies':
-                self.depth_files[ds] = [x.replace('image_left', 'disparity').replace('.jpg', '.png') for x in
-                                        self.img_files[ds]]
-            if ds == 'DIML':
-                self.depth_files[ds] = [x.replace('color', 'depth_vi').replace('_c', '_depth_vi') for x in
-                                        self.img_files[ds]]
-            if ds == 'RW':
-                self.depth_files[ds] = [x.replace('Imgs', 'RDs').replace('jpg', 'png') for x in
-                                        self.img_files[ds]]
-            if ds == 'Mega':
-                self.depth_files[ds] = [
-                    x.replace('imgs', 'depths').replace('.JPG', '.h5').replace('.jpg', '.h5').replace('.png', '.h5') for
-                    x in self.img_files[ds]]
-        if not naive:
-            if Movies:
-                self.ds = 'Movies'
-                self.img_file = self.img_files[self.ds]
-                self.depth_file = [x.replace('image_left', 'disparity').replace('.jpg', '.png') for x in
-                                   self.img_file]
-            if DIML:
-                self.ds = 'DIML'
-                self.img_file = self.img_files[self.ds]
-                self.depth_file = [x.replace('color', 'depth_vi').replace('_c', '_depth_vi') for x in
-                                   self.img_file]
-            if RW:
-                self.ds = 'RW'
-                self.img_file = self.img_files[self.ds]
-                self.depth_file = [x.replace('Imgs', 'RDs').replace('jpg', 'png') for x in
-                                   self.img_file]
-            if Mega:
-                self.ds = 'Mega'
-                self.img_file = self.img_files[self.ds]
-                self.depth_file = [
-                    x.replace('imgs', 'depths').replace('.JPG', '.h5').replace('.jpg', '.h5').replace('.png', '.h5') for
-                    x in self.img_file]
-            self.nF = len(self.img_file)
-            print(self.ds, self.nF)
-        else:
-            self.nds = [len(x) for x in self.img_files.values()]
-            self.cds = [sum(self.nds[:i]) for i in range(len(self.nds))]
-            self.nF = sum(self.nds)
-            print(self.nds)
-            print(self.cds)
-            print(self.nF)
+            self.img_files[ds] = sorted(glob.glob(local_path + path))
+            self.depth_files[ds] = [x.replace('Imgs', 'RDs').replace('jpg', 'png') for x in
+                                    self.img_files[ds]]
+            self.ds = ds
+        self.nds = [len(x) for x in self.img_files.values()]
+        self.cds = [sum(self.nds[:i]) for i in range(len(self.nds))]
+        self.nF = sum(self.nds)
+        print(self.nds)
+        print(self.cds)
+        print(self.nF)
         self.img_input_1 = Resize(config.img_width,
                                   config.img_height,
                                   resize_target=config.resize_target,
@@ -70,16 +34,12 @@ class LoadImagesDepth:
         self.img_input_3 = PrepareForNet()
 
     def __getitem__(self, files_index):
-        if self.naive:
-            for i, c in enumerate(self.cds):
-                if files_index >= c:
-                    ds = list(self.depth_files.keys())[i]
-                    start_index = c
-            img_path = self.img_files[ds][files_index - start_index]
-            depth_path = self.depth_files[ds][files_index - start_index]
-        else:
-            img_path = self.img_files[self.ds][files_index]
-            depth_path = self.depth_files[self.ds][files_index]
+        for i, c in enumerate(self.cds):
+            if files_index >= c:
+                ds = list(self.depth_files.keys())[i]
+                start_index = c
+        img_path = self.img_files[ds][files_index - start_index]
+        depth_path = self.depth_files[ds][files_index - start_index]
         return self.get_data(self.ds, img_path, depth_path)
 
     def get_data(self, ds, img_path, label_path):
