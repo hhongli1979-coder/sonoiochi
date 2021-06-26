@@ -14,9 +14,9 @@
 # limitations under the License.
 # ============================================================================
 
-if [ $# != 4 ]
+if [ $# != 5 ]
 then
-    echo "Usage: bash run_eval.sh [resnet18|resnet50|resnet101|se-resnet50] [imagenet2012] [DATASET_PATH] [CHECKPOINT_PATH]"
+    echo "Usage: bash run_eval.sh [resnet18|resnet50|resnet101|se-resnet50] [imagenet2012] [DATASET_PATH] [CHECKPOINT_PATH] [CONFIG_PATH]"
 exit 1
 fi
 
@@ -43,6 +43,7 @@ get_real_path(){
 
 PATH1=$(get_real_path $3)
 PATH2=$(get_real_path $4)
+CONFIG_FILE=$5
 
 
 if [ ! -d $PATH1 ]
@@ -68,11 +69,13 @@ then
     rm -rf ./infer
 fi
 mkdir ./infer
+cp ../*.yaml ./infer
 cp ../*.py ./infer
 cp *.sh ./infer
 cp -r ../src ./infer
 cd ./infer || exit
 env > env.log
 echo "start evaluation for device $DEVICE_ID"
-python infer.py --net=$1 --dataset=$2 --dataset_path=$PATH1 --checkpoint_path=$PATH2 &> log &
+python infer.py --net_name=$1 --dataset=$2 --data_path=$PATH1 --checkpoint_file_path=$PATH2 \
+--config_path=$CONFIG_FILE &> log &
 cd ..
