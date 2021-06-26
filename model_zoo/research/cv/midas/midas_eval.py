@@ -35,6 +35,7 @@ import h5py
 
 
 def eval_Kitti(data_path, net):
+    """eval Kitti."""
     img_input_1 = transforms.Resize(config.img_width,
                                     config.img_height,
                                     resize_target=None,
@@ -92,6 +93,7 @@ def eval_Kitti(data_path, net):
 
 
 def eval_TUM(datapath, net):
+    """eval TUM."""
     img_input_1 = transforms.Resize(config.img_width,
                                     config.img_height,
                                     resize_target=None,
@@ -155,6 +157,7 @@ def eval_TUM(datapath, net):
 
 
 def eval_Sintel(datapath, net):
+    """eval Sintel."""
     img_input_1 = transforms.Resize(config.img_width,
                                     config.img_height,
                                     resize_target=None,
@@ -217,9 +220,10 @@ def eval_Sintel(datapath, net):
 
 
 def eval_ETH3D(datapath, net):
+    """eval ETH3D."""
     img_input_1 = transforms.Resize(config.img_width,
                                     config.img_height,
-                                    resize_target=None,
+                                    resize_target=True,
                                     keep_aspect_ratio=True,
                                     ensure_multiple_of=32,
                                     resize_method="upper_bound",
@@ -278,6 +282,7 @@ def eval_ETH3D(datapath, net):
 
 
 def eval_DIW(datapath, net):
+    """eval DIW."""
     img_input_1 = transforms.Resize(config.img_width,
                                     config.img_height,
                                     resize_target=True,
@@ -329,6 +334,7 @@ def eval_DIW(datapath, net):
 
 
 def eval_NYU(datamat, splitmat, net):
+    """eval NYU."""
     img_input_1 = Resize(config.img_width,
                          config.img_height,
                          resize_target=None,
@@ -388,6 +394,7 @@ def eval_NYU(datamat, splitmat, net):
 
 
 def run_eval():
+    """run."""
     datapath_TUM = config.datapath_TUM
     datapath_Sintel = config.datapath_Sintel
     datapath_ETH3D = config.datapath_ETH3D

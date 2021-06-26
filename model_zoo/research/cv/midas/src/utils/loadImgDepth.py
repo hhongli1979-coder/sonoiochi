@@ -23,6 +23,8 @@ from src.config import config
 
 
 class LoadImagesDepth:
+    """LoadImagesDepth."""
+
     def __init__(self, local_path=None, img_paths=None):
         self.img_files = OrderedDict()
         self.depth_files = OrderedDict()
@@ -58,6 +60,8 @@ class LoadImagesDepth:
         return self.get_data(self.ds, img_path, depth_path)
 
     def get_data(self, ds, img_path, label_path):
+        """get_data."""
+
         sample = {}
         img = read_image2RGB(img_path)
         if ds == 'Mega':

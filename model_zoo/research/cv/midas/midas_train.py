@@ -17,13 +17,13 @@ import os
 import json
 from mindspore import dtype as mstype
 from mindspore import context
-from mindspore import nn as nn
+from mindspore import nn
 from mindspore import Tensor
 from mindspore.context import ParallelMode
 import mindspore.dataset as ds
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.train.model import Model
-from mindspore.train.callback import LossMonitor, TimeMonitor,ModelCheckpoint, CheckpointConfig
+from mindspore.train.callback import LossMonitor, TimeMonitor, ModelCheckpoint, CheckpointConfig
 from mindspore.communication.management import init
 from src.midas_net import MidasNet, Loss, NetwithCell
 from src.utils import loadImgDepth
@@ -46,6 +46,7 @@ def dynamic_lr(num_epoch_per_decay, total_epochs, steps_per_epoch, lr, end_lr):
 
 
 def train(mixdata_path):
+    """train"""
     epoch_number_total = config.epoch_size
     batch_size = config.batch_size
     if config.is_modelarts:
@@ -128,7 +129,7 @@ def train(mixdata_path):
     else:
         group_params = [{'params': backbone_params, 'lr': 1e-5},
                         {'params': no_backbone_params, 'lr': 1e-4}
-                        , {'order_params': net.trainable_params()}]
+            , {'order_params': net.trainable_params()}]
     optim = nn.Adam(group_params)
     netwithLoss = NetwithCell(net, loss)
     midas_net = nn.TrainOneStepCell(netwithLoss, optim)

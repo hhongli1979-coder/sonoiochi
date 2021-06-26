@@ -27,9 +27,8 @@ from src.config import config
 from src.midas_net import MidasNet
 
 
-
-
 def export():
+    """export."""
     print("initialize")
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=2, save_graphs=False)
     net = MidasNet()

@@ -18,12 +18,14 @@ import mindspore.ops as ops
 
 
 class Gradient_loss(nn.Cell):
+    """Gradient_loss"""
     def __init__(self):
         super(Gradient_loss, self).__init__()
         self.ms_sum = ops.ReduceSum(keep_dims=False)
         self.abs = ops.Abs()
 
     def construct(self, prediction, target, mask):
+        """Gradient_loss construct"""
         M = self.ms_sum(mask, (1, 2))
         diff = prediction - target
         diff = mask * diff
@@ -42,6 +44,7 @@ class Gradient_loss(nn.Cell):
 
 
 class ScaleAndShiftInvariantLoss(nn.Cell):
+    """ScaleAndShiftInvariantLoss"""
     def __init__(self, alpha=0.5, scales=4):
         super(ScaleAndShiftInvariantLoss, self).__init__()
         self.ms_sum = ops.ReduceSum(keep_dims=False)
@@ -55,6 +58,8 @@ class ScaleAndShiftInvariantLoss(nn.Cell):
         self.loss = Gradient_loss()
 
     def construct(self, prediction, mask, target):
+        """construct"""
+
         a_00 = self.ms_sum(mask * prediction * prediction, (1, 2))
         a_01 = self.ms_sum(mask * prediction, (1, 2))
         a_11 = self.ms_sum(mask, (1, 2))

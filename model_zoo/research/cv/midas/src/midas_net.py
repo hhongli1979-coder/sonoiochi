@@ -109,6 +109,7 @@ class BasicBlock(nn.Cell):
         self.add = Add()
 
     def construct(self, x):
+        """construct."""
         identity = x
         out = self.conv1(x)
         out = self.bn1(out)
@@ -177,6 +178,7 @@ class Bottleneck(nn.Cell):
         self.add = Add()
 
     def construct(self, x):
+        """construct."""
         identity = x
         out = self.conv1(x)
         out = self.bn1(out)
@@ -200,6 +202,8 @@ class Bottleneck(nn.Cell):
 
 
 class MidasNet(nn.Cell):
+    """Network for monocular depth estimation.
+    """
     def __init__(self, block=Bottleneck, width_per_group=config.width_per_group,
                  groups=config.groups, use_se=False,
                  features=config.features, non_negative=True,
@@ -268,6 +272,14 @@ class MidasNet(nn.Cell):
         self.squeeze = ops.Squeeze(1)
 
     def construct(self, x):
+        """construct pass.
+
+        Args:
+            x (tensor): input data (image)
+
+        Returns:
+            tensor: depth
+        """
         x = self.backbone_conv(x)
         x = self.backbone_bn(x)
         x = self.backbone_relu(x)
@@ -314,78 +326,6 @@ class MidasNet(nn.Cell):
         return self.out_channels
 
 
-# class LossBackward(nn.Cell):
-#     def __init__(self):
-#         super(LossBackward, self).__init__()
-#         self.lossvalue = ScaleAndShiftInvariantLoss()
-#
-#     def construct(self, prediction_1, mask_1, depth_1, prediction_2, mask_2, depth_2, prediction_3, mask_3, depth_3,
-#                   prediction_4, mask_4, depth_4, scale):
-#         loss_1 = self.lossvalue(prediction_1, mask_1, depth_1, )
-#         loss_2 = self.lossvalue(prediction_2, mask_2, depth_2)
-#         loss_3 = self.lossvalue(prediction_3, mask_3, depth_3)
-#         loss_4 = self.lossvalue(prediction_4, mask_3, depth_4)
-#         loss = loss_1 * scale[0] + loss_2 * scale[1] + loss_3 * scale[2] + loss_4 * scale[3]
-#         return loss
-
-
-# class NetwithCellBackward(nn.Cell):
-#     def __init__(self, net, loss):
-#         super(NetwithCellBackward, self).__init__()
-#         self._net = net
-#         self._loss = loss
-#
-#     def construct(self, image_1, mask_1, depth_1, image_2, mask_2, depth_2, image_3, mask_3, depth_3, image_4, mask_4,
-#                   depth_4, scale):
-#         prediction_1 = self._net(image_1)
-#         prediction_2 = self._net(image_2)
-#         prediction_3 = self._net(image_3)
-#         prediction_4 = self._net(image_4)
-#         return self._loss(prediction_1, mask_1, depth_1, prediction_2, mask_2, depth_2, prediction_3, mask_3, depth_3,
-#                           prediction_4, mask_4, depth_4,
-#                           scale)
-#
-#     @property
-#     def backbone_network(self):
-#         return self._net
-
-
-# class TrainForwardBackward(nn.Cell):
-#     def __init__(self, network, optimizer, sens=1.0):
-#         super(TrainForwardBackward, self).__init__(auto_prefix=False)
-#         self.network = network
-#         self.network.set_grad()
-#         self.network.set_train()
-#         self.network.add_flags(defer_inline=True)
-#         self.weights = ParameterTuple(network.trainable_params())
-#         self.optimizer = optimizer
-#         self.grad = ops.GradOperation(get_by_list=True, sens_param=True)
-#         self.sens = sens
-#         self.hyper_map = ops.HyperMap()
-#
-#     def construct(self, *ds):
-#         weights = self.weights
-#         loss = self.network(*ds)
-#         sens = ops.Fill()(ops.DType()(loss), ops.Shape()(loss), self.sens)
-#         grads = self.grad(self.network, weights)(*ds, sens)
-#         return ops.depend(loss, self.optimizer(grads))
-
-
-# class TrainForward(nn.Cell):
-#     def __init__(self, network):
-#         super(TrainForward, self).__init__(auto_prefix=False)
-#         self._grad_all = ops.GradOperation()
-#         self._network = network
-#         self._network.set_grad()
-#
-#     def construct(self, image, mask, depth):
-#         gout = self._grad_all(self._network)(image, mask, depth)
-#         return gout
-
-
-# model.train
-
-
 class Loss(nn.Cell):
     def __init__(self):
         super(Loss, self).__init__()
@@ -397,6 +337,8 @@ class Loss(nn.Cell):
 
 
 class NetwithCell(nn.Cell):
+    """NetwithCell."""
+
     def __init__(self, net, loss):
         super(NetwithCell, self).__init__(auto_prefix=False)
         self._net = net

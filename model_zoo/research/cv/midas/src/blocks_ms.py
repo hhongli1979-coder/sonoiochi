@@ -18,6 +18,7 @@ import mindspore.ops as ops
 
 
 class FeatureFusionBlock(nn.Cell):
+    """FeatureFusionBlock."""
     def __init__(self, features):
         super(FeatureFusionBlock, self).__init__()
         self.resConfUnit1 = ResidualConvUnit(features)
@@ -37,6 +38,7 @@ class FeatureFusionBlock(nn.Cell):
 
 
 class ResidualConvUnit(nn.Cell):
+    """ResidualConvUnit."""
     def __init__(self, features):
         super().__init__()
         self.conv1 = nn.Conv2d(
@@ -59,6 +61,7 @@ class ResidualConvUnit(nn.Cell):
 
 
 class Interpolate(nn.Cell):
+    """Interpolate."""
     def __init__(self, scale_factor):
         super(Interpolate, self).__init__()
         self.resize_bilinear = ops.ResizeBilinear

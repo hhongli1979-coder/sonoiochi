@@ -141,12 +141,15 @@ def depth_read_sintel(filename):
 
 
 class BadPixelMetric:
+    """ BadPixelMetric. """
+
     def __init__(self, threshold=1.25, depth_cap=10, model='NYU'):
         self.__threshold = threshold
         self.__depth_cap = depth_cap
         self.__model = model
 
     def compute_scale_and_shift(self, prediction, target, mask):
+        """ compute_scale_and_shift. """
         # system matrix: A = [[a_00, a_01], [a_10, a_11]]
         a_00 = np.sum(mask * prediction * prediction, (1, 2))
         a_01 = np.sum(mask * prediction, (1, 2))

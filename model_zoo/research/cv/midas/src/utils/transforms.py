@@ -119,6 +119,8 @@ class Resize:
         return y
 
     def get_size(self, width, height):
+        """get_size."""
+
         # determine new height and width
         scale_height = self.__height / height
         scale_width = self.__width / width
