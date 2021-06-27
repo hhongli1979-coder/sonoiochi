@@ -191,7 +191,7 @@ void CreateDeviceTensorForSwitchCondNode(const AnfNodePtr &node, const DeviceCon
   MS_LOG(WARNING) << "hello boy ******************************************** cc";
   TypeId type_id = AnfAlgo::GetOutputInferDataType(node, 0);
   MS_LOG(WARNING) << "hello boy ******************************************** type id:" << type_id;
-  if (type_id != TypeId::kNumberTypeInt32 && type_id != TypeId::kNumberTypeInt64 &&
+  if (type_id != TypeId::kNumberTypeInt32 && type_id != TypeId::kNumberTypeBool &&
       type_id != TypeId::kNumberTypeInt64) {
     MS_LOG(EXCEPTION) << "Invalid data type:" << type_id;  
   }
