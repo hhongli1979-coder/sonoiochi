@@ -771,7 +771,7 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
 
     for (size_t j = 0; j < input_nodes.size(); j++) {
       MS_LOG(WARNING) << "hello boy ********************************************** kernel graph input node:"
-                      << AnfAlgo::GetNodeDebugString(input_node[i]);
+                      << AnfAlgo::GetNodeDebugString(input_nodes[i]);
       const auto &input_node = input_nodes[j];
       MS_EXCEPTION_IF_NULL(input_node);
       if (input_tensors != nullptr && j < input_tensors->size()) {
