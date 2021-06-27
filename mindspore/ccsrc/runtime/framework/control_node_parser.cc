@@ -921,14 +921,23 @@ void ControlNodeParser::FetchFrontToFrontParameterMap(
     CNodePtr cnode = node->cast<CNodePtr>();
     const auto &inputs = cnode->inputs();
     if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
+      MS_LOG(WARNING) << "hello boy ****************************************call node:"
+                      << AnfAlgo::GetNodeDebugString(inputs[0]);
       // Call node which the first input node is a valuenode of funcgraph.
       const auto &func_graph = GetValueNode<FuncGraphPtr>(inputs[0]);
       const auto &parameters = func_graph->parameters();
+
+      MS_LOG(WARNING) << "hello boy **************************************** add call front to front start";
       for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
         if (inputs[i]->isa<Parameter>()) {
           (*front_to_front_parameter)[inputs[i]].push_back(parameters[i - kCallInputStartPos]);
+          MS_LOG(WARNING) << "hello boy ****************************************add call front to front key:"
+                          << AnfAlgo::GetNodeDebugString(inputs[i])
+                          << AnfAlgo::GetNodeDebugString(parameters[i - kCallInputStartPos]);
+
         }
       }
+      MS_LOG(WARNING) << "hello boy **************************************** add call front to front end";
     } else if (inputs[0]->isa<CNode>()) {
       // Call node which the first input node is a switch or switchlayer node.
       if ((!AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitch)) &&
