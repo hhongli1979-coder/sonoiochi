@@ -1040,7 +1040,7 @@ void ControlNodeParser::FetchFrontToBackendParameter(const std::vector<KernelGra
   for (size_t i = 0; i < graphs.size(); ++i) {
     const auto &graph = graphs[i];
     auto device_context = device_contexts[i];
-    for (const auto &parameter : graph->parameters()) {
+    for (const auto &parameter : graph->input_nodes()) {
       MS_LOG(WARNING) << "hello boy ********************************************** kernel graph parameter:"
                       << AnfAlgo::GetNodeDebugString(parameter);
       auto front_node = graph->GetFrontAnfByBackendAnf(parameter);
