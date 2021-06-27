@@ -773,6 +773,9 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
     }
 
     MS_LOG(WARNING) << "hello boy ***************************************** aa";
+    MS_LOG(WARNING) << "hello boy ***************************************** aa:" << input_nodes.size();
+    MS_LOG(WARNING) << "hello boy ***************************************** aa";
+    
     for (size_t j = 0; j < input_nodes.size(); j++) {
       MS_LOG(WARNING) << "hello boy ********************************************** kernel graph input node:"
                       << AnfAlgo::GetNodeDebugString(input_nodes[i]);
