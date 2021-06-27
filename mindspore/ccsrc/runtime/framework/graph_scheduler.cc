@@ -374,6 +374,7 @@ void GraphScheduler::Initialize() {
 }
 
 ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info, GraphExecutionStrategy strategy) {
+  MS_LOG(WARNING) << "hello boy ********************************** welcome 1";
   for (const auto &output : graph_compiler_info.origin_outputs_order_) {
     for (size_t i = 0; i < output.second.second.size(); ++i) {
       MS_LOG(WARNING) << "hello boy **************************************** output node:"
