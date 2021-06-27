@@ -239,14 +239,14 @@ void PrepareDataForControlWeightNode(
   auto device_tensors = DeviceTensorStore::GetInstance().Fetch(front_node.get());
   if (device_tensors.empty()) {
     MS_LOG(WARNING) << "hello boy ********************************************** prepare new control weight node:"
-                    << AnfAlgo::GetNodeDebugString(input_node);
+                    << AnfAlgo::GetNodeDebugString(front_node);
     PrepareDataForWeightNode(node, front_node, tensor, device_context);
   }
 
   const auto iter = host_parameter_to_weights.find(front_node);
   if (iter == host_parameter_to_weights.end()) {
     MS_LOG(WARNING) << "hello boy ********************************************** no need prepare control weight node:"
-                    << AnfAlgo::GetNodeDebugString(input_node);
+                    << AnfAlgo::GetNodeDebugString(front_node);
     return;
   }
 
