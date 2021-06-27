@@ -643,6 +643,22 @@ bool ControlNodeParser::IsCallInputKernelGraph(const KernelGraphPtr &graph) {
   return true;
 }
 
+
+AnfNodePtr ControlNodeParser::FetchBackendNodebyWeightNode(const AnfNodePtr& node) {
+  for (const auto &host_parameter_to_weight : host_parameter_to_weight_) {
+    for (const auto &front_weight : host_parameter_to_weight.second) {
+      if (front_weight == node) {
+        const auto &iter = front_to_backend_parameters_.find(front_weight);
+        if (iter != front_to_backend_parameters_.end()) {
+          return iter->second.first;
+        }
+      }
+    }
+  }
+
+  return nullptr;
+}
+
 size_t ControlNodeParser::GetCallNumByFuncGraph(const FuncGraphPtr &func_graph) {
   if (func_graph_to_call_num_.find(func_graph) == func_graph_to_call_num_.end()) {
     MS_LOG(EXCEPTION) << "Invalid funcgraph:" << func_graph->ToString();
