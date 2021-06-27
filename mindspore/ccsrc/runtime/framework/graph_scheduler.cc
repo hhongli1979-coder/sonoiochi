@@ -374,7 +374,7 @@ void GraphScheduler::Initialize() {
 }
 
 ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info, GraphExecutionStrategy strategy) {
-  MS_LOG(WARNING) << "hello boy ********************************** welcome 1";
+  MS_LOG(WARNING) << "hello boy ********************************** welcome 2";
   for (const auto &output : graph_compiler_info.origin_outputs_order_) {
     for (size_t i = 0; i < output.second.second.size(); ++i) {
       MS_LOG(WARNING) << "hello boy **************************************** output node:"
@@ -517,6 +517,7 @@ void GraphScheduler::PrepareRun(const ActorSet *actor_set, const GraphCompilerIn
   }
 
   // 3.Prepare the data which belongs to control node.
+  MS_LOG(WARNING) << "hello boy ********************************************** prepare control parameter node start";
   PrepareDataForControlNode(graph_compiler_info.control_node_parser_, graph_compiler_info.origin_parameters_order_,
                             input_tensors.back(), host_data_source_actor->data_node_position_map_, &host_tensors);
 
