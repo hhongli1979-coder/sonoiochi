@@ -106,6 +106,9 @@ class ControlNodeParser {
 
   // Check whether there is a call node in the front input nodes of the kernel graph.
   bool IsCallInputKernelGraph(const KernelGraphPtr &graph);
+
+  
+  HostParameterToWeight GetHostParameterToWeight() { return host_parameter_to_weights_; }
  private:
   friend class GraphScheduler;
 

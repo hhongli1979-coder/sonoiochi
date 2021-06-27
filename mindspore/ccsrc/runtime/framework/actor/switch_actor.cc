@@ -602,7 +602,7 @@ void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
 
     if (HasAbstractRef(input_node)) {
       AnfNodePtr backend_weight;
-      const auto &host_parameter_to_weights = parser->host_parameter_to_weights_;
+      const auto &host_parameter_to_weights = parser->GetHostParameterToWeight();
       for (const auto &host_parameter_to_weight : host_parameter_to_weights) {
         for (const auto &front_weight : host_parameter_to_weight.second) {
           if (front_weight == input_node) {
