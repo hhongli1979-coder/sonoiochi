@@ -158,9 +158,10 @@ class ControlNodeParser {
   // Get all possible input node of real pramater.
   void FetchBackendInputNodebyFrontNode(const AnfNodePtr &real_parameter, const AnfNodePtr &formal_parameter);
   // Recursive interface, get all Backend node by front_output.
-  std::vector<KernelWithIndex> FetchBackendOutputByFrontOutput(const AnfNodePtr &front_output,
+  void FetchBackendOutputByFrontOutput(const AnfNodePtr &front_output,
                                                                std::set<AnfNodePtr> *call_nodes,
-                                                               std::set<AnfNodePtr> *switch_nodes);
+                                                               std::set<AnfNodePtr> *switch_nodes,
+                                                               std::set<KernelWithIndex> *results);
 
   // The front to backend parameters is used to build and link the host data source actor in the control flow scenario.
   FrontToBackendNodeWithContext front_to_backend_parameters_;
