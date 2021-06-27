@@ -358,6 +358,9 @@ void KernelActor::SendOutput(OpContext<DeviceTensor> *context) const {
 void KernelActor::EraseInput(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   if (input_datas_num_ != 0) {
+    MS_LOG(WARNING) << "hello boy ****************************************** kernel actor:" << GetAID() << " erase:"
+                    << (input_op_datas_.find(context->sequential_num_) == input_op_datas_.end() ? "false" : "true")
+                    << " input size:" << input_datas_num_;
     auto ret = input_op_datas_.erase(context->sequential_num_);
     if (ret == 0) {
       std::string error_info = "Erase input data failed: " + GetAID().Name();
