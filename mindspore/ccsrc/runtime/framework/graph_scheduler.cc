@@ -534,8 +534,11 @@ void GraphScheduler::PrepareDataForControlNode(const ControlNodeParserPtr &contr
                                                const std::unordered_map<AnfNodePtr, size_t> &data_node_position_map,
                                                std::vector<TensorPtr> *host_tensors) {
   const auto &control_node_parameters = control_node_parser->GetControlNodeParameter();
+  MS_LOG(WARNING) << "hello boy ********************************************** prepare control parameter node start";
 
   for (size_t j = 0; j < control_node_parameters.size(); ++j) {
+    MS_LOG(WARNING) << "hello boy ********************************************** prepare control parameter node:"
+                    << AnfAlgo::GetNodeDebugString(control_node_parameters[j]);
     const auto &input_node = control_node_parameters[j];
     const auto &input_tensor = tensors[j];
     MS_EXCEPTION_IF_NULL(input_node);
