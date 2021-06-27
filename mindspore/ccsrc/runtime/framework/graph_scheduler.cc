@@ -777,8 +777,14 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
     MS_LOG(WARNING) << "hello boy ***************************************** aa";
     
     for (size_t j = 0; j < input_nodes.size(); j++) {
-      MS_LOG(WARNING) << "hello boy ********************************************** kernel graph input node:"
-                      << AnfAlgo::GetNodeDebugString(input_nodes[i]);
+      MS_LOG(WARNING) << "hello boy ***************************************** aa";
+      if (input_nodes[j] == nullptr) {
+        MS_LOG(WARNING) << "hello boy ***************************************** aa";
+      } else {
+        MS_LOG(WARNING) << "hello boy ********************************************** kernel graph input node:"
+                        << AnfAlgo::GetNodeDebugString(input_nodes[j]);
+      }
+      MS_LOG(WARNING) << "hello boy ***************************************** aa";
       const auto &input_node = input_nodes[j];
       MS_EXCEPTION_IF_NULL(input_node);
       MS_LOG(WARNING) << "hello boy ***************************************** aa";
