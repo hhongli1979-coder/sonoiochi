@@ -2172,7 +2172,7 @@ void GraphScheduler::LinkDataArrowForSwitchActor(const GraphCompilerInfo &graph_
   const auto &inputs = actor->input_nodes_;
   for (size_t i = 0; i < inputs.size(); ++i) {
     auto input = inputs[i];
-    if (input.first->isa<ValueNode>()) {
+    if (input.first->isa<ValueNode>() || HasAbstractRef(input.first)) {
       continue;
     }
 
