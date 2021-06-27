@@ -49,6 +49,7 @@ void OutputActor::CollectLoopCount(size_t loop_count, OpContext<DeviceTensor> *c
   if (branch_id_ == kInvalidBranchID) {
     MS_LOG(EXCEPTION) << "Invalid branch id for output actor.";
   }
+  MS_LOG(WARNING) << "hello boy *********************************************** o'=";
   current_count_ = loop_count;
   if (loop_count_ == current_count_) {
     if (current_outputs_num_ + device_tensor_store_keys_[branch_id_].size() != outputs_num_) {
@@ -96,6 +97,7 @@ void OutputActor::CollectLoopCount(size_t loop_count, OpContext<DeviceTensor> *c
     output_nodes_.resize(outputs_num_);
     current_outputs_num_ = 0;
     current_count_ = 0;
+    MS_LOG(WARNING) << "hello boy *********************************************** o'=";
     SET_OPCONTEXT_SUCCESS_RET((*context));
   }
 }
@@ -114,6 +116,8 @@ void OutputActor::CollectOutput(const AnfNodePtr &output_node, size_t output_ind
                   << " pos:" << output_position;
   // Collect the output result in the last loop which is represented by "loop_count_ - current_count_ == 1".
   if (loop_count_ - current_count_ != 1) {
+    MS_LOG(WARNING) << "hello boy *********************************************** output actor loop count:"
+                    << loop_count_ << " current:"<< current_count_;
     return;
   }
 
@@ -126,6 +130,10 @@ void OutputActor::CollectOutput(const AnfNodePtr &output_node, size_t output_ind
   // Save the output nodes to clear the device tensor in the running end.
   output_nodes_[output_position] = KernelWithIndex(output_node, output_index);
   // There is no loop count actor in step mode, need trigger call CollectLoopCount to replace old output device tensors.
+  MS_LOG(WARNING) << "hello boy *********************************************** need loop count:" << need_loop_count_
+                  << " current output num:" << current_outputs_num_
+                  << " device tensor size:" << device_tensor_store_keys_[branch_id_].size() << " branch id"
+                  << branch_id_ << " need num:" << outputs_num_;
   if (!need_loop_count_ && (current_outputs_num_ + device_tensor_store_keys_[branch_id_].size() == outputs_num_)) {
     CollectLoopCount(++current_count_, context);
   }
