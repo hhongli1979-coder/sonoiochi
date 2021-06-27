@@ -485,6 +485,9 @@ void GraphScheduler::PrepareRun(const ActorSet *actor_set, const GraphCompilerIn
       if (IsPersistentDeviceTensor(input_node)) {
         // Prepare the device data for weights.
         const auto front_node = FetchFrontNodeByBackendNode(input_node, graph);
+        MS_LOG(WARNING) << "hello boy **************************************** prepare weight for weight node, front:"
+                        << AnfAlgo::GetNodeDebugString(front_node)
+                        << " backend node:" << AnfAlgo::GetNodeDebugString(input_node);
         PrepareDataForWeightNode(input_node, front_node, input_tensor, device_context);
       } else if (IsHostQueueDSActor(input_node, graph, input_tensor, graph_compiler_info.origin_parameters_order_)) {
         MS_EXCEPTION_IF_NULL(host_data_source_actor);
