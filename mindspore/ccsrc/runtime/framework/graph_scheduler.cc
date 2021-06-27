@@ -850,22 +850,26 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
   for (const auto parameter : control_node_parameters) {
     MS_LOG(WARNING) << "hello boy ***************************************** aa";
     if (IsPersistentDeviceTensor(parameter))
-      MS_LOG(WARNING) << "hello boy ***************************************** aa";
     {
+      MS_LOG(WARNING) << "hello boy ***************************************** aa";
       continue;
     }
+    MS_LOG(WARNING) << "hello boy ***************************************** aa";
     auto backend_iter = front_to_backend_parameter.find(parameter);
     if (backend_iter == front_to_backend_parameter.end()) {
       MS_LOG(EXCEPTION) << "Cannot find backend node for front node:" << AnfAlgo::GetNodeDebugString(parameter);
     }
 
+    MS_LOG(WARNING) << "hello boy ***************************************** aa";
     if (host_queue_ds_actor == nullptr) {
+      MS_LOG(WARNING) << "hello boy ***************************************** aa";
       auto actor_name = graph_compiler_info.name_ + "_HostDSActor";
       MS_LOG(INFO) << "Create host queue data source actor: " << actor_name;
       host_queue_ds_actor =
         std::make_shared<HostQueueDataSourceActor>(actor_name, 1, memory_manager_aid_, nullptr, nullptr, host_queue);
       InsertActor(host_queue_ds_actor.get());
       data_source_actors.emplace_back(host_queue_ds_actor);
+      MS_LOG(WARNING) << "hello boy ***************************************** aa";
     }
 
     const auto &backend_node = backend_iter->second.first;
