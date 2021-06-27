@@ -1048,6 +1048,9 @@ void ControlNodeParser::FetchFrontToBackendParameter(const std::vector<KernelGra
       if (front_node != nullptr && front_node->isa<Parameter>() &&
           front_to_backend_parameters_.find(front_node) == front_to_backend_parameters_.end()) {
         front_to_backend_parameters_[front_node] = {parameter, device_context};
+        MS_LOG(WARNING) << "hello boy ****************************************** add front to backend parameter, front:"
+                        << AnfAlgo::GetNodeDebugString(front_node)
+                        << " backend:" << AnfAlgo::GetNodeDebugString(parameter);
       }
     }
   }
