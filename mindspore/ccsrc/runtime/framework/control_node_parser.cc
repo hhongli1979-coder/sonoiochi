@@ -1311,13 +1311,13 @@ void ControlNodeParser::FetchBackendOutputByFrontOutput(const AnfNodePtr &front_
     const auto &cnode = front_output->cast<CNodePtr>();
     const auto &inputs = cnode->inputs();
     for (size_t i = kMakeTupleInputStartPos; i < inputs.size(); ++i) {
-      FetchBackendOutputByFrontOutput(inputs[i], call_nodes, switch_nodes); 
+      FetchBackendOutputByFrontOutput(inputs[i], call_nodes, switch_nodes, results); 
     }
   } else if (front_output->isa<CNode>()) {
     const auto iter = front_to_backend_kernels_.find(front_output);
     if (iter != front_to_backend_kernels_.end()) {
       const auto &output_with_index = AnfAlgo::VisitKernelWithReturnType(iter->second.first, 0);
-      (*results).emplace_back(output_with_index);
+      (*results).insert(output_with_index);
       MS_LOG(WARNING) << "hello boy ********************************* emplace cnode:"
                     << AnfAlgo::GetNodeDebugString(front_output);
     } else {
