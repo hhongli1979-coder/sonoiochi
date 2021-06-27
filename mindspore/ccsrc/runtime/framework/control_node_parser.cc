@@ -181,6 +181,35 @@ void CreateDeviceTensorForValueNode(const AnfNodePtr &front_node, const AnfNodeP
   AnfAlgo::SetOutputAddr(address, 0, front_node.get());
 }
 
+// Create a device tensor for switch condition node.
+// When the condition input of the switch and switch layer is a parameter, there is no corresponding backend node
+// for this parameter, so a device tensor needs to be created for it
+void CreateDeviceTensorForSwitchCondNode(const AnfNodePtr &node, const DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(device_context);
+
+  MS_LOG(WARNING) << "hello boy ******************************************** cc";
+  size_t tensor_size = AnfAlgo::GetOutputTensorMemSize(node, 0);
+  MS_LOG(WARNING) << "hello boy ******************************************** cc";
+  TypeId type_id = AnfAlgo::GetOutputInferDataType(node, 0);
+  MS_LOG(WARNING) << "hello boy ******************************************** cc";
+  if (node->kernel_info() == nullptr) {
+    MS_LOG(WARNING) << "hello boy ******************************************** cc";
+    node->set_kernel_info(std::make_shared<device::KernelInfo>());
+    MS_LOG(WARNING) << "hello boy ******************************************** cc";
+  }
+  MS_LOG(WARNING) << "hello boy ******************************************** cc";
+
+  // Create device tensor.
+  MS_LOG(WARNING) << "hello boy ******************************************** cc";
+  device::DeviceAddressPtr address =
+    device_context->CreateDeviceAddress(nullptr, tensor_size, kOpFormat_DEFAULT, type_id);
+  MS_LOG(WARNING) << "hello boy ******************************************** cc";
+  MS_EXCEPTION_IF_NULL(address);
+  MS_LOG(WARNING) << "hello boy ******************************************** cc";
+  AnfAlgo::SetOutputAddr(address, 0, node.get());
+  MS_LOG(WARNING) << "hello boy ******************************************** cc";
+}
+
 // Find the corresponding backend parameter for the front_node. If the front_node does not have the corresponding
 // backend parameter, then recursively find the backend parameters of other front parameters corresponding to the
 // front_node.
@@ -894,7 +923,8 @@ void ControlNodeParser::FetchFrontToFrontParameterMap(
   }
 }
 
-std::vector<AnfNodePtr> ControlNodeParser::FetchControlNodeParameter(const std::vector<AnfNodePtr> &control_nodes) {
+std::vector<AnfNodePtr> ControlNodeParser::FetchControlNodeParameter(const std::vector<AnfNodePtr> &control_nodes,
+                                                                     const DeviceContext *device_context) {
   std::vector<AnfNodePtr> parameters;
 
   for (const auto &control_node : control_nodes) {
@@ -914,6 +944,16 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchControlNodeParameter(const std::
           parameters.emplace_back(inputs[i]);
         }
       }
+    }
+  }
+
+  for (const auto &parameter : parameters) {
+    auto backend_iter = front_to_backend_parameters_.find(parameter);
+    if (backend_iter == front_to_backend_parameters_.end()) {
+      MS_LOG(WARNING) << "hello boy ************************************** create a device address for node:"
+                      << AnfAlgo::GetNodeDebugString(parameter);
+      CreateDeviceTensorForSwitchCondNode(parameter, device_context);
+      front_to_backend_parameters_[parameter] = {parameter, device_context};
     }
   }
 
