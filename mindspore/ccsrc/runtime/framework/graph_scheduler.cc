@@ -892,6 +892,16 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
     }
     MS_LOG(WARNING) << "hello boy ***************************************** aa";
   }
+
+  for (const auto &node : host_queue_ds_actor->data_nodes_) {
+    MS_LOG(WARNING) << "hello boy ************************************** host data actor data node:"
+                    << AnfAlgo::GetNodeDebugString(node);
+  }
+  for (const auto &node : host_queue_ds_actor->data_node_position_map_) {
+    MS_LOG(WARNING) << "hello boy ************************************** host data actor data node map, node:"
+                    << AnfAlgo::GetNodeDebugString(node.first) << " pos:" << node.second;
+  }
+
   MS_LOG(WARNING) << "hello boy ***************************************** aa";
   return data_source_actors;
 }
