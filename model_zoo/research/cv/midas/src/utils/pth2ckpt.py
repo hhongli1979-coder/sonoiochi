@@ -21,40 +21,28 @@ import numpy as np
 
 def pytorch2mindspore():
     """pth to ckpt."""
-    par_dict = torch.load('model-f6b98070.pt', map_location='cpu')
+    par_dict = torch.load('/opt_data/xidian_wks/czp/midas/ckpt/ig_resnext101_32x8-c38310e5.pth', map_location='cpu')
     new_params_list = []
     for name in par_dict:
+        print(name)
         param_dict = {}
         parameter = par_dict[name]
-        name = name.replace('pretrained.', 'backbone_', 1)
-        name = name.replace('backbone_layer1.4.0.', 'backbone_layer1.0.', 1)
-        name = name.replace('backbone_layer1.4.1.', 'backbone_layer1.1.', 1)
-        name = name.replace('backbone_layer1.4.2.', 'backbone_layer1.2.', 1)
+        name = name.replace('layer', 'backbone_layer', 1)
+        name = name.replace('running_mean', 'moving_mean', 1)
+        name = name.replace('running_var', 'moving_variance', 1)
         temp = name
-        if not name.startswith('scratch'):
-            if name.endswith('conv2.weight'):
-                x = parameter.numpy()
-                y = np.split(x, 32)
-                for i in range(32):
-                    name = temp[:temp.rfind('weight')] + 'convs.' + str(i) + '.weight'
-                    data = Tensor(y[i])
-                    new_params_list.append({"name": name, 'data': data})
-                continue
-            if name.endswith('conv2.weight'):
-                continue
-        name = name.replace('scratch.layer1_rn', 'layer1_rn_scratch', 1)
-        name = name.replace('scratch.layer2_rn', 'layer2_rn_scratch', 1)
-        name = name.replace('scratch.layer3_rn', 'layer3_rn_scratch', 1)
-        name = name.replace('scratch.layer4_rn', 'layer4_rn_scratch', 1)
-        name = name.replace('scratch.refinenet4', 'refinenet4_scratch', 1)
-        name = name.replace('scratch.refinenet3', 'refinenet3_scratch', 1)
-        name = name.replace('scratch.refinenet2', 'refinenet2_scratch', 1)
-        name = name.replace('scratch.refinenet1', 'refinenet1_scratch', 1)
-        name = name.replace('scratch.output_conv', 'output_conv_scratch', 1)
-        if name.startswith('bn1.bias'):
-            name = 'backbone_bn.beta'
-        if name.startswith('bn1.weight'):
-            name = 'backbone_bn.gamma'
+        if name.endswith('conv2.weight'):
+            x = parameter.numpy()
+            y = np.split(x, 32)
+            for i in range(32):
+                name = temp[:temp.rfind('weight')] + 'convs.' + str(i) + '.weight'
+                data = Tensor(y[i])
+                new_params_list.append({"name": name, 'data': data})
+            continue
+        if name.startswith('bn1'):
+            name = name.replace('bn1', 'backbone_bn', 1)
+            name = name.replace('bias', 'beta', 1)
+            name = name.replace('weight', 'gamma', 1)
         if name.startswith('conv1.weight'):
             name = 'backbone_conv.weight'
         if name.endswith('layer1.0.weight'):
@@ -63,10 +51,6 @@ def pytorch2mindspore():
             name = 'backbone_bn.gamma'
         if name.endswith('layer1.1.bias'):
             name = 'backbone_bn.beta'
-        if name.endswith('layer0.bn1.running_mean'):
-            name = 'model.bn.moving_mean'
-        if name.endswith('layer0.bn1.running_var'):
-            name = 'model.bn.moving_variance'
         if name.endswith('bn1.weight'):
             name = name[:name.rfind('weight')]
             name = name + 'gamma'
@@ -86,16 +70,11 @@ def pytorch2mindspore():
             name = name[:name.rfind('bias')]
             name = name + 'beta'
         if name.find('downsample') != -1:
-            if name.endswith('0.weight'):
-                name = name[:name.rfind('downsample')] + 'down_sample.conv.weight'
-            if name.endswith('1.weight'):
-                name = name[:name.rfind('downsample')] + 'down_sample.bn.gamma'
-            if name.endswith('1.bias'):
-                name = name[:name.rfind('downsample')] + 'down_sample.bn.beta'
-            if name.endswith('1.running_mean'):
-                name = name[:name.rfind('downsample')] + 'down_sample.bn.moving_mean'
-            if name.endswith('1.running_var'):
-                name = name[:name.rfind('downsample')] + 'down_sample.bn.moving_variance'
+            name = name.replace("downsample.1", 'down_sample.bn')
+            name = name.replace("bn.weight", 'bn.gamma')
+            name = name.replace("bias", 'beta')
+            name = name.replace("downsample.0.weight", 'down_sample.conv.weight')
+        print("----------------", name)
         param_dict['name'] = name
         param_dict['data'] = Tensor(parameter.numpy())
         new_params_list.append(param_dict)

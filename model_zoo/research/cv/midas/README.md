@@ -163,9 +163,10 @@ datapath_Sintel: '/data/sintel/sintel-data'                      #Sintel数据�
 datapath_ETH3D: '/data/ETH3D/ETH3D-data'                         #ETH3D数据集地址
 datapath_Kitti: '/data/Kitti_raw_data'                           #Kitti数据集地址
 datapath_DIW: '/data/DIW'                                        #DIW数据集地址
+datapath_NYU: ['/data/NYU/nyu.mat','/data/NYU/splits.mat']       #NYU数据集地址
 ann_file: 'val.json'                                             #存放推理结果的文件地址
 ckpt_path: '/midas/ckpt/Midas_0-600_56_1.ckpt'                   #存放推理使用的ckpt地址
-data_name: 'Kitti'                                               #需要推理的数据集名称，有 Sintel,Kitti,TUM,DIW,ETH3D,all
+data_name: 'all'                                               #需要推理的数据集名称，有 Sintel,Kitti,TUM,DIW,ETH3D,all
 ```
 
 - 配置运行相关参数：
@@ -235,7 +236,7 @@ sh run_eval.sh [DEVICE_ID] [DATA_NAME]
 
 ### 结果
 
-使用val.json查看推理的结果,如下所示：
+打开val.json查看推理的结果,如下所示：
 
 ```text
 {"Kitti": 24.222 "Sintel":0.323 "TUM":15.08 "ETH3D":0.158 "NYU":20.499 }

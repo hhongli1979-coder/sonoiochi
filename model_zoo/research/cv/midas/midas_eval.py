@@ -395,16 +395,16 @@ def eval_NYU(datamat, splitmat, net):
 
 def run_eval():
     """run."""
-    datapath_TUM = config.datapath_TUM
-    datapath_Sintel = config.datapath_Sintel
-    datapath_ETH3D = config.datapath_ETH3D
-    datapath_Kitti = config.datapath_Kitti
-    datapath_DIW = config.datapath_DIW
-    datamat = config.datapath_NYU[0]
-    splitmat = config.datapath_NYU[1]
+    datapath_TUM = config.train_data_dir+config.datapath_TUM
+    datapath_Sintel = config.train_data_dir+config.datapath_Sintel
+    datapath_ETH3D = config.train_data_dir+config.datapath_ETH3D
+    datapath_Kitti = config.train_data_dir+config.datapath_Kitti
+    datapath_DIW = config.train_data_dir+config.datapath_DIW
+    datamat = config.train_data_dir+config.datapath_NYU[0]
+    splitmat = config.train_data_dir+config.datapath_NYU[1]
 
     net = MidasNet()
-    param_dict = serialization.load_checkpoint(config.ckpt_path)
+    param_dict = serialization.load_checkpoint(config.train_data_dir+config.ckpt_path)
     serialization.load_param_into_net(net, param_dict)
     results = {}
     if config.data_name == 'Sintel' or config.data_name == "all":

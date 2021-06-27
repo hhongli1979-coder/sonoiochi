@@ -15,4 +15,4 @@
 # ============================================================================
 export DEVICE_ID=$1
 python -u ../midas_train.py  \
-    --device_id=$DEVICE_ID > test.log 2>&1 &
+    --device_id=$DEVICE_ID > train_$DEVICE_ID.log 2>&1 &

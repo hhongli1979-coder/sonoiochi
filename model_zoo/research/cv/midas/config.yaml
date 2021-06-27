@@ -29,19 +29,19 @@ ensure_multiple_of: 32
 resize_method: "upper_bound"
 
 #export
-input_path: '/opt_data/xidian_wks/czp/midas/input'
-output_path: '/opt_data/xidian_wks/czp/midas/output'
-model_weights: '/opt_data/xidian_wks/czp/midas/ckpt/Midas_0-600_56_1.ckpt'
+input_path: '/input'
+output_path: '/output'
+model_weights: '/ckpt/Midas_0-600_56_1.ckpt'
 
 
 #eval
 
-datapath_TUM: '/opt_data/xidian_wks/czp/data/TUM'       #TUM数据集地址
-datapath_Sintel: '/opt_data/xidian_wks/czp/data/sintel/sintel-data'     #Sintel数据集地址
-datapath_ETH3D: '/opt_data/xidian_wks/czp/data/ETH3D/ETH3D-data'        #ETH3D数据集地址
-datapath_Kitti: '/opt_data/xidian_wks/czp/data/Kitti_raw_data'          #Kitti数据集地址
-datapath_DIW: '/opt_data/xidian_wks/czp/data/DIW'                       #DIW数据集地址
-datapath_NYU: ['/opt_data/xidian_wks/czp/data/NYU/nyu.mat','/opt_data/xidian_wks/czp/data/NYU/splits.mat']               #DIW数据集地址
-ann_file: 'val.json'                                                    #存放推理结果的文件地址
-ckpt_path: '/opt_data/xidian_wks/czp/midas/Midas_2-489_56.ckpt'  #存放推理使用的ckpt地址
-data_name: 'Kitti'                                                      #需要推理的数据集名称，有 Sintel,Kitti,TUM,DIW,ETH3D,all
+datapath_TUM: '/data/TUM'       #TUM数据集地址
+datapath_Sintel: '/data/sintel/sintel-data'                                              #Sintel数据集地址
+datapath_ETH3D: '/data/ETH3D/ETH3D-data'                                                 #ETH3D数据集地址
+datapath_Kitti: '/data/Kitti_raw_data'                                                  #Kitti数据集地址
+datapath_DIW: '/data/DIW'                                                                #DIW数据集地址
+datapath_NYU: ['/data/NYU/nyu.mat','/data/NYU/splits.mat']       #NYU数据集地址
+ann_file: 'val.json'                                                                #存放推理结果的文件地址
+ckpt_path: '/midas/ckpt/Midas_0-600_56_1.ckpt'                                                   #存放推理使用的ckpt地址
+data_name: 'all'                                                                  #需要推理的数据集名称，有 Sintel,Kitti,TUM,DIW,ETH3D,all
