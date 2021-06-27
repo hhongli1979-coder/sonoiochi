@@ -614,6 +614,13 @@ FuncGraphPtr GetFuncgraphByBackendNode(const AnfNodePtr &backend_node) {
 
 void ControlNodeParser::Parse(const std::vector<AnfNodePtr>& control_nodes, const std::vector<KernelGraphPtr>& graphs,
   const std::vector<DeviceContext*>& device_contexts, const FuncGraphPtr& root_graph) {
+  if (graphs.size() != device_contexts.size()) {
+    MS_LOG(EXCEPTION) << "Graph num is not equal to device context, graph:" << graphs.size()
+                      << " device context num:" << device_contexts.size();
+  }
+  if (graphs.empty()) {
+    return;
+  }
 
   root_graph_parameters_ = root_graph->parameters();
 
@@ -630,13 +637,13 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr>& control_nodes, cons
   FetchFrontToBackendKernel(graphs, device_contexts);
   MS_LOG(WARNING) << "hello boy ************************************** parse";
 
-  control_node_parameters_ = FetchControlNodeParameter(control_nodes);
+  control_node_parameters_ = FetchControlNodeParameter(control_nodes, device_contexts[0]);
   MS_LOG(WARNING) << "hello boy ************************************** parse";
 
   //front_output_nodes_ = FetchAllBranchOutputs(root_graph);
  // MS_LOG(WARNING) << "hello boy ************************************** parse";
 
-  FetchFuncGraphCallNum(control_nodes);
+  FetchFuncGraphCallNum(control_nodes, device_contexts[0]);
   MS_LOG(WARNING) << "hello boy ************************************** parse";
 
   FetchCallInputKernelGraph(graphs, device_contexts);
