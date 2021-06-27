@@ -1,34 +1,30 @@
-import mindspore
-import mindspore.common.dtype as mstype
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+
+"""PSNRLOSS"""
+
 import mindspore.nn as nn
-import mindspore.ops as ops
-from mindspore import Tensor
-import numpy as np
-# package for testing
-from src.model.generator import *
-from mindspore import context
-from src.dataset.traindataset import create_traindataset
+
 class PSNRLoss(nn.Cell):
-    def __init__(self,generator):
-        super(PSNRLoss,self).__init__()
-        self.generator=generator
-        self.pixel_criterion=nn.MSELoss()
-    def construct(self,HR_img,LR_img):
-        hr=HR_img
-        sr=self.generator(LR_img)
-        psnr_loss=self.pixel_criterion(hr,sr)
+    """Loss for srresnet"""
+    def __init__(self, generator):
+        super(PSNRLoss, self).__init__()
+        self.generator = generator
+        self.pixel_criterion = nn.MSELoss()
+    def construct(self, HR_img, LR_img):
+        hr = HR_img
+        sr = self.generator(LR_img)
+        psnr_loss = self.pixel_criterion(hr, sr)
         return psnr_loss
-
-
-context.set_context(mode=context.PYNATIVE_MODE, device_id=3)
-# code for testing
-if __name__ == '__main__':
-    generator=Generator()
-    psnrloss=PSNRLoss(generator)
-    ds=create_traindataset(16)
-    data_loader=ds.create_dict_iterator()
-    for data in data_loader:
-        hrimage=data['HR']
-        lrimage=data['LR']
-        res=psnrloss(hrimage,lrimage)
-        print(res)

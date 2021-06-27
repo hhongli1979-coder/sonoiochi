@@ -1,14 +1,26 @@
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+
+"""Util for initialization"""
+
 import mindspore.nn as nn
 from mindspore.common import initializer as init
+
 def init_weights(net, init_type='normal', init_gain=0.1):
     """
-    Initialize network weights.
-
-    Parameters:
-        net (Cell): Network to be initialized
-        init_type (str): The name of an initialization method: normal | xavier.
-        init_gain (float): Gain factor for normal and xavier.
-
+    Initialize network weights
     """
     for _, cell in net.cells_and_names():
         if isinstance(cell, (nn.Conv2d, nn.Conv2dTranspose)):
