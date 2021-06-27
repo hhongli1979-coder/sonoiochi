@@ -1095,7 +1095,7 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
   for (const auto &graph_with_device_context : graph_with_device_contexts) {
     const auto &graph = graph_with_device_context.first;
     std::vector<AnfNodePtr> parameters;
-    const auto &graph_parameters = graph->parameters();
+    const auto &graph_parameters = graph->input_nodes();
 
     for (const auto &graph_parameter : graph_parameters) {
       const auto &front_node = graph->GetFrontAnfByBackendAnf(graph_parameter);
