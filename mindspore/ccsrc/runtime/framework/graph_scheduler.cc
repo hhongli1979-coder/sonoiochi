@@ -629,8 +629,11 @@ ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info, 
   auto host_queue = std::make_shared<HostTensorQueue>();
   actor_to_host_queue_.emplace(actor_set->name_, host_queue);
   actor_set->data_source_actors_ = BuildDataSourceActor(graph_compiler_info, host_queue);
+  MS_LOG(WARNING) << "hello boy ***************************************** aa";
   actor_set->kernel_actors_ = BuildKernelActor(graph_compiler_info);
+  MS_LOG(WARNING) << "hello boy ***************************************** aa";
   actor_set->loop_count_actor_ = BuildLoopCountActor(graph_compiler_info, strategy);
+  MS_LOG(WARNING) << "hello boy ***************************************** aa";
   actor_set->output_actor_ = BuildOutputActor(graph_compiler_info, strategy);
   MS_LOG(WARNING) << "hello boy ***************************************** aa";
   actor_set->switch_actors_ = BuildSwitchActor(graph_compiler_info);
@@ -769,22 +772,30 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
       input_tensors = &tensors_without_value_node;
     }
 
+    MS_LOG(WARNING) << "hello boy ***************************************** aa";
     for (size_t j = 0; j < input_nodes.size(); j++) {
       MS_LOG(WARNING) << "hello boy ********************************************** kernel graph input node:"
                       << AnfAlgo::GetNodeDebugString(input_nodes[i]);
       const auto &input_node = input_nodes[j];
       MS_EXCEPTION_IF_NULL(input_node);
+      MS_LOG(WARNING) << "hello boy ***************************************** aa";
       if (input_tensors != nullptr && j < input_tensors->size()) {
+        MS_LOG(WARNING) << "hello boy ***************************************** aa";
         tensor = input_tensors->at(j);
       }
+      MS_LOG(WARNING) << "hello boy ***************************************** aa";
       if (IsHostQueueDSActor(input_node, graph, tensor, graph_compiler_info.origin_parameters_order_)) {
+        MS_LOG(WARNING) << "hello boy ***************************************** aa";
         if (host_queue_ds_actor == nullptr) {
+          MS_LOG(WARNING) << "hello boy ***************************************** aa";
           auto actor_name = graph_compiler_info.name_ + "_HostDSActor";
           MS_LOG(INFO) << "Create host queue data source actor: " << actor_name;
           host_queue_ds_actor = std::make_shared<HostQueueDataSourceActor>(actor_name, 1, memory_manager_aid_, nullptr,
                                                                            nullptr, host_queue);
+          MS_LOG(WARNING) << "hello boy ***************************************** aa";
           InsertActor(host_queue_ds_actor.get());
           data_source_actors.emplace_back(host_queue_ds_actor);
+          MS_LOG(WARNING) << "hello boy ***************************************** aa";
         }
 
         const auto &front_node = FetchFrontNodeByBackendNode(input_node, graph);
@@ -802,6 +813,7 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
       }
     }
 
+    MS_LOG(WARNING) << "hello boy ***************************************** aa";
     // Build device queue data source actor.
     const auto &execution_order = graph->execution_order();
     const auto &iter = std::find_if(execution_order.begin(), execution_order.end(),
@@ -817,15 +829,20 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
       device_queue_ds_actor->data_kernel_ = *iter;
       device_queue_ds_actor->kernel_info_ = static_cast<device::KernelInfo *>((*iter)->kernel_info());
     }
+    MS_LOG(WARNING) << "hello boy ***************************************** aa";
   }
 
+  MS_LOG(WARNING) << "hello boy ***************************************** aa";
   const auto &front_to_backend_parameter = graph_compiler_info.control_node_parser_->front_to_backend_parameters_;
 
   // Initialize the parameter in the control node, first get all the front parameters in the control node, then find
   // the corresponding backend parameter from the map, and insert it into the host data source actor
   std::vector<AnfNodePtr> control_node_parameters = graph_compiler_info.control_node_parser_->GetControlNodeParameter();
   for (const auto parameter : control_node_parameters) {
-    if (IsPersistentDeviceTensor(parameter)) {
+    MS_LOG(WARNING) << "hello boy ***************************************** aa";
+    if (IsPersistentDeviceTensor(parameter))
+      MS_LOG(WARNING) << "hello boy ***************************************** aa";
+    {
       continue;
     }
     auto backend_iter = front_to_backend_parameter.find(parameter);
@@ -852,7 +869,9 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
       host_queue_ds_actor->data_nodes_.emplace_back(backend_iter->second.first);
       host_queue_ds_actor->device_contexts_.emplace_back(backend_iter->second.second);
     }
+    MS_LOG(WARNING) << "hello boy ***************************************** aa";
   }
+  MS_LOG(WARNING) << "hello boy ***************************************** aa";
   return data_source_actors;
 }
 
