@@ -238,11 +238,15 @@ void PrepareDataForControlWeightNode(
 
   auto device_tensors = DeviceTensorStore::GetInstance().Fetch(front_node.get());
   if (device_tensors.empty()) {
+    MS_LOG(WARNING) << "hello boy ********************************************** prepare new control weight node:"
+                    << AnfAlgo::GetNodeDebugString(input_node);
     PrepareDataForWeightNode(node, front_node, tensor, device_context);
   }
 
   const auto iter = host_parameter_to_weights.find(front_node);
   if (iter == host_parameter_to_weights.end()) {
+    MS_LOG(WARNING) << "hello boy ********************************************** no need prepare control weight node:"
+                    << AnfAlgo::GetNodeDebugString(input_node);
     return;
   }
 
@@ -250,6 +254,8 @@ void PrepareDataForControlWeightNode(
   const auto &sub_front_nodes = host_parameter_to_weights.at(front_node);
   device_tensors = DeviceTensorStore::GetInstance().Fetch(front_node.get());
   for (const auto &sub_front_node : sub_front_nodes) {
+    MS_LOG(WARNING) << "hello boy ********************************************** prepare control weight node:"
+                    << AnfAlgo::GetNodeDebugString(sub_front_node);
     for (const auto &device_tensor : device_tensors) {
       if (sub_front_node == nullptr) {
         MS_LOG(EXCEPTION) << "Front node is empty!";
@@ -540,6 +546,8 @@ void GraphScheduler::PrepareDataForControlNode(const ControlNodeParserPtr &contr
                           << AnfAlgo::GetNodeDebugString(input_node);
       }
       const auto &node_with_context = iter->second;
+      MS_LOG(WARNING) << "hello boy ********************************************** prepare control weight node:"
+                      << AnfAlgo::GetNodeDebugString(input_node);
       PrepareDataForControlWeightNode(node_with_context.first, input_node, input_tensor, node_with_context.second,
                                       control_node_parser->host_parameter_to_weights_);
     } else if (find(origin_parameters.begin(), origin_parameters.end(), input_node) != origin_parameters.end()) {
