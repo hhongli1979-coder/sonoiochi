@@ -931,7 +931,7 @@ void ControlNodeParser::FetchFrontToFrontParameterMap(
 }
 
 std::vector<AnfNodePtr> ControlNodeParser::FetchControlNodeParameter(const std::vector<AnfNodePtr> &control_nodes,
-                                                                     const DeviceContext *device_context) {
+                                                                     DeviceContext *device_context) {
   std::vector<AnfNodePtr> parameters;
 
   for (const auto &control_node : control_nodes) {
