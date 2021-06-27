@@ -645,7 +645,7 @@ bool ControlNodeParser::IsCallInputKernelGraph(const KernelGraphPtr &graph) {
 
 
 AnfNodePtr ControlNodeParser::FetchBackendNodebyWeightNode(const AnfNodePtr& node) {
-  for (const auto &host_parameter_to_weight : host_parameter_to_weight_) {
+  for (const auto &host_parameter_to_weight : host_parameter_to_weights_) {
     for (const auto &front_weight : host_parameter_to_weight.second) {
       if (front_weight == node) {
         const auto &iter = front_to_backend_parameters_.find(front_weight);
