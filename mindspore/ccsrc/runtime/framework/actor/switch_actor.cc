@@ -41,7 +41,7 @@ void SwitchActor::Init() {
 void SwitchActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_LOG(WARNING) << "hello boy ************************************ switch actor:" << GetAID()
-                  << " receive data num:" << input_data->index_;
+                  << " receive data num:" << input_data->index_ << " data:" << input_data->data_;
   const auto &sequential_num = context->sequential_num_;
   auto &input_datas = input_datas_[sequential_num];
   input_datas[input_data->index_].push(input_data->data_);
