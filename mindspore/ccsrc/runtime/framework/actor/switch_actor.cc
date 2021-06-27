@@ -599,6 +599,11 @@ void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
 
   for (size_t i = 0; i < input_nodes_.size(); ++i) {
     const auto &input_node = input_nodes_[i].first;
+
+    if (HasAbstractRef(input_node)) {
+      continue;
+    }
+
     MS_LOG(WARNING) << "hello boy ***************************************** fetch for actor:" << GetAID()
                     << " input:" << AnfAlgo::GetNodeDebugString(input_node) << " start";
     backend_parameters_[i] = parser->FetchBackendInputNodeByFrontNode(input_node);
