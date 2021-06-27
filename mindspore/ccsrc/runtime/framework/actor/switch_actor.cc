@@ -67,6 +67,8 @@ void SwitchActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTe
 void SwitchActor::RunOpControl(AID *input_control, OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
+  MS_LOG(WARNING) << "hello boy ************************************ switch receive control from actor:"
+                  << *input_control;
   if (input_controls_[sequential_num].find(input_control) == input_controls_[sequential_num].end()) {
     input_controls_[sequential_num][input_control] = 0;
   } 
