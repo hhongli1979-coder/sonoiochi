@@ -430,6 +430,13 @@ void SwitchActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
     MS_LOG(WARNING) << "hello boy ********************************************* switch actor:" << GetAID()
                   << " get input total:" << input_nodes_.size() << " index:" << device_tensor_store_key.first;
   }
+
+  auto control_iter = input_controls_.find(context->sequential_num_);
+  if (control_iter != input_controls_.end()) {
+    for (auto &input_control : control_iter->second) {
+      input_control.second--;
+    }
+  }
   /*
   MS_LOG(WARNING) << "hello boy ************************************ value print switch actor:" << GetAID() << " print start";
   for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
