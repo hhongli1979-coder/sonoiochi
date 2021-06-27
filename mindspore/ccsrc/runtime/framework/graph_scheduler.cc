@@ -872,8 +872,16 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
     auto iter = find(host_queue_ds_actor->data_nodes_.begin(), host_queue_ds_actor->data_nodes_.end(), backend_node);
 
     if (iter != host_queue_ds_actor->data_nodes_.end()) {
+      MS_LOG(WARNING) << "hello boy ********************************** backend node"
+                      << AnfAlgo::GetNodeDebugString(backend_node)
+                      << " is in data source actor, add front node:" << AnfAlgo::GetNodeDebugString(parameter)
+                      << " input map";
       host_queue_ds_actor->data_node_position_map_.emplace(parameter, iter - host_queue_ds_actor->data_nodes_.begin());
     } else {
+      MS_LOG(WARNING) << "hello boy ********************************** backend node"
+                      << AnfAlgo::GetNodeDebugString(backend_node)
+                      << " is not in data source actor, inset front node:" << AnfAlgo::GetNodeDebugString(parameter)
+                      << " input data source actor and map";
       host_queue_ds_actor->data_node_position_map_.emplace(parameter, host_queue_ds_actor->data_nodes_.size());
       host_queue_ds_actor->data_nodes_.emplace_back(backend_iter->second.first);
       host_queue_ds_actor->device_contexts_.emplace_back(backend_iter->second.second);

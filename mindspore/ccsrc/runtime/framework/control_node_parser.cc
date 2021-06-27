@@ -917,6 +917,11 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchControlNodeParameter(const std::
     }
   }
 
+  for (const auto &parameter : parameters) {
+    MS_LOG(WARNING) << "hello boy ************************************** control node parameter:"
+                    << AnfAlgo::GetNodeDebugString(parameter);
+  }
+
   return parameters;
 }
 
