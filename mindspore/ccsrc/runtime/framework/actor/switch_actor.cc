@@ -610,7 +610,7 @@ void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
             break;
           }
         }
-        if (backend_weight !nullptr) {
+        if (backend_weight !=nullptr) {
           break;
         }
       }
@@ -620,7 +620,7 @@ void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
       MS_LOG(WARNING) << "hello boy *************************** get backend node:"
                       << AnfAlgo::GetNodeDebugString(backend_weight)
                       << " for weight node:" << AnfAlgo::GetNodeDebugString(input_node);
-      backend_parameters_[i] = backend_weight;
+      backend_parameters_[i].push_back({backend_weight, 0});
       continue;
     }
 
