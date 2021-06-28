@@ -68,7 +68,7 @@ int ShuffleTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
       }
       break;
     }
-	case schema::PrimitiveType_Reshape: {
+    case schema::PrimitiveType_Reshape: {
       int ret = AddReshapeOp(current_layer_);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "AddReshapeOp failed.";
@@ -100,35 +100,23 @@ int ShuffleTensorRT::AddSqueezeOp(nvinfer1::IShuffleLayer *current_layer_) {
   }
 
   // axis
+  std::vector<int> squeeze_shape = in_tensors_[0]->shape();
+  auto begin = std::begin(squeeze_shape);
   auto axis = squeeze_op->axis();
   if (axis == nullptr) {
     MS_LOG(ERROR) << "AddSqueezeOp has invalid axis";
     return RET_ERROR;
   }
-  auto axis_val = std::vector<int64_t>(axis->begin(), axis->end());
 
-  if (in_tensors_.size() != 1) {
-    MS_LOG(WARNING) << "AddSqueezeOp size of in tensort needs check: " << in_tensors_.size();
-  }
-  nvinfer1::Dims squeeze_dims;
-  squeeze_dims.nbDims = in_tensors_[0]->shape().size() - axis_val.size();
-  MS_LOG(INFO) << "AddSqueezeOp, squeeze_dims.nbDims: " << squeeze_dims.nbDims;
-
-  for (unsigned i = 0; i < in_tensors_[0]->shape().size(); i++) {
-    for (int j = 0; j < squeeze_dims.nbDims;) {
-      std::vector<int64_t>::iterator it = find(axis_val.begin(), axis_val.end(), i);
-      if (it != axis_val.end()) {
-        if (in_tensors_[0]->shape()[i] != 1) {
-          MS_LOG(WARNING) << "AddSqueezeOp shape of axis needs check, axis: " << i
-                          << ", shape: " << in_tensors_[0]->shape()[i];
-        }
-        continue;
-      } else {
-        squeeze_dims.d[j] = in_tensors_[0]->shape()[i];
-      }
-      j++;
+  for (size_t i = 0; i < axis->size(); i++) {
+    if (squeeze_shape[axis->Get(i)] !=1) {
+      MS_LOG(WARNING) << "squeeze_shape value is not 1, need check";
     }
+    squeeze_shape.erase(begin + axis->Get(i));
   }
+
+  nvinfer1::Dims squeeze_dims = lite::GetCudaDimsByMsShape(squeeze_shape);
+  MS_LOG(INFO) << "AddSqueezeOp: " << op_name_ << " squeeze_dims.nbDims: " << squeeze_dims.nbDims;
 
   current_layer_->setReshapeDimensions(squeeze_dims);
   return current_layer_->getOutput(0) == nullptr ? RET_ERROR : RET_OK;
@@ -145,24 +133,16 @@ int ShuffleTensorRT::AddUnsqueezeOp(nvinfer1::IShuffleLayer *current_layer_) {
     MS_LOG(WARNING) << "AddUnsqueezeOp size of in tensort needs check: " << in_tensors_.size();
   }
   // axis
+  std::vector<int> unsqueeze_shape = in_tensors_[0]->shape();
+  auto begin = std::begin(unsqueeze_shape);
   auto axis = unsqueeze_op->axis();
 
-  nvinfer1::Dims unsqueeze_dims;
-  unsqueeze_dims.nbDims = in_tensors_[0]->shape().size() + axis->size();
-  MS_LOG(INFO) << "AddSqueezeOp, unsqueeze_dims.nbDims: " << unsqueeze_dims.nbDims;
-
-  for (unsigned i = 0; i < axis->size(); i++) {
-    unsqueeze_dims.d[axis->Get(i)] = 1;
+  for (size_t i = 0; i < axis->size(); i++) {
+    unsqueeze_shape.insert(begin + axis->Get(i), 1);
   }
 
-  for (unsigned i = 0; i < in_tensors_[0]->shape().size(); i++) {
-    for (int j = 0; j < unsqueeze_dims.nbDims;) {
-      if (unsqueeze_dims.d[j] != 1) {
-        unsqueeze_dims.d[j] = in_tensors_[0]->shape()[i];
-      }
-      j++;
-    }
-  }
+  nvinfer1::Dims unsqueeze_dims = lite::GetCudaDimsByMsShape(unsqueeze_shape);
+  MS_LOG(INFO) << "AddUnsqueezeOp: " << op_name_ << " unsqueeze_dims.nbDims: " << unsqueeze_dims.nbDims;
 
   current_layer_->setReshapeDimensions(unsqueeze_dims);
   return current_layer_->getOutput(0) == nullptr ? RET_ERROR : RET_OK;
@@ -181,7 +161,7 @@ int ShuffleTensorRT::AddTransposeOp(nvinfer1::IShuffleLayer *current_layer_) {
   // perm
   tensor::MSTensor *perm_ternsor = in_tensors_[1];
   if (perm_ternsor->data() == nullptr ||
-    perm_ternsor->ElementsNum() != this->GetInnerInTensors()[0]->getDimensions().nbDims) {
+      perm_ternsor->ElementsNum() != this->GetInnerInTensors()[0]->getDimensions().nbDims) {
     MS_LOG(ERROR) << "AddTransposeOp perm_ternsor data is invalid.";
     return RET_ERROR;
   }

@@ -60,9 +60,7 @@ int ReduceTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   // TODO datatype int
   int *axis_data = reinterpret_cast<int *>(axis_tensor->data());
   for (int i = 0; i < axis_tensor->ElementsNum(); i++) {
-    int axis = *axis_data;
-    reduceAxes = reduceAxes << sizeof(int);
-    reduceAxes |= axis;
+    reduceAxes |= (16 - (1u << *axis_data));
     axis_data++;
   }
   MS_LOG(INFO) << "reduceAxes: " << reduceAxes;
