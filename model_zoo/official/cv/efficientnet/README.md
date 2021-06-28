@@ -28,17 +28,18 @@ The overall network architecture of EfficientNet-B0 is show below:
 
 # [Dataset](#contents)
 
-Dataset used: 
+Dataset used:
+
 1. [ImageNet](http://www.image-net.org/)
     - Dataset size: ~125G, 133W colorful images in 1000 classes
       - Train: 120G, 128W images
       - Test: 5G, 5W images
-    - Data format: RGB images.
+    - Data format: RGB images
 2. [CIFAR-10](https://www.cs.toronto.edu/~kriz/cifar.html)
     - Dataset size: ~180MB, 6W colorful images in 10 classes
       - Train: 150MB, 5W images
       - Test: 30MB, 1W images
-    - Data format: RGB images.      
+    - Data format: RGB images
 
 Note: Data will be processed in src/dataset.py
 
@@ -56,7 +57,7 @@ Note: Data will be processed in src/dataset.py
 
 ## [Script and sample code](#contents)
 
-```
+```text
 .
 └─efficientnet
   ├─README.md
@@ -81,6 +82,7 @@ Note: Data will be processed in src/dataset.py
 Parameters for both training and evaluating can be set in config.py.
 
 1. ImageNet Config for GPU:
+
 ```python
 'random_seed': 1,                # fix random seed
 'model': 'efficientnet_b0',      # model name
@@ -109,6 +111,7 @@ Parameters for both training and evaluating can be set in config.py.
 ```
 
 2. CIFAR-10 Config for CPU/GPU
+
 ```python
 'random_seed': 1,                # fix random seed
 'model': 'efficientnet_b0',      # model name
@@ -182,7 +185,7 @@ sh run_eval_for.sh ImageNet /dataset/eval GPU ./checkpoint/efficientnet_b0-600_1
 
 Evaluation result will be stored in the scripts path. Under this, you can find result like the following in log.
 
-```
+```text
 acc=76.96%(TOP1)
 ```
 
@@ -218,8 +221,6 @@ acc=76.96%(TOP1)
 | outputs           | probability      |
 | Accuracy          | acc=76.96%(TOP1) |
 
-
-
 ## [Performance in CIFAR-10](#contents)
 
 ### Training Performance
@@ -249,8 +250,6 @@ acc=76.96%(TOP1)
 | batch_size        | 128              |
 | outputs           | probability      |
 | Accuracy          | acc=93.12%(TOP1) |
-
-# 
 
 # [ModelZoo Homepage](#contents)
 
