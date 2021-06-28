@@ -457,7 +457,7 @@ void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
     if (backend_weight == nullptr) {
       MS_LOG(EXCEPTION) << "Cannot find backend node for weight node:" << AnfAlgo::GetNodeDebugString(input_node);
     }
-    backend_parameters_[i].push_back({backend_weight, 0});
+    backend_parameters_[i].insert({backend_weight, 0});
   }
 }
 }  // namespace runtime

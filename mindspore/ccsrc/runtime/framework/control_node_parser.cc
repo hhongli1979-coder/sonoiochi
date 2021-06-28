@@ -169,10 +169,10 @@ void CreateDeviceTensorForValueNode(const AnfNodePtr &front_node, const AnfNodeP
   AnfAlgo::SetOutputAddr(address, 0, front_node.get());
 }
 
-// Create a device tensor for switch condition node.
-// When the condition input of the switch and switch layer is a parameter, there is no corresponding backend node
-// for this parameter, so a device tensor needs to be created for it
-void CreateDeviceTensorForSwitchCondNode(const AnfNodePtr &node, const DeviceContext *device_context) {
+// Create a device tensor for front parameter.
+// When the condition input of the switch and switchlayer or the output of a subgraph is a parameter, there is no
+// corresponding backend node for this parameter, so a device tensor needs to be created for it.
+void CreateDeviceTensorForFrontParameter(const AnfNodePtr &node, const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(device_context);
 
   TypeId type_id = AnfAlgo::GetOutputInferDataType(node, 0);
@@ -587,11 +587,22 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr> &control_nodes, cons
 
   CreateBranchIDForFuncGraph(control_nodes);
 
-  FetchFrontToBackendParameter(graphs, device_contexts, control_nodes);
+  RealToFormalNode real_to_formal_front_parameters;
+  FetchFrontToFrontParameter(control_nodes, &real_to_formal_front_parameters);
+
+  RealToFormalNode formal_to_real_front_parameters;
+  for (const auto real_to_formal_front_parameter : real_to_formal_front_parameters) {
+    for (const auto formal_parameter : real_to_formal_front_parameter.second) {
+      formal_to_real_front_parameters[formal_parameter].emplace_back(real_to_formal_front_parameter.first);
+    }
+  }
+
+  FetchFrontToBackendParameter(graphs, device_contexts, control_nodes, real_to_formal_front_parameters,
+                               formal_to_real_front_parameters);
 
   FetchFuncGraphToParameter(control_nodes);
 
-  FetchHostParameterToWeight(control_nodes);
+  FetchHostParameterToWeight(real_to_formal_front_parameters);
 
   FetchFrontValueNode(control_nodes, graphs, device_contexts);
 
@@ -603,23 +614,20 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr> &control_nodes, cons
 
   FetchCallInputKernelGraph(graphs, device_contexts);
 
-  FetchBackendInputNode(control_nodes, graphs, device_contexts);
+  FetchBackendInputNode(control_nodes, graphs, device_contexts, real_to_formal_front_parameters,
+                        formal_to_real_front_parameters);
 }
 
 std::vector<KernelWithIndex> ControlNodeParser::GetBackendInputByParameter(const AnfNodePtr &parameter) {
   return formal_to_real_parameters_[parameter];
 }
 
-std::vector<KernelWithIndex> ControlNodeParser::FetchBackendInputNodeByFrontNode(const AnfNodePtr &front_output) {
+std::set<KernelWithIndex> ControlNodeParser::FetchBackendInputNodeByFrontNode(const AnfNodePtr &front_output) {
   std::set<AnfNodePtr> call_nodes;
   std::set<AnfNodePtr> switch_nodes;
   std::set<KernelWithIndex> results;
   FetchBackendOutputByFrontOutput(front_output, &call_nodes, &switch_nodes, &results);
-  std::vector<KernelWithIndex> outputs;
-  for (const auto aa : results) {
-    outputs.emplace_back(aa);
-  }
-  return outputs;
+  return results;
 }
 
 int ControlNodeParser::GetBranchIDByFuncGraph(const FuncGraphPtr &func_graph) {
@@ -800,7 +808,7 @@ void ControlNodeParser::FetchFrontValueNode(const std::vector<AnfNodePtr> &contr
   }
 }
 
-void ControlNodeParser::FetchFrontToFrontParameterMap(
+void ControlNodeParser::FetchFrontToFrontParameter(
   const std::vector<AnfNodePtr> &control_nodes,
   std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> *front_to_front_parameter) {
   // Function used to collect the input of call node.
@@ -923,8 +931,7 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchControlNodeParameter(const std::
   for (const auto &parameter : parameters) {
     auto backend_iter = front_to_backend_parameters_.find(parameter);
     if (backend_iter == front_to_backend_parameters_.end()) {
-      CreateDeviceTensorForSwitchCondNode(parameter, device_context);
-      front_to_backend_parameters_[parameter] = {parameter, device_context};
+      CreateDeviceTensorForFrontParameter(parameter, device_context);
       front_parameters_.push_back({parameter, device_context});
     }
   }
@@ -1065,7 +1072,9 @@ std::vector<AnfNodePtr> FetchParameterbyKernelGraph(const KernelGraphPtr &graph)
 
 void ControlNodeParser::FetchFrontToBackendParameter(const std::vector<KernelGraphPtr> &graphs,
                                                      const std::vector<DeviceContext *> &device_contexts,
-                                                     const std::vector<AnfNodePtr> &control_nodes) {
+                                                     const std::vector<AnfNodePtr> &control_nodes,
+                                                     const RealToFormalNode &real_to_formal_front_parameters,
+                                                     const RealToFormalNode &formal_to_real_front_parameters) {
   if (graphs.size() != device_contexts.size()) {
     MS_LOG(EXCEPTION) << "Graph num is not equal to device context num.";
   }
@@ -1106,21 +1115,6 @@ void ControlNodeParser::FetchFrontToBackendParameter(const std::vector<KernelGra
     }
   }
 
-  // Fetch the mapping relationship between front parameters and backend parameters in the control nodes. First
-  // fetch the mapping relationship of the front parameter. When the input of the call node or the partial node
-  // is a parameter node, it means that the parameter is directly transmitted. If a parameter does not have a
-  // corresponding backend node, then recursively find whether the front parameter corresponding to the parameter
-  // has one.
-  std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> real_to_formal_front_parameters;
-  FetchFrontToFrontParameterMap(control_nodes, &real_to_formal_front_parameters);
-
-  std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> formal_to_real_front_parameters;
-  for (const auto real_to_formal_front_parameter : real_to_formal_front_parameters) {
-    for (const auto formal_parameter : real_to_formal_front_parameter.second) {
-      formal_to_real_front_parameters[formal_parameter].emplace_back(real_to_formal_front_parameter.first);
-    }
-  }
-
   for (const auto &front_pair : real_to_formal_front_parameters) {
     std::set<AnfNodePtr> invalid_node;
     const auto &backend_node =
@@ -1134,14 +1128,10 @@ void ControlNodeParser::FetchFrontToBackendParameter(const std::vector<KernelGra
   }
 }
 
-void ControlNodeParser::FetchHostParameterToWeight(const std::vector<AnfNodePtr> &control_nodes) {
-  std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> front_to_front_parameter;
-
-  FetchFrontToFrontParameterMap(control_nodes, &front_to_front_parameter);
-
-  for (const auto &pair : front_to_front_parameter) {
+void ControlNodeParser::FetchHostParameterToWeight(const RealToFormalNode &front_to_front_parameters) {
+  for (const auto &pair : front_to_front_parameters) {
     std::vector<AnfNodePtr> dest_nodes;
-    FetchWeightbyHostParameter(pair.first, &dest_nodes, front_to_front_parameter);
+    FetchWeightbyHostParameter(pair.first, &dest_nodes, front_to_front_parameters);
     host_parameter_to_weights_[pair.first] = dest_nodes;
   }
 }
@@ -1300,15 +1290,10 @@ void ControlNodeParser::FetchBackendInputNodebyFrontNode(
 
 void ControlNodeParser::FetchBackendInputNode(const std::vector<AnfNodePtr> &control_nodes,
                                               const std::vector<KernelGraphPtr> &graphs,
-                                              const std::vector<DeviceContext *> &device_contexts) {
-  std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> real_to_formal_front_parameters;
-  FetchFrontToFrontParameterMap(control_nodes, &real_to_formal_front_parameters);
-  std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> formal_to_real_front_parameters;
-  for (const auto real_to_formal_front_parameter : real_to_formal_front_parameters) {
-    for (const auto formal_parameter : real_to_formal_front_parameter.second) {
-      formal_to_real_front_parameters[formal_parameter].emplace_back(real_to_formal_front_parameter.first);
-    }
-  }
+                                              const std::vector<DeviceContext *> &device_contexts,
+                                              const RealToFormalNode &real_to_formal_front_parameters,
+                                              const RealToFormalNode &formal_to_real_front_parameters) {
+  // 
   FrontToBackendNodeWithContext front_to_backend_parameters;
   for (size_t i = 0; i < graphs.size(); ++i) {
     const auto &graph = graphs[i];
@@ -1332,13 +1317,6 @@ void ControlNodeParser::FetchBackendInputNode(const std::vector<AnfNodePtr> &con
                         << AnfAlgo::GetNodeDebugString(control_node_parameter);
     }
     front_to_backend_parameters[control_node_parameter] = iter->second;
-  }
-
-  for (const auto &front_parameters : front_parameters_) {
-    front_to_backend_parameters[front_parameters.first] = front_parameters;
-    MS_LOG(WARNING) << "hello boy ****************************************** add front to backend parameter, front:"
-                    << AnfAlgo::GetNodeDebugString(front_parameters.first)
-                    << " backend:" << AnfAlgo::GetNodeDebugString(front_parameters.first);
   }
 
   for (const auto &front_pair : formal_to_real_front_parameters) {
@@ -1381,11 +1359,6 @@ void ControlNodeParser::FetchBackendInputNode(const std::vector<AnfNodePtr> &con
   for (const auto front_to_backend_parameter : front_to_backend_parameters) {
     formal_to_real_parameters_[front_to_backend_parameter.first].push_back(
       {front_to_backend_parameter.second.first, 0});
-  }
-
-  for (const auto front_to_backend_parameters : front_to_backend_parameters_) {
-    formal_to_real_parameters_[front_to_backend_parameters.first].push_back(
-      {front_to_backend_parameters.second.first, 0});
   }
 }
 }  // namespace runtime
