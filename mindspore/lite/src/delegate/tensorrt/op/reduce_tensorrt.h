@@ -22,11 +22,10 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_INVALID_OP_ATTR;
 using mindspore::lite::RET_OK;
 namespace mindspore::lite {
-
 class ReduceTensorRT : public TensorRTOp {
  public:
   ReduceTensorRT(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-                 const std::vector<tensor::MSTensor *> &out_tensors, std::string name)
+                 const std::vector<tensor::MSTensor *> &out_tensors, const std::string &name)
       : TensorRTOp(primitive, in_tensors, out_tensors, name) {}
 
   ~ReduceTensorRT() override {}

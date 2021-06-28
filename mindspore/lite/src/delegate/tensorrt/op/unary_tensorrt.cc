@@ -42,5 +42,4 @@ int UnaryTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   // TODO sqrt
   return RET_OK;
 }
-
 }  // namespace mindspore::lite

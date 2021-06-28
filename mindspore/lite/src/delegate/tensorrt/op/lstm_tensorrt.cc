@@ -17,7 +17,6 @@
 #include "src/delegate/tensorrt/op/lstm_tensorrt.h"
 
 namespace mindspore::lite {
-
 void ColMajor2RowMajor(const float *src, float *dst, int row, int col) {
   for (int r = 0; r < row; r++) {
     for (int c = 0; c < col; c++) {

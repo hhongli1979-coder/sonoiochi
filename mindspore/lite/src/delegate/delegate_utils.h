@@ -24,7 +24,6 @@
 // using mindspore::lite::RET_OK;
 
 namespace mindspore::lite {
-
 bool IsSubGraphInputTensor(const std::vector<mindspore::tensor::MSTensor *> &inputs, tensor::MSTensor *input);
 
 template <typename T>
@@ -209,7 +208,6 @@ int GetGraphInOutOps(const std::vector<mindspore::tensor::MSTensor *> &inputs,
   }
   return 0;
 }
-
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_SRC_DELEGATE_DELEGATE_UTILS

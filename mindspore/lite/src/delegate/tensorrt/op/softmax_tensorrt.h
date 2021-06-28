@@ -21,7 +21,6 @@
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 namespace mindspore::lite {
-
 class SoftMaxTensorRT : public TensorRTOp {
  public:
   SoftMaxTensorRT(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,

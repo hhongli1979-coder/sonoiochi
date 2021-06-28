@@ -20,7 +20,6 @@
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 namespace mindspore::lite {
-
 class ShapeTensorRT : public TensorRTOp {
  public:
   ShapeTensorRT(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
