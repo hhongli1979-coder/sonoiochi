@@ -106,8 +106,8 @@ nvinfer1::ITensor *CreateConstantTensorFromMS(nvinfer1::INetworkDefinition *netw
   return constant_tensor->getOutput(0);
 }
 
-nvinfer1::ITensor *CreateConstantTensorFromScalar(nvinfer1::INetworkDefinition *network, Vector<int> shape,
-                                                  float value) {
+nvinfer1::ITensor *CreateBroadcastTensorFromScalar(nvinfer1::INetworkDefinition *network, Vector<int> shape,
+                                                   float value) {
   nvinfer1::Dims dims = GetCudaDimsByMsShape(shape);
   int cnt = 1;
   for (int c : shape) {
