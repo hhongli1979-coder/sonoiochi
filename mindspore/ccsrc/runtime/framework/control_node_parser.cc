@@ -206,6 +206,7 @@ void CreateDeviceTensorForSwitchCondNode(const AnfNodePtr &node, const DeviceCon
     std::shared_ptr<KernelBuildInfoBuilder> builder = std::make_shared<KernelBuildInfoBuilder>();
     MS_LOG(WARNING) << "hello boy ******************************************** cc";
     builder->SetOutputsFormat({kOpFormat_DEFAULT});
+    builder->SetOutputsDeviceType({type_id});
     MS_LOG(WARNING) << "hello boy ******************************************** cc";
     kernel_info->set_select_kernel_build_info(builder->Build());
     MS_LOG(WARNING) << "hello boy ******************************************** cc";
