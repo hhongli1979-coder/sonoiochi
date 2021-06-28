@@ -157,7 +157,8 @@ class ControlNodeParser {
                              const std::vector<DeviceContext *> &device_contexts);
 
   // Get all possible input node of real pramater.
-  void FetchBackendInputNodebyFrontNode(const AnfNodePtr &real_parameter, const AnfNodePtr &formal_parameter);
+  void FetchBackendInputNodebyFrontNode(const AnfNodePtr &real_parameter, const AnfNodePtr &formal_parameter,
+                                        const FrontToBackendNodeWithContext &front_to_backend_parameters);
   // Recursive interface, get all Backend node by front_output.
   void FetchBackendOutputByFrontOutput(const AnfNodePtr &front_output,
                                                                std::set<AnfNodePtr> *call_nodes,

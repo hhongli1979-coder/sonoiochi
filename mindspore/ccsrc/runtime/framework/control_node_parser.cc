@@ -1339,8 +1339,9 @@ void ControlNodeParser::FetchBackendOutputByFrontOutput(const AnfNodePtr &front_
                   << AnfAlgo::GetNodeDebugString(front_output) << " end";
 }
 
-void ControlNodeParser::FetchBackendInputNodebyFrontNode(const AnfNodePtr &real_parameter,
-                                                         const AnfNodePtr &formal_parameter) {
+void ControlNodeParser::FetchBackendInputNodebyFrontNode(
+  const AnfNodePtr &real_parameter, const AnfNodePtr &formal_parameter,
+  const FrontToBackendNodeWithContext &front_to_backend_parameters) {
   if (real_parameter->isa<Parameter>()) {
     // Input node is a parameter from host data source actor.
     std::set<AnfNodePtr> invalid_inputs;
@@ -1351,12 +1352,12 @@ void ControlNodeParser::FetchBackendInputNodebyFrontNode(const AnfNodePtr &real_
       const auto node_with_index = AnfAlgo::VisitKernelWithReturnType(front_input, 0);
 
       if (node_with_index.first->isa<Parameter>()) {
-        const auto &iter = front_to_backend_parameters_.find(real_parameter);
-        if (iter == front_to_backend_parameters_.end()) {
-          for (const auto &front_to_backend_parameters : front_to_backend_parameters_) {
+        const auto &iter = front_to_backend_parameters.find(real_parameter);
+        if (iter == front_to_backend_parameters.end()) {
+          for (const auto &front_to_backend_parameter : front_to_backend_parameters) {
             MS_LOG(WARNING) << "hello boy *************************************** front:"
-                            << AnfAlgo::GetNodeDebugString(front_to_backend_parameters.first)
-                            << " backend:" << AnfAlgo::GetNodeDebugString(front_to_backend_parameters.second.first);
+                            << AnfAlgo::GetNodeDebugString(front_to_backend_parameter.first)
+                            << " backend:" << AnfAlgo::GetNodeDebugString(front_to_backend_parameter.second.first);
           }
           MS_LOG(WARNING) << "Cannot find backend node of node:" << AnfAlgo::GetNodeDebugString(node_with_index.first);
           continue;
@@ -1375,7 +1376,7 @@ void ControlNodeParser::FetchBackendInputNodebyFrontNode(const AnfNodePtr &real_
   } else if (IsCallNode(real_parameter)) {
     const auto func_graphs = FetchFuncGraphbyCallNode(real_parameter);
     for (const auto func_graph : func_graphs) {
-      FetchBackendInputNodebyFrontNode(func_graph->output(), formal_parameter);    
+      FetchBackendInputNodebyFrontNode(func_graph->output(), formal_parameter, front_to_backend_parameters);
     }
   } else {
     // Input node is a cnode.
@@ -1428,12 +1429,6 @@ void ControlNodeParser::FetchBackendInputNode(const std::vector<AnfNodePtr> &con
     }
     front_to_backend_parameters[control_node_parameter] = iter->second;
   }
-  for (const auto &node_pair : front_to_backend_parameters) {
-    MS_LOG(WARNING) << "hello boy **************************************** real front to backend parameter, front:"
-                    << AnfAlgo::GetNodeDebugString(node_pair.first)
-                    << " backend:" << AnfAlgo::GetNodeDebugString(node_pair.second.first);
-  }
-
 
   for (const auto &front_pair : formal_to_real_front_parameters) {
     std::set<AnfNodePtr> invalid_node;
@@ -1450,6 +1445,11 @@ void ControlNodeParser::FetchBackendInputNode(const std::vector<AnfNodePtr> &con
     }
   }
 
+  for (const auto &node_pair : front_to_backend_parameters) {
+    MS_LOG(WARNING) << "hello boy **************************************** real front to backend parameter, front:"
+                    << AnfAlgo::GetNodeDebugString(node_pair.first)
+                    << " backend:" << AnfAlgo::GetNodeDebugString(node_pair.second.first);
+  }
 
   for (const auto &func_graph_to_parameters : func_graph_to_parameters_) {
     const auto &func_graph = func_graph_to_parameters.first;
@@ -1480,7 +1480,7 @@ void ControlNodeParser::FetchBackendInputNode(const std::vector<AnfNodePtr> &con
       }
 
       for (size_t i = 0; i < parameters.size(); ++i) {
-        FetchBackendInputNodebyFrontNode(parameters[i], graph_inputs[i]);
+        FetchBackendInputNodebyFrontNode(parameters[i], graph_inputs[i], front_to_backend_parameters);
       }
     }
   }
