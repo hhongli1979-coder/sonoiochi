@@ -1435,7 +1435,7 @@ void ControlNodeParser::FetchBackendInputNode(const std::vector<AnfNodePtr> &con
   }
 
 
-  for (const auto &front_pair : real_to_formal_front_parameters) {
+  for (const auto &front_pair : formal_to_real_front_parameters) {
     std::set<AnfNodePtr> invalid_node;
     const auto &backend_node =
       FetchBackendNodeByFrontNode(front_pair.first, real_to_formal_front_parameters, formal_to_real_front_parameters,
