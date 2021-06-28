@@ -1221,14 +1221,14 @@ void ControlNodeParser::FetchBackendOutputByFrontOutput(const AnfNodePtr &front_
     const auto &switch_outputs = FetchOutputBySwitchNode(front_output, call_nodes, switch_nodes);
 
     for (const auto &switch_output : switch_outputs) {
-      const auto outputs = FetchBackendOutputByFrontOutput(switch_output, call_nodes, switch_nodes, results);
+      FetchBackendOutputByFrontOutput(switch_output, call_nodes, switch_nodes, results);
     }
   } else if (IsCallNode(front_output)) {
     // Output is a call.
     const auto &call_outputs = FetchOutputByCallNode(front_output, call_nodes, switch_nodes);
 
     for (const auto &call_output : call_outputs) {
-      const auto outputs = FetchBackendOutputByFrontOutput(call_output, call_nodes, switch_nodes, results);
+      FetchBackendOutputByFrontOutput(call_output, call_nodes, switch_nodes, results);
     }
   } else if (AnfAlgo::CheckPrimitiveType(front_output, prim::kPrimMakeTuple)) {
     // Output is a make tuple.
@@ -1236,7 +1236,7 @@ void ControlNodeParser::FetchBackendOutputByFrontOutput(const AnfNodePtr &front_
     const auto &inputs = cnode->inputs();
 
     for (size_t i = kMakeTupleInputStartPos; i < inputs.size(); ++i) {
-      const auto outputs = FetchBackendOutputByFrontOutput(inputs[i], call_nodes, switch_nodes, results);
+      FetchBackendOutputByFrontOutput(inputs[i], call_nodes, switch_nodes, results);
     }
   } else if (front_output->isa<CNode>()) {
     // Output is a kernel.
