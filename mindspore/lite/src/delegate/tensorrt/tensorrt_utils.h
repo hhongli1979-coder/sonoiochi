@@ -37,6 +37,7 @@ nvinfer1::IShuffleLayer *NCHW2NHWC(nvinfer1::INetworkDefinition *network, nvinfe
 nvinfer1::ActivationType ActivationTypeConverter(schema::ActivationType ms_code);
 
 nvinfer1::ITensor *CreateConstantTensorFromMS(nvinfer1::INetworkDefinition *network, tensor::MSTensor *ms_tensor);
+nvinfer1::ITensor *ConvertTensorWithExpandDims(nvinfer1::INetworkDefinition *network, tensor::MSTensor *ms_tensor,int expand_shape_size);
 nvinfer1::ITensor *CreateBroadcastTensorFromScalar(nvinfer1::INetworkDefinition *network, Vector<int> shape,
                                                   float value);
 }  // namespace mindspore::lite

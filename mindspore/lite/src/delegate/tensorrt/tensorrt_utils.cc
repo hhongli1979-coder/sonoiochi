@@ -151,4 +151,34 @@ nvinfer1::ActivationType ActivationTypeConverter(schema::ActivationType ms_code)
   }
   return action_code;
 }
+
+nvinfer1::ITensor *ConvertTensorWithExpandDims(nvinfer1::INetworkDefinition *network, tensor::MSTensor *ms_tensor,
+                                               int expand_shape_size) {
+  if (network == nullptr) {
+    MS_LOG(ERROR) << "network is null for CreateConstantTensorFromMS";
+    return nullptr;
+  }
+  std::vector<int> shape(expand_shape_size);
+  auto shape_size = ms_tensor->shape().size();
+  auto expand_size = expand_shape_size - shape_size;
+  for (int i = 0; i < expand_shape_size; ++i) {
+    if (i < expand_size) {
+      shape[i] = 1;
+    } else {
+      shape[i] = ms_tensor->shape()[i - expand_size];
+    }
+  }
+  nvinfer1::Dims dims = GetCudaDimsByMsShape(shape);
+  nvinfer1::DataType data_type = DataTypeConverter(ms_tensor->data_type());
+
+  nvinfer1::Weights weights{data_type, ms_tensor->data(), ms_tensor->ElementsNum()};
+  nvinfer1::IConstantLayer *constant_tensor = network->addConstant(dims, weights);
+  if (constant_tensor == nullptr) {
+    MS_LOG(ERROR) << "create constant_tensor failed.";
+    return nullptr;
+  }
+  auto name = ms_tensor->tensor_name() + "_constant_layer";
+  constant_tensor->setName(name.c_str());
+  return constant_tensor->getOutput(0);
+}
 }  // namespace mindspore::lite

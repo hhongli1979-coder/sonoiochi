@@ -78,7 +78,7 @@ class TensorRTOp {
  protected:
   std::vector<nvinfer1::ILayer *> layers_;
 
-  const schema::Primitive *op_primitive_ = nullptr;
+  const schema::Primitive *op_primitive_;
 
   std::vector<tensor::MSTensor *> in_tensors_;
 
