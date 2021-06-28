@@ -617,7 +617,7 @@ void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
   for (size_t i = 0; i < input_nodes_.size(); ++i) {
     const auto &input_node = input_nodes_[i].first;
 
-    if (node->isa<Parameter>() && HasAbstractRef(input_node)) {
+    if (input_node->isa<Parameter>() && HasAbstractRef(input_node)) {
       const auto &backend_weight = parser->FetchBackendNodebyWeightNode(input_node);
       if (backend_weight == nullptr) {
      //   MS_LOG(EXCEPTION) << "Cannot find backend node for weight node:" << AnfAlgo::GetNodeDebugString(input_node);
