@@ -932,6 +932,7 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchControlNodeParameter(const std::
     auto backend_iter = front_to_backend_parameters_.find(parameter);
     if (backend_iter == front_to_backend_parameters_.end()) {
       CreateDeviceTensorForFrontParameter(parameter, device_context);
+      front_to_backend_parameters_[parameter] = {parameter, device_context};
       front_parameters_.push_back({parameter, device_context});
     }
   }
@@ -1359,6 +1360,10 @@ void ControlNodeParser::FetchBackendInputNode(const std::vector<AnfNodePtr> &con
   for (const auto front_to_backend_parameter : front_to_backend_parameters) {
     formal_to_real_parameters_[front_to_backend_parameter.first].push_back(
       {front_to_backend_parameter.second.first, 0});
+  }
+  for (const auto front_to_backend_parameters : front_to_backend_parameters_) {
+    formal_to_real_parameters_[front_to_backend_parameters.first].push_back(
+      {front_to_backend_parameters.second.first, 0});
   }
 }
 }  // namespace runtime
