@@ -221,7 +221,7 @@ void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t b
                   << " index:" << node_with_index.second << " branch:" << branch;
   const auto &node = node_with_index.first;
 
-  if (AnfAlgo::CheckPrimitiveType(node_, prim::kPrimReturn) && HasAbstractRef(node)) {
+  if (AnfAlgo::CheckPrimitiveType(node_, prim::kPrimReturn) && node->isa<Parameter>() && HasAbstractRef(node)) {
     MS_LOG(WARNING) << "hello boy ********************************* return switch actor" << GetAID()
                     << "add device store weight node" << AnfAlgo::GetNodeDebugString(node);
     const auto iter = find(input_nodes_.begin(), input_nodes_.end(), node_with_index);
