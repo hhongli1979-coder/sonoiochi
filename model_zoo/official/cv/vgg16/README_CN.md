@@ -138,7 +138,7 @@ python eval.py --config_path=[YAML_CONFIG_PATH] --device_target="GPU" --dataset=
 - 在 ModelArts 进行训练 (如果你想在modelarts上运行，可以参考以下文档 [modelarts](https://support.huaweicloud.com/modelarts/))
 
 ```bash
-# 在 ModelArts 上使用 单卡训练 cifar10 数据集
+# 在 ModelArts 上使用 Ascend 单卡训练 cifar10 数据集
 # (1) 在网页上设置 "config_path=/path_to_code/cifar10_config.yaml"
 # (2) 执行a或者b
 #       a. 在 cifar10_config.yaml 文件中设置 "enable_modelarts=True"
@@ -157,7 +157,7 @@ python eval.py --config_path=[YAML_CONFIG_PATH] --device_target="GPU" --dataset=
 # (6) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
 # (7) 创建训练作业
 #
-# 在 ModelArts 上使用8卡训练 cifar10 数据集
+# 在 ModelArts 上使用 Ascend 8卡训练 cifar10 数据集
 # (1) 在网页上设置 "config_path=/path_to_code/cifar10_config.yaml"
 # (2) 执行a或者b
 #       a. 在 cifar10_config.yaml 文件中设置 "enable_modelarts=True"
@@ -176,26 +176,30 @@ python eval.py --config_path=[YAML_CONFIG_PATH] --device_target="GPU" --dataset=
 # (6) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
 # (7) 创建训练作业
 #
-# 在 ModelArts 上使用8卡训练 ImageNet 数据集
+# 在 ModelArts 上使用 Ascend/GPU 8卡训练 ImageNet 数据集
 # (1) 在网页上设置 "config_path=/path_to_code/imagenet2012_config.yaml"
 # (2) 执行a或者b
 #       a. 在 imagenet2012_config.yaml 文件中设置 "enable_modelarts=True"
 #          在 imagenet2012_config.yaml 文件中设置 "data_dir='/cache/data/ImageNet/train'"
 #          在 imagenet2012_config.yaml 文件中设置 "is_distributed=1"
 #          在 imagenet2012_config.yaml 文件中设置 "dataset='imagenet2012'"
-#          在 imagenet2012_config.yaml 文件中设置 其他参数
+#          (可选)在 imagenet2012_config.yaml 文件中设置 "device_target='GPU'" 如果在GPU上运行。
+#          (可选)在 imagenet2012_config.yaml 文件中设置 "max_epoch=150" 如果在GPU上运行。
+#          (可选)在 imagenet2012_config.yaml 文件中设置 其他参数
 #       b. 在网页上设置 "enable_modelarts=True"
 #          在网页上设置 "data_dir=/cache/data/ImageNet/train"
 #          在网页上设置 "is_distributed=1"
 #          在网页上设置 "dataset=imagenet2012"
-#          在网页上设置 其他参数
+#          (可选)在网页上设置 "device_target='GPU'" 如果在GPU上运行。
+#          (可选)在网页上设置 "max_epoch=150" 如果在GPU上运行。
+#          (可选)在网页上设置 其他参数
 # (3) 上传你的压缩数据集到 S3 桶上 (你也可以上传原始的数据集，但那可能会很慢。)
 # (4) 在网页上设置你的代码路径为 "/path/vgg16"
 # (5) 在网页上设置启动文件为 "train.py"
 # (6) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
 # (7) 创建训练作业
 #
-# 在 ModelArts 上使用 单卡验证 Cifar10 数据集
+# 在 ModelArts 上使用 Ascend 单卡验证 Cifar10 数据集
 # (1) 在网页上设置 "config_path=/path_to_code/cifar10_config.yaml"
 # (2) 执行a或者b
 #       a. 在 cifar10_config.yaml 文件中设置 "enable_modelarts=True"
@@ -217,7 +221,7 @@ python eval.py --config_path=[YAML_CONFIG_PATH] --device_target="GPU" --dataset=
 # (7) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
 # (8) 创建训练作业
 #
-# 在 ModelArts 上使用 单卡验证 ImageNet 数据集
+# 在 ModelArts 上使用 Ascend/GPU 单卡验证 ImageNet 数据集
 # (1) 在网页上设置 "config_path=/path_to_code/imagenet2012_config.yaml"
 # (2) 执行a或者b
 #       a. 在 imagenet2012_config.yaml 文件中设置 "enable_modelarts=True"
@@ -225,13 +229,15 @@ python eval.py --config_path=[YAML_CONFIG_PATH] --device_target="GPU" --dataset=
 #          在 imagenet2012_config.yaml 文件中设置 "dataset='imagenet2012'"
 #          在 imagenet2012_config.yaml 文件中设置 "checkpoint_url='s3://dir_to_your_trained_model/'"
 #          在 imagenet2012_config.yaml 文件中设置 "pre_trained='/cache/checkpoint_path/model.ckpt'"
-#          在 imagenet2012_config.yaml 文件中设置 其他参数
+#          (可选)在 imagenet2012_config.yaml 文件中设置 "device_target='GPU'" 如果在GPU上运行。
+#          (可选)在 imagenet2012_config.yaml 文件中设置 其他参数
 #       b. 在网页上设置 "enable_modelarts=True"
 #          在网页上设置 "data_dir=/cache/data/ImageNet/validation_preprocess"
 #          在网页上设置 "dataset=imagenet2012"
 #          在网页上设置 "checkpoint_url=s3://dir_to_your_trained_model/"
 #          在网页上设置 "pre_trained=/cache/checkpoint_path/model.ckpt"
-#          在网页上设置 其他参数
+#          (可选)在网页上设置 "device_target='GPU'" 如果在GPU上运行。
+#          (可选)在网页上设置 其他参数
 # (3) 上传你的预训练模型到 S3 桶上
 # (4) 上传你的压缩数据集到 S3 桶上 (你也可以上传原始的数据集，但那可能会很慢。)
 # (5) 在网页上设置你的代码路径为 "/path/vgg16"

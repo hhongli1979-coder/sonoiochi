@@ -22,7 +22,7 @@ import time
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore import context
-from mindspore.communication.management import init, get_rank, get_group_size
+from mindspore.communication.management import init
 from mindspore.nn.optim.momentum import Momentum
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMonitor, TimeMonitor
 from mindspore.train.model import Model
@@ -43,7 +43,7 @@ from src.vgg import vgg16
 
 from model_utils.moxing_adapter import config
 from model_utils.moxing_adapter import moxing_wrapper
-from model_utils.device_adapter import get_device_id, get_rank_id, get_device_num
+from model_utils.device_adapter import get_device_id, get_rank_id, get_device_num, get_local_device_num
 
 set_seed(1)
 
@@ -81,17 +81,7 @@ def modelarts_pre_process():
         sync_lock = "/tmp/unzip_sync.lock"
 
         # Each server contains 8 devices as most.
-        if config.device_target == "GPU":
-            init()
-            device_id = get_rank()
-            device_num = get_group_size()
-        elif config.device_target == "Ascend":
-            device_id = get_device_id()
-            device_num = get_device_num()
-        else:
-            raise ValueError("Not support device_target.")
-
-        if device_id % min(device_num, 8) == 0 and not os.path.exists(sync_lock):
+        if get_device_id() % get_local_device_num() == 0 and not os.path.exists(sync_lock):
             print("Zip file path: ", zip_file_1)
             print("Unzip file save dir: ", save_dir_1)
             unzip(zip_file_1, save_dir_1)
@@ -106,7 +96,7 @@ def modelarts_pre_process():
                 break
             time.sleep(1)
 
-        print("Device: {}, Finish sync unzip data from {} to {}.".format(device_id, zip_file_1, save_dir_1))
+        print("Device: {}, Finish sync unzip data from {} to {}.".format(get_device_id(), zip_file_1, save_dir_1))
 
     config.ckpt_path = os.path.join(config.output_path, config.ckpt_path)
 
@@ -127,14 +117,10 @@ def run_train():
 
     if config.is_distributed:
         if config.device_target == "Ascend":
-            init()
             context.set_context(device_id=config.device_id)
+            init()
         elif config.device_target == "GPU":
-            if not config.enable_modelarts:
-                init()
-            else:
-                if not config.need_modelarts_dataset_unzip:
-                    init()
+            init()
 
         device_num = config.group_size
         context.reset_auto_parallel_context()

@@ -135,7 +135,7 @@ python eval.py --config_path=[YAML_CONFIG_PATH] --device_target="GPU" --dataset=
 - Running on [ModelArts](https://support.huaweicloud.com/modelarts/)
 
 ```bash
-# Train Cifar10 1p on ModelArts
+# Train Cifar10 1p on ModelArts with Ascend
 # (1) Add "config_path=/path_to_code/cifar10_config.yaml" on the website UI interface.
 # (2) Perform a or b.
 #       a. Set "enable_modelarts=True" on cifar10_config.yaml file.
@@ -154,7 +154,7 @@ python eval.py --config_path=[YAML_CONFIG_PATH] --device_target="GPU" --dataset=
 # (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
 # (7) Create your job.
 #
-# Train Cifar10 8p on ModelArts
+# Train Cifar10 8p on ModelArts with Ascend
 # (1) Add "config_path=/path_to_code/cifar10_config.yaml" on the website UI interface.
 # (2) Perform a or b.
 #       a. Set "enable_modelarts=True" on cifar10_config.yaml file.
@@ -173,26 +173,30 @@ python eval.py --config_path=[YAML_CONFIG_PATH] --device_target="GPU" --dataset=
 # (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
 # (7) Create your job.
 #
-# Train Imagenet 8p on ModelArts
+# Train Imagenet 8p on ModelArts with Ascend/GPU
 # (1) Add "config_path=/path_to_code/imagenet2012_config.yaml" on the website UI interface.
 # (2) Perform a or b.
 #       a. Set "enable_modelarts=True" on imagenet2012_config.yaml file.
 #          Set "data_dir='/cache/data/ImageNet/train'" on imagenet2012_config.yaml file.
 #          Set "is_distributed=1" on imagenet2012_config.yaml file.
 #          Set "dataset='imagenet2012'" on imagenet2012_config.yaml file.
-#          Set other parameters on imagenet2012_config.yaml file you need.
+#          (option)Set "device_target='GPU'" on imagenet2012_config.yaml file if run with GPU.
+#          (option)Set "max_epoch=150" on imagenet2012_config.yaml file if run with GPU.
+#          (option)Set other parameters on imagenet2012_config.yaml file you need.
 #       b. Add "enable_modelarts=True" on the website UI interface.
 #          Add "data_dir=/cache/data/ImageNet/train" on the website UI interface.
 #          Add "is_distributed=1" on the website UI interface.
 #          Add "dataset=imagenet2012" on the website UI interface.
-#          Add other parameters on the website UI interface.
+#          (option)Add "device_target=GPU" on the website UI interface if run with GPU.
+#          (option)Add "max_epoch=150" on the website UI interface if run with GPU.
+#          (option)Add other parameters on the website UI interface.
 # (3) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
 # (4) Set the code directory to "/path/vgg16" on the website UI interface.
 # (5) Set the startup file to "train.py" on the website UI interface.
 # (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
 # (7) Create your job.
 #
-# Eval Cifar10 1p on ModelArts
+# Eval Cifar10 1p on ModelArts with Ascend
 # (1) Add "config_path=/path_to_code/cifar10_config.yaml" on the website UI interface.
 # (2) Perform a or b.
 #       a. Set "enable_modelarts=True" on cifar10_config.yaml file.
@@ -214,7 +218,7 @@ python eval.py --config_path=[YAML_CONFIG_PATH] --device_target="GPU" --dataset=
 # (7) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
 # (8) Create your job.
 #
-# Eval ImageNet 1p on ModelArts
+# Eval ImageNet 1p on ModelArts with Ascend/GPU
 # (1) Add "config_path=/path_to_code/imagenet2012_config.yaml" on the website UI interface.
 # (2) Perform a or b.
 #       a. Set "enable_modelarts=True" on imagenet2012_config.yaml file.
@@ -222,13 +226,15 @@ python eval.py --config_path=[YAML_CONFIG_PATH] --device_target="GPU" --dataset=
 #          Set "dataset='imagenet2012'" on imagenet2012_config.yaml file.
 #          Set "checkpoint_url='s3://dir_to_your_trained_model/'" on imagenet2012_config.yaml file.
 #          Set "pre_trained='/cache/checkpoint_path/model.ckpt'" on imagenet2012_config.yaml file.
-#          Set other parameters on imagenet2012_config.yaml file you need.
+#          (option)Set "device_target='GPU'" on imagenet2012_config.yaml file if run with GPU.
+#          (option)Set other parameters on imagenet2012_config.yaml file you need.
 #       b. Add "enable_modelarts=True" on the website UI interface.
 #          Add "data_dir=/cache/data/ImageNet/validation_preprocess" on the website UI interface.
 #          Add "dataset=imagenet2012" on the website UI interface.
 #          Add "checkpoint_url=s3://dir_to_your_trained_model/" on the website UI interface.
 #          Add "pre_trained=/cache/checkpoint_path/model.ckpt" on the website UI interface.
-#          Add other parameters on the website UI interface.
+#          (option)Add "device_target='GPU'" on the website UI interface if run with GPU.
+#          (option)Add other parameters on the website UI interface.
 # (3) Upload or copy your pretrained model to S3 bucket.
 # (4) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
 # (5) Set the code directory to "/path/vgg16" on the website UI interface.

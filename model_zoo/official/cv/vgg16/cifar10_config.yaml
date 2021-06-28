@@ -11,6 +11,7 @@ load_path: "/cache/checkpoint_path"
 device_target: "Ascend"
 need_modelarts_dataset_unzip: True
 modelarts_dataset_unzip_name: "cifar10"
+device_num: -1
 
 # ==============================================================================
 # options
