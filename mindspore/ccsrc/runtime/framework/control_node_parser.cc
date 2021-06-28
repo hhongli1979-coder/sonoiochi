@@ -192,12 +192,12 @@ void CreateDeviceTensorForSwitchCondNode(const AnfNodePtr &node, const DeviceCon
   MS_LOG(WARNING) << "hello boy ******************************************** cc";
   TypeId type_id = AnfAlgo::GetOutputInferDataType(node, 0);
   MS_LOG(WARNING) << "hello boy ******************************************** type id:" << type_id;
-  if (type_id != TypeId::kNumberTypeInt32 && type_id != TypeId::kNumberTypeBool &&
-      type_id != TypeId::kNumberTypeInt64) {
-    MS_LOG(EXCEPTION) << "Invalid data type:" << type_id;  
+/*  if (type_id != TypeId::kNumberTypeInt32 && type_id != TypeId::kNumberTypeBool &&
+      type_id != TypeId::kNumberTypeInt64 && type_id != kNumberTypeFloat32) {
+    MS_LOG(EXCEPTION) << "Invalid data type:" << type_id;
   }
   MS_LOG(WARNING) << "hello boy ******************************************** cc";
-  size_t size = abstract::TypeIdSize(type_id);
+  size_t size = abstract::TypeIdSize(type_id);*/
 
   if (node->kernel_info() == nullptr) {
     MS_LOG(WARNING) << "hello boy ******************************************** cc";
@@ -213,7 +213,7 @@ void CreateDeviceTensorForSwitchCondNode(const AnfNodePtr &node, const DeviceCon
     MS_LOG(WARNING) << "hello boy ******************************************** cc";
   }
   MS_LOG(WARNING) << "hello boy ******************************************** cc";
-
+  size_t size = AnfAlgo::GetOutputTensorMemSize(node, 0);
   // Create device tensor.
   MS_LOG(WARNING) << "hello boy ******************************************** cc";
   device::DeviceAddressPtr address = device_context->CreateDeviceAddress(nullptr, size, kOpFormat_DEFAULT, type_id);
