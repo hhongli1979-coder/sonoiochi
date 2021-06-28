@@ -202,6 +202,7 @@ class ControlNodeParser {
   std::unordered_map<KernelGraphPtr, DeviceContext *> call_input_kernel_graphs_;
   // In the scene of funcgrarph recursive call, general input and call input are passed recursively, so a gather actor
   // is created for kernel graph which has a call input.
+  FuncGraphPtr root_graph_;
   std::vector<AnfNodePtr> root_graph_parameters_;
 };
 

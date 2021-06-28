@@ -635,7 +635,7 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr>& control_nodes, cons
   if (graphs.empty()) {
     return;
   }
-
+  root_graph_ = root_graph;
   root_graph_parameters_ = root_graph->parameters();
 
   CreateBranchIDForFuncGraph(control_nodes);
@@ -1388,7 +1388,63 @@ void ControlNodeParser::FetchBackendInputNodebyFrontNode(const AnfNodePtr &real_
   }
 }
 
-void ControlNodeParser::FetchBackendInputNode() {
+void ControlNodeParser::FetchBackendInputNode(const std::vector<AnfNodePtr> &control_nodes,
+                                              const std::vector<KernelGraphPtr> &graphs, 
+  const std::vector<DeviceContext *> &device_contexts) {
+  std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> real_to_formal_front_parameters;
+  FetchFrontToFrontParameterMap(control_nodes, &real_to_formal_front_parameters);
+  std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> formal_to_real_front_parameters;
+  for (const auto real_to_formal_front_parameter : real_to_formal_front_parameters) {
+    for (const auto formal_parameter : real_to_formal_front_parameter.second) {
+      formal_to_real_front_parameters[formal_parameter].emplace_back(real_to_formal_front_parameter.first);
+    }
+  }
+  FrontToBackendNodeWithContext front_to_backend_parameters;
+  for (size_t i = 0; i < graphs.size(); ++i) {
+    const auto &graph = graphs[i];
+    const auto &device_context = device_contexts[i];
+    if (graph->GetFuncGraph() != root_graph_) {
+      continue;
+    }
+    for (const auto &parameter : graph->input_nodes()) {
+      MS_LOG(WARNING) << "hello boy ********************************************** kernel graph parameter:"
+                      << AnfAlgo::GetNodeDebugString(parameter);
+      auto front_node = graph->GetFrontAnfByBackendAnf(parameter);
+
+      if (front_node != nullptr && front_node->isa<Parameter>() &&
+          front_to_backend_parameters.find(front_node) == front_to_backend_parameters.end()) {
+        front_to_backend_parameters[front_node] = {parameter, device_context};
+        MS_LOG(WARNING) << "hello boy ****************************************** add real parameter map, front:"
+                        << AnfAlgo::GetNodeDebugString(front_node)
+                        << " backend:" << AnfAlgo::GetNodeDebugString(parameter);
+      }
+    }
+  }
+  for (const auto &control_node_parameter : control_node_parameters_) {
+    const auto &iter = front_to_backend_parameters_.find(control_node_parameter);
+    if (iter == front_to_backend_parameters_.end()) {
+      MS_LOG(EXCEPTION) << "Cannot find backend node for control node parameter:"
+                        << AnfAlgo::GetNodeDebugString(control_node_parameter);
+    }
+    front_to_backend_parameters[control_node_parameter] = iter->second;
+  }
+
+   for (const auto &front_pair : real_to_formal_front_parameters) {
+    std::set<AnfNodePtr> invalid_node;
+    const auto &backend_node =
+      FetchBackendNodeByFrontNode(front_pair.first, real_to_formal_front_parameters, formal_to_real_front_parameters,
+                                  front_to_backend_parameters, &invalid_node);
+    if (backend_node.first != nullptr) {
+      if (front_to_backend_parameters.find(front_pair.first) == front_to_backend_parameters.end()) {
+        front_to_backend_parameters[front_pair.first] = backend_node;
+        MS_LOG(WARNING) << "hello boy ****************************************** add front to backend parameter, front:"
+                        << AnfAlgo::GetNodeDebugString(front_pair.first)
+                        << " backend:" << AnfAlgo::GetNodeDebugString(backend_node.first);
+      }
+    }
+  }
+
+
   for (const auto &func_graph_to_parameters : func_graph_to_parameters_) {
     const auto &func_graph = func_graph_to_parameters.first;
     std::vector<AnfNodePtr> graph_inputs;
@@ -1422,7 +1478,12 @@ void ControlNodeParser::FetchBackendInputNode() {
       }
     }
   }
+  
 
+  for (const auto front_to_backend_parameter : front_to_backend_parameters) {
+    formal_to_real_parameters_[front_to_backend_parameter.first].push_back(
+      {front_to_backend_parameter.second.first, 0});
+  }
   for (const auto front_to_backend_parameters : front_to_backend_parameters_) {
     formal_to_real_parameters_[front_to_backend_parameters.first].push_back(
       {front_to_backend_parameters.second.first, 0});
