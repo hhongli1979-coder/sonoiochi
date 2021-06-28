@@ -202,7 +202,7 @@ class ControlNodeParser {
   NodeWithDeviceContext front_value_nodes_;
   // Parameters of control node which come from the host actor.
   std::vector<AnfNodePtr> control_node_parameters_;
-  NodeWithDeviceContext switch_cond_parameters_;
+  NodeWithDeviceContext front_parameters_;
   // The number of calls to func_graph.
   std::unordered_map<FuncGraphPtr, size_t> func_graph_to_call_num_;
   // The kernel graph of call exists in the front input node.

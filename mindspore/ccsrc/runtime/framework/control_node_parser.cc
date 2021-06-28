@@ -925,7 +925,7 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchControlNodeParameter(const std::
     if (backend_iter == front_to_backend_parameters_.end()) {
       CreateDeviceTensorForSwitchCondNode(parameter, device_context);
       front_to_backend_parameters_[parameter] = {parameter, device_context};
-      switch_cond_parameters_.push_back({parameter, device_context});
+      front_parameters_.push_back({parameter, device_context});
     }
   }
 
@@ -1317,16 +1317,11 @@ void ControlNodeParser::FetchBackendInputNode(const std::vector<AnfNodePtr> &con
       continue;
     }
     for (const auto &parameter : graph->input_nodes()) {
-      MS_LOG(WARNING) << "hello boy ********************************************** kernel graph parameter:"
-                      << AnfAlgo::GetNodeDebugString(parameter);
       auto front_node = graph->GetFrontAnfByBackendAnf(parameter);
 
       if (front_node != nullptr && front_node->isa<Parameter>() &&
           front_to_backend_parameters.find(front_node) == front_to_backend_parameters.end()) {
         front_to_backend_parameters[front_node] = {parameter, device_context};
-        MS_LOG(WARNING) << "hello boy ****************************************** add real parameter map, front:"
-                        << AnfAlgo::GetNodeDebugString(front_node)
-                        << " backend:" << AnfAlgo::GetNodeDebugString(parameter);
       }
     }
   }
@@ -1339,11 +1334,11 @@ void ControlNodeParser::FetchBackendInputNode(const std::vector<AnfNodePtr> &con
     front_to_backend_parameters[control_node_parameter] = iter->second;
   }
 
-  for (const auto &switch_cond_parameter : switch_cond_parameters_) {
-    front_to_backend_parameters[switch_cond_parameter.first] = switch_cond_parameter;
+  for (const auto &front_parameters : front_parameters_) {
+    front_to_backend_parameters[front_parameters.first] = front_parameters;
     MS_LOG(WARNING) << "hello boy ****************************************** add front to backend parameter, front:"
-                    << AnfAlgo::GetNodeDebugString(switch_cond_parameter.first)
-                    << " backend:" << AnfAlgo::GetNodeDebugString(switch_cond_parameter.first);
+                    << AnfAlgo::GetNodeDebugString(front_parameters.first)
+                    << " backend:" << AnfAlgo::GetNodeDebugString(front_parameters.first);
   }
 
   for (const auto &front_pair : formal_to_real_front_parameters) {
@@ -1354,17 +1349,8 @@ void ControlNodeParser::FetchBackendInputNode(const std::vector<AnfNodePtr> &con
     if (backend_node.first != nullptr) {
       if (front_to_backend_parameters.find(front_pair.first) == front_to_backend_parameters.end()) {
         front_to_backend_parameters[front_pair.first] = backend_node;
-        MS_LOG(WARNING) << "hello boy ****************************************** add front to backend parameter, front:"
-                        << AnfAlgo::GetNodeDebugString(front_pair.first)
-                        << " backend:" << AnfAlgo::GetNodeDebugString(backend_node.first);
       }
     }
-  }
-
-  for (const auto &node_pair : front_to_backend_parameters) {
-    MS_LOG(WARNING) << "hello boy **************************************** real front to backend parameter, front:"
-                    << AnfAlgo::GetNodeDebugString(node_pair.first)
-                    << " backend:" << AnfAlgo::GetNodeDebugString(node_pair.second.first);
   }
 
   for (const auto &func_graph_to_parameters : func_graph_to_parameters_) {
