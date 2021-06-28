@@ -1428,8 +1428,14 @@ void ControlNodeParser::FetchBackendInputNode(const std::vector<AnfNodePtr> &con
     }
     front_to_backend_parameters[control_node_parameter] = iter->second;
   }
+  for (const auto &node_pair : front_to_backend_parameters) {
+    MS_LOG(WARNING) << "hello boy **************************************** real front to backend parameter, front:"
+                    << AnfAlgo::GetNodeDebugString(node_pair.first)
+                    << " backend:" << AnfAlgo::GetNodeDebugString(node_pair.second.first);
+  }
 
-   for (const auto &front_pair : real_to_formal_front_parameters) {
+
+  for (const auto &front_pair : real_to_formal_front_parameters) {
     std::set<AnfNodePtr> invalid_node;
     const auto &backend_node =
       FetchBackendNodeByFrontNode(front_pair.first, real_to_formal_front_parameters, formal_to_real_front_parameters,
