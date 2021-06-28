@@ -1251,8 +1251,6 @@ void ControlNodeParser::FetchBackendOutputByFrontOutput(const AnfNodePtr &front_
   } else {
     MS_LOG(EXCEPTION) << "Invalid front node:" << AnfAlgo::GetNodeDebugString(front_output);
   }
-
-  return backend_outputs;
 }
 
 void ControlNodeParser::FetchBackendInputNodebyFrontNode(
