@@ -321,7 +321,7 @@ int main(int argc, char **argv) {
   for (int i = 0; i < metaGraph->nodes()->size(); i++) {
     nodes.push_back(metaGraph->nodes()->Get(i));
   }
-  g.TopologicalSortNodes1(&nodes);
+  // g.TopologicalSortNodes1(&nodes);
   g.MemoryTest1(nodes, "memory.txt");
   std::fstream outs("graph.dot", std::ios::out);
   createDot(metaGraph, outs);

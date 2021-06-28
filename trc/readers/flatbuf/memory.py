@@ -15,7 +15,7 @@ class mem:
 		found = []
 		addr = None
 		for a in self.arena.keys():
-			if self.arena[a] > size:
+			if self.arena[a] >= size:
 				found.append(a)
 		if len(found) > 0:
 			addr = min(found,key=lambda t:self.arena[t])
