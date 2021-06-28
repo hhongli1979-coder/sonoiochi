@@ -201,7 +201,7 @@ APP_ERROR BertNerBase::PostProcess(std::vector<TensorBase> &outputs, std::vector
     return APP_ERR_OK;
 }
 
-APP_ERROR BertNerBase::CalcF1Score(const std::string &labelFile, const std::vector<uint32_t> &argmax)
+APP_ERROR BertNerBase::CountPredictResult(const std::string &labelFile, const std::vector<uint32_t> &argmax)
 {
     uint32_t data[MAX_LENGTH] = {0};
     APP_ERROR ret = ReadTensorFromFile(labelFile, data);
@@ -221,6 +221,7 @@ APP_ERROR BertNerBase::CalcF1Score(const std::string &labelFile, const std::vect
     }
     for (uint32_t i = 0; i < CLASS_NUM; i++) {
         for (uint32_t j = 0; j < MAX_LENGTH; j++) {
+            // count True Positive and False Positive
             if (pred[i][j] == 1) {
                 if (target[i][j] == 1) {
                     g_TP += 1;
@@ -228,8 +229,7 @@ APP_ERROR BertNerBase::CalcF1Score(const std::string &labelFile, const std::vect
                     g_FP += 1;
                 }
             }
-        }
-        for (uint32_t j = 0; j < MAX_LENGTH; j++) {
+            // count False Negative
             if (target[i][j] == 1 && pred[i][j] != 1) {
                 g_FN += 1;
             }
@@ -347,7 +347,7 @@ APP_ERROR BertNerBase::Process(const std::string &inferPath, const std::string &
 
     if (eval) {
         std::string labelFile = inferPath + "03_data/" + fileName;
-        ret = CalcF1Score(labelFile, argmax);
+        ret = CountPredictResult(labelFile, argmax);
         if (ret != APP_ERR_OK) {
             LogError << "CalcF1Score read label failed, ret=" << ret << ".";
             return ret;

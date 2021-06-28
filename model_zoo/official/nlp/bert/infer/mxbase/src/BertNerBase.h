@@ -53,7 +53,7 @@ protected:
     APP_ERROR LoadLabels(const std::string &labelPath, std::vector<std::string> &labelMap);
     APP_ERROR ReadInputTensor(const std::string &fileName, const std::vector<uint32_t> &argmax);
     APP_ERROR WriteResult(const std::string &fileName, const std::vector<uint32_t> &argmax);
-    APP_ERROR CalcF1Score(const std::string &labelFile, const std::vector<uint32_t> &argmax);
+    APP_ERROR CountPredictResult(const std::string &labelFile, const std::vector<uint32_t> &argmax);
     void GetClunerLabel(const std::vector<uint32_t> &argmax, std::multimap<std::string, std::vector<uint32_t>>& clunerMap);
 private:
     std::shared_ptr<MxBase::DvppWrapper> dvppWrapper_;

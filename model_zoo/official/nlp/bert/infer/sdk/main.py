@@ -45,6 +45,9 @@ def send_source_data(id, filename, stream_name, stream_manager):
     """
     Construct the input of the stream,
     send inputs data to a specified stream based on streamName.
+
+    Returns:
+        bool: send data success or not
     """
     tensor = np.fromfile(filename, dtype=np.int32)
     tensor = np.expand_dims(tensor, 0)
@@ -78,10 +81,10 @@ def send_source_data(id, filename, stream_name, stream_manager):
 
 def send_appsrc_data(args, file_name, stream_name, stream_manager):
     """
-    model infer need three stream:
-        appsrc0: input ids
-        appsrc1: input mask
-        appsrc2: token type_id
+    send three stream to infer model, include input ids, input mask and token type_id.
+
+    Returns:
+        bool: send data success or not
     """
     input_ids = os.path.realpath(os.path.join(args.data_dir, "00_data", file_name))
     if not send_source_data(0, input_ids, stream_name, stream_manager):
@@ -97,26 +100,28 @@ def send_appsrc_data(args, file_name, stream_name, stream_manager):
 
 def read_label_file(label_file):
     """
-    :param label file content:
+    Args:
+        label_file:
         "address"
         "book"
         ...
-    :return label list
+    Returns:
+        label list
     """
-    label_list = []
-    with open(label_file, "r") as fs:
-        for line in fs.readlines():
-            line = line.strip('\n')
-            label_list.append(line)
-    return label_list
+    return open(label_file).readlines()
 
 
 def process_infer_to_cluner(args, logit_id, each_label_length=4):
     """
-    logit_id.shape = [128], example:
-    [0..32.34..0]
-    find label and position from the logit_id tensor
-    out example: 'position': [9, 10]
+    find label and position from the logit_id tensor.
+
+    Args:
+        args: param of config.
+        logit_id: shape is [128], example: [0..32.34..0].
+        each_label_length: each label have 4 prefix, ["S_", "B_", "M_", "E_"].
+
+    Returns:
+        dict of visualization result, as 'position': [9, 10]
     """
     label_list = read_label_file(os.path.realpath(args.label_file))
     find_cluner = False
@@ -144,15 +149,21 @@ def process_infer_to_cluner(args, logit_id, each_label_length=4):
     return result_list
 
 
-def calc_f1_socre(args, file_name, logit_id, class_num=41, max_seq_length=128):
+def count_pred_result(args, file_name, logit_id, class_num=41, max_seq_length=128):
     """
-    support two method to calc f1 sore
-    if dataset has two class, suggest using BF1
-    else more than two class, suggest using MF1
-    count:
-    TP: pred == target
-    FP: in pred but not in target
-    FN: in target but not in pred
+    support two method to calc f1 sore, if dataset has two class, suggest using BF1,
+    else more than two class, suggest using MF1.
+    Args:
+        args: param of config.
+        file_name: label file name.
+        logit_id: output tensor of infer.
+        class_num: cluner data default is 41.
+        max_seq_length: sentence input length default is 128.
+
+    global:
+        TP: pred == target
+        FP: in pred but not in target
+        FN: in target but not in pred
     """
     label_file = os.path.realpath(os.path.join(args.data_dir, "03_data", file_name))
     label_ids = np.fromfile(label_file, np.int32)
@@ -182,16 +193,18 @@ def calc_f1_socre(args, file_name, logit_id, class_num=41, max_seq_length=128):
                         TP += 1
                     else:
                         FP += 1
-            for j in range(0, max_seq_length):
                 if target[i][j] == 1 and pred[i][j] != 1:
                     FN += 1
 
 
 def post_process(args, file_name, infer_result, max_seq_length=128):
     """
-    1. get logit from infer result
-    2. convert tensor to Visualization results
-    3. if do_eval, calc the precision, recall and f1score
+    process the result of infer tensor to Visualization results.
+    Args:
+        args: param of config.
+        file_name: label file name.
+        infer_result: get logit from infer result
+        max_seq_length: sentence input length default is 128.
     """
     # print the infer result
     print("==============================================================")
@@ -209,7 +222,7 @@ def post_process(args, file_name, infer_result, max_seq_length=128):
         file.write("{}: {}\n".format(file_name, str(cluner_list)))
 
     if args.do_eval:
-        calc_f1_socre(args, file_name, logit_id)
+        count_pred_result(args, file_name, logit_id)
 
 
 def run():
