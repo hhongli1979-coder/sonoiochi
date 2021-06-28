@@ -991,6 +991,7 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchControlNodeParameter(const std::
                       << AnfAlgo::GetNodeDebugString(parameter);
       CreateDeviceTensorForSwitchCondNode(parameter, device_context);
       front_to_backend_parameters_[parameter] = {parameter, device_context};
+      switch_cond_parameters_.push_back({parameter, device_context});
     }
   }
 
@@ -1443,6 +1444,13 @@ void ControlNodeParser::FetchBackendInputNode(const std::vector<AnfNodePtr> &con
                         << " backend:" << AnfAlgo::GetNodeDebugString(backend_node.first);
       }
     }
+  }
+
+  for (const auto &switch_cond_parameter : switch_cond_parameters_) {
+    front_to_backend_parameters[switch_cond_parameter.first] = switch_cond_parameter;
+    MS_LOG(WARNING) << "hello boy ****************************************** add front to backend parameter, front:"
+                    << AnfAlgo::GetNodeDebugString(switch_cond_parameter.first)
+                    << " backend:" << AnfAlgo::GetNodeDebugString(switch_cond_parameter.first);  
   }
 
   for (const auto &node_pair : front_to_backend_parameters) {
