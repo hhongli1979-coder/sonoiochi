@@ -44,8 +44,9 @@ class ElementWiseTensorRT : public TensorRTOp {
 
  private:
   std::map<schema::PrimitiveType, nvinfer1::ElementWiseOperation> element_wise_ops_;
-  nvinfer1::ITensor *AddActivationTypeOp(nvinfer1::INetworkDefinition *network);
-  nvinfer1::ITensor *AddPowOp(nvinfer1::INetworkDefinition *network);
+  nvinfer1::ElementWiseOperation element_wise_op_;
+  nvinfer1::ITensor *ConvertScalarTensor(nvinfer1::INetworkDefinition *network);
+  nvinfer1::ITensor *AddActivation(nvinfer1::INetworkDefinition *network, nvinfer1::ITensor *in_tensor);
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_ELEMENTWISE_TENSORRT_H_

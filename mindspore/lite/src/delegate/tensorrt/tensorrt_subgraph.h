@@ -28,13 +28,10 @@ class TensorRTSubGraph : public kernel::Kernel {
   TensorRTSubGraph(std::vector<TensorRTOp *> ops, const std::vector<tensor::MSTensor *> &inputs,
                    const std::vector<tensor::MSTensor *> &outputs)
       : kernel::Kernel(inputs, outputs, nullptr, nullptr), all_ops_(std::move(ops)) {
-    trt_specific_weight_nodes_ = {schema::PrimitiveType_Conv2DFusion,   schema::PrimitiveType_Conv2dTransposeFusion,
-                                  schema::PrimitiveType_ScaleFusion,    schema::PrimitiveType_BatchNorm,
-                                  schema::PrimitiveType_FullConnection, schema::PrimitiveType_InstanceNorm,
-                                  schema::PrimitiveType_TileFusion,     schema::PrimitiveType_PadFusion,
+    trt_specific_weight_nodes_ = {schema::PrimitiveType_Conv2DFusion,   schema::PrimitiveType_ReduceFusion,
                                   schema::PrimitiveType_Transpose,      schema::PrimitiveType_Gather,
                                   schema::PrimitiveType_Reshape,        schema::PrimitiveType_PowFusion,
-                                  schema::PrimitiveType_ReduceFusion};
+                                  schema::PrimitiveType_DivFusion};
   }
 
   ~TensorRTSubGraph() override;
