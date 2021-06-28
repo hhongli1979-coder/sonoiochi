@@ -981,6 +981,20 @@ std::vector<AnfNodePtr> ControlNodeParser::FetchControlNodeParameter(const std::
           parameters.emplace_back(inputs[i]);
         }
       }
+    } else if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimSwitch)) {
+      if (inputs.size() != kSwitchInputNum) {
+        MS_LOG(EXCEPTION) << "Invalid switch node:" << AnfAlgo::GetNodeDebugString(control_node);
+      }
+      if (inputs[kSwitchCondInputIndex]->isa<Parameter>()) {
+        parameters.emplace_back(inputs[kSwitchCondInputIndex]);
+      }
+    } else if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimSwitchLayer)) {
+      if (inputs.size() != kSwitchLayerInputNum) {
+        MS_LOG(EXCEPTION) << "Invalid switch node:" << AnfAlgo::GetNodeDebugString(control_node);
+      }
+      if (inputs[kSwitchLayerCondPos]->isa<Parameter>()) {
+        parameters.emplace_back(inputs[kSwitchCondInputIndex]);
+      }
     }
   }
 
