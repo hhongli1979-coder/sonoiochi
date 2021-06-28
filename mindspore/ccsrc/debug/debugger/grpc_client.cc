@@ -27,6 +27,7 @@ using debugger::GraphProto;
 using debugger::Metadata;
 using debugger::TensorProto;
 using debugger::WatchpointHit;
+using debugger::Heartbeat;
 
 namespace mindspore {
 GrpcClient::GrpcClient(const std::string &host, const std::string &port) : stub_(nullptr) { Init(host, port); }
@@ -177,6 +178,20 @@ EventReply GrpcClient::SendWatchpointHits(const std::list<WatchpointHit> &watchp
 
   if (!status.ok()) {
     MS_LOG(ERROR) << "RPC failed: SendWatchpointHits";
+    MS_LOG(ERROR) << status.error_code() << ": " << status.error_message();
+    reply.set_status(EventReply_Status_FAILED);
+  }
+  return reply;
+}
+
+EventReply GrpcClient::SendHeartbeat(const Heartbeat &heartbeat){
+  EventReply reply;
+  grpc::ClientContext context;
+
+  grpc::Status status = stub_->SendHeartbeat(&context, heartbeat, &reply);
+
+  if (!status.ok()) {
+    MS_LOG(ERROR) << "RPC failed: SendHeartbeat";
     MS_LOG(ERROR) << status.error_code() << ": " << status.error_message();
     reply.set_status(EventReply_Status_FAILED);
   }
