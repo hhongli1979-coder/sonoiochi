@@ -76,14 +76,16 @@ function run_pc() {
    --layerCheckSum=true \
    --timeProfiling=true \
    --numThreads=${threads} \
-   --inferenceFile=${inference}
+   --inferenceFile=${inference} \
+   --lossName=${loss_name}
 }
 
 platform="arm"
 enableFp16="false"
 save_inference=0
 inference=""
-while getopts "fhi:t:pdve:m:Fo" opt; do
+loss_name=""
+while getopts "fhi:t:pdve:m:Fol:" opt; do
     case ${opt} in
         e)
            epoch_num=${OPTARG}
@@ -127,10 +129,15 @@ while getopts "fhi:t:pdve:m:Fo" opt; do
            model_name=${OPTARG}
            echo " model name is ${model_name}"
            ;;
-   	    o)
+   	  o)
 	       enableFp16="true"
 	       echo "enable fp16"
 	       ;;
+        l)
+          loss_name=${OPTARG}
+          echo "loss name is ${loss_name}"
+          ;;
+
         ?)
             echo "unknown para"
             exit 1;;
