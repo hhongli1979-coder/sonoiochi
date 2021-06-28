@@ -141,7 +141,8 @@ class ControlNodeParser {
                                  const std::vector<DeviceContext *> &device_contexts);
   // Get inputs of control node which come from the host actor. These inputs generally come from the partial
   // nodes and call nodes of the root funcgraph.
-  std::vector<AnfNodePtr> FetchControlNodeParameter(const std::vector<AnfNodePtr> &control_nodes);
+  std::vector<AnfNodePtr> FetchControlNodeParameter(const std::vector<AnfNodePtr> &control_nodes,
+                                                    DeviceContext *device_context);
   // Get all the input parameters of funcgraph. The call of funcgraph is realized through the call node,
   // and the input of the call node is the input parameter of the corresponding funcgraph.
   void FetchFuncGraphToParameter(const std::vector<AnfNodePtr> &control_nodes);
@@ -160,14 +161,15 @@ class ControlNodeParser {
   void FetchCallInputKernelGraph(const std::vector<KernelGraphPtr> &graphs,
                                  const std::vector<DeviceContext *> &device_contexts);
   // Get the relationship of all real and formal parameters in the whole funcgraph.
-  void FetchBackendInputNode();
+  void FetchBackendInputNode(const std::vector<AnfNodePtr> &control_nodes, const std::vector<KernelGraphPtr> &graphs,
+                             const std::vector<DeviceContext *> &device_contexts);
 
   // Get all possible input node of real parameter.
-  void FetchBackendInputNodebyFrontNode(const AnfNodePtr &real_parameter, const AnfNodePtr &formal_parameter);
+  void FetchBackendInputNodebyFrontNode(const AnfNodePtr &real_parameter, const AnfNodePtr &formal_parameter,
+                                        const FrontToBackendNodeWithContext &front_to_backend_parameters);
   // Recursive interface, get all Backend node by front_output.
-  std::vector<KernelWithIndex> FetchBackendOutputByFrontOutput(const AnfNodePtr &front_output,
-                                                               std::set<AnfNodePtr> *call_nodes,
-                                                               std::set<AnfNodePtr> *switch_nodes);
+  void FetchBackendOutputByFrontOutput(const AnfNodePtr &front_output, std::set<AnfNodePtr> *call_nodes,
+                                       std::set<AnfNodePtr> *switch_nodes, std::set<KernelWithIndex> *results);
 
   // The front to backend parameters is used to build and link the host data source actor in the control flow scenario.
   FrontToBackendNodeWithContext front_to_backend_parameters_;
@@ -198,10 +200,9 @@ class ControlNodeParser {
   // The front value node saves all value nodes that are not in the kernel graph. These nodes are generally the
   // input of the control node.
   NodeWithDeviceContext front_value_nodes_;
-  // The front output_node is used to link the output actor in multi-branch output scenario.
-  std::vector<AnfNodePtr> front_output_nodes_;
   // Parameters of control node which come from the host actor.
   std::vector<AnfNodePtr> control_node_parameters_;
+  NodeWithDeviceContext switch_cond_parameters_;
   // The number of calls to func_graph.
   std::unordered_map<FuncGraphPtr, size_t> func_graph_to_call_num_;
   // The kernel graph of call exists in the front input node.
